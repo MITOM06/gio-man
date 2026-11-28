@@ -148,7 +148,7 @@ func _sense_player(pl: Node) -> float:
 	var to: Vector3 = (pl.call("space_pos") as Vector3) - position
 	var dist := to.length()
 	var vis: float = pl.call("visibility")
-	var rng := 26.0 * vis
+	var rng := 26.0 * vis * float(world.get("vision_scale"))
 	to.y = 0.0
 	var dot := facing_dir().dot(to.normalized()) if dist > 0.1 else 1.0
 	var seen := dist < rng and dot > 0.35

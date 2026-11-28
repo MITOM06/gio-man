@@ -72,6 +72,12 @@ var _env: Environment
 var _sun: DirectionalLight3D
 var _water_k := 0.0             # 0 = camera trên mặt nước, 1 = dưới nước
 var _site_hint := 0.0
+## Ánh sáng nền (trên mặt nước). Chu kỳ ngày đêm (scripts/daynight.gd) ghi vào đây; cảnh dưới nước pha từ đây.
+var sky_base := {"sun": 1.25, "sun_color": Color(1.0, 0.96, 0.88), "ambient": 0.9, "fog_color": Color(0.66, 0.80, 0.92), "fog_density": 0.00028}
+## Hệ số tầm nhìn của lính gác (đêm tối thì nhỏ hơn 1).
+var vision_scale := 1.0
+var quests: Node = null       # scripts/quests.gd (nếu có)
+var daynight: Node = null     # scripts/daynight.gd (nếu có)
 
 
 func _ready() -> void:
@@ -90,6 +96,10 @@ func _ready() -> void:
 	print("Dựng đảo: ", Time.get_ticks_msec() - t0, " ms")
 
 	_build_sea_life()
+	if ResourceLoader.exists("res://scripts/daynight.gd"):
+		daynight = (load("res://scripts/daynight.gd") as Script).new()
+		add_child(daynight)
+		daynight.call("setup", self, _env, _sun)
 
 	character = PlayerCharacter.new()
 	character.world = self
@@ -108,6 +118,10 @@ func _ready() -> void:
 	hud = HUD.new()
 	hud.world = self
 	add_child(hud)
+	if ResourceLoader.exists("res://scripts/quests.gd"):
+		quests = (load("res://scripts/quests.gd") as Script).new()
+		quests.set("world", self)
+		add_child(quests)
 
 	var start: Island = islands[clampi(Game.last_port, 0, 2)]
 	_spawn_player_ship(start.mooring)
@@ -311,6 +325,7 @@ func _update_presence() -> void:
 	_land_island = isl
 	_discover(isl)
 	_spawn_island_fighters(isl)
+	quest_event("on_island_arrive", [isl])
 	if isl.has_port:
 		Game.last_port = islands.find(isl)
 		_music("music_town")
@@ -462,7 +477,15 @@ func on_player_hurt() -> void:
 	hud.flash_damage()
 
 
+## Gọi sang hệ nhiệm vụ nếu có. Trả về kết quả của hàm (hoặc null).
+func quest_event(fn: String, args: Array = []) -> Variant:
+	if quests != null and quests.has_method(fn):
+		return quests.callv(fn, args)
+	return null
+
+
 func on_fighter_died(f: Fighter, _kind: String) -> void:
+	quest_event("on_fighter_died", [f, _kind])
 	if f.team == "enemy" and f.loot > 0:
 		_coin_buf += f.loot
 		_coin_t = 0.6
@@ -479,6 +502,7 @@ func on_player_died() -> void:
 
 
 func on_tower_top(extra: Dictionary) -> void:
+	quest_event("on_tower_top", [_land_island, extra])
 	var isl := _land_island
 	if isl == null:
 		return
@@ -701,6 +725,7 @@ func _spawn_enemy(near_player: bool) -> void:
 
 
 func _on_enemy_sunk(ship: Ship, killer: Node) -> void:
+	quest_event("on_enemy_sunk", [ship, killer])
 	enemies.erase(ship)
 	for c0_v in ship.crew:
 		if not is_instance_valid(c0_v):
@@ -954,6 +979,7 @@ func _check_boarding() -> void:
 			return
 	_boarding["done"] = true
 	_boarding["t"] = -2.5
+	quest_event("on_boarding_won", [e])
 	var reward := int(e.loot_gold * 2.5)
 	Game.add_gold(reward)
 	Game.sunk_count += 1
@@ -1080,13 +1106,15 @@ func _update_underwater(delta: float, cam: Camera3D) -> void:
 	_water_k = move_toward(_water_k, 1.0 if below > 0.05 else 0.0, delta * 6.0)
 	var k := _water_k
 	var deep := clampf(below / 26.0, 0.0, 1.0)
-	_env.fog_density = lerpf(0.00028, lerpf(0.028, 0.05, deep), k)
-	_env.fog_light_color = Color(0.66, 0.80, 0.92).lerp(Color(0.05, 0.30, 0.38).lerp(Color(0.01, 0.10, 0.17), deep), k)
+	_env.fog_density = lerpf(float(sky_base["fog_density"]), lerpf(0.028, 0.05, deep), k)
+	_env.fog_light_color = (sky_base["fog_color"] as Color).lerp(Color(0.05, 0.30, 0.38).lerp(Color(0.01, 0.10, 0.17), deep), k)
 	_env.fog_aerial_perspective = lerpf(0.5, 0.0, k)
 	_env.fog_sky_affect = 1.0
-	_env.ambient_light_energy = lerpf(0.9, lerpf(0.75, 0.4, deep), k)
-	_sun.light_energy = lerpf(1.25, lerpf(0.8, 0.3, deep), k)
-	_sun.light_color = Color(1.0, 0.96, 0.88).lerp(Color(0.55, 0.85, 0.95), k)
+	var amb: float = sky_base["ambient"]
+	var sun_e: float = sky_base["sun"]
+	_env.ambient_light_energy = lerpf(amb, amb * lerpf(0.83, 0.45, deep), k)
+	_sun.light_energy = lerpf(sun_e, sun_e * lerpf(0.64, 0.24, deep), k)
+	_sun.light_color = (sky_base["sun_color"] as Color).lerp(Color(0.55, 0.85, 0.95), k)
 	hud.set_water_tint(k, deep)
 
 
@@ -1308,12 +1336,15 @@ func _interact() -> void:
 			var cb := Callable()
 			if role == "shipwright":
 				cb = func() -> void: hud.open_shop(str(_land_island.def["port"]))
+			if quest_event("on_npc_talk", [n]) == true:
+				return
 			hud.show_dialogue(str(n.get("display_name")), n.get("lines"), cb)
 		"chest":
 			var c: Dictionary = _foot_opt["chest"]
 			var g: int = c["gold"]
 			Game.add_gold(g)
 			Game.chests_opened.append(c["id"])
+			quest_event("on_chest_opened", [c["id"]])
 			(c["node"] as Node3D).queue_free()
 			_land_island.chests.erase(c)
 			Sfx.play("chest_open")
@@ -1354,6 +1385,7 @@ func _interact() -> void:
 			var g3: int = c3["gold"]
 			Game.add_gold(g3)
 			Game.chests_opened.append(c3["id"])
+			quest_event("on_chest_opened", [c3["id"]])
 			(c3["node"] as Node3D).queue_free()
 			((_foot_opt["site"] as Node).get("chests") as Array).erase(c3)
 			Sfx.play("chest_open")
