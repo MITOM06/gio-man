@@ -99,6 +99,9 @@ func _physics_process(delta: float) -> void:
 	var target: float = 0.0 if (anchored or boarded) else max_speed() * float(SAIL_FACTORS[sail_level])
 	# Tàu hỏng nặng thì chậm lại.
 	target *= lerpf(0.6, 1.0, clampf(hp / max_hp * 2.0, 0.0, 1.0))
+	# Bão: căng hết buồm thì gió giật làm tàu chậm lại (phải rút bớt buồm), nửa buồm chịu ít hơn.
+	if Waves.storm > 0.0 and sail_level > 0:
+		target *= lerpf(1.0, 0.72 if sail_level == 2 else 0.9, Waves.storm)
 	var acc := 2.6 if target > speed else 1.8
 	speed = move_toward(speed, target, acc * delta)
 	_rud = move_toward(_rud, 0.0 if (anchored or boarded) else rudder, 2.5 * delta)
@@ -124,6 +127,11 @@ func _process(delta: float) -> void:
 	var tp := atan2(hb - hs, half_len * 1.6)
 	var heel := _rud * 0.07 * clampf(speed / max_speed(), 0.0, 1.0)
 	var tr := atan2(hr - hl, half_beam * 2.0) * 0.7 + heel
+	# Gió bão quật ngang: tàu nhỏ lắc mạnh hơn tàu lớn.
+	if Waves.storm > 0.0:
+		var size_k := clampf(30.0 / (half_len * 2.0), 0.6, 1.6)
+		tr += Waves.storm * size_k * (sin(Waves.time * 0.9 + half_len) * 0.05 + sin(Waves.time * 2.3) * 0.015)
+		tp += Waves.storm * size_k * sin(Waves.time * 0.7 + half_beam) * 0.02
 	if sinking:
 		_sink_t += delta
 		ty -= _sink_t * _sink_t * 0.12

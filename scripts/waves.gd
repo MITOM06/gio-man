@@ -10,6 +10,11 @@ const DEFS := [
 ]
 
 var time := 0.0
+## Thời tiết (scripts/weather.gd ghi vào): hệ số biên độ sóng, mức mưa, mức bão, gió.
+var amp_scale := 1.0
+var rain := 0.0
+var storm := 0.0
+var wind := 0.2
 var _dx := PackedFloat32Array()
 var _dz := PackedFloat32Array()
 var _k := PackedFloat32Array()
@@ -37,7 +42,7 @@ func height(x: float, z: float) -> float:
 	var h := 0.0
 	for i in 4:
 		h += _a[i] * sin(_k[i] * (_dx[i] * x + _dz[i] * z - _c[i] * time))
-	return h
+	return h * amp_scale
 
 
 func apply_to(mat: ShaderMaterial) -> void:

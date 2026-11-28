@@ -98,3 +98,6 @@ func follow(cam_pos: Vector3, ships: Array, mask_hull := false) -> void:
 		m.set_shader_parameter("ship_dims", dims)
 		m.set_shader_parameter("ship_count", count)
 		m.set_shader_parameter("hull_mask", 1.0 if mask_hull else 0.0)
+		m.set_shader_parameter("amp_scale", Waves.amp_scale)
+		m.set_shader_parameter("rain_amt", Waves.rain)
+		m.set_shader_parameter("storm_amt", Waves.storm)

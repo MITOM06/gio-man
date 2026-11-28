@@ -8,6 +8,10 @@ uniform vec4 wave2;
 uniform vec4 wave3;
 uniform vec4 wave_c;
 uniform float wave_time = 0.0;
+// Thời tiết: hệ số biên độ sóng (khớp Waves.amp_scale), mưa (gợn mặt nước), bão (biển xám, nhiều bọt).
+uniform float amp_scale = 1.0;
+uniform float rain_amt = 0.0;
+uniform float storm_amt = 0.0;
 
 uniform vec3 center = vec3(0.0);
 uniform float fade_start = 520.0;
@@ -36,8 +40,8 @@ varying float fade;
 
 void add_wave(vec4 w, float c, vec2 p, inout float h, inout vec2 g) {
 	float ph = w.z * (dot(w.xy, p) - c * wave_time);
-	h += w.w * sin(ph);
-	g += w.w * w.z * cos(ph) * w.xy;
+	h += w.w * amp_scale * sin(ph);
+	g += w.w * amp_scale * w.z * cos(ph) * w.xy;
 }
 
 void vertex() {
@@ -87,7 +91,13 @@ void fragment() {
 	vec3 n1 = texture(detail_normal, wpos.xz * 0.045 + vec2(t * 0.020, t * 0.012)).rgb * 2.0 - 1.0;
 	vec3 n2 = texture(detail_normal, wpos.xz * 0.11 + vec2(-t * 0.028, t * 0.021)).rgb * 2.0 - 1.0;
 	float detail = 0.50 * (1.0 - smoothstep(120.0, 900.0, dist)) + 0.06;
-	vec2 dn = (n1.xy + n2.xy) * detail;
+	vec2 dn = (n1.xy + n2.xy) * detail * (1.0 + storm_amt * 0.8);
+	// Mưa: gợn lấm tấm dày đặc trên mặt nước gần camera.
+	if (rain_amt > 0.01) {
+		vec3 r1 = texture(detail_normal, wpos.xz * 0.9 + vec2(t * 0.7, -t * 0.55)).rgb * 2.0 - 1.0;
+		vec3 r2 = texture(detail_normal, wpos.xz * 1.7 + vec2(-t * 0.9, t * 0.8)).rgb * 2.0 - 1.0;
+		dn += (r1.xy + r2.xy) * 0.35 * rain_amt * (1.0 - smoothstep(20.0, 140.0, dist));
+	}
 	vec3 nw = normalize(vec3(-g.x + dn.x, 1.0, -g.y + dn.y));
 	if (!FRONT_FACING) {
 		nw = -nw;
@@ -115,12 +125,16 @@ void fragment() {
 	vec3 col = mix(deep_color, mid_color, smoothstep(-0.7, 0.9, h));
 	col = mix(shallow_color, col, smoothstep(0.0, 9.0, water_depth));
 	col = mix(col, sky_tint, fres * 0.55);
+	// Bão: nước xám xanh tối.
+	col = mix(col, vec3(0.05, 0.10, 0.13), storm_amt * 0.55);
 
 	float fn = texture(foam_noise, wpos.xz * 0.05 + vec2(t * 0.012, -t * 0.008)).r;
 	float fn2 = texture(foam_noise, wpos.xz * 0.13 + vec2(-t * 0.02, t * 0.015)).r;
 	float shore = 1.0 - smoothstep(0.0, 1.8, water_depth);
 	float foam = shore * smoothstep(0.25, 0.55, fn * 0.6 + fn2 * 0.4 + shore * 0.35);
-	foam += smoothstep(0.55, 0.95, h) * smoothstep(0.45, 0.7, fn) * 0.55;
+	foam += smoothstep(0.55 * amp_scale, 0.95 * amp_scale, h) * smoothstep(0.45, 0.7, fn) * 0.55;
+	// Bão: bọt trắng xoá trên đỉnh sóng và vệt bọt kéo dài theo gió.
+	foam += storm_amt * smoothstep(0.2 * amp_scale, 0.8 * amp_scale, h) * smoothstep(0.35, 0.65, fn * 0.7 + fn2 * 0.5) * 0.8;
 
 	float wake = 0.0;
 	for (int i = 0; i < 8; i++) {

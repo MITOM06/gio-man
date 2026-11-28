@@ -33,6 +33,15 @@ Không có file nào thuộc CC-BY, CC-BY-SA, NC hay giấy phép không rõ.
 | `sail.wav` | 1,32 s | nối `cloth1.ogg` → `cloth2.ogg` → `cloth3.ogg` | Kenney | https://kenney.nl/assets/rpg-audio | CC0 |
 | `jump_land.wav` | 0,54 s | trộn `impactSoft_heavy_003.ogg` + `footstep_wood_003.ogg` | Kenney | https://kenney.nl/assets/impact-sounds | CC0 |
 
+## Thời tiết
+
+| File | Dài | File gốc | Tác giả | Trang nguồn | Giấy phép |
+|---|---|---|---|---|---|
+| `rain.ogg` | 88,6 s (lặp) | `amb_rain_loop_1.ogg` (giữ nguyên) | kresiek-the-furry | https://opengameart.org/content/amb-rain-loop-1 | CC0 |
+| `thunder1.wav` | 9,6 s | `rain-thunder.ogg` (cắt 21,4–31,0 s, mono, chuẩn hoá −1 dBFS) | wuxiascrub | https://opengameart.org/content/rain-long-thunder | CC0 |
+| `thunder2.wav` | 9,5 s | như trên (24,2–32,0 s, hạ tốc 0,82× cho trầm / xa, −3 dBFS) | wuxiascrub | https://opengameart.org/content/rain-long-thunder | CC0 |
+| `wind.wav` | 12,3 s (lặp) | `short wind sound.wav` (mono, nối 4 lần có đổi tốc nhẹ, trộn chéo 1,2 s thành vòng lặp) | remaxim | https://opengameart.org/content/short-wind-sound | CC0 |
+
 ## Nhạc
 
 | File | Dài | File gốc | Tác giả | Trang nguồn | Giấy phép |

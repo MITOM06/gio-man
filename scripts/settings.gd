@@ -42,6 +42,7 @@ func load_settings() -> void:
 
 func save_settings() -> void:
 	var cf := ConfigFile.new()
+	cf.load(PATH)   # giữ các mục khác (vd ô lưu đang dùng)
 	cf.set_value("input", "mouse_sens", mouse_sens)
 	cf.set_value("input", "invert_y", invert_y)
 	cf.set_value("audio", "master", vol_master)

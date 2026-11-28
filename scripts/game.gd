@@ -5,7 +5,50 @@ signal gold_changed(value: int)
 signal toast(text: String)
 signal ship_changed
 
-const SAVE_PATH := "user://save.json"
+const SLOTS := 3
+var slot := 1                    # ô lưu đang dùng (1..3); ô 1 dùng file save.json cũ
+
+
+## Đường dẫn file lưu của ô n (mặc định: ô đang dùng).
+func save_path(n := -1) -> String:
+	var k := slot if n < 1 else n
+	return "user://save.json" if k == 1 else "user://save%d.json" % k
+
+
+## Tóm tắt một ô lưu cho màn hình chọn hành trình: {} nếu trống.
+func slot_summary(n: int) -> Dictionary:
+	var p := save_path(n)
+	if not FileAccess.file_exists(p):
+		return {}
+	var f := FileAccess.open(p, FileAccess.READ)
+	if f == null:
+		return {}
+	var d: Variant = JSON.parse_string(f.get_as_text())
+	if typeof(d) != TYPE_DICTIONARY:
+		return {}
+	var dd: Dictionary = d
+	return {
+		"gold": int(dd.get("gold", 0)), "ship": str(spec(str(dd.get("current", "thuyen_chai")))["name"]),
+		"islands": (dd.get("discovered", []) as Array).size(), "day": int(dd.get("day_count", 0)) + 1,
+		"time": FileAccess.get_modified_time(p),
+	}
+
+
+## Chuyển sang ô n: nạp hành trình trong đó (trống thì bắt đầu mới).
+func use_slot(n: int) -> void:
+	slot = clampi(n, 1, SLOTS)
+	reset()
+	load_game()
+	var cf := ConfigFile.new()
+	cf.load("user://settings.cfg")
+	cf.set_value("game", "slot", slot)
+	cf.save("user://settings.cfg")
+
+
+func delete_slot(n: int) -> void:
+	var p := save_path(n)
+	if FileAccess.file_exists(p):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 const BALL_SPEED := 95.0
 const BALL_GRAV := 14.0
 const WORLD_RADIUS := 3200.0
@@ -98,6 +141,9 @@ var weather: Dictionary = {}     # trạng thái thời tiết {state, t}, do sc
 
 
 func _ready() -> void:
+	var cf := ConfigFile.new()
+	if cf.load("user://settings.cfg") == OK:
+		slot = clampi(int(cf.get_value("game", "slot", 1)), 1, SLOTS)
 	load_game()
 
 
@@ -105,7 +151,7 @@ func _ready() -> void:
 func reset() -> void:
 	var fresh: Node = (get_script() as Script).new()
 	for prop: Dictionary in get_property_list():
-		if prop["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
+		if prop["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE and prop["name"] != "slot":
 			set(prop["name"], fresh.get(prop["name"]))
 	fresh.free()
 	gold_changed.emit(gold)
@@ -168,7 +214,7 @@ func save_game() -> void:
 		"chests": chests_opened, "last_port": last_port, "sunk": sunk_count, "notoriety": notoriety, "res": res, "upgrades": upgrades, "gear": gear, "day_count": day_count,
 		"discovered": discovered, "viewpoints": viewpoints, "wrecks": wrecks, "day_time": day_time, "quests": quests, "weather": weather,
 	}
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var f := FileAccess.open(save_path(), FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(data))
 
@@ -176,9 +222,9 @@ func save_game() -> void:
 func load_game() -> void:
 	if OS.get_environment("GM_NOSAVE") != "":
 		return
-	if not FileAccess.file_exists(SAVE_PATH):
+	if not FileAccess.file_exists(save_path()):
 		return
-	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var f := FileAccess.open(save_path(), FileAccess.READ)
 	if f == null:
 		return
 	var parsed: Variant = JSON.parse_string(f.get_as_text())

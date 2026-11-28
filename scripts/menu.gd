@@ -63,6 +63,13 @@ func _ready() -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("GM_SHOT"))
 		print("SHOT menu")
+		if OS.get_environment("GM_MENU") == "slots":
+			_main.visible = false
+			_refresh_slots()
+			_confirm.visible = true
+			await get_tree().create_timer(0.5).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(OS.get_environment("GM_SHOT").replace(".png", "_slots.png"))
 		if OS.get_environment("GM_MENU") == "settings":
 			_main.visible = false
 			_settings.visible = true
@@ -90,19 +97,17 @@ func _build_ui() -> void:
 	_main.position = Vector2(96, 300)
 	_main.custom_minimum_size = Vector2(380, 0)
 	_ui.add_child(_main)
-	var has_save := FileAccess.file_exists(Game.SAVE_PATH)
+	var has_save := not Game.slot_summary(Game.slot).is_empty()
 	if has_save:
-		var cont := SettingsPanel.button("Tiếp tục hành trình", 24)
+		var cont := SettingsPanel.button("Tiếp tục hành trình %d" % Game.slot, 24)
 		cont.pressed.connect(_start)
 		_main.add_child(cont)
-	var neu := SettingsPanel.button("Chơi mới", 24)
-	neu.pressed.connect(func() -> void:
-		if has_save:
-			_main.visible = false
-			_confirm.visible = true
-		else:
-			_new_game())
-	_main.add_child(neu)
+	var slots := SettingsPanel.button("Các hành trình (ô lưu)", 24)
+	slots.pressed.connect(func() -> void:
+		_main.visible = false
+		_refresh_slots()
+		_confirm.visible = true)
+	_main.add_child(slots)
 	var st := SettingsPanel.button("Cài đặt", 24)
 	st.pressed.connect(func() -> void:
 		_main.visible = false
@@ -118,18 +123,9 @@ func _build_ui() -> void:
 	_confirm = PanelContainer.new()
 	_confirm.add_theme_stylebox_override("panel", SettingsPanel.style())
 	_confirm.position = Vector2(96, 300)
-	var cv := VBoxContainer.new()
-	cv.add_theme_constant_override("separation", 10)
-	_confirm.add_child(cv)
-	cv.add_child(SettingsPanel.label("Chơi mới sẽ xoá hành trình đang lưu (vàng, thuyền, nhiệm vụ).", 18))
-	var yes := SettingsPanel.button("Xoá và chơi mới")
-	yes.pressed.connect(_new_game)
-	cv.add_child(yes)
-	var no := SettingsPanel.button("Quay lại")
-	no.pressed.connect(func() -> void:
-		_confirm.visible = false
-		_main.visible = true)
-	cv.add_child(no)
+	_slot_box = VBoxContainer.new()
+	_slot_box.add_theme_constant_override("separation", 10)
+	_confirm.add_child(_slot_box)
 	_confirm.visible = false
 	_ui.add_child(_confirm)
 
@@ -142,11 +138,52 @@ func _build_ui() -> void:
 	_ui.add_child(_settings)
 
 
-func _new_game() -> void:
-	if FileAccess.file_exists(Game.SAVE_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.SAVE_PATH))
-	Game.call("reset") if Game.has_method("reset") else Game.load_game()
-	_start()
+var _slot_box: VBoxContainer
+var _armed_delete := -1
+
+
+func _refresh_slots() -> void:
+	for c in _slot_box.get_children():
+		_slot_box.remove_child(c)
+		c.queue_free()
+	_slot_box.add_child(SettingsPanel.label("CÁC HÀNH TRÌNH", 24, Color(1.0, 0.84, 0.35)))
+	for n in range(1, Game.SLOTS + 1):
+		var info := Game.slot_summary(n)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 8)
+		var txt := "Ô %d  ·  trống" % n
+		if not info.is_empty():
+			var dt := Time.get_datetime_dict_from_unix_time(int(info["time"]))
+			txt = "Ô %d  ·  %s  ·  %s vàng  ·  ngày %d  ·  %d đảo  ·  lưu %02d/%02d %02d:%02d" % [
+				n, str(info["ship"]), HUD.fmt(int(info["gold"])), int(info["day"]), int(info["islands"]),
+				int(dt["day"]), int(dt["month"]), int(dt["hour"]), int(dt["minute"])]
+		var l := SettingsPanel.label(txt, 17)
+		l.custom_minimum_size = Vector2(560, 0)
+		h.add_child(l)
+		var k := n
+		var play := SettingsPanel.button("Chơi" if not info.is_empty() else "Bắt đầu", 17)
+		play.pressed.connect(func() -> void:
+			Game.use_slot(k)
+			_start())
+		h.add_child(play)
+		if not info.is_empty():
+			var del := SettingsPanel.button("Bấm lần nữa để xoá" if _armed_delete == k else "Xoá", 17)
+			del.pressed.connect(func() -> void:
+				if _armed_delete == k:
+					Game.delete_slot(k)
+					_armed_delete = -1
+					if Game.slot == k:
+						Game.use_slot(k)
+				else:
+					_armed_delete = k
+				_refresh_slots())
+			h.add_child(del)
+		_slot_box.add_child(h)
+	var back := SettingsPanel.button("Quay lại", 18)
+	back.pressed.connect(func() -> void:
+		_armed_delete = -1
+		get_tree().reload_current_scene())
+	_slot_box.add_child(back)
 
 
 func _start() -> void:

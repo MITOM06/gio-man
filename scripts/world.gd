@@ -1335,7 +1335,7 @@ func _update_sites(delta: float) -> void:
 		var site2 := _nearest_site(p, 10.0)
 		if site2 != null and absf(player_ship.speed) < 4.0 and _site_hint <= 0.0:
 			_site_hint = 25.0
-			Game.say("Điểm lặn ngay bên dưới. Nhấn R rời bánh lái, ra sát lan can rồi nhấn F để nhảy xuống.")
+			Game.say("Điểm lặn ngay bên dưới. Nhấn R rời bánh lái, ra sát lan can, hướng ra ngoài rồi nhấn Space để nhảy xuống.")
 
 
 func _update_sail(delta: float) -> void:
