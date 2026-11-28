@@ -1,0 +1,86 @@
+extends Node
+## Cài đặt người chơi: độ nhạy chuột, âm lượng, chất lượng đồ hoạ, chế độ cửa sổ. (autoload: Settings)
+## Lưu ở user://settings.cfg, áp dụng ngay khi đổi.
+
+signal changed
+
+const PATH := "user://settings.cfg"
+const QUALITY := ["Thấp", "Vừa", "Cao"]
+
+var mouse_sens := 1.0        # 0,3 .. 2,5
+var invert_y := false
+var vol_master := 1.0        # 0 .. 1
+var vol_music := 0.8
+var vol_sfx := 1.0
+var quality := 2             # 0 thấp, 1 vừa, 2 cao
+var fullscreen := true
+
+
+func _ready() -> void:
+	for b: String in ["Music", "SFX"]:
+		if AudioServer.get_bus_index(b) < 0:
+			AudioServer.add_bus()
+			var i := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(i, b)
+			AudioServer.set_bus_send(i, "Master")
+	load_settings()
+	apply()
+
+
+func load_settings() -> void:
+	var cf := ConfigFile.new()
+	if cf.load(PATH) != OK:
+		return
+	mouse_sens = float(cf.get_value("input", "mouse_sens", mouse_sens))
+	invert_y = bool(cf.get_value("input", "invert_y", invert_y))
+	vol_master = float(cf.get_value("audio", "master", vol_master))
+	vol_music = float(cf.get_value("audio", "music", vol_music))
+	vol_sfx = float(cf.get_value("audio", "sfx", vol_sfx))
+	quality = int(cf.get_value("video", "quality", quality))
+	fullscreen = bool(cf.get_value("video", "fullscreen", fullscreen))
+
+
+func save_settings() -> void:
+	var cf := ConfigFile.new()
+	cf.set_value("input", "mouse_sens", mouse_sens)
+	cf.set_value("input", "invert_y", invert_y)
+	cf.set_value("audio", "master", vol_master)
+	cf.set_value("audio", "music", vol_music)
+	cf.set_value("audio", "sfx", vol_sfx)
+	cf.set_value("video", "quality", quality)
+	cf.set_value("video", "fullscreen", fullscreen)
+	cf.save(PATH)
+
+
+static func _db(v: float) -> float:
+	return linear_to_db(maxf(v, 0.0001))
+
+
+func apply() -> void:
+	AudioServer.set_bus_volume_db(0, _db(vol_master))
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), _db(vol_music))
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("SFX"), _db(vol_sfx))
+	var vp := get_viewport()
+	if vp:
+		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][clampi(quality, 0, 2)]
+		vp.scaling_3d_scale = [0.75, 0.9, 1.0][clampi(quality, 0, 2)]
+	if OS.get_environment("GM_SCENE") == "":
+		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
+		if DisplayServer.window_get_mode() != want:
+			DisplayServer.window_set_mode(want)
+	changed.emit()
+
+
+## Áp chất lượng lên môi trường / ánh sáng của một cảnh (gọi lúc dựng cảnh và khi đổi cài đặt).
+func apply_env(env: Environment, sun: DirectionalLight3D) -> void:
+	if env:
+		env.ssao_enabled = quality >= 2
+		env.glow_enabled = quality >= 1
+	if sun:
+		sun.shadow_enabled = quality >= 1
+		sun.directional_shadow_max_distance = [160.0, 260.0, 380.0][clampi(quality, 0, 2)]
+
+
+## Hệ số nhân độ nhạy chuột, và dấu trục dọc.
+func look_scale() -> Vector2:
+	return Vector2(mouse_sens, mouse_sens * (-1.0 if invert_y else 1.0))

@@ -347,6 +347,15 @@ static func _flag_tex(faction: String) -> ImageTexture:
 				col = Color(0.10, 0.27, 0.66)
 				if absf(y - 32.0) < 6.0 or absf(x - 34.0) < 6.0:
 					col = white
+			elif faction == "navy":
+				# Cờ tuần tra: nền trắng, chữ thập xanh đậm chéo, viền đỏ.
+				col = white
+				var dd := absf((x - 48.0) * 0.67 - (y - 32.0))
+				var dd2 := absf((x - 48.0) * 0.67 + (y - 32.0))
+				if dd < 5.0 or dd2 < 5.0:
+					col = Color(0.08, 0.16, 0.42)
+				if y < 4 or y > H - 5:
+					col = Color(0.70, 0.08, 0.08)
 			else:
 				col = Color(0.70, 0.07, 0.07)
 				if y < 5 or y > H - 6:
@@ -1605,14 +1614,27 @@ static func _build_hold(cx: Dictionary) -> void:
 		light.name = "Lantern"
 		light.position = Vector3(lx, ly, lz)
 		light.light_color = Color(1.0, 0.72, 0.42)
-		light.light_energy = 2.2
-		light.omni_range = 7.5
+		light.light_energy = 3.2
+		light.omni_range = 9.0
 		light.omni_attenuation = 1.3
 		light.shadow_enabled = false
 		light.distance_fade_enabled = true
 		light.distance_fade_begin = 40.0
 		light.distance_fade_length = 15.0
 		hold.add_child(light)
+
+	# Ánh sáng trời lọt qua vỉ hầm (xanh nhạt) để khoang không tối om.
+	var sky := OmniLight3D.new()
+	sky.name = "HatchLight"
+	sky.position = Vector3(0, hy + 1.4, hp.z)
+	sky.light_color = Color(0.75, 0.85, 1.0)
+	sky.light_energy = 1.6
+	sky.omni_range = 7.0
+	sky.shadow_enabled = false
+	sky.distance_fade_enabled = true
+	sky.distance_fade_begin = 40.0
+	sky.distance_fade_length = 15.0
+	hold.add_child(sky)
 
 	# Võng phía mũi
 	var n_ham := 1 if L < 26.0 else 2
@@ -1732,6 +1754,11 @@ static func colors(spec: Dictionary, faction: String) -> Dictionary:
 		stripe = Color(0.80, 0.74, 0.56)
 		sail = Color(0.94, 0.92, 0.85)
 		flag = Color(0.12, 0.30, 0.70)
+	elif faction == "navy":
+		hull = Color(0.10, 0.14, 0.26)
+		stripe = Color(0.88, 0.86, 0.78)
+		sail = Color(0.97, 0.96, 0.92)
+		flag = Color(0.93, 0.92, 0.88)
 	var two_deck: bool = int(spec["guns"]) > 8
 	return {
 		"hull": hull, "stripe": stripe, "sail": sail, "flag": flag,

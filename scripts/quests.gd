@@ -1,0 +1,570 @@
+extends Node
+## Nhiệm vụ: hợp đồng nhận ở quán rượu (ám sát, cướp tàu, kho báu, do thám) và chuỗi cốt truyện
+## "Tấm hải đồ rách". world.gd tạo node này sau HUD và gọi các hàm on_* qua quest_event(...).
+## Tiến độ lưu trong Game.quests: {"active": [...], "story": int, "done": int, "seq": int, "board": [...]}.
+
+const MAX_CONTRACTS := 3
+
+const CAPTAIN_NAMES := ["Râu Sắt Bảy Ngón", "Ba Sẹo", "Lão Mắt Chột", "Cá Nhám Đen", "Tư Móc Câu", "Năm Thùng Rượu",
+	"Bà Chúa Sóng", "Hai Lưỡi Dao", "Sáu Răng Vàng", "Gã Không Tai"]
+const SHIP_NAMES := ["Bạch Hạc", "Hắc Ưng", "Gió Nồm", "Rồng Xám", "Sao Bắc", "Cánh Diều", "Hải Mã", "Kim Ngư"]
+
+## Chuỗi cốt truyện. Mỗi bước là một mục tiêu; "talk" = nói chuyện với chủ quán ở cảng chỉ định.
+const STORY := [
+	{"kind": "talk", "island": "binh_minh", "title": "Tấm hải đồ rách",
+		"desc": "Lão chủ quán ở Cảng Bình Minh có chuyện muốn nói riêng với bạn.",
+		"lines": ["Thuyền trưởng, ngồi xuống đây. Lão giữ nửa tấm hải đồ của Kho vàng Mắt Bão.",
+			"Ba mảnh còn lại nằm trong tay bọn hải tặc ở các đảo hoang phía xa.",
+			"Trước hết, leo tháp quan sát trên Đảo Rùa. Từ đó nhìn ra khói hiệu của chúng."]},
+	{"kind": "scout", "island": "rua", "title": "Khói hiệu trên biển",
+		"desc": "Leo lên tháp quan sát trên Đảo Rùa để dò xem bọn hải tặc đóng trại ở đâu."},
+	{"kind": "assassinate", "island": "suong_mu", "name": "Râu Sắt Bảy Ngón", "title": "Mảnh thứ nhất",
+		"desc": "Râu Sắt Bảy Ngón giữ mảnh hải đồ đầu tiên, đóng trại trên Đảo Sương Mù. Hạ hắn."},
+	{"kind": "ship", "name": "Bạch Hạc", "zone": [1700.0, 1100.0], "title": "Chuyến hàng muối",
+		"desc": "Tàu Bạch Hạc chở mảnh thứ hai, lảng vảng giữa Đảo Núi Lửa và Đảo Rùa. Đánh chìm hoặc chiếm nó."},
+	{"kind": "assassinate", "island": "nui_lua", "name": "Bà Chúa Sóng", "title": "Mảnh cuối cùng",
+		"desc": "Bà Chúa Sóng cầm mảnh cuối, trại của mụ trên Đảo Núi Lửa canh gác dày. Đi lén thì hơn."},
+	{"kind": "treasure", "island": "cat_trang", "title": "Kho vàng Mắt Bão",
+		"desc": "Ghép đủ bốn mảnh: kho vàng chôn trên Bãi Cát Trắng. Đào lên!", "reward": 6000},
+]
+
+var world: Node
+var data: Dictionary = {}
+var _spawned: Dictionary = {}      # id nhiệm vụ -> Node đã dựng (lính mục tiêu, tàu, rương)
+var _ship_check := 0.0
+var _rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	data = Game.quests
+	if data.is_empty():
+		data = {"active": [], "story": 0, "done": 0, "seq": 0, "board": []}
+	for k: String in ["active", "board"]:
+		if not data.has(k):
+			data[k] = []
+	for k2: String in ["story", "done", "seq"]:
+		if not data.has(k2):
+			data[k2] = 0
+	Game.quests = data
+	if not InputMap.has_action("journal"):
+		InputMap.add_action("journal")
+		var ev := InputEventKey.new()
+		ev.physical_keycode = KEY_J
+		InputMap.action_add_event("journal", ev)
+	_rng.seed = hash("gioman") + int(data["seq"])
+	if _find_story() == null and int(data["story"]) < STORY.size():
+		_start_story_step(int(data["story"]), false)
+
+
+# ---------- Tiện ích ----------
+
+func _island(id: String) -> Island:
+	for isl: Island in world.get("islands"):
+		if str(isl.def["id"]) == id:
+			return isl
+	return null
+
+
+func _isl_name(id: String) -> String:
+	var isl := _island(id)
+	if isl == null:
+		return id
+	return str(isl.def["port"]) if isl.has_port else str(isl.def["name"])
+
+
+func _v3(a: Variant) -> Vector3:
+	if a is Array and (a as Array).size() >= 3:
+		return Vector3(float(a[0]), float(a[1]), float(a[2]))
+	if a is Array and (a as Array).size() == 2:
+		return Vector3(float(a[0]), 0.0, float(a[1]))
+	return Vector3.ZERO
+
+
+func _arr(v: Vector3) -> Array:
+	return [snappedf(v.x, 0.01), snappedf(v.y, 0.01), snappedf(v.z, 0.01)]
+
+
+func _next_id() -> String:
+	data["seq"] = int(data["seq"]) + 1
+	return "q%d" % int(data["seq"])
+
+
+func _find_story() -> Variant:
+	for q: Dictionary in data["active"]:
+		if bool(q.get("story", false)):
+			return q
+	return null
+
+
+func _say(t: String) -> void:
+	Game.say(t)
+
+
+## Đảo hoang có trại hải tặc.
+func _camp_islands() -> Array:
+	var out: Array = []
+	for isl: Island in world.get("islands"):
+		if not isl.has_port and not (isl.get("camps") as Array).is_empty():
+			out.append(isl)
+	return out
+
+
+func _wild_islands() -> Array:
+	var out: Array = []
+	for isl: Island in world.get("islands"):
+		if not isl.has_port:
+			out.append(isl)
+	return out
+
+
+## Một chỗ đất cao, phẳng trên đảo để chôn kho báu (toạ độ toàn cục).
+func _treasure_spot(isl: Island, seed_v: int) -> Vector3:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_v
+	for attempt in 120:
+		var a := r.randf() * TAU
+		var d := r.randf_range(0.2, 0.55) * isl.radius
+		var x := cos(a) * d
+		var z := sin(a) * d
+		var h := isl.height_local(x, z)
+		if h < 3.0:
+			continue
+		var h2 := isl.height_local(x + 2.0, z)
+		var h3 := isl.height_local(x, z + 2.0)
+		if absf(h2 - h) > 0.9 or absf(h3 - h) > 0.9:
+			continue
+		var bad := false
+		for c: Dictionary in isl.get("camps"):
+			if Vector2(isl.position.x + x - (c["pos"] as Vector3).x, isl.position.z + z - (c["pos"] as Vector3).z).length() < 25.0:
+				bad = true
+		if bad:
+			continue
+		return Vector3(isl.position.x + x, h, isl.position.z + z)
+	return isl.surface_point(0.0, 0.0)
+
+
+func _open_sea_point(seed_v: int) -> Vector3:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_v
+	for attempt in 80:
+		var a := r.randf() * TAU
+		var d := sqrt(r.randf()) * (Game.WORLD_RADIUS - 700.0)
+		var p := Vector3(cos(a) * d, 0, sin(a) * d)
+		if bool(world.call("is_open_sea", p, 350.0)):
+			return p
+	return Vector3(600, 0, -900)
+
+
+# ---------- Tạo nhiệm vụ ----------
+
+## Hợp đồng ngẫu nhiên. kind = "" thì chọn ngẫu nhiên.
+func make_contract(kind := "", island_id := "") -> Dictionary:
+	var kinds := ["assassinate", "ship", "treasure", "scout"]
+	if kind == "":
+		kind = kinds[_rng.randi() % kinds.size()]
+	var q := {"id": _next_id(), "kind": kind, "story": false}
+	var tier := Game.tier(Game.current)
+	match kind:
+		"assassinate":
+			var camps := _camp_islands()
+			var isl: Island = _island(island_id) if island_id != "" else (camps[_rng.randi() % camps.size()] if not camps.is_empty() else null)
+			if isl == null:
+				return make_contract("scout")
+			var nm: String = CAPTAIN_NAMES[_rng.randi() % CAPTAIN_NAMES.size()]
+			q["island"] = str(isl.def["id"])
+			q["name"] = nm
+			q["title"] = "Ám sát: %s" % nm
+			q["desc"] = "%s cầm đầu một trại hải tặc trên %s. Hạ hắn. Không để ai phát hiện thì được thưởng thêm." % [nm, _isl_name(q["island"])]
+			q["reward"] = 700 + tier * 250 + _rng.randi_range(0, 200)
+		"ship":
+			var nm2: String = SHIP_NAMES[_rng.randi() % SHIP_NAMES.size()]
+			var p := _open_sea_point(_rng.randi())
+			q["name"] = nm2
+			q["zone"] = [snappedf(p.x, 1.0), snappedf(p.z, 1.0)]
+			q["title"] = "Cướp tàu: %s" % nm2
+			q["desc"] = "Tàu %s đang chở hàng quý quanh vùng đánh dấu trên hải đồ. Đánh chìm hoặc áp mạn chiếm lấy." % nm2
+			q["reward"] = 900 + tier * 350 + _rng.randi_range(0, 250)
+		"treasure":
+			var wild := _wild_islands()
+			var isl2: Island = _island(island_id) if island_id != "" else wild[_rng.randi() % wild.size()]
+			q["island"] = str(isl2.def["id"])
+			q["pos"] = _arr(_treasure_spot(isl2, _rng.randi()))
+			q["title"] = "Bản đồ kho báu: %s" % _isl_name(q["island"])
+			q["desc"] = "Tấm bản đồ chỉ một chỗ chôn rương trên %s. Tới gần dấu X rồi đào lên." % _isl_name(q["island"])
+			q["reward"] = 600 + tier * 200 + _rng.randi_range(0, 300)
+		_:
+			var list: Array = []
+			for isl3: Island in world.get("islands"):
+				if not (isl3.get("towers") as Array).is_empty() and not Game.viewpoints.has(str(isl3.def["id"])):
+					list.append(isl3)
+			if list.is_empty():
+				list = world.get("islands")
+			var isl4: Island = _island(island_id) if island_id != "" else list[_rng.randi() % list.size()]
+			q["kind"] = "scout"
+			q["island"] = str(isl4.def["id"])
+			q["title"] = "Do thám: %s" % _isl_name(q["island"])
+			q["desc"] = "Leo lên tháp quan sát trên %s và báo lại tình hình." % _isl_name(q["island"])
+			q["reward"] = 350 + tier * 100
+	return q
+
+
+func _refill_board() -> void:
+	var board: Array = data["board"]
+	while board.size() < 3:
+		board.append(make_contract())
+
+
+func _start_story_step(i: int, announce := true) -> void:
+	if i >= STORY.size():
+		return
+	var st: Dictionary = (STORY[i] as Dictionary).duplicate(true)
+	st["id"] = "story%d" % i
+	st["story"] = true
+	st["step"] = i
+	if st["kind"] == "treasure":
+		var isl := _island(str(st["island"]))
+		if isl != null:
+			st["pos"] = _arr(_treasure_spot(isl, 777))
+	if not st.has("reward"):
+		st["reward"] = 500 + i * 250
+	data["active"].append(st)
+	Game.save_game()
+	if announce:
+		Sfx.play("ui")
+		_say("Nhiệm vụ mới · %s: %s" % [st["title"], st["desc"]])
+	var isl2 := _island(str(st.get("island", "")))
+	if isl2 != null and isl2 == world.get("_here_island"):
+		on_island_arrive(isl2)
+
+
+func accept(q: Dictionary) -> void:
+	var n := 0
+	for a: Dictionary in data["active"]:
+		if not bool(a.get("story", false)):
+			n += 1
+	if n >= MAX_CONTRACTS:
+		_say("Đã nhận đủ %d hợp đồng. Làm xong hoặc huỷ bớt (phím J)." % MAX_CONTRACTS)
+		return
+	(data["board"] as Array).erase(q)
+	data["active"].append(q)
+	_refill_board()
+	Sfx.play("coin")
+	_say("Nhận hợp đồng · %s" % str(q["title"]))
+	Game.save_game()
+	var hud: Node = world.get("hud")
+	if hud != null and str(hud.get("modal")) == "contracts":
+		hud.call("open_contracts", _board_title(), data["board"], accept)
+	var isl := _island(str(q.get("island", "")))
+	if isl != null and isl == world.get("_here_island"):
+		on_island_arrive(isl)
+
+
+func abandon(q: Dictionary) -> void:
+	if bool(q.get("story", false)):
+		return
+	(data["active"] as Array).erase(q)
+	_despawn(str(q["id"]))
+	_say("Đã huỷ hợp đồng · %s" % str(q["title"]))
+	Game.save_game()
+
+
+func _despawn(id: String) -> void:
+	if _spawned.has(id):
+		var n: Variant = _spawned[id]
+		if is_instance_valid(n) and n is Node3D and not (n is Fighter) and not (n is Ship):
+			(n as Node3D).queue_free()
+		_spawned.erase(id)
+
+
+func _complete(q: Dictionary, bonus := 0, note := "") -> void:
+	if not (data["active"] as Array).has(q):
+		return
+	(data["active"] as Array).erase(q)
+	_despawn(str(q["id"]))
+	var reward := int(q.get("reward", 300)) + bonus
+	Game.add_gold(reward)
+	data["done"] = int(data["done"]) + 1
+	Sfx.play("coin")
+	Sfx.play("chest_open")
+	_say("Hoàn thành · %s: +%s vàng%s" % [str(q["title"]), HUD.fmt(reward), note])
+	if bool(q.get("story", false)):
+		var nxt := int(q.get("step", 0)) + 1
+		data["story"] = nxt
+		if nxt >= STORY.size():
+			_say("Cốt truyện Tấm hải đồ rách đã xong. Kho vàng Mắt Bão là của bạn!")
+		else:
+			_start_story_step(nxt)
+	Game.save_game()
+
+
+# ---------- Hook từ world.gd ----------
+
+func on_npc_talk(n: Node) -> bool:
+	if str(n.get("role")) != "tavern":
+		return false
+	var hud: Node = world.get("hud")
+	var here: Island = world.get("_land_island")
+	var st: Variant = _find_story()
+	if st != null and str(st["kind"]) == "talk" and here != null and str(here.def["id"]) == str(st["island"]):
+		var q: Dictionary = st
+		hud.call("show_dialogue", str(n.get("display_name")), q.get("lines", [q["desc"]]), func() -> void: _complete(q))
+		return true
+	_refill_board()
+	hud.call("open_contracts", _board_title(), data["board"], accept)
+	return true
+
+
+func _board_title() -> String:
+	var here: Island = world.get("_land_island")
+	return "HỢP ĐỒNG  ·  Quán rượu %s" % (str(here.def["port"]) if here != null and here.has_port else "")
+
+
+func on_island_arrive(isl: Island) -> void:
+	var id := str(isl.def["id"])
+	for q: Dictionary in data["active"]:
+		if str(q.get("island", "")) != id:
+			continue
+		var qid := str(q["id"])
+		if str(q["kind"]) == "assassinate" and not (_spawned.has(qid) and is_instance_valid(_spawned[qid])):
+			_spawn_target(q, isl)
+
+
+func _spawn_target(q: Dictionary, isl: Island) -> void:
+	var camps: Array = isl.get("camps")
+	var pos := isl.surface_point(0, 0)
+	if not camps.is_empty():
+		var camp: Dictionary = camps[abs(hash(str(q["id"]))) % camps.size()]
+		var c: Vector3 = camp["pos"]
+		var off := Vector3(2.5, 0, -1.5)
+		pos = c + off
+	pos.y = float(world.call("terrain_height", pos))
+	var f := Fighter.spawn(world, world, pos, "enemy", "pirate_captain")
+	f.display_name = str(q["name"])
+	f.hp = 230.0
+	f.max_hp = 230.0
+	f.damage = 18.0
+	f.loot = 120
+	f.has_pistol = true
+	f.job = "idle"
+	f.set_meta("quest_id", str(q["id"]))
+	(world.get("_island_fighters") as Array).append(f)
+	_spawned[str(q["id"])] = f
+
+
+func on_fighter_died(f: Fighter, kind: String) -> void:
+	if not f.has_meta("quest_id"):
+		return
+	var qid := str(f.get_meta("quest_id"))
+	for q: Dictionary in (data["active"] as Array).duplicate():
+		if str(q["id"]) != qid:
+			continue
+		var unseen := kind == "stealth"
+		for o: Variant in world.get("_island_fighters"):
+			if is_instance_valid(o) and (o as Fighter).alive and (o as Fighter).state == "combat":
+				unseen = false
+		var bonus := int(int(q.get("reward", 0)) * 0.5) if unseen else 0
+		_complete(q, bonus, "  (thưởng thêm vì không bị phát hiện)" if unseen else "")
+
+
+func on_tower_top(isl: Island, _extra: Dictionary) -> void:
+	if isl == null:
+		return
+	for q: Dictionary in (data["active"] as Array).duplicate():
+		if str(q["kind"]) == "scout" and str(q.get("island", "")) == str(isl.def["id"]):
+			_complete(q)
+
+
+func on_enemy_sunk(ship: Ship, _killer: Node) -> void:
+	_ship_done(ship)
+
+
+func on_boarding_won(ship: Ship) -> void:
+	_ship_done(ship)
+
+
+func _ship_done(ship: Ship) -> void:
+	if not ship.has_meta("quest_id"):
+		return
+	var qid := str(ship.get_meta("quest_id"))
+	ship.remove_meta("quest_id")
+	for q: Dictionary in (data["active"] as Array).duplicate():
+		if str(q["id"]) == qid:
+			_complete(q)
+
+
+func on_chest_opened(_id: String) -> void:
+	pass
+
+
+## Lựa chọn F khi đi bộ trên đảo (đào kho báu). Trả {} nếu không có.
+func foot_option(p: Vector3) -> Dictionary:
+	for q: Dictionary in data["active"]:
+		if str(q["kind"]) != "treasure":
+			continue
+		var tp := _v3(q.get("pos", []))
+		var d := Vector2(p.x - tp.x, p.z - tp.z).length()
+		if d < 3.2 and absf(p.y - tp.y) < 3.0:
+			return {"type": "quest", "quest": q, "dist": d, "radius": 3.2, "text": "[F] Đào kho báu"}
+	return {}
+
+
+func on_quest_interact(opt: Dictionary) -> void:
+	var q: Dictionary = opt.get("quest", {})
+	if q.is_empty():
+		return
+	Sfx.play("chest_open")
+	_complete(q)
+
+
+# ---------- Vòng lặp: dựng rương kho báu, tàu mục tiêu ----------
+
+func _process(delta: float) -> void:
+	var focus: Vector3 = world.call("focus_position")
+	for q: Dictionary in data["active"]:
+		var qid := str(q["id"])
+		match str(q["kind"]):
+			"treasure":
+				var tp := _v3(q.get("pos", []))
+				var near := Vector2(focus.x - tp.x, focus.z - tp.z).length() < 60.0
+				if near and not (_spawned.has(qid) and is_instance_valid(_spawned[qid])):
+					var chest := Island.kit("chest")
+					chest.scale = Vector3.ONE * 1.1
+					world.add_child(chest)
+					chest.global_position = tp + Vector3(0, -0.35, 0)
+					chest.rotation = Vector3(0.12, randf() * TAU, 0.08)
+					var glow := OmniLight3D.new()
+					glow.light_color = Color(1.0, 0.8, 0.3)
+					glow.light_energy = 2.0
+					glow.omni_range = 6.0
+					glow.position = Vector3(0, 1.2, 0)
+					chest.add_child(glow)
+					_spawned[qid] = chest
+				elif not near and _spawned.has(qid):
+					_despawn(qid)
+	_ship_check -= delta
+	if _ship_check <= 0.0:
+		_ship_check = 1.0
+		_check_ships(focus)
+
+
+func _check_ships(focus: Vector3) -> void:
+	for q: Dictionary in data["active"]:
+		if str(q["kind"]) != "ship":
+			continue
+		var qid := str(q["id"])
+		if _spawned.has(qid) and is_instance_valid(_spawned[qid]) and not (_spawned[qid] as Ship).sinking:
+			continue
+		var z := _v3(q.get("zone", []))
+		if Vector2(focus.x - z.x, focus.z - z.z).length() > 1600.0:
+			continue
+		var enemies: Array = world.get("enemies")
+		var before := enemies.size()
+		world.call("_spawn_enemy", true)
+		if enemies.size() <= before:
+			continue
+		var e: Ship = enemies[enemies.size() - 1]
+		var p := z + Vector3(_rng.randf_range(-150, 150), 0, _rng.randf_range(-150, 150))
+		if bool(world.call("is_open_sea", p, 200.0)):
+			e.global_position = Vector3(p.x, 0, p.z)
+		e.display_name = "Mục tiêu  ·  %s" % str(q["name"])
+		e.loot_gold = int(e.loot_gold * 1.5)
+		e.set_meta("quest_id", qid)
+		_spawned[qid] = e
+
+
+# ---------- Cho HUD / bản đồ ----------
+
+## Vị trí mục tiêu của một nhiệm vụ (toàn cục) và bán kính vùng (0 = điểm).
+func target_of(q: Dictionary) -> Dictionary:
+	var qid := str(q["id"])
+	match str(q["kind"]):
+		"talk":
+			var isl := _island(str(q["island"]))
+			if isl != null:
+				for n: Node3D in isl.npcs:
+					if str(n.get("role")) == "tavern":
+						return {"pos": n.global_position + Vector3(0, 2.4, 0), "r": 0.0}
+		"assassinate":
+			if _spawned.has(qid) and is_instance_valid(_spawned[qid]):
+				return {"pos": (_spawned[qid] as Node3D).global_position + Vector3(0, 2.3, 0), "r": 0.0}
+			var isl2 := _island(str(q["island"]))
+			if isl2 != null:
+				var camps: Array = isl2.get("camps")
+				if not camps.is_empty():
+					var camp: Dictionary = camps[abs(hash(qid)) % camps.size()]
+					return {"pos": (camp["pos"] as Vector3) + Vector3(0, 3, 0), "r": 30.0}
+				return {"pos": isl2.surface_point(0, 0) + Vector3(0, 3, 0), "r": isl2.radius * 0.6}
+		"ship":
+			if _spawned.has(qid) and is_instance_valid(_spawned[qid]):
+				var s: Ship = _spawned[qid]
+				return {"pos": s.global_position + Vector3(0, float(s.spec["length"]) + 8.0, 0), "r": 0.0}
+			var z := _v3(q.get("zone", []))
+			return {"pos": z + Vector3(0, 8, 0), "r": 450.0}
+		"treasure":
+			return {"pos": _v3(q.get("pos", [])) + Vector3(0, 1.5, 0), "r": 0.0}
+		"scout":
+			var isl3 := _island(str(q["island"]))
+			if isl3 != null:
+				var tws: Array = isl3.get("towers")
+				if not tws.is_empty():
+					return {"pos": (tws[0]["top"] as Vector3) + Vector3(0, 2.5, 0), "r": 0.0}
+				return {"pos": isl3.surface_point(0, 0) + Vector3(0, 3, 0), "r": 0.0}
+	return {}
+
+
+## Danh sách mục tiêu để vẽ: [{pos, r, label, story}]
+func markers() -> Array:
+	var out: Array = []
+	for q: Dictionary in data["active"]:
+		var t := target_of(q)
+		if t.is_empty():
+			continue
+		out.append({"pos": t["pos"], "r": t["r"], "label": str(q.get("name", q["title"])), "story": bool(q.get("story", false))})
+	return out
+
+
+## Dòng hiển thị ở khung theo dõi.
+func tracker_lines() -> Array:
+	var out: Array = []
+	var focus: Vector3 = world.call("focus_position")
+	for q: Dictionary in data["active"]:
+		var t := target_of(q)
+		var dist := -1
+		if not t.is_empty():
+			var p: Vector3 = t["pos"]
+			dist = int(Vector2(p.x - focus.x, p.z - focus.z).length())
+		out.append({"title": str(q["title"]), "obj": _objective(q), "dist": dist, "story": bool(q.get("story", false))})
+	return out
+
+
+func _objective(q: Dictionary) -> String:
+	match str(q["kind"]):
+		"talk":
+			return "Nói chuyện với chủ quán · %s" % _isl_name(str(q["island"]))
+		"assassinate":
+			return "Hạ %s · %s" % [str(q["name"]), _isl_name(str(q["island"]))]
+		"ship":
+			return "Đánh chìm / chiếm tàu %s" % str(q["name"])
+		"treasure":
+			return "Đào kho báu · %s" % _isl_name(str(q["island"]))
+		"scout":
+			return "Leo tháp quan sát · %s" % _isl_name(str(q["island"]))
+	return ""
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not event.is_action_pressed("journal"):
+		return
+	var hud: Node = world.get("hud")
+	var m := str(hud.get("modal"))
+	if m == "journal":
+		hud.call("close_modal")
+	elif m == "":
+		hud.call("open_journal", data["active"], abandon)
+	get_viewport().set_input_as_handled()
+
+
+func _physics_process(_d: float) -> void:
+	var hud: Node = world.get("hud")
+	if hud != null and hud.has_method("set_tracker"):
+		hud.call("set_tracker", tracker_lines())

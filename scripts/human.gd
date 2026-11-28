@@ -93,6 +93,11 @@ var _cur := ""
 var _climb: ClimbPose
 var _climb_mode := ""
 var _climb_target := 0.0
+var _upper: UpperBody
+var _upper_name := ""
+var _upper_target := 0.0
+var _upper_auto := true       # tự chạy thời gian (lặp) hay nơi gọi đặt thời điểm
+var _upper_touch := 0         # lần cuối nơi gọi giữ thân trên (ms); quá lâu không giữ thì tự tắt
 
 
 ## Tạo người theo tên trang phục (hoặc dict). seed_v khác nhau cho da/tóc/màu áo khác nhau.
@@ -441,6 +446,8 @@ func set_climb(mode: String, phase: float, progress := 0.0) -> void:
 	if _climb == null:
 		_climb = ClimbPose.new()
 		skeleton.add_child(_climb)
+	if mode != "":
+		_upper_target = 0.0
 	if mode == "wall" or mode == "hang":
 		_climb.mode = mode
 		_climb.phase = phase
@@ -474,12 +481,56 @@ func climbing() -> bool:
 	return _climb_mode != ""
 
 
-func _process(delta: float) -> void:
-	if _climb == null:
-		set_process(false)
+## Thân trên theo animation khác, chân giữ animation đang phát (ngắm súng / đỡ / chém khi đang đi).
+## anim_name: tên animation ("" = tắt, trả dần về toàn thân); weight 0..1; pitch rad (+ ngẩng lên);
+## time: thời điểm trong animation (âm = tự chạy và lặp lại, dùng cho dáng giữ như ngắm).
+func set_upper(anim_name: String, weight := 1.0, pitch := 0.0, time := -1.0) -> void:
+	if anim_name == "" or not anim.has_animation(anim_name):
+		_upper_target = 0.0
+		if _upper != null and _upper.weight > 0.0:
+			set_process(true)
 		return
-	_climb.weight = move_toward(_climb.weight, _climb_target, delta / 0.15)
-	if _climb.weight <= 0.0 and _climb_target <= 0.0 and _climb_mode == "":
+	if _upper == null:
+		_upper = UpperBody.new()
+		skeleton.add_child(_upper)
+		# Dáng leo (nếu có) phải chạy sau, đè lên thân trên.
+		if _climb != null:
+			skeleton.move_child(_climb, -1)
+	if anim_name != _upper_name:
+		_upper_name = anim_name
+		_upper.anim = anim.get_animation(anim_name)
+		_upper.time = 0.0
+	_upper_target = clampf(weight, 0.0, 1.0)
+	_upper_touch = Time.get_ticks_msec()
+	_upper.pitch = pitch
+	_upper_auto = time < 0.0
+	if not _upper_auto:
+		_upper.time = time
+	set_process(true)
+
+
+func upper_active() -> bool:
+	return _upper != null and _upper_target > 0.0
+
+
+func _process(delta: float) -> void:
+	var busy := false
+	if _climb != null:
+		_climb.weight = move_toward(_climb.weight, _climb_target, delta / 0.15)
+		busy = busy or _climb.weight > 0.0 or _climb_target > 0.0 or _climb_mode != ""
+	if _upper != null:
+		# Nơi gọi phải gọi set_upper mỗi khung hình; ngừng gọi (vd chuyển sang bơi, leo) thì tự trả về toàn thân.
+		if _upper_target > 0.0 and Time.get_ticks_msec() - _upper_touch > 150:
+			_upper_target = 0.0
+		_upper.weight = move_toward(_upper.weight, _upper_target, delta / 0.15)
+		if _upper_auto and _upper.anim != null:
+			_upper.time += delta
+			if _upper.anim.loop_mode != Animation.LOOP_NONE and _upper.anim.length > 0.0:
+				_upper.time = fposmod(_upper.time, _upper.anim.length)
+			else:
+				_upper.time = minf(_upper.time, _upper.anim.length)
+		busy = busy or _upper.weight > 0.0 or _upper_target > 0.0
+	if not busy:
 		set_process(false)
 
 

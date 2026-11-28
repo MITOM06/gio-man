@@ -78,7 +78,7 @@ func _physics_process(delta: float) -> void:
 		to_p.y = 0.0
 		dist = to_p.length()
 
-	var hostile := ship.faction == "pirate"
+	var hostile := ship.faction == "pirate" or (ship.faction == "navy" and (Game.notoriety >= 0.25 or aggro > 0.0))
 	var weak := ship.hp < ship.max_hp * 0.25
 	var fleeing := target_ok and ((hostile and weak and dist < 700.0) or (not hostile and aggro > 0.0 and dist < 900.0))
 	var engaging := target_ok and hostile and not weak and dist < 430.0

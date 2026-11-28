@@ -1,0 +1,237 @@
+extends Node
+## Chu kỳ ngày đêm: xoay mặt trời / mặt trăng, đổi màu trời, sương, ánh sáng nền, đèn thị trấn.
+## Ghi giá trị nền vào world.sky_base (cảnh dưới nước pha từ đó) và world.vision_scale (đêm lính khó thấy hơn).
+## Tạo bởi world.gd: setup(world, env, sun).
+
+const DAY_SECONDS := 960.0          # một ngày trong game = 16 phút thật
+const NIGHT_VISION := 0.55
+
+## Mốc màu theo giờ: [giờ, trời đỉnh, chân trời, nắng (năng lượng), màu nắng, ánh sáng nền, sương, độ sáng bầu trời]
+const KEYS := [
+	[0.0, Color(0.015, 0.025, 0.07), Color(0.05, 0.08, 0.15), 0.0, Color(0.6, 0.7, 1.0), 0.32, Color(0.05, 0.08, 0.15), 0.35],
+	[4.6, Color(0.03, 0.05, 0.13), Color(0.12, 0.12, 0.22), 0.0, Color(0.9, 0.6, 0.5), 0.34, Color(0.10, 0.11, 0.20), 0.40],
+	[5.8, Color(0.14, 0.20, 0.42), Color(0.88, 0.52, 0.40), 0.35, Color(1.0, 0.58, 0.38), 0.52, Color(0.62, 0.48, 0.46), 0.75],
+	[7.2, Color(0.18, 0.36, 0.66), Color(0.86, 0.76, 0.66), 0.95, Color(1.0, 0.86, 0.70), 0.78, Color(0.72, 0.74, 0.78), 0.95],
+	[9.0, Color(0.16, 0.38, 0.72), Color(0.66, 0.80, 0.92), 1.25, Color(1.0, 0.96, 0.88), 0.90, Color(0.66, 0.80, 0.92), 1.0],
+	[16.0, Color(0.16, 0.38, 0.72), Color(0.66, 0.80, 0.92), 1.25, Color(1.0, 0.96, 0.88), 0.90, Color(0.66, 0.80, 0.92), 1.0],
+	[17.6, Color(0.20, 0.32, 0.62), Color(0.95, 0.70, 0.45), 0.95, Color(1.0, 0.70, 0.42), 0.75, Color(0.85, 0.66, 0.50), 0.95],
+	[18.6, Color(0.16, 0.18, 0.40), Color(0.98, 0.45, 0.25), 0.45, Color(1.0, 0.48, 0.25), 0.55, Color(0.70, 0.40, 0.32), 0.75],
+	[19.6, Color(0.05, 0.06, 0.16), Color(0.30, 0.18, 0.26), 0.0, Color(0.9, 0.5, 0.4), 0.38, Color(0.16, 0.12, 0.20), 0.45],
+	[21.0, Color(0.015, 0.025, 0.07), Color(0.05, 0.08, 0.15), 0.0, Color(0.6, 0.7, 1.0), 0.32, Color(0.05, 0.08, 0.15), 0.35],
+	[24.0, Color(0.015, 0.025, 0.07), Color(0.05, 0.08, 0.15), 0.0, Color(0.6, 0.7, 1.0), 0.32, Color(0.05, 0.08, 0.15), 0.35],
+]
+
+var world: Node
+var env: Environment
+var sun: DirectionalLight3D
+var moon: DirectionalLight3D
+var sky_mat: ProceduralSkyMaterial
+var hour := 9.0
+var night := 0.0                    # 0 = ban ngày, 1 = đêm hẳn
+var _lamps: Array = []              # OmniLight3D thêm vào đèn đường thị trấn
+var _fires: Array = []              # [OmniLight3D, năng lượng gốc] đèn / lửa có sẵn trên đảo
+var _lamp_mat: StandardMaterial3D
+var _stars: ImageTexture
+var _clock_t := 0.0
+
+
+func setup(w: Node, e: Environment, s: DirectionalLight3D) -> void:
+	world = w
+	env = e
+	sun = s
+	sky_mat = env.sky.sky_material as ProceduralSkyMaterial
+	hour = fposmod(Game.day_time, 24.0)
+	var forced := OS.get_environment("GM_HOUR")
+	if forced != "":
+		hour = float(forced)
+	moon = DirectionalLight3D.new()
+	moon.light_color = Color(0.62, 0.72, 1.0)
+	moon.light_energy = 0.0
+	moon.shadow_enabled = true
+	moon.directional_shadow_max_distance = 220.0
+	moon.light_angular_distance = 1.2
+	moon.visible = false
+	world.add_child(moon)
+	if sky_mat != null:
+		_stars = _make_stars()
+		sky_mat.sky_cover = _stars
+	_collect_lights()
+	_apply(0.0)
+
+
+func set_hour(h: float) -> void:
+	hour = fposmod(h, 24.0)
+	Game.day_time = hour
+	_apply(0.0)
+
+
+## Đèn có sẵn: lửa trại, đèn trên tàu… (OmniLight3D trong đảo). Đèn đường thị trấn chỉ có khối phát sáng
+## nên gắn thêm một OmniLight3D ấm vào mỗi cái (chỉ bật khi tối).
+func _collect_lights() -> void:
+	_lamp_mat = Island._mats.get("lamp") as StandardMaterial3D
+	for isl: Node in world.get("islands"):
+		for n: Node in isl.find_children("*", "OmniLight3D", true, false):
+			var l := n as OmniLight3D
+			_fires.append([l, l.light_energy])
+		if _lamp_mat == null:
+			continue
+		for n2: Node in isl.get_children():
+			if n2 is MeshInstance3D and (n2 as MeshInstance3D).material_override == _lamp_mat:
+				var lamp := OmniLight3D.new()
+				lamp.light_color = Color(1.0, 0.74, 0.40)
+				lamp.light_energy = 0.0
+				lamp.omni_range = 10.0
+				lamp.shadow_enabled = false
+				lamp.position = Vector3(0, -0.2, 0)
+				lamp.visible = false
+				n2.add_child(lamp)
+				_lamps.append(lamp)
+
+
+func _make_stars() -> ImageTexture:
+	var img := Image.create(2048, 1024, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242
+	for i in 2600:
+		var x := rng.randi() % 2048
+		var y := rng.randi() % 470          # chỉ nửa trên bầu trời
+		var b := pow(rng.randf(), 3.0)
+		var c := Color(0.85 + 0.15 * rng.randf(), 0.88, 1.0, 0.35 + 0.65 * b)
+		img.set_pixel(x, y, c)
+		if b > 0.7 and x + 1 < 2048:
+			img.set_pixel(x + 1, y, c * Color(1, 1, 1, 0.6))
+	return ImageTexture.create_from_image(img)
+
+
+static func _sample(h: float) -> Array:
+	for i in KEYS.size() - 1:
+		var a: Array = KEYS[i]
+		var b: Array = KEYS[i + 1]
+		if h >= float(a[0]) and h <= float(b[0]):
+			var k := smoothstep(float(a[0]), float(b[0]), h)
+			var out: Array = [h]
+			for j in range(1, a.size()):
+				if a[j] is Color:
+					out.append((a[j] as Color).lerp(b[j], k))
+				else:
+					out.append(lerpf(float(a[j]), float(b[j]), k))
+			return out
+	return KEYS[0]
+
+
+static func period_name(h: float) -> String:
+	if h < 4.6 or h >= 21.0:
+		return "Đêm"
+	if h < 7.0:
+		return "Bình minh"
+	if h < 11.0:
+		return "Sáng"
+	if h < 14.0:
+		return "Trưa"
+	if h < 17.5:
+		return "Chiều"
+	if h < 19.6:
+		return "Hoàng hôn"
+	return "Tối"
+
+
+func clock_text() -> String:
+	var hh := int(hour)
+	var mm := int((hour - hh) * 60.0)
+	var wx: Variant = world.get("weather") if world != null else null
+	var wl := ""
+	if wx != null and (wx as Node).has_method("label"):
+		wl = "  ·  " + str(wx.call("label"))
+	return "%02d:%02d  ·  %s%s" % [hh, mm, period_name(hour), wl]
+
+
+func _process(delta: float) -> void:
+	hour = fposmod(hour + delta * 24.0 / DAY_SECONDS, 24.0)
+	Game.day_time = hour
+	_apply(delta)
+
+
+func _apply(_delta: float) -> void:
+	var c := _sample(hour)
+	var top: Color = c[1]
+	var hor: Color = c[2]
+	var sun_e: float = c[3]
+	var sun_c: Color = c[4]
+	var amb: float = c[5]
+	var fog: Color = c[6]
+	var sky_e: float = c[7]
+	var fog_d := 0.0
+	var vision := 1.0
+	var stars := 1.0
+	# Thời tiết (scripts/weather.gd) làm tối trời, dày sương, giảm tầm nhìn.
+	var wx: Variant = world.get("weather")
+	if wx != null and (wx as Node).has_method("shade"):
+		var o: Array = wx.call("shade", top, hor, sun_e, amb, fog, 0.0, sky_e)
+		top = o[0]
+		hor = o[1]
+		sun_e = o[2]
+		amb = o[3]
+		fog = o[4]
+		fog_d = o[5]
+		sky_e = o[6]
+		vision = o[7]
+		stars = o[8]
+
+	# Mặt trời mọc 6h ở phía đông, lặn 18h ở phía tây; đỉnh cao 68°.
+	var day_k := (hour - 6.0) / 12.0
+	var elev := sin(day_k * PI) * 68.0
+	var az := 120.0 - day_k * 150.0
+	sun.rotation_degrees = Vector3(-maxf(elev, -10.0), az, 0.0)
+	sun.visible = elev > -6.0
+	# Mặt trăng đi ngược 12 tiếng.
+	var mk := fposmod(hour - 18.0, 24.0) / 12.0
+	var melev := sin(clampf(mk, 0.0, 1.0) * PI) * 55.0
+	moon.rotation_degrees = Vector3(-maxf(melev, 8.0), 120.0 - mk * 150.0, 0.0)
+	var raw_sun: float = (_sample(hour)[3] as float)
+	night = clampf(1.0 - raw_sun / 0.45, 0.0, 1.0) if raw_sun < 0.45 else 0.0
+	moon.light_energy = 0.42 * night
+	moon.visible = night > 0.02
+	sun.shadow_enabled = not moon.visible or sun_e > 0.2
+
+	if sky_mat != null:
+		sky_mat.sky_top_color = top
+		sky_mat.sky_horizon_color = hor
+		sky_mat.ground_horizon_color = hor
+		sky_mat.ground_bottom_color = top.darkened(0.4)
+		sky_mat.sky_energy_multiplier = sky_e
+		sky_mat.ground_energy_multiplier = sky_e
+		sky_mat.sky_cover_modulate = Color(1, 1, 1, night * 0.95 * stars)
+
+	var base: Dictionary = world.get("sky_base")
+	base["sun"] = sun_e
+	base["sun_color"] = sun_c
+	base["ambient"] = amb
+	base["fog_color"] = fog
+	base["fog_density"] = lerpf(0.00028, 0.00045, night) + fog_d
+	world.set("vision_scale", lerpf(1.0, NIGHT_VISION, night) * vision)
+
+	# Mặt biển phản chiếu màu chân trời.
+	var oc: Variant = world.get("ocean")
+	if oc != null:
+		for m: Variant in [oc.get("mat"), oc.get("far_mat")]:
+			if m is ShaderMaterial:
+				(m as ShaderMaterial).set_shader_parameter("sky_tint", hor.lerp(Color(0.55, 0.70, 0.84), 0.35 * (1.0 - night)))
+
+	# Đèn: đèn đường bật khi trời tối dần, lửa trại sáng hơn về đêm.
+	var dusk := clampf(1.0 - sun_e / 0.8, 0.0, 1.0)   # trời bão / sương tối thì đèn cũng bật
+	var lamps_on := dusk > 0.05
+	for l: OmniLight3D in _lamps:
+		l.visible = lamps_on
+		l.light_energy = 1.8 * dusk
+	if _lamp_mat != null:
+		_lamp_mat.emission_energy_multiplier = lerpf(0.4, 3.2, dusk)
+	for f: Array in _fires:
+		if is_instance_valid(f[0]):
+			(f[0] as OmniLight3D).light_energy = float(f[1]) * lerpf(1.0, 1.8, dusk)
+	if Engine.get_process_frames() % 120 == 0:
+		_fires = _fires.filter(func(f: Array) -> bool: return is_instance_valid(f[0]))
+
+	var hud: Node = world.get("hud")
+	if hud != null and hud.has_method("set_clock"):
+		hud.call("set_clock", clock_text())

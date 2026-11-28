@@ -66,7 +66,8 @@ static func deck_range(_p: Dictionary) -> Vector2:
 
 ## Miệng hầm xuống khoang dưới (giữa boong).
 static func hatch_pos(p: Dictionary) -> Vector3:
-	var t := 0.36
+	# Thuyền nhỏ một cột buồm (cột ở t = 0,40): dời miệng hầm ra sau cột cho khỏi chạm chân cột.
+	var t := 0.53 if float(p.L) < 20.0 else 0.36
 	return Vector3(0.0, ShipBuilder.deck_y(p, t), z_of(p, t))
 
 

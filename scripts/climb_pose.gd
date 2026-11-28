@@ -138,11 +138,12 @@ func _apply() -> void:
 	out["root"] = root
 
 	# Thân: hông, cột sống, đầu.
-	var lean := 0.03 if hang else 0.07
+	var lean := 0.0 if hang else 0.02
 	var sway := 0.05 * sin(ph) if not hang else 0.0
 	var swing := 0.06 * sin(ph * 0.5) if hang else 0.0
 	var hip_y := (1.05 + 0.006 * sin(ph * 2.0)) if hang else (1.00 + 0.035 * sin(ph * 2.0))
-	var hip_z := 0.0 if hang else -0.03
+	# Thân lùi xa tường để đầu và mũ không chạm tường.
+	var hip_z := -0.06 if hang else -0.11
 	var hips: Transform3D = _rest[_b["DEF-hips"]]
 	hips.basis = Basis(Vector3.UP, sway) * Basis(Vector3.RIGHT, lean + swing) * hips.basis
 	hips.origin = Vector3(0.0, hip_y, hip_z)
@@ -150,11 +151,11 @@ func _apply() -> void:
 	var prev := hips
 	for n2: String in ["DEF-spine.001", "DEF-spine.002", "DEF-spine.003", "DEF-neck", "DEF-head"]:
 		var t := _child(prev, n2)
-		var extra := 0.035
+		var extra := 0.02
 		if n2 == "DEF-neck":
-			extra = -0.10
+			extra = -0.03
 		elif n2 == "DEF-head":
-			extra = -0.18 if hang else -0.32   # ngẩng nhìn lên
+			extra = -0.08 if hang else -0.12   # hơi ngẩng (ngẩng nhiều thì vành mũ cắm vào tường)
 		var yaw := -sway * 0.4 if n2.begins_with("DEF-spine") else 0.0
 		t.basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, extra) * t.basis
 		out[n2] = t
@@ -224,8 +225,8 @@ func _apply() -> void:
 		else:
 			var c2 := sin(ph + off + PI)
 			var lift := maxf(0.0, cos(ph + off + PI))
-			foot_t = Vector3(s * 0.15, 0.47 + 0.17 * c2, WALL_Z - 0.14 - 0.06 * lift)
-			pole_k = Vector3(s * 0.45, 0.25, 1.0)
+			foot_t = Vector3(s * 0.11, 0.47 + 0.17 * c2, WALL_Z - 0.14 - 0.06 * lift)
+			pole_k = Vector3(s * 0.16, 0.25, 1.0)     # gối chĩa vào tường, không dạng ra hai bên
 		var th := _child(hips, "DEF-thigh." + side)
 		var tp := th.origin
 		var k1: float = _len["leg1" + side]

@@ -7,11 +7,35 @@ var big := false
 
 func _ready() -> void:
 	clip_contents = true
+	mouse_filter = Control.MOUSE_FILTER_STOP if big else Control.MOUSE_FILTER_IGNORE
 
 
 func _process(_d: float) -> void:
 	if visible:
 		queue_redraw()
+
+
+## Hải đồ lớn: bấm vào một cảng đã ghé để đi nhanh tới đó.
+func _gui_input(event: InputEvent) -> void:
+	if not big or world == null:
+		return
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		var c := size * 0.5
+		var rad := minf(size.x, size.y) * 0.5
+		var scale_m: float = (Game.WORLD_RADIUS * 1.05) / rad
+		var click: Vector2 = (event as InputEventMouseButton).position
+		var best: Island = null
+		var bd := 22.0
+		for isl: Island in world.get("islands"):
+			if not isl.has_port:
+				continue
+			var pv := c + Vector2(isl.pier_end.x, isl.pier_end.z) / scale_m
+			if pv.distance_to(click) < bd:
+				bd = pv.distance_to(click)
+				best = isl
+		if best != null:
+			world.call("fast_travel_to", best)
+			accept_event()
 
 
 func _draw() -> void:
@@ -72,7 +96,7 @@ func _draw() -> void:
 			continue
 		if not big and e.global_position.distance_to(focus) > 900.0:
 			continue
-		draw_circle(c + ev, 3.5, Color(0.95, 0.2, 0.15) if e.faction == "pirate" else Color(0.35, 0.65, 1.0))
+		draw_circle(c + ev, 3.5, Color(0.95, 0.2, 0.15) if e.faction == "pirate" else (Color(1, 1, 1) if e.faction == "navy" else Color(0.35, 0.65, 1.0)))
 
 	for l: Dictionary in world.get("loot"):
 		var n: Node3D = l["node"]
@@ -94,6 +118,28 @@ func _draw() -> void:
 			var fv2 := (Vector2(q5.x, q5.z) - origin) / scale_m
 			if absf(fv2.x) < rad - 4.0 and absf(fv2.y) < rad - 4.0:
 				draw_circle(c + fv2, 3.5, Color(0.95, 0.2, 0.15))
+
+	# Mục tiêu nhiệm vụ: hình thoi vàng; vùng tìm kiếm là vòng tròn.
+	var qs: Node = world.get("quests")
+	if qs != null and qs.has_method("markers"):
+		for mk: Dictionary in qs.call("markers"):
+			var mp: Vector3 = mk["pos"]
+			var mv := (Vector2(mp.x, mp.z) - origin) / scale_m
+			var mc := Color(1.0, 0.78, 0.15) if bool(mk["story"]) else Color(1.0, 0.95, 0.7)
+			if float(mk["r"]) > 0.0:
+				var rr := float(mk["r"]) / scale_m
+				if absf(mv.x) < rad + rr and absf(mv.y) < rad + rr:
+					draw_arc(c + mv, rr, 0, TAU, 40, Color(mc, 0.85), 2.0)
+			var edge := rad - 7.0
+			if absf(mv.x) > edge or absf(mv.y) > edge:
+				mv = mv * (edge / maxf(absf(mv.x), absf(mv.y)))   # ngoài khung: dồn ra mép
+			var q := c + mv
+			if not (is_finite(q.x) and is_finite(q.y)) or size.x < 8.0:
+				continue
+			draw_colored_polygon(PackedVector2Array([q + Vector2(0, -7), q + Vector2(5, 0), q + Vector2(0, 7), q + Vector2(-5, 0)]), mc)
+			if big:
+				draw_string_outline(font, q + Vector2(-80, -10), str(mk["label"]), HORIZONTAL_ALIGNMENT_CENTER, 160, 14, 4, Color(0, 0, 0, 0.9))
+				draw_string(font, q + Vector2(-80, -10), str(mk["label"]), HORIZONTAL_ALIGNMENT_CENTER, 160, 14, mc)
 
 	# Tàu của người chơi (mũi tên) và nhân vật (chấm).
 	var ps: Ship = world.get("player_ship")

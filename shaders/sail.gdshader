@@ -5,6 +5,7 @@ render_mode cull_disabled;
 uniform vec3 tint : source_color = vec3(0.93, 0.90, 0.80);
 uniform sampler2D cloth : source_color, repeat_enable, filter_linear_mipmap;
 uniform float flutter = 0.10;
+varying float FURL;
 
 void vertex() {
 	float sy = length(MODEL_MATRIX[1].xyz);
@@ -16,11 +17,14 @@ void vertex() {
 	// Khi cuộn buồm (node bị ép dẹt theo Y): uốn thành bó tròn treo dưới xà thay vì một tấm phẳng.
 	float furl = 1.0 - smoothstep(0.08, 0.5, sy);
 	float sz = max(length(MODEL_MATRIX[2].xyz), 0.05);
-	VERTEX.z -= furl * sin(UV.y * 3.14159) * 0.26 / sz;
+	VERTEX.z -= furl * sin(UV.y * 3.14159) * 0.48 / sz;
+	FURL = furl;
 }
 
 void fragment() {
-	ALBEDO = tint * texture(cloth, UV).rgb;
+	// Buồm cuộn: nếp gấp tối / sáng xen kẽ để nhìn ra bó vải tròn.
+	float folds = 0.78 + 0.22 * sin(UV.x * 60.0);
+	ALBEDO = tint * texture(cloth, UV).rgb * mix(1.0, folds * 0.85, FURL);
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.1;
 	BACKLIGHT = vec3(0.30, 0.28, 0.24);

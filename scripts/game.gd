@@ -27,6 +27,13 @@ const SHIPS := [
 		"desc": "Nhanh nhất vùng biển này. Vỏ mỏng, đánh rồi chạy.",
 	},
 	{
+		"id": "hai_yen", "name": "Hải Yến", "cls": "Lugger · 2 cột buồm", "price": 3200,
+		"length": 24.0, "beam": 6.4, "draft": 2.2, "freeboard": 1.9, "masts": 2, "guns": 4,
+		"hp": 230.0, "speed": 20.5, "turn": 36.0, "reload": 3.8, "dmg": 10.0,
+		"hull": Color(0.38, 0.30, 0.20), "stripe": Color(0.18, 0.32, 0.28), "sail": Color(0.90, 0.80, 0.62),
+		"desc": "Lướt nhanh hơn Én Biển, thêm hai khẩu pháo mỗi mạn.",
+	},
+	{
 		"id": "song_bac", "name": "Sóng Bạc", "cls": "Brig · 2 cột buồm", "price": 5000,
 		"length": 27.0, "beam": 7.4, "draft": 2.6, "freeboard": 2.2, "masts": 2, "guns": 5,
 		"hp": 300.0, "speed": 17.0, "turn": 30.0, "reload": 4.5, "dmg": 11.0,
@@ -39,6 +46,13 @@ const SHIPS := [
 		"hp": 420.0, "speed": 18.0, "turn": 27.0, "reload": 4.5, "dmg": 12.0,
 		"hull": Color(0.30, 0.12, 0.08), "stripe": Color(0.90, 0.80, 0.55), "sail": Color(0.94, 0.90, 0.80),
 		"desc": "Tàu săn mồi: ba cột buồm, mười bốn khẩu pháo.",
+	},
+	{
+		"id": "bao_tap", "name": "Bão Táp", "cls": "Corvette nhẹ · 3 cột buồm", "price": 16000,
+		"length": 36.0, "beam": 9.0, "draft": 3.2, "freeboard": 2.8, "masts": 3, "guns": 8,
+		"hp": 500.0, "speed": 19.5, "turn": 26.0, "reload": 4.3, "dmg": 12.0,
+		"hull": Color(0.20, 0.20, 0.24), "stripe": Color(0.70, 0.16, 0.12), "sail": Color(0.96, 0.95, 0.92),
+		"desc": "Ba cột buồm mà vẫn nhanh như tàu nhỏ. Hợp người thích đuổi bắt.",
 	},
 	{
 		"id": "than_phong", "name": "Thần Phong", "cls": "Frigate · 3 cột buồm", "price": 22000,
@@ -54,6 +68,13 @@ const SHIPS := [
 		"hull": Color(0.24, 0.10, 0.07), "stripe": Color(0.88, 0.70, 0.18), "sail": Color(0.96, 0.92, 0.78),
 		"desc": "Pháo đài nổi. Chậm, nhưng một loạt đạn là xong chuyện.",
 	},
+	{
+		"id": "long_vuong", "name": "Long Vương", "cls": "Thuyền chiến ba tầng pháo", "price": 90000,
+		"length": 56.0, "beam": 14.5, "draft": 4.8, "freeboard": 4.6, "masts": 3, "guns": 18,
+		"hp": 1500.0, "speed": 12.5, "turn": 14.0, "reload": 5.5, "dmg": 14.0,
+		"hull": Color(0.08, 0.08, 0.10), "stripe": Color(0.92, 0.78, 0.30), "sail": Color(0.97, 0.94, 0.84),
+		"desc": "Ba mươi sáu khẩu pháo. Ai thấy cờ của nó là tự hạ buồm.",
+	},
 ]
 
 var gold := 600
@@ -63,13 +84,27 @@ var hp_frac := 1.0
 var chests_opened: Array = []
 var last_port := 0
 var sunk_count := 0
+var notoriety := 0.0            # mức truy nã 0..4 (sao)
 var discovered: Array = []
 var viewpoints: Array = []
 var wrecks: Array = []
+var day_time := 9.0              # giờ trong ngày (0..24), do scripts/daynight.gd cập nhật
+var quests: Dictionary = {}      # tiến độ nhiệm vụ, do scripts/quests.gd quản lý
+var weather: Dictionary = {}     # trạng thái thời tiết {state, t}, do scripts/weather.gd quản lý
 
 
 func _ready() -> void:
 	load_game()
+
+
+## Về trạng thái ban đầu (chơi mới). Nạp lại script để lấy giá trị mặc định của mọi biến.
+func reset() -> void:
+	var fresh: Node = (get_script() as Script).new()
+	for prop: Dictionary in get_property_list():
+		if prop["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			set(prop["name"], fresh.get(prop["name"]))
+	fresh.free()
+	gold_changed.emit(gold)
 
 
 func spec(id: String) -> Dictionary:
@@ -126,8 +161,8 @@ func save_game() -> void:
 		return
 	var data := {
 		"gold": gold, "owned": owned, "current": current, "hp_frac": hp_frac,
-		"chests": chests_opened, "last_port": last_port, "sunk": sunk_count,
-		"discovered": discovered, "viewpoints": viewpoints, "wrecks": wrecks,
+		"chests": chests_opened, "last_port": last_port, "sunk": sunk_count, "notoriety": notoriety,
+		"discovered": discovered, "viewpoints": viewpoints, "wrecks": wrecks, "day_time": day_time, "quests": quests, "weather": weather,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -153,8 +188,14 @@ func load_game() -> void:
 	chests_opened = d.get("chests", [])
 	last_port = int(d.get("last_port", 0))
 	sunk_count = int(d.get("sunk", 0))
+	notoriety = float(d.get("notoriety", 0.0))
 	discovered = d.get("discovered", [])
 	viewpoints = d.get("viewpoints", [])
 	wrecks = d.get("wrecks", [])
+	day_time = float(d.get("day_time", 9.0))
+	var q: Variant = d.get("quests", {})
+	quests = q if q is Dictionary else {}
+	var wx: Variant = d.get("weather", {})
+	weather = wx if wx is Dictionary else {}
 	if not owned.has(current):
 		current = "thuyen_chai"

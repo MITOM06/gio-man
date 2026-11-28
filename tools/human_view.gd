@@ -1,10 +1,14 @@
 extends Node3D
 ## Xem thử người: godot res://tools/human_view.tscn -- <png> [chế độ: lineup|pose] [animation] [thời điểm] [vũ khí] [góc: front|side|back]
 ## Dáng leo:      godot res://tools/human_view.tscn -- <png> climb <wall|hang|mantle> <phase> <progress> <góc: side|back|quarter|front>
+## Thân trên:     godot res://tools/human_view.tscn -- <png> upper <anim chân> <t chân> <anim thân trên> <t thân trên> <vũ khí> <góc> [pitch]
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 1 and args[1] == "climb":
 		await _climb_view(args)
+		return
+	if args.size() > 1 and args[1] == "upper":
+		await _upper_view(args)
 		return
 	var out_path: String = args[0] if args.size() > 0 else "user://human.png"
 	var mode: String = args[1] if args.size() > 1 else "lineup"
@@ -147,5 +151,56 @@ func _climb_view(args: PackedStringArray) -> void:
 	for b: String in ["DEF-hand.R", "DEF-hand.L", "DEF-foot.R", "DEF-hips", "DEF-head"]:
 		var g := sk.get_bone_global_pose(sk.find_bone(b)).origin
 		print(b, " ", g.snapped(Vector3.ONE * 0.01))
+	print("saved ", out_path)
+	get_tree().quit()
+
+
+func _upper_view(args: PackedStringArray) -> void:
+	var out_path: String = args[0]
+	var base: String = args[2]
+	var bt: float = float(args[3])
+	var up: String = args[4]
+	var ut: float = float(args[5])
+	var weapon: String = args[6] if args.size() > 6 else "none"
+	var view: String = args[7] if args.size() > 7 else "side"
+	var pitch: float = float(args[8]) if args.size() > 8 else 0.0
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.55, 0.68, 0.80)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.7, 0.75, 0.85)
+	env.ambient_light_energy = 0.7
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-40, 150, 0)
+	sun.shadow_enabled = true
+	add_child(sun)
+	_box(Vector3(0, -0.05, 0), Vector3(12, 0.1, 12), Color(0.75, 0.68, 0.52))
+	var h := Human.create("player", 7)
+	add_child(h)
+	h.set_weapon(weapon)
+	h.play(base, 0.0)
+	h.anim.seek(bt, true)
+	h.anim.pause()
+	if up != "-":
+		h.set_upper(up, 1.0, pitch, ut)
+		h._upper.weight = 1.0
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.fov = 38
+	var target := Vector3(0, 1.0, 0)
+	match view:
+		"front": cam.position = target + Vector3(0.6, 0.4, 3.6)
+		"back": cam.position = target + Vector3(0.8, 0.5, -3.6)
+		"quarter": cam.position = target + Vector3(2.6, 0.6, 2.6)
+		_: cam.position = target + Vector3(3.8, 0.3, 0.2)
+	cam.look_at(target)
+	cam.current = true
+	for i in 10:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out_path)
 	print("saved ", out_path)
 	get_tree().quit()

@@ -10,7 +10,7 @@ const NAMES := [
 	"cannon", "splash", "hit", "coin", "ui", "sink",
 	"sword_swing", "sword_clash", "sword_hit", "pistol", "reload",
 	"hurt", "death", "stealth_kill", "alert", "footstep", "jump_land",
-	"chest_open", "climb", "sail", "board",
+	"chest_open", "climb", "sail", "board", "thunder",
 ]
 const MUSIC := ["music_sea", "music_combat", "music_town"]
 const EXTS := ["wav", "ogg"]
@@ -48,10 +48,12 @@ func _ready() -> void:
 			_streams[n] = list
 	for i in POOL:
 		var p := AudioStreamPlayer.new()
+		p.bus = "SFX"
 		add_child(p)
 		_players.append(p)
 	for i in 2:
 		var m := AudioStreamPlayer.new()
+		m.bus = "Music"
 		m.volume_db = SILENT_DB
 		add_child(m)
 		_music_players.append(m)
@@ -61,6 +63,7 @@ func _ready() -> void:
 		_ambience = AudioStreamPlayer.new()
 		_ambience.stream = ocean
 		_ambience.volume_db = AMBIENCE_DB
+		_ambience.bus = "SFX"
 		add_child(_ambience)
 		_ambience.finished.connect(_ambience.play)
 		_ambience.play()

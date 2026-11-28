@@ -7,7 +7,7 @@ const GOLD := Color(1.0, 0.84, 0.35)
 const CREAM := Color(1.0, 0.96, 0.86)
 
 var world: Node
-var modal := ""           # "", "dialogue", "shop", "pause", "map"
+var modal := ""           # "", "dialogue", "shop", "pause", "map", "contracts", "journal"
 
 var _root: Control
 var _gold: Label
@@ -44,6 +44,15 @@ var _water: ColorRect
 var _breath: ProgressBar
 var _breath_label: Label
 var _fade: ColorRect
+var _clock: Label
+var _tracker: PanelContainer
+var _tracker_box: VBoxContainer
+var _tracker_sig := ""
+var _contracts: PanelContainer
+var _contracts_title: Label
+var _contracts_rows: VBoxContainer
+var _journal: PanelContainer
+var _journal_rows: VBoxContainer
 
 var _dlg_lines: Array = []
 var _dlg_i := 0
@@ -178,6 +187,9 @@ func _ready() -> void:
 	tlv.add_child(_ship)
 	_hp = _bar(Color(0.80, 0.22, 0.16), 260.0, 16.0)
 	tlv.add_child(_hp)
+	_wanted = _label("", 18, Color(1.0, 0.45, 0.35))
+	_wanted.visible = false
+	tlv.add_child(_wanted)
 	_place(tl, Control.PRESET_TOP_LEFT, Vector2(16, 16))
 
 	# Góc dưới trái: buồm, tốc độ, pháo
@@ -235,6 +247,8 @@ func _ready() -> void:
 
 	_heading = _label("", 20, GOLD)
 	_place(_heading, Control.PRESET_CENTER_TOP, Vector2(0, 14))
+	_clock = _label("", 15, Color(0.92, 0.90, 0.82))
+	_place(_clock, Control.PRESET_CENTER_TOP, Vector2(0, 42))
 
 	_minimap = Control.new()
 	_minimap.set_script(MinimapScript)
@@ -251,11 +265,14 @@ func _ready() -> void:
 	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_place(_toasts, Control.PRESET_CENTER_TOP, Vector2(0, 64))
 
+	_build_tracker()
 	_build_help()
 	_build_dialogue()
 	_build_shop()
 	_build_pause()
 	_build_map()
+	_build_contracts()
+	_build_journal()
 
 	_fade = ColorRect.new()
 	_fade.color = Color(0, 0, 0, 0)
@@ -290,7 +307,7 @@ func _build_help() -> void:
 	var rows := [
 		"— Cầm lái —",
 		"W / S: thêm buồm / hạ buồm  ·  A / D: bẻ lái",
-		"Chuột trái hoặc Q / E: bắn pháo mạn",
+		"Chuột trái hoặc Q / E: bắn pháo mạn  ·  giữ chuột phải: ngắm tay",
 		"F: cập bến / thả neo (rồi tự xuống tàu)  ·  R: rời bánh lái",
 		"G: áp mạn tàu địch đã hỏng nặng",
 		"— Đi bộ (trên bờ và trên boong) —",
@@ -362,6 +379,17 @@ func _build_shop() -> void:
 	_place(_shop, Control.PRESET_CENTER, Vector2.ZERO)
 
 
+var _settings_panel: SettingsPanel
+var _wanted: Label
+
+
+func set_wanted(v: float) -> void:
+	var n := int(ceil(v - 0.25)) if v > 0.25 else 0
+	_wanted.visible = n > 0
+	if n > 0:
+		_wanted.text = "Truy nã: " + "★".repeat(n) + "☆".repeat(4 - n)
+
+
 func _build_pause() -> void:
 	_pause = _panel()
 	var v := VBoxContainer.new()
@@ -376,11 +404,27 @@ func _build_pause() -> void:
 	var b3 := _button("Bị kẹt? Thuỷ thủ đón về tàu (50 vàng)")
 	b3.pressed.connect(func() -> void: world.call("rescue_to_ship"))
 	v.add_child(b3)
+	var b4 := _button("Cài đặt")
+	b4.pressed.connect(func() -> void:
+		_pause.visible = false
+		_settings_panel.visible = true
+		modal = "settings")
+	v.add_child(b4)
+	var b5 := _button("Lưu và về màn hình chính")
+	b5.pressed.connect(func() -> void: world.call("quit_to_menu"))
+	v.add_child(b5)
 	var b2 := _button("Lưu và thoát game")
 	b2.pressed.connect(func() -> void: world.call("quit_game"))
 	v.add_child(b2)
 	_pause.visible = false
 	_place(_pause, Control.PRESET_CENTER, Vector2.ZERO, Vector2(320, 0))
+	_settings_panel = SettingsPanel.new()
+	_settings_panel.visible = false
+	_settings_panel.closed.connect(func() -> void:
+		_settings_panel.visible = false
+		_pause.visible = true
+		modal = "pause")
+	_place(_settings_panel, Control.PRESET_CENTER, Vector2.ZERO)
 
 
 func _build_map() -> void:
@@ -394,12 +438,162 @@ func _build_map() -> void:
 	m.set("big", true)
 	m.custom_minimum_size = Vector2(720, 720)
 	v.add_child(m)
-	v.add_child(_label("Chấm vàng: cảng · đỏ: hải tặc · xanh: tàu buôn · đảo xám: chưa đặt chân tới", 14, Color(0.85, 0.8, 0.65)))
+	v.add_child(_label("Bấm vào cảng đã ghé để đi nhanh (khi đang cầm lái) · Chấm vàng: cảng · đỏ: hải tặc · trắng: tuần tra · xanh: tàu buôn · đảo xám: chưa đặt chân tới", 14, Color(0.85, 0.8, 0.65)))
 	_map.visible = false
 	_place(_map, Control.PRESET_CENTER, Vector2.ZERO)
 
 
 # ---------- API cho World ----------
+
+# ---------- Nhiệm vụ, đồng hồ ----------
+
+func _build_tracker() -> void:
+	_tracker = PanelContainer.new()
+	_tracker.add_theme_stylebox_override("panel", _style(Color(0.10, 0.07, 0.05, 0.70)))
+	_tracker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tracker_box = VBoxContainer.new()
+	_tracker_box.add_theme_constant_override("separation", 2)
+	_tracker.add_child(_tracker_box)
+	_tracker.visible = false
+	_place(_tracker, Control.PRESET_TOP_RIGHT, Vector2(16, 236), Vector2(210, 0))
+
+
+func _build_contracts() -> void:
+	_contracts = _panel()
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	_contracts.add_child(v)
+	var top := HBoxContainer.new()
+	v.add_child(top)
+	_contracts_title = _label("HỢP ĐỒNG", 26, GOLD)
+	_contracts_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(_contracts_title)
+	var close := _button("Đóng [Esc]")
+	close.pressed.connect(close_modal)
+	top.add_child(close)
+	v.add_child(_label("Chủ quán rỉ tai vài mối làm ăn. Nhận tối đa 3 hợp đồng cùng lúc; xem / huỷ ở nhật ký (phím J).", 15, Color(0.86, 0.82, 0.70)))
+	_contracts_rows = VBoxContainer.new()
+	_contracts_rows.add_theme_constant_override("separation", 8)
+	_contracts_rows.custom_minimum_size = Vector2(880, 0)
+	v.add_child(_contracts_rows)
+	_contracts.visible = false
+	_place(_contracts, Control.PRESET_CENTER, Vector2.ZERO)
+
+
+func _build_journal() -> void:
+	_journal = _panel()
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	_journal.add_child(v)
+	var top := HBoxContainer.new()
+	v.add_child(top)
+	var t := _label("NHẬT KÝ NHIỆM VỤ", 26, GOLD)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(t)
+	var close := _button("Đóng [J]")
+	close.pressed.connect(close_modal)
+	top.add_child(close)
+	_journal_rows = VBoxContainer.new()
+	_journal_rows.add_theme_constant_override("separation", 8)
+	_journal_rows.custom_minimum_size = Vector2(820, 0)
+	v.add_child(_journal_rows)
+	_journal.visible = false
+	_place(_journal, Control.PRESET_CENTER, Vector2.ZERO)
+
+
+func set_clock(text: String) -> void:
+	if _clock != null and _clock.text != text:
+		_clock.text = text
+
+
+## lines: [{title, obj, dist (-1 nếu không rõ), story}]
+func set_tracker(lines: Array) -> void:
+	var sig := var_to_str(lines)
+	if sig == _tracker_sig:
+		return
+	_tracker_sig = sig
+	for c in _tracker_box.get_children():
+		_tracker_box.remove_child(c)
+		c.queue_free()
+	_tracker.visible = not lines.is_empty()
+	_tracker.set_deferred("size", Vector2(210, 0))   # co lại khi ít dòng hơn
+	if lines.is_empty():
+		return
+	_tracker_box.add_child(_label("NHIỆM VỤ  ·  J", 14, Color(0.85, 0.75, 0.55)))
+	for l: Dictionary in lines:
+		var title := _label(("★ " if bool(l["story"]) else "") + str(l["title"]), 15, GOLD if bool(l["story"]) else CREAM)
+		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		title.custom_minimum_size = Vector2(186, 0)
+		_tracker_box.add_child(title)
+		var d: int = int(l["dist"])
+		var obj := _label(str(l["obj"]) + ("  ·  %s m" % fmt(d) if d >= 0 else ""), 13, Color(0.86, 0.84, 0.76))
+		obj.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		obj.custom_minimum_size = Vector2(186, 0)
+		_tracker_box.add_child(obj)
+
+
+func open_contracts(title: String, board: Array, on_accept: Callable) -> void:
+	_contracts_title.text = title
+	for c in _contracts_rows.get_children():
+		_contracts_rows.remove_child(c)
+		c.queue_free()
+	for q: Dictionary in board:
+		var row := PanelContainer.new()
+		row.add_theme_stylebox_override("panel", _style(Color(0.20, 0.14, 0.08, 0.9)))
+		var h := HBoxContainer.new()
+		row.add_child(h)
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(v)
+		v.add_child(_label(str(q["title"]), 21, GOLD))
+		var d := _label(str(q["desc"]), 15)
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.custom_minimum_size = Vector2(600, 0)
+		v.add_child(d)
+		v.add_child(_label("Thưởng: %s vàng" % fmt(int(q.get("reward", 0))), 15, Color(0.95, 0.85, 0.5)))
+		var b := _button("Nhận")
+		b.custom_minimum_size = Vector2(150, 0)
+		var qq := q
+		b.pressed.connect(func() -> void: on_accept.call(qq))
+		h.add_child(b)
+		_contracts_rows.add_child(row)
+	_contracts.visible = true
+	modal = "contracts"
+
+
+func open_journal(active: Array, on_abandon: Callable) -> void:
+	for c in _journal_rows.get_children():
+		_journal_rows.remove_child(c)
+		c.queue_free()
+	if active.is_empty():
+		_journal_rows.add_child(_label("Chưa có nhiệm vụ nào. Ghé quán rượu ở các cảng để nhận hợp đồng.", 17))
+	for q: Dictionary in active:
+		var row := PanelContainer.new()
+		var story := bool(q.get("story", false))
+		row.add_theme_stylebox_override("panel", _style(Color(0.28, 0.22, 0.08, 0.95) if story else Color(0.20, 0.14, 0.08, 0.9)))
+		var h := HBoxContainer.new()
+		row.add_child(h)
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(v)
+		v.add_child(_label(("★ Cốt truyện · " if story else "Hợp đồng · ") + str(q["title"]), 20, GOLD))
+		var d := _label(str(q["desc"]), 15)
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.custom_minimum_size = Vector2(560, 0)
+		v.add_child(d)
+		v.add_child(_label("Thưởng: %s vàng" % fmt(int(q.get("reward", 0))), 15, Color(0.95, 0.85, 0.5)))
+		if not story:
+			var b := _button("Huỷ")
+			b.custom_minimum_size = Vector2(120, 0)
+			var qq := q
+			b.pressed.connect(func() -> void:
+				on_abandon.call(qq)
+				open_journal(active, on_abandon))
+			h.add_child(b)
+		_journal_rows.add_child(row)
+	_journal.visible = true
+	modal = "journal"
+
 
 func toast(text: String) -> void:
 	var l := _label(text, 22, CREAM)
@@ -574,6 +768,11 @@ func close_modal() -> void:
 	_shop.visible = false
 	_pause.visible = false
 	_map.visible = false
+	if _settings_panel != null:
+		_settings_panel.visible = false
+	if _contracts != null:
+		_contracts.visible = false
+		_journal.visible = false
 	modal = ""
 
 
@@ -605,7 +804,7 @@ func _draw_overlay() -> void:
 		if cam.is_position_behind(wp):
 			continue
 		var sp := _to_canvas(cam.unproject_position(wp))
-		var col := Color(0.95, 0.25, 0.2) if e.faction == "pirate" else Color(0.45, 0.72, 1.0)
+		var col := Color(0.95, 0.25, 0.2) if e.faction == "pirate" else (Color(0.95, 0.95, 1.0) if e.faction == "navy" else Color(0.45, 0.72, 1.0))
 		var w := 110.0
 		_overlay.draw_rect(Rect2(sp + Vector2(-w * 0.5 - 1, -1), Vector2(w + 2, 9)), Color(0, 0, 0, 0.7))
 		_overlay.draw_rect(Rect2(sp + Vector2(-w * 0.5, 0), Vector2(w * e.hp / e.max_hp, 7)), col)
@@ -636,6 +835,23 @@ func _draw_overlay() -> void:
 		elif f.hp < f.max_hp:
 			_overlay.draw_rect(Rect2(fp + Vector2(-21, -4), Vector2(42, 5)), Color(0, 0, 0, 0.6))
 			_overlay.draw_rect(Rect2(fp + Vector2(-20, -3), Vector2(40.0 * f.hp / f.max_hp, 3)), Color(0.35, 0.8, 0.4))
+	var qs: Node = world.get("quests")
+	if qs != null and qs.has_method("markers"):
+		for mk: Dictionary in qs.call("markers"):
+			var mp: Vector3 = mk["pos"]
+			if cam.is_position_behind(mp):
+				continue
+			var md := Vector2(mp.x - focus.x, mp.z - focus.z).length()
+			var m2 := _to_canvas(cam.unproject_position(mp))
+			var mc := GOLD if bool(mk["story"]) else Color(1.0, 0.95, 0.75)
+			var dia := PackedVector2Array([m2 + Vector2(0, -11), m2 + Vector2(8, 0), m2 + Vector2(0, 11), m2 + Vector2(-8, 0)])
+			if not (is_finite(m2.x) and is_finite(m2.y)):
+				continue
+			_overlay.draw_circle(m2, 9.0, Color(0, 0, 0, 0.55))
+			_overlay.draw_polyline(dia + PackedVector2Array([dia[0]]), mc, 2.5)
+			var mt := "%s  ·  %s m" % [str(mk["label"]), fmt(int(md))]
+			_overlay.draw_string_outline(font, m2 + Vector2(-150, -16), mt, HORIZONTAL_ALIGNMENT_CENTER, 300, 15, 5, Color(0, 0, 0, 0.9))
+			_overlay.draw_string(font, m2 + Vector2(-150, -16), mt, HORIZONTAL_ALIGNMENT_CENTER, 300, 15, mc)
 	if bool(world.call("player_aboard")):
 		for site: Node3D in world.get("dive_sites"):
 			var sd: Dictionary = site.get("def")

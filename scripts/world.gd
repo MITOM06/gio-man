@@ -4,8 +4,8 @@ extends Node3D
 
 const EnemyAI := preload("res://scripts/enemy_ai.gd")
 const MAX_ENEMIES := 9
-const CREW_BY_TIER := [2, 3, 4, 5, 7, 9]
-const BOARD_CREW_BY_TIER := [3, 4, 5, 6, 8, 10]
+const CREW_BY_TIER := [2, 3, 3, 4, 5, 6, 7, 9, 11]
+const BOARD_CREW_BY_TIER := [3, 4, 4, 5, 6, 7, 8, 10, 12]
 
 ## Các đảo. x, z, r tính bằng mét; port_angle = hướng cảng nhìn ra biển (độ, 0 = +X, 90 = +Z).
 const ISLANDS := [
@@ -668,11 +668,11 @@ func _spawn_crew(s: Ship, count: int, team: String) -> void:
 		var pos := _deck_spot(s, rng)
 		var outfit := "sailor"
 		if team == "enemy":
-			outfit = "pirate" if s.faction == "pirate" else "sailor"
+			outfit = "pirate" if s.faction == "pirate" else ("guard" if s.faction == "navy" else "sailor")
 			if i == 0:
 				outfit = "pirate_captain" if s.faction == "pirate" else "merchant"
 		var f := Fighter.spawn(self, s.visual, pos, team, outfit, s)
-		f.display_name = "Thuỷ thủ" if team == "crew" else ("Hải tặc" if s.faction == "pirate" else "Thuỷ thủ tàu buôn")
+		f.display_name = "Thuỷ thủ" if team == "crew" else ("Hải tặc" if s.faction == "pirate" else ("Lính tuần tra" if s.faction == "navy" else "Thuỷ thủ tàu buôn"))
 		if team == "crew":
 			f.hp = 110.0
 			f.max_hp = 110.0
@@ -699,22 +699,35 @@ func _spawn_crew(s: Ship, count: int, team: String) -> void:
 		s.crew.append(f)
 
 
-func _spawn_enemy(near_player: bool) -> void:
+## Tạo tàu địch. faction "" = ngẫu nhiên hải tặc / tàu buôn; "navy" = tàu tuần tra săn người bị truy nã.
+func _spawn_enemy(near_player: bool, faction := "", at: Variant = null) -> Ship:
 	var pt := Game.tier(Game.current)
 	var t := clampi(pt + ([-1, -1, 0, 0, 0, 1][randi() % 6] as int), 0, Game.SHIPS.size() - 1)
+	if faction == "navy":
+		t = clampi(pt + (1 if Game.notoriety >= 3.0 else 0), 0, Game.SHIPS.size() - 1)
 	var base: Dictionary = Game.SHIPS[t]
-	var pirate := randf() < 0.6
+	var fac := faction if faction != "" else ("pirate" if randf() < 0.6 else "merchant")
+	var pirate := fac == "pirate"
+	var navy := fac == "navy"
 	var s: Dictionary = base.duplicate()
-	s["hp"] = float(base["hp"]) * (0.8 if pirate else 0.65)
-	s["reload"] = float(base["reload"]) * (1.35 if pirate else 1.8)
-	s["speed"] = float(base["speed"]) * (0.9 if pirate else 0.8)
+	s["hp"] = float(base["hp"]) * (1.0 if navy else (0.8 if pirate else 0.65))
+	s["reload"] = float(base["reload"]) * (1.25 if navy else (1.35 if pirate else 1.8))
+	s["speed"] = float(base["speed"]) * (1.0 if navy else (0.9 if pirate else 0.8))
+	# Một phần tàu tuần tra là loại nhanh (vỏ mỏng hơn).
+	var fast_patrol := navy and randf() < 0.35
+	if fast_patrol:
+		s["speed"] = float(s["speed"]) * 1.2
+		s["hp"] = float(s["hp"]) * 0.75
 	var origin := focus_position()
 	var pos := Vector3.ZERO
 	var found := false
 	for attempt in 40:
 		var a := randf() * TAU
 		var p: Vector3
-		if near_player:
+		if at != null:
+			p = (at as Vector3) + Vector3(cos(a), 0, sin(a)) * randf_range(50.0, 90.0)
+			p.y = 0.0
+		elif near_player:
 			p = origin + Vector3(cos(a), 0, sin(a)) * randf_range(750.0, 1500.0)
 		else:
 			p = Vector3(cos(a), 0, sin(a)) * sqrt(randf()) * (Game.WORLD_RADIUS - 400.0)
@@ -726,14 +739,15 @@ func _spawn_enemy(near_player: bool) -> void:
 		found = true
 		break
 	if not found:
-		return
+		return null
 	var e := Ship.new()
 	add_child(e)
-	e.setup(s, "pirate" if pirate else "merchant")
+	e.setup(s, fac)
 	e.global_position = pos
 	e.rotation.y = randf() * TAU
-	e.display_name = ("Hải tặc" if pirate else "Tàu buôn") + "  ·  " + str(base["name"])
-	e.loot_gold = int((150.0 + float(base["price"]) * 0.055) * (1.0 if pirate else 1.7))
+	e.display_name = (("Tuần tra nhanh" if fast_patrol else "Tàu tuần tra") if navy else ("Hải tặc" if pirate else "Tàu buôn")) + "  ·  " + str(base["name"])
+	e.loot_gold = int((150.0 + float(base["price"]) * 0.055) * (1.2 if navy else (1.0 if pirate else 1.7)))
+	e.damaged.connect(_on_enemy_damaged)
 	e.sail_level = 1
 	e.speed = e.max_speed() * 0.5
 	e.set_meta("tier", t)
@@ -742,8 +756,140 @@ func _spawn_enemy(near_player: bool) -> void:
 	ai.set("world", self)
 	e.add_child(ai)
 	e.sunk.connect(_on_enemy_sunk)
+	e.set_meta("ai", ai)
 	enemies.append(e)
 	_spawn_crew(e, 2 + t / 2, "enemy")
+	# Tàu buôn lớn thường đi thành đoàn có tàu tuần tra hộ tống.
+	if fac == "merchant" and t >= 2 and randf() < 0.4 and enemies.size() < MAX_ENEMIES + 2:
+		var esc := _spawn_enemy(false, "navy", e.global_position)
+		if esc != null:
+			esc.set_meta("escort_of", e)
+			esc.display_name = "Hộ tống  ·  " + str(Game.SHIPS[int(esc.get_meta("tier", 0))]["name"])
+	return e
+
+
+# ---------- Truy nã ----------
+
+var _hunt_t := 20.0
+
+
+func _add_notoriety(amount: float, why: String) -> void:
+	var before := int(Game.notoriety)
+	Game.notoriety = clampf(Game.notoriety + amount, 0.0, 4.0)
+	var after := int(Game.notoriety)
+	if after > before:
+		Sfx.play("alert", null, -6.0)
+		Game.say("Truy nã tăng lên %d sao: %s. Tàu tuần tra sẽ săn bạn." % [after, why])
+		_hunt_t = minf(_hunt_t, 8.0)
+
+
+func _on_enemy_damaged(ship: Ship, _amount: float) -> void:
+	if ship.last_attacker != player_ship:
+		return
+	if ship.faction == "merchant":
+		_add_notoriety(0.06, "bắn tàu buôn")
+	# Đụng vào đoàn tàu thì tàu hộ tống / tuần tra gần đó trở mặt.
+	for e_v in enemies:
+		if not is_instance_valid(e_v):
+			continue
+		var o: Ship = e_v
+		if o.faction == "navy" and o.global_position.distance_to(ship.global_position) < 500.0:
+			var ai: Node = o.get_meta("ai", null)
+			if ai != null:
+				ai.set("aggro", 90.0)
+
+
+## Mỗi khung hình: truy nã giảm dần khi yên ổn; còn sao thì tàu tuần tra kéo tới.
+func _update_wanted(delta: float) -> void:
+	var hunters := 0
+	var hot := false
+	for e_v in enemies:
+		if not is_instance_valid(e_v):
+			continue
+		var e: Ship = e_v
+		if e.faction == "navy" and not e.sinking:
+			hunters += 1
+			if e.global_position.distance_to(focus_position()) < 700.0:
+				hot = true
+	if Game.notoriety > 0.0 and not hot:
+		Game.notoriety = maxf(0.0, Game.notoriety - delta / 150.0)
+	var want := int(ceil(Game.notoriety - 0.25)) if Game.notoriety > 0.25 else 0
+	_hunt_t -= delta
+	if _hunt_t <= 0.0:
+		_hunt_t = 45.0
+		if hunters < mini(want, 3) and mode == Mode.SAIL:
+			var h := _spawn_enemy(true, "navy")
+			if h != null:
+				Game.say("Một tàu tuần tra đang tiến về phía bạn.")
+	hud.call("set_wanted", Game.notoriety) if hud.has_method("set_wanted") else null
+
+
+## Hối lộ lính gác cảng để xoá truy nã. Trả true nếu đã xử lý cuộc nói chuyện.
+func _guard_talk(n: Node) -> bool:
+	if Game.notoriety < 0.25:
+		return false
+	var stars := int(ceil(Game.notoriety))
+	var price := stars * 350
+	var lines: Array = ["Mặt ngươi đang dán khắp các bến cảng đấy, thuyền trưởng.", "%d vàng thì ta xé lệnh truy nã, coi như chưa từng gặp." % price]
+	var cb := func() -> void:
+		if Game.gold >= price:
+			Game.add_gold(-price)
+			Game.notoriety = 0.0
+			Sfx.play("coin")
+			Game.say("Đã hối lộ %s vàng. Lệnh truy nã được xoá." % HUD.fmt(price))
+			Game.save_game()
+		else:
+			Game.say("Không đủ %s vàng để hối lộ." % HUD.fmt(price))
+	hud.show_dialogue(str(n.get("display_name")), lines, cb)
+	return true
+
+
+# ---------- Đi nhanh giữa các cảng đã ghé ----------
+
+## Có tàu địch thù địch trong bán kính r quanh tàu mình không.
+func _hostiles_near(r: float) -> bool:
+	for e_v in enemies:
+		if not is_instance_valid(e_v):
+			continue
+		var e: Ship = e_v
+		if (e.faction == "pirate" or e.faction == "navy") and not e.sinking and e.global_position.distance_to(player_ship.global_position) < r:
+			return true
+	return false
+
+
+## Bấm vào một cảng trên hải đồ: tàu đi tới cảng đó (màn hình tối dần, thời gian trôi theo quãng đường).
+func fast_travel_to(isl: Island) -> void:
+	if isl == null or not isl.has_port or not Game.discovered.has(str(isl.def["id"])):
+		Game.say("Chưa ghé cảng này nên chưa đi nhanh tới được.")
+		return
+	if mode != Mode.SAIL or not is_instance_valid(player_ship) or player_ship.sinking or not _boarding.is_empty():
+		Game.say("Phải đang cầm lái mới đi nhanh được.")
+		return
+	if _hostiles_near(600.0):
+		Game.say("Có tàu địch gần đây, không thể rời đi.")
+		return
+	hud.close_modal()
+	hud.fade(1.0, 0.6)
+	await get_tree().create_timer(0.7).timeout
+	var dist := player_ship.global_position.distance_to(isl.mooring.origin)
+	player_ship.global_transform = mooring_for(isl, player_ship)
+	player_ship.sail_level = 0
+	player_ship.speed = 0.0
+	player_ship.anchored = true
+	_prev_heading = player_ship.rotation.y
+	cam_yaw = player_ship.rotation.y
+	_land_island = isl
+	Game.last_port = islands.find(isl)
+	if daynight != null and daynight.has_method("set_hour"):
+		var hours := dist / (player_ship.max_speed() * 3600.0) * 12.0   # hải trình rút gọn
+		daynight.call("set_hour", fposmod(float(daynight.get("hour")) + maxf(0.5, hours), 24.0))
+	for e_v in enemies.duplicate():
+		if is_instance_valid(e_v) and (e_v as Ship).global_position.distance_to(player_ship.global_position) < 500.0 and not (e_v as Ship).boarded:
+			(e_v as Ship).queue_free()
+	await get_tree().create_timer(0.3).timeout
+	hud.fade(0.0, 0.8)
+	Game.say("Đã tới %s." % str(isl.def["port"]))
+	Game.save_game()
 
 
 func _on_enemy_sunk(ship: Ship, killer: Node) -> void:
@@ -758,6 +904,10 @@ func _on_enemy_sunk(ship: Ship, killer: Node) -> void:
 		_end_boarding(false)
 	if killer != player_ship:
 		return
+	if ship.faction == "merchant":
+		_add_notoriety(1.0, "đánh chìm tàu buôn")
+	elif ship.faction == "navy":
+		_add_notoriety(0.6, "đánh chìm tàu tuần tra")
 	Game.sunk_count += 1
 	Game.say("Đã đánh chìm %s. Vớt hàng trôi trên mặt nước." % ship.display_name)
 	var share := int(ship.loot_gold / 3.0)
@@ -1002,6 +1152,10 @@ func _check_boarding() -> void:
 	_boarding["done"] = true
 	_boarding["t"] = -2.5
 	quest_event("on_boarding_won", [e])
+	if e.faction == "merchant":
+		_add_notoriety(1.0, "cướp tàu buôn")
+	elif e.faction == "navy":
+		_add_notoriety(0.6, "chiếm tàu tuần tra")
 	var reward := int(e.loot_gold * 2.5)
 	Game.add_gold(reward)
 	Game.sunk_count += 1
@@ -1113,6 +1267,7 @@ func _process(delta: float) -> void:
 		ships.append_array(enemies)
 		ocean.follow(cam.global_position, ships, mode == Mode.FOOT and character.level == "hold")
 	_update_presence()
+	_update_wanted(delta)
 	_update_underwater(delta, cam)
 	_update_sites(delta)
 	hud.update_sea(player_ship, mode == Mode.SAIL)
@@ -1364,6 +1519,8 @@ func _interact() -> void:
 			var cb := Callable()
 			if role == "shipwright":
 				cb = func() -> void: hud.open_shop(str(_land_island.def["port"]))
+			if role == "guard" and _guard_talk(n):
+				return
 			if quest_event("on_npc_talk", [n]) == true:
 				return
 			hud.show_dialogue(str(n.get("display_name")), n.get("lines"), cb)
@@ -2136,6 +2293,49 @@ func _run_scenario() -> void:
 					break
 			Input.action_release("move_fwd")
 			print("BOW climb hull=", seen, " level=", character.level, " t=", snappedf(character._hull_tt, 0.01))
+		"wanted":
+			player_ship.global_position = Vector3(600, 0, -300)
+			player_ship.anchored = false
+			var m3 := _spawn_enemy(true, "merchant")
+			m3.global_position = player_ship.global_position + Vector3(60, 0, 0)
+			await _wait(0.3)
+			m3.last_attacker = player_ship
+			m3.take_damage(99999.0, m3.global_position, player_ship)
+			await _wait(0.5)
+			print("WANTED after merchant sunk ", snappedf(Game.notoriety, 0.01))
+			_hunt_t = 0.0
+			await _wait(1.0)
+			var nv := 0
+			for e_v in enemies:
+				if is_instance_valid(e_v) and (e_v as Ship).faction == "navy":
+					nv += 1
+					var hs := e_v as Ship
+					hs.global_position = player_ship.global_position + Vector3(70, 0, 40)
+			print("NAVY hunters ", nv)
+			cam_yaw = -0.8
+			cam_dist = 80.0
+			await _wait(1.5)
+			await _shot("navy")
+			# Hối lộ lính gác ở cảng.
+			Game.add_gold(5000)
+			_do_land({"type": "port", "island": islands[0]})
+			await _wait(0.3)
+			var guard: Node = null
+			for n7: Node in islands[0].npcs:
+				if str(n7.get("role")) == "guard":
+					guard = n7
+			if guard != null:
+				_guard_talk(guard)
+				hud.advance_dialogue()
+				hud.advance_dialogue()
+			print("WANTED after bribe ", Game.notoriety)
+			# Đi nhanh.
+			_do_board()
+			Game.discovered.append("ca_voi")
+			await fast_travel_to(islands[2])
+			await _wait(1.5)
+			print("FAST TRAVEL dist_to_port ", snappedf(player_ship.global_position.distance_to(islands[2].mooring.origin), 0.1))
+			await _shot("arrived")
 		"parkour":
 			_test_ship()
 			await _wait(0.5)
@@ -2440,4 +2640,46 @@ func _run_scenario() -> void:
 			await _wait(8.0)
 			print("RESPAWNED dead=", _dead, " hp=", player_ship.hp)
 			print("AUTO OK enemies=", enemies.size())
+		"weather":
+			# GM_WEATHER=<clear|cloudy|rain|storm|fog>: chụp trên biển, trong thị trấn, dưới nước; in FPS.
+			var wx: Node = weather
+			print("WEATHER ", wx.call("label") if wx != null else "none")
+			player_ship.global_position = Vector3(600, 0, -300)
+			player_ship.rotation.y = 0.3
+			player_ship.anchored = false
+			player_ship.sail_level = 2
+			_prev_heading = player_ship.rotation.y
+			cam_yaw = player_ship.rotation.y + 0.7
+			cam_pitch = 0.16
+			cam_dist = 55.0
+			await _wait(5.0)
+			if wx != null and OS.get_environment("GM_WEATHER") == "storm":
+				wx.call("strike", 520.0)
+				await get_tree().process_frame
+				await get_tree().process_frame
+				await _shot("strike")
+				await _wait(2.0)
+			print("WX FPS ", Engine.get_frames_per_second(), " amp=", Waves.amp_scale, " vision=", snappedf(vision_scale, 0.01), " fog=", snappedf(_env.fog_density, 0.0001), " speed=", snappedf(player_ship.speed, 0.1), " clock=", daynight.call("clock_text") if daynight != null else "")
+			await _shot("sea")
+			_do_land({"type": "port", "island": islands[0]})
+			await _wait(0.5)
+			var wisl: Island = islands[0]
+			var wtc := wisl.surface_point(wisl.town_center.x, wisl.town_center.y)
+			character.place(wtc + Vector3(0, 0.4, 0), atan2(wisl.port_dir.x, wisl.port_dir.y))
+			character.cam_pitch = -0.12
+			await _wait(1.5)
+			await _shot("town")
+			_do_board()
+			var wsd: Dictionary = DIVE_SITES[1]
+			player_ship.global_position = Vector3(float(wsd["x"]) + 12.0, 0, float(wsd["z"]))
+			player_ship.sail_level = 0
+			player_ship.speed = 0.0
+			await _wait(0.5)
+			character.set_active(true)
+			mode = Mode.FOOT
+			character.enter_water(Vector3(float(wsd["x"]), -9.0, float(wsd["z"]) + 8.0), 0.0)
+			character.cam_pitch = 0.25
+			await _wait(1.2)
+			print("WX UNDER rain_emitting=", (wx.get("_rain") as GPUParticles3D).emitting if wx != null else false)
+			await _shot("under")
 	get_tree().quit()
