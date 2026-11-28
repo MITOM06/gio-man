@@ -78,6 +78,7 @@ var sky_base := {"sun": 1.25, "sun_color": Color(1.0, 0.96, 0.88), "ambient": 0.
 var vision_scale := 1.0
 var quests: Node = null       # scripts/quests.gd (nếu có)
 var daynight: Node = null     # scripts/daynight.gd (nếu có)
+var weather: Node = null      # scripts/weather.gd (nếu có)
 
 
 func _ready() -> void:
@@ -100,6 +101,10 @@ func _ready() -> void:
 		daynight = (load("res://scripts/daynight.gd") as Script).new()
 		add_child(daynight)
 		daynight.call("setup", self, _env, _sun)
+	if ResourceLoader.exists("res://scripts/weather.gd"):
+		weather = (load("res://scripts/weather.gd") as Script).new()
+		add_child(weather)
+		weather.call("setup", self, _env, _sun)
 
 	character = PlayerCharacter.new()
 	character.world = self
@@ -213,6 +218,8 @@ func _setup_env() -> void:
 	sun.directional_shadow_max_distance = 380.0
 	add_child(sun)
 	_sun = sun
+	Settings.apply_env(env, sun)
+	Settings.changed.connect(func() -> void: Settings.apply_env(_env, _sun))
 
 
 ## Điểm lặn và cá ven đảo. Script của phần này có thể chưa có (đang phát triển) nên nạp động.
@@ -286,6 +293,21 @@ func nearby_ships(pos: Vector3, r: float) -> Array:
 		if Vector2(s.global_position.x - pos.x, s.global_position.z - pos.z).length() < r + s.half_len:
 			out.append(s)
 	return out
+
+
+## Đang áp mạn: con tàu nằm sát mạn `side` của tàu s (để đu dây sang), hoặc null.
+func boarding_partner(s: Ship, side: float) -> Variant:
+	if _boarding.is_empty():
+		return null
+	var e: Ship = _boarding["enemy"]
+	var bside: float = _boarding["side"]
+	if not is_instance_valid(e):
+		return null
+	if s == player_ship and side == bside:
+		return e
+	if s == e and side == -bside:
+		return player_ship
+	return null
 
 
 ## Nhân vật vừa lên một con tàu (đáp xuống boong / bám mạn).
@@ -1059,7 +1081,7 @@ func _update_boarding(delta: float) -> void:
 # ---------- Vòng lặp ----------
 
 func _process(delta: float) -> void:
-	Engine.time_scale = 0.0 if hud.modal == "pause" else 1.0
+	Engine.time_scale = 0.0 if (hud.modal == "pause" or hud.modal == "settings") else 1.0
 	if not _testing:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if hud.modal != "" else Input.MOUSE_MODE_CAPTURED
 	Sfx.listener = focus_position()
@@ -1179,7 +1201,10 @@ func _update_sail(delta: float) -> void:
 	elif _land_opt["type"] == "port":
 		lines.append("[F] Cập bến %s" % str((_land_opt["island"] as Island).def["port"]))
 	else:
-		lines.append("[F] Thả neo, chèo xuồng vào %s" % str((_land_opt["island"] as Island).def["name"]))
+		lines.append("[F] Thả neo gần %s (rồi nhảy xuống bơi vào bờ)" % str((_land_opt["island"] as Island).def["name"]))
+	_update_cannon_aim()
+	if _aim_point != null:
+		lines = ["Chuột trái: bắn loạt pháo mạn %s theo đường ngắm  ·  hạ / nâng camera để chỉnh tầm xa" % ("phải" if _aim_side == 1 else "trái")]
 	hud.set_prompt("\n".join(lines))
 
 
@@ -1259,6 +1284,9 @@ func _update_foot() -> void:
 			for tw: Dictionary in island_list(_land_island, "towers"):
 				_add_opt(best, p.distance_to(tw["base"]), 2.6, {"type": "tower_up", "tower": tw, "text": "[F] Leo lên %s" % str(tw.get("name", "tháp quan sát"))})
 				_add_opt(best, p.distance_to(tw["top"]), 2.4, {"type": "tower_down", "tower": tw, "text": "[F] Leo xuống"})
+		var qo: Variant = quest_event("foot_option", [p])
+		if qo is Dictionary and not (qo as Dictionary).is_empty():
+			_add_opt(best, float(qo["dist"]), float(qo["radius"]), qo)
 	elif ch.ship == null and ch.level == "swim":
 		var p2 := ch.global_position
 		var site := _nearest_site(p2, 20.0)
@@ -1339,6 +1367,8 @@ func _interact() -> void:
 			if quest_event("on_npc_talk", [n]) == true:
 				return
 			hud.show_dialogue(str(n.get("display_name")), n.get("lines"), cb)
+		"quest":
+			quest_event("on_quest_interact", [_foot_opt])
 		"chest":
 			var c: Dictionary = _foot_opt["chest"]
 			var g: int = c["gold"]
@@ -1478,11 +1508,86 @@ func _find_target(side: int) -> Variant:
 	return best.global_position + best.velocity * (best_d / Game.BALL_SPEED)
 
 
+## Ngắm pháo bằng tay (giữ chuột phải khi cầm lái): hướng theo camera, tầm xa theo độ cao camera,
+## vẽ đường bay của đạn và vòng điểm rơi.
+var _aim_point: Variant = null
+var _aim_side := 1
+var _aim_mesh: MeshInstance3D
+
+
+func _update_cannon_aim() -> void:
+	var s := player_ship
+	var on := Input.is_action_pressed("aim") and is_instance_valid(s) and not s.sinking and not s.boarded and not ui_blocked()
+	if _aim_mesh == null:
+		_aim_mesh = MeshInstance3D.new()
+		_aim_mesh.mesh = ImmediateMesh.new()
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(1.0, 0.85, 0.3, 0.9)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.no_depth_test = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_aim_mesh.material_override = m
+		_aim_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_aim_mesh)
+	var im := _aim_mesh.mesh as ImmediateMesh
+	im.clear_surfaces()
+	if not on:
+		_aim_point = null
+		return
+	_aim_side = _camera_side()
+	var sd := s.right() * (-1.0 if _aim_side == 0 else 1.0)
+	sd.y = 0.0
+	sd = sd.normalized()
+	var look := Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
+	var ang := clampf(sd.signed_angle_to(look, Vector3.UP), -0.5, 0.5)
+	var dir := sd.rotated(Vector3.UP, ang)
+	# Camera càng thấp thì nòng càng ngóc lên, bắn càng xa.
+	var elev := lerpf(0.40, 0.025, clampf(inverse_lerp(0.04, 0.95, cam_pitch), 0.0, 1.0))
+	var v := Game.BALL_SPEED
+	var g := Game.BALL_GRAV
+	var o := s.global_position + Vector3(0, float(s.spec["freeboard"]) + 0.5, 0) + sd * s.half_beam
+	var vel := dir * cos(elev) * v + Vector3.UP * sin(elev) * v
+	var pts := PackedVector3Array()
+	var p := o
+	var land := o
+	for i in 120:
+		pts.append(p)
+		var dt := 0.06
+		p += vel * dt
+		vel.y -= g * dt
+		if p.y < Waves.height(p.x, p.z):
+			land = Vector3(p.x, Waves.height(p.x, p.z) + 0.2, p.z)
+			pts.append(land)
+			break
+		land = p
+	# Vẽ thành dải băng rộng (nhìn rõ từ xa), nét đứt.
+	var perp := Vector3(-dir.z, 0, dir.x) * 0.35
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(0, pts.size() - 1, 2):
+		var q0: Vector3 = pts[i]
+		var q1: Vector3 = pts[i + 1]
+		for vtx: Vector3 in [q0 - perp, q0 + perp, q1 + perp, q0 - perp, q1 + perp, q1 - perp]:
+			im.surface_add_vertex(vtx)
+	for i in 32:
+		var a0 := TAU * i / 32.0
+		var a1 := TAU * (i + 1) / 32.0
+		var r0 := Vector3(cos(a0), 0, sin(a0))
+		var r1 := Vector3(cos(a1), 0, sin(a1))
+		for vtx: Vector3 in [land + r0 * 5.4, land + r0 * 6.4, land + r1 * 6.4, land + r0 * 5.4, land + r1 * 6.4, land + r1 * 5.4]:
+			im.surface_add_vertex(vtx)
+	im.surface_end()
+	_aim_point = Vector3(land.x, 0, land.z)
+
+
 func _player_fire(side: int) -> void:
 	var s := player_ship
 	if not is_instance_valid(s) or not s.can_fire(side) or s.boarded:
 		return
-	s.fire(side, _find_target(side), 1.0)
+	if _aim_point != null and side == _aim_side:
+		s.fire(side, _aim_point, 0.7)
+	else:
+		s.fire(side, _find_target(side), 1.0)
 
 
 func _camera_side() -> int:
@@ -1520,6 +1625,15 @@ func shop_repair() -> void:
 	hud.refresh_shop()
 
 
+func quit_to_menu() -> void:
+	if is_instance_valid(player_ship):
+		Game.hp_frac = clampf(player_ship.hp / player_ship.max_hp, 0.05, 1.0)
+	Game.save_game()
+	Engine.time_scale = 1.0
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	get_tree().change_scene_to_file("res://menu.tscn")
+
+
 func quit_game() -> void:
 	if is_instance_valid(player_ship):
 		Game.hp_frac = clampf(player_ship.hp / player_ship.max_hp, 0.05, 1.0)
@@ -1536,8 +1650,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if mode == Mode.FOOT:
 			character.look(mm.relative.x, mm.relative.y)
 		else:
-			cam_yaw -= mm.relative.x * 0.004
-			cam_pitch = clampf(cam_pitch + mm.relative.y * 0.003, 0.04, 1.25)
+			var ls: Vector2 = Settings.look_scale()
+			cam_yaw -= mm.relative.x * 0.004 * ls.x
+			cam_pitch = clampf(cam_pitch + mm.relative.y * 0.003 * ls.y, 0.02, 1.25)
 		return
 	if event is InputEventMouseButton and event.pressed:
 		var mb := event as InputEventMouseButton
@@ -1651,6 +1766,12 @@ func _test_vault(side: float) -> void:
 			var who := "own" if character.ship == player_ship else ("none" if character.ship == null else "other")
 			print("  vault t=", i, " level=", character.level, " ship=", who, " y=", snappedf(character.global_position.y, 0.01), " local=", character.local.snapped(Vector3.ONE * 0.01))
 	Input.action_release("move_fwd")
+
+
+func _bow_point(sh: Ship, t: float, y: float) -> Vector3:
+	var hp: Array = PlayerCharacter._hull_point(sh.prof, t, y, 1.0)
+	var n: Vector3 = hp[1]
+	return sh.visual.to_global((hp[0] as Vector3) + n * 1.6)
 
 
 ## Thử: bơi sát mạn tàu mình, bơi vào thân tàu để bám rồi giữ W leo lên boong.
@@ -1957,6 +2078,64 @@ func _run_scenario() -> void:
 			Input.action_release("jump")
 			print("SURFACED ", not character.underwater, " BREATH ", snappedf(character.breath, 0.01))
 			await _test_climb_aboard()
+		"aim":
+			player_ship.global_position = Vector3(600, 0, -300)
+			player_ship.rotation.y = 0.0
+			player_ship.anchored = true
+			_spawn_enemy(true)
+			var ea: Ship = enemies[enemies.size() - 1]
+			ea.global_position = player_ship.global_position + Vector3(150, 0, 0)
+			ea.anchored = true
+			ea.sail_level = 0
+			_prev_heading = 0.0
+			cam_yaw = -PI * 0.5 + 0.02
+			cam_pitch = 0.30
+			cam_dist = 70.0
+			Input.action_press("aim")
+			await _wait(0.6)
+			await _shot("arc")
+			var hp0 := ea.hp
+			# Chỉnh độ cao camera như người chơi: tới khi điểm rơi nằm ngay sau mạn gần của tàu địch.
+			var want := player_ship.global_position.distance_to(ea.global_position) + 1.0
+			for k in 40:
+				var dcur := (_aim_point as Vector3).distance_to(player_ship.global_position * Vector3(1, 0, 1))
+				if absf(dcur - want) < 1.5:
+					break
+				cam_pitch = clampf(cam_pitch + clampf((dcur - want) * 0.002, -0.03, 0.03), 0.02, 1.25)
+				await get_tree().process_frame
+				await get_tree().process_frame
+			print("AIM dbg ship_rot=", snappedf(player_ship.rotation.y, 0.01), " cam_yaw=", snappedf(cam_yaw, 0.01), " enemy=", ea.global_position.snapped(Vector3.ONE), " ship=", player_ship.global_position.snapped(Vector3.ONE), " pitch=", snappedf(cam_pitch, 0.01))
+			print("AIM point=", _aim_point, " dist_to_enemy=", (_aim_point as Vector3).distance_to(ea.global_position) if _aim_point != null else -1.0)
+			_player_fire(_aim_side)
+			Input.action_release("aim")
+			await _wait(3.0)
+			print("AIM HIT enemy hp ", hp0, " -> ", ea.hp)
+		"bow":
+			# Bơi tới mũi tàu, bám mũi tàu trèo lên.
+			player_ship.speed = 0.0
+			var shb := player_ship
+			var pb := shb.prof
+			var bt := 0.06
+			var by := 0.6
+			var bp := _bow_point(shb, bt, by)
+			character.set_active(true)
+			mode = Mode.FOOT
+			character.enter_water(Vector3(bp.x, Waves.height(bp.x, bp.z) - 1.0, bp.z), 0.0)
+			var tos := shb.visual.to_global(Vector3(0, 0, ShipLayout.z_of(pb, bt))) - character.global_position
+			tos.y = 0.0
+			tos = tos.normalized()
+			character.cam_yaw = atan2(-tos.x, -tos.z)
+			Input.action_press("move_fwd")
+			var seen := false
+			for i in 80:
+				await _wait(0.1)
+				seen = seen or character.level == "hull"
+				if i == 15:
+					await _shot("bow")
+				if character.level == "deck":
+					break
+			Input.action_release("move_fwd")
+			print("BOW climb hull=", seen, " level=", character.level, " t=", snappedf(character._hull_tt, 0.01))
 		"parkour":
 			_test_ship()
 			await _wait(0.5)
@@ -1987,6 +2166,131 @@ func _run_scenario() -> void:
 			print("BACK ABOARD hull_or_mantle=", hull5, " level=", character.level, " ship=", character.ship == player_ship)
 			# Leo nhà trong thị trấn.
 			await _test_climb_house(isl5)
+		"quest":
+			# Hợp đồng ám sát nhận ở quán rượu: tới đảo, hạ mục tiêu bằng đòn lén.
+			var isl6: Island = islands[0]
+			_do_land({"type": "port", "island": isl6})
+			await _wait(0.3)
+			var tav: Node3D = null
+			for n6: Node3D in isl6.npcs:
+				if str(n6.get("role")) == "tavern":
+					tav = n6
+			character.place(tav.global_position + Vector3(1.4, 0.3, 0.6), 0.0)
+			await _wait(0.6)
+			print("STORY ", quests.get("data")["story"], " active=", (quests.get("data")["active"] as Array).size())
+			_update_foot()
+			_interact()   # bước cốt truyện đầu: nói chuyện với chủ quán
+			print("MODAL ", hud.modal)
+			await _shot("story")
+			while hud.modal == "dialogue":
+				hud.advance_dialogue()
+			await _wait(0.3)
+			_update_foot()
+			_interact()   # lần hai: bảng hợp đồng
+			await _wait(0.4)
+			print("MODAL ", hud.modal, " board=", (quests.get("data")["board"] as Array).size())
+			await _shot("board")
+			var qc: Dictionary = quests.call("make_contract", "assassinate", "dau_lau")
+			quests.call("accept", qc)
+			hud.close_modal()
+			await _wait(0.3)
+			await _shot("tracker")
+			var gold0 := Game.gold
+			var isl7: Island = await _test_land_wild()
+			await _wait(0.8)
+			var tgt: Fighter = null
+			for f7: Variant in _island_fighters:
+				if is_instance_valid(f7) and (f7 as Fighter).has_meta("quest_id"):
+					tgt = f7
+			print("TARGET ", tgt != null, " island=", isl7.def["id"])
+			if tgt != null:
+				# Đưa các lính khác ra xa để thử riêng đòn lén vào mục tiêu.
+				for g7: Variant in _island_fighters:
+					if is_instance_valid(g7) and g7 != tgt:
+						(g7 as Fighter).position += Vector3(120, 0, 120)
+				tgt.state = "idle"
+				tgt.meter = 0.0
+				var fd7 := tgt.facing_dir()
+				var q7 := tgt.position - fd7 * 6.0
+				character.place(Vector3(q7.x, terrain_height(q7) + 0.3, q7.z), atan2(-fd7.x, -fd7.z))
+				character.cam_pitch = -0.35
+				await _wait(0.8)
+				await _shot("target")
+				print("TARGET STATE ", tgt.state, " meter=", snappedf(tgt.meter, 0.01))
+				tgt.state = "idle"
+				tgt.meter = 0.0
+				q7 = tgt.position - tgt.facing_dir() * 1.3
+				character.place(Vector3(q7.x, terrain_height(q7) + 0.3, q7.z), atan2(-fd7.x, -fd7.z))
+				character.crouching = true
+				await _wait(0.3)
+				_update_foot()
+				_interact()
+				await _wait(1.5)
+				print("TARGET DEAD ", not tgt.alive, " gold +", Game.gold - gold0, " active=", (quests.get("data")["active"] as Array).size())
+				await _shot("done")
+			# Kho báu: nhận hợp đồng, tới chỗ đào.
+			var qt: Dictionary = quests.call("make_contract", "treasure", "dau_lau")
+			quests.call("accept", qt)
+			var tp: Vector3 = quests.call("_v3", qt["pos"])
+			character.place(tp + Vector3(1.5, 0.4, 0), 0.0)
+			await _wait(0.6)
+			_update_foot()
+			print("TREASURE OPT ", _foot_opt.get("type", "none"))
+			await _shot("treasure")
+			_interact()
+			print("TREASURE DONE ", not (quests.get("data")["active"] as Array).has(qt))
+			quests.call("accept", quests.call("make_contract", "ship"))
+			var jev := InputEventAction.new()
+			jev.action = "journal"
+			jev.pressed = true
+			Input.parse_input_event(jev)
+			await _wait(0.5)
+			print("JOURNAL ", hud.modal)
+			await _shot("journal")
+			hud.close_modal()
+			_do_board()
+			var qs9: Dictionary = {}
+			for a9: Dictionary in quests.get("data")["active"]:
+				if str(a9["kind"]) == "ship":
+					qs9 = a9
+			var z9: Vector3 = quests.call("_v3", qs9["zone"])
+			player_ship.global_position = z9 + Vector3(300, 0, 0)
+			await _wait(2.5)
+			var tship: Variant = (quests.get("_spawned") as Dictionary).get(str(qs9["id"]))
+			print("QUEST SHIP ", is_instance_valid(tship))
+			if is_instance_valid(tship):
+				var gold9 := Game.gold
+				(tship as Ship).take_damage(99999.0, (tship as Ship).global_position, player_ship)
+				await _wait(0.5)
+				print("SHIP QUEST DONE ", not (quests.get("data")["active"] as Array).has(qs9), " gold +", Game.gold - gold9)
+		"night":
+			daynight.call("set_hour", 22.0)
+			player_ship.anchored = false
+			player_ship.sail_level = 1
+			await _wait(2.0)
+			print("VISION ", vision_scale, " CLOCK ", daynight.call("clock_text"))
+			await _shot("sea")
+			var isl8: Island = islands[0]
+			var tc8 := isl8.surface_point(isl8.town_center.x, isl8.town_center.y)
+			_do_land({"type": "port", "island": isl8})
+			character.place(tc8 + Vector3(0, 0.4, 0), atan2(isl8.port_dir.x, isl8.port_dir.y))
+			character.cam_pitch = -0.15
+			await _wait(1.0)
+			await _shot("town")
+			await _test_land_wild()
+			if not _island_fighters.is_empty():
+				var f8: Fighter = _island_fighters[0]
+				character.place(f8.position + Vector3(9, 0.5, 6), atan2(9, 6))
+				character.cam_pitch = -0.2
+			await _wait(1.0)
+			await _shot("camp")
+			daynight.call("set_hour", 18.4)
+			_do_board()
+			await _wait(1.0)
+			await _shot("sunset")
+			daynight.call("set_hour", 6.0)
+			await _wait(1.0)
+			await _shot("dawn")
 		"auto":
 			# Chạy lướt qua mọi luồng chính để bắt lỗi script.
 			player_ship.anchored = false
