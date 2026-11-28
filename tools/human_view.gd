@@ -1,7 +1,11 @@
 extends Node3D
 ## Xem thử người: godot res://tools/human_view.tscn -- <png> [chế độ: lineup|pose] [animation] [thời điểm] [vũ khí] [góc: front|side|back]
+## Dáng leo:      godot res://tools/human_view.tscn -- <png> climb <wall|hang|mantle> <phase> <progress> <góc: side|back|quarter|front>
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
+	if args.size() > 1 and args[1] == "climb":
+		await _climb_view(args)
+		return
 	var out_path: String = args[0] if args.size() > 0 else "user://human.png"
 	var mode: String = args[1] if args.size() > 1 else "lineup"
 	var an: String = args[2] if args.size() > 2 else "Idle"
@@ -71,5 +75,77 @@ func _ready() -> void:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out_path)
+	print("saved ", out_path)
+	get_tree().quit()
+
+
+func _box(pos: Vector3, size: Vector3, c: Color) -> void:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = Human.flat(c, 0.95)
+	mi.position = pos
+	add_child(mi)
+
+
+func _climb_view(args: PackedStringArray) -> void:
+	var out_path: String = args[0]
+	var cmode: String = args[2] if args.size() > 2 else "wall"
+	var phase: float = float(args[3]) if args.size() > 3 else 0.0
+	var progress: float = float(args[4]) if args.size() > 4 else 0.0
+	var view: String = args[5] if args.size() > 5 else "quarter"
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.55, 0.68, 0.80)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.7, 0.75, 0.85)
+	env.ambient_light_energy = 0.7
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-45, 210, 0)
+	sun.shadow_enabled = true
+	add_child(sun)
+	var stone := Color(0.62, 0.58, 0.52)
+	_box(Vector3(0, -0.05, -2.0), Vector3(8, 0.1, 6), Color(0.75, 0.68, 0.52))
+	var wz := ClimbPose.WALL_Z
+	match cmode:
+		"hang":
+			_box(Vector3(0, (ClimbPose.HANG_Y - 0.02) * 0.5, wz + 0.5), Vector3(3.0, ClimbPose.HANG_Y - 0.02, 1.0), stone)
+		"mantle":
+			_box(Vector3(0, 0.53, 0.41 + 0.55), Vector3(3.0, 1.06, 1.2), stone)
+		_:
+			_box(Vector3(0, 1.6, wz + 0.5), Vector3(3.0, 3.2, 1.0), stone)
+	var h := Human.create("player", 7)
+	add_child(h)
+	h.set_climb(cmode, phase, progress)
+	if h._climb != null and cmode != "mantle":
+		h._climb.weight = 1.0
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.fov = 40
+	var target := Vector3(0, 1.25, 0.1)
+	match view:
+		"side":
+			cam.position = target + Vector3(3.6, 0.3, -0.2)
+		"back":
+			cam.position = target + Vector3(0.0, 0.6, -3.8)
+		"front":
+			cam.position = target + Vector3(0.0, 1.9, 3.4)
+		_:
+			cam.position = target + Vector3(2.4, 0.9, -2.9)
+	cam.look_at(target)
+	cam.current = true
+	for i in 10:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out_path)
+	# Đo: bàn tay phải so với mặt tường.
+	var sk := h.skeleton
+	for b: String in ["DEF-hand.R", "DEF-hand.L", "DEF-foot.R", "DEF-hips", "DEF-head"]:
+		var g := sk.get_bone_global_pose(sk.find_bone(b)).origin
+		print(b, " ", g.snapped(Vector3.ONE * 0.01))
 	print("saved ", out_path)
 	get_tree().quit()

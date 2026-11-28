@@ -712,7 +712,19 @@ func _house(l2: Vector2, yaw: float, W: int, D: int, floors: int, brick_ground: 
 	mi.rotation.y = yaw
 	mi.visibility_range_end = 1800.0
 	add_child(mi)
-	_collide_box(Vector3(l2.x, hi + floors * 1.5, l2.y), Vector3(W + 0.3, floors * 3.0 + 3.0, D + 0.3), yaw)
+	var top := floors * 3.0
+	_collide_box(Vector3(l2.x, hi + (top - 1.5) * 0.5, l2.y), Vector3(W + 0.3, top + 1.5, D + 0.3), yaw)
+	# Mái: lăng trụ tam giác dọc theo Z cục bộ (đầu hồi ở hai đầu Z), đứng / chạy được trên mái.
+	var rh := 0.57 * W + 1.45
+	var hw := W * 0.5 + 0.7
+	var hd := D * 0.5 + 0.3
+	var pts := PackedVector3Array([
+		Vector3(-hw, top - 0.45, -hd), Vector3(hw, top - 0.45, -hd), Vector3(0, top + rh, -hd),
+		Vector3(-hw, top - 0.45, hd), Vector3(hw, top - 0.45, hd), Vector3(0, top + rh, hd),
+	])
+	var roof := ConvexPolygonShape3D.new()
+	roof.points = pts
+	_add_shape(roof, Transform3D(Basis(Vector3.UP, yaw), Vector3(l2.x, hi + 0.05, l2.y)))
 	return true
 
 

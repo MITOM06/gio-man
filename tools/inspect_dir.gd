@@ -1,5 +1,5 @@
-extends SceneTree
-# In kích thước (AABB) của mọi model trong một thư mục. Dùng: godot --headless -s tools/inspect_dir.gd -- res://assets/village [lọc]
+extends Node
+## In AABB các model trong một thư mục: godot --headless res://tools/inspect_dir.tscn -- <thư mục res://> <lọc tên>
 func _aabb(n: Node, xf: Transform3D, acc: Array) -> void:
 	if n is Node3D:
 		xf = xf * (n as Node3D).transform
@@ -9,28 +9,16 @@ func _aabb(n: Node, xf: Transform3D, acc: Array) -> void:
 	for c in n.get_children():
 		_aabb(c, xf, acc)
 
-func _init() -> void:
+func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	var dir: String = args[0]
-	var filt: String = args[1] if args.size() > 1 else ""
-	var d := DirAccess.open(dir)
-	var files := d.get_files()
-	files.sort()
-	for f in files:
-		if not (f.ends_with(".glb") or f.ends_with(".gltf")):
+	var d := DirAccess.open(args[0])
+	for f in d.get_files():
+		if not (f.ends_with(".gltf") or f.ends_with(".glb")) or (args.size() > 1 and not f.contains(args[1])):
 			continue
-		if filt != "" and f.find(filt) < 0:
-			continue
-		var ps: PackedScene = load(dir + "/" + f)
-		if ps == null:
-			print(f, " FAIL"); continue
+		var ps: PackedScene = load(args[0] + "/" + f)
 		var n := ps.instantiate()
 		var acc := [null]
 		_aabb(n, Transform3D.IDENTITY, acc)
-		if acc[0] == null:
-			print(f, " (no mesh)")
-		else:
-			var a: AABB = acc[0]
-			print("%-40s x[%.2f,%.2f] y[%.2f,%.2f] z[%.2f,%.2f]" % [f.get_basename(), a.position.x, a.end.x, a.position.y, a.end.y, a.position.z, a.end.z])
+		print(f, " ", acc[0])
 		n.free()
-	quit()
+	get_tree().quit()

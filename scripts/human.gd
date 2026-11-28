@@ -35,6 +35,31 @@ const A_INTERACT := "Interact"
 const A_PICKUP := "PickUp_Table"
 const A_PUSH := "Push"
 
+## Bộ thứ hai: Quaternius Universal Animation Library 2 (CC0), cùng mannequin nhưng xương đặt tên kiểu Unreal.
+## Được đổi tên xương rồi nạp vào AnimationPlayer dưới thư viện "u2".
+const UAL2_PATH := "res://assets/ual2/UAL2_Standard.glb"
+const A_MANTLE := "u2/ClimbUp_1m"      # đu người qua mép cao ~1 m (tại chỗ, 0,67 s)
+const A_NINJA_JUMP := "u2/NinjaJump_Start"
+const A_NINJA_AIR := "u2/NinjaJump_Idle_Loop"
+const A_NINJA_LAND := "u2/NinjaJump_Land"
+const A_RAIL_IDLE := "u2/Idle_Rail_Loop"
+const A_CHEST_OPEN := "u2/Chest_Open"
+const A_SWORD_A := "u2/Sword_Regular_A"
+const A_SWORD_B := "u2/Sword_Regular_B"
+const A_SWORD_C := "u2/Sword_Regular_C"
+const A_SWORD_BLOCK := "u2/Sword_Block"
+const A_KNOCKBACK := "u2/Hit_Knockback"
+
+## Tên xương UAL2 → UAL1 (Rigify). Xương *_leaf không có bên UAL1 nên bỏ.
+const UAL2_BONES := {
+	"root": "root", "pelvis": "DEF-hips", "spine_01": "DEF-spine.001", "spine_02": "DEF-spine.002",
+	"spine_03": "DEF-spine.003", "neck_01": "DEF-neck", "Head": "DEF-head",
+	"clavicle_l": "DEF-shoulder.L", "upperarm_l": "DEF-upper_arm.L", "lowerarm_l": "DEF-forearm.L", "hand_l": "DEF-hand.L",
+	"clavicle_r": "DEF-shoulder.R", "upperarm_r": "DEF-upper_arm.R", "lowerarm_r": "DEF-forearm.R", "hand_r": "DEF-hand.R",
+	"thigh_l": "DEF-thigh.L", "calf_l": "DEF-shin.L", "foot_l": "DEF-foot.L", "ball_l": "DEF-toe.L",
+	"thigh_r": "DEF-thigh.R", "calf_r": "DEF-shin.R", "foot_r": "DEF-foot.R", "ball_r": "DEF-toe.R",
+}
+
 const SKINS := [Color(0.93, 0.76, 0.62), Color(0.85, 0.65, 0.48), Color(0.72, 0.52, 0.36), Color(0.52, 0.36, 0.25), Color(0.38, 0.26, 0.19)]
 const HAIRS := [Color(0.10, 0.08, 0.07), Color(0.25, 0.16, 0.09), Color(0.45, 0.30, 0.15), Color(0.62, 0.60, 0.58), Color(0.55, 0.20, 0.10)]
 
@@ -55,6 +80,7 @@ static var _scene: PackedScene
 static var _meshes := {}
 static var _mat: StandardMaterial3D
 static var _mats := {}
+static var _ual2_lib: AnimationLibrary
 
 var outfit: Dictionary = {}
 var skeleton: Skeleton3D
@@ -64,6 +90,9 @@ var weapon := "none"
 var _sword: Node3D
 var _pistol: Node3D
 var _cur := ""
+var _climb: ClimbPose
+var _climb_mode := ""
+var _climb_target := 0.0
 
 
 ## Tạo người theo tên trang phục (hoặc dict). seed_v khác nhau cho da/tóc/màu áo khác nhau.
@@ -213,9 +242,13 @@ func _build(o: Dictionary) -> void:
 	for n: String in [A_SWORD_IDLE, A_PISTOL_AIM]:
 		if anim.has_animation(n):
 			anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+	var lib := _ual2_library()
+	if lib != null and not anim.has_animation_library("u2"):
+		anim.add_animation_library("u2", lib)
 	_build_head()
 	_build_weapons()
 	play(A_IDLE, 0.0)
+	set_process(false)   # chỉ bật khi đang chuyển vào / ra dáng leo
 
 
 ## Nút gắn vào xương nhưng dùng toạ độ model lúc đứng nghỉ (T-pose) cho dễ đặt đồ.
@@ -360,6 +393,94 @@ func restart(a: String, blend := 0.1, speed := 1.0) -> void:
 
 func current() -> String:
 	return _cur
+
+
+## Nạp UAL2 một lần, đổi đường dẫn track sang xương của UAL1.
+static func _ual2_library() -> AnimationLibrary:
+	if _ual2_lib != null:
+		return _ual2_lib
+	if not ResourceLoader.exists(UAL2_PATH):
+		return null
+	var ps: PackedScene = load(UAL2_PATH)
+	var inst := ps.instantiate()
+	var ap := inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	var sk := inst.find_child("Skeleton3D", true, false) as Skeleton3D
+	var sk_path := "Rig/Skeleton3D"
+	var lib := AnimationLibrary.new()
+	if ap != null and sk != null:
+		var src_prefix := str(inst.get_path_to(sk))
+		for an_name: StringName in ap.get_animation_list():
+			if an_name == &"RESET" or an_name == &"A_TPose":
+				continue
+			var src := ap.get_animation(an_name)
+			var dst := src.duplicate(true) as Animation
+			for i in range(dst.get_track_count() - 1, -1, -1):
+				var path := str(dst.track_get_path(i))
+				var parts := path.split(":")
+				var bone := parts[1] if parts.size() > 1 else ""
+				if not parts[0].ends_with(src_prefix.get_file()) or not UAL2_BONES.has(bone):
+					dst.remove_track(i)
+					continue
+				dst.track_set_path(i, NodePath("%s:%s" % [sk_path, UAL2_BONES[bone]]))
+			var nm := str(an_name)
+			if nm.ends_with("_Loop"):
+				dst.loop_mode = Animation.LOOP_LINEAR
+			lib.add_animation(nm, dst)
+	inst.free()
+	_ual2_lib = lib
+	return lib
+
+
+## Dáng leo. mode: "" (tắt) | "wall" (bám tường leo) | "hang" (treo mép) | "mantle" (đu người qua mép).
+## phase tăng dần khi đang leo; progress 0..1 chỉ dùng cho "mantle".
+## Toạ độ cục bộ của model: tường ở mặt phẳng z = ClimbPose.WALL_Z (0,30 m phía trước gốc).
+##   wall: tay bám quanh y ≈ 1,86–2,08; hang: tay bám ở y = ClimbPose.HANG_Y (2,12).
+##   mantle: lúc progress = 0 tay đặt trên mép cao ≈ 1,06 m, cách 0,41 m phía trước (animation tại chỗ,
+##   nơi gọi tự dời nhân vật lên và tới trước theo progress).
+func set_climb(mode: String, phase: float, progress := 0.0) -> void:
+	if _climb == null:
+		_climb = ClimbPose.new()
+		skeleton.add_child(_climb)
+	if mode == "wall" or mode == "hang":
+		_climb.mode = mode
+		_climb.phase = phase
+		_climb_target = 1.0
+		if _climb_mode == "mantle" or _climb_mode == "":
+			play(A_CLIMB, 0.15)
+	elif mode == "mantle":
+		_climb_target = 0.0
+		if anim.has_animation(A_MANTLE):
+			if _cur != A_MANTLE:
+				# Không trộn ở AnimationPlayer (speed 0 thì trộn không chạy); ClimbPose mờ dần trong 0,15 s
+				# nên chuyển từ dáng treo sang dáng đu vẫn mượt.
+				_cur = A_MANTLE
+				anim.play(A_MANTLE, 0.0)
+			anim.speed_scale = 0.0
+			anim.seek(clampf(progress, 0.0, 1.0) * (anim.get_animation(A_MANTLE).length - 0.001), true)
+		else:
+			_climb.mode = "hang"
+			_climb_target = 1.0
+	else:
+		_climb_target = 0.0
+		if _climb_mode == "mantle":
+			anim.speed_scale = 1.0
+			_cur = ""
+			play(A_IDLE, 0.15)
+	_climb_mode = mode
+	set_process(true)
+
+
+func climbing() -> bool:
+	return _climb_mode != ""
+
+
+func _process(delta: float) -> void:
+	if _climb == null:
+		set_process(false)
+		return
+	_climb.weight = move_toward(_climb.weight, _climb_target, delta / 0.15)
+	if _climb.weight <= 0.0 and _climb_target <= 0.0 and _climb_mode == "":
+		set_process(false)
 
 
 func length(a: String) -> float:

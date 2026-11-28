@@ -118,7 +118,10 @@ func hop_to(new_ship: Ship, dest: Vector3) -> void:
 func _foes() -> Array:
 	var out: Array = []
 	var key := space_key()
-	for c: Node in world.get("combatants"):
+	for c_v in world.get("combatants"):
+		if not is_instance_valid(c_v):
+			continue
+		var c: Node = c_v
 		if c == self or not is_instance_valid(c) or not bool(c.get("alive")):
 			continue
 		if int(c.call("space_key")) != key:
@@ -260,7 +263,10 @@ func _idle(delta: float) -> void:
 			else:
 				meter = maxf(0.0, meter - 0.25 * delta)
 		# Có đồng minh của người chơi trên cùng boong (áp mạn) thì vào trận luôn.
-		for c: Node in _foes():
+		for c_v in _foes():
+			if not is_instance_valid(c_v):
+				continue
+			var c: Node = c_v
 			if str(c.get("team")) == "crew":
 				alert(c, false)
 				return

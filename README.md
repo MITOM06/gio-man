@@ -2,7 +2,7 @@
 
 Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Silicon). Dựng bằng **Godot 4.7** + GDScript, code 100% do AI viết.
 
-Bản hiện tại: **0.3.0** — bơi lặn, 5 điểm lặn xác tàu đắm, cá, cá mập; trước đó (0.2) thêm nhân vật người thật, tàu chi tiết, đi trên boong, leo cột buồm, khoang dưới, lén lút, đấu kiếm, súng lục, trại hải tặc, tháp quan sát, áp mạn.
+Bản hiện tại: **0.4.0** — leo trèo tự do, lên / sang tàu bằng động tác; 0.3: bơi lặn, 5 điểm lặn xác tàu đắm, cá, cá mập; trước đó (0.2) thêm nhân vật người thật, tàu chi tiết, đi trên boong, leo cột buồm, khoang dưới, lén lút, đấu kiếm, súng lục, trại hải tặc, tháp quan sát, áp mạn.
 
 ## Chơi
 
@@ -14,7 +14,7 @@ Mở `/Applications/Gió Mặn.app`. Dữ liệu lưu ở `~/Library/Application
 | A / D | bẻ lái |
 | Chuột, lăn chuột | xoay góc nhìn, gần / xa |
 | Chuột trái, Q / E | bắn pháo mạn đang nhìn / mạn trái / mạn phải |
-| F | cập bến (gần cầu tàu) hoặc thả neo lên bờ (gần bãi cát) |
+| F | cập cầu tàu (ở cảng) hoặc thả neo (gần bãi biển); bạn đứng lên boong rồi tự nhảy xuống |
 | R | rời bánh lái, đi lại trên boong |
 | G | áp mạn tàu địch đã mất hơn nửa thân tàu và đang ở sát |
 
@@ -26,15 +26,26 @@ Mở `/Applications/Gió Mặn.app`. Dữ liệu lưu ở `~/Library/Application
 | Q (giữ) | đỡ đòn kiếm từ phía trước |
 | Space khi đang cầm kiếm và di chuyển | lăn né |
 | Chuột phải (giữ) + chuột trái | ngắm và bắn súng kíp (nạp lại 2,6 giây) |
-| F | nói chuyện, mở rương, hạ gục lén, cầm lái, xuống khoang, leo dây / leo tháp, nhảy sang tàu khác |
+| F | nói chuyện, mở rương, hạ gục lén, cầm lái, xuống khoang, leo dây / leo thang tháp |
+
+| Leo trèo và lên xuống tàu (không dịch chuyển, đều là động tác) | |
+|---|---|
+| Giữ Shift + W lao vào tường nhà, vách đá, đá lớn | bám vào leo; W A S D leo lên / xuống / ngang |
+| Space + W khi đang leo | bật người lên cao hơn |
+| Space / C khi đang leo | nhảy ra khỏi tường / buông tay |
+| Leo tới mép (mái nhà, đỉnh đá, lan can tàu) | tự đu người qua mép đứng lên trên |
+| Nhảy hoặc rơi trúng tường | chụp lấy tường mà bám |
+| Ra sát lan can, hướng ra ngoài + Space | nhảy qua lan can: sang tàu địch khi áp mạn, sang cầu tàu, hoặc xuống biển |
+| Bơi hoặc chạy (từ cầu tàu) vào mạn tàu | bám mạn trèo lên, tới lan can thì đu qua lên boong |
+| Rơi trúng boong tàu | đáp xuống boong |
 
 | Dưới nước | |
 |---|---|
-| Lội ra chỗ sâu, hoặc ra sát lan can tàu nhấn F | xuống biển (từ chòi quan sát: Space để lao xuống) |
+| Lội ra chỗ sâu, hoặc nhảy qua lan can tàu | xuống biển (từ chòi quan sát: Space để lao xuống) |
 | W A S D, Shift | bơi, bơi nhanh |
 | C (giữ) / Space (giữ) | lặn xuống / ngoi lên; khi đã chìm, W bơi theo đúng hướng nhìn |
 | Chuột trái | chém (cá mập) |
-| F | mở rương dưới đáy, leo lên tàu khi bơi sát mạn |
+| F | mở rương dưới đáy |
 
 Chung: `M` hải đồ, `H` bảng điều khiển, `Esc` tạm dừng.
 
@@ -42,7 +53,8 @@ Chung: `M` hải đồ, `H` bảng điều khiển, `Esc` tạm dừng.
 
 - **Biển:** rộng khoảng 6,4 km, 8 đảo; 3 đảo có cảng. Hải tặc (cờ đen) tấn công khi thấy, tàu buôn (cờ xanh) bị bắn thì chạy.
 - **6 loại thuyền** mua ở thợ đóng tàu, dựng bằng code: thân có nẹp, lỗ pháo, cầu thang, thang dây, chòi quan sát, khoang dưới có hàng hoá và khoang thuyền trưởng. Thông số ở `scripts/game.gd`.
-- **Trên tàu:** thuỷ thủ đứng trên boong; đi lại, cầm lái, leo dây lên chòi quan sát, xuống khoang (góc nhìn thứ nhất).
+- **Trên tàu:** thuỷ thủ đứng trên boong; đi lại, cầm lái, leo dây lên chòi quan sát, xuống khoang (góc nhìn thứ nhất). Lên / xuống / sang tàu đều bằng động tác: nhảy qua lan can, bám mạn trèo lên.
+- **Leo trèo tự do:** tường nhà, mái ngói, vách đá, đá lớn, cột; tới mép thì đu qua. Dáng leo tay chân dựng bằng code (IK) trên khung xương sẵn có, động tác đu qua mép lấy từ Quaternius UAL2 (CC0).
 - **Trên bờ:** thị trấn cảng có nhà, chợ, dân; đảo hoang có trại hải tặc canh rương, tháp quan sát (leo lên thì bản đồ nhỏ hiện rương và lính), bụi rậm ẩn nấp.
 - **Dưới nước:** bơi và lặn ở bất cứ đâu, hơi thở 45 giây. 5 điểm lặn giữa biển (xác tàu đắm, rương, ngọc trai, đàn cá, cá mập) hiện trên hải đồ khi tàu đi ngang qua; cá bơi quanh bờ các đảo.
 - **Lính gác:** có tầm nhìn hình nón và nghe tiếng chân; dấu `?` đầy dần thành `!` là bị phát hiện, cả trại sẽ kéo tới. Cùng lúc tối đa 2 tên ra đòn. Vài tên có súng.
@@ -51,10 +63,9 @@ Chung: `M` hải đồ, `H` bảng điều khiển, `Esc` tạm dừng.
 
 ## Chưa có
 
-- Leo trèo tự do lên nhà hay vách đá (chỉ leo được dây chằng cột buồm và thang tháp).
+- Chưa chạy trên tường, chưa nhảy từ mái này sang mái kia có trợ lực, chưa đu dây sang tàu.
 - Nhiệm vụ, cốt truyện, buôn hàng, ngày đêm, gió ảnh hưởng tốc độ.
 - Thuỷ thủ địch chỉ xuất hiện trên boong khi áp mạn.
-- Động tác leo dùng tạm một animation khác (bộ animation miễn phí không có leo thang).
 
 ## Phát triển
 
@@ -90,13 +101,13 @@ GM_NOSAVE=1 GM_SCENE=battle GM_SHOT=/tmp/b.png tools/run.sh 45 /tmp/b.log -w --r
 | `scripts/ocean.gd`, `waves.gd`, `shaders/` | mặt biển, sóng, buồm, cờ |
 | `scripts/sfx.gd`, `audio/` | âm thanh và nhạc |
 
-Kịch bản thử: `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
+Kịch bản thử: `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `parkour`, `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
 
 Lưu ý khi build: tên file bên trong `.app` phải không dấu. Tên có dấu làm chữ ký báo `sealed resource is missing or invalid`; `tools/build_app.sh` đã xử lý bằng cách ghi tên hiển thị vào `Info.plist` rồi ký lại.
 
 ## Asset bên ngoài (đều CC0, file giấy phép trong `licenses/`)
 
-- Người và animation: **Quaternius Universal Animation Library** (bản Standard).
+- Người và animation: **Quaternius Universal Animation Library** và **Universal Animation Library 2** (bản Standard).
 - Nhà trong thị trấn: **Quaternius Medieval Village MegaKit**.
 - Cây, đá, lều, rào, sạp chợ: **Kenney Nature Kit**, **Kenney Survival Kit**.
 - Thùng, rương, tháp, xuồng, cờ: **Kenney Pirate Kit**.

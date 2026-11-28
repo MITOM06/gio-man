@@ -291,16 +291,20 @@ func _build_help() -> void:
 		"— Cầm lái —",
 		"W / S: thêm buồm / hạ buồm  ·  A / D: bẻ lái",
 		"Chuột trái hoặc Q / E: bắn pháo mạn",
-		"F: cập bến, thả neo lên bờ  ·  R: rời bánh lái",
+		"F: cập bến / thả neo (rồi tự xuống tàu)  ·  R: rời bánh lái",
 		"G: áp mạn tàu địch đã hỏng nặng",
 		"— Đi bộ (trên bờ và trên boong) —",
 		"W A S D: chạy  ·  Shift: nước rút  ·  Space: nhảy",
 		"C: cúi lén (vào bụi rậm thì lính không thấy)",
 		"Chuột trái: chém  ·  Q giữ: đỡ  ·  Space khi cầm kiếm: lăn né",
 		"Chuột phải giữ: ngắm súng, chuột trái: bắn",
-		"F: nói chuyện, mở rương, hạ gục lén, leo, cầm lái",
+		"F: nói chuyện, mở rương, hạ gục lén, cầm lái",
+		"— Leo trèo —",
+		"Giữ Shift + W lao vào tường / vách đá: leo  ·  Space + W: bật lên",
+		"Đang leo: Space nhảy ra, C buông tay  ·  hết tường thì tự đu qua mép",
+		"Ra sát lan can, hướng ra ngoài + Space: nhảy qua (sang tàu, cầu tàu, biển)",
+		"Bơi / chạy vào mạn tàu: bám trèo lên, W lên tới lan can là đu qua",
 		"— Dưới nước —",
-		"Lội sâu hoặc ra lan can nhấn F để xuống biển",
 		"C giữ: lặn  ·  Space giữ: ngoi lên  ·  Shift: bơi nhanh",
 		"— Chung —",
 		"M: hải đồ  ·  H: ẩn / hiện bảng này  ·  Esc: tạm dừng",
@@ -369,6 +373,9 @@ func _build_pause() -> void:
 	var b1 := _button("Tiếp tục")
 	b1.pressed.connect(close_modal)
 	v.add_child(b1)
+	var b3 := _button("Bị kẹt? Thuỷ thủ đón về tàu (50 vàng)")
+	b3.pressed.connect(func() -> void: world.call("rescue_to_ship"))
+	v.add_child(b3)
 	var b2 := _button("Lưu và thoát game")
 	b2.pressed.connect(func() -> void: world.call("quit_game"))
 	v.add_child(b2)

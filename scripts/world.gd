@@ -55,8 +55,7 @@ var _land_opt: Dictionary = {}
 var _foot_opt: Dictionary = {}
 var _board_opt: Ship = null
 var _land_island: Island = null
-var _board_point := Vector3.ZERO
-var _rowboat: Node3D = null
+var _here_island: Island = null      # đảo nhân vật đang đứng (để dựng lính gác, đổi nhạc)
 var _island_fighters: Array = []
 var _boarding: Dictionary = {}
 var _dead := false
@@ -258,20 +257,68 @@ func on_enter_water() -> void:
 func on_reach_land() -> void:
 	for site: Node3D in dive_sites:
 		site.call("set_target", null)
-	var isl := _island_at(character.global_position)
+	_update_presence()
+
+
+## Các tàu ở gần (để nhân vật đáp xuống / bám mạn): tàu mình + tàu địch trong bán kính r.
+func nearby_ships(pos: Vector3, r: float) -> Array:
+	var out: Array = []
+	for sh: Variant in [player_ship] + enemies:
+		if not is_instance_valid(sh):
+			continue
+		var s := sh as Ship
+		if s.sinking:
+			continue
+		if Vector2(s.global_position.x - pos.x, s.global_position.z - pos.z).length() < r + s.half_len:
+			out.append(s)
+	return out
+
+
+## Nhân vật vừa lên một con tàu (đáp xuống boong / bám mạn).
+func on_boarded_ship(s: Ship) -> void:
+	for site: Node3D in dive_sites:
+		site.call("set_target", null)
+	mode = Mode.FOOT
+	if s == player_ship and _here_island == null:
+		_music("music_sea")
+
+
+## Nhân vật vừa rời một con tàu (nhảy qua lan can, buông tay khỏi mạn).
+func on_left_ship(s: Ship) -> void:
+	# Thuyền trưởng rời tàu thì thuỷ thủ hạ buồm thả neo, tàu không trôi đi mất.
+	if s == player_ship and _boarding.is_empty():
+		s.sail_level = 0
+		s.anchored = true
+
+
+## Xem nhân vật đang ở đảo nào; đổi đảo thì dựng lính gác, ghi hải đồ, đổi nhạc.
+func _update_presence() -> void:
+	var ch := character
+	var isl: Island = null
+	if ch.active and ch.ship == null and ch.level != "swim" and ch.level != "dive":
+		isl = _island_at(ch.global_position)
 	if isl == null:
+		# Đi xa đảo (lên tàu và tàu đã rời đi) thì dọn lính gác.
+		if _here_island != null and is_instance_valid(player_ship):
+			var far := Vector2(player_ship.global_position.x - _here_island.position.x, player_ship.global_position.z - _here_island.position.z).length() > _here_island.radius + 300.0
+			if far and (ch.ship != null or not ch.active):
+				_clear_island_fighters()
+				_here_island = null
 		return
-	if isl != _land_island or _island_fighters.is_empty():
-		var same := isl == _land_island
-		_land_island = isl
-		_discover(isl)
-		if not same:
-			_board_point = Vector3(0, -9999, 0)   # không có xuồng ở đảo này: phải bơi về tàu
-		_spawn_island_fighters(isl)
-		Game.say("Bạn bơi vào %s." % str(isl.def["name"]))
+	if isl == _here_island:
+		return
+	_here_island = isl
+	_land_island = isl
+	_discover(isl)
+	_spawn_island_fighters(isl)
+	if isl.has_port:
+		Game.last_port = islands.find(isl)
+		_music("music_town")
+	else:
+		_music("music_sea")
 
 
-## Nhảy từ mạn tàu (hoặc từ chòi quan sát) xuống biển.
+## Nhảy từ mạn tàu (hoặc từ chòi quan sát) xuống biển.## Nhảy từ mạn tàu (hoặc từ chòi quan sát) xuống biển.
 func _dive_off_ship(side: float) -> void:
 	var s := character.ship
 	if s == null:
@@ -338,7 +385,10 @@ func foes_of(c: Node) -> Array:
 	var out: Array = []
 	var key: int = c.call("space_key")
 	var team := str(c.get("team"))
-	for o: Node in combatants:
+	for o_v in combatants:
+		if not is_instance_valid(o_v):
+			continue
+		var o: Node = o_v
 		if o == c or not is_instance_valid(o) or not bool(o.get("alive")):
 			continue
 		if o == character and not character.active:
@@ -378,7 +428,10 @@ func line_clear(a: Vector3, b: Vector3) -> bool:
 func alert_near(src: Node, radius: float, target: Node) -> void:
 	var key: int = src.call("space_key")
 	var sp: Vector3 = src.call("space_pos")
-	for c: Node in combatants:
+	for c_v in combatants:
+		if not is_instance_valid(c_v):
+			continue
+		var c: Node = c_v
 		if c == src or not (c is Fighter) or not is_instance_valid(c):
 			continue
 		var f := c as Fighter
@@ -448,7 +501,10 @@ func on_mast_top() -> void:
 func player_shot(origin: Vector3, dir: Vector3, dmg: float) -> void:
 	var best: Fighter = null
 	var best_t := 140.0
-	for c: Node in combatants:
+	for c_v in combatants:
+		if not is_instance_valid(c_v):
+			continue
+		var c: Node = c_v
 		if not (c is Fighter) or not is_instance_valid(c):
 			continue
 		var f := c as Fighter
@@ -473,7 +529,10 @@ func player_shot(origin: Vector3, dir: Vector3, dmg: float) -> void:
 		best.hurt(dmg, character, "pistol")
 		FX.hull_hit(self, best.global_transform * Vector3(0, 1.2, 0))
 	# Tiếng súng báo động cả vùng.
-	for c: Node in combatants:
+	for c_v in combatants:
+		if not is_instance_valid(c_v):
+			continue
+		var c: Node = c_v
 		if c is Fighter and is_instance_valid(c):
 			var f2 := c as Fighter
 			if f2.alive and f2.team == "enemy" and f2.space_key() == character.space_key() and f2.position.distance_to(character.space_pos()) < 45.0:
@@ -496,7 +555,10 @@ func land_markers() -> Dictionary:
 	if mode != Mode.FOOT or character.ship != null or not is_instance_valid(_land_island):
 		return out
 	var seen: bool = Game.viewpoints.has(str(_land_island.def["id"]))
-	for f: Fighter in _island_fighters:
+	for f_v in _island_fighters:
+		if not is_instance_valid(f_v):
+			continue
+		var f: Fighter = f_v
 		if is_instance_valid(f) and f.alive and (seen or f.global_position.distance_to(character.global_position) < 35.0):
 			(out["foes"] as Array).append(f.global_position)
 	if seen:
@@ -514,7 +576,10 @@ func _spawn_player_ship(xf: Transform3D) -> void:
 	if is_instance_valid(player_ship):
 		if character.ship == player_ship:
 			character.set_active(false)
-		for c: Fighter in player_ship.crew:
+		for c_v in player_ship.crew:
+			if not is_instance_valid(c_v):
+				continue
+			var c: Fighter = c_v
 			combatants.erase(c)
 		player_ship.queue_free()
 	var s := Ship.new()
@@ -637,7 +702,10 @@ func _spawn_enemy(near_player: bool) -> void:
 
 func _on_enemy_sunk(ship: Ship, killer: Node) -> void:
 	enemies.erase(ship)
-	for c0: Fighter in ship.crew:
+	for c0_v in ship.crew:
+		if not is_instance_valid(c0_v):
+			continue
+		var c0: Fighter = c0_v
 		combatants.erase(c0)
 	if not _boarding.is_empty() and _boarding.get("enemy") == ship:
 		_end_boarding(false)
@@ -698,9 +766,6 @@ func _enter_sail() -> void:
 	mode = Mode.SAIL
 	character.set_active(false)
 	ship_cam.current = true
-	if is_instance_valid(_rowboat):
-		_rowboat.queue_free()
-		_rowboat = null
 	if is_instance_valid(player_ship):
 		cam_yaw = player_ship.rotation.y
 		_prev_heading = player_ship.rotation.y
@@ -715,49 +780,53 @@ func _enter_deck(at: Vector3, look_yaw := 0.0) -> void:
 	character.enter_ship(player_ship, at, "deck", look_yaw)
 
 
+## Chỗ neo cạnh mũi cầu tàu cho đúng cỡ tàu: mạn tàu sát đầu cầu tàu, nhảy qua lại được.
+func mooring_for(isl: Island, s: Ship) -> Transform3D:
+	var out := Vector3(isl.port_dir.x, 0, isl.port_dir.y)
+	var tip := Vector3(isl.pier_end.x, 0.0, isl.pier_end.z) + out * 2.0
+	return Transform3D(isl.mooring.basis, tip + out * (s.half_beam + 0.55))
+
+
+## F khi cầm lái gần đất: cập cầu tàu (ở cảng) hoặc thả neo (bãi biển). Không dịch chuyển người:
+## nhân vật đứng lên trên boong, tự nhảy sang cầu tàu hoặc xuống nước bơi vào bờ.
 func _do_land(opt: Dictionary) -> void:
 	var isl: Island = opt["island"]
 	_land_island = isl
 	player_ship.sail_level = 0
 	player_ship.speed = 0.0
 	player_ship.anchored = true
-	var spawn: Vector3
-	var yaw: float
+	var side := 1.0
 	if opt["type"] == "port":
-		player_ship.global_transform = isl.mooring
-		_board_point = isl.pier_end
-		var inward := -Vector3(isl.port_dir.x, 0, isl.port_dir.y)
-		spawn = isl.pier_end + inward * 3.0 + Vector3(0, 0.3, 0)
-		yaw = atan2(-inward.x, -inward.z)
+		player_ship.global_transform = mooring_for(isl, player_ship)
+		var to_pier := player_ship.to_local(isl.pier_end)
+		side = signf(to_pier.x) if absf(to_pier.x) > 0.01 else 1.0
 		Game.last_port = islands.find(isl)
-		Game.say("Đã cập bến %s." % str(isl.def["port"]))
-		_music("music_town")
+		Game.say("Đã cập bến %s. Ra mạn tàu, nhấn Space để nhảy sang cầu tàu." % str(isl.def["port"]))
 	else:
-		var pt: Vector3 = opt["point"]
-		var dir: Vector3 = opt["dir"]
-		_board_point = pt
-		if is_instance_valid(_rowboat):
-			_rowboat.queue_free()
-		_rowboat = Island.kit("boat-row-small")
-		_rowboat.scale = Vector3.ONE * 1.8
-		add_child(_rowboat)
-		_rowboat.global_position = pt + Vector3(0, 0.1, 0)
-		_rowboat.rotation.y = atan2(dir.x, dir.z) + PI * 0.5
-		var q := pt + dir * 4.5
-		spawn = Vector3(q.x, terrain_height(q) + 0.4, q.z)
-		yaw = atan2(-dir.x, -dir.z)
-		Game.say("Thả neo. Bạn chèo xuồng vào %s." % str(isl.def["name"]))
+		var to_land := player_ship.to_local(opt["point"])
+		side = signf(to_land.x) if absf(to_land.x) > 0.01 else 1.0
+		Game.say("Đã thả neo. Ra mạn tàu nhấn Space nhảy xuống biển rồi bơi vào %s." % str(isl.def["name"]))
 	_discover(isl)
-	mode = Mode.FOOT
-	character.set_active(true)
-	character.place(spawn, yaw)
-	_spawn_island_fighters(isl)
+	var g := ShipLayout.gangway(player_ship.prof, side)
+	_enter_deck(g - Vector3(side * 0.8, 0, 0), -side * PI * 0.5)
 	Game.hp_frac = player_ship.hp / player_ship.max_hp
 	Game.save_game()
 
 
+## Cứu hộ (menu tạm dừng): kẹt ở đâu thì thuỷ thủ chèo xuồng đón về bánh lái, tốn ít vàng.
+func rescue_to_ship() -> void:
+	if not is_instance_valid(player_ship) or player_ship.sinking or not _boarding.is_empty():
+		return
+	var fee := mini(Game.gold, 50)
+	Game.add_gold(-fee)
+	hud.close_modal()
+	_do_board()
+	Game.say("Thuỷ thủ chèo xuồng đón bạn về tàu (-%d vàng)." % fee)
+
+
 func _do_board() -> void:
 	_clear_island_fighters()
+	_here_island = null
 	_enter_sail()
 	_music("music_sea")
 	Game.say("Đã về tàu. Nhấn W để nhổ neo, R để rời bánh lái.")
@@ -811,7 +880,10 @@ func _spawn_island_fighters(isl: Island) -> void:
 
 
 func _clear_island_fighters() -> void:
-	for f: Fighter in _island_fighters:
+	for f_v in _island_fighters:
+		if not is_instance_valid(f_v):
+			continue
+		var f: Fighter = f_v
 		if is_instance_valid(f):
 			combatants.erase(f)
 			f.queue_free()
@@ -822,7 +894,10 @@ func _clear_island_fighters() -> void:
 
 func _find_board_target() -> Ship:
 	var s := player_ship
-	for e: Ship in enemies:
+	for e_v in enemies:
+		if not is_instance_valid(e_v):
+			continue
+		var e: Ship = e_v
 		if not is_instance_valid(e) or e.sinking or e.boarded:
 			continue
 		if e.hp > e.max_hp * 0.5:
@@ -846,26 +921,35 @@ func _start_boarding(e: Ship) -> void:
 	_boarding = {"enemy": e, "side": side, "t": 0.0, "crossed": false, "done": false, "foes": []}
 	var tier: int = e.get_meta("tier", 0)
 	var alive_now := 0
-	for c0: Fighter in e.crew:
+	for c0_v in e.crew:
+		if not is_instance_valid(c0_v):
+			continue
+		var c0: Fighter = c0_v
 		if is_instance_valid(c0) and c0.alive:
 			alive_now += 1
 	_spawn_crew(e, maxi(0, BOARD_CREW_BY_TIER[tier] - alive_now), "enemy")
 	_boarding["foes"] = e.crew.duplicate()
-	for c: Fighter in e.crew:
+	for c_v in e.crew:
+		if not is_instance_valid(c_v):
+			continue
+		var c: Fighter = c_v
 		c.alert(character, false)
 	var g := ShipLayout.gangway(s.prof, side)
 	_enter_deck(g - Vector3(side * 0.8, 0, 0), -side * PI * 0.5)
 	character.armed = true
 	Sfx.play("board")
 	_music("music_combat")
-	Game.say("Áp mạn! Ra mép mạn nhấn [F] để nhảy sang tàu địch.")
+	Game.say("Áp mạn! Chạy ra mạn tàu, nhấn Space để nhảy sang tàu địch.")
 
 
 func _check_boarding() -> void:
 	if _boarding.is_empty() or bool(_boarding["done"]):
 		return
 	var e: Ship = _boarding["enemy"]
-	for c: Fighter in _boarding["foes"]:
+	for c_v in _boarding["foes"]:
+		if not is_instance_valid(c_v):
+			continue
+		var c: Fighter = c_v
 		if is_instance_valid(c) and c.alive:
 			return
 	_boarding["done"] = true
@@ -884,14 +968,20 @@ func _end_boarding(victory: bool) -> void:
 	var e: Ship = _boarding["enemy"]
 	var foes: Array = _boarding["foes"]
 	_boarding = {}
-	for c: Fighter in foes:
+	for c_v in foes:
+		if not is_instance_valid(c_v):
+			continue
+		var c: Fighter = c_v
 		if is_instance_valid(c):
 			combatants.erase(c)
 			c.queue_free()
 	if is_instance_valid(player_ship):
 		player_ship.boarded = false
 		# Thuỷ thủ đã nhảy sang tàu địch: dựng lại đội trên tàu mình.
-		for c: Fighter in player_ship.crew:
+		for c_v in player_ship.crew:
+			if not is_instance_valid(c_v):
+				continue
+			var c: Fighter = c_v
 			if is_instance_valid(c):
 				combatants.erase(c)
 				c.queue_free()
@@ -928,7 +1018,10 @@ func _update_boarding(delta: float) -> void:
 	if not bool(_boarding["crossed"]) and float(_boarding["t"]) > 2.5:
 		_boarding["crossed"] = true
 		var n := 0
-		for c: Fighter in s.crew:
+		for c_v in s.crew:
+			if not is_instance_valid(c_v):
+				continue
+			var c: Fighter = c_v
 			if not is_instance_valid(c) or not c.alive or c.job == "helm":
 				continue
 			var gz := clampf(c.position.z, ShipLayout.z_of(e.prof, 0.25), ShipLayout.z_of(e.prof, 0.68))
@@ -971,6 +1064,7 @@ func _process(delta: float) -> void:
 		var ships: Array = [player_ship]
 		ships.append_array(enemies)
 		ocean.follow(cam.global_position, ships, mode == Mode.FOOT and character.level == "hold")
+	_update_presence()
 	_update_underwater(delta, cam)
 	_update_sites(delta)
 	hud.update_sea(player_ship, mode == Mode.SAIL)
@@ -1089,7 +1183,10 @@ func _compute_land_option() -> Dictionary:
 func _find_stealth_target() -> Fighter:
 	var best: Fighter = null
 	var bd := 2.3
-	for c: Node in foes_of(character):
+	for c_v in foes_of(character):
+		if not is_instance_valid(c_v):
+			continue
+		var c: Node = c_v
 		if not (c is Fighter):
 			continue
 		var f := c as Fighter
@@ -1124,7 +1221,6 @@ func _update_foot() -> void:
 	if ch.ship == null and ch.level == "land":
 		var p := ch.global_position
 		_stealth_target = _find_stealth_target()
-		_add_opt(best, p.distance_to(_board_point), 5.0, {"type": "board", "text": "[F] Trở về tàu"})
 		if is_instance_valid(_land_island):
 			for n: Node3D in _land_island.npcs:
 				_add_opt(best, p.distance_to(n.global_position), 3.2, {"type": "npc", "npc": n, "text": "[F] Nói chuyện với %s" % str(n.get("display_name"))})
@@ -1137,10 +1233,6 @@ func _update_foot() -> void:
 				_add_opt(best, p.distance_to(tw["top"]), 2.4, {"type": "tower_down", "tower": tw, "text": "[F] Leo xuống"})
 	elif ch.ship == null and ch.level == "swim":
 		var p2 := ch.global_position
-		if is_instance_valid(player_ship) and not player_ship.sinking:
-			var rel := player_ship.to_local(p2)
-			if absf(rel.z) < player_ship.half_len and absf(rel.x) < player_ship.half_beam + 3.0 and p2.y > -3.0:
-				_add_opt(best, 0.5, 1.0, {"type": "climb_aboard", "side": signf(rel.x), "text": "[F] Leo lên tàu"})
 		var site := _nearest_site(p2, 20.0)
 		if site != null:
 			for c: Dictionary in site.get("chests"):
@@ -1169,21 +1261,6 @@ func _update_foot() -> void:
 				for m: Dictionary in s.mast_list:
 					for sd: float in [-1.0, 1.0]:
 						_add_opt(best, lp.distance_to(ShipLayout.shroud_foot(pr, m, sd)), 1.7, {"type": "shroud", "mast": m, "side": sd, "text": "[F] Leo dây lên chòi quan sát"})
-			if not _boarding.is_empty():
-				var e: Ship = _boarding["enemy"]
-				var side: float = _boarding["side"]
-				var my_side := side if s == player_ship else -side
-				var other := e if s == player_ship else player_ship
-				var edge := ShipLayout.deck_half_width(pr, lp.z) * my_side
-				_add_opt(best, absf(lp.x - edge), 1.6, {"type": "hop", "to": other, "side": -my_side, "text": "[F] Nhảy sang %s" % ("tàu địch" if other != player_ship else "tàu mình")})
-			elif s == player_ship:
-				if not _compute_land_option().is_empty():
-					for sd2: float in [-1.0, 1.0]:
-						_add_opt(best, lp.distance_to(ShipLayout.gangway(pr, sd2)), 2.2, {"type": "ashore", "text": "[F] Lên bờ"})
-				# Ra sát lan can thì nhảy xuống biển được (khi tàu đi chậm).
-				var hw2 := ShipLayout.deck_half_width(pr, lp.z)
-				if absf(s.speed) < 4.0 and hw2 - absf(lp.x) < 0.7:
-					_add_opt(best, 1.2, 1.5, {"type": "dive_off", "side": signf(lp.x), "text": "[F] Nhảy xuống biển"})
 		elif ch.level == "hold":
 			_add_opt(best, lp.distance_to(ShipLayout.hold_entry(pr)), 2.2, {"type": "hatch_up", "text": "[F] Lên boong"})
 		elif ch.level == "top":
@@ -1195,6 +1272,14 @@ func _update_foot() -> void:
 		hud.set_prompt("[F] hoặc chuột trái: Hạ gục")
 	elif ch.level == "climb":
 		hud.set_prompt("W / S: leo lên / xuống")
+	elif ch.level == "wall" or ch.level == "hull":
+		hud.set_prompt("W A S D: leo  ·  Space + W: bật lên  ·  Space: nhảy ra  ·  C: buông tay")
+	elif ch.level == "mantle":
+		hud.set_prompt("")
+	elif _foot_opt.is_empty() and ch.level == "deck" and ch.ship != null and ShipLayout.deck_half_width(ch.ship.prof, ch.local.z) - absf(ch.local.x) < 0.55:
+		hud.set_prompt("Hướng ra ngoài + Space: nhảy qua lan can")
+	elif _foot_opt.is_empty() and ch.wall_ahead():
+		hud.set_prompt("Giữ Shift + W (hoặc Space): leo lên")
 	elif ch.level == "top":
 		hud.set_prompt("[F] Leo xuống  ·  [Space] Lao xuống biển")
 	elif _foot_opt.is_empty():
@@ -1217,8 +1302,6 @@ func _interact() -> void:
 		return
 	var ch := character
 	match str(_foot_opt["type"]):
-		"board":
-			_do_board()
 		"npc":
 			var n: Node = _foot_opt["npc"]
 			var role := str(n.get("role"))
@@ -1266,27 +1349,6 @@ func _interact() -> void:
 			var sd := signf((ch.climb["b"] as Vector3).x)
 			var path2 := ShipLayout.shroud_path(ch.ship.prof, m2, sd if sd != 0.0 else 1.0)
 			ch.start_climb(path2[0], path2[1], "mast", true, m2)
-		"hop":
-			var other: Ship = _foot_opt["to"]
-			var sd3: float = _foot_opt["side"]
-			var gz := clampf(ch.local.z, ShipLayout.z_of(other.prof, 0.25), ShipLayout.z_of(other.prof, 0.68))
-			var dest := ShipLayout.move_on_deck(other.prof, other.mast_list, Vector3(ShipLayout.deck_half_width(other.prof, gz) * sd3 * 0.8, 0, gz), Vector2.ZERO)
-			ch.hop_to_ship(other, dest)
-			Sfx.play("jump_land")
-		"ashore":
-			var opt := _compute_land_option()
-			if not opt.is_empty():
-				_do_land(opt)
-		"dive_off":
-			_dive_off_ship(float(_foot_opt["side"]))
-		"climb_aboard":
-			var sd4: float = _foot_opt["side"]
-			for site3: Node3D in dive_sites:
-				site3.call("set_target", null)
-			_clear_island_fighters()
-			character.enter_ship(player_ship, ShipLayout.gangway(player_ship.prof, sd4 if sd4 != 0.0 else 1.0) - Vector3(sd4 * 0.6, 0, 0), "deck", sd4 * PI * 0.5)
-			Sfx.play("climb")
-			Game.say("Đã lên tàu. Ra bánh lái nhấn F để cầm lái.")
 		"sea_chest":
 			var c3: Dictionary = _foot_opt["chest"]
 			var g3: int = c3["gold"]
@@ -1326,7 +1388,10 @@ func _update_loot(delta: float) -> void:
 func _update_enemies(delta: float) -> void:
 	var origin := focus_position()
 	var keep: Array = []
-	for e: Ship in enemies:
+	for e_v in enemies:
+		if not is_instance_valid(e_v):
+			continue
+		var e: Ship = e_v
 		if not is_instance_valid(e):
 			continue
 		if e.global_position.distance_to(origin) > 2700.0 and not e.sinking and not e.boarded:
@@ -1361,7 +1426,10 @@ func _find_target(side: int) -> Variant:
 	var sd := s.right() * (-1.0 if side == 0 else 1.0)
 	var best: Ship = null
 	var best_d := 320.0
-	for e: Ship in enemies:
+	for e_v in enemies:
+		if not is_instance_valid(e_v):
+			continue
+		var e: Ship = e_v
 		if not is_instance_valid(e) or e.sinking:
 			continue
 		var to := e.global_position - s.global_position
@@ -1517,9 +1585,122 @@ func _test_land_wild() -> Island:
 	await _wait(0.5)
 	_land_opt = _compute_land_option()
 	if not _land_opt.is_empty():
-		_do_land(_land_opt)
+		var opt := _land_opt
+		_do_land(opt)
+		# (thay cho đoạn bơi vào bờ)
+		var pt: Vector3 = opt["point"]
+		var dir: Vector3 = opt["dir"]
+		var q := pt + dir * 6.0
+		character.place(Vector3(q.x, terrain_height(q) + 0.4, q.z), atan2(-dir.x, -dir.z))
 	await _wait(0.5)
 	return isl
+
+
+## Thử: đứng sát mạn tàu, hướng ra ngoài, giữ W và nhấn Space (nhảy qua lan can).
+func _test_vault(side: float) -> void:
+	var sh := character.ship
+	if sh == null:
+		return
+	var z := character.local.z
+	var hw := ShipLayout.deck_half_width(sh.prof, z)
+	character.local = ShipLayout.move_on_deck(sh.prof, sh.obstacles, Vector3(side * (hw - 0.3), 0, z), Vector2.ZERO)
+	character.position = character.local
+	character.cam_yaw = -side * PI * 0.5
+	Input.action_press("move_fwd")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	for i in 16:
+		await _wait(0.1)
+		if OS.get_environment("GM_DEBUG") != "":
+			var who := "own" if character.ship == player_ship else ("none" if character.ship == null else "other")
+			print("  vault t=", i, " level=", character.level, " ship=", who, " y=", snappedf(character.global_position.y, 0.01), " local=", character.local.snapped(Vector3.ONE * 0.01))
+	Input.action_release("move_fwd")
+
+
+## Thử: bơi sát mạn tàu mình, bơi vào thân tàu để bám rồi giữ W leo lên boong.
+func _test_climb_aboard() -> void:
+	var sh := player_ship
+	sh.speed = 0.0
+	var side := 1.0
+	var p := sh.visual.to_global(Vector3(side * (sh.half_beam + 1.4), 0, 0))
+	character.set_active(true)
+	mode = Mode.FOOT
+	character.enter_water(Vector3(p.x, Waves.height(p.x, p.z) - 1.0, p.z), 0.0)
+	var to_ship := -(sh.right() * side)
+	character.cam_yaw = atan2(-to_ship.x, -to_ship.z)
+	Input.action_press("move_fwd")
+	var seen_hull := false
+	for i in 100:
+		await _wait(0.1)
+		seen_hull = seen_hull or character.level == "hull"
+		if i == 18:
+			await _shot("hull")
+		if character.level == "deck":
+			break
+	Input.action_release("move_fwd")
+	print("CLIMB ABOARD hull=", seen_hull, " level=", character.level, " on_ship=", character.ship == sh)
+
+
+## Thử: tìm một bức tường nhà gần quảng trường, chạy vào giữ Shift + W để leo lên mái.
+func _test_climb_house(isl: Island) -> void:
+	var c := isl.surface_point(isl.town_center.x, isl.town_center.y) + Vector3(0, 1.2, 0)
+	var space := get_world_3d().direct_space_state
+	var best: Dictionary = {}
+	for i in 48:
+		var a := TAU * i / 48.0
+		var d := Vector3(cos(a), 0, sin(a))
+		var q := PhysicsRayQueryParameters3D.create(c, c + d * 45.0, 1)
+		var hit := space.intersect_ray(q)
+		if hit.is_empty():
+			continue
+		var n: Vector3 = hit["normal"]
+		if absf(n.y) > 0.2:
+			continue
+		# Phải là mặt tường rộng và cao (nhà), không phải cột cờ / thùng.
+		var hp0: Vector3 = hit["position"]
+		var side0 := Vector3(n.z, 0, -n.x)
+		var wide := true
+		for off: Vector3 in [side0 * 1.2, -side0 * 1.2, Vector3(0, 2.2, 0)]:
+			var a0 := hp0 + n * 0.5 + off
+			var h0 := space.intersect_ray(PhysicsRayQueryParameters3D.create(a0, a0 - n * 1.0, 1))
+			if h0.is_empty():
+				wide = false
+		if not wide:
+			continue
+		if best.is_empty() or c.distance_to(hit["position"]) < c.distance_to(best["position"]):
+			best = hit
+	if best.is_empty():
+		print("HOUSE none")
+		return
+	var n2: Vector3 = best["normal"]
+	n2.y = 0.0
+	n2 = n2.normalized()
+	var start: Vector3 = (best["position"] as Vector3) + n2 * 3.0
+	start.y = terrain_height(start) + 0.3
+	character.place(start, atan2(n2.x, n2.z))
+	await _wait(0.4)
+	Input.action_press("sprint")
+	Input.action_press("move_fwd")
+	var seen_wall := false
+	var top_y := -99.0
+	for i in 90:
+		await _wait(0.1)
+		seen_wall = seen_wall or character.level == "wall"
+		if i == 12:
+			await _shot("wall")
+		if character.level == "land" and seen_wall and character.is_on_floor():
+			top_y = character.global_position.y
+			break
+	Input.action_release("move_fwd")
+	Input.action_release("sprint")
+	character.cam_pitch = -0.45
+	await _wait(0.6)
+	await _shot("roof")
+	print("HOUSE wall=", seen_wall, " level=", character.level, " stand_y=", snappedf(top_y, 0.1), " ground=", snappedf(start.y, 0.1))
 
 
 func _run_scenario() -> void:
@@ -1638,7 +1819,10 @@ func _run_scenario() -> void:
 				await _wait(1.5)
 				print("F0 ALIVE ", f.alive, " GOLD ", Game.gold)
 				character.crouching = false
-				for g: Fighter in _island_fighters:
+				for g_v in _island_fighters:
+					if not is_instance_valid(g_v):
+						continue
+					var g: Fighter = g_v
 					if g.alive:
 						g.alert(character)
 				await _wait(2.5)
@@ -1682,18 +1866,16 @@ func _run_scenario() -> void:
 				await _wait(1.0)
 				await _shot("start")
 				await _wait(2.5)
-				character.local.x = ShipLayout.deck_half_width(player_ship.prof, character.local.z) * float(_boarding["side"])
-				_update_foot()
-				print("FOOT OPT ", _foot_opt.get("type", "none"))
-				_stealth_target = null
-				_interact()
-				await _wait(1.2)
-				print("ON ENEMY SHIP ", character.ship == e2)
+				await _test_vault(float(_boarding["side"]))
+				print("ON ENEMY SHIP ", character.ship == e2, " level=", character.level)
 				await _shot("fight")
 				for i in 40:
 					if _boarding.is_empty():
 						break
-					for c: Fighter in e2.crew:
+					for c_v in e2.crew:
+						if not is_instance_valid(c_v):
+							continue
+						var c: Fighter = c_v
 						if is_instance_valid(c) and c.alive and i > 6:
 							c.hurt(60.0, character, "sword")
 							break
@@ -1709,12 +1891,12 @@ func _run_scenario() -> void:
 			await _wait(0.6)
 			_enter_deck(ShipLayout.gangway(player_ship.prof, 1.0), -PI * 0.5)
 			await _wait(0.5)
-			_update_foot()
-			print("DECK OPT ", _foot_opt.get("type", "none"), " SITES ", dive_sites.size())
-			_dive_off_ship(1.0)
-			await _wait(0.4)
+			print("SITES ", dive_sites.size())
+			player_ship.speed = 0.0
+			_test_vault(1.0)
+			await _wait(0.35)
 			await _shot("jump")
-			await _wait(2.0)
+			await _wait(2.4)
 			print("LEVEL ", character.level, " Y ", snappedf(character.global_position.y, 0.1))
 			await _shot("surface")
 			Input.action_press("crouch")
@@ -1742,13 +1924,37 @@ func _run_scenario() -> void:
 			await _wait(9.0)
 			Input.action_release("jump")
 			print("SURFACED ", not character.underwater, " BREATH ", snappedf(character.breath, 0.01))
-			character.global_position = player_ship.global_position + player_ship.right() * (player_ship.half_beam + 1.5) + Vector3(0, -1.2, 0)
+			await _test_climb_aboard()
+		"parkour":
+			_test_ship()
 			await _wait(0.5)
-			_update_foot()
-			print("SWIM OPT ", _foot_opt.get("type", "none"))
-			_interact()
-			await _wait(0.5)
-			print("BACK ON DECK ", character.ship == player_ship, " ", character.level)
+			var isl5: Island = islands[0]
+			_do_land({"type": "port", "island": isl5})
+			await _wait(0.8)
+			var side5 := signf(player_ship.to_local(isl5.pier_end).x)
+			print("DOCKED level=", character.level, " side=", side5)
+			_test_vault(side5)
+			await _wait(0.45)
+			await _shot("leap")
+			await _wait(1.5)
+			print("ON PIER ship=", character.ship != null, " level=", character.level, " y=", snappedf(character.global_position.y, 0.1), " island=", _here_island == isl5)
+			await _shot("pier")
+			# Từ cầu tàu chạy vào thân tàu, bám mạn trèo lên.
+			var to_ship5 := (player_ship.global_position - character.global_position)
+			to_ship5.y = 0.0
+			to_ship5 = to_ship5.normalized()
+			character.cam_yaw = atan2(-to_ship5.x, -to_ship5.z)
+			Input.action_press("move_fwd")
+			var hull5 := false
+			for i in 80:
+				await _wait(0.1)
+				hull5 = hull5 or character.level == "hull" or character.level == "mantle"
+				if character.level == "deck":
+					break
+			Input.action_release("move_fwd")
+			print("BACK ABOARD hull_or_mantle=", hull5, " level=", character.level, " ship=", character.ship == player_ship)
+			# Leo nhà trong thị trấn.
+			await _test_climb_house(isl5)
 		"auto":
 			# Chạy lướt qua mọi luồng chính để bắt lỗi script.
 			player_ship.anchored = false
@@ -1793,9 +1999,11 @@ func _run_scenario() -> void:
 			_interact()
 			print("BACK AT HELM ", mode == Mode.SAIL)
 			# Nhảy xuống biển, lặn, leo lên lại.
+			player_ship.sail_level = 0
+			player_ship.speed = 0.0
 			_enter_deck(ShipLayout.gangway(pr2, 1.0), -PI * 0.5)
-			_dive_off_ship(1.0)
-			await _wait(2.5)
+			await _test_vault(1.0)
+			await _wait(1.0)
 			Input.action_press("crouch")
 			await _wait(1.5)
 			Input.action_release("crouch")
@@ -1803,11 +2011,15 @@ func _run_scenario() -> void:
 			Input.action_press("jump")
 			await _wait(3.0)
 			Input.action_release("jump")
-			character.global_position = player_ship.global_position + player_ship.right() * (player_ship.half_beam + 1.5) + Vector3(0, -1.2, 0)
-			await _wait(0.3)
-			_update_foot()
-			_interact()
+			await _test_climb_aboard()
 			print("ABOARD ", character.ship == player_ship, " SITES ", dive_sites.size())
+			# Cảng: nhảy sang cầu tàu, leo nhà.
+			_do_land({"type": "port", "island": islands[0]})
+			await _wait(0.4)
+			_test_vault(signf(player_ship.to_local(islands[0].pier_end).x))
+			await _wait(2.0)
+			print("PIER ", character.ship == null, " ", character.level)
+			await _test_climb_house(islands[0])
 			character.enter_ship(player_ship, ShipLayout.helm_pos(pr2), "deck", 0.0)
 			_update_foot()
 			_interact()
@@ -1851,7 +2063,10 @@ func _run_scenario() -> void:
 				combatants.append(g0)
 			_island_fighters = saved
 			print("WILD fighters=", _island_fighters.size(), " camps=", island_list(isl3, "camps").size())
-			for g2: Fighter in _island_fighters:
+			for g2_v in _island_fighters:
+				if not is_instance_valid(g2_v):
+					continue
+				var g2: Fighter = g2_v
 				g2.alert(character)
 			await _wait(3.0)
 			character.attack()
@@ -1861,7 +2076,10 @@ func _run_scenario() -> void:
 			character.shoot()
 			await _wait(0.5)
 			Input.action_release("aim")
-			for g3: Fighter in _island_fighters:
+			for g3_v in _island_fighters:
+				if not is_instance_valid(g3_v):
+					continue
+				var g3: Fighter = g3_v
 				g3.hurt(999.0, character, "sword")
 			await _wait(1.0)
 			_dead = false
