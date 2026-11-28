@@ -1,12 +1,28 @@
 class_name DiveSite
 extends StaticBody3D
-## Điểm lặn: một khoảng đáy cát có xác tàu đắm, rương, sò ngọc, san hô, rong, đàn cá và cá mập.
+## Điểm lặn: một khoảng đáy cát có xác tàu đắm (cột gãy, thân thủng, rêu và hà bám), rương, sò ngọc,
+## rạn san hô nhiều dạng, rong, đàn cá (né xác tàu), cá mập (vòng qua vật cản), vệt nắng trên đáy và tia nắng xuyên nước.
 ## Gọi setup(def) SAU add_child. Toạ độ: gốc của node nằm trên mặt nước (y = 0) ngay trên tâm điểm lặn.
 
 const HIDE_DIST := 250.0
 const SAND := Color(0.80, 0.74, 0.56)
 const SAND_DARK := Color(0.42, 0.42, 0.34)
-const CORAL_COLORS := [Color(0.95, 0.42, 0.50), Color(1.0, 0.58, 0.25), Color(0.72, 0.38, 0.85), Color(0.98, 0.82, 0.30), Color(0.35, 0.80, 0.75), Color(0.92, 0.30, 0.30)]
+const MAST_COLOR := Color(0.30, 0.22, 0.15)
+
+## Bảng màu san hô theo loại.
+const PAL := {
+	"brain": [Color(0.86, 0.64, 0.38), Color(0.58, 0.72, 0.42), Color(0.82, 0.48, 0.56), Color(0.95, 0.80, 0.52)],
+	"stag": [Color(0.82, 0.58, 0.74), Color(0.96, 0.76, 0.46), Color(0.56, 0.82, 0.86), Color(0.98, 0.62, 0.56)],
+	"tube": [Color(0.96, 0.46, 0.24), Color(0.86, 0.26, 0.46), Color(0.96, 0.86, 0.30), Color(0.48, 0.36, 0.88)],
+	"fan": [Color(0.76, 0.26, 0.66), Color(0.96, 0.56, 0.22), Color(0.96, 0.82, 0.26), Color(0.86, 0.22, 0.26)],
+	"anemone": [Color(0.96, 0.58, 0.78), Color(0.72, 0.96, 0.66), Color(0.98, 0.72, 0.38), Color(0.66, 0.56, 0.98)],
+	"star": [Color(0.96, 0.46, 0.20), Color(0.86, 0.22, 0.26), Color(0.98, 0.76, 0.30), Color(0.48, 0.36, 0.86)],
+}
+
+static var _mesh_cache := {}
+static var _clip_cache := {}
+static var _caustic_tex: NoiseTexture2D
+static var _moss_mat: ShaderMaterial
 
 var def: Dictionary = {}
 var chests: Array = []
@@ -24,6 +40,11 @@ var _content: Node3D
 var _check := 0.0
 var _wreck_xz := Vector2.ZERO      # cục bộ
 var _wreck_r := 10.0
+var _box_c := Vector3.ZERO         # tâm hộp né xác tàu (cục bộ điểm lặn)
+var _box_yaw := 0.0
+var _box_h := Vector3.ONE          # nửa kích thước hộp né, theo trục của xác tàu (đã tính độ nghiêng)
+var _decals: Array = []
+var _t := 0.0
 
 
 func setup(d: Dictionary) -> void:
@@ -48,6 +69,7 @@ func setup(d: Dictionary) -> void:
 	_build_pearls()
 	_build_reef()
 	_build_life()
+	_build_light()
 
 
 # ---------- Đáy biển ----------
@@ -123,6 +145,13 @@ func _build_seabed() -> void:
 
 # ---------- Xác tàu ----------
 
+static func moss_mat() -> ShaderMaterial:
+	if _moss_mat == null:
+		_moss_mat = ShaderMaterial.new()
+		_moss_mat.shader = load("res://shaders/wreck_moss.gdshader")
+	return _moss_mat
+
+
 func _build_wreck() -> void:
 	var tier := 1 + (_rng.randi() % 4)
 	var spec: Dictionary = Game.SHIPS[tier]
@@ -151,16 +180,18 @@ func _build_wreck() -> void:
 	wreck.position = g + Vector3(0, D * 0.45, 0)
 	wreck.rotation = Vector3(_rng.randf_range(-0.10, 0.10), yaw, roll)
 	wreck_pos = to_global(wreck.position)
-	# Phủ rêu: lớp vật liệu trong mờ đè lên, không đụng tới vật liệu dùng chung của tàu.
-	var algae := SeaLife.flat_mat("algae", Color(0.10, 0.24, 0.17, 0.5), 1.0, 0.0, true)
+	set_meta("wreck_side", side)
+	set_meta("wreck_spec", spec)
+	var p: Dictionary = built["profile"]
+	_break_masts(spec, p, side)
+	_hull_holes(p)
+	# Rêu, hà: lớp phủ shader theo toạ độ world, không đụng vật liệu dùng chung của tàu.
 	for n: Node in wreck.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
-		mi.material_overlay = algae
+		mi.material_overlay = moss_mat()
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for n2: Node in wreck.find_children("*", "Light3D", true, false):
 		(n2 as Light3D).visible = false
-	set_meta("wreck_side", side)
-	set_meta("wreck_spec", spec)
 	# Khối va chạm xấp xỉ thân tàu.
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -168,6 +199,213 @@ func _build_wreck() -> void:
 	cs.shape = box
 	cs.transform = wreck.transform * Transform3D(Basis.IDENTITY, Vector3(0, (F - D) * 0.5, 0))
 	add_child(cs)
+	# Hộp né (cho cá, cá mập): theo hướng yaw của xác tàu, đã nới để chứa phần nghiêng.
+	var hx := box.size.x * 0.5
+	var hy := box.size.y * 0.5 + 1.2      # + chân cột gãy, lan can
+	var cr := absf(cos(roll))
+	var sr := absf(sin(roll))
+	_box_h = Vector3(hx * cr + hy * sr, hy * cr + hx * sr, box.size.z * 0.5 + 0.8)
+	_box_c = cs.transform.origin
+	_box_yaw = yaw
+
+
+## Cắt cột buồm, xà, dây ở độ cao gãy của từng cột (mesh mới, không đụng mesh dùng chung của tàu đang chạy),
+## rồi đặt phần gãy đổ xuống: một đoạn tựa từ boong xuống cát, một đoạn nằm hẳn trên cát, xà rơi rải rác.
+func _break_masts(spec: Dictionary, p: Dictionary, side: float) -> void:
+	var masts := ShipLayout.masts(p, int(spec["masts"]))
+	var variant := _rng.randi() % 2
+	var fracs: Array = [[0.10, 0.52, 0.34], [0.46, 0.10, 0.62]][variant]
+	var cuts: Array = []
+	for i in masts.size():
+		var m: Dictionary = masts[i]
+		cuts.append(float(m.deck) + maxf(2.2, float(m.height) * float(fracs[i % 3])))
+	var key := "%s_%d" % [str(spec.get("id", "")), variant]
+	var bul: float = p.bul
+	var half_l: float = float(p.L) * 0.5
+	var keep := func(c: Vector3) -> bool:
+		# c = (x trọng tâm, y đỉnh cao nhất, z trọng tâm)
+		if c.z < -half_l + 0.5:
+			return true            # mũi nhọn (bowsprit) giữ nguyên
+		var t := ShipLayout.t_of(p, c.z)
+		if c.y < ShipBuilder.deck_y(p, t) + bul + 0.4:
+			return true
+		var best := 0
+		for i in masts.size():
+			if absf(c.z - float(masts[i].z)) < absf(c.z - float(masts[best].z)):
+				best = i
+		return c.y < float(cuts[best])
+	# Dây chằng, thang dây mục hết (để lại sẽ thành bậc thang lơ lửng).
+	for nm2: String in ["Ropes", "Rigging"]:
+		var rn := wreck.get_node_or_null(nm2) as Node3D
+		if rn != null:
+			rn.visible = false
+	for nm: String in ["Detail"]:
+		var mi := wreck.get_node_or_null(nm) as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var ck := key + "_" + nm
+		if not _clip_cache.has(ck):
+			_clip_cache[ck] = _clip_mesh(mi.mesh, keep)
+		mi.mesh = _clip_cache[ck]
+	# Mảnh gỗ tưa ở chỗ gãy + phần cột đổ.
+	var geo := ShipBuilder.Geo.new()
+	var mast_r: float = 0.12 + float(p.L) * 0.006
+	var lean := Vector3(-side, 0, 0)          # phía xác tàu nghiêng xuống
+	var wx := wreck.transform
+	for i in masts.size():
+		var m2: Dictionary = masts[i]
+		var cut: float = cuts[i]
+		var top: float = float(m2.deck) + float(m2.height)
+		var z: float = m2.z
+		# Gốc cột còn lại từ boong tới chỗ gãy, có đai sắt.
+		geo.cyl(Vector3(0, float(m2.deck) - 0.3, z), Vector3(0, cut, z), mast_r, mast_r * 0.9, MAST_COLOR, 10, true, true)
+		for kb in 2:
+			var by := lerpf(float(m2.deck) + 0.6, cut - 0.3, 0.3 + kb * 0.45)
+			geo.cyl(Vector3(0, by - 0.05, z), Vector3(0, by + 0.05, z), mast_r * 1.08, mast_r * 1.08, Color(0.12, 0.11, 0.10), 10)
+		# Dăm gỗ tưa ở đầu gãy (toạ độ cục bộ xác tàu).
+		for k in 6:
+			var ang := TAU * k / 6.0 + _rng.randf() * 0.5
+			var o := Vector3(cos(ang), 0, sin(ang)) * mast_r * 0.7
+			var h := _rng.randf_range(0.25, 0.7)
+			var b := Basis(Vector3(sin(ang), 0, -cos(ang)), _rng.randf_range(-0.25, 0.25))
+			geo.box(Vector3(o.x, cut + h * 0.5, z + o.z), Vector3(mast_r * 0.5, h, mast_r * 0.35), MAST_COLOR.lightened(0.15), b)
+		var piece := top - cut
+		if piece < 1.5:
+			continue
+		# Điểm gãy trong toạ độ điểm lặn.
+		var brk := wx * Vector3(0, cut, z)
+		var along := 0.75 if _rng.randf() > 0.5 else -0.75
+		var dir := (Basis(Vector3.UP, wreck.rotation.y) * lean).rotated(Vector3.UP, along + _rng.randf_range(-0.2, 0.2))
+		dir.y = 0.0
+		dir = dir.normalized()
+		var r0 := mast_r * 0.9
+		var a: Vector3
+		var e: Vector3
+		var drop := brk.y - _h(brk.x, brk.z)
+		if i % 2 == 1 and piece > drop * 1.25:
+			# Tựa từ chỗ gãy xuống cát.
+			a = brk
+			var dy := drop
+			var reach := sqrt(maxf(piece * piece - dy * dy, 1.0))
+			e = a + dir * reach
+			e.y = _h(e.x, e.z) + r0 * 0.6
+		else:
+			# Nằm hẳn trên cát cạnh thân tàu.
+			a = _wreck_local(Vector3(side * (float(p.B) * 0.5 + 2.5), 0, z))
+			a.y += r0 * 0.6
+			var d2 := (Basis(Vector3.UP, wreck.rotation.y) * Vector3(side, 0, 0)).rotated(Vector3.UP, (0.9 if _rng.randf() > 0.5 else -0.9))
+			e = a + d2 * piece
+			e.y = _h(e.x, e.z) + r0 * 0.4
+		_fallen_piece(a, e, r0, r0 * 0.55)
+		# Xà ngang rơi gần đó.
+		for k2 in 2:
+			var c := e.lerp(a, _rng.randf_range(0.2, 0.8)) + Vector3(_rng.randf_range(-3, 3), 0, _rng.randf_range(-3, 3))
+			var yl := float(p.B) * _rng.randf_range(0.9, 1.5)
+			var yd := Vector3(1, 0, 0).rotated(Vector3.UP, _rng.randf() * TAU)
+			var ya := c - yd * yl * 0.5
+			var yb := c + yd * yl * 0.5
+			ya.y = _h(ya.x, ya.z) + 0.12
+			yb.y = _h(yb.x, yb.z) + 0.12
+			_fallen_piece(ya, yb, mast_r * 0.45, mast_r * 0.3)
+	if geo.v.size() > 0:
+		var sp := geo.node("Splinters", ShipBuilder._detail_mat(), false)
+		wreck.add_child(sp)
+
+
+func _fallen_piece(a: Vector3, b: Vector3, r0: float, r1: float) -> void:
+	var g := ShipBuilder.Geo.new()
+	g.cyl(a, b, r0, r1, MAST_COLOR, 9, true, true)
+	# Vài vòng đai sắt.
+	for k in 3:
+		var q := a.lerp(b, 0.2 + k * 0.3)
+		var d := (b - a).normalized() * 0.06
+		g.cyl(q - d, q + d, lerpf(r0, r1, 0.2 + k * 0.3) * 1.08, lerpf(r0, r1, 0.2 + k * 0.3) * 1.08, Color(0.12, 0.11, 0.10), 9)
+	var mi := g.node("Fallen", ShipBuilder._detail_mat(), false)
+	mi.material_overlay = moss_mat()
+	_content.add_child(mi)
+
+
+## Lỗ thủng hai bên mạn: mảng tối mép lởm chởm, ván gãy chìa ra.
+func _hull_holes(p: Dictionary) -> void:
+	var g := ShipBuilder.Geo.new()
+	var dark := Color(0.015, 0.02, 0.018)
+	var plank := Color(0.24, 0.17, 0.11)
+	for sx: float in [-1.0, 1.0]:
+		var count := 1 if _rng.randf() < 0.6 else 2
+		for h in count:
+			var t := _rng.randf_range(0.30, 0.72)
+			var z := ShipLayout.z_of(p, t)
+			var y := ShipBuilder.deck_y(p, t) * _rng.randf_range(0.15, 0.55)
+			var rad := clampf(float(p.F) * 0.45, 0.7, 1.6) * _rng.randf_range(0.8, 1.2)
+			var pts: Array = []
+			var nseg := 14
+			for i in nseg:
+				var ang := TAU * i / nseg
+				var rr := rad * _rng.randf_range(0.55, 1.0)
+				var py := y + sin(ang) * rr * 0.75
+				var pz := z + cos(ang) * rr
+				var tt := ShipLayout.t_of(p, pz)
+				var keel := ShipBuilder.keel_y(p, tt)
+				var hb := ShipBuilder.half_breadth(p, tt, clampf(py, keel, ShipBuilder.deck_y(p, tt)))
+				pts.append(Vector3(sx * (hb + 0.03), py, pz))
+			var cy := ShipBuilder.half_breadth(p, t, y)
+			var c := Vector3(sx * (cy + 0.02), y, z)
+			for i in nseg:
+				if sx > 0:
+					g.tri(c, pts[i], pts[(i + 1) % nseg], dark)
+				else:
+					g.tri(c, pts[(i + 1) % nseg], pts[i], dark)
+			# Ván gãy chìa ra quanh mép lỗ.
+			for k in _rng.randi_range(4, 7):
+				var q: Vector3 = pts[_rng.randi() % nseg]
+				var length := _rng.randf_range(0.5, 1.3)
+				var b := Basis(Vector3.UP, _rng.randf_range(-0.6, 0.6)) * Basis(Vector3(0, 0, 1), sx * _rng.randf_range(0.2, 0.9))
+				g.box(q + Vector3(sx * length * 0.3, 0, 0), Vector3(length, 0.05, 0.2), plank, b)
+	if g.v.size() > 0:
+		wreck.add_child(g.node("Holes", ShipBuilder._detail_mat(), false))
+
+
+## Bỏ các tam giác (hoặc đoạn thẳng) có trọng tâm không qua keep(c). Trả mesh mới.
+static func _clip_mesh(src: Mesh, keep: Callable) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for s in src.get_surface_count():
+		var arrays := src.surface_get_arrays(s)
+		var prim := (src as ArrayMesh).surface_get_primitive_type(s) if src is ArrayMesh else Mesh.PRIMITIVE_TRIANGLES
+		var per := 2 if prim == Mesh.PRIMITIVE_LINES else 3
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var idx: Variant = arrays[Mesh.ARRAY_INDEX]
+		var new_idx := PackedInt32Array()
+		if idx != null and (idx as PackedInt32Array).size() > 0:
+			var ii := idx as PackedInt32Array
+			for k in range(0, ii.size(), per):
+				var c := Vector3.ZERO
+				var my := -INF
+				for j in per:
+					c += verts[ii[k + j]]
+					my = maxf(my, verts[ii[k + j]].y)
+				c /= per
+				if keep.call(Vector3(c.x, my, c.z)):
+					for j in per:
+						new_idx.append(ii[k + j])
+		else:
+			for k in range(0, verts.size(), per):
+				var c2 := Vector3.ZERO
+				var my2 := -INF
+				for j in per:
+					c2 += verts[k + j]
+					my2 = maxf(my2, verts[k + j].y)
+				c2 /= per
+				if keep.call(Vector3(c2.x, my2, c2.z)):
+					for j in per:
+						new_idx.append(k + j)
+		if new_idx.is_empty():
+			continue
+		arrays[Mesh.ARRAY_INDEX] = new_idx
+		out.add_surface_from_arrays(prim, arrays)
+		var mat := src.surface_get_material(s)
+		if mat != null:
+			out.surface_set_material(out.get_surface_count() - 1, mat)
+	return out
 
 
 func _wreck_local(v: Vector3) -> Vector3:
@@ -175,6 +413,108 @@ func _wreck_local(v: Vector3) -> Vector3:
 	var yaw := wreck.rotation.y
 	var p := Vector3(_wreck_xz.x, 0, _wreck_xz.y) + Basis(Vector3.UP, yaw) * Vector3(v.x, 0, v.z)
 	return _ground(p.x, p.z)
+
+
+## Đẩy điểm p (toàn cục) ra khỏi hộp xác tàu nới thêm margin. Trả về vector cần cộng (0 nếu ở ngoài).
+func wreck_push(gp: Vector3, margin := 0.0) -> Vector3:
+	var d := gp - to_global(_box_c)
+	var ax := Vector3(cos(_box_yaw), 0, -sin(_box_yaw))
+	var az := Vector3(sin(_box_yaw), 0, cos(_box_yaw))
+	var lx := d.dot(ax)
+	var lz := d.dot(az)
+	var pen := _box_h + Vector3.ONE * margin - Vector3(absf(lx), absf(d.y), absf(lz))
+	if pen.x <= 0.0 or pen.y <= 0.0 or pen.z <= 0.0:
+		return Vector3.ZERO
+	if pen.y < pen.x and pen.y < pen.z and d.y > 0.0:
+		return Vector3(0, pen.y, 0)
+	if pen.x < pen.z:
+		return ax * signf(lx) * pen.x
+	return az * signf(lz) * pen.z
+
+
+## Đường vòng quanh xác tàu (mặt phẳng ngang): đoạn from→to cắt hộp xác tàu thì trả về góc kế tiếp
+## trên đường ngắn nhất đi vòng theo chu vi hộp (nới margin); không cắt thì trả về to.
+func detour_point(from: Vector3, to: Vector3, margin := 2.5) -> Vector3:
+	var c := to_global(_box_c)
+	var ax := Vector2(cos(_box_yaw), -sin(_box_yaw))
+	var az := Vector2(sin(_box_yaw), cos(_box_yaw))
+	var da := Vector2(from.x - c.x, from.z - c.z)
+	var db := Vector2(to.x - c.x, to.z - c.z)
+	var a := Vector2(da.dot(ax), da.dot(az))
+	var b := Vector2(db.dot(ax), db.dot(az))
+	# Cao hơn nóc xác tàu thì không vướng.
+	if minf(from.y, to.y) > c.y + _box_h.y + 0.5:
+		return to
+	var sx := _box_h.x + 0.5
+	var sz := _box_h.z + 0.5
+	if not _seg_hits_rect(a, b, sx, sz):
+		return to
+	var ex := _box_h.x + margin
+	var ez := _box_h.z + margin
+	var cs: Array = [Vector2(ex, ez), Vector2(-ex, ez), Vector2(-ex, -ez), Vector2(ex, -ez)]
+	var best_len := INF
+	var best_pt := to
+	for i in 4:
+		var ci: Vector2 = cs[i]
+		if _seg_hits_rect(a, ci, sx, sz):
+			continue
+		for dir: int in [1, -1]:
+			var length := a.distance_to(ci)
+			var path: Array = [ci]
+			var j := i
+			var ok := false
+			for step in 4:
+				var cj: Vector2 = cs[j]
+				if not _seg_hits_rect(cj, b, sx, sz):
+					length += cj.distance_to(b)
+					ok = true
+					break
+				var nj := posmod(j + dir, 4)
+				length += cj.distance_to(cs[nj])
+				j = nj
+				path.append(cs[j])
+			if not ok or length >= best_len:
+				continue
+			best_len = length
+			# Đã tới góc đầu thì nhắm góc kế tiếp (hoặc thẳng tới đích nếu đó là góc cuối).
+			var aim: Vector2 = path[0]
+			if a.distance_to(aim) < 2.0:
+				aim = path[1] if path.size() > 1 else b
+			var w2 := ax * aim.x + az * aim.y
+			best_pt = Vector3(c.x + w2.x, lerpf(from.y, to.y, 0.5), c.z + w2.y)
+	return best_pt
+
+
+static func _seg_hits_rect(a: Vector2, b: Vector2, hx: float, hz: float) -> bool:
+	# Slab test cho đoạn thẳng với hình chữ nhật tâm gốc toạ độ.
+	var d := b - a
+	var t0 := 0.0
+	var t1 := 1.0
+	for i in 2:
+		var p0 := a.x if i == 0 else a.y
+		var dv := d.x if i == 0 else d.y
+		var h := hx if i == 0 else hz
+		if absf(dv) < 1e-6:
+			if absf(p0) > h:
+				return false
+			continue
+		var ta := (-h - p0) / dv
+		var tb := (h - p0) / dv
+		if ta > tb:
+			var tmp := ta
+			ta = tb
+			tb = tmp
+		t0 = maxf(t0, ta)
+		t1 = minf(t1, tb)
+		if t0 > t1:
+			return false
+	return true
+
+
+## Hộp né xác tàu cho shader đàn cá (toàn cục).
+func avoid_params() -> Array:
+	var c := to_global(_box_c)
+	return [Vector4(c.x, c.y, c.z, _box_yaw), Vector4(_box_h.x + 0.6, _box_h.y + 0.6, _box_h.z + 0.6, 1.0)]
 
 
 func _build_chests() -> void:
@@ -255,50 +595,190 @@ func _build_pearls() -> void:
 
 # ---------- San hô, đá, rong ----------
 
-static func _branch_coral() -> ArrayMesh:
+## Ống thuôn từ a tới b có màu chuyển c0 -> c1 (dựng từng mặt, pháp tuyến tròn).
+static func _tube(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float, c0: Color, c1: Color, seg := 6) -> void:
+	var y := b - a
+	if y.length_squared() < 1e-8:
+		return
+	y = y.normalized()
+	var x := y.cross(Vector3.FORWARD)
+	if x.length_squared() < 1e-4:
+		x = y.cross(Vector3.RIGHT)
+	x = x.normalized()
+	var z := x.cross(y)
+	for i in seg:
+		var a0 := TAU * i / seg
+		var a1 := TAU * (i + 1) / seg
+		var d0 := x * cos(a0) + z * sin(a0)
+		var d1 := x * cos(a1) + z * sin(a1)
+		for q: Array in [[a + d0 * r0, d0, c0], [b + d1 * r1, d1, c1], [a + d1 * r0, d1, c0], [a + d0 * r0, d0, c0], [b + d0 * r1, d0, c1], [b + d1 * r1, d1, c1]]:
+			st.set_normal(q[1])
+			st.set_color(q[2])
+			st.add_vertex(q[0])
+
+
+static func _cached(key: String, maker: Callable) -> ArrayMesh:
+	if not _mesh_cache.has(key):
+		_mesh_cache[key] = maker.call()
+	return _mesh_cache[key]
+
+
+## San hô não: bán cầu có rãnh ngoằn ngoèo, rãnh sẫm, gờ sáng.
+static func _brain_coral() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
-	for i in 7:
-		var c := CylinderMesh.new()
-		c.bottom_radius = 0.09
-		c.top_radius = 0.035
-		c.height = rng.randf_range(0.6, 1.2)
-		c.radial_segments = 5
-		c.rings = 1
-		var b := Basis(Vector3(1, 0, 0), rng.randf_range(0.15, 0.75)).rotated(Vector3.UP, TAU * i / 7.0 + rng.randf())
-		var xf := Transform3D(b, b * Vector3(0, c.height * 0.5, 0))
-		st.append_from(c, 0, xf)
-		# Nhánh con
-		var c2 := CylinderMesh.new()
-		c2.bottom_radius = 0.045
-		c2.top_radius = 0.02
-		c2.height = c.height * 0.5
-		c2.radial_segments = 4
-		c2.rings = 1
-		var b2 := b * Basis(Vector3(0, 0, 1), rng.randf_range(0.5, 0.9))
-		st.append_from(c2, 0, Transform3D(b2, b * Vector3(0, c.height * 0.6, 0) + b2 * Vector3(0, c2.height * 0.5, 0)))
+	var lat := 9
+	var lon := 22
+	var grid: Array = []
+	for i in lat + 1:
+		var th := (PI * 0.5) * i / float(lat)
+		var row: Array = []
+		for j in lon + 1:
+			var ph := TAU * j / float(lon)
+			var g := sin(ph * 6.0 + sin(th * 5.0) * 3.0 + th * 9.0)
+			var r := 0.55 * (1.0 + 0.06 * g)
+			var p := Vector3(cos(ph) * cos(th) * r, sin(th) * r * 0.75, sin(ph) * cos(th) * r)
+			var k := 0.62 + 0.38 * (g * 0.5 + 0.5)
+			if i == 0:
+				k *= 0.6
+			row.append([p, Color(k, k, k)])
+		grid.append(row)
+	for i in lat:
+		for j in lon:
+			for q: Array in [grid[i][j], grid[i + 1][j + 1], grid[i][j + 1], grid[i][j], grid[i + 1][j], grid[i + 1][j + 1]]:
+				st.set_color(q[1])
+				st.add_vertex(q[0])
 	st.generate_normals()
 	return st.commit()
 
 
+## San hô sừng hươu: phân nhánh 3 cấp, gốc sẫm, đầu nhánh nhạt.
+static func _stag_coral() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var grow := func(self_ref: Callable, a: Vector3, dir: Vector3, length: float, r: float, level: int) -> void:
+		var b := a + dir * length
+		var k0 := 0.55 + 0.15 * (3 - level)
+		var k1 := k0 + 0.15 if level > 0 else 1.0
+		_tube(st, a, b, r, r * 0.72, Color(k0, k0, k0), Color(k1, k1, k1), 5)
+		if level <= 0:
+			return
+		var kids := rng.randi_range(2, 3)
+		for i in kids:
+			var side := dir.cross(Vector3.UP)
+			if side.length() < 0.1:
+				side = Vector3.RIGHT
+			var d2 := dir.rotated(side.normalized(), rng.randf_range(0.35, 0.75)).rotated(dir, TAU * i / kids + rng.randf())
+			d2 = (d2 + Vector3.UP * 0.25).normalized()
+			self_ref.call(self_ref, b, d2, length * rng.randf_range(0.62, 0.8), r * 0.72, level - 1)
+	for i in 5:
+		var d := Vector3.UP.rotated(Vector3(1, 0, 0), rng.randf_range(0.2, 0.6)).rotated(Vector3.UP, TAU * i / 5.0 + rng.randf())
+		grow.call(grow, Vector3(0, -0.05, 0), d, rng.randf_range(0.35, 0.5), 0.07, 2)
+	return st.commit()
+
+
+## Cụm san hô ống: ống to miệng loe, lòng ống tối.
 static func _tube_coral() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9
-	for i in 5:
-		var c := CylinderMesh.new()
-		c.bottom_radius = 0.10
-		c.top_radius = 0.16
-		c.height = rng.randf_range(0.5, 1.3)
-		c.radial_segments = 7
-		c.rings = 1
-		c.cap_top = false
-		var a := TAU * i / 5.0
-		var b := Basis(Vector3(cos(a), 0, sin(a)), 0.18)
-		st.append_from(c, 0, Transform3D(b, Vector3(cos(a) * 0.2, c.height * 0.5, sin(a) * 0.2)))
+	for i in 6:
+		var a := TAU * i / 6.0 + rng.randf() * 0.4
+		var base := Vector3(cos(a) * 0.22, -0.05, sin(a) * 0.22) * rng.randf_range(0.5, 1.2)
+		var h := rng.randf_range(0.45, 1.25)
+		var top := base + Vector3(cos(a) * 0.12, h, sin(a) * 0.12)
+		var r0 := 0.08
+		var r1 := rng.randf_range(0.11, 0.16)
+		_tube(st, base, top, r0, r1, Color(0.55, 0.55, 0.55), Color(1, 1, 1), 8)
+		# Lòng ống tối (mặt trong, hơi thấp hơn miệng).
+		_tube(st, top - Vector3(0, 0.25, 0), top - Vector3(0, 0.02, 0), r1 * 0.82, r1 * 0.88, Color(0.12, 0.10, 0.10), Color(0.35, 0.3, 0.3), 8)
+		var cdisk := top - Vector3(0, 0.22, 0)
+		for j in 8:
+			var a0 := TAU * j / 8.0
+			var a1 := TAU * (j + 1) / 8.0
+			for v: Vector3 in [cdisk, cdisk + Vector3(cos(a1), 0, sin(a1)) * r1 * 0.85, cdisk + Vector3(cos(a0), 0, sin(a0)) * r1 * 0.85]:
+				st.set_normal(Vector3.UP)
+				st.set_color(Color(0.08, 0.06, 0.06))
+				st.add_vertex(v)
+	return st.commit()
+
+
+## Quạt biển: lưới nan toả từ gốc (gân đậm, mép nhạt), mỏng một lớp.
+static func _fan_coral() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ribs := 11
+	var arcs := 6
+	var R := 1.0
+	var w := 0.022
+	var pt := func(i, j) -> Vector3:
+		var ang := lerpf(-1.15, 1.15, float(i) / float(ribs - 1))
+		var rr := R * float(j) / float(arcs)
+		return Vector3(sin(ang) * rr * 0.9, cos(ang) * rr + 0.08, 0.0)
+	var quad := func(a: Vector3, b: Vector3, ca: Color, cb: Color) -> void:
+		var d := (b - a)
+		var nrm := Vector3(0, 0, 1)
+		var side := d.cross(nrm).normalized() * w
+		for q: Array in [[a - side, ca], [b - side, cb], [b + side, cb], [a - side, ca], [b + side, cb], [a + side, ca]]:
+			st.set_normal(nrm)
+			st.set_color(q[1])
+			st.add_vertex(q[0])
+	var col := func(j) -> Color:
+		var k := lerpf(0.55, 1.0, float(j) / float(arcs))
+		return Color(k, k, k)
+	for i in ribs:
+		for j in arcs:
+			quad.call(pt.call(i, j), pt.call(i, j + 1), col.call(j), col.call(j + 1))
+	for j in range(1, arcs + 1):
+		for i in ribs - 1:
+			quad.call(pt.call(i, j), pt.call(i + 1, j), col.call(j), col.call(j))
+	# Gân nhỏ chéo cho dày lưới.
+	for j in range(1, arcs):
+		for i in ribs - 1:
+			quad.call(pt.call(i, j), pt.call(i + 1, j + 1), col.call(j), col.call(j + 1))
+	# Thân gốc.
+	_tube(st, Vector3(0, -0.1, 0), Vector3(0, 0.12, 0), 0.05, 0.035, Color(0.45, 0.45, 0.45), Color(0.55, 0.55, 0.55), 6)
+	return st.commit()
+
+
+## Hải quỳ: vòng xúc tu mềm (đung đưa bằng shader rong), đỉnh xúc tu nhạt.
+static func _anemone() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	for ring in 2:
+		var n := 14 if ring == 0 else 9
+		var rr := 0.30 if ring == 0 else 0.15
+		for i in n:
+			var a := TAU * i / float(n) + ring * 0.3
+			var base := Vector3(cos(a) * rr, 0.12, sin(a) * rr)
+			var tip := base + Vector3(cos(a) * 0.25, rng.randf_range(0.8, 1.1), sin(a) * 0.25)
+			_tube(st, base, tip, 0.045, 0.015, Color(0.7, 0.7, 0.7), Color(1, 1, 1), 4)
+	# Thân (đĩa thấp).
+	_tube(st, Vector3(0, -0.05, 0), Vector3(0, 0.14, 0), 0.34, 0.36, Color(0.45, 0.45, 0.45), Color(0.6, 0.6, 0.6), 10)
+	return st.commit()
+
+
+## Sao biển 5 cánh, giữa gồ lên, mép cánh sẫm.
+static func _starfish() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var c := Vector3(0, 0.05, 0)
+	var pts: Array = []
+	for i in 10:
+		var a := TAU * i / 10.0
+		var r := 0.22 if i % 2 == 0 else 0.08
+		pts.append(Vector3(cos(a) * r, 0.0, sin(a) * r))
+	for i in 10:
+		var a0: Vector3 = pts[i]
+		var a1: Vector3 = pts[(i + 1) % 10]
+		for q: Array in [[c, Color(1, 1, 1)], [a1, Color(0.6, 0.6, 0.6)], [a0, Color(0.6, 0.6, 0.6)]]:
+			st.set_color(q[1])
+			st.add_vertex(q[0])
 	st.generate_normals()
 	return st.commit()
 
@@ -337,58 +817,92 @@ func _multimesh(mesh: Mesh, mat: Material, xforms: Array, colors: Array) -> Mult
 	return mmi
 
 
+func _pal(kind: String) -> Color:
+	var list: Array = PAL[kind]
+	var c: Color = list[_rng.randi() % list.size()]
+	# Lệch nhẹ sắc độ để không con nào giống hệt.
+	c.h = fposmod(c.h + _rng.randf_range(-0.04, 0.04), 1.0)
+	c.v = clampf(c.v * _rng.randf_range(0.85, 1.08), 0.0, 1.0)
+	return c
+
+
 func _build_reef() -> void:
-	var dome := SphereMesh.new()
-	dome.radius = 0.55
-	dome.height = 0.7
-	dome.radial_segments = 10
-	dome.rings = 5
-	var kinds: Array = [dome, _branch_coral(), _tube_coral()]
-	var xf: Array = [[], [], []]
-	var col: Array = [[], [], []]
+	var meshes := {
+		"brain": _cached("brain", _brain_coral), "stag": _cached("stag", _stag_coral), "tube": _cached("tube", _tube_coral),
+		"fan": _cached("fan", _fan_coral), "anemone": _cached("anemone", _anemone), "star": _cached("star", _starfish),
+	}
+	var xf := {}
+	var col := {}
+	for k: String in meshes.keys():
+		xf[k] = []
+		col[k] = []
 	var weed_xf: Array = []
 	var weed_col: Array = []
 	var bubble_spots: Array = []
-	var patches := _rng.randi_range(6, 8)
+	var patches := _rng.randi_range(7, 9)
+	var kinds := ["brain", "brain", "stag", "stag", "tube", "fan", "anemone"]
 	for pi in patches:
-		var centre := _free_spot(_wreck_r * 0.8, radius * 0.55)
+		var centre := _free_spot(_wreck_r * 0.8, radius * 0.58)
 		if pi < 3:
 			bubble_spots.append(centre)
-		for k in _rng.randi_range(9, 14):
+		for k in _rng.randi_range(14, 22):
 			var a := _rng.randf() * TAU
-			var r := sqrt(_rng.randf()) * 5.5
+			var r := sqrt(_rng.randf()) * 6.0
 			var p := _ground(centre.x + cos(a) * r, centre.z + sin(a) * r)
-			var ki := _rng.randi() % 3
-			var s := _rng.randf_range(0.7, 2.0)
-			var b := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s, s * _rng.randf_range(0.8, 1.3), s))
-			(xf[ki] as Array).append(Transform3D(b, p + Vector3(0, -0.05 if ki > 0 else 0.1 * s, 0)))
-			var c: Color = CORAL_COLORS[_rng.randi() % CORAL_COLORS.size()]
-			(col[ki] as Array).append(c.lerp(Color(_rng.randf(), _rng.randf(), _rng.randf()), 0.1))
-		for k2 in _rng.randi_range(18, 28):
+			var kind: String = kinds[_rng.randi() % kinds.size()]
+			var s := _rng.randf_range(0.7, 1.9)
+			var b := Basis(Vector3.UP, _rng.randf() * TAU)
+			var y_off := -0.05
+			match kind:
+				"brain":
+					s = _rng.randf_range(0.8, 2.4)
+					b = b.scaled(Vector3(s, s * _rng.randf_range(0.7, 1.1), s))
+					y_off = -0.12 * s
+				"fan":
+					s = _rng.randf_range(0.8, 1.8)
+					b = (b * Basis(Vector3(1, 0, 0), _rng.randf_range(-0.15, 0.15))).scaled(Vector3(s, s, s))
+				"anemone":
+					s = _rng.randf_range(0.35, 0.6)
+					b = b.scaled(Vector3(s, s, s))
+				_:
+					b = b.scaled(Vector3(s, s * _rng.randf_range(0.8, 1.3), s))
+			(xf[kind] as Array).append(Transform3D(b, p + Vector3(0, y_off, 0)))
+			(col[kind] as Array).append(_pal(kind))
+		for k2 in _rng.randi_range(16, 24):
 			var a2 := _rng.randf() * TAU
-			var r2 := sqrt(_rng.randf()) * 7.0
+			var r2 := sqrt(_rng.randf()) * 7.5
 			var p2 := _ground(centre.x + cos(a2) * r2, centre.z + sin(a2) * r2)
 			var hgt := _rng.randf_range(1.4, 3.6)
 			var b2 := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(1.6, hgt, 1.6))
 			weed_xf.append(Transform3D(b2, p2 - Vector3(0, 0.1, 0)))
 			weed_col.append(Color(0.12, 0.42, 0.20).lerp(Color(0.35, 0.50, 0.15), _rng.randf()))
-	# Rong mọc cả trên xác tàu và quanh mép.
+	# Sao biển rải trên cát.
+	for k5 in _rng.randi_range(18, 28):
+		var p5 := _free_spot(3.0, radius * 0.66)
+		var s5 := _rng.randf_range(0.8, 1.5)
+		(xf["star"] as Array).append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * s5), p5 + Vector3(0, 0.02, 0)))
+		(col["star"] as Array).append(_pal("star"))
+	# Rong mọc quanh mép và cạnh xác tàu.
 	for k3 in 40:
 		var p3 := _free_spot(2.0, radius * 0.7)
 		var b3 := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(1.4, _rng.randf_range(1.0, 2.4), 1.4))
 		weed_xf.append(Transform3D(b3, p3 - Vector3(0, 0.1, 0)))
 		weed_col.append(Color(0.10, 0.36, 0.22).lerp(Color(0.30, 0.46, 0.16), _rng.randf()))
-	var coral_mat := SeaLife.vcol_mat("coral", 0.85)
-	for ki2 in 3:
-		if not (xf[ki2] as Array).is_empty():
-			_multimesh(kinds[ki2], coral_mat, xf[ki2], col[ki2])
-	_multimesh(_weed_blade(), SeaLife.shader_mat("seaweed", "res://shaders/seaweed.gdshader"), weed_xf, weed_col)
+	var coral_mat := SeaLife.vcol_mat("coral", 0.8)
+	for k4: String in meshes.keys():
+		if (xf[k4] as Array).is_empty():
+			continue
+		var mat: Material = coral_mat
+		if k4 == "anemone":
+			mat = _anemone_mat()
+		_multimesh(meshes[k4], mat, xf[k4], col[k4])
+	_multimesh(_cached("weed", _weed_blade), SeaLife.shader_mat("seaweed", "res://shaders/seaweed.gdshader"), weed_xf, weed_col)
 
 	# Đá (Kenney Nature Kit), gộp thành một mesh.
 	var sts := {}
 	var mats := {}
 	var rocks := ["rock_largeA", "rock_largeB", "rock_largeC", "rock_largeD", "rock_tallA", "rock_tallB", "rock_smallA", "rock_smallB", "stone_largeA", "stone_tallA"]
-	for k4 in _rng.randi_range(14, 20):
+	for k6 in _rng.randi_range(14, 20):
 		var p4 := _free_spot(_wreck_r * 0.6, radius * 0.72)
 		var s4 := _rng.randf_range(1.6, 4.5)
 		var b4 := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * s4)
@@ -398,6 +912,7 @@ func _build_reef() -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
 		mi.material_override = SeaLife.flat_mat("searock", Color(0.34, 0.36, 0.34), 1.0)
+		mi.material_overlay = moss_mat()
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_content.add_child(mi)
 
@@ -428,31 +943,148 @@ func _build_reef() -> void:
 		_content.add_child(ps)
 
 
+static func _anemone_mat() -> ShaderMaterial:
+	var m: ShaderMaterial = SeaLife.shader_mat("anemone", "res://shaders/seaweed.gdshader")
+	m.set_shader_parameter("sway", 3.5)
+	m.set_shader_parameter("speed", 1.8)
+	return m
+
+
+# ---------- Ánh sáng: vệt nắng trên đáy, tia nắng xuyên nước ----------
+
+static func caustic_tex() -> NoiseTexture2D:
+	if _caustic_tex == null:
+		var n := FastNoiseLite.new()
+		n.noise_type = FastNoiseLite.TYPE_CELLULAR
+		n.cellular_distance_function = FastNoiseLite.DISTANCE_EUCLIDEAN
+		n.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+		n.cellular_jitter = 1.0
+		n.frequency = 0.028
+		n.fractal_type = FastNoiseLite.FRACTAL_NONE
+		var g := Gradient.new()
+		g.set_offset(0, 0.0)
+		g.set_color(0, Color(1, 1, 1))
+		g.set_offset(1, 0.22)
+		g.set_color(1, Color(0, 0, 0))
+		g.add_point(0.07, Color(0.55, 0.55, 0.55))
+		var t := NoiseTexture2D.new()
+		t.width = 1024
+		t.height = 1024
+		t.seamless = true
+		t.noise = n
+		t.color_ramp = g
+		t.generate_mipmaps = true
+		_caustic_tex = t
+	return _caustic_tex
+
+
+func _build_light() -> void:
+	# Vệt nắng: hai lớp decal chiếu từ trên xuống, trôi ngược chiều nhau -> lưới sáng lăn tăn trên cát, xác tàu, san hô.
+	var top := -1.5
+	var bottom := -depth - 11.0
+	for i in 2:
+		var dc := Decal.new()
+		dc.name = "Caustics%d" % i
+		var span := radius * (2.0 if i == 0 else 1.7)
+		dc.size = Vector3(span, top - bottom, span)
+		dc.position = Vector3(0, (top + bottom) * 0.5, 0)
+		dc.rotation.y = 0.0 if i == 0 else 0.61
+		dc.texture_emission = caustic_tex()
+		dc.emission_energy = 0.85 if i == 0 else 0.6
+		dc.modulate = Color(0.62, 0.92, 1.0)
+		dc.albedo_mix = 0.0
+		dc.upper_fade = 0.05
+		dc.lower_fade = 0.35
+		dc.normal_fade = 0.35
+		dc.distance_fade_enabled = true
+		dc.distance_fade_begin = 70.0
+		dc.distance_fade_length = 40.0
+		_content.add_child(dc)
+		_decals.append(dc)
+	# Tia nắng: các tấm dọc chéo nhau (MultiMesh, một lượt vẽ), nghiêng theo hướng nắng.
+	var mesh := _cached("rays", _ray_mesh)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = mesh
+	var count := 12
+	mm.instance_count = count
+	var wc := Vector3(_wreck_xz.x, 0, _wreck_xz.y)
+	var tilt := Basis(Vector3(0, 0, 1), 0.22) * Basis(Vector3(1, 0, 0), 0.12)
+	for i in count:
+		var a := _rng.randf() * TAU
+		var r := sqrt(_rng.randf()) * radius * 0.5
+		var w := _rng.randf_range(1.6, 4.5)
+		var h := depth + _rng.randf_range(0.0, 4.0)
+		var b := (tilt * Basis(Vector3.UP, _rng.randf() * TAU)).scaled(Vector3(w, h, w))
+		mm.set_instance_transform(i, Transform3D(b, wc + Vector3(cos(a) * r, -0.6, sin(a) * r)))
+		mm.set_instance_custom_data(i, Color(_rng.randf(), _rng.randf(), 0, 0))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "LightRays"
+	mmi.multimesh = mm
+	mmi.material_override = SeaLife.shader_mat("light_rays", "res://shaders/light_rays.gdshader")
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_content.add_child(mmi)
+
+
+## Hai tấm vuông góc, rộng 1, từ y = 0 (mặt nước, UV.y = 0) xuống y = -1 (UV.y = 1).
+static func _ray_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 2:
+		var ax := Vector3(1, 0, 0) if k == 0 else Vector3(0, 0, 1)
+		var p00 := -ax * 0.5
+		var p10 := ax * 0.5
+		var p01 := -ax * 0.5 + Vector3(0, -1, 0)
+		var p11 := ax * 0.5 + Vector3(0, -1, 0)
+		for q: Array in [[p00, Vector2(0, 0)], [p10, Vector2(1, 0)], [p11, Vector2(1, 1)], [p00, Vector2(0, 0)], [p11, Vector2(1, 1)], [p01, Vector2(0, 1)]]:
+			st.set_uv(q[1])
+			st.set_normal(Vector3.UP)
+			st.add_vertex(q[0])
+	return st.commit()
+
+
 # ---------- Cá, cá mập ----------
 
 func _build_life() -> void:
 	var wl := _ground(_wreck_xz.x, _wreck_xz.y)
+	var wtop := to_global(_box_c).y + _box_h.y
+	var hz := maxf(_box_h.x, _box_h.z)
 	var kinds := ["silver", "reef", "angel", "tuna", "reef"]
 	var n := _rng.randi_range(4, 5)
+	var av := avoid_params()
 	for i in n:
 		var k: String = kinds[i % kinds.size()]
-		var a := TAU * i / float(n) + _rng.randf()
-		var off := _rng.randf_range(0.0, _wreck_r * 0.9)
 		var r := _rng.randf_range(5.0, 9.0) if k != "tuna" else _rng.randf_range(12.0, 16.0)
-		var cy := wl.y + _rng.randf_range(3.0, 8.0)
-		var centre := to_global(Vector3(wl.x + cos(a) * off, minf(cy, -2.5), wl.z + sin(a) * off))
+		var centre: Vector3
+		if i == 1 and k != "tuna":
+			# Một đàn lượn ngay phía trên xác tàu (đáy đàn cao hơn nóc thân tàu).
+			var hgt := clampf(r * 0.35, 0.6, 3.0)
+			centre = to_global(Vector3(wl.x, 0, wl.z))
+			centre.y = minf(wtop + hgt * 0.5 + 1.8, -2.5 - hgt * 0.5)
+			r = minf(r, hz * 0.9)
+		else:
+			# Các đàn khác bơi cạnh xác tàu, vòng bơi không chạm thân.
+			var a := TAU * i / float(n) + _rng.randf()
+			var dist := minf(hz + r * 1.4 + 3.0, radius * 0.66)
+			var cl := Vector3(wl.x + cos(a) * dist, 0, wl.z + sin(a) * dist)
+			cl.y = _h(cl.x, cl.z) + _rng.randf_range(2.5, 6.0)
+			centre = to_global(Vector3(cl.x, minf(cl.y, -2.5), cl.z))
 		var cnt := _rng.randi_range(30, 58) if k != "tuna" else _rng.randi_range(8, 12)
 		var s := FishSchool.create(centre, r, cnt, _rng.randi(), k)
 		_content.add_child(s)
 		s.global_position = centre
 		s.home = s.position
+		s.set_avoid(av[0], av[1])
 		schools.append(s)
 	for i2 in int(def.get("sharks", 1)):
 		var home := to_global(Vector3(wl.x, minf(wl.y + _rng.randf_range(4.0, 7.0), -3.0), wl.z))
 		# Vòng tuần tra nằm ngoài thân xác tàu để cá mập không bơi xuyên qua vỏ.
-		var orbit_r := clampf(maxf(_wreck_r + 7.0, _rng.randf_range(16.0, 26.0)), 10.0, radius * 0.6)
+		var orbit_r := clampf(maxf(hz + 7.0, _rng.randf_range(16.0, 26.0)), 10.0, radius * 0.6)
 		var sh := Shark.create(home, orbit_r, radius * 0.85, _rng.randi())
 		sh.floor_fn = floor_y
+		sh.avoid_fn = wreck_push
+		sh.detour_fn = detour_point
 		_content.add_child(sh)
 		sh.global_position = home + Vector3(cos(i2 * 2.1), 0, sin(i2 * 2.1)) * sh.orbit
 		sharks.append(sh)
@@ -469,6 +1101,14 @@ func set_target(t: Node3D) -> void:
 
 
 func _process(delta: float) -> void:
+	if _content.visible:
+		_t += delta
+		# Vệt nắng trôi chậm theo hai hướng khác nhau.
+		if _decals.size() == 2:
+			(_decals[0] as Decal).position.x = sin(_t * 0.11) * 2.6
+			(_decals[0] as Decal).position.z = cos(_t * 0.09) * 2.6
+			(_decals[1] as Decal).position.x = -cos(_t * 0.08) * 3.1
+			(_decals[1] as Decal).position.z = sin(_t * 0.12) * 3.1
 	_check -= delta
 	if _check > 0.0:
 		return

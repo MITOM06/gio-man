@@ -124,6 +124,44 @@ func _ready() -> void:
 		add_child(ground)
 		look = Vector3(x * 0.5, 4.0, 0)
 		eye = look + Vector3(0, 6.0, 30.0)
+	elif id == "props":
+		# Bày các đạo cụ cạnh nhau để soi chất liệu.
+		var names := ["barrel", "crate", "crate-bottles", "chest", "cannon", "cannon-mobile", "bottle-large", "boat-row-small", "flag-pirate", "flag"]
+		var x2 := 0.0
+		for nm: String in names:
+			var n := Island.kit(nm)
+			n.position = Vector3(x2, 1.0, 0)
+			n.rotation.y = -0.6
+			add_child(n)
+			x2 += 2.6 if not nm.begins_with("boat") else 4.0
+		var sv := ["campfire-pit", "tent-canvas", "fence-fortified", "workbench", "structure-canvas", "bedroll"]
+		var xs := 0.0
+		for nm2: String in sv:
+			var path2 := Island.SURVIVAL + nm2 + ".glb"
+			if ResourceLoader.exists(path2):
+				var n2: Node3D = Island.scene(path2).instantiate()
+				n2.position = Vector3(xs, 1.0, -5.0)
+				n2.scale = Vector3.ONE * 2.0
+				add_child(n2)
+			xs += 3.5
+		var natv := ["tree_palmTall", "tree_oak", "rock_largeA", "rock_tallB", "plant_bushLarge", "tree_default_dark", "stump_old", "tent_detailedOpen"]
+		var xn := 0.0
+		for nm3: String in natv:
+			var mi3 := MeshInstance3D.new()
+			mi3.mesh = Island._merged(Island.NATURE + nm3 + ".glb")
+			mi3.position = Vector3(xn, 1.0, -11.0)
+			mi3.scale = Vector3.ONE * 3.0
+			add_child(mi3)
+			xn += 4.5
+		var ground2 := MeshInstance3D.new()
+		var pm2 := PlaneMesh.new()
+		pm2.size = Vector2(200, 200)
+		ground2.mesh = pm2
+		ground2.material_override = Island._mat(Color(0.80, 0.72, 0.55))
+		ground2.position.y = 1.0
+		add_child(ground2)
+		look = Vector3(11.0, 1.8, -4.0)
+		eye = look + Vector3(2.0, 6.0, 15.0)
 	else:
 		var t0 := Time.get_ticks_msec()
 		var isl: Island = null
@@ -189,6 +227,12 @@ func _ready() -> void:
 				eye = base + dir2 * 14.0 + Vector3(-dir2.z, 0, dir2.x) * 9.0 + Vector3(0, 6, 0)
 				_person(base)
 				_person(top)
+			"pier":
+				var o5 := Vector3(isl.port_dir.x, 0, isl.port_dir.y)
+				var s5 := Vector3(-o5.z, 0, o5.x)
+				var pe: Vector3 = isl.pier_end
+				look = pe - o5 * 18.0 + Vector3(0, 1.0, 0)
+				eye = pe - o5 * 6.0 + s5 * 9.0 + Vector3(0, 4.5, 0)
 			"fort":
 				var tc4 := isl.surface_point(isl.town_center.x, isl.town_center.y)
 				var o4 := Vector3(isl.port_dir.x, 0, isl.port_dir.y)

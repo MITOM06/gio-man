@@ -19,7 +19,30 @@ const PIER_Y := 1.7
 const TOWER_H := 9.0
 const CAMP_R := 13.0
 
-## Kenney Nature Kit dùng tông xanh ngọc; đổi sang màu cây cỏ nhiệt đới cho hợp với phần còn lại.
+## Kenney Nature Kit dùng tông xanh ngọc, màu phẳng. Mỗi vật liệu được thay bằng shader có vân
+## (shaders/nature_material.gdshader): [loại, màu sáng, màu tối]. Loại: 0 lá/cỏ, 1 vỏ cây, 2 đá, 3 gỗ, 4 đất, 5 màu trơn.
+const NATURE_MATS := {
+	"leafsGreen": [0, Color(0.27, 0.41, 0.17), Color(0.16, 0.29, 0.11)],
+	"leafsDark": [0, Color(0.19, 0.31, 0.13), Color(0.11, 0.21, 0.09)],
+	"grass": [0, Color(0.33, 0.46, 0.19), Color(0.22, 0.35, 0.14)],
+	"leafsFall": [0, Color(0.55, 0.37, 0.15), Color(0.40, 0.25, 0.10)],
+	"stone": [2, Color(0.58, 0.56, 0.52), Color(0.38, 0.37, 0.34)],
+	"stoneDark": [2, Color(0.44, 0.43, 0.40), Color(0.28, 0.27, 0.26)],
+	"woodBark": [1, Color(0.38, 0.28, 0.19), Color(0.19, 0.13, 0.09)],
+	"woodBarkDark": [1, Color(0.28, 0.20, 0.14), Color(0.14, 0.10, 0.07)],
+	"woodBirch": [1, Color(0.74, 0.70, 0.63), Color(0.40, 0.37, 0.33)],
+	"wood": [3, Color(0.52, 0.37, 0.23), Color(0.36, 0.25, 0.15)],
+	"woodDark": [3, Color(0.38, 0.26, 0.16), Color(0.25, 0.17, 0.10)],
+	"woodInner": [3, Color(0.72, 0.58, 0.40), Color(0.56, 0.43, 0.28)],
+	"dirt": [4, Color(0.42, 0.33, 0.23), Color(0.30, 0.23, 0.15)],
+	"corn": [5, Color(0.78, 0.64, 0.34), Color(0.62, 0.50, 0.24)],
+	"colorRed": [5, Color(0.55, 0.17, 0.13), Color(0.44, 0.12, 0.09)],
+	"colorRedDark": [5, Color(0.42, 0.12, 0.10), Color(0.32, 0.09, 0.07)],
+	"colorPurple": [5, Color(0.42, 0.31, 0.50), Color(0.32, 0.23, 0.40)],
+	"colorYellow": [5, Color(0.78, 0.64, 0.26), Color(0.62, 0.50, 0.18)],
+	"colorTan": [5, Color(0.64, 0.51, 0.36), Color(0.52, 0.40, 0.27)],
+}
+## Màu cũ (giữ lại cho code ngoài nếu có tham chiếu).
 const NATURE_COLORS := {
 	"leafsGreen": Color(0.24, 0.48, 0.16), "leafsDark": Color(0.15, 0.34, 0.13), "grass": Color(0.36, 0.58, 0.20),
 	"stone": Color(0.60, 0.59, 0.56), "stoneDark": Color(0.45, 0.44, 0.42),
@@ -61,6 +84,7 @@ var _roads: Array = []   # các đoạn đường [Vector2 a, Vector2 b] để t
 var _prop_body := RID()
 var _shapes: Array = []  # giữ tham chiếu Shape3D đã đưa vào PhysicsServer
 var _cyl_cache := {}
+var _flames: Array = []  # lửa trại: {light, seed, base} — đèn chập chờn trong _process
 
 
 func setup(d: Dictionary) -> void:
@@ -193,12 +217,13 @@ func _build_terrain() -> void:
 			var x := -ext + i * step
 			var z := -ext + j * step
 			heights[j * (n + 1) + i] = height_local(x, z)
-	var sand := Color(0.93, 0.86, 0.66)
-	var wet := Color(0.70, 0.66, 0.50)
-	var grass := Color(0.33, 0.56, 0.22)
-	var grass2 := Color(0.22, 0.42, 0.17)
-	var rock := Color(0.47, 0.44, 0.40)
-	var dirt := Color(0.58, 0.47, 0.33)
+	var sand := Color(0.87, 0.80, 0.63)
+	var wet := Color(0.64, 0.58, 0.45)
+	var grass := Color(0.32, 0.44, 0.21)
+	var grass2 := Color(0.22, 0.33, 0.15)
+	var rock := Color(0.46, 0.44, 0.41)
+	var dirt := Color(0.52, 0.42, 0.30)
+	var earth := Color(0.55, 0.47, 0.35)    # đất nện trong thị trấn
 	for j in n + 1:
 		for i in n + 1:
 			var k := j * (n + 1) + i
@@ -220,7 +245,7 @@ func _build_terrain() -> void:
 			var p2 := Vector2(x, z)
 			if has_port:
 				var dt := p2.distance_to(town_center)
-				c = c.lerp(Color(0.66, 0.60, 0.44), smoothstep(TOWN_R * 0.66, TOWN_R * 0.4, dt) * 0.8)
+				c = c.lerp(earth, smoothstep(TOWN_R * 0.72, TOWN_R * 0.45, dt) * 0.92)
 			for rd: Array in _roads:
 				c = c.lerp(dirt, smoothstep(float(rd[2]) if rd.size() > 2 else 7.0, 2.0, _seg_dist(p2, rd[0], rd[1])) * 0.85)
 			cols[k] = c
@@ -252,29 +277,13 @@ func _build_terrain() -> void:
 	add_child(cs)
 
 
-static func _terrain_mat() -> StandardMaterial3D:
+static func _terrain_mat() -> ShaderMaterial:
 	if _mats.has("terrain"):
 		return _mats["terrain"]
-	var n := FastNoiseLite.new()
-	n.frequency = 0.06
-	n.fractal_octaves = 3
-	var nt := NoiseTexture2D.new()
-	nt.width = 256
-	nt.height = 256
-	nt.seamless = true
-	nt.noise = n
-	var g := Gradient.new()
-	g.set_color(0, Color(0.72, 0.72, 0.72))
-	g.set_color(1, Color(1, 1, 1))
-	nt.color_ramp = g
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	m.albedo_texture = nt
-	m.uv1_triplanar = true
-	m.uv1_world_triplanar = true
-	m.uv1_scale = Vector3(0.12, 0.12, 0.12)
-	m.roughness = 0.95
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/terrain_material.gdshader")
+	m.set_shader_parameter("noise_a", _noise_tex(false))
+	m.set_shader_parameter("noise_n", _noise_tex(true))
 	_mats["terrain"] = m
 	return m
 
@@ -289,11 +298,94 @@ func _build_outline() -> void:
 
 # ---------- Nạp và ghép asset ----------
 
+## Nạp PackedScene của một model (có cache). Model Kenney Pirate / Survival được đổi vật liệu
+## sang chất liệu thật ngay lần nạp đầu (đổi trên chính mesh nên mọi bản sao đều dùng chung).
+static func scene(path: String) -> PackedScene:
+	if not _scene_cache.has(path):
+		var ps: PackedScene = load(path)
+		_scene_cache[path] = ps
+		if ps != null and (path.begins_with(KIT) or path.begins_with(SURVIVAL)):
+			var stone := false
+			for k: String in ["tower", "castle", "rock", "campfire-pit", "stone", "hole"]:
+				if path.get_file().contains(k):
+					stone = true
+			var n := ps.instantiate()
+			_patch_colormap(n, stone)
+			n.free()
+	return _scene_cache[path]
+
+
+static func _patch_colormap(n: Node, stone: bool) -> void:
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+		var mesh := (n as MeshInstance3D).mesh
+		for si in mesh.get_surface_count():
+			var mt := mesh.surface_get_material(si)
+			if mt is BaseMaterial3D and (mt as BaseMaterial3D).albedo_texture != null:
+				var tex := (mt as BaseMaterial3D).albedo_texture
+				if tex.resource_path.contains("colormap"):
+					mesh.surface_set_material(si, _prop_mat(tex, stone))
+	for c in n.get_children():
+		_patch_colormap(c, stone)
+
+
+## Nhiễu dùng chung cho các shader chất liệu (ảnh xám và bản pháp tuyến).
+static func _noise_tex(normal: bool) -> Texture2D:
+	var key := "noise_n" if normal else "noise_a"
+	if _mats.has(key):
+		return _mats[key]
+	var n := FastNoiseLite.new()
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n.frequency = 0.012
+	n.fractal_octaves = 4
+	n.seed = 1234
+	var t := NoiseTexture2D.new()
+	t.width = 512
+	t.height = 512
+	t.seamless = true
+	t.generate_mipmaps = true
+	t.noise = n
+	if normal:
+		t.as_normal_map = true
+		t.bump_strength = 5.0
+	_mats[key] = t
+	return t
+
+
+## Vật liệu thật cho đạo cụ Kenney dùng bảng màu "colormap": gỗ, sắt, vải, đồng (stone = màu xám là đá).
+static func _prop_mat(atlas: Texture2D, stone: bool) -> ShaderMaterial:
+	var key := "prop_%s_%s" % [atlas.resource_path, stone]
+	if _mats.has(key):
+		return _mats[key]
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/prop_material.gdshader")
+	m.set_shader_parameter("atlas", atlas)
+	m.set_shader_parameter("noise_a", _noise_tex(false))
+	m.set_shader_parameter("noise_n", _noise_tex(true))
+	m.set_shader_parameter("stone_mode", 1.0 if stone else 0.0)
+	m.set_shader_parameter("scale", 1.6)
+	_mats[key] = m
+	return m
+
+
+static func _nature_mat(name: String) -> ShaderMaterial:
+	var key := "nat_" + name
+	if _mats.has(key):
+		return _mats[key]
+	var d: Array = NATURE_MATS[name]
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/nature_material.gdshader")
+	m.set_shader_parameter("kind", int(d[0]))
+	m.set_shader_parameter("color_a", d[1])
+	m.set_shader_parameter("color_b", d[2])
+	m.set_shader_parameter("noise_a", _noise_tex(false))
+	m.set_shader_parameter("noise_n", _noise_tex(true))
+	_mats[key] = m
+	return m
+
+
 ## Model của Kenney Pirate Kit (giữ cho code cũ ở world.gd dùng).
 static func kit(model: String) -> Node3D:
-	if not _scene_cache.has(model):
-		_scene_cache[model] = load(KIT + model + ".glb")
-	var n: Node3D = (_scene_cache[model] as PackedScene).instantiate()
+	var n: Node3D = scene(KIT + model + ".glb").instantiate()
 	return n
 
 
@@ -311,7 +403,7 @@ static func _pieces(path: String) -> Array:
 	if _piece_cache.has(path):
 		return _piece_cache[path]
 	var out: Array = []
-	var ps: PackedScene = load(path)
+	var ps: PackedScene = scene(path)
 	if ps == null:
 		push_warning("Island: thiếu asset " + path)
 	else:
@@ -331,15 +423,9 @@ static func _append(sts: Dictionary, mats: Dictionary, path: String, xf: Transfo
 			var key := "mat%d" % s
 			if m != null and m.resource_name != "":
 				key = m.resource_name
-				if path.begins_with(NATURE) and NATURE_COLORS.has(key):
-					var nk := "nat_" + key
-					if not _mats.has(nk):
-						var nm := StandardMaterial3D.new()
-						nm.albedo_color = NATURE_COLORS[key]
-						nm.roughness = 0.95
-						_mats[nk] = nm
-					m = _mats[nk]
-					key = nk
+				if path.begins_with(NATURE) and NATURE_MATS.has(key):
+					m = _nature_mat(key)
+					key = "nat_" + key
 			if not sts.has(key):
 				var st := SurfaceTool.new()
 				st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -380,9 +466,26 @@ static func _merged(path: String) -> ArrayMesh:
 
 
 func _mm_add(path: String, lpos: Vector3, yaw: float, s: float) -> void:
+	_mm_add_xf(path, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), lpos))
+
+
+func _mm_add_xf(path: String, xf: Transform3D) -> void:
 	if not _mm.has(path):
 		_mm[path] = []
-	(_mm[path] as Array).append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), lpos))
+	(_mm[path] as Array).append(xf)
+
+
+## Một tấm rào chạy dọc trục X của model, "xô lệch" theo dốc để chân từng cọc bám mặt đất
+## (cọc vẫn đứng thẳng, không nghiêng như khi xoay cả tấm). half_w = nửa chiều dài tấm (m).
+func _mm_add_slope(path: String, lpos: Vector3, yaw: float, s: float, half_w: float, sink := 0.2) -> void:
+	var b := Basis(Vector3.UP, yaw)
+	var t := b.x
+	var h0 := height_local(lpos.x - t.x * half_w, lpos.z - t.z * half_w)
+	var h1 := height_local(lpos.x + t.x * half_w, lpos.z + t.z * half_w)
+	var slope := (h1 - h0) / (2.0 * half_w)
+	var bx := (t + Vector3.UP * slope) * s
+	var xf := Transform3D(Basis(bx, Vector3.UP * s, b.z * s), Vector3(lpos.x, (h0 + h1) * 0.5 - sink, lpos.z))
+	_mm_add_xf(path, xf)
 
 
 func _flush_multimeshes() -> void:
@@ -469,9 +572,7 @@ func _place(path: String, lpos: Vector3, yaw: float, s: float, collide_r := 0.0,
 		if collide_r > 0.0:
 			_collide_cyl(lpos, collide_r, collide_h)
 		return mi
-	if not _scene_cache.has(path):
-		_scene_cache[path] = load(path)
-	var ps: PackedScene = _scene_cache[path]
+	var ps: PackedScene = scene(path)
 	if ps == null:
 		return null
 	var n: Node3D = ps.instantiate()
@@ -865,7 +966,7 @@ func _fence_line(a: Vector2, b: Vector2) -> void:
 	var yaw := atan2(-dir.y, dir.x)
 	for i in n:
 		var q := a + dir * (1.03 + i * 2.06)
-		_mm_add(VILLAGE + "Prop_WoodenFence_Single.gltf", _lp(q), yaw, 1.0)
+		_mm_add_slope(VILLAGE + "Prop_WoodenFence_Single.gltf", _lp(q), yaw, 1.0, 1.03, 0.05)
 	if n > 0:
 		var mid := (a + b) * 0.5
 		_collide_box(_lp(mid, 0.45), Vector3(n * 2.06, 0.9, 0.15), yaw)
@@ -933,6 +1034,17 @@ func _build_port() -> void:
 			if float(lot[0]) == -36.0:
 				tavern_door = hp2 + face * (float(lot[3]) * 0.5 + 1.6)
 	houses_built = built
+	_plaza(tc, 12.5)
+	for lot2: Array in lots:
+		var lt: float = float(lot2[1])
+		if lt == 0.0 or int(lot2[7]) != 0:
+			continue
+		var hp3: Vector2 = tc + out * float(lot2[0]) + side * lt
+		var face2 := -side * signf(lt)
+		var door := hp3 + face2 * (float(lot2[2]) * 0.5 + 0.4)
+		var road := tc + out * float(lot2[0]) + side * (signf(lt) * 1.8)
+		if height_local(door.x, door.y) > 1.3:
+			_road_strip([door, road], 2.0)
 
 	# Quảng trường: cột cờ, đèn, chợ nhỏ, xe kéo.
 	var fl := tc + out * 2.0
@@ -1043,13 +1155,7 @@ func _road_strip(pts: Array, width: float) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	if not _mats.has("cobble"):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.74, 0.70, 0.64)
-		m.roughness = 0.95
-		var t: Texture2D = load(VILLAGE + "T_UnevenBrick_BaseColor.png")
-		if t != null:
-			m.albedo_texture = t
-		_mats["cobble"] = m
+		_mats["cobble"] = _cobble_mat()
 	mi.material_override = _mats["cobble"]
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
@@ -1220,33 +1326,14 @@ func _build_camp(c: Vector2, index: int, total: int) -> void:
 		# Tấm rào nằm ở mép z = -0.22 của model nên dời vào cho khớp vòng tròn.
 		var yaw := atan2(-dir.x, -dir.y)
 		var shift := Vector3(dir.x, 0, dir.y) * (-0.22 * 4.0)
-		_mm_add(fence, Vector3(q.x, h - 0.25, q.y) + shift, yaw, 4.0)
+		var fp := Vector3(q.x, h, q.y) + shift
+		_mm_add_slope(fence, fp, yaw, 4.0, seg_w * 0.5, 0.3)
 		_collide_box(Vector3(q.x, h + 0.9, q.y), Vector3(seg_w + 0.1, 2.6, 0.3), yaw)
 	var ctr := _lp(c)
 	# Lửa trại + ghế gỗ
 	_place(SURVIVAL + "campfire-pit.glb", ctr, 0.0, 5.0, 0.7, 0.5)
 	_place(SURVIVAL + "campfire-stand.glb", ctr, gate_a, 5.0)
-	var fire := OmniLight3D.new()
-	fire.light_color = Color(1.0, 0.55, 0.2)
-	fire.light_energy = 2.2
-	fire.omni_range = 11.0
-	fire.position = ctr + Vector3(0, 1.0, 0)
-	add_child(fire)
-	var flame := MeshInstance3D.new()
-	var fm := CylinderMesh.new()
-	fm.top_radius = 0.0
-	fm.bottom_radius = 0.32
-	fm.height = 0.9
-	fm.radial_segments = 6
-	flame.mesh = fm
-	if not _mats.has("flame"):
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = Color(1.0, 0.62, 0.15)
-		_mats["flame"] = m
-	flame.material_override = _mats["flame"]
-	flame.position = ctr + Vector3(0, 0.75, 0)
-	add_child(flame)
+	_campfire(ctr + Vector3(0, 0.25, 0))
 	for i in 3:
 		var a2 := gate_a + 1.1 + i * 1.9
 		var q2 := c + Vector2(cos(a2), sin(a2)) * 2.6
@@ -1339,3 +1426,223 @@ func _place_chests() -> void:
 		_add_chest(p, "%s_%d" % [str(def["id"]), placed], _rng.randf() * TAU)
 		_blocked.append([p, 2.0])
 		placed += 1
+
+
+# ---------- Lửa trại, đường lát, vật liệu phụ ----------
+
+## Đá lát / sỏi: texture gạch không đều của bộ village + normal map.
+static func _cobble_mat() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.80, 0.76, 0.70)
+	m.roughness = 0.92
+	var t: Texture2D = load(VILLAGE + "T_UnevenBrick_BaseColor.png")
+	if t != null:
+		m.albedo_texture = t
+	var nt: Texture2D = load(VILLAGE + "T_UnevenBrick_Normal.png")
+	if nt != null:
+		m.normal_enabled = true
+		m.normal_texture = nt
+		m.normal_scale = 1.2
+	# UV phẳng (mesh đã có UV theo mét); triplanar tốn gấp ba lượt đọc texture trên mảng đất lớn.
+	return m
+
+
+static func _soft_dot() -> GradientTexture2D:
+	if _mats.has("soft_dot"):
+		return _mats["soft_dot"]
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(1, 1, 1, 0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.0, 0.5)
+	gt.width = 64
+	gt.height = 64
+	_mats["soft_dot"] = gt
+	return gt
+
+
+static func _particle_quad(key: String, size: float, additive: bool) -> QuadMesh:
+	if _mats.has(key):
+		return _mats[key]
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if additive:
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = _soft_dot()
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var q := QuadMesh.new()
+	q.size = Vector2(size, size)
+	q.material = m
+	_mats[key] = q
+	return q
+
+
+static func _ramp(stops: Array) -> GradientTexture1D:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array()
+	g.colors = PackedColorArray()
+	for st: Array in stops:
+		g.add_point(float(st[0]), st[1])
+	# Gradient mới có sẵn 2 điểm mặc định ở 0 và 1: bỏ đi.
+	while g.get_point_count() > stops.size():
+		g.remove_point(0)
+	var t := GradientTexture1D.new()
+	t.gradient = g
+	return t
+
+
+static func _curve(a: float, b: float) -> CurveTexture:
+	var c := Curve.new()
+	c.add_point(Vector2(0.0, a))
+	c.add_point(Vector2(1.0, b))
+	var t := CurveTexture.new()
+	t.curve = c
+	return t
+
+
+## Lửa trại thật: ngọn lửa (hạt cộng sáng), tàn lửa bay, khói, đèn chập chờn.
+func _campfire(at: Vector3) -> void:
+	var root := Node3D.new()
+	root.name = "Campfire"
+	root.position = at
+	add_child(root)
+	# Ngọn lửa
+	var fire := GPUParticles3D.new()
+	fire.amount = 56
+	fire.lifetime = 0.75
+	fire.randomness = 0.4
+	fire.visibility_aabb = AABB(Vector3(-1.5, -0.5, -1.5), Vector3(3, 4, 3))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.32
+	pm.direction = Vector3.UP
+	pm.spread = 10.0
+	pm.initial_velocity_min = 0.5
+	pm.initial_velocity_max = 1.3
+	pm.gravity = Vector3(0, 2.2, 0)
+	pm.damping_min = 0.5
+	pm.damping_max = 1.0
+	pm.scale_min = 0.7
+	pm.scale_max = 1.2
+	pm.scale_curve = _curve(1.0, 0.15)
+	pm.color_ramp = _ramp([[0.0, Color(1.0, 0.85, 0.45, 0.0)], [0.12, Color(1.0, 0.75, 0.30, 0.9)], [0.5, Color(1.0, 0.42, 0.10, 0.75)], [1.0, Color(0.6, 0.12, 0.04, 0.0)]])
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 0.6
+	pm.turbulence_noise_scale = 2.5
+	fire.process_material = pm
+	fire.draw_pass_1 = _particle_quad("pq_fire", 0.75, true)
+	fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(fire)
+	# Tàn lửa
+	var sparks := GPUParticles3D.new()
+	sparks.amount = 14
+	sparks.lifetime = 1.6
+	sparks.visibility_aabb = AABB(Vector3(-2, -0.5, -2), Vector3(4, 6, 4))
+	var sm := ParticleProcessMaterial.new()
+	sm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	sm.emission_sphere_radius = 0.25
+	sm.direction = Vector3.UP
+	sm.spread = 25.0
+	sm.initial_velocity_min = 1.2
+	sm.initial_velocity_max = 2.6
+	sm.gravity = Vector3(0, 0.6, 0)
+	sm.scale_min = 0.08
+	sm.scale_max = 0.14
+	sm.color_ramp = _ramp([[0.0, Color(1.0, 0.8, 0.4, 1.0)], [1.0, Color(1.0, 0.3, 0.05, 0.0)]])
+	sm.turbulence_enabled = true
+	sm.turbulence_noise_strength = 1.4
+	sparks.process_material = sm
+	sparks.draw_pass_1 = _particle_quad("pq_spark", 0.6, true)
+	sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(sparks)
+	# Khói
+	var smoke := GPUParticles3D.new()
+	smoke.amount = 18
+	smoke.lifetime = 4.0
+	smoke.visibility_aabb = AABB(Vector3(-4, 0, -4), Vector3(8, 9, 8))
+	var km := ParticleProcessMaterial.new()
+	km.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	km.emission_sphere_radius = 0.3
+	km.direction = Vector3.UP
+	km.spread = 12.0
+	km.initial_velocity_min = 0.6
+	km.initial_velocity_max = 1.0
+	km.gravity = Vector3(0.25, 0.35, 0.1)
+	km.scale_min = 0.8
+	km.scale_max = 1.2
+	km.scale_curve = _curve(0.5, 2.6)
+	km.color_ramp = _ramp([[0.0, Color(0.35, 0.33, 0.32, 0.0)], [0.15, Color(0.35, 0.33, 0.32, 0.38)], [1.0, Color(0.55, 0.55, 0.55, 0.0)]])
+	smoke.process_material = km
+	smoke.draw_pass_1 = _particle_quad("pq_smoke", 1.4, false)
+	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	smoke.position = Vector3(0, 0.9, 0)
+	root.add_child(smoke)
+	# Đèn chập chờn (cập nhật trong _process)
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.56, 0.22)
+	light.light_energy = 2.2
+	light.omni_range = 11.0
+	light.position = Vector3(0, 0.8, 0)
+	root.add_child(light)
+	_flames.append({"light": light, "seed": _rng.randf() * 100.0, "base": 2.2})
+	set_process(true)
+
+
+func _process(_delta: float) -> void:
+	if _flames.is_empty():
+		set_process(false)
+		return
+	var t := Time.get_ticks_msec() * 0.001
+	for f: Dictionary in _flames:
+		var l: OmniLight3D = f["light"]
+		if not is_instance_valid(l):
+			continue
+		var sd: float = f["seed"]
+		var k := 0.82 + 0.10 * sin(t * 7.3 + sd) + 0.07 * sin(t * 13.1 + sd * 1.7) + 0.05 * sin(t * 23.7 + sd * 0.3)
+		l.light_energy = float(f["base"]) * k
+		l.position.y = 0.8 + 0.06 * sin(t * 9.1 + sd)
+
+
+## Quảng trường lát đá (đĩa bám địa hình) quanh tâm thị trấn.
+func _plaza(c: Vector2, r: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings := 6
+	var segs := 28
+	var pts: Array = []
+	for i in rings + 1:
+		var row: Array = []
+		var rr := r * i / float(rings)
+		for j in segs:
+			var a := TAU * j / float(segs)
+			var q := c + Vector2(cos(a), sin(a)) * rr
+			row.append(_lp(q, 0.1))
+		pts.append(row)
+	for i in rings:
+		for j in segs:
+			var j2 := (j + 1) % segs
+			var a0: Vector3 = pts[i][j]
+			var a1: Vector3 = pts[i][j2]
+			var b0: Vector3 = pts[i + 1][j]
+			var b1: Vector3 = pts[i + 1][j2]
+			for v: Vector3 in [a0, b0, b1, a0, b1, a1]:
+				st.set_normal(Vector3.UP)
+				st.set_uv(Vector2(v.x, v.z) * 0.25)
+				st.add_vertex(v)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = _cobble_mat_cached()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+func _cobble_mat_cached() -> StandardMaterial3D:
+	if not _mats.has("cobble"):
+		_mats["cobble"] = _cobble_mat()
+	return _mats["cobble"]

@@ -19,6 +19,8 @@ var home := Vector3.ZERO          # tâm vùng tuần tra (toàn cục)
 var leash := 60.0                 # không rời home quá khoảng này
 var orbit := 22.0                 # bán kính vòng tuần tra
 var floor_fn := Callable()        # func(gx, gz) -> cao độ đáy; để không chui xuống cát
+var avoid_fn := Callable()        # func(p, margin) -> vector đẩy ra khỏi xác tàu (0 nếu ở ngoài)
+var detour_fn := Callable()       # func(from, to) -> điểm cần bơi tới trước (góc xác tàu) để vòng qua
 var state := "patrol"             # patrol | hunt | retreat | flee | dead
 
 var _ang := 0.0
@@ -31,6 +33,9 @@ var _roll := 0.0
 var _mesh: MeshInstance3D
 var _mat: ShaderMaterial
 var _away := Vector3.ZERO
+var _world: Node = null
+var _detour := Vector3.ZERO       # hướng vòng tránh đang dùng
+var _detour_t := 0.0
 
 
 static func create(home_pos: Vector3, orbit_r: float, leash_r: float, seed_v: int) -> Shark:
@@ -127,6 +132,8 @@ func _process(delta: float) -> void:
 		"patrol":
 			_ang += delta * CRUISE / orbit
 			var goal := home + Vector3(cos(_ang) * orbit, sin(_ang * 2.0) * 2.0, sin(_ang) * orbit)
+			if detour_fn.is_valid():
+				goal = detour_fn.call(p, goal)
 			want = (goal - p).normalized() if goal.distance_to(p) > 0.5 else _dir
 			if _cool <= 0.0 and _target_ok() and p.distance_to(target.global_position) < SENSE and target.global_position.distance_to(home) < leash:
 				state = "hunt"
@@ -139,13 +146,20 @@ func _process(delta: float) -> void:
 				var to := tp - p
 				var dist := to.length()
 				want = to / dist if dist > 0.01 else _dir
+				if detour_fn.is_valid():
+					var via: Vector3 = detour_fn.call(p, tp)
+					if via.distance_to(tp) > 0.1:
+						var tv := via - p
+						want = tv.normalized() if tv.length() > 0.01 else want
+						_detour_t = 0.5
 				if dist < 1.9:
 					target.call("hurt", BITE, self, "bite")
 					_cool = 4.0
 					state = "retreat"
 					_t = 1.8
 					_away = Vector3(_dir.x, 0.0, _dir.z).normalized().rotated(Vector3.UP, 0.6)
-				elif dist > SENSE * 1.6:
+				elif dist > SENSE * (2.6 if _detour_t > 0.0 else 1.8):
+					# Đang vòng qua vật cản thì đường đi dài hơn: kiên nhẫn hơn trước khi bỏ cuộc.
 					state = "patrol"
 		"retreat", "flee":
 			speed = CHARGE if state == "flee" else CRUISE * 1.5
@@ -155,8 +169,11 @@ func _process(delta: float) -> void:
 				state = "patrol"
 				# Nhập lại vòng tuần tra từ chỗ đang đứng.
 				_ang = atan2(p.z - home.z, p.x - home.x)
+	want = _steer_around(p, want.normalized() if want.length() > 0.01 else _dir, speed, delta)
 	_dir = _dir.slerp(want, 1.0 - exp(-3.0 * delta)).normalized() if want.length() > 0.01 else _dir
 	p += _dir * speed * delta
+	# Không bao giờ ở trong thân xác tàu / tàu nổi.
+	p += _block_push(p, 0.9)
 	# Không nổi lên mặt nước, không chui xuống cát.
 	p.y = minf(p.y, -1.8)
 	if floor_fn.is_valid():
@@ -166,6 +183,84 @@ func _process(delta: float) -> void:
 	global_position = p
 	_mat.set_shader_parameter("beat", 3.2 * speed / CRUISE)
 	_apply_facing(delta, 0.0)
+
+
+## Phía trước có vật cản (xác tàu, đá, thân tàu nổi) thì lái vòng sang bên, giữ hướng vòng một lúc cho khỏi lắc.
+func _steer_around(p: Vector3, want: Vector3, speed: float, delta: float) -> Vector3:
+	_detour_t = maxf(0.0, _detour_t - delta)
+	var look := clampf(speed * 1.4, 4.0, 10.0)
+	var n := Vector3.ZERO
+	# Xác tàu / tàu nổi: thử vài điểm dọc đường đi tới.
+	# Xác tàu đã có đường vòng (detour_fn) lo; ở đây chỉ né tàu nổi, đá, vách đảo.
+	var path_ok := detour_fn.is_valid()
+	for k in 3:
+		var q := p + want * look * (k + 1) / 3.0
+		var push := _block_push(q, 1.6, path_ok)
+		if push.length() > 0.001:
+			n = push.normalized()
+			break
+	# Đá, vách, xác tàu theo collision (bỏ qua đáy cát nằm ngang).
+	if n == Vector3.ZERO and is_inside_tree():
+		var qr := PhysicsRayQueryParameters3D.create(p, p + want * look, 1)
+		var hit := get_world_3d().direct_space_state.intersect_ray(qr)
+		var own_site: bool = path_ok and not hit.is_empty() and get_parent() != null and hit["collider"] == get_parent().get_parent()
+		if not hit.is_empty() and not own_site and (hit["normal"] as Vector3).y < 0.7:
+			n = hit["normal"]
+	if n == Vector3.ZERO:
+		if _detour_t > 0.0:
+			return (want + _detour * 0.8).normalized()
+		return want
+	n.y *= 0.3
+	n = n.normalized()
+	# Hướng vòng: thành phần của want trượt dọc mặt vật cản, cộng chút đẩy ra.
+	var slide := want - n * want.dot(n)
+	if slide.length() < 0.2:
+		slide = n.cross(Vector3.UP) * (1.0 if randf() > 0.5 else -1.0)
+	slide = slide.normalized()
+	if _detour_t <= 0.0 or _detour.dot(slide) < 0.0:
+		_detour = slide
+	_detour_t = 1.2
+	return (_detour + n * 0.6).normalized()
+
+
+## Vector đẩy p ra khỏi xác tàu (avoid_fn) hoặc thân tàu nổi gần đó.
+func _block_push(p: Vector3, margin: float, ships_only := false) -> Vector3:
+	if avoid_fn.is_valid() and not ships_only:
+		var v: Vector3 = avoid_fn.call(p, margin)
+		if v.length() > 0.0:
+			return v
+	if _world == null:
+		var sc := get_tree().current_scene if is_inside_tree() else null
+		_world = sc if sc != null and sc.has_method("nearby_ships") else self
+	if _world == self:
+		return Vector3.ZERO
+	for sh_v: Variant in _world.call("nearby_ships", p, 20.0):
+		if not is_instance_valid(sh_v):
+			continue
+		var s: Node = sh_v
+		var prof: Dictionary = s.get("prof")
+		var vis: Node3D = s.get("visual")
+		if vis == null or prof.is_empty():
+			continue
+		var l := vis.to_local(p)
+		var L: float = prof.L
+		if absf(l.z) > L * 0.5 + margin:
+			continue
+		var t := ShipLayout.t_of(prof, l.z)
+		var keel := ShipBuilder.keel_y(prof, t)
+		var top := ShipBuilder.deck_y(prof, t) + float(prof.bul)
+		if l.y < keel - margin or l.y > top:
+			continue
+		var hb := ShipBuilder.half_breadth(prof, t, clampf(l.y, keel, top))
+		var gap := hb + margin - absf(l.x)
+		if gap <= 0.0:
+			continue
+		var below := l.y - (keel - margin)
+		var b := vis.global_transform.basis
+		if below < gap:
+			return -b.y.normalized() * below
+		return (b.x.normalized() * (signf(l.x) if absf(l.x) > 0.01 else 1.0)) * gap
+	return Vector3.ZERO
 
 
 func _apply_facing(_delta: float, _unused: float) -> void:

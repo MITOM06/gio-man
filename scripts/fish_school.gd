@@ -68,6 +68,12 @@ func _build(rng: RandomNumberGenerator) -> void:
 	apply_params()
 
 
+## Hộp vật cản (xác tàu) để cá né: box = (tâm x, y, z, yaw) toàn cục; half = (nửa rộng, nửa cao, nửa dài, bật).
+func set_avoid(box: Vector4, half: Vector4) -> void:
+	_mat.set_shader_parameter("avoid_box", box)
+	_mat.set_shader_parameter("avoid_half", half)
+
+
 ## Gọi lại sau khi đổi radius / height.
 func apply_params() -> void:
 	var info: Dictionary = KINDS[kind]

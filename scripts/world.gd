@@ -179,6 +179,7 @@ func _setup_input() -> void:
 	_add_key("block", KEY_Q)
 	_add_key("leave_helm", KEY_R)
 	_add_key("board", KEY_G)
+	_add_key("mortar", KEY_T)
 	_add_key("map", KEY_M)
 	_add_key("help", KEY_H)
 	_add_key("pause", KEY_ESCAPE)
@@ -651,6 +652,7 @@ func _spawn_player_ship(xf: Transform3D) -> void:
 	s.global_transform = xf
 	s.hp = maxf(1.0, s.max_hp * Game.hp_frac)
 	s.anchored = true
+	s.ram_level = Economy.level("ship", "hup")
 	s.display_name = str(spec["name"])
 	s.sunk.connect(_on_player_sunk)
 	player_ship = s
@@ -1774,6 +1776,69 @@ func _player_fire(side: int) -> void:
 		s.fire(side, _find_target(side), 1.0)
 
 
+## Camera đang nhìn về phía mũi tàu (thì chuột trái bắn súng bắn đuổi thay vì pháo mạn).
+func _camera_looks_forward() -> bool:
+	var look := Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
+	return look.dot(player_ship.forward()) > 0.77
+
+
+## Kẻ địch thù địch gần nhất trong góc nón trước mũi (hoặc mọi hướng nếu cone <= -1).
+func _nearest_hostile(max_d: float, cone := -2.0) -> Ship:
+	var s := player_ship
+	var best: Ship = null
+	var bd := max_d
+	for e_v in enemies:
+		if not is_instance_valid(e_v):
+			continue
+		var e: Ship = e_v
+		if e.sinking:
+			continue
+		var to := e.global_position - s.global_position
+		to.y = 0.0
+		var d := to.length()
+		if d > bd or d < 1.0:
+			continue
+		if cone > -1.0 and (to / d).dot(s.forward()) < cone:
+			continue
+		best = e
+		bd = d
+	return best
+
+
+func _fire_chase() -> void:
+	var s := player_ship
+	if not is_instance_valid(s) or s.boarded:
+		return
+	var aim: Variant = _aim_point
+	if aim == null:
+		var t := _nearest_hostile(320.0, 0.85)
+		if t != null:
+			aim = t.global_position + t.velocity * (t.global_position.distance_to(s.global_position) / Game.BALL_SPEED)
+	if s.fire_chase(aim, 1.0 + 0.3 * Economy.level("ship", "duoi")):
+		Sfx.play("cannon", s.global_position, 2.0)
+
+
+func _fire_mortar() -> void:
+	var s := player_ship
+	if not is_instance_valid(s) or s.boarded or s.sinking:
+		return
+	var lv := Economy.level("ship", "coi")
+	if lv < 1:
+		Game.say("Chưa có pháo cối. Nâng cấp ở xưởng tàu (Chợ · nâng cấp).")
+		return
+	if s.mortar_reload > 0.0:
+		Game.say("Pháo cối đang nạp: %d giây." % int(ceil(s.mortar_reload)))
+		return
+	var target: Variant = _aim_point
+	if target == null:
+		var t := _nearest_hostile(520.0)
+		if t == null:
+			Game.say("Không có mục tiêu trong tầm pháo cối (giữ chuột phải để tự ngắm).")
+			return
+		target = t.global_position + t.velocity * 4.0
+	s.fire_mortar(target, lv + 1)
+
+
 func _camera_side() -> int:
 	var look := Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
 	return 1 if look.dot(player_ship.right()) > 0.0 else 0
@@ -1845,7 +1910,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif hud.modal == "" and not _dead:
 			if mode == Mode.SAIL:
 				if mb.button_index == MOUSE_BUTTON_LEFT:
-					_player_fire(_camera_side())
+					if _camera_looks_forward():
+						_fire_chase()
+					else:
+						_player_fire(_camera_side())
 				elif mb.button_index == MOUSE_BUTTON_WHEEL_UP:
 					cam_dist = maxf(18.0, cam_dist * 0.9)
 				elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
@@ -1871,6 +1939,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("leave_helm") and is_instance_valid(player_ship) and not player_ship.sinking:
 			_enter_deck(ShipLayout.helm_pos(player_ship.prof) + Vector3(0.9, 0, 0.3), 0.0)
 			Game.say("Bạn rời bánh lái. Tàu giữ nguyên buồm và đi thẳng.")
+		elif event.is_action_pressed("mortar"):
+			_fire_mortar()
 		elif event.is_action_pressed("board") and _board_opt != null:
 			_start_boarding(_board_opt)
 
@@ -2392,6 +2462,42 @@ func _run_scenario() -> void:
 			var sell2 := Economy.price("rum", 1, true)
 			print("PRICE rum port0 ", sell, " port1 ", sell2)
 			hud.close_modal()
+		"weapons":
+			player_ship.global_position = Vector3(600, 0, -300)
+			player_ship.rotation.y = 0.0
+			player_ship.anchored = true
+			_prev_heading = 0.0
+			var tgt := _spawn_enemy(true, "pirate")
+			tgt.global_position = player_ship.global_position + Vector3(4, 0, -140)
+			tgt.anchored = true
+			cam_yaw = 0.0
+			cam_pitch = 0.25
+			await _wait(0.5)
+			var h0 := tgt.hp
+			print("LOOK FWD ", _camera_looks_forward())
+			_fire_chase()
+			await _wait(2.5)
+			print("CHASE hp ", h0, " -> ", tgt.hp)
+			Game.upgrades["coi"] = 2
+			var h1 := tgt.hp
+			_fire_mortar()
+			await _wait(0.8)
+			await _shot("mortar")
+			await _wait(5.0)
+			print("MORTAR hp ", h1, " -> ", tgt.hp)
+			# Húc
+			var tgt2 := _spawn_enemy(true, "merchant")
+			tgt2.global_position = player_ship.global_position + Vector3(0, 0, -45)
+			tgt2.rotation.y = PI * 0.5
+			tgt2.anchored = true
+			tgt.global_position = Vector3(2000, 0, 2000)
+			player_ship.anchored = false
+			player_ship.sail_level = 2
+			player_ship.speed = player_ship.max_speed()
+			var h2 := tgt2.hp
+			var me := player_ship.hp
+			await _wait(4.5)
+			print("RAM enemy ", h2, " -> ", tgt2.hp, " self ", me, " -> ", player_ship.hp)
 		"parkour":
 			_test_ship()
 			await _wait(0.5)

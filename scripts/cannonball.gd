@@ -7,6 +7,7 @@ var vel := Vector3.ZERO
 var shooter: Node = null
 var dmg := 10.0
 var life := 7.0
+var splash_radius := 0.0      # > 0: đạn pháo cối, nổ gây sát thương lan quanh điểm rơi
 
 
 func _ready() -> void:
@@ -23,6 +24,23 @@ func _ready() -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _mesh
 	add_child(mi)
+	if splash_radius > 0.0:
+		mi.scale = Vector3.ONE * 1.8
+
+
+func _explode(at: Vector3) -> void:
+	FX.hull_hit(get_parent(), at)
+	FX.splash(get_parent(), at)
+	FX.burst(get_parent(), at, Color(1.0, 0.6, 0.2, 0.9), 18, Vector3.UP, 70.0, 4.0, 12.0, 0.6, 2.2, 2.0, Vector3(0, -6, 0))
+	FX.burst(get_parent(), at, Color(0.2, 0.19, 0.18, 0.7), 10, Vector3.UP, 40.0, 2.0, 5.0, 2.4, 5.0, 3.0, Vector3(0, 1.5, 0))
+	Sfx.play("cannon", at, 4.0)
+	for n: Node in get_tree().get_nodes_in_group("ships"):
+		var sh := n as Ship
+		if sh == null or sh == shooter or sh.sinking:
+			continue
+		var d := Vector2(sh.global_position.x - at.x, sh.global_position.z - at.z).length() - sh.half_beam
+		if d < splash_radius:
+			sh.take_damage(dmg * lerpf(1.0, 0.35, clampf(d / splash_radius, 0.0, 1.0)), at, shooter)
 
 
 func _physics_process(delta: float) -> void:
@@ -36,7 +54,9 @@ func _physics_process(delta: float) -> void:
 	if not hit.is_empty():
 		var c: Object = hit["collider"]
 		var hp: Vector3 = hit["position"]
-		if c.has_method("take_damage"):
+		if splash_radius > 0.0:
+			_explode(hp)
+		elif c.has_method("take_damage"):
 			c.call("take_damage", dmg, hp, shooter)
 			Sfx.play("hit", hp, 2.0)
 		else:
@@ -45,6 +65,10 @@ func _physics_process(delta: float) -> void:
 		return
 	global_position = to
 	if to.y < Waves.height(to.x, to.z) - 0.2:
+		if splash_radius > 0.0:
+			_explode(Vector3(to.x, Waves.height(to.x, to.z), to.z))
+			queue_free()
+			return
 		FX.splash(get_parent(), Vector3(to.x, Waves.height(to.x, to.z), to.z))
 		Sfx.play("splash", to, -6.0)
 		queue_free()

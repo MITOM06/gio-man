@@ -200,6 +200,8 @@ func _ready() -> void:
 	blv.add_child(_sail)
 	_speed = _label("Tốc độ: 0 hải lý", 18)
 	blv.add_child(_speed)
+	_weap = _label("", 14, Color(0.85, 0.85, 0.8))
+	blv.add_child(_weap)
 	blv.add_child(_label("Pháo mạn trái [Q]", 14, Color(0.85, 0.85, 0.8)))
 	_rl = _bar(Color(0.95, 0.75, 0.25))
 	blv.add_child(_rl)
@@ -398,6 +400,7 @@ func _build_shop() -> void:
 
 var _settings_panel: SettingsPanel
 var _wanted: Label
+var _weap: Label
 var _port: PortPanel
 
 
@@ -656,6 +659,10 @@ func update_sea(ship: Ship, at_sea: bool) -> void:
 		return
 	_sail.text = "Buồm: " + (["hạ", "nửa buồm", "căng hết"][ship.sail_level] as String) + ("  (đang neo)" if ship.anchored else "")
 	_speed.text = "Tốc độ: %.1f hải lý" % (absf(ship.speed) * 0.6)
+	var w := "Súng mũi (nhìn trước + chuột trái): %s" % ("sẵn sàng" if ship.chase_reload <= 0.0 else "%.0fs" % ship.chase_reload)
+	if Economy.level("ship", "coi") >= 1:
+		w += "\nPháo cối [T]: %s" % ("sẵn sàng" if ship.mortar_reload <= 0.0 else "%.0fs" % ship.mortar_reload)
+	_weap.text = w
 	_rl.value = 1.0 - ship.reload[0] / ship.reload_time
 	_rr.value = 1.0 - ship.reload[1] / ship.reload_time
 	var f := ship.forward()

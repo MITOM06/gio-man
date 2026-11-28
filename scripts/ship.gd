@@ -20,6 +20,12 @@ var speed := 0.0
 var anchored := false
 var sinking := false
 var reload := [0.0, 0.0]   # 0 = mạn trái, 1 = mạn phải
+var chase_reload := 0.0    # súng bắn đuổi ở mũi
+var mortar_reload := 0.0   # pháo cối
+var ram_level := -1        # -1 = không húc (tàu AI); >= 0 = tàu người chơi, cấp mũi húc
+var _ram_cd := 0.0
+const CHASE_TIME := 2.6
+const MORTAR_TIME := 12.0
 var reload_time := 4.0
 var last_attacker: Node = null
 var half_len := 8.0
@@ -43,6 +49,7 @@ var _smoke_t := 0.0
 
 
 func setup(s: Dictionary, fac: String) -> void:
+	add_to_group("ships")
 	spec = s
 	faction = fac
 	max_hp = float(s["hp"])
@@ -90,6 +97,9 @@ func max_speed() -> float:
 func _physics_process(delta: float) -> void:
 	for i in 2:
 		reload[i] = maxf(0.0, reload[i] - delta)
+	chase_reload = maxf(0.0, chase_reload - delta)
+	mortar_reload = maxf(0.0, mortar_reload - delta)
+	_ram_cd = maxf(0.0, _ram_cd - delta)
 	_process_pending(delta)
 	if sinking:
 		speed = move_toward(speed, 0.0, 3.0 * delta)
@@ -108,8 +118,15 @@ func _physics_process(delta: float) -> void:
 	var turn_f := clampf(absf(speed) / (max_speed() * 0.45), 0.22, 1.0)
 	rotation.y -= _rud * deg_to_rad(float(spec["turn"])) * turn_f * delta
 	velocity = forward() * speed
+	var hit_speed := absf(speed)
 	move_and_slide()
 	if get_slide_collision_count() > 0:
+		if ram_level >= 0 and hit_speed > 5.0 and _ram_cd <= 0.0:
+			for i in get_slide_collision_count():
+				var other := get_slide_collision(i).get_collider() as Ship
+				if other != null and not other.sinking:
+					_ram(other, hit_speed, get_slide_collision(i).get_position())
+					break
 		speed = move_toward(speed, 0.0, 9.0 * delta)
 	global_position.y = 0.0
 
@@ -230,11 +247,80 @@ func _shoot(s: Dictionary) -> void:
 	ball.set_script(Cannonball)
 	ball.set("vel", dir * Game.BALL_SPEED)
 	ball.set("shooter", self)
-	ball.set("dmg", float(spec["dmg"]))
+	ball.set("dmg", float(spec["dmg"]) * float(s.get("dmg_mult", 1.0)))
 	get_parent().add_child(ball)
 	ball.global_position = m + dir * 0.6
 	FX.cannon_smoke(get_parent(), m, dir)
 	Sfx.play("cannon", m, 0.0)
+
+
+# ---------- Súng bắn đuổi, pháo cối, mũi húc ----------
+
+## Hai khẩu súng ở mũi bắn thẳng về phía trước (hoặc về điểm ngắm trong góc ±30°).
+func fire_chase(aim_point: Variant, dmg_mult := 1.0) -> bool:
+	if sinking or chase_reload > 0.0:
+		return false
+	chase_reload = CHASE_TIME
+	var f := forward()
+	f.y = 0.0
+	f = f.normalized()
+	var yaw_off := 0.0
+	var elev := deg_to_rad(3.0)
+	if aim_point != null:
+		var to: Vector3 = (aim_point as Vector3) - global_position
+		to.y = 0.0
+		var dist := to.length()
+		if dist > 1.0:
+			yaw_off = clampf(f.signed_angle_to(to / dist, Vector3.UP), -0.52, 0.52)
+			elev = ballistic_elev(maxf(dist - half_len, 5.0))
+	var p: Dictionary = built["profile"]
+	var y: float = ShipBuilder.deck_y(p, 0.06) + 0.6
+	var z: float = ShipBuilder.z_at(p, 0.06, y) - 0.3
+	for sx: float in [-0.45, 0.45]:
+		_pending.append({"t": 0.0 if sx < 0.0 else 0.12, "m": Vector3(sx, y, z), "dir": f, "yaw": yaw_off, "elev": elev, "err": 0.8, "dmg_mult": 0.8 * dmg_mult})
+	return true
+
+
+## Pháo cối: n quả đạn bắn vòng cung cao, nổ lan bán kính 12 m quanh điểm rơi.
+func fire_mortar(target: Vector3, shells: int, dmg_mult := 1.0) -> bool:
+	if sinking or mortar_reload > 0.0:
+		return false
+	var to := target - global_position
+	to.y = 0.0
+	var dist := clampf(to.length(), 60.0, 520.0)
+	var dir := to.normalized() if to.length() > 1.0 else forward()
+	mortar_reload = MORTAR_TIME
+	var th := deg_to_rad(55.0)
+	var v := sqrt(Game.BALL_GRAV * dist / sin(2.0 * th))
+	var p: Dictionary = built["profile"]
+	var origin := visual.global_transform * Vector3(0, ShipBuilder.deck_y(p, 0.5) + 1.0, ShipLayout.z_of(p, 0.5))
+	for i in shells:
+		var spread := Vector3(randf_range(-6.0, 6.0), 0, randf_range(-6.0, 6.0)) / dist
+		var d2 := (dir + spread).normalized()
+		var vel := d2 * cos(th) * v * randf_range(0.97, 1.03) + Vector3.UP * sin(th) * v
+		var ball := Node3D.new()
+		ball.set_script(Cannonball)
+		ball.set("vel", vel)
+		ball.set("shooter", self)
+		ball.set("dmg", float(spec["dmg"]) * 3.0 * dmg_mult)
+		ball.set("splash_radius", 12.0)
+		ball.set("life", 20.0)
+		get_parent().add_child(ball)
+		ball.global_position = origin + Vector3(0, 0.5 * i, 0)
+	FX.cannon_smoke(get_parent(), origin + Vector3(0, 1.0, 0), Vector3.UP)
+	Sfx.play("cannon", origin, 6.0)
+	return true
+
+
+func _ram(other: Ship, hit_speed: float, at: Vector3) -> void:
+	_ram_cd = 1.6
+	var mass := float(spec["length"]) / float(other.spec["length"])
+	var dmg := hit_speed * (5.0 + 5.0 * ram_level) * clampf(mass, 0.5, 2.0)
+	other.take_damage(dmg, at, self)
+	take_damage(dmg * 0.35 / (1.0 + ram_level), at, other)
+	Sfx.play("hit", at, 6.0)
+	FX.hull_hit(get_parent(), at + Vector3(0, 2, 0))
+	other.speed *= 0.4
 
 
 # ---------- Sát thương ----------

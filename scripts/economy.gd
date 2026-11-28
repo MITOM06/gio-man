@@ -19,8 +19,11 @@ const SHIP_UPGRADES := {
 	"nap": {"name": "Đội nạp đạn", "desc": "-10% thời gian nạp pháo mỗi cấp", "max": 3, "cost": {"gold": 900, "go": 10, "sat": 14}},
 	"buom": {"name": "Buồm tốt", "desc": "+7% tốc độ mỗi cấp", "max": 3, "cost": {"gold": 700, "vai": 25}},
 	"kho": {"name": "Kho chứa", "desc": "+40 chỗ chứa hàng mỗi cấp", "max": 3, "cost": {"gold": 600, "go": 30}},
+	"duoi": {"name": "Súng bắn đuổi", "desc": "+30% sát thương súng ở mũi mỗi cấp (bắn khi nhìn về phía trước)", "max": 2, "cost": {"gold": 800, "sat": 15}},
+	"coi": {"name": "Pháo cối", "desc": "Cấp 1 mở khoá pháo cối (phím T), mỗi cấp thêm 1 quả đạn", "max": 3, "cost": {"gold": 2500, "sat": 30, "go": 10}},
+	"hup": {"name": "Mũi húc gia cố", "desc": "Húc tàu địch mạnh hơn, tàu mình ít hỏng hơn", "max": 2, "cost": {"gold": 1500, "sat": 25, "go": 20}},
 }
-const SHIP_UPG_ORDER := ["giap", "phao", "nap", "buom", "kho"]
+const SHIP_UPG_ORDER := ["giap", "phao", "nap", "buom", "kho", "duoi", "coi", "hup"]
 
 ## Trang bị nhân vật (mua một lần, có cấp).
 const GEAR := {

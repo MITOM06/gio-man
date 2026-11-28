@@ -122,7 +122,8 @@ func _shoot(out_path: String) -> void:
 	for i in 30:
 		await get_tree().process_frame
 	print("shoot: capture")
-	await RenderingServer.frame_post_draw
+	# Cửa sổ bị che (macOS) thì frame_post_draw có thể không bao giờ tới: ép vẽ một khung đồng bộ.
+	RenderingServer.force_draw(true, 0.0)
 	get_viewport().get_texture().get_image().save_png(out_path)
 	print("saved ", out_path)
 	get_tree().quit()
@@ -170,6 +171,41 @@ func _test(site: DiveSite) -> void:
 		await get_tree().process_frame
 		t += get_process_delta_time()
 	print("NO HUNT ON SURFACE ", int(dummy.get("hits")) == before)
+	# 2b) Mục tiêu nấp sau xác tàu: cá mập phải vòng qua, không xuyên thân.
+	dummy.set("underwater", true)
+	# Đặt cá mập và mục tiêu hai bên mạn xác tàu (theo trục ngang của thân), cùng độ cao giữa thân.
+	var bc: Vector3 = site.to_global(site.get("_box_c"))
+	var yw: float = site.get("_box_yaw")
+	var bh: Vector3 = site.get("_box_h")
+	var ax3 := Vector3(cos(yw), 0, -sin(yw))
+	sh.global_position = bc + ax3 * (bh.x + 7.0)
+	dummy.global_position = bc - ax3 * (bh.x + 3.0) - Vector3(0, 0.9, 0)
+	print("DETOUR setup dist=", snappedf(sh.global_position.distance_to(dummy.global_position), 0.1), " box_half=", bh.snapped(Vector3.ONE * 0.1), " target_inside=", site.wreck_push(dummy.global_position + Vector3(0, 0.9, 0), 0.0).length() > 0.0)
+	sh.set("_cool", 0.0)
+	sh.state = "hunt"
+	var inside := 0
+	var frames := 0
+	var before2: int = dummy.get("hits")
+	t = 0.0
+	while t < 14.0 and int(dummy.get("hits")) == before2:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		frames += 1
+		if site.wreck_push(sh.global_position, 0.0).length() > 0.0:
+			inside += 1
+		if frames % 60 == 0:
+			var via: Vector3 = site.detour_point(sh.global_position, dummy.global_position + Vector3(0, 0.9, 0))
+			print("   t=", snappedf(t, 0.1), " state=", sh.state, " d=", snappedf(sh.global_position.distance_to(dummy.global_position), 0.1), " via_d=", snappedf(sh.global_position.distance_to(via), 0.1), " cool=", snappedf(float(sh.get("_cool")), 0.1), " y_sh=", snappedf(sh.global_position.y, 0.1), " y_t=", snappedf(dummy.global_position.y, 0.1), " detour_t=", snappedf(float(sh.get("_detour_t")), 0.1), " dir.to=", snappedf((sh.get("_dir") as Vector3).dot((dummy.global_position + Vector3(0, 0.9, 0) - sh.global_position).normalized()), 0.01), " loc=", Vector2((sh.global_position - bc).dot(ax3), (sh.global_position - bc).dot(Vector3(sin(yw), 0, cos(yw)))).snapped(Vector2.ONE * 0.1), " push=", snappedf(site.wreck_push(sh.global_position, 0.9).length(), 0.01))
+	print("DETOUR bite=", int(dummy.get("hits")) > before2, " in ", snappedf(t, 0.1), "s  frames_inside_wreck=", inside, "/", frames)
+	# Cá trong đàn: tâm vòng bơi có cắt hộp xác tàu không (kiểm trên CPU bằng cùng công thức quỹ đạo).
+	var cut := 0
+	for sc: FishSchool in site.schools:
+		for k in 24:
+			var a := TAU * k / 24.0
+			var q := sc.global_position + Vector3(cos(a) * sc.radius, 0, sin(a) * sc.radius)
+			if site.wreck_push(q, 0.0).length() > 0.0:
+				cut += 1
+	print("SCHOOL ORBIT POINTS INSIDE WRECK ", cut)
 	# 3) Chém chết cá mập.
 	sh.hurt(40.0, dummy, "sword")
 	print("AFTER 40: alive=", sh.alive, " hp=", sh.hp, " state=", sh.state)
