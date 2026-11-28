@@ -1,0 +1,100 @@
+class_name Ocean
+extends Node3D
+## Mặt biển: một lưới dày đi theo camera + một mặt phẳng xa tới chân trời.
+
+const NEAR_SIZE := 1600.0
+const SUBDIV := 255
+const CELL := NEAR_SIZE / float(SUBDIV + 1)
+
+var mat: ShaderMaterial
+var far_mat: ShaderMaterial
+var near: MeshInstance3D
+var far: MeshInstance3D
+
+
+func _ready() -> void:
+	mat = ShaderMaterial.new()
+	mat.shader = load("res://shaders/ocean.gdshader")
+
+	var n := FastNoiseLite.new()
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n.frequency = 0.02
+	n.fractal_octaves = 3
+	var nt := NoiseTexture2D.new()
+	nt.width = 512
+	nt.height = 512
+	nt.seamless = true
+	nt.as_normal_map = true
+	nt.bump_strength = 7.0
+	nt.noise = n
+	mat.set_shader_parameter("detail_normal", nt)
+
+	var n2 := FastNoiseLite.new()
+	n2.noise_type = FastNoiseLite.TYPE_CELLULAR
+	n2.frequency = 0.035
+	n2.seed = 7
+	var ft := NoiseTexture2D.new()
+	ft.width = 512
+	ft.height = 512
+	ft.seamless = true
+	ft.noise = n2
+	mat.set_shader_parameter("foam_noise", ft)
+	Waves.apply_to(mat)
+	# Vẽ mặt biển trước các vật trong suốt khác (khói pháo, nước bắn), nếu không sẽ che mất chúng.
+	mat.render_priority = -100
+
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(NEAR_SIZE, NEAR_SIZE)
+	pm.subdivide_width = SUBDIV
+	pm.subdivide_depth = SUBDIV
+	near = MeshInstance3D.new()
+	near.mesh = pm
+	near.material_override = mat
+	near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	near.extra_cull_margin = 8.0
+	add_child(near)
+
+	far_mat = mat.duplicate()
+	far_mat.set_shader_parameter("is_far", 1.0)
+	var fm := PlaneMesh.new()
+	fm.size = Vector2(60000.0, 60000.0)
+	fm.subdivide_width = 24
+	fm.subdivide_depth = 24
+	far = MeshInstance3D.new()
+	far.mesh = fm
+	far.material_override = far_mat
+	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(far)
+
+
+## Gọi mỗi frame: đặt lưới theo camera và cập nhật vệt nước của các tàu.
+func follow(cam_pos: Vector3, ships: Array, mask_hull := false) -> void:
+	var cx: float = snappedf(cam_pos.x, CELL)
+	var cz: float = snappedf(cam_pos.z, CELL)
+	near.position = Vector3(cx, 0.0, cz)
+	far.position = Vector3(cx, 0.0, cz)
+	var c := Vector3(cx, 0.0, cz)
+
+	var data := PackedVector4Array()
+	var dims := PackedVector4Array()
+	var count := 0
+	for s in ships:
+		if count >= 8:
+			break
+		if not is_instance_valid(s) or s.sinking:
+			continue
+		var p: Vector3 = s.global_position
+		data.append(Vector4(p.x, p.z, s.rotation.y, absf(s.speed)))
+		dims.append(Vector4(s.half_len, s.half_beam, 0.0, 0.0))
+		count += 1
+	while data.size() < 8:
+		data.append(Vector4.ZERO)
+		dims.append(Vector4.ZERO)
+
+	for m: ShaderMaterial in [mat, far_mat]:
+		m.set_shader_parameter("wave_time", Waves.time)
+		m.set_shader_parameter("center", c)
+		m.set_shader_parameter("ship_data", data)
+		m.set_shader_parameter("ship_dims", dims)
+		m.set_shader_parameter("ship_count", count)
+		m.set_shader_parameter("hull_mask", 1.0 if mask_hull else 0.0)

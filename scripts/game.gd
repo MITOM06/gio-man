@@ -1,0 +1,160 @@
+extends Node
+## Trạng thái người chơi, danh mục thuyền và lưu game. (autoload: Game)
+
+signal gold_changed(value: int)
+signal toast(text: String)
+signal ship_changed
+
+const SAVE_PATH := "user://save.json"
+const BALL_SPEED := 95.0
+const BALL_GRAV := 14.0
+const WORLD_RADIUS := 3200.0
+
+## Danh mục thuyền. Kích thước tính bằng mét, tốc độ m/s, turn = độ/giây.
+const SHIPS := [
+	{
+		"id": "thuyen_chai", "name": "Thuyền Chài", "cls": "Sloop · 1 cột buồm", "price": 0,
+		"length": 17.0, "beam": 5.4, "draft": 1.8, "freeboard": 1.6, "masts": 1, "guns": 2,
+		"hp": 130.0, "speed": 15.0, "turn": 40.0, "reload": 4.0, "dmg": 10.0,
+		"hull": Color(0.33, 0.22, 0.13), "stripe": Color(0.78, 0.62, 0.25), "sail": Color(0.93, 0.90, 0.80),
+		"desc": "Nhỏ, rẻ, xoay trở nhanh. Đủ để bắt đầu.",
+	},
+	{
+		"id": "en_bien", "name": "Én Biển", "cls": "Schooner · 2 cột buồm", "price": 1800,
+		"length": 22.0, "beam": 6.0, "draft": 2.0, "freeboard": 1.8, "masts": 2, "guns": 3,
+		"hp": 180.0, "speed": 19.5, "turn": 38.0, "reload": 4.0, "dmg": 10.0,
+		"hull": Color(0.16, 0.24, 0.30), "stripe": Color(0.86, 0.84, 0.78), "sail": Color(0.95, 0.94, 0.90),
+		"desc": "Nhanh nhất vùng biển này. Vỏ mỏng, đánh rồi chạy.",
+	},
+	{
+		"id": "song_bac", "name": "Sóng Bạc", "cls": "Brig · 2 cột buồm", "price": 5000,
+		"length": 27.0, "beam": 7.4, "draft": 2.6, "freeboard": 2.2, "masts": 2, "guns": 5,
+		"hp": 300.0, "speed": 17.0, "turn": 30.0, "reload": 4.5, "dmg": 11.0,
+		"hull": Color(0.12, 0.11, 0.10), "stripe": Color(0.80, 0.66, 0.22), "sail": Color(0.92, 0.89, 0.78),
+		"desc": "Cân bằng giữa hoả lực và tốc độ.",
+	},
+	{
+		"id": "manh_ho", "name": "Mãnh Hổ", "cls": "Corvette · 3 cột buồm", "price": 11000,
+		"length": 33.0, "beam": 8.6, "draft": 3.0, "freeboard": 2.6, "masts": 3, "guns": 7,
+		"hp": 420.0, "speed": 18.0, "turn": 27.0, "reload": 4.5, "dmg": 12.0,
+		"hull": Color(0.30, 0.12, 0.08), "stripe": Color(0.90, 0.80, 0.55), "sail": Color(0.94, 0.90, 0.80),
+		"desc": "Tàu săn mồi: ba cột buồm, mười bốn khẩu pháo.",
+	},
+	{
+		"id": "than_phong", "name": "Thần Phong", "cls": "Frigate · 3 cột buồm", "price": 22000,
+		"length": 40.0, "beam": 10.0, "draft": 3.6, "freeboard": 3.1, "masts": 3, "guns": 10,
+		"hp": 620.0, "speed": 17.5, "turn": 23.0, "reload": 5.0, "dmg": 12.0,
+		"hull": Color(0.10, 0.10, 0.11), "stripe": Color(0.85, 0.74, 0.30), "sail": Color(0.95, 0.93, 0.86),
+		"desc": "Chiến hạm hai tầng pháo. Ít đối thủ dám đấu mạn.",
+	},
+	{
+		"id": "hoang_long", "name": "Hoàng Long", "cls": "Galleon · chiến hạm lớn", "price": 48000,
+		"length": 48.0, "beam": 12.5, "draft": 4.2, "freeboard": 4.0, "masts": 3, "guns": 14,
+		"hp": 1000.0, "speed": 13.5, "turn": 17.0, "reload": 5.5, "dmg": 13.0,
+		"hull": Color(0.24, 0.10, 0.07), "stripe": Color(0.88, 0.70, 0.18), "sail": Color(0.96, 0.92, 0.78),
+		"desc": "Pháo đài nổi. Chậm, nhưng một loạt đạn là xong chuyện.",
+	},
+]
+
+var gold := 600
+var owned: Array = ["thuyen_chai"]
+var current := "thuyen_chai"
+var hp_frac := 1.0
+var chests_opened: Array = []
+var last_port := 0
+var sunk_count := 0
+var discovered: Array = []
+var viewpoints: Array = []
+var wrecks: Array = []
+
+
+func _ready() -> void:
+	load_game()
+
+
+func spec(id: String) -> Dictionary:
+	for s in SHIPS:
+		if s["id"] == id:
+			return s
+	return SHIPS[0]
+
+
+func tier(id: String) -> int:
+	for i in SHIPS.size():
+		if SHIPS[i]["id"] == id:
+			return i
+	return 0
+
+
+func current_spec() -> Dictionary:
+	return spec(current)
+
+
+func add_gold(amount: int) -> void:
+	gold = max(0, gold + amount)
+	gold_changed.emit(gold)
+
+
+func say(text: String) -> void:
+	toast.emit(text)
+
+
+## Mua thuyền mới hoặc chuyển sang thuyền đã có. Trả về "" nếu được, hoặc lý do.
+func buy_or_switch(id: String) -> String:
+	var s := spec(id)
+	if id == current:
+		return "Bạn đang dùng thuyền này."
+	if not owned.has(id):
+		var price: int = s["price"]
+		if gold < price:
+			return "Không đủ vàng (thiếu %d)." % (price - gold)
+		add_gold(-price)
+		owned.append(id)
+	current = id
+	hp_frac = 1.0
+	save_game()
+	ship_changed.emit()
+	return ""
+
+
+func repair_cost(max_hp: float) -> int:
+	return int(ceil((1.0 - hp_frac) * max_hp * 1.5))
+
+
+func save_game() -> void:
+	if OS.get_environment("GM_NOSAVE") != "":
+		return
+	var data := {
+		"gold": gold, "owned": owned, "current": current, "hp_frac": hp_frac,
+		"chests": chests_opened, "last_port": last_port, "sunk": sunk_count,
+		"discovered": discovered, "viewpoints": viewpoints, "wrecks": wrecks,
+	}
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(data))
+
+
+func load_game() -> void:
+	if OS.get_environment("GM_NOSAVE") != "":
+		return
+	if not FileAccess.file_exists(SAVE_PATH):
+		return
+	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if f == null:
+		return
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return
+	var d: Dictionary = parsed
+	gold = int(d.get("gold", gold))
+	owned = d.get("owned", owned)
+	current = str(d.get("current", current))
+	hp_frac = float(d.get("hp_frac", 1.0))
+	chests_opened = d.get("chests", [])
+	last_port = int(d.get("last_port", 0))
+	sunk_count = int(d.get("sunk", 0))
+	discovered = d.get("discovered", [])
+	viewpoints = d.get("viewpoints", [])
+	wrecks = d.get("wrecks", [])
+	if not owned.has(current):
+		current = "thuyen_chai"

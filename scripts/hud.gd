@@ -1,0 +1,658 @@
+class_name HUD
+extends CanvasLayer
+## Toàn bộ giao diện: thông số tàu, la bàn, bản đồ, lời nhắc, hội thoại, cửa hàng thuyền, tạm dừng.
+
+const MinimapScript := preload("res://scripts/minimap.gd")
+const GOLD := Color(1.0, 0.84, 0.35)
+const CREAM := Color(1.0, 0.96, 0.86)
+
+var world: Node
+var modal := ""           # "", "dialogue", "shop", "pause", "map"
+
+var _root: Control
+var _gold: Label
+var _ship: Label
+var _hp: ProgressBar
+var _sail: Label
+var _speed: Label
+var _rl: ProgressBar
+var _rr: ProgressBar
+var _heading: Label
+var _prompt: Label
+var _toasts: VBoxContainer
+var _help: PanelContainer
+var _dlg: PanelContainer
+var _dlg_name: Label
+var _dlg_text: Label
+var _shop: PanelContainer
+var _shop_rows: VBoxContainer
+var _shop_gold: Label
+var _shop_title: Label
+var _repair_btn: Button
+var _pause: PanelContainer
+var _map: PanelContainer
+var _overlay: Control
+var _minimap: Control
+var _sea_panel: PanelContainer
+var _foot_panel: PanelContainer
+var _foot_hp: ProgressBar
+var _foot_reload: ProgressBar
+var _foot_state: Label
+var _cross: Control
+var _hurt: ColorRect
+var _water: ColorRect
+var _breath: ProgressBar
+var _breath_label: Label
+var _fade: ColorRect
+
+var _dlg_lines: Array = []
+var _dlg_i := 0
+var _dlg_done := Callable()
+
+
+static func fmt(n: int) -> String:
+	var s := str(absi(n))
+	var out := ""
+	while s.length() > 3:
+		out = "." + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return ("-" if n < 0 else "") + s + out
+
+
+func _style(bg := Color(0.10, 0.07, 0.05, 0.84), border := Color(0.78, 0.62, 0.30, 0.9)) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(8)
+	sb.set_content_margin_all(12)
+	return sb
+
+
+func _label(text: String, size := 18, color := CREAM) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	l.add_theme_constant_override("outline_size", 4)
+	return l
+
+
+func _panel() -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", _style())
+	return p
+
+
+func _bar(color: Color, w := 240.0, h := 14.0) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.min_value = 0.0
+	b.max_value = 1.0
+	b.value = 1.0
+	b.show_percentage = false
+	b.custom_minimum_size = Vector2(w, h)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0, 0, 0, 0.55)
+	bg.set_corner_radius_all(4)
+	var fg := StyleBoxFlat.new()
+	fg.bg_color = color
+	fg.set_corner_radius_all(4)
+	b.add_theme_stylebox_override("background", bg)
+	b.add_theme_stylebox_override("fill", fg)
+	return b
+
+
+func _button(text: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.add_theme_font_size_override("font_size", 18)
+	b.add_theme_stylebox_override("normal", _style(Color(0.30, 0.20, 0.10, 0.95)))
+	b.add_theme_stylebox_override("hover", _style(Color(0.45, 0.30, 0.14, 0.98)))
+	b.add_theme_stylebox_override("pressed", _style(Color(0.22, 0.14, 0.07, 1.0)))
+	b.add_theme_stylebox_override("disabled", _style(Color(0.16, 0.15, 0.14, 0.9), Color(0.4, 0.4, 0.4, 0.6)))
+	b.focus_mode = Control.FOCUS_NONE
+	return b
+
+
+func _place(c: Control, preset: int, pos: Vector2, size := Vector2.ZERO) -> void:
+	_root.add_child(c)
+	c.set_anchors_preset(preset)
+	if size != Vector2.ZERO:
+		c.custom_minimum_size = size
+	c.set_meta("pos", pos)
+	c.set_meta("preset", preset)
+	c.resized.connect(_reposition.bind(c))
+	_reposition.call_deferred(c)
+
+
+func _reposition(c: Control) -> void:
+	var pos: Vector2 = c.get_meta("pos")
+	var preset: int = c.get_meta("preset")
+	var vs := _root.size
+	var s := c.size
+	match preset:
+		Control.PRESET_TOP_LEFT:
+			c.position = pos
+		Control.PRESET_TOP_RIGHT:
+			c.position = Vector2(vs.x - s.x - pos.x, pos.y)
+		Control.PRESET_BOTTOM_LEFT:
+			c.position = Vector2(pos.x, vs.y - s.y - pos.y)
+		Control.PRESET_BOTTOM_RIGHT:
+			c.position = Vector2(vs.x - s.x - pos.x, vs.y - s.y - pos.y)
+		Control.PRESET_CENTER_TOP:
+			c.position = Vector2((vs.x - s.x) * 0.5 + pos.x, pos.y)
+		Control.PRESET_CENTER_BOTTOM:
+			c.position = Vector2((vs.x - s.x) * 0.5 + pos.x, vs.y - s.y - pos.y)
+		Control.PRESET_CENTER:
+			c.position = (vs - s) * 0.5 + pos
+
+
+func _ready() -> void:
+	layer = 10
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_root)
+	_root.resized.connect(_reposition_all)
+
+	_water = ColorRect.new()
+	_water.color = Color(0.0, 0.25, 0.35, 0.0)
+	_water.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_water.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_water)
+
+	_overlay = Control.new()
+	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overlay.draw.connect(_draw_overlay)
+	_root.add_child(_overlay)
+
+	# Góc trên trái: vàng + tàu
+	var tl := _panel()
+	var tlv := VBoxContainer.new()
+	tl.add_child(tlv)
+	_gold = _label("Vàng: 0", 24, GOLD)
+	tlv.add_child(_gold)
+	_ship = _label("", 17)
+	tlv.add_child(_ship)
+	_hp = _bar(Color(0.80, 0.22, 0.16), 260.0, 16.0)
+	tlv.add_child(_hp)
+	_place(tl, Control.PRESET_TOP_LEFT, Vector2(16, 16))
+
+	# Góc dưới trái: buồm, tốc độ, pháo
+	_sea_panel = _panel()
+	var blv := VBoxContainer.new()
+	_sea_panel.add_child(blv)
+	_sail = _label("Buồm: hạ", 18)
+	blv.add_child(_sail)
+	_speed = _label("Tốc độ: 0 hải lý", 18)
+	blv.add_child(_speed)
+	blv.add_child(_label("Pháo mạn trái [Q]", 14, Color(0.85, 0.85, 0.8)))
+	_rl = _bar(Color(0.95, 0.75, 0.25))
+	blv.add_child(_rl)
+	blv.add_child(_label("Pháo mạn phải [E]", 14, Color(0.85, 0.85, 0.8)))
+	_rr = _bar(Color(0.95, 0.75, 0.25))
+	blv.add_child(_rr)
+	_place(_sea_panel, Control.PRESET_BOTTOM_LEFT, Vector2(16, 16))
+
+	# Góc dưới trái khi đi bộ: máu, súng, trạng thái ẩn nấp
+	_foot_panel = _panel()
+	var fv := VBoxContainer.new()
+	_foot_panel.add_child(fv)
+	fv.add_child(_label("Thuyền trưởng", 17))
+	_foot_hp = _bar(Color(0.30, 0.75, 0.30), 240.0, 16.0)
+	fv.add_child(_foot_hp)
+	fv.add_child(_label("Súng kíp  ·  chuột phải ngắm, chuột trái bắn", 14, Color(0.85, 0.85, 0.8)))
+	_foot_reload = _bar(Color(0.95, 0.75, 0.25))
+	fv.add_child(_foot_reload)
+	_breath_label = _label("Hơi thở", 14, Color(0.7, 0.9, 1.0))
+	fv.add_child(_breath_label)
+	_breath = _bar(Color(0.35, 0.75, 0.95))
+	fv.add_child(_breath)
+	_foot_state = _label("", 16, GOLD)
+	fv.add_child(_foot_state)
+	_foot_panel.visible = false
+	_place(_foot_panel, Control.PRESET_BOTTOM_LEFT, Vector2(16, 16))
+
+	_cross = Control.new()
+	_cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cross.visible = false
+	_cross.draw.connect(func() -> void:
+		var c := Color(1, 1, 1, 0.9)
+		_cross.draw_line(Vector2(-12, 0), Vector2(-4, 0), c, 2.0)
+		_cross.draw_line(Vector2(4, 0), Vector2(12, 0), c, 2.0)
+		_cross.draw_line(Vector2(0, -12), Vector2(0, -4), c, 2.0)
+		_cross.draw_line(Vector2(0, 4), Vector2(0, 12), c, 2.0)
+		_cross.draw_circle(Vector2.ZERO, 1.5, c))
+	_place(_cross, Control.PRESET_CENTER, Vector2.ZERO)
+
+	_hurt = ColorRect.new()
+	_hurt.color = Color(0.7, 0.0, 0.0, 0.0)
+	_hurt.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_hurt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_hurt)
+
+	_heading = _label("", 20, GOLD)
+	_place(_heading, Control.PRESET_CENTER_TOP, Vector2(0, 14))
+
+	_minimap = Control.new()
+	_minimap.set_script(MinimapScript)
+	_minimap.set("world", world)
+	_minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(_minimap, Control.PRESET_TOP_RIGHT, Vector2(16, 16), Vector2(210, 210))
+
+	_prompt = _label("", 24, CREAM)
+	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_place(_prompt, Control.PRESET_CENTER_BOTTOM, Vector2(0, 150))
+
+	_toasts = VBoxContainer.new()
+	_toasts.alignment = BoxContainer.ALIGNMENT_BEGIN
+	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(_toasts, Control.PRESET_CENTER_TOP, Vector2(0, 64))
+
+	_build_help()
+	_build_dialogue()
+	_build_shop()
+	_build_pause()
+	_build_map()
+
+	_fade = ColorRect.new()
+	_fade.color = Color(0, 0, 0, 0)
+	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_fade)
+
+	Game.gold_changed.connect(func(_v: int) -> void: _refresh_gold())
+	Game.toast.connect(toast)
+	_refresh_gold()
+
+
+func _reposition_all() -> void:
+	for c in _root.get_children():
+		if c.has_meta("pos"):
+			_reposition(c as Control)
+
+
+func _refresh_gold() -> void:
+	_gold.text = "Vàng: " + fmt(Game.gold)
+	if _shop_gold:
+		_shop_gold.text = "Vàng: " + fmt(Game.gold)
+
+
+# ---------- Các bảng ----------
+
+func _build_help() -> void:
+	_help = _panel()
+	var v := VBoxContainer.new()
+	_help.add_child(v)
+	v.add_child(_label("ĐIỀU KHIỂN", 18, GOLD))
+	var rows := [
+		"— Cầm lái —",
+		"W / S: thêm buồm / hạ buồm  ·  A / D: bẻ lái",
+		"Chuột trái hoặc Q / E: bắn pháo mạn",
+		"F: cập bến, thả neo lên bờ  ·  R: rời bánh lái",
+		"G: áp mạn tàu địch đã hỏng nặng",
+		"— Đi bộ (trên bờ và trên boong) —",
+		"W A S D: chạy  ·  Shift: nước rút  ·  Space: nhảy",
+		"C: cúi lén (vào bụi rậm thì lính không thấy)",
+		"Chuột trái: chém  ·  Q giữ: đỡ  ·  Space khi cầm kiếm: lăn né",
+		"Chuột phải giữ: ngắm súng, chuột trái: bắn",
+		"F: nói chuyện, mở rương, hạ gục lén, leo, cầm lái",
+		"— Dưới nước —",
+		"Lội sâu hoặc ra lan can nhấn F để xuống biển",
+		"C giữ: lặn  ·  Space giữ: ngoi lên  ·  Shift: bơi nhanh",
+		"— Chung —",
+		"M: hải đồ  ·  H: ẩn / hiện bảng này  ·  Esc: tạm dừng",
+	]
+	for r: String in rows:
+		v.add_child(_label(r, 15, CREAM if not r.begins_with("—") else Color(0.8, 0.75, 0.6)))
+	_place(_help, Control.PRESET_BOTTOM_RIGHT, Vector2(16, 16))
+
+
+func _build_dialogue() -> void:
+	_dlg = _panel()
+	var v := VBoxContainer.new()
+	_dlg.add_child(v)
+	_dlg_name = _label("", 22, GOLD)
+	v.add_child(_dlg_name)
+	_dlg_text = _label("", 21)
+	_dlg_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_dlg_text.custom_minimum_size = Vector2(820, 70)
+	v.add_child(_dlg_text)
+	v.add_child(_label("[F] hoặc [Space] để tiếp tục", 14, Color(0.8, 0.75, 0.6)))
+	_dlg.visible = false
+	_place(_dlg, Control.PRESET_CENTER_BOTTOM, Vector2(0, 40), Vector2(860, 150))
+
+
+func _build_shop() -> void:
+	_shop = _panel()
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	_shop.add_child(v)
+	var top := HBoxContainer.new()
+	v.add_child(top)
+	_shop_title = _label("XƯỞNG ĐÓNG TÀU", 26, GOLD)
+	_shop_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(_shop_title)
+	_shop_gold = _label("Vàng: 0", 22, GOLD)
+	top.add_child(_shop_gold)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(20, 0)
+	top.add_child(gap)
+	var close := _button("Đóng [Esc]")
+	close.pressed.connect(close_modal)
+	top.add_child(close)
+	_repair_btn = _button("Sửa tàu")
+	_repair_btn.pressed.connect(func() -> void: world.call("shop_repair"))
+	v.add_child(_repair_btn)
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(900, 520)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(sc)
+	_shop_rows = VBoxContainer.new()
+	_shop_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_shop_rows.add_theme_constant_override("separation", 8)
+	sc.add_child(_shop_rows)
+	_shop.visible = false
+	_place(_shop, Control.PRESET_CENTER, Vector2.ZERO)
+
+
+func _build_pause() -> void:
+	_pause = _panel()
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	_pause.add_child(v)
+	var t := _label("TẠM DỪNG", 28, GOLD)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	var b1 := _button("Tiếp tục")
+	b1.pressed.connect(close_modal)
+	v.add_child(b1)
+	var b2 := _button("Lưu và thoát game")
+	b2.pressed.connect(func() -> void: world.call("quit_game"))
+	v.add_child(b2)
+	_pause.visible = false
+	_place(_pause, Control.PRESET_CENTER, Vector2.ZERO, Vector2(320, 0))
+
+
+func _build_map() -> void:
+	_map = _panel()
+	var v := VBoxContainer.new()
+	_map.add_child(v)
+	v.add_child(_label("HẢI ĐỒ  ·  [M] hoặc [Esc] để đóng", 20, GOLD))
+	var m := Control.new()
+	m.set_script(MinimapScript)
+	m.set("world", world)
+	m.set("big", true)
+	m.custom_minimum_size = Vector2(720, 720)
+	v.add_child(m)
+	v.add_child(_label("Chấm vàng: cảng · đỏ: hải tặc · xanh: tàu buôn · đảo xám: chưa đặt chân tới", 14, Color(0.85, 0.8, 0.65)))
+	_map.visible = false
+	_place(_map, Control.PRESET_CENTER, Vector2.ZERO)
+
+
+# ---------- API cho World ----------
+
+func toast(text: String) -> void:
+	var l := _label(text, 22, CREAM)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toasts.add_child(l)
+	while _toasts.get_child_count() > 4:
+		var old := _toasts.get_child(0)
+		_toasts.remove_child(old)
+		old.queue_free()
+	var tw := l.create_tween()
+	tw.tween_interval(3.2)
+	tw.tween_property(l, "modulate:a", 0.0, 0.8)
+	tw.tween_callback(l.queue_free)
+
+
+func set_prompt(text: String) -> void:
+	if _prompt.text != text:
+		_prompt.text = text
+
+
+func toggle_help() -> void:
+	_help.visible = not _help.visible
+
+
+func set_help(on: bool) -> void:
+	_help.visible = on
+
+
+func fade(to_alpha: float, time: float) -> void:
+	var tw := _fade.create_tween()
+	tw.tween_property(_fade, "color:a", to_alpha, time)
+
+
+func update_sea(ship: Ship, at_sea: bool) -> void:
+	_sea_panel.visible = at_sea
+	if not is_instance_valid(ship):
+		return
+	_ship.text = "%s  ·  %d / %d" % [str(ship.spec["name"]), int(ceil(ship.hp)), int(ship.max_hp)]
+	_hp.value = ship.hp / ship.max_hp
+	if not at_sea:
+		_heading.text = ""
+		return
+	_sail.text = "Buồm: " + (["hạ", "nửa buồm", "căng hết"][ship.sail_level] as String) + ("  (đang neo)" if ship.anchored else "")
+	_speed.text = "Tốc độ: %.1f hải lý" % (absf(ship.speed) * 0.6)
+	_rl.value = 1.0 - ship.reload[0] / ship.reload_time
+	_rr.value = 1.0 - ship.reload[1] / ship.reload_time
+	var f := ship.forward()
+	var deg := fposmod(rad_to_deg(atan2(f.x, -f.z)), 360.0)
+	var names := ["Bắc", "Đông Bắc", "Đông", "Đông Nam", "Nam", "Tây Nam", "Tây", "Tây Bắc"]
+	_heading.text = "%03d°  %s" % [int(deg), names[int(round(deg / 45.0)) % 8]]
+
+
+func update_foot(ch: PlayerCharacter, on_foot: bool) -> void:
+	_foot_panel.visible = on_foot
+	_cross.visible = on_foot and ch.aiming
+	if _hurt.color.a > 0.0:
+		_hurt.color.a = maxf(0.0, _hurt.color.a - get_process_delta_time() * 0.9)
+	if not on_foot:
+		return
+	var swimming := ch.level == "swim"
+	_breath.visible = swimming
+	_breath_label.visible = swimming
+	_breath.value = ch.breath
+	_foot_hp.value = ch.hp / ch.max_hp
+	_foot_reload.value = 1.0 - ch.reload_t / PlayerCharacter.RELOAD
+	var st := ""
+	if swimming:
+		st = ("Đang lặn  ·  Space ngoi lên" if ch.breath > 0.25 else "SẮP HẾT HƠI — ngoi lên!") if ch.underwater else "Đang bơi  ·  giữ C để lặn"
+	elif ch.crouching:
+		st = "Ẩn trong bụi rậm" if ch.in_bush else "Đang cúi lén"
+	elif ch.blocking:
+		st = "Đang đỡ đòn"
+	_foot_state.text = st
+
+
+func set_water_tint(k: float, deep: float) -> void:
+	_water.color = Color(0.0, lerpf(0.28, 0.10, deep), lerpf(0.38, 0.20, deep), k * lerpf(0.16, 0.34, deep))
+
+
+func flash_damage() -> void:
+	_hurt.color.a = 0.35
+
+
+func show_dialogue(speaker: String, lines: Array, on_done := Callable()) -> void:
+	_dlg_lines = lines
+	_dlg_i = 0
+	_dlg_done = on_done
+	_dlg_name.text = speaker
+	_dlg_text.text = str(lines[0])
+	_dlg.visible = true
+	modal = "dialogue"
+
+
+func advance_dialogue() -> void:
+	_dlg_i += 1
+	if _dlg_i < _dlg_lines.size():
+		_dlg_text.text = str(_dlg_lines[_dlg_i])
+		Sfx.play("ui", null, -8.0)
+		return
+	_dlg.visible = false
+	modal = ""
+	var cb := _dlg_done
+	_dlg_done = Callable()
+	if cb.is_valid():
+		cb.call()
+
+
+func open_shop(port_name: String) -> void:
+	_shop_title.text = "XƯỞNG ĐÓNG TÀU  ·  " + port_name
+	refresh_shop()
+	_shop.visible = true
+	modal = "shop"
+
+
+func refresh_shop() -> void:
+	_refresh_gold()
+	for c in _shop_rows.get_children():
+		_shop_rows.remove_child(c)
+		c.queue_free()
+	var ps: Ship = world.get("player_ship")
+	var cost := 0
+	if is_instance_valid(ps):
+		cost = int(ceil((ps.max_hp - ps.hp) * 1.5))
+	_repair_btn.text = "Tàu còn nguyên vẹn" if cost <= 0 else "Sửa tàu  ·  %s vàng" % fmt(cost)
+	_repair_btn.disabled = cost <= 0 or Game.gold < cost
+	for s: Dictionary in Game.SHIPS:
+		var row := PanelContainer.new()
+		var is_cur: bool = s["id"] == Game.current
+		row.add_theme_stylebox_override("panel", _style(Color(0.20, 0.14, 0.08, 0.9) if not is_cur else Color(0.28, 0.22, 0.08, 0.95)))
+		var h := HBoxContainer.new()
+		row.add_child(h)
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(v)
+		v.add_child(_label("%s   ·   %s" % [str(s["name"]), str(s["cls"])], 21, GOLD))
+		v.add_child(_label(str(s["desc"]), 16))
+		v.add_child(_label("Thân tàu: %d   ·   Pháo: %d khẩu   ·   Tốc độ: %.0f hải lý   ·   Bẻ lái: %d°/giây" % [
+			int(s["hp"]), int(s["guns"]) * 2, float(s["speed"]) * 0.6, int(s["turn"])], 15, Color(0.86, 0.84, 0.76)))
+		var b: Button
+		var id: String = s["id"]
+		if is_cur:
+			b = _button("Đang dùng")
+			b.disabled = true
+		elif Game.owned.has(id):
+			b = _button("Chuyển sang")
+		else:
+			b = _button("Mua  ·  %s vàng" % fmt(int(s["price"])))
+			b.disabled = Game.gold < int(s["price"])
+		b.custom_minimum_size = Vector2(210, 0)
+		b.pressed.connect(func() -> void: world.call("shop_buy", id))
+		h.add_child(b)
+		_shop_rows.add_child(row)
+
+
+func open_pause() -> void:
+	_pause.visible = true
+	modal = "pause"
+
+
+func toggle_map() -> void:
+	if modal == "map":
+		close_modal()
+	elif modal == "":
+		_map.visible = true
+		modal = "map"
+
+
+func close_modal() -> void:
+	if modal == "dialogue":
+		_dlg.visible = false
+		_dlg_done = Callable()
+	_shop.visible = false
+	_pause.visible = false
+	_map.visible = false
+	modal = ""
+
+
+func _process(_d: float) -> void:
+	_overlay.queue_redraw()
+
+
+# ---------- Thanh máu tàu địch + tên cảng, vẽ đè lên cảnh 3D ----------
+
+func _to_canvas(screen: Vector2) -> Vector2:
+	return get_viewport().get_stretch_transform().affine_inverse() * screen
+
+
+func _draw_overlay() -> void:
+	if world == null:
+		return
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var font := _overlay.get_theme_default_font()
+	var focus: Vector3 = world.call("focus_position")
+	for e: Ship in world.get("enemies"):
+		if not is_instance_valid(e) or e.sinking:
+			continue
+		var d := e.global_position.distance_to(focus)
+		if d > 520.0:
+			continue
+		var wp := e.global_position + Vector3(0, float(e.spec["freeboard"]) + float(e.spec["length"]) * 0.5 + 6.0, 0)
+		if cam.is_position_behind(wp):
+			continue
+		var sp := _to_canvas(cam.unproject_position(wp))
+		var col := Color(0.95, 0.25, 0.2) if e.faction == "pirate" else Color(0.45, 0.72, 1.0)
+		var w := 110.0
+		_overlay.draw_rect(Rect2(sp + Vector2(-w * 0.5 - 1, -1), Vector2(w + 2, 9)), Color(0, 0, 0, 0.7))
+		_overlay.draw_rect(Rect2(sp + Vector2(-w * 0.5, 0), Vector2(w * e.hp / e.max_hp, 7)), col)
+		_overlay.draw_string_outline(font, sp + Vector2(-110, -6), e.display_name, HORIZONTAL_ALIGNMENT_CENTER, 220, 15, 4, Color(0, 0, 0, 0.9))
+		_overlay.draw_string(font, sp + Vector2(-110, -6), e.display_name, HORIZONTAL_ALIGNMENT_CENTER, 220, 15, col.lightened(0.4))
+	for c: Variant in world.get("combatants"):
+		if not (c is Fighter) or not is_instance_valid(c):
+			continue
+		var f := c as Fighter
+		if not f.alive:
+			continue
+		var hp3 := f.head_global()
+		var fd := hp3.distance_to(cam.global_position)
+		if fd > 70.0 or cam.is_position_behind(hp3):
+			continue
+		var fp := _to_canvas(cam.unproject_position(hp3))
+		if f.team == "enemy":
+			if f.hp < f.max_hp or f.state == "combat":
+				_overlay.draw_rect(Rect2(fp + Vector2(-26, -4), Vector2(52, 6)), Color(0, 0, 0, 0.7))
+				_overlay.draw_rect(Rect2(fp + Vector2(-25, -3), Vector2(50.0 * f.hp / f.max_hp, 4)), Color(0.95, 0.25, 0.2))
+			if f.state == "combat":
+				_overlay.draw_string_outline(font, fp + Vector2(-20, -10), "!", HORIZONTAL_ALIGNMENT_CENTER, 40, 24, 5, Color(0, 0, 0))
+				_overlay.draw_string(font, fp + Vector2(-20, -10), "!", HORIZONTAL_ALIGNMENT_CENTER, 40, 24, Color(1.0, 0.25, 0.2))
+			elif f.meter > 0.02:
+				_overlay.draw_arc(fp + Vector2(0, -18), 9.0, -PI * 0.5, -PI * 0.5 + TAU * f.meter, 20, Color(1.0, 0.85, 0.2), 4.0)
+				_overlay.draw_string_outline(font, fp + Vector2(-20, -11), "?", HORIZONTAL_ALIGNMENT_CENTER, 40, 16, 4, Color(0, 0, 0))
+				_overlay.draw_string(font, fp + Vector2(-20, -11), "?", HORIZONTAL_ALIGNMENT_CENTER, 40, 16, Color(1.0, 0.9, 0.3))
+		elif f.hp < f.max_hp:
+			_overlay.draw_rect(Rect2(fp + Vector2(-21, -4), Vector2(42, 5)), Color(0, 0, 0, 0.6))
+			_overlay.draw_rect(Rect2(fp + Vector2(-20, -3), Vector2(40.0 * f.hp / f.max_hp, 3)), Color(0.35, 0.8, 0.4))
+	if bool(world.call("player_aboard")):
+		for site: Node3D in world.get("dive_sites"):
+			var sd: Dictionary = site.get("def")
+			if not Game.wrecks.has(str(sd["id"])):
+				continue
+			var sp3 := Vector3(float(sd["x"]), 6.0, float(sd["z"]))
+			var sdist := Vector2(sp3.x - focus.x, sp3.z - focus.z).length()
+			if sdist > 900.0 or cam.is_position_behind(sp3):
+				continue
+			var s2d := _to_canvas(cam.unproject_position(sp3))
+			var stxt := "%s  ·  %d m" % [str(sd["name"]), int(sdist)]
+			_overlay.draw_string_outline(font, s2d + Vector2(-140, 0), stxt, HORIZONTAL_ALIGNMENT_CENTER, 280, 16, 5, Color(0, 0, 0, 0.9))
+			_overlay.draw_string(font, s2d + Vector2(-140, 0), stxt, HORIZONTAL_ALIGNMENT_CENTER, 280, 16, Color(0.55, 0.9, 1.0))
+	if bool(world.call("player_at_sea")):
+		for isl: Island in world.get("islands"):
+			if not isl.has_port:
+				continue
+			var d2 := isl.pier_end.distance_to(focus)
+			if d2 > 1400.0 or d2 < 30.0:
+				continue
+			var wp2 := isl.pier_end + Vector3(0, 14, 0)
+			if cam.is_position_behind(wp2):
+				continue
+			var sp2 := _to_canvas(cam.unproject_position(wp2))
+			var txt := "%s  ·  %d m" % [str(isl.def["port"]), int(d2)]
+			_overlay.draw_string_outline(font, sp2 + Vector2(-140, 0), txt, HORIZONTAL_ALIGNMENT_CENTER, 280, 17, 5, Color(0, 0, 0, 0.9))
+			_overlay.draw_string(font, sp2 + Vector2(-140, 0), txt, HORIZONTAL_ALIGNMENT_CENTER, 280, 17, GOLD)

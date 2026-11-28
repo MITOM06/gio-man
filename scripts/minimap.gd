@@ -1,0 +1,112 @@
+extends Control
+## Bản đồ: dạng radar nhỏ ở góc, hoặc toàn hải đồ khi mở lớn. Hướng Bắc (-Z) ở trên.
+
+var world: Node
+var big := false
+
+
+func _ready() -> void:
+	clip_contents = true
+
+
+func _process(_d: float) -> void:
+	if visible:
+		queue_redraw()
+
+
+func _draw() -> void:
+	if world == null:
+		return
+	var c := size * 0.5
+	var rad := minf(size.x, size.y) * 0.5
+	var focus: Vector3 = world.call("focus_position")
+	var on_land: bool = not bool(world.call("player_aboard"))
+	var scale_m: float = (Game.WORLD_RADIUS * 1.05) / rad if big else ((170.0 if on_land else 1100.0) / rad)
+	var origin := Vector2.ZERO if big else Vector2(focus.x, focus.z)
+
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.07, 0.20, 0.30, 0.85))
+	if big:
+		draw_arc(c, Game.WORLD_RADIUS / scale_m, 0, TAU, 96, Color(1, 1, 1, 0.25), 1.5)
+
+	var font := get_theme_default_font()
+	for isl: Island in world.get("islands"):
+		var pts := PackedVector2Array()
+		for q: Vector2 in isl.outline:
+			pts.append(c + (q - origin) / scale_m)
+		var cv := (Vector2(isl.position.x, isl.position.z) - origin) / scale_m
+		if absf(cv.x) > rad + isl.radius * 1.3 / scale_m or absf(cv.y) > rad + isl.radius * 1.3 / scale_m:
+			continue
+		var known: bool = Game.discovered.has(str(isl.def["id"]))
+		var col := Color(0.80, 0.74, 0.52) if known else Color(0.45, 0.47, 0.45, 0.8)
+		draw_colored_polygon(pts, col)
+		if isl.has_port:
+			var pv := (Vector2(isl.pier_end.x, isl.pier_end.z) - origin) / scale_m
+			if big or (absf(pv.x) < rad - 4.0 and absf(pv.y) < rad - 4.0):
+				draw_circle(c + pv, 4.5, Color(1.0, 0.85, 0.2))
+				draw_arc(c + pv, 4.5, 0, TAU, 12, Color(0.2, 0.1, 0.0), 1.2)
+		if big and known:
+			var lp := (Vector2(isl.position.x, isl.position.z) - origin) / scale_m
+			var label := str(isl.def["port"]) if isl.has_port else str(isl.def["name"])
+			draw_string_outline(font, c + lp + Vector2(-70, 6), label, HORIZONTAL_ALIGNMENT_CENTER, 140, 16, 5, Color(0, 0, 0, 0.9))
+			draw_string(font, c + lp + Vector2(-70, 6), label, HORIZONTAL_ALIGNMENT_CENTER, 140, 16, Color(1, 0.96, 0.85))
+
+	for site: Node3D in world.get("dive_sites"):
+		var sd: Dictionary = site.get("def")
+		if not Game.wrecks.has(str(sd["id"])):
+			continue
+		var sv := (Vector2(float(sd["x"]), float(sd["z"])) - origin) / scale_m
+		if absf(sv.x) > rad - 5.0 or absf(sv.y) > rad - 5.0:
+			continue
+		var wc := Color(0.45, 0.9, 1.0)
+		draw_line(c + sv + Vector2(-5, -5), c + sv + Vector2(5, 5), wc, 2.5)
+		draw_line(c + sv + Vector2(-5, 5), c + sv + Vector2(5, -5), wc, 2.5)
+		if big:
+			draw_string_outline(font, c + sv + Vector2(-70, 20), str(sd["name"]), HORIZONTAL_ALIGNMENT_CENTER, 140, 14, 4, Color(0, 0, 0, 0.9))
+			draw_string(font, c + sv + Vector2(-70, 20), str(sd["name"]), HORIZONTAL_ALIGNMENT_CENTER, 140, 14, wc)
+
+	for e: Ship in world.get("enemies"):
+		if not is_instance_valid(e) or e.sinking:
+			continue
+		var ev := (Vector2(e.global_position.x, e.global_position.z) - origin) / scale_m
+		if absf(ev.x) > rad - 3.0 or absf(ev.y) > rad - 3.0:
+			continue
+		if not big and e.global_position.distance_to(focus) > 900.0:
+			continue
+		draw_circle(c + ev, 3.5, Color(0.95, 0.2, 0.15) if e.faction == "pirate" else Color(0.35, 0.65, 1.0))
+
+	for l: Dictionary in world.get("loot"):
+		var n: Node3D = l["node"]
+		var lv := (Vector2(n.global_position.x, n.global_position.z) - origin) / scale_m
+		if absf(lv.x) < rad - 3.0 and absf(lv.y) < rad - 3.0:
+			draw_circle(c + lv, 2.5, Color(1.0, 0.9, 0.3))
+
+	if not big:
+		var mk: Dictionary = world.call("land_markers")
+		for q3: Vector3 in mk["towers"]:
+			var tv := (Vector2(q3.x, q3.z) - origin) / scale_m
+			if absf(tv.x) < rad - 4.0 and absf(tv.y) < rad - 4.0:
+				draw_rect(Rect2(c + tv - Vector2(4, 4), Vector2(8, 8)), Color(0.4, 0.8, 1.0))
+		for q4: Vector3 in mk["chests"]:
+			var cv2 := (Vector2(q4.x, q4.z) - origin) / scale_m
+			if absf(cv2.x) < rad - 4.0 and absf(cv2.y) < rad - 4.0:
+				draw_rect(Rect2(c + cv2 - Vector2(4, 4), Vector2(8, 8)), Color(1.0, 0.85, 0.2))
+		for q5: Vector3 in mk["foes"]:
+			var fv2 := (Vector2(q5.x, q5.z) - origin) / scale_m
+			if absf(fv2.x) < rad - 4.0 and absf(fv2.y) < rad - 4.0:
+				draw_circle(c + fv2, 3.5, Color(0.95, 0.2, 0.15))
+
+	# Tàu của người chơi (mũi tên) và nhân vật (chấm).
+	var ps: Ship = world.get("player_ship")
+	if is_instance_valid(ps):
+		var pv2 := (Vector2(ps.global_position.x, ps.global_position.z) - origin) / scale_m
+		var f := ps.forward()
+		var d := Vector2(f.x, f.z).normalized()
+		var n2 := Vector2(-d.y, d.x)
+		var tip := c + pv2 + d * 9.0
+		draw_colored_polygon(PackedVector2Array([tip, c + pv2 - d * 6.0 + n2 * 5.0, c + pv2 - d * 6.0 - n2 * 5.0]), Color(1, 1, 1))
+	if not bool(world.call("player_at_sea")):
+		var fv := (Vector2(focus.x, focus.z) - origin) / scale_m
+		draw_circle(c + fv, 4.0, Color(0.3, 1.0, 0.4))
+
+	draw_rect(Rect2(Vector2.ONE, size - Vector2.ONE * 2.0), Color(0.85, 0.70, 0.35), false, 2.5)
+	draw_string(font, c + Vector2(-5, -rad + 16), "B", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 0.9, 0.6))

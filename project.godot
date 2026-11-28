@@ -1,0 +1,32 @@
+; Engine configuration file.
+config_version=5
+
+[application]
+
+config/name="GioMan"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="GioMan"
+config/description="Game cướp biển thế giới mở"
+run/main_scene="res://main.tscn"
+config/icon="res://icon.png"
+config/version="0.2.0"
+config/features=PackedStringArray("4.7", "Forward Plus")
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/size/mode=3
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+
+anti_aliasing/quality/msaa_3d=2
+textures/vram_compression/import_etc2_astc=true
+
+[autoload]
+
+Game="*res://scripts/game.gd"
+Waves="*res://scripts/waves.gd"
+Sfx="*res://scripts/sfx.gd"

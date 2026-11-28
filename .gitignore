@@ -1,0 +1,6 @@
+.godot/
+build/
+.DS_Store
+*.import.bak
+# Nhân vật đầu to của bản 0.1, không còn dùng
+assets/kaykit/
