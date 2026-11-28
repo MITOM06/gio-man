@@ -2,7 +2,7 @@
 
 Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Silicon). Dựng bằng **Godot 4.7** + GDScript, code 100% do AI viết.
 
-Bản hiện tại: **0.2.0** — thêm nhân vật người thật, tàu chi tiết, đi trên boong, leo cột buồm, khoang dưới, lén lút, đấu kiếm, súng lục, trại hải tặc, tháp quan sát, áp mạn.
+Bản hiện tại: **0.3.0** — bơi lặn, 5 điểm lặn xác tàu đắm, cá, cá mập; trước đó (0.2) thêm nhân vật người thật, tàu chi tiết, đi trên boong, leo cột buồm, khoang dưới, lén lút, đấu kiếm, súng lục, trại hải tặc, tháp quan sát, áp mạn.
 
 ## Chơi
 

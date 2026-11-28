@@ -1730,7 +1730,7 @@ func _run_scenario() -> void:
 				print("SITE chests=", chs.size(), " pearls=", (site4.get("pearls") as Array).size(), " sharks=", (site4.get("sharks") as Array).size(), " floor=", site4.call("floor_y", float(sd["x"]), float(sd["z"])))
 				if not chs.is_empty():
 					var cn4: Node3D = chs[0]["node"]
-					character.global_position = cn4.global_position + Vector3(2.5, 1.5, 2.0)
+					character.global_position = cn4.global_position + Vector3(1.6, 0.4, 1.3)
 					character.cam_yaw = atan2(2.5, 2.0)
 					await _wait(1.0)
 					await _shot("wreck")
@@ -1807,7 +1807,7 @@ func _run_scenario() -> void:
 			await _wait(0.3)
 			_update_foot()
 			_interact()
-			print("ABOARD ", character.ship == player_ship)
+			print("ABOARD ", character.ship == player_ship, " SITES ", dive_sites.size())
 			character.enter_ship(player_ship, ShipLayout.helm_pos(pr2), "deck", 0.0)
 			_update_foot()
 			_interact()
