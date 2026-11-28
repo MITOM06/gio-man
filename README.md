@@ -2,21 +2,31 @@
 
 Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Silicon). Dựng bằng **Godot 4.7** + GDScript, code 100% do AI viết.
 
-Bản hiện tại: **0.4.0** — leo trèo tự do, lên / sang tàu bằng động tác; 0.3: bơi lặn, 5 điểm lặn xác tàu đắm, cá, cá mập; trước đó (0.2) thêm nhân vật người thật, tàu chi tiết, đi trên boong, leo cột buồm, khoang dưới, lén lút, đấu kiếm, súng lục, trại hải tặc, tháp quan sát, áp mạn.
+Bản hiện tại: **0.5.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
+
+| | |
+|---|---|
+| ![Màn hình bắt đầu](docs/screenshots/01-man-hinh-bat-dau.jpg) | ![Thị trấn cảng](docs/screenshots/02-thi-tran.jpg) |
+| ![Leo tường nhà](docs/screenshots/03-leo-nha.jpg) | ![Đu qua lan can lên tàu](docs/screenshots/04-treo-man-tau.jpg) |
+| ![Giông bão](docs/screenshots/07-giong-bao.jpg) | ![Xác tàu đắm](docs/screenshots/08-xac-tau-dam.jpg) |
+| ![Chòi quan sát](docs/screenshots/06-choi-quan-sat.jpg) | ![Nâng cấp tàu](docs/screenshots/10-nang-cap.jpg) |
 
 ## Chơi
 
-Mở `/Applications/Gió Mặn.app`. Dữ liệu lưu ở `~/Library/Application Support/GioMan/save.json` (xoá file này để chơi lại từ đầu).
+Mở `/Applications/Gió Mặn.app` → màn hình bắt đầu (Tiếp tục / Các hành trình / Cài đặt). Có 3 ô lưu; dữ liệu ở `~/Library/Application Support/GioMan/` (`save.json` là ô 1, `save2.json`, `save3.json`).
 
 | Cầm lái | |
 |---|---|
 | W / S | thêm buồm / hạ buồm (3 mức) |
 | A / D | bẻ lái |
 | Chuột, lăn chuột | xoay góc nhìn, gần / xa |
-| Chuột trái, Q / E | bắn pháo mạn đang nhìn / mạn trái / mạn phải |
+| Chuột trái, Q / E | bắn pháo mạn đang nhìn / mạn trái / mạn phải; nhìn về phía mũi thì chuột trái bắn súng bắn đuổi |
+| Chuột phải (giữ) | ngắm pháo bằng tay: hiện đường bay của đạn, hạ / nâng camera để chỉnh tầm |
+| T | pháo cối (cần nâng cấp), nổ lan |
 | F | cập cầu tàu (ở cảng) hoặc thả neo (gần bãi biển); bạn đứng lên boong rồi tự nhảy xuống |
 | R | rời bánh lái, đi lại trên boong |
 | G | áp mạn tàu địch đã mất hơn nửa thân tàu và đang ở sát |
+| Lao thẳng vào tàu địch khi đang chạy nhanh | húc |
 
 | Đi bộ (trên bờ và trên boong) | |
 |---|---|
@@ -35,7 +45,9 @@ Mở `/Applications/Gió Mặn.app`. Dữ liệu lưu ở `~/Library/Application
 | Space / C khi đang leo | nhảy ra khỏi tường / buông tay |
 | Leo tới mép (mái nhà, đỉnh đá, lan can tàu) | tự đu người qua mép đứng lên trên |
 | Nhảy hoặc rơi trúng tường | chụp lấy tường mà bám |
-| Ra sát lan can, hướng ra ngoài + Space | nhảy qua lan can: sang tàu địch khi áp mạn, sang cầu tàu, hoặc xuống biển |
+| Ra sát lan can, hướng ra ngoài + Space | nhảy qua lan can (sang cầu tàu, xuống biển); khi áp mạn thì đu dây sang tàu địch |
+| Giữ Shift chạy vào tường | chạy thẳng lên vài bước rồi leo |
+| Shift + Space khi đang chạy | nhảy xa (qua khe giữa hai mái nhà) |
 | Bơi hoặc chạy (từ cầu tàu) vào mạn tàu | bám mạn trèo lên, tới lan can thì đu qua lên boong |
 | Rơi trúng boong tàu | đáp xuống boong |
 
@@ -47,12 +59,16 @@ Mở `/Applications/Gió Mặn.app`. Dữ liệu lưu ở `~/Library/Application
 | Chuột trái | chém (cá mập) |
 | F | mở rương dưới đáy |
 
-Chung: `M` hải đồ, `H` bảng điều khiển, `Esc` tạm dừng.
+Chung: `M` hải đồ (bấm vào cảng đã ghé để đi nhanh khi đang cầm lái), `J` nhật ký nhiệm vụ, `H` bảng điều khiển, `Esc` tạm dừng (có Cài đặt, về màn hình chính, gọi thuỷ thủ đón khi bị kẹt).
 
 ## Có gì
 
-- **Biển:** rộng khoảng 6,4 km, 8 đảo; 3 đảo có cảng. Hải tặc (cờ đen) tấn công khi thấy, tàu buôn (cờ xanh) bị bắn thì chạy.
-- **6 loại thuyền** mua ở thợ đóng tàu, dựng bằng code: thân có nẹp, lỗ pháo, cầu thang, thang dây, chòi quan sát, khoang dưới có hàng hoá và khoang thuyền trưởng. Thông số ở `scripts/game.gd`.
+- **Biển:** rộng khoảng 6,4 km, 8 đảo; 3 đảo có cảng. Hải tặc (cờ đen) tấn công khi thấy, tàu buôn (cờ xanh) bị bắn thì chạy, tàu tuần tra (cờ trắng) săn bạn khi bị truy nã; tàu buôn lớn đi thành đoàn có hộ tống.
+- **Thời tiết và ngày đêm:** một ngày 16 phút; quang, mây, mưa, giông bão (sóng lớn, sét), sương mù sáng sớm. Đêm, mưa, sương làm lính khó thấy hơn.
+- **Nhiệm vụ:** hợp đồng ở quán rượu (ám sát, cướp tàu, kho báu, do thám) và một chuỗi cốt truyện 6 bước.
+- **Truy nã:** đánh tàu buôn thì lên sao, tàu tuần tra kéo tới; hối lộ lính gác ở cảng để xoá.
+- **Kinh tế:** gỗ, sắt, vải, đường, rum lấy từ tàu địch / rương; chợ ở xưởng tàu giá khác nhau theo cảng và theo ngày; nâng cấp tàu (giáp, pháo, nạp đạn, buồm, kho, súng mũi, pháo cối, mũi húc) và trang bị nhân vật (áo da, súng hai nòng, đồ lặn, ống nhòm).
+- **9 loại thuyền** mua ở thợ đóng tàu, dựng bằng code: thân có nẹp, lỗ pháo, cầu thang, thang dây, chòi quan sát, khoang dưới có hàng hoá và khoang thuyền trưởng. Thông số ở `scripts/game.gd`.
 - **Trên tàu:** thuỷ thủ đứng trên boong; đi lại, cầm lái, leo dây lên chòi quan sát, xuống khoang (góc nhìn thứ nhất). Lên / xuống / sang tàu đều bằng động tác: nhảy qua lan can, bám mạn trèo lên.
 - **Leo trèo tự do:** tường nhà, mái ngói, vách đá, đá lớn, cột; tới mép thì đu qua. Dáng leo tay chân dựng bằng code (IK) trên khung xương sẵn có, động tác đu qua mép lấy từ Quaternius UAL2 (CC0).
 - **Trên bờ:** thị trấn cảng có nhà, chợ, dân; đảo hoang có trại hải tặc canh rương, tháp quan sát (leo lên thì bản đồ nhỏ hiện rương và lính), bụi rậm ẩn nấp.
@@ -63,9 +79,7 @@ Chung: `M` hải đồ, `H` bảng điều khiển, `Esc` tạm dừng.
 
 ## Chưa có
 
-- Chưa chạy trên tường, chưa nhảy từ mái này sang mái kia có trợ lực, chưa đu dây sang tàu.
-- Nhiệm vụ, cốt truyện, buôn hàng, ngày đêm, gió ảnh hưởng tốc độ.
-- Thuỷ thủ địch chỉ xuất hiện trên boong khi áp mạn.
+Xem [ROADMAP.md](ROADMAP.md): bản đồ lớn gấp đôi, pháo đài, đám đông thị trấn, săn cá lớn, âm thanh môi trường.
 
 ## Phát triển
 
@@ -114,3 +128,11 @@ Lưu ý khi build: tên file bên trong `.app` phải không dấu. Tên có d�
 - Âm thanh và nhạc: OpenGameArt (CC0) và Kenney; từng file ghi ở `licenses/audio-SOURCES.md`.
 
 Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sinh bằng code trong repo này. Thư mục `assets/kaykit/` (nhân vật đầu to của bản 0.1) không còn dùng.
+
+## Lịch sử bản
+
+- **0.5** — đu dây sang tàu, chạy lên tường, nhảy xa, leo mũi / đuôi tàu; ngắm pháo bằng tay, súng mũi, pháo cối, húc; nhiệm vụ, ngày đêm, thời tiết, truy nã, đi nhanh; tài nguyên, chợ, nâng cấp; màn hình bắt đầu, cài đặt, 3 ô lưu; phong cách hình ảnh thống nhất; biển sâu sống động hơn.
+- **0.4** — leo trèo tự do, lên / sang tàu bằng động tác.
+- **0.3** — bơi lặn, điểm lặn xác tàu đắm, cá, cá mập.
+- **0.2** — nhân vật người thật, tàu chi tiết, đi trên boong, leo cột buồm, khoang dưới, lén lút, đấu kiếm, súng kíp, trại hải tặc, tháp quan sát, áp mạn.
+- **0.1** — biển, hải chiến, cảng, 6 thuyền mua được, lên đảo đi bộ.
