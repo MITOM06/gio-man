@@ -1,0 +1,165 @@
+class_name Economy
+extends RefCounted
+## Tài nguyên, giá theo cảng, nâng cấp tàu và nhân vật. Dữ liệu lưu trong Game (res, upgrades, gear).
+
+## Loại tài nguyên. trade = hàng buôn (bán lấy lời); còn lại là vật liệu nâng cấp.
+const RES := {
+	"go": {"name": "Gỗ", "base": 18, "trade": false},
+	"sat": {"name": "Sắt", "base": 30, "trade": false},
+	"vai": {"name": "Vải", "base": 24, "trade": false},
+	"duong": {"name": "Đường", "base": 40, "trade": true},
+	"rum": {"name": "Rượu rum", "base": 65, "trade": true},
+}
+const RES_ORDER := ["go", "sat", "vai", "duong", "rum"]
+
+## Nâng cấp tàu: mỗi cấp tăng hiệu ứng; chi phí nhân theo cấp kế tiếp.
+const SHIP_UPGRADES := {
+	"giap": {"name": "Giáp thân tàu", "desc": "+15% độ bền thân mỗi cấp", "max": 3, "cost": {"gold": 900, "go": 20, "sat": 12}},
+	"phao": {"name": "Pháo mạn nặng", "desc": "+12% sát thương pháo mỗi cấp", "max": 3, "cost": {"gold": 1100, "sat": 25}},
+	"nap": {"name": "Đội nạp đạn", "desc": "-10% thời gian nạp pháo mỗi cấp", "max": 3, "cost": {"gold": 900, "go": 10, "sat": 14}},
+	"buom": {"name": "Buồm tốt", "desc": "+7% tốc độ mỗi cấp", "max": 3, "cost": {"gold": 700, "vai": 25}},
+	"kho": {"name": "Kho chứa", "desc": "+40 chỗ chứa hàng mỗi cấp", "max": 3, "cost": {"gold": 600, "go": 30}},
+}
+const SHIP_UPG_ORDER := ["giap", "phao", "nap", "buom", "kho"]
+
+## Trang bị nhân vật (mua một lần, có cấp).
+const GEAR := {
+	"mau": {"name": "Áo da dày", "desc": "+25 máu mỗi cấp", "max": 3, "cost": {"gold": 700}},
+	"sung": {"name": "Súng hai nòng", "desc": "Bắn hai phát trước khi nạp lại", "max": 1, "cost": {"gold": 2200, "sat": 10}},
+	"lan": {"name": "Đồ lặn", "desc": "+50% thời gian nín thở mỗi cấp", "max": 2, "cost": {"gold": 900, "vai": 10}},
+	"nhom": {"name": "Ống nhòm", "desc": "Hải đồ hiện tàu địch xa hơn gấp đôi", "max": 1, "cost": {"gold": 1500}},
+}
+const GEAR_ORDER := ["mau", "sung", "lan", "nhom"]
+
+
+static func res_name(id: String) -> String:
+	return str(RES[id]["name"])
+
+
+static func level(kind: String, id: String) -> int:
+	var d: Dictionary = Game.upgrades if kind == "ship" else Game.gear
+	return int(d.get(id, 0))
+
+
+## Chi phí lên cấp kế tiếp: {gold, go, sat, ...}.
+static func cost(kind: String, id: String) -> Dictionary:
+	var tbl: Dictionary = SHIP_UPGRADES if kind == "ship" else GEAR
+	var lv := level(kind, id) + 1
+	var out := {}
+	for k: String in (tbl[id]["cost"] as Dictionary):
+		out[k] = int(tbl[id]["cost"][k]) * lv
+	return out
+
+
+static func cost_text(c: Dictionary) -> String:
+	var parts: Array = []
+	if c.has("gold"):
+		parts.append("%s vàng" % HUD.fmt(int(c["gold"])))
+	for r: String in RES_ORDER:
+		if c.has(r):
+			parts.append("%d %s" % [int(c[r]), res_name(r).to_lower()])
+	return "  ·  ".join(parts)
+
+
+static func can_pay(c: Dictionary) -> bool:
+	if Game.gold < int(c.get("gold", 0)):
+		return false
+	for r: String in RES_ORDER:
+		if int(Game.res.get(r, 0)) < int(c.get(r, 0)):
+			return false
+	return true
+
+
+static func pay(c: Dictionary) -> void:
+	Game.add_gold(-int(c.get("gold", 0)))
+	for r: String in RES_ORDER:
+		if c.has(r):
+			Game.res[r] = int(Game.res.get(r, 0)) - int(c[r])
+
+
+## Mua một cấp nâng cấp. Trả "" nếu được, hoặc lý do.
+static func buy_upgrade(kind: String, id: String) -> String:
+	var tbl: Dictionary = SHIP_UPGRADES if kind == "ship" else GEAR
+	if level(kind, id) >= int(tbl[id]["max"]):
+		return "Đã đạt cấp cao nhất."
+	var c := cost(kind, id)
+	if not can_pay(c):
+		return "Thiếu vàng hoặc vật liệu."
+	pay(c)
+	var d: Dictionary = Game.upgrades if kind == "ship" else Game.gear
+	d[id] = level(kind, id) + 1
+	Game.save_game()
+	return ""
+
+
+# ---------- Kho hàng ----------
+
+static func capacity() -> int:
+	return 40 + Game.tier(Game.current) * 20 + level("ship", "kho") * 40
+
+
+static func cargo() -> int:
+	var n := 0
+	for r: String in RES_ORDER:
+		n += int(Game.res.get(r, 0))
+	return n
+
+
+## Thêm hàng vào kho (cắt bớt nếu đầy). Trả về số thực nhận.
+static func add_res(id: String, amount: int) -> int:
+	var room := maxi(0, capacity() - cargo())
+	var got := mini(amount, room)
+	if got > 0:
+		Game.res[id] = int(Game.res.get(id, 0)) + got
+	return got
+
+
+## Chiến lợi phẩm ngẫu nhiên theo phe tàu và cỡ tàu. Trả về chuỗi mô tả ("" nếu kho đầy / không có gì).
+static func loot_cargo(faction: String, tier: int, mult := 1.0) -> String:
+	var weights := {"go": 3.0, "sat": 2.0, "vai": 2.0, "duong": 2.0, "rum": 1.0}
+	if faction == "merchant":
+		weights = {"go": 1.0, "sat": 1.0, "vai": 2.0, "duong": 4.0, "rum": 3.0}
+	elif faction == "navy":
+		weights = {"go": 3.0, "sat": 4.0, "vai": 2.0, "duong": 0.5, "rum": 0.5}
+	var total := 0.0
+	for k: String in weights:
+		total += float(weights[k])
+	var parts: Array = []
+	var picks := 2 + tier / 2
+	for i in picks:
+		var r := randf() * total
+		var id := "go"
+		for k: String in weights:
+			r -= float(weights[k])
+			if r <= 0.0:
+				id = k
+				break
+		var amt := int(round(randf_range(3.0, 8.0) * (1.0 + tier * 0.4) * mult))
+		var got := add_res(id, amt)
+		if got > 0:
+			parts.append("%d %s" % [got, res_name(id).to_lower()])
+	if parts.is_empty():
+		return ""
+	return ", ".join(parts)
+
+
+# ---------- Giá theo cảng ----------
+
+## Giá một đơn vị tại cảng (port_index 0..n), dao động theo ngày trong game. sell = giá cảng mua của mình.
+static func price(id: String, port_index: int, sell: bool) -> int:
+	var base := float(RES[id]["base"])
+	var day := int(Game.day_count)
+	var h := hash(str(port_index) + id + str(day))
+	var swing := 0.7 + float(h % 1000) / 1000.0 * 0.7          # 0,7 .. 1,4 theo cảng, theo ngày
+	var p := base * swing
+	return maxi(1, int(round(p * (0.8 if sell else 1.15))))
+
+
+## Tỉ lệ áp lên thông số tàu người chơi theo nâng cấp.
+static func apply_ship(spec: Dictionary) -> Dictionary:
+	var s := spec.duplicate()
+	s["hp"] = float(s["hp"]) * (1.0 + 0.15 * level("ship", "giap"))
+	s["dmg"] = float(s["dmg"]) * (1.0 + 0.12 * level("ship", "phao"))
+	s["reload"] = float(s["reload"]) * (1.0 - 0.10 * level("ship", "nap"))
+	s["speed"] = float(s["speed"]) * (1.0 + 0.07 * level("ship", "buom"))
+	return s

@@ -94,7 +94,7 @@ func _draw() -> void:
 		var ev := (Vector2(e.global_position.x, e.global_position.z) - origin) / scale_m
 		if absf(ev.x) > rad - 3.0 or absf(ev.y) > rad - 3.0:
 			continue
-		if not big and e.global_position.distance_to(focus) > 900.0:
+		if not big and e.global_position.distance_to(focus) > (1800.0 if Economy.level("gear", "nhom") >= 1 else 900.0):
 			continue
 		draw_circle(c + ev, 3.5, Color(0.95, 0.2, 0.15) if e.faction == "pirate" else (Color(1, 1, 1) if e.faction == "navy" else Color(0.35, 0.65, 1.0)))
 

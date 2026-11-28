@@ -78,6 +78,7 @@ var _climb_phase := 0.0
 var _mantle: Dictionary = {}
 var _hull_side := 1.0
 var _boost := 0.0                # lực bật lên khi nhảy trên tường
+var _barrel := 0                 # súng hai nòng: đã bắn nòng thứ nhất
 var _hull_tt := 0.5              # vị trí dọc thân tàu đang bám (0 = mũi, 1 = đuôi)
 var _swing: Dictionary = {}      # đang đu dây sang tàu khác
 var _rope: MeshInstance3D = null
@@ -411,7 +412,12 @@ func attack() -> void:
 func shoot() -> void:
 	if not alive or reload_t > 0.0 or not aiming or _act_t > 0.0 or level == "swim":
 		return
-	reload_t = RELOAD
+	if Economy.level("gear", "sung") >= 1 and _barrel == 0:
+		_barrel = 1
+		reload_t = 0.35
+	else:
+		_barrel = 0
+		reload_t = RELOAD
 	_act_t = 0.45
 	human.restart(Human.A_PISTOL_SHOOT, 0.03)
 	FX.pistol_smoke(world, human.muzzle_position(), -camera.global_transform.basis.z)
@@ -857,7 +863,7 @@ func _do_swim(delta: float, ix: float, iy: float, move: Vector3, blocked: bool) 
 	in_bush = false
 
 	if underwater:
-		breath -= delta / BREATH_TIME
+		breath -= delta / (BREATH_TIME * (1.0 + 0.5 * Economy.level("gear", "lan")))
 		if breath <= 0.0:
 			breath = 0.0
 			hp -= 14.0 * delta

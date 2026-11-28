@@ -110,6 +110,7 @@ func _ready() -> void:
 	character.world = self
 	add_child(character)
 	combatants.append(character)
+	apply_gear()
 	for isl: Island in islands:
 		for n: Node in isl.npcs:
 			n.set("look_target", character)
@@ -618,6 +619,21 @@ func land_markers() -> Dictionary:
 
 # ---------- Tàu ----------
 
+## Dựng lại tàu người chơi tại chỗ (sau khi nâng cấp), giữ tỉ lệ máu.
+func refresh_player_ship() -> void:
+	if not is_instance_valid(player_ship):
+		return
+	Game.hp_frac = clampf(player_ship.hp / player_ship.max_hp, 0.05, 1.0)
+	_spawn_player_ship(player_ship.global_transform)
+
+
+## Áp trang bị nhân vật (máu tối đa...).
+func apply_gear() -> void:
+	var mh := 100.0 + 25.0 * Economy.level("gear", "mau")
+	character.hp = character.hp / character.max_hp * mh
+	character.max_hp = mh
+
+
 func _spawn_player_ship(xf: Transform3D) -> void:
 	if is_instance_valid(player_ship):
 		if character.ship == player_ship:
@@ -630,7 +646,7 @@ func _spawn_player_ship(xf: Transform3D) -> void:
 		player_ship.queue_free()
 	var s := Ship.new()
 	add_child(s)
-	var spec := Game.current_spec()
+	var spec := Economy.apply_ship(Game.current_spec())
 	s.setup(spec, "player")
 	s.global_transform = xf
 	s.hp = maxf(1.0, s.max_hp * Game.hp_frac)
@@ -771,6 +787,7 @@ func _spawn_enemy(near_player: bool, faction := "", at: Variant = null) -> Ship:
 # ---------- Truy nã ----------
 
 var _hunt_t := 20.0
+var _last_hour := 9.0
 
 
 func _add_notoriety(amount: float, why: String) -> void:
@@ -917,7 +934,7 @@ func _on_enemy_sunk(ship: Ship, killer: Node) -> void:
 		add_child(n)
 		var a := randf() * TAU
 		n.global_position = ship.global_position + Vector3(cos(a), 0, sin(a)) * randf_range(4.0, 12.0)
-		loot.append({"node": n, "gold": share, "ttl": 180.0, "spin": randf_range(-0.4, 0.4)})
+		loot.append({"node": n, "gold": share, "ttl": 180.0, "spin": randf_range(-0.4, 0.4), "faction": ship.faction, "tier": int(ship.get_meta("tier", 0))})
 
 
 func _on_player_sunk(_ship: Ship, _killer: Node) -> void:
@@ -1156,6 +1173,11 @@ func _check_boarding() -> void:
 		_add_notoriety(1.0, "cướp tàu buôn")
 	elif e.faction == "navy":
 		_add_notoriety(0.6, "chiếm tàu tuần tra")
+	var cargo2 := Economy.loot_cargo(e.faction, int(e.get_meta("tier", 0)), 1.6)
+	if cargo2 != "":
+		Game.say("Chuyển hàng từ tàu bị chiếm: " + cargo2 + ".")
+	elif Economy.cargo() >= Economy.capacity():
+		Game.say("Kho tàu đã đầy, không lấy thêm được hàng.")
 	var reward := int(e.loot_gold * 2.5)
 	Game.add_gold(reward)
 	Game.sunk_count += 1
@@ -1268,6 +1290,9 @@ func _process(delta: float) -> void:
 		ocean.follow(cam.global_position, ships, mode == Mode.FOOT and character.level == "hold")
 	_update_presence()
 	_update_wanted(delta)
+	if Game.day_time < _last_hour - 12.0:
+		Game.day_count += 1
+	_last_hour = Game.day_time
 	_update_underwater(delta, cam)
 	_update_sites(delta)
 	hud.update_sea(player_ship, mode == Mode.SAIL)
@@ -1536,7 +1561,8 @@ func _interact() -> void:
 			_land_island.chests.erase(c)
 			Sfx.play("chest_open")
 			Sfx.play("coin")
-			Game.say("Rương kho báu: +%s vàng." % HUD.fmt(g))
+			var cargo3 := Economy.loot_cargo("pirate", 1, 0.8)
+			Game.say("Rương kho báu: +%s vàng%s." % [HUD.fmt(g), (", " + cargo3) if cargo3 != "" else ""])
 			Game.save_game()
 		"tower_up":
 			var tw: Dictionary = _foot_opt["tower"]
@@ -1595,7 +1621,8 @@ func _update_loot(delta: float) -> void:
 				got = true
 				Game.add_gold(int(l["gold"]))
 				Sfx.play("coin")
-				Game.say("Vớt được hàng: +%s vàng." % HUD.fmt(int(l["gold"])))
+				var cargo := Economy.loot_cargo(str(l.get("faction", "pirate")), int(l.get("tier", 0)), 0.5)
+				Game.say("Vớt được hàng: +%s vàng%s." % [HUD.fmt(int(l["gold"])), (", " + cargo) if cargo != "" else ""])
 				Game.save_game()
 		if got or float(l["ttl"]) <= 0.0:
 			n.queue_free()
@@ -2336,6 +2363,35 @@ func _run_scenario() -> void:
 			await _wait(1.5)
 			print("FAST TRAVEL dist_to_port ", snappedf(player_ship.global_position.distance_to(islands[2].mooring.origin), 0.1))
 			await _shot("arrived")
+		"economy":
+			Game.add_gold(20000)
+			var c0 := Economy.loot_cargo("merchant", 3, 1.0)
+			print("LOOT ", c0, " cargo ", Economy.cargo(), "/", Economy.capacity())
+			_do_land({"type": "port", "island": islands[0]})
+			await _wait(0.3)
+			hud.open_shop("Cảng Bình Minh")
+			await _wait(0.3)
+			hud._port.open(0, "Cảng Bình Minh", "market")
+			hud.modal = "port"
+			await _wait(0.4)
+			await _shot("market")
+			Game.res["go"] = 60
+			Game.res["sat"] = 60
+			Game.res["vai"] = 60
+			var hp_before := player_ship.max_hp
+			print("UPG giap ", Economy.buy_upgrade("ship", "giap"), " buom ", Economy.buy_upgrade("ship", "buom"), " kho ", Economy.buy_upgrade("ship", "kho"))
+			refresh_player_ship()
+			print("SHIP max_hp ", hp_before, " -> ", player_ship.max_hp, " speed ", player_ship.max_speed(), " cap ", Economy.capacity())
+			print("GEAR mau ", Economy.buy_upgrade("gear", "mau"), " sung ", Economy.buy_upgrade("gear", "sung"))
+			apply_gear()
+			print("CHAR max_hp ", character.max_hp)
+			hud._port.open(0, "Cảng Bình Minh", "ship")
+			await _wait(0.4)
+			await _shot("upgrades")
+			var sell := Economy.price("rum", 0, true)
+			var sell2 := Economy.price("rum", 1, true)
+			print("PRICE rum port0 ", sell, " port1 ", sell2)
+			hud.close_modal()
 		"parkour":
 			_test_ship()
 			await _wait(0.5)

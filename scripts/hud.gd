@@ -364,9 +364,21 @@ func _build_shop() -> void:
 	var close := _button("Đóng [Esc]")
 	close.pressed.connect(close_modal)
 	top.add_child(close)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	v.add_child(row)
 	_repair_btn = _button("Sửa tàu")
 	_repair_btn.pressed.connect(func() -> void: world.call("shop_repair"))
-	v.add_child(_repair_btn)
+	_repair_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_repair_btn)
+	var port_btn := _button("Chợ · nâng cấp · trang bị")
+	port_btn.pressed.connect(func() -> void:
+		_shop.visible = false
+		var isl: Variant = world.get("_land_island")
+		var idx: int = (world.get("islands") as Array).find(isl)
+		_port.open(maxi(idx, 0), str((isl as Island).def.get("port", "Cảng")) if isl != null else "Cảng")
+		modal = "port")
+	row.add_child(port_btn)
 	var sc := ScrollContainer.new()
 	sc.custom_minimum_size = Vector2(900, 520)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -377,10 +389,16 @@ func _build_shop() -> void:
 	sc.add_child(_shop_rows)
 	_shop.visible = false
 	_place(_shop, Control.PRESET_CENTER, Vector2.ZERO)
+	_port = PortPanel.new()
+	_port.world = world
+	_port.visible = false
+	_port.closed.connect(close_modal)
+	_place(_port, Control.PRESET_CENTER, Vector2.ZERO)
 
 
 var _settings_panel: SettingsPanel
 var _wanted: Label
+var _port: PortPanel
 
 
 func set_wanted(v: float) -> void:
@@ -631,7 +649,7 @@ func update_sea(ship: Ship, at_sea: bool) -> void:
 	_sea_panel.visible = at_sea
 	if not is_instance_valid(ship):
 		return
-	_ship.text = "%s  ·  %d / %d" % [str(ship.spec["name"]), int(ceil(ship.hp)), int(ship.max_hp)]
+	_ship.text = "%s  ·  %d / %d" % [str(ship.spec["name"]), int(round(ship.hp)), int(round(ship.max_hp))]
 	_hp.value = ship.hp / ship.max_hp
 	if not at_sea:
 		_heading.text = ""
@@ -770,6 +788,8 @@ func close_modal() -> void:
 	_map.visible = false
 	if _settings_panel != null:
 		_settings_panel.visible = false
+	if _port != null:
+		_port.visible = false
 	if _contracts != null:
 		_contracts.visible = false
 		_journal.visible = false

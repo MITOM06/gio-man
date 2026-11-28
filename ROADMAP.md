@@ -14,9 +14,9 @@ Nguyên tắc: game gốc (không dùng tên / nhân vật / asset của AC hay 
 - [ ] Pháo đài trên biển: bắn sập tháp pháo từ tàu rồi đổ bộ hạ chỉ huy để chiếm; chiếm xong thành điểm an toàn, mở hợp đồng mới
 - [ ] Thời tiết: mưa, giông bão (sóng lớn, gió mạnh, tầm nhìn thấp), sương mù sáng sớm
 - [x] Thêm loại tàu địch (tàu chiến lớn, tàu tuần tra nhanh, đội tàu hộ tống) và thêm thuyền mua được (2–3 chiếc)
-- [ ] Tài nguyên: gỗ, sắt, vải, đường, rum — lấy khi cướp / chiếm tàu, nhặt ở trại; giá bán khác nhau theo cảng
-- [ ] Nâng cấp tàu bằng tài nguyên: giáp thân, pháo mạn, pháo cối, súng trượt (bắn đuổi), mũi húc, buồm (tốc độ), kho chứa
-- [ ] Nâng cấp nhân vật: máu, súng 2 nòng, ống nhòm, đồ lặn (hơi thở lâu hơn); mua ở cảng
+- [x] Tài nguyên: gỗ, sắt, vải, đường, rum — lấy khi cướp / chiếm tàu, nhặt ở trại; giá bán khác nhau theo cảng
+- [x] Nâng cấp tàu bằng tài nguyên: giáp thân, pháo mạn, tốc độ nạp, buồm (tốc độ), kho chứa (còn thiếu: pháo cối, súng bắn đuổi, mũi húc)
+- [x] Nâng cấp nhân vật: máu, súng 2 nòng, ống nhòm, đồ lặn (hơi thở lâu hơn); mua ở cảng
 
 ## Giai đoạn C — tính năng
 - [x] Màn hình bắt đầu (tiếp tục / chơi mới / cài đặt), menu cài đặt (độ nhạy chuột, âm lượng, chất lượng đồ hoạ)
