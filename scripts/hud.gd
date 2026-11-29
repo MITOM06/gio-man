@@ -38,6 +38,7 @@ var _foot_panel: PanelContainer
 var _foot_hp: ProgressBar
 var _foot_reload: ProgressBar
 var _foot_state: Label
+var _foot_arms: Label
 var _cross: Control
 var _hurt: ColorRect
 var _water: ColorRect
@@ -247,7 +248,8 @@ func _ready() -> void:
 	fv.add_child(_label("Thuyền trưởng", 17))
 	_foot_hp = _bar(Color(0.30, 0.75, 0.30), 240.0, 16.0)
 	fv.add_child(_foot_hp)
-	fv.add_child(_label("Súng kíp  ·  chuột phải ngắm, chuột trái bắn", 14, Color(0.85, 0.85, 0.8)))
+	_foot_arms = _label("", 14, Color(0.85, 0.85, 0.8))
+	fv.add_child(_foot_arms)
 	_foot_reload = _bar(Color(0.95, 0.75, 0.25))
 	fv.add_child(_foot_reload)
 	_breath_label = _label("Hơi thở", 14, Color(0.7, 0.9, 1.0))
@@ -344,7 +346,7 @@ const HELP_ROWS := {
 		"C: cúi lén (cúi trong bụi rậm thì lính gần như không thấy)",
 		"Chuột trái: chém (sau lưng lính chưa phát hiện: hạ gục lén)",
 		"Q giữ: đỡ  ·  Space khi cầm kiếm và di chuyển: lăn né",
-		"Giữ chuột phải: ngắm súng kíp, chuột trái: bắn",
+		"Giữ chuột phải: ngắm súng, chuột trái: bắn  ·  1: đổi món cận chiến  ·  2: đổi súng",
 		"F: nói chuyện, mở rương, cầm lái, xuống khoang, leo dây / thang",
 		"— Leo trèo —",
 		"Giữ Shift + W lao vào tường / vách đá: leo  ·  Space + W: bật lên",
@@ -792,7 +794,10 @@ func update_foot(ch: PlayerCharacter, on_foot: bool) -> void:
 	_breath_label.visible = swimming
 	_breath.value = ch.breath
 	_foot_hp.value = ch.hp / ch.max_hp
-	_foot_reload.value = 1.0 - ch.reload_t / PlayerCharacter.RELOAD
+	_foot_reload.value = 1.0 - ch.reload_t / maxf(ch.reload_full, 0.01)
+	var arms := "%s [1]  ·  %s [2]" % [str(Weapons.MELEE[Game.melee].name), str(Weapons.GUNS[Game.gun].name)]
+	if _foot_arms.text != arms:
+		_foot_arms.text = arms
 	var st := ""
 	if swimming:
 		st = ("Đang lặn  ·  Space ngoi lên" if ch.breath > 0.25 else "SẮP HẾT HƠI — ngoi lên!") if ch.underwater else "Đang bơi  ·  giữ C để lặn"

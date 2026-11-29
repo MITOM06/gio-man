@@ -87,8 +87,13 @@ var skeleton: Skeleton3D
 var anim: AnimationPlayer
 var body: MeshInstance3D
 var weapon := "none"
+var melee_id := "kiem_cong"
+var gun_id := "sung_ngan"
 var _sword: Node3D
 var _pistol: Node3D
+var _back: Node3D              # súng dài đeo sau lưng khi không cầm
+var _hand_r: BoneAttachment3D
+var _aim: AimPose
 var _cur := ""
 var manual := false      # true = world._tick_humans đẩy hoạt cảnh (thưa dần theo khoảng cách)
 var tick_every := 1
@@ -392,38 +397,96 @@ func _build_head() -> void:
 
 
 func _build_weapons() -> void:
-	var h := _holder("DEF-hand.R")
-	var grip := Vector3(-0.805, 1.425, -0.035)   # lòng bàn tay phải ở tư thế T
-	var steel := flat(Color(0.75, 0.76, 0.80), 0.3, 0.8)
-	var brass := flat(Color(0.75, 0.58, 0.22), 0.4, 0.7)
-	var wood := flat(Color(0.30, 0.19, 0.10), 0.8)
-	# Kiếm cong (cutlass): chuôi nằm ngang lòng bàn tay, lưỡi chĩa về +Z.
-	_sword = Node3D.new()
-	_sword.position = grip
-	h.add_child(_sword)
-	_mesh_node(_sword, _cyl(0.016, 0.016, 0.13, 6), wood, Vector3(0, 0, 0.0), Vector3(PI * 0.5, 0, 0))
-	_mesh_node(_sword, _boxm(Vector3(0.10, 0.07, 0.012)), brass, Vector3(0, -0.01, 0.075))
-	_mesh_node(_sword, _boxm(Vector3(0.008, 0.045, 0.72)), steel, Vector3(0, 0.0, 0.44), Vector3(-0.04, 0, 0))
-	# Súng kíp: đo trên animation ngắm thì nòng nằm dọc +Y, báng hướng -Z (toạ độ T-pose).
-	_pistol = Node3D.new()
-	_pistol.position = grip
-	h.add_child(_pistol)
-	_mesh_node(_pistol, _boxm(Vector3(0.034, 0.045, 0.12)), wood, Vector3(0, 0, -0.015))
-	_mesh_node(_pistol, _boxm(Vector3(0.036, 0.21, 0.04)), wood, Vector3(0, 0.10, 0.05))
-	_mesh_node(_pistol, _cyl(0.011, 0.011, 0.27, 6), steel, Vector3(0, 0.16, 0.075))
-	_mesh_node(_pistol, _boxm(Vector3(0.012, 0.03, 0.03)), brass, Vector3(0.022, 0.03, 0.075))
+	_hand_r = BoneAttachment3D.new()
+	_hand_r.bone_name = "DEF-hand.R"
+	skeleton.add_child(_hand_r)
+	_make_melee()
+	_make_gun()
 	set_weapon("none")
 
 
+func _make_melee() -> void:
+	if _sword != null:
+		_sword.get_parent().get_parent().queue_free()
+	# Kiếm đặt theo toạ độ tư thế T (chuôi nằm ngang lòng bàn tay phải).
+	var h := _holder("DEF-hand.R")
+	_sword = Weapons.build_melee(melee_id)
+	_sword.position = Vector3(-0.805, 1.425, -0.035)
+	h.add_child(_sword)
+
+
+func _make_gun() -> void:
+	if _pistol != null:
+		_pistol.queue_free()
+	if _back != null:
+		_back.get_parent().get_parent().queue_free()
+		_back = null
+	# Súng đặt theo số đo trong dáng ngắm: báng nằm trong nắm tay, nòng hướng thẳng tới.
+	_pistol = Weapons.build_gun(gun_id)
+	_pistol.transform = AimPose.grip_in_hand()
+	_hand_r.add_child(_pistol)
+	if bool(Weapons.GUNS[gun_id].two):
+		var h := _holder("DEF-spine.003")
+		_back = Weapons.build_gun(gun_id)
+		var along := Vector3(0.50, 0.86, 0.0).normalized()      # nòng chếch lên vai trái
+		var out := Vector3(0, 0, -1)
+		_back.transform = Transform3D(Basis(out.cross(along), out, along), Vector3(0.0, 1.27, -0.17) - along * 0.22)
+		h.add_child(_back)
+		if _aim == null:
+			_aim = AimPose.new()
+			skeleton.add_child(_aim)
+			_order_modifiers()
+	if _aim != null:
+		_aim.fore = _pistol.get_meta("fore", Vector3.ZERO)
+
+
+## Thứ tự đè dáng: thân trên → cầm súng hai tay → leo.
+func _order_modifiers() -> void:
+	if _upper != null:
+		skeleton.move_child(_upper, -1)
+	if _aim != null:
+		skeleton.move_child(_aim, -1)
+	if _climb != null:
+		skeleton.move_child(_climb, -1)
+
+
+## Đổi loại vũ khí đang mang (id trong Weapons).
+func set_arms(melee: String, gun: String) -> void:
+	if melee != melee_id and Weapons.MELEE.has(melee):
+		melee_id = melee
+		_make_melee()
+	if gun != gun_id and Weapons.GUNS.has(gun):
+		gun_id = gun
+		_make_gun()
+	set_weapon(weapon)
+
+
+## kind: "none" | "sword" | "pistol" (khẩu súng đang mang, ngắn hay dài).
 func set_weapon(kind: String) -> void:
 	weapon = kind
 	_sword.visible = kind == "sword"
 	_pistol.visible = kind == "pistol"
+	if _back != null:
+		_back.visible = kind != "pistol"
+	if _aim != null:
+		_aim.want = 1.0 if kind == "pistol" and bool(Weapons.GUNS[gun_id].two) else 0.0
+
+
+## Phát súng: tay giật lại (súng dài).
+func kick() -> void:
+	if _aim != null:
+		_aim.kick = 1.0
+
+
+## Ngẩng / cúi súng dài theo hướng ngắm (rad, dương = ngẩng).
+func aim_pitch(p: float) -> void:
+	if _aim != null:
+		_aim.pitch = p
 
 
 ## Đầu nòng súng trong toạ độ toàn cục (để tạo khói, đạn).
 func muzzle_position() -> Vector3:
-	return _pistol.global_transform * Vector3(0, 0.30, 0.075)
+	return _pistol.global_transform * (_pistol.get_meta("muzzle", Vector3(0, 0, 0.25)) as Vector3)
 
 
 func play(a: String, blend := 0.18, speed := 1.0) -> void:
@@ -550,9 +613,8 @@ func set_upper(anim_name: String, weight := 1.0, pitch := 0.0, time := -1.0) -> 
 	if _upper == null:
 		_upper = UpperBody.new()
 		skeleton.add_child(_upper)
-		# Dáng leo (nếu có) phải chạy sau, đè lên thân trên.
-		if _climb != null:
-			skeleton.move_child(_climb, -1)
+		# Dáng cầm súng và dáng leo phải chạy sau, đè lên thân trên.
+		_order_modifiers()
 	if anim_name != _upper_name:
 		_upper_name = anim_name
 		_upper.anim = anim.get_animation(anim_name)

@@ -19,7 +19,7 @@ var _tab_buttons := {}
 
 func _ready() -> void:
 	add_theme_stylebox_override("panel", SettingsPanel.style())
-	custom_minimum_size = Vector2(980, 0)
+	custom_minimum_size = Vector2(1080, 0)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	add_child(v)
@@ -28,7 +28,7 @@ func _ready() -> void:
 	_head = SettingsPanel.label("", 24, GOLD)
 	_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_head)
-	for t: Array in [["market", "Chợ"], ["crew", "Thuỷ thủ"], ["prisoners", "Tù binh"], ["ship", "Nâng cấp tàu"], ["gear", "Trang bị"]]:
+	for t: Array in [["market", "Chợ"], ["crew", "Thuỷ thủ"], ["prisoners", "Tù binh"], ["ship", "Nâng cấp tàu"], ["arms", "Vũ khí"], ["gear", "Trang bị"]]:
 		var b := SettingsPanel.button(str(t[1]), 18)
 		var id: String = t[0]
 		b.pressed.connect(func() -> void:
@@ -169,6 +169,28 @@ func refresh() -> void:
 				who.append(str(rec.get("name", "")))
 			if not who.is_empty():
 				_body.add_child(SettingsPanel.label(", ".join(who), 14))
+		"arms":
+			_body.add_child(SettingsPanel.label("Mang một món cận chiến và một khẩu súng. Ngoài cảng bấm [1] đổi món cận chiến, [2] đổi súng.", 15))
+			for id: String in Weapons.MELEE_ORDER + Weapons.GUN_ORDER:
+				var info := Weapons.info(id)
+				var is_gun := Weapons.GUNS.has(id)
+				var owned := Game.arms_owned.has(id)
+				var using := (Game.gun if is_gun else Game.melee) == id
+				var price := int(info.price)
+				var btn := SettingsPanel.button("Đang mang" if using else ("Mang theo" if owned else "Mua · %d" % price), 16)
+				btn.disabled = using or (not owned and Game.gold < price)
+				var wid := id
+				btn.pressed.connect(func() -> void:
+					if not Game.arms_owned.has(wid):
+						Game.add_gold(-price)
+						Game.arms_owned.append(wid)
+						Sfx.play("coin")
+					world.call("equip_weapon", wid)
+					Game.save_game()
+					refresh())
+				var stats := "Sát thương %d%s  ·  tầm %d m  ·  nạp %.1f giây" % [int(info.dmg), " × %d viên" % int(info.pellets) if is_gun and int(info.pellets) > 1 else "", int(info.range), float(info.reload)] if is_gun \
+					else "Sát thương %d  ·  tầm %.1f m  ·  nhịp %d%%" % [int(info.dmg), float(info.reach), int(float(info.rate) * 100.0)]
+				_row("%s%s" % [str(info.name), "  (súng)" if is_gun else ""], "%s\n%s" % [str(info.desc), stats], [btn])
 		"ship", "gear":
 			var tbl: Dictionary = Economy.SHIP_UPGRADES if _tab == "ship" else Economy.GEAR
 			var order: Array = Economy.SHIP_UPG_ORDER if _tab == "ship" else Economy.GEAR_ORDER

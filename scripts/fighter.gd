@@ -71,6 +71,7 @@ static func spawn(w: Node, parent: Node3D, pos: Vector3, team_name: String, outf
 	f.home = pos
 	f.human = Human.create(outfit, randi() & 0xffff)
 	f.add_child(f.human)
+	f.human.set_arms(Weapons.random_melee(randi()), "sung_ngan")
 	f.rotation.y = randf() * TAU
 	f._wait = randf() * 4.0
 	(w.get("combatants") as Array).append(f)
@@ -357,6 +358,7 @@ func surrender() -> void:
 	state = "surrender"
 	team = "surrendered"
 	shooter = false
+	human.set_arms(human.melee_id, "sung_ngan")
 	dc = null
 	route = []
 	_atk_t = -1.0
@@ -368,6 +370,7 @@ func surrender() -> void:
 ## Ra lan can phía tàu kia mà bắn.
 func take_rail(at: Vector3, yaw_out: float) -> void:
 	_release_spot()
+	human.set_arms(human.melee_id, "sung_truong")
 	shooter = true
 	rail_yaw = yaw_out
 	route = _route_from_here(at)
@@ -377,6 +380,7 @@ func take_rail(at: Vector3, yaw_out: float) -> void:
 ## Thôi bắn, về trạm.
 func leave_rail() -> void:
 	shooter = false
+	human.set_arms(human.melee_id, "sung_ngan")
 	if job == "station" and not muster:
 		route = _route_from_here(station_pos())
 
@@ -385,7 +389,10 @@ func leave_rail() -> void:
 func shoot_across(target: Node3D, hit: bool) -> void:
 	var to: Vector3 = (get_parent() as Node3D).to_local(target.global_position) - position
 	rotation.y = atan2(to.x, to.z)
+	human.set_arms(human.melee_id, "sung_truong")
 	human.set_weapon("pistol")
+	human.aim_pitch(clampf(atan2(to.y, Vector2(to.x, to.z).length()), -0.6, 0.6))
+	human.kick()
 	human.restart(Human.A_PISTOL_SHOOT, 0.05)
 	_shoot_anim = 0.5
 	musket_shots += 1
@@ -667,6 +674,7 @@ func _combat(delta: float) -> void:
 			_shoot_cd = randf_range(5.0, 8.0)
 			human.restart(Human.A_PISTOL_SHOOT, 0.05)
 			human.set_weapon("pistol")
+			human.kick()
 			FX.pistol_smoke(world, human.muzzle_position(), global_transform.basis * Vector3(0, 0, 1))
 			Sfx.play("pistol", global_position, 2.0)
 			var chance := clampf(0.75 - dist * 0.028, 0.2, 0.7)
@@ -677,6 +685,9 @@ func _combat(delta: float) -> void:
 			_stagger = 0.6
 		return
 	if has_pistol and _shoot_cd <= 0.0 and dist > 5.0 and dist < 22.0:
+		# Một nửa lính có súng mang súng trường.
+		if get_instance_id() % 2 == 0:
+			human.set_arms(human.melee_id, "sung_truong")
 		_aim_t = 0.0
 		human.set_weapon("pistol")
 		return

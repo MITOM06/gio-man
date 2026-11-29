@@ -234,6 +234,8 @@ func _setup_input() -> void:
 	_add_key("board", KEY_G)
 	_add_key("mortar", KEY_T)
 	_add_key("map", KEY_M)
+	_add_key("weapon_melee", KEY_1)
+	_add_key("weapon_gun", KEY_2)
 	_add_key("help", KEY_H)
 	_add_key("pause", KEY_ESCAPE)
 	_add_mouse("aim", MOUSE_BUTTON_RIGHT)
@@ -701,9 +703,9 @@ func on_mast_top() -> void:
 
 
 ## Người chơi bắn súng: tìm kẻ địch trúng tia ngắm.
-func player_shot(origin: Vector3, dir: Vector3, dmg: float) -> void:
+func player_shot(origin: Vector3, dir: Vector3, dmg: float, max_range := 140.0) -> void:
 	var best: Fighter = null
-	var best_t := 140.0
+	var best_t := max_range
 	for c_v in combatants:
 		if not is_instance_valid(c_v):
 			continue
@@ -721,7 +723,7 @@ func player_shot(origin: Vector3, dir: Vector3, dmg: float) -> void:
 		if miss < 0.55 + t * 0.004:
 			best = f
 			best_t = t
-	var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * 140.0, 1)
+	var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * max_range, 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if not hit.is_empty():
 		var hp3: Vector3 = hit["position"]
@@ -788,6 +790,32 @@ func apply_gear() -> void:
 	var mh := 100.0 + 25.0 * Economy.level("gear", "mau") + 20.0 * Economy.level("gear", "ao_ca")
 	character.hp = character.hp / character.max_hp * mh
 	character.max_hp = mh
+	character.human.set_arms(Game.melee, Game.gun)
+
+
+## Phím 1 / 2: đổi sang món kế tiếp trong số vũ khí đã có.
+func cycle_weapon(gun_slot: bool) -> void:
+	var order: Array = Weapons.GUN_ORDER if gun_slot else Weapons.MELEE_ORDER
+	var mine: Array = order.filter(func(id: String) -> bool: return Game.arms_owned.has(id))
+	if mine.size() < 2:
+		Game.say("Bạn mới có một khẩu súng. Mua thêm ở cảng, mục Vũ khí." if gun_slot else "Bạn mới có một món. Mua thêm ở cảng, mục Vũ khí.")
+		return
+	var now := Game.gun if gun_slot else Game.melee
+	equip_weapon(mine[(mine.find(now) + 1) % mine.size()])
+	Game.say("Cầm %s." % str(Weapons.info(Game.gun if gun_slot else Game.melee).name))
+
+
+func equip_weapon(id: String) -> void:
+	if Weapons.GUNS.has(id):
+		if id != Game.gun:
+			Game.gun = id
+			# Đổi súng không bỏ qua được thời gian nạp.
+			character.reload_full = maxf(character.reload_t, 1.2)
+			character.reload_t = character.reload_full
+	else:
+		Game.melee = id
+	character.human.set_arms(Game.melee, Game.gun)
+	Sfx.play("sword_swing", character.global_position, -10.0)
 
 
 func _spawn_player_ship(xf: Transform3D) -> void:
@@ -852,6 +880,7 @@ func _spawn_player_crew(s: Ship) -> void:
 func _spawn_crew_member(s: Ship, rec: Dictionary, st: Dictionary, at: Vector3) -> Fighter:
 	var f := Fighter.spawn(self, s.visual, at, "crew", Crew.outfit("player", int(rec.get("id", 0))), s)
 	f.display_name = str(rec.get("name", "Thuỷ thủ"))
+	f.human.set_arms(Weapons.random_melee(int(rec.get("id", 0))), "sung_ngan")
 	f.crew_id = int(rec.get("id", -1))
 	f.hp = 110.0
 	f.max_hp = 110.0
@@ -3094,6 +3123,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		hud.toggle_map()
 	elif event.is_action_pressed("help") and hud.modal == "":
 		hud.toggle_help()
+	elif hud.modal == "" and not _dead and mode == Mode.FOOT and (event.is_action_pressed("weapon_melee") or event.is_action_pressed("weapon_gun")):
+		cycle_weapon(event.is_action_pressed("weapon_gun"))
 	elif hud.modal == "" and not _dead and mode == Mode.SAIL:
 		if event.is_action_pressed("leave_helm") and is_instance_valid(player_ship) and not player_ship.sinking:
 			_enter_deck(ShipLayout.helm_pos(player_ship.prof) + Vector3(0.9, 0, 0.3), 0.0)
@@ -4500,6 +4531,8 @@ func _run_scenario() -> void:
 			character.cam_yaw = -PI * 0.5
 			character.cam_pitch = -0.25
 			await _wait(0.5)
+			if OS.get_environment("GM_SHOT") != "":
+				print("FPS sung ", await _measure())
 			await _shot("sung")
 			var shooters := sm.crew.filter(func(c: Fighter) -> bool: return c.alive and c.shooter).size()
 			print("HITS ", Fighter.musket_hits, " hurt_mine=", sm.crew.filter(func(c: Fighter) -> bool: return c.alive and c.hp < c.max_hp).size(), " hurt_foes=", em.crew.filter(func(c: Fighter) -> bool: return c.alive and c.hp < c.max_hp).size())
@@ -4517,9 +4550,13 @@ func _run_scenario() -> void:
 				var crossed := sm.crew.filter(func(c: Fighter) -> bool: return is_instance_valid(c) and c.alive and c.ship == em).size()
 				var stay := sm.crew.filter(func(c: Fighter) -> bool: return is_instance_valid(c) and c.alive and c.shooter).size()
 				print("BOARD jumped=", _invaded, " invaders_alive=", invaders, " my_crossed=", crossed, " my_shooters=", stay, " foes=", (_boarding.get("foes", []) as Array).size())
+				if OS.get_environment("GM_SHOT") != "":
+					print("FPS apman ", await _measure())
 				await _shot("apman")
 				await _wait(9.0)
 				print("WAVE2 my_on_enemy=", sm.crew.filter(func(c: Fighter) -> bool: return is_instance_valid(c) and c.alive and c.ship == em).size(), " waiting=", sm.crew.filter(func(c: Fighter) -> bool: return is_instance_valid(c) and c.alive and c.has_meta("wave2")).size(), " jumped_enemy=", _invaded)
+				if OS.get_environment("GM_SHOT") != "":
+					print("FPS apman2 ", await _measure())
 				await _shot("apman2")
 				for i in 200:
 					if _boarding.is_empty():
@@ -4931,6 +4968,105 @@ func _run_scenario() -> void:
 					await _shot("rong")
 				elif key == "move_fwd" and sc9.sail_target == 2:
 					await _shot("thuong")
+			get_tree().quit()
+		"arms":
+			# Mọi món vũ khí: chém / bắn một tên đứng yên, đo sát thương; chụp dáng ngắm trong game.
+			_test_ship()
+			await _wait(0.5)
+			Game.arms_owned = Weapons.MELEE_ORDER + Weapons.GUN_ORDER
+			var sa := player_ship
+			sa.global_position = Vector3(600, 0, -300)
+			for e_v in enemies.duplicate():
+				(e_v as Node).queue_free()
+			enemies.clear()
+			_enter_deck(ShipLayout.helm_pos(sa.prof) + Vector3(0, 0, -4.0), 0.0)
+			await _wait(1.0)
+			var spawn_dummy := func(off: Vector3) -> Fighter:
+				var d := Fighter.spawn(self, sa.visual, character.local + off, "enemy", "pirate", sa)
+				d.hp = 9999.0
+				d.max_hp = 9999.0
+				d.process_mode = Node.PROCESS_MODE_DISABLED
+				return d
+			for id: String in Weapons.MELEE_ORDER:
+				equip_weapon(id)
+				var fwd := Vector3(sin(character.yaw), 0, cos(character.yaw))
+				var res: Array = []
+				for dist: float in [1.5, 2.15, 2.75]:
+					var d: Fighter = spawn_dummy.call(fwd * dist)
+					await _wait(0.2)
+					character.attack()
+					await _wait(1.5)
+					res.append(int(9999.0 - d.hp))
+					combatants.erase(d)
+					d.queue_free()
+					await _wait(0.2)
+				print("ARMS ", id, " dmg at 1.5/2.15/2.75 m = ", res)
+			for id2: String in Weapons.GUN_ORDER:
+				equip_weapon(id2)
+				var out: Array = []
+				for dist2: float in [6.0, 18.0, 60.0]:
+					character.reload_t = 0.0
+					character._barrel = 0
+					var from := character.camera.global_position
+					var dir := -character.camera.global_transform.basis.z
+					var d2 := Fighter.spawn(self, self, from + dir * dist2 - Vector3(0, 1.05, 0), "enemy", "pirate")
+					d2.hp = 9999.0
+					d2.max_hp = 9999.0
+					d2.process_mode = Node.PROCESS_MODE_DISABLED
+					Input.action_press("aim")
+					await _wait(0.6)
+					from = character.camera.global_position
+					dir = -character.camera.global_transform.basis.z
+					d2.global_position = from + dir * dist2 - Vector3(0, 1.05, 0)
+					character.shoot()
+					await _wait(0.15)
+					out.append(int(9999.0 - d2.hp))
+					if dist2 == 6.0 and OS.get_environment("GM_SHOT") != "":
+						character.reload_t = 0.0
+						combatants.erase(d2)
+						d2.visible = false
+						character.cam_yaw += 0.0
+						await _wait(0.6)
+						await _shot(id2)
+					Input.action_release("aim")
+					combatants.erase(d2)
+					d2.queue_free()
+					await _wait(0.6)
+				print("ARMS ", id2, " dmg at 6/18/60 m = ", out, " reload=", character.reload_full, " muzzle_ok=", character.human.muzzle_position().distance_to(character.global_position) < 2.5)
+			Game.gun = "sung_ngan"
+			cycle_weapon(true)
+			var after_one := Game.gun
+			cycle_weapon(false)
+			print("ARMS cycle gun -> ", after_one, " melee -> ", Game.melee)
+			var kinds := {}
+			for c_v in sa.crew:
+				if is_instance_valid(c_v):
+					kinds[(c_v as Fighter).human.melee_id] = int(kinds.get((c_v as Fighter).human.melee_id, 0)) + 1
+			print("ARMS crew blades ", kinds)
+			hud._port.open(0, "Cảng Bình Minh", "arms")
+			hud.modal = "port"
+			await _wait(0.5)
+			await _shot("shop")
+			hud.close_modal()
+			# Dáng ngắm ở bãi trống trên bờ, nhìn từ sau lưng.
+			if OS.get_environment("GM_SHOT") != "":
+				var isl_a: Island = islands[0]
+				_do_land({"type": "port", "island": isl_a})
+				var tc_a := isl_a.surface_point(isl_a.town_center.x, isl_a.town_center.y)
+				var sea_a := Vector3(isl_a.port_dir.x, 0, isl_a.port_dir.y)
+				character.place(tc_a + sea_a * 30.0 + Vector3(0, 0.5, 0), atan2(sea_a.x, sea_a.z))
+				for id3: String in Weapons.GUN_ORDER:
+					equip_weapon(id3)
+					character.reload_t = 0.0
+					Input.action_press("aim")
+					await _wait(1.2)
+					await _shot("bo_" + id3)
+					Input.action_release("aim")
+					await _wait(0.5)
+				equip_weapon("riu")
+				character.attack()
+				await _wait(0.4)
+				await _shot("bo_riu")
 			get_tree().quit()
 		"surrender":
 			_test_ship()

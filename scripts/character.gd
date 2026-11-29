@@ -44,6 +44,7 @@ var aiming := false
 var blocking := false
 var rolling := false
 var reload_t := 0.0
+var reload_full := RELOAD        # thời gian nạp của phát vừa bắn (để vẽ thanh)
 var last_safe := Vector3.ZERO
 var climb: Dictionary = {}
 var underwater := false       # đang lặn (đầu chìm dưới mặt nước)
@@ -409,7 +410,7 @@ func attack() -> void:
 	_atk_t = 0.0
 	_atk_hit = false
 	human.set_weapon("sword")
-	human.restart(Human.A_SWORD_ATTACK, 0.06, 1.7)
+	human.restart(Human.A_SWORD_ATTACK, 0.06, 1.7 * float(_blade().rate))
 	# Tự xoay về phía kẻ địch gần nhất.
 	var foe := _nearest_foe(3.6)
 	if foe != null:
@@ -420,17 +421,35 @@ func attack() -> void:
 func shoot() -> void:
 	if not alive or reload_t > 0.0 or not aiming or _act_t > 0.0 or level == "swim":
 		return
-	if Economy.level("gear", "sung") >= 1 and _barrel == 0:
+	var gun := _gun()
+	if Game.gun == "sung_ngan" and Economy.level("gear", "sung") >= 1 and _barrel == 0:
 		_barrel = 1
-		reload_t = 0.35
+		reload_full = 0.35
 	else:
 		_barrel = 0
-		reload_t = RELOAD
+		reload_full = float(gun.reload)
+	reload_t = reload_full
 	_act_t = 0.45
 	human.restart(Human.A_PISTOL_SHOOT, 0.03)
-	FX.pistol_smoke(world, human.muzzle_position(), -camera.global_transform.basis.z)
-	Sfx.play("pistol", global_position, 2.0)
-	world.call("player_shot", camera.global_position, -camera.global_transform.basis.z, PISTOL_DMG)
+	human.kick()
+	var dir := -camera.global_transform.basis.z
+	FX.pistol_smoke(world, human.muzzle_position(), dir)
+	Sfx.play("pistol", global_position, 6.0 if bool(gun.two) else 2.0)
+	for i in int(gun.pellets):
+		var d := dir
+		var spread: float = gun.spread
+		if spread > 0.0:
+			d = d.rotated(camera.global_transform.basis.x, randf_range(-spread, spread)).rotated(Vector3.UP, randf_range(-spread, spread))
+		# Camera đứng sau lưng vài mét nên cộng thêm vào tầm.
+		world.call("player_shot", camera.global_position, d.normalized(), float(gun.dmg), float(gun.range) + 2.0)
+
+
+func _blade() -> Dictionary:
+	return Weapons.MELEE[Game.melee]
+
+
+func _gun() -> Dictionary:
+	return Weapons.GUNS[Game.gun]
 
 
 ## Hạ gục lén một kẻ địch chưa phát hiện mình.
@@ -559,7 +578,7 @@ func _physics_process(delta: float) -> void:
 
 	# Đòn chém đang ra.
 	if _atk_t >= 0.0:
-		_atk_t += delta
+		_atk_t += delta * float(_blade().rate)
 		if not _atk_hit and _atk_t >= 0.30:
 			_atk_hit = true
 			Sfx.play("sword_swing", global_position, -3.0)
@@ -570,8 +589,8 @@ func _physics_process(delta: float) -> void:
 				var c: Node = c_v
 				var to: Vector3 = (c.call("space_pos") as Vector3) - space_pos()
 				to.y = 0.0
-				if to.length() < 2.5 and (to.length() < 0.8 or facing_dir().dot(to.normalized()) > 0.25):
-					c.call("hurt", SWORD_DMG, self, "sword")
+				if to.length() < float(_blade().reach) and (to.length() < 0.8 or facing_dir().dot(to.normalized()) > 0.25):
+					c.call("hurt", float(_blade().dmg), self, "sword")
 					hit_any = true
 			if hit_any:
 				Sfx.play("sword_hit", global_position)
@@ -585,7 +604,7 @@ func _physics_process(delta: float) -> void:
 	elif crouching:
 		spd = CROUCH
 	elif aiming or blocking:
-		spd = WALK
+		spd = WALK * (0.72 if aiming and bool(_gun().two) else 1.0)
 	elif _sprinting:
 		spd = SPRINT
 	if _atk_t >= 0.0 or _act_t > 0.0:
@@ -914,7 +933,7 @@ func _do_swim(delta: float, ix: float, iy: float, move: Vector3, blocked: bool) 
 
 	# Chém dưới nước (cá mập).
 	if _atk_t >= 0.0:
-		_atk_t += delta
+		_atk_t += delta * float(_blade().rate)
 		if not _atk_hit and _atk_t >= 0.30:
 			_atk_hit = true
 			for c_v in world.call("foes_of", self):
@@ -922,8 +941,8 @@ func _do_swim(delta: float, ix: float, iy: float, move: Vector3, blocked: bool) 
 					continue
 				var c: Node = c_v
 				var to: Vector3 = (c.call("space_pos") as Vector3) - (p + Vector3(0, 1.0, 0))
-				if to.length() < 3.0:
-					c.call("hurt", SWORD_DMG, self, "sword")
+				if to.length() < float(_blade().reach) + 0.5:
+					c.call("hurt", float(_blade().dmg), self, "sword")
 					Sfx.play("sword_hit", p)
 		if _atk_t >= 0.72:
 			_atk_t = -1.0
@@ -1489,6 +1508,7 @@ func _update_anim() -> void:
 	if _act_t > 0.0 and aiming:
 		human.play(_legs_anim(), 0.15, legs_speed)
 		human.set_upper(Human.A_PISTOL_SHOOT, 1.0, aim_pitch, 0.45 - _act_t)
+		human.aim_pitch(aim_pitch)
 		return
 	if rolling or _act_t > 0.0:
 		return
@@ -1496,6 +1516,7 @@ func _update_anim() -> void:
 	if aiming:
 		human.play(_legs_anim(), 0.15, legs_speed)
 		human.set_upper(Human.A_PISTOL_AIM, 1.0, aim_pitch)
+		human.aim_pitch(aim_pitch)
 		return
 	if blocking:
 		human.play(_legs_anim() if _moving or crouching else Human.A_SWORD_IDLE, 0.15, legs_speed)
@@ -1569,10 +1590,10 @@ func _apply_cam(delta: float) -> void:
 	var want_x := 0.0
 	var want_fov := 65.0
 	if aiming:
-		want_len = 1.7
-		want_x = 0.5
+		want_len = 1.85
+		want_x = 0.72
 		want_y = 1.6
-		want_fov = 48.0
+		want_fov = float(_gun().fov)
 	elif crouching:
 		want_y = 1.2
 		want_len = 3.8

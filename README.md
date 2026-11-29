@@ -2,7 +2,7 @@
 
 Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Silicon). Dựng bằng **Godot 4.7** + GDScript, code 100% do AI viết.
 
-Bản hiện tại: **0.14.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
+Bản hiện tại: **0.15.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
 
 | | |
 |---|---|
@@ -22,7 +22,7 @@ Mở `/Applications/Gió Mặn.app` → màn hình bắt đầu (Tiếp tục / 
 
 | Cầm lái | |
 |---|---|
-| W / S | thêm buồm / hạ buồm (3 mức); thuỷ thủ ở chân cột kéo, thiếu người thì buồm lên chậm |
+| W / S | thêm buồm / hạ buồm (3 mức); thuỷ thủ ở chân cột kéo, thiếu người thì buồm lên chậm. Đã căng hết mà bấm W nữa (hoặc đã hạ hết mà bấm S nữa): camera lùi ra một chút; bấm ngược lại thì về |
 | A / D | bẻ lái |
 | Chuột, lăn chuột | xoay góc nhìn, gần / xa |
 | Chuột trái, Q / E | bắn pháo mạn đang nhìn / mạn trái / mạn phải (chỉ những khẩu đã nạp); nhìn về phía mũi thì chuột trái bắn súng bắn đuổi |
@@ -41,7 +41,8 @@ Mở `/Applications/Gió Mặn.app` → màn hình bắt đầu (Tiếp tục / 
 | Chuột trái | chém; đứng sau lưng lính chưa phát hiện thì thành hạ gục lén |
 | Q (giữ) | đỡ đòn kiếm từ phía trước |
 | Space khi đang cầm kiếm và di chuyển | lăn né |
-| Chuột phải (giữ) + chuột trái | ngắm và bắn súng kíp (nạp lại 2,6 giây) |
+| Chuột phải (giữ) + chuột trái | ngắm và bắn súng đang mang |
+| 1 / 2 | đổi món cận chiến / đổi súng (trong số đã có) |
 | F | nói chuyện, mở rương, hạ gục lén, cầm lái, leo dây / leo thang tháp / thang mạn, ngủ (cabin), kiểm kho, phát rượu (bếp), tù binh (buồng giam) |
 
 | Leo trèo và lên xuống tàu (không dịch chuyển, đều là động tác) | |
@@ -79,6 +80,8 @@ Chung: `M` hải đồ (bấm vào cảng đã ghé để đi nhanh khi đang c�
 
 - **Đồ hoạ:** gỗ tàu, cát, cỏ, đá dùng texture ảnh chụp; bầu trời có mây trôi theo gió, sao đêm, mây bão; mặt biển ánh nắng xuyên đỉnh sóng, bọt sát mạn; thân tàu ướt và bám rêu ở mớn nước; cây, dừa, bụi có tán lá thật ở gần; thảm cỏ quanh chân (tắt ở mức đồ hoạ Thấp).
 - **Biển:** rộng khoảng 10 km, 16 đảo; 5 cảng, 2 pháo đài, đảo núi lửa, phế tích trong rừng, hang, rạn đá ngầm; 9 điểm lặn. Hải tặc (cờ đen) tấn công khi thấy, tàu buôn (cờ xanh) bị bắn thì chạy, tàu tuần tra (cờ trắng) săn bạn khi bị truy nã; tàu buôn lớn đi thành đoàn có hộ tống.
+- **Vũ khí:** mang một món cận chiến và một khẩu súng; mua ở bảng cảng, mục **Vũ khí**. Kiếm cong, dao găm (nhanh, tầm ngắn), rìu đổ bộ (chậm, rất đau, 600 vàng), kiếm dài (tầm xa nhất, 900); súng ngắn, súng loe (bắn chùm, cận chiến, 1200), súng trường kíp (hai tay, xa và đau, nạp 5 giây, 1800). Súng dài không cầm thì đeo chéo lưng. Lính và thuỷ thủ cầm đủ loại; xạ thủ bắn qua mạn dùng súng trường.
+- **Lái tàu có quán tính:** tàu càng to càng ì; bẻ lái thì đáp chậm, còn đà quay sau khi trả lái, thân trượt ngang và nghiêng khi vào cua; hạ buồm còn trôi khá xa. Tàu địch cũng vậy.
 - **Thời tiết và ngày đêm:** một ngày 16 phút; quang, mây, mưa, giông bão (sóng lớn, sét), sương mù sáng sớm. Đêm, mưa, sương làm lính khó thấy hơn.
 - **Nhiệm vụ:** hợp đồng ở quán rượu (ám sát, cướp tàu, kho báu, do thám) và một chuỗi cốt truyện 6 bước.
 - **Săn cá lớn:** 4 bãi săn ở rìa bản đồ; hạ xuồng (F khi cầm lái trong bãi), ném lao móc (chuột phải ngắm, chuột trái ném) cá mập trắng, cá đuối khổng lồ, cá voi sát thủ; lấy da, dầu, răng để may áo da cá mập và mài lao sắc.
@@ -150,12 +153,13 @@ GM_NOSAVE=1 GM_SCENE=battle GM_SHOT=/tmp/b.png tools/run.sh 45 /tmp/b.log -w --r
 | `scripts/npc.gd` | dân trên đảo |
 | `scripts/hud.gd`, `minimap.gd` | giao diện, hải đồ |
 | `scripts/ocean.gd`, `waves.gd`, `shaders/` | mặt biển, sóng, bầu trời, thân tàu, buồm, cờ, lá, cỏ |
+| `scripts/weapons.gd`, `aim_pose.gd` | danh mục và hình vũ khí, dáng cầm súng hai tay |
 | `scripts/tree_mesh.gd`, `grass_field.gd` | cây / dừa / bụi nhìn gần, thảm cỏ quanh camera |
 | `scripts/sfx.gd`, `audio/` | âm thanh và nhạc |
 
 Kiểm bố trí tàu (đi tới được mọi khoang của cả 9 thuyền): `godot --headless --path . res://tools/layout_check.tscn` phải in `LAYOUT OK`.
 
-Kịch bản thử: `gfx` (6 góc máy cố định + FPS để so đồ hoạ; `GM_WX=storm` để xem giông), `course` (người lái đi vòng mọi cảng; chạy `--headless --fixed-fps 20` cho nhanh), `morale`, `surrender`, `fire`, `muskets`, `life`, `guns`, `crew`, `decks`, `gangway`, `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `parkour`, `hunt`, `fort`, `crowd`, `ambience`, `weapons`, `economy`, `quest`, `weather`, `perf`, `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
+Kịch bản thử: `arms` (mọi vũ khí), `handling` (đo cảm giác lái), `ai_sail` (tàu địch tự chạy), `helm_cam`, `gfx` (6 góc máy cố định + FPS để so đồ hoạ; `GM_WX=storm` để xem giông), `course` (người lái đi vòng mọi cảng; chạy `--headless --fixed-fps 20` cho nhanh), `morale`, `surrender`, `fire`, `muskets`, `life`, `guns`, `crew`, `decks`, `gangway`, `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `parkour`, `hunt`, `fort`, `crowd`, `ambience`, `weapons`, `economy`, `quest`, `weather`, `perf`, `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
 
 Lưu ý khi build: tên file bên trong `.app` phải không dấu. Tên có dấu làm chữ ký báo `sealed resource is missing or invalid`; `tools/build_app.sh` đã xử lý bằng cách ghi tên hiển thị vào `Info.plist` rồi ký lại.
 
@@ -172,6 +176,7 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 
 ## Lịch sử bản
 
+- **0.15** — lái tàu có quán tính, góc nhìn rộng khi bấm quá nấc buồm; sửa dáng cầm súng; thêm dao, rìu, kiếm dài, súng loe, súng trường; bản đồ nhỏ hình tròn góc trên trái.
 - **0.14** — đồ hoạ: texture ảnh chụp, bầu trời có mây, mặt biển và thân tàu chân thật hơn, cây và thảm cỏ mới, gỗ / sắt trên tàu phân biệt, mưa và bóng buồm hết giả.
 - **0.13** — nhuệ khí thuỷ thủ và phát rượu ở bếp; đặt điểm đến trên hải đồ cho người lái; thuê người ở quán rượu; sửa lỗi: tàu thiếu người không dập lửa, tàu chìm sau khi kẻ bắn biến mất thì không hồi sinh, bảng cảng mất tab khi neo tàu xa.
 - **0.12** — chỉ ngồi khi có ghế thật; đấu súng giữa hai tàu, áp mạn chia nhóm và địch nhảy sang; cháy, thủng, kho thuốc súng nổ; địch đầu hàng, buồng giam, tù binh.

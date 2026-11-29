@@ -48,5 +48,6 @@ Nguyên tắc: game gốc (không dùng tên / nhân vật / asset của AC hay 
 ## Giai đoạn F — sống trên tàu và đồ hoạ (29/11)
 - [x] Nhuệ khí thuỷ thủ mình + phát rượu ở bếp; giao lái theo điểm trên hải đồ; thuê người ở quán rượu (0.13; thiết kế `docs/superpowers/specs/2026-11-29-nhue-khi-lai-tu-dong-design.md`)
 - [x] Đồ hoạ chi tiết, chân thật hơn (Khang yêu cầu 29/11): texture ảnh chụp CC0, bầu trời có mây, mặt biển, cây + thảm cỏ, thân tàu ướt / rêu (0.14)
+- [x] Lái tàu có quán tính + góc nhìn rộng kiểu AC4; sửa cầm súng, thêm vũ khí; bản đồ tròn (Khang góp ý 29/11, 0.15). Chờ Khang chơi thử cảm giác lái
 - [ ] Đồ hoạ đợt 2 (chờ Khang góp ý): mô hình người (mặt, tóc, quần áo có nếp — cần bộ nhân vật CC0 khác), đá và đồ đạc trên đảo bớt khối
 
