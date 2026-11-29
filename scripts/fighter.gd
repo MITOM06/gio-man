@@ -40,6 +40,7 @@ var _hop_t := -1.0
 var _hop_from := Vector3.ZERO
 var _hop_to := Vector3.ZERO
 var _alerted_sound := false
+var _think_t := randf() * 0.3   # lúc chọn lại mục tiêu gần nhất (nhẹ máy khi đông người)
 
 
 static func spawn(w: Node, parent: Node3D, pos: Vector3, team_name: String, outfit: String, on_ship: Ship = null) -> Fighter:
@@ -116,20 +117,7 @@ func hop_to(new_ship: Ship, dest: Vector3) -> void:
 # ---------- Nhận biết ----------
 
 func _foes() -> Array:
-	var out: Array = []
-	var key := space_key()
-	for c_v in world.get("combatants"):
-		if not is_instance_valid(c_v):
-			continue
-		var c: Node = c_v
-		if c == self or not is_instance_valid(c) or not bool(c.get("alive")):
-			continue
-		if int(c.call("space_key")) != key:
-			continue
-		var t := str(c.get("team"))
-		if (team == "enemy" and (t == "player" or t == "crew")) or (team == "crew" and t == "enemy"):
-			out.append(c)
-	return out
+	return world.call("foes_cached", space_key(), team == "enemy", self)
 
 
 func _nearest(list: Array) -> Node:
@@ -305,8 +293,10 @@ func _idle(delta: float) -> void:
 
 func _combat(delta: float) -> void:
 	var foes := _foes()
+	_think_t -= delta
 	if _target == null or not is_instance_valid(_target) or not bool(_target.get("alive")) or int(_target.call("space_key")) != space_key():
 		_target = _nearest(foes)
+		_think_t = randf_range(0.25, 0.4)
 	if _target == null:
 		_atk_t = -1.0
 		if team == "enemy" and ship == null:
@@ -317,9 +307,11 @@ func _combat(delta: float) -> void:
 			human.set_weapon("none")
 		return
 	# Ưu tiên kẻ gần nhất nếu nó áp sát.
-	var near := _nearest(foes)
-	if near != _target and position.distance_to(near.call("space_pos")) < 2.2:
-		_target = near
+	if _think_t <= 0.0:
+		_think_t = randf_range(0.25, 0.4)
+		var near := _nearest(foes)
+		if near != null and near != _target and position.distance_to(near.call("space_pos")) < 2.2:
+			_target = near
 	var tp: Vector3 = _target.call("space_pos")
 	_last_seen = tp
 	var to := tp - position

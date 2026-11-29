@@ -515,6 +515,35 @@ func ui_blocked() -> bool:
 	return hud.modal != "" or _dead
 
 
+var _foe_cache := {}
+var _foe_frame := -1
+
+
+## Đối thủ trong cùng không gian (một tàu / đất liền), tính một lần mỗi khung vật lý cho mỗi (không gian, phe).
+## is_enemy = người hỏi thuộc phe địch. Kết quả dùng chung: không được sửa mảng trả về.
+func foes_cached(key: int, is_enemy: bool, asker: Node) -> Array:
+	var f := Engine.get_physics_frames()
+	if f != _foe_frame:
+		_foe_frame = f
+		_foe_cache.clear()
+		for o_v in combatants:
+			if not is_instance_valid(o_v):
+				continue
+			var o: Node = o_v
+			if not bool(o.get("alive")) or (o == character and not character.active):
+				continue
+			var t := str(o.get("team"))
+			var k := Vector2i(int(o.call("space_key")), 1 if t == "enemy" else 0)
+			if not _foe_cache.has(k):
+				_foe_cache[k] = []
+			(_foe_cache[k] as Array).append(o)
+	# Địch đánh phe không phải địch, và ngược lại.
+	var out: Array = _foe_cache.get(Vector2i(key, 0 if is_enemy else 1), [])
+	if asker in out:
+		out = out.filter(func(o: Node) -> bool: return o != asker)
+	return out
+
+
 func foes_of(c: Node) -> Array:
 	var out: Array = []
 	var key: int = c.call("space_key")
@@ -913,6 +942,28 @@ func _update_human_lod(delta: float) -> void:
 		var show := d < 220.0 or h == character.human
 		if h.visible != show:
 			h.visible = show
+		# Hoạt cảnh cập nhật thưa dần theo khoảng cách (người chơi luôn đủ nhịp).
+		if h != character.human:
+			h.tick_every = 1 if d < 14.0 else (2 if d < 35.0 else 4)
+			if not h.manual:
+				h.set_manual(true)
+
+
+var _tick_frame := 0
+
+
+## Đẩy hoạt cảnh cho những người đang tự điều nhịp (Human.manual): người xa cập nhật cách 2–4 khung.
+func _tick_humans(delta: float) -> void:
+	_tick_frame += 1
+	for h_v in get_tree().get_nodes_in_group("humans"):
+		var h := h_v as Human
+		if h == null or not h.manual:
+			continue
+		h.acc += delta
+		if (_tick_frame + h.phase) % h.tick_every == 0:
+			if h.anim.process_mode != Node.PROCESS_MODE_DISABLED and h.anim.active:
+				h.anim.advance(h.acc)
+			h.acc = 0.0
 
 
 # ---------- Truy nã ----------
@@ -1520,6 +1571,7 @@ func _process(delta: float) -> void:
 	_update_room()
 	_update_gangway()
 	_update_human_lod(delta)
+	_tick_humans(delta)
 	_update_wanted(delta)
 	if Game.day_time < _last_hour - 12.0:
 		Game.day_count += 1

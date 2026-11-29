@@ -90,6 +90,10 @@ var weapon := "none"
 var _sword: Node3D
 var _pistol: Node3D
 var _cur := ""
+var manual := false      # true = world._tick_humans đẩy hoạt cảnh (thưa dần theo khoảng cách)
+var tick_every := 1
+var phase := randi() % 4
+var acc := 0.0
 var _climb: ClimbPose
 var _climb_mode := ""
 var _climb_target := 0.0
@@ -441,6 +445,12 @@ func restart(a: String, blend := 0.1, speed := 1.0) -> void:
 	anim.stop()
 	anim.play(a, blend)
 	anim.speed_scale = speed
+
+
+func set_manual(on: bool) -> void:
+	manual = on
+	anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if on else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+	acc = 0.0
 
 
 func current() -> String:

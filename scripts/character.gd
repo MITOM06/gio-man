@@ -1544,6 +1544,24 @@ func _indoor_len(height: float, side: float, want: float) -> float:
 	return got
 
 
+## Đứng trên boong (ngoài trời): tay camera dài tối đa bao nhiêu mà camera không chui xuống dưới mặt boong.
+func _deck_len(height: float, side: float, want: float) -> float:
+	var p: Dictionary = ship.prof
+	var basis := Basis(Vector3.UP, cam_yaw) * Basis(Vector3.RIGHT, cam_pitch)
+	var from := local + Vector3(0, height, 0) + basis.x * side
+	var got := 0.0
+	var d := 0.15
+	while d <= want + 0.01:
+		var q := from + basis.z * d
+		var t := ShipLayout.t_of(p, q.z)
+		if t > 0.0 and t < 1.0 and absf(q.x) < ShipLayout.deck_half_width(p, q.z) + 0.6 \
+				and q.y < ShipLayout.floor_y(p, clampf(q.x, -2.0, 2.0), q.z) + 0.35:
+			break
+		got = d
+		d += 0.15
+	return got
+
+
 func _apply_cam(delta: float) -> void:
 	var indoors := _indoors()
 	var want_len := 4.6
@@ -1571,6 +1589,9 @@ func _apply_cam(delta: float) -> void:
 		want_len = _indoor_len(want_y, want_x, 1.6 if aiming else 3.2)
 		# Vướng vách thì thu ngay, thoáng thì giãn ra từ từ.
 		arm.spring_length = minf(arm.spring_length, maxf(want_len, 0.0))
+	elif ship != null and level in ["deck", "top", "climb"] and cam_pitch > 0.0:
+		want_len = minf(want_len, _deck_len(want_y, want_x, want_len))
+		arm.spring_length = minf(arm.spring_length, want_len)
 	arm.spring_length = lerpf(arm.spring_length, want_len, k)
 	# Camera sát sau gáy quá thì giấu người cho khỏi che kín màn hình.
 	human.visible = not indoors or arm.spring_length > 0.55
