@@ -38,6 +38,14 @@ var mast_list: Array = []       # ShipLayout.masts(...)
 var obstacles: Array = []       # cột buồm + vật cản trên boong (cho người chơi; AI chỉ né cột buồm)
 var boarded := false            # đang bị áp mạn: đứng yên, AI ngừng điều khiển
 var crew: Array = []
+# Tàu người chơi: buồm do thuỷ thủ ở trạm buồm kéo, lên / xuống từng nấc (sail_target = nấc người chơi muốn).
+var crew_managed := false
+var crew_max := 0
+var sail_target := 0
+var _sail_applied := 0
+var _sail_t := 0.0
+const SAIL_STEP := 1.2           # giây mỗi nấc khi đủ người ở mọi cột
+const SAIL_STEP_ALONE := 7.0     # không ai ở trạm buồm
 
 var _rud := 0.0
 var _sink_t := 0.0
@@ -82,6 +90,33 @@ func setup(s: Dictionary, fac: String) -> void:
 	_update_sails(1000.0)
 
 
+## Số thuỷ thủ đang đứng ở trạm buồm.
+func sail_hands() -> int:
+	var n := 0
+	for c_v in crew:
+		if is_instance_valid(c_v) and c_v.at_station() and str(c_v.station.kind) == "sail":
+			n += 1
+	return n
+
+
+func _haul_sails(delta: float) -> void:
+	# Chỗ khác đặt thẳng sail_level (cập bến, áp mạn, thả neo): coi như lệnh mới.
+	if sail_level != _sail_applied:
+		sail_target = sail_level
+		_sail_applied = sail_level
+	if sail_target == sail_level:
+		_sail_t = 0.0
+		return
+	var hands := sail_hands()
+	var masts: int = maxi(1, int(spec["masts"]))
+	var step := SAIL_STEP_ALONE if hands == 0 else SAIL_STEP * float(masts) / float(mini(hands, masts))
+	_sail_t += delta
+	if _sail_t >= step:
+		_sail_t = 0.0
+		sail_level += signi(sail_target - sail_level)
+		_sail_applied = sail_level
+
+
 func forward() -> Vector3:
 	return -global_transform.basis.z
 
@@ -101,6 +136,8 @@ func _physics_process(delta: float) -> void:
 	mortar_reload = maxf(0.0, mortar_reload - delta)
 	_ram_cd = maxf(0.0, _ram_cd - delta)
 	_process_pending(delta)
+	if crew_managed:
+		_haul_sails(delta)
 	if sinking:
 		speed = move_toward(speed, 0.0, 3.0 * delta)
 		velocity = forward() * speed

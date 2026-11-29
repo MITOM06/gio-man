@@ -36,7 +36,10 @@ Nguyên tắc: game gốc (không dùng tên / nhân vật / asset của AC hay 
 
 ## Giai đoạn E — tàu chân thật (Khang đặt hàng 29/11; khoang phải có công dụng)
 - [x] Đợt 1: đi bộ cầu thang xuống từng tầng, số tầng và khoang theo cỡ tàu, thân to hơn (0.8; plan ở `docs/superpowers/plans/`)
-- [ ] Đợt 2: thuỷ thủ — mua ở cảng (tối đa theo phòng ngủ), kéo buồm, cầm lái thay khi mình rời lái, làm việc dưới boong
-- [ ] Đợt 3: pháo thủ nạp đạn từng khẩu, hư hại theo vùng, pháo hỏng, thuỷ thủ chết vì đạn, kho thuốc súng cháy
+- [x] Đợt 2.0: nhẹ máy khi đông người (đo 29/11: 64 đấu 64 vẫn 65 FPS toàn màn hình)
+- [x] Đợt 2a: thuỷ thủ thật — danh sách trong save, vị trí, đi lại giữa các tầng, kéo buồm, giữ lái, thế chỗ, thuê ở cảng (0.9; thiết kế `docs/superpowers/specs/2026-11-29-thuy-thu-design.md`)
+- [ ] Đợt 2b: tổ pháo 2 người nạp từng khẩu, đạn giết người và hỏng pháo, người thế chỗ; tàu địch cũng có người thật
+- [ ] Đợt 2c: áp mạn chia nhóm (leo sang / bắn từ xa / bắn trên chòi), hai tàu gần nhau bắn súng qua lại
+- [ ] Đợt 3: hư hại thân theo vùng, kho thuốc súng cháy
 - [ ] Đợt 4: nhuệ khí, địch đầu hàng, ngẫu nhiên theo mình hoặc bị giam; bán / xử tù binh lấy tiền; bếp hồi nhuệ khí
 Đợt 2–4 phải brainstorm và chốt thiết kế với Khang trước khi làm.

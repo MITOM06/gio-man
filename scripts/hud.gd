@@ -727,11 +727,18 @@ func update_sea(ship: Ship, at_sea: bool) -> void:
 	if not at_sea:
 		_heading.text = ""
 		return
-	_sail.text = "Buồm: " + (["hạ", "nửa buồm", "căng hết"][ship.sail_level] as String) + ("  (đang neo)" if ship.anchored else "")
+	var sail_names := ["hạ", "nửa buồm", "căng hết"]
+	_sail.text = "Buồm: " + (sail_names[ship.sail_level] as String)
+	if ship.crew_managed and ship.sail_target != ship.sail_level:
+		_sail.text += " → %s (%s)" % [sail_names[ship.sail_target], "đang kéo" if ship.sail_hands() > 0 else "không ai kéo buồm"]
+	elif ship.anchored:
+		_sail.text += "  (đang neo)"
 	_speed.text = "Tốc độ: %.1f hải lý" % (absf(ship.speed) * 0.6)
 	var w := "Súng mũi (nhìn trước + chuột trái): %s" % ("sẵn sàng" if ship.chase_reload <= 0.0 else "%.0fs" % ship.chase_reload)
 	if Economy.level("ship", "coi") >= 1:
 		w += "\nPháo cối [T]: %s" % ("sẵn sàng" if ship.mortar_reload <= 0.0 else "%.0fs" % ship.mortar_reload)
+	if ship.crew_managed:
+		w += "\nThuỷ thủ: %d / %d" % [Game.crew.size(), ship.crew_max]
 	_weap.text = w
 	var f := ship.forward()
 	var deg := fposmod(rad_to_deg(atan2(f.x, -f.z)), 360.0)

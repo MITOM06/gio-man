@@ -41,6 +41,12 @@ var _hop_from := Vector3.ZERO
 var _hop_to := Vector3.ZERO
 var _alerted_sound := false
 var _think_t := randf() * 0.3   # lúc chọn lại mục tiêu gần nhất (nhẹ máy khi đông người)
+# Thuỷ thủ của người chơi (job "station"): bản ghi trong Game.crew, trạm đang giữ, lộ trình tới trạm.
+var crew_id := -1
+var station: Dictionary = {}
+var route: Array = []
+var _route_stuck := 0.0
+static var route_snaps := 0     # số lần phải bước thẳng vì kẹt (kiểm thử đọc)
 
 
 static func spawn(w: Node, parent: Node3D, pos: Vector3, team_name: String, outfit: String, on_ship: Ship = null) -> Fighter:
@@ -60,7 +66,80 @@ static func spawn(w: Node, parent: Node3D, pos: Vector3, team_name: String, outf
 
 
 func space_key() -> int:
-	return ship.get_instance_id() if ship != null else 0
+	if ship == null:
+		return 0
+	# Thuỷ thủ dưới boong hoặc trên chòi: không cùng chỗ với trận đánh trên boong.
+	if job == "station" and (str(station.get("kind", "")) == "top" and route.is_empty() or ShipLayout.deck_of(ship.prof, position) > 0):
+		return -ship.get_instance_id()
+	return ship.get_instance_id()
+
+
+## Đang đứng đúng trạm (đã đi tới nơi).
+func at_station() -> bool:
+	return job == "station" and alive and route.is_empty() and not station.is_empty()
+
+
+## Nhận trạm mới và đi bộ tới đó (qua cầu thang, cửa vách).
+func assign(st: Dictionary) -> void:
+	station = st
+	route = []
+	if str(st.kind) == "top":
+		return
+	route = Crew.route(ship.prof, position, st.pos)
+	_route_stuck = 0.0
+
+
+func _follow_route(delta: float) -> void:
+	var goal: Vector3 = route[0]
+	var to := goal - position
+	to.y = 0.0
+	var other_level := absf(goal.y - position.y) > 1.2
+	if to.length() < 0.3 and other_level:
+		# Lệch tầng so với lộ trình (vd bị đẩy khỏi chỗ): tính lại từ chỗ đang đứng.
+		route = Crew.route(ship.prof, position, station.pos)
+		return
+	if to.length() < 0.3:
+		route.pop_front()
+		_route_stuck = 0.0
+		if route.is_empty():
+			position = Vector3(goal.x, position.y, goal.z)
+		return
+	var before := position
+	# Chạy khi đi thế chỗ trạm quan trọng.
+	var urgent := str(station.get("kind", "")) in ["helm", "gun"]
+	var spd := RUN if urgent else WALK * 1.3
+	# Chỉ bước lên cầu thang khi điểm kế ở tầng khác.
+	_step(to.normalized(), spd, delta, other_level)
+	human.play(Human.A_JOG if urgent else Human.A_WALK, 0.15)
+	if before.distance_to(position) < spd * delta * 0.25:
+		_route_stuck += delta
+		# Lỡ kẹt (vật cản bất ngờ) thì bước thẳng tới điểm kế, không để người đứng chết một chỗ.
+		if _route_stuck > 2.5:
+			route_snaps += 1
+			if OS.has_environment("GM_SCENE"):
+				print("  SNAP lv", ShipLayout.deck_of(ship.prof, position), " ", position, " -> ", goal, " stair=", not ShipLayout.stair_at(ship.prof, position).is_empty())
+			position = goal
+			route.pop_front()
+			_route_stuck = 0.0
+	else:
+		_route_stuck = 0.0
+
+
+func _station_idle(delta: float) -> void:
+	if not route.is_empty():
+		_follow_route(delta)
+		return
+	if station.is_empty():
+		human.play(Human.A_IDLE)
+		return
+	rotation.y = lerp_angle(rotation.y, float(station.yaw), 1.0 - exp(-6.0 * delta))
+	match str(station.kind):
+		"sail":
+			human.play(Human.A_INTERACT if ship.sail_target != ship.sail_level else Human.A_IDLE, 0.2)
+		"reserve":
+			human.play(Human.A_SIT if crew_id % 2 == 0 else Human.A_IDLE)
+		_:
+			human.play(Human.A_IDLE)
 
 
 func space_pos() -> Vector3:
@@ -83,11 +162,12 @@ func _ground(p: Vector3) -> float:
 	return float(world.call("terrain_height", p))
 
 
-func _step(dir: Vector3, speed: float, delta: float) -> void:
+func _step(dir: Vector3, speed: float, delta: float, stairs_ok := true) -> void:
 	if dir.length() < 0.01:
 		return
 	if ship != null:
-		position = ShipLayout.move_on_deck(ship.prof, ship.mast_list, position, Vector2(dir.x, dir.z) * speed * delta)
+		var mine: bool = team == "crew" and ship == world.get("player_ship")
+		position = ShipLayout.walk(ship.prof, ship.obstacles, ship.built.get("obstacles_hold", []), position, Vector2(dir.x, dir.z) * speed * delta, mine, stairs_ok)
 	else:
 		var np := position + dir * speed * delta
 		var gy := _ground(np)
@@ -285,6 +365,8 @@ func _idle(delta: float) -> void:
 				human.play(Human.A_WALK)
 		"helm":
 			human.play(Human.A_IDLE)
+		"station":
+			_station_idle(delta)
 		"sit":
 			human.play(Human.A_SIT)
 		_:

@@ -1,0 +1,309 @@
+class_name Crew
+extends RefCounted
+## Thuỷ thủ của người chơi: vị trí (trạm) trên tàu, số người tối đa, tên, đường đi giữa các tầng.
+## Mỗi thuỷ thủ là một bản ghi trong Game.crew ({id, name}) và đúng một Fighter hiện hình trên tàu.
+## Thiết kế: docs/superpowers/specs/2026-11-29-thuy-thu-design.md
+
+const HIRE_PRICE := 100
+## Thứ tự lấp trạm khi thiếu người (đầu danh sách quan trọng nhất).
+const PRIORITY := ["helm", "gun", "sail", "top", "reserve"]
+
+const FAMILY := ["Trần", "Nguyễn", "Lê", "Phạm", "Hoàng", "Võ", "Đặng", "Bùi", "Đỗ", "Hồ", "Ngô", "Dương", "Lý", "Mai", "Tạ"]
+const GIVEN := ["Tư", "Năm", "Sáu", "Bảy", "Tám", "Chín", "Mười", "Tèo", "Tí", "Sửu", "Dần", "Mão", "Cò", "Hải", "Sơn",
+	"Lộc", "Phát", "Tài", "Hùng", "Dũng", "Mạnh", "Cường", "Trung", "Nghĩa", "Bình", "Quý", "Út", "Lực", "Thắng", "Toàn"]
+
+
+static func random_name(rng: RandomNumberGenerator) -> String:
+	return "%s %s" % [FAMILY[rng.randi() % FAMILY.size()], GIVEN[rng.randi() % GIVEN.size()]]
+
+
+## Thêm n thuỷ thủ mới vào Game.crew (không vượt quá max). Trả về số người thực thêm.
+static func hire(n: int, max_n: int) -> int:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var add := mini(n, maxi(0, max_n - Game.crew.size()))
+	for i in add:
+		Game.crew_seq += 1
+		Game.crew.append({"id": Game.crew_seq, "name": random_name(rng)})
+	return add
+
+
+static func remove(id: int) -> void:
+	for i in Game.crew.size():
+		if int((Game.crew[i] as Dictionary).get("id", -1)) == id:
+			Game.crew.remove_at(i)
+			return
+
+
+## Người đứng được ở điểm này không (trong lòng tàu, không trong vật cản).
+static func _standable(p: Dictionary, deck_ob: Array, hold_ob: Array, at: Vector3) -> bool:
+	var probe := ShipLayout.walk(p, deck_ob, hold_ob, at + Vector3(0.05, 0, 0), Vector2(-0.05, 0), true)
+	return Vector2(probe.x - at.x, probe.z - at.z).length() < 0.15 and absf(probe.y - at.y) < 0.3 \
+		and ShipLayout.stair_at(p, at).is_empty() and not ShipLayout.in_hole(p, at.x, at.z)
+
+
+## Mặt sàn tại (x, z) của tầng i.
+static func _floor(p: Dictionary, i: int, x: float, z: float) -> float:
+	return ShipLayout.floor_y(p, x, z) if i == 0 else ShipLayout.level_y(p, i)
+
+
+## Danh sách trạm của một con tàu: [{kind, pos, level, yaw, gun}], theo thứ tự quan trọng.
+## gun = chỉ số cặp khẩu trái/phải (một tổ hai người lo một cặp, bắn mạn nào thì chạy sang mạn đó).
+static func stations(s: Ship) -> Array:
+	var p: Dictionary = s.prof
+	var deck_ob: Array = s.obstacles
+	var hold_ob: Array = s.built.get("obstacles_hold", [])
+	var out: Array = []
+	var helm := ShipLayout.helm_pos(p)
+	out.append({"kind": "helm", "pos": helm + Vector3(0, 0, 0.1), "level": 0, "yaw": PI, "gun": -1})
+	var ml: Array = s.built["muzzles_l"]
+	for g in ml.size():
+		var m: Vector3 = ml[g]
+		var lv := ShipLayout.deck_of(p, m - Vector3(0, 0.5, 0))
+		var hx := absf(m.x) - 0.75
+		for k in 2:
+			var x := -(hx - 1.95)
+			var z := m.z + (0.45 if k == 0 else -0.45)
+			z = _out_of_pocket(p, lv, x, z)
+			var at := Vector3(x, _floor(p, lv, x, z), z)
+			if not _standable(p, deck_ob, hold_ob, at):
+				at = Vector3(x * 0.7, _floor(p, lv, x * 0.7, z), z)
+			out.append({"kind": "gun", "pos": at, "level": lv, "yaw": -PI * 0.5, "gun": g})
+	for m: Dictionary in s.mast_list:
+		var z: float = float(m.z) + float(m.r) + 0.9
+		for x: float in [float(m.r) + 1.1, -(float(m.r) + 1.1), 0.0]:
+			var at2 := Vector3(x, ShipLayout.floor_y(p, x, z), z)
+			if _standable(p, deck_ob, hold_ob, at2):
+				out.append({"kind": "sail", "pos": at2, "level": 0, "yaw": PI, "gun": -1})
+				break
+	if int(p.n) >= 2:
+		for m2: Dictionary in s.mast_list:
+			var top := Vector3(float(m2.top_r) * 0.5, float(m2.top_y) + 0.12, float(m2.z))
+			out.append({"kind": "top", "pos": top, "level": -1, "yaw": 0.0, "gun": -1})
+	var n_res := ceili(out.size() * 0.2)
+	var spots := _reserve_spots(p, deck_ob, hold_ob, n_res)
+	for at3: Vector3 in spots:
+		out.append({"kind": "reserve", "pos": at3, "level": ShipLayout.deck_of(p, at3), "yaw": randf() * TAU, "gun": -1})
+	return out
+
+
+## Chỗ nằm kẹt giữa miệng cầu thang và vách tàu không có lối vào: dời ra quá đầu thang.
+static func _out_of_pocket(p: Dictionary, lv: int, x: float, z: float) -> float:
+	for st: Dictionary in ShipLayout.stairs(p):
+		if int(st.i) != lv and int(st.i) != lv + 1:
+			continue
+		var xm: float = (float(st.x0) + float(st.x1)) * 0.5
+		var z0 := minf(st.z_top, st.z_bot)
+		var z1 := maxf(st.z_top, st.z_bot)
+		if signf(x) == signf(xm) and absf(x) > absf(xm) - 0.9 and z > z0 - 0.6 and z < z1 + 0.6:
+			return z0 - 0.75 if z - z0 < z1 - z else z1 + 0.75
+	return z
+
+
+## Chỗ cho người dự bị: phòng ngủ và bếp (tàu không có bếp thì kho).
+static func _reserve_spots(p: Dictionary, deck_ob: Array, hold_ob: Array, n: int) -> Array:
+	var rooms: Array = []
+	for r: Dictionary in ShipLayout.rooms(p):
+		if str(r.kind) in ["ngu", "bep"]:
+			rooms.append(r)
+	if rooms.is_empty():
+		for r2: Dictionary in ShipLayout.rooms(p):
+			if str(r2.kind) == "kho":
+				rooms.append(r2)
+	var out: Array = []
+	var k := 0
+	var tries := 0
+	while out.size() < n and tries < n * 12 and not rooms.is_empty():
+		var r: Dictionary = rooms[k % rooms.size()]
+		var i: int = r.level
+		var f := fmod(0.17 + tries * 0.618, 1.0)
+		var z: float = lerpf(float(r.z0) + 0.8, float(r.z1) - 0.8, f)
+		var x := (0.4 + 0.9 * float(tries % 3)) * (1.0 if tries % 2 == 0 else -1.0)
+		var at := Vector3(x, ShipLayout.level_y(p, i), z)
+		tries += 1
+		if not _standable(p, deck_ob, hold_ob, at):
+			continue
+		var ok := true
+		for o: Vector3 in out:
+			if o.distance_to(at) < 0.9:
+				ok = false
+				break
+		if ok:
+			out.append(at)
+			k += 1
+	return out
+
+
+## Số thuỷ thủ tối đa của một con tàu = số trạm (đủ mỗi trạm một người).
+static func max_for(s: Ship) -> int:
+	return stations(s).size()
+
+
+# =====================================================================
+# Đường đi trên tàu (toạ độ cục bộ): đi thẳng trong một tầng, qua cửa vách, lên / xuống cầu thang,
+# lên lầu lái / boong mũi bằng cầu thang hai bên mạn. Chỉ là chuỗi điểm; từng bước đi vẫn qua ShipLayout.walk.
+# =====================================================================
+
+## Vùng trên boong chính: "q" lầu lái, "f" boong mũi, "m" giữa.
+static func _zone(p: Dictionary, pos: Vector3) -> String:
+	var t := ShipLayout.t_of(p, pos.z)
+	if t >= float(p.qs):
+		return "q"
+	if float(p.fe) > 0.0 and t <= float(p.fe):
+		return "f"
+	return "m"
+
+
+static func _deck_route(p: Dictionary, a: Vector3, b: Vector3) -> Array:
+	var out: Array = []
+	var za := _zone(p, a)
+	var zb := _zone(p, b)
+	var side := signf(b.x) if absf(b.x) > 0.3 else (signf(a.x) if absf(a.x) > 0.3 else 1.0)
+	var L: float = p.L
+	if za != zb:
+		# Đi qua cầu thang hai bên mạn (vùng giữa lan can và vách).
+		for zone: String in [za, zb]:
+			if zone == "m":
+				continue
+			var lo_t: float
+			var hi_t: float
+			if zone == "q":
+				lo_t = float(p.qs) - ShipLayout.stair_len(p) / L
+				hi_t = float(p.qs)
+			else:
+				lo_t = float(p.fe)
+				hi_t = float(p.fe) + ShipLayout.fore_stair_len(p) / L
+			var tm := (lo_t + hi_t) * 0.5
+			var zm := ShipLayout.z_of(p, tm)
+			var x := side * (ShipLayout.stair_inner(p, tm) + ShipLayout.deck_half_width(p, zm)) * 0.5
+			var main_end := ShipLayout.z_of(p, lo_t - 0.02) if zone == "q" else ShipLayout.z_of(p, hi_t + 0.02)
+			var high_end := ShipLayout.z_of(p, hi_t + 0.02) if zone == "q" else ShipLayout.z_of(p, lo_t - 0.02)
+			var pair: Array = [Vector3(x, ShipLayout.floor_y(p, x, main_end), main_end), Vector3(x, ShipLayout.floor_y(p, x, high_end), high_end)]
+			if zone == za:
+				pair.reverse()
+			out.append_array(pair)
+	out.append(b)
+	return out
+
+
+## Ô cầu thang chiếm chỗ trên tầng i: thang đi lên (i) và thang đi xuống (i + 1). Trên boong chỉ có miệng thang 1.
+static func _blocks(p: Dictionary, i: int) -> Array:
+	var out: Array = []
+	for st: Dictionary in ShipLayout.stairs(p):
+		if int(st.i) == i or int(st.i) == i + 1:
+			out.append(st)
+	return out
+
+
+static func _hits_box(st: Dictionary, a: Vector3, b: Vector3) -> bool:
+	var n := maxi(2, int(Vector2(b.x - a.x, b.z - a.z).length() / 0.2))
+	for k in n + 1:
+		var q := a.lerp(b, k / float(n))
+		if q.x > float(st.x0) - 0.35 and q.x < float(st.x1) + 0.35 \
+				and q.z > minf(st.z_top, st.z_bot) - 0.35 and q.z < maxf(st.z_top, st.z_bot) + 0.35:
+			return true
+	return false
+
+
+## Đoạn a → b trong tầng i cắt qua ô cầu thang thì lách vào phía giữa tàu mà đi vòng.
+static func _detour(p: Dictionary, a: Vector3, b: Vector3, i: int) -> Array:
+	for st: Dictionary in _blocks(p, i):
+		if not _hits_box(st, a, b):
+			continue
+		var xm: float = (float(st.x0) + float(st.x1)) * 0.5
+		var inner: float = float(st.x0) - 0.65 if xm > 0.0 else float(st.x1) + 0.65
+		var z0 := minf(st.z_top, st.z_bot) - 0.55
+		var z1 := maxf(st.z_top, st.z_bot) + 0.55
+		var dir := signf(b.z - a.z) if absf(b.z - a.z) > 0.01 else 1.0
+		var near_end := z0 if dir > 0.0 else z1
+		var far_end := z1 if dir > 0.0 else z0
+		var pts: Array = []
+		var ay := a.y
+		# Đang đứng cạnh thang thì bước ngang ra trước; không thì tới đầu thang gần.
+		if a.z > z0 and a.z < z1:
+			pts.append(Crew._at(p, i, inner, a.z, ay))
+		else:
+			pts.append(Crew._at(p, i, inner, near_end, ay))
+		if (b.z - far_end) * dir > 0.0 or b.z < z0 or b.z > z1:
+			pts.append(Crew._at(p, i, inner, far_end if (b.z < z0 or b.z > z1) else b.z, ay))
+		else:
+			pts.append(Crew._at(p, i, inner, b.z, ay))
+		return pts
+	return []
+
+
+static func _at(p: Dictionary, i: int, x: float, z: float, y_hint: float) -> Vector3:
+	# Không đặt điểm đi vòng vào chân cột buồm.
+	var clear: float = 0.12 + float(p.L) * 0.006 + 0.75
+	for mz: float in p.get("mast_z", []):
+		if Vector2(x, z - mz).length() < clear:
+			x = (signf(x) if absf(x) > 0.01 else -1.0) * clear
+	if i == 0:
+		return Vector3(x, ShipLayout.floor_y(p, x, z), z)
+	return Vector3(x, ShipLayout.level_y(p, i), z)
+
+
+## Chèn đoạn đi vòng cầu thang vào chuỗi điểm cùng tầng (bắt đầu từ a).
+static func _with_detours(p: Dictionary, a: Vector3, pts: Array, i: int) -> Array:
+	var out: Array = []
+	var prev := a
+	for q: Vector3 in pts:
+		var guard := 0
+		var extra := _detour(p, prev, q, i)
+		while not extra.is_empty() and guard < 3:
+			guard += 1
+			out.append_array(extra)
+			prev = extra[extra.size() - 1]
+			extra = _detour(p, prev, q, i)
+		out.append(q)
+		prev = q
+	return out
+
+
+static func _level_route(p: Dictionary, a: Vector3, b: Vector3, i: int) -> Array:
+	return _with_detours(p, a, _level_route_raw(p, a, b, i), i)
+
+
+static func _level_route_raw(p: Dictionary, a: Vector3, b: Vector3, i: int) -> Array:
+	if i == 0:
+		return _deck_route(p, a, b)
+	var out: Array = []
+	var dir := signf(b.z - a.z)
+	var ws: Array = []
+	for w: Dictionary in ShipLayout.walls(p):
+		var wz: float = w.z
+		if int(w.level) == i and (wz - a.z) * (wz - b.z) < 0.0:
+			ws.append(w)
+	ws.sort_custom(func(u: Dictionary, v: Dictionary) -> bool: return (float(u.z) - float(v.z)) * dir < 0.0)
+	for w2: Dictionary in ws:
+		var x := clampf(a.x, -float(w2.door) + 0.4, float(w2.door) - 0.4)
+		out.append(Vector3(x, ShipLayout.level_y(p, i), float(w2.z) - dir * 0.7))
+		out.append(Vector3(x, ShipLayout.level_y(p, i), float(w2.z) + dir * 0.7))
+	out.append(b)
+	return out
+
+
+## Chuỗi điểm từ a tới b (cục bộ, mọi tầng). Điểm cuối là b.
+static func route(p: Dictionary, a: Vector3, b: Vector3) -> Array:
+	var out: Array = []
+	var cur := a
+	var lv := ShipLayout.deck_of(p, a)
+	var goal := ShipLayout.deck_of(p, b)
+	var guard := 0
+	while lv != goal and guard < 8:
+		guard += 1
+		var down := goal > lv
+		var st: Dictionary = ShipLayout.stairs(p)[lv if down else lv - 1]
+		var dz := signf(float(st.z_bot) - float(st.z_top))
+		var xm: float = (float(st.x0) + float(st.x1)) * 0.5
+		var i: int = st.i
+		var top := Vector3(xm, ShipLayout.floor_y(p, xm, float(st.z_top) - dz * 0.7) if i == 1 else ShipLayout.level_y(p, i - 1), float(st.z_top) - dz * 0.7)
+		var bot := Vector3(xm, ShipLayout.level_y(p, i), float(st.z_bot) + dz * 0.7)
+		var enter := top if down else bot
+		var leave := bot if down else top
+		out.append_array(_level_route(p, cur, enter, lv))
+		out.append(leave)
+		cur = leave
+		lv = i if down else i - 1
+	out.append_array(_level_route(p, cur, b, lv))
+	return out

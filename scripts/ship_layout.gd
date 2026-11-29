@@ -314,9 +314,11 @@ static func _ramp_y(p: Dictionary, s: Dictionary, x: float, z: float) -> float:
 
 
 ## Độ cao mặt đi được tại (x, z) khi đang ở độ cao cur_y. NAN = không đặt chân được.
-static func _surface(p: Dictionary, x: float, z: float, cur_y: float, below_ok: bool) -> float:
+static func _surface(p: Dictionary, x: float, z: float, cur_y: float, below_ok: bool, stairs_ok := true) -> float:
 	var s := stair_at(p, Vector3(x, cur_y, z))
 	if not s.is_empty():
+		if not stairs_ok:
+			return NAN
 		var ry := _ramp_y(p, s, x, z)
 		# Đứng ở tầng trên thì đây là lỗ, ở tầng dưới thì là gầm thang: chỉ bước vào từ hai đầu.
 		return ry if below_ok and absf(ry - cur_y) <= STEP_MAX else NAN
@@ -329,13 +331,15 @@ static func _surface(p: Dictionary, x: float, z: float, cur_y: float, below_ok: 
 ## Bước đi trên tàu, mọi tầng: thử dịch d (x, z) từ from, trượt dọc vách nếu bị chặn.
 ## deck_ob: vật cản boong chính [{x, z, r}]; hold_ob: vật cản các tầng [{level, x, z, r}].
 ## below_ok = false: miệng cầu thang bị chặn (tàu không phải của mình).
-static func walk(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vector3, d: Vector2, below_ok: bool) -> Vector3:
+## stairs_ok = false: không bước vào cầu thang (người máy đang đi trong một tầng); đang ở trên thang thì vẫn đi tiếp.
+static func walk(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vector3, d: Vector2, below_ok: bool, stairs_ok := true) -> Vector3:
 	var on_stair := not stair_at(p, from).is_empty()
+	stairs_ok = stairs_ok or on_stair
 	var cur_deck := deck_of(p, from)
 	for c: Vector2 in [Vector2(from.x + d.x, from.z + d.y), Vector2(from.x + d.x, from.z), Vector2(from.x, from.z + d.y)]:
 		if c.is_equal_approx(Vector2(from.x, from.z)):
 			continue
-		var y := _surface(p, c.x, c.y, from.y, below_ok)
+		var y := _surface(p, c.x, c.y, from.y, below_ok, stairs_ok)
 		if is_nan(y) or y - from.y > STEP_MAX:
 			continue
 		var to := Vector3(c.x, y, c.y)

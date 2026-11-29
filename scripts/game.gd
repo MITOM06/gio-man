@@ -140,6 +140,9 @@ var wrecks: Array = []
 var day_time := 9.0              # giờ trong ngày (0..24), do scripts/daynight.gd cập nhật
 var quests: Dictionary = {}      # tiến độ nhiệm vụ, do scripts/quests.gd quản lý
 var weather: Dictionary = {}     # trạng thái thời tiết {state, t}, do scripts/weather.gd quản lý
+var crew: Array = []             # thuỷ thủ của mình, mỗi người một bản ghi {id, name} (scripts/crew.gd)
+var crew_seq := 0                # mã thuỷ thủ kế tiếp
+var crew_fill := true            # chơi mới / save cũ chưa có thuỷ thủ: lần dựng tàu đầu tiên tặng đủ người
 
 
 func _ready() -> void:
@@ -220,6 +223,7 @@ func save_game() -> void:
 		"gold": gold, "owned": owned, "current": current, "hp_frac": hp_frac,
 		"chests": chests_opened, "last_port": last_port, "sunk": sunk_count, "notoriety": notoriety, "forts": forts, "res": res, "upgrades": upgrades, "gear": gear, "day_count": day_count, "hints": hints,
 		"discovered": discovered, "viewpoints": viewpoints, "wrecks": wrecks, "day_time": day_time, "quests": quests, "weather": weather,
+		"crew": crew, "crew_seq": crew_seq,
 	}
 	var f := FileAccess.open(save_path(), FileAccess.WRITE)
 	if f:
@@ -266,5 +270,9 @@ func load_game() -> void:
 	quests = q if q is Dictionary else {}
 	var wx: Variant = d.get("weather", {})
 	weather = wx if wx is Dictionary else {}
+	var cv: Variant = d.get("crew", null)
+	crew = cv if cv is Array else []
+	crew_fill = not (cv is Array)
+	crew_seq = int(d.get("crew_seq", crew.size()))
 	if not owned.has(current):
 		current = "thuyen_chai"

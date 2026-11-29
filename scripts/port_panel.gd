@@ -26,7 +26,7 @@ func _ready() -> void:
 	_head = SettingsPanel.label("", 24, GOLD)
 	_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_head)
-	for t: Array in [["market", "Chợ"], ["ship", "Nâng cấp tàu"], ["gear", "Trang bị"]]:
+	for t: Array in [["market", "Chợ"], ["crew", "Thuỷ thủ"], ["ship", "Nâng cấp tàu"], ["gear", "Trang bị"]]:
 		var b := SettingsPanel.button(str(t[1]), 18)
 		var id: String = t[0]
 		b.pressed.connect(func() -> void:
@@ -71,6 +71,18 @@ func _row(title: String, sub: String, buttons: Array) -> void:
 	_body.add_child(p)
 
 
+func _hire(n: int, mx: int) -> void:
+	var got := Crew.hire(mini(n, Game.gold / Crew.HIRE_PRICE), mx)
+	if got > 0:
+		Game.add_gold(-got * Crew.HIRE_PRICE)
+		Sfx.play("coin")
+		Game.say("Đã thuê %d thuỷ thủ. Họ đang lên tàu." % got)
+		if world != null:
+			world.call("on_crew_hired")
+		Game.save_game()
+	refresh()
+
+
 func refresh() -> void:
 	for c in _body.get_children():
 		_body.remove_child(c)
@@ -107,6 +119,25 @@ func refresh() -> void:
 					refresh())
 				var kind := "hàng buôn" if bool(Economy.RES[id]["trade"]) else "vật liệu nâng cấp"
 				_row("%s  ·  có %d" % [Economy.res_name(id), have], "%s  ·  cảng bán %d / mua lại %d mỗi đơn vị" % [kind, buy_p, sell_p], [b1, b2, b3])
+		"crew":
+			var s: Ship = world.get("player_ship") if world != null else null
+			var mx: int = s.crew_max if s != null else 0
+			var have := Game.crew.size()
+			_body.add_child(SettingsPanel.label("Thuỷ thủ đứng đúng vị trí: lái, mỗi khẩu pháo hai người nạp, kéo buồm, chòi quan sát, còn lại dự bị. Người chết là mất, phải thuê người mới.", 15))
+			var room := maxi(0, mx - have)
+			var b1 := SettingsPanel.button("Thuê 1 · %d" % Crew.HIRE_PRICE, 16)
+			b1.disabled = room < 1 or Game.gold < Crew.HIRE_PRICE
+			b1.pressed.connect(func() -> void: _hire(1, mx))
+			var n_all := mini(room, Game.gold / Crew.HIRE_PRICE)
+			var b2 := SettingsPanel.button("Thuê đủ · %d" % (n_all * Crew.HIRE_PRICE), 16)
+			b2.disabled = n_all < 1
+			b2.pressed.connect(func() -> void: _hire(n_all, mx))
+			_row("Thuỷ thủ trên tàu: %d / %d" % [have, mx], "%d vàng mỗi người, không lương. Tối đa theo số vị trí trên tàu đang dùng." % Crew.HIRE_PRICE, [b1, b2])
+			var names: Array = []
+			for rec: Dictionary in Game.crew:
+				names.append(str(rec.get("name", "")))
+			if not names.is_empty():
+				_body.add_child(SettingsPanel.label(", ".join(names), 14))
 		"ship", "gear":
 			var tbl: Dictionary = Economy.SHIP_UPGRADES if _tab == "ship" else Economy.GEAR
 			var order: Array = Economy.SHIP_UPG_ORDER if _tab == "ship" else Economy.GEAR_ORDER

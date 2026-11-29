@@ -4,7 +4,6 @@ extends Node3D
 
 const EnemyAI := preload("res://scripts/enemy_ai.gd")
 const MAX_ENEMIES := 9
-const CREW_BY_TIER := [2, 3, 3, 4, 5, 6, 7, 9, 11]
 const BOARD_CREW_BY_TIER := [3, 4, 4, 5, 6, 7, 8, 10, 12]
 
 ## Các đảo. x, z, r tính bằng mét; port_angle = hướng cảng nhìn ra biển (độ, 0 = +X, 90 = +Z).
@@ -634,6 +633,11 @@ func quest_event(fn: String, args: Array = []) -> Variant:
 
 func on_fighter_died(f: Fighter, _kind: String) -> void:
 	quest_event("on_fighter_died", [f, _kind])
+	if f.team == "crew" and f.crew_id >= 0:
+		Crew.remove(f.crew_id)
+		Game.say("%s tử trận." % f.display_name)
+		if is_instance_valid(player_ship):
+			_reassign_crew(player_ship)
 	if f.team == "enemy" and f.loot > 0:
 		_coin_buf += f.loot
 		_coin_t = 0.6
@@ -783,7 +787,8 @@ func _spawn_player_ship(xf: Transform3D) -> void:
 	cam_dist = clampf(float(spec["length"]) * 2.4, 42.0, 160.0)
 	cam_yaw = s.rotation.y
 	_prev_heading = s.rotation.y
-	_spawn_crew(s, CREW_BY_TIER[Game.tier(Game.current)], "crew")
+	s.crew_managed = true
+	_spawn_player_crew(s)
 
 
 func _deck_spot(s: Ship, rng: RandomNumberGenerator) -> Vector3:
@@ -802,6 +807,127 @@ func _deck_spot(s: Ship, rng: RandomNumberGenerator) -> Vector3:
 		if ok:
 			return Vector3(x, ShipLayout.floor_y(s.prof, x, z), z)
 	return ShipLayout.gangway(s.prof, 1.0)
+
+
+# ---------- Thuỷ thủ của mình (scripts/crew.gd) ----------
+
+## Dựng toàn bộ thuỷ thủ theo Game.crew, mỗi người đứng sẵn ở trạm của mình (lấp trạm theo thứ tự quan trọng).
+func _spawn_player_crew(s: Ship) -> void:
+	for c_v in s.crew:
+		if is_instance_valid(c_v):
+			combatants.erase(c_v)
+			(c_v as Node).queue_free()
+	s.crew = []
+	var sts := Crew.stations(s)
+	for i in sts.size():
+		(sts[i] as Dictionary)["idx"] = i
+	s.set_meta("stations", sts)
+	s.crew_max = sts.size()
+	if Game.crew_fill:
+		Game.crew_fill = false
+		Crew.hire(sts.size(), sts.size())
+	if Game.crew.size() > sts.size():
+		var gone := Game.crew.size() - sts.size()
+		Game.crew.resize(sts.size())
+		Game.say("%s chỉ đủ chỗ cho %d người: %d thuỷ thủ ở lại cảng." % [str(s.spec["name"]), sts.size(), gone])
+	for i in Game.crew.size():
+		var st: Dictionary = sts[i]
+		_spawn_crew_member(s, Game.crew[i], st, st.pos)
+
+
+func _spawn_crew_member(s: Ship, rec: Dictionary, st: Dictionary, at: Vector3) -> Fighter:
+	var f := Fighter.spawn(self, s.visual, at, "crew", "sailor", s)
+	f.display_name = str(rec.get("name", "Thuỷ thủ"))
+	f.crew_id = int(rec.get("id", -1))
+	f.hp = 110.0
+	f.max_hp = 110.0
+	f.damage = 20.0
+	f.loot = 0
+	f.job = "station"
+	f.rotation.y = float(st.yaw)
+	f.assign(st)
+	s.crew.append(f)
+	return f
+
+
+## Có người chết / mới thuê: lấp trạm trống quan trọng nhất bằng người ở trạm kém quan trọng nhất (họ đi bộ sang).
+func _reassign_crew(s: Ship) -> void:
+	var sts: Array = s.get_meta("stations", [])
+	var held := {}
+	var people: Array = []
+	for c_v in s.crew:
+		if is_instance_valid(c_v) and (c_v as Fighter).alive and (c_v as Fighter).ship == s and not (c_v as Fighter).station.is_empty():
+			held[int((c_v as Fighter).station.idx)] = c_v
+			people.append(c_v)
+	for i in sts.size():
+		var st: Dictionary = sts[i]
+		if held.has(i) or str(st.kind) == "top":
+			continue
+		var donor: Fighter = null
+		for f_v in people:
+			var f: Fighter = f_v
+			var fi := int(f.station.idx)
+			if fi > i and str(f.station.kind) != "top" and (donor == null or fi > int(donor.station.idx)):
+				donor = f
+		if donor == null:
+			break
+		held.erase(int(donor.station.idx))
+		donor.assign(st)
+		held[i] = donor
+
+
+## Người mới thuê lên tàu ở chỗ lên xuống giữa mạn rồi tự đi về trạm trống.
+func on_crew_hired() -> void:
+	var s := player_ship
+	if not is_instance_valid(s):
+		return
+	var sts: Array = s.get_meta("stations", [])
+	var known := {}
+	var held := {}
+	for c_v in s.crew:
+		if is_instance_valid(c_v) and (c_v as Fighter).alive:
+			known[(c_v as Fighter).crew_id] = true
+			if not (c_v as Fighter).station.is_empty():
+				held[int((c_v as Fighter).station.idx)] = true
+	var gate := ShipLayout.gangway(s.prof, 1.0) - Vector3(0.6, 0, 0)
+	for rec: Dictionary in Game.crew:
+		if known.has(int(rec.get("id", -1))):
+			continue
+		var free := -1
+		for i in sts.size():
+			if not held.has(i) and str((sts[i] as Dictionary).kind) != "top":
+				free = i
+				break
+		if free < 0:
+			break
+		held[free] = true
+		_spawn_crew_member(s, rec, sts[free], gate)
+	_reassign_crew(s)
+
+
+var _auto_heading := 0.0
+
+
+## Bạn rời bánh lái: người giữ lái giữ hướng cũ và tránh đất. Không ai ở bánh lái thì tàu trôi thẳng.
+func _autopilot() -> void:
+	var s := player_ship
+	if mode != Mode.FOOT or not is_instance_valid(s) or s.sinking or s.anchored or s.boarded:
+		return
+	var helm_ok := false
+	for c_v in s.crew:
+		if is_instance_valid(c_v) and (c_v as Fighter).at_station() and str((c_v as Fighter).station.kind) == "helm":
+			helm_ok = true
+			break
+	if not helm_ok:
+		s.rudder = 0.0
+		return
+	var p := s.global_position
+	var fwd := s.forward()
+	if terrain_height(p + fwd * 70.0) > -4.5 or terrain_height(p + fwd * 140.0) > -4.5:
+		var l := terrain_height(p + fwd.rotated(Vector3.UP, 0.8) * 110.0)
+		var r := terrain_height(p + fwd.rotated(Vector3.UP, -0.8) * 110.0)
+		_auto_heading = s.rotation.y + (0.6 if l < r else -0.6)
+	s.rudder = clampf(-wrapf(_auto_heading - s.rotation.y, -PI, PI) * 2.0, -1.0, 1.0)
 
 
 func _spawn_crew(s: Ship, count: int, team: String) -> void:
@@ -1217,6 +1343,7 @@ func _sleep() -> void:
 func _enter_deck(at: Vector3, look_yaw := 0.0) -> void:
 	mode = Mode.FOOT
 	player_ship.rudder = 0.0
+	_auto_heading = player_ship.rotation.y
 	character.set_active(true)
 	character.enter_ship(player_ship, at, "deck", look_yaw)
 
@@ -1488,7 +1615,7 @@ func _end_boarding(victory: bool) -> void:
 				c.queue_free()
 		player_ship.crew = []
 		if not player_ship.sinking:
-			_spawn_crew(player_ship, CREW_BY_TIER[Game.tier(Game.current)], "crew")
+			_spawn_player_crew(player_ship)
 	if is_instance_valid(e):
 		e.crew = []
 		e.boarded = false
@@ -1523,7 +1650,9 @@ func _update_boarding(delta: float) -> void:
 			if not is_instance_valid(c_v):
 				continue
 			var c: Fighter = c_v
-			if not is_instance_valid(c) or not c.alive or c.job == "helm":
+			# Người giữ lái, người trên chòi và người dưới boong ở lại tàu mình.
+			if not is_instance_valid(c) or not c.alive or str(c.station.get("kind", "")) in ["helm", "top"] \
+					or ShipLayout.deck_of(s.prof, c.position) > 0:
 				continue
 			var gz := clampf(c.position.z, ShipLayout.z_of(e.prof, 0.25), ShipLayout.z_of(e.prof, 0.68))
 			var dest := ShipLayout.move_on_deck(e.prof, e.mast_list, Vector3(ShipLayout.deck_half_width(e.prof, gz) * -side * 0.7, 0, gz), Vector2.ZERO)
@@ -1569,6 +1698,7 @@ func _process(delta: float) -> void:
 		ocean.follow(cam.global_position, ships, mode == Mode.FOOT and character.level == "hold")
 	_update_presence()
 	_update_room()
+	_autopilot()
 	_update_gangway()
 	_update_human_lod(delta)
 	_tick_humans(delta)
@@ -1642,9 +1772,9 @@ func _update_sail(delta: float) -> void:
 	s.rudder = Input.get_axis("move_left", "move_right")
 	if Input.is_action_just_pressed("move_fwd"):
 		s.anchored = false
-		s.sail_level = mini(2, s.sail_level + 1)
+		s.sail_target = mini(2, s.sail_target + 1)
 	if Input.is_action_just_pressed("move_back"):
-		s.sail_level = maxi(0, s.sail_level - 1)
+		s.sail_target = maxi(0, s.sail_target - 1)
 	if Input.is_action_just_pressed("fire_left"):
 		_player_fire(0)
 	if Input.is_action_just_pressed("fire_right"):
@@ -3603,6 +3733,101 @@ func _run_scenario() -> void:
 			Input.action_release("move_fwd")
 			await _wait(0.5)
 			print("BACK ", character.level, " ship=", character.ship == player_ship)
+			get_tree().quit()
+		"crew":
+			_test_ship()
+			await _wait(0.5)
+			var s9 := player_ship
+			s9.global_position = Vector3(600, 0, -300)
+			Crew.hire(999, s9.crew_max)
+			_spawn_player_crew(s9)
+			await _wait(0.5)
+			var bad := 0
+			for c_v in s9.crew:
+				var fb: Fighter = c_v
+				if str(fb.station.kind) != "top" and not Crew._standable(s9.prof, s9.obstacles, s9.built.get("obstacles_hold", []), fb.position):
+					bad += 1
+			print("STATIONS bad_spots=", bad)
+			var kinds := {}
+			for c_v in s9.crew:
+				var k9: String = str((c_v as Fighter).station.get("kind", "?"))
+				kinds[k9] = int(kinds.get(k9, 0)) + 1
+			print("CREW ", Game.crew.size(), "/", s9.crew_max, " ", kinds)
+			# Người nạp pháo ở tầng dưới chết: người dự bị phải đi tới thế chỗ.
+			var victim: Fighter = null
+			for c_v in s9.crew:
+				var f9: Fighter = c_v
+				if str(f9.station.kind) == "gun" and ShipLayout.deck_of(s9.prof, f9.position) == int(s9.prof.n) - 1 + (1 if int(s9.prof.n) == 1 else 0):
+					victim = f9
+					break
+			if victim == null:
+				for c_v in s9.crew:
+					if str((c_v as Fighter).station.kind) == "gun":
+						victim = c_v
+						break
+			var slot: int = victim.station.idx
+			var spot: Vector3 = victim.station.pos
+			victim.hurt(9999.0, null, "sword")
+			await _wait(0.2)
+			var who: Fighter = null
+			for c_v in s9.crew:
+				var f8: Fighter = c_v
+				if f8.alive and int(f8.station.get("idx", -1)) == slot:
+					who = f8
+			print("REPLACE assigned=", who != null, " from_route=", who.route.size() if who else -1, " crew=", Game.crew.size())
+			var t9 := 0.0
+			while who != null and not who.at_station() and t9 < 40.0:
+				await _wait(0.5)
+				t9 += 0.5
+			print("REPLACE arrived=", who != null and who.at_station(), " after ", t9, "s dist=", who.position.distance_to(spot) if who else -1.0)
+			# Cho cả tàu đổi trạm: mỗi người đi tới trạm của người khác (mọi tầng), đếm lần kẹt.
+			Fighter.route_snaps = 0
+			var people: Array = s9.crew.filter(func(c: Fighter) -> bool: return c.alive and str(c.station.kind) != "top")
+			var sts9: Array = s9.get_meta("stations")
+			for k in people.size():
+				var tgt: Dictionary = (people[(k + people.size() / 2) % people.size()] as Fighter).station
+				(people[k] as Fighter).assign(tgt)
+			var t7 := 0.0
+			var moving := 99
+			while moving > 0 and t7 < 60.0:
+				await _wait(1.0)
+				t7 += 1.0
+				moving = people.filter(func(c: Fighter) -> bool: return not c.route.is_empty()).size()
+			print("SHUFFLE arrived_all=", moving == 0, " after ", t7, "s snaps=", Fighter.route_snaps, "/", people.size())
+			for c_v in people:
+				var fs: Fighter = c_v
+				if not fs.route.is_empty():
+					print("  STUCK lv", ShipLayout.deck_of(s9.prof, fs.position), " at ", fs.position, " next ", fs.route[0], " left ", fs.route.size(), " goal ", fs.station.kind, " ", fs.station.pos)
+			for k in people.size():
+				(people[k] as Fighter).assign(sts9[int((people[k] as Fighter).station.idx)])
+			await _shot("thay")
+			# Buồm do người kéo.
+			s9.anchored = false
+			s9.sail_target = 2
+			var t8 := 0.0
+			while s9.sail_level < 2 and t8 < 20.0:
+				await _wait(0.25)
+				t8 += 0.25
+			print("SAIL level=", s9.sail_level, " after ", t8, "s hands=", s9.sail_hands())
+			# Rời lái: người giữ lái giữ hướng.
+			_enter_sail()
+			await _wait(0.3)
+			s9.rotation.y = 0.7
+			_enter_deck(ShipLayout.helm_pos(s9.prof) + Vector3(0.9, 0, 0.3), 0.0)
+			s9.rudder = 0.6
+			await _wait(6.0)
+			print("AUTOPILOT heading_err=", snappedf(absf(wrapf(s9.rotation.y - 0.7, -PI, PI)), 0.01))
+			# Thuê thêm sau khi có người chết.
+			var before := Game.crew.size()
+			Game.add_gold(1000)
+			var got := Crew.hire(5, s9.crew_max)
+			on_crew_hired()
+			await _wait(0.5)
+			var alive9 := 0
+			for c_v in s9.crew:
+				if is_instance_valid(c_v) and (c_v as Fighter).alive:
+					alive9 += 1
+			print("HIRE got=", got, " crew ", before, "->", Game.crew.size(), " visible=", alive9)
 			get_tree().quit()
 		"auto":
 			# Chạy lướt qua mọi luồng chính để bắt lỗi script.
