@@ -157,6 +157,37 @@ func _reposition(c: Control) -> void:
 			c.position = (vs - s) * 0.5 + pos
 
 
+const MINIMAP_SIZE := 210.0
+
+
+## Bản đồ nhỏ hình tròn ở góc trên trái: khung vẽ hình tròn làm mặt nạ cắt, vành viền vẽ đè lên.
+func _build_round_minimap() -> void:
+	var frame := Control.new()
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	frame.draw.connect(func() -> void: frame.draw_circle(frame.size * 0.5, MINIMAP_SIZE * 0.5 - 1.0, Color.WHITE, true, -1.0, true))
+	_minimap = Control.new()
+	_minimap.set_script(MinimapScript)
+	_minimap.set("world", world)
+	_minimap.set("round_view", true)
+	_minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_minimap.set_anchors_preset(Control.PRESET_FULL_RECT)
+	frame.add_child(_minimap)
+	_place(frame, Control.PRESET_TOP_LEFT, Vector2(16, 16), Vector2(MINIMAP_SIZE, MINIMAP_SIZE))
+	var ring := Control.new()
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ring.draw.connect(func() -> void:
+		var c := ring.size * 0.5
+		var r := MINIMAP_SIZE * 0.5
+		ring.draw_arc(c, r - 1.5, 0.0, TAU, 96, Color(0.10, 0.07, 0.04, 0.95), 6.0, true)
+		ring.draw_arc(c, r - 1.5, 0.0, TAU, 96, Color(0.85, 0.70, 0.35), 2.5, true)
+		# Kim chỉ Bắc trên vành.
+		ring.draw_circle(c + Vector2(0, -r + 3.0), 9.0, Color(0.10, 0.07, 0.04), true, -1.0, true)
+		var font := ring.get_theme_default_font()
+		ring.draw_string(font, c + Vector2(-5, -r + 8.5), "B", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 0.9, 0.6)))
+	_place(ring, Control.PRESET_TOP_LEFT, Vector2(16, 16), Vector2(MINIMAP_SIZE, MINIMAP_SIZE))
+
+
 func _ready() -> void:
 	layer = 10
 	_root = Control.new()
@@ -190,7 +221,7 @@ func _ready() -> void:
 	_wanted = _label("", 18, Color(1.0, 0.45, 0.35))
 	_wanted.visible = false
 	tlv.add_child(_wanted)
-	_place(tl, Control.PRESET_TOP_LEFT, Vector2(16, 16))
+	_place(tl, Control.PRESET_TOP_LEFT, Vector2(16, MINIMAP_SIZE + 28.0))
 
 	# Góc dưới trái: buồm, tốc độ, pháo
 	_sea_panel = _panel()
@@ -251,11 +282,7 @@ func _ready() -> void:
 	_clock = _label("", 15, Color(0.92, 0.90, 0.82))
 	_place(_clock, Control.PRESET_CENTER_TOP, Vector2(0, 42))
 
-	_minimap = Control.new()
-	_minimap.set_script(MinimapScript)
-	_minimap.set("world", world)
-	_minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_place(_minimap, Control.PRESET_TOP_RIGHT, Vector2(16, 16), Vector2(210, 210))
+	_build_round_minimap()
 
 	_prompt = _label("", 24, CREAM)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -508,7 +535,7 @@ func _build_tracker() -> void:
 	_tracker_box.add_theme_constant_override("separation", 2)
 	_tracker.add_child(_tracker_box)
 	_tracker.visible = false
-	_place(_tracker, Control.PRESET_TOP_RIGHT, Vector2(16, 236), Vector2(210, 0))
+	_place(_tracker, Control.PRESET_TOP_RIGHT, Vector2(16, 16), Vector2(210, 0))
 
 
 func _build_contracts() -> void:

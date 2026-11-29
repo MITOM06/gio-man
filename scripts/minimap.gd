@@ -3,6 +3,7 @@ extends Control
 
 var world: Node
 var big := false
+var round_view := false     # bản đồ nhỏ hình tròn (HUD cắt bằng mặt nạ và vẽ vành)
 
 
 func _ready() -> void:
@@ -21,6 +22,15 @@ func _process(delta: float) -> void:
 	if _redraw_t <= 0.0:
 		_redraw_t = 1.0 / 15.0
 		queue_redraw()
+
+
+## Điểm nằm ngoài khung thì dồn ra mép (mép tròn hoặc vuông theo kiểu bản đồ).
+func _to_edge(v: Vector2, edge: float) -> Vector2:
+	if round_view:
+		return v.limit_length(edge)
+	if absf(v.x) > edge or absf(v.y) > edge:
+		return v * (edge / maxf(absf(v.x), absf(v.y)))
+	return v
 
 
 ## Hải đồ lớn: chuột trái vào cảng đã ghé để đi nhanh, chuột phải để đặt điểm đến cho người lái.
@@ -178,9 +188,7 @@ func _draw() -> void:
 				var rr := float(mk["r"]) / scale_m
 				if absf(mv.x) < rad + rr and absf(mv.y) < rad + rr:
 					draw_arc(c + mv, rr, 0, TAU, 40, Color(mc, 0.85), 2.0)
-			var edge := rad - 7.0
-			if absf(mv.x) > edge or absf(mv.y) > edge:
-				mv = mv * (edge / maxf(absf(mv.x), absf(mv.y)))   # ngoài khung: dồn ra mép
+			mv = _to_edge(mv, rad - 7.0)
 			var q := c + mv
 			if not (is_finite(q.x) and is_finite(q.y)) or size.x < 8.0:
 				continue
@@ -202,9 +210,7 @@ func _draw() -> void:
 				var nx := c + (Vector2(wp.x, wp.z) - origin) / scale_m
 				draw_dashed_line(prev, nx, Color(cc, 0.8), 1.8, 6.0)
 				prev = nx
-		var edge2 := rad - 7.0
-		if absf(gv.x) > edge2 or absf(gv.y) > edge2:
-			gv = gv * (edge2 / maxf(absf(gv.x), absf(gv.y)))
+		gv = _to_edge(gv, rad - 7.0)
 		draw_arc(c + gv, 7.0, 0, TAU, 20, cc, 2.5)
 		draw_circle(c + gv, 2.5, cc)
 
@@ -221,5 +227,6 @@ func _draw() -> void:
 		var fv := (Vector2(focus.x, focus.z) - origin) / scale_m
 		draw_circle(c + fv, 4.0, Color(0.3, 1.0, 0.4))
 
-	draw_rect(Rect2(Vector2.ONE, size - Vector2.ONE * 2.0), Color(0.85, 0.70, 0.35), false, 2.5)
-	draw_string(font, c + Vector2(-5, -rad + 16), "B", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 0.9, 0.6))
+	if not round_view:
+		draw_rect(Rect2(Vector2.ONE, size - Vector2.ONE * 2.0), Color(0.85, 0.70, 0.35), false, 2.5)
+		draw_string(font, c + Vector2(-5, -rad + 16), "B", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 0.9, 0.6))
