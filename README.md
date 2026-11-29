@@ -66,6 +66,7 @@ Chung: `M` hải đồ (bấm vào cảng đã ghé để đi nhanh khi đang c�
 - **Biển:** rộng khoảng 10 km, 16 đảo; 5 cảng, 2 pháo đài, đảo núi lửa, phế tích trong rừng, hang, rạn đá ngầm; 9 điểm lặn. Hải tặc (cờ đen) tấn công khi thấy, tàu buôn (cờ xanh) bị bắn thì chạy, tàu tuần tra (cờ trắng) săn bạn khi bị truy nã; tàu buôn lớn đi thành đoàn có hộ tống.
 - **Thời tiết và ngày đêm:** một ngày 16 phút; quang, mây, mưa, giông bão (sóng lớn, sét), sương mù sáng sớm. Đêm, mưa, sương làm lính khó thấy hơn.
 - **Nhiệm vụ:** hợp đồng ở quán rượu (ám sát, cướp tàu, kho báu, do thám) và một chuỗi cốt truyện 6 bước.
+- **Săn cá lớn:** 4 bãi săn ở rìa bản đồ; hạ xuồng (F khi cầm lái trong bãi), ném lao móc (chuột phải ngắm, chuột trái ném) cá mập trắng, cá đuối khổng lồ, cá voi sát thủ; lấy da, dầu, răng để may áo da cá mập và mài lao sắc.
 - **Pháo đài:** bắn sập 4 tháp pháo (pháo đài bắn trả, đứng yên thì bị nã pháo cối), đổ bộ hạ chỉ huy để chiếm; chiếm xong được sửa tàu miễn phí và lộ kho báu quanh đó.
 - **Thị trấn:** khoảng 33 người mỗi cảng (đi dạo, chợ, quán, phu khuân hàng, lính tuần); đánh nhau giữa phố thì dân bỏ chạy và truy nã tăng.
 - **Truy nã:** đánh tàu buôn thì lên sao, tàu tuần tra kéo tới; hối lộ lính gác ở cảng để xoá.
@@ -81,7 +82,7 @@ Chung: `M` hải đồ (bấm vào cảng đã ghé để đi nhanh khi đang c�
 
 ## Chưa có
 
-Xem [ROADMAP.md](ROADMAP.md): săn cá lớn bằng lao móc, tối ưu hiệu năng, đánh bóng điều khiển.
+Xem [ROADMAP.md](ROADMAP.md): tối ưu hiệu năng, đánh bóng điều khiển, bản phát hành.
 
 ## Phát triển
 

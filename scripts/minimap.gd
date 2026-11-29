@@ -88,6 +88,22 @@ func _draw() -> void:
 			draw_string_outline(font, c + sv + Vector2(-70, 20), str(sd["name"]), HORIZONTAL_ALIGNMENT_CENTER, 140, 14, 4, Color(0, 0, 0, 0.9))
 			draw_string(font, c + sv + Vector2(-70, 20), str(sd["name"]), HORIZONTAL_ALIGNMENT_CENTER, 140, 14, wc)
 
+	var hn: Variant = world.get("hunt")
+	if hn != null:
+		for hz: Dictionary in Hunt.ZONES:
+			var hp3: Vector3 = hz["pos"]
+			var hv := (Vector2(hp3.x, hp3.z) - origin) / scale_m
+			var hr := float(hz["r"]) / scale_m
+			if absf(hv.x) > rad + hr or absf(hv.y) > rad + hr:
+				continue
+			var hc := Color(1.0, 0.6, 0.2)
+			draw_arc(c + hv, maxf(hr, 6.0), 0, TAU, 32, hc, 2.0)
+			draw_line(c + hv + Vector2(-4, 0), c + hv + Vector2(4, 0), hc, 2.0)
+			draw_line(c + hv + Vector2(0, -4), c + hv + Vector2(0, 4), hc, 2.0)
+			if big:
+				draw_string_outline(font, c + hv + Vector2(-80, hr + 16), str(hz["name"]), HORIZONTAL_ALIGNMENT_CENTER, 160, 14, 4, Color(0, 0, 0, 0.9))
+				draw_string(font, c + hv + Vector2(-80, hr + 16), str(hz["name"]), HORIZONTAL_ALIGNMENT_CENTER, 160, 14, hc)
+
 	var fts: Variant = world.get("forts")
 	if fts is Array:
 		for fo: Node3D in fts:

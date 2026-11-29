@@ -9,8 +9,11 @@ const RES := {
 	"vai": {"name": "Vải", "base": 24, "trade": false},
 	"duong": {"name": "Đường", "base": 40, "trade": true},
 	"rum": {"name": "Rượu rum", "base": 65, "trade": true},
+	"da": {"name": "Da cá", "base": 55, "trade": false},
+	"dau": {"name": "Dầu cá", "base": 70, "trade": true},
+	"rang": {"name": "Răng cá mập", "base": 95, "trade": true},
 }
-const RES_ORDER := ["go", "sat", "vai", "duong", "rum"]
+const RES_ORDER := ["go", "sat", "vai", "duong", "rum", "da", "dau", "rang"]
 
 ## Nâng cấp tàu: mỗi cấp tăng hiệu ứng; chi phí nhân theo cấp kế tiếp.
 const SHIP_UPGRADES := {
@@ -31,8 +34,10 @@ const GEAR := {
 	"sung": {"name": "Súng hai nòng", "desc": "Bắn hai phát trước khi nạp lại", "max": 1, "cost": {"gold": 2200, "sat": 10}},
 	"lan": {"name": "Đồ lặn", "desc": "+50% thời gian nín thở mỗi cấp", "max": 2, "cost": {"gold": 900, "vai": 10}},
 	"nhom": {"name": "Ống nhòm", "desc": "Hải đồ hiện tàu địch xa hơn gấp đôi", "max": 1, "cost": {"gold": 1500}},
+	"ao_ca": {"name": "Áo da cá mập", "desc": "+20 máu mỗi cấp, may từ da cá săn được", "max": 2, "cost": {"gold": 500, "da": 12, "rang": 3}},
+	"lao": {"name": "Lao móc sắc", "desc": "+35% sát thương lao móc mỗi cấp", "max": 2, "cost": {"gold": 400, "rang": 5, "sat": 8}},
 }
-const GEAR_ORDER := ["mau", "sung", "lan", "nhom"]
+const GEAR_ORDER := ["mau", "sung", "lan", "nhom", "ao_ca", "lao"]
 
 
 static func res_name(id: String) -> String:

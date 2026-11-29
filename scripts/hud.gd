@@ -34,6 +34,8 @@ var _map: PanelContainer
 var _overlay: Control
 var _minimap: Control
 var _sea_panel: PanelContainer
+var _hunt_panel: PanelContainer
+var _hunt_label: Label
 var _foot_panel: PanelContainer
 var _foot_hp: ProgressBar
 var _foot_reload: ProgressBar
@@ -209,6 +211,11 @@ func _ready() -> void:
 	_rr = _bar(Color(0.95, 0.75, 0.25))
 	blv.add_child(_rr)
 	_place(_sea_panel, Control.PRESET_BOTTOM_LEFT, Vector2(16, 16))
+	_hunt_panel = _panel()
+	_hunt_label = _label("", 18)
+	_hunt_panel.add_child(_hunt_label)
+	_hunt_panel.visible = false
+	_place(_hunt_panel, Control.PRESET_BOTTOM_LEFT, Vector2(16, 16))
 
 	# Góc dưới trái khi đi bộ: máu, súng, trạng thái ẩn nấp
 	_foot_panel = _panel()
@@ -692,6 +699,12 @@ func update_foot(ch: PlayerCharacter, on_foot: bool) -> void:
 	elif ch.blocking:
 		st = "Đang đỡ đòn"
 	_foot_state.text = st
+
+
+## Bảng săn cá (xuồng, cá đang móc). Chuỗi rỗng thì ẩn.
+func set_hunt(text: String) -> void:
+	_hunt_panel.visible = text != ""
+	_hunt_label.text = text
 
 
 func set_water_tint(k: float, deep: float) -> void:

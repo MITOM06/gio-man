@@ -24,7 +24,7 @@ Nguyên tắc: game gốc (không dùng tên / nhân vật / asset của AC hay 
 - [x] Mức truy nã: đánh tàu buôn / lính cảng thì truy nã tăng, tàu săn đuổi; hối lộ / chờ để giảm
 - [x] Đi nhanh giữa các cảng đã ghé (có cảnh chuyển)
 - [x] Đám đông ở thị trấn (người đi lại, ngồi quán, chợ), lính tuần trong cảng
-- [ ] Săn cá lớn bằng xuồng và lao móc (cá mập trắng, cá đuối)
+- [x] Săn cá lớn bằng xuồng và lao móc (cá mập trắng, cá đuối)
 - [x] Thêm nhạc / âm thanh môi trường (thị trấn, rừng, bão), hát của thuỷ thủ khi đi biển
 - [ ] Hiệu năng: đo FPS khi 16 đảo + bão + nhiều tàu, giảm draw call, LOD
 
