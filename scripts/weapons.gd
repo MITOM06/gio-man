@@ -50,6 +50,9 @@ static func _bake(id: String, make: Callable) -> Node3D:
 		parts.free()
 	var out := MeshInstance3D.new()
 	out.mesh = _baked[id][0]
+	# Món đồ nhỏ: bóng gần như không thấy mà tốn thêm mấy lượt vẽ cho mỗi người; xa thì khỏi vẽ.
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	out.visibility_range_end = 80.0
 	for k2: StringName in (_baked[id][1] as Dictionary):
 		out.set_meta(k2, _baked[id][1][k2])
 	return out

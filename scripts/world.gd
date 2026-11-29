@@ -234,6 +234,7 @@ func _setup_input() -> void:
 	_add_key("board", KEY_G)
 	_add_key("mortar", KEY_T)
 	_add_key("map", KEY_M)
+	_add_key("combat", KEY_V)
 	_add_key("weapon_melee", KEY_1)
 	_add_key("weapon_gun", KEY_2)
 	_add_key("help", KEY_H)
@@ -664,7 +665,7 @@ func on_fighter_died(f: Fighter, _kind: String) -> void:
 	if f.team == "crew" and f.crew_id >= 0:
 		add_morale(-60.0 / maxf(8.0, float(Game.crew.size())))
 		Crew.remove(f.crew_id)
-		Game.say("%s tử trận." % f.display_name)
+		Game.say("Một thuỷ thủ tử trận.")
 		if is_instance_valid(player_ship):
 			_reassign_crew(player_ship)
 	if f.team == "enemy" and f.loot > 0:
@@ -840,6 +841,8 @@ func _spawn_player_ship(xf: Transform3D) -> void:
 	s.sunk.connect(_on_player_sunk)
 	s.hazard_started.connect(_on_hazard)
 	s.damaged.connect(_on_player_damaged)
+	combat_manual = false
+	_hit_ms = -999999
 	s.work_rate = Crew.work_rate(Game.morale)
 	clear_course()
 	player_ship = s
@@ -865,7 +868,14 @@ func _spawn_player_crew(s: Ship) -> void:
 	s.crew_spawned = true
 	if Game.crew_fill:
 		Game.crew_fill = false
+		Game.crew_boost = true
 		Crew.hire(sts.size(), sts.size())
+	elif not Game.crew_boost:
+		# Tàu đông thêm 30%: hành trình đang có được tặng phần tăng thêm một lần.
+		Game.crew_boost = true
+		var more := Crew.hire(ceili(Game.crew.size() * (Crew.CREW_SCALE - 1.0)), sts.size())
+		if more > 0:
+			Game.say("Thêm %d thuỷ thủ lên tàu." % more)
 	if Game.crew.size() > sts.size():
 		var gone := Game.crew.size() - sts.size()
 		Game.crew.resize(sts.size())
@@ -878,7 +888,7 @@ func _spawn_player_crew(s: Ship) -> void:
 
 func _spawn_crew_member(s: Ship, rec: Dictionary, st: Dictionary, at: Vector3) -> Fighter:
 	var f := Fighter.spawn(self, s.visual, at, "crew", Crew.outfit("player", int(rec.get("id", 0))), s)
-	f.display_name = str(rec.get("name", "Thuỷ thủ"))
+	f.display_name = "Thuỷ thủ"
 	f.human.set_arms(Weapons.random_melee(int(rec.get("id", 0))), "sung_ngan")
 	f.crew_id = int(rec.get("id", -1))
 	f.hp = 110.0
@@ -1079,6 +1089,7 @@ func _second_wave(delta: float) -> void:
 
 
 func _on_hazard(kind: String) -> void:
+	Sfx.shout("leak" if kind == "leak" else "fire", 8.0)
 	Game.say({"fire": "Cháy trên boong!", "leak": "Thủng thân tàu! Nước đang vào.",
 		"powder": "Cháy KHO THUỐC SÚNG! Dập ngay kẻo nổ!", "blast": "Kho thuốc súng phát nổ!"}.get(kind, ""))
 
@@ -1104,7 +1115,7 @@ func _surrender(left: Array) -> void:
 			joined += 1
 		elif Game.prisoners.size() < cap:
 			Game.crew_seq += 1
-			Game.prisoners.append({"id": Game.crew_seq, "name": Crew.random_name(rng)})
+			Game.prisoners.append({"id": Game.crew_seq})
 			jailed += 1
 		else:
 			freed += 1
@@ -1116,6 +1127,7 @@ func _surrender(left: Array) -> void:
 	if freed > 0:
 		parts.append("%d được thả vì buồng giam đầy" % freed)
 	Game.say("Địch đầu hàng! " + ", ".join(parts) + ".")
+	Sfx.shout("surrender")
 
 
 ## Tù binh đứng trong xà lim (chỉ để nhìn).
@@ -1187,10 +1199,63 @@ func _update_alarm() -> void:
 	var s := player_ship
 	if not is_instance_valid(s):
 		return
-	var on := _force_alarm or s.boarded or _threats_near(450.0) or Time.get_ticks_msec() - _last_fire_ms < 30000
-	if on and not s.alarm and s.crew_spawned:
-		Game.say("Báo động! Thuỷ thủ về vị trí chiến đấu.")
+	# Lọt tầm địch thì vào; phải ra xa hơn một quãng mới thôi, khỏi chuông đổ liên tục ở mép tầm.
+	var r := COMBAT_LEAVE_R if in_combat else COMBAT_ENTER_R
+	var threat := s.boarded or not _boarding.is_empty() or _threats_near(r) or _fort_near(r) \
+		or Time.get_ticks_msec() - _hit_ms < 30000
+	var on := not _dead and not s.sinking and (_force_alarm or combat_manual or threat)
+	if on != in_combat:
+		in_combat = on
+		if on:
+			Sfx.play("combat_bell", null, -3.0)
+			Sfx.shout("combat_on", 6.0)
+			Game.say("Chuông báo động! Thuỷ thủ về vị trí chiến đấu.")
+		elif not _dead:
+			Sfx.shout("combat_off", 6.0)
+			Game.say("Hết báo động.")
 	s.alarm = on
+
+
+# ---------- Chế độ chiến đấu ----------
+
+const COMBAT_ENTER_R := 450.0
+const COMBAT_LEAVE_R := 560.0
+var in_combat := false           # chỉ khi đang chiến đấu mới bắn được pháo
+var combat_manual := false       # tự bấm phím V để rung chuông
+var _hit_ms := -999999           # lần cuối tàu mình trúng đạn
+
+
+func _fort_near(r: float) -> bool:
+	for fo: Node3D in forts:
+		if is_instance_valid(fo) and bool(fo.call("is_hostile")) and fo.global_position.distance_to(player_ship.global_position) < r:
+			return true
+	return false
+
+
+## Phím V: rung chuông vào trận, hoặc thôi (khi không còn địch trong tầm).
+func toggle_combat() -> void:
+	_update_alarm()
+	if combat_manual:
+		combat_manual = false
+		_update_alarm()
+		if in_combat:
+			Game.say("Địch còn trong tầm, chưa nghỉ được.")
+	elif in_combat:
+		Game.say("Đang chiến đấu rồi.")
+	else:
+		combat_manual = true
+		_update_alarm()
+
+
+## Muốn bắn pháo thì phải đang chiến đấu.
+func _can_shoot() -> bool:
+	_update_alarm()
+	if in_combat:
+		return true
+	Sfx.shout("need_combat", 6.0)
+	Game.say("Chưa vào chiến đấu: nhấn V để rung chuông.")
+	return false
+
 
 
 func _spawn_ship_crew(e: Ship) -> void:
@@ -1441,6 +1506,7 @@ func _follow_course(s: Ship) -> void:
 	var left := Vector2(goal.x - p.x, goal.z - p.z).length()
 	if left < COURSE_ARRIVE:
 		Game.say("Đã tới %s. Thuỷ thủ hạ buồm, thả neo." % course_name)
+		Sfx.shout("arrive")
 		clear_course()
 		_auto_heading = s.rotation.y
 		s.sail_target = 0
@@ -1490,6 +1556,8 @@ func add_morale(amount: float) -> void:
 
 func _on_player_damaged(ship: Ship, amount: float) -> void:
 	if ship == player_ship:
+		_hit_ms = Time.get_ticks_msec()
+		Sfx.shout("hit", 14.0)
 		add_morale(-25.0 * amount / ship.max_hp)
 
 
@@ -1642,6 +1710,10 @@ func _update_human_lod(delta: float) -> void:
 		var show := d < 220.0 or h == character.human
 		if h.visible != show:
 			h.visible = show
+		# Bóng người chỉ đáng vẽ khi đứng gần.
+		var shadow := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d < 40.0 or h == character.human else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if h.body != null and h.body.cast_shadow != shadow:
+			h.body.cast_shadow = shadow
 		# Hoạt cảnh cập nhật thưa dần theo khoảng cách (người chơi luôn đủ nhịp).
 		if h != character.human:
 			h.tick_every = 1 if d < 14.0 else (2 if d < 35.0 else 4)
@@ -1809,6 +1881,7 @@ func _on_enemy_sunk(ship: Ship, killer: Node) -> void:
 	elif ship.faction == "navy":
 		_add_notoriety(0.6, "đánh chìm tàu tuần tra")
 	Game.sunk_count += 1
+	Sfx.shout("sunk")
 	add_morale(8.0)
 	Game.say("Đã đánh chìm %s. Vớt hàng trôi trên mặt nước." % ship.display_name)
 	var share := int(ship.loot_gold / 3.0)
@@ -1937,6 +2010,7 @@ func _enter_deck(at: Vector3, look_yaw := 0.0) -> void:
 	character.set_active(true)
 	character.enter_ship(player_ship, at, "deck", look_yaw)
 	course_path = []      # vẽ lại đường từ chỗ tàu đang đứng
+	Sfx.shout("course" if course_goal != null else "helm", 8.0)
 
 
 ## Chỗ neo cạnh mũi cầu tàu cho đúng cỡ tàu: mạn tàu sát đầu cầu tàu, nhảy qua lại được.
@@ -1998,6 +2072,8 @@ func _do_land(opt: Dictionary) -> void:
 	var isl: Island = opt["island"]
 	_land_island = isl
 	clear_course()
+	combat_manual = false
+	Sfx.shout("anchor_down", 3.0)
 	player_ship.sail_level = 0
 	player_ship.speed = 0.0
 	player_ship.anchored = true
@@ -2175,6 +2251,7 @@ func _start_boarding(e: Ship) -> void:
 	_enter_deck(g - Vector3(side * 0.8, 0, 0), -side * PI * 0.5)
 	character.armed = true
 	Sfx.play("board")
+	Sfx.shout("boarding")
 	_music("music_combat")
 	Game.say("Áp mạn! Chạy ra mạn sát tàu địch, hướng sang đó rồi nhấn Space để đu dây qua.")
 
@@ -2427,6 +2504,10 @@ func _sail_step(dir: int) -> void:
 		if not s.anchored and s.sail_target >= 2:
 			cam_wide = 1
 		else:
+			if s.anchored:
+				Sfx.shout("anchor_up", 3.0)
+			else:
+				Sfx.shout("sail_full" if s.sail_target >= 1 else "sail_half", 2.0)
 			s.anchored = false
 			s.sail_target = mini(2, s.sail_target + 1)
 			if s.sail_target == 2:
@@ -2435,6 +2516,7 @@ func _sail_step(dir: int) -> void:
 		cam_wide = -1
 	else:
 		s.sail_target -= 1
+		Sfx.shout("sail_down" if s.sail_target == 0 else "sail_half", 2.0)
 
 
 func _update_sail(delta: float) -> void:
@@ -2504,6 +2586,8 @@ func _update_sail(delta: float) -> void:
 	_update_cannon_aim()
 	if _aim_point != null:
 		lines = ["Chuột trái: bắn pháo mạn %s theo đường ngắm" % ("phải" if _aim_side == 1 else "trái"), "Hạ / nâng camera để chỉnh tầm"]
+		if not in_combat:
+			lines = ["[V] rung chuông vào chiến đấu rồi mới bắn được"]
 	hud.set_prompt("\n".join(lines))
 
 
@@ -2967,12 +3051,12 @@ func _update_cannon_aim() -> void:
 
 func _player_fire(side: int) -> void:
 	var s := player_ship
-	if not is_instance_valid(s) or s.boarded:
+	if not is_instance_valid(s) or s.boarded or not _can_shoot():
 		return
 	_last_fire_ms = Time.get_ticks_msec()
-	_update_alarm()
 	if not s.can_fire(side):
 		return
+	Sfx.shout("fire_right" if side == 1 else "fire_left", 3.0)
 	if _aim_point != null and side == _aim_side:
 		s.fire(side, _aim_point, 0.7)
 	else:
@@ -3010,7 +3094,7 @@ func _nearest_hostile(max_d: float, cone := -2.0) -> Ship:
 
 func _fire_chase() -> void:
 	var s := player_ship
-	if not is_instance_valid(s) or s.boarded:
+	if not is_instance_valid(s) or s.boarded or not _can_shoot():
 		return
 	var aim: Variant = _aim_point
 	if aim == null:
@@ -3019,11 +3103,14 @@ func _fire_chase() -> void:
 			aim = t.global_position + t.velocity * (t.global_position.distance_to(s.global_position) / Game.BALL_SPEED)
 	if s.fire_chase(aim, 1.0 + 0.3 * Economy.level("ship", "duoi")):
 		Sfx.play("cannon", s.global_position, 2.0)
+		Sfx.shout("fire_chase", 3.0)
 
 
 func _fire_mortar() -> void:
 	var s := player_ship
 	if not is_instance_valid(s) or s.boarded or s.sinking:
+		return
+	if not _can_shoot():
 		return
 	var lv := Economy.level("ship", "coi")
 	if lv < 1:
@@ -3040,6 +3127,7 @@ func _fire_mortar() -> void:
 			return
 		target = t.global_position + t.velocity * 4.0
 	s.fire_mortar(target, lv + 1)
+	Sfx.shout("mortar", 3.0)
 
 
 func _camera_side() -> int:
@@ -3147,6 +3235,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		hud.toggle_map()
 	elif event.is_action_pressed("help") and hud.modal == "":
 		hud.toggle_help()
+	elif event.is_action_pressed("combat") and hud.modal == "" and not _dead and not hunting() and (mode == Mode.SAIL or character.ship == player_ship):
+		toggle_combat()
 	elif hud.modal == "" and not _dead and mode == Mode.FOOT and (event.is_action_pressed("weapon_melee") or event.is_action_pressed("weapon_gun")):
 		cycle_weapon(event.is_action_pressed("weapon_gun"))
 	elif hud.modal == "" and not _dead and mode == Mode.SAIL:
@@ -5179,6 +5269,76 @@ func _run_scenario() -> void:
 					await _wait(2.0)
 					print("ROWBACK travel blocked=", hunting() and player_ship.global_position.distance_to(at) < 5.0)
 					hunt.abort()
+			get_tree().quit()
+		"combat":
+			_test_ship()
+			await _wait(0.5)
+			var sc5 := player_ship
+			print("CREW ", sc5.spec["id"], " max=", sc5.crew_max, " have=", Game.crew.size(), " visible=", sc5.crew.size(), " stations=", (sc5.get_meta("stations") as Array).size())
+			var clear_foes := func() -> void:
+				for e_v in enemies.duplicate():
+					(e_v as Node).queue_free()
+				enemies.clear()
+			clear_foes.call()
+			sc5.global_position = Vector3(600, 0, -1200)
+			_enter_sail()
+			await _wait(1.0)
+			var loaded := func() -> int: return sc5.guns_ready(0).x
+			var n0: int = loaded.call()
+			_player_fire(0)
+			await _wait(0.3)
+			print("COMBAT peace fire blocked=", loaded.call() == n0, " in_combat=", in_combat)
+			Sfx.shout_log.clear()
+			toggle_combat()
+			await _wait(0.3)
+			print("COMBAT V -> ", in_combat, " alarm=", sc5.alarm, " shouts=", Sfx.shout_log)
+			_player_fire(0)
+			await _wait(0.6)
+			print("COMBAT fire allowed=", loaded.call() < n0, " shouts=", Sfx.shout_log)
+			if OS.get_environment("GM_SHOT") != "":
+				await _shot("chiendau")
+			toggle_combat()
+			await _wait(0.6)
+			print("COMBAT V off -> ", in_combat)
+			_spawn_enemy(true, "merchant")
+			(enemies.back() as Ship).global_position = sc5.global_position + Vector3(150, 0, 0)
+			await _wait(1.2)
+			print("COMBAT merchant 150m -> ", in_combat)
+			clear_foes.call()
+			_spawn_enemy(true, "pirate")
+			var p9: Ship = enemies.back()
+			p9.global_position = sc5.global_position + Vector3(430, 0, 0)
+			p9.process_mode = Node.PROCESS_MODE_DISABLED
+			await _wait(1.2)
+			print("COMBAT pirate 430m -> ", in_combat)
+			toggle_combat()
+			await _wait(0.6)
+			print("COMBAT try V with enemy near -> ", in_combat)
+			p9.global_position = sc5.global_position + Vector3(520, 0, 0)
+			await _wait(1.2)
+			print("COMBAT pirate 520m (vùng đệm) -> ", in_combat)
+			p9.global_position = sc5.global_position + Vector3(640, 0, 0)
+			await _wait(1.2)
+			print("COMBAT pirate 640m -> ", in_combat)
+			Sfx.shout_log.clear()
+			_sail_step(1)
+			await _wait(2.2)
+			_sail_step(1)
+			await _wait(2.2)
+			_sail_step(1)
+			await _wait(2.2)
+			_sail_step(-1)
+			await _wait(2.2)
+			_sail_step(-1)
+			await _wait(2.2)
+			_sail_step(-1)
+			await _wait(2.2)
+			print("SHOUT sails ", Sfx.shout_log)
+			var voices := 0
+			for key: String in ["sail_full", "sail_half", "sail_down", "anchor_up", "anchor_down", "fire_left", "fire_right", "fire_chase", "mortar", "combat_on", "combat_off", "boarding", "fire", "leak", "surrender", "sunk", "helm", "hit", "need_combat", "course", "arrive"]:
+				if ResourceLoader.exists("res://audio/voice/%s.wav" % key):
+					voices += 1
+			print("VOICE files=", voices, "/21 bell=", ResourceLoader.exists("res://audio/combat_bell.wav"))
 			get_tree().quit()
 		"surrender":
 			_test_ship()

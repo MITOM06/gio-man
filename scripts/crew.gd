@@ -5,6 +5,7 @@ extends RefCounted
 ## Thiết kế: docs/superpowers/specs/2026-11-29-thuy-thu-design.md
 
 const HIRE_PRICE := 100
+const CREW_SCALE := 1.3          # số người trên tàu so với bản đầu
 const PRISONER_PRICE := 200      # bán một tù binh ở cảng
 const PRISONER_BOUNTY := 80      # xử một tù binh lấy tiền thưởng
 const BRIG_CAP := [2, 2, 6, 10, 16]   # theo số tầng dưới boong
@@ -13,11 +14,6 @@ const MORALE_CALM := 70.0        # biển yên thì hồi dần tới mức này
 const FEAST_GAIN := 30.0
 ## Thứ tự lấp trạm khi thiếu người (đầu danh sách quan trọng nhất).
 const PRIORITY := ["helm", "gun", "sail", "top", "reserve"]
-
-const FAMILY := ["Trần", "Nguyễn", "Lê", "Phạm", "Hoàng", "Võ", "Đặng", "Bùi", "Đỗ", "Hồ", "Ngô", "Dương", "Lý", "Mai", "Tạ"]
-const GIVEN := ["Tư", "Năm", "Sáu", "Bảy", "Tám", "Chín", "Mười", "Tèo", "Tí", "Sửu", "Dần", "Mão", "Cò", "Hải", "Sơn",
-	"Lộc", "Phát", "Tài", "Hùng", "Dũng", "Mạnh", "Cường", "Trung", "Nghĩa", "Bình", "Quý", "Út", "Lực", "Thắng", "Toàn"]
-
 
 ## Nhuệ khí đổi tốc độ nạp pháo và kéo buồm: hăng thì nhanh hơn chút, nản thì chậm (đáy 60%).
 static func work_rate(morale: float) -> float:
@@ -54,18 +50,12 @@ static func brig_cap(s: Ship) -> int:
 	return BRIG_CAP[clampi(int(s.prof.n), 0, 4)]
 
 
-static func random_name(rng: RandomNumberGenerator) -> String:
-	return "%s %s" % [FAMILY[rng.randi() % FAMILY.size()], GIVEN[rng.randi() % GIVEN.size()]]
-
-
 ## Thêm n thuỷ thủ mới vào Game.crew (không vượt quá max). Trả về số người thực thêm.
 static func hire(n: int, max_n: int) -> int:
-	var rng := RandomNumberGenerator.new()
-	rng.randomize()
 	var add := mini(n, maxi(0, max_n - Game.crew.size()))
 	for i in add:
 		Game.crew_seq += 1
-		Game.crew.append({"id": Game.crew_seq, "name": random_name(rng)})
+		Game.crew.append({"id": Game.crew_seq})
 	return add
 
 
@@ -126,8 +116,12 @@ static func stations(s: Ship) -> Array:
 		for m2: Dictionary in s.mast_list:
 			var top := Vector3(float(m2.top_r) * 0.5, float(m2.top_y) + 0.12, float(m2.z))
 			out.append({"kind": "top", "pos": top, "level": -1, "yaw": 0.0, "gun": -1})
-	var n_res := ceili(out.size() * 0.2)
-	var spots := _reserve_spots(p, deck_ob, hold_ob, n_res)
+	# Thêm 30% so với "đủ trạm + 20% dự bị": tàu đông hơn, người thêm vào là dự bị.
+	var n_res := roundi((out.size() + ceili(out.size() * 0.2)) * CREW_SCALE) - out.size()
+	# Dự bị như cũ ở phòng ngủ / bếp; phần đông thêm đứng trên boong chính (khoang tàu nhỏ không nhét nổi).
+	var n_below := mini(n_res, ceili(out.size() * 0.2))
+	var spots := _reserve_spots(p, deck_ob, hold_ob, n_below)
+	spots.append_array(_deck_spots(p, deck_ob, hold_ob, n_res - spots.size(), out))
 	for at3: Vector3 in spots:
 		out.append({"kind": "reserve", "pos": at3, "level": ShipLayout.deck_of(p, at3), "yaw": randf() * TAU, "gun": -1})
 	return out
@@ -144,6 +138,46 @@ static func _out_of_pocket(p: Dictionary, lv: int, x: float, z: float) -> float:
 		if signf(x) == signf(xm) and absf(x) > absf(xm) - 0.9 and z > z0 - 0.6 and z < z1 + 0.6:
 			return z0 - 0.75 if z - z0 < z1 - z else z1 + 0.75
 	return z
+
+
+## Từ lối đi giữa khoang bước ngang tới được chỗ này không (khỏi xếp người vào hốc sát vách).
+static func _reachable(p: Dictionary, deck_ob: Array, hold_ob: Array, at: Vector3) -> bool:
+	var from := Vector3(signf(at.x) * 0.73, at.y, at.z)
+	for i in 40:
+		var d := Vector2(at.x - from.x, at.z - from.z)
+		if d.length() < 0.2:
+			return true
+		var step := d.limit_length(0.12)
+		from = ShipLayout.walk(p, deck_ob, hold_ob, from, step, true, false)
+	return false
+
+
+## Chỗ đứng thoáng trên boong chính: quanh chỗ đó cũng đi được, cách các trạm khác và nhau.
+static func _deck_spots(p: Dictionary, deck_ob: Array, hold_ob: Array, n: int, taken: Array) -> Array:
+	var out: Array = []
+	for t in 900:
+		if out.size() >= n:
+			break
+		var z := ShipLayout.z_of(p, 0.14 + fmod(t * 0.618, 1.0) * 0.72)
+		var x := (0.35 + 0.65 * float(t % 4)) * (1.0 if (t / 4) % 2 == 0 else -1.0)
+		var at := Vector3(x, ShipLayout.floor_y(p, x, z), z)
+		# Đợt đầu đòi thoáng; chỗ hết thì nới dần.
+		var gap := 1.1 if t < 300 else (0.8 if t < 600 else 0.6)
+		var room := 0.35 if t < 600 else 0.15
+		var free := _standable(p, deck_ob, hold_ob, at)
+		for o: Vector2 in [Vector2(room, 0), Vector2(-room, 0), Vector2(0, room), Vector2(0, -room)]:
+			if not free:
+				break
+			var side := Vector3(x + o.x, ShipLayout.floor_y(p, x + o.x, z + o.y), z + o.y)
+			free = _standable(p, deck_ob, hold_ob, side)
+		if not free:
+			continue
+		if out.any(func(q: Vector3) -> bool: return q.distance_to(at) < gap):
+			continue
+		if taken.any(func(st: Dictionary) -> bool: return int(st.level) == 0 and (st.pos as Vector3).distance_to(at) < gap):
+			continue
+		out.append(at)
+	return out
 
 
 ## Chỗ cho người dự bị: phòng ngủ và bếp (tàu không có bếp thì kho).
@@ -167,7 +201,7 @@ static func _reserve_spots(p: Dictionary, deck_ob: Array, hold_ob: Array, n: int
 		var x := (0.4 + 0.9 * float(tries % 3)) * (1.0 if tries % 2 == 0 else -1.0)
 		var at := Vector3(x, ShipLayout.level_y(p, i), z)
 		tries += 1
-		if not _standable(p, deck_ob, hold_ob, at):
+		if not _standable(p, deck_ob, hold_ob, at) or not _reachable(p, deck_ob, hold_ob, at):
 			continue
 		var ok := true
 		for o: Vector3 in out:

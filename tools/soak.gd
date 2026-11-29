@@ -130,6 +130,8 @@ func _job_fight() -> void:
 		await _wait(1.0)
 		return
 	_open_sea()
+	if rng.randf() < 0.5:
+		w.toggle_combat()
 	var e := _pirate_near(rng.randf_range(20.0, 160.0))
 	await _wait(0.5)
 	for i in rng.randi_range(2, 7):
@@ -597,7 +599,7 @@ func _job_fort() -> void:
 
 
 func _job_reload() -> void:
-	if w._dead or not _ok_ship() or not w._boarding.is_empty() or w.hunting():
+	if OS.get_environment("GM_NOSAVE") != "" or w._dead or not _ok_ship() or not w._boarding.is_empty() or w.hunting():
 		await _wait(1.0)
 		return
 	var crew_n := Game.crew.size()

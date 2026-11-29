@@ -39,6 +39,7 @@ var _foot_hp: ProgressBar
 var _foot_reload: ProgressBar
 var _foot_state: Label
 var _foot_arms: Label
+var _combat_label: Label
 var _cross: Control
 var _hurt: ColorRect
 var _water: ColorRect
@@ -283,6 +284,9 @@ func _ready() -> void:
 	_place(_heading, Control.PRESET_CENTER_TOP, Vector2(0, 14))
 	_clock = _label("", 15, Color(0.92, 0.90, 0.82))
 	_place(_clock, Control.PRESET_CENTER_TOP, Vector2(0, 42))
+	_combat_label = _label("CHIẾN ĐẤU", 24, Color(1.0, 0.36, 0.28))
+	_combat_label.visible = false
+	_place(_combat_label, Control.PRESET_CENTER_TOP, Vector2(0, 66))
 
 	_build_round_minimap()
 
@@ -336,7 +340,8 @@ const HELP_ROWS := {
 		"W / S: thêm / hạ buồm  ·  A / D: bẻ lái  ·  lăn chuột: gần / xa",
 		"Buồm căng hết, bấm W nữa (hoặc đã hạ hết, bấm S nữa): nhìn rộng ra",
 		"M rồi chuột phải: đặt điểm đến, R giao lái cho thuỷ thủ",
-		"Chuột trái: bắn pháo mạn đang nhìn (nhìn về mũi: súng mũi)",
+		"V: rung chuông vào / thôi chiến đấu (địch tới gần thì tự vào)",
+		"Chuột trái: bắn pháo mạn đang nhìn (nhìn về mũi: súng mũi), chỉ khi chiến đấu",
 		"Q / E: pháo mạn trái / phải  ·  T: pháo cối (cần nâng cấp)",
 		"Giữ chuột phải: ngắm tay, hạ / nâng camera để chỉnh tầm",
 		"F: cập bến / thả neo / hạ xuồng săn  ·  R: rời bánh lái",
@@ -754,6 +759,7 @@ func fade(to_alpha: float, time: float) -> void:
 
 
 func update_sea(ship: Ship, at_sea: bool) -> void:
+	_combat_label.visible = bool(world.get("in_combat"))
 	_sea_panel.visible = at_sea
 	if not is_instance_valid(ship):
 		return
@@ -772,6 +778,7 @@ func update_sea(ship: Ship, at_sea: bool) -> void:
 	var w := "Súng mũi (nhìn trước + chuột trái): %s" % ("sẵn sàng" if ship.chase_reload <= 0.0 else "%.0fs" % ship.chase_reload)
 	if Economy.level("ship", "coi") >= 1:
 		w += "\nPháo cối [T]: %s" % ("sẵn sàng" if ship.mortar_reload <= 0.0 else "%.0fs" % ship.mortar_reload)
+	w += "\n[V] " + ("nghỉ chiến đấu" if bool(world.get("combat_manual")) else ("đang chiến đấu" if bool(world.get("in_combat")) else "vào chiến đấu mới bắn được pháo"))
 	if ship.crew_managed:
 		w += "\nThuỷ thủ: %d / %d  ·  Nhuệ khí: %d (%s)" % [Game.crew.size(), ship.crew_max, int(round(Game.morale)), Crew.morale_word(Game.morale)]
 		var fires := ship.hazards.filter(func(h: Dictionary) -> bool: return h.type == "fire").size()

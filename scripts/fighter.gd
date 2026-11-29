@@ -46,6 +46,8 @@ var crew_id := -1
 var station: Dictionary = {}
 var route: Array = []
 var _route_stuck := 0.0
+var _route_goal := Vector3.INF
+var _route_best := INF
 var side_now := 0              # pháo thủ: đang đứng ở mạn nào của cặp khẩu (0 trái, 1 phải)
 var muster := false            # đã rời trạm lên boong đánh giáp lá cà
 var spot: Dictionary = {}      # chỗ sinh hoạt đang tới / đang làm (lúc biển yên)
@@ -211,7 +213,11 @@ func _follow_route(delta: float) -> void:
 		if route.is_empty():
 			position = Vector3(goal.x, position.y, goal.z)
 		return
-	var before := position
+	# Kẹt là 2,5 giây không tiến gần điểm kế (trượt dọc vách vẫn "đang đi" nên không xét quãng bước).
+	if goal != _route_goal:
+		_route_goal = goal
+		_route_best = INF
+		_route_stuck = 0.0
 	# Chạy khi đi thế chỗ trạm quan trọng.
 	var urgent: bool = spot.is_empty() and (ship.alarm or str(station.get("kind", "")) == "helm")
 	var spd := RUN if urgent else WALK * 1.3
@@ -219,7 +225,11 @@ func _follow_route(delta: float) -> void:
 	_step(to.normalized(), spd, delta, other_level)
 	var walk_anim := "u2/Walk_Carry" if str(spot.get("act", "")) == "carry" else Human.A_WALK
 	human.play(Human.A_JOG if urgent else walk_anim, 0.15)
-	if before.distance_to(position) < spd * delta * 0.25:
+	var left := Vector2(goal.x - position.x, goal.z - position.z).length()
+	if left < _route_best - 0.08:
+		_route_best = left
+		_route_stuck = 0.0
+	else:
 		_route_stuck += delta
 		# Lỡ kẹt (vật cản bất ngờ) thì bước thẳng tới điểm kế, không để người đứng chết một chỗ.
 		if _route_stuck > 2.5:
@@ -229,8 +239,6 @@ func _follow_route(delta: float) -> void:
 			position = goal
 			route.pop_front()
 			_route_stuck = 0.0
-	else:
-		_route_stuck = 0.0
 
 
 func _station_idle(delta: float) -> void:

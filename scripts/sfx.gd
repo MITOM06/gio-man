@@ -11,7 +11,7 @@ const NAMES := [
 	"sword_swing", "sword_clash", "sword_hit", "pistol", "reload",
 	"hurt", "death", "stealth_kill", "alert", "footstep", "jump_land",
 	"chest_open", "climb", "sail", "board", "thunder",
-	"gull", "creak", "frog", "bell",
+	"gull", "creak", "frog", "bell", "combat_bell",
 ]
 const MUSIC := ["music_sea", "music_combat", "music_town", "music_island", "music_dive", "music_shanty", "music_sea2"]
 const EXTS := ["wav", "ogg"]
@@ -32,6 +32,15 @@ var _music_tweens: Array = [null, null]
 var _music_slot := 0
 var _music_name := ""
 var listener := Vector3.ZERO
+
+# ---------- Khẩu lệnh hô (audio/voice, xem licenses/voice-SOURCES.md) ----------
+## Câu số cao chen ngang được câu số thấp đang hô.
+const SHOUT_PRIORITY := {"combat_on": 3, "boarding": 3, "surrender": 3, "fire": 2, "leak": 2, "sunk": 2, "combat_off": 2}
+var shout_log: Array = []       # các câu đã hô gần đây (kiểm thử đọc)
+var _shout_player: AudioStreamPlayer
+var _shout_priority := 0
+var _shout_at := {}             # câu -> lúc hô lần cuối (ms)
+var _shout_streams := {}
 
 
 func _ready() -> void:
@@ -68,6 +77,34 @@ func _ready() -> void:
 		add_child(_ambience)
 		_ambience.finished.connect(_ambience.play)
 		_ambience.play()
+
+
+## Hô một khẩu lệnh. cooldown: giây trước khi câu này được hô lại.
+func shout(key: String, cooldown := 4.0) -> void:
+	var now := Time.get_ticks_msec()
+	if now - int(_shout_at.get(key, -1000000)) < int(cooldown * 1000.0):
+		return
+	var priority := int(SHOUT_PRIORITY.get(key, 1))
+	if _shout_player == null:
+		_shout_player = AudioStreamPlayer.new()
+		_shout_player.bus = "SFX"
+		add_child(_shout_player)
+	if _shout_player.playing and priority < _shout_priority:
+		return
+	if not _shout_streams.has(key):
+		var path := "res://audio/voice/%s.wav" % key
+		_shout_streams[key] = load(path) if ResourceLoader.exists(path) else null
+	if _shout_streams[key] == null:
+		return
+	_shout_at[key] = now
+	_shout_priority = priority
+	shout_log.append(key)
+	if shout_log.size() > 40:
+		shout_log.pop_front()
+	_shout_player.stream = _shout_streams[key]
+	_shout_player.volume_db = 1.0
+	_shout_player.pitch_scale = randf_range(0.97, 1.03)
+	_shout_player.play()
 
 
 ## Âm lượng vòng lặp sóng biển (dB), do scripts/ambience.gd điều khiển theo vùng.

@@ -2,7 +2,7 @@
 
 Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Silicon). Dựng bằng **Godot 4.7** + GDScript, code 100% do AI viết.
 
-Bản hiện tại: **0.16.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
+Bản hiện tại: **0.17.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
 
 | | |
 |---|---|
@@ -25,6 +25,7 @@ Mở `/Applications/Gió Mặn.app` → màn hình bắt đầu (Tiếp tục / 
 | W / S | thêm buồm / hạ buồm (3 mức); thuỷ thủ ở chân cột kéo, thiếu người thì buồm lên chậm. Đã căng hết mà bấm W nữa (hoặc đã hạ hết mà bấm S nữa): camera lùi ra một chút; bấm ngược lại thì về |
 | A / D | bẻ lái |
 | Chuột, lăn chuột | xoay góc nhìn, gần / xa |
+| V | rung chuông vào chiến đấu / thôi (tàu thù trong 450 m hoặc bị bắn thì tự vào). **Chỉ khi chiến đấu mới bắn được pháo** |
 | Chuột trái, Q / E | bắn pháo mạn đang nhìn / mạn trái / mạn phải (chỉ những khẩu đã nạp); nhìn về phía mũi thì chuột trái bắn súng bắn đuổi |
 | Chuột phải (giữ) | ngắm pháo bằng tay: hiện đường bay của đạn, hạ / nâng camera để chỉnh tầm |
 | T | pháo cối (cần nâng cấp), nổ lan |
@@ -81,6 +82,7 @@ Chung: `M` hải đồ (bấm vào cảng đã ghé để đi nhanh khi đang c�
 - **Đồ hoạ:** gỗ tàu, cát, cỏ, đá dùng texture ảnh chụp; bầu trời có mây trôi theo gió, sao đêm, mây bão; mặt biển ánh nắng xuyên đỉnh sóng, bọt sát mạn; thân tàu ướt và bám rêu ở mớn nước; cây, dừa, bụi có tán lá thật ở gần; thảm cỏ quanh chân (tắt ở mức đồ hoạ Thấp).
 - **Biển:** rộng khoảng 10 km, 16 đảo; 5 cảng, 2 pháo đài, đảo núi lửa, phế tích trong rừng, hang, rạn đá ngầm; 9 điểm lặn. Hải tặc (cờ đen) tấn công khi thấy, tàu buôn (cờ xanh) bị bắn thì chạy, tàu tuần tra (cờ trắng) săn bạn khi bị truy nã; tàu buôn lớn đi thành đoàn có hộ tống.
 - **Vũ khí:** mang một món cận chiến và một khẩu súng; mua ở bảng cảng, mục **Vũ khí**. Kiếm cong, dao găm (nhanh, tầm ngắn), rìu đổ bộ (chậm, rất đau, 600 vàng), kiếm dài (tầm xa nhất, 900); súng ngắn, súng loe (bắn chùm, cận chiến, 1200), súng trường kíp (hai tay, xa và đau, nạp 5 giây, 1800). Súng dài không cầm thì đeo chéo lưng. Lính và thuỷ thủ cầm đủ loại; xạ thủ bắn qua mạn dùng súng trường.
+- **Chế độ chiến đấu và khẩu lệnh:** vào trận thì chuông tàu đổ hồi, thuỷ thủ bỏ việc về trạm, nhạc đổi; khi lái có tiếng hô khẩu lệnh (căng / hạ buồm, nhổ / thả neo, khai hoả, cháy, thủng, áp mạn…). Giọng tạo bằng Piper, ghi công ở `licenses/voice-SOURCES.md`.
 - **Lái tàu có quán tính:** tàu càng to càng ì; bẻ lái thì đáp chậm, còn đà quay sau khi trả lái, thân trượt ngang và nghiêng khi vào cua; hạ buồm còn trôi khá xa. Tàu địch cũng vậy.
 - **Thời tiết và ngày đêm:** một ngày 16 phút; quang, mây, mưa, giông bão (sóng lớn, sét), sương mù sáng sớm. Đêm, mưa, sương làm lính khó thấy hơn.
 - **Nhiệm vụ:** hợp đồng ở quán rượu (ám sát, cướp tàu, kho báu, do thám) và một chuỗi cốt truyện 6 bước.
@@ -97,7 +99,7 @@ Chung: `M` hải đồ (bấm vào cảng đã ghé để đi nhanh khi đang c�
 - **Cháy và thủng:** đạn trúng có thể gây cháy trên boong hoặc thủng dưới mực nước (tàu chậm, mất máu dần). Người dự bị và kéo buồm tự chạy tới dội nước / đóng ván; tàu thiếu người thì rút pháo thủ, cùng đường mới tới người lái. Cháy trong kho thuốc súng mà không dập trong 25 giây thì nổ.
 - **Đấu súng và giáp lá cà:** tàu địch ở dưới 60 m thì người dự bị và kéo buồm hai bên ra lan can bắn súng qua lại (người trên chòi cũng bắn). Áp mạn: phần lớn nhảy sang, một phần ở lại bắn yểm trợ, người dưới boong chạy lên nhảy đợt sau; địch cũng nhảy sang tàu bạn.
 - **Pháo:** mỗi cặp khẩu trái–phải có một tổ hai người. Bắn mạn nào thì tổ nạp lại mạn đó, mạn mình đầy thì chạy sang mạn kia; hai người nạp đúng thời gian, một người chậm gấp đôi, không ai thì khẩu im. Đạn trúng tàu làm người quanh chỗ trúng bị thương / chết và có thể làm hỏng khẩu pháo gần đó (sửa ở cảng). Tàu địch cũng vậy: lại gần (~240 m) là thấy đủ người thật của nó.
-- **Thuỷ thủ:** mỗi người có tên và một vị trí: lái, 2 người mỗi cặp pháo, kéo buồm, chòi quan sát, còn lại dự bị nằm ở phòng ngủ / bếp. Ai chết thì người ở vị trí kém quan trọng hơn đi bộ tới thế (kể cả từ tầng dưới lên). Người chết là mất; thuê thêm ở chủ quán rượu (nút **Thuê thuỷ thủ**) hoặc tab **Thuỷ thủ** trong bảng cảng (100 vàng/người, tối đa = số vị trí: Thuyền Chài 8 … Long Vương 52).
+- **Thuỷ thủ:** mỗi người một vị trí: lái, 2 người mỗi cặp pháo, kéo buồm, chòi quan sát, còn lại dự bị nằm ở phòng ngủ / bếp. Ai chết thì người ở vị trí kém quan trọng hơn đi bộ tới thế (kể cả từ tầng dưới lên). Người chết là mất; thuê thêm ở chủ quán rượu (nút **Thuê thuỷ thủ**) hoặc tab **Thuỷ thủ** trong bảng cảng (100 vàng/người, tối đa = số chỗ trên tàu: Thuyền Chài 10 … Long Vương 68).
 - **Trên tàu:** đi lại, cầm lái, leo dây lên chòi quan sát, đi bộ xuống từng tầng.
 - **Các tầng và khoang:** số tầng theo cỡ tàu (bảng dưới). Kho hàng xem được sức chứa; cabin thuyền trưởng ngủ 8 giờ và lưu game; bếp phát rượu; buồng giam giữ tù binh; phòng ngủ và bếp là chỗ người dự bị nghỉ; cháy trong kho thuốc súng thì nổ.
 
@@ -161,7 +163,7 @@ Kiểm bố trí tàu (đi tới được mọi khoang của cả 9 thuyền): `
 
 Robot chơi thử ngẫu nhiên (đánh, áp mạn, cập bến, mua bán, săn cá, nhiệm vụ, chết, lưu / tải…), soát các trạng thái luôn phải đúng: `GM_SCENE=soak GM_SEED=1 GM_STEPS=220` (`tools/soak.gd`; chạy `--headless --fixed-fps 20`, muốn thử cả lưu / tải thì đặt `HOME` là thư mục tạm và bỏ `GM_NOSAVE`).
 
-Kịch bản thử: `rowback`, `hire`, `arms` (mọi vũ khí), `handling` (đo cảm giác lái), `ai_sail` (tàu địch tự chạy), `helm_cam`, `gfx` (6 góc máy cố định + FPS để so đồ hoạ; `GM_WX=storm` để xem giông), `course` (người lái đi vòng mọi cảng; chạy `--headless --fixed-fps 20` cho nhanh), `morale`, `surrender`, `fire`, `muskets`, `life`, `guns`, `crew`, `decks`, `gangway`, `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `parkour`, `hunt`, `fort`, `crowd`, `ambience`, `weapons`, `economy`, `quest`, `weather`, `perf`, `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
+Kịch bản thử: `combat` (chế độ chiến đấu + khẩu lệnh), `rowback`, `hire`, `arms` (mọi vũ khí), `handling` (đo cảm giác lái), `ai_sail` (tàu địch tự chạy), `helm_cam`, `gfx` (6 góc máy cố định + FPS để so đồ hoạ; `GM_WX=storm` để xem giông), `course` (người lái đi vòng mọi cảng; chạy `--headless --fixed-fps 20` cho nhanh), `morale`, `surrender`, `fire`, `muskets`, `life`, `guns`, `crew`, `decks`, `gangway`, `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `parkour`, `hunt`, `fort`, `crowd`, `ambience`, `weapons`, `economy`, `quest`, `weather`, `perf`, `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
 
 Lưu ý khi build: tên file bên trong `.app` phải không dấu. Tên có dấu làm chữ ký báo `sealed resource is missing or invalid`; `tools/build_app.sh` đã xử lý bằng cách ghi tên hiển thị vào `Info.plist` rồi ký lại.
 
@@ -172,12 +174,14 @@ Lưu ý khi build: tên file bên trong `.app` phải không dấu. Tên có d�
 - Cây, đá, lều, rào, sạp chợ: **Kenney Nature Kit**, **Kenney Survival Kit**.
 - Thùng, rương, tháp, xuồng, cờ: **Kenney Pirate Kit**.
 - Texture gỗ, cát, cỏ, đá: **Poly Haven** (CC0; nguồn từng file ở `licenses/polyhaven-SOURCES.md`).
+- Giọng hô: **Piper** `vi_VN-vais1000` — dữ liệu VAIS-1000, **CC BY 4.0** (ghi công bắt buộc; ngoại lệ so với quy tắc CC0, xem `licenses/voice-SOURCES.md`).
 - Âm thanh và nhạc: OpenGameArt (CC0) và Kenney; từng file ghi ở `licenses/audio-SOURCES.md`.
 
 Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sinh bằng code trong repo này. Thư mục `assets/kaykit/` (nhân vật đầu to của bản 0.1) không còn dùng.
 
 ## Lịch sử bản
 
+- **0.17** — chế độ chiến đấu (V) với chuông báo; chỉ khi chiến đấu mới bắn được pháo; khẩu lệnh hô; thuỷ thủ đông thêm 30%, không còn tên.
 - **0.16** — sửa lỗi tìm được khi cho robot chơi thử: tàu chìm / được đón về lúc đang săn cá thì kẹt ở chế độ săn; thuê thêm thuỷ thủ thiếu người trên chòi; camera lắc sau khi đổi tàu hay đi nhanh. Thêm nhắc giảm tốc khi tới cảng / bãi săn; đá ven bờ ra đá thật.
 - **0.15** — lái tàu có quán tính, góc nhìn rộng khi bấm quá nấc buồm; sửa dáng cầm súng; thêm dao, rìu, kiếm dài, súng loe, súng trường; bản đồ nhỏ hình tròn góc trên trái.
 - **0.14** — đồ hoạ: texture ảnh chụp, bầu trời có mây, mặt biển và thân tàu chân thật hơn, cây và thảm cỏ mới, gỗ / sắt trên tàu phân biệt, mưa và bóng buồm hết giả.

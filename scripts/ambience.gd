@@ -180,7 +180,7 @@ func threatened() -> bool:
 
 func _pick_music(tgt: Dictionary) -> void:
 	var zone := str(tgt["zone"])
-	if threatened():
+	if bool(world.get("in_combat")) or threatened():
 		_combat_t = COMBAT_HOLD
 	else:
 		_combat_t = maxf(0.0, _combat_t - 0.5)

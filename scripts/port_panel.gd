@@ -143,11 +143,6 @@ func refresh() -> void:
 			b2.disabled = n_all < 1
 			b2.pressed.connect(func() -> void: _hire(n_all, mx))
 			_row("Thuỷ thủ trên tàu: %d / %d" % [have, mx], "%d vàng mỗi người, không lương. Tối đa theo số vị trí trên tàu đang dùng." % Crew.HIRE_PRICE, [b1, b2])
-			var names: Array = []
-			for rec: Dictionary in Game.crew:
-				names.append(str(rec.get("name", "")))
-			if not names.is_empty():
-				_body.add_child(SettingsPanel.label(", ".join(names), 14))
 		"prisoners":
 			var ps: Ship = world.get("player_ship") if world != null else null
 			var cap: int = Crew.brig_cap(ps) if ps != null else 0
@@ -164,11 +159,6 @@ func refresh() -> void:
 					refresh())
 				btns.append(b)
 			_row("Tù binh: %d / %d" % [have_p, cap], "Bán %d vàng mỗi người, hoặc xử lấy %d vàng tiền thưởng." % [Crew.PRISONER_PRICE, Crew.PRISONER_BOUNTY], btns)
-			var who: Array = []
-			for rec: Dictionary in Game.prisoners:
-				who.append(str(rec.get("name", "")))
-			if not who.is_empty():
-				_body.add_child(SettingsPanel.label(", ".join(who), 14))
 		"arms":
 			_body.add_child(SettingsPanel.label("Mang một món cận chiến và một khẩu súng. Ngoài cảng bấm [1] đổi món cận chiến, [2] đổi súng.", 15))
 			for id: String in Weapons.MELEE_ORDER + Weapons.GUN_ORDER:
