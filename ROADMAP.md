@@ -32,4 +32,4 @@ Nguyên tắc: game gốc (không dùng tên / nhân vật / asset của AC hay 
 ## Giai đoạn D — đánh bóng
 - [x] Rà lại toàn bộ điều khiển và lời nhắc, sửa chỗ khó hiểu
 - [x] README, ảnh chụp màn hình trong repo
-- [ ] Bản phát hành trên GitHub (file .app nén): gói đã dựng được bằng `ditto -c -k --keepParent build/GioMan.app build/GioMan-<bản>-macos.zip`; chờ Khang đồng ý mới đăng
+- [x] Bản phát hành trên GitHub: v0.7.0 đăng ngày 29/11. Gói dựng bằng `ditto -c -k --keepParent build/GioMan.app build/GioMan-<bản>-macos.zip`; bản sau cũng chờ Khang đồng ý mới đăng

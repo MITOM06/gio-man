@@ -16,6 +16,8 @@ Bản hiện tại: **0.7.0**. Lịch sử từng bản ở cuối file; việc 
 
 ## Chơi
 
+Tải bản đóng gói ở [Releases](https://github.com/MITOM06/gio-man/releases) (lần đầu mở: System Settings → Privacy & Security → Open Anyway).
+
 Mở `/Applications/Gió Mặn.app` → màn hình bắt đầu (Tiếp tục / Các hành trình / Cài đặt). Có 3 ô lưu; dữ liệu ở `~/Library/Application Support/GioMan/` (`save.json` là ô 1, `save2.json`, `save3.json`).
 
 | Cầm lái | |
@@ -91,7 +93,7 @@ Chung: `M` hải đồ (bấm vào cảng đã ghé để đi nhanh khi đang c�
 
 ## Chưa có
 
-Xem [ROADMAP.md](ROADMAP.md): tối ưu hiệu năng đợt 2, bản phát hành tải về.
+Xem [ROADMAP.md](ROADMAP.md): tối ưu hiệu năng đợt 2.
 
 ## Phát triển
 
