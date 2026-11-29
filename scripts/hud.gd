@@ -1062,8 +1062,8 @@ func _draw_overlay() -> void:
 		var w := 110.0
 		_overlay.draw_rect(Rect2(sp + Vector2(-w * 0.5 - 1, -1), Vector2(w + 2, 9)), Color(0, 0, 0, 0.7))
 		_overlay.draw_rect(Rect2(sp + Vector2(-w * 0.5, 0), Vector2(w * e.hp / e.max_hp, 7)), col)
-		_overlay.draw_string_outline(font, sp + Vector2(-110, -6), e.display_name, HORIZONTAL_ALIGNMENT_CENTER, 220, 15, 4, Color(0, 0, 0, 0.9))
-		_overlay.draw_string(font, sp + Vector2(-110, -6), e.display_name, HORIZONTAL_ALIGNMENT_CENTER, 220, 15, col.lightened(0.4))
+		_overlay.draw_string_outline(font, sp + Vector2(-240, -6), e.display_name, HORIZONTAL_ALIGNMENT_CENTER, 480, 15, 4, Color(0, 0, 0, 0.9))
+		_overlay.draw_string(font, sp + Vector2(-240, -6), e.display_name, HORIZONTAL_ALIGNMENT_CENTER, 480, 15, col.lightened(0.4))
 	for c: Variant in world.get("combatants"):
 		if not (c is Fighter) or not is_instance_valid(c):
 			continue

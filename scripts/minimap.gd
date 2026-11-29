@@ -156,6 +156,24 @@ func _draw() -> void:
 			continue
 		draw_circle(c + ev, 3.5, Color(0.95, 0.2, 0.15) if e.faction == "pirate" else (Color(1, 1, 1) if e.faction == "navy" else Color(0.35, 0.65, 1.0)))
 
+	# Hang chiến hạm huyền thoại chưa hạ: dấu đầu lâu đỏ.
+	for lid: String in Legends.LIST:
+		if Legends.beaten(lid):
+			continue
+		var lp3 := Legends.lair(lid)
+		var lv2 := (Vector2(lp3.x, lp3.z) - origin) / scale_m
+		if not big and (absf(lv2.x) > rad - 8.0 or absf(lv2.y) > rad - 8.0):
+			continue
+		var at2 := c + lv2
+		draw_circle(at2 + Vector2(0, -1), 6.0, Color(0.86, 0.22, 0.18))
+		draw_rect(Rect2(at2 + Vector2(-3, 3), Vector2(6, 4)), Color(0.86, 0.22, 0.18))
+		draw_circle(at2 + Vector2(-2.2, -1), 1.6, Color(0.08, 0.04, 0.04))
+		draw_circle(at2 + Vector2(2.2, -1), 1.6, Color(0.08, 0.04, 0.04))
+		if big:
+			var ln := str(Legends.LIST[lid].name)
+			draw_string_outline(font, at2 + Vector2(-80, 24), ln, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, 4, Color(0, 0, 0, 0.9))
+			draw_string(font, at2 + Vector2(-80, 24), ln, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, Color(1.0, 0.45, 0.4))
+
 	# Tàu tướng: sao vàng, hải đồ lớn ghi tên người.
 	var gen: Variant = world.get("general")
 	if gen != null and is_instance_valid(gen) and not (gen as Ship).sinking:

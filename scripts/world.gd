@@ -2,6 +2,7 @@ extends Node3D
 ## Thế giới game: dựng biển, đảo, tàu; điều phối các chế độ (cầm lái / đi bộ trên bờ, trên boong);
 ## lính gác, thuỷ thủ, áp mạn.
 
+const BossAI := preload("res://scripts/boss_ai.gd")
 const EnemyAI := preload("res://scripts/enemy_ai.gd")
 const MAX_ENEMIES := 9
 
@@ -982,6 +983,96 @@ func open_mates(tab := "mine") -> void:
 	hud.open_mates(ashore, maxi(islands.find(_land_island), 0), tab)
 
 
+# ---------- Chiến hạm huyền thoại ----------
+
+var bosses := {}                 # id -> Ship đang ngoài khơi
+
+
+func _update_legends() -> void:
+	var at := focus_position()
+	for id: String in Legends.LIST:
+		var s: Ship = bosses.get(id) if bosses.get(id) != null and is_instance_valid(bosses.get(id)) else null
+		var d := Vector2(at.x - Legends.lair(id).x, at.z - Legends.lair(id).z).length()
+		if s == null:
+			bosses.erase(id)
+			if not Legends.beaten(id) and d < Legends.APPEAR and player_at_sea():
+				spawn_boss(id)
+		elif not s.sinking and not s.boarded and d > Legends.LEAVE and at.distance_to(s.global_position) > Legends.LEAVE:
+			enemies.erase(s)
+			bosses.erase(id)
+			s.queue_free()
+
+
+func spawn_boss(id: String) -> Ship:
+	var info: Dictionary = Legends.LIST[id]
+	var base: Dictionary = Game.SHIPS[int(info.tier)]
+	var spec: Dictionary = base.duplicate()
+	spec["hp"] = float(base["hp"]) * float(info.hp)
+	spec["dmg"] = float(base["dmg"]) * float(info.dmg)
+	spec["speed"] = float(base["speed"]) * float(info.speed)
+	spec["reload"] = float(base["reload"]) * 0.9
+	var e := Ship.new()
+	add_child(e)
+	e.setup(spec, "pirate")
+	var p := Legends.lair(id)
+	for i in 30:
+		if is_open_sea(p, 200.0):
+			break
+		p += Vector3(randf_range(-250, 250), 0, randf_range(-250, 250))
+	e.global_position = p
+	e.rotation.y = randf() * TAU
+	e.display_name = "Chiến hạm huyền thoại  ·  %s" % str(info.name)
+	e.loot_gold = int(info.gold / 2.5)
+	e.ram_level = 3 if str(info.style) == "ram" else 0
+	e.damaged.connect(_on_enemy_damaged)
+	e.sunk.connect(_on_enemy_sunk)
+	e.set_meta("tier", int(info.tier))
+	e.set_meta("legend", id)
+	var ai := Node.new()
+	ai.set_script(BossAI)
+	ai.set("world", self)
+	ai.set("style", str(info.style))
+	e.add_child(ai)
+	e.set_meta("ai", ai)
+	enemies.append(e)
+	var sts := Crew.stations(e)
+	for i in sts.size():
+		(sts[i] as Dictionary)["idx"] = i
+	e.set_meta("stations", sts)
+	e.set_meta("spots", Crew.activity_spots(e))
+	e.set_meta("spot_claims", {})
+	e.crew_max = sts.size()
+	e.crew_count = sts.size()
+	bosses[id] = e
+	if str(info.style) == "ghost" and weather != null:
+		weather.call("set_state", "fog", false)
+	var warn := ""
+	var mine := 0
+	for i2 in Game.SHIPS.size():
+		if str(Game.SHIPS[i2]["id"]) == Game.current:
+			mine = i2
+	if mine < int(info.tier) - 1:
+		warn = " Tàu bạn còn nhỏ hơn nó nhiều: đánh không lại thì chạy."
+	Game.say("%s đang tới. %s%s" % [str(info.name), str(info.rumor), warn])
+	return e
+
+
+func _award_legend(e: Ship) -> void:
+	if not e.has_meta("legend"):
+		return
+	var id := str(e.get_meta("legend"))
+	e.remove_meta("legend")
+	bosses.erase(id)
+	if Legends.beaten(id):
+		return
+	var info: Dictionary = Legends.LIST[id]
+	Game.legends.append(id)
+	Game.add_gold(int(info.gold))
+	Mates.add_shards(str(info.mate), Mates.UNLOCK_SHARDS)
+	Game.say("Bạn đã hạ %s! Thưởng %s vàng và %d mảnh %s." % [str(info.name), HUD.fmt(int(info.gold)), Mates.UNLOCK_SHARDS, str(Mates.info(str(info.mate)).name)])
+	Game.save_game()
+
+
 # ---------- Tàu tướng: săn mảnh thuyền phó ----------
 
 const GENERAL_RESPAWN := 240.0
@@ -1073,6 +1164,7 @@ func _update_enemy_crews(delta: float) -> void:
 	_update_morale(0.5)
 	_update_mate(0.5)
 	_update_general(0.5)
+	_update_legends()
 	for e_v in enemies:
 		if not is_instance_valid(e_v):
 			continue
@@ -2198,6 +2290,7 @@ func _on_enemy_sunk(ship: Ship, killer: Node) -> void:
 		_add_notoriety(0.6, "đánh chìm tàu tuần tra")
 	Game.sunk_count += 1
 	_award_shards(ship, false)
+	_award_legend(ship)
 	Sfx.shout("sunk")
 	add_morale(8.0)
 	Game.say("Đã đánh chìm %s. Vớt hàng trôi trên mặt nước." % ship.display_name)
@@ -2599,6 +2692,7 @@ func _check_boarding() -> void:
 		Game.say("Kho tàu đã đầy, không lấy thêm được hàng.")
 	var reward := int(e.loot_gold * 2.5 * (1.0 + Mates.bonus("loot")))
 	_award_shards(e, true)
+	_award_legend(e)
 	Game.add_gold(reward)
 	Game.sunk_count += 1
 	Sfx.play("coin")
@@ -3202,7 +3296,7 @@ func _update_enemies(delta: float) -> void:
 		var e: Ship = e_v
 		if not is_instance_valid(e):
 			continue
-		if e.global_position.distance_to(origin) > 2700.0 and not e.sinking and not e.boarded and not e.has_meta("general"):
+		if e.global_position.distance_to(origin) > 2700.0 and not e.sinking and not e.boarded and not e.has_meta("general") and not e.has_meta("legend"):
 			e.queue_free()
 			continue
 		keep.append(e)
@@ -5990,6 +6084,66 @@ func _run_scenario() -> void:
 				hud.modal = "port"
 				await _wait(0.5)
 				await _shot("hamdoi")
+			get_tree().quit()
+		"legends":
+			_test_ship()
+			await _wait(0.5)
+			_general_t = 1e9
+			var sh := player_ship
+			for id: String in Legends.LIST:
+				for e_v in enemies.duplicate():
+					(e_v as Node).queue_free()
+				enemies.clear()
+				var lp := Legends.lair(id)
+				_enter_sail()
+				sh.global_position = lp + Vector3(0, 0, 700)
+				sh.anchored = true
+				await _wait(1.5)
+				var b: Ship = bosses.get(id)
+				if b == null:
+					print("LEGEND ", id, " did not appear; open_sea=", is_open_sea(lp, 200.0))
+					continue
+				print("LEGEND ", id, " appeared hp=", int(b.max_hp), " crew=", b.crew_count, " combat=", in_combat)
+				b.global_position = sh.global_position + Vector3(240, 0, 0)
+				b.tree_exiting.connect(func() -> void:
+					if not Legends.beaten(id):
+						print("LEGEND ", id, " GONE hp=", int(b.hp), " sinking=", b.sinking, " at=", b.global_position, " ground=", snappedf(terrain_height(b.global_position), 0.1), " player_d=", int(b.global_position.distance_to(sh.global_position)), " mode=", mode))
+				var dealt := 0.0
+				var start := b.global_position
+				var t := 0.0
+				var closest := 1e9
+				var stuck := 0.0
+				while t < 60.0:
+					await _wait(0.5)
+					t += 0.5
+					# Giữ tàu mình sống, cộng dồn sát thương đã ăn.
+					dealt += maxf(0.0, sh.max_hp - sh.hp)
+					sh.repair_full()
+					if not is_instance_valid(b):
+						break
+					closest = minf(closest, b.global_position.distance_to(sh.global_position))
+					stuck = stuck + 0.5 if absf(b.speed) < 1.0 else 0.0
+				if not is_instance_valid(b):
+					continue
+				print("LEGEND ", id, " 60s dmg_dealt=", int(dealt), " own_max=", int(sh.max_hp), " boss_hp=", int(b.hp), "/", int(b.max_hp), " closest=", int(closest), " stuck=", stuck, " hazards=", sh.hazards.size(), " moved=", int(start.distance_to(b.global_position)))
+				if OS.get_environment("GM_SHOT") != "":
+					cam_yaw = atan2(-(b.global_position.x - sh.global_position.x), -(b.global_position.z - sh.global_position.z))
+					await _wait(0.5)
+					await _shot(id)
+				sh.repair_full()
+				var g0 := Game.gold
+				b.take_damage(999999.0, b.global_position, sh)
+				await _wait(1.0)
+				print("LEGEND ", id, " beaten=", Legends.beaten(id), " gold+", Game.gold - g0, " shards=", Mates.shards(str(Legends.LIST[id].mate)))
+				sh.global_position = lp + Vector3(0, 0, 700)
+				await _wait(1.5)
+				print("LEGEND ", id, " stays dead=", not bosses.has(id))
+			if OS.get_environment("GM_SHOT") != "":
+				Game.legends = []
+				_enter_sail()
+				hud.toggle_map()
+				await _wait(0.6)
+				await _shot("haido")
 			get_tree().quit()
 		"surrender":
 			_test_ship()

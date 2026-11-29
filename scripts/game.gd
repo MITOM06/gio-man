@@ -153,6 +153,7 @@ var mates: Dictionary = {}       # thuyền phó đã chiêu mộ: id -> {lv, st
 var shards: Dictionary = {}      # mảnh thuyền phó: id -> số mảnh
 var mate := ""                   # đang mang
 var fleet: Array = []            # tàu gửi về hạm đội (scripts/fleet.gd)
+var legends: Array = []           # chiến hạm huyền thoại đã hạ (scripts/legends.gd)
 
 
 func _ready() -> void:
@@ -233,7 +234,7 @@ func save_game() -> void:
 		"gold": gold, "owned": owned, "current": current, "hp_frac": hp_frac,
 		"chests": chests_opened, "last_port": last_port, "sunk": sunk_count, "notoriety": notoriety, "forts": forts, "res": res, "upgrades": upgrades, "gear": gear, "day_count": day_count, "hints": hints,
 		"discovered": discovered, "viewpoints": viewpoints, "wrecks": wrecks, "day_time": day_time, "quests": quests, "weather": weather,
-		"crew": crew, "crew_seq": crew_seq, "prisoners": prisoners, "morale": morale, "crew_boost": crew_boost, "arms": arms_owned, "melee": melee, "gun": gun, "mates": mates, "shards": shards, "mate": mate, "fleet": fleet,
+		"crew": crew, "crew_seq": crew_seq, "prisoners": prisoners, "morale": morale, "crew_boost": crew_boost, "arms": arms_owned, "melee": melee, "gun": gun, "mates": mates, "shards": shards, "mate": mate, "fleet": fleet, "legends": legends,
 	}
 	var f := FileAccess.open(save_path(), FileAccess.WRITE)
 	if f:
@@ -307,6 +308,8 @@ func load_game() -> void:
 			if one_v is Dictionary and fleet.size() < Fleet.MAX_SHIPS:
 				var m := str((one_v as Dictionary).get("mission", ""))
 				fleet.append({"tier": int((one_v as Dictionary).get("tier", 0)), "mission": m if Fleet.MISSIONS.has(m) else "", "left": float((one_v as Dictionary).get("left", 0.0))})
+	var lg: Variant = d.get("legends", [])
+	legends = lg if lg is Array else []
 	mate = str(d.get("mate", ""))
 	if not mates.has(mate):
 		mate = "" if mates.is_empty() else str(mates.keys()[0])
