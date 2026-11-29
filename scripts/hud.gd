@@ -44,6 +44,7 @@ var _mates: MatePanel
 var _spy: Control
 var _spy_label: Label
 var _plunder: PanelContainer
+var _plunder_fleet: Button
 var _cross: Control
 var _hurt: ColorRect
 var _water: ColorRect
@@ -920,7 +921,14 @@ func open_plunder() -> void:
 			b.custom_minimum_size = Vector2(520, 0)
 			b.pressed.connect(func() -> void: world.call("plunder_choose", kind))
 			v.add_child(b)
+		_plunder_fleet = _button("")
+		_plunder_fleet.custom_minimum_size = Vector2(520, 0)
+		_plunder_fleet.pressed.connect(func() -> void: world.call("plunder_choose", "fleet"))
+		v.add_child(_plunder_fleet)
 		_place(_plunder, Control.PRESET_CENTER, Vector2.ZERO)
+	if _plunder_fleet != null:
+		_plunder_fleet.disabled = not Fleet.has_room()
+		_plunder_fleet.text = "Gửi tàu về hạm đội (%d/%d)" % [Game.fleet.size(), Fleet.MAX_SHIPS]
 	close_modal()
 	_plunder.visible = true
 	modal = "plunder"

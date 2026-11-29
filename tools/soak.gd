@@ -660,6 +660,7 @@ func _job_actions() -> void:
 	if not _at_helm():
 		await _wait(1.0)
 		return
+	_fleet_poke()
 	w.toggle_combat()
 	if rng.randf() < 0.5:
 		Economy.buy_upgrade("ship", "phao")
@@ -686,6 +687,18 @@ func _job_actions() -> void:
 		await _wait(0.5)
 		if w.player_ship.bracing and not Input.is_action_pressed("jump"):
 			_flag("thả phím rồi mà tàu còn đang nấp")
+
+
+func _fleet_poke() -> void:
+	if Game.fleet.size() < 3:
+		Fleet.add(rng.randi_range(0, 8))
+	if not Game.fleet.is_empty():
+		var i := rng.randi() % Game.fleet.size()
+		if rng.randf() < 0.7:
+			Fleet.send(i, Fleet.MISSION_ORDER[rng.randi() % 3])
+		else:
+			Fleet.sell(i)
+	Fleet.tick(rng.randf_range(10.0, 700.0), rng)
 
 
 # ---------- Soát ----------

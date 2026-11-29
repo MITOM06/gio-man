@@ -60,7 +60,7 @@ Chỉ làm cơ chế; tên, nhân vật, cốt truyện, hình, nhạc đều c�
 - [x] H1 Thao tác trận biển: nấp tránh đạn (giảm sát thương), ống nhòm soi tàu (hạng, máu, hàng), chọn chiến lợi phẩm sau khi chiếm (vá thân / lấy hàng / giảm truy nã)
 - [x] H2 Đạn xích (làm chậm), đạn nặng (gần, đau), thùng thuốc nổ sau đuôi (0.20)
 - [ ] H2b Súng quay ở lan can (bắn tay vào tàu đang áp sát)
-- [ ] H3 Hạm đội: chiếm tàu thì gửi về hạm đội, cử đi chuyến buôn / cướp lấy vàng và hàng theo giờ
+- [x] H3 Hạm đội: chiếm tàu thì gửi về hạm đội, cử đi chuyến buôn / cướp lấy vàng và hàng theo giờ
 - [ ] H4 Chiến hạm huyền thoại: vài trùm lớn ở rìa bản đồ, mỗi chiếc một lối đánh
 - [ ] H5 Bản đồ kho báu: mảnh bản đồ, manh mối, đào ở đảo
 - [ ] H6 Đảo căn cứ: xây và nâng cấp nhà (xưởng, quán, kho, cầu tàu) cho thu nhập và lợi ích

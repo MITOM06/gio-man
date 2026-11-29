@@ -1373,6 +1373,25 @@ func _update_alarm() -> void:
 	s.alarm = on
 
 
+# ---------- Hạm đội ----------
+
+var _fleet_t := 0.0
+var _fleet_rng := RandomNumberGenerator.new()
+
+
+func _update_fleet(delta: float) -> void:
+	_fleet_t += delta
+	if _fleet_t < 1.0:
+		return
+	var news := Fleet.tick(_fleet_t, _fleet_rng)
+	_fleet_t = 0.0
+	for line: String in news:
+		Game.say("Hạm đội: " + line)
+		Sfx.play("coin")
+	if not news.is_empty():
+		Game.save_game()
+
+
 # ---------- Đạn và thùng thuốc nổ ----------
 
 const AMMO_ORDER := ["round", "chain", "heavy"]
@@ -1489,6 +1508,11 @@ func plunder_choose(kind: String) -> void:
 	if hud.modal == "plunder":
 		hud.close_modal()
 	match kind:
+		"fleet":
+			if Fleet.add(int(info.tier)):
+				Game.say("Gửi %s về hạm đội (%d/%d). Cử đi chuyến ở bảng cảng, mục Hạm đội." % [str(Game.SHIPS[clampi(int(info.tier), 0, Game.SHIPS.size() - 1)]["name"]), Game.fleet.size(), Fleet.MAX_SHIPS])
+			else:
+				Game.say("Hạm đội đã đủ tàu, đành bỏ lại.")
 		"loot":
 			var extra := int(int(info.reward) * 0.4)
 			Game.add_gold(extra)
@@ -2710,6 +2734,7 @@ func _process(delta: float) -> void:
 	_update_loot(delta)
 	_update_spy()
 	_update_barrels(delta)
+	_update_fleet(delta)
 	if mode != Mode.SAIL:
 		_set_brace(false)
 	# Đóng bảng mà không chọn (Esc): coi như vá tàu.
@@ -5912,6 +5937,59 @@ func _run_scenario() -> void:
 			var empty := barrels
 			await _wait(13.0)
 			print("H2 barrels after spam=", empty, " recharged=", barrels)
+			get_tree().quit()
+		"fleet":
+			_test_ship()
+			await _wait(0.5)
+			Game.fleet = []
+			for i in 7:
+				_plunder = {"reward": 100, "faction": "pirate", "tier": i % 5}
+				plunder_choose("fleet")
+			print("FLEET size=", Game.fleet.size(), "/", Fleet.MAX_SHIPS)
+			Fleet.send(0, "trade")
+			Fleet.send(1, "raid")
+			Fleet.send(2, "scout")
+			print("FLEET resend busy=", Fleet.send(0, "raid"))
+			var g0 := Game.gold
+			var sh0 := 0
+			for v: Variant in Game.shards.values():
+				sh0 += int(v)
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 3
+			var news: Array = Fleet.tick(299.0, rng)
+			var early := news.size()
+			news = Fleet.tick(2.0, rng)
+			print("FLEET at 5min early=", early, " news=", news)
+			news = Fleet.tick(600.0, rng)
+			var sh1 := 0
+			for v2: Variant in Game.shards.values():
+				sh1 += int(v2)
+			print("FLEET later news=", news, " gold+", Game.gold - g0, " shards+", sh1 - sh0, " ships=", Game.fleet.size())
+			var lost := 0
+			for n in 400:
+				Game.fleet = [{"tier": 0, "mission": "raid", "left": 0.5}]
+				Fleet.tick(1.0, rng)
+				lost += 1 if Game.fleet.is_empty() else 0
+			print("FLEET raid loss rate small ship=", snappedf(lost / 400.0, 0.01))
+			var n1 := Game.fleet.size()
+			Game.fleet = [{"tier": 3, "mission": "", "left": 0.0}, {"tier": 1, "mission": "trade", "left": 100.0}]
+			var g1 := Game.gold
+			Fleet.sell(1)
+			Fleet.sell(0)
+			print("FLEET sell busy kept=", Game.fleet.size() == 1, " gold+", Game.gold - g1)
+			if OS.get_environment("GM_NOSAVE") == "":
+				Game.fleet = [{"tier": 2, "mission": "raid", "left": 321.0}]
+				Game.save_game()
+				Game.reset()
+				Game.load_game()
+				print("FLEET save roundtrip=", Game.fleet.size() == 1 and int(Game.fleet[0].tier) == 2 and str(Game.fleet[0].mission) == "raid" and is_equal_approx(float(Game.fleet[0].left), 321.0))
+			if OS.get_environment("GM_SHOT") != "":
+				Game.fleet = [{"tier": 4, "mission": "", "left": 0.0}, {"tier": 2, "mission": "raid", "left": 421.0}]
+				_do_land({"type": "port", "island": islands[0]})
+				hud._port.open(0, "Cảng Bình Minh", "fleet")
+				hud.modal = "port"
+				await _wait(0.5)
+				await _shot("hamdoi")
 			get_tree().quit()
 		"surrender":
 			_test_ship()

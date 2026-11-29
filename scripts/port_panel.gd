@@ -28,7 +28,7 @@ func _ready() -> void:
 	_head = SettingsPanel.label("", 24, GOLD)
 	_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_head)
-	for t: Array in [["market", "Chợ"], ["crew", "Thuỷ thủ"], ["prisoners", "Tù binh"], ["ship", "Nâng cấp tàu"], ["arms", "Vũ khí"], ["gear", "Trang bị"]]:
+	for t: Array in [["market", "Chợ"], ["crew", "Thuỷ thủ"], ["prisoners", "Tù binh"], ["ship", "Nâng cấp tàu"], ["arms", "Vũ khí"], ["gear", "Trang bị"], ["fleet", "Hạm đội"]]:
 		var b := SettingsPanel.button(str(t[1]), 18)
 		var id: String = t[0]
 		b.pressed.connect(func() -> void:
@@ -159,6 +159,40 @@ func refresh() -> void:
 					refresh())
 				btns.append(b)
 			_row("Tù binh: %d / %d" % [have_p, cap], "Bán %d vàng mỗi người, hoặc xử lấy %d vàng tiền thưởng." % [Crew.PRISONER_PRICE, Crew.PRISONER_BOUNTY], btns)
+		"fleet":
+			_body.add_child(SettingsPanel.label("Tàu chiếm được gửi về đây (chọn \"Gửi tàu về hạm đội\" sau khi chiếm). Chuyến đi tính theo thời gian bạn đang chơi.", 15))
+			if Game.fleet.is_empty():
+				_body.add_child(SettingsPanel.label("Chưa có tàu nào.", 17))
+			for i in Game.fleet.size():
+				var e: Dictionary = Game.fleet[i]
+				var idx := i
+				var m := str(e.mission)
+				var btns: Array = []
+				var title := "%s (tàu %d)" % [Fleet.ship_name(e), i + 1]
+				var sub_text := ""
+				if m == "":
+					var lines: Array = []
+					for id: String in Fleet.MISSION_ORDER:
+						var info: Dictionary = Fleet.MISSIONS[id]
+						lines.append("%s %d phút: ~%d vàng, mất tàu %d%%  (%s)" % [str(info.name), int(info.minutes), Fleet.expected_gold(e, id), int(round(Fleet.risk(e, id) * 100.0)), str(info.desc)])
+						var b := SettingsPanel.button(str(info.name), 15)
+						var mid := id
+						b.pressed.connect(func() -> void:
+							Fleet.send(idx, mid)
+							Game.save_game()
+							refresh())
+						btns.append(b)
+					var s := SettingsPanel.button("Bán %d" % Fleet.sell_price(e), 15)
+					s.pressed.connect(func() -> void:
+						Fleet.sell(idx)
+						Sfx.play("coin")
+						Game.save_game()
+						refresh())
+					btns.append(s)
+					sub_text = "\n".join(lines)
+				else:
+					sub_text = "Đang %s, còn %d phút %02d giây." % [str(Fleet.MISSIONS[m].name).to_lower(), int(e.left) / 60, int(e.left) % 60]
+				_row(title, sub_text, btns)
 		"arms":
 			_body.add_child(SettingsPanel.label("Mang một món cận chiến và một khẩu súng. Ngoài cảng bấm [1] đổi món cận chiến, [2] đổi súng.", 15))
 			for id: String in Weapons.MELEE_ORDER + Weapons.GUN_ORDER:
