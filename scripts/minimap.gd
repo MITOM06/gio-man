@@ -88,6 +88,22 @@ func _draw() -> void:
 			draw_string_outline(font, c + sv + Vector2(-70, 20), str(sd["name"]), HORIZONTAL_ALIGNMENT_CENTER, 140, 14, 4, Color(0, 0, 0, 0.9))
 			draw_string(font, c + sv + Vector2(-70, 20), str(sd["name"]), HORIZONTAL_ALIGNMENT_CENTER, 140, 14, wc)
 
+	var fts: Variant = world.get("forts")
+	if fts is Array:
+		for fo: Node3D in fts:
+			if not is_instance_valid(fo):
+				continue
+			var fv := (Vector2(fo.global_position.x, fo.global_position.z) - origin) / scale_m
+			if absf(fv.x) > rad - 6.0 or absf(fv.y) > rad - 6.0:
+				continue
+			var fc := Color(0.95, 0.3, 0.2) if bool(fo.call("is_hostile")) else Color(0.4, 0.95, 0.45)
+			draw_rect(Rect2(c + fv - Vector2(6, 6), Vector2(12, 12)), Color(0, 0, 0, 0.8))
+			draw_rect(Rect2(c + fv - Vector2(5, 5), Vector2(10, 10)), fc)
+			if big:
+				var fname := str(fo.get("display_name"))
+				draw_string_outline(font, c + fv + Vector2(-80, 22), fname, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, 4, Color(0, 0, 0, 0.9))
+				draw_string(font, c + fv + Vector2(-80, 22), fname, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, fc)
+
 	for e: Ship in world.get("enemies"):
 		if not is_instance_valid(e) or e.sinking:
 			continue

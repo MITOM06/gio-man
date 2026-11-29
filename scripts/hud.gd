@@ -405,7 +405,7 @@ var _port: PortPanel
 
 
 func set_wanted(v: float) -> void:
-	var n := int(ceil(v - 0.25)) if v > 0.25 else 0
+	var n := Game.wanted_stars()
 	_wanted.visible = n > 0
 	if n > 0:
 		_wanted.text = "Truy nã: " + "★".repeat(n) + "☆".repeat(4 - n)
@@ -879,6 +879,35 @@ func _draw_overlay() -> void:
 			var mt := "%s  ·  %s m" % [str(mk["label"]), fmt(int(md))]
 			_overlay.draw_string_outline(font, m2 + Vector2(-150, -16), mt, HORIZONTAL_ALIGNMENT_CENTER, 300, 15, 5, Color(0, 0, 0, 0.9))
 			_overlay.draw_string(font, m2 + Vector2(-150, -16), mt, HORIZONTAL_ALIGNMENT_CENTER, 300, 15, mc)
+	var fts2: Variant = world.get("forts")
+	if fts2 is Array:
+		for fo: Node3D in fts2:
+			if not is_instance_valid(fo):
+				continue
+			var fp := fo.global_position + Vector3(0, 22, 0)
+			var fd := fp.distance_to(focus)
+			if fd > 1500.0 or fd < 25.0 or cam.is_position_behind(fp):
+				continue
+			var f2d := _to_canvas(cam.unproject_position(fp))
+			var hostile: bool = fo.call("is_hostile")
+			var fcol := Color(1.0, 0.45, 0.35) if hostile else Color(0.5, 1.0, 0.55)
+			var ftxt := "%s  ·  %d m" % [str(fo.get("display_name")), int(fd)]
+			if hostile:
+				ftxt += "  ·  tháp còn %d" % int(fo.call("alive_towers"))
+			_overlay.draw_string_outline(font, f2d + Vector2(-170, -34), ftxt, HORIZONTAL_ALIGNMENT_CENTER, 340, 16, 5, Color(0, 0, 0, 0.9))
+			_overlay.draw_string(font, f2d + Vector2(-170, -34), ftxt, HORIZONTAL_ALIGNMENT_CENTER, 340, 16, fcol)
+			if hostile:
+				for t_v in fo.get("towers"):
+					var tw: Node3D = t_v
+					if not bool(tw.get("alive")):
+						continue
+					var tp := tw.global_position + Vector3(0, 18, 0)
+					if cam.is_position_behind(tp) or tp.distance_to(focus) > 450.0:
+						continue
+					var t2d := _to_canvas(cam.unproject_position(tp))
+					var frac := float(tw.get("hp")) / float(tw.get("max_hp"))
+					_overlay.draw_rect(Rect2(t2d + Vector2(-31, -1), Vector2(62, 8)), Color(0, 0, 0, 0.7))
+					_overlay.draw_rect(Rect2(t2d + Vector2(-30, 0), Vector2(60.0 * frac, 6)), Color(0.95, 0.45, 0.2))
 	if bool(world.call("player_aboard")):
 		for site: Node3D in world.get("dive_sites"):
 			var sd: Dictionary = site.get("def")

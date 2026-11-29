@@ -329,7 +329,7 @@ func take_damage(amount: float, pos: Vector3, attacker: Node) -> void:
 	if sinking:
 		return
 	hp = maxf(0.0, hp - amount)
-	last_attacker = attacker
+	last_attacker = attacker if is_instance_valid(attacker) else null
 	FX.hull_hit(get_parent(), pos)
 	damaged.emit(self, amount)
 	if hp <= 0.0:

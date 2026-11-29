@@ -51,7 +51,7 @@ func delete_slot(n: int) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 const BALL_SPEED := 95.0
 const BALL_GRAV := 14.0
-const WORLD_RADIUS := 3200.0
+const WORLD_RADIUS := 5000.0
 
 ## Danh mục thuyền. Kích thước tính bằng mét, tốc độ m/s, turn = độ/giây.
 const SHIPS := [
@@ -128,6 +128,7 @@ var chests_opened: Array = []
 var last_port := 0
 var sunk_count := 0
 var notoriety := 0.0            # mức truy nã 0..4 (sao)
+var forts: Array = []            # id các pháo đài đã chiếm (scripts/fort.gd)
 var res: Dictionary = {}         # tài nguyên trong kho tàu: go, sat, vai, duong, rum (xem scripts/economy.gd)
 var upgrades: Dictionary = {}    # cấp nâng cấp tàu
 var gear: Dictionary = {}        # cấp trang bị nhân vật
@@ -175,6 +176,11 @@ func current_spec() -> Dictionary:
 	return spec(current)
 
 
+## Số sao truy nã người chơi nhìn thấy (0..4). Mọi nơi dùng chung hàm này.
+func wanted_stars() -> int:
+	return int(ceil(notoriety - 0.25)) if notoriety > 0.25 else 0
+
+
 func add_gold(amount: int) -> void:
 	gold = max(0, gold + amount)
 	gold_changed.emit(gold)
@@ -211,7 +217,7 @@ func save_game() -> void:
 		return
 	var data := {
 		"gold": gold, "owned": owned, "current": current, "hp_frac": hp_frac,
-		"chests": chests_opened, "last_port": last_port, "sunk": sunk_count, "notoriety": notoriety, "res": res, "upgrades": upgrades, "gear": gear, "day_count": day_count,
+		"chests": chests_opened, "last_port": last_port, "sunk": sunk_count, "notoriety": notoriety, "forts": forts, "res": res, "upgrades": upgrades, "gear": gear, "day_count": day_count,
 		"discovered": discovered, "viewpoints": viewpoints, "wrecks": wrecks, "day_time": day_time, "quests": quests, "weather": weather,
 	}
 	var f := FileAccess.open(save_path(), FileAccess.WRITE)
@@ -239,6 +245,8 @@ func load_game() -> void:
 	last_port = int(d.get("last_port", 0))
 	sunk_count = int(d.get("sunk", 0))
 	notoriety = float(d.get("notoriety", 0.0))
+	var fv: Variant = d.get("forts", [])
+	forts = fv if fv is Array else []
 	for key: String in ["res", "upgrades", "gear"]:
 		var v: Variant = d.get(key, {})
 		var dd := {}

@@ -2,7 +2,7 @@
 
 Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Silicon). Dựng bằng **Godot 4.7** + GDScript, code 100% do AI viết.
 
-Bản hiện tại: **0.5.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
+Bản hiện tại: **0.6.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
 
 | | |
 |---|---|
@@ -63,9 +63,11 @@ Chung: `M` hải đồ (bấm vào cảng đã ghé để đi nhanh khi đang c�
 
 ## Có gì
 
-- **Biển:** rộng khoảng 6,4 km, 8 đảo; 3 đảo có cảng. Hải tặc (cờ đen) tấn công khi thấy, tàu buôn (cờ xanh) bị bắn thì chạy, tàu tuần tra (cờ trắng) săn bạn khi bị truy nã; tàu buôn lớn đi thành đoàn có hộ tống.
+- **Biển:** rộng khoảng 10 km, 16 đảo; 5 cảng, 2 pháo đài, đảo núi lửa, phế tích trong rừng, hang, rạn đá ngầm; 9 điểm lặn. Hải tặc (cờ đen) tấn công khi thấy, tàu buôn (cờ xanh) bị bắn thì chạy, tàu tuần tra (cờ trắng) săn bạn khi bị truy nã; tàu buôn lớn đi thành đoàn có hộ tống.
 - **Thời tiết và ngày đêm:** một ngày 16 phút; quang, mây, mưa, giông bão (sóng lớn, sét), sương mù sáng sớm. Đêm, mưa, sương làm lính khó thấy hơn.
 - **Nhiệm vụ:** hợp đồng ở quán rượu (ám sát, cướp tàu, kho báu, do thám) và một chuỗi cốt truyện 6 bước.
+- **Pháo đài:** bắn sập 4 tháp pháo (pháo đài bắn trả, đứng yên thì bị nã pháo cối), đổ bộ hạ chỉ huy để chiếm; chiếm xong được sửa tàu miễn phí và lộ kho báu quanh đó.
+- **Thị trấn:** khoảng 33 người mỗi cảng (đi dạo, chợ, quán, phu khuân hàng, lính tuần); đánh nhau giữa phố thì dân bỏ chạy và truy nã tăng.
 - **Truy nã:** đánh tàu buôn thì lên sao, tàu tuần tra kéo tới; hối lộ lính gác ở cảng để xoá.
 - **Kinh tế:** gỗ, sắt, vải, đường, rum lấy từ tàu địch / rương; chợ ở xưởng tàu giá khác nhau theo cảng và theo ngày; nâng cấp tàu (giáp, pháo, nạp đạn, buồm, kho, súng mũi, pháo cối, mũi húc) và trang bị nhân vật (áo da, súng hai nòng, đồ lặn, ống nhòm).
 - **9 loại thuyền** mua ở thợ đóng tàu, dựng bằng code: thân có nẹp, lỗ pháo, cầu thang, thang dây, chòi quan sát, khoang dưới có hàng hoá và khoang thuyền trưởng. Thông số ở `scripts/game.gd`.
@@ -79,7 +81,7 @@ Chung: `M` hải đồ (bấm vào cảng đã ghé để đi nhanh khi đang c�
 
 ## Chưa có
 
-Xem [ROADMAP.md](ROADMAP.md): bản đồ lớn gấp đôi, pháo đài, đám đông thị trấn, săn cá lớn, âm thanh môi trường.
+Xem [ROADMAP.md](ROADMAP.md): săn cá lớn bằng lao móc, tối ưu hiệu năng, đánh bóng điều khiển.
 
 ## Phát triển
 
@@ -131,6 +133,7 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 
 ## Lịch sử bản
 
+- **0.6** — bản đồ lớn gấp đôi (16 đảo: 2 cảng mới, núi lửa, phế tích, hang, rạn đá ngầm, 4 điểm lặn mới); pháo đài bắn sập tháp rồi đổ bộ chiếm; đám đông và lính tuần trong thị trấn; âm thanh môi trường và nhạc theo vùng.
 - **0.5** — đu dây sang tàu, chạy lên tường, nhảy xa, leo mũi / đuôi tàu; ngắm pháo bằng tay, súng mũi, pháo cối, húc; nhiệm vụ, ngày đêm, thời tiết, truy nã, đi nhanh; tài nguyên, chợ, nâng cấp; màn hình bắt đầu, cài đặt, 3 ô lưu; phong cách hình ảnh thống nhất; biển sâu sống động hơn.
 - **0.4** — leo trèo tự do, lên / sang tàu bằng động tác.
 - **0.3** — bơi lặn, điểm lặn xác tàu đắm, cá, cá mập.

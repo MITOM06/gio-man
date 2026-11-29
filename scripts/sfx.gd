@@ -11,8 +11,9 @@ const NAMES := [
 	"sword_swing", "sword_clash", "sword_hit", "pistol", "reload",
 	"hurt", "death", "stealth_kill", "alert", "footstep", "jump_land",
 	"chest_open", "climb", "sail", "board", "thunder",
+	"gull", "creak", "frog", "bell",
 ]
-const MUSIC := ["music_sea", "music_combat", "music_town"]
+const MUSIC := ["music_sea", "music_combat", "music_town", "music_island", "music_dive", "music_shanty", "music_sea2"]
 const EXTS := ["wav", "ogg"]
 const MAX_VARIANTS := 4
 const POOL := 12
@@ -67,6 +68,25 @@ func _ready() -> void:
 		add_child(_ambience)
 		_ambience.finished.connect(_ambience.play)
 		_ambience.play()
+
+
+## Âm lượng vòng lặp sóng biển (dB), do scripts/ambience.gd điều khiển theo vùng.
+func set_ambience_db(db: float) -> void:
+	if _ambience != null:
+		_ambience.volume_db = db
+
+
+## Một stream đã bật lặp (cho âm nền theo vùng), hoặc null nếu không có file.
+func loop_stream(n: String) -> AudioStream:
+	var s := _find(n)
+	if s != null:
+		_set_loop(s)
+	return s
+
+
+## Tên bản nhạc đang phát ("" nếu tắt).
+func current_music() -> String:
+	return _music_name
 
 
 ## Phát âm thanh; nếu có vị trí thì nhỏ dần theo khoảng cách tới người nghe.

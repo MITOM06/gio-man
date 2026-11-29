@@ -23,6 +23,25 @@ const ISLANDS := [
 	{"id": "dau_lau", "name": "Đảo Đầu Lâu", "x": 250.0, "z": -1900.0, "r": 170.0, "h": 36.0, "seed": 67, "chests": 2, "chest_mult": 1.3},
 	{"id": "nui_lua", "name": "Đảo Núi Lửa", "x": 2350.0, "z": 700.0, "r": 210.0, "h": 72.0, "seed": 79, "chests": 3, "chest_mult": 1.8},
 	{"id": "cat_trang", "name": "Bãi Cát Trắng", "x": -2450.0, "z": 250.0, "r": 150.0, "h": 22.0, "seed": 83, "chests": 2},
+	# --- Vành ngoài (bản đồ mở rộng, bán kính 5000 m). kind: kiểu đảo đặc biệt, xem island.gd _plan_biome. ---
+	{"id": "gio_bac", "name": "Đảo Gió Bấc", "x": -3000.0, "z": -2700.0, "r": 280.0, "h": 52.0, "seed": 131,
+		"port": "Cảng Gió Bấc", "port_angle": 42.0, "chests": 1,
+		"rumor": "Đồn Đá Xám ở phía tây có pháo canh biển. Đừng neo tàu trong tầm bắn của nó."},
+	{"id": "hoang_hon", "name": "Đảo Hoàng Hôn", "x": 3200.0, "z": 2900.0, "r": 270.0, "h": 46.0, "seed": 149,
+		"port": "Bến Hoàng Hôn", "port_angle": -138.0, "chests": 1,
+		"rumor": "Rạn Răng Cưa phía tây nông lắm: tàu lớn vào là mắc cạn, nhưng dưới nước có rương."},
+	{"id": "rung_thieng", "name": "Đảo Rừng Thiêng", "x": 3600.0, "z": -1800.0, "r": 260.0, "h": 48.0, "seed": 163,
+		"kind": "ruins", "chests": 0, "chest_mult": 1.5},
+	{"id": "hoa_son", "name": "Đảo Hoả Sơn", "x": -700.0, "z": 4000.0, "r": 380.0, "h": 160.0, "seed": 179,
+		"kind": "volcano", "chests": 2, "chest_mult": 2.0},
+	{"id": "rang_cua", "name": "Rạn Răng Cưa", "x": 1900.0, "z": 3900.0, "r": 220.0, "h": 0.0, "seed": 191,
+		"kind": "reef", "chests": 0},
+	{"id": "hang_doi", "name": "Đảo Hang Dơi", "x": -4000.0, "z": 1700.0, "r": 150.0, "h": 30.0, "seed": 211,
+		"kind": "cave", "cave_angle": 20.0, "chests": 0, "chest_mult": 1.6},
+	{"id": "mui_kiem", "name": "Đảo Mũi Kiếm", "x": 1000.0, "z": -3900.0, "r": 230.0, "h": 34.0, "seed": 223,
+		"kind": "fort", "fort_angle": 90.0, "chests": 0},
+	{"id": "da_xam", "name": "Đảo Đá Xám", "x": -3900.0, "z": -800.0, "r": 240.0, "h": 40.0, "seed": 239,
+		"kind": "fort", "fort_angle": 10.0, "chests": 0},
 ]
 
 ## Điểm lặn giữa biển: xác tàu đắm, rương, cá, cá mập. depth = độ sâu đáy (mét).
@@ -32,12 +51,17 @@ const DIVE_SITES := [
 	{"id": "wreck_kim_long", "name": "Xác tàu Kim Long", "x": 1200.0, "z": 300.0, "depth": 20.0, "seed": 103, "chests": 2, "sharks": 1, "radius": 70.0},
 	{"id": "wreck_bao_to", "name": "Xác tàu Bão Tố", "x": 1900.0, "z": 1700.0, "depth": 22.0, "seed": 104, "chests": 2, "sharks": 2, "radius": 70.0},
 	{"id": "wreck_ca_map", "name": "Vực Cá Mập", "x": -500.0, "z": 2300.0, "depth": 24.0, "seed": 105, "chests": 3, "sharks": 3, "radius": 70.0},
+	{"id": "reef_rang_cua", "name": "Vườn San Hô Răng Cưa", "x": 2230.0, "z": 3700.0, "depth": 8.0, "seed": 106, "chests": 1, "sharks": 0, "radius": 70.0},
+	{"id": "wreck_hac_ma", "name": "Xác tàu Hắc Mã", "x": 2600.0, "z": -3000.0, "depth": 22.0, "seed": 107, "chests": 2, "sharks": 1, "radius": 70.0},
+	{"id": "wreck_ngoc_trai", "name": "Xác tàu Ngọc Trai", "x": -2600.0, "z": 3200.0, "depth": 18.0, "seed": 108, "chests": 2, "sharks": 1, "radius": 70.0},
+	{"id": "wreck_rong_bien", "name": "Vực Rồng Biển", "x": 4300.0, "z": 400.0, "depth": 28.0, "seed": 109, "chests": 3, "sharks": 3, "radius": 70.0},
 ]
 
 enum Mode { SAIL, FOOT }
 
 var mode := Mode.SAIL
 var islands: Array = []
+var crowds: Array = []         # Crowd ở từng thị trấn cảng
 var enemies: Array = []
 var loot: Array = []
 var combatants: Array = []      # mọi Fighter + nhân vật người chơi
@@ -68,6 +92,7 @@ var _stealth_target: Fighter = null
 var _coin_buf := 0
 var _coin_t := 0.0
 var dive_sites: Array = []      # các DiveSite
+var forts: Array = []           # các Fort (scripts/fort.gd), dựng từ Island.fort_site
 var _env: Environment
 var _sun: DirectionalLight3D
 var _water_k := 0.0             # 0 = camera trên mặt nước, 1 = dưới nước
@@ -79,6 +104,7 @@ var vision_scale := 1.0
 var quests: Node = null       # scripts/quests.gd (nếu có)
 var daynight: Node = null     # scripts/daynight.gd (nếu có)
 var weather: Node = null      # scripts/weather.gd (nếu có)
+var ambience: Node = null     # scripts/ambience.gd (nếu có): âm nền theo vùng + tự chọn nhạc
 
 
 func _ready() -> void:
@@ -95,8 +121,17 @@ func _ready() -> void:
 		isl.setup(d.duplicate(true))
 		islands.append(isl)
 	print("Dựng đảo: ", Time.get_ticks_msec() - t0, " ms")
+	# Đám đông + lính tuần ở mọi thị trấn cảng (crowd.gd tự lo hoảng loạn / truy nã).
+	for isl_c: Island in islands:
+		if isl_c.has_port:
+			var cr := Crowd.new()
+			cr.name = "Crowd_" + str(isl_c.def.get("id", isl_c.name))
+			add_child(cr)
+			cr.setup(self, isl_c)
+			crowds.append(cr)
 
 	_build_sea_life()
+	_build_forts()
 	if ResourceLoader.exists("res://scripts/daynight.gd"):
 		daynight = (load("res://scripts/daynight.gd") as Script).new()
 		add_child(daynight)
@@ -105,6 +140,10 @@ func _ready() -> void:
 		weather = (load("res://scripts/weather.gd") as Script).new()
 		add_child(weather)
 		weather.call("setup", self, _env, _sun)
+	if ResourceLoader.exists("res://scripts/ambience.gd"):
+		ambience = (load("res://scripts/ambience.gd") as Script).new()
+		add_child(ambience)
+		ambience.call("setup", self)
 
 	character = PlayerCharacter.new()
 	character.world = self
@@ -129,7 +168,7 @@ func _ready() -> void:
 		quests.set("world", self)
 		add_child(quests)
 
-	var start: Island = islands[clampi(Game.last_port, 0, 2)]
+	var start: Island = _port_island(Game.last_port)
 	_spawn_player_ship(start.mooring)
 	_land_island = start
 	_enter_sail()
@@ -143,6 +182,8 @@ func _ready() -> void:
 
 
 func _music(track: String) -> void:
+	if ambience != null:
+		return   # scripts/ambience.gd tự chọn nhạc theo vùng / trận đánh
 	if Sfx.has_method("music"):
 		Sfx.call("music", track)
 
@@ -380,6 +421,13 @@ func on_mast_dive() -> void:
 
 
 # ---------- Truy vấn dùng chung ----------
+
+## Đảo có cảng theo chỉ số trong `islands` (chỉ số sai / đảo không có cảng thì về Cảng Bình Minh).
+func _port_island(idx: int) -> Island:
+	if idx >= 0 and idx < islands.size() and (islands[idx] as Island).has_port:
+		return islands[idx]
+	return islands[0]
+
 
 func terrain_height(p: Vector3) -> float:
 	var best := -30.0
@@ -832,7 +880,7 @@ func _update_wanted(delta: float) -> void:
 				hot = true
 	if Game.notoriety > 0.0 and not hot:
 		Game.notoriety = maxf(0.0, Game.notoriety - delta / 150.0)
-	var want := int(ceil(Game.notoriety - 0.25)) if Game.notoriety > 0.25 else 0
+	var want := Game.wanted_stars()
 	_hunt_t -= delta
 	if _hunt_t <= 0.0:
 		_hunt_t = 45.0
@@ -963,7 +1011,7 @@ func _respawn() -> void:
 	character.revive()
 	if _dead_kind == "ship" or not is_instance_valid(player_ship) or player_ship.sinking:
 		Game.hp_frac = 1.0
-		var port: Island = islands[clampi(Game.last_port, 0, 2)]
+		var port: Island = _port_island(Game.last_port)
 		_spawn_player_ship(port.mooring)
 		_land_island = port
 		Game.say("Bạn dạt về %s. Mất %s vàng để trục vớt và sửa tàu." % [str(port.def["port"]), HUD.fmt(lost)])
@@ -1669,6 +1717,43 @@ func _update_camera() -> void:
 
 # ---------- Bắn pháo ----------
 
+## Dựng pháo đài cho mọi đảo có fort_site (do island.gd cung cấp; đảo khác trả {} hoặc không có).
+func _build_forts() -> void:
+	for isl: Island in islands:
+		var site: Variant = isl.get("fort_site")
+		if site is Dictionary and not (site as Dictionary).is_empty():
+			add_fort(isl, site, "fort_" + str(isl.def["id"]), "Pháo đài " + str(isl.def["name"]).replace("Đảo ", ""))
+
+
+func add_fort(isl: Island, site: Dictionary, id: String, name_: String) -> Fort:
+	var f := Fort.new()
+	add_child(f)
+	f.setup(self, isl, site, id, name_)
+	forts.append(f)
+	return f
+
+
+## Tháp pháo còn đứng gần nhất trong góc mạn `sd` (để pháo mạn tự ngắm), hoặc null.
+func _fort_target(sd: Vector3, max_d: float) -> Variant:
+	var s := player_ship
+	var best: Variant = null
+	var bd := max_d
+	for f: Fort in forts:
+		if not f.is_hostile():
+			continue
+		for t_v in f.towers:
+			var t: Fort.Tower = t_v
+			if not t.alive:
+				continue
+			var to := t.global_position - s.global_position
+			to.y = 0.0
+			var d := to.length()
+			if d < bd and d > 1.0 and (to / d).dot(sd) > 0.70:
+				bd = d
+				best = t.global_position + Vector3(0, 6.0, 0)
+	return best
+
+
 func _find_target(side: int) -> Variant:
 	var s := player_ship
 	var sd := s.right() * (-1.0 if side == 0 else 1.0)
@@ -1690,7 +1775,7 @@ func _find_target(side: int) -> Variant:
 		best = e
 		best_d = d
 	if best == null:
-		return null
+		return _fort_target(sd, 420.0)
 	return best.global_position + best.velocity * (best_d / Game.BALL_SPEED)
 
 
@@ -2498,6 +2583,225 @@ func _run_scenario() -> void:
 			var me := player_ship.hp
 			await _wait(4.5)
 			print("RAM enemy ", h2, " -> ", tgt2.hp, " self ", me, " -> ", player_ship.hp)
+		"ambience":
+			# Kiểm âm nền / nhạc bằng số ở nhiều vùng.
+			var amb := ambience
+			var probe := func(tag: String) -> void:
+				await _wait(2.6)
+				var tg: Dictionary = amb.call("targets")
+				var vols := []
+				for k9: String in ["town", "forest", "night", "hold", "underwater"]:
+					var pl: AudioStreamPlayer = (amb.get("_players") as Dictionary).get(k9)
+					vols.append("%s %.0f" % [k9, pl.volume_db if pl != null else -99.0])
+				print("AMB %-10s zone=%-10s music=%-13s ocean=%.0f dB  %s" % [tag, str(tg["zone"]), Sfx.current_music(), float(Sfx.get("_ambience").volume_db), "  ".join(vols)])
+			daynight.call("set_hour", 11.0)
+			weather.call("set_state", "clear", true)
+			player_ship.global_position = Vector3(600, 0, -300)
+			await probe.call("sea")
+			_enter_deck(ShipLayout.gangway(player_ship.prof, 1.0), 0.0)
+			await probe.call("deck")
+			character.enter_ship(player_ship, ShipLayout.hold_entry(player_ship.prof), "hold", 0.0)
+			await probe.call("hold")
+			character.enter_water(player_ship.global_position + Vector3(20, -6, 0), 0.0)
+			character.underwater = true
+			Input.action_press("crouch")
+			await probe.call("underwater")
+			Input.action_release("crouch")
+			_do_board()
+			_do_land({"type": "port", "island": islands[0]})
+			await probe.call("harbor")
+			var tcp: Vector3 = islands[0].surface_point(islands[0].town_center.x, islands[0].town_center.y)
+			character.place(tcp + Vector3(0, 0.4, 0), 0.0)
+			await probe.call("town")
+			var wild: Island = islands[5]
+			var best := wild.position
+			var bh := -99.0
+			for k8 in 40:
+				var a8 := TAU * k8 / 40.0
+				var q8 := wild.position + Vector3(cos(a8), 0, sin(a8)) * wild.radius * 0.35
+				var h8 := terrain_height(q8)
+				if h8 > bh:
+					bh = h8
+					best = q8
+			character.place(Vector3(best.x, bh + 0.4, best.z), 0.0)
+			await probe.call("forest")
+			daynight.call("set_hour", 22.5)
+			await probe.call("night")
+			daynight.call("set_hour", 11.0)
+			weather.call("set_state", "storm", true)
+			await probe.call("storm")
+			weather.call("set_state", "clear", true)
+			_do_board()
+			player_ship.global_position = Vector3(600, 0, -300)
+			var pe := _spawn_enemy(true, "pirate")
+			pe.global_position = player_ship.global_position + Vector3(150, 0, 0)
+			await probe.call("combat")
+			pe.queue_free()
+			enemies.erase(pe)
+			await _wait(9.0)
+			await probe.call("after")
+		"fort":
+			var isl8: Island = islands[6]
+			# Tìm điểm phẳng sát bờ phía biển ngoài khơi để dựng pháo đài thử.
+			var site8 := {}
+			for k8 in 36:
+				var a8 := TAU * k8 / 36.0
+				var dir8 := Vector2(cos(a8), sin(a8))
+				var r8 := isl8.radius * 0.9
+				while r8 > 20.0 and isl8.height_local(dir8.x * r8, dir8.y * r8) < 2.5:
+					r8 -= 2.0
+				var c8 := dir8 * (r8 - 22.0)
+				var h8 := isl8.height_local(c8.x, c8.y)
+				var flat := true
+				for o8: Vector2 in [Vector2(14, 0), Vector2(-14, 0), Vector2(0, 14), Vector2(0, -14)]:
+					if absf(isl8.height_local(c8.x + o8.x, c8.y + o8.y) - h8) > 3.5:
+						flat = false
+				if flat and h8 > 1.5:
+					site8 = {"pos": Vector3(isl8.position.x + c8.x, h8, isl8.position.z + c8.y), "yaw": atan2(dir8.x, dir8.y), "radius": 35.0}
+					break
+			print("FORT site ", site8)
+			var fort := add_fort(isl8, site8, "fort_test", "Pháo đài Núi Lửa")
+			var outw := Vector3(sin(float(site8["yaw"])), 0, cos(float(site8["yaw"])))
+			player_ship.global_position = fort.global_position + outw * 300.0
+			player_ship.global_position.y = 0.0
+			player_ship.rotation.y = atan2(outw.x, outw.z) + PI * 0.5
+			player_ship.anchored = true
+			_prev_heading = player_ship.rotation.y
+			cam_yaw = atan2(outw.x, outw.z)
+			cam_pitch = 0.18
+			cam_dist = 70.0
+			await _wait(1.0)
+			hud.close_modal()
+			await _shot("sea")
+			var hp8 := player_ship.hp
+			await _wait(9.0)
+			print("FORT return fire ship hp ", hp8, " -> ", player_ship.hp, " towers ", fort.alive_towers())
+			player_ship.repair_full()
+			# Bắn thật bằng pháo mạn vài loạt (tự ngắm tháp), rồi phá nốt bằng take_damage.
+			var side8 := 1 if (fort.global_position - player_ship.global_position).dot(player_ship.right()) > 0.0 else 0
+			print("FORT auto target ", _find_target(side8) != null)
+			for k9 in 3:
+				player_ship.reload = [0.0, 0.0]
+				_player_fire(side8)
+				await _wait(2.5)
+			var hits := 0
+			for t9 in fort.towers:
+				if (t9 as Fort.Tower).hp < (t9 as Fort.Tower).max_hp:
+					hits += 1
+			print("FORT towers damaged by real fire ", hits)
+			for t9 in fort.towers:
+				if (t9 as Fort.Tower).alive:
+					(t9 as Fort.Tower).take_damage(9999.0, (t9 as Fort.Tower).global_position, player_ship)
+			await _wait(3.0)
+			print("FORT state ", fort.state)
+			hud.close_modal()
+			_prev_heading = player_ship.rotation.y
+			cam_yaw = atan2(outw.x, outw.z)
+			cam_pitch = 0.12
+			cam_dist = 60.0
+			await _wait(0.5)
+			await _shot("ruins")
+			# Đổ bộ: đặt nhân vật trong sân, hạ hết lính.
+			mode = Mode.FOOT
+			character.set_active(true)
+			character.place(fort.global_position + Vector3(0, 0.6, 0), 0.0)
+			character.cam_pitch = -0.35
+			await _wait(2.0)
+			print("FORT guards ", fort.fighters.size(), " commander ", fort.commander != null)
+			await _shot("inside")
+			var g0 := Game.gold
+			for f9 in fort.fighters.duplicate():
+				if is_instance_valid(f9) and (f9 as Fighter).alive:
+					(f9 as Fighter).hurt(9999.0, character, "sword")
+			await _wait(1.5)
+			print("FORT state ", fort.state, " gold +", Game.gold - g0, " saved ", Game.forts)
+			character.place(fort.global_position + Vector3(0, 0.6, 0) + outw * 10.0, atan2(outw.x, outw.z))
+			character.cam_pitch = -0.05
+			await _wait(1.0)
+			await _shot("captured")
+			_enter_sail()
+			player_ship.hp = player_ship.max_hp * 0.5
+			player_ship.global_position = fort.global_position + outw * 150.0
+			player_ship.global_position.y = 0.0
+			player_ship.speed = 0.0
+			await _wait(1.0)
+			print("FORT free repair ", player_ship.hp, "/", player_ship.max_hp)
+		"crowd":
+			# Đám đông + lính tuần: ảnh chợ / quảng trường / cầu tàu, đo FPS bật-tắt đám đông,
+			# vung kiếm -> dân chạy + truy nã, 2 sao -> lính tuần đánh.
+			var isl8: Island = islands[0]
+			_do_land({"type": "port", "island": isl8})
+			await _wait(2.0)
+			var cr8: Crowd = null
+			for c8_v in crowds:
+				var c8: Crowd = c8_v
+				print("CROWD ", c8.name, " people=", c8.people.size(), " nodes=", c8.nodes.size(), " ready=", c8.ready_done)
+				if c8.isl == isl8:
+					cr8 = c8
+			var out8 := isl8.port_dir.normalized()
+			var side8 := Vector2(-out8.y, out8.x)
+			var tc8 := isl8.town_center
+			var look8 := func(from_l: Vector2, to_l: Vector2) -> void:
+				var a3 := isl8.surface_point(from_l.x, from_l.y)
+				var d3 := (to_l - from_l).normalized()
+				character.place(a3 + Vector3(0, 0.2, 0), atan2(-d3.x, -d3.y))
+			var fps8 := func(sec: float) -> float:
+				var f0 := Engine.get_process_frames()
+				var t0 := Time.get_ticks_usec()
+				await _wait(sec)
+				return float(Engine.get_process_frames() - f0) / (float(Time.get_ticks_usec() - t0) / 1e6)
+			# Quảng trường nhìn về phía quán rượu.
+			look8.call(tc8 + out8 * 16.0, tc8 - out8 * 10.0)
+			await _wait(1.5)
+			await _shot("plaza")
+			var on_fps: float = await fps8.call(4.0)
+			for c8_v in crowds:
+				(c8_v as Crowd).process_mode = Node.PROCESS_MODE_DISABLED
+				(c8_v as Crowd).visible = false
+			await _wait(0.5)
+			var off_fps: float = await fps8.call(4.0)
+			for c8_v in crowds:
+				(c8_v as Crowd).process_mode = Node.PROCESS_MODE_INHERIT
+			print("CROWD FPS on=", snappedf(on_fps, 0.1), " off=", snappedf(off_fps, 0.1), " drop=", snappedf((1.0 - on_fps / maxf(off_fps, 1.0)) * 100.0, 0.1), "%")
+			# Chợ: đứng chéo nhìn vào dãy sạp.
+			look8.call(tc8 + out8 * 3.0 + side8 * 14.0, tc8 - side8 * 4.0)
+			await _wait(1.0)
+			await _shot("market")
+			# Cầu tàu: từ trong bờ nhìn ra.
+			look8.call(out8 * (isl8.shore_r - 22.0) + side8 * 7.0, out8 * (isl8.shore_r + 34.0))
+			await _wait(1.0)
+			await _shot("pier")
+			# Vung kiếm giữa quảng trường.
+			Game.notoriety = 0.0
+			look8.call(tc8 - out8 * 4.0 + side8 * 2.0, tc8 - out8 * 14.0)
+			await _wait(0.5)
+			for k8 in 4:
+				character.attack()
+				await _wait(0.7)
+			var fleeing := 0
+			for p8_v in cr8.people:
+				if is_instance_valid(p8_v) and (p8_v as Crowd.Citizen).flee_t > 0.0:
+					fleeing += 1
+			print("PANIC fleeing=", fleeing, "/", cr8.people.size(), " notoriety=", snappedf(Game.notoriety, 0.01))
+			await _shot("panic")
+			# Truy nã 2 sao: đứng cạnh lính tuần.
+			Game.notoriety = 2.4
+			character.armed = false
+			var gd8: Node3D = null
+			for p8_v in cr8.people:
+				if is_instance_valid(p8_v) and (p8_v as Crowd.Citizen).kind == "guard":
+					gd8 = p8_v
+					break
+			if gd8 != null:
+				var gl := Vector2(gd8.global_position.x - isl8.position.x, gd8.global_position.z - isl8.position.z)
+				look8.call(gl + out8 * 3.5, gl)
+			await _wait(2.5)
+			var hostile := 0
+			for f8_v in cr8.guards_fighting:
+				if is_instance_valid(f8_v) and (f8_v as Fighter).state == "combat":
+					hostile += 1
+			print("GUARDS hostile=", hostile, " fighting=", cr8.guards_fighting.size(), " hp=", snappedf(float(character.get("hp")), 0.1))
+			await _shot("guards")
 		"parkour":
 			_test_ship()
 			await _wait(0.5)

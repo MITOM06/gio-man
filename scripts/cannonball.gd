@@ -44,6 +44,8 @@ func _explode(at: Vector3) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if shooter != null and not is_instance_valid(shooter):
+		shooter = null   # tàu bắn đã chìm / bị xoá: đạn vẫn bay tiếp, không ghi người bắn
 	var from := global_position
 	vel.y -= Game.BALL_GRAV * delta
 	var to := from + vel * delta

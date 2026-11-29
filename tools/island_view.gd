@@ -2,16 +2,7 @@ extends Node3D
 ## Dựng một đảo (không NPC) và chụp ảnh để kiểm tra.
 ## Chạy: godot res://tools/island_view.tscn -- <png> <id đảo | all | houses> <town|camp|camp2|tower|aerial|bush|market>
 
-const ISLANDS := [
-	{"id": "binh_minh", "name": "Đảo Bình Minh", "x": -150.0, "z": 350.0, "r": 300.0, "h": 42.0, "seed": 11, "port": "Cảng Bình Minh", "port_angle": -67.0, "chests": 0},
-	{"id": "san_ho", "name": "Đảo San Hô", "x": 1500.0, "z": -900.0, "r": 260.0, "h": 58.0, "seed": 23, "port": "Bến San Hô", "port_angle": 149.0, "chests": 1},
-	{"id": "ca_voi", "name": "Đảo Cá Voi", "x": -1700.0, "z": -1200.0, "r": 340.0, "h": 78.0, "seed": 37, "port": "Vịnh Cá Voi", "port_angle": 35.0, "chests": 1},
-	{"id": "rua", "name": "Đảo Rùa", "x": 950.0, "z": 1500.0, "r": 180.0, "h": 30.0, "seed": 41, "chests": 2},
-	{"id": "suong_mu", "name": "Đảo Sương Mù", "x": -1350.0, "z": 1550.0, "r": 230.0, "h": 55.0, "seed": 53, "chests": 2},
-	{"id": "dau_lau", "name": "Đảo Đầu Lâu", "x": 250.0, "z": -1900.0, "r": 170.0, "h": 36.0, "seed": 67, "chests": 2, "chest_mult": 1.3},
-	{"id": "nui_lua", "name": "Đảo Núi Lửa", "x": 2350.0, "z": 700.0, "r": 210.0, "h": 72.0, "seed": 79, "chests": 3, "chest_mult": 1.8},
-	{"id": "cat_trang", "name": "Bãi Cát Trắng", "x": -2450.0, "z": 250.0, "r": 150.0, "h": 22.0, "seed": 83, "chests": 2},
-]
+const WorldScript := preload("res://scripts/world.gd")
 
 
 func _count(n: Node) -> int:
@@ -56,6 +47,21 @@ func _physics_check() -> void:
 			var h1 := _ray(cp + Vector3(0, 1.2, 0), cp + sd * 20.0 + Vector3(0, 1.2, 0))
 			var h2 := _ray(cp + gd * 3.0 + Vector3(0, 1.2, 0), cp + gd * 20.0 + Vector3(0, 1.2, 0))
 			print("CHECK camp ", camp["name"], ": side wall dist=", snappedf(cp.distance_to(h1.get("position", cp)), 0.1), " gate open=", h2.is_empty() or cp.distance_to(h2["position"]) > 15.0, " guards=", (camp["guards"] as Array).size())
+		if isl.biome == "cave":
+			var cin: Vector3 = isl._special["cave_inside"]
+			var up := _ray(cin + Vector3(0, 1.5, 0), cin + Vector3(0, 20, 0))
+			print("CHECK cave: roof above=", not up.is_empty(), " h=", snappedf(float(up.get("position", cin).y) - cin.y, 0.1))
+		if not isl.fort_site.is_empty():
+			print("CHECK fort_site ", isl.name, " ", isl.fort_site)
+		if isl.biome == "reef":
+			var hits := 0
+			for k in 60:
+				var a := TAU * k / 60.0
+				for rr: float in [0.3, 0.6, 0.9]:
+					var q := isl.position + Vector3(cos(a), 0, sin(a)) * isl.radius * rr
+					if not _ray(q + Vector3(0, 0.5, 0), q + Vector3(0, -3.6, 0)).is_empty():
+						hits += 1
+			print("CHECK reef: probes hitting rock/seabed within 3.6 m = ", hits, "/180")
 		if isl.has_port:
 			var tc := isl.surface_point(isl.town_center.x, isl.town_center.y)
 			var o := Vector3(isl.port_dir.x, 0, isl.port_dir.y)
@@ -165,13 +171,13 @@ func _ready() -> void:
 	else:
 		var t0 := Time.get_ticks_msec()
 		var isl: Island = null
-		for d: Dictionary in ISLANDS:
+		for d: Dictionary in WorldScript.ISLANDS:
 			if id != "all" and d["id"] != id:
 				continue
 			var t1 := Time.get_ticks_msec()
 			var i2 := Island.new()
 			add_child(i2)
-			i2.setup(d.duplicate())
+			i2.setup(d.duplicate(true))
 			print("%-10s %4d ms  nodes=%d  camps=%d towers=%d bushes=%d chests=%d houses=%s" % [d["id"], Time.get_ticks_msec() - t1, _count(i2), i2.camps.size(), i2.towers.size(), i2.bushes.size(), i2.chests.size(), str(i2.houses_built)])
 			_checks.append(i2)
 			if isl == null:
@@ -241,6 +247,40 @@ func _ready() -> void:
 				look = fp + Vector3(0, 7, 0)
 				eye = fp - s4 * 22.0 + o4 * 10.0 + Vector3(0, 5, 0)
 				_person(fp - s4 * 5.0)
+			"ruins":
+				var rc: Vector2 = isl._special["ruins"]
+				var rp := isl.surface_point(rc.x, rc.y)
+				look = rp + Vector3(0, 2.5, 0)
+				eye = rp + Vector3(24, 13, 20)
+				_person(rp + Vector3(0, 2.4, 0))
+			"crater":
+				var top := isl.surface_point(0, 0)
+				look = top
+				eye = top + Vector3(isl.radius * 0.13, 95, isl.radius * 0.1)
+			"volcano":
+				look = c + Vector3(0, isl.radius * 0.25, 0)
+				eye = c + Vector3(isl.radius * 1.6, isl.radius * 0.35, isl.radius * 1.3)
+			"cave", "cavein":
+				var cv: Vector2 = isl._special["cave"][0]
+				var cd: Vector2 = isl._special["cave"][1]
+				var cp3 := isl.surface_point(cv.x, cv.y)
+				var cd3 := Vector3(cd.x, 0, cd.y)
+				if view == "cavein":
+					eye = cp3 + cd3 * 5.0 + Vector3(0, 1.7, 0)
+					look = cp3 - cd3 * 4.0 + Vector3(0, 0.8, 0)
+				else:
+					look = cp3 + Vector3(0, 3, 0)
+					eye = cp3 + cd3 * 26.0 + Vector3(-cd.y, 0, cd.x) * 8.0 + Vector3(0, 8, 0)
+					_person(cp3 + cd3 * 9.0)
+			"fortsite":
+				var fs: Dictionary = isl.fort_site
+				var fpos: Vector3 = fs["pos"]
+				look = fpos
+				eye = fpos + Vector3(60, 45, 60)
+				_person(fpos)
+			"reef":
+				look = c
+				eye = c + Vector3(isl.radius * 0.9, 60, isl.radius * 0.7)
 			"towertop":
 				var tw2: Dictionary = isl.towers[0]
 				var top2: Vector3 = tw2["top"]
@@ -262,7 +302,8 @@ func _ready() -> void:
 	await get_tree().create_timer(2.5).timeout
 	_physics_check()
 	print("FPS ", Engine.get_frames_per_second())
-	await RenderingServer.frame_post_draw
+	# Vẽ cưỡng bức: cửa sổ bị che thì frame_post_draw có thể không bao giờ tới.
+	RenderingServer.force_draw(false)
 	get_viewport().get_texture().get_image().save_png(out_path)
 	print("saved ", out_path)
 	get_tree().quit()

@@ -73,3 +73,23 @@ Không có file nào thuộc CC-BY, CC-BY-SA, NC hay giấy phép không rõ.
   RMS −17 dBFS, nén mềm đỉnh. Import đặt `edit/loop_mode=2` (Forward).
 - Nhạc: giữ stereo, đổi về 44,1 kHz, cân RMS ≈ −18,5…−19,4 dBFS (đỉnh ≤ −1 dBFS), mã hoá lại Ogg Vorbis (chất lượng ≈ 0,45), không cắt đầu/cuối để giữ điểm lặp. Import đặt `loop=true`.
 - Bản tổng hợp cũ vẫn tái tạo được bằng `python3 tools/make_audio.py <thư mục>` (script giờ không ghi đè file đã có, trừ khi thêm `--force`).
+
+## Âm nền theo vùng và nhạc bổ sung (29/11/2026)
+
+Tất cả là CC0 (trang OpenGameArt ghi License: CC0; "Exploration Theme" có thêm readme ghi CC0). Dựng lại bằng `tools/build_ambience.py <thư mục file gốc> audio`.
+
+| File | Dài | File gốc | Tác giả | Trang nguồn | Xử lý |
+|---|---|---|---|---|---|
+| `amb_town.ogg` | 25,4 s | `crowd_shouting_0.ogg` | StarNinjas | https://opengameart.org/content/crowd-shoutingspeaking-ambience | lọc thông thấp 3,5 kHz (nghe như vọng xa), nối lặp |
+| `amb_forest.ogg` | 42,7 s | `Forest_Ambience.mp3` + `birds-isaiah658_0.ogg` | TinyWorlds; isaiah658 | https://opengameart.org/content/forest-ambience ; https://opengameart.org/content/ambient-bird-sounds | trộn hai lớp, nối lặp |
+| `amb_night.ogg` | 31,4 s | `crickets_1.mp3` | Wolfgang_ | https://opengameart.org/content/crickets-ambient-noise-loopable | nối lặp ×3 |
+| `amb_hold.ogg` | 38,0 s | `park_ambience_river.wav` + `ocean.wav` (của game) | Thimras | https://opengameart.org/content/park-ambiences | trộn, lọc thông thấp 380 Hz (nước vỗ mạn nghe qua vỏ gỗ) |
+| `amb_underwater.ogg` | 22,0 s | `bubbles-loop1-amp.wav` + `ocean.wav` | BMacZero | https://opengameart.org/content/bubble-sound-effects | sóng lọc 160 Hz + bong bóng ngắt quãng |
+| `creak1.wav`, `creak2.wav` | 3,3 / 3,0 s | `tree_creak_0.ogg` | AntumDeluge | https://opengameart.org/content/tree-creaking | cắt đôi, mono |
+| `gull1..4.wav` | 3,9 / 1,4 / 1,0 / 0,9 s | `Seagull Ambient 1..4.wav` | Rango Mango | https://opengameart.org/content/solo-seagull-sound-effects | mono, cắt lặng |
+| `frog1.wav`, `frog2.wav` | 0,4 / 0,7 s | `croak_01_0.mp3`, `croak_03.mp3` | EZduzziteh | https://opengameart.org/content/frog-croaks | mono, cắt lặng |
+| `bell.wav` | 2,0 s | `bell_ding3.wav` | PWL | https://opengameart.org/content/bell-dingschimes | hạ tông (chuông cảng trầm) |
+| `music_island.ogg` | 134,4 s | `Exploration Theme.ogg` | Cleyton Kauffman | https://opengameart.org/content/exploration-theme | cân RMS −19 dB |
+| `music_dive.ogg` | 79,1 s | `deep_sea.mp3` | Umplix | https://opengameart.org/content/deep-sea | cân RMS −19 dB |
+| `music_shanty.ogg` | 34,2 s | `drunken sailor.wav` (trong "CC0 Scraps") | celestialghost8 | https://opengameart.org/content/cc0-scraps | cân RMS −19 dB; giai điệu dân ca thuỷ thủ (phạm vi công cộng) |
+| `music_sea2.ogg` | 16,0 s | `pirate_ship_in_game.ogg` | beardalaxy | https://opengameart.org/content/pirate-ship-theme-loop | cân RMS −19 dB |

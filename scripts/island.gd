@@ -73,6 +73,12 @@ var camps: Array = []
 var towers: Array = []
 var bushes: Array = []
 var houses_built := 0
+## Kiểu đảo (khoá "kind" trong ISLANDS): "" thường | volcano | reef | ruins | cave | fort.
+var biome := ""
+## Chỗ dựng pháo đài (chỉ đảo kind = fort): {pos: Vector3 toàn cục, yaw, radius}; đảo khác để {}.
+var fort_site: Dictionary = {}
+var _flats: Array = []   # [Vector2 tâm cục bộ, bán kính, độ cao]: san phẳng nền
+var _special := {}
 
 var _noise := FastNoiseLite.new()
 var _coast := FastNoiseLite.new()
@@ -105,6 +111,7 @@ func setup(d: Dictionary) -> void:
 	_forest.seed = int(d["seed"]) + 191
 	_forest.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_forest.frequency = 1.0 / 55.0
+	biome = str(d.get("kind", ""))
 	if d.has("port"):
 		has_port = true
 		port_dir = Vector2.from_angle(deg_to_rad(float(d["port_angle"])))
@@ -113,14 +120,18 @@ func setup(d: Dictionary) -> void:
 		shore_r = _find_shore(port_dir, false)
 		_blocked.append([town_center, TOWN_R * 0.8])
 		_roads.append([port_dir * (shore_r - 14.0), town_center - port_dir * 30.0])
+	_plan_biome()
 	# Chọn vị trí trước khi dựng địa hình để tô màu đất và chừa chỗ không rải cây.
-	var tower_spot := _pick_tower_spot()
-	var camp_spots := _pick_camp_spots(tower_spot)
+	var want_tower := biome != "reef"
+	var tower_spot := _pick_tower_spot() if want_tower else Vector2.ZERO
+	var camp_spots: Array = _pick_camp_spots(tower_spot) if biome == "" else []
 	_build_terrain()
 	_build_outline()
 	if has_port:
 		_build_port()
-	_build_tower(tower_spot)
+	_build_biome()
+	if want_tower:
+		_build_tower(tower_spot)
 	for i in camp_spots.size():
 		_build_camp(camp_spots[i], i, camp_spots.size())
 	_place_chests()
@@ -133,6 +144,10 @@ func setup(d: Dictionary) -> void:
 func _raw_height(x: float, z: float) -> float:
 	var r := sqrt(x * x + z * z) / radius
 	var rr := r + _coast.get_noise_2d(x, z) * 0.16
+	if biome == "volcano":
+		return _volcano_h(r, rr, x, z)
+	if biome == "reef":
+		return _reef_h(rr, x, z)
 	var base := lerpf(-10.0, 3.0, smoothstep(1.0, 0.7, rr))
 	var inland := smoothstep(0.66, 0.2, rr)
 	var n := _noise.get_noise_2d(x, z) * 0.5 + 0.5
@@ -145,6 +160,8 @@ func height_local(x: float, z: float) -> float:
 		var d := Vector2(x, z).distance_to(town_center)
 		if d < TOWN_R:
 			h = lerpf(h, TOWN_H, smoothstep(TOWN_R, TOWN_R * 0.55, d))
+	if not _flats.is_empty():
+		h = _apply_flats(x, z, h)
 	return h
 
 
@@ -248,6 +265,8 @@ func _build_terrain() -> void:
 				c = c.lerp(earth, smoothstep(TOWN_R * 0.72, TOWN_R * 0.45, dt) * 0.92)
 			for rd: Array in _roads:
 				c = c.lerp(dirt, smoothstep(float(rd[2]) if rd.size() > 2 else 7.0, 2.0, _seg_dist(p2, rd[0], rd[1])) * 0.85)
+			if biome != "":
+				c = _biome_color(c, h, slope, p2)
 			cols[k] = c
 	for j in n:
 		for i in n:
@@ -271,7 +290,32 @@ func _build_terrain() -> void:
 	mi.name = "Terrain"
 	mi.mesh = mesh
 	mi.material_override = _terrain_mat()
+	# Ở xa chỉ vẽ lưới thô (1/16 số tam giác, dùng chung đỉnh) — bản đồ 16 đảo nên đảo xa rất nhiều.
+	var lod_d := radius + 1100.0
+	mi.visibility_range_end = lod_d
 	add_child(mi)
+	var cidx := PackedInt32Array()
+	var st4 := 4
+	for j in range(0, n - st4 + 1, st4):
+		for i in range(0, n - st4 + 1, st4):
+			var a4 := j * (n + 1) + i
+			var b4 := a4 + st4
+			var c4 := a4 + st4 * (n + 1)
+			var d4 := c4 + st4
+			if heights[a4] < -9.5 and heights[b4] < -9.5 and heights[c4] < -9.5 and heights[d4] < -9.5:
+				continue
+			cidx.append_array(PackedInt32Array([a4, b4, d4, a4, d4, c4]))
+	var arr2 := arr.duplicate()
+	arr2[Mesh.ARRAY_INDEX] = cidx
+	var far_mesh := ArrayMesh.new()
+	far_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr2)
+	var far := MeshInstance3D.new()
+	far.name = "TerrainFar"
+	far.mesh = far_mesh
+	far.material_override = mi.material_override
+	far.visibility_range_begin = lod_d
+	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(far)
 	var cs := CollisionShape3D.new()
 	cs.shape = mesh.create_trimesh_shape()
 	add_child(cs)
@@ -839,13 +883,29 @@ func _scatter_props() -> void:
 	var tufts := ["grass_large", "grass", "grass_leafsLarge", "plant_flatTall", "plant_flatShort"]
 	var flowers := ["flower_redA", "flower_yellowA", "flower_purpleA", "flower_redB", "flower_yellowB", "flower_purpleB"]
 	var extras := ["stump_old", "stump_round", "log", "log_stack", "mushroom_redGroup", "mushroom_tanGroup", "rock_smallA", "rock_smallB"]
-	var cap_palm := int(radius * 0.7)
-	var cap_tree := int(radius * 1.6)
+	# Mật độ theo kiểu đảo: núi lửa trơ trụi, rạn đá gần như không cây, phế tích là rừng rậm.
+	var k_tree := 1.0
+	var k_palm := 1.0
+	var k_try := 1.0
+	match biome:
+		"volcano":
+			k_tree = 0.06
+			k_palm = 0.3
+			k_try = 0.45
+		"reef":
+			k_tree = 0.0
+			k_palm = 0.5
+			k_try = 0.5
+		"ruins":
+			k_tree = 1.8
+			k_try = 1.35
+	var cap_palm := int(radius * 0.7 * k_palm)
+	var cap_tree := int(radius * 1.6 * k_tree)
 	var cap_rock := int(radius * 0.22)
 	var n_palm := 0
 	var n_tree := 0
 	var n_rock := 0
-	var tries := int(radius * 22.0)
+	var tries := int(radius * 22.0 * k_try)
 	for t in tries:
 		var a := _rng.randf() * TAU
 		var r := sqrt(_rng.randf()) * radius * 0.95
@@ -853,6 +913,8 @@ func _scatter_props() -> void:
 		var z := sin(a) * r
 		var h := height_local(x, z)
 		if h < 0.6:
+			continue
+		if biome == "volcano" and h > 10.0 and _rng.randf() < 0.92:
 			continue
 		var p2 := Vector2(x, z)
 		if _is_blocked(p2):
@@ -1381,10 +1443,10 @@ func _build_camp(c: Vector2, index: int, total: int) -> void:
 
 # ---------- Rương kho báu ----------
 
-func _add_chest(l2: Vector2, cid: String, yaw: float) -> void:
+func _add_chest(l2: Vector2, cid: String, yaw: float, y_at := -1000.0) -> void:
 	if Game.chests_opened.has(cid):
 		return
-	var h := height_local(l2.x, l2.y)
+	var h := height_local(l2.x, l2.y) if y_at < -999.0 else y_at
 	var n := kit("chest")
 	n.position = Vector3(l2.x, h - 0.05, l2.y)
 	n.rotation.y = yaw
@@ -1646,3 +1708,354 @@ func _cobble_mat_cached() -> StandardMaterial3D:
 	if not _mats.has("cobble"):
 		_mats["cobble"] = _cobble_mat()
 	return _mats["cobble"]
+
+
+# ---------- Kiểu đảo đặc biệt: núi lửa, rạn đá ngầm, phế tích, hang, pháo đài ----------
+
+const FORT_H := 4.5
+const FORT_R := 35.0
+
+
+func _volcano_h(r: float, rr: float, x: float, z: float) -> float:
+	var base := lerpf(-10.0, 3.0, smoothstep(1.0, 0.72, rr))
+	var H := float(def["h"])
+	var rim := 0.13
+	# Gần đỉnh dùng bán kính thật (không nhiễu bờ) để vành miệng núi tròn, liền mạch.
+	var q := lerpf(r, rr, smoothstep(0.3, 0.7, r))
+	var cone := pow(clampf(1.0 - q / 0.86, 0.0, 1.0), 1.25) * H
+	if r < rim:
+		var rim_h := pow(1.0 - rim / 0.86, 1.25) * H
+		var t := 1.0 - r / rim
+		cone = rim_h - smoothstep(0.0, 0.65, t) * H * 0.24
+	var n := _noise.get_noise_2d(x, z) * 5.0 * smoothstep(0.95, 0.35, rr) * smoothstep(0.06, 0.2, r)
+	return base + cone + n
+
+
+func _reef_h(rr: float, x: float, z: float) -> float:
+	var base := lerpf(-10.0, -3.2, smoothstep(1.05, 0.78, rr))
+	var n := _noise.get_noise_2d(x * 2.4, z * 2.4) * 0.5 + 0.5
+	var inner := smoothstep(1.0, 0.55, rr)
+	var ridge := (n - 0.45) * 2.4 * inner
+	var bump := maxf(0.0, n - 0.62) * 24.0 * inner
+	return base + ridge + bump
+
+
+## Chọn chỗ đặc biệt trước khi dựng địa hình: san phẳng (_flats) và chừa chỗ (_blocked).
+func _plan_biome() -> void:
+	match biome:
+		"fort":
+			var dir := Vector2.from_angle(deg_to_rad(float(def.get("fort_angle", 0.0))))
+			var shore := _find_shore(dir, true)
+			var c := dir * (shore - 34.0)
+			_flats.append([c, FORT_R + 10.0, FORT_H])
+			_blocked.append([c, FORT_R + 4.0])
+			fort_site = {
+				"pos": Vector3(position.x + c.x, FORT_H, position.z + c.y),
+				"yaw": atan2(dir.x, dir.y),
+				"radius": FORT_R,
+			}
+		"ruins":
+			var best := Vector2.ZERO
+			var best_s := -1e9
+			for i in 300:
+				var a := _rng.randf() * TAU
+				var p := Vector2(cos(a), sin(a)) * _rng.randf_range(0.15, 0.4) * radius
+				var h := _raw_height(p.x, p.y)
+				if h < 5.0 or h > 28.0:
+					continue
+				var s := -_slope_raw(p) * 30.0 - absf(h - 12.0) * 0.3
+				if s > best_s:
+					best_s = s
+					best = p
+			var hf := clampf(_raw_height(best.x, best.y), 5.0, 26.0)
+			_flats.append([best, 30.0, hf])
+			_blocked.append([best, 22.0])
+			_special["ruins"] = best
+		"cave":
+			var dir2 := Vector2.from_angle(deg_to_rad(float(def.get("cave_angle", 0.0))))
+			var shore2 := _find_shore(dir2, true)
+			var c2 := dir2 * (shore2 - 20.0)
+			_flats.append([c2, 18.0, 2.8])
+			_blocked.append([c2, 16.0])
+			_special["cave"] = [c2, dir2]
+		"volcano":
+			_blocked.append([Vector2.ZERO, radius * 0.17])
+
+
+func _slope_raw(p: Vector2) -> float:
+	var h := _raw_height(p.x, p.y)
+	return maxf(absf(_raw_height(p.x + 3.0, p.y) - h), absf(_raw_height(p.x, p.y + 3.0) - h)) / 3.0
+
+
+func _apply_flats(x: float, z: float, h: float) -> float:
+	for f: Array in _flats:
+		var d := Vector2(x, z).distance_to(f[0])
+		var R: float = f[1]
+		if d < R:
+			h = lerpf(h, float(f[2]), smoothstep(R, R * 0.62, d))
+	return h
+
+
+## Màu đất theo kiểu đảo (gọi trong _build_terrain). Trả về màu đã chỉnh.
+func _biome_color(c: Color, h: float, slope: float, p2: Vector2) -> Color:
+	match biome:
+		"volcano":
+			var ash := Color(0.20, 0.18, 0.17)
+			var basalt := Color(0.12, 0.11, 0.11)
+			var black_sand := Color(0.30, 0.28, 0.27)
+			var k := smoothstep(4.0, 14.0, h)
+			c = c.lerp(black_sand, 0.75 * (1.0 - k))
+			c = c.lerp(ash.lerp(basalt, smoothstep(0.2, 0.5, slope)), k)
+			# Vệt đỏ quanh miệng núi
+			var r := p2.length() / radius
+			c = c.lerp(Color(0.38, 0.12, 0.06), smoothstep(0.22, 0.13, r) * 0.7)
+		"reef":
+			if h < 0.5:
+				c = Color(0.93, 0.88, 0.74).lerp(Color(0.80, 0.74, 0.60), smoothstep(-0.5, -3.0, h))
+		"ruins":
+			c = c.lerp(Color(0.16, 0.30, 0.12), smoothstep(4.0, 9.0, h) * 0.55)
+		"cave":
+			if _special.has("cave"):
+				var cc: Vector2 = _special["cave"][0]
+				c = c.lerp(Color(0.26, 0.24, 0.22), smoothstep(10.0, 6.0, p2.distance_to(cc)))
+		"fort":
+			if not fort_site.is_empty():
+				var fp: Vector3 = fort_site["pos"]
+				var fc := Vector2(fp.x - position.x, fp.z - position.z)
+				c = c.lerp(Color(0.55, 0.50, 0.42), smoothstep(FORT_R + 4.0, FORT_R * 0.7, p2.distance_to(fc)) * 0.85)
+	return c
+
+
+## Dựng phần đặc biệt sau địa hình.
+func _build_biome() -> void:
+	match biome:
+		"volcano":
+			_build_volcano()
+		"reef":
+			_build_reef()
+		"ruins":
+			_build_ruins(_special["ruins"])
+		"cave":
+			_build_cave(_special["cave"][0], _special["cave"][1])
+
+
+func _build_volcano() -> void:
+	var floor_y := height_local(0.0, 0.0)
+	var lava_r := radius * 0.13 * 0.78
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = lava_r
+	cm.bottom_radius = lava_r * 0.8
+	cm.height = 3.0
+	cm.radial_segments = 32
+	cm.rings = 1
+	mi.mesh = cm
+	var sm := ShaderMaterial.new()
+	sm.shader = load("res://shaders/lava.gdshader")
+	sm.set_shader_parameter("noise_tex", _noise_tex(false))
+	mi.material_override = sm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = Vector3(0, floor_y + 1.2, 0)
+	add_child(mi)
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.45, 0.15)
+	light.light_energy = 8.0
+	light.omni_range = lava_r * 3.2
+	light.position = Vector3(0, floor_y + 8.0, 0)
+	light.shadow_enabled = false
+	add_child(light)
+	# Cột khói lớn bốc lên từ miệng núi
+	var smoke := GPUParticles3D.new()
+	smoke.amount = 22
+	smoke.lifetime = 16.0
+	smoke.preprocess = 16.0
+	smoke.visibility_aabb = AABB(Vector3(-160, -10, -160), Vector3(320, 330, 320))
+	var km := ParticleProcessMaterial.new()
+	km.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	km.emission_sphere_radius = lava_r * 0.6
+	km.direction = Vector3.UP
+	km.spread = 10.0
+	km.initial_velocity_min = 7.0
+	km.initial_velocity_max = 11.0
+	km.gravity = Vector3(2.5, 1.5, 1.0)
+	km.damping_min = 0.3
+	km.damping_max = 0.6
+	km.scale_min = 0.8
+	km.scale_max = 1.3
+	km.scale_curve = _curve(0.5, 3.5)
+	# Khói mỏng, bắt đầu trong suốt ở miệng núi rồi mới đặc dần, để vẫn thấy dung nham bên dưới.
+	km.color_ramp = _ramp([[0.0, Color(0.25, 0.22, 0.21, 0.0)], [0.25, Color(0.32, 0.29, 0.28, 0.32)], [1.0, Color(0.55, 0.55, 0.56, 0.0)]])
+	km.initial_velocity_min = 10.0
+	km.initial_velocity_max = 14.0
+	smoke.process_material = km
+	smoke.draw_pass_1 = _particle_quad("pq_volcano_smoke", 16.0, false)
+	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	smoke.position = Vector3(0, floor_y + 4.0, 0)
+	add_child(smoke)
+	# Đá đen rải trên sườn
+	for i in int(radius * 0.25):
+		var a := _rng.randf() * TAU
+		var p := Vector2(cos(a), sin(a)) * _rng.randf_range(0.18, 0.8) * radius
+		var h := height_local(p.x, p.y)
+		if h < 1.0:
+			continue
+		var s := _rng.randf_range(2.5, 6.0)
+		var m: String = ["rock_largeA", "rock_largeC", "rock_largeE", "rock_tallA", "rock_tallC"][_rng.randi() % 5]
+		_mm_add(NATURE + m + ".glb", Vector3(p.x, h - 0.4, p.y), _rng.randf() * TAU, s)
+		_collide_cyl(Vector3(p.x, h - 0.3, p.y), snappedf(0.4 * s, 0.25), snappedf(0.5 * s + 0.3, 0.5))
+
+
+func _build_reef() -> void:
+	var tall := ["rock_tallA", "rock_tallB", "rock_tallC", "rock_tallD"]
+	var big := ["rock_largeA", "rock_largeB", "rock_largeD", "rock_largeF"]
+	var placed := 0
+	for i in int(radius * 9.0):
+		if placed > int(radius * 0.45):
+			break
+		var a := _rng.randf() * TAU
+		var p := Vector2(cos(a), sin(a)) * sqrt(_rng.randf()) * radius * 0.95
+		var h := height_local(p.x, p.y)
+		# Mỏm đá nhô lên quanh rìa nông và trên đảo nhỏ
+		if h < -3.6 or h > 6.0:
+			continue
+		if _rng.randf() > 0.35:
+			continue
+		var s := _rng.randf_range(2.2, 5.5)
+		var is_tall := _rng.randf() < 0.5
+		var m: String = (tall if is_tall else big)[_rng.randi() % 4]
+		var y := minf(h, 0.0) - 0.6
+		_mm_add(NATURE + m + ".glb", Vector3(p.x, y, p.y), _rng.randf() * TAU, s)
+		var hh := (0.75 if is_tall else 0.3) * s + 1.2
+		_collide_cyl(Vector3(p.x, y, p.y), snappedf((0.33 if is_tall else 0.42) * s, 0.25), snappedf(hh, 0.5))
+		placed += 1
+
+
+func _stone_mat() -> StandardMaterial3D:
+	return _tex_mat("ruin_stone", "T_Brick_BaseColor.png", Color(0.60, 0.64, 0.54), 0.35)
+
+
+func _cave_mat() -> StandardMaterial3D:
+	return _tex_mat("cave_rock", "T_RockTrim_BaseColor.png", Color(0.42, 0.40, 0.37), 0.18)
+
+
+func _build_ruins(c: Vector2) -> void:
+	var st := _stone_mat()
+	var g := height_local(c.x, c.y)
+	var o := Vector3(c.x, g, c.y)
+	var yaw := _rng.randf() * TAU
+	var fx := Vector3(cos(yaw), 0, -sin(yaw))
+	var fz := Vector3(sin(yaw), 0, cos(yaw))
+	# Nền đền 3 bậc
+	var steps := [[16.0, 0.4], [12.0, 1.2], [8.0, 2.0]]
+	for sd: Array in steps:
+		_box(o + Vector3(0, float(sd[1]) - 0.3, 0), Vector3(float(sd[0]), 0.8 + 0.6, float(sd[0])), yaw, st)
+	var top_y := g + 2.4
+	# Bệ thờ
+	_box(Vector3(o.x, top_y + 0.5, o.z) - fz * 1.8, Vector3(2.4, 1.0, 1.2), yaw, st)
+	# Tường đổ quanh sân 30 x 30
+	var half := 15.0
+	for side in 4:
+		var n_dir := [fz, -fz, fx, -fx][side] as Vector3
+		var t_dir := [fx, fx, fz, fz][side] as Vector3
+		var k := -half + 2.0
+		while k < half - 1.0:
+			var r := _rng.randf()
+			if r < 0.25 or (side == 0 and absf(k) < 4.0):
+				k += 4.0
+				continue
+			var hgt := _rng.randf_range(1.2, 5.5)
+			var q := o + n_dir * half + t_dir * k
+			q.y = height_local(q.x, q.z)
+			_box(q + Vector3(0, hgt * 0.5 - 0.3, 0), Vector3(4.0 if side < 2 else 1.0, hgt, 1.0 if side < 2 else 4.0), yaw, st)
+			k += 4.0
+	# Cột: đứng / gãy / đổ
+	for i in 8:
+		var a := TAU * i / 8.0 + 0.2
+		var q2 := o + (fx * cos(a) + fz * sin(a)) * 12.0
+		q2.y = height_local(q2.x, q2.z)
+		var roll := _rng.randf()
+		var col := MeshInstance3D.new()
+		var cy := CylinderMesh.new()
+		cy.top_radius = 0.6
+		cy.bottom_radius = 0.7
+		cy.radial_segments = 10
+		cy.rings = 1
+		col.mesh = cy
+		col.material_override = st
+		add_child(col)
+		if roll < 0.7:
+			var hc := _rng.randf_range(2.0, 7.0)
+			cy.height = hc
+			col.position = q2 + Vector3(0, hc * 0.5, 0)
+			_collide_cyl(q2, 0.7, hc)
+			# đầu cột
+			_box(q2 + Vector3(0, hc + 0.2, 0), Vector3(1.8, 0.4, 1.8), yaw, st)
+		else:
+			cy.height = 6.0
+			col.position = q2 + Vector3(0, 0.6, 0)
+			col.rotation = Vector3(PI * 0.5, a, 0)
+			_collide_box(q2 + Vector3(0, 0.6, 0), Vector3(1.3, 1.3, 6.0), a)
+	# Rương trên nền đền
+	var cp := o - fz * 2.6 + fx * 2.2
+	_add_chest(Vector2(cp.x, cp.z), "%s_ruin" % str(def["id"]), yaw, top_y)
+	# Bụi rậm quanh phế tích để lẻn vào
+	for i in 6:
+		var a2 := TAU * i / 6.0 + 0.4
+		_hide_bush(c + Vector2(cos(a2), sin(a2)) * 19.0, _rng.randf_range(1.8, 2.6))
+
+
+func _build_cave(c: Vector2, dir: Vector2) -> void:
+	var rk := _cave_mat()
+	var g := height_local(c.x, c.y)
+	var o := Vector3(c.x, g, c.y)
+	var d3 := Vector3(dir.x, 0, dir.y)
+	var inner := 6.5
+	var wall_h := 6.0
+	var segs := 14
+	var entrance := atan2(dir.y, dir.x)
+	for i in segs:
+		var a := TAU * i / float(segs)
+		if absf(wrapf(a - entrance, -PI, PI)) < 0.42:
+			continue
+		var dv := Vector3(cos(a), 0, sin(a))
+		var q := o + dv * (inner + 1.2)
+		var yaw := atan2(dv.x, dv.z)
+		var hgt := wall_h + _rng.randf_range(0.0, 2.0)
+		_box(q + Vector3(0, hgt * 0.5 - 0.5, 0), Vector3(3.6, hgt + 1.0, 2.6), yaw, rk)
+	# Mái: vài phiến đá lớn chồng lên nhau
+	for i in 5:
+		var off := Vector3(_rng.randf_range(-2.5, 2.5), 0, _rng.randf_range(-2.5, 2.5))
+		var sz := Vector3(_rng.randf_range(9.0, 12.0), 2.2, _rng.randf_range(9.0, 12.0))
+		var rb := _box(o + off + Vector3(0, wall_h + 1.2 + i * 0.4, 0), sz, _rng.randf() * TAU, rk)
+		rb.rotation.x = _rng.randf_range(-0.08, 0.08)
+	# Đá lớn phủ ngoài và trên nóc để khối tường thành một gò đá tự nhiên
+	var rock_m := ["rock_largeA", "rock_largeB", "rock_largeD", "rock_largeE", "rock_tallB"]
+	for i in 16:
+		var a := TAU * i / 16.0 + _rng.randf_range(-0.08, 0.08)
+		if absf(wrapf(a - entrance, -PI, PI)) < 0.55:
+			continue
+		var dv2 := Vector3(cos(a), 0, sin(a))
+		var q2 := o + dv2 * (inner + 3.2)
+		q2.y = height_local(q2.x, q2.z)
+		_mm_add(NATURE + rock_m[_rng.randi() % rock_m.size()] + ".glb", q2 - Vector3(0, 0.8, 0), _rng.randf() * TAU, _rng.randf_range(8.0, 11.5))
+	for i in 4:
+		var off2 := Vector3(_rng.randf_range(-3.0, 3.0), 0, _rng.randf_range(-3.0, 3.0)) - d3 * 1.5
+		_mm_add(NATURE + rock_m[_rng.randi() % 4] + ".glb", o + off2 + Vector3(0, wall_h + 1.0, 0), _rng.randf() * TAU, _rng.randf_range(7.0, 9.5))
+	# Hai mỏm đá hai bên cửa hang
+	var side := Vector3(-dir.y, 0, dir.x)
+	for sx: float in [-1.0, 1.0]:
+		var q3 := o + d3 * (inner + 1.5) + side * (3.6 * sx)
+		q3.y = height_local(q3.x, q3.z)
+		_mm_add(NATURE + "rock_tallC.glb", q3 - Vector3(0, 0.3, 0), _rng.randf() * TAU, 4.5)
+		_collide_cyl(q3, 1.4, 6.0)
+	# Bên trong: ánh sáng lờ mờ + rương ở cuối hang
+	var lt := OmniLight3D.new()
+	lt.light_color = Color(0.55, 0.65, 0.85)
+	lt.light_energy = 1.2
+	lt.omni_range = 9.0
+	lt.position = o + Vector3(0, 3.5, 0)
+	lt.shadow_enabled = false
+	add_child(lt)
+	var cp := o - d3 * 4.2
+	_add_chest(Vector2(cp.x, cp.z), "%s_cave" % str(def["id"]), atan2(dir.x, dir.y))
+	_special["cave_inside"] = Vector3(position.x + o.x, g, position.z + o.z)
