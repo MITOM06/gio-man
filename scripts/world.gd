@@ -3479,7 +3479,9 @@ func _run_scenario() -> void:
 			var side8 := 1 if (fort.global_position - player_ship.global_position).dot(player_ship.right()) > 0.0 else 0
 			print("FORT auto target ", _find_target(side8) != null)
 			for k9 in 3:
-				player_ship.reload = [0.0, 0.0]
+				for sd9 in 2:
+					for g9 in player_ship.gun_side.size():
+						player_ship.gun_loaded[sd9][g9] = true
 				_player_fire(side8)
 				await _wait(2.5)
 			var hits := 0
