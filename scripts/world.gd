@@ -73,6 +73,10 @@ var cam_yaw := 0.0
 var cam_pitch := 0.32
 var cam_dist := 60.0
 var _prev_heading := 0.0
+# Góc nhìn rộng (kiểu AC4): bấm quá nấc buồm cuối thì camera lùi ra một chút; bấm ngược lại thì về.
+var cam_wide := 0            # 0 thường; 1 rộng từ nấc căng hết; -1 rộng khi buồm đã hạ
+var _wide_k := 0.0
+var _follow_heading := 0.0
 var _land_opt: Dictionary = {}
 var _foot_opt: Dictionary = {}
 var _board_opt: Ship = null
@@ -1289,7 +1293,7 @@ func _autopilot() -> void:
 		var l := terrain_height(p + fwd.rotated(Vector3.UP, 0.8) * 110.0)
 		var r := terrain_height(p + fwd.rotated(Vector3.UP, -0.8) * 110.0)
 		_auto_heading = s.rotation.y + (0.6 if l < r else -0.6)
-	s.rudder = clampf(-wrapf(_auto_heading - s.rotation.y, -PI, PI) * 2.0, -1.0, 1.0)
+	s.rudder = s.helm_for(wrapf(_auto_heading - s.rotation.y, -PI, PI), 2.0)
 
 
 # ---------- Hải trình: điểm đến đặt trên hải đồ ----------
@@ -1426,7 +1430,7 @@ func _follow_course(s: Ship) -> void:
 	var d: Vector3 = (course_path[0] as Vector3) - p
 	var diff := wrapf(atan2(-d.x, -d.z) - s.rotation.y, -PI, PI)
 	s.anchored = false
-	s.rudder = clampf(-diff * 2.0, -1.0, 1.0)
+	s.rudder = s.helm_for(diff, 2.0)
 	s.sail_target = 1 if absf(diff) > 0.9 or left < 220.0 or _depart != null else 2
 	# Mắc cạn hoặc vướng tàu khác: vẽ lại đường; vướng mãi thì thôi.
 	_stuck_t = _stuck_t + dt if s.sail_level > 0 and absf(s.speed) < 1.0 else 0.0
@@ -1829,9 +1833,12 @@ func _enter_sail() -> void:
 	mode = Mode.SAIL
 	character.set_active(false)
 	ship_cam.current = true
+	cam_wide = 0
+	_wide_k = 0.0
 	if is_instance_valid(player_ship):
 		cam_yaw = player_ship.rotation.y
 		_prev_heading = player_ship.rotation.y
+		_follow_heading = player_ship.rotation.y
 		cam_pitch = 0.32
 
 
@@ -2376,6 +2383,26 @@ func _update_sites(delta: float) -> void:
 			Game.say("Điểm lặn ngay bên dưới: [R] rời bánh lái, ra lan can, hướng ra ngoài + Space để nhảy xuống.")
 
 
+## Một lần bấm W (dir = 1) hoặc S (dir = -1) ở bánh lái.
+func _sail_step(dir: int) -> void:
+	var s := player_ship
+	if cam_wide == -dir:
+		cam_wide = 0          # đang nhìn rộng mà bấm ngược lại: chỉ trở về góc thường
+		return
+	if dir > 0:
+		if not s.anchored and s.sail_target >= 2:
+			cam_wide = 1
+		else:
+			s.anchored = false
+			s.sail_target = mini(2, s.sail_target + 1)
+			if s.sail_target == 2:
+				hint("wide", "Buồm căng hết: bấm W thêm lần nữa để nhìn rộng ra, S để về góc cũ.")
+	elif s.sail_target <= 0:
+		cam_wide = -1
+	else:
+		s.sail_target -= 1
+
+
 func _update_sail(delta: float) -> void:
 	var s := player_ship
 	if not is_instance_valid(s) or s.sinking:
@@ -2385,10 +2412,9 @@ func _update_sail(delta: float) -> void:
 		return
 	s.rudder = Input.get_axis("move_left", "move_right")
 	if Input.is_action_just_pressed("move_fwd"):
-		s.anchored = false
-		s.sail_target = mini(2, s.sail_target + 1)
+		_sail_step(1)
 	if Input.is_action_just_pressed("move_back"):
-		s.sail_target = maxi(0, s.sail_target - 1)
+		_sail_step(-1)
 	if Input.is_action_just_pressed("fire_left"):
 		_player_fire(0)
 	if Input.is_action_just_pressed("fire_right"):
@@ -2729,15 +2755,25 @@ func _update_enemies(delta: float) -> void:
 func _update_camera() -> void:
 	if mode != Mode.SAIL or not is_instance_valid(player_ship) or hunting():
 		return
-	var s := player_ship
-	cam_yaw += wrapf(s.rotation.y - _prev_heading, -PI, PI)
-	_prev_heading = s.rotation.y
-	var target := s.global_position + Vector3(0, float(s.spec["freeboard"]) + 5.0, 0)
-	var off := Vector3(sin(cam_yaw) * cos(cam_pitch), sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch)) * cam_dist
+	var ps := player_ship
+	var dt := get_process_delta_time()
+	# Camera đi sau mũi tàu một nhịp: thấy được thân tàu đang quay.
+	if absf(wrapf(ps.rotation.y - _follow_heading, -PI, PI)) > 1.2:
+		_follow_heading = ps.rotation.y
+		_prev_heading = ps.rotation.y
+	_follow_heading = lerp_angle(_follow_heading, ps.rotation.y, 1.0 - exp(-2.6 * dt))
+	cam_yaw += wrapf(_follow_heading - _prev_heading, -PI, PI)
+	_prev_heading = _follow_heading
+	_wide_k = move_toward(_wide_k, 1.0 if cam_wide != 0 else 0.0, dt / 1.6)
+	var e := smoothstep(0.0, 1.0, _wide_k)
+	var target := ps.global_position + Vector3(0, float(ps.spec["freeboard"]) + 5.0 + e * (2.0 + ps.half_len * 0.08), 0)
+	var dist := cam_dist * (1.0 + 0.22 * e)
+	var off := Vector3(sin(cam_yaw) * cos(cam_pitch), sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch)) * dist
 	var pos := target + off
 	pos.y = maxf(pos.y, Waves.height(pos.x, pos.z) + 1.5)
 	ship_cam.global_position = pos
 	ship_cam.look_at(target)
+	ship_cam.fov = 60.0 + 6.0 * e
 
 
 # ---------- Bắn pháo ----------
@@ -4787,6 +4823,114 @@ func _run_scenario() -> void:
 			print("GFX dao ", await _measure(), " spot=", spot)
 			await _shot("dao")
 			print("GFX window ", get_window().size, " quality=", Settings.quality)
+			get_tree().quit()
+		"handling":
+			# Đo cảm giác lái giữa biển trống (chạy --headless --fixed-fps 30).
+			_test_ship()
+			await _wait(0.5)
+			var sh9 := player_ship
+			for e_v in enemies.duplicate():
+				(e_v as Node).queue_free()
+			enemies.clear()
+			Crew.hire(999, sh9.crew_max)
+			on_crew_hired()
+			sh9.global_position = Vector3(600, 0, -1200)
+			sh9.rotation.y = 0.0
+			_enter_sail()
+			sh9.anchored = false
+			sh9.sail_level = 2
+			var step := 1.0 / 30.0
+			var t9 := 0.0
+			while sh9.speed < sh9.max_speed() * 0.9 and t9 < 90.0:
+				await _wait(step)
+				t9 += step
+			var t_acc := t9
+			var h_start := sh9.rotation.y
+			var turned := 0.0
+			var last := sh9.rotation.y
+			var slip := 0.0
+			Input.action_press("move_right")
+			t9 = 0.0
+			var t_first := -1.0
+			while turned < PI * 0.5 and t9 < 90.0:
+				await _wait(step)
+				t9 += step
+				turned += absf(wrapf(sh9.rotation.y - last, -PI, PI))
+				last = sh9.rotation.y
+				if t_first < 0.0 and turned > deg_to_rad(5.0):
+					t_first = t9
+				if sh9.velocity.length() > 1.0:
+					slip = maxf(slip, absf(rad_to_deg(sh9.forward().signed_angle_to(sh9.velocity.normalized(), Vector3.UP))))
+			Input.action_release("move_right")
+			var t_turn := t9
+			var over := 0.0
+			for i in 360:
+				await _wait(step)
+				over += absf(wrapf(sh9.rotation.y - last, -PI, PI))
+				last = sh9.rotation.y
+			sh9.sail_level = 0
+			var from := sh9.global_position
+			t9 = 0.0
+			while sh9.speed > 1.0 and t9 < 120.0:
+				await _wait(step)
+				t9 += step
+			print("HANDLING ", sh9.spec["id"], " acc90=", snappedf(t_acc, 0.1), "s turn5deg=", snappedf(t_first, 0.1), "s turn90=", snappedf(t_turn, 0.1), "s after_release=", int(rad_to_deg(over)), "deg slip=", int(slip), "deg coast=", int(from.distance_to(sh9.global_position)), "m/", int(t9), "s")
+			get_tree().quit()
+		"ai_sail":
+			# Tàu địch đi quanh biển 4 phút (người chơi neo xa, rồi lại gần để địch giao chiến).
+			_test_ship()
+			await _wait(0.5)
+			player_ship.global_position = Vector3(600, 0, -300)
+			while enemies.size() < 8:
+				_spawn_enemy(false)
+			var stuck_t := {}
+			var stuck_n := 0
+			var flips := 0
+			var last_r := {}
+			var samples := 0
+			var hp0 := player_ship.hp
+			var shots := 0
+			player_ship.hp = 1e9
+			for i in 2400:
+				if i == 1200:
+					var k := 0
+					for e_v in enemies:
+						if is_instance_valid(e_v) and (e_v as Ship).faction == "pirate" and k < 3:
+							(e_v as Ship).global_position = player_ship.global_position + Vector3(260.0 * cos(k * 2.0), 0, 260.0 * sin(k * 2.0))
+							k += 1
+				await _wait(0.1)
+				for e_v2 in enemies:
+					if not is_instance_valid(e_v2) or (e_v2 as Ship).sinking:
+						continue
+					var e: Ship = e_v2
+					var id := e.get_instance_id()
+					samples += 1
+					if e.sail_level > 0 and absf(e.speed) < 1.0 and not e.boarded:
+						stuck_t[id] = float(stuck_t.get(id, 0.0)) + 0.1
+						if is_equal_approx(snappedf(float(stuck_t[id]), 0.1), 8.0):
+							stuck_n += 1
+					else:
+						stuck_t[id] = 0.0
+					if absf(e.rudder) > 0.6 and signf(e.rudder) != signf(float(last_r.get(id, e.rudder))):
+						flips += 1
+					if absf(e.rudder) > 0.6:
+						last_r[id] = e.rudder
+			print("AI stuck_over_8s=", stuck_n, " hard_rudder_flips_per_ship_min=", snappedf(flips / maxf(1.0, samples / 600.0), 0.01), " player_hit_damage=", int(1e9 - player_ship.hp))
+			get_tree().quit()
+		"helm_cam":
+			_test_ship()
+			await _wait(0.5)
+			var sc9 := player_ship
+			sc9.global_position = Vector3(600, 0, -300)
+			_enter_sail()
+			for key: String in ["move_fwd", "move_fwd", "move_fwd", "move_back", "move_back", "move_back", "move_back", "move_fwd", "move_fwd"]:
+				_sail_step(1 if key == "move_fwd" else -1)
+				await _wait(2.4)
+				print("CAM ", "W" if key == "move_fwd" else "S", " -> sail=", sc9.sail_target, " wide=", cam_wide, " fov=", snappedf(ship_cam.fov, 0.1), " dist=", snappedf(ship_cam.global_position.distance_to(sc9.global_position), 0.1))
+				if cam_wide == 1:
+					await _shot("rong")
+				elif key == "move_fwd" and sc9.sail_target == 2:
+					await _shot("thuong")
 			get_tree().quit()
 		"surrender":
 			_test_ship()

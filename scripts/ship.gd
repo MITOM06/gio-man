@@ -19,6 +19,11 @@ var rudder := 0.0          # -1 = trái, +1 = phải
 var speed := 0.0
 var anchored := false
 var sinking := false
+# Quán tính: tàu càng dài càng ì (heft). Mũi quay theo đà (yaw_rate), thân còn trượt theo hướng cũ (slip).
+var heft := 1.0
+var yaw_rate := 0.0        # rad/giây, dương = rotation.y tăng
+var slip := 0.0            # rad: hướng chạy lệch so với hướng mũi
+var _accel := 0.0
 var chase_reload := 0.0    # súng bắn đuổi ở mũi
 var mortar_reload := 0.0   # pháo cối
 var ram_level := -1        # -1 = không húc (tàu AI); >= 0 = tàu người chơi, cấp mũi húc
@@ -81,6 +86,7 @@ func setup(s: Dictionary, fac: String) -> void:
 	hp = max_hp
 	reload_time = float(s["reload"])
 	half_len = float(s["length"]) * 0.5
+	heft = clampf(float(s["length"]) / 26.0, 0.7, 2.5)
 	half_beam = float(s["beam"]) * 0.5
 	collision_layer = 2
 	collision_mask = 1 | 2
@@ -179,12 +185,34 @@ func _physics_process(delta: float) -> void:
 	# Bão: căng hết buồm thì gió giật làm tàu chậm lại (phải rút bớt buồm), nửa buồm chịu ít hơn.
 	if Waves.storm > 0.0 and sail_level > 0:
 		target *= lerpf(1.0, 0.72 if sail_level == 2 else 0.9, Waves.storm)
-	var acc := 2.6 if target > speed else 1.8
-	speed = move_toward(speed, target, acc * delta)
-	_rud = move_toward(_rud, 0.0 if (anchored or boarded) else rudder, 2.5 * delta)
+	var stopped := anchored or boarded
+	# Đang bẻ lái thì mất bớt đà.
+	var turn_max := deg_to_rad(float(spec["turn"]))
+	target *= 1.0 - 0.22 * clampf(absf(yaw_rate) / turn_max, 0.0, 1.0)
+	var before := speed
+	if target > speed:
+		# Lấy đà chậm, càng gần tốc độ tối đa càng lâu.
+		var room := clampf(1.0 - speed / maxf(target, 0.1), 0.0, 1.0)
+		speed = move_toward(speed, target, 2.6 / pow(heft, 0.8) * (0.35 + 0.65 * room) * delta)
+	elif stopped:
+		speed = move_toward(speed, target, 3.0 / pow(heft, 0.4) * delta)
+	else:
+		# Cản nước: chạy nhanh thì hãm mạnh, gần đứng thì còn trôi lâu.
+		speed = move_toward(speed, target, (0.45 + absf(speed) * 0.065) / pow(heft, 0.5) * delta)
+	_accel = lerpf(_accel, (speed - before) / maxf(delta, 0.001), 1.0 - exp(-3.0 * delta))
+	# Bánh lái nặng: tàu lớn quay bánh lâu hơn; thân tàu đáp lại chậm và còn đà quay khi đã trả lái.
+	_rud = move_toward(_rud, 0.0 if stopped else rudder, 1.4 / heft * delta)
 	var turn_f := clampf(absf(speed) / (max_speed() * 0.45), 0.22, 1.0)
-	rotation.y -= _rud * deg_to_rad(float(spec["turn"])) * turn_f * delta
-	velocity = forward() * speed
+	var want_yaw := -_rud * turn_max * turn_f
+	yaw_rate = lerpf(yaw_rate, want_yaw, 1.0 - exp(-delta / (0.55 * heft)))
+	var turned := yaw_rate * delta
+	rotation.y += turned
+	# Mũi quay trước, đà vẫn kéo theo hướng cũ rồi sống tàu mới ăn nước.
+	slip = clampf(slip - turned, -0.5, 0.5) * exp(-delta / (0.7 * heft))
+	if stopped and absf(speed) < 0.3:
+		yaw_rate = 0.0
+		slip = 0.0
+	velocity = forward().rotated(Vector3.UP, slip) * speed
 	var hit_speed := absf(speed)
 	move_and_slide()
 	if get_slide_collision_count() > 0:
@@ -194,8 +222,17 @@ func _physics_process(delta: float) -> void:
 				if other != null and not other.sinking:
 					_ram(other, hit_speed, get_slide_collision(i).get_position())
 					break
+		# Vẫn giữ đà quay: chạm bờ rồi còn phải quay mũi ra được.
 		speed = move_toward(speed, 0.0, 9.0 * delta)
+		slip = 0.0
 	global_position.y = 0.0
+
+
+## Bánh lái cần đặt để quay thêm angle_error rad (dương = rotation.y phải tăng), có trừ hao đà quay
+## để không lố qua lố lại. Dùng cho người giữ lái và tàu địch.
+func helm_for(angle_error: float, gain := 2.2) -> float:
+	var coast := yaw_rate * (0.55 * heft + 0.36 * heft)
+	return clampf(-(angle_error - coast) * gain, -1.0, 1.0)
 
 
 func _process(delta: float) -> void:
@@ -214,7 +251,9 @@ func _process(delta: float) -> void:
 	var hr := Waves.height(p.x + r.x * half_beam, p.z + r.z * half_beam)
 	var ty := (hb + hs + hl + hr) * 0.25 * 0.8
 	var tp := atan2(hb - hs, half_len * 1.6)
-	var heel := _rud * 0.07 * clampf(speed / max_speed(), 0.0, 1.0)
+	# Vào cua thân tàu nghiêng ra ngoài; tăng tốc thì ngóc mũi, hãm thì chúi mũi.
+	var heel := -yaw_rate / maxf(deg_to_rad(float(spec["turn"])), 0.01) * 0.11 * clampf(speed / max_speed(), 0.0, 1.0)
+	tp += clampf(_accel, -2.0, 2.0) * 0.012
 	var tr := atan2(hr - hl, half_beam * 2.0) * 0.7 + heel
 	# Gió bão quật ngang: tàu nhỏ lắc mạnh hơn tàu lớn.
 	if Waves.storm > 0.0:
@@ -229,7 +268,7 @@ func _process(delta: float) -> void:
 		if _sink_t > 11.0:
 			queue_free()
 			return
-	var k := 1.0 - exp(-3.5 * delta)
+	var k := 1.0 - exp(-3.5 / sqrt(heft) * delta)
 	_bob = lerpf(_bob, ty, k)
 	_pitch = lerpf(_pitch, tp, k)
 	_roll = lerpf(_roll, tr, k)

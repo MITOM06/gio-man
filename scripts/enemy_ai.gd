@@ -39,7 +39,7 @@ func _pick_waypoint() -> void:
 
 func _steer_to(dir: Vector3) -> void:
 	var ang := ship.forward().signed_angle_to(dir, Vector3.UP)
-	ship.rudder = clampf(-ang * 2.2, -1.0, 1.0)
+	ship.rudder = ship.helm_for(ang)
 
 
 func _physics_process(delta: float) -> void:
@@ -52,8 +52,10 @@ func _physics_process(delta: float) -> void:
 
 	# 1) Tránh đất liền: ưu tiên cao nhất.
 	_avoid = maxf(0.0, _avoid - delta)
-	var th1: float = world.call("terrain_height", p + fwd * 70.0)
-	var th2: float = world.call("terrain_height", p + fwd * 140.0)
+	# Tàu nặng phải nhìn xa hơn mới kịp quay.
+	var look := maxf(1.0, ship.heft)
+	var th1: float = world.call("terrain_height", p + fwd * 70.0 * look)
+	var th2: float = world.call("terrain_height", p + fwd * 140.0 * look)
 	if th1 > -4.5 or th2 > -4.5:
 		if _avoid <= 0.0:
 			var l: float = world.call("terrain_height", p + fwd.rotated(Vector3.UP, 0.8) * 110.0)
