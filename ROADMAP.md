@@ -59,7 +59,7 @@ Nguyên tắc: game gốc (không dùng tên / nhân vật / asset của AC hay 
 Chỉ làm cơ chế; tên, nhân vật, cốt truyện, hình, nhạc đều của riêng game này. Làm từ trên xuống, mỗi mục một bản, các con số Claude tự chọn và ghi rõ ở README.
 - [x] H1 Thao tác trận biển: nấp tránh đạn (giảm sát thương), ống nhòm soi tàu (hạng, máu, hàng), chọn chiến lợi phẩm sau khi chiếm (vá thân / lấy hàng / giảm truy nã)
 - [x] H2 Đạn xích (làm chậm), đạn nặng (gần, đau), thùng thuốc nổ sau đuôi (0.20)
-- [ ] H2b Súng quay ở lan can (bắn tay vào tàu đang áp sát)
+- [x] H2b Súng quay ở lan can (bắn tay vào tàu đang áp sát) (0.26)
 - [x] H3 Hạm đội: chiếm tàu thì gửi về hạm đội, cử đi chuyến buôn / cướp lấy vàng và hàng theo giờ
 - [x] H4 Chiến hạm huyền thoại: ba trùm, mỗi chiếc một lối đánh (0.22)
 - [x] H5 Bản đồ kho báu: mảnh bản đồ, manh mối, đào ở đảo (0.23)

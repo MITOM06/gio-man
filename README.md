@@ -2,7 +2,7 @@
 
 Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Silicon). Dựng bằng **Godot 4.7** + GDScript, code 100% do AI viết.
 
-Bản hiện tại: **0.25.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
+Bản hiện tại: **0.26.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
 
 | | |
 |---|---|
@@ -25,6 +25,7 @@ Mở `/Applications/Gió Mặn.app` → màn hình bắt đầu (Tiếp tục / 
 | W / S | thêm buồm / hạ buồm (3 mức); thuỷ thủ ở chân cột kéo, thiếu người thì buồm lên chậm. Đã căng hết mà bấm W nữa (hoặc đã hạ hết mà bấm S nữa): camera lùi ra một chút; bấm ngược lại thì về |
 | A / D | bẻ lái |
 | Chuột, lăn chuột | xoay góc nhìn, gần / xa |
+| F (gần súng quay trên boong) | đứng súng quay ở lan can: ngắm bằng chuột, chuột trái bắn đạn ghém, mỗi phát hạ tối đa 3 người gần đường ngắm (tầm 90 m, nạp 5 giây, chỉ khi đang chiến đấu) |
 | X | đổi đạn pháo mạn: tròn / xích (làm tàu địch chậm 12 giây, sát thương 40%) / nặng (tầm ngắn, gấp đôi). Mở sau khi nâng Pháo mạn nặng cấp 1 |
 | B | thả thùng thuốc nổ sau đuôi (tối đa 3, hồi 12 giây; nổ khi tàu khác chạm hoặc sau 8 giây) |
 | Space (giữ, lúc chiến đấu) | thuỷ thủ nấp: đạn đánh bớt 60%, không bắn được |
@@ -176,7 +177,7 @@ Kiểm bố trí tàu (đi tới được mọi khoang của cả 9 thuyền): `
 
 Robot chơi thử ngẫu nhiên (đánh, áp mạn, cập bến, mua bán, săn cá, nhiệm vụ, chết, lưu / tải…), soát các trạng thái luôn phải đúng: `GM_SCENE=soak GM_SEED=1 GM_STEPS=220` (`tools/soak.gd`; chạy `--headless --fixed-fps 20`, muốn thử cả lưu / tải thì đặt `HOME` là thư mục tạm và bỏ `GM_NOSAVE`).
 
-Kịch bản thử: `storm`, `home`, `treasure`, `legends`, `fleet`, `h2`, `h1`, `mates`, `combat` (chế độ chiến đấu + khẩu lệnh), `rowback`, `hire`, `arms` (mọi vũ khí), `handling` (đo cảm giác lái), `ai_sail` (tàu địch tự chạy), `helm_cam`, `gfx` (6 góc máy cố định + FPS để so đồ hoạ; `GM_WX=storm` để xem giông), `course` (người lái đi vòng mọi cảng; chạy `--headless --fixed-fps 20` cho nhanh), `morale`, `surrender`, `fire`, `muskets`, `life`, `guns`, `crew`, `decks`, `gangway`, `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `parkour`, `hunt`, `fort`, `crowd`, `ambience`, `weapons`, `economy`, `quest`, `weather`, `perf`, `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
+Kịch bản thử: `swivel`, `storm`, `home`, `treasure`, `legends`, `fleet`, `h2`, `h1`, `mates`, `combat` (chế độ chiến đấu + khẩu lệnh), `rowback`, `hire`, `arms` (mọi vũ khí), `handling` (đo cảm giác lái), `ai_sail` (tàu địch tự chạy), `helm_cam`, `gfx` (6 góc máy cố định + FPS để so đồ hoạ; `GM_WX=storm` để xem giông), `course` (người lái đi vòng mọi cảng; chạy `--headless --fixed-fps 20` cho nhanh), `morale`, `surrender`, `fire`, `muskets`, `life`, `guns`, `crew`, `decks`, `gangway`, `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `parkour`, `hunt`, `fort`, `crowd`, `ambience`, `weapons`, `economy`, `quest`, `weather`, `perf`, `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
 
 Lưu ý khi build: tên file bên trong `.app` phải không dấu. Tên có dấu làm chữ ký báo `sealed resource is missing or invalid`; `tools/build_app.sh` đã xử lý bằng cách ghi tên hiển thị vào `Info.plist` rồi ký lại.
 
@@ -194,6 +195,7 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 
 ## Lịch sử bản
 
+- **0.26** — súng quay ở lan can.
 - **0.25** — vòi rồng và sóng độc trong giông.
 - **0.24** — căn cứ trên Đảo Mỏ Neo.
 - **0.23** — bản đồ kho báu.

@@ -830,7 +830,7 @@ func update_sea(ship: Ship, at_sea: bool) -> void:
 
 func update_foot(ch: PlayerCharacter, on_foot: bool) -> void:
 	_foot_panel.visible = on_foot
-	_cross.visible = on_foot and ch.aiming
+	_cross.visible = on_foot and (ch.aiming or int(world.get("swivel_at")) >= 0)
 	if _hurt.color.a > 0.0:
 		_hurt.color.a = maxf(0.0, _hurt.color.a - get_process_delta_time() * 0.9)
 	if not on_foot:

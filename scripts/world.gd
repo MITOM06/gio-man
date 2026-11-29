@@ -541,7 +541,7 @@ func player_aboard() -> bool:
 
 
 func ui_blocked() -> bool:
-	return hud.modal != "" or _dead
+	return hud.modal != "" or _dead or swivel_at >= 0
 
 
 var _foe_cache := {}
@@ -841,6 +841,9 @@ func _spawn_player_ship(xf: Transform3D) -> void:
 	add_child(s)
 	var spec := Economy.apply_ship(Game.current_spec())
 	s.setup(spec, "player")
+	swivels = Swivel.mount_all(s)
+	if swivel_at >= 0:
+		leave_swivel()
 	s.global_transform = xf
 	s.hp = maxf(1.0, s.max_hp * Game.hp_frac)
 	s.anchored = true
@@ -984,6 +987,146 @@ func open_mates(tab := "mine") -> void:
 	var at_town := mode == Mode.FOOT and character.ship == null and _land_island != null and _land_island.has_port
 	var ashore := at_town or at_port()
 	hud.open_mates(ashore, maxi(islands.find(_land_island), 0), tab)
+
+
+# ---------- Súng quay ở lan can ----------
+
+var swivels: Array = []
+var swivel_at := -1             # đang đứng súng nào (-1 = không)
+
+
+## Súng quay trong tầm với của thuyền trưởng (-1 nếu không có).
+func swivel_near() -> int:
+	if mode != Mode.FOOT or character.ship != player_ship or character.level != "deck":
+		return -1
+	for i in swivels.size():
+		if not is_instance_valid(swivels[i]):
+			continue
+		var sw: Swivel = swivels[i]
+		var d: Vector3 = character.local - sw.position
+		if Vector2(d.x, d.z).length() < 1.6 and absf(d.y) < 1.2:
+			return i
+	return -1
+
+
+func man_swivel(i: int) -> void:
+	if i < 0 or i >= swivels.size() or not is_instance_valid(swivels[i]):
+		return
+	swivel_at = i
+	var sw: Swivel = swivels[i]
+	character.local = sw.position + Vector3(-sw.side * 0.75, 0.0, 0.0)
+	character.position = character.local
+	var out := player_ship.right() * sw.side
+	character.cam_yaw = atan2(-out.x, -out.z)
+	character.cam_pitch = -0.06
+	character.yaw = atan2(sw.side, 0.0)
+	character.human.visible = false        # nhìn qua mắt người đứng súng
+
+
+func leave_swivel() -> void:
+	swivel_at = -1
+	if is_instance_valid(character) and character.human != null:
+		character.human.visible = true
+
+
+func _swivel_dir() -> Vector3:
+	var y: float = character.cam_yaw
+	var p: float = clampf(character.cam_pitch, -0.35, 0.3)
+	return Vector3(-sin(y) * cos(p), sin(p), -cos(y) * cos(p))
+
+
+func _update_swivel() -> void:
+	if swivel_at < 0:
+		return
+	if swivel_at >= swivels.size() or not is_instance_valid(swivels[swivel_at]) or mode != Mode.FOOT \
+			or character.ship != player_ship or character.level != "deck" or not character.alive or _dead or player_ship.sinking:
+		leave_swivel()
+		return
+	var sw: Swivel = swivels[swivel_at]
+	# Không quay quá cung cho phép.
+	var out := player_ship.right() * sw.side
+	var base := atan2(-out.x, -out.z)
+	character.cam_yaw = base + clampf(wrapf(character.cam_yaw - base, -PI, PI), -Swivel.ARC, Swivel.ARC)
+	character.cam_pitch = clampf(character.cam_pitch, -0.35, 0.3)
+	var dir := _swivel_dir()
+	sw.aim(dir)
+	var flat := Vector3(dir.x, 0, dir.z).normalized()
+	var eye := sw.global_position + Vector3(0, 1.62, 0) - flat * 0.92
+	character.camera.global_position = eye
+	character.camera.look_at(eye + dir * 20.0)
+
+
+## Đạn ghém: quét người trên boong địch; trúng tàu thì thêm ít sát thương thân.
+func swivel_fire() -> bool:
+	if swivel_at < 0 or not _can_shoot():
+		return false
+	var sw: Swivel = swivels[swivel_at]
+	if sw.reload_t > 0.0:
+		return false
+	sw.reload_t = Swivel.RELOAD
+	var dir := _swivel_dir()
+	var from := character.camera.global_position
+	var muzzle := sw.muzzle()
+	# Khói nhỏ, lệch xuống: không che mất mục tiêu.
+	FX.pistol_smoke(self, muzzle + dir * 0.2, dir)
+	FX.pistol_smoke(self, muzzle + dir * 1.1 + Vector3(0, -0.2, 0), dir)
+	Sfx.play("cannon", muzzle, -3.0)
+	_grapeshot(from, dir)
+	# Tàu địch gần nhất nằm trên đường ngắm.
+	var best: Ship = null
+	var best_t := Swivel.RANGE
+	for e_v in enemies:
+		if not is_instance_valid(e_v):
+			continue
+		var e: Ship = e_v
+		if e.sinking:
+			continue
+		var t := _ray_ship(e, muzzle, dir)
+		if t >= 0.0 and t < best_t:
+			best = e
+			best_t = t
+	if best != null:
+		var at := muzzle + dir * best_t
+		var before := best.crew_count
+		best.take_damage(best.max_hp * 0.012 + 6.0, at, player_ship)
+		# Tàu chưa hiện người (ở xa): trừ thẳng quân số.
+		if is_instance_valid(best) and not best.sinking and not best.crew_spawned:
+			best.crew_count = maxi(0, mini(best.crew_count, before - randi_range(1, 3)))
+		FX.hull_hit(self, at)
+	return true
+
+
+## Đạn ghém toả hình nón: hạ tối đa 3 lính địch gần đường ngắm nhất.
+func _grapeshot(from: Vector3, dir: Vector3) -> int:
+	var found: Array = []
+	for c_v in combatants:
+		if not is_instance_valid(c_v) or not (c_v is Fighter):
+			continue
+		var f: Fighter = c_v
+		if not f.alive or f.team != "enemy":
+			continue
+		var centre := f.global_transform * Vector3(0, 1.05, 0)
+		var t := (centre - from).dot(dir)
+		if t < 1.0 or t > Swivel.RANGE:
+			continue
+		var miss := (from + dir * t).distance_to(centre)
+		if miss < 1.0 + t * 0.045:
+			found.append([miss, f])
+	found.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var n := mini(3, found.size())
+	for i in n:
+		(found[i][1] as Fighter).hurt(100.0, character, "cannon")
+	return n
+
+
+## Khoảng cách tới chỗ tia cắt hộp thân tàu (kể cả phần người đứng trên boong); -1 nếu trượt.
+func _ray_ship(s: Ship, from: Vector3, dir: Vector3) -> float:
+	var inv := s.global_transform.affine_inverse()
+	var a := inv * from
+	var b := inv * (from + dir * Swivel.RANGE)
+	var box := AABB(Vector3(-s.half_beam, -1.0, -s.half_len), Vector3(s.half_beam * 2.0, float(s.spec["freeboard"]) + 5.0, s.half_len * 2.0))
+	var hit: Variant = box.intersects_segment(a, b)
+	return -1.0 if hit == null else (hit as Vector3).distance_to(a)
 
 
 # ---------- Hiểm hoạ biển trong giông ----------
@@ -3005,6 +3148,7 @@ func _process(delta: float) -> void:
 	_update_barrels(delta)
 	_update_fleet(delta)
 	_update_sea_hazards(delta)
+	_update_swivel()
 	if mode != Mode.SAIL:
 		_set_brace(false)
 	# Đóng bảng mà không chọn (Esc): coi như vá tàu.
@@ -3253,7 +3397,15 @@ func _update_foot() -> void:
 	if not ch.alive:
 		hud.set_prompt("")
 		return
+	if swivel_at >= 0:
+		var sw: Swivel = swivels[swivel_at]
+		var state := "sẵn sàng" if sw.reload_t <= 0.0 else "đang nạp %.0f s" % ceilf(sw.reload_t)
+		hud.set_prompt("[Chuột trái] Bắn đạn ghém (%s)  ·  [F] Rời súng%s" % [state, "" if in_combat else "  ·  [V] vào chiến đấu mới bắn được"])
+		return
 	var best: Array = [99.0, {}]
+	var si := swivel_near()
+	if si >= 0:
+		_add_opt(best, 0.4, 2.0, {"type": "swivel", "idx": si, "text": "[F] Đứng súng quay"})
 	if ch.ship == null and ch.level == "land":
 		var p := ch.global_position
 		_stealth_target = _find_stealth_target()
@@ -3357,6 +3509,9 @@ func _update_foot() -> void:
 func _interact() -> void:
 	if _dead:
 		return
+	if swivel_at >= 0:
+		leave_swivel()
+		return
 	if mode == Mode.SAIL:
 		if not _land_opt.is_empty():
 			_do_land(_land_opt)
@@ -3423,6 +3578,8 @@ func _interact() -> void:
 			dig_treasure()
 		"home":
 			open_home()
+		"swivel":
+			man_swivel(int(_foot_opt["idx"]))
 		"feast":
 			feast()
 		"cargo":
@@ -3884,6 +4041,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _foot_attack() -> void:
+	if swivel_at >= 0:
+		swivel_fire()
+		return
 	var ch := character
 	if ch.aiming:
 		ch.shoot()
@@ -6542,6 +6702,97 @@ func _run_scenario() -> void:
 			weather.call("set_state", "clear", true)
 			await _wait(80.0)
 			print("STORM clear leftover=", get_tree().get_nodes_in_group("sea_hazards").size())
+			get_tree().quit()
+		"swivel":
+			_test_ship()
+			await _wait(0.5)
+			var sh := player_ship
+			for e_v in enemies.duplicate():
+				(e_v as Node).queue_free()
+			enemies.clear()
+			_general_t = 1e9
+			_sea_t = 1e9
+			sh.global_position = Vector3(600, 0, -1200)
+			sh.rotation.y = 0.0
+			sh.anchored = true
+			print("SWIVEL count=", swivels.size())
+			for i in swivels.size():
+				var sw: Swivel = swivels[i]
+				_enter_deck(sw.position + Vector3(-sw.side * 0.8, 0.05, 0), 0.0)
+				await _wait(0.8)
+				_update_foot()
+				print("SWIVEL ", i, " near=", swivel_near(), " prompt=", _foot_opt.get("text", "-"), " pos=", sw.position)
+			var s1: Swivel = swivels[1]
+			_enter_deck(s1.position + Vector3(-s1.side * 0.8, 0.05, 0), 0.0)
+			await _wait(0.8)
+			_update_foot()
+			_interact()
+			await _wait(0.5)
+			print("SWIVEL manned=", swivel_at, " blocked=", ui_blocked())
+			_spawn_enemy(true, "pirate")
+			var en: Ship = enemies.back()
+			en.max_hp = 2000.0
+			en.hp = 2000.0
+			en.global_position = sh.global_position + sh.right() * s1.side * 45.0 + sh.forward() * -s1.position.z
+			en.rotation.y = sh.rotation.y
+			en.set_physics_process(false)
+			(en.get_meta("ai") as Node).set_physics_process(false)
+			await _wait(0.3)
+			var to := en.global_position + Vector3(0, float(en.spec["freeboard"]), 0) - s1.muzzle()
+			character.cam_yaw = atan2(-to.x, -to.z)
+			character.cam_pitch = atan2(to.y, Vector2(to.x, to.z).length())
+			in_combat = false
+			combat_manual = false
+			var hp0 := en.hp
+			_update_alarm()
+			var alive := func() -> int:
+				return en.crew.filter(func(c: Variant) -> bool: return is_instance_valid(c) and c.alive).size() if en.crew_spawned else en.crew_count
+			var c0: int = alive.call()
+			_force_alarm = true
+			_update_alarm()
+			await _wait(0.3)
+			var f1 := swivel_fire()
+			var f2 := swivel_fire()
+			await _wait(0.5)
+			print("SWIVEL fired=", f1, " while_reloading=", f2, " hull -", int(hp0 - en.hp), " crew ", c0, " -> ", alive.call(), " spawned=", en.crew_spawned)
+			if OS.get_environment("GM_SHOT") != "":
+				await _wait(4.8)
+				swivel_fire()
+				await _wait(0.12)
+				await _shot("sung")
+			await _wait(5.2)
+			var before: int = alive.call()
+			var shots := 0
+			for n in 6:
+				# Ngắm vào một người còn sống.
+				for c_v in en.crew:
+					if is_instance_valid(c_v) and c_v.alive:
+						var aim: Vector3 = (c_v as Node3D).global_position + Vector3(0, 1.0, 0) - character.camera.global_position
+						character.cam_yaw = atan2(-aim.x, -aim.z)
+						character.cam_pitch = atan2(aim.y, Vector2(aim.x, aim.z).length())
+						break
+				await _wait(0.2)
+				if swivel_fire():
+					shots += 1
+				await _wait(5.0)
+			print("SWIVEL ", shots, " aimed shots, crew killed=", before - int(alive.call()), " left=", alive.call())
+			# Quay quá cung thì bị chặn.
+			var out := sh.right() * s1.side
+			character.cam_yaw = atan2(out.x, out.z)
+			await _wait(0.3)
+			var now := _swivel_dir()
+			print("SWIVEL arc ok=", now.dot(out) > cos(Swivel.ARC + 0.2))
+			_interact()
+			await _wait(0.4)
+			print("SWIVEL left=", swivel_at, " blocked=", ui_blocked(), " visible=", character.human.visible)
+			man_swivel(1)
+			await _wait(0.3)
+			_enter_sail()
+			await _wait(0.3)
+			print("SWIVEL forced off=", swivel_at, " visible=", character.human.visible)
+			_enter_sail()
+			await _wait(0.3)
+			print("SWIVEL fire away from gun=", swivel_fire())
 			get_tree().quit()
 		"surrender":
 			_test_ship()

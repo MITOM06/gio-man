@@ -1617,7 +1617,8 @@ func _apply_cam(delta: float) -> void:
 		arm.spring_length = minf(arm.spring_length, want_len)
 	arm.spring_length = lerpf(arm.spring_length, want_len, k)
 	# Camera sát sau gáy quá thì giấu người cho khỏi che kín màn hình.
-	human.visible = not indoors or arm.spring_length > 0.55
+	var at_gun: Variant = world.get("swivel_at")          # đứng súng quay: góc nhìn thứ nhất
+	human.visible = (not indoors or arm.spring_length > 0.55) and (at_gun == null or int(at_gun) < 0)
 	pivot.position = pivot.position.lerp(Vector3(0, want_y, 0), k)
 	arm.position.x = lerpf(arm.position.x, want_x, k)
 	camera.fov = lerpf(camera.fov, want_fov, k)

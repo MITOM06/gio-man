@@ -661,6 +661,22 @@ func _job_actions() -> void:
 		await _wait(1.0)
 		return
 	_fleet_poke()
+	if rng.randf() < 0.4 and w.swivels.size() == 4:
+		var sw: Node3D = w.swivels[rng.randi() % 4]
+		w._enter_deck(sw.position + Vector3(-float(sw.get("side")) * 0.8, 0.05, 0), 0.0)
+		await _wait(0.4)
+		w.man_swivel(w.swivel_near())
+		w.toggle_combat()
+		for k in rng.randi_range(1, 3):
+			w.swivel_fire()
+			await _wait(rng.randf_range(0.2, 2.0))
+		if rng.randf() < 0.5:
+			w.leave_swivel()
+		w._enter_sail()
+		if w.swivel_at >= 0:
+			await _wait(0.2)
+			if w.swivel_at >= 0:
+				_flag("rời bánh lái rồi mà còn đứng súng quay")
 	w.toggle_combat()
 	if rng.randf() < 0.5:
 		Economy.buy_upgrade("ship", "phao")
