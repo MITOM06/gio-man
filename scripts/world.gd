@@ -844,8 +844,7 @@ func _spawn_player_ship(xf: Transform3D) -> void:
 	clear_course()
 	player_ship = s
 	cam_dist = clampf(float(spec["length"]) * 2.4, 42.0, 160.0)
-	cam_yaw = s.rotation.y
-	_prev_heading = s.rotation.y
+	_snap_cam_heading()
 	s.crew_managed = true
 	_spawn_player_crew(s)
 
@@ -1277,15 +1276,20 @@ func on_crew_hired() -> void:
 	for rec: Dictionary in Game.crew:
 		if known.has(int(rec.get("id", -1))):
 			continue
+		# Ưu tiên trạm đi bộ tới được; hết rồi thì lên chòi (đứng sẵn trên đó, không leo cột từ mạn).
 		var free := -1
-		for i in sts.size():
-			if not held.has(i) and str((sts[i] as Dictionary).kind) != "top":
-				free = i
+		for top_ok: bool in [false, true]:
+			for i in sts.size():
+				if not held.has(i) and (top_ok or str((sts[i] as Dictionary).kind) != "top"):
+					free = i
+					break
+			if free >= 0:
 				break
 		if free < 0:
 			break
 		held[free] = true
-		_spawn_crew_member(s, rec, sts[free], gate)
+		var st: Dictionary = sts[free]
+		_spawn_crew_member(s, rec, st, st.pos if str(st.kind) == "top" else gate)
 	_reassign_crew(s)
 
 
@@ -1757,7 +1761,7 @@ func fast_travel_to(isl: Island) -> void:
 	if isl == null or not isl.has_port or not Game.discovered.has(str(isl.def["id"])):
 		Game.say("Chưa ghé cảng này nên chưa đi nhanh tới được.")
 		return
-	if mode != Mode.SAIL or not is_instance_valid(player_ship) or player_ship.sinking or not _boarding.is_empty():
+	if mode != Mode.SAIL or hunting() or not is_instance_valid(player_ship) or player_ship.sinking or not _boarding.is_empty():
 		Game.say("Phải đang cầm lái mới đi nhanh được.")
 		return
 	if _hostiles_near(600.0):
@@ -1773,8 +1777,7 @@ func fast_travel_to(isl: Island) -> void:
 	player_ship.speed = 0.0
 	player_ship.anchored = true
 	Game.morale = maxf(Game.morale, 60.0)
-	_prev_heading = player_ship.rotation.y
-	cam_yaw = player_ship.rotation.y
+	_snap_cam_heading()
 	_land_island = isl
 	Game.last_port = islands.find(isl)
 	if daynight != null and daynight.has_method("set_hour"):
@@ -1819,6 +1822,9 @@ func _on_enemy_sunk(ship: Ship, killer: Node) -> void:
 
 
 func _on_player_sunk(_ship: Ship, _killer: Node) -> void:
+	if hunting():
+		hunt.call("abort")
+		ship_cam.current = true
 	if not _boarding.is_empty():
 		_end_boarding(false)
 	if mode == Mode.FOOT and character.ship != null:
@@ -1859,16 +1865,15 @@ func _respawn() -> void:
 # ---------- Chuyển chế độ ----------
 
 func _enter_sail() -> void:
+	if hunting():
+		hunt.call("abort")
 	mode = Mode.SAIL
 	character.set_active(false)
 	ship_cam.current = true
 	cam_wide = 0
 	_wide_k = 0.0
-	if is_instance_valid(player_ship):
-		cam_yaw = player_ship.rotation.y
-		_prev_heading = player_ship.rotation.y
-		_follow_heading = player_ship.rotation.y
-		cam_pitch = 0.32
+	_snap_cam_heading()
+	cam_pitch = 0.32
 
 
 const ROOM_NAMES := {
@@ -2487,6 +2492,15 @@ func _update_sail(delta: float) -> void:
 			clear_course()
 		else:
 			lines.append("[R] Giao lái: thuỷ thủ đưa tàu tới %s" % course_name)
+	if _land_opt.is_empty() and absf(s.speed) > 5.0:
+		for isl2: Island in islands:
+			if isl2.has_port and p.distance_to(isl2.mooring.origin) < 220.0:
+				lines.append("Sắp tới %s: hạ buồm (S) cho tàu chậm lại để cập bến" % str(isl2.def["port"]))
+				break
+	if hunt != null and not hunting() and absf(s.speed) > 4.0:
+		var zone: Dictionary = hunt.call("zone_at", p, 60.0)
+		if not zone.is_empty():
+			lines.append("Bãi săn %s: hạ buồm (S) cho tàu chậm lại để hạ xuồng" % str(zone.get("name", "")))
 	_update_cannon_aim()
 	if _aim_point != null:
 		lines = ["Chuột trái: bắn pháo mạn %s theo đường ngắm" % ("phải" if _aim_side == 1 else "trái"), "Hạ / nâng camera để chỉnh tầm"]
@@ -2779,6 +2793,16 @@ func _update_enemies(delta: float) -> void:
 	if _spawn_t <= 0.0 and enemies.size() < MAX_ENEMIES:
 		_spawn_t = 6.0
 		_spawn_enemy(true)
+
+
+## Đặt camera lái ngay sau đuôi tàu (sau khi đổi tàu, đi nhanh, cầm lái lại): đặt đủ cả biến theo dõi,
+## không thì camera lắc qua rồi lắc về.
+func _snap_cam_heading() -> void:
+	if not is_instance_valid(player_ship):
+		return
+	cam_yaw = player_ship.rotation.y
+	_prev_heading = cam_yaw
+	_follow_heading = cam_yaw
 
 
 func _update_camera() -> void:
@@ -5067,6 +5091,94 @@ func _run_scenario() -> void:
 				character.attack()
 				await _wait(0.4)
 				await _shot("bo_riu")
+			get_tree().quit()
+		"soak":
+			# Robot chơi thử (tools/soak.gd, không đóng vào app).
+			var bot: Node = (load("res://tools/soak.gd") as Script).new()
+			add_child(bot)
+			bot.call_deferred("run", self)
+			await bot.tree_exiting   # robot tự thoát game khi xong
+		"hire":
+			# Thuê người lúc tàu đang dở dang: thuê bao nhiêu phải thấy đủ bấy nhiêu.
+			_test_ship()
+			await _wait(0.5)
+			var sh7 := player_ship
+			for have: int in [0, 5, sh7.crew_max - 3]:
+				Game.crew.clear()
+				Crew.hire(have, sh7.crew_max)
+				_spawn_player_crew(sh7)
+				await _wait(0.3)
+				Crew.hire(999, sh7.crew_max)
+				on_crew_hired()
+				await _wait(0.3)
+				var seen := sh7.crew.filter(func(c: Variant) -> bool: return is_instance_valid(c) and c.alive).size()
+				var tops := sh7.crew.filter(func(c: Variant) -> bool: return is_instance_valid(c) and c.alive and str(c.station.get("kind", "")) == "top").size()
+				print("HIRE from ", have, " -> list=", Game.crew.size(), "/", sh7.crew_max, " visible=", seen, " on_tops=", tops)
+			get_tree().quit()
+		"rowback":
+			# Xuồng săn ở nhiều chỗ quanh tàu rồi gọi về: lần nào cũng phải về được.
+			_test_ship()
+			await _wait(0.5)
+			var z9: Dictionary = Hunt.ZONES[0]
+			var times: Array = []
+			var fails := 0
+			for i in 16:
+				_enter_sail()
+				player_ship.global_position = Vector3(z9.pos.x, 0, z9.pos.z)
+				player_ship.speed = 0.0
+				player_ship.sail_level = 0
+				player_ship.sail_target = 0
+				await _wait(0.3)
+				hunt.start(z9)
+				await _wait(2.0)
+				var ang := TAU * i / 16.0
+				var far := 8.0 if i % 2 == 0 else 45.0
+				hunt.boat.global_position = player_ship.global_position + Vector3(cos(ang), 0, sin(ang)) * (player_ship.half_len + far)
+				hunt._yaw = ang * 2.3
+				hunt._speed = 3.0
+				hunt.fish.map(func(f: Variant) -> void: if is_instance_valid(f): f.set_process(false); f.set_physics_process(false))
+				hunt.return_to_ship()
+				var t := 0.0
+				while hunting() and t < 60.0:
+					await _wait(0.25)
+					t += 0.25
+				if hunting():
+					fails += 1
+					var dock := player_ship.global_position + player_ship.right() * (player_ship.half_beam + 2.4)
+					print("ROWBACK ship=", Vector2i(int(player_ship.global_position.x), int(player_ship.global_position.z)), " hp=", int(player_ship.hp), " dead=", _dead, " sinking=", player_ship.sinking, " foes=", enemies.filter(func(e: Variant) -> bool: return is_instance_valid(e) and e.global_position.distance_to(player_ship.global_position) < 600.0).size(), " zone=", Vector2i(int(z9.pos.x), int(z9.pos.z)), " hunt_active=", hunt.active)
+					print("ROWBACK stuck trial=", i, " dist_to_dock=", snappedf(Vector2(dock.x - hunt.boat.global_position.x, dock.z - hunt.boat.global_position.z).length(), 0.1), " speed=", snappedf(hunt._speed, 0.1), " state=", hunt.state)
+					hunt._finish_aboard()
+				times.append(int(t))
+			print("ROWBACK fails=", fails, "/16 times=", times)
+			# Tàu mẹ bị bắn chìm lúc đang trên xuồng.
+			_enter_sail()
+			player_ship.global_position = Vector3(z9.pos.x, 0, z9.pos.z)
+			player_ship.speed = 0.0
+			await _wait(0.3)
+			hunt.start(z9)
+			await _wait(3.0)
+			player_ship.take_damage(999999.0, player_ship.global_position, null)
+			await _wait(10.0)
+			print("ROWBACK sunk_while_hunting: hunting=", hunting(), " dead=", _dead, " mode=", mode, " ship_cam=", ship_cam.current, " ship_ok=", is_instance_valid(player_ship) and not player_ship.sinking)
+			# Được đón về và đi nhanh trong lúc đang săn.
+			for way: String in ["rescue", "travel"]:
+				_enter_sail()
+				player_ship.global_position = Vector3(z9.pos.x, 0, z9.pos.z)
+				player_ship.speed = 0.0
+				await _wait(0.3)
+				hunt.start(z9)
+				await _wait(2.5)
+				if way == "rescue":
+					rescue_to_ship()
+					await _wait(1.0)
+					print("ROWBACK rescue: hunting=", hunting(), " mode=", mode)
+				else:
+					var at := player_ship.global_position
+					Game.discovered.append(str(islands[0].def["id"]))
+					fast_travel_to(islands[0])
+					await _wait(2.0)
+					print("ROWBACK travel blocked=", hunting() and player_ship.global_position.distance_to(at) < 5.0)
+					hunt.abort()
 			get_tree().quit()
 		"surrender":
 			_test_ship()

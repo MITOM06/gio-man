@@ -334,6 +334,8 @@ const HELP_ROWS := {
 	"sail": [
 		"— Cầm lái —",
 		"W / S: thêm / hạ buồm  ·  A / D: bẻ lái  ·  lăn chuột: gần / xa",
+		"Buồm căng hết, bấm W nữa (hoặc đã hạ hết, bấm S nữa): nhìn rộng ra",
+		"M rồi chuột phải: đặt điểm đến, R giao lái cho thuỷ thủ",
 		"Chuột trái: bắn pháo mạn đang nhìn (nhìn về mũi: súng mũi)",
 		"Q / E: pháo mạn trái / phải  ·  T: pháo cối (cần nâng cấp)",
 		"Giữ chuột phải: ngắm tay, hạ / nâng camera để chỉnh tầm",

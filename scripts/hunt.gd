@@ -19,6 +19,7 @@ const BASE_DMG := 34.0
 var world: Node
 var active := false
 var state := "idle"          # idle | lowering | hunting | returning | capsized
+var _return_t := 0.0
 var zone: Dictionary = {}
 var fish: Array = []          # BigFish đang sống / đang nổi
 var boat: Node3D
@@ -257,6 +258,7 @@ func return_to_ship() -> void:
 	if state != "hunting":
 		return
 	state = "returning"
+	_return_t = 0.0
 	hooked = null
 	_harpoon = {}
 	Game.say("Chèo về tàu.")
@@ -269,6 +271,19 @@ func capsize() -> void:
 	_harpoon = {}
 	Sfx.play("sink", boat.global_position, -2.0)
 	Game.say("Xuồng bị lật! Bơi về tàu.")
+
+
+## Bỏ chuyến săn ngay (tàu chìm, được đón về, hồi sinh): dẹp xuồng, trả điều khiển cho tàu.
+func abort() -> void:
+	if not active:
+		return
+	if boat != null:
+		boat.queue_free()
+		boat = null
+	_rowers = []
+	_cam.current = false
+	_end_hunt()
+	world.get("hud").call("set_prompt", "")
 
 
 func _end_hunt() -> void:
@@ -302,12 +317,14 @@ func _do_boat(delta: float) -> void:
 		var dock := s.global_position + s.right() * (s.half_beam + 2.4)
 		var to := dock - boat.global_position
 		to.y = 0.0
-		if to.length() < 2.0:
+		_return_t += delta
+		# Chèo mãi không áp được mạn (vướng đất, quay vòng) thì thuỷ thủ quăng dây kéo lên.
+		if to.length() < 3.0 or _return_t > 50.0:
 			_finish_aboard()
 			return
 		var want_yaw := atan2(-to.x, -to.z)
 		ix = clampf(-wrapf(want_yaw - _yaw, -PI, PI) * 2.0, -1.0, 1.0)
-		iy = 1.0
+		iy = clampf(to.length() / 9.0, 0.35, 1.0)     # gần tới thì chèo chậm lại cho khỏi lố
 	_throw_t = maxf(0.0, _throw_t - delta)
 	_speed = move_toward(_speed, iy * (3.4 if state == "hunting" else 5.0), 2.0 * delta)
 	_yaw -= ix * 0.9 * delta * (0.4 + absf(_speed) / 3.4)

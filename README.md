@@ -2,7 +2,7 @@
 
 Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Silicon). Dựng bằng **Godot 4.7** + GDScript, code 100% do AI viết.
 
-Bản hiện tại: **0.15.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
+Bản hiện tại: **0.16.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
 
 | | |
 |---|---|
@@ -117,7 +117,7 @@ Chung: `M` hải đồ (bấm vào cảng đã ghé để đi nhanh khi đang c�
 
 ## Chưa có
 
-Xem [ROADMAP.md](ROADMAP.md): tối ưu hiệu năng đợt 2.
+Xem [ROADMAP.md](ROADMAP.md): đồ hoạ đợt 2 (mô hình người).
 
 ## Phát triển
 
@@ -159,7 +159,9 @@ GM_NOSAVE=1 GM_SCENE=battle GM_SHOT=/tmp/b.png tools/run.sh 45 /tmp/b.log -w --r
 
 Kiểm bố trí tàu (đi tới được mọi khoang của cả 9 thuyền): `godot --headless --path . res://tools/layout_check.tscn` phải in `LAYOUT OK`.
 
-Kịch bản thử: `arms` (mọi vũ khí), `handling` (đo cảm giác lái), `ai_sail` (tàu địch tự chạy), `helm_cam`, `gfx` (6 góc máy cố định + FPS để so đồ hoạ; `GM_WX=storm` để xem giông), `course` (người lái đi vòng mọi cảng; chạy `--headless --fixed-fps 20` cho nhanh), `morale`, `surrender`, `fire`, `muskets`, `life`, `guns`, `crew`, `decks`, `gangway`, `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `parkour`, `hunt`, `fort`, `crowd`, `ambience`, `weapons`, `economy`, `quest`, `weather`, `perf`, `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
+Robot chơi thử ngẫu nhiên (đánh, áp mạn, cập bến, mua bán, săn cá, nhiệm vụ, chết, lưu / tải…), soát các trạng thái luôn phải đúng: `GM_SCENE=soak GM_SEED=1 GM_STEPS=220` (`tools/soak.gd`; chạy `--headless --fixed-fps 20`, muốn thử cả lưu / tải thì đặt `HOME` là thư mục tạm và bỏ `GM_NOSAVE`).
+
+Kịch bản thử: `rowback`, `hire`, `arms` (mọi vũ khí), `handling` (đo cảm giác lái), `ai_sail` (tàu địch tự chạy), `helm_cam`, `gfx` (6 góc máy cố định + FPS để so đồ hoạ; `GM_WX=storm` để xem giông), `course` (người lái đi vòng mọi cảng; chạy `--headless --fixed-fps 20` cho nhanh), `morale`, `surrender`, `fire`, `muskets`, `life`, `guns`, `crew`, `decks`, `gangway`, `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `parkour`, `hunt`, `fort`, `crowd`, `ambience`, `weapons`, `economy`, `quest`, `weather`, `perf`, `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
 
 Lưu ý khi build: tên file bên trong `.app` phải không dấu. Tên có dấu làm chữ ký báo `sealed resource is missing or invalid`; `tools/build_app.sh` đã xử lý bằng cách ghi tên hiển thị vào `Info.plist` rồi ký lại.
 
@@ -176,6 +178,7 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 
 ## Lịch sử bản
 
+- **0.16** — sửa lỗi tìm được khi cho robot chơi thử: tàu chìm / được đón về lúc đang săn cá thì kẹt ở chế độ săn; thuê thêm thuỷ thủ thiếu người trên chòi; camera lắc sau khi đổi tàu hay đi nhanh. Thêm nhắc giảm tốc khi tới cảng / bãi săn; đá ven bờ ra đá thật.
 - **0.15** — lái tàu có quán tính, góc nhìn rộng khi bấm quá nấc buồm; sửa dáng cầm súng; thêm dao, rìu, kiếm dài, súng loe, súng trường; bản đồ nhỏ hình tròn góc trên trái.
 - **0.14** — đồ hoạ: texture ảnh chụp, bầu trời có mây, mặt biển và thân tàu chân thật hơn, cây và thảm cỏ mới, gỗ / sắt trên tàu phân biệt, mưa và bóng buồm hết giả.
 - **0.13** — nhuệ khí thuỷ thủ và phát rượu ở bếp; đặt điểm đến trên hải đồ cho người lái; thuê người ở quán rượu; sửa lỗi: tàu thiếu người không dập lửa, tàu chìm sau khi kẻ bắn biến mất thì không hồi sinh, bảng cảng mất tab khi neo tàu xa.

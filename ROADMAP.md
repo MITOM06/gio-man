@@ -27,7 +27,7 @@ Nguyên tắc: game gốc (không dùng tên / nhân vật / asset của AC hay 
 - [x] Săn cá lớn bằng xuồng và lao móc (cá mập trắng, cá đuối)
 - [x] Thêm nhạc / âm thanh môi trường (thị trấn, rừng, bão), hát của thuỷ thủ khi đi biển
 - [x] Hiệu năng (đợt 1): ẩn chi tiết đảo xa theo cỡ vật, bản đồ nhỏ vẽ 15 lần/giây, khung nhiệm vụ không dựng lại mỗi khung, gộp mesh đầu nhân vật, dừng animation người > 80 m / ẩn > 220 m; kịch bản đo `GM_SCENE=perf|perf2|perf3`
-- [ ] Hiệu năng (đợt 2): đo lại khi máy rảnh (lần đo đợt 1 nhiễu vì máy đang chạy app khác); mục tiêu ≥ 60 FPS khi nhìn vào thị trấn đông người ở chế độ toàn màn hình
+- [x] Hiệu năng (đợt 2): đo 29/11 ở 1920×1080 với đồ hoạ 0.14+: thị trấn đông 76–81 FPS, áp mạn hai Long Vương 83–90 FPS
 
 ## Giai đoạn D — đánh bóng
 - [x] Rà lại toàn bộ điều khiển và lời nhắc, sửa chỗ khó hiểu
@@ -49,5 +49,6 @@ Nguyên tắc: game gốc (không dùng tên / nhân vật / asset của AC hay 
 - [x] Nhuệ khí thuỷ thủ mình + phát rượu ở bếp; giao lái theo điểm trên hải đồ; thuê người ở quán rượu (0.13; thiết kế `docs/superpowers/specs/2026-11-29-nhue-khi-lai-tu-dong-design.md`)
 - [x] Đồ hoạ chi tiết, chân thật hơn (Khang yêu cầu 29/11): texture ảnh chụp CC0, bầu trời có mây, mặt biển, cây + thảm cỏ, thân tàu ướt / rêu (0.14)
 - [x] Lái tàu có quán tính + góc nhìn rộng kiểu AC4; sửa cầm súng, thêm vũ khí; bản đồ tròn (Khang góp ý 29/11, 0.15). Chờ Khang chơi thử cảm giác lái
-- [ ] Đồ hoạ đợt 2 (chờ Khang góp ý): mô hình người (mặt, tóc, quần áo có nếp — cần bộ nhân vật CC0 khác), đá và đồ đạc trên đảo bớt khối
+- [x] Cho robot chơi thử dài và sửa lỗi tìm được; đá ven bờ có vân thật (0.16)
+- [ ] Đồ hoạ đợt 2 (chờ Khang góp ý): mô hình người (mặt, tóc, quần áo có nếp — cần bộ nhân vật CC0 khác), đồ đạc trên đảo bớt khối
 

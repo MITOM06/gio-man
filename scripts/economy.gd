@@ -31,7 +31,7 @@ const SHIP_UPG_ORDER := ["giap", "phao", "nap", "buom", "kho", "duoi", "coi", "h
 ## Trang bị nhân vật (mua một lần, có cấp).
 const GEAR := {
 	"mau": {"name": "Áo da dày", "desc": "+25 máu mỗi cấp", "max": 3, "cost": {"gold": 700}},
-	"sung": {"name": "Súng hai nòng", "desc": "Bắn hai phát trước khi nạp lại", "max": 1, "cost": {"gold": 2200, "sat": 10}},
+	"sung": {"name": "Súng hai nòng", "desc": "Súng ngắn bắn hai phát trước khi nạp lại", "max": 1, "cost": {"gold": 2200, "sat": 10}},
 	"lan": {"name": "Đồ lặn", "desc": "+50% thời gian nín thở mỗi cấp", "max": 2, "cost": {"gold": 900, "vai": 10}},
 	"nhom": {"name": "Ống nhòm", "desc": "Hải đồ hiện tàu địch xa hơn gấp đôi", "max": 1, "cost": {"gold": 1500}},
 	"ao_ca": {"name": "Áo da cá mập", "desc": "+20 máu mỗi cấp, may từ da cá săn được", "max": 2, "cost": {"gold": 500, "da": 12, "rang": 3}},

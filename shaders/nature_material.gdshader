@@ -9,6 +9,10 @@ uniform vec3 color_a : source_color = vec3(0.24, 0.40, 0.16);
 uniform vec3 color_b : source_color = vec3(0.16, 0.30, 0.12);
 uniform sampler2D noise_a : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform sampler2D noise_n : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D rock_d : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+
+varying vec3 wnrm;
 
 varying vec3 wpos;
 varying vec3 opos;
@@ -18,6 +22,7 @@ void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	opos = VERTEX;
 	onrm = NORMAL;
+	wnrm = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 }
 
 void fragment() {
@@ -50,12 +55,17 @@ void fragment() {
 		float strata = texture(noise_a, vec2(uv.x * 0.6, uv.y * 3.0)).r;
 		col = mix(color_b, color_a, smoothstep(0.15, 0.85, micro * 0.6 + strata * 0.4));
 		col *= mix(0.88, 1.06, macro);
+		// Vân đá ảnh chụp theo toạ độ thế giới: tảng to tảng nhỏ đều cùng cỡ hạt.
+		vec3 wn = abs(normalize(wnrm));
+		vec2 ruv = wn.y > 0.7 ? wpos.xz : (wn.x > wn.z ? wpos.zy : wpos.xy);
+		vec3 grain = texture(rock_d, ruv * 0.33).rgb / 0.75;
+		col *= mix(vec3(1.0), pow(grain, vec3(2.2)), 0.85);
 		// Rêu ở mặt trên.
 		float moss = smoothstep(0.55, 0.9, normalize(onrm).y) * smoothstep(0.45, 0.7, macro);
 		col = mix(col, vec3(0.20, 0.28, 0.13), moss * 0.55);
-		rough = 0.95;
-		depth = 1.6;
-		nuv = uv * 0.9;
+		rough = 0.92;
+		depth = 1.4;
+		nuv = ruv * 0.33;
 	} else if (kind == 3) {
 		vec2 guv = an.y > 0.6 ? opos.xz * 3.0 : vec2(uv_side.x * 5.0, uv_side.y * 0.5);
 		float g = texture(noise_a, guv).r;
@@ -73,7 +83,7 @@ void fragment() {
 	ALBEDO = col;
 	ROUGHNESS = rough;
 	if (fade > 0.0) {
-		NORMAL_MAP = texture(noise_n, nuv).rgb;
+		NORMAL_MAP = kind == 2 ? texture(rock_n, nuv).rgb : texture(noise_n, nuv).rgb;
 		NORMAL_MAP_DEPTH = depth * fade;
 	}
 }

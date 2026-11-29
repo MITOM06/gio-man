@@ -498,6 +498,9 @@ static func _nature_mat(name: String) -> ShaderMaterial:
 	m.set_shader_parameter("color_b", d[2])
 	m.set_shader_parameter("noise_a", _noise_tex(false))
 	m.set_shader_parameter("noise_n", _noise_tex(true))
+	if int(d[0]) == 2:
+		m.set_shader_parameter("rock_d", load("res://assets/polyhaven/rock_detail.jpg"))
+		m.set_shader_parameter("rock_n", load("res://assets/polyhaven/rock_normal.jpg"))
 	_mats[key] = m
 	return m
 
@@ -542,6 +545,9 @@ static func _append(sts: Dictionary, mats: Dictionary, path: String, xf: Transfo
 			var key := "mat%d" % s
 			if m != null and m.resource_name != "":
 				key = m.resource_name
+				# Model đá của Kenney tô thân bằng "đất" (nâu trơn): coi là đá thật để có vân.
+				if key == "dirt" and path.get_file().begins_with("rock_"):
+					key = "stone"
 				if path.begins_with(NATURE) and NATURE_MATS.has(key):
 					m = _nature_mat(key)
 					key = "nat_" + key
