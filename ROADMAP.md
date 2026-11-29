@@ -62,7 +62,7 @@ Chỉ làm cơ chế; tên, nhân vật, cốt truyện, hình, nhạc đều c�
 - [ ] H2b Súng quay ở lan can (bắn tay vào tàu đang áp sát)
 - [x] H3 Hạm đội: chiếm tàu thì gửi về hạm đội, cử đi chuyến buôn / cướp lấy vàng và hàng theo giờ
 - [x] H4 Chiến hạm huyền thoại: ba trùm, mỗi chiếc một lối đánh (0.22)
-- [ ] H5 Bản đồ kho báu: mảnh bản đồ, manh mối, đào ở đảo
+- [x] H5 Bản đồ kho báu: mảnh bản đồ, manh mối, đào ở đảo (0.23)
 - [ ] H6 Đảo căn cứ: xây và nâng cấp nhà (xưởng, quán, kho, cầu tàu) cho thu nhập và lợi ích
 - [ ] H7 Hiểm hoạ biển: vòi rồng, sóng độc trong giông
 

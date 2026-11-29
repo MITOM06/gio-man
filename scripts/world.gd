@@ -983,6 +983,59 @@ func open_mates(tab := "mine") -> void:
 	hud.open_mates(ashore, maxi(islands.find(_land_island), 0), tab)
 
 
+# ---------- Bản đồ kho báu ----------
+
+## Nhặt được mảnh với xác suất chance; đủ mảnh thì vẽ ra chỗ chôn.
+func maybe_map_piece(chance: float) -> void:
+	if randf() > chance:
+		return
+	var line := Treasure.add_piece()
+	if line == "":
+		return
+	Game.say(line)
+	if Game.map_pieces >= Treasure.PIECES:
+		var rng := RandomNumberGenerator.new()
+		rng.randomize()
+		var spot := Treasure.pick(islands, rng)
+		if not spot.is_empty():
+			Game.map_pieces = 0
+			Game.map_spot = spot
+			Game.say("Ghép xong bản đồ! Kho chôn ở %s (vòng tím trên hải đồ)." % Treasure.clue(islands))
+	Game.save_game()
+
+
+## Khoảng cách từ chân người tới chỗ chôn (1e9 nếu không ở trên bờ hoặc không có bản đồ).
+func dig_distance() -> float:
+	if Game.map_spot.is_empty() or mode != Mode.FOOT or character.ship != null or character.level != "land":
+		return 1e9
+	return Vector2(character.global_position.x - float(Game.map_spot.x), character.global_position.z - float(Game.map_spot.z)).length()
+
+
+func dig_treasure() -> void:
+	if dig_distance() > Treasure.DIG_R:
+		return
+	var at := character.global_position
+	Game.map_spot = {}
+	Game.maps_dug += 1
+	character.human.play("u2/Farm_Harvest", 0.1)
+	for i in 3:
+		FX.dust(self, at + Vector3(randf_range(-0.6, 0.6), 0.2, randf_range(-0.6, 0.6)))
+	Sfx.play("chest_open")
+	var gold := int(randf_range(2500.0, 4500.0) * (1.0 + minf(Game.maps_dug, 6) * 0.25) * (1.0 + Mates.bonus("loot")))
+	Game.add_gold(gold)
+	Economy.add_res("rum", 6)
+	var extra := ""
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var id := Mates.next_general(rng)
+	if id != "" and randf() < 0.5:
+		Mates.add_shards(id, 3)
+		extra = ", 3 mảnh %s" % str(Mates.info(id).name)
+	Sfx.play("coin")
+	Game.say("Đào trúng kho! +%s vàng, 6 rượu rum%s." % [HUD.fmt(gold), extra])
+	Game.save_game()
+
+
 # ---------- Chiến hạm huyền thoại ----------
 
 var bosses := {}                 # id -> Ship đang ngoài khơi
@@ -2290,6 +2343,7 @@ func _on_enemy_sunk(ship: Ship, killer: Node) -> void:
 		_add_notoriety(0.6, "đánh chìm tàu tuần tra")
 	Game.sunk_count += 1
 	_award_shards(ship, false)
+	maybe_map_piece(0.18)
 	_award_legend(ship)
 	Sfx.shout("sunk")
 	add_morale(8.0)
@@ -2692,6 +2746,7 @@ func _check_boarding() -> void:
 		Game.say("Kho tàu đã đầy, không lấy thêm được hàng.")
 	var reward := int(e.loot_gold * 2.5 * (1.0 + Mates.bonus("loot")))
 	_award_shards(e, true)
+	maybe_map_piece(0.4)
 	_award_legend(e)
 	Game.add_gold(reward)
 	Game.sunk_count += 1
@@ -3091,6 +3146,11 @@ func _update_foot() -> void:
 			for tw: Dictionary in island_list(_land_island, "towers"):
 				_add_opt(best, p.distance_to(tw["base"]), 2.6, {"type": "tower_up", "tower": tw, "text": "[F] Leo lên %s" % str(tw.get("name", "tháp quan sát"))})
 				_add_opt(best, p.distance_to(tw["top"]), 2.4, {"type": "tower_down", "tower": tw, "text": "[F] Leo xuống"})
+		var dd := dig_distance()
+		if dd < Treasure.DIG_R:
+			_add_opt(best, 0.0, 3.0, {"type": "dig", "text": "[F] Đào kho báu"})
+		elif dd < Treasure.WARM_R:
+			hint("warm", "Đất quanh đây mềm lạ... kho báu ở gần lắm (dấu X trên bản đồ nhỏ khi đứng gần).")
 		var qo: Variant = quest_event("foot_option", [p])
 		if qo is Dictionary and not (qo as Dictionary).is_empty():
 			_add_opt(best, float(qo["dist"]), float(qo["radius"]), qo)
@@ -3208,6 +3268,7 @@ func _interact() -> void:
 			Game.add_gold(g)
 			Game.chests_opened.append(c["id"])
 			quest_event("on_chest_opened", [c["id"]])
+			maybe_map_piece(0.35)
 			(c["node"] as Node3D).queue_free()
 			_land_island.chests.erase(c)
 			Sfx.play("chest_open")
@@ -3235,6 +3296,8 @@ func _interact() -> void:
 			hud.open_prisoners()
 		"mate":
 			open_mates()
+		"dig":
+			dig_treasure()
 		"feast":
 			feast()
 		"cargo":
@@ -6140,6 +6203,68 @@ func _run_scenario() -> void:
 				print("LEGEND ", id, " stays dead=", not bosses.has(id))
 			if OS.get_environment("GM_SHOT") != "":
 				Game.legends = []
+				_enter_sail()
+				hud.toggle_map()
+				await _wait(0.6)
+				await _shot("haido")
+			get_tree().quit()
+		"treasure":
+			_test_ship()
+			await _wait(0.5)
+			Game.map_pieces = 0
+			Game.map_spot = {}
+			for i in 2:
+				maybe_map_piece(1.0)
+			print("MAP pieces=", Game.map_pieces, " spot=", Game.map_spot.is_empty())
+			maybe_map_piece(1.0)
+			print("MAP spot=", Game.map_spot, " clue=", Treasure.clue(islands), " pieces=", Game.map_pieces)
+			maybe_map_piece(1.0)
+			print("MAP no new piece while active=", Game.map_pieces == 0)
+			var rng := RandomNumberGenerator.new()
+			var bad := 0
+			for s in 200:
+				rng.seed = s
+				var sp := Treasure.pick(islands, rng)
+				if sp.is_empty() or terrain_height(Vector3(sp.x, 0, sp.z)) < 2.5:
+					bad += 1
+			print("MAP 200 picks bad=", bad)
+			var isl: Island
+			for i9: Island in islands:
+				if str(i9.def["id"]) == str(Game.map_spot.isl):
+					isl = i9
+			player_ship.global_position = isl.position + Vector3(isl.radius + 40.0, 0, 0)
+			player_ship.anchored = false
+			await _wait(0.5)
+			_land_opt = _compute_land_option()
+			_do_land(_land_opt if not _land_opt.is_empty() else {"type": "beach", "island": isl, "point": isl.position + Vector3(isl.radius, 0, 0)})
+			var at := Vector3(float(Game.map_spot.x), 0, float(Game.map_spot.z))
+			at.y = terrain_height(at) + 0.5
+			character.place(at + Vector3(8.0, 1.0, 0), 0.0)
+			await _wait(1.0)
+			print("MAP warm dist=", snappedf(dig_distance(), 0.1), " prompt=", _foot_opt.get("text", "-"))
+			character.place(at, 0.0)
+			await _wait(1.2)
+			_update_foot()
+			print("MAP at spot dist=", snappedf(dig_distance(), 0.1), " prompt=", _foot_opt.get("text", "-"))
+			if OS.get_environment("GM_SHOT") != "":
+				await _shot("dao")
+			var g0 := Game.gold
+			_interact()
+			await _wait(0.6)
+			print("MAP dug gold+", Game.gold - g0, " spot_empty=", Game.map_spot.is_empty(), " dug=", Game.maps_dug)
+			if OS.get_environment("GM_NOSAVE") == "":
+				Game.map_spot = {"isl": "rua", "x": 1.0, "z": 2.0}
+				Game.map_pieces = 2
+				Game.legends = ["bach_cot"]
+				Game.save_game()
+				Game.reset()
+				Game.load_game()
+				print("MAP save roundtrip=", str(Game.map_spot.get("isl", "")) == "rua" and Game.map_pieces == 2, " legends=", Legends.beaten("bach_cot"))
+			if OS.get_environment("GM_SHOT") != "":
+				maybe_map_piece(1.0)
+				Game.map_pieces = 2
+				Game.map_spot = {}
+				maybe_map_piece(1.0)
 				_enter_sail()
 				hud.toggle_map()
 				await _wait(0.6)

@@ -156,6 +156,23 @@ func _draw() -> void:
 			continue
 		draw_circle(c + ev, 3.5, Color(0.95, 0.2, 0.15) if e.faction == "pirate" else (Color(1, 1, 1) if e.faction == "navy" else Color(0.35, 0.65, 1.0)))
 
+	# Bản đồ kho báu: vùng khoanh trên hải đồ (tâm lệch chỗ thật), dấu X khi đã đứng gần.
+	if not Game.map_spot.is_empty():
+		var spot := Vector2(float(Game.map_spot.x), float(Game.map_spot.z))
+		var off := Vector2.from_angle(fmod(spot.x * 0.013 + spot.y * 0.007, TAU)) * Treasure.CIRCLE * 0.55
+		var tv := (spot + off - origin) / scale_m
+		var tr_ := maxf(Treasure.CIRCLE / scale_m, 5.0)
+		if absf(tv.x) < rad + tr_ and absf(tv.y) < rad + tr_:
+			draw_arc(c + tv, tr_, 0, TAU, 32, Color(0.85, 0.45, 1.0), 2.0)
+		if not big and Vector2(focus.x, focus.z).distance_to(spot) < 25.0:
+			var xv := c + (spot - origin) / scale_m
+			draw_line(xv + Vector2(-6, -6), xv + Vector2(6, 6), Color(1.0, 0.25, 0.2), 3.0)
+			draw_line(xv + Vector2(-6, 6), xv + Vector2(6, -6), Color(1.0, 0.25, 0.2), 3.0)
+		if big:
+			var line := "Kho báu"
+			draw_string_outline(font, c + tv + Vector2(-60, -tr_ - 4), line, HORIZONTAL_ALIGNMENT_CENTER, 120, 14, 4, Color(0, 0, 0, 0.9))
+			draw_string(font, c + tv + Vector2(-60, -tr_ - 4), line, HORIZONTAL_ALIGNMENT_CENTER, 120, 14, Color(0.9, 0.65, 1.0))
+
 	# Hang chiến hạm huyền thoại chưa hạ: dấu đầu lâu đỏ.
 	for lid: String in Legends.LIST:
 		if Legends.beaten(lid):
