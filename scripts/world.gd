@@ -149,6 +149,10 @@ func _ready() -> void:
 		add_child(ambience)
 		ambience.call("setup", self)
 
+	var grass := GrassField.new()
+	add_child(grass)
+	grass.setup(self)
+
 	character = PlayerCharacter.new()
 	character.world = self
 	add_child(character)
@@ -235,13 +239,25 @@ func _setup_env() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
-	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color(0.16, 0.38, 0.72)
-	sm.sky_horizon_color = Color(0.66, 0.80, 0.92)
-	sm.ground_horizon_color = Color(0.66, 0.80, 0.92)
-	sm.ground_bottom_color = Color(0.05, 0.16, 0.28)
-	sm.sun_angle_max = 6.0
+	var sm := ShaderMaterial.new()
+	sm.shader = load("res://shaders/sky.gdshader")
+	var cn := FastNoiseLite.new()
+	cn.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	cn.frequency = 0.010
+	cn.fractal_octaves = 5
+	cn.fractal_gain = 0.55
+	cn.seed = 77
+	var ct := NoiseTexture2D.new()
+	ct.width = 512
+	ct.height = 512
+	ct.seamless = true
+	ct.generate_mipmaps = true
+	ct.noise = cn
+	sm.set_shader_parameter("cloud_noise", ct)
 	sky.sky_material = sm
+	# Mây trôi làm bản đồ phản xạ phải tính lại: chia ra nhiều khung, độ phân giải vừa đủ.
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.9
@@ -4694,6 +4710,83 @@ func _run_scenario() -> void:
 				hud.open_contracts("HỢP ĐỒNG  ·  thử", [], func(_q: Dictionary) -> void: pass)
 				await _wait(0.5)
 				await _shot("quanruou")
+			get_tree().quit()
+		"gfx":
+			# Các góc máy cố định để so đồ hoạ trước / sau và đo FPS (chạy có cửa sổ, đặt GM_SHOT).
+			_test_ship()
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+			await _wait(0.5)
+			for e_v in enemies.duplicate():
+				(e_v as Node).queue_free()
+			enemies.clear()
+			var wx_name := OS.get_environment("GM_WX")
+			weather.call("set_state", wx_name if wx_name != "" else "clear", true)
+			daynight.call("set_hour", 10.0)
+			hud.visible = false
+			var sg := player_ship
+			sg.global_position = Vector3(600, 0, -300)
+			sg.rotation.y = 0.6
+			sg.anchored = false
+			sg.sail_level = 2
+			sg.sail_target = 2
+			var cam_g := Camera3D.new()
+			cam_g.far = 7000.0
+			cam_g.near = 0.2
+			cam_g.fov = 60.0
+			add_child(cam_g)
+			cam_g.current = true
+			var ship_view := func(off: Vector3, aim: Vector3) -> void:
+				cam_g.global_position = sg.global_position + sg.global_transform.basis * off
+				cam_g.look_at(sg.global_position + sg.global_transform.basis * aim)
+			await _wait(6.0)
+			sg.anchored = true
+			sg.speed = 0.0
+			sg.sail_level = 2
+			ship_view.call(Vector3(sg.half_beam + 34.0, 11.0, 30.0), Vector3(0, 7.0, -6.0))
+			await _wait(1.5)
+			print("GFX bien ", await _measure())
+			await _shot("bien")
+			ship_view.call(Vector3(sg.half_beam + 6.0, 2.2, 9.0), Vector3(0, 1.2, -1.0))
+			await _wait(1.0)
+			print("GFX man ", await _measure())
+			await _shot("man")
+			daynight.call("set_hour", 17.7)
+			ship_view.call(Vector3(-sg.half_beam - 45.0, 6.0, 20.0), Vector3(0, 8.0, -20.0))
+			await _wait(1.5)
+			print("GFX chieu ", await _measure())
+			await _shot("chieu")
+			daynight.call("set_hour", 10.0)
+			ship_view.call(Vector3(2.2, sg.prof.F + 2.4, sg.half_len * 0.35), Vector3(-0.6, sg.prof.F + 0.4, -sg.half_len * 0.4))
+			await _wait(1.0)
+			print("GFX boong ", await _measure())
+			await _shot("boong")
+			var isl_p: Island = islands[0]
+			_do_land({"type": "port", "island": isl_p})
+			cam_g.current = true
+			var tc := isl_p.surface_point(isl_p.town_center.x, isl_p.town_center.y)
+			var sea_dir := Vector3(isl_p.port_dir.x, 0, isl_p.port_dir.y)
+			character.place(tc + sea_dir * 26.0 + Vector3(0, 0.4, 0), atan2(sea_dir.x, sea_dir.z))
+			cam_g.global_position = tc + sea_dir * 34.0 + Vector3(0, 6.0, 0)
+			cam_g.look_at(tc + Vector3(0, 1.5, 0))
+			await _wait(2.0)
+			print("GFX pho ", await _measure())
+			await _shot("pho")
+			# Chỗ cỏ trên đảo hoang: dò từ tâm ra tới điểm cao 5..14 m.
+			var isl_w: Island = islands[4]
+			var spot := Vector3.ZERO
+			for i in 400:
+				var q := isl_w.position + Vector3(cos(i * 0.9), 0, sin(i * 0.9)) * (isl_w.radius * (0.75 - 0.6 * i / 400.0))
+				var hq := terrain_height(q)
+				if hq > 6.0 and hq < 16.0 and absf(terrain_height(q + Vector3(6, 0, 0)) - hq) < 1.0 and absf(terrain_height(q + Vector3(0, 0, 6)) - hq) < 1.0:
+					spot = Vector3(q.x, hq, q.z)
+					break
+			character.place(spot + Vector3(0, 0.5, 0), 0.0)
+			cam_g.global_position = spot + Vector3(0, 2.2, 4.5)
+			cam_g.look_at(spot + Vector3(0, 0.8, -6.0))
+			await _wait(3.0)
+			print("GFX dao ", await _measure(), " spot=", spot)
+			await _shot("dao")
+			print("GFX window ", get_window().size, " quality=", Settings.quality)
 			get_tree().quit()
 		"surrender":
 			_test_ship()

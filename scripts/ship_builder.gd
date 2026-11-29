@@ -222,49 +222,6 @@ static func _kit_parts(model: String) -> Array:
 # Vật liệu, texture
 # =====================================================================
 
-static func _plank_maps(horizontal: bool) -> Dictionary:
-	var key := "plank_h" if horizontal else "plank_v"
-	if _tex.has(key):
-		return _tex[key]
-	var S := 256
-	var alb := Image.create(S, S, true, Image.FORMAT_RGB8)
-	var hgt := Image.create(S, S, false, Image.FORMAT_RGB8)
-	var ns := FastNoiseLite.new()
-	ns.frequency = 0.05
-	for y in S:
-		for x in S:
-			var u: int = x if horizontal else y
-			var vv: int = y if horizontal else x
-			var plank: int = vv / 32
-			var pv: int = vv % 32
-			var ju: int = (u + (plank * 97 + 40)) % 128
-			var board: int = (u + (plank * 97 + 40)) / 128
-			var grain: float = ns.get_noise_2d(u * 0.35 + plank * 53.0, vv * 3.0)
-			var streak: float = ns.get_noise_2d(u * 0.05 + 300.0, vv * 0.6 + plank * 11.0)
-			var tone: float = 0.90 + 0.10 * sin(plank * 12.9898 + board * 4.1)
-			var g: float = tone * (0.90 + 0.08 * grain + 0.05 * streak)
-			var h: float = 0.72 + 0.10 * grain
-			if pv < 2 or ju < 2:
-				g *= 0.50
-				h = 0.10
-			elif pv < 4 or pv > 29:
-				h -= 0.18
-			var nail: bool = (ju == 7 or ju == 8 or ju == 121 or ju == 122) and (pv == 9 or pv == 10 or pv == 23 or pv == 24)
-			if nail:
-				g *= 0.55
-				h = 0.40
-			g = clampf(g, 0.0, 1.0)
-			h = clampf(h, 0.0, 1.0)
-			alb.set_pixel(x, y, Color(g, g, g))
-			hgt.set_pixel(x, y, Color(h, h, h))
-	alb.generate_mipmaps()
-	hgt.bump_map_to_normal_map(5.0)
-	hgt.generate_mipmaps()
-	var d := {"albedo": ImageTexture.create_from_image(alb), "normal": ImageTexture.create_from_image(hgt)}
-	_tex[key] = d
-	return d
-
-
 static func _cloth_tex() -> ImageTexture:
 	if _tex.has("cloth"):
 		return _tex["cloth"]
@@ -293,27 +250,6 @@ static func _cloth_tex() -> ImageTexture:
 	img.generate_mipmaps()
 	var t := ImageTexture.create_from_image(img)
 	_tex["cloth"] = t
-	return t
-
-
-static func _grain_tex() -> ImageTexture:
-	if _tex.has("grain"):
-		return _tex["grain"]
-	var S := 128
-	var img := Image.create(S, S, true, Image.FORMAT_RGB8)
-	var ns := FastNoiseLite.new()
-	ns.frequency = 0.06
-	for y in S:
-		for x in S:
-			# Nhiễu lặp liền mép: lấy mẫu trên hình xuyến.
-			var a := TAU * x / S
-			var b := TAU * y / S
-			var g: float = 0.90 + 0.10 * ns.get_noise_3d(cos(a) * 20.0 + cos(b) * 6.0, sin(a) * 20.0, sin(b) * 6.0 + b * 0.0)
-			g = clampf(g, 0.0, 1.0)
-			img.set_pixel(x, y, Color(g, g, g))
-	img.generate_mipmaps()
-	var t := ImageTexture.create_from_image(img)
-	_tex["grain"] = t
 	return t
 
 
@@ -370,35 +306,61 @@ static func _flag_tex(faction: String) -> ImageTexture:
 	return t
 
 
-static func _wood_mat(key: String, horizontal: bool, rough: float) -> StandardMaterial3D:
-	if _mats.has(key):
-		return _mats[key]
-	var maps := _plank_maps(horizontal)
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	m.albedo_texture = maps["albedo"]
-	m.normal_enabled = true
-	m.normal_texture = maps["normal"]
-	m.normal_scale = 0.9
-	m.roughness = rough
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_mats[key] = m
+## Thân tàu: vân gỗ ảnh chụp, gỗ ướt và rêu ở mép nước (shaders/hull.gdshader).
+static func _hull_mat() -> ShaderMaterial:
+	if _mats.has("hull"):
+		return _mats["hull"]
+	var m := _shader_mat("hull", "res://shaders/hull.gdshader")
+	m.set_shader_parameter("detail", load("res://assets/polyhaven/hull_detail.jpg"))
+	m.set_shader_parameter("detail_n", load("res://assets/polyhaven/hull_normal.jpg"))
+	var n := FastNoiseLite.new()
+	n.frequency = 0.02
+	n.fractal_octaves = 4
+	var t := NoiseTexture2D.new()
+	t.width = 256
+	t.height = 256
+	t.seamless = true
+	t.generate_mipmaps = true
+	t.noise = n
+	m.set_shader_parameter("noise", t)
 	return m
 
 
-static func _detail_mat() -> StandardMaterial3D:
-	if _mats.has("detail"):
-		return _mats["detail"]
+## Mặt boong: ván dọc ảnh chụp nhân với màu đỉnh.
+static func _deck_mat() -> StandardMaterial3D:
+	if _mats.has("deck"):
+		return _mats["deck"]
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	m.vertex_color_is_srgb = true
-	m.albedo_texture = _grain_tex()
-	m.uv1_triplanar = true
-	m.uv1_scale = Vector3(0.7, 0.7, 0.7)
+	m.albedo_texture = load("res://assets/polyhaven/deck_detail.jpg")
+	m.normal_enabled = true
+	m.normal_texture = load("res://assets/polyhaven/deck_normal.jpg")
+	m.normal_scale = 1.0
 	m.roughness = 0.82
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_mats["detail"] = m
+	_mats["deck"] = m
+	return m
+
+
+## Cột, lan can, súng, đồ đạc: gỗ có vân ảnh chụp, sắt và đồng ra kim loại (shaders/detail.gdshader).
+static func _detail_mat() -> ShaderMaterial:
+	if _mats.has("detail"):
+		return _mats["detail"]
+	var m := _shader_mat("detail", "res://shaders/detail.gdshader")
+	m.set_shader_parameter("grain", load("res://assets/polyhaven/hull_detail.jpg"))
+	m.set_shader_parameter("grain_n", load("res://assets/polyhaven/hull_normal.jpg"))
+	var n := FastNoiseLite.new()
+	n.frequency = 0.03
+	n.fractal_octaves = 3
+	var t := NoiseTexture2D.new()
+	t.width = 256
+	t.height = 256
+	t.seamless = true
+	t.generate_mipmaps = true
+	t.noise = n
+	m.set_shader_parameter("noise", t)
 	return m
 
 
@@ -626,12 +588,12 @@ static func _build_hull(root: Node3D, p: Dictionary, col: Dictionary) -> void:
 	var hull := MeshInstance3D.new()
 	hull.name = "Hull"
 	hull.mesh = st.commit()
-	hull.material_override = _wood_mat("hull", true, 0.80)
+	hull.material_override = _hull_mat()
 	root.add_child(hull)
 	var deck := MeshInstance3D.new()
 	deck.name = "Deck"
 	deck.mesh = sd.commit()
-	deck.material_override = _wood_mat("deck", false, 0.9)
+	deck.material_override = _deck_mat()
 	root.add_child(deck)
 
 

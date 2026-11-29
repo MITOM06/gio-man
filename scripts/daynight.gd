@@ -25,13 +25,13 @@ var world: Node
 var env: Environment
 var sun: DirectionalLight3D
 var moon: DirectionalLight3D
-var sky_mat: ProceduralSkyMaterial
+var sky_mat: ShaderMaterial
+var _cloud_shift := Vector2.ZERO
 var hour := 9.0
 var night := 0.0                    # 0 = ban ngày, 1 = đêm hẳn
 var _lamps: Array = []              # OmniLight3D thêm vào đèn đường thị trấn
 var _fires: Array = []              # [OmniLight3D, năng lượng gốc] đèn / lửa có sẵn trên đảo
 var _lamp_mat: StandardMaterial3D
-var _stars: ImageTexture
 var _clock_t := 0.0
 
 
@@ -39,7 +39,7 @@ func setup(w: Node, e: Environment, s: DirectionalLight3D) -> void:
 	world = w
 	env = e
 	sun = s
-	sky_mat = env.sky.sky_material as ProceduralSkyMaterial
+	sky_mat = env.sky.sky_material as ShaderMaterial
 	hour = fposmod(Game.day_time, 24.0)
 	var forced := OS.get_environment("GM_HOUR")
 	if forced != "":
@@ -49,12 +49,8 @@ func setup(w: Node, e: Environment, s: DirectionalLight3D) -> void:
 	moon.light_energy = 0.0
 	moon.shadow_enabled = true
 	moon.directional_shadow_max_distance = 220.0
-	moon.light_angular_distance = 1.2
 	moon.visible = false
 	world.add_child(moon)
-	if sky_mat != null:
-		_stars = _make_stars()
-		sky_mat.sky_cover = _stars
 	_collect_lights()
 	_apply(0.0)
 
@@ -86,22 +82,6 @@ func _collect_lights() -> void:
 				lamp.visible = false
 				n2.add_child(lamp)
 				_lamps.append(lamp)
-
-
-func _make_stars() -> ImageTexture:
-	var img := Image.create(2048, 1024, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4242
-	for i in 2600:
-		var x := rng.randi() % 2048
-		var y := rng.randi() % 470          # chỉ nửa trên bầu trời
-		var b := pow(rng.randf(), 3.0)
-		var c := Color(0.85 + 0.15 * rng.randf(), 0.88, 1.0, 0.35 + 0.65 * b)
-		img.set_pixel(x, y, c)
-		if b > 0.7 and x + 1 < 2048:
-			img.set_pixel(x + 1, y, c * Color(1, 1, 1, 0.6))
-	return ImageTexture.create_from_image(img)
 
 
 static func _sample(h: float) -> Array:
@@ -195,13 +175,27 @@ func _apply(_delta: float) -> void:
 	sun.shadow_enabled = not moon.visible or sun_e > 0.2
 
 	if sky_mat != null:
-		sky_mat.sky_top_color = top
-		sky_mat.sky_horizon_color = hor
-		sky_mat.ground_horizon_color = hor
-		sky_mat.ground_bottom_color = top.darkened(0.4)
-		sky_mat.sky_energy_multiplier = sky_e
-		sky_mat.ground_energy_multiplier = sky_e
-		sky_mat.sky_cover_modulate = Color(1, 1, 1, night * 0.95 * stars)
+		var cloud := 0.0
+		var storm := 0.0
+		var wind := 0.2
+		if wx != null:
+			var cur: Dictionary = (wx as Node).get("cur")
+			cloud = float(cur.get("cloud", 0.0))
+			storm = float(cur.get("storm", 0.0))
+			wind = float(cur.get("wind", 0.2))
+		_cloud_shift += Vector2(0.0011, 0.0005) * (0.5 + wind * 2.0) * _delta
+		var by_moon := moon.visible and sun_e < 0.05
+		sky_mat.set_shader_parameter("top_color", top)
+		sky_mat.set_shader_parameter("horizon_color", hor)
+		sky_mat.set_shader_parameter("ground_color", top.darkened(0.4))
+		sky_mat.set_shader_parameter("energy", sky_e)
+		sky_mat.set_shader_parameter("sun_dir", (moon if by_moon else sun).global_transform.basis.z)
+		sky_mat.set_shader_parameter("sun_color", moon.light_color if by_moon else sun_c)
+		sky_mat.set_shader_parameter("sun_power", (0.16 * night if by_moon else clampf(sun_e / 1.1, 0.0, 1.0)) * (1.0 - cloud * 0.8))
+		sky_mat.set_shader_parameter("cloud_cover", lerpf(0.34, 0.96, cloud))
+		sky_mat.set_shader_parameter("storm", storm)
+		sky_mat.set_shader_parameter("cloud_shift", _cloud_shift)
+		sky_mat.set_shader_parameter("star_alpha", night * 0.95 * stars)
 
 	var base: Dictionary = world.get("sky_base")
 	base["sun"] = sun_e
@@ -217,6 +211,8 @@ func _apply(_delta: float) -> void:
 		for m: Variant in [oc.get("mat"), oc.get("far_mat")]:
 			if m is ShaderMaterial:
 				(m as ShaderMaterial).set_shader_parameter("sky_tint", hor.lerp(Color(0.55, 0.70, 0.84), 0.35 * (1.0 - night)))
+				(m as ShaderMaterial).set_shader_parameter("sun_dir", sun.global_transform.basis.z)
+				(m as ShaderMaterial).set_shader_parameter("sun_power", clampf(sun_e / 1.1, 0.0, 1.0))
 
 	# Đèn: đèn đường bật khi trời tối dần, lửa trại sáng hơn về đêm.
 	var dusk := clampf(1.0 - sun_e / 0.8, 0.0, 1.0)   # trời bão / sương tối thì đèn cũng bật

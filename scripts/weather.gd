@@ -124,18 +124,28 @@ func _build_rain() -> void:
 	_rain_mat.particle_flag_align_y = true
 	_rain.process_material = _rain_mat
 	var q := QuadMesh.new()
-	q.size = Vector2(0.028, 0.9)
+	q.size = Vector2(0.016, 1.05)
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(0.80, 0.86, 0.94, 0.45)
+	m.albedo_color = Color(0.72, 0.79, 0.88, 0.30)
+	# Vệt mưa mảnh, hai đầu tan dần chứ không phải que đặc.
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.65, 1.0])
+	fade.colors = PackedColorArray([Color(1, 1, 1, 0.0), Color(1, 1, 1, 1.0), Color(1, 1, 1, 0.0)])
+	var streak := GradientTexture2D.new()
+	streak.gradient = fade
+	streak.width = 4
+	streak.height = 64
+	streak.fill_to = Vector2(0.0, 1.0)
+	m.albedo_texture = streak
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
 	m.billboard_keep_scale = true
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	# Hạt sát camera mờ đi, khỏi thành vệt trắng to vắt ngang màn hình.
 	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
 	m.distance_fade_min_distance = 1.5
-	m.distance_fade_max_distance = 6.0
+	m.distance_fade_max_distance = 9.0
 	q.material = m
 	_rain.draw_pass_1 = q
 	_rain.emitting = false

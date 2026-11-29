@@ -1,5 +1,6 @@
 shader_type spatial;
-render_mode cull_disabled;
+// Buồm không nhận bóng: tấm vải phồng tự đổ bóng lên chính nó thành vệt cong đậm trên mọi cánh.
+render_mode cull_disabled, shadows_disabled;
 // Buồm: nhuộm màu theo phe, có đường may; rung nhẹ theo gió. COLOR.r = mức tự do của đỉnh (0 = buộc vào xà).
 
 uniform vec3 tint : source_color = vec3(0.93, 0.90, 0.80);

@@ -79,6 +79,9 @@ var biome := ""
 var fort_site: Dictionary = {}
 var _flats: Array = []   # [Vector2 tâm cục bộ, bán kính, độ cao]: san phẳng nền
 var _special := {}
+var _hgrid := PackedFloat32Array()   # độ cao các đỉnh lưới địa hình
+var _hn := 0
+var _hext := 0.0
 
 var _noise := FastNoiseLite.new()
 var _coast := FastNoiseLite.new()
@@ -242,6 +245,67 @@ static func _seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float:
 
 # ---------- Địa hình ----------
 
+## Màu mặt đất (sRGB) tại một điểm cục bộ: cát, cỏ, đá, đất nện, đường, theo kiểu đảo.
+func _ground_color(x: float, z: float, h: float, slope: float) -> Color:
+	var sand := Color(0.87, 0.80, 0.63)
+	var wet := Color(0.64, 0.58, 0.45)
+	var grass := Color(0.32, 0.44, 0.21)
+	var grass2 := Color(0.22, 0.33, 0.15)
+	var rock := Color(0.46, 0.44, 0.41)
+	var dirt := Color(0.52, 0.42, 0.30)
+	var earth := Color(0.55, 0.47, 0.35)    # đất nện trong thị trấn
+	var c := wet.lerp(sand, smoothstep(-0.5, 0.8, h))
+	var gmix := smoothstep(2.9, 4.6, h + _coast.get_noise_2d(x * 3.0, z * 3.0) * 1.2)
+	c = c.lerp(grass.lerp(grass2, smoothstep(8.0, 30.0, h)), gmix)
+	c = c.lerp(rock, smoothstep(0.16, 0.34, slope))
+	var p2 := Vector2(x, z)
+	if has_port:
+		var dt := p2.distance_to(town_center)
+		c = c.lerp(earth, smoothstep(TOWN_R * 0.72, TOWN_R * 0.45, dt) * 0.92)
+	for rd: Array in _roads:
+		c = c.lerp(dirt, smoothstep(float(rd[2]) if rd.size() > 2 else 7.0, 2.0, _seg_dist(p2, rd[0], rd[1])) * 0.85)
+	if biome != "":
+		c = _biome_color(c, h, slope, p2)
+	return c
+
+
+## Chiều cao đúng trên mặt lưới đã dựng (cùng cách chia tam giác), để cỏ không lơ lửng hay chìm.
+func _mesh_height(x: float, z: float) -> float:
+	var step := _hext * 2.0 / float(_hn)
+	var fx := clampf((x + _hext) / step, 0.0, _hn - 0.001)
+	var fz := clampf((z + _hext) / step, 0.0, _hn - 0.001)
+	var i := int(fx)
+	var j := int(fz)
+	var u := fx - i
+	var v := fz - j
+	var h00 := _hgrid[j * (_hn + 1) + i]
+	var h11 := _hgrid[(j + 1) * (_hn + 1) + i + 1]
+	if u >= v:
+		var h10 := _hgrid[j * (_hn + 1) + i + 1]
+		return h00 + (h10 - h00) * u + (h11 - h10) * v
+	var h01 := _hgrid[(j + 1) * (_hn + 1) + i]
+	return h00 + (h11 - h01) * u + (h01 - h00) * v
+
+
+## Chỗ này có mọc cỏ không (toạ độ toàn cục): {h, color} hoặc {} — cho scripts/grass_field.gd.
+func grass_at(gx: float, gz: float) -> Dictionary:
+	var x := gx - position.x
+	var z := gz - position.z
+	if _hgrid.is_empty() or absf(x) >= _hext or absf(z) >= _hext:
+		return {}
+	var h := _mesh_height(x, z)
+	if h < 2.9 or _is_blocked(Vector2(x, z), -0.3):
+		return {}
+	var c := _ground_color(x, z, h, 0.0)
+	if c.g - maxf(c.r, c.b) < 0.07:
+		return {}
+	var step := _hext * 2.0 / float(_hn)
+	var slope := maxf(absf(_mesh_height(x + step, z) - h), absf(_mesh_height(x, z + step) - h)) / step
+	if slope > 0.55:
+		return {}
+	return {"h": h, "color": c}
+
+
 func _build_terrain() -> void:
 	var ext := radius * 1.18
 	var n := clampi(int(ext * 2.0 / 4.5), 60, 170)
@@ -260,13 +324,6 @@ func _build_terrain() -> void:
 			var x := -ext + i * step
 			var z := -ext + j * step
 			heights[j * (n + 1) + i] = height_local(x, z)
-	var sand := Color(0.87, 0.80, 0.63)
-	var wet := Color(0.64, 0.58, 0.45)
-	var grass := Color(0.32, 0.44, 0.21)
-	var grass2 := Color(0.22, 0.33, 0.15)
-	var rock := Color(0.46, 0.44, 0.41)
-	var dirt := Color(0.52, 0.42, 0.30)
-	var earth := Color(0.55, 0.47, 0.35)    # đất nện trong thị trấn
 	for j in n + 1:
 		for i in n + 1:
 			var k := j * (n + 1) + i
@@ -280,20 +337,10 @@ func _build_terrain() -> void:
 			var hu := heights[k + (n + 1)] if j < n else h
 			var nrm := Vector3(hl - hr, 2.0 * step, hd - hu).normalized()
 			norms[k] = nrm
-			var slope := 1.0 - nrm.y
-			var c := wet.lerp(sand, smoothstep(-0.5, 0.8, h))
-			var gmix := smoothstep(2.9, 4.6, h + _coast.get_noise_2d(x * 3.0, z * 3.0) * 1.2)
-			c = c.lerp(grass.lerp(grass2, smoothstep(8.0, 30.0, h)), gmix)
-			c = c.lerp(rock, smoothstep(0.16, 0.34, slope))
-			var p2 := Vector2(x, z)
-			if has_port:
-				var dt := p2.distance_to(town_center)
-				c = c.lerp(earth, smoothstep(TOWN_R * 0.72, TOWN_R * 0.45, dt) * 0.92)
-			for rd: Array in _roads:
-				c = c.lerp(dirt, smoothstep(float(rd[2]) if rd.size() > 2 else 7.0, 2.0, _seg_dist(p2, rd[0], rd[1])) * 0.85)
-			if biome != "":
-				c = _biome_color(c, h, slope, p2)
-			cols[k] = c
+			cols[k] = _ground_color(x, z, h, 1.0 - nrm.y)
+	_hgrid = heights
+	_hn = n
+	_hext = ext
 	for j in n:
 		for i in n:
 			var a := j * (n + 1) + i
@@ -353,7 +400,9 @@ static func _terrain_mat() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/terrain_material.gdshader")
 	m.set_shader_parameter("noise_a", _noise_tex(false))
-	m.set_shader_parameter("noise_n", _noise_tex(true))
+	for k: String in ["sand", "grass", "rock"]:
+		m.set_shader_parameter(k + "_d", load("res://assets/polyhaven/%s_detail.jpg" % k))
+		m.set_shader_parameter(k + "_n", load("res://assets/polyhaven/%s_normal.jpg" % k))
 	_mats["terrain"] = m
 	return m
 
@@ -558,28 +607,63 @@ func _mm_add_slope(path: String, lpos: Vector3, yaw: float, s: float, half_w: fl
 	_mm_add_xf(path, xf)
 
 
+const TREE_NEAR := 230.0     # gần hơn mức này thì vẽ cây / bụi chi tiết, xa hơn vẽ model thô
+const TREE_CELL := 110.0
+
+
 func _flush_multimeshes() -> void:
+	var near_groups := {}
+	var far_groups := {}
 	for path: String in _mm:
 		var xfs: Array = _mm[path]
 		var mesh := _merged(path)
 		if mesh.get_surface_count() == 0:
 			continue
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = mesh
-		mm.instance_count = xfs.size()
-		for i in xfs.size():
-			mm.set_instance_transform(i, xfs[i])
-		var mi := MultiMeshInstance3D.new()
-		mi.multimesh = mm
 		var small := path.contains("grass") or path.contains("flower") or path.contains("mushroom") or path.contains("plant_flat")
-		if small:
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.visibility_range_end = radius + 260.0
-		else:
-			mi.visibility_range_end = radius + 2600.0
-		add_child(mi)
+		var near := TreeMesh.for_model(path.get_file().get_basename())
+		if near == null:
+			_add_multimesh(mesh, xfs, Vector3.ZERO, 0.0, radius + (260.0 if small else 2600.0), not small)
+			continue
+		# Cây chia theo ô để tầm nhìn tính theo từng cụm, không phải theo cả đảo. Nhiều model dùng chung
+		# một mesh chi tiết nên gom trước, khỏi tạo hàng nghìn node.
+		var bush := path.contains("plant_bush")
+		for xf: Transform3D in xfs:
+			var cell := Vector2i(int(floor(xf.origin.x / TREE_CELL)), int(floor(xf.origin.z / TREE_CELL)))
+			for job: Array in [[near_groups, near], [far_groups, mesh]]:
+				var key := [cell, job[1], bush]
+				var groups: Dictionary = job[0]
+				if not groups.has(key):
+					groups[key] = []
+				(groups[key] as Array).append(xf)
+	for near_case: bool in [true, false]:
+		var groups2: Dictionary = near_groups if near_case else far_groups
+		for key2: Array in groups2:
+			var cell2: Vector2i = key2[0]
+			var mid := Vector3((cell2.x + 0.5) * TREE_CELL, 0.0, (cell2.y + 0.5) * TREE_CELL)
+			var bush2: bool = key2[2]
+			if near_case:
+				_add_multimesh(key2[1], groups2[key2], mid, 0.0, TREE_NEAR, not bush2)
+			else:
+				_add_multimesh(key2[1], groups2[key2], mid, TREE_NEAR, radius + (500.0 if bush2 else 2600.0), false)
 	_mm.clear()
+
+
+func _add_multimesh(mesh: Mesh, xfs: Array, origin: Vector3, from: float, to: float, shadows: bool) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = xfs.size()
+	for i in xfs.size():
+		var xf: Transform3D = xfs[i]
+		mm.set_instance_transform(i, Transform3D(xf.basis, xf.origin - origin))
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.position = origin
+	mi.visibility_range_begin = from
+	mi.visibility_range_end = to
+	if not shadows:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
 
 
 ## Collision cho cây, đá, nhà… được thêm thẳng vào PhysicsServer3D (một body tĩnh riêng của đảo),
@@ -686,37 +770,18 @@ static func _tex_mat(key: String, tex: String, tint: Color, scale: float) -> Sta
 	return m
 
 
-## Vân gỗ tự sinh (ảnh xám) để nhân với màu; dùng cho cầu tàu, tháp canh, cột đèn.
-static func _plank_tex() -> ImageTexture:
-	if _mats.has("plank_tex"):
-		return _mats["plank_tex"]
-	var img := Image.create(128, 128, true, Image.FORMAT_RGB8)
-	var n := FastNoiseLite.new()
-	n.frequency = 0.09
-	for y in 128:
-		for x in 128:
-			var plank: int = y / 16
-			var edge: float = 0.68 if (y % 16) == 0 else 1.0
-			var grain: float = 0.88 + 0.12 * n.get_noise_2d(x * 0.5 + plank * 37.0, y * 4.0)
-			var tone: float = 0.90 + 0.10 * sin(plank * 12.9898)
-			var g: float = clampf(edge * grain * tone, 0.0, 1.0)
-			img.set_pixel(x, y, Color(g, g, g))
-	img.generate_mipmaps()
-	var t := ImageTexture.create_from_image(img)
-	_mats["plank_tex"] = t
-	return t
-
-
 static func _plank_mat(key: String, tint: Color) -> StandardMaterial3D:
 	if _mats.has(key):
 		return _mats[key]
 	var m := StandardMaterial3D.new()
 	m.albedo_color = tint
-	m.albedo_texture = _plank_tex()
+	m.albedo_texture = load("res://assets/polyhaven/deck_detail.jpg")
+	m.normal_enabled = true
+	m.normal_texture = load("res://assets/polyhaven/deck_normal.jpg")
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
-	m.uv1_scale = Vector3.ONE * 0.6
-	m.roughness = 0.9
+	m.uv1_scale = Vector3.ONE * 0.42
+	m.roughness = 0.88
 	_mats[key] = m
 	return m
 
@@ -976,7 +1041,11 @@ func _scatter_props() -> void:
 				_mm_add(NATURE + shrubs[_rng.randi() % shrubs.size()] + ".glb", Vector3(x, h - 0.05, z), yaw, _rng.randf_range(2.6, 4.2))
 		elif roll < 0.90:
 			if h > 3.0 and slope < 0.7:
-				_mm_add(NATURE + tufts[_rng.randi() % tufts.size()] + ".glb", Vector3(x, h - 0.02, z), yaw, _rng.randf_range(2.2, 3.6))
+				var tuft: String = tufts[_rng.randi() % tufts.size()]
+				var ts := _rng.randf_range(2.2, 3.6)
+				# Cỏ khối của Kenney đã có thảm cỏ quanh camera thay thế; giữ lại cây lá bẹt.
+				if tuft.begins_with("plant"):
+					_mm_add(NATURE + tuft + ".glb", Vector3(x, h - 0.02, z), yaw, ts)
 		elif roll < 0.97:
 			if h > 3.2 and slope < 0.5:
 				_mm_add(NATURE + flowers[_rng.randi() % flowers.size()] + ".glb", Vector3(x, h - 0.02, z), yaw, _rng.randf_range(2.4, 3.4))

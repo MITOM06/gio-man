@@ -24,6 +24,8 @@ uniform vec3 mid_color : source_color = vec3(0.03, 0.27, 0.40);
 uniform vec3 shallow_color : source_color = vec3(0.14, 0.62, 0.60);
 uniform vec3 foam_color : source_color = vec3(0.93, 0.97, 1.0);
 uniform vec3 sky_tint : source_color = vec3(0.55, 0.70, 0.84);
+uniform vec3 sun_dir = vec3(0.3, 0.7, 0.4);
+uniform float sun_power = 1.0;
 
 uniform sampler2D detail_normal : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D foam_noise : repeat_enable, filter_linear_mipmap;
@@ -42,6 +44,20 @@ void add_wave(vec4 w, float c, vec2 p, inout float h, inout vec2 g) {
 	float ph = w.z * (dot(w.xy, p) - c * wave_time);
 	h += w.w * amp_scale * sin(ph);
 	g += w.w * amp_scale * w.z * cos(ph) * w.xy;
+}
+
+// Khoảng cách (m) từ điểm p tới mép thân tàu thứ i: âm là nằm trong thân.
+float hull_dist(int i, vec2 p) {
+	vec2 rel = p - ship_data[i].xy;
+	float hd = ship_data[i].z;
+	float lz = -dot(rel, vec2(-sin(hd), -cos(hd)));
+	float lx = dot(rel, vec2(cos(hd), -sin(hd)));
+	float hl = ship_dims[i].x;
+	float t = clamp(0.5 + lz / (2.0 * hl), 0.0, 1.0);
+	float pl = t < 0.38 ? pow(sin(t / 0.38 * 1.5708), 0.75) : (t > 0.7 ? mix(1.0, 0.72, pow((t - 0.7) / 0.3, 2.0)) : 1.0);
+	float dx = abs(lx) - ship_dims[i].y * max(pl, 0.12);
+	float dz = abs(lz) - hl;
+	return length(max(vec2(dx, dz), vec2(0.0))) + min(max(dx, dz), 0.0);
 }
 
 void vertex() {
@@ -91,7 +107,9 @@ void fragment() {
 	vec3 n1 = texture(detail_normal, wpos.xz * 0.045 + vec2(t * 0.020, t * 0.012)).rgb * 2.0 - 1.0;
 	vec3 n2 = texture(detail_normal, wpos.xz * 0.11 + vec2(-t * 0.028, t * 0.021)).rgb * 2.0 - 1.0;
 	float detail = 0.50 * (1.0 - smoothstep(120.0, 900.0, dist)) + 0.06;
-	vec2 dn = (n1.xy + n2.xy) * detail * (1.0 + storm_amt * 0.8);
+	// Gợn lăn tăn sát camera cho mặt nước có hạt.
+	vec3 n0 = texture(detail_normal, wpos.xz * 0.31 + vec2(t * 0.055, -t * 0.040)).rgb * 2.0 - 1.0;
+	vec2 dn = (n1.xy + n2.xy) * detail * (1.0 + storm_amt * 0.8) + n0.xy * 0.22 * (1.0 - smoothstep(14.0, 90.0, dist));
 	// Mưa: gợn lấm tấm dày đặc trên mặt nước gần camera.
 	if (rain_amt > 0.01) {
 		vec3 r1 = texture(detail_normal, wpos.xz * 0.9 + vec2(t * 0.7, -t * 0.55)).rgb * 2.0 - 1.0;
@@ -120,11 +138,34 @@ void fragment() {
 	// Vật nằm TRƯỚC mặt nước (dây, cột buồm) không phải là "nước nông": coi như nước sâu để khỏi vẽ bọt.
 	float depth_diff = -view.z + VERTEX.z;
 	float water_depth = depth_diff < -0.05 ? 100.0 : max(0.0, depth_diff);
+	// Thân tàu dưới mặt nước không phải đáy nông: quanh tàu vẫn là nước sâu, chỉ có viền bọt vỡ sát mạn.
+	float hull_foam = 0.0;
+	float hull_near = 0.0;
+	for (int i = 0; i < 8; i++) {
+		if (i >= ship_count) {
+			break;
+		}
+		vec2 rel0 = wpos.xz - ship_data[i].xy;
+		float reach = ship_dims[i].x + 12.0;
+		if (dot(rel0, rel0) > reach * reach) {
+			continue;
+		}
+		float d0 = hull_dist(i, wpos.xz);
+		hull_near = max(hull_near, 1.0 - smoothstep(4.0, 9.0, d0));
+		float sp0 = clamp(ship_data[i].w / 12.0, 0.0, 1.0);
+		hull_foam = max(hull_foam, (1.0 - smoothstep(0.0, 1.4 + sp0 * 1.8, d0)) * (0.65 + 0.35 * sp0));
+	}
+	water_depth = mix(water_depth, 100.0, hull_near);
 
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	vec3 col = mix(deep_color, mid_color, smoothstep(-0.7, 0.9, h));
 	col = mix(shallow_color, col, smoothstep(0.0, 9.0, water_depth));
 	col = mix(col, sky_tint, fres * 0.55);
+	// Nắng xuyên qua đỉnh sóng: nhìn ngược nắng thì ngọn sóng ửng xanh ngọc.
+	vec3 view_dir = normalize(wpos - CAMERA_POSITION_WORLD);
+	vec2 sun_flat = normalize(sun_dir.xz + vec2(0.0001));
+	float through = pow(max(dot(normalize(view_dir.xz + vec2(0.0001)), sun_flat), 0.0), 3.0);
+	col += vec3(0.010, 0.110, 0.095) * smoothstep(0.0, 0.9, h) * (0.25 + through) * sun_power * (1.0 - storm_amt);
 	// Bão: nước xám xanh tối.
 	col = mix(col, vec3(0.05, 0.10, 0.13), storm_amt * 0.55);
 
@@ -163,6 +204,8 @@ void fragment() {
 		float patchy = mix(0.15, 1.0, smoothstep(0.35, 0.7, fn)) * mix(0.4, 1.0, fn2);
 		wake += (trail * 0.75 + vee * 0.5) * sp * patchy;
 	}
+	float churn = texture(foam_noise, wpos.xz * 0.34 + vec2(t * 0.05, t * 0.031)).r;
+	foam += hull_foam * smoothstep(0.42, 0.68, churn * 0.65 + fn2 * 0.35 + hull_foam * 0.12);
 	foam = clamp(foam + wake, 0.0, 1.0);
 
 	ALBEDO = mix(col, foam_color, foam);
