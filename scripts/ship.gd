@@ -58,6 +58,10 @@ var crew_count := 0                # số người trên tàu khi chưa dựng n
 var crew_spawned := false          # đang có Fighter hiện hình cho từng người
 var alarm := false                 # báo động: mọi người về trạm (không báo động thì sinh hoạt)
 var work_rate := 1.0               # tốc độ làm việc theo nhuệ khí (World đặt cho tàu người chơi)
+# Sức thuyền phó cộng thêm (World đặt cho tàu người chơi).
+var mate_sail := 0.0
+var mate_armor := 0.0
+var mate_repair := 0.0
 # Cháy và thủng thân: {type: "fire"|"leak", pos (cục bộ), level, work, age, powder}. Thuỷ thủ tới dập / bịt.
 var hazards: Array = []
 var _hz_t := 0.0
@@ -141,7 +145,7 @@ func _haul_sails(delta: float) -> void:
 	var hands := sail_hands()
 	var masts: int = maxi(1, int(spec["masts"]))
 	var step := SAIL_STEP_ALONE if hands == 0 else SAIL_STEP * float(masts) / float(mini(hands, masts))
-	_sail_t += delta * work_rate
+	_sail_t += delta * work_rate * (1.0 + mate_sail)
 	if _sail_t >= step:
 		_sail_t = 0.0
 		sail_level += signi(sail_target - sail_level)
@@ -526,6 +530,7 @@ func _ram(other: Ship, hit_speed: float, at: Vector3) -> void:
 func take_damage(amount: float, pos: Vector3, attacker: Node) -> void:
 	if sinking:
 		return
+	amount *= 1.0 - mate_armor
 	hp = maxf(0.0, hp - amount)
 	last_attacker = attacker if is_instance_valid(attacker) else null
 	hit_people(pos, amount)
@@ -609,7 +614,7 @@ func _update_hazards(delta: float) -> void:
 							c_v.hurt(4.0, null, "fire")
 		else:
 			working = 2 if crew_count > 4 else 0
-		h.work = float(h.work) + delta * working
+		h.work = float(h.work) + delta * working * (1.0 + mate_repair)
 		h.fx = float(h.fx) - delta
 		if float(h.fx) <= 0.0 and is_inside_tree():
 			h.fx = 0.25 if fire else 0.6

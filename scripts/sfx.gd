@@ -36,6 +36,7 @@ var listener := Vector3.ZERO
 # ---------- Khẩu lệnh hô (audio/voice, xem licenses/voice-SOURCES.md) ----------
 ## Câu số cao chen ngang được câu số thấp đang hô.
 const SHOUT_PRIORITY := {"combat_on": 3, "boarding": 3, "surrender": 3, "fire": 2, "leak": 2, "sunk": 2, "combat_off": 2}
+var voice_pitch := 1.0           # độ trầm bổng của thuyền phó đang mang
 var shout_log: Array = []       # các câu đã hô gần đây (kiểm thử đọc)
 var _shout_player: AudioStreamPlayer
 var _shout_priority := 0
@@ -103,7 +104,7 @@ func shout(key: String, cooldown := 4.0) -> void:
 		shout_log.pop_front()
 	_shout_player.stream = _shout_streams[key]
 	_shout_player.volume_db = 1.0
-	_shout_player.pitch_scale = randf_range(0.97, 1.03)
+	_shout_player.pitch_scale = voice_pitch * randf_range(0.98, 1.02)
 	_shout_player.play()
 
 

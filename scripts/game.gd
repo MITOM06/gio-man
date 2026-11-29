@@ -149,6 +149,9 @@ var morale := 75.0               # nhuệ khí thuỷ thủ mình 0..100
 var arms_owned: Array = ["kiem_cong", "dao", "sung_ngan"]   # vũ khí đã có (id trong Weapons)
 var melee := "kiem_cong"         # đang mang
 var gun := "sung_ngan"
+var mates: Dictionary = {}       # thuyền phó đã chiêu mộ: id -> {lv, star} (scripts/mates.gd)
+var shards: Dictionary = {}      # mảnh thuyền phó: id -> số mảnh
+var mate := ""                   # đang mang
 
 
 func _ready() -> void:
@@ -229,7 +232,7 @@ func save_game() -> void:
 		"gold": gold, "owned": owned, "current": current, "hp_frac": hp_frac,
 		"chests": chests_opened, "last_port": last_port, "sunk": sunk_count, "notoriety": notoriety, "forts": forts, "res": res, "upgrades": upgrades, "gear": gear, "day_count": day_count, "hints": hints,
 		"discovered": discovered, "viewpoints": viewpoints, "wrecks": wrecks, "day_time": day_time, "quests": quests, "weather": weather,
-		"crew": crew, "crew_seq": crew_seq, "prisoners": prisoners, "morale": morale, "crew_boost": crew_boost, "arms": arms_owned, "melee": melee, "gun": gun,
+		"crew": crew, "crew_seq": crew_seq, "prisoners": prisoners, "morale": morale, "crew_boost": crew_boost, "arms": arms_owned, "melee": melee, "gun": gun, "mates": mates, "shards": shards, "mate": mate,
 	}
 	var f := FileAccess.open(save_path(), FileAccess.WRITE)
 	if f:
@@ -284,6 +287,21 @@ func load_game() -> void:
 	prisoners = pv if pv is Array else []
 	morale = clampf(float(d.get("morale", 75.0)), 0.0, 100.0)
 	crew_boost = bool(d.get("crew_boost", false))
+	mates = {}
+	var mv: Variant = d.get("mates", {})
+	if mv is Dictionary:
+		for k: Variant in (mv as Dictionary):
+			var one: Dictionary = (mv as Dictionary)[k]
+			if Mates.LIST.has(str(k)):
+				mates[str(k)] = {"lv": clampi(int(one.get("lv", 1)), 1, Mates.MAX_LEVEL), "star": clampi(int(one.get("star", 1)), 1, Mates.MAX_STAR)}
+	shards = {}
+	var shv: Variant = d.get("shards", {})
+	if shv is Dictionary:
+		for k2: Variant in (shv as Dictionary):
+			shards[str(k2)] = int((shv as Dictionary)[k2])
+	mate = str(d.get("mate", ""))
+	if not mates.has(mate):
+		mate = "" if mates.is_empty() else str(mates.keys()[0])
 	var av: Variant = d.get("arms", null)
 	if av is Array:
 		arms_owned = av

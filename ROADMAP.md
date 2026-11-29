@@ -52,8 +52,18 @@ Nguyên tắc: game gốc (không dùng tên / nhân vật / asset của AC hay 
 - [x] Cho robot chơi thử dài và sửa lỗi tìm được; đá ven bờ có vân thật (0.16)
 ## Giai đoạn G — chiến đấu và thuyền phó (Khang đặt 29/11; thiết kế `docs/superpowers/specs/2026-11-29-chien-dau-va-thuyen-pho-design.md`)
 - [x] Chế độ chiến đấu (V) + chuông + khẩu lệnh hô; chỉ khi chiến đấu mới bắn pháo; thuỷ thủ +30%, bỏ tên (0.17)
-- [ ] Thuyền phó: 16 người có độ hiếm, mua / săn mảnh / nâng cấp, lái thay, hô lệnh (0.18)
+- [x] Thuyền phó: 16 người có độ hiếm, mua / săn mảnh / nâng cấp, lái thay, hô lệnh (0.18)
 - [ ] Đo lại FPS cảnh đông khi máy rảnh (thêm 30% người)
+
+## Giai đoạn H — còn thiếu so với game cướp biển thế giới mở kiểu AC4 (Khang dặn 29/11: cứ làm tiếp)
+Chỉ làm cơ chế; tên, nhân vật, cốt truyện, hình, nhạc đều của riêng game này. Làm từ trên xuống, mỗi mục một bản, các con số Claude tự chọn và ghi rõ ở README.
+- [ ] H1 Thao tác trận biển: nấp tránh đạn (giảm sát thương), ống nhòm soi tàu (hạng, máu, hàng), chọn chiến lợi phẩm sau khi chiếm (vá thân / lấy hàng / giảm truy nã)
+- [ ] H2 Đạn và vũ khí tàu: đạn xích (làm chậm), đạn nặng (gần, đau), súng quay ở lan can, thả thùng thuốc nổ sau đuôi
+- [ ] H3 Hạm đội: chiếm tàu thì gửi về hạm đội, cử đi chuyến buôn / cướp lấy vàng và hàng theo giờ
+- [ ] H4 Chiến hạm huyền thoại: vài trùm lớn ở rìa bản đồ, mỗi chiếc một lối đánh
+- [ ] H5 Bản đồ kho báu: mảnh bản đồ, manh mối, đào ở đảo
+- [ ] H6 Đảo căn cứ: xây và nâng cấp nhà (xưởng, quán, kho, cầu tàu) cho thu nhập và lợi ích
+- [ ] H7 Hiểm hoạ biển: vòi rồng, sóng độc trong giông
 
 ## Chờ góp ý
 - [ ] Đồ hoạ đợt 2 (chờ Khang góp ý): mô hình người (mặt, tóc, quần áo có nếp — cần bộ nhân vật CC0 khác), đồ đạc trên đảo bớt khối

@@ -156,6 +156,21 @@ func _draw() -> void:
 			continue
 		draw_circle(c + ev, 3.5, Color(0.95, 0.2, 0.15) if e.faction == "pirate" else (Color(1, 1, 1) if e.faction == "navy" else Color(0.35, 0.65, 1.0)))
 
+	# Tàu tướng: sao vàng, hải đồ lớn ghi tên người.
+	var gen: Variant = world.get("general")
+	if gen != null and is_instance_valid(gen) and not (gen as Ship).sinking:
+		var gv2 := (Vector2((gen as Ship).global_position.x, (gen as Ship).global_position.z) - origin) / scale_m
+		gv2 = _to_edge(gv2, rad - 8.0)
+		var star := PackedVector2Array()
+		for i in 10:
+			var a := -PI * 0.5 + PI * i / 5.0
+			star.append(c + gv2 + Vector2(cos(a), sin(a)) * (8.0 if i % 2 == 0 else 3.4))
+		draw_colored_polygon(star, Color(1.0, 0.82, 0.2))
+		if big:
+			var gname := str(Mates.info(str((gen as Ship).get_meta("general", ""))).get("name", ""))
+			draw_string_outline(font, c + gv2 + Vector2(-80, -12), gname, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, 4, Color(0, 0, 0, 0.9))
+			draw_string(font, c + gv2 + Vector2(-80, -12), gname, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, Color(1.0, 0.85, 0.35))
+
 	for l: Dictionary in world.get("loot"):
 		var n: Node3D = l["node"]
 		var lv := (Vector2(n.global_position.x, n.global_position.z) - origin) / scale_m

@@ -21,8 +21,8 @@ func run(world: Node) -> void:
 	var steps := int(OS.get_environment("GM_STEPS")) if OS.get_environment("GM_STEPS") != "" else 200
 	Game.add_gold(400000)
 	await _wait(1.0)
-	var jobs := ["sail", "fight", "board", "dock", "walk", "shop", "travel", "course", "die", "rest", "deck", "rescue", "weather", "capture", "dive", "modal", "island", "climb", "hunt", "quest", "fort", "reload"]
-	var weight := [7, 9, 9, 7, 9, 7, 4, 4, 4, 3, 6, 2, 3, 4, 3, 3, 9, 6, 5, 5, 4, 4]
+	var jobs := ["sail", "fight", "board", "dock", "walk", "shop", "travel", "course", "die", "rest", "deck", "rescue", "weather", "capture", "dive", "modal", "island", "climb", "hunt", "quest", "fort", "reload", "mates"]
+	var weight := [7, 9, 9, 7, 9, 7, 4, 4, 4, 3, 6, 2, 3, 4, 3, 3, 9, 6, 5, 5, 4, 4, 6]
 	var total := 0
 	for x: int in weight:
 		total += x
@@ -621,6 +621,41 @@ func _job_reload() -> void:
 	await _wait(1.0)
 
 
+func _job_mates() -> void:
+	if w._dead or w.hunting() or not _ok_ship():
+		await _wait(1.0)
+		return
+	var ids: Array = Mates.LIST.keys()
+	var id: String = ids[rng.randi() % ids.size()]
+	match rng.randi() % 5:
+		0:
+			Mates.recruit(id)
+		1:
+			Mates.add_shards(id, rng.randi_range(1, 30))
+			Mates.unlock_with_shards(id)
+			Mates.star_up(id)
+		2:
+			if Mates.owned(id):
+				Game.mate = id
+				Mates.level_up(id)
+				w.on_mate_changed()
+		3:
+			w.open_mates(["mine", "shards", "tavern"][rng.randi() % 3])
+			await get_tree().process_frame
+			w.hud.close_modal()
+		4:
+			var g: Ship = w.spawn_general()
+			if g != null and _at_helm() and rng.randf() < 0.7:
+				g.global_position = w.player_ship.global_position + w.player_ship.right() * 120.0
+				w.toggle_combat()
+				for i in rng.randi_range(1, 4):
+					w._player_fire(1)
+					await _wait(2.0)
+				if is_instance_valid(g) and rng.randf() < 0.5:
+					g.take_damage(99999.0, g.global_position, w.player_ship)
+	await _wait(1.0)
+
+
 # ---------- Soát ----------
 
 func _check() -> void:
@@ -629,6 +664,10 @@ func _check() -> void:
 	if Game.morale < 0.0 or Game.morale > 100.0:
 		_flag("nhuệ khí ngoài 0..100")
 	var s: Variant = w.player_ship
+	if Game.mate != "" and not Mates.owned(Game.mate):
+		_flag("đang mang thuyền phó chưa chiêu mộ")
+	if w.mate_node != null and is_instance_valid(w.mate_node) and is_instance_valid(s) and w.mate_node.ship != s and w._boarding.is_empty() and not w._dead:
+		_flag("thuyền phó đứng ở tàu khác")
 	if w.hunting() and is_instance_valid(s) and w.hunt.boat != null and w.hunt.boat.global_position.distance_to(s.global_position) > 700.0:
 		_flag("đang săn mà tàu mẹ cách xuồng hơn 700 m")
 	if is_instance_valid(s) and not w._dead and not w.hunting() and w.mode == 0 and w.hud.modal == "" and w.ship_cam.current == false:

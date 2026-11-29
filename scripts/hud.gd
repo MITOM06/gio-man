@@ -40,6 +40,7 @@ var _foot_reload: ProgressBar
 var _foot_state: Label
 var _foot_arms: Label
 var _combat_label: Label
+var _mates: MatePanel
 var _cross: Control
 var _hurt: ColorRect
 var _water: ColorRect
@@ -341,6 +342,7 @@ const HELP_ROWS := {
 		"Buồm căng hết, bấm W nữa (hoặc đã hạ hết, bấm S nữa): nhìn rộng ra",
 		"M rồi chuột phải: đặt điểm đến, R giao lái cho thuỷ thủ",
 		"V: rung chuông vào / thôi chiến đấu (địch tới gần thì tự vào)",
+		"P: thuyền phó (đổi người, lên cấp, ghép mảnh)",
 		"Chuột trái: bắn pháo mạn đang nhìn (nhìn về mũi: súng mũi), chỉ khi chiến đấu",
 		"Q / E: pháo mạn trái / phải  ·  T: pháo cối (cần nâng cấp)",
 		"Giữ chuột phải: ngắm tay, hạ / nâng camera để chỉnh tầm",
@@ -463,6 +465,11 @@ func _build_shop() -> void:
 	_port.visible = false
 	_port.closed.connect(close_modal)
 	_place(_port, Control.PRESET_CENTER, Vector2.ZERO)
+	_mates = MatePanel.new()
+	_mates.world = world
+	_mates.visible = false
+	_mates.closed.connect(close_modal)
+	_place(_mates, Control.PRESET_CENTER, Vector2.ZERO)
 
 
 var _settings_panel: SettingsPanel
@@ -560,6 +567,9 @@ func _build_contracts() -> void:
 	var hire := _button("Thuê thuỷ thủ")
 	hire.pressed.connect(func() -> void: world.call("open_crew_hire"))
 	top.add_child(hire)
+	var mate_btn := _button("Thuyền phó")
+	mate_btn.pressed.connect(func() -> void: world.call("open_mates", "tavern"))
+	top.add_child(mate_btn)
 	var close := _button("Đóng [Esc]")
 	close.pressed.connect(close_modal)
 	top.add_child(close)
@@ -780,6 +790,8 @@ func update_sea(ship: Ship, at_sea: bool) -> void:
 		w += "\nPháo cối [T]: %s" % ("sẵn sàng" if ship.mortar_reload <= 0.0 else "%.0fs" % ship.mortar_reload)
 	w += "\n[V] " + ("nghỉ chiến đấu" if bool(world.get("combat_manual")) else ("đang chiến đấu" if bool(world.get("in_combat")) else "vào chiến đấu mới bắn được pháo"))
 	if ship.crew_managed:
+		if Game.mate != "" and Mates.owned(Game.mate):
+			w += "\nPhó: %s  ·  cấp %d  ·  %s  [P]" % [str(Mates.info(Game.mate).name), Mates.level(Game.mate), "★".repeat(Mates.star(Game.mate))]
 		w += "\nThuỷ thủ: %d / %d  ·  Nhuệ khí: %d (%s)" % [Game.crew.size(), ship.crew_max, int(round(Game.morale)), Crew.morale_word(Game.morale)]
 		var fires := ship.hazards.filter(func(h: Dictionary) -> bool: return h.type == "fire").size()
 		if not ship.hazards.is_empty():
@@ -862,6 +874,12 @@ func open_prisoners() -> void:
 	modal = "port"
 
 
+func open_mates(ashore: bool, port_index: int, tab := "mine") -> void:
+	close_modal()
+	_mates.open(ashore, port_index, tab)
+	modal = "mates"
+
+
 ## Thuê thuỷ thủ từ quán rượu: bảng cảng mở thẳng tab thuỷ thủ.
 func open_crew_hire(port_index: int, port_name: String) -> void:
 	close_modal()
@@ -940,6 +958,8 @@ func close_modal() -> void:
 		_settings_panel.visible = false
 	if _port != null:
 		_port.visible = false
+	if _mates != null:
+		_mates.visible = false
 	if _contracts != null:
 		_contracts.visible = false
 		_journal.visible = false

@@ -235,6 +235,7 @@ func _setup_input() -> void:
 	_add_key("mortar", KEY_T)
 	_add_key("map", KEY_M)
 	_add_key("combat", KEY_V)
+	_add_key("mates", KEY_P)
 	_add_key("weapon_melee", KEY_1)
 	_add_key("weapon_gun", KEY_2)
 	_add_key("help", KEY_H)
@@ -849,6 +850,9 @@ func _spawn_player_ship(xf: Transform3D) -> void:
 	cam_dist = clampf(float(spec["length"]) * 2.4, 42.0, 160.0)
 	_snap_cam_heading()
 	s.crew_managed = true
+	if Game.mates.is_empty():
+		Mates.recruit(Mates.STARTER)
+	Mates.apply_ship(s, spec)
 	_spawn_player_crew(s)
 
 
@@ -880,10 +884,158 @@ func _spawn_player_crew(s: Ship) -> void:
 		var gone := Game.crew.size() - sts.size()
 		Game.crew.resize(sts.size())
 		Game.say("%s chỉ đủ chỗ cho %d người: %d thuỷ thủ ở lại cảng." % [str(s.spec["name"]), sts.size(), gone])
+	if Game.mate != "" and not sts.is_empty():
+		# Thuyền phó đứng ở bánh lái, người lái phụ dịch sang bên.
+		var aside: Vector3 = ShipLayout.helm_pos(s.prof) + Vector3(-1.1, 0, 0.45)
+		(sts[0] as Dictionary)["pos"] = aside
 	for i in Game.crew.size():
 		var st: Dictionary = sts[i]
 		_spawn_crew_member(s, Game.crew[i], st, st.pos)
+	_spawn_mate(s)
 	_spawn_prisoners(s)
+
+
+# ---------- Thuyền phó ----------
+
+var mate_node: Fighter           # thuyền phó đang đứng trên tàu mình
+var _mate_down_t := 0.0
+
+
+func _mate_post(s: Ship, at_wheel: bool) -> Vector3:
+	var helm := ShipLayout.helm_pos(s.prof)
+	return helm + (Vector3(0, 0, 0.1) if at_wheel else Vector3(1.25, 0, 0.25))
+
+
+func _spawn_mate(s: Ship) -> void:
+	if mate_node != null and is_instance_valid(mate_node):
+		combatants.erase(mate_node)
+		mate_node.queue_free()
+	mate_node = null
+	if Game.mate == "":
+		return
+	var info := Mates.info(Game.mate)
+	var at := _mate_post(s, false)
+	var f := Fighter.spawn(self, s.visual, at, "crew", Mates.outfit(Game.mate), s)
+	f.display_name = str(info.name)
+	f.crew_id = -2
+	f.hp = 260.0
+	f.max_hp = 260.0
+	f.damage = 26.0 * (1.0 + Mates.bonus("board"))
+	f.loot = 0
+	f.job = "station"
+	f.rotation.y = PI
+	f.human.set_arms("kiem_dai", "sung_ngan")
+	f.assign({"kind": "mate", "pos": at, "level": 0, "yaw": PI, "gun": -1, "idx": -1})
+	# Bảng tên trên đầu để nhận ra giữa đám thuỷ thủ.
+	var tag := Label3D.new()
+	tag.text = "Phó  %s" % str(info.name)
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.font_size = 40
+	tag.pixel_size = 0.0042
+	tag.outline_size = 12
+	tag.modulate = Mates.RARITY[int(info.r)].color
+	tag.position = Vector3(0, 2.15, 0)
+	tag.visibility_range_end = 28.0
+	f.add_child(tag)
+	mate_node = f
+	Sfx.voice_pitch = float(info.pitch)
+
+
+func mate_ready() -> bool:
+	return mate_node != null and is_instance_valid(mate_node) and mate_node.alive and mate_node.ship == player_ship
+
+
+## Bạn rời bánh lái thì phó bước vào cầm lái; quay lại thì phó lùi sang bên. Gục thì hết trận lại dậy.
+func _update_mate(delta: float) -> void:
+	var s := player_ship
+	if not is_instance_valid(s) or s.sinking or Game.mate == "":
+		return
+	if not mate_ready():
+		_mate_down_t = _mate_down_t + delta if not in_combat else 0.0
+		if _mate_down_t > 8.0:
+			_mate_down_t = 0.0
+			_spawn_mate(s)
+		return
+	if s.boarded or mate_node.station.is_empty():
+		return
+	var away := mode == Mode.FOOT and (character.ship != s or character.local.distance_to(ShipLayout.helm_pos(s.prof)) > 3.0)
+	var want := _mate_post(s, away)
+	if (mate_node.station.pos as Vector3).distance_to(want) > 0.1:
+		mate_node.assign({"kind": "mate", "pos": want, "level": 0, "yaw": PI, "gun": -1, "idx": -1})
+
+
+## Đổi người / lên cấp: tính lại sức cho tàu, đổi người đứng trên boong.
+func on_mate_changed() -> void:
+	var s := player_ship
+	if not is_instance_valid(s):
+		return
+	Mates.apply_ship(s, Economy.apply_ship(Game.current_spec()))
+	_spawn_mate(s)
+
+
+func open_mates(tab := "mine") -> void:
+	var at_town := mode == Mode.FOOT and character.ship == null and _land_island != null and _land_island.has_port
+	var ashore := at_town or at_port()
+	hud.open_mates(ashore, maxi(islands.find(_land_island), 0), tab)
+
+
+# ---------- Tàu tướng: săn mảnh thuyền phó ----------
+
+const GENERAL_RESPAWN := 240.0
+var general: Ship                # tàu tướng đang lang thang
+var _general_t := 45.0
+
+
+func _update_general(delta: float) -> void:
+	if general != null and is_instance_valid(general) and not general.sinking:
+		return
+	_general_t -= delta
+	if _general_t <= 0.0:
+		_general_t = GENERAL_RESPAWN
+		spawn_general()
+
+
+func spawn_general(id := "") -> Ship:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var who := id if id != "" else Mates.next_general(rng)
+	if who == "":
+		return null
+	var e := _spawn_enemy(true, "pirate")
+	if e == null:
+		_general_t = 20.0
+		return null
+	var r := int(Mates.info(who).r)
+	e.max_hp *= 1.4 + 0.2 * r
+	e.hp = e.max_hp
+	e.reload_time *= 0.8
+	e.spec["dmg"] = float(e.spec["dmg"]) * (1.05 + 0.08 * r)
+	e.loot_gold = int(e.loot_gold * (1.6 + 0.4 * r))
+	e.set_meta("general", who)
+	e.display_name = "Tàu tướng  ·  %s" % str(Mates.info(who).name)
+	general = e
+	Game.say("Có tin: %s đang cho tàu lảng vảng ngoài khơi (dấu sao vàng trên hải đồ)." % str(Mates.info(who).name))
+	return e
+
+
+## Hạ được tàu tướng (hay may mắn ở tàu hải tặc thường): nhận mảnh.
+func _award_shards(e: Ship, captured: bool) -> void:
+	if e.has_meta("general"):
+		var who := str(e.get_meta("general"))
+		var n := Mates.UNLOCK_SHARDS if captured else 4
+		Mates.add_shards(who, n)
+		e.remove_meta("general")
+		general = null
+		Game.say("%s: nhận %d mảnh %s (đang có %d)." % ["Chiếm được tàu tướng" if captured else "Hạ được tàu tướng", n, str(Mates.info(who).name), Mates.shards(who)])
+		if not Mates.owned(who) and Mates.shards(who) >= Mates.UNLOCK_SHARDS:
+			Game.say("Đủ mảnh chiêu mộ %s: mở bảng thuyền phó (phím P)." % str(Mates.info(who).name))
+	elif e.faction == "pirate" and randf() < 0.15:
+		var rng := RandomNumberGenerator.new()
+		rng.randomize()
+		var lucky := Mates.next_general(rng)
+		if lucky != "":
+			Mates.add_shards(lucky, 1)
+			Game.say("Trong đống đồ có 1 mảnh %s." % str(Mates.info(lucky).name))
 
 
 func _spawn_crew_member(s: Ship, rec: Dictionary, st: Dictionary, at: Vector3) -> Fighter:
@@ -893,7 +1045,7 @@ func _spawn_crew_member(s: Ship, rec: Dictionary, st: Dictionary, at: Vector3) -
 	f.crew_id = int(rec.get("id", -1))
 	f.hp = 110.0
 	f.max_hp = 110.0
-	f.damage = 20.0
+	f.damage = 20.0 * (1.0 + Mates.bonus("board"))
 	f.loot = 0
 	f.job = "station"
 	f.rotation.y = float(st.yaw)
@@ -916,6 +1068,8 @@ func _update_enemy_crews(delta: float) -> void:
 	var focus := focus_position()
 	_update_alarm()
 	_update_morale(0.5)
+	_update_mate(0.5)
+	_update_general(0.5)
 	for e_v in enemies:
 		if not is_instance_valid(e_v):
 			continue
@@ -1374,7 +1528,7 @@ func _autopilot() -> void:
 		return
 	if s.anchored and course_goal == null:
 		return
-	var helm_ok := false
+	var helm_ok := mate_ready() and mate_node.at_station()
 	for c_v in s.crew:
 		if is_instance_valid(c_v) and (c_v as Fighter).at_station() and str((c_v as Fighter).station.kind) == "helm":
 			helm_ok = true
@@ -1551,6 +1705,8 @@ var _morale_warned := false
 
 
 func add_morale(amount: float) -> void:
+	if amount < 0.0:
+		amount *= 1.0 - Mates.bonus("morale")
 	Game.morale = clampf(Game.morale + amount, 0.0, 100.0)
 
 
@@ -1881,10 +2037,11 @@ func _on_enemy_sunk(ship: Ship, killer: Node) -> void:
 	elif ship.faction == "navy":
 		_add_notoriety(0.6, "đánh chìm tàu tuần tra")
 	Game.sunk_count += 1
+	_award_shards(ship, false)
 	Sfx.shout("sunk")
 	add_morale(8.0)
 	Game.say("Đã đánh chìm %s. Vớt hàng trôi trên mặt nước." % ship.display_name)
-	var share := int(ship.loot_gold / 3.0)
+	var share := int(ship.loot_gold / 3.0 * (1.0 + Mates.bonus("loot")))
 	for i in 3:
 		var n := Island.kit("crate" if i != 1 else "barrel")
 		n.scale = Vector3.ONE * 1.7
@@ -2280,7 +2437,8 @@ func _check_boarding() -> void:
 		Game.say("Chuyển hàng từ tàu bị chiếm: " + cargo2 + ".")
 	elif Economy.cargo() >= Economy.capacity():
 		Game.say("Kho tàu đã đầy, không lấy thêm được hàng.")
-	var reward := int(e.loot_gold * 2.5)
+	var reward := int(e.loot_gold * 2.5 * (1.0 + Mates.bonus("loot")))
+	_award_shards(e, true)
 	Game.add_gold(reward)
 	Game.sunk_count += 1
 	player_ship.hp = minf(player_ship.max_hp, player_ship.hp + player_ship.max_hp * 0.25)
@@ -2699,6 +2857,8 @@ func _update_foot() -> void:
 			if s == player_ship:
 				if _boarding.is_empty():
 					_add_opt(best, lp.distance_to(ShipLayout.helm_pos(pr)), 2.2, {"type": "helm", "text": "[F] Cầm lái"})
+				if mate_ready() and _boarding.is_empty():
+					_add_opt(best, lp.distance_to(mate_node.position), 1.9, {"type": "mate", "text": "[F] Nói chuyện với phó %s" % mate_node.display_name})
 				if not _gangway.is_empty():
 					var gt: Vector3 = _gangway.top
 					_add_opt(best, Vector2(lp.x - gt.x, lp.z - gt.z).length(), 2.0, {"type": "gang_down", "text": "[F] Xuống thang mạn"})
@@ -2807,6 +2967,8 @@ func _interact() -> void:
 			_sleep()
 		"brig":
 			hud.open_prisoners()
+		"mate":
+			open_mates()
 		"feast":
 			feast()
 		"cargo":
@@ -2868,7 +3030,7 @@ func _update_enemies(delta: float) -> void:
 		var e: Ship = e_v
 		if not is_instance_valid(e):
 			continue
-		if e.global_position.distance_to(origin) > 2700.0 and not e.sinking and not e.boarded:
+		if e.global_position.distance_to(origin) > 2700.0 and not e.sinking and not e.boarded and not e.has_meta("general"):
 			e.queue_free()
 			continue
 		keep.append(e)
@@ -3235,6 +3397,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		hud.toggle_map()
 	elif event.is_action_pressed("help") and hud.modal == "":
 		hud.toggle_help()
+	elif event.is_action_pressed("mates") and not _dead and not hunting() and (hud.modal == "" or hud.modal == "mates"):
+		if hud.modal == "mates":
+			hud.close_modal()
+		else:
+			open_mates()
 	elif event.is_action_pressed("combat") and hud.modal == "" and not _dead and not hunting() and (mode == Mode.SAIL or character.ship == player_ship):
 		toggle_combat()
 	elif hud.modal == "" and not _dead and mode == Mode.FOOT and (event.is_action_pressed("weapon_melee") or event.is_action_pressed("weapon_gun")):
@@ -5339,6 +5506,123 @@ func _run_scenario() -> void:
 				if ResourceLoader.exists("res://audio/voice/%s.wav" % key):
 					voices += 1
 			print("VOICE files=", voices, "/21 bell=", ResourceLoader.exists("res://audio/combat_bell.wav"))
+			get_tree().quit()
+		"mates":
+			_test_ship()
+			await _wait(0.5)
+			var sm9 := player_ship
+			var base := Economy.apply_ship(Game.current_spec())
+			var clear_e := func() -> void:
+				for e_v in enemies.duplicate():
+					(e_v as Node).queue_free()
+				enemies.clear()
+				general = null
+			_general_t = 1e9
+			clear_e.call()
+			print("MATE start owned=", Game.mates.keys(), " active=", Game.mate, " on_ship=", mate_ready(), " sails+", snappedf(sm9.mate_sail, 0.001))
+			sm9.global_position = Vector3(600, 0, -1200)
+			_enter_sail()
+			await _wait(1.0)
+			var aside := mate_node.position.distance_to(ShipLayout.helm_pos(sm9.prof))
+			_enter_deck(ShipLayout.helm_pos(sm9.prof) + Vector3(0, 0, -9.0), 0.0)
+			for c_v in sm9.crew.duplicate():
+				if is_instance_valid(c_v) and str((c_v as Fighter).station.get("kind", "")) == "helm":
+					(c_v as Fighter).hurt(999.0, null, "sword")
+			for c_v2 in sm9.crew:
+				var f2: Fighter = c_v2
+				if f2.alive and str(f2.station.get("kind", "")) == "helm":
+					f2.process_mode = Node.PROCESS_MODE_DISABLED
+					f2.station = {}
+			await _wait(4.0)
+			sm9.anchored = false
+			sm9.sail_target = 2
+			var h0 := 0.7
+			sm9.rotation.y = h0
+			_auto_heading = h0
+			sm9.rotation.y = h0 + 0.6
+			await _wait(14.0)
+			print("MATE aside=", snappedf(aside, 0.1), " -> at_wheel=", snappedf(mate_node.position.distance_to(ShipLayout.helm_pos(sm9.prof)), 0.1), " steers_alone heading_err=", snappedf(absf(wrapf(sm9.rotation.y - h0, -PI, PI)), 0.02))
+			if OS.get_environment("GM_SHOT") != "":
+				character.local = ShipLayout.helm_pos(sm9.prof) + Vector3(1.6, 0, -2.4)
+				character.position = character.local
+				character.yaw = 0.0
+				character.cam_yaw = PI * 0.92
+				character.cam_pitch = -0.15
+				await _wait(1.0)
+				await _shot("pho")
+			_enter_sail()
+			Game.gold = 100000
+			var cost := Mates.level_cost(Game.mate)
+			var up := Mates.level_up(Game.mate)
+			on_mate_changed()
+			print("MATE level_up=", up, " cost=", cost, " lv=", Mates.level(Game.mate), " sails+", snappedf(sm9.mate_sail, 0.0001))
+			var offers := Mates.tavern_offers(Game.day_count, 0)
+			print("MATE tavern offers=", offers)
+			Mates.add_shards("lao_kinh", 10)
+			print("MATE unlock=", Mates.unlock_with_shards("lao_kinh"), " shards=", Mates.shards("lao_kinh"))
+			Game.mate = "lao_kinh"
+			on_mate_changed()
+			print("MATE switch lao_kinh dmg ", base["dmg"], " -> ", snappedf(float(sm9.spec["dmg"]), 0.01), " on_ship=", mate_ready(), " name=", mate_node.display_name, " pitch=", Sfx.voice_pitch)
+			Game.mates["hai_nguyet"] = {"lv": 10, "star": 5}
+			Game.mate = "hai_nguyet"
+			on_mate_changed()
+			print("MATE max legend speed ", base["speed"], " -> ", snappedf(float(sm9.spec["speed"]), 0.01), " reload ", base["reload"], " -> ", snappedf(sm9.reload_time, 0.01))
+			on_mate_changed()
+			print("MATE applied twice speed=", snappedf(float(sm9.spec["speed"]), 0.01))
+			Mates.add_shards("hai_nguyet", 10)
+			print("MATE star at max=", Mates.star_up("hai_nguyet"))
+			# Tàu tướng: đánh chìm được 4 mảnh, áp mạn chiếm được 10.
+			var g1 := spawn_general("ho_loi")
+			print("GENERAL spawned=", g1 != null, " name=", g1.display_name if g1 else "-", " hp=", int(g1.max_hp) if g1 else 0)
+			g1.global_position = sm9.global_position + Vector3(150, 0, 0)
+			await _wait(0.5)
+			g1.take_damage(99999.0, g1.global_position, sm9)
+			await _wait(1.0)
+			print("GENERAL sunk shards ho_loi=", Mates.shards("ho_loi"))
+			clear_e.call()
+			var g2 := spawn_general("ho_loi")
+			g2.global_position = sm9.global_position + sm9.right() * (sm9.half_beam + g2.half_beam + 10.0)
+			await _wait(0.5)
+			g2.hp = g2.max_hp * 0.3
+			_start_boarding(g2)
+			character.hp = 9999.0
+			character.max_hp = 9999.0
+			var t5 := 0.0
+			while not _boarding.is_empty() and t5 < 60.0:
+				for f_v in _boarding.get("foes", []):
+					if is_instance_valid(f_v) and (f_v as Fighter).alive:
+						(f_v as Fighter).hurt(999.0, character, "sword")
+						break
+				await _wait(0.2)
+				t5 += 0.2
+			await _wait(2.0)
+			print("GENERAL captured shards ho_loi=", Mates.shards("ho_loi"), " can_recruit=", not Mates.owned("ho_loi") and Mates.shards("ho_loi") >= Mates.UNLOCK_SHARDS)
+			# Lưu / tải (chỉ khi được ghi save).
+			if OS.get_environment("GM_NOSAVE") == "":
+				Game.save_game()
+				var before := [Game.mates.duplicate(true), Game.shards.duplicate(), Game.mate]
+				Game.reset()
+				Game.load_game()
+				print("MATE save roundtrip=", Game.mates.size() == (before[0] as Dictionary).size() and Mates.shards("ho_loi") == int((before[1] as Dictionary).get("ho_loi", 0)) and Game.mate == before[2])
+			if OS.get_environment("GM_SHOT") != "":
+				clear_e.call()
+				var g3 := spawn_general("diep_phong")
+				g3.global_position = sm9.global_position + Vector3(500, 0, -300)
+				_enter_sail()
+				hud.toggle_map()
+				await _wait(0.6)
+				await _shot("haido")
+				hud.close_modal()
+				open_mates()
+				hud._mates.ashore = true
+				hud._mates._tab = "mine"
+				hud._mates.refresh()
+				await _wait(0.4)
+				await _shot("bang")
+				hud._mates._tab = "tavern"
+				hud._mates.refresh()
+				await _wait(0.4)
+				await _shot("quan")
 			get_tree().quit()
 		"surrender":
 			_test_ship()
