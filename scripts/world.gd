@@ -6794,6 +6794,61 @@ func _run_scenario() -> void:
 			await _wait(0.3)
 			print("SWIVEL fire away from gun=", swivel_fire())
 			get_tree().quit()
+		"fps":
+			# Bốn cảnh nặng; chạy -w --resolution 1920x1080 lúc máy rảnh, GM_SHIP=long_vuong.
+			_general_t = 1e9
+			_sea_t = 1e9
+			var town: Island = islands[0]
+			_do_land({"type": "port", "island": town})
+			await _wait(8.0)
+			print("FPSCENE town ", await _measure())
+			_enter_sail()
+			for e_v in enemies.duplicate():
+				(e_v as Node).queue_free()
+			enemies.clear()
+			var sh := player_ship
+			sh.global_position = Vector3(600, 0, -1200)
+			sh.rotation.y = 0.0
+			sh.anchored = false
+			var foe := spawn_boss("suong_ma")
+			weather.call("set_state", "clear", true)
+			foe.global_position = sh.global_position + Vector3(sh.half_beam + foe.half_beam + 6.0, 0, 0)
+			foe.rotation.y = sh.rotation.y
+			foe.hp = foe.max_hp * 0.3
+			await _wait(1.0)
+			_board_opt = _find_board_target()
+			if _board_opt != null:
+				_start_boarding(_board_opt)
+			await _wait(6.0)
+			print("FPSCENE boarding fighters=", combatants.size(), " ", await _measure())
+			if OS.get_environment("GM_SHOT") != "":
+				await _shot("apman")
+			_end_boarding(false)
+			enemies.erase(foe)
+			foe.queue_free()
+			bosses.clear()
+			Game.legends = ["bach_cot", "lua_do", "suong_ma"]
+			_enter_sail()
+			sh.repair_full()
+			sh.global_position = Vector3(600, 0, -1200)
+			sh.anchored = true
+			weather.call("set_state", "storm", true)
+			await _wait(2.0)
+			spawn_spout(sh.global_position + Vector3(60, 0, -40))
+			spawn_wave(Vector3(1, 0, 0))
+			await _wait(4.0)
+			print("FPSCENE storm ", await _measure())
+			weather.call("set_state", "clear", true)
+			Game.home = {"quan": 3, "xuong": 3, "lo": 3, "ben": 3}
+			var base := home_island()
+			base.build_home()
+			sh.global_position = base.position + Vector3(base.home_out.x, 0, base.home_out.y) * (base.radius + 70.0)
+			sh.anchored = true
+			_do_land({"type": "beach", "island": base, "point": base.position + Vector3(base.home_out.x, 0, base.home_out.y) * (base.radius - 20.0)})
+			character.place(base.home_desk + Vector3(base.home_out.x * 14.0, 0.6, base.home_out.y * 14.0), atan2(base.home_out.x, base.home_out.y))
+			await _wait(4.0)
+			print("FPSCENE home ", await _measure())
+			get_tree().quit()
 		"surrender":
 			_test_ship()
 			await _wait(0.5)

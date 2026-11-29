@@ -53,7 +53,7 @@ Nguyên tắc: game gốc (không dùng tên / nhân vật / asset của AC hay 
 ## Giai đoạn G — chiến đấu và thuyền phó (Khang đặt 29/11; thiết kế `docs/superpowers/specs/2026-11-29-chien-dau-va-thuyen-pho-design.md`)
 - [x] Chế độ chiến đấu (V) + chuông + khẩu lệnh hô; chỉ khi chiến đấu mới bắn pháo; thuỷ thủ +30%, bỏ tên (0.17)
 - [x] Thuyền phó: 16 người có độ hiếm, mua / săn mảnh / nâng cấp, lái thay, hô lệnh (0.18)
-- [ ] Đo lại FPS cảnh đông khi máy rảnh (thêm 30% người)
+- [x] Đo lại FPS cảnh đông (thêm 30% người): 30/11, bản 0.26, 1920×1080, máy còn đang bận việc nền mà vẫn đạt: thị trấn 76–77, áp mạn hai Long Vương (92 người) 67–79, giông có vòi rồng + sóng 109, căn cứ xây đủ 78–81 FPS. Đo lại: `GM_SCENE=fps GM_SHIP=long_vuong`
 
 ## Giai đoạn H — còn thiếu so với game cướp biển thế giới mở kiểu AC4 (Khang dặn 29/11: cứ làm tiếp)
 Chỉ làm cơ chế; tên, nhân vật, cốt truyện, hình, nhạc đều của riêng game này. Làm từ trên xuống, mỗi mục một bản, các con số Claude tự chọn và ghi rõ ở README.
