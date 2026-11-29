@@ -23,7 +23,7 @@ Mở `/Applications/Gió Mặn.app` → màn hình bắt đầu (Tiếp tục / 
 | Chuột trái, Q / E | bắn pháo mạn đang nhìn / mạn trái / mạn phải; nhìn về phía mũi thì chuột trái bắn súng bắn đuổi |
 | Chuột phải (giữ) | ngắm pháo bằng tay: hiện đường bay của đạn, hạ / nâng camera để chỉnh tầm |
 | T | pháo cối (cần nâng cấp), nổ lan |
-| F | cập cầu tàu (ở cảng) hoặc thả neo (gần bãi biển); bạn đứng lên boong rồi tự nhảy xuống |
+| F | cập cầu tàu (ở cảng), thả neo (gần bãi biển) hoặc hạ xuồng săn (ở bãi săn); cập / neo xong bạn đứng trên boong rồi tự nhảy xuống |
 | R | rời bánh lái, đi lại trên boong |
 | G | áp mạn tàu địch đã mất hơn nửa thân tàu và đang ở sát |
 | Lao thẳng vào tàu địch khi đang chạy nhanh | húc |
@@ -31,7 +31,7 @@ Mở `/Applications/Gió Mặn.app` → màn hình bắt đầu (Tiếp tục / 
 | Đi bộ (trên bờ và trên boong) | |
 |---|---|
 | W A S D, Shift, Space | chạy, nước rút, nhảy |
-| C | cúi lén; cúi trong bụi rậm thì lính gần như không thấy |
+| C (bấm) | cúi lén / đứng dậy; cúi trong bụi rậm thì lính gần như không thấy |
 | Chuột trái | chém; đứng sau lưng lính chưa phát hiện thì thành hạ gục lén |
 | Q (giữ) | đỡ đòn kiếm từ phía trước |
 | Space khi đang cầm kiếm và di chuyển | lăn né |
@@ -59,7 +59,13 @@ Mở `/Applications/Gió Mặn.app` → màn hình bắt đầu (Tiếp tục / 
 | Chuột trái | chém (cá mập) |
 | F | mở rương dưới đáy |
 
-Chung: `M` hải đồ (bấm vào cảng đã ghé để đi nhanh khi đang cầm lái), `J` nhật ký nhiệm vụ, `H` bảng điều khiển, `Esc` tạm dừng (có Cài đặt, về màn hình chính, gọi thuỷ thủ đón khi bị kẹt).
+| Xuồng săn | |
+|---|---|
+| W A S D | chèo |
+| Chuột phải (giữ), chuột trái | ngắm, ném lao móc |
+| F | chèo về tàu |
+
+Chung: `M` hải đồ (bấm vào cảng đã ghé để đi nhanh khi đang cầm lái), `J` nhật ký nhiệm vụ, `H` bảng điều khiển (tự đổi theo lúc đang cầm lái / đi bộ / bơi / ngồi xuồng), `Esc` tạm dừng (có Cài đặt, về màn hình chính, gọi thuỷ thủ đón khi bị kẹt).
 
 ## Có gì
 

@@ -132,6 +132,7 @@ var forts: Array = []            # id các pháo đài đã chiếm (scripts/for
 var res: Dictionary = {}         # tài nguyên trong kho tàu: go, sat, vai, duong, rum (xem scripts/economy.gd)
 var upgrades: Dictionary = {}    # cấp nâng cấp tàu
 var gear: Dictionary = {}        # cấp trang bị nhân vật
+var hints: Array = []            # các gợi ý lần đầu đã hiện (id)
 var day_count := 0               # số ngày đã trôi qua trong game (giá chợ đổi theo ngày)
 var discovered: Array = []
 var viewpoints: Array = []
@@ -217,7 +218,7 @@ func save_game() -> void:
 		return
 	var data := {
 		"gold": gold, "owned": owned, "current": current, "hp_frac": hp_frac,
-		"chests": chests_opened, "last_port": last_port, "sunk": sunk_count, "notoriety": notoriety, "forts": forts, "res": res, "upgrades": upgrades, "gear": gear, "day_count": day_count,
+		"chests": chests_opened, "last_port": last_port, "sunk": sunk_count, "notoriety": notoriety, "forts": forts, "res": res, "upgrades": upgrades, "gear": gear, "day_count": day_count, "hints": hints,
 		"discovered": discovered, "viewpoints": viewpoints, "wrecks": wrecks, "day_time": day_time, "quests": quests, "weather": weather,
 	}
 	var f := FileAccess.open(save_path(), FileAccess.WRITE)
@@ -255,6 +256,8 @@ func load_game() -> void:
 				dd[str(k)] = int((v as Dictionary)[k])
 		set(key, dd)
 	day_count = int(d.get("day_count", 0))
+	var hv: Variant = d.get("hints", [])
+	hints = hv if hv is Array else []
 	discovered = d.get("discovered", [])
 	viewpoints = d.get("viewpoints", [])
 	wrecks = d.get("wrecks", [])

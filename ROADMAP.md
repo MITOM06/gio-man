@@ -30,5 +30,5 @@ Nguyên tắc: game gốc (không dùng tên / nhân vật / asset của AC hay 
 - [ ] Hiệu năng (đợt 2): đo lại khi máy rảnh (lần đo đợt 1 nhiễu vì máy đang chạy app khác); mục tiêu ≥ 60 FPS khi nhìn vào thị trấn đông người ở chế độ toàn màn hình
 
 ## Giai đoạn D — đánh bóng
-- [ ] Rà lại toàn bộ điều khiển và lời nhắc, sửa chỗ khó hiểu
+- [x] Rà lại toàn bộ điều khiển và lời nhắc, sửa chỗ khó hiểu
 - [ ] README, ảnh chụp màn hình trong repo, bản phát hành trên GitHub (file .app nén)

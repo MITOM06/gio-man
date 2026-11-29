@@ -272,7 +272,7 @@ func _ready() -> void:
 	_toasts = VBoxContainer.new()
 	_toasts.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_place(_toasts, Control.PRESET_CENTER_TOP, Vector2(0, 64))
+	_place(_toasts, Control.PRESET_CENTER_TOP, Vector2(0, 100))   # dưới la bàn và dòng giờ / thời tiết
 
 	_build_tracker()
 	_build_help()
@@ -308,36 +308,68 @@ func _refresh_gold() -> void:
 
 # ---------- Các bảng ----------
 
-func _build_help() -> void:
-	_help = _panel()
-	var v := VBoxContainer.new()
-	_help.add_child(v)
-	v.add_child(_label("ĐIỀU KHIỂN", 18, GOLD))
-	var rows := [
+## Bảng điều khiển (phím H): chỉ hiện phần của chế độ đang chơi, kèm phần chung.
+const HELP_ROWS := {
+	"sail": [
 		"— Cầm lái —",
-		"W / S: thêm buồm / hạ buồm  ·  A / D: bẻ lái",
-		"Chuột trái hoặc Q / E: bắn pháo mạn  ·  giữ chuột phải: ngắm tay",
-		"F: cập bến / thả neo (rồi tự xuống tàu)  ·  R: rời bánh lái",
-		"G: áp mạn tàu địch đã hỏng nặng",
-		"— Đi bộ (trên bờ và trên boong) —",
-		"W A S D: chạy  ·  Shift: nước rút  ·  Space: nhảy",
-		"C: cúi lén (vào bụi rậm thì lính không thấy)",
-		"Chuột trái: chém  ·  Q giữ: đỡ  ·  Space khi cầm kiếm: lăn né",
-		"Chuột phải giữ: ngắm súng, chuột trái: bắn",
-		"F: nói chuyện, mở rương, hạ gục lén, cầm lái",
+		"W / S: thêm / hạ buồm  ·  A / D: bẻ lái  ·  lăn chuột: gần / xa",
+		"Chuột trái: bắn pháo mạn đang nhìn (nhìn về mũi: súng mũi)",
+		"Q / E: pháo mạn trái / phải  ·  T: pháo cối (cần nâng cấp)",
+		"Giữ chuột phải: ngắm tay, hạ / nâng camera để chỉnh tầm",
+		"F: cập bến / thả neo / hạ xuồng săn  ·  R: rời bánh lái",
+		"G: áp mạn tàu địch đã hỏng nặng  ·  lao thẳng vào tàu địch: húc",
+	],
+	"foot": [
+		"— Đi bộ (trên bờ, trên boong) —",
+		"W A S D: chạy  ·  Shift: nước rút  ·  Space: nhảy (Shift + Space: nhảy xa)",
+		"C: cúi lén (cúi trong bụi rậm thì lính gần như không thấy)",
+		"Chuột trái: chém (sau lưng lính chưa phát hiện: hạ gục lén)",
+		"Q giữ: đỡ  ·  Space khi cầm kiếm và di chuyển: lăn né",
+		"Giữ chuột phải: ngắm súng kíp, chuột trái: bắn",
+		"F: nói chuyện, mở rương, cầm lái, xuống khoang, leo dây / thang",
 		"— Leo trèo —",
 		"Giữ Shift + W lao vào tường / vách đá: leo  ·  Space + W: bật lên",
 		"Đang leo: Space nhảy ra, C buông tay  ·  hết tường thì tự đu qua mép",
-		"Ra sát lan can, hướng ra ngoài + Space: nhảy qua (sang tàu, cầu tàu, biển)",
-		"Bơi / chạy vào mạn tàu: bám trèo lên, W lên tới lan can là đu qua",
+		"Ra sát lan can, hướng ra ngoài + Space: nhảy qua lan can",
+		"Chạy / bơi vào mạn tàu: bám trèo lên",
+	],
+	"swim": [
 		"— Dưới nước —",
-		"C giữ: lặn  ·  Space giữ: ngoi lên  ·  Shift: bơi nhanh",
-		"— Chung —",
-		"M: hải đồ  ·  H: ẩn / hiện bảng này  ·  Esc: tạm dừng",
-	]
-	for r: String in rows:
-		v.add_child(_label(r, 15, CREAM if not r.begins_with("—") else Color(0.8, 0.75, 0.6)))
+		"W A S D: bơi (khi đã lặn, W bơi theo hướng nhìn)  ·  Shift: bơi nhanh",
+		"Giữ C: lặn  ·  giữ Space: ngoi lên  ·  chuột trái: chém",
+		"F: mở rương dưới đáy  ·  bơi vào mạn tàu: bám trèo lên",
+	],
+	"hunt": [
+		"— Xuồng săn —",
+		"W A S D: chèo  ·  giữ chuột phải: ngắm lao, chuột trái: ném",
+		"Camera càng thấp ném càng xa  ·  F: chèo về tàu",
+	],
+}
+const HELP_COMMON := ["— Chung —", "M: hải đồ (bấm cảng đã ghé để đi nhanh)  ·  J: nhiệm vụ", "H: ẩn / hiện bảng này  ·  Esc: tạm dừng, cài đặt"]
+
+var _help_box: VBoxContainer
+var _help_mode := ""
+
+
+func _build_help() -> void:
+	_help = _panel()
+	_help_box = VBoxContainer.new()
+	_help.add_child(_help_box)
+	set_help_mode("sail")
 	_place(_help, Control.PRESET_BOTTOM_RIGHT, Vector2(16, 16))
+
+
+func set_help_mode(m: String) -> void:
+	if m == _help_mode or not HELP_ROWS.has(m):
+		return
+	_help_mode = m
+	for c in _help_box.get_children():
+		_help_box.remove_child(c)
+		c.queue_free()
+	_help_box.add_child(_label("ĐIỀU KHIỂN", 18, GOLD))
+	for r: String in (HELP_ROWS[m] as Array) + HELP_COMMON:
+		_help_box.add_child(_label(r, 15, CREAM if not r.begins_with("—") else Color(0.8, 0.75, 0.6)))
+	_help.reset_size()
 
 
 func _build_dialogue() -> void:
@@ -643,18 +675,37 @@ func open_journal(active: Array, on_abandon: Callable) -> void:
 	modal = "journal"
 
 
+var _recent_toasts := {}
+
+
 func toast(text: String) -> void:
+	# Cùng một câu trong 8 giây thì không hiện lại (tránh dồn thông báo trùng).
+	var now := Time.get_ticks_msec()
+	if now - int(_recent_toasts.get(text, -100000)) < 8000:
+		return
+	_recent_toasts[text] = now
 	var l := _label(text, 22, CREAM)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if text.length() > 70:   # câu dài: xuống dòng, không tràn màn hình
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 760.0
 	_toasts.add_child(l)
-	while _toasts.get_child_count() > 4:
+	while _toasts.get_child_count() > 3:   # nhiều hơn là thành một khối chữ che màn hình
 		var old := _toasts.get_child(0)
 		_toasts.remove_child(old)
 		old.queue_free()
 	var tw := l.create_tween()
-	tw.tween_interval(3.2)
+	tw.tween_interval(clampf(text.length() * 0.065, 3.2, 8.0))   # câu dài cần đọc lâu hơn
 	tw.tween_property(l, "modulate:a", 0.0, 0.8)
 	tw.tween_callback(l.queue_free)
+
+
+## Gỡ ngay thông báo đã hết ý nghĩa (vd "nhảy xuống đây" khi đã ở dưới nước).
+func dismiss_toast(prefix: String) -> void:
+	for c in _toasts.get_children():
+		if c is Label and (c as Label).text.begins_with(prefix):
+			_toasts.remove_child(c)
+			c.queue_free()
 
 
 func set_prompt(text: String) -> void:
@@ -906,6 +957,9 @@ func _draw_overlay() -> void:
 			var mc := GOLD if bool(mk["story"]) else Color(1.0, 0.95, 0.75)
 			var dia := PackedVector2Array([m2 + Vector2(0, -11), m2 + Vector2(8, 0), m2 + Vector2(0, 11), m2 + Vector2(-8, 0)])
 			if not (is_finite(m2.x) and is_finite(m2.y)):
+				continue
+			# Dấu nhiệm vụ rơi đúng vùng thông báo thì mờ đi để không đè chữ.
+			if _toasts.get_child_count() > 0 and _to_canvas(Vector2.ZERO).y <= m2.y and _toasts.get_global_rect().grow(24.0).has_point(m2):
 				continue
 			_overlay.draw_circle(m2, 9.0, Color(0, 0, 0, 0.55))
 			_overlay.draw_polyline(dia + PackedVector2Array([dia[0]]), mc, 2.5)

@@ -312,15 +312,28 @@ func _island_at(p: Vector3) -> Island:
 	return null
 
 
+## Gợi ý lần đầu: mỗi id chỉ hiện một lần trong cả hành trình (lưu trong Game.hints). Trả true nếu vừa hiện.
+func hint(id: String, text: String) -> bool:
+	if _testing and OS.get_environment("GM_HINTS") == "":
+		return false
+	if Game.hints.has(id):
+		return false
+	Game.hints.append(id)
+	Game.say(text)
+	Game.save_game()
+	return true
+
+
 ## Người chơi vừa xuống nước (lội từ bờ hoặc nhảy từ tàu).
 func on_enter_water() -> void:
+	hud.dismiss_toast("Điểm lặn ngay bên dưới")
 	for site: Node3D in dive_sites:
 		site.call("set_target", character)
+	if hint("water", "Dưới nước: giữ C để lặn, giữ Space để ngoi lên, Shift bơi nhanh. Coi chừng thanh hơi thở."):
+		return
 	var site2 := _nearest_site(character.global_position, 40.0)
 	if site2 != null:
-		Game.say("%s: giữ C để lặn xuống, Space để ngoi lên. Coi chừng hết hơi." % str((site2.get("def") as Dictionary)["name"]))
-	else:
-		Game.say("Đang bơi. Giữ C để lặn, Space để ngoi lên, Shift bơi nhanh.")
+		Game.say("%s: giữ C để lặn xuống." % str((site2.get("def") as Dictionary)["name"]))
 
 
 ## Người chơi bơi vào bờ.
@@ -394,6 +407,7 @@ func _update_presence() -> void:
 		return
 	_here_island = isl
 	_land_island = isl
+	hint("land", "Trên bờ: C để cúi lén, chuột trái chém, giữ chuột phải ngắm súng. Giữ Shift chạy vào tường để leo.")
 	_discover(isl)
 	_spawn_island_fighters(isl)
 	quest_event("on_island_arrive", [isl])
@@ -623,7 +637,7 @@ func on_tower_top(extra: Dictionary) -> void:
 
 
 func on_mast_top() -> void:
-	Game.say("Chòi quan sát. Nhấn [F] để leo xuống.")
+	Game.say("Chòi quan sát: [F] leo xuống, [Space] lao xuống biển.")
 
 
 ## Người chơi bắn súng: tìm kẻ địch trúng tia ngắm.
@@ -1267,7 +1281,7 @@ func _start_boarding(e: Ship) -> void:
 	character.armed = true
 	Sfx.play("board")
 	_music("music_combat")
-	Game.say("Áp mạn! Chạy ra mạn tàu, nhấn Space để nhảy sang tàu địch.")
+	Game.say("Áp mạn! Chạy ra mạn sát tàu địch, hướng sang đó rồi nhấn Space để đu dây qua.")
 
 
 func _check_boarding() -> void:
@@ -1414,6 +1428,14 @@ func _process(delta: float) -> void:
 	_update_sites(delta)
 	hud.update_sea(player_ship, mode == Mode.SAIL and not hunting())
 	hud.update_foot(character, mode == Mode.FOOT)
+	if hunting():
+		hud.set_help_mode("hunt")
+	elif mode == Mode.SAIL:
+		hud.set_help_mode("sail")
+	elif character.level == "swim" or character.level == "dive":
+		hud.set_help_mode("swim")
+	else:
+		hud.set_help_mode("foot")
 
 
 ## Camera chìm dưới mặt nước thì đổi sương, ánh sáng sang tông xanh tối dần theo độ sâu.
@@ -1452,7 +1474,7 @@ func _update_sites(delta: float) -> void:
 		var site2 := _nearest_site(p, 10.0)
 		if site2 != null and absf(player_ship.speed) < 4.0 and _site_hint <= 0.0:
 			_site_hint = 25.0
-			Game.say("Điểm lặn ngay bên dưới. Nhấn R rời bánh lái, ra sát lan can, hướng ra ngoài rồi nhấn Space để nhảy xuống.")
+			Game.say("Điểm lặn ngay bên dưới: [R] rời bánh lái, ra lan can, hướng ra ngoài + Space để nhảy xuống.")
 
 
 func _update_sail(delta: float) -> void:
@@ -1489,12 +1511,17 @@ func _update_sail(delta: float) -> void:
 
 	_land_opt = _compute_land_option()
 	_board_opt = _find_board_target()
+	if not Game.hints.has("enemy"):
+		for e_v in enemies:
+			if is_instance_valid(e_v) and (e_v as Ship).faction != "merchant" and (e_v as Ship).global_position.distance_to(s.global_position) < 450.0:
+				hint("enemy", "Tàu địch! Xoay ngang mạn về phía nó rồi bấm chuột trái (hoặc Q / E) để bắn. Giữ chuột phải để ngắm tay.")
+				break
 	var lines: Array = []
 	if _board_opt != null:
 		lines.append("[G] Áp mạn %s" % _board_opt.display_name)
 	if _land_opt.is_empty():
 		if s.anchored:
-			lines.append("[W] Nhổ neo, kéo buồm")
+			lines.append("[W] Nhổ neo, kéo buồm  ·  [R] Rời bánh lái")
 	elif _land_opt["type"] == "port":
 		lines.append("[F] Cập bến %s" % str((_land_opt["island"] as Island).def["port"]))
 	else:
@@ -1503,7 +1530,7 @@ func _update_sail(delta: float) -> void:
 		lines.append("[F] Hạ xuồng săn ở %s" % str((hunt.call("can_start") as Dictionary)["name"]))
 	_update_cannon_aim()
 	if _aim_point != null:
-		lines = ["Chuột trái: bắn loạt pháo mạn %s theo đường ngắm  ·  hạ / nâng camera để chỉnh tầm xa" % ("phải" if _aim_side == 1 else "trái")]
+		lines = ["Chuột trái: bắn pháo mạn %s theo đường ngắm" % ("phải" if _aim_side == 1 else "trái"), "Hạ / nâng camera để chỉnh tầm"]
 	hud.set_prompt("\n".join(lines))
 
 
@@ -1632,9 +1659,14 @@ func _update_foot() -> void:
 	elif ch.level == "mantle":
 		hud.set_prompt("")
 	elif _foot_opt.is_empty() and ch.level == "deck" and ch.ship != null and ShipLayout.deck_half_width(ch.ship.prof, ch.local.z) - absf(ch.local.x) < 0.55:
-		hud.set_prompt("Hướng ra ngoài + Space: nhảy qua lan can")
+		var rside := signf(ch.local.x) if absf(ch.local.x) > 0.05 else 1.0
+		if boarding_partner(ch.ship, rside) != null:
+			hud.set_prompt("Hướng ra ngoài + Space: đu dây sang tàu bên kia")
+		else:
+			hud.set_prompt("Hướng ra ngoài + Space: nhảy qua lan can")
 	elif _foot_opt.is_empty() and ch.wall_ahead():
 		hud.set_prompt("Giữ Shift + W (hoặc Space): leo lên")
+		hint("wall", "Leo trèo: giữ Shift và chạy vào tường. Khi leo: W A S D di chuyển, Space + W bật lên, C buông tay.")
 	elif ch.level == "top":
 		hud.set_prompt("[F] Leo xuống  ·  [Space] Lao xuống biển")
 	elif _foot_opt.is_empty():
@@ -2099,7 +2131,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif hud.modal == "" and not _dead and mode == Mode.SAIL:
 		if event.is_action_pressed("leave_helm") and is_instance_valid(player_ship) and not player_ship.sinking:
 			_enter_deck(ShipLayout.helm_pos(player_ship.prof) + Vector3(0.9, 0, 0.3), 0.0)
-			Game.say("Bạn rời bánh lái. Tàu giữ nguyên buồm và đi thẳng.")
+			if not hint("deck", "Trên boong: F ở bánh lái để cầm lái lại, F ở miệng hầm xuống khoang, ra lan can hướng ra ngoài + Space để nhảy xuống biển."):
+				Game.say("Rời bánh lái. Tàu giữ nguyên buồm.")
 		elif event.is_action_pressed("mortar"):
 			_fire_mortar()
 		elif event.is_action_pressed("board") and _board_opt != null:
@@ -2440,7 +2473,7 @@ func _run_scenario() -> void:
 			player_ship.anchored = false
 			_spawn_enemy(true)
 			var e2: Ship = enemies[enemies.size() - 1]
-			e2.global_position = player_ship.global_position + Vector3(40, 0, 0)
+			e2.global_position = player_ship.global_position + Vector3(28, 0, 0)   # tàu nhỏ: tầm áp mạn chỉ ~36 m
 			e2.hp = e2.max_hp * 0.3
 			await _wait(0.5)
 			_board_opt = _find_board_target()
