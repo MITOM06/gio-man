@@ -90,8 +90,9 @@ func _hire(n: int, mx: int) -> void:
 func refresh() -> void:
 	# Mở từ buồng giam giữa biển: không có chợ, xưởng hay người để thuê.
 	var in_port := ashore
+	var at_home := _tab == "home"
 	for id: String in _tab_buttons:
-		(_tab_buttons[id] as Button).visible = in_port or id == "prisoners"
+		(_tab_buttons[id] as Button).visible = (in_port or id == "prisoners") and not at_home
 	if not in_port:
 		_tab = "prisoners"
 	for c in _body.get_children():
@@ -99,6 +100,32 @@ func refresh() -> void:
 		c.queue_free()
 	_head.text = "%s  ·  Vàng: %s  ·  Kho: %d/%d" % [port_name if in_port else "Trên tàu", HUD.fmt(Game.gold), Economy.cargo(), Economy.capacity()]
 	match _tab:
+		"home":
+			_body.add_child(SettingsPanel.label("Căn cứ của bạn. Công trình hiện ra trên đảo theo cấp.", 15))
+			var waiting := Home.chest()
+			if Home.level("quan") > 0:
+				var take := SettingsPanel.button("Thu %s vàng" % HUD.fmt(waiting), 16)
+				take.disabled = waiting <= 0
+				take.pressed.connect(func() -> void:
+					Home.collect()
+					Sfx.play("coin")
+					Game.save_game()
+					refresh())
+				_row("Hòm tiền của quán", "Đang có %s vàng." % HUD.fmt(waiting), [take])
+			for bid: String in Home.ORDER:
+				var lv := Home.level(bid)
+				var c := Home.cost(bid)
+				var b := SettingsPanel.button("Đã tối đa" if c == 0 else "%s · %s" % ["Xây" if lv == 0 else "Nâng cấp", HUD.fmt(c)], 16)
+				b.disabled = c == 0 or Game.gold < c
+				var which := bid
+				b.pressed.connect(func() -> void:
+					if Home.build(which):
+						Sfx.play("coin")
+						Game.say("%s lên cấp %d." % [str(Home.BUILDINGS[which]["name"]), Home.level(which)])
+						if world != null:
+							world.call("on_home_built")
+					refresh())
+				_row("%s  ·  cấp %d/%d" % [str(Home.BUILDINGS[bid]["name"]), lv, Home.MAX_LEVEL], str(Home.BUILDINGS[bid]["desc"]), [b])
 		"market":
 			_body.add_child(SettingsPanel.label("Giá đổi theo từng cảng và từng ngày. Mua rẻ chỗ này, bán đắt chỗ khác.", 15))
 			for id: String in Economy.RES_ORDER:

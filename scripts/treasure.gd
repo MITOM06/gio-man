@@ -25,7 +25,7 @@ static func direction(dx: float, dz: float) -> String:
 
 ## Chọn chỗ chôn trên một đảo hoang: đất khô, không quá dốc. Trả về {} nếu không tìm được.
 static func pick(islands: Array, rng: RandomNumberGenerator) -> Dictionary:
-	var wild: Array = islands.filter(func(i: Island) -> bool: return not i.has_port and not str(i.def.get("kind", "")) in ["reef", "volcano", "fort"])
+	var wild: Array = islands.filter(func(i: Island) -> bool: return not i.has_port and not str(i.def.get("kind", "")) in ["reef", "volcano", "fort", "home"])
 	for attempt in 60:
 		var isl: Island = wild[rng.randi() % wild.size()]
 		var a := rng.randf() * TAU

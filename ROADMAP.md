@@ -63,7 +63,7 @@ Chỉ làm cơ chế; tên, nhân vật, cốt truyện, hình, nhạc đều c�
 - [x] H3 Hạm đội: chiếm tàu thì gửi về hạm đội, cử đi chuyến buôn / cướp lấy vàng và hàng theo giờ
 - [x] H4 Chiến hạm huyền thoại: ba trùm, mỗi chiếc một lối đánh (0.22)
 - [x] H5 Bản đồ kho báu: mảnh bản đồ, manh mối, đào ở đảo (0.23)
-- [ ] H6 Đảo căn cứ: xây và nâng cấp nhà (xưởng, quán, kho, cầu tàu) cho thu nhập và lợi ích
+- [x] H6 Đảo căn cứ: quán, xưởng, lò đúc súng, bến hạm đội, ba cấp mỗi cái (0.24)
 - [ ] H7 Hiểm hoạ biển: vòi rồng, sóng độc trong giông
 
 ## Chờ góp ý

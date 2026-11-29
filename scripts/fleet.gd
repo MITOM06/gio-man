@@ -17,8 +17,12 @@ static func ship_name(e: Dictionary) -> String:
 	return str(Game.SHIPS[clampi(int(e.tier), 0, Game.SHIPS.size() - 1)]["name"])
 
 
+static func cap() -> int:
+	return MAX_SHIPS + Home.level("ben")
+
+
 static func has_room() -> bool:
-	return Game.fleet.size() < MAX_SHIPS
+	return Game.fleet.size() < cap()
 
 
 static func add(tier: int) -> bool:
@@ -33,7 +37,7 @@ static func base_pay(tier: int) -> int:
 
 
 static func expected_gold(e: Dictionary, mission: String) -> int:
-	return int(base_pay(int(e.tier)) * float(MISSIONS[mission].pay))
+	return int(base_pay(int(e.tier)) * float(MISSIONS[mission].pay) * (1.0 + 0.1 * Home.level("ben")))
 
 
 static func risk(e: Dictionary, mission: String) -> float:

@@ -61,6 +61,9 @@ static var spawn_npcs := true
 var def: Dictionary = {}
 var radius := 200.0
 var has_port := false
+var home_center := Vector2.ZERO   # căn cứ (biome "home"), toạ độ cục bộ
+var home_out := Vector2(1, 0)     # hướng ra biển của căn cứ
+var home_desk := Vector3.ZERO     # chỗ bàn sổ sách, toạ độ toàn cục
 var port_dir := Vector2.RIGHT      # hướng từ tâm đảo ra biển tại cảng (toạ độ XZ)
 var town_center := Vector2.ZERO    # toạ độ cục bộ
 var shore_r := 0.0
@@ -166,6 +169,8 @@ func setup(d: Dictionary) -> void:
 	_place_chests()
 	_scatter_props()
 	_flush_multimeshes()
+	if biome == "home":
+		build_home()
 
 
 # ---------- Độ cao ----------
@@ -968,6 +973,113 @@ func _house(l2: Vector2, yaw: float, W: int, D: int, floors: int, brick_ground: 
 	roof.points = pts
 	_add_shape(roof, Transform3D(Basis(Vector3.UP, yaw), Vector3(l2.x, hi + 0.05, l2.y)))
 	return true
+
+
+# ---------- Căn cứ của người chơi ----------
+
+## Dựng (lại) căn cứ theo cấp công trình. Mọi thứ nằm dưới một nút "Home" để thay được.
+func build_home() -> void:
+	var old := get_node_or_null("Home")
+	if old != null:
+		remove_child(old)
+		old.queue_free()
+	var root := StaticBody3D.new()
+	root.name = "Home"
+	root.collision_layer = 1
+	root.collision_mask = 0
+	add_child(root)
+	var out := home_out
+	var side := Vector2(-out.y, out.x)
+	var c := home_center
+	# Bàn sổ sách, cờ, thùng hàng: có ngay từ đầu.
+	home_desk = Vector3(position.x + c.x, height_local(c.x, c.y), position.z + c.y)
+	_home_prop(root, "flag-pirate-high", c - side * 2.6, 0.0, 1.8)
+	_home_prop(root, "crate", c + Vector2(0.0, 0.0), 0.4, 0.9)
+	_home_prop(root, "barrel", c + side * 1.3 + out * 0.5, 0.0, 0.75)
+	_home_prop(root, "crate-bottles", c - side * 1.1 - out * 0.7, 1.9, 0.75)
+	# [công trình, lệch ra biển, lệch ngang, rộng, sâu, tầng gạch, biến thể]
+	for lot: Array in [["quan", -15.0, 0.0, 6, 8, true, 2], ["xuong", -2.0, 14.0, 4, 8, true, 5], ["lo", -2.0, -14.0, 4, 6, true, 9]]:
+		var id := str(lot[0])
+		var lv := Home.level(id)
+		var at: Vector2 = c + out * float(lot[1]) + side * float(lot[2])
+		var face := (c - at).normalized()
+		if lv == 0:
+			# Nền đất đã đánh dấu: chờ xây.
+			_home_prop(root, "crate", at, 0.7, 1.0)
+			continue
+		var w := int(lot[3])
+		var d := int(lot[4])
+		var floors := 2 if lv >= 3 else 1
+		var mi := MeshInstance3D.new()
+		mi.mesh = house_mesh(w, d, floors, bool(lot[5]), int(lot[6]))
+		mi.position = Vector3(at.x, height_local(at.x, at.y) + 0.05, at.y)
+		mi.rotation.y = atan2(face.x, face.y)
+		mi.visibility_range_end = 1800.0
+		root.add_child(mi)
+		var col := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(w + 0.3, floors * 3.0 + 1.5, d + 0.3)
+		col.shape = box
+		col.position = mi.position + Vector3(0, floors * 1.5 - 0.75, 0)
+		col.rotation.y = mi.rotation.y
+		root.add_child(col)
+		# Đồ bày trước cửa nhiều dần theo cấp.
+		var front := at + face * (d * 0.5 + 1.4)
+		var across := Vector2(-face.y, face.x)
+		for k in lv:
+			var spot := front + across * (k - (lv - 1) * 0.5) * 1.7
+			match id:
+				"quan":
+					_home_prop(root, "barrel", spot, k * 1.1, 0.75)
+				"xuong":
+					_home_prop(root, "structure-platform-small" if k == 0 else "crate", spot, 0.2 * k, 0.8)
+				"lo":
+					_home_prop(root, "cannon", spot, atan2(face.x, face.y), 1.0)
+	# Bến hạm đội: sàn gỗ vươn ra biển, dài thêm theo cấp.
+	var ben := Home.level("ben")
+	if ben > 0:
+		var shore := _find_shore(out, false)
+		var from := shore - 10.0
+		var to := shore + 14.0 + ben * 10.0
+		var yaw := atan2(out.x, out.y)
+		var mid := out * ((from + to) * 0.5)
+		var deck := MeshInstance3D.new()
+		var plank := BoxMesh.new()
+		plank.size = Vector3(4.0, 0.35, to - from)
+		deck.mesh = plank
+		deck.material_override = _wood_mat()
+		deck.position = Vector3(mid.x, PIER_Y - 0.2, mid.y)
+		deck.rotation.y = yaw
+		root.add_child(deck)
+		var dc := CollisionShape3D.new()
+		var db := BoxShape3D.new()
+		db.size = plank.size
+		dc.shape = db
+		dc.position = deck.position
+		dc.rotation.y = yaw
+		root.add_child(dc)
+		var k2 := from + 4.0
+		while k2 <= to:
+			for sx: float in [-1.0, 1.0]:
+				var pp := out * k2 + side * (1.8 * sx)
+				var post := MeshInstance3D.new()
+				var pm := BoxMesh.new()
+				pm.size = Vector3(0.4, 9.0, 0.4)
+				post.mesh = pm
+				post.material_override = _wood_mat()
+				post.position = Vector3(pp.x, PIER_Y - 4.6, pp.y)
+				root.add_child(post)
+			k2 += 7.0
+		for k3 in ben:
+			_home_prop(root, "barrel", out * (from + 8.0 + k3 * 6.0) + side * 1.2, 0.0, 0.75, PIER_Y)
+
+
+func _home_prop(root: Node3D, model: String, l2: Vector2, yaw: float, s: float, y := -999.0) -> void:
+	var n := kit(model)
+	n.position = Vector3(l2.x, height_local(l2.x, l2.y) if y < -900.0 else y, l2.y)
+	n.rotation.y = yaw
+	n.scale = Vector3.ONE * s
+	root.add_child(n)
 
 
 # ---------- Cây, đá, cỏ ----------
@@ -1881,6 +1993,11 @@ func _plan_biome() -> void:
 			_special["cave"] = [c2, dir2]
 		"volcano":
 			_blocked.append([Vector2.ZERO, radius * 0.17])
+		"home":
+			home_out = Vector2.from_angle(deg_to_rad(float(def.get("home_angle", 0.0))))
+			home_center = home_out * (_find_shore(home_out, false) - 40.0)
+			_flats.append([home_center, 34.0, 3.0])
+			_blocked.append([home_center, 28.0])
 
 
 func _slope_raw(p: Vector2) -> float:

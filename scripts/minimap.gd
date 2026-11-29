@@ -156,6 +156,18 @@ func _draw() -> void:
 			continue
 		draw_circle(c + ev, 3.5, Color(0.95, 0.2, 0.15) if e.faction == "pirate" else (Color(1, 1, 1) if e.faction == "navy" else Color(0.35, 0.65, 1.0)))
 
+	# Căn cứ: lá cờ xanh.
+	var hm_isl: Island = world.call("home_island")
+	if hm_isl != null:
+		var hv2 := (Vector2(hm_isl.position.x, hm_isl.position.z) - origin) / scale_m
+		if absf(hv2.x) < rad - 6.0 and absf(hv2.y) < rad - 6.0:
+			var hat := c + hv2
+			draw_line(hat + Vector2(-4, 6), hat + Vector2(-4, -8), Color(0.9, 0.9, 0.85), 1.6)
+			draw_colored_polygon(PackedVector2Array([hat + Vector2(-3, -8), hat + Vector2(7, -5), hat + Vector2(-3, -2)]), Color(0.35, 0.85, 0.45))
+			if big:
+				draw_string_outline(font, hat + Vector2(-60, 20), "Căn cứ", HORIZONTAL_ALIGNMENT_CENTER, 120, 14, 4, Color(0, 0, 0, 0.9))
+				draw_string(font, hat + Vector2(-60, 20), "Căn cứ", HORIZONTAL_ALIGNMENT_CENTER, 120, 14, Color(0.55, 0.95, 0.6))
+
 	# Bản đồ kho báu: vùng khoanh trên hải đồ (tâm lệch chỗ thật), dấu X khi đã đứng gần.
 	if not Game.map_spot.is_empty():
 		var spot := Vector2(float(Game.map_spot.x), float(Game.map_spot.z))

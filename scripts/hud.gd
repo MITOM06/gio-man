@@ -908,6 +908,12 @@ func set_spy(on: bool, text: String) -> void:
 
 
 ## Sau khi chiếm tàu: chọn một phần thưởng thêm.
+func open_home() -> void:
+	_port.open(0, "Căn cứ Đảo Mỏ Neo", "home", true)
+	modal = "port"
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
 func open_plunder() -> void:
 	if _plunder == null:
 		_plunder = _panel()
@@ -928,7 +934,7 @@ func open_plunder() -> void:
 		_place(_plunder, Control.PRESET_CENTER, Vector2.ZERO)
 	if _plunder_fleet != null:
 		_plunder_fleet.disabled = not Fleet.has_room()
-		_plunder_fleet.text = "Gửi tàu về hạm đội (%d/%d)" % [Game.fleet.size(), Fleet.MAX_SHIPS]
+		_plunder_fleet.text = "Gửi tàu về hạm đội (%d/%d)" % [Game.fleet.size(), Fleet.cap()]
 	close_modal()
 	_plunder.visible = true
 	modal = "plunder"

@@ -112,7 +112,7 @@ func _camp_islands() -> Array:
 func _wild_islands() -> Array:
 	var out: Array = []
 	for isl: Island in world.get("islands"):
-		if not isl.has_port:
+		if not isl.has_port and str(isl.def["id"]) != Home.ISLAND:
 			out.append(isl)
 	return out
 

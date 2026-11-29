@@ -41,6 +41,9 @@ const ISLANDS := [
 		"kind": "fort", "fort_angle": 90.0, "chests": 0},
 	{"id": "da_xam", "name": "Đảo Đá Xám", "x": -3900.0, "z": -800.0, "r": 240.0, "h": 40.0, "seed": 239,
 		"kind": "fort", "fort_angle": 10.0, "chests": 0},
+	# Căn cứ của người chơi (thêm cuối danh sách để không xê dịch đảo cũ).
+	{"id": "can_cu", "name": "Đảo Mỏ Neo", "x": -750.0, "z": 750.0, "r": 150.0, "h": 20.0, "seed": 251,
+		"kind": "home", "home_angle": -45.0, "chests": 0},
 ]
 
 ## Điểm lặn giữa biển: xác tàu đắm, rương, cá, cá mập. depth = độ sâu đáy (mét).
@@ -983,6 +986,42 @@ func open_mates(tab := "mine") -> void:
 	hud.open_mates(ashore, maxi(islands.find(_land_island), 0), tab)
 
 
+# ---------- Căn cứ ----------
+
+func home_island() -> Island:
+	for isl: Island in islands:
+		if str(isl.def["id"]) == Home.ISLAND:
+			return isl
+	return null
+
+
+## Đang đứng cạnh bàn sổ sách giữa căn cứ?
+func at_home_desk() -> bool:
+	var isl := home_island()
+	if isl == null or mode != Mode.FOOT or character.ship != null or character.level != "land":
+		return false
+	return Vector2(character.global_position.x - isl.home_desk.x, character.global_position.z - isl.home_desk.z).length() < 4.0
+
+
+func open_home() -> void:
+	# Ghé nhà: thợ xưởng vá tàu, quán đãi rượu.
+	if Home.level("xuong") > 0 and is_instance_valid(player_ship) and player_ship.hp < player_ship.max_hp:
+		player_ship.repair_full()
+		Game.say("Thợ xưởng đã vá xong tàu.")
+	if Home.level("quan") > 0 and Game.morale < 75.0:
+		Game.morale = 75.0
+		Game.say("Quán đãi anh em một chầu: nhuệ khí lên lại.")
+	hud.open_home()
+
+
+func on_home_built() -> void:
+	var isl := home_island()
+	if isl != null:
+		isl.build_home()
+	refresh_player_ship()
+	Game.save_game()
+
+
 # ---------- Bản đồ kho báu ----------
 
 ## Nhặt được mảnh với xác suất chance; đủ mảnh thì vẽ ra chỗ chôn.
@@ -1528,6 +1567,7 @@ func _update_fleet(delta: float) -> void:
 	_fleet_t += delta
 	if _fleet_t < 1.0:
 		return
+	Home.tick(_fleet_t)
 	var news := Fleet.tick(_fleet_t, _fleet_rng)
 	_fleet_t = 0.0
 	for line: String in news:
@@ -1655,7 +1695,7 @@ func plunder_choose(kind: String) -> void:
 	match kind:
 		"fleet":
 			if Fleet.add(int(info.tier)):
-				Game.say("Gửi %s về hạm đội (%d/%d). Cử đi chuyến ở bảng cảng, mục Hạm đội." % [str(Game.SHIPS[clampi(int(info.tier), 0, Game.SHIPS.size() - 1)]["name"]), Game.fleet.size(), Fleet.MAX_SHIPS])
+				Game.say("Gửi %s về hạm đội (%d/%d). Cử đi chuyến ở bảng cảng, mục Hạm đội." % [str(Game.SHIPS[clampi(int(info.tier), 0, Game.SHIPS.size() - 1)]["name"]), Game.fleet.size(), Fleet.cap()])
 			else:
 				Game.say("Hạm đội đã đủ tàu, đành bỏ lại.")
 		"loot":
@@ -3146,6 +3186,8 @@ func _update_foot() -> void:
 			for tw: Dictionary in island_list(_land_island, "towers"):
 				_add_opt(best, p.distance_to(tw["base"]), 2.6, {"type": "tower_up", "tower": tw, "text": "[F] Leo lên %s" % str(tw.get("name", "tháp quan sát"))})
 				_add_opt(best, p.distance_to(tw["top"]), 2.4, {"type": "tower_down", "tower": tw, "text": "[F] Leo xuống"})
+		if at_home_desk():
+			_add_opt(best, 0.0, 2.5, {"type": "home", "text": "[F] Quản lý căn cứ"})
 		var dd := dig_distance()
 		if dd < Treasure.DIG_R:
 			_add_opt(best, 0.0, 3.0, {"type": "dig", "text": "[F] Đào kho báu"})
@@ -3298,6 +3340,8 @@ func _interact() -> void:
 			open_mates()
 		"dig":
 			dig_treasure()
+		"home":
+			open_home()
 		"feast":
 			feast()
 		"cargo":
@@ -6269,6 +6313,74 @@ func _run_scenario() -> void:
 				hud.toggle_map()
 				await _wait(0.6)
 				await _shot("haido")
+			get_tree().quit()
+		"home":
+			_test_ship()
+			await _wait(0.5)
+			var isl := home_island()
+			Game.home = {}
+			Game.add_gold(200000)
+			var hp0 := player_ship.max_hp
+			var dmg0 := float(player_ship.spec["dmg"])
+			player_ship.global_position = isl.position + Vector3(isl.home_out.x, 0, isl.home_out.y) * (isl.radius + 70.0)
+			_enter_sail()
+			player_ship.anchored = true
+			await _wait(1.0)
+			_do_land({"type": "beach", "island": isl, "point": isl.position + Vector3(isl.home_out.x, 0, isl.home_out.y) * (isl.radius - 20.0)})
+			character.place(isl.home_desk + Vector3(isl.home_out.x, 0.6, isl.home_out.y) * 1.8, 0.0)
+			await _wait(1.0)
+			_update_foot()
+			print("HOME desk prompt=", _foot_opt.get("text", "-"), " ground=", snappedf(isl.home_desk.y, 0.1), " camps=", isl.camps.size())
+			# Camera quay mặt vào trong đảo (nhìn theo -Z sau khi xoay).
+			var cam_look := atan2(isl.home_out.x, isl.home_out.y)
+			if OS.get_environment("GM_SHOT") != "":
+				character.cam_yaw = cam_look
+				await _wait(0.6)
+				await _shot("trong")
+			player_ship.hp = player_ship.max_hp * 0.4
+			_interact()
+			await _wait(0.4)
+			print("HOME modal=", hud.modal, " no-xuong hp=", snappedf(player_ship.hp / player_ship.max_hp, 0.01))
+			var g0 := Game.gold
+			var built := 0
+			for bid: String in Home.ORDER:
+				for k in 4:
+					if Home.build(bid):
+						built += 1
+						on_home_built()
+			print("HOME built=", built, " spent=", g0 - Game.gold, " levels=", Home.level("quan"), Home.level("xuong"), Home.level("lo"), Home.level("ben"))
+			print("HOME ship hp x", snappedf(player_ship.max_hp / hp0, 0.001), " dmg x", snappedf(float(player_ship.spec["dmg"]) / dmg0, 0.001), " fleet cap=", Fleet.cap())
+			Game.home["chest"] = 0.0
+			Home.tick(60.0)
+			var one := Home.chest()
+			Home.tick(100000.0)
+			var full := Home.chest()
+			var g1 := Game.gold
+			print("HOME chest 1min=", one, " full=", full, " collect=", Home.collect(), " gold+", Game.gold - g1, " after=", Home.chest())
+			hud.close_modal()
+			player_ship.hp = player_ship.max_hp * 0.4
+			character.place(isl.home_desk + Vector3(isl.home_out.x, 0.6, isl.home_out.y) * 1.8, 0.0)
+			await _wait(0.8)
+			_update_foot()
+			_interact()
+			await _wait(0.4)
+			print("HOME with-xuong hp=", snappedf(player_ship.hp / player_ship.max_hp, 0.01))
+			if OS.get_environment("GM_SHOT") != "":
+				await _shot("bang")
+				hud.close_modal()
+				character.place(isl.home_desk + Vector3(isl.home_out.x * 14.0, 0.6, isl.home_out.y * 14.0), cam_look)
+				await _wait(1.0)
+				await _shot("nha")
+				_enter_sail()
+				player_ship.global_position = isl.position + Vector3(isl.home_out.x, 0, isl.home_out.y) * (isl.radius + 130.0)
+				cam_yaw = cam_look
+				await _wait(1.0)
+				await _shot("tubien")
+			if OS.get_environment("GM_NOSAVE") == "":
+				Game.save_game()
+				Game.reset()
+				Game.load_game()
+				print("HOME save roundtrip=", Home.level("quan") == 3 and Home.level("ben") == 3)
 			get_tree().quit()
 		"surrender":
 			_test_ship()

@@ -170,4 +170,7 @@ static func apply_ship(spec: Dictionary) -> Dictionary:
 	s["dmg"] = float(s["dmg"]) * (1.0 + 0.12 * level("ship", "phao"))
 	s["reload"] = float(s["reload"]) * (1.0 - 0.10 * level("ship", "nap"))
 	s["speed"] = float(s["speed"]) * (1.0 + 0.07 * level("ship", "buom"))
+	# Công trình ở căn cứ.
+	s["hp"] = float(s["hp"]) * (1.0 + 0.05 * Home.level("xuong"))
+	s["dmg"] = float(s["dmg"]) * (1.0 + 0.04 * Home.level("lo"))
 	return s

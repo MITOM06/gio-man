@@ -157,6 +157,7 @@ var legends: Array = []           # chiến hạm huyền thoại đã hạ (scr
 var map_pieces := 0               # mảnh bản đồ kho báu (scripts/treasure.gd)
 var map_spot: Dictionary = {}     # kho đang chờ đào {isl, x, z}
 var maps_dug := 0
+var home: Dictionary = {}         # công trình ở căn cứ (scripts/home.gd)
 
 
 func _ready() -> void:
@@ -237,7 +238,7 @@ func save_game() -> void:
 		"gold": gold, "owned": owned, "current": current, "hp_frac": hp_frac,
 		"chests": chests_opened, "last_port": last_port, "sunk": sunk_count, "notoriety": notoriety, "forts": forts, "res": res, "upgrades": upgrades, "gear": gear, "day_count": day_count, "hints": hints,
 		"discovered": discovered, "viewpoints": viewpoints, "wrecks": wrecks, "day_time": day_time, "quests": quests, "weather": weather,
-		"crew": crew, "crew_seq": crew_seq, "prisoners": prisoners, "morale": morale, "crew_boost": crew_boost, "arms": arms_owned, "melee": melee, "gun": gun, "mates": mates, "shards": shards, "mate": mate, "fleet": fleet, "legends": legends, "map_pieces": map_pieces, "map_spot": map_spot, "maps_dug": maps_dug,
+		"crew": crew, "crew_seq": crew_seq, "prisoners": prisoners, "morale": morale, "crew_boost": crew_boost, "arms": arms_owned, "melee": melee, "gun": gun, "mates": mates, "shards": shards, "mate": mate, "fleet": fleet, "legends": legends, "map_pieces": map_pieces, "map_spot": map_spot, "maps_dug": maps_dug, "home": home,
 	}
 	var f := FileAccess.open(save_path(), FileAccess.WRITE)
 	if f:
@@ -308,9 +309,15 @@ func load_game() -> void:
 	var fl: Variant = d.get("fleet", [])
 	if fl is Array:
 		for one_v: Variant in (fl as Array):
-			if one_v is Dictionary and fleet.size() < Fleet.MAX_SHIPS:
+			if one_v is Dictionary and fleet.size() < Fleet.MAX_SHIPS + Home.MAX_LEVEL:
 				var m := str((one_v as Dictionary).get("mission", ""))
 				fleet.append({"tier": int((one_v as Dictionary).get("tier", 0)), "mission": m if Fleet.MISSIONS.has(m) else "", "left": float((one_v as Dictionary).get("left", 0.0))})
+	home = {}
+	var base_v: Variant = d.get("home", {})
+	if base_v is Dictionary:
+		for hid: String in Home.ORDER:
+			home[hid] = clampi(int((base_v as Dictionary).get(hid, 0)), 0, Home.MAX_LEVEL)
+		home["chest"] = maxf(0.0, float((base_v as Dictionary).get("chest", 0.0)))
 	map_pieces = int(d.get("map_pieces", 0))
 	var ms: Variant = d.get("map_spot", {})
 	map_spot = ms if ms is Dictionary and (ms as Dictionary).has("isl") else {}

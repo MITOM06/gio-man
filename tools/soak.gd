@@ -690,6 +690,12 @@ func _job_actions() -> void:
 
 
 func _fleet_poke() -> void:
+	if rng.randf() < 0.4:
+		Game.add_gold(8000)
+		if Home.build(Home.ORDER[rng.randi() % 4]):
+			w.home_island().build_home()
+		Home.tick(rng.randf_range(10.0, 900.0))
+		Home.collect()
 	if Game.fleet.size() < 3:
 		Fleet.add(rng.randi_range(0, 8))
 	if not Game.fleet.is_empty():
