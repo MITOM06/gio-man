@@ -2,7 +2,7 @@
 
 Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Silicon). Dựng bằng **Godot 4.7** + GDScript, code 100% do AI viết.
 
-Bản hiện tại: **0.6.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
+Bản hiện tại: **0.7.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
 
 | | |
 |---|---|
@@ -10,6 +10,9 @@ Bản hiện tại: **0.6.0**. Lịch sử từng bản ở cuối file; việc 
 | ![Leo tường nhà](docs/screenshots/03-leo-nha.jpg) | ![Đu qua lan can lên tàu](docs/screenshots/04-treo-man-tau.jpg) |
 | ![Giông bão](docs/screenshots/07-giong-bao.jpg) | ![Xác tàu đắm](docs/screenshots/08-xac-tau-dam.jpg) |
 | ![Chòi quan sát](docs/screenshots/06-choi-quan-sat.jpg) | ![Nâng cấp tàu](docs/screenshots/10-nang-cap.jpg) |
+| ![Đám đông ở cảng](docs/screenshots/11-dam-dong.jpg) | ![Pháo đài trên biển](docs/screenshots/12-phao-dai.jpg) |
+| ![Săn cá đuối bằng lao móc](docs/screenshots/13-san-ca.jpg) | ![Đảo núi lửa](docs/screenshots/15-nui-lua.jpg) |
+| ![Hải đồ 16 đảo](docs/screenshots/14-hai-do.jpg) | |
 
 ## Chơi
 
@@ -88,7 +91,7 @@ Chung: `M` hải đồ (bấm vào cảng đã ghé để đi nhanh khi đang c�
 
 ## Chưa có
 
-Xem [ROADMAP.md](ROADMAP.md): tối ưu hiệu năng, đánh bóng điều khiển, bản phát hành.
+Xem [ROADMAP.md](ROADMAP.md): tối ưu hiệu năng đợt 2, bản phát hành tải về.
 
 ## Phát triển
 
@@ -124,7 +127,7 @@ GM_NOSAVE=1 GM_SCENE=battle GM_SHOT=/tmp/b.png tools/run.sh 45 /tmp/b.log -w --r
 | `scripts/ocean.gd`, `waves.gd`, `shaders/` | mặt biển, sóng, buồm, cờ |
 | `scripts/sfx.gd`, `audio/` | âm thanh và nhạc |
 
-Kịch bản thử: `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `parkour`, `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
+Kịch bản thử: `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `parkour`, `hunt`, `fort`, `crowd`, `ambience`, `weapons`, `economy`, `quest`, `weather`, `perf`, `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
 
 Lưu ý khi build: tên file bên trong `.app` phải không dấu. Tên có dấu làm chữ ký báo `sealed resource is missing or invalid`; `tools/build_app.sh` đã xử lý bằng cách ghi tên hiển thị vào `Info.plist` rồi ký lại.
 
@@ -140,6 +143,7 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 
 ## Lịch sử bản
 
+- **0.7** — săn cá lớn bằng xuồng và lao móc; tối ưu hiệu năng đợt 1; bảng phím theo chế độ, gợi ý lần đầu.
 - **0.6** — bản đồ lớn gấp đôi (16 đảo: 2 cảng mới, núi lửa, phế tích, hang, rạn đá ngầm, 4 điểm lặn mới); pháo đài bắn sập tháp rồi đổ bộ chiếm; đám đông và lính tuần trong thị trấn; âm thanh môi trường và nhạc theo vùng.
 - **0.5** — đu dây sang tàu, chạy lên tường, nhảy xa, leo mũi / đuôi tàu; ngắm pháo bằng tay, súng mũi, pháo cối, húc; nhiệm vụ, ngày đêm, thời tiết, truy nã, đi nhanh; tài nguyên, chợ, nâng cấp; màn hình bắt đầu, cài đặt, 3 ô lưu; phong cách hình ảnh thống nhất; biển sâu sống động hơn.
 - **0.4** — leo trèo tự do, lên / sang tàu bằng động tác.
