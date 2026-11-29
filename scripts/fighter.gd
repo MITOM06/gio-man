@@ -51,7 +51,13 @@ var muster := false            # đã rời trạm lên boong đánh giáp lá c
 var spot: Dictionary = {}      # chỗ sinh hoạt đang tới / đang làm (lúc biển yên)
 var _spot_t := 0.0             # còn làm bao lâu thì đổi việc
 var _stand_to: Variant = null  # vừa đứng dậy khỏi ghế: bước ra chỗ này trước
+var shooter := false           # được giao bắn súng sang tàu bên kia (từ lan can)
+var rail_yaw := 0.0
+var musket_t := randf_range(1.0, 5.0)   # còn bao lâu thì nạp xong để bắn phát nữa
+var _shoot_anim := 0.0
 static var route_snaps := 0     # số lần phải bước thẳng vì kẹt (kiểm thử đọc)
+static var musket_shots := 0     # số phát súng bắn qua tàu bên (kiểm thử đọc)
+static var musket_hits := 0
 
 
 static func spawn(w: Node, parent: Node3D, pos: Vector3, team_name: String, outfit: Variant, on_ship: Ship = null) -> Fighter:
@@ -313,7 +319,56 @@ func hop_to(new_ship: Ship, dest: Vector3) -> void:
 	_hop_t = 0.0
 	rotation = Vector3(0, rotation.y, 0)
 	home = dest
+	_release_spot()
+	route = []
+	shooter = false
+	_stand_to = null
 	human.play(Human.A_JUMP, 0.1)
+
+
+## Ra lan can phía tàu kia mà bắn.
+func take_rail(at: Vector3, yaw_out: float) -> void:
+	_release_spot()
+	shooter = true
+	rail_yaw = yaw_out
+	route = _route_from_here(at)
+	_route_stuck = 0.0
+
+
+## Thôi bắn, về trạm.
+func leave_rail() -> void:
+	shooter = false
+	if job == "station" and not muster:
+		route = _route_from_here(station_pos())
+
+
+## Bắn một phát sang tàu kia (world quyết mục tiêu và trúng hay trượt).
+func shoot_across(target: Node3D, hit: bool) -> void:
+	var to: Vector3 = (get_parent() as Node3D).to_local(target.global_position) - position
+	rotation.y = atan2(to.x, to.z)
+	human.set_weapon("pistol")
+	human.restart(Human.A_PISTOL_SHOOT, 0.05)
+	_shoot_anim = 0.5
+	musket_shots += 1
+	var dir := (target.global_position - global_position).normalized()
+	FX.pistol_smoke(world, human.muzzle_position(), dir)
+	Sfx.play("pistol", global_position, -5.0)
+	if hit:
+		musket_hits += 1
+		target.call("hurt", 28.0, null, "pistol")
+
+
+## Xạ thủ: đi ra lan can rồi giữ súng chờ.
+func _shooter_step(delta: float) -> void:
+	_shoot_anim = maxf(0.0, _shoot_anim - delta)
+	if not route.is_empty():
+		_follow_route(delta)
+		return
+	if _shoot_anim > 0.0:
+		return
+	rotation.y = lerp_angle(rotation.y, rail_yaw, 1.0 - exp(-6.0 * delta))
+	human.set_weapon("pistol")
+	human.play(Human.A_PISTOL_AIM, 0.2)
 
 
 # ---------- Nhận biết ----------
@@ -430,6 +485,12 @@ func _physics_process(delta: float) -> void:
 	if _stagger > 0.0:
 		_stagger -= delta
 		return
+	# Xạ thủ giữ lan can, trừ khi bị địch áp sát thì rút kiếm đánh.
+	if shooter:
+		var near_foe := _nearest(_foes())
+		if near_foe == null or position.distance_to(near_foe.call("space_pos")) > 5.0:
+			_shooter_step(delta)
+			return
 	match state:
 		"idle":
 			_idle(delta)
@@ -498,7 +559,25 @@ func _idle(delta: float) -> void:
 			human.play(Human.A_IDLE)
 
 
+## Đứng sát đồng đội quá thì dạt ra, khỏi dồn chồng một chỗ (tính 1/3 số khung cho nhẹ).
+func _separate(delta: float) -> void:
+	if ship == null or (Engine.get_physics_frames() + get_instance_id()) % 3 != 0:
+		return
+	var push := Vector2.ZERO
+	for o_v in world.call("foes_cached", space_key(), team != "enemy", self):
+		if not is_instance_valid(o_v) or not (o_v is Fighter) or not o_v.alive:
+			continue
+		var d := Vector2(position.x - o_v.position.x, position.z - o_v.position.z)
+		var len := d.length()
+		if len < 0.75:
+			push += (d / len if len > 0.01 else Vector2.from_angle(randf() * TAU)) * (0.75 - len)
+	if push != Vector2.ZERO:
+		var mine: bool = team == "crew" and ship == world.get("player_ship")
+		position = ShipLayout.walk(ship.prof, ship.obstacles, ship.built.get("obstacles_hold", []), position, push.limit_length(1.0) * delta * 6.0, mine, false)
+
+
 func _combat(delta: float) -> void:
+	_separate(delta)
 	var foes := _foes()
 	_think_t -= delta
 	if _target == null or not is_instance_valid(_target) or not bool(_target.get("alive")) or int(_target.call("space_key")) != space_key():

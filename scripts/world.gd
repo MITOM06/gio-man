@@ -863,6 +863,161 @@ func _update_enemy_crews(delta: float) -> void:
 			_despawn_ship_crew(e)
 
 
+# ---------- Bắn súng qua lại giữa hai tàu (áp mạn hoặc ở rất gần) ----------
+
+const MUSKET_RANGE := 60.0
+var _musket_with: Ship = null
+var _musket_t := 0.0
+var _invaded := 0                # số địch đã nhảy sang tàu mình ở trận áp mạn này (kiểm thử đọc)
+
+
+## Chỗ đứng sát lan can mạn side (-1 trái, +1 phải), rải dọc thân tàu theo k.
+func _rail_spot(s: Ship, side: float, k: int) -> Vector3:
+	var z := ShipLayout.z_of(s.prof, 0.24 + fmod(k * 0.137, 0.46))
+	var x := side * (ShipLayout.deck_half_width(s.prof, z) - 0.4)
+	return Vector3(x, ShipLayout.floor_y(s.prof, x, z), z)
+
+
+## Tàu đang trong tầm súng: tàu đang áp mạn, hoặc tàu địch thù địch gần nhất dưới 60 m.
+func _musket_target() -> Ship:
+	if not _boarding.is_empty():
+		return _boarding["enemy"]
+	var best: Ship = null
+	var bd := MUSKET_RANGE
+	for e_v in enemies:
+		if not is_instance_valid(e_v):
+			continue
+		var e: Ship = e_v
+		var hostile := e.alarm and (e.faction != "merchant" or Time.get_ticks_msec() - _last_fire_ms < 30000)
+		var d := e.global_position.distance_to(player_ship.global_position) - e.half_beam - player_ship.half_beam
+		if hostile and not e.sinking and e.crew_spawned and d < bd:
+			bd = d
+			best = e
+	return best
+
+
+## Đưa một phần người ra lan can (lúc chưa áp mạn: người dự bị và người kéo buồm; pháo thủ vẫn nạp pháo).
+func _man_rail(s: Ship, other: Ship) -> void:
+	var side := 1.0 if (other.global_position - s.global_position).dot(s.right()) > 0.0 else -1.0
+	var k := 0
+	for c_v in s.crew:
+		if not is_instance_valid(c_v):
+			continue
+		var c: Fighter = c_v
+		if c.alive and c.ship == s and str(c.station.get("kind", "")) in ["reserve", "sail"] and not c.shooter:
+			k += 1
+			c.take_rail(_rail_spot(s, side, k), side * PI * 0.5)
+
+
+func _leave_rail(s: Ship) -> void:
+	if not is_instance_valid(s):
+		return
+	for c_v in s.crew:
+		if is_instance_valid(c_v) and (c_v as Fighter).alive and (c_v as Fighter).shooter:
+			(c_v as Fighter).leave_rail()
+
+
+func _update_muskets(delta: float) -> void:
+	if not is_instance_valid(player_ship) or player_ship.sinking:
+		return
+	_musket_t -= delta
+	if _musket_t <= 0.0:
+		_musket_t = 0.6
+		var t := _musket_target()
+		if t != _musket_with:
+			if _boarding.is_empty():
+				_leave_rail(player_ship)
+				_leave_rail(_musket_with if is_instance_valid(_musket_with) else null)
+				if t != null:
+					_man_rail(player_ship, t)
+					_man_rail(t, player_ship)
+			_musket_with = t
+	if not is_instance_valid(_musket_with) or _musket_with.sinking:
+		return
+	_volley(player_ship, _musket_with, delta)
+	_volley(_musket_with, player_ship, delta)
+
+
+## Xạ thủ của tàu a (ở lan can hoặc trên chòi) bắn vào người đang lộ trên tàu b.
+func _volley(a: Ship, b: Ship, delta: float) -> void:
+	var targets: Array = []
+	var ready: Array = []
+	for c_v in a.crew:
+		if not is_instance_valid(c_v):
+			continue
+		var c: Fighter = c_v
+		if not c.alive or c.ship != a or not c.route.is_empty() or not (c.shooter or str(c.station.get("kind", "")) == "top"):
+			continue
+		c.musket_t -= delta
+		if c.musket_t <= 0.0:
+			ready.append(c)
+	if ready.is_empty():
+		return
+	for o_v in combatants:
+		if not is_instance_valid(o_v) or not bool(o_v.get("alive")) or o_v == character:
+			continue
+		var o: Fighter = o_v as Fighter
+		if o != null and o.ship == b and (o.team == "enemy") != (a.faction != "player") and ShipLayout.deck_of(b.prof, o.position) == 0:
+			targets.append(o)
+	# Thuyền trưởng (người chơi) lộ trên boong cũng là mục tiêu của địch.
+	var captain_exposed := a != player_ship and character.active and character.alive and character.ship != null \
+		and character.level != "hold"
+	for c_v in ready:
+		var f: Fighter = c_v
+		f.musket_t = randf_range(4.5, 7.5)
+		var tgt: Node3D = null
+		if captain_exposed and (targets.is_empty() or randf() < 0.08):
+			tgt = character
+		elif not targets.is_empty():
+			tgt = targets[randi() % targets.size()]
+		if tgt == null:
+			continue
+		var d := f.global_position.distance_to(tgt.global_position)
+		if d > MUSKET_RANGE + 20.0:
+			continue
+		var chance := clampf(0.5 - d * 0.006, 0.08, 0.45) * (0.5 if tgt == character else 1.0)
+		f.shoot_across(tgt, randf() < chance)
+
+
+var _wave_t := 0.0
+
+
+## Chỗ đáp xuống boong tàu s ở phía side (rải ra, không dồn một điểm).
+func _land_spot(s: Ship, side: float, near_z: float) -> Vector3:
+	var z := clampf(near_z + randf_range(-3.5, 3.5), ShipLayout.z_of(s.prof, 0.22), ShipLayout.z_of(s.prof, 0.7))
+	var x := ShipLayout.deck_half_width(s.prof, z) * side * randf_range(0.15, 0.8)
+	return ShipLayout.move_on_deck(s.prof, s.mast_list, Vector3(x, 0, z), Vector2.ZERO)
+
+
+## Người từ tầng dưới vừa lên tới mạn thì nhảy sang (cả hai phe).
+func _second_wave(delta: float) -> void:
+	_wave_t -= delta
+	if _wave_t > 0.0:
+		return
+	_wave_t = 1.0
+	var s := player_ship
+	var e: Ship = _boarding["enemy"]
+	var side: float = _boarding["side"]
+	for c_v in s.crew:
+		if not is_instance_valid(c_v):
+			continue
+		var c: Fighter = c_v
+		if c.alive and c.ship == s and c.has_meta("wave2") and c.route.is_empty() and ShipLayout.deck_of(s.prof, c.position) == 0:
+			c.remove_meta("wave2")
+			c.hop_to(e, _land_spot(e, -side, c.position.z))
+			c.job = "boarder"
+	for f_v in _boarding["foes"]:
+		if not is_instance_valid(f_v):
+			continue
+		var f: Fighter = f_v
+		if f.alive and f.ship == e and f.has_meta("cross") and ShipLayout.deck_of(e.prof, f.position) == 0:
+			f.remove_meta("cross")
+			f.hop_to(s, _land_spot(s, side, f.position.z))
+			f.job = "boarder"
+			f.alert(character, false)
+			_invaded += 1
+
+
 var _last_fire_ms := -999999
 var _force_alarm := false        # kiểm thử: giữ báo động
 
@@ -1594,6 +1749,14 @@ func _start_boarding(e: Ship) -> void:
 		if str(c.station.get("kind", "")) == "top":
 			continue
 		foes.append(c)
+		# Nửa giữ tàu, một phần tư nhảy sang tàu mình, một phần tư bắn từ lan can.
+		var role := foes.size() % 4
+		if role == 2:
+			c.set_meta("cross", true)
+		if role == 3:
+			c.muster = true
+			c.take_rail(_rail_spot(e, -side, foes.size()), -side * PI * 0.5)
+			continue
 		if ShipLayout.deck_of(e.prof, c.position) > 0:
 			# Từ dưới boong chạy lên mạn đang áp.
 			var gz := ShipLayout.z_of(e.prof, lerpf(0.3, 0.65, fmod(k * 0.37, 1.0)))
@@ -1604,6 +1767,18 @@ func _start_boarding(e: Ship) -> void:
 			c.muster = true
 			c.alert(character, false)
 	_boarding["foes"] = foes
+	# Người dưới boong của mình chạy lên mạn rồi nhảy sang thành đợt sau.
+	var up := 0
+	for c_v in player_ship.crew:
+		if not is_instance_valid(c_v) or not (c_v as Fighter).alive:
+			continue
+		var pc: Fighter = c_v
+		if ShipLayout.deck_of(player_ship.prof, pc.position) > 0 and str(pc.station.get("kind", "")) in ["gun", "reserve"]:
+			up += 1
+			pc.muster = true
+			pc.shooter = false
+			pc.set_meta("wave2", true)
+			pc.muster_to(_rail_spot(player_ship, side, up))
 	var g := ShipLayout.gangway(s.prof, side)
 	_enter_deck(g - Vector3(side * 0.8, 0, 0), -side * PI * 0.5)
 	character.armed = true
@@ -1705,20 +1880,40 @@ func _update_boarding(delta: float) -> void:
 			_enter_sail()
 			_end_boarding(true)
 		return
+	if bool(_boarding["crossed"]):
+		_second_wave(delta)
 	if not bool(_boarding["crossed"]) and float(_boarding["t"]) > 2.5:
 		_boarding["crossed"] = true
 		var n := 0
+		# Địch nhảy sang tàu mình.
+		for f_v in _boarding["foes"]:
+			if not is_instance_valid(f_v) or not (f_v as Fighter).alive or not (f_v as Fighter).has_meta("cross"):
+				continue
+			var ef: Fighter = f_v
+			if ShipLayout.deck_of(e.prof, ef.position) > 0:
+				continue
+			var edest := _land_spot(s, side, ef.position.z)
+			ef.remove_meta("cross")
+			ef.hop_to(s, edest)
+			ef.job = "boarder"
+			ef.alert(character, false)
+			_invaded += 1
+		var crew_k := 0
 		for c_v in s.crew:
 			if not is_instance_valid(c_v):
 				continue
 			var c: Fighter = c_v
 			# Người giữ lái, người trên chòi và người dưới boong ở lại tàu mình.
 			if not is_instance_valid(c) or not c.alive or str(c.station.get("kind", "")) in ["helm", "top"] \
-					or ShipLayout.deck_of(s.prof, c.position) > 0:
+					or ShipLayout.deck_of(s.prof, c.position) > 0 or c.shooter:
 				continue
-			var gz := clampf(c.position.z, ShipLayout.z_of(e.prof, 0.25), ShipLayout.z_of(e.prof, 0.68))
-			var dest := ShipLayout.move_on_deck(e.prof, e.mast_list, Vector3(ShipLayout.deck_half_width(e.prof, gz) * -side * 0.7, 0, gz), Vector2.ZERO)
-			c.hop_to(e, dest)
+			# Ba người thì hai nhảy sang, một ở lại bắn yểm trợ.
+			crew_k += 1
+			if crew_k % 3 == 0:
+				c.take_rail(_rail_spot(s, side, crew_k), side * PI * 0.5)
+				continue
+			c.hop_to(e, _land_spot(e, -side, c.position.z))
+			c.job = "boarder"
 			n += 1
 
 
@@ -1761,6 +1956,7 @@ func _process(delta: float) -> void:
 	_update_presence()
 	_update_room()
 	_update_enemy_crews(delta)
+	_update_muskets(delta)
 	_autopilot()
 	_update_gangway()
 	_update_human_lod(delta)
@@ -3869,6 +4065,66 @@ func _run_scenario() -> void:
 				if manned == need:
 					break
 			print("ALARM gunners ", manned, "/", need, " after ", ta, "s")
+			get_tree().quit()
+		"muskets":
+			_test_ship()
+			await _wait(0.5)
+			var sm := player_ship
+			sm.global_position = Vector3(600, 0, -300)
+			sm.rotation.y = 0.0
+			Crew.hire(999, sm.crew_max)
+			_spawn_player_crew(sm)
+			_spawn_enemy(true, "pirate")
+			var em: Ship = enemies[enemies.size() - 1]
+			em.rotation.y = 0.0
+			em.global_position = sm.global_position + Vector3(sm.half_beam + em.half_beam + 18.0, 0, 0)
+			var ai_m: Node = em.get_meta("ai")
+			ai_m.process_mode = Node.PROCESS_MODE_DISABLED
+			em.sail_level = 0
+			em.speed = 0.0
+			_force_alarm = true
+			await _wait(1.0)
+			Fighter.musket_shots = 0
+			var crew0 := Game.crew.size()
+			var foe0 := em.crew.filter(func(c: Fighter) -> bool: return c.alive).size()
+			_enter_deck(ShipLayout.gangway(sm.prof, -1.0), -PI * 0.5)
+			character.hp = 99999.0
+			character.max_hp = 99999.0
+			await _wait(18.0)
+			character.cam_yaw = -PI * 0.5
+			character.cam_pitch = -0.25
+			await _wait(0.5)
+			await _shot("sung")
+			var shooters := sm.crew.filter(func(c: Fighter) -> bool: return c.alive and c.shooter).size()
+			print("HITS ", Fighter.musket_hits, " hurt_mine=", sm.crew.filter(func(c: Fighter) -> bool: return c.alive and c.hp < c.max_hp).size(), " hurt_foes=", em.crew.filter(func(c: Fighter) -> bool: return c.alive and c.hp < c.max_hp).size())
+			print("MUSKET shots=", Fighter.musket_shots, " my_shooters=", shooters, " my_crew ", crew0, "->", Game.crew.size(),
+				" foes ", foe0, "->", em.crew.filter(func(c: Fighter) -> bool: return c.alive).size(), " enemy_ship=", em.spec["id"])
+			if is_instance_valid(em) and not em.sinking:
+				em.hp = em.max_hp * 0.3
+				_enter_sail()
+				_start_boarding(em)
+				await _wait(9.0)
+				var invaders := 0
+				for f_v in _boarding.get("foes", []):
+					if is_instance_valid(f_v) and (f_v as Fighter).alive and (f_v as Fighter).ship == sm:
+						invaders += 1
+				var crossed := sm.crew.filter(func(c: Fighter) -> bool: return is_instance_valid(c) and c.alive and c.ship == em).size()
+				var stay := sm.crew.filter(func(c: Fighter) -> bool: return is_instance_valid(c) and c.alive and c.shooter).size()
+				print("BOARD jumped=", _invaded, " invaders_alive=", invaders, " my_crossed=", crossed, " my_shooters=", stay, " foes=", (_boarding.get("foes", []) as Array).size())
+				await _shot("apman")
+				await _wait(9.0)
+				print("WAVE2 my_on_enemy=", sm.crew.filter(func(c: Fighter) -> bool: return is_instance_valid(c) and c.alive and c.ship == em).size(), " waiting=", sm.crew.filter(func(c: Fighter) -> bool: return is_instance_valid(c) and c.alive and c.has_meta("wave2")).size(), " jumped_enemy=", _invaded)
+				await _shot("apman2")
+				for i in 200:
+					if _boarding.is_empty():
+						break
+					for f_v in _boarding["foes"]:
+						if is_instance_valid(f_v) and (f_v as Fighter).alive:
+							(f_v as Fighter).hurt(500.0, null, "sword")
+							break
+					await _wait(0.1)
+				await _wait(3.0)
+				print("BOARD over=", _boarding.is_empty(), " mode_sail=", mode == Mode.SAIL, " crew=", Game.crew.size(), " visible=", sm.crew.filter(func(c: Fighter) -> bool: return is_instance_valid(c) and c.alive).size())
 			get_tree().quit()
 		"guns":
 			_test_ship()
