@@ -15,8 +15,6 @@ var _ship: Label
 var _hp: ProgressBar
 var _sail: Label
 var _speed: Label
-var _rl: ProgressBar
-var _rr: ProgressBar
 var _heading: Label
 var _prompt: Label
 var _toasts: VBoxContainer
@@ -204,12 +202,6 @@ func _ready() -> void:
 	blv.add_child(_speed)
 	_weap = _label("", 14, Color(0.85, 0.85, 0.8))
 	blv.add_child(_weap)
-	blv.add_child(_label("Pháo mạn trái [Q]", 14, Color(0.85, 0.85, 0.8)))
-	_rl = _bar(Color(0.95, 0.75, 0.25))
-	blv.add_child(_rl)
-	blv.add_child(_label("Pháo mạn phải [E]", 14, Color(0.85, 0.85, 0.8)))
-	_rr = _bar(Color(0.95, 0.75, 0.25))
-	blv.add_child(_rr)
 	_place(_sea_panel, Control.PRESET_BOTTOM_LEFT, Vector2(16, 16))
 	_hunt_panel = _panel()
 	_hunt_label = _label("", 18)
@@ -741,8 +733,6 @@ func update_sea(ship: Ship, at_sea: bool) -> void:
 	if Economy.level("ship", "coi") >= 1:
 		w += "\nPháo cối [T]: %s" % ("sẵn sàng" if ship.mortar_reload <= 0.0 else "%.0fs" % ship.mortar_reload)
 	_weap.text = w
-	_rl.value = 1.0 - ship.reload[0] / ship.reload_time
-	_rr.value = 1.0 - ship.reload[1] / ship.reload_time
 	var f := ship.forward()
 	var deg := fposmod(rad_to_deg(atan2(f.x, -f.z)), 360.0)
 	var names := ["Bắc", "Đông Bắc", "Đông", "Đông Nam", "Nam", "Tây Nam", "Tây", "Tây Bắc"]
