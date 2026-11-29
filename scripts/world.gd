@@ -632,6 +632,11 @@ func quest_event(fn: String, args: Array = []) -> Variant:
 
 func on_fighter_died(f: Fighter, _kind: String) -> void:
 	quest_event("on_fighter_died", [f, _kind])
+	if f.has_meta("home") and is_instance_valid(f.get_meta("home")):
+		var home: Ship = f.get_meta("home")
+		home.morale = maxf(0.0, home.morale - 140.0 / maxf(1.0, float(home.crew.size())))
+		if str(f.station.get("kind", "")) == "helm":
+			home.morale = maxf(0.0, home.morale - 25.0)
 	if f.team == "enemy" and f.job == "station" and is_instance_valid(f.ship) and f.ship != player_ship and not f.ship.sinking:
 		_reassign_crew(f.ship)
 	if f.team == "crew" and f.crew_id >= 0:
@@ -817,6 +822,7 @@ func _spawn_player_crew(s: Ship) -> void:
 	for i in Game.crew.size():
 		var st: Dictionary = sts[i]
 		_spawn_crew_member(s, Game.crew[i], st, st.pos)
+	_spawn_prisoners(s)
 
 
 func _spawn_crew_member(s: Ship, rec: Dictionary, st: Dictionary, at: Vector3) -> Fighter:
@@ -1024,6 +1030,89 @@ func _on_hazard(kind: String) -> void:
 		"powder": "Cháy KHO THUỐC SÚNG! Dập ngay kẻo nổ!", "blast": "Kho thuốc súng phát nổ!"}.get(kind, ""))
 
 
+# ---------- Đầu hàng và tù binh ----------
+
+const SURRENDER_MORALE := 35.0
+
+
+## Địch còn lại buông vũ khí: mỗi người ngẫu nhiên xin theo mình, bị giam, hoặc (hết chỗ) được thả.
+func _surrender(left: Array) -> void:
+	var joined := 0
+	var jailed := 0
+	var freed := 0
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var cap := Crew.brig_cap(player_ship)
+	for f_v in left:
+		var f: Fighter = f_v
+		f.surrender()
+		if rng.randf() < 0.4 and Game.crew.size() < player_ship.crew_max:
+			Crew.hire(1, player_ship.crew_max)
+			joined += 1
+		elif Game.prisoners.size() < cap:
+			Game.crew_seq += 1
+			Game.prisoners.append({"id": Game.crew_seq, "name": Crew.random_name(rng)})
+			jailed += 1
+		else:
+			freed += 1
+	var parts: Array = []
+	if joined > 0:
+		parts.append("%d người xin theo bạn" % joined)
+	if jailed > 0:
+		parts.append("%d bị đưa vào buồng giam (%d/%d)" % [jailed, Game.prisoners.size(), cap])
+	if freed > 0:
+		parts.append("%d được thả vì buồng giam đầy" % freed)
+	Game.say("Địch đầu hàng! " + ", ".join(parts) + ".")
+
+
+## Tù binh đứng trong xà lim (chỉ để nhìn).
+func _spawn_prisoners(s: Ship) -> void:
+	for n: Node in s.get_meta("prisoner_nodes", []):
+		if is_instance_valid(n):
+			n.queue_free()
+	var nodes: Array = []
+	var cells: Array = s.built.get("cells", [])
+	for i in mini(Game.prisoners.size(), cells.size()):
+		var c: Dictionary = cells[i]
+		var h := Human.create(Crew.outfit("pirate", int((Game.prisoners[i] as Dictionary).get("id", i))), i)
+		s.visual.add_child(h)
+		h.position = c.pos
+		h.rotation.y = float(c.yaw)
+		h.play("u2/Idle_FoldArms" if i % 2 == 0 else Human.A_IDLE, 0.0)
+		h.anim.seek(randf() * 2.0)
+		nodes.append(h)
+	s.set_meta("prisoner_nodes", nodes)
+
+
+## Bán (ở cảng), xử lấy tiền thưởng, hoặc thả n tù binh.
+func prisoner_action(kind: String, n: int) -> void:
+	n = mini(n, Game.prisoners.size())
+	if n <= 0:
+		return
+	for i in n:
+		Game.prisoners.pop_back()
+	match kind:
+		"sell":
+			Game.add_gold(n * Crew.PRISONER_PRICE)
+			Game.say("Đã bán %d tù binh, thu %d vàng." % [n, n * Crew.PRISONER_PRICE])
+		"execute":
+			Game.add_gold(n * Crew.PRISONER_BOUNTY)
+			Game.say("Đã xử %d tù binh, nhận %d vàng tiền thưởng." % [n, n * Crew.PRISONER_BOUNTY])
+		_:
+			Game.say("Đã thả %d tù binh." % n)
+	Sfx.play("coin")
+	_spawn_prisoners(player_ship)
+	Game.save_game()
+
+
+## Đang thật sự ở cảng: tàu mình nằm sát cầu tàu của cảng đang ghé.
+func at_port() -> bool:
+	if not is_instance_valid(_land_island) or not _land_island.has_port or not is_instance_valid(player_ship):
+		return false
+	var d := player_ship.global_position - _land_island.pier_end
+	return Vector2(d.x, d.z).length() < player_ship.half_len + 60.0
+
+
 var _last_fire_ms := -999999
 var _force_alarm := false        # kiểm thử: giữ báo động
 
@@ -1072,6 +1161,7 @@ func _spawn_ship_crew(e: Ship) -> void:
 		f.job = "station"
 		f.rotation.y = float(st.yaw)
 		f.assign(st)
+		f.set_meta("home", e)
 		e.crew.append(f)
 	e.crew_spawned = true
 
@@ -1520,6 +1610,13 @@ func _update_room() -> void:
 	_room_now = name_now
 
 
+func _near_cell(s: Ship, at: Vector3) -> bool:
+	for c: Dictionary in s.built.get("cells", []):
+		if at.distance_to(c.pos) < 2.2:
+			return true
+	return false
+
+
 func _cargo_list() -> String:
 	var parts: Array = []
 	for k: String in Game.res.keys():
@@ -1797,12 +1894,14 @@ func _check_boarding() -> void:
 	if _boarding.is_empty() or bool(_boarding["done"]):
 		return
 	var e: Ship = _boarding["enemy"]
+	var left: Array = []
 	for c_v in _boarding["foes"]:
-		if not is_instance_valid(c_v):
-			continue
-		var c: Fighter = c_v
-		if is_instance_valid(c) and c.alive:
+		if is_instance_valid(c_v) and (c_v as Fighter).alive:
+			left.append(c_v)
+	if not left.is_empty():
+		if e.morale >= SURRENDER_MORALE:
 			return
+		_surrender(left)
 	_boarding["done"] = true
 	_boarding["t"] = -2.5
 	quest_event("on_boarding_won", [e])
@@ -2202,8 +2301,10 @@ func _update_foot() -> void:
 			var room := ShipLayout.room_at(pr, lp)
 			if lp.distance_to(s.built.get("bed", Vector3.ZERO)) < 1.9:
 				_add_opt(best, 0.0, 2.2, {"type": "sleep", "text": "[F] Ngủ 8 tiếng và lưu hành trình"})
-			elif str(room.get("kind", "")) == "kho":
+			elif str(room.get("kind", "")) == "kho" and not (int(pr.n) == 1 and _near_cell(s, lp)):
 				_add_opt(best, 2.1, 2.2, {"type": "cargo", "text": "[F] Kiểm kho"})
+			if str(room.get("kind", "")) == "giam" or (int(pr.n) == 1 and _near_cell(s, lp)):
+				_add_opt(best, 1.0, 2.2, {"type": "brig", "text": "[F] Tù binh (%d/%d)" % [Game.prisoners.size(), Crew.brig_cap(s)]})
 		elif ch.level == "top":
 			best = [0.0, {"type": "top_down", "text": "[F] Leo xuống"}]
 	_foot_opt = best[1]
@@ -2294,6 +2395,8 @@ func _interact() -> void:
 			ch.start_climb(_gangway.foot, _gangway.top, "gangway")
 		"sleep":
 			_sleep()
+		"brig":
+			hud.open_prisoners()
 		"cargo":
 			Sfx.play("chest_open")
 			Game.say("Kho hàng: %d / %d chỗ. %s" % [Economy.cargo(), Economy.capacity(), _cargo_list()])
@@ -4164,6 +4267,65 @@ func _run_scenario() -> void:
 				var gang := sf._hazard_workers(h)
 				print("  LEFT ", h.type, " powder=", h.powder, " lv", h.level, " at ", h.pos, " work=", h.work, " gang=", gang.map(func(c: Fighter) -> String: return "%s r%d d%.1f lv%d" % [c.station.kind, c.route.size(), c.position.distance_to(h.pos), ShipLayout.deck_of(sf.prof, c.position)]))
 			print("FIRE all handled=", sf.hazards.is_empty(), " after ", t0, "s hp=", int(sf.hp), "/", int(sf.max_hp), " crew=", Game.crew.size(), "/", sf.crew_max)
+			get_tree().quit()
+		"surrender":
+			_test_ship()
+			await _wait(0.5)
+			var su := player_ship
+			su.global_position = Vector3(600, 0, -300)
+			Crew.hire(999, su.crew_max)
+			while Game.crew.size() > su.crew_max - 6:
+				Game.crew.pop_back()
+			Game.prisoners = []
+			_spawn_player_crew(su)
+			_spawn_enemy(true, "pirate")
+			var eu: Ship = enemies[enemies.size() - 1]
+			eu.global_position = su.global_position + Vector3(su.half_beam + eu.half_beam + 20.0, 0, 0)
+			await _wait(1.0)
+			eu.hp = eu.max_hp * 0.3
+			_start_boarding(eu)
+			character.hp = 99999.0
+			character.max_hp = 99999.0
+			await _wait(1.0)
+			var total: int = (_boarding.foes as Array).size()
+			var before := Game.crew.size()
+			var killed := 0
+			while not _boarding.is_empty() and not bool(_boarding["done"]):
+				for f_v in _boarding["foes"]:
+					if is_instance_valid(f_v) and (f_v as Fighter).alive:
+						(f_v as Fighter).hurt(999.0, null, "sword")
+						killed += 1
+						break
+				await _wait(0.15)
+			print("SURRENDER foes=", total, " killed=", killed, " morale=", snappedf(eu.morale, 0.1), " crew ", before, "->", Game.crew.size(), "/", su.crew_max, " prisoners=", Game.prisoners.size(), "/", Crew.brig_cap(su))
+			await _shot("dauhang")
+			var t0 := 0.0
+			while not _boarding.is_empty() and t0 < 10.0:
+				await _wait(0.5)
+				t0 += 0.5
+			await _wait(0.5)
+			print("AFTER boarding=", not _boarding.is_empty(), " cells=", (su.built.get("cells", []) as Array).size(), " prisoner_nodes=", (su.get_meta("prisoner_nodes", []) as Array).size())
+			var cells: Array = su.built.get("cells", [])
+			var c0: Dictionary = cells[0]
+			_enter_deck(ShipLayout.helm_pos(su.prof), 0.0)
+			var at: Vector3 = Vector3(0.0, (c0.pos as Vector3).y, (c0.pos as Vector3).z + 1.4)
+			character.enter_ship(su, at, "hold", 0.0)
+			var to: Vector3 = (c0.pos as Vector3) - at
+			character.cam_yaw = atan2(-to.x, -to.z)
+			character.cam_pitch = -0.25
+			await _wait(1.0)
+			_update_foot()
+			print("BRIG opt=", _foot_opt.get("type", "none"))
+			await _shot("giam")
+			_interact()
+			await _wait(0.5)
+			await _shot("bang")
+			print("PANEL modal=", hud.modal, " at_port=", at_port(), " market_tab_visible=", (hud._port._tab_buttons["market"] as Button).visible)
+			hud.close_modal()
+			var gold := Game.gold
+			var held := Game.prisoners.size()
+			prisoner_action("execute", held)
+			print("EXECUTE ", held, " gold+", Game.gold - gold, " left=", Game.prisoners.size())
 			get_tree().quit()
 		"guns":
 			_test_ship()

@@ -13,6 +13,7 @@ var port_name := ""
 var _body: VBoxContainer
 var _head: Label
 var _tab := "market"
+var _tab_buttons := {}
 
 
 func _ready() -> void:
@@ -26,12 +27,13 @@ func _ready() -> void:
 	_head = SettingsPanel.label("", 24, GOLD)
 	_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_head)
-	for t: Array in [["market", "Chợ"], ["crew", "Thuỷ thủ"], ["ship", "Nâng cấp tàu"], ["gear", "Trang bị"]]:
+	for t: Array in [["market", "Chợ"], ["crew", "Thuỷ thủ"], ["prisoners", "Tù binh"], ["ship", "Nâng cấp tàu"], ["gear", "Trang bị"]]:
 		var b := SettingsPanel.button(str(t[1]), 18)
 		var id: String = t[0]
 		b.pressed.connect(func() -> void:
 			_tab = id
 			refresh())
+		_tab_buttons[id] = b
 		top.add_child(b)
 	var close := SettingsPanel.button("Đóng [Esc]", 18)
 	close.pressed.connect(func() -> void: closed.emit())
@@ -84,10 +86,16 @@ func _hire(n: int, mx: int) -> void:
 
 
 func refresh() -> void:
+	# Mở từ buồng giam giữa biển: không có chợ, xưởng hay người để thuê.
+	var in_port: bool = world == null or bool(world.call("at_port"))
+	for id: String in _tab_buttons:
+		(_tab_buttons[id] as Button).visible = in_port or id == "prisoners"
+	if not in_port:
+		_tab = "prisoners"
 	for c in _body.get_children():
 		_body.remove_child(c)
 		c.queue_free()
-	_head.text = "%s  ·  Vàng: %s  ·  Kho: %d/%d" % [port_name, HUD.fmt(Game.gold), Economy.cargo(), Economy.capacity()]
+	_head.text = "%s  ·  Vàng: %s  ·  Kho: %d/%d" % [port_name if in_port else "Trên tàu", HUD.fmt(Game.gold), Economy.cargo(), Economy.capacity()]
 	match _tab:
 		"market":
 			_body.add_child(SettingsPanel.label("Giá đổi theo từng cảng và từng ngày. Mua rẻ chỗ này, bán đắt chỗ khác.", 15))
@@ -138,6 +146,27 @@ func refresh() -> void:
 				names.append(str(rec.get("name", "")))
 			if not names.is_empty():
 				_body.add_child(SettingsPanel.label(", ".join(names), 14))
+		"prisoners":
+			var ps: Ship = world.get("player_ship") if world != null else null
+			var cap: int = Crew.brig_cap(ps) if ps != null else 0
+			var have_p := Game.prisoners.size()
+			var at_port: bool = world != null and bool(world.call("at_port"))
+			_body.add_child(SettingsPanel.label("Địch đầu hàng thì một phần xin theo bạn, phần còn lại vào buồng giam. Chỉ bán được khi đang ở cảng.", 15))
+			var btns: Array = []
+			for a: Array in [["sell", "Bán hết · %d" % (have_p * Crew.PRISONER_PRICE)], ["execute", "Xử hết · %d" % (have_p * Crew.PRISONER_BOUNTY)], ["free", "Thả hết"]]:
+				var b := SettingsPanel.button(str(a[1]), 16)
+				var kind: String = a[0]
+				b.disabled = have_p == 0 or (kind == "sell" and not at_port)
+				b.pressed.connect(func() -> void:
+					world.call("prisoner_action", kind, Game.prisoners.size())
+					refresh())
+				btns.append(b)
+			_row("Tù binh: %d / %d" % [have_p, cap], "Bán %d vàng mỗi người, hoặc xử lấy %d vàng tiền thưởng." % [Crew.PRISONER_PRICE, Crew.PRISONER_BOUNTY], btns)
+			var who: Array = []
+			for rec: Dictionary in Game.prisoners:
+				who.append(str(rec.get("name", "")))
+			if not who.is_empty():
+				_body.add_child(SettingsPanel.label(", ".join(who), 14))
 		"ship", "gear":
 			var tbl: Dictionary = Economy.SHIP_UPGRADES if _tab == "ship" else Economy.GEAR
 			var order: Array = Economy.SHIP_UPG_ORDER if _tab == "ship" else Economy.GEAR_ORDER

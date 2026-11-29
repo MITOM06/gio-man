@@ -59,6 +59,7 @@ const FIRE_WORK := 10.0          # người·giây để dập một đám cháy
 const LEAK_WORK := 8.0
 const POWDER_FUSE := 25.0        # cháy trong kho thuốc súng quá lâu thì nổ
 signal hazard_started(kind: String)
+var morale := 100.0              # nhuệ khí (tàu địch): tụt khi người chết, thuyền trưởng ngã, thân tàu nát
 const SAIL_STEP := 1.2           # giây mỗi nấc khi đủ người ở mọi cột
 const SAIL_STEP_ALONE := 7.0     # không ai ở trạm buồm
 
@@ -489,6 +490,7 @@ func take_damage(amount: float, pos: Vector3, attacker: Node) -> void:
 	last_attacker = attacker if is_instance_valid(attacker) else null
 	hit_people(pos, amount)
 	_maybe_hazard(pos, amount)
+	morale = maxf(0.0, morale - amount / max_hp * 30.0)
 	FX.hull_hit(get_parent(), pos)
 	damaged.emit(self, amount)
 	if hp <= 0.0:

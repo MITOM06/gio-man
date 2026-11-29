@@ -352,6 +352,19 @@ func go_damage_control(h: Dictionary, k: int) -> void:
 	_route_stuck = 0.0
 
 
+## Buông vũ khí: không còn là mục tiêu, cũng không đánh nữa.
+func surrender() -> void:
+	state = "surrender"
+	team = "surrendered"
+	shooter = false
+	dc = null
+	route = []
+	_atk_t = -1.0
+	_aim_t = -1.0
+	meter = 0.0
+	human.set_weapon("none")
+
+
 ## Ra lan can phía tàu kia mà bắn.
 func take_rail(at: Vector3, yaw_out: float) -> void:
 	_release_spot()
@@ -518,6 +531,8 @@ func _physics_process(delta: float) -> void:
 			_shooter_step(delta)
 			return
 	match state:
+		"surrender":
+			human.play(Human.A_CROUCH_IDLE, 0.3)
 		"idle":
 			_idle(delta)
 		"combat":

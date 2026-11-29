@@ -143,6 +143,7 @@ var weather: Dictionary = {}     # trạng thái thời tiết {state, t}, do sc
 var crew: Array = []             # thuỷ thủ của mình, mỗi người một bản ghi {id, name} (scripts/crew.gd)
 var crew_seq := 0                # mã thuỷ thủ kế tiếp
 var crew_fill := true            # chơi mới / save cũ chưa có thuỷ thủ: lần dựng tàu đầu tiên tặng đủ người
+var prisoners: Array = []        # tù binh trong buồng giam, mỗi người {id, name}
 
 
 func _ready() -> void:
@@ -223,7 +224,7 @@ func save_game() -> void:
 		"gold": gold, "owned": owned, "current": current, "hp_frac": hp_frac,
 		"chests": chests_opened, "last_port": last_port, "sunk": sunk_count, "notoriety": notoriety, "forts": forts, "res": res, "upgrades": upgrades, "gear": gear, "day_count": day_count, "hints": hints,
 		"discovered": discovered, "viewpoints": viewpoints, "wrecks": wrecks, "day_time": day_time, "quests": quests, "weather": weather,
-		"crew": crew, "crew_seq": crew_seq,
+		"crew": crew, "crew_seq": crew_seq, "prisoners": prisoners,
 	}
 	var f := FileAccess.open(save_path(), FileAccess.WRITE)
 	if f:
@@ -274,5 +275,7 @@ func load_game() -> void:
 	crew = cv if cv is Array else []
 	crew_fill = not (cv is Array)
 	crew_seq = int(d.get("crew_seq", crew.size()))
+	var pv: Variant = d.get("prisoners", [])
+	prisoners = pv if pv is Array else []
 	if not owned.has(current):
 		current = "thuyen_chai"

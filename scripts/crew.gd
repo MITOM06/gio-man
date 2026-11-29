@@ -5,12 +5,19 @@ extends RefCounted
 ## Thiết kế: docs/superpowers/specs/2026-11-29-thuy-thu-design.md
 
 const HIRE_PRICE := 100
+const PRISONER_PRICE := 200      # bán một tù binh ở cảng
+const PRISONER_BOUNTY := 80      # xử một tù binh lấy tiền thưởng
+const BRIG_CAP := [2, 2, 6, 10, 16]   # theo số tầng dưới boong
 ## Thứ tự lấp trạm khi thiếu người (đầu danh sách quan trọng nhất).
 const PRIORITY := ["helm", "gun", "sail", "top", "reserve"]
 
 const FAMILY := ["Trần", "Nguyễn", "Lê", "Phạm", "Hoàng", "Võ", "Đặng", "Bùi", "Đỗ", "Hồ", "Ngô", "Dương", "Lý", "Mai", "Tạ"]
 const GIVEN := ["Tư", "Năm", "Sáu", "Bảy", "Tám", "Chín", "Mười", "Tèo", "Tí", "Sửu", "Dần", "Mão", "Cò", "Hải", "Sơn",
 	"Lộc", "Phát", "Tài", "Hùng", "Dũng", "Mạnh", "Cường", "Trung", "Nghĩa", "Bình", "Quý", "Út", "Lực", "Thắng", "Toàn"]
+
+
+static func brig_cap(s: Ship) -> int:
+	return BRIG_CAP[clampi(int(s.prof.n), 0, 4)]
 
 
 static func random_name(rng: RandomNumberGenerator) -> String:

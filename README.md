@@ -2,7 +2,7 @@
 
 Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Silicon). Dựng bằng **Godot 4.7** + GDScript, code 100% do AI viết.
 
-Bản hiện tại: **0.11.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
+Bản hiện tại: **0.12.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
 
 | | |
 |---|---|
@@ -86,6 +86,7 @@ Chung: `M` hải đồ (bấm vào cảng đã ghé để đi nhanh khi đang c�
 - **Kinh tế:** gỗ, sắt, vải, đường, rum lấy từ tàu địch / rương; chợ ở xưởng tàu giá khác nhau theo cảng và theo ngày; nâng cấp tàu (giáp, pháo, nạp đạn, buồm, kho, súng mũi, pháo cối, mũi húc) và trang bị nhân vật (áo da, súng hai nòng, đồ lặn, ống nhòm).
 - **9 loại thuyền** mua ở thợ đóng tàu, dựng bằng code: thân có nẹp, lỗ pháo, cầu thang, thang dây, chòi quan sát, các tầng dưới boong. Thông số ở `scripts/game.gd`.
 - **Sinh hoạt trên tàu:** lúc biển yên, pháo thủ và người dự bị tự đi làm việc: lau boong, tựa lan can ngắm biển, câu cá ở đuôi tàu, tán gẫu thành nhóm, sửa chữa quanh chân cột, ăn uống ở bếp, nghỉ ở phòng ngủ, khuân hàng trong kho; ban đêm có người nhảy múa. Có tàu thù gần, áp mạn hoặc bạn vừa bắn thì **báo động**: mọi người bỏ việc chạy về vị trí. Tàu địch cũng vậy (tàu buôn đang yên thì sinh hoạt, bị bắn thì chạy về pháo). Mỗi thuỷ thủ một bộ đồ riêng.
+- **Đầu hàng và tù binh:** tàu địch mất nhiều người (nhất là thuyền trưởng) hoặc thân nát thì nhuệ khí tụt; đang áp mạn mà tụt sâu thì số còn lại đầu hàng. Mỗi người ngẫu nhiên xin theo bạn (nếu còn chỗ) hoặc bị giam (Thuyền Chài 2 chỗ … Long Vương 16). Ở buồng giam bấm F: xử lấy tiền thưởng hoặc thả; bán thì phải đang ở cảng (cũng có tab **Tù binh** trong bảng cảng).
 - **Cháy và thủng:** đạn trúng có thể gây cháy trên boong hoặc thủng dưới mực nước (tàu chậm, mất máu dần). Người dự bị và kéo buồm tự chạy tới dội nước / đóng ván. Cháy trong kho thuốc súng mà không dập trong 25 giây thì nổ.
 - **Đấu súng và giáp lá cà:** tàu địch ở dưới 60 m thì người dự bị và kéo buồm hai bên ra lan can bắn súng qua lại (người trên chòi cũng bắn). Áp mạn: phần lớn nhảy sang, một phần ở lại bắn yểm trợ, người dưới boong chạy lên nhảy đợt sau; địch cũng nhảy sang tàu bạn.
 - **Pháo:** mỗi cặp khẩu trái–phải có một tổ hai người. Bắn mạn nào thì tổ nạp lại mạn đó, mạn mình đầy thì chạy sang mạn kia; hai người nạp đúng thời gian, một người chậm gấp đôi, không ai thì khẩu im. Đạn trúng tàu làm người quanh chỗ trúng bị thương / chết và có thể làm hỏng khẩu pháo gần đó (sửa ở cảng). Tàu địch cũng vậy: lại gần (~240 m) là thấy đủ người thật của nó.
@@ -147,7 +148,7 @@ GM_NOSAVE=1 GM_SCENE=battle GM_SHOT=/tmp/b.png tools/run.sh 45 /tmp/b.log -w --r
 
 Kiểm bố trí tàu (đi tới được mọi khoang của cả 9 thuyền): `godot --headless --path . res://tools/layout_check.tscn` phải in `LAYOUT OK`.
 
-Kịch bản thử: `life`, `guns`, `crew`, `decks`, `gangway`, `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `parkour`, `hunt`, `fort`, `crowd`, `ambience`, `weapons`, `economy`, `quest`, `weather`, `perf`, `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
+Kịch bản thử: `surrender`, `fire`, `muskets`, `life`, `guns`, `crew`, `decks`, `gangway`, `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `parkour`, `hunt`, `fort`, `crowd`, `ambience`, `weapons`, `economy`, `quest`, `weather`, `perf`, `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
 
 Lưu ý khi build: tên file bên trong `.app` phải không dấu. Tên có dấu làm chữ ký báo `sealed resource is missing or invalid`; `tools/build_app.sh` đã xử lý bằng cách ghi tên hiển thị vào `Info.plist` rồi ký lại.
 
@@ -163,6 +164,7 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 
 ## Lịch sử bản
 
+- **0.12** — chỉ ngồi khi có ghế thật; đấu súng giữa hai tàu, áp mạn chia nhóm và địch nhảy sang; cháy, thủng, kho thuốc súng nổ; địch đầu hàng, buồng giam, tù binh.
 - **0.11** — sinh hoạt trên tàu lúc biển yên, báo động thì về vị trí; mỗi thuỷ thủ một bộ đồ.
 - **0.10** — pháo nạp từng khẩu bởi tổ hai người, tổ chạy sang mạn đang cần; đạn giết người và làm hỏng pháo; tàu địch có đủ người thật khi lại gần; áp mạn dùng chính người trên tàu địch, người dưới boong chạy lên đánh.
 - **0.9** — thuỷ thủ thật: mỗi người một vị trí, đi lại giữa các tầng, kéo buồm, giữ lái khi bạn rời bánh lái, thế chỗ người chết, thuê ở cảng; bỏ hai thanh nạp pháo; nhẹ máy khi đông người.

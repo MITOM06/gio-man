@@ -810,6 +810,13 @@ func advance_dialogue() -> void:
 		cb.call()
 
 
+## Bảng tù binh (mở từ buồng giam, cũng là một tab trong bảng cảng).
+func open_prisoners() -> void:
+	var isl: Variant = world.get("_land_island")
+	_port.open(0, str((isl as Island).def.get("port", "")) if isl != null and (isl as Island).has_port else "Trên tàu", "prisoners")
+	modal = "port"
+
+
 func open_shop(port_name: String) -> void:
 	_shop_title.text = "XƯỞNG ĐÓNG TÀU  ·  " + port_name
 	refresh_shop()

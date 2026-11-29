@@ -1871,6 +1871,8 @@ static func _room_giam(cx: Dictionary, i: int, r: Dictionary) -> void:
 			for zz: float in [z, z + 1.8]:
 				_bars(cx, i, Vector3(inner * sx, lo, zz), Vector3(hw * sx, lo, zz), h)
 			g.box(Vector3((hw - 0.3) * sx, lo + 0.25, z + 0.9), Vector3(0.55, 0.1, 1.4), col.wale.lightened(0.1))
+			for k in 2:
+				cx.out.cells.append({"pos": Vector3((inner + 0.45) * sx, lo, z + 0.55 + 0.7 * k), "yaw": -sx * PI * 0.5, "level": i})
 		z += 2.0
 
 
@@ -1887,6 +1889,8 @@ static func _small_cage(cx: Dictionary, i: int, r: Dictionary) -> void:
 			_bars(cx, i, Vector3(-inner, lo, z), Vector3(-inner, lo, z + 1.3), h)
 			for zz: float in [z, z + 1.3]:
 				_bars(cx, i, Vector3(-inner, lo, zz), Vector3(-hw, lo, zz), h)
+			for k in 2:
+				cx.out.cells.append({"pos": Vector3(-(inner + 0.5), lo, z + 0.35 + 0.6 * k), "yaw": PI * 0.5, "level": i})
 			return
 		z -= 0.4
 
@@ -2114,7 +2118,7 @@ static func _build_template(spec: Dictionary, faction: String) -> Dictionary:
 	hold.name = "Hold"
 	var out := {
 		"root": root, "muzzles_l": [], "muzzles_r": [], "sails": [], "profile": p,
-		"hold": hold, "obstacles_deck": [], "obstacles_hold": [], "bed": Vector3.ZERO, "seats": [],
+		"hold": hold, "obstacles_deck": [], "obstacles_hold": [], "bed": Vector3.ZERO, "seats": [], "cells": [],
 	}
 	var cx := {
 		"p": p, "col": col, "spec": spec, "faction": faction, "root": root, "out": out, "hold": hold,
