@@ -46,6 +46,8 @@ var crew_id := -1
 var station: Dictionary = {}
 var route: Array = []
 var _route_stuck := 0.0
+var side_now := 0              # pháo thủ: đang đứng ở mạn nào của cặp khẩu (0 trái, 1 phải)
+var muster := false            # đã rời trạm lên boong đánh giáp lá cà
 static var route_snaps := 0     # số lần phải bước thẳng vì kẹt (kiểm thử đọc)
 
 
@@ -85,7 +87,22 @@ func assign(st: Dictionary) -> void:
 	route = []
 	if str(st.kind) == "top":
 		return
-	route = Crew.route(ship.prof, position, st.pos)
+	if str(st.kind) == "gun":
+		side_now = int(ship.gun_side[int(st.gun)])
+	route = Crew.route(ship.prof, position, station_pos())
+	_route_stuck = 0.0
+
+
+func station_pos() -> Vector3:
+	if str(station.get("kind", "")) == "gun" and side_now == 1:
+		return station.pos_r
+	return station.pos
+
+
+## Lên boong chính (áp mạn): đi tới điểm to rồi đánh, không về trạm nữa.
+func muster_to(to: Vector3) -> void:
+	muster = true
+	route = Crew.route(ship.prof, position, to)
 	_route_stuck = 0.0
 
 
@@ -96,7 +113,7 @@ func _follow_route(delta: float) -> void:
 	var other_level := absf(goal.y - position.y) > 1.2
 	if to.length() < 0.3 and other_level:
 		# Lệch tầng so với lộ trình (vd bị đẩy khỏi chỗ): tính lại từ chỗ đang đứng.
-		route = Crew.route(ship.prof, position, station.pos)
+		route = [] if muster else Crew.route(ship.prof, position, station_pos())
 		return
 	if to.length() < 0.3:
 		route.pop_front()
@@ -129,10 +146,25 @@ func _station_idle(delta: float) -> void:
 	if not route.is_empty():
 		_follow_route(delta)
 		return
-	if station.is_empty():
+	if station.is_empty() or muster:
 		human.play(Human.A_IDLE)
 		return
-	rotation.y = lerp_angle(rotation.y, float(station.yaw), 1.0 - exp(-6.0 * delta))
+	var yaw: float = station.yaw
+	if str(station.kind) == "gun":
+		var g: int = station.gun
+		var want: int = ship.gun_side[g]
+		if want != side_now:
+			# Tổ chạy sang mạn bên kia nạp.
+			side_now = want
+			route = Crew.route(ship.prof, position, station_pos())
+			return
+		if side_now == 1:
+			yaw = -yaw
+		rotation.y = lerp_angle(rotation.y, yaw, 1.0 - exp(-6.0 * delta))
+		var loading: bool = ship._needs(side_now, g)
+		human.play(Human.A_INTERACT if loading else Human.A_IDLE, 0.2)
+		return
+	rotation.y = lerp_angle(rotation.y, yaw, 1.0 - exp(-6.0 * delta))
 	match str(station.kind):
 		"sail":
 			human.play(Human.A_INTERACT if ship.sail_target != ship.sail_level else Human.A_IDLE, 0.2)
@@ -298,7 +330,8 @@ func _physics_process(delta: float) -> void:
 	human.anim.active = not far
 	# Người ở xa không vẽ: mỗi người hơn chục mảnh (mũ, mặt, vũ khí) nên rất tốn khi cả đội tàu cùng hiện.
 	visible = global_position.distance_to(focus) < 170.0
-	if far and state == "idle":
+	# Người giữ trạm trên tàu vẫn làm việc khi ở xa (nạp pháo, kéo buồm), chỉ không chạy hoạt cảnh.
+	if far and state == "idle" and job != "station":
 		return
 	_atk_cd = maxf(0.0, _atk_cd - delta)
 	_shoot_cd = maxf(0.0, _shoot_cd - delta)

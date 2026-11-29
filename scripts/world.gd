@@ -4,7 +4,6 @@ extends Node3D
 
 const EnemyAI := preload("res://scripts/enemy_ai.gd")
 const MAX_ENEMIES := 9
-const BOARD_CREW_BY_TIER := [3, 4, 4, 5, 6, 7, 8, 10, 12]
 
 ## Các đảo. x, z, r tính bằng mét; port_angle = hướng cảng nhìn ra biển (độ, 0 = +X, 90 = +Z).
 const ISLANDS := [
@@ -633,6 +632,8 @@ func quest_event(fn: String, args: Array = []) -> Variant:
 
 func on_fighter_died(f: Fighter, _kind: String) -> void:
 	quest_event("on_fighter_died", [f, _kind])
+	if f.team == "enemy" and f.job == "station" and is_instance_valid(f.ship) and f.ship != player_ship and not f.ship.sinking:
+		_reassign_crew(f.ship)
 	if f.team == "crew" and f.crew_id >= 0:
 		Crew.remove(f.crew_id)
 		Game.say("%s tử trận." % f.display_name)
@@ -823,6 +824,7 @@ func _spawn_player_crew(s: Ship) -> void:
 		(sts[i] as Dictionary)["idx"] = i
 	s.set_meta("stations", sts)
 	s.crew_max = sts.size()
+	s.crew_spawned = true
 	if Game.crew_fill:
 		Game.crew_fill = false
 		Crew.hire(sts.size(), sts.size())
@@ -848,6 +850,70 @@ func _spawn_crew_member(s: Ship, rec: Dictionary, st: Dictionary, at: Vector3) -
 	f.assign(st)
 	s.crew.append(f)
 	return f
+
+
+## Tàu địch lại gần thì dựng đủ người thật theo số đang có; ra xa thì cất người, chỉ giữ con số.
+const CREW_SPAWN_R := 240.0
+const CREW_DESPAWN_R := 330.0
+var _crew_lod_t := 0.0
+
+
+func _update_enemy_crews(delta: float) -> void:
+	_crew_lod_t -= delta
+	if _crew_lod_t > 0.0:
+		return
+	_crew_lod_t = 0.5
+	var focus := focus_position()
+	for e_v in enemies:
+		if not is_instance_valid(e_v):
+			continue
+		var e: Ship = e_v
+		if e.sinking:
+			continue
+		var d := e.global_position.distance_to(focus)
+		if not e.crew_spawned and d < CREW_SPAWN_R:
+			_spawn_ship_crew(e)
+		elif e.crew_spawned and d > CREW_DESPAWN_R and not e.boarded:
+			_despawn_ship_crew(e)
+
+
+func _spawn_ship_crew(e: Ship) -> void:
+	var sts: Array = e.get_meta("stations", [])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(str(e.get_instance_id()))
+	var pirate := e.faction == "pirate"
+	var navy := e.faction == "navy"
+	for i in mini(e.crew_count, sts.size()):
+		var st: Dictionary = sts[i]
+		var captain := str(st.kind) == "helm"
+		var outfit := ("pirate_captain" if pirate else "merchant") if captain else ("pirate" if pirate else ("guard" if navy else "sailor"))
+		var f := Fighter.spawn(self, e.visual, st.pos, "enemy", outfit, e)
+		f.display_name = "Thuyền trưởng địch" if captain else ("Hải tặc" if pirate else ("Lính tuần tra" if navy else "Thuỷ thủ tàu buôn"))
+		var weak := not pirate
+		f.hp = (55.0 if weak else 85.0) * (1.7 if captain else 1.0)
+		f.max_hp = f.hp
+		f.damage = 9.0 if weak else 14.0
+		f.has_pistol = rng.randf() < 0.3
+		f.loot = 150 if captain else rng.randi_range(20, 45)
+		f.job = "station"
+		f.rotation.y = float(st.yaw)
+		f.assign(st)
+		e.crew.append(f)
+	e.crew_spawned = true
+
+
+func _despawn_ship_crew(e: Ship) -> void:
+	var alive_n := 0
+	for c_v in e.crew:
+		if not is_instance_valid(c_v):
+			continue
+		if (c_v as Fighter).alive:
+			alive_n += 1
+		combatants.erase(c_v)
+		(c_v as Node).queue_free()
+	e.crew = []
+	e.crew_count = alive_n
+	e.crew_spawned = false
 
 
 ## Có người chết / mới thuê: lấp trạm trống quan trọng nhất bằng người ở trạm kém quan trọng nhất (họ đi bộ sang).
@@ -1029,7 +1095,12 @@ func _spawn_enemy(near_player: bool, faction := "", at: Variant = null) -> Ship:
 	e.sunk.connect(_on_enemy_sunk)
 	e.set_meta("ai", ai)
 	enemies.append(e)
-	_spawn_crew(e, 2 + t / 2, "enemy")
+	var sts := Crew.stations(e)
+	for i in sts.size():
+		(sts[i] as Dictionary)["idx"] = i
+	e.set_meta("stations", sts)
+	e.crew_max = sts.size()
+	e.crew_count = int(round(sts.size() * randf_range(0.75, 1.0)))
 	# Tàu buôn lớn thường đi thành đoàn có tàu tuần tra hộ tống.
 	if fac == "merchant" and t >= 2 and randf() < 0.4 and enemies.size() < MAX_ENEMIES + 2:
 		var esc := _spawn_enemy(false, "navy", e.global_position)
@@ -1537,21 +1608,27 @@ func _start_boarding(e: Ship) -> void:
 	e.rotation.y = s.rotation.y
 	e.global_position = s.global_position + s.right() * side * (s.half_beam + e.half_beam + 0.9)
 	_boarding = {"enemy": e, "side": side, "t": 0.0, "crossed": false, "done": false, "foes": []}
-	var tier: int = e.get_meta("tier", 0)
-	var alive_now := 0
-	for c0_v in e.crew:
-		if not is_instance_valid(c0_v):
-			continue
-		var c0: Fighter = c0_v
-		if is_instance_valid(c0) and c0.alive:
-			alive_now += 1
-	_spawn_crew(e, maxi(0, BOARD_CREW_BY_TIER[tier] - alive_now), "enemy")
-	_boarding["foes"] = e.crew.duplicate()
+	if not e.crew_spawned:
+		_spawn_ship_crew(e)
+	var foes: Array = []
+	var k := 0
 	for c_v in e.crew:
-		if not is_instance_valid(c_v):
+		if not is_instance_valid(c_v) or not (c_v as Fighter).alive:
 			continue
 		var c: Fighter = c_v
-		c.alert(character, false)
+		if str(c.station.get("kind", "")) == "top":
+			continue
+		foes.append(c)
+		if ShipLayout.deck_of(e.prof, c.position) > 0:
+			# Từ dưới boong chạy lên mạn đang áp.
+			var gz := ShipLayout.z_of(e.prof, lerpf(0.3, 0.65, fmod(k * 0.37, 1.0)))
+			var hw := ShipLayout.deck_half_width(e.prof, gz) * 0.5
+			c.muster_to(Vector3(-side * hw, ShipLayout.floor_y(e.prof, -side * hw, gz), gz))
+			k += 1
+		else:
+			c.muster = true
+			c.alert(character, false)
+	_boarding["foes"] = foes
 	var g := ShipLayout.gangway(s.prof, side)
 	_enter_deck(g - Vector3(side * 0.8, 0, 0), -side * PI * 0.5)
 	character.armed = true
@@ -1617,7 +1694,17 @@ func _end_boarding(victory: bool) -> void:
 		if not player_ship.sinking:
 			_spawn_player_crew(player_ship)
 	if is_instance_valid(e):
+		var left := 0
+		for c_v in e.crew:
+			if not is_instance_valid(c_v):
+				continue
+			if (c_v as Fighter).alive:
+				left += 1
+			combatants.erase(c_v)
+			(c_v as Node).queue_free()
 		e.crew = []
+		e.crew_count = left
+		e.crew_spawned = false
 		e.boarded = false
 		if victory and not e.sinking:
 			e.loot_gold = 0
@@ -1698,6 +1785,7 @@ func _process(delta: float) -> void:
 		ocean.follow(cam.global_position, ships, mode == Mode.FOOT and character.level == "hold")
 	_update_presence()
 	_update_room()
+	_update_enemy_crews(delta)
 	_autopilot()
 	_update_gangway()
 	_update_human_lod(delta)
@@ -3733,6 +3821,71 @@ func _run_scenario() -> void:
 			Input.action_release("move_fwd")
 			await _wait(0.5)
 			print("BACK ", character.level, " ship=", character.ship == player_ship)
+			get_tree().quit()
+		"guns":
+			_test_ship()
+			await _wait(0.5)
+			var sg := player_ship
+			sg.global_position = Vector3(600, 0, -300)
+			Crew.hire(999, sg.crew_max)
+			_spawn_player_crew(sg)
+			await _wait(1.0)
+			var n: int = sg.gun_side.size()
+			print("GUNS n=", n, " reload=", sg.reload_time, " ready L/R=", sg.guns_ready(0), sg.guns_ready(1))
+			sg.fire(0)
+			await _wait(0.2)
+			print("FIRE L ready=", sg.guns_ready(0), " can_fire=", sg.can_fire(0))
+			var tg := 0.0
+			while sg.guns_ready(0).x < n and tg < 30.0:
+				await _wait(0.5)
+				tg += 0.5
+			print("RELOAD L full after ", tg, "s")
+			sg.fire(1)
+			await _wait(0.5)
+			var crossing := 0
+			for c_v in sg.crew:
+				var fg: Fighter = c_v
+				if str(fg.station.kind) == "gun" and fg.side_now == 1 and not fg.route.is_empty():
+					crossing += 1
+			print("FIRE R ready=", sg.guns_ready(1), " gunners_crossing=", crossing)
+			tg = 0.0
+			while sg.guns_ready(1).x < n and tg < 45.0:
+				await _wait(0.5)
+				tg += 0.5
+			print("RELOAD R full after ", tg, "s (gồm chạy sang mạn phải)")
+			await _shot("nap")
+			# Đạn trúng ngay cạnh khẩu 0 mạn phải: người quanh đó chết, pháo hỏng.
+			var m0: Vector3 = sg.visual.global_transform * (sg.built["muzzles_r"][0] as Vector3)
+			var before := Game.crew.size()
+			var hp0 := m0 - sg.visual.global_transform.basis.x * 1.2
+			var near_d := 99.0
+			var near_f: Fighter = null
+			for c_v in sg.crew:
+				var dd: float = (c_v as Node3D).global_position.distance_to(hp0)
+				if dd < near_d:
+					near_d = dd
+					near_f = c_v
+			print("NEAREST d=", snappedf(near_d, 0.01), " kind=", near_f.station.kind, " gun=", near_f.station.get("gun", -1), " side=", near_f.side_now, " local=", near_f.position, " muzzle_local=", sg.built["muzzles_r"][0])
+			var killed := sg.hit_people(hp0, 14.0, 1.0)
+			print("HIT1 nearest hp=", near_f.hp, "/", near_f.max_hp, " killed=", killed)
+			killed += sg.hit_people(hp0, 14.0, 1.0)
+			await _wait(0.3)
+			print("HIT killed=", killed, " crew ", before, "->", Game.crew.size(), " broken_r0=", sg.gun_broken[1][0], " ready R=", sg.guns_ready(1))
+			sg.repair_full()
+			print("REPAIR broken_r0=", sg.gun_broken[1][0])
+			# Tàu địch: lại gần thì có người thật, ra xa thì chỉ giữ con số.
+			_spawn_enemy(true)
+			var eg: Ship = enemies[enemies.size() - 1]
+			eg.global_position = sg.global_position + Vector3(150, 0, 0)
+			await _wait(1.2)
+			var vis := 0
+			for c_v in eg.crew:
+				if is_instance_valid(c_v) and (c_v as Fighter).alive:
+					vis += 1
+			print("ENEMY near spawned=", eg.crew_spawned, " people=", vis, " count=", eg.crew_count, "/", eg.crew_max)
+			eg.global_position = sg.global_position + Vector3(450, 0, 0)
+			await _wait(1.2)
+			print("ENEMY far spawned=", eg.crew_spawned, " count=", eg.crew_count, " left_nodes=", eg.crew.size())
 			get_tree().quit()
 		"crew":
 			_test_ship()

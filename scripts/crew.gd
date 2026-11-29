@@ -68,7 +68,12 @@ static func stations(s: Ship) -> Array:
 			var at := Vector3(x, _floor(p, lv, x, z), z)
 			if not _standable(p, deck_ob, hold_ob, at):
 				at = Vector3(x * 0.7, _floor(p, lv, x * 0.7, z), z)
-			out.append({"kind": "gun", "pos": at, "level": lv, "yaw": -PI * 0.5, "gun": g})
+			# Cùng chỗ ở mạn phải (cầu thang hai tầng nằm hai mạn khác nhau nên tính riêng).
+			var zr := _out_of_pocket(p, lv, -x, m.z + (0.45 if k == 0 else -0.45))
+			var at_r := Vector3(-at.x, _floor(p, lv, -at.x, zr), zr)
+			if not _standable(p, deck_ob, hold_ob, at_r):
+				at_r = Vector3(-at.x * 0.7, _floor(p, lv, -at.x * 0.7, zr), zr)
+			out.append({"kind": "gun", "pos": at, "pos_r": at_r, "level": lv, "yaw": -PI * 0.5, "gun": g})
 	for m: Dictionary in s.mast_list:
 		var z: float = float(m.z) + float(m.r) + 0.9
 		for x: float in [float(m.r) + 1.1, -(float(m.r) + 1.1), 0.0]:

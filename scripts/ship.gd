@@ -19,7 +19,6 @@ var rudder := 0.0          # -1 = trái, +1 = phải
 var speed := 0.0
 var anchored := false
 var sinking := false
-var reload := [0.0, 0.0]   # 0 = mạn trái, 1 = mạn phải
 var chase_reload := 0.0    # súng bắn đuổi ở mũi
 var mortar_reload := 0.0   # pháo cối
 var ram_level := -1        # -1 = không húc (tàu AI); >= 0 = tàu người chơi, cấp mũi húc
@@ -44,6 +43,14 @@ var crew_max := 0
 var sail_target := 0
 var _sail_applied := 0
 var _sail_t := 0.0
+# Pháo mạn theo từng khẩu. Khẩu i mạn trái và khẩu i mạn phải là một cặp, một tổ hai người lo:
+# bắn mạn nào thì tổ nạp lại mạn đó; mạn mình lo đã đầy thì chạy sang mạn kia.
+var gun_loaded: Array = [[], []]   # [mạn][khẩu]
+var gun_broken: Array = [[], []]
+var gun_side: Array = []           # mạn mà tổ khẩu đang lo (0 trái, 1 phải)
+var gun_prog: Array = []           # tiến độ nạp 0..1
+var crew_count := 0                # số người trên tàu khi chưa dựng người (tàu ở xa)
+var crew_spawned := false          # đang có Fighter hiện hình cho từng người
 const SAIL_STEP := 1.2           # giây mỗi nấc khi đủ người ở mọi cột
 const SAIL_STEP_ALONE := 7.0     # không ai ở trạm buồm
 
@@ -88,6 +95,14 @@ func setup(s: Dictionary, fac: String) -> void:
 	for sail: Dictionary in built["sails"]:
 		sail["f"] = 0.0
 	_update_sails(1000.0)
+	var n: int = (built["muzzles_l"] as Array).size()
+	for side in 2:
+		for i in n:
+			(gun_loaded[side] as Array).append(true)
+			(gun_broken[side] as Array).append(false)
+	for i in n:
+		gun_side.append(0)
+		gun_prog.append(0.0)
 
 
 ## Số thuỷ thủ đang đứng ở trạm buồm.
@@ -130,8 +145,7 @@ func max_speed() -> float:
 
 
 func _physics_process(delta: float) -> void:
-	for i in 2:
-		reload[i] = maxf(0.0, reload[i] - delta)
+	_update_guns(delta)
 	chase_reload = maxf(0.0, chase_reload - delta)
 	mortar_reload = maxf(0.0, mortar_reload - delta)
 	_ram_cd = maxf(0.0, _ram_cd - delta)
@@ -234,7 +248,90 @@ static func ballistic_elev(dist: float) -> float:
 
 
 func can_fire(side: int) -> bool:
-	return not sinking and reload[side] <= 0.0 and not _muzzles(side).is_empty()
+	if sinking:
+		return false
+	for i in gun_side.size():
+		if gun_loaded[side][i] and not gun_broken[side][i]:
+			return true
+	return false
+
+
+## Số khẩu sẵn sàng / tổng số khẩu còn dùng được của một mạn.
+func guns_ready(side: int) -> Vector2i:
+	var ready := 0
+	var ok := 0
+	for i in gun_side.size():
+		if not gun_broken[side][i]:
+			ok += 1
+			if gun_loaded[side][i]:
+				ready += 1
+	return Vector2i(ready, ok)
+
+
+func _needs(side: int, g: int) -> bool:
+	return not gun_loaded[side][g] and not gun_broken[side][g]
+
+
+## Số người đang đứng nạp khẩu g (ở đúng mạn tổ đang lo). Tàu chưa dựng người: tính từ số người.
+func gun_hands(g: int) -> int:
+	if crew_spawned:
+		var n := 0
+		for c_v in crew:
+			if is_instance_valid(c_v) and c_v.at_station() and str(c_v.station.kind) == "gun" \
+					and int(c_v.station.gun) == g and int(c_v.side_now) == int(gun_side[g]):
+				n += 1
+		return n
+	return clampi(crew_count - 1 - 2 * g, 0, 2)
+
+
+func _update_guns(delta: float) -> void:
+	for g in gun_side.size():
+		var side: int = gun_side[g]
+		if not _needs(side, g):
+			if _needs(1 - side, g):
+				gun_side[g] = 1 - side
+				gun_prog[g] = 0.0
+			continue
+		var h := gun_hands(g)
+		if h <= 0:
+			continue
+		gun_prog[g] = float(gun_prog[g]) + delta * (1.0 if h >= 2 else 0.5) / reload_time
+		if float(gun_prog[g]) >= 1.0:
+			gun_loaded[side][g] = true
+			gun_prog[g] = 0.0
+
+
+## Đạn trúng tàu ở pos (toàn cục): người quanh đó bị thương / chết, khẩu pháo gần đó có thể hỏng.
+func hit_people(pos: Vector3, amount: float, break_chance := 0.6) -> int:
+	var killed := 0
+	var r := 2.6
+	if crew_spawned:
+		for c_v in crew:
+			if not is_instance_valid(c_v) or not c_v.alive:
+				continue
+			var d: float = (c_v as Node3D).global_position.distance_to(pos)
+			if d < r:
+				c_v.hurt(25.0 + amount * 9.0 * (1.0 - d / r), null, "cannon")
+				if not c_v.alive:
+					killed += 1
+	elif crew_count > 0 and randf() < clampf(amount / 30.0, 0.1, 0.6):
+		crew_count -= 1
+		killed = 1
+	var best := 2.2
+	var bs := -1
+	var bi := -1
+	for side in 2:
+		var ms := _muzzles(side)
+		for i in ms.size():
+			var d2 := (visual.global_transform * (ms[i] as Vector3)).distance_to(pos)
+			if d2 < best:
+				best = d2
+				bs = side
+				bi = i
+	if bs >= 0 and randf() < break_chance:
+		gun_broken[bs][bi] = true
+		gun_loaded[bs][bi] = false
+	return killed
 
 
 func _muzzles(side: int) -> Array:
@@ -245,7 +342,6 @@ func _muzzles(side: int) -> Array:
 func fire(side: int, aim_point: Variant = null, err_deg := 1.2) -> bool:
 	if not can_fire(side):
 		return false
-	reload[side] = reload_time
 	var sgn := -1.0 if side == 0 else 1.0
 	var side_dir := (right() * sgn)
 	side_dir.y = 0.0
@@ -260,8 +356,13 @@ func fire(side: int, aim_point: Variant = null, err_deg := 1.2) -> bool:
 			yaw_off = clampf(side_dir.signed_angle_to(to / dist, Vector3.UP), -0.5, 0.5)
 			elev = ballistic_elev(maxf(dist - half_beam, 5.0))
 	var ms := _muzzles(side)
+	var k := 0
 	for i in ms.size():
-		_pending.append({"t": i * 0.07 + randf() * 0.05, "m": ms[i], "dir": side_dir, "yaw": yaw_off, "elev": elev, "err": err_deg})
+		if not gun_loaded[side][i] or gun_broken[side][i]:
+			continue
+		gun_loaded[side][i] = false
+		_pending.append({"t": k * 0.07 + randf() * 0.05, "m": ms[i], "dir": side_dir, "yaw": yaw_off, "elev": elev, "err": err_deg})
+		k += 1
 	return true
 
 
@@ -372,6 +473,7 @@ func take_damage(amount: float, pos: Vector3, attacker: Node) -> void:
 		return
 	hp = maxf(0.0, hp - amount)
 	last_attacker = attacker if is_instance_valid(attacker) else null
+	hit_people(pos, amount)
 	FX.hull_hit(get_parent(), pos)
 	damaged.emit(self, amount)
 	if hp <= 0.0:
@@ -380,6 +482,9 @@ func take_damage(amount: float, pos: Vector3, attacker: Node) -> void:
 
 func repair_full() -> void:
 	hp = max_hp
+	for side in 2:
+		for i in gun_side.size():
+			gun_broken[side][i] = false
 
 
 func _start_sinking() -> void:
