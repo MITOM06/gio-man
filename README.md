@@ -2,7 +2,7 @@
 
 Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Silicon). Dựng bằng **Godot 4.7** + GDScript, code 100% do AI viết.
 
-Bản hiện tại: **0.9.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
+Bản hiện tại: **0.10.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
 
 | | |
 |---|---|
@@ -25,7 +25,7 @@ Mở `/Applications/Gió Mặn.app` → màn hình bắt đầu (Tiếp tục / 
 | W / S | thêm buồm / hạ buồm (3 mức); thuỷ thủ ở chân cột kéo, thiếu người thì buồm lên chậm |
 | A / D | bẻ lái |
 | Chuột, lăn chuột | xoay góc nhìn, gần / xa |
-| Chuột trái, Q / E | bắn pháo mạn đang nhìn / mạn trái / mạn phải; nhìn về phía mũi thì chuột trái bắn súng bắn đuổi |
+| Chuột trái, Q / E | bắn pháo mạn đang nhìn / mạn trái / mạn phải (chỉ những khẩu đã nạp); nhìn về phía mũi thì chuột trái bắn súng bắn đuổi |
 | Chuột phải (giữ) | ngắm pháo bằng tay: hiện đường bay của đạn, hạ / nâng camera để chỉnh tầm |
 | T | pháo cối (cần nâng cấp), nổ lan |
 | F | cập cầu tàu (ở cảng), thả neo (gần bãi biển) hoặc hạ xuồng săn (ở bãi săn); cập / neo xong bạn đứng trên boong rồi tự nhảy xuống (tàu mạn cao thì leo thang mạn) |
@@ -85,6 +85,7 @@ Chung: `M` hải đồ (bấm vào cảng đã ghé để đi nhanh khi đang c�
 - **Truy nã:** đánh tàu buôn thì lên sao, tàu tuần tra kéo tới; hối lộ lính gác ở cảng để xoá.
 - **Kinh tế:** gỗ, sắt, vải, đường, rum lấy từ tàu địch / rương; chợ ở xưởng tàu giá khác nhau theo cảng và theo ngày; nâng cấp tàu (giáp, pháo, nạp đạn, buồm, kho, súng mũi, pháo cối, mũi húc) và trang bị nhân vật (áo da, súng hai nòng, đồ lặn, ống nhòm).
 - **9 loại thuyền** mua ở thợ đóng tàu, dựng bằng code: thân có nẹp, lỗ pháo, cầu thang, thang dây, chòi quan sát, các tầng dưới boong. Thông số ở `scripts/game.gd`.
+- **Pháo:** mỗi cặp khẩu trái–phải có một tổ hai người. Bắn mạn nào thì tổ nạp lại mạn đó, mạn mình đầy thì chạy sang mạn kia; hai người nạp đúng thời gian, một người chậm gấp đôi, không ai thì khẩu im. Đạn trúng tàu làm người quanh chỗ trúng bị thương / chết và có thể làm hỏng khẩu pháo gần đó (sửa ở cảng). Tàu địch cũng vậy: lại gần (~240 m) là thấy đủ người thật của nó.
 - **Thuỷ thủ:** mỗi người có tên và một vị trí: lái, 2 người mỗi cặp pháo, kéo buồm, chòi quan sát, còn lại dự bị nằm ở phòng ngủ / bếp. Ai chết thì người ở vị trí kém quan trọng hơn đi bộ tới thế (kể cả từ tầng dưới lên). Người chết là mất; thuê thêm ở tab **Thuỷ thủ** trong bảng cảng (100 vàng/người, tối đa = số vị trí: Thuyền Chài 8 … Long Vương 52).
 - **Trên tàu:** đi lại, cầm lái, leo dây lên chòi quan sát, đi bộ xuống từng tầng.
 - **Các tầng và khoang:** số tầng theo cỡ tàu (bảng dưới). Kho hàng xem được sức chứa; cabin thuyền trưởng ngủ 8 giờ và lưu game. Phòng ngủ, kho thuốc súng, bếp, buồng giam hiện mới có hình, công dụng làm ở các đợt sau.
@@ -143,7 +144,7 @@ GM_NOSAVE=1 GM_SCENE=battle GM_SHOT=/tmp/b.png tools/run.sh 45 /tmp/b.log -w --r
 
 Kiểm bố trí tàu (đi tới được mọi khoang của cả 9 thuyền): `godot --headless --path . res://tools/layout_check.tscn` phải in `LAYOUT OK`.
 
-Kịch bản thử: `crew`, `decks`, `gangway`, `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `parkour`, `hunt`, `fort`, `crowd`, `ambience`, `weapons`, `economy`, `quest`, `weather`, `perf`, `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
+Kịch bản thử: `guns`, `crew`, `decks`, `gangway`, `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `parkour`, `hunt`, `fort`, `crowd`, `ambience`, `weapons`, `economy`, `quest`, `weather`, `perf`, `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
 
 Lưu ý khi build: tên file bên trong `.app` phải không dấu. Tên có dấu làm chữ ký báo `sealed resource is missing or invalid`; `tools/build_app.sh` đã xử lý bằng cách ghi tên hiển thị vào `Info.plist` rồi ký lại.
 
@@ -159,6 +160,7 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 
 ## Lịch sử bản
 
+- **0.10** — pháo nạp từng khẩu bởi tổ hai người, tổ chạy sang mạn đang cần; đạn giết người và làm hỏng pháo; tàu địch có đủ người thật khi lại gần; áp mạn dùng chính người trên tàu địch, người dưới boong chạy lên đánh.
 - **0.9** — thuỷ thủ thật: mỗi người một vị trí, đi lại giữa các tầng, kéo buồm, giữ lái khi bạn rời bánh lái, thế chỗ người chết, thuê ở cảng; bỏ hai thanh nạp pháo; nhẹ máy khi đông người.
 - **0.8** — đi bộ cầu thang xuống từng tầng (bỏ góc nhìn thứ nhất); số tầng và khoang theo cỡ tàu; thân tàu cao và to hơn; thang mạn ở cảng; ngủ trong cabin, kiểm kho.
 - **0.7** — săn cá lớn bằng xuồng và lao móc; tối ưu hiệu năng đợt 1; bảng phím theo chế độ, gợi ý lần đầu.
