@@ -48,10 +48,12 @@ var route: Array = []
 var _route_stuck := 0.0
 var side_now := 0              # pháo thủ: đang đứng ở mạn nào của cặp khẩu (0 trái, 1 phải)
 var muster := false            # đã rời trạm lên boong đánh giáp lá cà
+var spot: Dictionary = {}      # chỗ sinh hoạt đang tới / đang làm (lúc biển yên)
+var _spot_t := 0.0             # còn làm bao lâu thì đổi việc
 static var route_snaps := 0     # số lần phải bước thẳng vì kẹt (kiểm thử đọc)
 
 
-static func spawn(w: Node, parent: Node3D, pos: Vector3, team_name: String, outfit: String, on_ship: Ship = null) -> Fighter:
+static func spawn(w: Node, parent: Node3D, pos: Vector3, team_name: String, outfit: Variant, on_ship: Ship = null) -> Fighter:
 	var f := Fighter.new()
 	f.world = w
 	f.team = team_name
@@ -78,7 +80,69 @@ func space_key() -> int:
 
 ## Đang đứng đúng trạm (đã đi tới nơi).
 func at_station() -> bool:
-	return job == "station" and alive and route.is_empty() and not station.is_empty()
+	return job == "station" and alive and route.is_empty() and not station.is_empty() and spot.is_empty()
+
+
+## Pháo thủ và người dự bị được đi sinh hoạt khi tàu không báo động.
+func _may_wander() -> bool:
+	return str(station.get("kind", "")) in ["gun", "reserve"] and not ship.alarm and not muster
+
+
+func _release_spot() -> void:
+	if spot.is_empty():
+		return
+	var claims: Dictionary = ship.get_meta("spot_claims", {})
+	if claims.get(int(spot.idx)) == self:
+		claims.erase(int(spot.idx))
+	spot = {}
+
+
+## Chọn việc mới: chỗ còn trống, ưu tiên tầng đang đứng (pháo thủ thích boong, người dự bị thích dưới boong).
+func _pick_spot() -> void:
+	var spots: Array = ship.get_meta("spots", [])
+	if spots.is_empty():
+		return
+	var claims: Dictionary = ship.get_meta("spot_claims", {})
+	ship.set_meta("spot_claims", claims)
+	var here := ShipLayout.deck_of(ship.prof, position)
+	var night := Game.day_time > 19.5 or Game.day_time < 4.5
+	var best := -1
+	var best_score := -1e9
+	for k in spots.size():
+		var sp: Dictionary = spots[k]
+		if claims.has(k) and is_instance_valid(claims[k]):
+			continue
+		if str(sp.act) == "dance" and not night:
+			continue
+		var score := randf() * 3.0 - absf(float(int(sp.level) - here)) * 1.2
+		if str(station.kind) == "gun" and int(sp.level) == 0:
+			score += 1.5
+		if str(station.kind) == "reserve" and int(sp.level) > 0:
+			score += 1.0
+		if score > best_score:
+			best_score = score
+			best = k
+	if best < 0:
+		return
+	spot = (spots[best] as Dictionary).duplicate()
+	spot["idx"] = best
+	claims[best] = self
+	route = Crew.route(ship.prof, position, spot.pos)
+	_spot_t = randf_range(18.0, 45.0)
+
+
+func _do_life(delta: float) -> void:
+	if spot.is_empty():
+		_pick_spot()
+		if spot.is_empty():
+			human.play(Human.A_IDLE)
+		return
+	rotation.y = lerp_angle(rotation.y, float(spot.yaw), 1.0 - exp(-5.0 * delta))
+	human.play(str(spot.anim), 0.25)
+	_spot_t -= delta
+	if _spot_t <= 0.0:
+		_release_spot()
+		_pick_spot()
 
 
 ## Nhận trạm mới và đi bộ tới đó (qua cầu thang, cửa vách).
@@ -123,11 +187,12 @@ func _follow_route(delta: float) -> void:
 		return
 	var before := position
 	# Chạy khi đi thế chỗ trạm quan trọng.
-	var urgent := str(station.get("kind", "")) in ["helm", "gun"]
+	var urgent: bool = spot.is_empty() and (ship.alarm or str(station.get("kind", "")) == "helm")
 	var spd := RUN if urgent else WALK * 1.3
 	# Chỉ bước lên cầu thang khi điểm kế ở tầng khác.
 	_step(to.normalized(), spd, delta, other_level)
-	human.play(Human.A_JOG if urgent else Human.A_WALK, 0.15)
+	var walk_anim := "u2/Walk_Carry" if str(spot.get("act", "")) == "carry" else Human.A_WALK
+	human.play(Human.A_JOG if urgent else walk_anim, 0.15)
 	if before.distance_to(position) < spd * delta * 0.25:
 		_route_stuck += delta
 		# Lỡ kẹt (vật cản bất ngờ) thì bước thẳng tới điểm kế, không để người đứng chết một chỗ.
@@ -143,8 +208,15 @@ func _follow_route(delta: float) -> void:
 
 
 func _station_idle(delta: float) -> void:
+	# Báo động khi đang sinh hoạt: bỏ việc, chạy về trạm.
+	if not spot.is_empty() and not _may_wander():
+		_release_spot()
+		route = Crew.route(ship.prof, position, station_pos())
 	if not route.is_empty():
 		_follow_route(delta)
+		return
+	if _may_wander():
+		_do_life(delta)
 		return
 	if station.is_empty() or muster:
 		human.play(Human.A_IDLE)
@@ -299,6 +371,8 @@ func hurt(dmg: float, attacker: Node, kind: String) -> void:
 
 
 func _die(kind: String) -> void:
+	if ship != null:
+		_release_spot()
 	alive = false
 	state = "dead"
 	meter = 0.0

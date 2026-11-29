@@ -39,6 +39,7 @@ Nguyên tắc: game gốc (không dùng tên / nhân vật / asset của AC hay 
 - [x] Đợt 2.0: nhẹ máy khi đông người (đo 29/11: 64 đấu 64 vẫn 65 FPS toàn màn hình)
 - [x] Đợt 2a: thuỷ thủ thật — danh sách trong save, vị trí, đi lại giữa các tầng, kéo buồm, giữ lái, thế chỗ, thuê ở cảng (0.9; thiết kế `docs/superpowers/specs/2026-11-29-thuy-thu-design.md`)
 - [x] Đợt 2b: tổ pháo 2 người nạp từng khẩu, đạn giết người và hỏng pháo, người thế chỗ; tàu địch cũng có người thật (0.10)
+- [x] Sinh hoạt trên tàu lúc biển yên, báo động thì về vị trí; đồ riêng từng người (0.11, Khang góp ý 29/11)
 - [ ] Đợt 2c: áp mạn chia nhóm (leo sang / bắn từ xa / bắn trên chòi), hai tàu gần nhau bắn súng qua lại
 - [ ] Đợt 3: hư hại thân theo vùng, kho thuốc súng cháy
 - [ ] Đợt 4: nhuệ khí, địch đầu hàng, ngẫu nhiên theo mình hoặc bị giam; bán / xử tù binh lấy tiền; bếp hồi nhuệ khí

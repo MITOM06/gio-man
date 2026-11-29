@@ -51,6 +51,7 @@ var gun_side: Array = []           # mạn mà tổ khẩu đang lo (0 trái, 1 
 var gun_prog: Array = []           # tiến độ nạp 0..1
 var crew_count := 0                # số người trên tàu khi chưa dựng người (tàu ở xa)
 var crew_spawned := false          # đang có Fighter hiện hình cho từng người
+var alarm := false                 # báo động: mọi người về trạm (không báo động thì sinh hoạt)
 const SAIL_STEP := 1.2           # giây mỗi nấc khi đủ người ở mọi cột
 const SAIL_STEP_ALONE := 7.0     # không ai ở trạm buồm
 

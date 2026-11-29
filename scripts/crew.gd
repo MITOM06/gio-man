@@ -312,3 +312,94 @@ static func route(p: Dictionary, a: Vector3, b: Vector3) -> Array:
 		lv = i if down else i - 1
 	out.append_array(_level_route(p, cur, b, lv))
 	return out
+
+
+# =====================================================================
+# Sinh hoạt lúc biển yên: chỗ làm việc / nghỉ ngơi trên tàu. Pháo thủ và người dự bị tự chọn,
+# báo động thì bỏ việc chạy về trạm.
+# =====================================================================
+
+## Mỗi chỗ: {act, pos, yaw, anim, level, group}. group >= 0 = cùng một nhóm tán gẫu / nhảy múa.
+static func activity_spots(s: Ship) -> Array:
+	var p: Dictionary = s.prof
+	var deck_ob: Array = s.obstacles
+	var hold_ob: Array = s.built.get("obstacles_hold", [])
+	var out: Array = []
+	var add := func(act: String, at: Vector3, yaw: float, anim: String, group := -1) -> void:
+		if _standable(p, deck_ob, hold_ob, at):
+			out.append({"act": act, "pos": at, "yaw": yaw, "anim": anim, "level": ShipLayout.deck_of(p, at), "group": group})
+	var on_deck := func(x: float, z: float) -> Vector3:
+		return Vector3(x, ShipLayout.floor_y(p, x, z), z)
+	# Tựa lan can hai bên mạn.
+	var t := 0.24
+	while t < 0.70:
+		var z := ShipLayout.z_of(p, t)
+		for side: float in [1.0, -1.0]:
+			add.call("rail", on_deck.call(side * (ShipLayout.deck_half_width(p, z) - 0.45), z), side * PI * 0.5, "u2/Idle_Rail")
+		t += 4.5 / float(p.L)
+	# Câu cá / ngắm biển ở đuôi tàu.
+	var zs := ShipLayout.z_of(p, 0.955)
+	for x: float in [0.9, -0.9]:
+		add.call("fish", on_deck.call(x, zs), 0.0, "u2/Idle_Rail")
+	# Lau boong, sửa chữa quanh chân cột.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(float(p.L) * 31.0)
+	for k in maxi(3, int(float(p.L) / 6.0)):
+		var z2 := ShipLayout.z_of(p, rng.randf_range(0.28, 0.66))
+		var x2 := rng.randf_range(-0.6, 0.6) * ShipLayout.deck_half_width(p, z2)
+		add.call("scrub", on_deck.call(x2, z2), rng.randf() * TAU, "Fixing_Kneeling")
+	for m: Dictionary in s.mast_list:
+		var zm: float = float(m.z) - float(m.r) - 1.0
+		add.call("repair", on_deck.call(0.0, zm), PI, "u2/TreeChopping")
+	# Nhóm tán gẫu trên boong (đứng) và nhóm nhảy múa ban đêm.
+	var groups := 0
+	for k2 in maxi(1, int(float(p.L) / 16.0)):
+		var zc := ShipLayout.z_of(p, lerpf(0.33, 0.62, (k2 + 0.5) / maxf(1.0, float(p.L) / 16.0)))
+		var xc := (1.0 if k2 % 2 == 0 else -1.0) * ShipLayout.deck_half_width(p, zc) * 0.35
+		var dance := k2 == 0
+		for j in 3:
+			var a := TAU * j / 3.0
+			var at: Vector3 = on_deck.call(xc + cos(a) * 0.85, zc + sin(a) * 0.85)
+			add.call("dance" if dance else "chat", at, atan2(xc - at.x, zc - at.z), "Dance" if dance else "Idle_Talking", groups)
+		groups += 1
+	# Dưới boong: bếp ăn uống, phòng ngủ nghỉ, kho khuân hàng.
+	for r: Dictionary in ShipLayout.rooms(p):
+		var i: int = r.level
+		var y := ShipLayout.level_y(p, i)
+		var length: float = float(r.z1) - float(r.z0)
+		var cnt := clampi(int(length / 2.5), 1, 6)
+		for k3 in cnt:
+			var z3: float = lerpf(float(r.z0) + 1.0, float(r.z1) - 1.0, (k3 + 0.5) / cnt)
+			var x3 := (0.6 + 0.5 * float(k3 % 2)) * (1.0 if k3 % 2 == 0 else -1.0)
+			match str(r.kind):
+				"bep":
+					add.call("eat", Vector3(x3, y, z3), rng.randf() * TAU, "Sitting_Talking" if k3 % 2 == 0 else "u2/Consume")
+				"ngu":
+					add.call("rest", Vector3(x3, y, z3), rng.randf() * TAU, "Sitting_Idle")
+				"kho":
+					add.call("carry", Vector3(x3, y, z3), rng.randf() * TAU, "PickUp_Table")
+	return out
+
+
+## Bộ đồ riêng cho từng người (cố định theo seed): thuỷ thủ mỗi người một kiểu, hải tặc tông tối, lính tuần tra đồng phục.
+static func outfit(faction: String, seed_v: int) -> Variant:
+	if faction == "navy":
+		return "guard"
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v * 7919 + 17
+	var pick := func(list: Array) -> Variant: return list[rng.randi() % list.size()]
+	var dark := faction == "pirate"
+	var shirts := [Color(0.28, 0.24, 0.22), Color(0.20, 0.20, 0.22), Color(0.40, 0.18, 0.14), Color(0.30, 0.30, 0.26), Color(0.55, 0.50, 0.42)] if dark \
+		else [Color(0.86, 0.84, 0.78), Color(0.78, 0.74, 0.64), Color(0.42, 0.52, 0.66), Color(0.62, 0.50, 0.30), Color(0.55, 0.30, 0.22), Color(0.70, 0.70, 0.68), Color(0.30, 0.36, 0.48)]
+	var vests := [null, null, Color(0.30, 0.20, 0.12), Color(0.12, 0.12, 0.14), Color(0.36, 0.08, 0.08), Color(0.22, 0.30, 0.22)]
+	var sashes := [Color(0.20, 0.30, 0.50), Color(0.62, 0.12, 0.10), Color(0.12, 0.10, 0.10), Color(0.70, 0.55, 0.20), Color(0.30, 0.45, 0.30), Color(0.50, 0.30, 0.18)]
+	var trousers := [Color(0.30, 0.34, 0.42), Color(0.38, 0.30, 0.22), Color(0.20, 0.18, 0.16), Color(0.62, 0.58, 0.48), Color(0.25, 0.27, 0.30)]
+	var hats := ["bandana", "bandana", "none", "straw", "none", "bandana"] if not dark else ["bandana", "bandana", "none", "tricorn", "bandana"]
+	var hat_colors := [Color(0.65, 0.12, 0.10), Color(0.15, 0.22, 0.45), Color(0.08, 0.08, 0.08), Color(0.80, 0.70, 0.42), Color(0.85, 0.82, 0.74), Color(0.25, 0.40, 0.25)]
+	var hat: String = pick.call(hats)
+	return {
+		"shirt": pick.call(shirts), "vest": pick.call(vests), "sash": pick.call(sashes), "trousers": pick.call(trousers),
+		"boots": Color(0.16, 0.11, 0.07).darkened(rng.randf() * 0.4), "tall_boots": rng.randf() < (0.6 if dark else 0.3),
+		"sleeves": rng.randf() < 0.5, "hat": hat,
+		"hat_color": Color(0.80, 0.70, 0.42) if hat == "straw" else (Color(0.08, 0.08, 0.08) if hat == "tricorn" else pick.call(hat_colors)),
+	}

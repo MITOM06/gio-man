@@ -823,6 +823,8 @@ func _spawn_player_crew(s: Ship) -> void:
 	for i in sts.size():
 		(sts[i] as Dictionary)["idx"] = i
 	s.set_meta("stations", sts)
+	s.set_meta("spots", Crew.activity_spots(s))
+	s.set_meta("spot_claims", {})
 	s.crew_max = sts.size()
 	s.crew_spawned = true
 	if Game.crew_fill:
@@ -838,7 +840,7 @@ func _spawn_player_crew(s: Ship) -> void:
 
 
 func _spawn_crew_member(s: Ship, rec: Dictionary, st: Dictionary, at: Vector3) -> Fighter:
-	var f := Fighter.spawn(self, s.visual, at, "crew", "sailor", s)
+	var f := Fighter.spawn(self, s.visual, at, "crew", Crew.outfit("player", int(rec.get("id", 0))), s)
 	f.display_name = str(rec.get("name", "Thuỷ thủ"))
 	f.crew_id = int(rec.get("id", -1))
 	f.hp = 110.0
@@ -864,17 +866,49 @@ func _update_enemy_crews(delta: float) -> void:
 		return
 	_crew_lod_t = 0.5
 	var focus := focus_position()
+	_update_alarm()
 	for e_v in enemies:
 		if not is_instance_valid(e_v):
 			continue
 		var e: Ship = e_v
 		if e.sinking:
 			continue
+		var ai: Node = e.get_meta("ai", null)
+		var hostile := e.faction == "pirate" or (e.faction == "navy" and Game.notoriety >= 0.25)
+		var near_player := is_instance_valid(player_ship) and e.global_position.distance_to(player_ship.global_position) < 500.0
+		e.alarm = e.boarded or (hostile and near_player) or (ai != null and float(ai.get("aggro")) > 0.0)
 		var d := e.global_position.distance_to(focus)
 		if not e.crew_spawned and d < CREW_SPAWN_R:
 			_spawn_ship_crew(e)
 		elif e.crew_spawned and d > CREW_DESPAWN_R and not e.boarded:
 			_despawn_ship_crew(e)
+
+
+var _last_fire_ms := -999999
+var _force_alarm := false        # kiểm thử: giữ báo động
+
+
+## Tàu thù thật sự (hải tặc; tàu tuần tra chỉ khi đang bị truy nã) trong bán kính r.
+func _threats_near(r: float) -> bool:
+	for e_v in enemies:
+		if not is_instance_valid(e_v):
+			continue
+		var e: Ship = e_v
+		var hostile := e.faction == "pirate" or (e.faction == "navy" and Game.notoriety >= 0.25)
+		if hostile and not e.sinking and e.global_position.distance_to(player_ship.global_position) < r:
+			return true
+	return false
+
+
+## Tàu mình báo động: có tàu thù gần, đang áp mạn, hoặc vừa bắn (30 giây). Không báo động thì thuỷ thủ sinh hoạt.
+func _update_alarm() -> void:
+	var s := player_ship
+	if not is_instance_valid(s):
+		return
+	var on := _force_alarm or s.boarded or _threats_near(450.0) or Time.get_ticks_msec() - _last_fire_ms < 30000
+	if on and not s.alarm and s.crew_spawned:
+		Game.say("Báo động! Thuỷ thủ về vị trí chiến đấu.")
+	s.alarm = on
 
 
 func _spawn_ship_crew(e: Ship) -> void:
@@ -886,7 +920,7 @@ func _spawn_ship_crew(e: Ship) -> void:
 	for i in mini(e.crew_count, sts.size()):
 		var st: Dictionary = sts[i]
 		var captain := str(st.kind) == "helm"
-		var outfit := ("pirate_captain" if pirate else "merchant") if captain else ("pirate" if pirate else ("guard" if navy else "sailor"))
+		var outfit: Variant = ("pirate_captain" if pirate else "merchant") if captain else Crew.outfit(e.faction, rng.randi())
 		var f := Fighter.spawn(self, e.visual, st.pos, "enemy", outfit, e)
 		f.display_name = "Thuyền trưởng địch" if captain else ("Hải tặc" if pirate else ("Lính tuần tra" if navy else "Thuỷ thủ tàu buôn"))
 		var weak := not pirate
@@ -1099,6 +1133,8 @@ func _spawn_enemy(near_player: bool, faction := "", at: Variant = null) -> Ship:
 	for i in sts.size():
 		(sts[i] as Dictionary)["idx"] = i
 	e.set_meta("stations", sts)
+	e.set_meta("spots", Crew.activity_spots(e))
+	e.set_meta("spot_claims", {})
 	e.crew_max = sts.size()
 	e.crew_count = int(round(sts.size() * randf_range(0.75, 1.0)))
 	# Tàu buôn lớn thường đi thành đoàn có tàu tuần tra hộ tống.
@@ -2339,7 +2375,11 @@ func _update_cannon_aim() -> void:
 
 func _player_fire(side: int) -> void:
 	var s := player_ship
-	if not is_instance_valid(s) or not s.can_fire(side) or s.boarded:
+	if not is_instance_valid(s) or s.boarded:
+		return
+	_last_fire_ms = Time.get_ticks_msec()
+	_update_alarm()
+	if not s.can_fire(side):
 		return
 	if _aim_point != null and side == _aim_side:
 		s.fire(side, _aim_point, 0.7)
@@ -3822,11 +3862,66 @@ func _run_scenario() -> void:
 			await _wait(0.5)
 			print("BACK ", character.level, " ship=", character.ship == player_ship)
 			get_tree().quit()
+		"life":
+			_test_ship()
+			await _wait(0.5)
+			var sl := player_ship
+			sl.global_position = Vector3(600, 0, -300)
+			daynight.call("set_hour", 20.5 if OS.get_environment("GM_NIGHT") != "" else 15.0)
+			weather.call("set_state", "clear", true)
+			Crew.hire(999, sl.crew_max)
+			_spawn_player_crew(sl)
+			print("SPOTS ", (sl.get_meta("spots") as Array).size())
+			await _wait(25.0)
+			var acts := {}
+			var walking := 0
+			for c_v in sl.crew:
+				var fl: Fighter = c_v
+				if not fl.spot.is_empty():
+					if fl.route.is_empty():
+						acts[str(fl.spot.act)] = int(acts.get(str(fl.spot.act), 0)) + 1
+					else:
+						walking += 1
+			print("LIFE alarm=", sl.alarm, " doing=", acts, " walking=", walking, " snaps=", Fighter.route_snaps)
+			var qz := ShipLayout.z_of(sl.prof, float(sl.prof.qs) + 0.02)
+			_enter_deck(Vector3(1.5, ShipBuilder.deck_y(sl.prof, float(sl.prof.qs) + 0.03), qz + 0.6), 0.0)
+			character.cam_yaw = 0.15
+			character.cam_pitch = -0.55
+			await _wait(1.0)
+			await _shot("boong")
+			var sp_list: Array = sl.get_meta("spots")
+			for sp: Dictionary in sp_list:
+				if str(sp.act) == "eat":
+					character.enter_ship(sl, (sp.pos as Vector3) + Vector3(0, 0, 2.5), "hold", 0.0)
+					await _wait(1.0)
+					await _shot("bep")
+					break
+			_enter_sail()
+			_force_alarm = true
+			var ta := 0.0
+			var manned := 0
+			var need := 0
+			while ta < 40.0:
+				await _wait(0.5)
+				ta += 0.5
+				manned = 0
+				need = 0
+				for c_v in sl.crew:
+					var fa: Fighter = c_v
+					if str(fa.station.kind) == "gun":
+						need += 1
+						if fa.at_station():
+							manned += 1
+				if manned == need:
+					break
+			print("ALARM gunners ", manned, "/", need, " after ", ta, "s")
+			get_tree().quit()
 		"guns":
 			_test_ship()
 			await _wait(0.5)
 			var sg := player_ship
 			sg.global_position = Vector3(600, 0, -300)
+			_force_alarm = true
 			Crew.hire(999, sg.crew_max)
 			_spawn_player_crew(sg)
 			await _wait(1.0)
@@ -3892,6 +3987,7 @@ func _run_scenario() -> void:
 			await _wait(0.5)
 			var s9 := player_ship
 			s9.global_position = Vector3(600, 0, -300)
+			_force_alarm = true
 			Crew.hire(999, s9.crew_max)
 			_spawn_player_crew(s9)
 			await _wait(0.5)
