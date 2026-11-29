@@ -595,16 +595,23 @@ func _update_hazards(delta: float) -> void:
 		_start_sinking()
 
 
-## Gọi người đang rảnh (dự bị, kéo buồm) tới chỗ cháy / thủng.
+## Gọi người tới chỗ cháy / thủng: trước hết dự bị và người kéo buồm; tàu thiếu người thì rút
+## pháo thủ, cùng đường mới tới người lái (để cháy tới chìm thì còn lái gì nữa).
 func _send_damage_control(h: Dictionary, n: int) -> void:
-	for c_v: Variant in crew:
-		if n <= 0:
+	var busy := _hazard_workers(h).size()
+	for kinds: Array in [["reserve", "sail"], ["gun"], ["helm"]]:
+		# Đã có người đang làm thì không rút thêm pháo thủ, người lái.
+		if kinds[0] != "reserve" and busy > 0:
 			return
-		if not is_instance_valid(c_v) or not c_v.alive or c_v.ship != self or c_v.dc != null or c_v.shooter or c_v.muster:
-			continue
-		if str(c_v.station.get("kind", "")) in ["reserve", "sail"]:
-			c_v.go_damage_control(h, n)
-			n -= 1
+		for c_v: Variant in crew:
+			if n <= 0:
+				return
+			if not is_instance_valid(c_v) or not c_v.alive or c_v.ship != self or c_v.dc != null or c_v.shooter or c_v.muster:
+				continue
+			if str(c_v.station.get("kind", "")) in kinds:
+				c_v.go_damage_control(h, n)
+				n -= 1
+				busy += 1
 
 
 func repair_full() -> void:
@@ -622,4 +629,5 @@ func _start_sinking() -> void:
 	collision_layer = 0
 	collision_mask = 1
 	Sfx.play("sink", global_position, 3.0)
-	sunk.emit(self, last_attacker)
+	# Kẻ bắn có thể đã chìm và biến mất trước (vd tàu mình chìm vì cháy): không chuyền đối tượng đã huỷ đi.
+	sunk.emit(self, last_attacker if is_instance_valid(last_attacker) else null)
