@@ -44,3 +44,8 @@ Nguyên tắc: game gốc (không dùng tên / nhân vật / asset của AC hay 
 - [x] Đợt 3: hư hại thân theo vùng (cháy, thủng), thuỷ thủ dập / bịt, kho thuốc súng cháy nổ (0.12)
 - [x] Đợt 4: nhuệ khí, địch đầu hàng, ngẫu nhiên theo mình hoặc bị giam; bán / xử tù binh lấy tiền (0.12). Chưa làm: bếp hồi nhuệ khí (thuỷ thủ mình chưa có nhuệ khí)
 Đợt 2–4 phải brainstorm và chốt thiết kế với Khang trước khi làm.
+
+## Giai đoạn F — sống trên tàu và đồ hoạ (29/11)
+- [x] Nhuệ khí thuỷ thủ mình + phát rượu ở bếp; giao lái theo điểm trên hải đồ; thuê người ở quán rượu (0.13; thiết kế `docs/superpowers/specs/2026-11-29-nhue-khi-lai-tu-dong-design.md`)
+- [ ] Đồ hoạ chi tiết, chân thật hơn (Khang yêu cầu 29/11): texture ảnh chụp CC0, bầu trời có mây, mặt biển, thảm cỏ, thân tàu ướt / rêu
+

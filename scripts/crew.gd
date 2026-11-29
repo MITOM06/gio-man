@@ -8,12 +8,46 @@ const HIRE_PRICE := 100
 const PRISONER_PRICE := 200      # bán một tù binh ở cảng
 const PRISONER_BOUNTY := 80      # xử một tù binh lấy tiền thưởng
 const BRIG_CAP := [2, 2, 6, 10, 16]   # theo số tầng dưới boong
+const MORALE_START := 75.0
+const MORALE_CALM := 70.0        # biển yên thì hồi dần tới mức này
+const FEAST_GAIN := 30.0
 ## Thứ tự lấp trạm khi thiếu người (đầu danh sách quan trọng nhất).
 const PRIORITY := ["helm", "gun", "sail", "top", "reserve"]
 
 const FAMILY := ["Trần", "Nguyễn", "Lê", "Phạm", "Hoàng", "Võ", "Đặng", "Bùi", "Đỗ", "Hồ", "Ngô", "Dương", "Lý", "Mai", "Tạ"]
 const GIVEN := ["Tư", "Năm", "Sáu", "Bảy", "Tám", "Chín", "Mười", "Tèo", "Tí", "Sửu", "Dần", "Mão", "Cò", "Hải", "Sơn",
 	"Lộc", "Phát", "Tài", "Hùng", "Dũng", "Mạnh", "Cường", "Trung", "Nghĩa", "Bình", "Quý", "Út", "Lực", "Thắng", "Toàn"]
+
+
+## Nhuệ khí đổi tốc độ nạp pháo và kéo buồm: hăng thì nhanh hơn chút, nản thì chậm (đáy 60%).
+static func work_rate(morale: float) -> float:
+	if morale >= 80.0:
+		return 1.1
+	if morale >= 50.0:
+		return 1.0
+	return lerpf(0.6, 1.0, morale / 50.0)
+
+
+static func morale_word(morale: float) -> String:
+	if morale >= 80.0:
+		return "hăng hái"
+	if morale >= 50.0:
+		return "ổn"
+	if morale >= 25.0:
+		return "nản"
+	return "rệu rã"
+
+
+static func has_galley(p: Dictionary) -> bool:
+	for r: Dictionary in ShipLayout.rooms(p):
+		if str(r.kind) == "bep":
+			return true
+	return false
+
+
+## Số rượu rum cho một bữa: một thùng cho mỗi tám người.
+static func feast_rum() -> int:
+	return maxi(1, ceili(Game.crew.size() / 8.0))
 
 
 static func brig_cap(s: Ship) -> int:

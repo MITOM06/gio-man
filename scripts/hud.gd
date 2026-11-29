@@ -490,7 +490,8 @@ func _build_map() -> void:
 	m.set("big", true)
 	m.custom_minimum_size = Vector2(720, 720)
 	v.add_child(m)
-	v.add_child(_label("Bấm vào cảng đã ghé để đi nhanh (khi đang cầm lái) · Chấm vàng: cảng · đỏ: hải tặc · trắng: tuần tra · xanh: tàu buôn · đảo xám: chưa đặt chân tới", 14, Color(0.85, 0.8, 0.65)))
+	v.add_child(_label("Chuột trái vào cảng đã ghé: đi nhanh (khi đang cầm lái) · Chuột phải vào chỗ bất kỳ: đặt điểm đến cho người lái (bấm lại vào dấu để huỷ)", 14, GOLD))
+	v.add_child(_label("Chấm vàng: cảng · đỏ: hải tặc · trắng: tuần tra · xanh: tàu buôn · đảo xám: chưa đặt chân tới", 14, Color(0.85, 0.8, 0.65)))
 	_map.visible = false
 	_place(_map, Control.PRESET_CENTER, Vector2.ZERO)
 
@@ -520,6 +521,9 @@ func _build_contracts() -> void:
 	_contracts_title = _label("HỢP ĐỒNG", 26, GOLD)
 	_contracts_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_contracts_title)
+	var hire := _button("Thuê thuỷ thủ")
+	hire.pressed.connect(func() -> void: world.call("open_crew_hire"))
+	top.add_child(hire)
 	var close := _button("Đóng [Esc]")
 	close.pressed.connect(close_modal)
 	top.add_child(close)
@@ -738,7 +742,7 @@ func update_sea(ship: Ship, at_sea: bool) -> void:
 	if Economy.level("ship", "coi") >= 1:
 		w += "\nPháo cối [T]: %s" % ("sẵn sàng" if ship.mortar_reload <= 0.0 else "%.0fs" % ship.mortar_reload)
 	if ship.crew_managed:
-		w += "\nThuỷ thủ: %d / %d" % [Game.crew.size(), ship.crew_max]
+		w += "\nThuỷ thủ: %d / %d  ·  Nhuệ khí: %d (%s)" % [Game.crew.size(), ship.crew_max, int(round(Game.morale)), Crew.morale_word(Game.morale)]
 		var fires := ship.hazards.filter(func(h: Dictionary) -> bool: return h.type == "fire").size()
 		if not ship.hazards.is_empty():
 			w += "\nĐang cháy: %d  ·  Lỗ thủng: %d" % [fires, ship.hazards.size() - fires]
@@ -813,7 +817,14 @@ func advance_dialogue() -> void:
 ## Bảng tù binh (mở từ buồng giam, cũng là một tab trong bảng cảng).
 func open_prisoners() -> void:
 	var isl: Variant = world.get("_land_island")
-	_port.open(0, str((isl as Island).def.get("port", "")) if isl != null and (isl as Island).has_port else "Trên tàu", "prisoners")
+	_port.open(0, str((isl as Island).def.get("port", "")) if isl != null and (isl as Island).has_port else "Trên tàu", "prisoners", bool(world.call("at_port")))
+	modal = "port"
+
+
+## Thuê thuỷ thủ từ quán rượu: bảng cảng mở thẳng tab thuỷ thủ.
+func open_crew_hire(port_index: int, port_name: String) -> void:
+	close_modal()
+	_port.open(port_index, port_name, "crew")
 	modal = "port"
 
 

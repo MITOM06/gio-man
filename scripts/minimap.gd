@@ -23,9 +23,17 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
-## Hải đồ lớn: bấm vào một cảng đã ghé để đi nhanh tới đó.
+## Hải đồ lớn: chuột trái vào cảng đã ghé để đi nhanh, chuột phải để đặt điểm đến cho người lái.
 func _gui_input(event: InputEvent) -> void:
 	if not big or world == null:
+		return
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
+		var mid := size * 0.5
+		var per_px: float = (Game.WORLD_RADIUS * 1.05) / (minf(size.x, size.y) * 0.5)
+		var at: Vector2 = ((event as InputEventMouseButton).position - mid) * per_px
+		world.call("map_set_course", Vector3(at.x, 0.0, at.y), 14.0 * per_px)
+		queue_redraw()
+		accept_event()
 		return
 	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		var c := size * 0.5
@@ -180,6 +188,25 @@ func _draw() -> void:
 			if big:
 				draw_string_outline(font, q + Vector2(-80, -10), str(mk["label"]), HORIZONTAL_ALIGNMENT_CENTER, 160, 14, 4, Color(0, 0, 0, 0.9))
 				draw_string(font, q + Vector2(-80, -10), str(mk["label"]), HORIZONTAL_ALIGNMENT_CENTER, 160, 14, mc)
+
+	# Đường người lái đang đi tới điểm đã đặt.
+	var goal: Variant = world.get("course_goal")
+	if goal != null:
+		var gv := (Vector2((goal as Vector3).x, (goal as Vector3).z) - origin) / scale_m
+		var route: Array = world.get("course_path")
+		var from_ship: Ship = world.get("player_ship")
+		var cc := Color(0.45, 1.0, 0.55)
+		if is_instance_valid(from_ship):
+			var prev := c + (Vector2(from_ship.global_position.x, from_ship.global_position.z) - origin) / scale_m
+			for wp: Vector3 in (route if not route.is_empty() else [goal]):
+				var nx := c + (Vector2(wp.x, wp.z) - origin) / scale_m
+				draw_dashed_line(prev, nx, Color(cc, 0.8), 1.8, 6.0)
+				prev = nx
+		var edge2 := rad - 7.0
+		if absf(gv.x) > edge2 or absf(gv.y) > edge2:
+			gv = gv * (edge2 / maxf(absf(gv.x), absf(gv.y)))
+		draw_arc(c + gv, 7.0, 0, TAU, 20, cc, 2.5)
+		draw_circle(c + gv, 2.5, cc)
 
 	# Tàu của người chơi (mũi tên) và nhân vật (chấm).
 	var ps: Ship = world.get("player_ship")

@@ -10,6 +10,7 @@ const CREAM := Color(1.0, 0.96, 0.86)
 var world: Node
 var port_index := 0
 var port_name := ""
+var ashore := true            # mở từ trên bờ (đủ tab) hay từ buồng giam giữa biển (chỉ tù binh)
 var _body: VBoxContainer
 var _head: Label
 var _tab := "market"
@@ -48,7 +49,8 @@ func _ready() -> void:
 	sc.add_child(_body)
 
 
-func open(index: int, name_: String, tab := "market") -> void:
+func open(index: int, name_: String, tab := "market", ashore_ := true) -> void:
+	ashore = ashore_
 	port_index = index
 	port_name = name_
 	_tab = tab
@@ -87,7 +89,7 @@ func _hire(n: int, mx: int) -> void:
 
 func refresh() -> void:
 	# Mở từ buồng giam giữa biển: không có chợ, xưởng hay người để thuê.
-	var in_port: bool = world == null or bool(world.call("at_port"))
+	var in_port := ashore
 	for id: String in _tab_buttons:
 		(_tab_buttons[id] as Button).visible = in_port or id == "prisoners"
 	if not in_port:

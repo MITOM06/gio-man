@@ -52,6 +52,7 @@ var gun_prog: Array = []           # tiến độ nạp 0..1
 var crew_count := 0                # số người trên tàu khi chưa dựng người (tàu ở xa)
 var crew_spawned := false          # đang có Fighter hiện hình cho từng người
 var alarm := false                 # báo động: mọi người về trạm (không báo động thì sinh hoạt)
+var work_rate := 1.0               # tốc độ làm việc theo nhuệ khí (World đặt cho tàu người chơi)
 # Cháy và thủng thân: {type: "fire"|"leak", pos (cục bộ), level, work, age, powder}. Thuỷ thủ tới dập / bịt.
 var hazards: Array = []
 var _hz_t := 0.0
@@ -134,7 +135,7 @@ func _haul_sails(delta: float) -> void:
 	var hands := sail_hands()
 	var masts: int = maxi(1, int(spec["masts"]))
 	var step := SAIL_STEP_ALONE if hands == 0 else SAIL_STEP * float(masts) / float(mini(hands, masts))
-	_sail_t += delta
+	_sail_t += delta * work_rate
 	if _sail_t >= step:
 		_sail_t = 0.0
 		sail_level += signi(sail_target - sail_level)
@@ -310,7 +311,7 @@ func _update_guns(delta: float) -> void:
 		var h := gun_hands(g)
 		if h <= 0:
 			continue
-		gun_prog[g] = float(gun_prog[g]) + delta * (1.0 if h >= 2 else 0.5) / reload_time
+		gun_prog[g] = float(gun_prog[g]) + delta * (1.0 if h >= 2 else 0.5) * work_rate / reload_time
 		if float(gun_prog[g]) >= 1.0:
 			gun_loaded[side][g] = true
 			gun_prog[g] = 0.0
