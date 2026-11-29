@@ -661,6 +661,12 @@ func _job_actions() -> void:
 		await _wait(1.0)
 		return
 	w.toggle_combat()
+	if rng.randf() < 0.5:
+		Economy.buy_upgrade("ship", "phao")
+		w.cycle_ammo()
+	if rng.randf() < 0.5:
+		w.drop_barrel()
+		w._player_fire(rng.randi() % 2)
 	for a: String in ["jump", "spy"]:
 		Input.action_press(a)
 		await _wait(rng.randf_range(0.3, 2.0))

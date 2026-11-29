@@ -63,6 +63,11 @@ var mate_sail := 0.0
 var mate_armor := 0.0
 var mate_repair := 0.0
 var bracing := false              # thuỷ thủ đang cúi nấp: đạn đánh bớt đau, không bắn được
+var ammo := "round"                # round | chain | heavy (loại đạn pháo mạn đang nạp bắn)
+var slow_t := 0.0                  # còn bao lâu bị chậm vì đạn xích
+const AMMO_DAMAGE := {"round": 1.0, "chain": 0.4, "heavy": 2.0}
+const HEAVY_LIFE := 2.1            # đạn nặng bay ngắn
+const CHAIN_SLOW := 12.0
 const BRACE_TAKE := 0.4           # phần sát thương còn phải chịu khi nấp
 # Cháy và thủng thân: {type: "fire"|"leak", pos (cục bộ), level, work, age, powder}. Thuỷ thủ tới dập / bịt.
 var hazards: Array = []
@@ -184,6 +189,9 @@ func _physics_process(delta: float) -> void:
 	var target: float = 0.0 if (anchored or boarded) else max_speed() * float(SAIL_FACTORS[sail_level])
 	# Tàu hỏng nặng thì chậm lại.
 	target *= lerpf(0.6, 1.0, clampf(hp / max_hp * 2.0, 0.0, 1.0))
+	if slow_t > 0.0:
+		slow_t = maxf(0.0, slow_t - delta)
+		target *= 0.55
 	# Thủng thân: nước vào, tàu nặng và chậm.
 	for h: Dictionary in hazards:
 		if h.type == "leak":
@@ -422,7 +430,7 @@ func fire(side: int, aim_point: Variant = null, err_deg := 1.2) -> bool:
 		if not gun_loaded[side][i] or gun_broken[side][i]:
 			continue
 		gun_loaded[side][i] = false
-		_pending.append({"t": k * 0.07 + randf() * 0.05, "m": ms[i], "dir": side_dir, "yaw": yaw_off, "elev": elev, "err": err_deg})
+		_pending.append({"t": k * 0.07 + randf() * 0.05, "m": ms[i], "dir": side_dir, "yaw": yaw_off, "elev": elev, "err": err_deg, "ammo": ammo})
 		k += 1
 	return true
 
@@ -451,7 +459,12 @@ func _shoot(s: Dictionary) -> void:
 	ball.set_script(Cannonball)
 	ball.set("vel", dir * Game.BALL_SPEED)
 	ball.set("shooter", self)
-	ball.set("dmg", float(spec["dmg"]) * float(s.get("dmg_mult", 1.0)))
+	var kind := str(s.get("ammo", "round"))
+	ball.set("dmg", float(spec["dmg"]) * float(s.get("dmg_mult", 1.0)) * float(AMMO_DAMAGE[kind]))
+	if kind == "heavy":
+		ball.set("life", HEAVY_LIFE)
+	elif kind == "chain":
+		ball.set("chain", true)
 	get_parent().add_child(ball)
 	ball.global_position = m + dir * 0.6
 	FX.cannon_smoke(get_parent(), m, dir)

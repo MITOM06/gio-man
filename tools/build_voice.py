@@ -37,6 +37,10 @@ LINES = {
     "course": "Rõ! Theo hải trình!",
     "arrive": "Đã tới nơi! Thả neo!",
     "brace": "Cúi xuống! Nấp!",
+    "ammo_round": "Nạp đạn tròn!",
+    "ammo_chain": "Nạp đạn xích!",
+    "ammo_heavy": "Nạp đạn nặng!",
+    "barrel": "Thả thùng thuốc nổ!",
 }
 
 
@@ -87,6 +91,9 @@ def main() -> None:
     os.makedirs(out_dir, exist_ok=True)
     cfg = SynthesisConfig(length_scale=0.86, noise_scale=0.55, noise_w_scale=0.35)
     for key, text in LINES.items():
+        # Piper sinh mỗi lần mỗi khác: chỉ tạo câu còn thiếu (thêm --all để làm lại hết).
+        if "--all" not in sys.argv and os.path.exists(os.path.join(out_dir, key + ".wav")):
+            continue
         buf = io.BytesIO()
         with wave.open(buf, "wb") as w:
             voice.synthesize_wav(text, w, syn_config=cfg)
@@ -96,7 +103,8 @@ def main() -> None:
         sf.write(os.path.join(out_dir, key + ".wav"), y, sr, subtype="PCM_16")
         print(f"{key:12s} {len(y) / sr:4.2f}s rms={np.sqrt(np.mean(y * y)):.2f}  {text}")
     bell = ship_bell()
-    sf.write(os.path.join(repo, "audio", "combat_bell.wav"), bell, 44100, subtype="PCM_16")
+    if "--all" in sys.argv or not os.path.exists(os.path.join(repo, "audio", "combat_bell.wav")):
+        sf.write(os.path.join(repo, "audio", "combat_bell.wav"), bell, 44100, subtype="PCM_16")
     print(f"combat_bell  {len(bell) / 44100:4.2f}s")
 
 

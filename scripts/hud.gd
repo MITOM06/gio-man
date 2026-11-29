@@ -362,6 +362,7 @@ const HELP_ROWS := {
 		"V: rung chuông vào / thôi chiến đấu (địch tới gần thì tự vào)",
 		"P: thuyền phó (đổi người, lên cấp, ghép mảnh)",
 		"Giữ Space lúc chiến đấu: nấp tránh đạn  ·  giữ Z: ống nhòm",
+		"X: đổi loại đạn  ·  B: thả thùng thuốc nổ sau đuôi",
 		"Chuột trái: bắn pháo mạn đang nhìn (nhìn về mũi: súng mũi), chỉ khi chiến đấu",
 		"Q / E: pháo mạn trái / phải  ·  T: pháo cối (cần nâng cấp)",
 		"Giữ chuột phải: ngắm tay, hạ / nâng camera để chỉnh tầm",
@@ -807,6 +808,10 @@ func update_sea(ship: Ship, at_sea: bool) -> void:
 	var w := "Súng mũi (nhìn trước + chuột trái): %s" % ("sẵn sàng" if ship.chase_reload <= 0.0 else "%.0fs" % ship.chase_reload)
 	if Economy.level("ship", "coi") >= 1:
 		w += "\nPháo cối [T]: %s" % ("sẵn sàng" if ship.mortar_reload <= 0.0 else "%.0fs" % ship.mortar_reload)
+	if ship.crew_managed:
+		w += "\nĐạn: %s [X]  ·  Thùng thuốc nổ [B]: %d" % [str(world.AMMO_NAMES[ship.ammo]), int(world.get("barrels"))]
+		if ship.slow_t > 0.0:
+			w += "\nĐang vướng đạn xích"
 	w += "\n[V] " + ("nghỉ chiến đấu" if bool(world.get("combat_manual")) else ("đang chiến đấu" if bool(world.get("in_combat")) else "vào chiến đấu mới bắn được pháo"))
 	if ship.crew_managed:
 		if Game.mate != "" and Mates.owned(Game.mate):

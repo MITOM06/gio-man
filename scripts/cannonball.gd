@@ -8,6 +8,7 @@ var shooter: Node = null
 var dmg := 10.0
 var life := 7.0
 var splash_radius := 0.0      # > 0: đạn pháo cối, nổ gây sát thương lan quanh điểm rơi
+var chain := false            # đạn xích: trúng tàu thì tàu đó chậm lại một lúc
 
 
 func _ready() -> void:
@@ -61,6 +62,8 @@ func _physics_process(delta: float) -> void:
 		if splash_radius > 0.0:
 			_explode(hp)
 		elif c.has_method("take_damage"):
+			if chain and c is Ship:
+				(c as Ship).slow_t = Ship.CHAIN_SLOW
 			c.call("take_damage", dmg, hp, shooter)
 			Sfx.play("hit", hp, 2.0)
 		else:

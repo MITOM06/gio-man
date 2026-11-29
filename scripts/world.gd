@@ -237,6 +237,8 @@ func _setup_input() -> void:
 	_add_key("combat", KEY_V)
 	_add_key("mates", KEY_P)
 	_add_key("spy", KEY_Z)
+	_add_key("ammo", KEY_X)
+	_add_key("barrel", KEY_B)
 	_add_key("weapon_melee", KEY_1)
 	_add_key("weapon_gun", KEY_2)
 	_add_key("help", KEY_H)
@@ -1369,6 +1371,54 @@ func _update_alarm() -> void:
 			Sfx.shout("combat_off", 6.0)
 			Game.say("Hết báo động.")
 	s.alarm = on
+
+
+# ---------- Đạn và thùng thuốc nổ ----------
+
+const AMMO_ORDER := ["round", "chain", "heavy"]
+const AMMO_NAMES := {"round": "đạn tròn", "chain": "đạn xích", "heavy": "đạn nặng"}
+const BARREL_MAX := 3
+const BARREL_RECHARGE := 12.0
+var barrels := BARREL_MAX
+var _barrel_t := 0.0
+
+
+## Phím X: đổi loại đạn (cần nâng "Pháo mạn nặng" cấp 1).
+func cycle_ammo() -> void:
+	if Economy.level("ship", "phao") < 1:
+		Game.say("Đạn xích và đạn nặng mở sau khi nâng \"Pháo mạn nặng\" cấp 1 ở xưởng tàu.")
+		return
+	var s := player_ship
+	s.ammo = AMMO_ORDER[(AMMO_ORDER.find(s.ammo) + 1) % AMMO_ORDER.size()]
+	Sfx.shout("ammo_" + s.ammo, 1.0)
+	Game.say("Nạp %s." % str(AMMO_NAMES[s.ammo]))
+
+
+## Phím B: thả một thùng thuốc nổ sau đuôi.
+func drop_barrel() -> void:
+	if not _can_shoot():
+		return
+	if barrels <= 0:
+		Game.say("Hết thùng thuốc nổ, đang lăn thùng mới ra.")
+		return
+	barrels -= 1
+	var s := player_ship
+	var b := FireBarrel.new()
+	b.owner_ship = s
+	add_child(b)
+	b.global_position = s.global_position - s.forward() * (s.half_len + 3.5)
+	Sfx.shout("barrel", 2.0)
+	Sfx.play("splash", b.global_position, -2.0)
+
+
+func _update_barrels(delta: float) -> void:
+	if barrels >= BARREL_MAX:
+		_barrel_t = 0.0
+		return
+	_barrel_t += delta
+	if _barrel_t >= BARREL_RECHARGE:
+		_barrel_t = 0.0
+		barrels += 1
 
 
 # ---------- Nấp tránh đạn ----------
@@ -2659,6 +2709,7 @@ func _process(delta: float) -> void:
 	_update_boarding(delta)
 	_update_loot(delta)
 	_update_spy()
+	_update_barrels(delta)
 	if mode != Mode.SAIL:
 		_set_brace(false)
 	# Đóng bảng mà không chọn (Esc): coi như vá tàu.
@@ -2822,7 +2873,7 @@ func _update_sail(delta: float) -> void:
 	if hunt != null and _land_opt.is_empty() and not (hunt.call("can_start") as Dictionary).is_empty():
 		lines.append("[F] Hạ xuồng săn ở %s" % str((hunt.call("can_start") as Dictionary)["name"]))
 	if in_combat:
-		lines.append("[Space] giữ để nấp tránh đạn  ·  [Z] ống nhòm")
+		lines.append("[Space] giữ để nấp tránh đạn  ·  [Z] ống nhòm  ·  [B] thùng thuốc nổ")
 	if course_goal != null:
 		if Vector2(p.x - (course_goal as Vector3).x, p.z - (course_goal as Vector3).z).length() < COURSE_ARRIVE:
 			clear_course()
@@ -3517,6 +3568,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				Game.say("Rời bánh lái. Tàu giữ nguyên buồm.")
 		elif event.is_action_pressed("mortar"):
 			_fire_mortar()
+		elif event.is_action_pressed("ammo"):
+			cycle_ammo()
+		elif event.is_action_pressed("barrel"):
+			drop_barrel()
 		elif event.is_action_pressed("board") and _board_opt != null:
 			_start_boarding(_board_opt)
 
@@ -5785,6 +5840,78 @@ func _run_scenario() -> void:
 				else:
 					plunder_choose(kind)
 				print("H1 plunder ", kind, " hp=", snappedf(sh.hp / sh.max_hp, 0.01), " gold+", Game.gold - g0, " notoriety=", Game.notoriety, " modal=", hud.modal)
+			get_tree().quit()
+		"h2":
+			_test_ship()
+			await _wait(0.5)
+			var sh := player_ship
+			for e_v in enemies.duplicate():
+				(e_v as Node).queue_free()
+			enemies.clear()
+			_general_t = 1e9
+			sh.global_position = Vector3(600, 0, -1200)
+			sh.rotation.y = 0.0
+			_enter_sail()
+			Game.upgrades.erase("phao")
+			cycle_ammo()
+			print("H2 locked ammo=", sh.ammo)
+			Game.upgrades["phao"] = 1
+			var got := {}
+			for kind: String in ["round", "chain", "heavy"]:
+				sh.ammo = kind
+				_spawn_enemy(true, "pirate")
+				var en: Ship = enemies.back()
+				en.max_hp = 9000.0
+				en.hp = 9000.0
+				en.global_position = sh.global_position + sh.right() * 70.0
+				en.rotation.y = sh.rotation.y
+				# Đứng yên mà vẫn còn va chạm (tắt process_mode thì đạn bay xuyên).
+				en.set_physics_process(false)
+				(en.get_meta("ai") as Node).set_physics_process(false)
+				_force_alarm = true
+				_update_alarm()
+				for i in sh.gun_side.size():
+					sh.gun_loaded[1][i] = true
+				await _wait(0.3)
+				sh.fire(1, en.global_position, 0.0)
+				await _wait(2.5)
+				got[kind] = [int(9000.0 - en.hp), snappedf(en.slow_t, 0.1)]
+				# Đạn nặng không tới được tàu ở xa.
+				if kind == "heavy":
+					en.global_position = sh.global_position + sh.right() * 320.0
+					en.hp = 9000.0
+					for i in sh.gun_side.size():
+						sh.gun_loaded[1][i] = true
+					sh.fire(1, en.global_position, 0.0)
+					await _wait(5.0)
+					got["heavy_far"] = int(9000.0 - en.hp)
+				enemies.erase(en)
+				en.queue_free()
+				await _wait(0.3)
+			print("H2 ammo [damage, slow] ", got)
+			_spawn_enemy(true, "pirate")
+			var e2: Ship = enemies.back()
+			e2.global_position = sh.global_position - sh.forward() * (sh.half_len + 3.5 + e2.half_beam)
+			e2.rotation.y = sh.rotation.y + PI * 0.5
+			e2.process_mode = Node.PROCESS_MODE_DISABLED
+			var eh := e2.hp
+			var mh := sh.hp
+			drop_barrel()
+			var b0 := barrels
+			if OS.get_environment("GM_SHOT") != "":
+				cam_yaw = sh.rotation.y + PI
+				cam_pitch = 0.4
+				await _wait(0.8)
+				await _shot("thung")
+			await _wait(3.0)
+			print("H2 barrel enemy hp -", int(eh - e2.hp), " own -", int(mh - sh.hp), " left=", b0, " later=", barrels)
+			drop_barrel()
+			drop_barrel()
+			drop_barrel()
+			drop_barrel()
+			var empty := barrels
+			await _wait(13.0)
+			print("H2 barrels after spam=", empty, " recharged=", barrels)
 			get_tree().quit()
 		"surrender":
 			_test_ship()
