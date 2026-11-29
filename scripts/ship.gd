@@ -86,6 +86,8 @@ var _pending: Array = []
 var _bob := 0.0
 var _pitch := 0.0
 var _roll := 0.0
+var _kick_roll := 0.0             # chao sau cú sóng độc, tắt dần
+var _kick_pitch := 0.0
 var _smoke_t := 0.0
 
 
@@ -282,6 +284,10 @@ func _process(delta: float) -> void:
 		if _sink_t > 11.0:
 			queue_free()
 			return
+	tr += _kick_roll
+	tp += _kick_pitch
+	_kick_roll = move_toward(_kick_roll, 0.0, delta * 0.22)
+	_kick_pitch = move_toward(_kick_pitch, 0.0, delta * 0.12)
 	var k := 1.0 - exp(-3.5 / sqrt(heft) * delta)
 	_bob = lerpf(_bob, ty, k)
 	_pitch = lerpf(_pitch, tp, k)
@@ -557,6 +563,39 @@ func take_damage(amount: float, pos: Vector3, attacker: Node) -> void:
 	damaged.emit(self, amount)
 	if hp <= 0.0:
 		_start_sinking()
+
+
+## Thời tiết đánh vào tàu: không tính là bị địch bắn (không báo động chiến đấu).
+func weather_damage(amount: float, pos: Vector3) -> void:
+	if sinking:
+		return
+	amount *= 1.0 - mate_armor
+	if bracing:
+		amount *= BRACE_TAKE
+	hp = maxf(0.0, hp - amount)
+	hit_people(pos, amount * 0.5)
+	morale = maxf(0.0, morale - amount / max_hp * 30.0)
+	FX.hull_hit(get_parent(), pos)
+	if hp <= 0.0:
+		last_attacker = null
+		_start_sinking()
+
+
+func kick(roll: float, pitch: float) -> void:
+	var k := clampf(1.3 - half_len / 50.0, 0.45, 1.0)     # tàu lớn chao ít hơn
+	_kick_roll = roll * k
+	_kick_pitch = pitch * k
+
+
+## Nước vỡ ván: thêm một lỗ thủng ở hầm.
+func add_leak() -> void:
+	if sinking or hazards.size() >= 6:
+		return
+	var n: int = prof.n
+	var r := ShipLayout.level_range(prof, n)
+	var z := randf_range(r.x + 1.0, r.y - 1.0)
+	var side := 1.0 if randf() < 0.5 else -1.0
+	add_hazard("leak", Vector3(side * (ShipLayout.hold_half_width(prof, z, n) - 0.35), ShipLayout.level_y(prof, n), z), n)
 
 
 func _maybe_hazard(pos: Vector3, amount: float) -> void:

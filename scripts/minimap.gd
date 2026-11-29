@@ -156,6 +156,23 @@ func _draw() -> void:
 			continue
 		draw_circle(c + ev, 3.5, Color(0.95, 0.2, 0.15) if e.faction == "pirate" else (Color(1, 1, 1) if e.faction == "navy" else Color(0.35, 0.65, 1.0)))
 
+	# Vòi rồng (vòng trắng xoáy) và sóng độc (vạch trắng kèm hướng chạy).
+	for sp_v: Variant in world.get("spouts"):
+		if is_instance_valid(sp_v):
+			var sv := (Vector2((sp_v as Node3D).position.x, (sp_v as Node3D).position.z) - origin) / scale_m
+			if absf(sv.x) < rad and absf(sv.y) < rad:
+				draw_arc(c + sv, maxf(Waterspout.PULL_R / scale_m, 4.0), 0, TAU, 24, Color(1, 1, 1, 0.5), 1.2)
+				draw_arc(c + sv, 3.5, 0, PI * 1.5, 12, Color.WHITE, 2.0)
+	for wv_v: Variant in world.get("waves_out"):
+		if is_instance_valid(wv_v):
+			var wn := wv_v as RogueWave
+			var wd := Vector2(wn.dir.x, wn.dir.z)
+			var mid := (Vector2(wn.position.x, wn.position.z) - origin) / scale_m
+			var half := Vector2(-wd.y, wd.x) * (RogueWave.WIDTH * 0.5 / scale_m)
+			if absf(mid.x) < rad and absf(mid.y) < rad:
+				draw_line(c + mid - half, c + mid + half, Color.WHITE, 2.5)
+				draw_line(c + mid, c + mid + wd * 9.0, Color(1.0, 0.5, 0.4), 2.0)
+
 	# Căn cứ: lá cờ xanh.
 	var hm_isl: Island = world.call("home_island")
 	if hm_isl != null:

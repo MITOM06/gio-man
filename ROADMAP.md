@@ -64,7 +64,7 @@ Chỉ làm cơ chế; tên, nhân vật, cốt truyện, hình, nhạc đều c�
 - [x] H4 Chiến hạm huyền thoại: ba trùm, mỗi chiếc một lối đánh (0.22)
 - [x] H5 Bản đồ kho báu: mảnh bản đồ, manh mối, đào ở đảo (0.23)
 - [x] H6 Đảo căn cứ: quán, xưởng, lò đúc súng, bến hạm đội, ba cấp mỗi cái (0.24)
-- [ ] H7 Hiểm hoạ biển: vòi rồng, sóng độc trong giông
+- [x] H7 Hiểm hoạ biển: vòi rồng, sóng độc trong giông (0.25)
 
 ## Chờ góp ý
 - [ ] Đồ hoạ đợt 2 (chờ Khang góp ý): mô hình người (mặt, tóc, quần áo có nếp — cần bộ nhân vật CC0 khác), đồ đạc trên đảo bớt khối

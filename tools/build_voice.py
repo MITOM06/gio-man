@@ -41,6 +41,8 @@ LINES = {
     "ammo_chain": "Nạp đạn xích!",
     "ammo_heavy": "Nạp đạn nặng!",
     "barrel": "Thả thùng thuốc nổ!",
+    "spout": "Vòi rồng! Tránh xa ra!",
+    "rogue": "Sóng lớn! Quay mũi đón sóng!",
 }
 
 

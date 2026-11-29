@@ -2,7 +2,7 @@
 
 Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Silicon). Dựng bằng **Godot 4.7** + GDScript, code 100% do AI viết.
 
-Bản hiện tại: **0.24.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
+Bản hiện tại: **0.25.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
 
 | | |
 |---|---|
@@ -92,6 +92,7 @@ Chung: `M` hải đồ (bấm vào cảng đã ghé để đi nhanh khi đang c�
 - **Chiến hạm huyền thoại** (dấu đầu lâu đỏ trên hải đồ): Bạch Cốt (lao húc), Hỏa Long Đỏ (rải thùng nổ, nã cối), Sương Ma (giữ cự ly, bắn rất trúng, kéo theo sương). Lại gần hang thì xuất hiện; hạ một lần được 14.000–28.000 vàng và đủ mảnh một thuyền phó Huyền thoại.
 - **Bản đồ kho báu:** đánh chìm (18%), chiếm tàu (40%) hay mở rương (35%) đôi khi được mảnh bản đồ; đủ 3 mảnh thì hiện vòng tím trên hải đồ kèm lời chỉ (đảo nào, phía nào). Lên đảo tìm, đứng gần có dấu X trên bản đồ nhỏ, bấm F đào: 2.500 vàng trở lên (kho sau đầy hơn), rượu rum, đôi khi mảnh thuyền phó.
 - **Căn cứ** (Đảo Mỏ Neo, cờ xanh trên hải đồ, gần Cảng Bình Minh): lên đảo, tới bàn sổ sách bấm F. Bốn công trình, mỗi cái ba cấp: quán rượu (sinh vàng khi đang chơi), xưởng (+5% máu tàu mỗi cấp, ghé là được vá), lò đúc súng (+4% sát thương pháo mỗi cấp), bến hạm đội (+1 chỗ, +10% vàng mỗi chuyến).
+- **Hiểm hoạ trong giông:** vòi rồng đi lang thang, hút tàu vào và xé dần (vòng trắng trên bản đồ nhỏ). Sóng độc là bức tường nước ập tới: quay mũi hoặc đuôi vào sóng thì mất 4% máu, ăn ngang mạn mất 17%, chao và dễ thủng; giữ Space để giảm thêm.
 - **Hạm đội:** tối đa 6 tàu, quản ở bảng cảng mục **Hạm đội**. Chuyến buôn 5 phút (an toàn), đi cướp 10 phút (lãi gấp 2,6 kèm hàng, tàu nhỏ mất 28%), dò la 8 phút (2 mảnh thuyền phó). Thời gian chỉ trôi khi đang chơi. Có thể bán tàu.
 - **Thuyền phó:** 16 người, bốn độ hiếm (Thường 4% mỗi kỹ năng, Hiếm 6%, Sử thi 8% × 2 kỹ năng, Huyền thoại 10% × 2). Phó đứng ở bánh lái, cầm lái khi bạn rời đi, hô khẩu lệnh (mỗi người một độ trầm bổng) và cộng sức cho tàu: nạp pháo, kéo buồm, bẻ lái, tốc độ, sát thương, giáp, sửa chữa, nhuệ khí, giáp lá cà, vàng. Được tặng Tư Đờn lúc đầu. Quán rượu bày 3 người đổi theo ngày (600 / 2.500 / 9.000 vàng; Huyền thoại không bán). Nâng cấp 1→10 bằng vàng, sao 1→5 bằng mảnh. **Tàu tướng** (sao vàng trên hải đồ): đánh chìm được 4 mảnh, áp mạn chiếm được 10; tàu hải tặc thường đôi khi rơi 1 mảnh. Đủ 10 mảnh thì chiêu mộ.
 - **Lái tàu có quán tính:** tàu càng to càng ì; bẻ lái thì đáp chậm, còn đà quay sau khi trả lái, thân trượt ngang và nghiêng khi vào cua; hạ buồm còn trôi khá xa. Tàu địch cũng vậy.
@@ -175,7 +176,7 @@ Kiểm bố trí tàu (đi tới được mọi khoang của cả 9 thuyền): `
 
 Robot chơi thử ngẫu nhiên (đánh, áp mạn, cập bến, mua bán, săn cá, nhiệm vụ, chết, lưu / tải…), soát các trạng thái luôn phải đúng: `GM_SCENE=soak GM_SEED=1 GM_STEPS=220` (`tools/soak.gd`; chạy `--headless --fixed-fps 20`, muốn thử cả lưu / tải thì đặt `HOME` là thư mục tạm và bỏ `GM_NOSAVE`).
 
-Kịch bản thử: `home`, `treasure`, `legends`, `fleet`, `h2`, `h1`, `mates`, `combat` (chế độ chiến đấu + khẩu lệnh), `rowback`, `hire`, `arms` (mọi vũ khí), `handling` (đo cảm giác lái), `ai_sail` (tàu địch tự chạy), `helm_cam`, `gfx` (6 góc máy cố định + FPS để so đồ hoạ; `GM_WX=storm` để xem giông), `course` (người lái đi vòng mọi cảng; chạy `--headless --fixed-fps 20` cho nhanh), `morale`, `surrender`, `fire`, `muskets`, `life`, `guns`, `crew`, `decks`, `gangway`, `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `parkour`, `hunt`, `fort`, `crowd`, `ambience`, `weapons`, `economy`, `quest`, `weather`, `perf`, `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
+Kịch bản thử: `storm`, `home`, `treasure`, `legends`, `fleet`, `h2`, `h1`, `mates`, `combat` (chế độ chiến đấu + khẩu lệnh), `rowback`, `hire`, `arms` (mọi vũ khí), `handling` (đo cảm giác lái), `ai_sail` (tàu địch tự chạy), `helm_cam`, `gfx` (6 góc máy cố định + FPS để so đồ hoạ; `GM_WX=storm` để xem giông), `course` (người lái đi vòng mọi cảng; chạy `--headless --fixed-fps 20` cho nhanh), `morale`, `surrender`, `fire`, `muskets`, `life`, `guns`, `crew`, `decks`, `gangway`, `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `parkour`, `hunt`, `fort`, `crowd`, `ambience`, `weapons`, `economy`, `quest`, `weather`, `perf`, `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
 
 Lưu ý khi build: tên file bên trong `.app` phải không dấu. Tên có dấu làm chữ ký báo `sealed resource is missing or invalid`; `tools/build_app.sh` đã xử lý bằng cách ghi tên hiển thị vào `Info.plist` rồi ký lại.
 
@@ -193,6 +194,7 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 
 ## Lịch sử bản
 
+- **0.25** — vòi rồng và sóng độc trong giông.
 - **0.24** — căn cứ trên Đảo Mỏ Neo.
 - **0.23** — bản đồ kho báu.
 - **0.22** — ba chiến hạm huyền thoại.

@@ -690,6 +690,12 @@ func _job_actions() -> void:
 
 
 func _fleet_poke() -> void:
+	if rng.randf() < 0.25 and is_instance_valid(w.player_ship):
+		w.weather.call("set_state", "storm" if rng.randf() < 0.8 else "clear", true)
+		if rng.randf() < 0.5:
+			w.spawn_spout(w.player_ship.global_position + Vector3(rng.randf_range(-60, 60), 0, rng.randf_range(-60, 60)))
+		else:
+			w.spawn_wave()
 	if rng.randf() < 0.4:
 		Game.add_gold(8000)
 		if Home.build(Home.ORDER[rng.randi() % 4]):

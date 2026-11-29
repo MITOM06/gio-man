@@ -986,6 +986,86 @@ func open_mates(tab := "mine") -> void:
 	hud.open_mates(ashore, maxi(islands.find(_land_island), 0), tab)
 
 
+# ---------- Hiểm hoạ biển trong giông ----------
+
+var _sea_t := 20.0             # còn bao lâu tới hiểm hoạ kế
+var spouts: Array = []
+var waves_out: Array = []
+
+
+func _update_sea_hazards(delta: float) -> void:
+	if not is_instance_valid(player_ship):
+		return
+	spouts = spouts.filter(func(n: Variant) -> bool: return is_instance_valid(n))
+	waves_out = waves_out.filter(func(n: Variant) -> bool: return is_instance_valid(n))
+	if Waves.storm < 0.6 or not player_at_sea():
+		_sea_t = maxf(_sea_t, 20.0)
+		return
+	_sea_t -= delta
+	if _sea_t > 0.0:
+		return
+	_sea_t = randf_range(35.0, 70.0)
+	if randf() < 0.5 and spouts.is_empty():
+		spawn_spout()
+	else:
+		spawn_wave()
+
+
+func spawn_spout(at := Vector3.ZERO) -> Waterspout:
+	var c := player_ship.global_position
+	if at == Vector3.ZERO:
+		for i in 30:
+			var p := c + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(220.0, 360.0)
+			if is_open_sea(p, 60.0):
+				at = p
+				break
+		if at == Vector3.ZERO:
+			return null
+	var s := Waterspout.new()
+	s.world = self
+	add_child(s)
+	s.global_position = at
+	s.velocity = (c - at).normalized().rotated(Vector3.UP, randf_range(-0.5, 0.5)) * randf_range(5.0, 8.0)
+	spouts.append(s)
+	Game.say("Vòi rồng! Tránh xa ra!")
+	Sfx.shout("spout", 6.0)
+	return s
+
+
+## dir: hướng sóng chạy; mặc định chọn ngẫu nhiên, sinh cách tàu 240 m phía đầu nguồn.
+func spawn_wave(dir := Vector3.ZERO) -> RogueWave:
+	if dir == Vector3.ZERO:
+		dir = Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
+	dir = dir.normalized()
+	var s := RogueWave.new()
+	s.dir = dir
+	add_child(s)
+	s.global_position = player_ship.global_position - dir * 240.0
+	s.hit.connect(_on_wave_hit)
+	waves_out.append(s)
+	Game.say("Sóng độc! Quay mũi hoặc đuôi đón sóng, giữ Space để nấp!")
+	Sfx.shout("rogue", 6.0)
+	return s
+
+
+func _on_wave_hit(s: Ship, head_on: bool) -> void:
+	if s != player_ship:
+		return
+	Game.say("Đón sóng đúng hướng, tàu chỉ chao nhẹ." if head_on else "Sóng đánh ngang mạn!")
+
+
+## Có sóng độc đang lao tới gần tàu mình (cho phép nấp dù không đánh nhau).
+func wave_coming() -> bool:
+	for w_v in waves_out:
+		if not is_instance_valid(w_v):
+			continue
+		var wv: RogueWave = w_v
+		var d := (player_ship.global_position - wv.global_position).dot(wv.dir)
+		if d > -5.0 and d < 130.0:
+			return true
+	return false
+
+
 # ---------- Căn cứ ----------
 
 func home_island() -> Island:
@@ -2924,6 +3004,7 @@ func _process(delta: float) -> void:
 	_update_spy()
 	_update_barrels(delta)
 	_update_fleet(delta)
+	_update_sea_hazards(delta)
 	if mode != Mode.SAIL:
 		_set_brace(false)
 	# Đóng bảng mà không chọn (Esc): coi như vá tàu.
@@ -3043,7 +3124,7 @@ func _update_sail(delta: float) -> void:
 		s.rudder = 0.0
 		return
 	s.rudder = Input.get_axis("move_left", "move_right")
-	_set_brace(in_combat and Input.is_action_pressed("jump"))
+	_set_brace((in_combat or wave_coming()) and Input.is_action_pressed("jump"))
 	if Input.is_action_just_pressed("move_fwd"):
 		_sail_step(1)
 	if Input.is_action_just_pressed("move_back"):
@@ -6381,6 +6462,86 @@ func _run_scenario() -> void:
 				Game.reset()
 				Game.load_game()
 				print("HOME save roundtrip=", Home.level("quan") == 3 and Home.level("ben") == 3)
+			get_tree().quit()
+		"storm":
+			_test_ship()
+			await _wait(0.5)
+			var sh := player_ship
+			for e_v in enemies.duplicate():
+				(e_v as Node).queue_free()
+			enemies.clear()
+			_general_t = 1e9
+			_sea_t = 1e9
+			sh.global_position = Vector3(600, 0, -1200)
+			sh.rotation.y = 0.0
+			_enter_sail()
+			sh.anchored = true
+			weather.call("set_state", "storm", true)
+			await _wait(1.0)
+			var spout := spawn_spout(sh.global_position + Vector3(45, 0, 0))
+			spout.velocity = Vector3.ZERO
+			var p0 := sh.global_position
+			var d0 := p0.distance_to(spout.global_position)
+			await _wait(6.0)
+			if OS.get_environment("GM_SHOT") != "":
+				cam_yaw = -PI * 0.5
+				cam_pitch = -0.08
+				await _wait(0.6)
+				await _shot("voirong")
+			var d1 := sh.global_position.distance_to(spout.global_position)
+			print("STORM spout pull ", int(d0), " -> ", int(d1), " combat=", in_combat)
+			spout.velocity = Vector3.ZERO
+			sh.global_position = Vector3(spout.global_position.x, 0, spout.global_position.z)
+			var hp0 := sh.hp
+			await _wait(5.0)
+			print("STORM core 5s damage ", snappedf((hp0 - sh.hp) / sh.max_hp, 0.01), " combat=", in_combat)
+			spout.queue_free()
+			await _wait(0.3)
+			var res := {}
+			for case: Array in [["mui", Vector3(0, 0, 1), false], ["duoi", Vector3(0, 0, -1), false], ["ngang", Vector3(1, 0, 0), false], ["ngang_nap", Vector3(1, 0, 0), true]]:
+				sh.repair_full()
+				for hz: Dictionary in sh.hazards.duplicate():
+					sh._remove_hazard(hz)
+				sh.hazards.clear()
+				sh.global_position = Vector3(600, 0, -1200)
+				sh.rotation.y = 0.0
+				sh.anchored = true
+				var wv := spawn_wave(case[1])
+				var t := 0.0
+				var hp1 := sh.hp
+				var shot := false
+				while is_instance_valid(wv) and t < 18.0:
+					if bool(case[2]):
+						Input.action_press("jump")
+					await _wait(0.1)
+					t += 0.1
+					if OS.get_environment("GM_SHOT") != "" and str(case[0]) == "ngang" and not shot and wv.travelled > 185.0:
+						shot = true
+						cam_yaw = PI * 0.5
+						cam_pitch = -0.12
+						await _wait(0.4)
+						await _shot("songdoc")
+					if is_instance_valid(wv) and wv.travelled > 300.0:
+						break
+				Input.action_release("jump")
+				res[case[0]] = snappedf((hp1 - sh.hp) / sh.max_hp, 0.001)
+				if is_instance_valid(wv):
+					wv.queue_free()
+				await _wait(0.3)
+			print("STORM wave damage ", res, " combat=", in_combat, " shouts=", Sfx.shout_log.has("rogue"), Sfx.shout_log.has("spout"))
+			# Tự xuất hiện khi giông, không xuất hiện khi trời quang.
+			sh.repair_full()
+			sh.global_position = Vector3(600, 0, -1200)
+			var seen := 0
+			_sea_t = 5.0
+			for i in 300:
+				await _wait(0.5)
+				sh.repair_full()
+				seen = maxi(seen, get_tree().get_nodes_in_group("sea_hazards").size())
+			print("STORM natural seen=", seen, " next_in=", int(_sea_t))
+			weather.call("set_state", "clear", true)
+			await _wait(80.0)
+			print("STORM clear leftover=", get_tree().get_nodes_in_group("sea_hazards").size())
 			get_tree().quit()
 		"surrender":
 			_test_ship()
