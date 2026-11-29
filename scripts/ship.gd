@@ -133,6 +133,11 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_update_sails(delta)
+	# Đồ đạc và đèn dưới boong chỉ cần khi camera ở gần.
+	var cam := get_viewport().get_camera_3d()
+	var hold: Node3D = built.get("hold")
+	if cam != null and hold != null:
+		hold.visible = cam.global_position.distance_to(global_position) < half_len + 25.0
 	var p := global_position
 	var f := forward()
 	var r := right()

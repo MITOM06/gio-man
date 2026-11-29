@@ -231,7 +231,11 @@ func _underwater() -> bool:
 func _update_rain(_delta: float) -> void:
 	var r := float(cur["rain"])
 	var cam := _camera()
-	var on := r > 0.03 and cam != null and not _underwater()
+	# Dưới boong không có mưa.
+	var ch: Node = world.get("character")
+	var indoors: bool = ch != null and bool(ch.get("active")) and str(ch.get("level")) == "hold"
+	var on := r > 0.03 and cam != null and not _underwater() and not indoors
+	_rain.visible = on
 	_rain.emitting = on
 	if not on:
 		return

@@ -79,7 +79,7 @@ func _ready() -> void:
 	var L: float = s0["length"]
 	var B: float = s0["beam"]
 	var dy := ShipBuilder.deck_y(p, 0.5)
-	var hy := ShipLayout.hold_y(p)
+	var hy := ShipLayout.level_y(p, 1)
 	var target := mid
 	match view:
 		"front":

@@ -152,9 +152,16 @@ static func moss_mat() -> ShaderMaterial:
 	return _moss_mat
 
 
+## [dài, rộng, mạn nổi, mớn] của xác tàu theo bậc 1..4.
+const WRECK_DIMS := [[22.0, 6.0, 1.8, 2.0], [24.0, 6.4, 1.9, 2.2], [27.0, 7.4, 2.2, 2.6], [33.0, 8.6, 2.6, 3.0]]
+
+
 func _build_wreck() -> void:
 	var tier := 1 + (_rng.randi() % 4)
-	var spec: Dictionary = Game.SHIPS[tier]
+	# Xác tàu giữ cỡ cũ (nhỏ hơn tàu đang chạy): đáy biển ở điểm lặn đã dàn theo cỡ này.
+	var spec: Dictionary = (Game.SHIPS[tier] as Dictionary).duplicate()
+	var old: Array = WRECK_DIMS[tier - 1]
+	spec.merge({"length": old[0], "beam": old[1], "freeboard": old[2], "draft": old[3], "decks": 1}, true)
 	var built := ShipBuilder.build(spec, "merchant")
 	wreck = built["root"]
 	wreck.name = "Wreck"

@@ -462,7 +462,7 @@ static func _line_mat() -> StandardMaterial3D:
 
 static func profile(spec: Dictionary) -> Dictionary:
 	var L: float = spec["length"]
-	var big: bool = L >= 26.0
+	var big: bool = L >= 29.0
 	return {
 		"L": L, "B": float(spec["beam"]), "D": float(spec["draft"]), "F": float(spec["freeboard"]),
 		"bul": 1.05 if big else 0.9,
@@ -471,6 +471,7 @@ static func profile(spec: Dictionary) -> Dictionary:
 		"fe": 0.15 if big else -1.0,
 		"fh": 0.9 if big else 0.0,
 		"rb": L * 0.07, "rs": L * 0.035,
+		"n": int(spec.get("decks", 1)),
 	}
 
 
@@ -570,6 +571,12 @@ static func _build_hull(root: Node3D, p: Dictionary, col: Dictionary) -> void:
 	var bands: Array = [col.bottom, col.bottom, col.bottom, col.boot, col.hull, col.hull_b, col.wale, col.stripe]
 	var nb := bands.size()
 	var ts := _stations(p)
+	var hole: Dictionary = ShipLayout.stairs(p)[0]
+	var hole_a: float = ShipLayout.t_of(p, minf(hole.z_top, hole.z_bot))
+	var hole_b: float = ShipLayout.t_of(p, maxf(hole.z_top, hole.z_bot))
+	ts.append(hole_a)
+	ts.append(hole_b)
+	ts.sort()
 	var prev: Array = []
 	for i in ts.size():
 		var t: float = ts[i]
@@ -588,10 +595,20 @@ static func _build_hull(root: Node3D, p: Dictionary, col: Dictionary) -> void:
 			# Mặt boong
 			var dl: Vector3 = prev[nb - 1]
 			var dr: Vector3 = pts[nb - 1]
-			for v: Vector3 in [Vector3(-dl.x, dl.y, dl.z), dl, dr, Vector3(-dl.x, dl.y, dl.z), dr, Vector3(-dr.x, dr.y, dr.z)]:
-				sd.set_color(col.deck)
-				sd.set_uv(Vector2(v.x * 0.42, v.z * 0.42))
-				sd.add_vertex(v)
+			var mid: float = (t + float(ts[i - 1])) * 0.5
+			var strips: Array = [[-1.0, 1.0]]
+			if mid > hole_a and mid < hole_b:
+				strips = [[-1.0, NAN], [NAN, 1.0]]
+			for k in strips.size():
+				# Mép dải: -1 / 1 là lan can, NAN là mép miệng thang.
+				var la: Vector3 = Vector3(-dl.x, dl.y, dl.z) if k == 0 or strips.size() == 1 else Vector3(hole.x1, dl.y, dl.z)
+				var lb: Vector3 = Vector3(-dr.x, dr.y, dr.z) if k == 0 or strips.size() == 1 else Vector3(hole.x1, dr.y, dr.z)
+				var ra: Vector3 = dl if k == 1 or strips.size() == 1 else Vector3(hole.x0, dl.y, dl.z)
+				var rb: Vector3 = dr if k == 1 or strips.size() == 1 else Vector3(hole.x0, dr.y, dr.z)
+				for v: Vector3 in [la, ra, rb, la, rb, lb]:
+					sd.set_color(col.deck)
+					sd.set_uv(Vector2(v.x * 0.42, v.z * 0.42))
+					sd.add_vertex(v)
 		prev = pts
 	# Đuôi tàu (transom)
 	for r in nb:
@@ -648,8 +665,9 @@ static func _build_hull_trim(cx: Dictionary) -> void:
 	_rail(g, p, func(t: float) -> float: return deck_y(p, t) + bul + 0.04, 0.07, 0.17, 0.05, col.wale.lightened(0.12))
 	_rail(g, p, func(t: float) -> float: return deck_y(p, t) - 0.13, 0.07, 0.02, 0.11, col.wale)
 	_rail(g, p, func(t: float) -> float: return deck_y(p, t) * 0.5, 0.05, 0.02, 0.07, col.wale, 0.03, 1.0)
-	if cx.two_deck:
-		_rail(g, p, func(t: float) -> float: return deck_y(p, t) * 0.5 + 0.55 * (deck_y(p, t) * 0.5 - 0.25), 0.04, 0.02, 0.05, col.wale, 0.05, 1.0)
+	for gl: int in _gun_levels(cx):
+		var ry := ShipLayout.level_y(p, gl) - 0.05
+		_rail(g, p, func(_t: float) -> float: return ry, 0.04, 0.02, 0.05, col.wale, 0.05, 1.0)
 
 
 # =====================================================================
@@ -926,21 +944,23 @@ static func _build_deck(cx: Dictionary) -> void:
 			g.box(Vector3(0.22 * sx, y_f + 1.05, zf - 0.10), Vector3(0.06, 0.4, 0.06), col.wale)
 		g.cyl(Vector3(0, y_f + 0.98, zf - 0.10), Vector3(0, y_f + 1.2, zf - 0.10), 0.13, 0.06, C_BRASS, 8, true)
 
-	# --- Miệng hầm: khung + vỉ gỗ ---
-	var hp := ShipLayout.hatch_pos(p)
-	var hs := ShipLayout.hatch_size(p)
-	var hw := maxf(hs.x, 0.9)
-	var hl := maxf(hs.y, 1.0)
-	for sx: float in [1.0, -1.0]:
-		g.box(hp + Vector3((hw * 0.5 + 0.05) * sx, 0.09, 0), Vector3(0.10, 0.18, hl + 0.2), col.wale)
-		g.box(hp + Vector3(0, 0.09, (hl * 0.5 + 0.05) * sx), Vector3(hw, 0.18, 0.10), col.wale)
-	g.box(hp + Vector3(0, 0.05, 0), Vector3(hw, 0.04, hl), C_DARK)
-	var nx := maxi(3, int(hw / 0.16))
-	for i in nx:
-		g.box(hp + Vector3(lerpf(-hw * 0.5, hw * 0.5, (i + 0.5) / nx), 0.12, 0), Vector3(0.06, 0.05, hl), col.mast)
-	var nz := maxi(3, int(hl / 0.16))
-	for i in nz:
-		g.box(hp + Vector3(0, 0.10, lerpf(-hl * 0.5, hl * 0.5, (i + 0.5) / nz)), Vector3(hw, 0.04, 0.06), col.mast)
+	# --- Miệng cầu thang xuống tầng dưới: thành gỗ + lan can, chừa đầu trên để bước vào ---
+	var st: Dictionary = ShipLayout.stairs(p)[0]
+	var za: float = minf(st.z_top, st.z_bot)
+	var zb: float = maxf(st.z_top, st.z_bot)
+	for x: float in [float(st.x0) - 0.05, float(st.x1) + 0.05]:
+		var y0 := deck_y(p, ShipLayout.t_of(p, (za + zb) * 0.5))
+		g.box(Vector3(x, y0 + 0.07, (za + zb) * 0.5), Vector3(0.10, 0.16, zb - za), col.wale)
+		var zr := za + 0.8
+		while zr <= zb + 0.01:
+			g.box(Vector3(x, y0 + 0.5, minf(zr, zb)), Vector3(0.07, 0.9, 0.07), col.wale)
+			zr += 0.93
+		g.box(Vector3(x, y0 + 0.95, (za + 0.8 + zb) * 0.5), Vector3(0.09, 0.07, zb - za - 0.8), col.wale.lightened(0.15))
+	var xm: float = (float(st.x0) + float(st.x1)) * 0.5
+	var yb_st := deck_y(p, ShipLayout.t_of(p, zb))
+	g.box(Vector3(xm, yb_st + 0.07, zb + 0.05), Vector3(ShipLayout.STAIR_W + 0.2, 0.16, 0.10), col.wale)
+	g.box(Vector3(xm, yb_st + 0.95, zb + 0.05), Vector3(ShipLayout.STAIR_W + 0.2, 0.07, 0.09), col.wale.lightened(0.15))
+	g.box(Vector3(xm, yb_st + 0.5, zb + 0.05), Vector3(0.07, 0.9, 0.07), col.wale)
 
 	# --- Bánh lái + la bàn ---
 	var hy := deck_y(p, 0.86)
@@ -1094,29 +1114,46 @@ static func _build_guns(cx: Dictionary) -> void:
 		cx.out.obstacles_deck.append({"x": hx - 0.9, "z": z, "r": 0.55})
 		cx.out.obstacles_deck.append({"x": -(hx - 0.9), "z": z, "r": 0.55})
 	var hg: Geo = cx.hold_det
-	var hy := ShipLayout.hold_y(p)
-	for i in lower:
-		var t: float = lerpf(t0 + 0.02, t1 + 0.10, (i + 0.5) / float(lower))
-		var y: float = deck_y(p, t) * 0.72
-		var hx: float = half_breadth(p, t, y)
-		var z: float = ShipLayout.z_of(p, t)
-		for sx: float in [-1.0, 1.0]:
-			g.cyl(Vector3((hx - 0.2) * sx, y, z), Vector3((hx + 0.5) * sx, y, z), 0.15, 0.115, C_IRON, 8, true, true)
-			g.cyl(Vector3((hx + 0.42) * sx, y, z), Vector3((hx + 0.56) * sx, y, z), 0.15, 0.14, C_IRON, 8, true)
-			_port(cx, hx, y, z, sx, false)
-			# Phần trong khoang: nòng + giá cao đặt trên bục
-			hg.cyl(Vector3((hx - 1.45) * sx, y, z), Vector3((hx - 0.1) * sx, y, z), 0.18, 0.15, C_IRON, 8, true, true)
-			hg.box(Vector3((hx - 0.95) * sx, (hy + y - 0.16) * 0.5, z), Vector3(1.0, y - 0.16 - hy, 0.56), wood)
-			for wx: float in [0.55, 1.30]:
-				for sz: float in [1.0, -1.0]:
-					hg.cyl(Vector3((hx - wx) * sx, hy + 0.15, z + 0.29 * sz), Vector3((hx - wx) * sx, hy + 0.15, z + 0.38 * sz), 0.15, 0.15, wood.darkened(0.3), 8, true)
-			var mz := Vector3((hx + 0.7) * sx, y, z)
-			if sx < 0.0:
-				out.muzzles_l.append(mz)
-			else:
-				out.muzzles_r.append(mz)
-		cx.out.obstacles_hold.append({"x": hx - 0.95, "z": z, "r": 0.6})
-		cx.out.obstacles_hold.append({"x": -(hx - 0.95), "z": z, "r": 0.6})
+	var levels := _gun_levels(cx)
+	var left := lower
+	for li in levels.size():
+		var gl: int = levels[li]
+		var count := ceili(left / float(levels.size() - li))
+		left -= count
+		var floor_y: float = ShipLayout.level_y(p, gl)
+		var z0 := ShipLayout.z_of(p, 0.26)
+		var z1 := ShipLayout.z_of(p, 0.80)
+		for r: Dictionary in ShipLayout.rooms(p):
+			if int(r.level) == gl and str(r.kind) == "phao":
+				z0 = maxf(z0, float(r.z0) + 1.2)
+				z1 = minf(z1, float(r.z1) - 1.2)
+		for i in count:
+			var z: float = lerpf(z0, z1, (i + 0.5) / float(count))
+			var t: float = ShipLayout.t_of(p, z)
+			var y: float = floor_y + 0.55
+			var hx: float = half_breadth(p, t, y)
+			for sx: float in [-1.0, 1.0]:
+				_deck_gun(hg, hx, floor_y, y, z, sx, wood)
+				_port(cx, hx, y, z, sx, false)
+				var mz := Vector3((hx + 0.75) * sx, y, z)
+				if sx < 0.0:
+					out.muzzles_l.append(mz)
+				else:
+					out.muzzles_r.append(mz)
+				cx.out.obstacles_hold.append({"level": gl, "x": (hx - 0.95) * sx, "z": z, "r": 0.55})
+
+
+## Các tầng dưới boong có đặt pháo (rỗng nếu mọi pháo đều nằm trên boong).
+static func _gun_levels(cx: Dictionary) -> Array:
+	var out: Array = []
+	if int(cx.spec["guns"]) <= 8:
+		return out
+	for r: Dictionary in ShipLayout.rooms(cx.p):
+		if str(r.kind) == "phao":
+			out.append(int(r.level))
+	if out.is_empty():
+		out.append(1)
+	return out
 
 
 # =====================================================================
@@ -1211,9 +1248,9 @@ static func _mast_defs(p: Dictionary, nm: int) -> Array:
 				{"t": 0.60, "h": L * 1.05, "sq": 2, "lo": 0.12, "gaff": true},
 			]
 	return [
-		{"t": 0.20, "h": minf(L * 0.80, 36.0), "sq": 3, "lo": 0.11, "gaff": false},
-		{"t": 0.47, "h": minf(L * 0.90, 41.0), "sq": 3, "lo": 0.11, "gaff": false},
-		{"t": 0.75, "h": minf(L * 0.66, 30.0), "sq": 1, "lo": 0.58, "gaff": true},
+		{"t": 0.20, "h": minf(L * 0.80, 44.0), "sq": 3, "lo": 0.11, "gaff": false},
+		{"t": 0.47, "h": minf(L * 0.90, 50.0), "sq": 3, "lo": 0.11, "gaff": false},
+		{"t": 0.75, "h": minf(L * 0.66, 36.0), "sq": 1, "lo": 0.58, "gaff": true},
 	]
 
 
@@ -1288,8 +1325,6 @@ static func _build_rig(cx: Dictionary) -> void:
 	var mast_r: float = cx.mast_r
 	var tops: Array = []
 	var plats: Array = []
-	var hold_y := ShipLayout.hold_y(p)
-	var hr := ShipLayout.hold_range(p)
 	var yard_r := 0.13 * sc
 	var sail_i := 0
 	var rail_aft := Vector3(0.0, deck_y(p, 0.98) + p.bul, z_at(p, 0.98, 0.0))
@@ -1307,9 +1342,12 @@ static func _build_rig(cx: Dictionary) -> void:
 		tops.append(top)
 		plats.append(Vector3(0.0, top_y, zm))
 		out.obstacles_deck.append({"x": 0.0, "z": zm, "r": mast_r + 0.25})
-		var foot_y: float = hold_y if (t >= hr.x and t <= hr.y) else hd - 1.0
-		if t >= hr.x and t <= hr.y:
-			out.obstacles_hold.append({"x": 0.0, "z": zm, "r": mast_r + 0.25})
+		var foot_y: float = hd - 1.0
+		for lv in range(1, int(p.n) + 1):
+			var lr := ShipLayout.level_range(p, lv)
+			if zm > lr.x and zm < lr.y:
+				foot_y = ShipLayout.level_y(p, lv)
+				out.obstacles_hold.append({"level": lv, "x": 0.0, "z": zm, "r": mast_r + 0.1})
 		# Cột dưới, cột trên, mũ nối, đai sắt
 		g.cyl(Vector3(0, foot_y, zm), Vector3(0, top_y + 1.1, zm), mast_r, mast_r * 0.84, col.mast, 10, false, true)
 		g.cyl(Vector3(0, top_y - 0.4, zm), top, mast_r * 0.66, mast_r * 0.36, col.mast, 8, true, true)
@@ -1479,20 +1517,6 @@ static func _build_rig(cx: Dictionary) -> void:
 # Khoang dưới
 # =====================================================================
 
-static func _hold_stations(p: Dictionary) -> Array:
-	var hr := ShipLayout.hold_range(p)
-	var ts: Array = []
-	var n := maxi(8, int((hr.y - hr.x) * float(p.L) / 1.1))
-	for i in n + 1:
-		ts.append(lerpf(hr.x, hr.y, i / float(n)))
-	var qs: float = p.qs
-	if qs > hr.x and qs < hr.y:
-		ts.append(qs - 0.004)
-		ts.append(qs + 0.0005)
-	ts.sort()
-	return ts
-
-
 static func _hammock(g: Geo, a: Vector3, b: Vector3, width: float, sag: float, col: Color) -> void:
 	var n := 7
 	var prev: Array = []
@@ -1507,126 +1531,458 @@ static func _hammock(g: Geo, a: Vector3, b: Vector3, width: float, sag: float, c
 		prev = cur
 
 
-static func _build_hold(cx: Dictionary) -> void:
+## Trần của tầng i (tầng 1 trần phẳng ở F, tầng sâu hơn là mặt dưới sàn tầng trên).
+static func _ceil_y(p: Dictionary, i: int) -> float:
+	return float(p.F) if i == 1 else ShipLayout.level_y(p, i - 1) - ShipLayout.FLOOR_T
+
+
+## Chỗ đặt đồ có chắn lối không (thang, cửa vách, ngoài tầng).
+static func _free_spot(p: Dictionary, i: int, x: float, z: float, r: float) -> bool:
+	var lr := ShipLayout.level_range(p, i)
+	if z - r < lr.x + 0.1 or z + r > lr.y - 0.1:
+		return false
+	for st: Dictionary in ShipLayout.stairs(p):
+		# Thang đi lên (i) và thang đi xuống (i + 1) của tầng này, chừa thêm chiếu nghỉ hai đầu.
+		if int(st.i) != i and int(st.i) != i + 1:
+			continue
+		if x + r > float(st.x0) - 0.5 and x - r < float(st.x1) + 0.5 \
+				and z + r > minf(st.z_top, st.z_bot) - 1.4 and z - r < maxf(st.z_top, st.z_bot) + 1.4:
+			return false
+	for w: Dictionary in ShipLayout.walls(p):
+		if int(w.level) == i and absf(z - float(w.z)) < r + 0.8 and absf(x) - r < float(w.door) + 0.2:
+			return false
+	return true
+
+
+## Sàn / trần phẳng từ z0 tới z1 ở độ cao y, chừa ô thang (hole = {} nếu kín).
+static func _planks(p: Dictionary, g: Geo, y: float, z0: float, z1: float, hole: Dictionary, col: Color) -> void:
+	var zs: Array = []
+	var n := maxi(2, int((z1 - z0) / 1.0))
+	for i in n + 1:
+		zs.append(lerpf(z0, z1, i / float(n)))
+	if not hole.is_empty():
+		for hz: float in [float(hole.z_top), float(hole.z_bot)]:
+			if hz > z0 and hz < z1:
+				zs.append(hz)
+	zs.sort()
+	for i in range(1, zs.size()):
+		var a: float = zs[i - 1]
+		var b: float = zs[i]
+		var wa := maxf(0.25, half_breadth(p, ShipLayout.t_of(p, a), y) - 0.08)
+		var wb := maxf(0.25, half_breadth(p, ShipLayout.t_of(p, b), y) - 0.08)
+		var fc: Color = col if (i % 2 == 0) else col.darkened(0.08)
+		var mid := (a + b) * 0.5
+		if not hole.is_empty() and mid > minf(hole.z_top, hole.z_bot) and mid < maxf(hole.z_top, hole.z_bot):
+			g.quad(Vector3(-wa, y, a), Vector3(hole.x0, y, a), Vector3(hole.x0, y, b), Vector3(-wb, y, b), fc)
+			g.quad(Vector3(hole.x1, y, a), Vector3(wa, y, a), Vector3(wb, y, b), Vector3(hole.x1, y, b), fc)
+		else:
+			g.quad(Vector3(-wa, y, a), Vector3(wa, y, a), Vector3(wb, y, b), Vector3(-wb, y, b), fc)
+
+
+static func _hold_stair(cx: Dictionary, st: Dictionary) -> void:
+	var p: Dictionary = cx.p
+	var col: Dictionary = cx.col
+	var g: Geo = cx.hold_det
+	var i: int = st.i
+	var zt: float = st.z_top
+	var zb: float = st.z_bot
+	var upper: float = deck_y(p, ShipLayout.t_of(p, zt)) if i == 1 else ShipLayout.level_y(p, i - 1)
+	var lower := ShipLayout.level_y(p, i)
+	var xm: float = (float(st.x0) + float(st.x1)) * 0.5
+	var steps := 13
+	var run := absf(zb - zt)
+	for k in steps:
+		var f := (k + 0.5) / float(steps)
+		g.box(Vector3(xm, lerpf(upper, lower, f) - 0.03, lerpf(zt, zb, f)), Vector3(ShipLayout.STAIR_W, 0.07, run / steps + 0.05), col.mast.lightened(0.08))
+	# Tay vịn phía giữa tàu
+	var inner: float = float(st.x0) + 0.03 if xm > 0.0 else float(st.x1) - 0.03
+	for x: float in [float(st.x0) + 0.04, float(st.x1) - 0.04]:
+		g.cyl(Vector3(x, upper - 0.1, zt), Vector3(x, lower + 0.02, zb), 0.06, 0.06, col.wale, 5)
+	g.cyl(Vector3(inner, upper + 0.9, zt), Vector3(inner, lower + 0.9, zb), 0.045, 0.045, col.mast, 6)
+	for f2: float in [0.08, 0.5, 0.92]:
+		var base := Vector3(inner, lerpf(upper, lower, f2), lerpf(zt, zb, f2))
+		g.cyl(base, base + Vector3(0, 0.9, 0), 0.035, 0.035, col.wale, 5)
+
+
+static func _lantern(cx: Dictionary, pos: Vector3, ceil_y: float, warm: Color, energy: float) -> void:
+	var g: Geo = cx.hold_det
+	var gl: Geo = cx.hold_glass
+	g.cyl(Vector3(pos.x, ceil_y, pos.z), pos + Vector3(0, 0.14, 0), 0.012, 0.012, C_IRON, 3)
+	gl.box(pos, Vector3(0.17, 0.24, 0.17), C_GLASS)
+	g.box(pos + Vector3(0, 0.14, 0), Vector3(0.21, 0.04, 0.21), C_IRON)
+	g.box(pos - Vector3(0, 0.14, 0), Vector3(0.19, 0.04, 0.19), C_IRON)
+	var light := OmniLight3D.new()
+	light.name = "Lantern"
+	light.position = pos
+	light.light_color = warm
+	light.light_energy = energy
+	light.omni_range = 8.0
+	light.omni_attenuation = 1.3
+	light.shadow_enabled = false
+	light.distance_fade_enabled = true
+	light.distance_fade_begin = 40.0
+	light.distance_fade_length = 15.0
+	(cx.hold as Node3D).add_child(light)
+
+
+static func _bulkhead(cx: Dictionary, w: Dictionary) -> void:
+	var p: Dictionary = cx.p
+	var col: Dictionary = cx.col
+	var g: Geo = cx.hold_det
+	var i: int = w.level
+	var z: float = w.z
+	var door: float = w.door
+	var lo := ShipLayout.level_y(p, i)
+	var hi := _ceil_y(p, i)
+	var t := ShipLayout.t_of(p, z)
+	var wood: Color = C_INNER.darkened(0.15)
+	var ys: Array = [lo, lo + 0.8, lo + 1.6, hi]
+	for r in 3:
+		var a := maxf(door, half_breadth(p, t, ys[r]) - 0.08)
+		var b := maxf(door, half_breadth(p, t, ys[r + 1]) - 0.08)
+		for sx: float in [1.0, -1.0]:
+			g.quad(Vector3(door * sx, ys[r], z), Vector3(a * sx, ys[r], z), Vector3(b * sx, ys[r + 1], z), Vector3(door * sx, ys[r + 1], z), wood)
+	# Đố cửa
+	for sx: float in [1.0, -1.0]:
+		g.box(Vector3(door * sx, (lo + hi) * 0.5, z), Vector3(0.16, hi - lo, 0.18), col.wale)
+	if hi - lo > 2.45:
+		g.box(Vector3(0, (lo + 2.35 + hi) * 0.5, z), Vector3(door * 2.0, hi - lo - 2.35, 0.08), wood)
+	g.box(Vector3(0, lo + 2.32, z), Vector3(door * 2.0 + 0.2, 0.14, 0.20), col.wale)
+
+
+static func _obst(cx: Dictionary, i: int, x: float, z: float, r: float) -> void:
+	cx.out.obstacles_hold.append({"level": i, "x": x, "z": z, "r": r})
+
+
+static func _room_ngu(cx: Dictionary, i: int, r: Dictionary) -> void:
+	var p: Dictionary = cx.p
+	var g: Geo = cx.hold_det
+	var kit: Kit = cx.hold_kit
+	var lo := ShipLayout.level_y(p, i)
+	var hi := _ceil_y(p, i)
+	var z: float = float(r.z0) + 0.5
+	while z + 2.0 < float(r.z1) - 0.3:
+		var hw := ShipLayout.hold_half_width(p, z + 1.0, i)
+		var xs: Array = [hw * 0.62]
+		if hw > 4.0:
+			xs.append(hw * 0.30)
+		for xa: float in xs:
+			for sx: float in [1.0, -1.0]:
+				var x := xa * sx
+				if not _free_spot(p, i, x, z + 1.0, 0.5):
+					continue
+				_hammock(g, Vector3(x, lo + 1.15, z), Vector3(x, lo + 1.15, z + 2.0), 0.75, 0.36, C_CLOTH)
+				for zz: float in [z, z + 2.0]:
+					g.cyl(Vector3(x, lo + 1.15, zz), Vector3(x, hi - 0.15, zz), 0.012, 0.012, C_ROPE, 3)
+				_obst(cx, i, x, z + 1.0, 0.4)
+		# Rương đồ cá nhân dưới võng ngoài cùng
+		for sx: float in [1.0, -1.0]:
+			if hw > 1.7 and _free_spot(p, i, (hw - 0.25) * sx, z + 0.4, 0.35):
+				kit.put("chest", Vector3((hw - 0.2) * sx, lo, z + 0.4), -PI * 0.5 * sx, 0.42)
+				_obst(cx, i, (hw - 0.2) * sx, z + 0.4, 0.35)
+		z += 2.7
+
+
+static func _room_kho(cx: Dictionary, i: int, r: Dictionary, rng: RandomNumberGenerator) -> void:
+	var p: Dictionary = cx.p
+	var kit: Kit = cx.hold_kit
+	var lo := ShipLayout.level_y(p, i)
+	var models := ["barrel", "crate", "crate-bottles", "barrel", "crate"]
+	var z: float = float(r.z0) + 0.7
+	while z < float(r.z1) - 0.6:
+		var hw := ShipLayout.hold_half_width(p, z, i)
+		var xs: Array = [hw - 0.35, -(hw - 0.35)]
+		if hw > 3.8:
+			xs.append_array([hw * 0.48, -hw * 0.48])
+		for x: float in xs:
+			if absf(x) < 1.0 or rng.randf() < 0.2 or not _free_spot(p, i, x, z, 0.45):
+				continue
+			var m: String = models[rng.randi() % models.size()]
+			var sc := rng.randf_range(0.55, 0.68)
+			kit.put(m, Vector3(x, lo, z), rng.randf() * TAU, sc)
+			_obst(cx, i, x, z, 0.45)
+			if m != "barrel" and rng.randf() < 0.5:
+				kit.put("crate", Vector3(x, lo + 0.77 * sc, z), rng.randf() * TAU, sc * 0.85)
+		z += 1.25
+
+
+static func _room_thuoc_sung(cx: Dictionary, i: int, r: Dictionary) -> void:
+	var p: Dictionary = cx.p
+	var g: Geo = cx.hold_det
+	var kit: Kit = cx.hold_kit
+	var lo := ShipLayout.level_y(p, i)
+	var z: float = float(r.z0) + 0.6
+	while z < float(r.z1) - 0.5:
+		var hw := ShipLayout.hold_half_width(p, z, i)
+		for sx: float in [1.0, -1.0]:
+			var x := (hw - 0.3) * sx
+			if absf(x) < 0.9 or not _free_spot(p, i, x, z, 0.4):
+				continue
+			for k in 2:
+				_barrel(g, Vector3(x, lo + k * 0.47, z), 0.55)
+				g.cyl(Vector3(x, lo + k * 0.47 + 0.20, z), Vector3(x, lo + k * 0.47 + 0.27, z), 0.19, 0.19, Color(0.62, 0.10, 0.07), 10)
+			_obst(cx, i, x, z, 0.35)
+		z += 0.8
+	# Đạn pháo xếp đống
+	for k in 4:
+		var zb: float = float(r.z1) - 0.7
+		if _free_spot(p, i, -1.1 + k * 0.22, zb, 0.15):
+			kit.put("cannon-ball", Vector3(-1.1 + k * 0.22, lo + 0.11, zb), 0.0, 0.34)
+
+
+static func _room_bep(cx: Dictionary, i: int, r: Dictionary) -> void:
 	var p: Dictionary = cx.p
 	var col: Dictionary = cx.col
 	var g: Geo = cx.hold_det
 	var gl: Geo = cx.hold_glass
 	var kit: Kit = cx.hold_kit
-	var hold: Node3D = cx.hold
-	var obst: Array = cx.out.obstacles_hold
-	var L: float = p.L
-	var hy := ShipLayout.hold_y(p)
-	var hr := ShipLayout.hold_range(p)
-	var ts := _hold_stations(p)
-	var prev: Array = []
-	var prev_t := 0.0
-	var k_idx := 0
-	for t: float in ts:
-		var ceil_y := deck_y(p, t) - 0.03
-		var ys: Array = [hy, hy + 0.7, hy + 1.45, ceil_y]
-		var z := ShipLayout.z_of(p, t)
-		var cur: Array = []
-		for y: float in ys:
-			cur.append(Vector3(maxf(0.25, half_breadth(p, t, minf(y, ceil_y)) - 0.08), y, z))
-		if not prev.is_empty():
-			var a0: Vector3 = prev[0]
-			var b0: Vector3 = cur[0]
-			# Sàn: ván xen kẽ hai tông
-			var fc: Color = C_FLOOR if (k_idx % 2 == 0) else C_FLOOR.darkened(0.08)
-			g.quad(Vector3(-a0.x, hy, a0.z), a0, b0, Vector3(-b0.x, hy, b0.z), fc)
-			for r in 3:
-				var wc: Color = C_INNER.darkened(0.06 * r)
-				for sx: float in [1.0, -1.0]:
-					var m := Vector3(sx, 1, 1)
-					g.quad((prev[r] as Vector3) * m, (cur[r] as Vector3) * m, (cur[r + 1] as Vector3) * m, (prev[r + 1] as Vector3) * m, wc)
-		# Sườn tàu (khung dọc) mỗi 2 trạm
-		if k_idx % 2 == 0 and absf(t - prev_t) > 0.001:
-			for sx: float in [1.0, -1.0]:
-				for r in 3:
-					var pa: Vector3 = (cur[r] as Vector3) * Vector3(sx, 1, 1) - Vector3(0.05 * sx, 0, 0)
-					var pb: Vector3 = (cur[r + 1] as Vector3) * Vector3(sx, 1, 1) - Vector3(0.05 * sx, 0, 0)
-					g.cyl(pa, pb, 0.07, 0.07, C_INNER.darkened(0.35), 4)
-			# Xà trần
-			var bw := half_breadth(p, t, ceil_y) - 0.12
-			g.box(Vector3(0, deck_y(p, t) - 0.13, z), Vector3(bw * 2.0, 0.18, 0.17), C_INNER.darkened(0.3))
-		prev = cur
-		prev_t = t
-		k_idx += 1
-	# Vách đầu và vách cuối
-	for end_t: float in [hr.x, hr.y]:
-		var ceil_y := deck_y(p, end_t) - 0.03
-		var z := ShipLayout.z_of(p, end_t)
-		var ys: Array = [hy, hy + 0.7, hy + 1.45, ceil_y]
-		for r in 3:
-			var y0: float = ys[r]
-			var y1: float = ys[r + 1]
-			var x0 := maxf(0.25, half_breadth(p, end_t, y0) - 0.08)
-			var x1 := maxf(0.25, half_breadth(p, end_t, y1) - 0.08)
-			g.quad(Vector3(-x0, y0, z), Vector3(x0, y0, z), Vector3(x1, y1, z), Vector3(-x1, y1, z), C_INNER.darkened(0.12))
-	# Cửa sổ đuôi nhìn từ trong
-	var sw: Dictionary = cx.stern_window
-	var zc := ShipLayout.z_of(p, hr.y)
-	var wy: float = sw.y
-	if wy > hy + 0.6 and wy < deck_y(p, hr.y) - 0.3:
-		var hwi := minf(float(sw.hw), half_breadth(p, hr.y, wy) - 0.3)
-		var cnt: int = sw.count
-		for i in cnt:
-			var x: float = lerpf(-hwi * 0.68, hwi * 0.68, i / float(cnt - 1))
-			gl.box(Vector3(x, wy, zc - 0.03), Vector3(hwi * 1.5 / cnt * 0.78, 0.70, 0.03), C_SKYLIGHT)
-			g.box(Vector3(x, wy, zc - 0.05), Vector3(0.04, 0.70, 0.03), col.wale)
-			g.box(Vector3(x, wy, zc - 0.05), Vector3(hwi * 1.5 / cnt * 0.78, 0.04, 0.03), col.wale)
-		g.box(Vector3(0, wy - 0.42, zc - 0.10), Vector3(hwi * 1.7, 0.07, 0.22), col.wale)
+	var lo := ShipLayout.level_y(p, i)
+	var hi := _ceil_y(p, i)
+	var zs: float = float(r.z0) + 1.3
+	var hw := ShipLayout.hold_half_width(p, zs, i)
+	# Bếp lò gạch sát mạn trái, ống khói lên trần
+	var x := -(hw - 0.65)
+	if _free_spot(p, i, x, zs, 0.6):
+		g.box(Vector3(x, lo + 0.45, zs), Vector3(1.0, 0.9, 1.1), Color(0.50, 0.24, 0.17))
+		g.box(Vector3(x, lo + 0.93, zs), Vector3(1.08, 0.08, 1.18), C_IRON)
+		gl.box(Vector3(x + 0.505, lo + 0.38, zs), Vector3(0.02, 0.28, 0.42), Color(1.0, 0.48, 0.12))
+		g.cyl(Vector3(x, lo + 0.97, zs), Vector3(x, hi, zs), 0.11, 0.11, C_IRON, 8)
+		g.cyl(Vector3(x + 0.18, lo + 0.97, zs + 0.24), Vector3(x + 0.18, lo + 1.24, zs + 0.24), 0.2, 0.23, C_IRON, 10, true)
+		_obst(cx, i, x, zs, 0.65)
+		_lantern(cx, Vector3(x + 0.9, lo + 1.0, zs), lo + 1.15, Color(1.0, 0.45, 0.15), 1.4)
+	# Bàn ăn dài với ghế băng
+	var zt: float = (float(r.z0) + float(r.z1)) * 0.5
+	for off: float in [0.0, 1.6, -1.6, 3.0]:
+		var tx := ShipLayout.hold_half_width(p, zt + off, i) - 1.1
+		if tx > 1.1 and _free_spot(p, i, tx, zt + off, 0.9):
+			g.box(Vector3(tx, lo + 0.75, zt + off), Vector3(0.8, 0.07, 1.7), col.wale.lightened(0.18))
+			for sz: float in [0.75, -0.75]:
+				g.box(Vector3(tx, lo + 0.36, zt + off + sz), Vector3(0.6, 0.72, 0.08), col.wale)
+			for sx: float in [0.62, -0.62]:
+				g.box(Vector3(tx + sx, lo + 0.43, zt + off), Vector3(0.24, 0.07, 1.6), col.wale.lightened(0.08))
+			kit.put("bottle", Vector3(tx, lo + 0.79, zt + off + 0.3), 0.0, 0.4)
+			_obst(cx, i, tx, zt + off - 0.45, 0.55)
+			_obst(cx, i, tx, zt + off + 0.45, 0.55)
+			break
 
-	# Thang dưới miệng hầm + ô sáng
+
+static func _bars(cx: Dictionary, i: int, a: Vector3, b: Vector3, h: float) -> void:
+	var g: Geo = cx.hold_det
+	var n := maxi(2, int(a.distance_to(b) / 0.17))
+	for k in n + 1:
+		var q := a.lerp(b, k / float(n))
+		g.cyl(q, q + Vector3(0, h, 0), 0.016, 0.016, C_IRON, 4)
+	for hy: float in [0.08, h * 0.55, h - 0.04]:
+		g.cyl(a + Vector3(0, hy, 0), b + Vector3(0, hy, 0), 0.03, 0.03, C_IRON, 4)
+	var m := maxi(1, int(ceil(a.distance_to(b) / 0.4)))
+	for k in m + 1:
+		var q2 := a.lerp(b, k / float(m))
+		_obst(cx, i, q2.x, q2.z, 0.15)
+
+
+## Buồng giam: xà lim song sắt dọc hai mạn.
+static func _room_giam(cx: Dictionary, i: int, r: Dictionary) -> void:
+	var p: Dictionary = cx.p
+	var g: Geo = cx.hold_det
+	var col: Dictionary = cx.col
+	var lo := ShipLayout.level_y(p, i)
+	var h := minf(2.4, _ceil_y(p, i) - lo)
+	var z: float = float(r.z0) + 1.0
+	while z + 1.8 < float(r.z1) - 0.3:
+		var hw := minf(ShipLayout.hold_half_width(p, z, i), ShipLayout.hold_half_width(p, z + 1.8, i))
+		var inner := maxf(1.1, hw - 1.6)
+		for sx: float in [1.0, -1.0]:
+			if hw - inner < 0.8 or not _free_spot(p, i, (inner + 0.6) * sx, z + 0.9, 0.9):
+				continue
+			_bars(cx, i, Vector3(inner * sx, lo, z), Vector3(inner * sx, lo, z + 1.8), h)
+			for zz: float in [z, z + 1.8]:
+				_bars(cx, i, Vector3(inner * sx, lo, zz), Vector3(hw * sx, lo, zz), h)
+			g.box(Vector3((hw - 0.3) * sx, lo + 0.25, z + 0.9), Vector3(0.55, 0.1, 1.4), col.wale.lightened(0.1))
+		z += 2.0
+
+
+## Lồng giam nhỏ trong kho của tàu một tầng (giam 2 người).
+static func _small_cage(cx: Dictionary, i: int, r: Dictionary) -> void:
+	var p: Dictionary = cx.p
+	var lo := ShipLayout.level_y(p, i)
+	var h := minf(2.0, _ceil_y(p, i) - lo)
+	var z: float = float(r.z1) - 2.0
+	while z > float(r.z0) + 0.3:
+		var hw := minf(ShipLayout.hold_half_width(p, z, i), ShipLayout.hold_half_width(p, z + 1.3, i))
+		var inner := hw - 1.1
+		if inner > 0.8 and _free_spot(p, i, -(inner + 0.55), z + 0.65, 0.7):
+			_bars(cx, i, Vector3(-inner, lo, z), Vector3(-inner, lo, z + 1.3), h)
+			for zz: float in [z, z + 1.3]:
+				_bars(cx, i, Vector3(-inner, lo, zz), Vector3(-hw, lo, zz), h)
+			return
+		z -= 0.4
+
+
+static func _room_phao(cx: Dictionary, i: int, r: Dictionary) -> void:
+	var p: Dictionary = cx.p
+	var g: Geo = cx.hold_det
+	var kit: Kit = cx.hold_kit
+	var lo := ShipLayout.level_y(p, i)
+	var z: float = float(r.z0) + 1.0
+	while z < float(r.z1) - 1.0:
+		var x := ShipLayout.hold_half_width(p, z, i) * 0.30
+		if x > 0.9 and _free_spot(p, i, x, z, 0.4):
+			for k in 3:
+				kit.put("cannon-ball", Vector3(x + (k - 1) * 0.22, lo + 0.11, z), 0.0, 0.34)
+			_obst(cx, i, x, z, 0.3)
+			_coil(g, Vector3(-x, lo, z))
+		z += 3.5
+
+
+## Cabin thuyền trưởng ở đuôi: bàn hải đồ, giường, rương, cửa sổ đuôi.
+static func _room_cabin(cx: Dictionary, i: int, r: Dictionary) -> void:
+	var p: Dictionary = cx.p
+	var col: Dictionary = cx.col
+	var g: Geo = cx.hold_det
+	var gl: Geo = cx.hold_glass
+	var kit: Kit = cx.hold_kit
+	var lo := ShipLayout.level_y(p, i)
+	var z0: float = r.z0
+	var z1: float = r.z1
+	var zt: float = lerpf(z0, z1, 0.42)
+	var tw := minf(1.5, ShipLayout.hold_half_width(p, zt, i) * 0.6)
+	g.box(Vector3(0, lo + 0.008, zt), Vector3(tw * 1.9, 0.012, 2.2), Color(0.42, 0.09, 0.09))
+	g.box(Vector3(0, lo + 0.012, zt), Vector3(tw * 1.6, 0.012, 1.9), Color(0.55, 0.14, 0.10))
+	g.box(Vector3(0, lo + 0.78, zt), Vector3(tw, 0.07, 0.85), col.wale.lightened(0.18))
+	for sx: float in [1.0, -1.0]:
+		for sz: float in [1.0, -1.0]:
+			g.box(Vector3((tw * 0.5 - 0.08) * sx, lo + 0.37, zt + 0.34 * sz), Vector3(0.08, 0.74, 0.08), col.wale)
+	g.box(Vector3(-tw * 0.10, lo + 0.82, zt), Vector3(tw * 0.6, 0.012, 0.55), Color(0.88, 0.80, 0.60))
+	for a: float in [0.78, -0.78]:
+		g.box(Vector3(-tw * 0.20, lo + 0.83, zt + 0.05), Vector3(0.16, 0.01, 0.03), Color(0.7, 0.1, 0.08), Basis(Vector3.UP, a))
+	g.cyl(Vector3(tw * 0.34, lo + 0.815, zt - 0.2), Vector3(tw * 0.34, lo + 0.96, zt - 0.2), 0.025, 0.025, Color(0.9, 0.88, 0.8), 5)
+	gl.box(Vector3(tw * 0.34, lo + 1.0, zt - 0.2), Vector3(0.035, 0.07, 0.035), C_GLASS)
+	kit.put("bottle", Vector3(tw * 0.30, lo + 0.815, zt + 0.22), 0.0, 0.42)
+	_obst(cx, i, 0.0, zt, maxf(tw * 0.5, 0.5))
+	# Giường bên trái, rương bên phải, sát vách đuôi
+	var zk: float = z1 - 1.6
+	var hwk := minf(ShipLayout.hold_half_width(p, zk + 0.9, i), ShipLayout.hold_half_width(p, zk - 0.9, i))
+	var bx := -(hwk - 0.45)
+	g.box(Vector3(bx, lo + 0.25, zk), Vector3(0.80, 0.50, 1.95), col.wale)
+	g.box(Vector3(bx, lo + 0.53, zk + 0.15), Vector3(0.74, 0.08, 1.55), Color(0.50, 0.12, 0.10))
+	g.box(Vector3(bx, lo + 0.56, zk - 0.78), Vector3(0.60, 0.10, 0.34), Color(0.90, 0.88, 0.82))
+	for oz: float in [-0.55, 0.55]:
+		_obst(cx, i, bx, zk + oz, 0.45)
+	cx.out["bed"] = Vector3(bx, lo, zk)
+	kit.put("chest", Vector3(hwk - 0.4, lo, zk), -PI * 0.5, 0.60)
+	_obst(cx, i, hwk - 0.4, zk, 0.5)
+	# Cửa sổ đuôi nhìn từ trong
+	var zc := z1 - 0.04
+	var hwi := half_breadth(p, ShipLayout.t_of(p, zc), lo + 1.4) - 0.3
+	if hwi > 0.6:
+		var cnt := 3 if float(p.L) < 30.0 else 5
+		for k in cnt:
+			var x: float = lerpf(-hwi * 0.68, hwi * 0.68, k / float(cnt - 1))
+			gl.box(Vector3(x, lo + 1.45, zc - 0.03), Vector3(hwi * 1.5 / cnt * 0.78, 0.70, 0.03), C_SKYLIGHT)
+			g.box(Vector3(x, lo + 1.45, zc - 0.05), Vector3(0.04, 0.70, 0.03), col.wale)
+			g.box(Vector3(x, lo + 1.45, zc - 0.05), Vector3(hwi * 1.5 / cnt * 0.78, 0.04, 0.03), col.wale)
+		g.box(Vector3(0, lo + 1.03, zc - 0.10), Vector3(hwi * 1.7, 0.07, 0.22), col.wale)
+
+
+static func _build_hold(cx: Dictionary) -> void:
+	var p: Dictionary = cx.p
+	var col: Dictionary = cx.col
+	var g: Geo = cx.hold_det
+	var n: int = p.n
+	var stair_list: Array = ShipLayout.stairs(p)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(float(p.L) * 100.0)
+	for i in range(1, n + 1):
+		var lo := ShipLayout.level_y(p, i)
+		var hi := _ceil_y(p, i)
+		var lr := ShipLayout.level_range(p, i)
+		var below: Dictionary = stair_list[i] if i < n else {}
+		_planks(p, g, lo, lr.x, lr.y, below, C_FLOOR)
+		if i == 1:
+			# Trần phẳng dưới boong mũi và lầu lái (ở giữa tàu thì chính mặt boong là trần).
+			var za := lr.x
+			while za < lr.y - 0.1:
+				var zb := minf(za + 1.0, lr.y)
+				if deck_y(p, ShipLayout.t_of(p, (za + zb) * 0.5)) - float(p.F) > 0.18:
+					_planks(p, g, float(p.F) - 0.06, za, zb, {}, C_INNER.darkened(0.2))
+				za = zb
+		# Vách lót cong theo thân, sườn tàu và xà trần
+		var up: Dictionary = stair_list[i - 1]
+		var cnt := maxi(6, int((lr.y - lr.x) / 1.15))
+		var prev: Array = []
+		for k in cnt + 1:
+			var z := lerpf(lr.x, lr.y, k / float(cnt))
+			var t := ShipLayout.t_of(p, z)
+			var cur: Array = []
+			for y: float in [lo, lo + 0.8, lo + 1.7, hi]:
+				cur.append(Vector3(maxf(0.25, half_breadth(p, t, y) - 0.08), y, z))
+			if not prev.is_empty():
+				for r in 3:
+					var wc: Color = C_INNER.darkened(0.06 * r)
+					for sx: float in [1.0, -1.0]:
+						var m := Vector3(sx, 1, 1)
+						g.quad((prev[r] as Vector3) * m, (cur[r] as Vector3) * m, (cur[r + 1] as Vector3) * m, (prev[r + 1] as Vector3) * m, wc)
+			if k % 2 == 0:
+				for sx: float in [1.0, -1.0]:
+					for r in 3:
+						var pa: Vector3 = (cur[r] as Vector3) * Vector3(sx, 1, 1) - Vector3(0.05 * sx, 0, 0)
+						var pb: Vector3 = (cur[r + 1] as Vector3) * Vector3(sx, 1, 1) - Vector3(0.05 * sx, 0, 0)
+						g.cyl(pa, pb, 0.07, 0.07, C_INNER.darkened(0.35), 4)
+				var bw := half_breadth(p, t, hi) - 0.12
+				var beam: Color = C_INNER.darkened(0.3)
+				if z > minf(up.z_top, up.z_bot) - 0.1 and z < maxf(up.z_top, up.z_bot) + 0.1:
+					# Xà dừng ở mép miệng thang.
+					for seg: Array in [[-bw, float(up.x0)], [float(up.x1), bw]]:
+						g.box(Vector3((seg[0] + seg[1]) * 0.5, hi - 0.09, z), Vector3(seg[1] - seg[0], 0.15, 0.16), beam)
+				else:
+					g.box(Vector3(0, hi - 0.09, z), Vector3(bw * 2.0, 0.15, 0.16), beam)
+			prev = cur
+		# Vách đầu và vách cuối tầng
+		for z: float in [lr.x, lr.y]:
+			var t := ShipLayout.t_of(p, z)
+			var ys: Array = [lo, lo + 0.8, lo + 1.7, hi]
+			for r in 3:
+				var x0 := maxf(0.25, half_breadth(p, t, ys[r]) - 0.08)
+				var x1 := maxf(0.25, half_breadth(p, t, ys[r + 1]) - 0.08)
+				g.quad(Vector3(-x0, ys[r], z), Vector3(x0, ys[r], z), Vector3(x1, ys[r + 1], z), Vector3(-x1, ys[r + 1], z), C_INNER.darkened(0.12))
+		_hold_stair(cx, up)
+	for w: Dictionary in ShipLayout.walls(p):
+		_bulkhead(cx, w)
+
+	for r: Dictionary in ShipLayout.rooms(p):
+		var i: int = r.level
+		match str(r.kind):
+			"ngu":
+				_room_ngu(cx, i, r)
+			"kho":
+				if n == 1:
+					_small_cage(cx, i, r)
+				_room_kho(cx, i, r, rng)
+			"thuoc_sung":
+				_room_thuoc_sung(cx, i, r)
+			"bep":
+				_room_bep(cx, i, r)
+			"giam":
+				_room_giam(cx, i, r)
+			"phao":
+				_room_phao(cx, i, r)
+			"cabin":
+				_room_cabin(cx, i, r)
+		# Đèn lồng: mỗi khoang ít nhất một ngọn, khoang dài thì cách nhau ~9 m.
+		var length: float = float(r.z1) - float(r.z0)
+		var lamps := maxi(1, int(round(length / 9.0)))
+		var hi2 := _ceil_y(p, i)
+		for k in lamps:
+			var z: float = float(r.z0) + length * (k + 0.5) / lamps
+			var ly := minf(hi2 - 0.45, ShipLayout.level_y(p, i) + 2.25)
+			_lantern(cx, Vector3(0.75, ly, z), hi2, Color(1.0, 0.72, 0.42), 3.0)
+
+	# Ánh sáng trời lọt qua miệng thang để tầng 1 không tối om.
 	var hp := ShipLayout.hatch_pos(p)
 	var hs := ShipLayout.hatch_size(p)
-	var top_y := hp.y - 0.05
-	for sx: float in [1.0, -1.0]:
-		g.cyl(Vector3(0.30 * sx, hy, hp.z + 0.55), Vector3(0.30 * sx, top_y, hp.z - 0.10), 0.045, 0.045, col.mast, 5)
-	var rungs := int((top_y - hy) / 0.30)
-	for k in range(1, rungs + 1):
-		var f := k / float(rungs + 1)
-		var c := Vector3(0, lerpf(hy, top_y, f), lerpf(hp.z + 0.55, hp.z - 0.10, f))
-		g.box(c, Vector3(0.62, 0.05, 0.12), col.mast.lightened(0.1))
-	var sw_x := maxf(hs.x, 0.9)
-	var sw_z := maxf(hs.y, 1.0)
-	gl.box(Vector3(0, hp.y - 0.045, hp.z), Vector3(sw_x, 0.02, sw_z), C_SKYLIGHT)
-	# Bóng vỉ gỗ nhìn từ dưới lên
-	var gx := maxi(3, int(sw_x / 0.22))
-	for i in gx + 1:
-		g.box(Vector3(lerpf(-sw_x * 0.5, sw_x * 0.5, i / float(gx)), hp.y - 0.08, hp.z), Vector3(0.07, 0.05, sw_z), C_DARK)
-	var gz := maxi(3, int(sw_z / 0.22))
-	for i in gz + 1:
-		g.box(Vector3(0, hp.y - 0.10, lerpf(-sw_z * 0.5, sw_z * 0.5, i / float(gz))), Vector3(sw_x, 0.05, 0.07), C_DARK)
-
-	# Đèn lồng
-	var lamp_ts: Array = [0.31, 0.86] if L < 21.0 else ([0.30, 0.56, 0.86] if L < 36.0 else [0.28, 0.46, 0.64, 0.86])
-	for lt: float in lamp_ts:
-		var lz := ShipLayout.z_of(p, lt)
-		var ly := deck_y(p, lt) - 0.55
-		var lx := 0.55
-		g.cyl(Vector3(lx, deck_y(p, lt) - 0.2, lz), Vector3(lx, ly + 0.14, lz), 0.012, 0.012, C_IRON, 3)
-		gl.box(Vector3(lx, ly, lz), Vector3(0.17, 0.24, 0.17), C_GLASS)
-		g.box(Vector3(lx, ly + 0.14, lz), Vector3(0.21, 0.04, 0.21), C_IRON)
-		g.box(Vector3(lx, ly - 0.14, lz), Vector3(0.19, 0.04, 0.19), C_IRON)
-		var light := OmniLight3D.new()
-		light.name = "Lantern"
-		light.position = Vector3(lx, ly, lz)
-		light.light_color = Color(1.0, 0.72, 0.42)
-		light.light_energy = 3.2
-		light.omni_range = 9.0
-		light.omni_attenuation = 1.3
-		light.shadow_enabled = false
-		light.distance_fade_enabled = true
-		light.distance_fade_begin = 40.0
-		light.distance_fade_length = 15.0
-		hold.add_child(light)
-
-	# Ánh sáng trời lọt qua vỉ hầm (xanh nhạt) để khoang không tối om.
 	var sky := OmniLight3D.new()
 	sky.name = "HatchLight"
-	sky.position = Vector3(0, hy + 1.4, hp.z)
+	sky.position = Vector3(hp.x, ShipLayout.level_y(p, 1) + 1.9, hp.z + hs.y * 0.5)
 	sky.light_color = Color(0.75, 0.85, 1.0)
 	sky.light_energy = 1.6
 	sky.omni_range = 7.0
@@ -1634,106 +1990,7 @@ static func _build_hold(cx: Dictionary) -> void:
 	sky.distance_fade_enabled = true
 	sky.distance_fade_begin = 40.0
 	sky.distance_fade_length = 15.0
-	hold.add_child(sky)
-
-	# Võng phía mũi
-	var n_ham := 1 if L < 26.0 else 2
-	for hi in n_ham:
-		var th := 0.235 + hi * 0.06
-		var zh := ShipLayout.z_of(p, th)
-		var hw := ShipLayout.hold_half_width(p, zh + 1.0)
-		if hw < 0.9:
-			continue
-		for sx: float in [1.0, -1.0]:
-			var x := hw * 0.60 * sx
-			_hammock(g, Vector3(x, hy + 1.55, zh), Vector3(x, hy + 1.55, zh + 2.0), 0.75, 0.42, C_CLOTH)
-			g.cyl(Vector3(x, hy + 1.55, zh), Vector3(x, deck_y(p, th) - 0.2, zh - 0.1), 0.012, 0.012, C_ROPE, 3)
-			g.cyl(Vector3(x, hy + 1.55, zh + 2.0), Vector3(x, deck_y(p, th) - 0.2, zh + 2.1), 0.012, 0.012, C_ROPE, 3)
-
-	# Hàng hoá giữa khoang: thùng, hòm sát hai vách (model Kenney)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = int(L * 100.0)
-	var two_deck: bool = cx.two_deck
-	var tc := 0.40
-	var models := ["barrel", "crate", "crate-bottles", "barrel", "crate"]
-	while tc < 0.70:
-		var z := ShipLayout.z_of(p, tc)
-		var hw := ShipLayout.hold_half_width(p, z)
-		if hw > 1.3 and not two_deck:
-			for sx: float in [1.0, -1.0]:
-				if rng.randf() < 0.2:
-					continue
-				var m: String = models[rng.randi() % models.size()]
-				var s := rng.randf_range(0.55, 0.68)
-				var x := (hw - 0.25) * sx
-				kit.put(m, Vector3(x, hy, z), rng.randf() * TAU, s)
-				obst.append({"x": x, "z": z, "r": 0.5})
-				if m != "barrel" and rng.randf() < 0.5:
-					kit.put("crate", Vector3(x, hy + 0.77 * s, z), rng.randf() * TAU, s * 0.85)
-		elif hw > 1.3:
-			# Tàu hai tầng pháo: hàng xếp dọc giữa khoang nhường chỗ cho pháo.
-			if rng.randf() < 0.55 and absf(z - hp.z) > 1.6:
-				var m2: String = models[rng.randi() % models.size()]
-				var cx2 := (1.5 if rng.randf() < 0.5 else -1.5) + rng.randf_range(-0.2, 0.2)
-				kit.put(m2, Vector3(cx2, hy, z), rng.randf() * TAU, 0.6)
-				obst.append({"x": cx2, "z": z, "r": 0.55})
-		tc += 1.25 / L
-	# Chồng đạn pháo cạnh thang
-	for k in 3:
-		kit.put("cannon-ball", Vector3(-0.9 + k * 0.22, hy + 0.11, hp.z - 0.9), 0.0, 0.34)
-
-	# Khoang thuyền trưởng phía đuôi
-	var t_arch := maxf(0.765, float(p.qs) + 0.02)
-	var za := ShipLayout.z_of(p, t_arch)
-	var hwa := ShipLayout.hold_half_width(p, za)
-	var arch_x := minf(1.05, hwa * 0.7)
-	if hwa > 1.2:
-		for sx: float in [1.0, -1.0]:
-			g.box(Vector3(arch_x * sx, (hy + deck_y(p, t_arch)) * 0.5, za), Vector3(0.16, deck_y(p, t_arch) - hy, 0.16), col.wale)
-			# Vách lửng hai bên lối vào
-			var wx0 := arch_x + 0.08
-			var wx1 := half_breadth(p, t_arch, hy + 1.0) - 0.1
-			if wx1 - wx0 > 0.2:
-				g.box(Vector3((wx0 + wx1) * 0.5 * sx, hy + 1.05, za), Vector3(wx1 - wx0, 2.1, 0.07), C_INNER.darkened(0.15))
-				cx.out.hold_walls.append({"z": za, "x0": wx0, "x1": wx1})
-		g.box(Vector3(0, hy + 2.12, za), Vector3(arch_x * 2.0 + 0.3, 0.16, 0.18), col.wale)
-	var tt := 0.865
-	var zt := ShipLayout.z_of(p, tt)
-	var hwt := ShipLayout.hold_half_width(p, zt)
-	var tw := minf(1.5, hwt * 0.9)
-	# Thảm, bàn, hải đồ, nến
-	g.box(Vector3(0, hy + 0.008, zt), Vector3(tw * 1.9, 0.012, 2.2), Color(0.42, 0.09, 0.09))
-	g.box(Vector3(0, hy + 0.012, zt), Vector3(tw * 1.6, 0.012, 1.9), Color(0.55, 0.14, 0.10))
-	g.box(Vector3(0, hy + 0.78, zt), Vector3(tw, 0.07, 0.85), col.wale.lightened(0.18))
-	for sx: float in [1.0, -1.0]:
-		for sz: float in [1.0, -1.0]:
-			g.box(Vector3((tw * 0.5 - 0.08) * sx, hy + 0.37, zt + 0.34 * sz), Vector3(0.08, 0.74, 0.08), col.wale)
-	g.box(Vector3(-tw * 0.10, hy + 0.82, zt), Vector3(tw * 0.6, 0.012, 0.55), Color(0.88, 0.80, 0.60))
-	g.box(Vector3(-tw * 0.20, hy + 0.83, zt + 0.05), Vector3(0.16, 0.01, 0.03), Color(0.7, 0.1, 0.08), Basis(Vector3.UP, 0.78))
-	g.box(Vector3(-tw * 0.20, hy + 0.83, zt + 0.05), Vector3(0.16, 0.01, 0.03), Color(0.7, 0.1, 0.08), Basis(Vector3.UP, -0.78))
-	g.cyl(Vector3(tw * 0.34, hy + 0.815, zt - 0.2), Vector3(tw * 0.34, hy + 0.96, zt - 0.2), 0.025, 0.025, Color(0.9, 0.88, 0.8), 5)
-	gl.box(Vector3(tw * 0.34, hy + 1.0, zt - 0.2), Vector3(0.035, 0.07, 0.035), C_GLASS)
-	kit.put("bottle", Vector3(tw * 0.30, hy + 0.815, zt + 0.22), 0.0, 0.42)
-	obst.append({"x": 0.0, "z": zt, "r": maxf(tw * 0.5, 0.5) + 0.1})
-	# Ghế
-	for sz: float in [1.0, -1.0]:
-		var cz := zt + 0.85 * sz
-		g.box(Vector3(0, hy + 0.44, cz), Vector3(0.45, 0.06, 0.42), col.wale.lightened(0.1))
-		g.box(Vector3(0, hy + 0.22, cz), Vector3(0.38, 0.44, 0.36), col.wale)
-		g.box(Vector3(0, hy + 0.80, cz + 0.20 * sz), Vector3(0.45, 0.70, 0.05), col.wale.lightened(0.1))
-	# Rương + giường sát vách
-	var tk := 0.905
-	var zk := ShipLayout.z_of(p, tk)
-	var hwk := ShipLayout.hold_half_width(p, zk)
-	if hwk > 1.1:
-		kit.put("chest", Vector3(hwk - 0.15, hy, zk), -PI * 0.5, 0.60)
-		obst.append({"x": hwk - 0.15, "z": zk, "r": 0.5})
-		var bx := -(hwk - 0.20)
-		g.box(Vector3(bx, hy + 0.25, zk - 0.2), Vector3(0.80, 0.50, 1.95), col.wale)
-		g.box(Vector3(bx, hy + 0.53, zk - 0.05), Vector3(0.74, 0.08, 1.55), Color(0.50, 0.12, 0.10))
-		g.box(Vector3(bx, hy + 0.56, zk - 0.98), Vector3(0.60, 0.10, 0.34), Color(0.90, 0.88, 0.82))
-		obst.append({"x": bx, "z": zk - 0.2, "r": 0.7})
-
+	(cx.hold as Node3D).add_child(sky)
 
 # =====================================================================
 # Màu, lắp ráp
@@ -1782,7 +2039,7 @@ static func _build_template(spec: Dictionary, faction: String) -> Dictionary:
 	hold.name = "Hold"
 	var out := {
 		"root": root, "muzzles_l": [], "muzzles_r": [], "sails": [], "profile": p,
-		"hold": hold, "obstacles_deck": [], "obstacles_hold": [], "hold_walls": [],
+		"hold": hold, "obstacles_deck": [], "obstacles_hold": [], "bed": Vector3.ZERO,
 	}
 	var cx := {
 		"p": p, "col": col, "spec": spec, "faction": faction, "root": root, "out": out, "hold": hold,
@@ -1843,7 +2100,7 @@ static func _own(n: Node, owner: Node) -> void:
 
 ## Trả về { root, muzzles_l, muzzles_r, sails, helm, mast_top, mast_tops, profile } và thêm:
 ## hold (Node3D khoang dưới), tops (tâm sàn chòi quan sát), wheel_pos, flag,
-## obstacles_deck / obstacles_hold ([{x, z, r}] toạ độ cục bộ), hold_walls ([{z, x0, x1}] vách lửng, đối xứng hai mạn).
+## obstacles_deck ([{x, z, r}]), obstacles_hold ([{level, x, z, r}]) toạ độ cục bộ, bed (chỗ ngủ trong cabin).
 static func build(spec: Dictionary, faction: String) -> Dictionary:
 	var key := "%s|%s|%s" % [str(spec.get("id", "")), faction, str(spec.get("length", 0))]
 	if not _templates.has(key):

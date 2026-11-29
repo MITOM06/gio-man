@@ -119,8 +119,11 @@ func _ready() -> void:
 
 # ---------- Giao diện "chiến binh" dùng chung với Fighter ----------
 
+## Dưới boong là một "không gian" khác: lính trên boong không thấy, không chém xuyên sàn.
 func space_key() -> int:
-	return ship.get_instance_id() if ship != null else 0
+	if ship == null:
+		return 0
+	return -ship.get_instance_id() if level == "hold" else ship.get_instance_id()
 
 
 func space_pos() -> Vector3:
@@ -287,11 +290,14 @@ func enter_ship(s: Ship, lpos: Vector3, lvl := "deck", look_yaw := 0.0) -> void:
 		reparent(s.visual, false)
 	ship = s
 	level = lvl
+	if lvl == "deck":
+		lpos = ShipLayout.off_hole(s.prof, lpos)
 	local = lpos
 	position = lpos
 	rotation = Vector3.ZERO
 	velocity = Vector3.ZERO
 	_vy = 0.0
+	_on_floor = true
 	_fall_top = lpos.y
 	cam_yaw = look_yaw
 	yaw = look_yaw + PI
@@ -309,6 +315,8 @@ func _attach_ship(s: Ship, lpos: Vector3, lvl: String) -> void:
 		reparent(s.visual, false)
 	ship = s
 	level = lvl
+	if lvl == "deck":
+		lpos = ShipLayout.off_hole(s.prof, lpos)
 	local = lpos
 	position = lpos
 	rotation = Vector3.ZERO
@@ -681,10 +689,21 @@ func _move_ship(delta: float, move: Vector3, spd: float, blocked: bool) -> void:
 	var d := Vector2(move.x, move.z) * spd * delta
 	in_bush = false
 	match level:
-		"deck":
-			var np := ShipLayout.move_on_deck(p, ship.obstacles, local, d)
+		"deck", "hold":
+			var mine: bool = ship == world.get("player_ship")
+			var base_y: float = local.y if _on_floor else ShipLayout.floor_y(p, local.x, local.z)
+			var np := ShipLayout.walk(p, ship.obstacles, ship.built.get("obstacles_hold", []), Vector3(local.x, base_y, local.z), d, mine)
 			local.x = np.x
 			local.z = np.z
+			level = "hold" if ShipLayout.deck_of(p, np) > 0 else "deck"
+			# Trên cầu thang và dưới boong: bám mặt sàn, không nhảy.
+			if level == "hold" or not ShipLayout.stair_at(p, np).is_empty():
+				local.y = np.y
+				_vy = 0.0
+				_on_floor = true
+				_fall_top = np.y
+				position = local
+				return
 			var side := signf(local.x) if absf(local.x) > 0.05 else 1.0
 			var at_rail := ShipLayout.deck_half_width(p, local.z) - absf(local.x) < 0.55
 			var outward := move.x * side > 0.35
@@ -705,6 +724,9 @@ func _move_ship(delta: float, move: Vector3, spd: float, blocked: bool) -> void:
 				_vy = JUMP * 0.85
 				_on_floor = false
 				_fall_top = local.y
+			# Đang đi xuống dốc / bậc thấp thì dính sàn, khỏi giật động tác rơi.
+			if _on_floor and local.y - np.y > 0.0 and local.y - np.y < 0.4:
+				local.y = np.y
 			_vy -= GRAV * delta
 			local.y += _vy * delta
 			_fall_top = maxf(_fall_top, local.y)
@@ -717,9 +739,6 @@ func _move_ship(delta: float, move: Vector3, spd: float, blocked: bool) -> void:
 				_fall_top = np.y
 			else:
 				_on_floor = false
-		"hold":
-			local = ShipLayout.move_in_hold(p, local, d)
-			_on_floor = true
 		"top":
 			var m: Dictionary = climb.get("extra", {})
 			var c := Vector3(0.0, float(m.get("top_y", local.y)) + 0.12, float(m.get("z", local.z)))
@@ -1484,17 +1503,37 @@ func _update_anim() -> void:
 		human.play(Human.A_IDLE)
 
 
+## Dưới boong hoặc trên cầu thang: camera vẫn sau lưng, nhưng phải nằm trong lòng tàu.
+func _indoors() -> bool:
+	if ship == null or (level != "hold" and level != "deck"):
+		return false
+	return level == "hold" or not ShipLayout.stair_at(ship.prof, local).is_empty()
+
+
+## Tay camera dài tối đa bao nhiêu mà không xuyên vách / trần.
+func _indoor_len(height: float, side: float, want: float) -> float:
+	var basis := Basis(Vector3.UP, cam_yaw) * Basis(Vector3.RIGHT, cam_pitch)
+	var from := local + Vector3(0, height, 0) + basis.x * side
+	var prev := from
+	var got := 0.0
+	var d := 0.15
+	while d <= want + 0.01:
+		var q := from + basis.z * d
+		if not ShipLayout.cam_ok(ship.prof, local, prev, q):
+			break
+		got = d
+		prev = q
+		d += 0.15
+	return got
+
+
 func _apply_cam(delta: float) -> void:
-	var first_person := level == "hold"
-	human.visible = not first_person
+	var indoors := _indoors()
 	var want_len := 4.6
 	var want_y := 1.55
 	var want_x := 0.0
 	var want_fov := 65.0
-	if first_person:
-		want_len = 0.0
-		want_y = 1.62
-	elif aiming:
+	if aiming:
 		want_len = 1.7
 		want_x = 0.5
 		want_y = 1.6
@@ -1508,7 +1547,16 @@ func _apply_cam(delta: float) -> void:
 		want_len = 4.2
 		want_y = 1.15
 	var k := 1.0 - exp(-10.0 * delta)
+	arm.collision_mask = 0 if indoors else 1
+	if indoors:
+		want_y = 1.6 if aiming else 1.75
+		want_x = 0.45 if aiming else 0.0
+		want_len = _indoor_len(want_y, want_x, 1.6 if aiming else 3.2)
+		# Vướng vách thì thu ngay, thoáng thì giãn ra từ từ.
+		arm.spring_length = minf(arm.spring_length, maxf(want_len, 0.0))
 	arm.spring_length = lerpf(arm.spring_length, want_len, k)
+	# Camera sát sau gáy quá thì giấu người cho khỏi che kín màn hình.
+	human.visible = not indoors or arm.spring_length > 0.55
 	pivot.position = pivot.position.lerp(Vector3(0, want_y, 0), k)
 	arm.position.x = lerpf(arm.position.x, want_x, k)
 	camera.fov = lerpf(camera.fov, want_fov, k)

@@ -751,7 +751,7 @@ func _spawn_player_ship(xf: Transform3D) -> void:
 	s.display_name = str(spec["name"])
 	s.sunk.connect(_on_player_sunk)
 	player_ship = s
-	cam_dist = clampf(float(spec["length"]) * 2.4, 42.0, 125.0)
+	cam_dist = clampf(float(spec["length"]) * 2.4, 42.0, 160.0)
 	cam_yaw = s.rotation.y
 	_prev_heading = s.rotation.y
 	_spawn_crew(s, CREW_BY_TIER[Game.tier(Game.current)], "crew")
@@ -764,6 +764,9 @@ func _deck_spot(s: Ship, rng: RandomNumberGenerator) -> Vector3:
 		var hw := ShipLayout.deck_half_width(s.prof, z) * 0.75
 		var x := rng.randf_range(-hw, hw)
 		var ok := absf(x) > 0.6
+		for off: float in [-0.5, 0.0, 0.5]:
+			if ShipLayout.in_hole(s.prof, x + off, z) or ShipLayout.in_hole(s.prof, x, z + off):
+				ok = false
 		for m: Dictionary in s.mast_list:
 			if Vector2(x, z - float(m.z)).length() < 1.2:
 				ok = false
@@ -1114,6 +1117,51 @@ func _enter_sail() -> void:
 		cam_pitch = 0.32
 
 
+const ROOM_NAMES := {
+	"ngu": "Phòng ngủ thuỷ thủ", "kho": "Kho hàng", "cabin": "Cabin thuyền trưởng", "bep": "Bếp",
+	"thuoc_sung": "Kho thuốc súng", "giam": "Buồng giam", "phao": "Tầng pháo",
+}
+var _room_now := ""
+
+
+## Xuống tới khoang nào thì gọi tên khoang ấy một lần.
+func _update_room() -> void:
+	var name_now := ""
+	if mode == Mode.FOOT and character.ship != null and character.level == "hold":
+		var r := ShipLayout.room_at(character.ship.prof, character.local)
+		if not r.is_empty():
+			name_now = "%s · tầng %d" % [ROOM_NAMES[str(r.kind)], int(r.level)]
+	if name_now != "" and name_now != _room_now:
+		Game.say(name_now)
+	_room_now = name_now
+
+
+func _cargo_list() -> String:
+	var parts: Array = []
+	for k: String in Game.res.keys():
+		if int(Game.res[k]) > 0:
+			parts.append("%s %d" % [str(Economy.RES.get(k, {}).get("name", k)), int(Game.res[k])])
+	return "Kho đang trống." if parts.is_empty() else ", ".join(parts) + "."
+
+
+func _sleep() -> void:
+	if not _boarding.is_empty():
+		Game.say("Đang giáp lá cà, ngủ sao được.")
+		return
+	for e_v in enemies:
+		if is_instance_valid(e_v) and (e_v as Ship).faction == "pirate" and (e_v as Ship).global_position.distance_to(player_ship.global_position) < 300.0:
+			Game.say("Có tàu địch quanh đây, chưa ngủ được.")
+			return
+	hud.fade(1.0, 0.3)
+	await get_tree().create_timer(0.4).timeout
+	if daynight != null:
+		daynight.call("set_hour", fmod(Game.day_time + 8.0, 24.0))
+	character.hp = character.max_hp
+	Game.save_game()
+	hud.fade(0.0, 1.8)
+	Game.say("Bạn ngủ một giấc. Đã lưu hành trình.")
+
+
 ## Rời bánh lái, đi lại trên boong tàu mình.
 func _enter_deck(at: Vector3, look_yaw := 0.0) -> void:
 	mode = Mode.FOOT
@@ -1419,6 +1467,7 @@ func _process(delta: float) -> void:
 		ships.append_array(enemies)
 		ocean.follow(cam.global_position, ships, mode == Mode.FOOT and character.level == "hold")
 	_update_presence()
+	_update_room()
 	_update_human_lod(delta)
 	_update_wanted(delta)
 	if Game.day_time < _last_hour - 12.0:
@@ -1639,12 +1688,15 @@ func _update_foot() -> void:
 			if s == player_ship:
 				if _boarding.is_empty():
 					_add_opt(best, lp.distance_to(ShipLayout.helm_pos(pr)), 2.2, {"type": "helm", "text": "[F] Cầm lái"})
-				_add_opt(best, lp.distance_to(ShipLayout.hatch_pos(pr)), 2.2, {"type": "hatch", "text": "[F] Xuống khoang"})
 				for m: Dictionary in s.mast_list:
 					for sd: float in [-1.0, 1.0]:
 						_add_opt(best, lp.distance_to(ShipLayout.shroud_foot(pr, m, sd)), 1.7, {"type": "shroud", "mast": m, "side": sd, "text": "[F] Leo dây lên chòi quan sát"})
-		elif ch.level == "hold":
-			_add_opt(best, lp.distance_to(ShipLayout.hold_entry(pr)), 2.2, {"type": "hatch_up", "text": "[F] Lên boong"})
+		elif ch.level == "hold" and s == player_ship:
+			var room := ShipLayout.room_at(pr, lp)
+			if lp.distance_to(s.built.get("bed", Vector3.ZERO)) < 1.9:
+				_add_opt(best, 0.0, 2.2, {"type": "sleep", "text": "[F] Ngủ 8 tiếng và lưu hành trình"})
+			elif str(room.get("kind", "")) == "kho":
+				_add_opt(best, 2.1, 2.2, {"type": "cargo", "text": "[F] Kiểm kho"})
 		elif ch.level == "top":
 			best = [0.0, {"type": "top_down", "text": "[F] Leo xuống"}]
 	_foot_opt = best[1]
@@ -1727,18 +1779,11 @@ func _interact() -> void:
 			ch.start_climb(tw2["base"], tw2["top"], "tower", true, tw2)
 		"helm":
 			_enter_sail()
-		"hatch":
-			ch.level = "hold"
-			ch.local = ShipLayout.hold_entry(ch.ship.prof)
-			ch.position = ch.local
-			ch.crouching = false
-			Sfx.play("climb")
-		"hatch_up":
-			ch.level = "deck"
-			var hp4 := ShipLayout.hatch_pos(ch.ship.prof)
-			ch.local = ShipLayout.move_on_deck(ch.ship.prof, ch.ship.mast_list, hp4 + Vector3(ShipLayout.hatch_size(ch.ship.prof).x * 0.5 + 0.7, 0, 0), Vector2.ZERO)
-			ch.position = ch.local
-			Sfx.play("climb")
+		"sleep":
+			_sleep()
+		"cargo":
+			Sfx.play("chest_open")
+			Game.say("Kho hàng: %d / %d chỗ. %s" % [Economy.cargo(), Economy.capacity(), _cargo_list()])
 		"shroud":
 			var m: Dictionary = _foot_opt["mast"]
 			var path := ShipLayout.shroud_path(ch.ship.prof, m, float(_foot_opt["side"]))
@@ -2160,6 +2205,98 @@ func _shot(suffix := "") -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(path)
 	print("SHOT ", path)
+
+
+## Đường đi trên tàu (loang bằng chính hàm đi bộ) tới điểm đầu tiên thoả done.
+func _ship_path(from: Vector3, done: Callable) -> Array:
+	var p := player_ship.prof
+	var hold_ob: Array = player_ship.built.get("obstacles_hold", [])
+	var key := func(v: Vector3) -> Vector3i: return Vector3i(roundi(v.x / 0.25), roundi(v.y / 0.35), roundi(v.z / 0.25))
+	var parent := {key.call(from): null}
+	var queue: Array = [from]
+	var head := 0
+	while head < queue.size():
+		var at: Vector3 = queue[head]
+		head += 1
+		if done.call(at):
+			var path: Array = []
+			var cur: Variant = at
+			while cur != null:
+				path.push_front(cur)
+				cur = parent[key.call(cur)]
+			return path
+		for d: Vector2 in [Vector2(0.25, 0), Vector2(-0.25, 0), Vector2(0, 0.25), Vector2(0, -0.25)]:
+			var to := ShipLayout.walk(p, player_ship.obstacles, hold_ob, at, d, true)
+			# Đường thử đi giữa bậc thang, không men theo mép (người thật cũng đi giữa).
+			var st := ShipLayout.stair_at(p, to)
+			if not st.is_empty() and absf(to.x - (float(st.x0) + float(st.x1)) * 0.5) > 0.3:
+				continue
+			if not parent.has(key.call(to)):
+				parent[key.call(to)] = at
+				queue.append(to)
+	return []
+
+
+## Đi theo đường bằng phím tiến thật (đổi hướng camera), như người chơi.
+func _walk_path(path: Array) -> void:
+	var k := 1
+	var stuck := 0.0
+	Input.action_press("move_fwd")
+	while k < path.size() and stuck < 3.0:
+		var to: Vector3 = (path[k] as Vector3) - character.local
+		to.y = 0.0
+		if to.length() < 0.2:
+			if absf((path[k] as Vector3).y - character.local.y) > 0.7:
+				break
+			k += 1
+			stuck = 0.0
+			continue
+		character.cam_yaw = atan2(-to.x, -to.z)
+		await get_tree().physics_frame
+		stuck += get_physics_process_delta_time()
+	Input.action_release("move_fwd")
+	if k < path.size():
+		print("KẸT tại ", character.local, " đích ", path[k], " (", k, "/", path.size(), ")")
+	elif path.is_empty():
+		print("KHÔNG CÓ ĐƯỜNG từ ", character.local)
+	await _wait(0.2)
+
+
+## Đi bộ từ boong xuống tầng sâu nhất (chụp mỗi khoang nếu có GM_SHOT) rồi quay lên.
+func _test_decks() -> void:
+	var p := player_ship.prof
+	var top := ShipLayout.hatch_pos(p)
+	var dir := signf(float(ShipLayout.stairs(p)[0].z_bot) - float(ShipLayout.stairs(p)[0].z_top))
+	character.enter_ship(player_ship, top + Vector3(0, 0, -0.5 * dir), "deck", 0.0)
+	await _wait(0.3)
+	var n: int = p.n
+	var reached := 0
+	for r: Dictionary in ShipLayout.rooms(p):
+		var i: int = r.level
+		var zm: float = (float(r.z0) + float(r.z1)) * 0.5
+		var path := _ship_path(character.local, func(v: Vector3) -> bool:
+			return ShipLayout.deck_of(p, v) == i and absf(v.z - zm) < 1.6 and ShipLayout.stair_at(p, v).is_empty())
+		await _walk_path(path)
+		var here := ShipLayout.room_at(p, character.local)
+		var ok: bool = character.level == "hold" and str(here.get("kind", "")) == str(r.kind)
+		print("ROOM ", r.kind, " tầng ", i, " ", "ok" if ok else "TRƯỢT %s %s" % [character.level, character.local])
+		if ok:
+			reached = maxi(reached, i)
+		if OS.has_environment("GM_SHOT"):
+			character.cam_yaw = 0.0 if zm < 0.0 else PI
+			character.cam_pitch = -0.2
+			await _wait(0.8)
+			await _shot("%d_%s" % [i, r.kind])
+		if str(r.kind) == "cabin":
+			var bed: Vector3 = player_ship.built.get("bed")
+			await _walk_path(_ship_path(character.local, func(v: Vector3) -> bool:
+				return ShipLayout.deck_of(p, v) == 1 and v.distance_to(bed) < 1.6))
+			_update_foot()
+			print("BED ", _foot_opt.get("type", "none"))
+	print("BELOW %d/%d" % [reached, n])
+	await _walk_path(_ship_path(character.local, func(v: Vector3) -> bool:
+		return ShipLayout.deck_of(p, v) == 0 and ShipLayout.stair_at(p, v).is_empty()))
+	print("UP ", character.level)
 
 
 func _wait(sec: float) -> void:
@@ -3282,6 +3419,18 @@ func _run_scenario() -> void:
 			daynight.call("set_hour", 6.0)
 			await _wait(1.0)
 			await _shot("dawn")
+		"decks":
+			_test_ship()
+			await _wait(0.5)
+			player_ship.global_position = Vector3(600, 0, -300)
+			await _wait(0.5)
+			_enter_deck(ShipLayout.gangway(player_ship.prof, 1.0), 0.0)
+			character.enter_ship(player_ship, ShipLayout.hatch_pos(player_ship.prof) + Vector3(-1.4, 0, -2.0), "deck", PI + 0.4)
+			character.cam_pitch = -0.5
+			await _wait(0.8)
+			await _shot("0_boong")
+			await _test_decks()
+			get_tree().quit()
 		"auto":
 			# Chạy lướt qua mọi luồng chính để bắt lỗi script.
 			player_ship.anchored = false
@@ -3312,15 +3461,7 @@ func _run_scenario() -> void:
 			await _wait(12.0)
 			Input.action_release("move_back")
 			print("AFTER DESCENT ", character.level)
-			character.enter_ship(player_ship, ShipLayout.hatch_pos(pr2) + Vector3(1.2, 0, 0), "deck", 0.0)
-			await _wait(0.2)
-			_update_foot()
-			_interact()
-			await _wait(0.5)
-			print("HOLD ", character.level)
-			_update_foot()
-			_interact()
-			await _wait(0.3)
+			await _test_decks()
 			character.enter_ship(player_ship, ShipLayout.helm_pos(pr2), "deck", 0.0)
 			_update_foot()
 			_interact()

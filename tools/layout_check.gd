@@ -1,0 +1,104 @@
+extends Node
+## Kiểm bố trí tàu: loang khắp tàu bằng đúng hàm đi bộ của nhân vật (ShipLayout.walk).
+## Chạy: godot --headless --path . res://tools/layout_check.tscn
+
+const STEP := 0.25
+const EXPECT_DECKS := {
+	"thuyen_chai": 1, "en_bien": 1, "hai_yen": 1, "song_bac": 2, "manh_ho": 2,
+	"bao_tap": 2, "than_phong": 3, "hoang_long": 3, "long_vuong": 4,
+}
+
+
+func _ready() -> void:
+	var fails: Array = []
+	for spec: Dictionary in Game.SHIPS:
+		var err := _check(spec)
+		if err != "":
+			fails.append("%s: %s" % [spec["id"], err])
+	for f: String in fails:
+		print("LAYOUT FAIL ", f)
+	if fails.is_empty():
+		print("LAYOUT OK")
+	get_tree().quit(0 if fails.is_empty() else 1)
+
+
+func _key(v: Vector3) -> Vector3i:
+	return Vector3i(roundi(v.x / STEP), roundi(v.y / 0.35), roundi(v.z / STEP))
+
+
+func _flood(p: Dictionary, deck_ob: Array, hold_ob: Array, start: Vector3) -> Dictionary:
+	var seen := {_key(start): start}
+	var queue: Array = [start]
+	var head := 0
+	var bad := ""
+	while head < queue.size():
+		var at: Vector3 = queue[head]
+		head += 1
+		for d: Vector2 in [Vector2(STEP, 0), Vector2(-STEP, 0), Vector2(0, STEP), Vector2(0, -STEP)]:
+			var to: Vector3 = ShipLayout.walk(p, deck_ob, hold_ob, at, d, true)
+			# Bước hụt từ bậc boong lái xuống boong chính là hành vi sẵn có.
+			var ledge := to.y < at.y and ShipLayout.deck_of(p, at) == 0 and ShipLayout.deck_of(p, to) == 0 \
+				and ShipLayout.stair_at(p, at).is_empty()
+			if absf(to.y - at.y) > 0.6 and not ledge:
+				bad = "đổi cao %.2f m tại %s -> %s" % [to.y - at.y, at, to]
+				continue
+			var k := _key(to)
+			if not seen.has(k):
+				seen[k] = to
+				queue.append(to)
+	return {"nodes": seen.values(), "bad": bad}
+
+
+func _check(spec: Dictionary) -> String:
+	var n: int = int(spec.get("decks", 0))
+	if n != int(EXPECT_DECKS[spec["id"]]):
+		return "decks = %d, cần %d" % [n, EXPECT_DECKS[spec["id"]]]
+	var built := ShipBuilder.build(spec, "player")
+	var p: Dictionary = built["profile"]
+	var deck_ob: Array = ShipLayout.masts(p, int(spec["masts"])).duplicate()
+	for ob: Dictionary in built["obstacles_deck"]:
+		deck_ob.append({"x": float(ob.get("x", 0.0)), "z": float(ob["z"]), "r": maxf(0.1, float(ob["r"]) - 0.25)})
+	var hold_ob: Array = built["obstacles_hold"]
+	(built["root"] as Node).free()
+
+	var st: Array = ShipLayout.stairs(p)
+	if st.size() != n:
+		return "có %d cầu thang, cần %d" % [st.size(), n]
+	var s0: Dictionary = st[0]
+	var zt: float = float(s0.z_top) - signf(float(s0.z_bot) - float(s0.z_top)) * 0.5
+	var xm: float = (float(s0.x0) + float(s0.x1)) * 0.5
+	var start := Vector3(xm, ShipLayout.floor_y(p, xm, zt), zt)
+	var res := _flood(p, deck_ob, hold_ob, start)
+	if res.bad != "":
+		return res.bad
+	var nodes: Array = res.nodes
+
+	var deepest := start
+	var reached := {}
+	for v: Vector3 in nodes:
+		var i := ShipLayout.deck_of(p, v)
+		reached[i] = true
+		if v.y < deepest.y:
+			deepest = v
+		var t := ShipLayout.t_of(p, v.z)
+		if i > 0 and absf(v.x) > ShipBuilder.half_breadth(p, t, v.y + 0.6):
+			return "ra ngoài thân tại %s (tầng %d)" % [v, i]
+	for i in n + 1:
+		if not reached.has(i):
+			return "không tới được tầng %d" % i
+
+	for r: Dictionary in ShipLayout.rooms(p):
+		var found := 0
+		for v: Vector3 in nodes:
+			if ShipLayout.deck_of(p, v) == int(r.level) and v.z > float(r.z0) + 0.2 and v.z < float(r.z1) - 0.2:
+				found += 1
+		if found < 20:
+			return "khoang %s tầng %d chỉ có %d điểm đi được (z %.1f..%.1f)" % [r.kind, r.level, found, r.z0, r.z1]
+
+	var back := _flood(p, deck_ob, hold_ob, deepest)
+	if back.bad != "":
+		return back.bad
+	for v: Vector3 in back.nodes:
+		if ShipLayout.deck_of(p, v) == 0:
+			return ""
+	return "từ tầng sâu nhất không về được boong"
