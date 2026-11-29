@@ -1711,12 +1711,34 @@ static func _room_ngu(cx: Dictionary, i: int, r: Dictionary) -> void:
 				for zz: float in [z, z + 2.0]:
 					g.cyl(Vector3(x, lo + 1.15, zz), Vector3(x, hi - 0.15, zz), 0.012, 0.012, C_ROPE, 3)
 				_obst(cx, i, x, z + 1.0, 0.4)
+		# Ghế dài ngồi nghỉ cạnh lối giữa (chỗ nào đủ rộng, không chắn thang / cửa / cột).
+		for sx2: float in [1.0, -1.0]:
+			var bx := 1.35 * sx2
+			if hw * 0.62 > 2.1 and _free_spot(p, i, bx, z + 1.0, 0.5):
+				g.box(Vector3(bx, lo + 0.43, z + 1.0), Vector3(0.34, 0.07, 1.1), Color(0.38, 0.27, 0.17))
+				for leg: float in [0.45, -0.45]:
+					g.box(Vector3(bx, lo + 0.2, z + 1.0 + leg), Vector3(0.26, 0.40, 0.07), Color(0.30, 0.21, 0.13))
+				_obst(cx, i, bx, z + 0.7, 0.15)
+				_obst(cx, i, bx, z + 1.3, 0.15)
+				for along: float in [0.27, -0.27]:
+					_seat(cx, i, "rest", bx, z + 1.0 + along, -sx2)
 		# Rương đồ cá nhân dưới võng ngoài cùng
 		for sx: float in [1.0, -1.0]:
 			if hw > 1.7 and _free_spot(p, i, (hw - 0.25) * sx, z + 0.4, 0.35):
 				kit.put("chest", Vector3((hw - 0.2) * sx, lo, z + 0.4), -PI * 0.5 * sx, 0.42)
 				_obst(cx, i, (hw - 0.2) * sx, z + 0.4, 0.35)
 		z += 2.7
+
+
+## Một chỗ ngồi thật trên ghế: bench_x = tâm mặt ghế, face = hướng người ngồi quay mặt (+1 ra mạn phải, -1 mạn trái).
+## seat = chỗ đặt chân khi ngồi (hông lùi sau chân 0,33 m), near = chỗ đứng trước khi ngồi xuống (phía lối đi).
+static func _seat(cx: Dictionary, i: int, kind: String, bench_x: float, z: float, face: float) -> void:
+	var y := ShipLayout.level_y(cx.p, i)
+	cx.out.seats.append({
+		"kind": kind, "level": i, "yaw": face * PI * 0.5,
+		"seat": Vector3(bench_x + face * 0.33, y, z),
+		"near": Vector3(bench_x - face * 0.55 if kind == "eat" else bench_x + face * 0.62, y, z),
+	})
 
 
 static func _room_kho(cx: Dictionary, i: int, r: Dictionary, rng: RandomNumberGenerator) -> void:
@@ -1797,7 +1819,12 @@ static func _room_bep(cx: Dictionary, i: int, r: Dictionary) -> void:
 			for sz: float in [0.75, -0.75]:
 				g.box(Vector3(tx, lo + 0.36, z + sz), Vector3(0.6, 0.72, 0.08), col.wale)
 			for sx: float in [0.62, -0.62]:
-				g.box(Vector3(tx + sx, lo + 0.43, z), Vector3(0.24, 0.07, 1.6), col.wale.lightened(0.08))
+				g.box(Vector3(tx + sx, lo + 0.43, z), Vector3(0.30, 0.07, 1.6), col.wale.lightened(0.08))
+				for leg: float in [0.65, -0.65]:
+					g.box(Vector3(tx + sx, lo + 0.2, z + leg), Vector3(0.22, 0.40, 0.07), col.wale)
+			# Hai chỗ ngồi ăn trên ghế băng phía lối đi.
+			for along: float in [0.42, -0.42]:
+				_seat(cx, i, "eat", tx - sd * 0.62, z + along, sd)
 			kit.put("bottle", Vector3(tx, lo + 0.79, z + 0.3), 0.0, 0.4)
 			g.cyl(Vector3(tx - 0.15, lo + 0.79, z - 0.4), Vector3(tx - 0.15, lo + 0.83, z - 0.4), 0.1, 0.13, C_BRASS, 8, true)
 			_obst(cx, i, tx, z - 0.45, 0.55)
@@ -2087,7 +2114,7 @@ static func _build_template(spec: Dictionary, faction: String) -> Dictionary:
 	hold.name = "Hold"
 	var out := {
 		"root": root, "muzzles_l": [], "muzzles_r": [], "sails": [], "profile": p,
-		"hold": hold, "obstacles_deck": [], "obstacles_hold": [], "bed": Vector3.ZERO,
+		"hold": hold, "obstacles_deck": [], "obstacles_hold": [], "bed": Vector3.ZERO, "seats": [],
 	}
 	var cx := {
 		"p": p, "col": col, "spec": spec, "faction": faction, "root": root, "out": out, "hold": hold,

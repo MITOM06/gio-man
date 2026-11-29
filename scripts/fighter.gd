@@ -50,6 +50,7 @@ var side_now := 0              # pháo thủ: đang đứng ở mạn nào của
 var muster := false            # đã rời trạm lên boong đánh giáp lá cà
 var spot: Dictionary = {}      # chỗ sinh hoạt đang tới / đang làm (lúc biển yên)
 var _spot_t := 0.0             # còn làm bao lâu thì đổi việc
+var _stand_to: Variant = null  # vừa đứng dậy khỏi ghế: bước ra chỗ này trước
 static var route_snaps := 0     # số lần phải bước thẳng vì kẹt (kiểm thử đọc)
 
 
@@ -88,9 +89,21 @@ func _may_wander() -> bool:
 	return str(station.get("kind", "")) in ["gun", "reserve"] and not ship.alarm and not muster
 
 
+## Lộ trình từ chỗ đang đứng; đang ngồi trên ghế thì đứng dậy bước ra lối đi trước.
+func _route_from_here(to: Vector3) -> Array:
+	if _stand_to == null:
+		return Crew.route(ship.prof, position, to)
+	var out: Array = [_stand_to]
+	out.append_array(Crew.route(ship.prof, _stand_to, to))
+	_stand_to = null
+	return out
+
+
 func _release_spot() -> void:
 	if spot.is_empty():
 		return
+	if spot.has("seat") and position.distance_to(spot.seat) < position.distance_to(spot.pos) + 0.1:
+		_stand_to = spot.pos
 	var claims: Dictionary = ship.get_meta("spot_claims", {})
 	if claims.get(int(spot.idx)) == self:
 		claims.erase(int(spot.idx))
@@ -127,7 +140,7 @@ func _pick_spot() -> void:
 	spot = (spots[best] as Dictionary).duplicate()
 	spot["idx"] = best
 	claims[best] = self
-	route = Crew.route(ship.prof, position, spot.pos)
+	route = _route_from_here(spot.pos)
 	_spot_t = randf_range(18.0, 45.0)
 
 
@@ -138,6 +151,11 @@ func _do_life(delta: float) -> void:
 			human.play(Human.A_IDLE)
 		return
 	rotation.y = lerp_angle(rotation.y, float(spot.yaw), 1.0 - exp(-5.0 * delta))
+	if spot.has("seat") and position.distance_to(spot.seat) > 0.03:
+		# Bước vào ghế rồi mới ngồi xuống.
+		position = position.move_toward(spot.seat, 1.3 * delta)
+		human.play(Human.A_WALK, 0.15)
+		return
 	human.play(str(spot.anim), 0.25)
 	_spot_t -= delta
 	if _spot_t <= 0.0:
@@ -211,7 +229,7 @@ func _station_idle(delta: float) -> void:
 	# Báo động khi đang sinh hoạt: bỏ việc, chạy về trạm.
 	if not spot.is_empty() and not _may_wander():
 		_release_spot()
-		route = Crew.route(ship.prof, position, station_pos())
+		route = _route_from_here(station_pos())
 	if not route.is_empty():
 		_follow_route(delta)
 		return
@@ -241,7 +259,7 @@ func _station_idle(delta: float) -> void:
 		"sail":
 			human.play(Human.A_INTERACT if ship.sail_target != ship.sail_level else Human.A_IDLE, 0.2)
 		"reserve":
-			human.play(Human.A_SIT if crew_id % 2 == 0 else Human.A_IDLE)
+			human.play("u2/Idle_FoldArms" if crew_id % 2 == 0 else Human.A_IDLE)
 		_:
 			human.play(Human.A_IDLE)
 

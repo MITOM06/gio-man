@@ -373,11 +373,16 @@ static func activity_spots(s: Ship) -> Array:
 			var x3 := (0.6 + 0.5 * float(k3 % 2)) * (1.0 if k3 % 2 == 0 else -1.0)
 			match str(r.kind):
 				"bep":
-					add.call("eat", Vector3(x3, y, z3), rng.randf() * TAU, "Sitting_Talking" if k3 % 2 == 0 else "u2/Consume")
-				"ngu":
-					add.call("rest", Vector3(x3, y, z3), rng.randf() * TAU, "Sitting_Idle")
+					# Đứng uống ở lối đi (người ngồi ăn dùng ghế thật, thêm ở dưới).
+					if k3 % 3 == 0:
+						add.call("drink", Vector3(x3, y, z3), rng.randf() * TAU, "u2/Consume")
 				"kho":
 					add.call("carry", Vector3(x3, y, z3), rng.randf() * TAU, "PickUp_Table")
+	# Chỉ ngồi khi có ghế thật (ShipBuilder dựng ghế và ghi lại chỗ ngồi).
+	for seat: Dictionary in s.built.get("seats", []):
+		if _standable(p, deck_ob, hold_ob, seat.near):
+			out.append({"act": seat.kind, "pos": seat.near, "seat": seat.seat, "yaw": seat.yaw, "level": seat.level,
+				"anim": "Sitting_Talking" if str(seat.kind) == "eat" else "Sitting_Idle", "group": -1})
 	return out
 
 

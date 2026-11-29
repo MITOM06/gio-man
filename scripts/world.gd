@@ -792,27 +792,6 @@ func _spawn_player_ship(xf: Transform3D) -> void:
 	_spawn_player_crew(s)
 
 
-func _deck_spot(s: Ship, rng: RandomNumberGenerator) -> Vector3:
-	for attempt in 20:
-		var t := rng.randf_range(0.22, 0.68)
-		var z := ShipLayout.z_of(s.prof, t)
-		var hw := ShipLayout.deck_half_width(s.prof, z) * 0.75
-		var x := rng.randf_range(-hw, hw)
-		var ok := absf(x) > 0.6
-		for off: float in [-0.5, 0.0, 0.5]:
-			if ShipLayout.in_hole(s.prof, x + off, z) or ShipLayout.in_hole(s.prof, x, z + off):
-				ok = false
-		for m: Dictionary in s.mast_list:
-			if Vector2(x, z - float(m.z)).length() < 1.2:
-				ok = false
-		if ok:
-			return Vector3(x, ShipLayout.floor_y(s.prof, x, z), z)
-	return ShipLayout.gangway(s.prof, 1.0)
-
-
-# ---------- Thuỷ thủ của mình (scripts/crew.gd) ----------
-
-## Dựng toàn bộ thuỷ thủ theo Game.crew, mỗi người đứng sẵn ở trạm của mình (lấp trạm theo thứ tự quan trọng).
 func _spawn_player_crew(s: Ship) -> void:
 	for c_v in s.crew:
 		if is_instance_valid(c_v):
@@ -1028,46 +1007,6 @@ func _autopilot() -> void:
 		var r := terrain_height(p + fwd.rotated(Vector3.UP, -0.8) * 110.0)
 		_auto_heading = s.rotation.y + (0.6 if l < r else -0.6)
 	s.rudder = clampf(-wrapf(_auto_heading - s.rotation.y, -PI, PI) * 2.0, -1.0, 1.0)
-
-
-func _spawn_crew(s: Ship, count: int, team: String) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(str(s.spec["id"]) + team) + s.crew.size() * 7919
-	var first := 0 if s.crew.is_empty() else 1
-	for j in count:
-		var i := j + first
-		var pos := _deck_spot(s, rng)
-		var outfit := "sailor"
-		if team == "enemy":
-			outfit = "pirate" if s.faction == "pirate" else ("guard" if s.faction == "navy" else "sailor")
-			if i == 0:
-				outfit = "pirate_captain" if s.faction == "pirate" else "merchant"
-		var f := Fighter.spawn(self, s.visual, pos, team, outfit, s)
-		f.display_name = "Thuỷ thủ" if team == "crew" else ("Hải tặc" if s.faction == "pirate" else ("Lính tuần tra" if s.faction == "navy" else "Thuỷ thủ tàu buôn"))
-		if team == "crew":
-			f.hp = 110.0
-			f.max_hp = 110.0
-			f.damage = 20.0
-			f.loot = 0
-			if i == 0:
-				f.job = "helm"
-				f.position = ShipLayout.helm_pos(s.prof) + Vector3(0, 0, 0.1)
-				f.home = f.position
-				f.rotation.y = PI
-			elif i % 3 == 2:
-				f.job = "sit"
-		else:
-			var weak := s.faction != "pirate"
-			f.hp = 55.0 if weak else 85.0
-			f.damage = 9.0 if weak else 14.0
-			f.has_pistol = rng.randf() < 0.3
-			f.loot = rng.randi_range(20, 45)
-			if i == 0:
-				f.hp *= 1.7
-				f.loot = 150
-				f.display_name = "Thuyền trưởng địch"
-			f.max_hp = f.hp
-		s.crew.append(f)
 
 
 ## Tạo tàu địch. faction "" = ngẫu nhiên hải tặc / tàu buôn; "navy" = tàu tuần tra săn người bị truy nã.
@@ -3889,13 +3828,28 @@ func _run_scenario() -> void:
 			character.cam_pitch = -0.55
 			await _wait(1.0)
 			await _shot("boong")
-			var sp_list: Array = sl.get_meta("spots")
-			for sp: Dictionary in sp_list:
-				if str(sp.act) == "eat":
-					character.enter_ship(sl, (sp.pos as Vector3) + Vector3(0, 0, 2.5), "hold", 0.0)
-					await _wait(1.0)
-					await _shot("bep")
-					break
+			var seated := 0
+			var shown := {}
+			for c_v in sl.crew:
+				var fs: Fighter = c_v
+				if fs.spot.has("seat") and fs.position.distance_to(fs.spot.seat) < 0.05:
+					seated += 1
+					var act: String = fs.spot.act
+					var side_v := Vector3(sin(float(fs.spot.yaw)), 0, cos(float(fs.spot.yaw)))
+					var at: Vector3 = (fs.spot.seat as Vector3) + side_v * -1.4 + Vector3(0, 0, 2.2)
+					var clear := true
+					for m: Dictionary in sl.mast_list:
+						if absf(float(m.z) - at.z) < 2.0:
+							clear = false
+					if not shown.has(act) and clear:
+						shown[act] = true
+						character.enter_ship(sl, at, "hold", 0.0)
+						var to: Vector3 = fs.position - at
+						character.cam_yaw = atan2(-to.x, -to.z)
+						character.cam_pitch = -0.3
+						await _wait(0.8)
+						await _shot(act)
+			print("SEATED ", seated, " seats=", (sl.built.get("seats", []) as Array).size(), " shown=", shown.keys())
 			_enter_sail()
 			_force_alarm = true
 			var ta := 0.0
