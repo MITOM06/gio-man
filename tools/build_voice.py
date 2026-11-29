@@ -36,6 +36,7 @@ LINES = {
     "need_combat": "Chưa vào vị trí chiến đấu!",
     "course": "Rõ! Theo hải trình!",
     "arrive": "Đã tới nơi! Thả neo!",
+    "brace": "Cúi xuống! Nấp!",
 }
 
 

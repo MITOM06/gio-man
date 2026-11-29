@@ -41,6 +41,9 @@ var _foot_state: Label
 var _foot_arms: Label
 var _combat_label: Label
 var _mates: MatePanel
+var _spy: Control
+var _spy_label: Label
+var _plunder: PanelContainer
 var _cross: Control
 var _hurt: ColorRect
 var _water: ColorRect
@@ -285,6 +288,21 @@ func _ready() -> void:
 	_place(_heading, Control.PRESET_CENTER_TOP, Vector2(0, 14))
 	_clock = _label("", 15, Color(0.92, 0.90, 0.82))
 	_place(_clock, Control.PRESET_CENTER_TOP, Vector2(0, 42))
+	# Vành ống nhòm: tối bốn phía, chừa vòng tròn giữa.
+	_spy = ColorRect.new()
+	var mat := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = "shader_type canvas_item;\nvoid fragment() {\n\tvec2 p = (FRAGCOORD.xy - 0.5 / SCREEN_PIXEL_SIZE) * SCREEN_PIXEL_SIZE.y;\n\tfloat d = length(p);\n\tCOLOR = vec4(0.0, 0.0, 0.0, smoothstep(0.40, 0.43, d));\n\tif (abs(d - 0.415) < 0.006) { COLOR = vec4(0.55, 0.42, 0.18, 1.0); }\n}\n"
+	mat.shader = sh
+	(_spy as ColorRect).material = mat
+	_spy.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_spy.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_spy.visible = false
+	_root.add_child(_spy)
+	_spy_label = _label("", 20, CREAM)
+	_spy_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_spy_label.visible = false
+	_place(_spy_label, Control.PRESET_CENTER_BOTTOM, Vector2(0, 14), Vector2(760, 100))
 	_combat_label = _label("CHIẾN ĐẤU", 24, Color(1.0, 0.36, 0.28))
 	_combat_label.visible = false
 	_place(_combat_label, Control.PRESET_CENTER_TOP, Vector2(0, 66))
@@ -343,6 +361,7 @@ const HELP_ROWS := {
 		"M rồi chuột phải: đặt điểm đến, R giao lái cho thuỷ thủ",
 		"V: rung chuông vào / thôi chiến đấu (địch tới gần thì tự vào)",
 		"P: thuyền phó (đổi người, lên cấp, ghép mảnh)",
+		"Giữ Space lúc chiến đấu: nấp tránh đạn  ·  giữ Z: ống nhòm",
 		"Chuột trái: bắn pháo mạn đang nhìn (nhìn về mũi: súng mũi), chỉ khi chiến đấu",
 		"Q / E: pháo mạn trái / phải  ·  T: pháo cối (cần nâng cấp)",
 		"Giữ chuột phải: ngắm tay, hạ / nâng camera để chỉnh tầm",
@@ -874,6 +893,34 @@ func open_prisoners() -> void:
 	modal = "port"
 
 
+func set_spy(on: bool, text: String) -> void:
+	_spy.visible = on
+	_spy_label.visible = on
+	_prompt.visible = not on
+	if on and _spy_label.text != text:
+		_spy_label.text = text
+
+
+## Sau khi chiếm tàu: chọn một phần thưởng thêm.
+func open_plunder() -> void:
+	if _plunder == null:
+		_plunder = _panel()
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 10)
+		_plunder.add_child(v)
+		v.add_child(_label("CHIẾN LỢI PHẨM — chọn một", 26, GOLD))
+		for opt: Array in [["repair", "Vá thân tàu mình (+45% độ bền)"], ["loot", "Vét thêm hàng và vàng (+40% vàng)"], ["quiet", "Phao tin tàu kia đắm (truy nã giảm một sao)"]]:
+			var b := _button(str(opt[1]))
+			var kind: String = opt[0]
+			b.custom_minimum_size = Vector2(520, 0)
+			b.pressed.connect(func() -> void: world.call("plunder_choose", kind))
+			v.add_child(b)
+		_place(_plunder, Control.PRESET_CENTER, Vector2.ZERO)
+	close_modal()
+	_plunder.visible = true
+	modal = "plunder"
+
+
 func open_mates(ashore: bool, port_index: int, tab := "mine") -> void:
 	close_modal()
 	_mates.open(ashore, port_index, tab)
@@ -960,6 +1007,8 @@ func close_modal() -> void:
 		_port.visible = false
 	if _mates != null:
 		_mates.visible = false
+	if _plunder != null:
+		_plunder.visible = false
 	if _contracts != null:
 		_contracts.visible = false
 		_journal.visible = false

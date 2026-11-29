@@ -57,7 +57,7 @@ Nguyên tắc: game gốc (không dùng tên / nhân vật / asset của AC hay 
 
 ## Giai đoạn H — còn thiếu so với game cướp biển thế giới mở kiểu AC4 (Khang dặn 29/11: cứ làm tiếp)
 Chỉ làm cơ chế; tên, nhân vật, cốt truyện, hình, nhạc đều của riêng game này. Làm từ trên xuống, mỗi mục một bản, các con số Claude tự chọn và ghi rõ ở README.
-- [ ] H1 Thao tác trận biển: nấp tránh đạn (giảm sát thương), ống nhòm soi tàu (hạng, máu, hàng), chọn chiến lợi phẩm sau khi chiếm (vá thân / lấy hàng / giảm truy nã)
+- [x] H1 Thao tác trận biển: nấp tránh đạn (giảm sát thương), ống nhòm soi tàu (hạng, máu, hàng), chọn chiến lợi phẩm sau khi chiếm (vá thân / lấy hàng / giảm truy nã)
 - [ ] H2 Đạn và vũ khí tàu: đạn xích (làm chậm), đạn nặng (gần, đau), súng quay ở lan can, thả thùng thuốc nổ sau đuôi
 - [ ] H3 Hạm đội: chiếm tàu thì gửi về hạm đội, cử đi chuyến buôn / cướp lấy vàng và hàng theo giờ
 - [ ] H4 Chiến hạm huyền thoại: vài trùm lớn ở rìa bản đồ, mỗi chiếc một lối đánh

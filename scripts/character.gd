@@ -1602,6 +1602,8 @@ func _apply_cam(delta: float) -> void:
 	elif level == "swim":
 		want_len = 4.2
 		want_y = 1.15
+	if world != null and bool(world.get("spying")):
+		want_fov = 14.0
 	var k := 1.0 - exp(-10.0 * delta)
 	arm.collision_mask = 0 if indoors else 1
 	if indoors:

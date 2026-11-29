@@ -242,6 +242,9 @@ func _follow_route(delta: float) -> void:
 
 
 func _station_idle(delta: float) -> void:
+	if ship.bracing and dc == null:
+		human.play("Crouch_Idle", 0.12)
+		return
 	if dc != null:
 		# Đồ đạc chắn lối thì đứng ngay đó mà làm, không cần chui tới đúng điểm.
 		if route.size() == 1 and position.distance_to(dc.pos) < 3.6:

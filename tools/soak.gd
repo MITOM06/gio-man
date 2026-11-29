@@ -21,8 +21,8 @@ func run(world: Node) -> void:
 	var steps := int(OS.get_environment("GM_STEPS")) if OS.get_environment("GM_STEPS") != "" else 200
 	Game.add_gold(400000)
 	await _wait(1.0)
-	var jobs := ["sail", "fight", "board", "dock", "walk", "shop", "travel", "course", "die", "rest", "deck", "rescue", "weather", "capture", "dive", "modal", "island", "climb", "hunt", "quest", "fort", "reload", "mates"]
-	var weight := [7, 9, 9, 7, 9, 7, 4, 4, 4, 3, 6, 2, 3, 4, 3, 3, 9, 6, 5, 5, 4, 4, 6]
+	var jobs := ["sail", "fight", "board", "dock", "walk", "shop", "travel", "course", "die", "rest", "deck", "rescue", "weather", "capture", "dive", "modal", "island", "climb", "hunt", "quest", "fort", "reload", "mates", "actions"]
+	var weight := [7, 9, 9, 7, 9, 7, 4, 4, 4, 3, 6, 2, 3, 4, 3, 3, 9, 6, 5, 5, 4, 4, 6, 6]
 	var total := 0
 	for x: int in weight:
 		total += x
@@ -654,6 +654,32 @@ func _job_mates() -> void:
 				if is_instance_valid(g) and rng.randf() < 0.5:
 					g.take_damage(99999.0, g.global_position, w.player_ship)
 	await _wait(1.0)
+
+
+func _job_actions() -> void:
+	if not _at_helm():
+		await _wait(1.0)
+		return
+	w.toggle_combat()
+	for a: String in ["jump", "spy"]:
+		Input.action_press(a)
+		await _wait(rng.randf_range(0.3, 2.0))
+		if rng.randf() < 0.5:
+			w._player_fire(rng.randi() % 2)
+		Input.action_release(a)
+	if rng.randf() < 0.4:
+		w._plunder = {"reward": rng.randi_range(100, 4000), "faction": "pirate", "tier": 2}
+		w.hud.open_plunder()
+		await _wait(0.3)
+		if rng.randf() < 0.5:
+			w.hud.close_modal()
+		else:
+			w.plunder_choose(["repair", "loot", "quiet"][rng.randi() % 3])
+	await _wait(1.0)
+	if is_instance_valid(w.player_ship) and w.player_ship.bracing:
+		await _wait(0.5)
+		if w.player_ship.bracing and not Input.is_action_pressed("jump"):
+			_flag("thả phím rồi mà tàu còn đang nấp")
 
 
 # ---------- Soát ----------

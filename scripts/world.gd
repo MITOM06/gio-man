@@ -236,6 +236,7 @@ func _setup_input() -> void:
 	_add_key("map", KEY_M)
 	_add_key("combat", KEY_V)
 	_add_key("mates", KEY_P)
+	_add_key("spy", KEY_Z)
 	_add_key("weapon_melee", KEY_1)
 	_add_key("weapon_gun", KEY_2)
 	_add_key("help", KEY_H)
@@ -1370,6 +1371,89 @@ func _update_alarm() -> void:
 	s.alarm = on
 
 
+# ---------- Nấp tránh đạn ----------
+
+func _set_brace(on: bool) -> void:
+	var s := player_ship
+	if not is_instance_valid(s) or s.bracing == on:
+		return
+	s.bracing = on
+	if on:
+		Sfx.shout("brace", 4.0)
+
+
+# ---------- Ống nhòm ----------
+
+const SPY_RANGE := 700.0
+var spying := false
+var spy_target: Ship
+
+
+## Giữ Z: phóng to theo hướng nhìn, soi tàu nằm giữa khung.
+func _update_spy() -> void:
+	var can := not _dead and not hunting() and hud.modal == "" and (mode == Mode.SAIL or (character.ship != null and character.level in ["deck", "top"]) or character.ship == null and character.level == "land")
+	spying = can and Input.is_action_pressed("spy")
+	spy_target = null
+	if spying:
+		var cam := get_viewport().get_camera_3d()
+		var look := -cam.global_transform.basis.z
+		var flat := Vector2(look.x, look.z).normalized()
+		var reach := SPY_RANGE * (2.0 if Economy.level("gear", "nhom") >= 1 else 1.0)
+		var best := cos(deg_to_rad(9.0))
+		for e_v in enemies:
+			if not is_instance_valid(e_v) or (e_v as Ship).sinking:
+				continue
+			var to: Vector3 = (e_v as Ship).global_position - cam.global_position
+			var d := Vector2(to.x, to.z).length()
+			if d > reach or d < 1.0:
+				continue
+			var dot := flat.dot(Vector2(to.x, to.z) / d)
+			if dot > best:
+				best = dot
+				spy_target = e_v
+	hud.set_spy(spying, spy_text(spy_target))
+
+
+func spy_text(e: Ship) -> String:
+	if e == null:
+		return "Chĩa vào một con tàu để soi"
+	var men := e.crew.filter(func(c: Variant) -> bool: return is_instance_valid(c) and c.alive).size() if e.crew_spawned else e.crew_count
+	var lines: Array = ["%s  ·  %d m" % [e.display_name, int(e.global_position.distance_to(focus_position()))],
+		"Thân %d / %d  ·  %d khẩu pháo  ·  %d người" % [int(e.hp), int(e.max_hp), int(e.spec["guns"]) * 2, men],
+		"Chiếm được: khoảng %s vàng" % HUD.fmt(int(e.loot_gold * 2.5))]
+	if e.has_meta("general"):
+		lines.append("Hạ được nhận mảnh %s" % str(Mates.info(str(e.get_meta("general"))).name))
+	return "\n".join(lines)
+
+
+# ---------- Chọn chiến lợi phẩm ----------
+
+var _plunder := {}          # {reward, faction, tier} đang chờ chọn
+
+
+func plunder_choose(kind: String) -> void:
+	if _plunder.is_empty():
+		return
+	var info := _plunder
+	_plunder = {}
+	if hud.modal == "plunder":
+		hud.close_modal()
+	match kind:
+		"loot":
+			var extra := int(int(info.reward) * 0.4)
+			Game.add_gold(extra)
+			var got := Economy.loot_cargo(str(info.faction), int(info.tier), 1.0)
+			Game.say("Vét sạch tàu địch: thêm %s vàng%s." % [HUD.fmt(extra), (", " + got) if got != "" else ""])
+		"quiet":
+			Game.notoriety = maxf(0.0, Game.notoriety - 1.0)
+			Game.say("Phao tin con tàu kia đắm vì bão: truy nã giảm một sao.")
+		_:
+			if is_instance_valid(player_ship):
+				player_ship.hp = minf(player_ship.max_hp, player_ship.hp + player_ship.max_hp * 0.45)
+			Game.say("Lấy gỗ tàu địch vá thân tàu mình.")
+	Game.save_game()
+
+
 # ---------- Chế độ chiến đấu ----------
 
 const COMBAT_ENTER_R := 450.0
@@ -1403,6 +1487,8 @@ func toggle_combat() -> void:
 
 ## Muốn bắn pháo thì phải đang chiến đấu.
 func _can_shoot() -> bool:
+	if player_ship.bracing:
+		return false
 	_update_alarm()
 	if in_combat:
 		return true
@@ -2441,9 +2527,10 @@ func _check_boarding() -> void:
 	_award_shards(e, true)
 	Game.add_gold(reward)
 	Game.sunk_count += 1
-	player_ship.hp = minf(player_ship.max_hp, player_ship.hp + player_ship.max_hp * 0.25)
 	Sfx.play("coin")
-	Game.say("Chiếm tàu thành công: +%s vàng, vá được một phần thân tàu." % HUD.fmt(reward))
+	Game.say("Chiếm tàu thành công: +%s vàng." % HUD.fmt(reward))
+	_plunder = {"reward": reward, "faction": e.faction, "tier": int(e.get_meta("tier", 0))}
+	hud.open_plunder()
 
 
 func _end_boarding(victory: bool) -> void:
@@ -2571,6 +2658,12 @@ func _process(delta: float) -> void:
 
 	_update_boarding(delta)
 	_update_loot(delta)
+	_update_spy()
+	if mode != Mode.SAIL:
+		_set_brace(false)
+	# Đóng bảng mà không chọn (Esc): coi như vá tàu.
+	if not _plunder.is_empty() and hud.modal != "plunder":
+		plunder_choose("repair")
 	_update_enemies(delta)
 	_update_camera()
 	if _coin_buf > 0:
@@ -2685,6 +2778,7 @@ func _update_sail(delta: float) -> void:
 		s.rudder = 0.0
 		return
 	s.rudder = Input.get_axis("move_left", "move_right")
+	_set_brace(in_combat and Input.is_action_pressed("jump"))
 	if Input.is_action_just_pressed("move_fwd"):
 		_sail_step(1)
 	if Input.is_action_just_pressed("move_back"):
@@ -2727,6 +2821,8 @@ func _update_sail(delta: float) -> void:
 		lines.append("[F] Thả neo gần %s (rồi nhảy xuống bơi vào bờ)" % str((_land_opt["island"] as Island).def["name"]))
 	if hunt != null and _land_opt.is_empty() and not (hunt.call("can_start") as Dictionary).is_empty():
 		lines.append("[F] Hạ xuồng săn ở %s" % str((hunt.call("can_start") as Dictionary)["name"]))
+	if in_combat:
+		lines.append("[Space] giữ để nấp tránh đạn  ·  [Z] ống nhòm")
 	if course_goal != null:
 		if Vector2(p.x - (course_goal as Vector3).x, p.z - (course_goal as Vector3).z).length() < COURSE_ARRIVE:
 			clear_course()
@@ -3073,6 +3169,14 @@ func _update_camera() -> void:
 	ship_cam.global_position = pos
 	ship_cam.look_at(target)
 	ship_cam.fov = 60.0 + 6.0 * e
+	if spying:
+		# Đứng trên cao, nhìn ra chân trời theo hướng camera đang quay.
+		var look := Vector3(-sin(cam_yaw), -clampf(cam_pitch * 0.06, 0.0, 0.08), -cos(cam_yaw))
+		# Điểm nhìn đưa ra khỏi thân tàu theo hướng soi, khỏi bị cột buồm của mình chắn.
+		var eye := ps.global_position + Vector3(look.x, 0, look.z).normalized() * (ps.half_len + 4.0) + Vector3(0, float(ps.spec["freeboard"]) + 14.0, 0)
+		ship_cam.global_position = eye
+		ship_cam.look_at(eye + look * 100.0)
+		ship_cam.fov = 13.0
 
 
 # ---------- Bắn pháo ----------
@@ -5623,6 +5727,64 @@ func _run_scenario() -> void:
 				hud._mates.refresh()
 				await _wait(0.4)
 				await _shot("quan")
+			get_tree().quit()
+		"h1":
+			_test_ship()
+			await _wait(0.5)
+			var sh := player_ship
+			for e_v in enemies.duplicate():
+				(e_v as Node).queue_free()
+			enemies.clear()
+			_general_t = 1e9
+			sh.global_position = Vector3(600, 0, -1200)
+			sh.rotation.y = 0.0
+			_enter_sail()
+			_spawn_enemy(true, "pirate")
+			var en: Ship = enemies.back()
+			en.global_position = sh.global_position + Vector3(-220, 0, 0)
+			en.process_mode = Node.PROCESS_MODE_DISABLED
+			await _wait(1.0)
+			var hp0 := sh.hp
+			sh.take_damage(40.0, sh.global_position + Vector3(0, 30, 0), null)
+			var open_dmg := hp0 - sh.hp
+			Input.action_press("jump")
+			await _wait(0.5)
+			var hp1 := sh.hp
+			sh.take_damage(40.0, sh.global_position + Vector3(0, 30, 0), null)
+			var braced_dmg := hp1 - sh.hp
+			var n0: int = sh.guns_ready(0).x
+			_player_fire(0)
+			await _wait(0.3)
+			print("H1 brace dmg open=", snappedf(open_dmg, 0.1), " braced=", snappedf(braced_dmg, 0.1), " fire_blocked=", sh.guns_ready(0).x == n0, " shouts=", Sfx.shout_log.has("brace"))
+			if OS.get_environment("GM_SHOT") != "":
+				await _shot("nap")
+			Input.action_release("jump")
+			await _wait(0.4)
+			print("H1 brace released=", not sh.bracing)
+			cam_yaw = PI * 0.5
+			Input.action_press("spy")
+			await _wait(0.8)
+			print("H1 spy target=", spy_target != null and spy_target == en, " fov=", snappedf(ship_cam.fov, 0.1), " text=", spy_text(spy_target).replace("\n", " | "))
+			if OS.get_environment("GM_SHOT") != "":
+				await _shot("ongnhom")
+			Input.action_release("spy")
+			await _wait(0.4)
+			print("H1 spy off=", not spying, " fov=", snappedf(ship_cam.fov, 0.1))
+			for kind: String in ["repair", "loot", "quiet", "esc"]:
+				sh.hp = sh.max_hp * 0.3
+				Game.notoriety = 2.0
+				var g0 := Game.gold
+				_plunder = {"reward": 1000, "faction": "pirate", "tier": 1}
+				hud.open_plunder()
+				if kind == "repair" and OS.get_environment("GM_SHOT") != "":
+					await _wait(0.4)
+					await _shot("chienloipham")
+				if kind == "esc":
+					hud.close_modal()
+					await _wait(0.4)
+				else:
+					plunder_choose(kind)
+				print("H1 plunder ", kind, " hp=", snappedf(sh.hp / sh.max_hp, 0.01), " gold+", Game.gold - g0, " notoriety=", Game.notoriety, " modal=", hud.modal)
 			get_tree().quit()
 		"surrender":
 			_test_ship()

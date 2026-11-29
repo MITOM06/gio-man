@@ -35,7 +35,7 @@ var listener := Vector3.ZERO
 
 # ---------- Khẩu lệnh hô (audio/voice, xem licenses/voice-SOURCES.md) ----------
 ## Câu số cao chen ngang được câu số thấp đang hô.
-const SHOUT_PRIORITY := {"combat_on": 3, "boarding": 3, "surrender": 3, "fire": 2, "leak": 2, "sunk": 2, "combat_off": 2}
+const SHOUT_PRIORITY := {"brace": 4, "combat_on": 3, "boarding": 3, "surrender": 3, "fire": 2, "leak": 2, "sunk": 2, "combat_off": 2}
 var voice_pitch := 1.0           # độ trầm bổng của thuyền phó đang mang
 var shout_log: Array = []       # các câu đã hô gần đây (kiểm thử đọc)
 var _shout_player: AudioStreamPlayer

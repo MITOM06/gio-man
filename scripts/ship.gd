@@ -62,6 +62,8 @@ var work_rate := 1.0               # tốc độ làm việc theo nhuệ khí (W
 var mate_sail := 0.0
 var mate_armor := 0.0
 var mate_repair := 0.0
+var bracing := false              # thuỷ thủ đang cúi nấp: đạn đánh bớt đau, không bắn được
+const BRACE_TAKE := 0.4           # phần sát thương còn phải chịu khi nấp
 # Cháy và thủng thân: {type: "fire"|"leak", pos (cục bộ), level, work, age, powder}. Thuỷ thủ tới dập / bịt.
 var hazards: Array = []
 var _hz_t := 0.0
@@ -370,7 +372,7 @@ func hit_people(pos: Vector3, amount: float, break_chance := 0.6) -> int:
 				continue
 			var d: float = (c_v as Node3D).global_position.distance_to(pos)
 			if d < r:
-				c_v.hurt(25.0 + amount * 9.0 * (1.0 - d / r), null, "cannon")
+				c_v.hurt((25.0 + amount * 9.0 * (1.0 - d / r)) * (BRACE_TAKE if bracing else 1.0), null, "cannon")
 				if not c_v.alive:
 					killed += 1
 	elif crew_count > 0 and randf() < clampf(amount / 30.0, 0.1, 0.6):
@@ -531,6 +533,8 @@ func take_damage(amount: float, pos: Vector3, attacker: Node) -> void:
 	if sinking:
 		return
 	amount *= 1.0 - mate_armor
+	if bracing:
+		amount *= BRACE_TAKE
 	hp = maxf(0.0, hp - amount)
 	last_attacker = attacker if is_instance_valid(attacker) else null
 	hit_people(pos, amount)
