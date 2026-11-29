@@ -33,3 +33,10 @@ Nguyên tắc: game gốc (không dùng tên / nhân vật / asset của AC hay 
 - [x] Rà lại toàn bộ điều khiển và lời nhắc, sửa chỗ khó hiểu
 - [x] README, ảnh chụp màn hình trong repo
 - [x] Bản phát hành trên GitHub: v0.7.0 đăng ngày 29/11. Gói dựng bằng `ditto -c -k --keepParent build/GioMan.app build/GioMan-<bản>-macos.zip`; bản sau cũng chờ Khang đồng ý mới đăng
+
+## Giai đoạn E — tàu chân thật (Khang đặt hàng 29/11; khoang phải có công dụng)
+- [x] Đợt 1: đi bộ cầu thang xuống từng tầng, số tầng và khoang theo cỡ tàu, thân to hơn (0.8; plan ở `docs/superpowers/plans/`)
+- [ ] Đợt 2: thuỷ thủ — mua ở cảng (tối đa theo phòng ngủ), kéo buồm, cầm lái thay khi mình rời lái, làm việc dưới boong
+- [ ] Đợt 3: pháo thủ nạp đạn từng khẩu, hư hại theo vùng, pháo hỏng, thuỷ thủ chết vì đạn, kho thuốc súng cháy
+- [ ] Đợt 4: nhuệ khí, địch đầu hàng, ngẫu nhiên theo mình hoặc bị giam; bán / xử tù binh lấy tiền; bếp hồi nhuệ khí
+Đợt 2–4 phải brainstorm và chốt thiết kế với Khang trước khi làm.

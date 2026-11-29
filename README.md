@@ -2,7 +2,7 @@
 
 Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Silicon). Dựng bằng **Godot 4.7** + GDScript, code 100% do AI viết.
 
-Bản hiện tại: **0.7.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
+Bản hiện tại: **0.8.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
 
 | | |
 |---|---|
@@ -28,7 +28,7 @@ Mở `/Applications/Gió Mặn.app` → màn hình bắt đầu (Tiếp tục / 
 | Chuột trái, Q / E | bắn pháo mạn đang nhìn / mạn trái / mạn phải; nhìn về phía mũi thì chuột trái bắn súng bắn đuổi |
 | Chuột phải (giữ) | ngắm pháo bằng tay: hiện đường bay của đạn, hạ / nâng camera để chỉnh tầm |
 | T | pháo cối (cần nâng cấp), nổ lan |
-| F | cập cầu tàu (ở cảng), thả neo (gần bãi biển) hoặc hạ xuồng săn (ở bãi săn); cập / neo xong bạn đứng trên boong rồi tự nhảy xuống |
+| F | cập cầu tàu (ở cảng), thả neo (gần bãi biển) hoặc hạ xuồng săn (ở bãi săn); cập / neo xong bạn đứng trên boong rồi tự nhảy xuống (tàu mạn cao thì leo thang mạn) |
 | R | rời bánh lái, đi lại trên boong |
 | G | áp mạn tàu địch đã mất hơn nửa thân tàu và đang ở sát |
 | Lao thẳng vào tàu địch khi đang chạy nhanh | húc |
@@ -41,7 +41,7 @@ Mở `/Applications/Gió Mặn.app` → màn hình bắt đầu (Tiếp tục / 
 | Q (giữ) | đỡ đòn kiếm từ phía trước |
 | Space khi đang cầm kiếm và di chuyển | lăn né |
 | Chuột phải (giữ) + chuột trái | ngắm và bắn súng kíp (nạp lại 2,6 giây) |
-| F | nói chuyện, mở rương, hạ gục lén, cầm lái, xuống khoang, leo dây / leo thang tháp |
+| F | nói chuyện, mở rương, hạ gục lén, cầm lái, leo dây / leo thang tháp / thang mạn, ngủ (cabin), kiểm kho |
 
 | Leo trèo và lên xuống tàu (không dịch chuyển, đều là động tác) | |
 |---|---|
@@ -55,6 +55,8 @@ Mở `/Applications/Gió Mặn.app` → màn hình bắt đầu (Tiếp tục / 
 | Shift + Space khi đang chạy | nhảy xa (qua khe giữa hai mái nhà) |
 | Bơi hoặc chạy (từ cầu tàu) vào mạn tàu | bám mạn trèo lên, tới lan can thì đu qua lên boong |
 | Rơi trúng boong tàu | đáp xuống boong |
+| Đi bộ vào miệng cầu thang giữa boong | đi xuống tầng dưới; mỗi tầng có thang đi tiếp xuống (góc nhìn vẫn sau lưng) |
+| F ở mép thang mạn (khi cập cảng) | leo xuống cầu tàu / leo lên tàu |
 
 | Dưới nước | |
 |---|---|
@@ -82,8 +84,17 @@ Chung: `M` hải đồ (bấm vào cảng đã ghé để đi nhanh khi đang c�
 - **Thị trấn:** khoảng 33 người mỗi cảng (đi dạo, chợ, quán, phu khuân hàng, lính tuần); đánh nhau giữa phố thì dân bỏ chạy và truy nã tăng.
 - **Truy nã:** đánh tàu buôn thì lên sao, tàu tuần tra kéo tới; hối lộ lính gác ở cảng để xoá.
 - **Kinh tế:** gỗ, sắt, vải, đường, rum lấy từ tàu địch / rương; chợ ở xưởng tàu giá khác nhau theo cảng và theo ngày; nâng cấp tàu (giáp, pháo, nạp đạn, buồm, kho, súng mũi, pháo cối, mũi húc) và trang bị nhân vật (áo da, súng hai nòng, đồ lặn, ống nhòm).
-- **9 loại thuyền** mua ở thợ đóng tàu, dựng bằng code: thân có nẹp, lỗ pháo, cầu thang, thang dây, chòi quan sát, khoang dưới có hàng hoá và khoang thuyền trưởng. Thông số ở `scripts/game.gd`.
-- **Trên tàu:** thuỷ thủ đứng trên boong; đi lại, cầm lái, leo dây lên chòi quan sát, xuống khoang (góc nhìn thứ nhất). Lên / xuống / sang tàu đều bằng động tác: nhảy qua lan can, bám mạn trèo lên.
+- **9 loại thuyền** mua ở thợ đóng tàu, dựng bằng code: thân có nẹp, lỗ pháo, cầu thang, thang dây, chòi quan sát, các tầng dưới boong. Thông số ở `scripts/game.gd`.
+- **Trên tàu:** thuỷ thủ đứng trên boong; đi lại, cầm lái, leo dây lên chòi quan sát, đi bộ xuống từng tầng.
+- **Các tầng và khoang:** số tầng theo cỡ tàu (bảng dưới). Kho hàng xem được sức chứa; cabin thuyền trưởng ngủ 8 giờ và lưu game. Phòng ngủ, kho thuốc súng, bếp, buồng giam hiện mới có hình, công dụng làm ở các đợt sau.
+
+| Thuyền | Dài × mạn nổi (m) | Tầng dưới boong | Khoang |
+|---|---|---|---|
+| Thuyền Chài, Én Biển, Hải Yến | 18–26 × 3,2–3,4 | 1 | phòng ngủ, kho (có lồng giam), cabin |
+| Sóng Bạc, Mãnh Hổ, Bão Táp | 32–42 × 4–5 | 2 | thêm bếp, kho thuốc súng, buồng giam |
+| Thần Phong, Hoàng Long | 48–54 × 6–7 | 3 | thêm tầng pháo |
+| Long Vương | 64 × 8,5 | 4 | hai tầng pháo |
+ Lên / xuống / sang tàu đều bằng động tác: nhảy qua lan can, bám mạn trèo lên.
 - **Leo trèo tự do:** tường nhà, mái ngói, vách đá, đá lớn, cột; tới mép thì đu qua. Dáng leo tay chân dựng bằng code (IK) trên khung xương sẵn có, động tác đu qua mép lấy từ Quaternius UAL2 (CC0).
 - **Trên bờ:** thị trấn cảng có nhà, chợ, dân; đảo hoang có trại hải tặc canh rương, tháp quan sát (leo lên thì bản đồ nhỏ hiện rương và lính), bụi rậm ẩn nấp.
 - **Dưới nước:** bơi và lặn ở bất cứ đâu, hơi thở 45 giây. 5 điểm lặn giữa biển (xác tàu đắm, rương, ngọc trai, đàn cá, cá mập) hiện trên hải đồ khi tàu đi ngang qua; cá bơi quanh bờ các đảo.
@@ -117,7 +128,7 @@ GM_NOSAVE=1 GM_SCENE=battle GM_SHOT=/tmp/b.png tools/run.sh 45 /tmp/b.log -w --r
 | `scripts/world.gd` | dựng thế giới, chế độ cầm lái / đi bộ, cập bến, lính gác đảo, áp mạn, cửa hàng |
 | `scripts/game.gd` | danh mục thuyền, vàng, lưu game |
 | `scripts/ship_builder.gd` | dựng hình tàu (thân, boong, khoang, cột, dây, buồm) từ bảng thông số |
-| `scripts/ship_layout.gd` | bố trí boong dùng chung cho dựng hình và di chuyển: mặt boong, cầu thang, miệng hầm, đường leo |
+| `scripts/ship_layout.gd` | bố trí tàu dùng chung cho dựng hình và di chuyển: mặt boong, các tầng, cầu thang, khoang, vách, đường leo, giới hạn camera |
 | `scripts/ship.gd`, `cannonball.gd`, `enemy_ai.gd` | tàu, đạn pháo, AI tàu địch |
 | `scripts/human.gd` | người: model + animation, sơn quần áo theo khớp xương, mũ, kiếm, súng |
 | `scripts/character.gd` | người chơi: đi trên bờ (vật lý), trên boong / khoang / chòi (công thức), leo, đánh, bắn |
@@ -129,7 +140,9 @@ GM_NOSAVE=1 GM_SCENE=battle GM_SHOT=/tmp/b.png tools/run.sh 45 /tmp/b.log -w --r
 | `scripts/ocean.gd`, `waves.gd`, `shaders/` | mặt biển, sóng, buồm, cờ |
 | `scripts/sfx.gd`, `audio/` | âm thanh và nhạc |
 
-Kịch bản thử: `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `parkour`, `hunt`, `fort`, `crowd`, `ambience`, `weapons`, `economy`, `quest`, `weather`, `perf`, `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
+Kiểm bố trí tàu (đi tới được mọi khoang của cả 9 thuyền): `godot --headless --path . res://tools/layout_check.tscn` phải in `LAYOUT OK`.
+
+Kịch bản thử: `decks`, `gangway`, `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `parkour`, `hunt`, `fort`, `crowd`, `ambience`, `weapons`, `economy`, `quest`, `weather`, `perf`, `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
 
 Lưu ý khi build: tên file bên trong `.app` phải không dấu. Tên có dấu làm chữ ký báo `sealed resource is missing or invalid`; `tools/build_app.sh` đã xử lý bằng cách ghi tên hiển thị vào `Info.plist` rồi ký lại.
 
@@ -145,6 +158,7 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 
 ## Lịch sử bản
 
+- **0.8** — đi bộ cầu thang xuống từng tầng (bỏ góc nhìn thứ nhất); số tầng và khoang theo cỡ tàu; thân tàu cao và to hơn; thang mạn ở cảng; ngủ trong cabin, kiểm kho.
 - **0.7** — săn cá lớn bằng xuồng và lao móc; tối ưu hiệu năng đợt 1; bảng phím theo chế độ, gợi ý lần đầu.
 - **0.6** — bản đồ lớn gấp đôi (16 đảo: 2 cảng mới, núi lửa, phế tích, hang, rạn đá ngầm, 4 điểm lặn mới); pháo đài bắn sập tháp rồi đổ bộ chiếm; đám đông và lính tuần trong thị trấn; âm thanh môi trường và nhạc theo vùng.
 - **0.5** — đu dây sang tàu, chạy lên tường, nhảy xa, leo mũi / đuôi tàu; ngắm pháo bằng tay, súng mũi, pháo cối, húc; nhiệm vụ, ngày đêm, thời tiết, truy nã, đi nhanh; tài nguyên, chợ, nâng cấp; màn hình bắt đầu, cài đặt, 3 ô lưu; phong cách hình ảnh thống nhất; biển sâu sống động hơn.

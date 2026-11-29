@@ -345,34 +345,54 @@ static func walk(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vector3, d
 		var i := deck_of(p, to)
 		if not stair_at(p, to).is_empty():
 			return to
-		if i == 0:
-			var t := t_of(p, c.y)
-			var rng := deck_range(p)
-			if t < rng.x or t > rng.y or absf(c.x) > deck_half_width(p, c.y):
+		var slid: Variant = _slide(deck_ob if i == 0 else hold_ob, -1 if i == 0 else i, from, to)
+		if slid == null:
+			continue
+		var q: Vector3 = slid
+		if not q.is_equal_approx(to):
+			# Trượt quanh vật cản tròn: tính lại độ cao tại chỗ mới.
+			q.y = _surface(p, q.x, q.z, from.y, below_ok)
+			if is_nan(q.y) or q.y - from.y > STEP_MAX or ((on_stair or cur_deck > 0) and from.y - q.y > STEP_MAX):
 				continue
-			if _hits(deck_ob, -1, from, to):
+		if i == 0:
+			var t := t_of(p, q.z)
+			var rng := deck_range(p)
+			if t < rng.x or t > rng.y or absf(q.x) > deck_half_width(p, q.z):
 				continue
 		else:
 			var r := level_range(p, i)
-			if c.y < r.x + 0.3 or c.y > r.y - 0.3 or absf(c.x) > hold_half_width(p, c.y, i):
+			if q.z < r.x + 0.3 or q.z > r.y - 0.3 or absf(q.x) > hold_half_width(p, q.z, i):
 				continue
-			if _through_wall(p, i, from, to) or _hits(hold_ob, i, from, to):
+			if _through_wall(p, i, from, q):
 				continue
-		return to
+		return q
 	var stay := _surface(p, from.x, from.z, from.y, below_ok)
 	return Vector3(from.x, from.y if is_nan(stay) else stay, from.z)
 
 
-## Vật cản tròn: chỉ chặn khi bước làm ta lại gần thêm (lỡ đứng trong thì vẫn bước ra được).
-static func _hits(list: Array, level: int, from: Vector3, to: Vector3) -> bool:
+## Vật cản tròn: đụng thì đẩy ra mép để đi vòng qua; kẹt giữa hai vật thì trả null.
+## Chỉ tính khi bước làm ta lại gần thêm (lỡ đứng trong thì vẫn bước ra được).
+static func _slide(list: Array, level: int, from: Vector3, to: Vector3) -> Variant:
+	var at := Vector2(from.x, from.z)
+	var out := Vector2(to.x, to.z)
+	var near: Array = []
 	for m: Dictionary in list:
 		if level >= 0 and int(m.get("level", 1)) != level:
 			continue
 		var c := Vector2(float(m.get("x", 0.0)), float(m.z))
-		var d := Vector2(to.x, to.z).distance_to(c)
-		if d < float(m.r) + 0.3 and d < Vector2(from.x, from.z).distance_to(c):
-			return true
-	return false
+		var radius := float(m.r) + 0.3
+		if c.distance_to(out) > radius + 0.5:
+			continue
+		near.append([c, radius])
+		var d := out.distance_to(c)
+		if d < radius and d < at.distance_to(c):
+			var dir := (out - c) / d if d > 0.001 else (at - c).normalized()
+			out = c + dir * (radius + 0.001)
+	for n: Array in near:
+		var d2 := out.distance_to(n[0])
+		if d2 < float(n[1]) and d2 < at.distance_to(n[0]) - 0.001:
+			return null
+	return Vector3(out.x, to.y, out.y)
 
 
 static func _through_wall(p: Dictionary, i: int, from: Vector3, to: Vector3) -> bool:

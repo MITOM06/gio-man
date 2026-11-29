@@ -94,6 +94,17 @@ func _check(spec: Dictionary) -> String:
 				found += 1
 		if found < 20:
 			return "khoang %s tầng %d chỉ có %d điểm đi được (z %.1f..%.1f)" % [r.kind, r.level, found, r.z0, r.z1]
+		# Phải đi được suốt chiều dài khoang, không chỉ đứng ở cửa (mỗi đoạn 1 m đều có chỗ đặt chân).
+		var z: float = float(r.z0) + 1.0
+		while z < float(r.z1) - 1.6:
+			var any := false
+			for v: Vector3 in nodes:
+				if ShipLayout.deck_of(p, v) == int(r.level) and absf(v.z - z) < 0.25 and ShipLayout.stair_at(p, v).is_empty():
+					any = true
+					break
+			if not any:
+				return "khoang %s tầng %d bị chặn quanh z = %.1f" % [r.kind, r.level, z]
+			z += 1.0
 
 	var back := _flood(p, deck_ob, hold_ob, deepest)
 	if back.bad != "":

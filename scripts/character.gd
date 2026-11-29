@@ -808,6 +808,23 @@ func _finish_climb(at_top: bool) -> void:
 		if at_top:
 			world.call("on_tower_top", climb.get("extra", {}))
 		climb = {}
+	elif kind == "gangway":
+		var side := signf((climb["b"] as Vector3).x)
+		climb = {}
+		if at_top:
+			level = "deck"
+			local = ShipLayout.move_on_deck(ship.prof, ship.mast_list, Vector3(side * (ShipLayout.deck_half_width(ship.prof, local.z) - 0.2), 0, local.z), Vector2.ZERO)
+			position = local
+			_vy = 0.0
+			_on_floor = true
+			_fall_top = local.y
+		else:
+			# Chân thang nằm trên mặt cầu tàu.
+			var foot: Vector3 = ship.visual.to_global(local)
+			_leave_ship(Vector3.ZERO)
+			global_position = foot + Vector3(0, 0.15, 0)
+			velocity = Vector3.ZERO
+			_fall_top = global_position.y
 	else:
 		if at_top:
 			level = "top"

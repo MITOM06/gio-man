@@ -1551,7 +1551,34 @@ static func _free_spot(p: Dictionary, i: int, x: float, z: float, r: float) -> b
 	for w: Dictionary in ShipLayout.walls(p):
 		if int(w.level) == i and absf(z - float(w.z)) < r + 0.8 and absf(x) - r < float(w.door) + 0.2:
 			return false
+	# Quanh cột buồm phải chừa đủ chỗ đi vòng qua.
+	for mz: float in p.get("mast_z", []):
+		if absf(z - mz) < r + 1.0 and absf(x) - r < 1.7:
+			return false
 	return true
+
+
+## Nửa bề ngang của vách lót: bám đúng mặt vỏ đã dựng (vỏ thẳng giữa các hàng _rows), thụt vào một chút.
+static func _lining_x(p: Dictionary, t: float, y: float) -> float:
+	var ys := _rows(p, t)
+	var k := 1
+	while k < ys.size() - 2 and y > float(ys[k]):
+		k += 1
+	var a: float = ys[k - 1]
+	var b: float = ys[k]
+	var u := clampf((y - a) / maxf(b - a, 0.001), 0.0, 1.0)
+	return maxf(0.25, lerpf(half_breadth(p, t, a), half_breadth(p, t, b), u) - 0.14)
+
+
+## Các độ cao chia vách từ lo tới hi: đúng các hàng ván vỏ (cùng số điểm ở mọi trạm).
+static func _lining_rows(p: Dictionary, t: float, lo: float, hi: float) -> Array:
+	var out: Array = [lo]
+	var ys := _rows(p, t)
+	for k in ys.size() - 1:
+		out.append(clampf(float(ys[k]), lo, hi))
+	out.append(hi)
+	out.sort()
+	return out
 
 
 ## Sàn / trần phẳng từ z0 tới z1 ở độ cao y, chừa ô thang (hole = {} nếu kín).
@@ -1568,8 +1595,8 @@ static func _planks(p: Dictionary, g: Geo, y: float, z0: float, z1: float, hole:
 	for i in range(1, zs.size()):
 		var a: float = zs[i - 1]
 		var b: float = zs[i]
-		var wa := maxf(0.25, half_breadth(p, ShipLayout.t_of(p, a), y) - 0.08)
-		var wb := maxf(0.25, half_breadth(p, ShipLayout.t_of(p, b), y) - 0.08)
+		var wa := _lining_x(p, ShipLayout.t_of(p, a), y)
+		var wb := _lining_x(p, ShipLayout.t_of(p, b), y)
 		var fc: Color = col if (i % 2 == 0) else col.darkened(0.08)
 		var mid := (a + b) * 0.5
 		if not hole.is_empty() and mid > minf(hole.z_top, hole.z_bot) and mid < maxf(hole.z_top, hole.z_bot):
@@ -1602,6 +1629,15 @@ static func _hold_stair(cx: Dictionary, st: Dictionary) -> void:
 	for f2: float in [0.08, 0.5, 0.92]:
 		var base := Vector3(inner, lerpf(upper, lower, f2), lerpf(zt, zb, f2))
 		g.cyl(base, base + Vector3(0, 0.9, 0), 0.035, 0.035, col.wale, 5)
+	if i == 1:
+		return  # miệng thang trên boong chính đã có lan can trong _build_deck
+	var dir := signf(zb - zt)
+	var start := zt + dir * 0.8
+	for x: float in [float(st.x0) - 0.05, float(st.x1) + 0.05]:
+		g.box(Vector3(x, upper + 0.92, (start + zb) * 0.5), Vector3(0.08, 0.07, absf(zb - start)), col.mast)
+		for f3: float in [0.0, 0.5, 1.0]:
+			g.box(Vector3(x, upper + 0.46, lerpf(start, zb, f3)), Vector3(0.07, 0.92, 0.07), col.wale)
+	g.box(Vector3(xm, upper + 0.92, zb), Vector3(ShipLayout.STAIR_W + 0.1, 0.07, 0.08), col.mast)
 
 
 static func _lantern(cx: Dictionary, pos: Vector3, ceil_y: float, warm: Color, energy: float) -> void:
@@ -1636,10 +1672,10 @@ static func _bulkhead(cx: Dictionary, w: Dictionary) -> void:
 	var hi := _ceil_y(p, i)
 	var t := ShipLayout.t_of(p, z)
 	var wood: Color = C_INNER.darkened(0.15)
-	var ys: Array = [lo, lo + 0.8, lo + 1.6, hi]
-	for r in 3:
-		var a := maxf(door, half_breadth(p, t, ys[r]) - 0.08)
-		var b := maxf(door, half_breadth(p, t, ys[r + 1]) - 0.08)
+	var ys := _lining_rows(p, t, lo, hi)
+	for r in ys.size() - 1:
+		var a := maxf(door, _lining_x(p, t, ys[r]))
+		var b := maxf(door, _lining_x(p, t, ys[r + 1]))
 		for sx: float in [1.0, -1.0]:
 			g.quad(Vector3(door * sx, ys[r], z), Vector3(a * sx, ys[r], z), Vector3(b * sx, ys[r + 1], z), Vector3(door * sx, ys[r + 1], z), wood)
 	# Đố cửa
@@ -1750,20 +1786,30 @@ static func _room_bep(cx: Dictionary, i: int, r: Dictionary) -> void:
 		g.cyl(Vector3(x + 0.18, lo + 0.97, zs + 0.24), Vector3(x + 0.18, lo + 1.24, zs + 0.24), 0.2, 0.23, C_IRON, 10, true)
 		_obst(cx, i, x, zs, 0.65)
 		_lantern(cx, Vector3(x + 0.9, lo + 1.0, zs), lo + 1.15, Color(1.0, 0.45, 0.15), 1.4)
-	# Bàn ăn dài với ghế băng
-	var zt: float = (float(r.z0) + float(r.z1)) * 0.5
-	for off: float in [0.0, 1.6, -1.6, 3.0]:
-		var tx := ShipLayout.hold_half_width(p, zt + off, i) - 1.1
-		if tx > 1.1 and _free_spot(p, i, tx, zt + off, 0.9):
-			g.box(Vector3(tx, lo + 0.75, zt + off), Vector3(0.8, 0.07, 1.7), col.wale.lightened(0.18))
+	# Bàn ăn dài với ghế băng, xếp dọc hai mạn
+	var z: float = float(r.z0) + 1.3
+	while z < float(r.z1) - 1.0:
+		for sd: float in [1.0, -1.0]:
+			var tx := (ShipLayout.hold_half_width(p, z, i) - 1.1) * sd
+			if absf(tx) < 1.1 or not _free_spot(p, i, tx, z, 0.9):
+				continue
+			g.box(Vector3(tx, lo + 0.75, z), Vector3(0.8, 0.07, 1.7), col.wale.lightened(0.18))
 			for sz: float in [0.75, -0.75]:
-				g.box(Vector3(tx, lo + 0.36, zt + off + sz), Vector3(0.6, 0.72, 0.08), col.wale)
+				g.box(Vector3(tx, lo + 0.36, z + sz), Vector3(0.6, 0.72, 0.08), col.wale)
 			for sx: float in [0.62, -0.62]:
-				g.box(Vector3(tx + sx, lo + 0.43, zt + off), Vector3(0.24, 0.07, 1.6), col.wale.lightened(0.08))
-			kit.put("bottle", Vector3(tx, lo + 0.79, zt + off + 0.3), 0.0, 0.4)
-			_obst(cx, i, tx, zt + off - 0.45, 0.55)
-			_obst(cx, i, tx, zt + off + 0.45, 0.55)
-			break
+				g.box(Vector3(tx + sx, lo + 0.43, z), Vector3(0.24, 0.07, 1.6), col.wale.lightened(0.08))
+			kit.put("bottle", Vector3(tx, lo + 0.79, z + 0.3), 0.0, 0.4)
+			g.cyl(Vector3(tx - 0.15, lo + 0.79, z - 0.4), Vector3(tx - 0.15, lo + 0.83, z - 0.4), 0.1, 0.13, C_BRASS, 8, true)
+			_obst(cx, i, tx, z - 0.45, 0.55)
+			_obst(cx, i, tx, z + 0.45, 0.55)
+		z += 2.8
+	# Thùng nước, thùng lương ở cuối bếp
+	for k in 3:
+		var zb := float(r.z1) - 0.7
+		var bx := (k - 1) * 0.62
+		if _free_spot(p, i, bx, zb, 0.35):
+			_barrel(g, Vector3(bx, lo, zb), 0.85)
+			_obst(cx, i, bx, zb, 0.35)
 
 
 static func _bars(cx: Dictionary, i: int, a: Vector3, b: Vector3, h: float) -> void:
@@ -1914,21 +1960,22 @@ static func _build_hold(cx: Dictionary) -> void:
 			var z := lerpf(lr.x, lr.y, k / float(cnt))
 			var t := ShipLayout.t_of(p, z)
 			var cur: Array = []
-			for y: float in [lo, lo + 0.8, lo + 1.7, hi]:
-				cur.append(Vector3(maxf(0.25, half_breadth(p, t, y) - 0.08), y, z))
+			for y: float in _lining_rows(p, t, lo, hi):
+				cur.append(Vector3(_lining_x(p, t, y), y, z))
+			var rows := cur.size() - 1
 			if not prev.is_empty():
-				for r in 3:
-					var wc: Color = C_INNER.darkened(0.06 * r)
+				for r in rows:
+					var wc: Color = C_INNER.darkened(0.05 * (r % 4))
 					for sx: float in [1.0, -1.0]:
 						var m := Vector3(sx, 1, 1)
 						g.quad((prev[r] as Vector3) * m, (cur[r] as Vector3) * m, (cur[r + 1] as Vector3) * m, (prev[r + 1] as Vector3) * m, wc)
 			if k % 2 == 0:
 				for sx: float in [1.0, -1.0]:
-					for r in 3:
+					for r in rows:
 						var pa: Vector3 = (cur[r] as Vector3) * Vector3(sx, 1, 1) - Vector3(0.05 * sx, 0, 0)
 						var pb: Vector3 = (cur[r + 1] as Vector3) * Vector3(sx, 1, 1) - Vector3(0.05 * sx, 0, 0)
 						g.cyl(pa, pb, 0.07, 0.07, C_INNER.darkened(0.35), 4)
-				var bw := half_breadth(p, t, hi) - 0.12
+				var bw := _lining_x(p, t, hi) - 0.04
 				var beam: Color = C_INNER.darkened(0.3)
 				if z > minf(up.z_top, up.z_bot) - 0.1 and z < maxf(up.z_top, up.z_bot) + 0.1:
 					# Xà dừng ở mép miệng thang.
@@ -1940,10 +1987,10 @@ static func _build_hold(cx: Dictionary) -> void:
 		# Vách đầu và vách cuối tầng
 		for z: float in [lr.x, lr.y]:
 			var t := ShipLayout.t_of(p, z)
-			var ys: Array = [lo, lo + 0.8, lo + 1.7, hi]
-			for r in 3:
-				var x0 := maxf(0.25, half_breadth(p, t, ys[r]) - 0.08)
-				var x1 := maxf(0.25, half_breadth(p, t, ys[r + 1]) - 0.08)
+			var ys := _lining_rows(p, t, lo, hi)
+			for r in ys.size() - 1:
+				var x0 := _lining_x(p, t, ys[r])
+				var x1 := _lining_x(p, t, ys[r + 1])
 				g.quad(Vector3(-x0, ys[r], z), Vector3(x0, ys[r], z), Vector3(x1, ys[r + 1], z), Vector3(-x1, ys[r + 1], z), C_INNER.darkened(0.12))
 		_hold_stair(cx, up)
 	for w: Dictionary in ShipLayout.walls(p):
@@ -1974,8 +2021,9 @@ static func _build_hold(cx: Dictionary) -> void:
 		var hi2 := _ceil_y(p, i)
 		for k in lamps:
 			var z: float = float(r.z0) + length * (k + 0.5) / lamps
-			var ly := minf(hi2 - 0.45, ShipLayout.level_y(p, i) + 2.25)
-			_lantern(cx, Vector3(0.75, ly, z), hi2, Color(1.0, 0.72, 0.42), 3.0)
+			var ly := hi2 - 0.36
+			var lx := ShipLayout.hold_half_width(p, z, i) * (0.66 if (k + i) % 2 == 0 else -0.66)
+			_lantern(cx, Vector3(lx, ly, z), hi2, Color(1.0, 0.72, 0.42), 3.0)
 
 	# Ánh sáng trời lọt qua miệng thang để tầng 1 không tối om.
 	var hp := ShipLayout.hatch_pos(p)
@@ -2051,6 +2099,7 @@ static func _build_template(spec: Dictionary, faction: String) -> Dictionary:
 		"masts": ShipLayout.masts(p, int(spec["masts"])),
 		"two_deck": int(spec["guns"]) > 8,
 	}
+	p["mast_z"] = (cx.masts as Array).map(func(m: Dictionary) -> float: return m.z)
 	_build_hull(root, p, col)
 	_build_hull_trim(cx)
 	_build_bow(cx)

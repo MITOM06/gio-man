@@ -1177,6 +1177,52 @@ func mooring_for(isl: Island, s: Ship) -> Transform3D:
 	return Transform3D(isl.mooring.basis, tip + out * (s.half_beam + 0.55))
 
 
+## Tàu mạn cao hơn mức này không nhảy xuống cầu tàu được (đau chân), phải thả thang.
+const GANGWAY_MIN_F := 4.0
+var _gangway: Dictionary = {}     # {node, foot, top, side, at}: thang mạn đang thả (toạ độ cục bộ của tàu)
+
+
+func _drop_gangway(isl: Island, side: float) -> void:
+	_remove_gangway()
+	var p := player_ship.prof
+	var pier := player_ship.to_local(isl.pier_end)
+	var z := clampf(pier.z, -1.5, 1.5)
+	var t := ShipLayout.t_of(p, z)
+	var rail := ShipBuilder.deck_y(p, t) + float(p.bul)
+	var top := Vector3(side * (ShipBuilder.half_breadth(p, t, rail) + 0.2), rail, z)
+	var foot := Vector3(side * (absf(pier.x) + 0.35), Island.PIER_Y, z)
+	var g := ShipBuilder.Geo.new()
+	var wood := Color(0.40, 0.29, 0.18)
+	var across := Vector3(0, 0, 0.42)
+	for sz: float in [1.0, -1.0]:
+		g.cyl(foot + across * sz, top + across * sz, 0.06, 0.06, wood, 6, true)
+		g.cyl(foot + across * sz + Vector3(0, 0.9, 0), top + across * sz + Vector3(0, 0.9, 0), 0.03, 0.03, ShipBuilder.C_ROPE, 4)
+		for f: float in [0.0, 0.5, 1.0]:
+			var post := foot.lerp(top, f) + across * sz
+			g.cyl(post, post + Vector3(0, 0.9, 0), 0.03, 0.03, wood, 4)
+	var steps := int(foot.distance_to(top) / 0.32)
+	for i in range(1, steps):
+		g.box(foot.lerp(top, i / float(steps)), Vector3(0.18, 0.05, 0.86), wood.lightened(0.12))
+	var node := g.node("Gangway", ShipBuilder._detail_mat())
+	player_ship.visual.add_child(node)
+	_gangway = {"node": node, "foot": foot, "top": top, "side": side, "at": player_ship.global_position}
+
+
+func _remove_gangway() -> void:
+	if not _gangway.is_empty() and is_instance_valid(_gangway.node):
+		(_gangway.node as Node).queue_free()
+	_gangway = {}
+
+
+## Nhổ neo, đổi thuyền hay đi nhanh thì cất thang.
+func _update_gangway() -> void:
+	if _gangway.is_empty():
+		return
+	if not is_instance_valid(_gangway.node) or not is_instance_valid(player_ship) or not player_ship.anchored \
+			or player_ship.global_position.distance_to(_gangway.at) > 0.6:
+		_remove_gangway()
+
+
 ## F khi cầm lái gần đất: cập cầu tàu (ở cảng) hoặc thả neo (bãi biển). Không dịch chuyển người:
 ## nhân vật đứng lên trên boong, tự nhảy sang cầu tàu hoặc xuống nước bơi vào bờ.
 func _do_land(opt: Dictionary) -> void:
@@ -1191,7 +1237,11 @@ func _do_land(opt: Dictionary) -> void:
 		var to_pier := player_ship.to_local(isl.pier_end)
 		side = signf(to_pier.x) if absf(to_pier.x) > 0.01 else 1.0
 		Game.last_port = islands.find(isl)
-		Game.say("Đã cập bến %s. Ra mạn tàu, nhấn Space để nhảy sang cầu tàu." % str(isl.def["port"]))
+		if float(player_ship.prof.F) >= GANGWAY_MIN_F:
+			_drop_gangway(isl, side)
+			Game.say("Đã cập bến %s. Thang mạn đã thả: ra mạn tàu nhấn F để leo xuống cầu tàu." % str(isl.def["port"]))
+		else:
+			Game.say("Đã cập bến %s. Ra mạn tàu, nhấn Space để nhảy sang cầu tàu." % str(isl.def["port"]))
 	else:
 		var to_land := player_ship.to_local(opt["point"])
 		side = signf(to_land.x) if absf(to_land.x) > 0.01 else 1.0
@@ -1468,6 +1518,7 @@ func _process(delta: float) -> void:
 		ocean.follow(cam.global_position, ships, mode == Mode.FOOT and character.level == "hold")
 	_update_presence()
 	_update_room()
+	_update_gangway()
 	_update_human_lod(delta)
 	_update_wanted(delta)
 	if Game.day_time < _last_hour - 12.0:
@@ -1493,6 +1544,9 @@ func _update_underwater(delta: float, cam: Camera3D) -> void:
 		return
 	var cp := cam.global_position
 	var below := Waves.height(cp.x, cp.z) - cp.y
+	# Khoang dưới mực nước vẫn khô: không phải đang lặn.
+	if mode == Mode.FOOT and character.ship != null and character.level == "hold":
+		below = -1.0
 	_water_k = move_toward(_water_k, 1.0 if below > 0.05 else 0.0, delta * 6.0)
 	var k := _water_k
 	var deep := clampf(below / 26.0, 0.0, 1.0)
@@ -1662,6 +1716,9 @@ func _update_foot() -> void:
 		var qo: Variant = quest_event("foot_option", [p])
 		if qo is Dictionary and not (qo as Dictionary).is_empty():
 			_add_opt(best, float(qo["dist"]), float(qo["radius"]), qo)
+		if not _gangway.is_empty():
+			var foot_g: Vector3 = player_ship.visual.to_global(_gangway.foot)
+			_add_opt(best, p.distance_to(foot_g), 2.2, {"type": "gang_up", "text": "[F] Leo thang lên tàu"})
 	elif ch.ship == null and ch.level == "swim":
 		var p2 := ch.global_position
 		var site := _nearest_site(p2, 20.0)
@@ -1688,6 +1745,9 @@ func _update_foot() -> void:
 			if s == player_ship:
 				if _boarding.is_empty():
 					_add_opt(best, lp.distance_to(ShipLayout.helm_pos(pr)), 2.2, {"type": "helm", "text": "[F] Cầm lái"})
+				if not _gangway.is_empty():
+					var gt: Vector3 = _gangway.top
+					_add_opt(best, Vector2(lp.x - gt.x, lp.z - gt.z).length(), 2.0, {"type": "gang_down", "text": "[F] Xuống thang mạn"})
 				for m: Dictionary in s.mast_list:
 					for sd: float in [-1.0, 1.0]:
 						_add_opt(best, lp.distance_to(ShipLayout.shroud_foot(pr, m, sd)), 1.7, {"type": "shroud", "mast": m, "side": sd, "text": "[F] Leo dây lên chòi quan sát"})
@@ -1779,6 +1839,12 @@ func _interact() -> void:
 			ch.start_climb(tw2["base"], tw2["top"], "tower", true, tw2)
 		"helm":
 			_enter_sail()
+		"gang_down":
+			ch.start_climb(_gangway.foot, _gangway.top, "gangway", true)
+			ch.climb["u"] = 0.97
+		"gang_up":
+			ch.call("_attach_ship", player_ship, _gangway.foot, "climb")
+			ch.start_climb(_gangway.foot, _gangway.top, "gangway")
 		"sleep":
 			_sleep()
 		"cargo":
@@ -2090,6 +2156,12 @@ func shop_buy(id: String) -> void:
 	Sfx.play("coin")
 	var xf := _land_island.mooring if is_instance_valid(_land_island) and _land_island.has_port else player_ship.global_transform
 	_spawn_player_ship(xf)
+	# Đang ở cảng: tàu mới neo đúng chỗ theo cỡ của nó, tàu cao thì thả thang.
+	if is_instance_valid(_land_island) and _land_island.has_port and mode == Mode.FOOT:
+		player_ship.global_transform = mooring_for(_land_island, player_ship)
+		player_ship.anchored = true
+		if float(player_ship.prof.F) >= GANGWAY_MIN_F:
+			_drop_gangway(_land_island, signf(player_ship.to_local(_land_island.pier_end).x))
 	var nm := str(Game.current_spec()["name"])
 	Game.say(("Đã chuyển sang %s." if was_owned else "Chúc mừng! %s giờ là của bạn.") % nm)
 	hud.refresh_shop()
@@ -2231,10 +2303,23 @@ func _ship_path(from: Vector3, done: Callable) -> Array:
 			var st := ShipLayout.stair_at(p, to)
 			if not st.is_empty() and absf(to.x - (float(st.x0) + float(st.x1)) * 0.5) > 0.3:
 				continue
+			if st.is_empty() and _hugs_stair(p, to):
+				continue
 			if not parent.has(key.call(to)):
 				parent[key.call(to)] = at
 				queue.append(to)
 	return []
+
+
+## Sát hông cầu thang (ngoài ô thang nhưng chưa đầy 25 cm).
+func _hugs_stair(p: Dictionary, v: Vector3) -> bool:
+	for st: Dictionary in ShipLayout.stairs(p):
+		if v.z > minf(st.z_top, st.z_bot) - 0.2 and v.z < maxf(st.z_top, st.z_bot) + 0.2 \
+				and v.x > float(st.x0) - 0.25 and v.x < float(st.x1) + 0.25 \
+				and (v.x < float(st.x0) or v.x > float(st.x1)) \
+				and v.y > ShipLayout.level_y(p, int(st.i)) - 0.5 and v.y < ShipLayout.level_y(p, int(st.i)) + ShipLayout.DECK_H + 0.5:
+			return true
+	return false
 
 
 ## Đi theo đường bằng phím tiến thật (đổi hướng camera), như người chơi.
@@ -2275,7 +2360,7 @@ func _test_decks() -> void:
 		var i: int = r.level
 		var zm: float = (float(r.z0) + float(r.z1)) * 0.5
 		var path := _ship_path(character.local, func(v: Vector3) -> bool:
-			return ShipLayout.deck_of(p, v) == i and absf(v.z - zm) < 1.6 and ShipLayout.stair_at(p, v).is_empty())
+			return ShipLayout.deck_of(p, v) == i and absf(v.z - zm) < 1.0 and ShipLayout.stair_at(p, v).is_empty())
 		await _walk_path(path)
 		var here := ShipLayout.room_at(p, character.local)
 		var ok: bool = character.level == "hold" and str(here.get("kind", "")) == str(r.kind)
@@ -3430,6 +3515,42 @@ func _run_scenario() -> void:
 			await _wait(0.8)
 			await _shot("0_boong")
 			await _test_decks()
+			get_tree().quit()
+		"gangway":
+			_test_ship()
+			await _wait(0.5)
+			_do_land({"type": "port", "island": islands[0]})
+			await _wait(1.0)
+			var side_g: float = _gangway.get("side", 0.0)
+			print("GANGWAY ", "thả" if side_g != 0.0 else "không")
+			var gz: float = (_gangway.top as Vector3).z
+			character.enter_ship(player_ship, Vector3(side_g * (ShipLayout.deck_half_width(player_ship.prof, gz) - 0.3), ShipBuilder.deck_y(player_ship.prof, ShipLayout.t_of(player_ship.prof, gz)), gz), "deck", 0.0)
+			await _wait(0.3)
+			_update_foot()
+			print("OPT ", _foot_opt.get("type", "none"))
+			_interact()
+			Input.action_press("move_back")
+			await _wait(2.0)
+			await _shot("leo")
+			while character.level == "climb":
+				await get_tree().physics_frame
+			Input.action_release("move_back")
+			await _wait(1.0)
+			print("PIER ", character.level, " hp=", character.hp, "/", character.max_hp, " y=", snappedf(character.global_position.y, 0.1))
+			character.cam_yaw = atan2(character.global_position.x - player_ship.global_position.x, character.global_position.z - player_ship.global_position.z)
+			character.cam_pitch = 0.1
+			await _wait(0.8)
+			await _shot("cau_tau")
+			_update_foot()
+			print("OPT ", _foot_opt.get("type", "none"))
+			_interact()
+			Input.action_press("move_fwd")
+			await get_tree().physics_frame
+			while character.level == "climb":
+				await get_tree().physics_frame
+			Input.action_release("move_fwd")
+			await _wait(0.5)
+			print("BACK ", character.level, " ship=", character.ship == player_ship)
 			get_tree().quit()
 		"auto":
 			# Chạy lướt qua mọi luồng chính để bắt lỗi script.

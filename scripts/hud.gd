@@ -905,8 +905,10 @@ func _draw_overlay() -> void:
 		return
 	var font := _overlay.get_theme_default_font()
 	var focus: Vector3 = world.call("focus_position")
+	var ch: Node = world.get("character")
+	var below: bool = ch != null and bool(ch.get("active")) and str(ch.get("level")) == "hold"
 	for e: Ship in world.get("enemies"):
-		if not is_instance_valid(e) or e.sinking:
+		if below or not is_instance_valid(e) or e.sinking:
 			continue
 		var d := e.global_position.distance_to(focus)
 		if d > 520.0:

@@ -58,36 +58,36 @@ Công dụng chạy ở đợt này: kho (xem sức chứa, số giữ nguyên),
 
 **Produces:** `level_y(p,i)`, `stairs(p) -> [{i,x0,x1,z_top,z_bot}]`, `rooms(p) -> [{level,z0,z1,kind}]`, `walls(p) -> [{level,z,door}]`, `deck_of(p,pos) -> int`, `walk(p,deck_obstacles,hold_obstacles,from,d,below_ok) -> Vector3`, `inside(p,deck,point) -> bool`, `hold_entry(p)`.
 
-- [ ] Viết `layout_check`: với cả 9 tàu, loang (BFS bước 0,25 m) bằng `walk` từ cạnh miệng cầu thang; đòi: tới được mọi tầng `0..n`, mọi khoang; từ tầng sâu nhất về được boong; không bước nào đổi cao quá 0,6 m; không điểm nào ra ngoài thân. In `LAYOUT OK` / `LAYOUT FAIL <tàu>: <lý do>`.
-- [ ] Chạy, thấy FAIL.
-- [ ] Viết API + bảng tàu; chạy lại thấy `LAYOUT OK`.
-- [ ] Commit.
+- [x] Viết `layout_check`: với cả 9 tàu, loang (BFS bước 0,25 m) bằng `walk` từ cạnh miệng cầu thang; đòi: tới được mọi tầng `0..n`, mọi khoang; từ tầng sâu nhất về được boong; không bước nào đổi cao quá 0,6 m; không điểm nào ra ngoài thân. In `LAYOUT OK` / `LAYOUT FAIL <tàu>: <lý do>`.
+- [x] Chạy, thấy FAIL.
+- [x] Viết API + bảng tàu; chạy lại thấy `LAYOUT OK`.
+- [x] Commit.
 
 ### Task 2: Dựng hình trong `ShipBuilder`
 
 **Files:** Modify `scripts/ship_builder.gd` (`_build_hull` khoét miệng cầu thang, `_build_deck` thành giếng thang có lan can, `_build_guns` pháo dưới theo tầng pháo, `_build_hold` vòng lặp theo tầng: sàn, vách lót, xà, cầu thang, vách khoang, đồ đạc, đèn, `obstacles_hold` thêm khoá `level`), `scripts/ship.gd` (chỉ hiện `Hold` khi camera gần), `scripts/dive_site.gd` (xác tàu giữ kích thước cũ).
 
-- [ ] `layout_check` đọc `obstacles_hold` thật từ `ShipBuilder.build`, vẫn `LAYOUT OK`.
-- [ ] Chụp `tools/showcase.tscn` và từng tầng; xem ảnh.
-- [ ] Commit.
+- [x] `layout_check` đọc `obstacles_hold` thật từ `ShipBuilder.build`, vẫn `LAYOUT OK`.
+- [x] Chụp `tools/showcase.tscn` và từng tầng; xem ảnh.
+- [x] Commit.
 
 ### Task 3: Nhân vật và camera
 
 **Files:** Modify `scripts/character.gd` (`_move_ship` dùng `walk`, `level` = deck/hold theo `deck_of`, camera sau lưng bị kẹp bởi `inside`, bỏ góc nhìn thứ nhất), `scripts/fighter.gd` (không nhắm mục tiêu lệch cao > 2 m), `scripts/world.gd` (bỏ F xuống/lên khoang, che nước khi người chơi trên tàu mình, tên khoang, F ngủ / kiểm kho, `_deck_spot` né giếng thang, `cam_dist`).
 
-- [ ] Sửa kịch bản `auto`: đi xuống tầng sâu nhất bằng phím (in `BELOW <n>/<n>`) rồi đi lên (`UP deck`).
-- [ ] `GM_SCENE=auto` in `AUTO OK`, không `SCRIPT ERROR`; thử thêm `GM_SHIP=long_vuong`.
-- [ ] Commit.
+- [x] Sửa kịch bản `auto`: đi xuống tầng sâu nhất bằng phím (in `BELOW <n>/<n>`) rồi đi lên (`UP deck`).
+- [x] `GM_SCENE=auto` in `AUTO OK`, không `SCRIPT ERROR`; thử thêm `GM_SHIP=long_vuong`.
+- [x] Commit.
 
 ### Task 4: Thang mạn ở cảng
 
 **Files:** Modify `scripts/world.gd`, `scripts/character.gd` (kind `"gangway"`).
 
-- [ ] Tàu `F >= 4` cập cảng thì thả thang từ mép cầu tàu lên lan can; `[F]` leo xuống / leo lên; nhổ neo thì cất.
-- [ ] Kịch bản `auto` / ảnh: xuống cầu tàu đầy máu. Commit.
+- [x] Tàu `F >= 4` cập cảng thì thả thang từ mép cầu tàu lên lan can; `[F]` leo xuống / leo lên; nhổ neo thì cất.
+- [x] Kịch bản `auto` / ảnh: xuống cầu tàu đầy máu. Commit.
 
 ### Task 5: Chốt
 
-- [ ] README (điều khiển, khoang, bảng tàu), ROADMAP (giai đoạn E: đợt 1–4), bản 0.8.0.
-- [ ] Ảnh các tầng, `GM_SCENE=perf` so mốc.
-- [ ] `tools/build_app.sh install` (chỉ khi app đang đóng), push. **Không** đăng release mới khi chưa hỏi.
+- [x] README (điều khiển, khoang, bảng tàu), ROADMAP (giai đoạn E: đợt 1–4), bản 0.8.0.
+- [x] Ảnh các tầng, `GM_SCENE=perf` so mốc.
+- [x] `tools/build_app.sh install` (chỉ khi app đang đóng), push. **Không** đăng release mới khi chưa hỏi.
