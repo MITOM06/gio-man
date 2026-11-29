@@ -10,8 +10,16 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP if big else Control.MOUSE_FILTER_IGNORE
 
 
-func _process(_d: float) -> void:
-	if visible:
+var _redraw_t := 0.0
+
+
+## Vẽ lại tối đa ~15 lần / giây, và chỉ khi thật sự đang hiện (hải đồ lớn ẩn thì thôi).
+func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
+	_redraw_t -= delta
+	if _redraw_t <= 0.0:
+		_redraw_t = 1.0 / 15.0
 		queue_redraw()
 
 

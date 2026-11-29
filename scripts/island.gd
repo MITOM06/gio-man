@@ -93,6 +93,32 @@ var _cyl_cache := {}
 var _flames: Array = []  # lửa trại: {light, seed, base} — đèn chập chờn trong _process
 
 
+## Cắt chi tiết ở xa: vật nào chưa đặt tầm nhìn thì ẩn ngoài ~1,3 km (sương mù đã che gần hết),
+## cỏ / hoa / vật nhỏ ẩn sớm hơn. Gọi sau khi dựng xong đảo.
+func apply_view_ranges() -> void:
+	for n in find_children("*", "GeometryInstance3D", true, false):
+		var gi := n as GeometryInstance3D
+		if gi.name == "Terrain" or gi.name == "TerrainFar":
+			continue
+		var aabb := AABB()
+		if gi is MeshInstance3D and (gi as MeshInstance3D).mesh != null:
+			aabb = (gi as MeshInstance3D).mesh.get_aabb()
+		elif gi is MultiMeshInstance3D and (gi as MultiMeshInstance3D).multimesh != null:
+			aabb = (gi as MultiMeshInstance3D).multimesh.get_aabb()
+		var size := aabb.size.length()
+		var limit := 1300.0
+		if gi is GPUParticles3D or gi is CPUParticles3D:
+			limit = 700.0
+		elif size > 0.0 and size < 2.5:
+			limit = 350.0      # vật nhỏ: thùng, chai, đèn, cỏ
+		elif size > 60.0:
+			limit = 2400.0     # cụm lớn (multimesh cây cả đảo): đo từ tâm cụm nên cho xa hơn
+		if gi.visibility_range_end <= 0.0 or gi.visibility_range_end > limit:
+			gi.visibility_range_end = limit
+			gi.visibility_range_end_margin = 40.0
+			gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+
+
 func setup(d: Dictionary) -> void:
 	def = d
 	name = str(d["id"])

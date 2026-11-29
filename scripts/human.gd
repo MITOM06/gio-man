@@ -234,6 +234,7 @@ static func _colored_mesh(src: Mesh, sk: Skeleton3D, o: Dictionary) -> ArrayMesh
 
 
 func _build(o: Dictionary) -> void:
+	add_to_group("humans")
 	outfit = o
 	if _scene == null:
 		_scene = load(SCENE_PATH)
@@ -293,6 +294,51 @@ static func _boxm(size: Vector3) -> BoxMesh:
 	return m
 
 
+static var _head_cache := {}
+static var _vc_mat: StandardMaterial3D
+
+
+## Gộp mọi mảnh (mắt, mũi, tai, mũ...) dưới h thành MỘT mesh màu đỉnh: từ ~15 draw call (×2 vì bóng) còn 1.
+## Cùng trang phục thì dùng lại mesh đã gộp.
+func _merge_children(h: Node3D, key: String) -> void:
+	if _vc_mat == null:
+		_vc_mat = StandardMaterial3D.new()
+		_vc_mat.vertex_color_use_as_albedo = true
+		_vc_mat.roughness = 0.8
+	var merged: ArrayMesh = _head_cache.get(key, null)
+	if merged == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for c in h.get_children():
+			var mi := c as MeshInstance3D
+			if mi == null or mi.mesh == null:
+				continue
+			var col := Color.WHITE
+			var mat := mi.material_override as StandardMaterial3D
+			if mat != null:
+				col = mat.albedo_color
+			var xf := mi.transform
+			for si in mi.mesh.get_surface_count():
+				var arr := mi.mesh.surface_get_arrays(si)
+				var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				var nrm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+				var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+				var order: PackedInt32Array = idx if idx.size() > 0 else PackedInt32Array(range(v.size()))
+				for k in order:
+					st.set_color(col)
+					st.set_normal((xf.basis * nrm[k]).normalized())
+					st.add_vertex(xf * v[k])
+		merged = st.commit()
+		_head_cache[key] = merged
+	for c in h.get_children():
+		c.queue_free()
+	var one := MeshInstance3D.new()
+	one.mesh = merged
+	one.material_override = _vc_mat
+	one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	h.add_child(one)
+
+
 func _build_head() -> void:
 	var h := _holder("DEF-head")
 	var skin: Color = SKINS[int(outfit["skin"]) % SKINS.size()]
@@ -338,6 +384,7 @@ func _build_head() -> void:
 			_mesh_node(h, _cyl(0.10, 0.085, 0.07, 12), hm, Vector3(0, 1.855, -0.012))
 		"bandana":
 			_mesh_node(h, _boxm(Vector3(0.05, 0.035, 0.07)), hm, Vector3(0.025, 1.70, -0.125), Vector3(0.4, 0.3, 0))
+	_merge_children(h, var_to_str(outfit).md5_text())
 
 
 func _build_weapons() -> void:

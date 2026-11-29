@@ -120,6 +120,7 @@ func _ready() -> void:
 		var isl := Island.new()
 		add_child(isl)
 		isl.setup(d.duplicate(true))
+		isl.apply_view_ranges()
 		islands.append(isl)
 	print("Dựng đảo: ", Time.get_ticks_msec() - t0, " ms")
 	# Đám đông + lính tuần ở mọi thị trấn cảng (crowd.gd tự lo hoảng loạn / truy nã).
@@ -866,6 +867,37 @@ func _spawn_enemy(near_player: bool, faction := "", at: Variant = null) -> Ship:
 	return e
 
 
+# ---------- Mức chi tiết người ----------
+
+var _lod_t := 0.0
+
+
+## Animation người là phần tốn CPU nhất (hàng trăm người trên 5 cảng, các tàu, trại).
+## Cách camera > 80 m: dừng animation; > 220 m: ẩn hẳn. Dùng process_mode của AnimationPlayer
+## nên không đụng tới cờ `active` mà fighter / npc / crowd tự bật tắt.
+func _update_human_lod(delta: float) -> void:
+	_lod_t -= delta
+	if _lod_t > 0.0:
+		return
+	_lod_t = 0.25
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var cp := cam.global_position
+	for h_v in get_tree().get_nodes_in_group("humans"):
+		var h := h_v as Human
+		if h == null or h.anim == null:
+			continue
+		var d := h.global_position.distance_to(cp)
+		var near := d < 80.0
+		var want := Node.PROCESS_MODE_INHERIT if near else Node.PROCESS_MODE_DISABLED
+		if h.anim.process_mode != want:
+			h.anim.process_mode = want
+		var show := d < 220.0 or h == character.human
+		if h.visible != show:
+			h.visible = show
+
+
 # ---------- Truy nã ----------
 
 var _hunt_t := 20.0
@@ -1373,6 +1405,7 @@ func _process(delta: float) -> void:
 		ships.append_array(enemies)
 		ocean.follow(cam.global_position, ships, mode == Mode.FOOT and character.level == "hold")
 	_update_presence()
+	_update_human_lod(delta)
 	_update_wanted(delta)
 	if Game.day_time < _last_hour - 12.0:
 		Game.day_count += 1
@@ -2098,6 +2131,22 @@ func _shot(suffix := "") -> void:
 
 func _wait(sec: float) -> void:
 	await get_tree().create_timer(sec).timeout
+
+
+func _measure() -> String:
+	await _wait(0.6)
+	var t0 := Time.get_ticks_usec()
+	var frames := 0
+	var dc := 0
+	var prim := 0
+	while Time.get_ticks_usec() - t0 < 2000000:
+		await get_tree().process_frame
+		frames += 1
+		dc += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		prim += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+	var sec := (Time.get_ticks_usec() - t0) / 1000000.0
+	return "fps=%.1f draw=%d prim=%dk nodes=%d cpu_process=%.1fms physics=%.1fms nav=%.1fms" % [frames / sec, dc / maxi(frames, 1), prim / maxi(frames, 1) / 1000, get_tree().get_node_count(),
+		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_NAVIGATION_PROCESS) * 1000.0]
 
 
 func _test_ship() -> void:
@@ -2916,6 +2965,135 @@ func _run_scenario() -> void:
 			await _shot("capsize")
 			await _wait(1.2)
 			print("HUNT capsized swim ", character.level == "swim", " active ", hunting())
+		"perf3":
+			player_ship.anchored = true
+			player_ship.sail_level = 0
+			await _wait(2.0)
+			print("P3 base ", await _measure())
+			var mods := get_tree().root.find_children("*", "SkeletonModifier3D", true, false)
+			for m_v in mods:
+				(m_v as SkeletonModifier3D).active = false
+			print("P3 -modifiers(", mods.size(), ") ", await _measure())
+			for m_v in mods:
+				(m_v as SkeletonModifier3D).active = true
+			var aps := get_tree().root.find_children("*", "AnimationPlayer", true, false)
+			var on := 0
+			for a_v in aps:
+				if (a_v as AnimationPlayer).active:
+					on += 1
+				(a_v as AnimationPlayer).active = false
+			print("P3 -anim(", aps.size(), " active ", on, ") ", await _measure())
+			for c_v in crowds:
+				(c_v as Node).process_mode = Node.PROCESS_MODE_DISABLED
+				(c_v as Node3D).visible = false
+			print("P3 -crowd ", await _measure())
+			var labels := get_tree().root.find_children("*", "Label3D", true, false)
+			for l_v in labels:
+				(l_v as Node3D).visible = false
+			print("P3 -label3d(", labels.size(), ") ", await _measure())
+			var skels := get_tree().root.find_children("*", "Skeleton3D", true, false)
+			print("P3 skeletons ", skels.size(), " particles ", get_tree().root.find_children("*", "GPUParticles3D", true, false).size(), " lights ", get_tree().root.find_children("*", "Light3D", true, false).size())
+		"perf2":
+			player_ship.anchored = true
+			player_ship.sail_level = 0
+			for i in 8:
+				var ships_near := 0
+				for e_v in enemies:
+					if is_instance_valid(e_v) and (e_v as Ship).global_position.distance_to(player_ship.global_position) < 600.0:
+						ships_near += 1
+				print("T", i, " ", await _measure(), " enemies_near=", ships_near)
+		"perf":
+			# Đo FPS / draw call khi tắt lần lượt từng phần, để biết phần nào nặng.
+			player_ship.anchored = true
+			player_ship.sail_level = 0
+			cam_yaw = player_ship.rotation.y + 0.6
+			cam_pitch = 0.25
+			await _wait(3.0)
+			print("PERF base ", await _measure())
+			# Tắt xử lý (không ẩn) từng nhóm để đo phần tốn CPU.
+			var groups := {
+				"crowds": crowds, "combatants": combatants.duplicate(), "dive_sites": dive_sites, "forts": forts,
+				"enemies": enemies.duplicate(), "islands": islands,
+			}
+			for key2: String in groups:
+				for n_v in groups[key2]:
+					if is_instance_valid(n_v):
+						(n_v as Node).process_mode = Node.PROCESS_MODE_DISABLED
+				print("CPU -", key2, " ", await _measure())
+				for n_v in groups[key2]:
+					if is_instance_valid(n_v):
+						(n_v as Node).process_mode = Node.PROCESS_MODE_INHERIT
+			for mm_v in hud.find_children("*", "Control", true, false):
+				if mm_v.get_script() == preload("res://scripts/minimap.gd"):
+					(mm_v as Node).process_mode = Node.PROCESS_MODE_DISABLED
+			print("CPU -minimaps ", await _measure())
+			for mm_v in hud.find_children("*", "Control", true, false):
+				if mm_v.get_script() == preload("res://scripts/minimap.gd"):
+					(mm_v as Node).process_mode = Node.PROCESS_MODE_INHERIT
+			hud.get("_overlay").visible = false
+			print("CPU -overlay ", await _measure())
+			hud.get("_overlay").visible = true
+			hud.set_process(false)
+			print("CPU -hud_process ", await _measure())
+			hud.set_process(true)
+			hud.visible = false
+			print("CPU -hud_hidden ", await _measure())
+			hud.visible = true
+			for nd: Node in [hud, ambience, quests, daynight, weather, ocean]:
+				if nd == null:
+					continue
+				nd.process_mode = Node.PROCESS_MODE_DISABLED
+				print("CPU -", nd.name, " ", await _measure())
+				nd.process_mode = Node.PROCESS_MODE_INHERIT
+			# Đếm node hiển thị theo loại, theo đảo
+			for isl_v in islands:
+				var isl: Island = isl_v
+				var cnt := {"mesh": 0, "mm": 0, "inst": 0, "light": 0, "part": 0}
+				for n in isl.find_children("*", "", true, false):
+					if n is MeshInstance3D and (n as MeshInstance3D).is_visible_in_tree():
+						cnt["mesh"] += 1
+					elif n is MultiMeshInstance3D and (n as Node3D).is_visible_in_tree():
+						cnt["mm"] += 1
+						cnt["inst"] += (n as MultiMeshInstance3D).multimesh.visible_instance_count if (n as MultiMeshInstance3D).multimesh.visible_instance_count >= 0 else (n as MultiMeshInstance3D).multimesh.instance_count
+					elif n is Light3D and (n as Node3D).is_visible_in_tree():
+						cnt["light"] += 1
+					elif (n is GPUParticles3D or n is CPUParticles3D) and (n as Node3D).is_visible_in_tree():
+						cnt["part"] += 1
+				print("ISL ", isl.def["id"], " dist=", int(isl.position.distance_to(player_ship.global_position)), " ", cnt)
+			var parts := {
+				"islands": islands, "dive_sites": dive_sites, "forts": forts,
+				"crowds": crowds, "enemies": enemies,
+			}
+			print("PERF base ", await _measure())
+			for key: String in parts:
+				var arr: Array = parts[key]
+				for n_v in arr:
+					if is_instance_valid(n_v):
+						(n_v as Node3D).visible = false
+				print("PERF -", key, " ", await _measure())
+				for n_v in arr:
+					if is_instance_valid(n_v):
+						(n_v as Node3D).visible = true
+			if weather != null:
+				weather.process_mode = Node.PROCESS_MODE_DISABLED
+				for c in weather.get_children():
+					if c is Node3D:
+						(c as Node3D).visible = false
+				print("PERF -weather ", await _measure())
+			var vp := get_viewport()
+			print("PERF res ", vp.get_visible_rect().size, " window ", get_window().size)
+			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+			vp.scaling_3d_scale = 0.77
+			print("PERF fsr0.77 ", await _measure())
+			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+			vp.scaling_3d_scale = 1.0
+			_sun.shadow_enabled = false
+			print("PERF -shadow ", await _measure())
+			_env.ssao_enabled = false
+			_env.glow_enabled = false
+			print("PERF -ssao-glow ", await _measure())
+			ocean.visible = false
+			print("PERF -ocean ", await _measure())
 		"parkour":
 			_test_ship()
 			await _wait(0.5)

@@ -535,11 +535,31 @@ func set_clock(text: String) -> void:
 
 
 ## lines: [{title, obj, dist (-1 nếu không rõ), story}]
+var _tracker_obj: Array = []     # nhãn mục tiêu của từng dòng, để chỉ đổi số khoảng cách
+
+
+func _tracker_obj_text(l: Dictionary) -> String:
+	var d: int = int(l["dist"])
+	if d >= 0:
+		d = int(round(d / 10.0)) * 10
+	return str(l["obj"]) + ("  ·  %s m" % fmt(d) if d >= 0 else "")
+
+
 func set_tracker(lines: Array) -> void:
-	var sig := var_to_str(lines)
+	# Chỉ dựng lại khung khi danh sách nhiệm vụ đổi; khoảng cách đổi thì chỉ sửa chữ (dựng lại mỗi khung hình rất tốn).
+	var shape: Array = []
+	for l: Dictionary in lines:
+		shape.append([l["title"], l["obj"], bool(l["story"]), int(l["dist"]) >= 0])
+	var sig := var_to_str(shape)
 	if sig == _tracker_sig:
+		for i in mini(lines.size(), _tracker_obj.size()):
+			var lab: Label = _tracker_obj[i]
+			var t := _tracker_obj_text(lines[i])
+			if lab.text != t:
+				lab.text = t
 		return
 	_tracker_sig = sig
+	_tracker_obj = []
 	for c in _tracker_box.get_children():
 		_tracker_box.remove_child(c)
 		c.queue_free()
@@ -553,8 +573,8 @@ func set_tracker(lines: Array) -> void:
 		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		title.custom_minimum_size = Vector2(186, 0)
 		_tracker_box.add_child(title)
-		var d: int = int(l["dist"])
-		var obj := _label(str(l["obj"]) + ("  ·  %s m" % fmt(d) if d >= 0 else ""), 13, Color(0.86, 0.84, 0.76))
+		var obj := _label(_tracker_obj_text(l), 13, Color(0.86, 0.84, 0.76))
+		_tracker_obj.append(obj)
 		obj.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		obj.custom_minimum_size = Vector2(186, 0)
 		_tracker_box.add_child(obj)

@@ -26,7 +26,8 @@ Nguyên tắc: game gốc (không dùng tên / nhân vật / asset của AC hay 
 - [x] Đám đông ở thị trấn (người đi lại, ngồi quán, chợ), lính tuần trong cảng
 - [x] Săn cá lớn bằng xuồng và lao móc (cá mập trắng, cá đuối)
 - [x] Thêm nhạc / âm thanh môi trường (thị trấn, rừng, bão), hát của thuỷ thủ khi đi biển
-- [ ] Hiệu năng: đo FPS khi 16 đảo + bão + nhiều tàu, giảm draw call, LOD
+- [x] Hiệu năng (đợt 1): ẩn chi tiết đảo xa theo cỡ vật, bản đồ nhỏ vẽ 15 lần/giây, khung nhiệm vụ không dựng lại mỗi khung, gộp mesh đầu nhân vật, dừng animation người > 80 m / ẩn > 220 m; kịch bản đo `GM_SCENE=perf|perf2|perf3`
+- [ ] Hiệu năng (đợt 2): đo lại khi máy rảnh (lần đo đợt 1 nhiễu vì máy đang chạy app khác); mục tiêu ≥ 60 FPS khi nhìn vào thị trấn đông người ở chế độ toàn màn hình
 
 ## Giai đoạn D — đánh bóng
 - [ ] Rà lại toàn bộ điều khiển và lời nhắc, sửa chỗ khó hiểu
