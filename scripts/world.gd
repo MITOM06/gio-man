@@ -784,6 +784,7 @@ func _spawn_player_ship(xf: Transform3D) -> void:
 	s.ram_level = Economy.level("ship", "hup")
 	s.display_name = str(spec["name"])
 	s.sunk.connect(_on_player_sunk)
+	s.hazard_started.connect(_on_hazard)
 	player_ship = s
 	cam_dist = clampf(float(spec["length"]) * 2.4, 42.0, 160.0)
 	cam_yaw = s.rotation.y
@@ -1016,6 +1017,11 @@ func _second_wave(delta: float) -> void:
 			f.job = "boarder"
 			f.alert(character, false)
 			_invaded += 1
+
+
+func _on_hazard(kind: String) -> void:
+	Game.say({"fire": "Cháy trên boong!", "leak": "Thủng thân tàu! Nước đang vào.",
+		"powder": "Cháy KHO THUỐC SÚNG! Dập ngay kẻo nổ!", "blast": "Kho thuốc súng phát nổ!"}.get(kind, ""))
 
 
 var _last_fire_ms := -999999
@@ -4125,6 +4131,37 @@ func _run_scenario() -> void:
 					await _wait(0.1)
 				await _wait(3.0)
 				print("BOARD over=", _boarding.is_empty(), " mode_sail=", mode == Mode.SAIL, " crew=", Game.crew.size(), " visible=", sm.crew.filter(func(c: Fighter) -> bool: return is_instance_valid(c) and c.alive).size())
+			get_tree().quit()
+		"fire":
+			_test_ship()
+			await _wait(0.5)
+			var sf := player_ship
+			sf.global_position = Vector3(600, 0, -300)
+			_force_alarm = true
+			Crew.hire(999, sf.crew_max)
+			_spawn_player_crew(sf)
+			await _wait(1.0)
+			var deck_at := Vector3(1.5, ShipLayout.floor_y(sf.prof, 1.5, ShipLayout.z_of(sf.prof, 0.33)), ShipLayout.z_of(sf.prof, 0.33))
+			sf.add_hazard("fire", deck_at, 0)
+			var lv: int = sf.prof.n
+			var rr := ShipLayout.level_range(sf.prof, lv)
+			sf.add_hazard("leak", Vector3(ShipLayout.hold_half_width(sf.prof, (rr.x + rr.y) * 0.5, lv) - 0.35, ShipLayout.level_y(sf.prof, lv), (rr.x + rr.y) * 0.5), lv)
+			for room: Dictionary in ShipLayout.rooms(sf.prof):
+				if str(room.kind) == "thuoc_sung":
+					sf.add_hazard("fire", Vector3(0.8, ShipLayout.level_y(sf.prof, int(room.level)), (float(room.z0) + float(room.z1)) * 0.5), int(room.level), true)
+			print("HAZARDS ", sf.hazards.size())
+			_enter_deck(Vector3(-1.0, ShipLayout.floor_y(sf.prof, -1.0, deck_at.z + 5.0), deck_at.z + 5.0), 0.0)
+			character.cam_pitch = -0.4
+			await _wait(4.0)
+			await _shot("chay")
+			var t0 := 4.0
+			while not sf.hazards.is_empty() and t0 < 60.0:
+				await _wait(1.0)
+				t0 += 1.0
+			for h: Dictionary in sf.hazards:
+				var gang := sf._hazard_workers(h)
+				print("  LEFT ", h.type, " powder=", h.powder, " lv", h.level, " at ", h.pos, " work=", h.work, " gang=", gang.map(func(c: Fighter) -> String: return "%s r%d d%.1f lv%d" % [c.station.kind, c.route.size(), c.position.distance_to(h.pos), ShipLayout.deck_of(sf.prof, c.position)]))
+			print("FIRE all handled=", sf.hazards.is_empty(), " after ", t0, "s hp=", int(sf.hp), "/", int(sf.max_hp), " crew=", Game.crew.size(), "/", sf.crew_max)
 			get_tree().quit()
 		"guns":
 			_test_ship()

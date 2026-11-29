@@ -52,6 +52,7 @@ var spot: Dictionary = {}      # chỗ sinh hoạt đang tới / đang làm (lú
 var _spot_t := 0.0             # còn làm bao lâu thì đổi việc
 var _stand_to: Variant = null  # vừa đứng dậy khỏi ghế: bước ra chỗ này trước
 var shooter := false           # được giao bắn súng sang tàu bên kia (từ lan can)
+var dc: Variant = null         # đám cháy / lỗ thủng đang được giao xử lý (Dictionary trong Ship.hazards)
 var rail_yaw := 0.0
 var musket_t := randf_range(1.0, 5.0)   # còn bao lâu thì nạp xong để bắn phát nữa
 var _shoot_anim := 0.0
@@ -87,12 +88,12 @@ func space_key() -> int:
 
 ## Đang đứng đúng trạm (đã đi tới nơi).
 func at_station() -> bool:
-	return job == "station" and alive and route.is_empty() and not station.is_empty() and spot.is_empty()
+	return job == "station" and alive and route.is_empty() and not station.is_empty() and spot.is_empty() and dc == null
 
 
 ## Pháo thủ và người dự bị được đi sinh hoạt khi tàu không báo động.
 func _may_wander() -> bool:
-	return str(station.get("kind", "")) in ["gun", "reserve"] and not ship.alarm and not muster
+	return str(station.get("kind", "")) in ["gun", "reserve"] and not ship.alarm and not muster and dc == null
 
 
 ## Lộ trình từ chỗ đang đứng; đang ngồi trên ghế thì đứng dậy bước ra lối đi trước.
@@ -232,6 +233,21 @@ func _follow_route(delta: float) -> void:
 
 
 func _station_idle(delta: float) -> void:
+	if dc != null:
+		# Đồ đạc chắn lối thì đứng ngay đó mà làm, không cần chui tới đúng điểm.
+		if route.size() == 1 and position.distance_to(dc.pos) < 3.6:
+			route = []
+		if dc.has("done"):
+			dc = null
+			route = _route_from_here(station_pos())
+		elif route.is_empty():
+			var to: Vector3 = (dc.pos as Vector3) - position
+			rotation.y = atan2(to.x, to.z)
+			human.play("u2/Farm_Watering" if dc.type == "fire" else "u2/TreeChopping", 0.2)
+			return
+		else:
+			_follow_route(delta)
+			return
 	# Báo động khi đang sinh hoạt: bỏ việc, chạy về trạm.
 	if not spot.is_empty() and not _may_wander():
 		_release_spot()
@@ -324,6 +340,16 @@ func hop_to(new_ship: Ship, dest: Vector3) -> void:
 	shooter = false
 	_stand_to = null
 	human.play(Human.A_JUMP, 0.1)
+
+
+## Chạy tới dập lửa / bịt lỗ thủng, đứng cách tâm một bước.
+func go_damage_control(h: Dictionary, k: int) -> void:
+	_release_spot()
+	dc = h
+	var at: Vector3 = h.pos
+	var off := Vector3(-signf(at.x) if absf(at.x) > 0.3 else 1.0, 0, (k - 2) * 0.7) * Vector3(1.0, 0, 1.0)
+	route = _route_from_here(Vector3(at.x + off.x * 0.9, at.y, at.z + off.z))
+	_route_stuck = 0.0
 
 
 ## Ra lan can phía tàu kia mà bắn.

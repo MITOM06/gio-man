@@ -41,6 +41,6 @@ Nguyên tắc: game gốc (không dùng tên / nhân vật / asset của AC hay 
 - [x] Đợt 2b: tổ pháo 2 người nạp từng khẩu, đạn giết người và hỏng pháo, người thế chỗ; tàu địch cũng có người thật (0.10)
 - [x] Sinh hoạt trên tàu lúc biển yên, báo động thì về vị trí; đồ riêng từng người (0.11, Khang góp ý 29/11)
 - [x] Đợt 2c: áp mạn chia nhóm (leo sang / bắn từ xa / bắn trên chòi), hai tàu gần nhau bắn súng qua lại (0.12)
-- [ ] Đợt 3: hư hại thân theo vùng, kho thuốc súng cháy
+- [x] Đợt 3: hư hại thân theo vùng (cháy, thủng), thuỷ thủ dập / bịt, kho thuốc súng cháy nổ (0.12)
 - [ ] Đợt 4: nhuệ khí, địch đầu hàng, ngẫu nhiên theo mình hoặc bị giam; bán / xử tù binh lấy tiền; bếp hồi nhuệ khí
 Đợt 2–4 phải brainstorm và chốt thiết kế với Khang trước khi làm.

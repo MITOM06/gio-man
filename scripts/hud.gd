@@ -739,6 +739,9 @@ func update_sea(ship: Ship, at_sea: bool) -> void:
 		w += "\nPháo cối [T]: %s" % ("sẵn sàng" if ship.mortar_reload <= 0.0 else "%.0fs" % ship.mortar_reload)
 	if ship.crew_managed:
 		w += "\nThuỷ thủ: %d / %d" % [Game.crew.size(), ship.crew_max]
+		var fires := ship.hazards.filter(func(h: Dictionary) -> bool: return h.type == "fire").size()
+		if not ship.hazards.is_empty():
+			w += "\nĐang cháy: %d  ·  Lỗ thủng: %d" % [fires, ship.hazards.size() - fires]
 	_weap.text = w
 	var f := ship.forward()
 	var deg := fposmod(rad_to_deg(atan2(f.x, -f.z)), 360.0)

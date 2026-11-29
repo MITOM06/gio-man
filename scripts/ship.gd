@@ -52,6 +52,13 @@ var gun_prog: Array = []           # tiến độ nạp 0..1
 var crew_count := 0                # số người trên tàu khi chưa dựng người (tàu ở xa)
 var crew_spawned := false          # đang có Fighter hiện hình cho từng người
 var alarm := false                 # báo động: mọi người về trạm (không báo động thì sinh hoạt)
+# Cháy và thủng thân: {type: "fire"|"leak", pos (cục bộ), level, work, age, powder}. Thuỷ thủ tới dập / bịt.
+var hazards: Array = []
+var _hz_t := 0.0
+const FIRE_WORK := 10.0          # người·giây để dập một đám cháy
+const LEAK_WORK := 8.0
+const POWDER_FUSE := 25.0        # cháy trong kho thuốc súng quá lâu thì nổ
+signal hazard_started(kind: String)
 const SAIL_STEP := 1.2           # giây mỗi nấc khi đủ người ở mọi cột
 const SAIL_STEP_ALONE := 7.0     # không ai ở trạm buồm
 
@@ -147,6 +154,8 @@ func max_speed() -> float:
 
 func _physics_process(delta: float) -> void:
 	_update_guns(delta)
+	if not sinking:
+		_update_hazards(delta)
 	chase_reload = maxf(0.0, chase_reload - delta)
 	mortar_reload = maxf(0.0, mortar_reload - delta)
 	_ram_cd = maxf(0.0, _ram_cd - delta)
@@ -161,6 +170,10 @@ func _physics_process(delta: float) -> void:
 	var target: float = 0.0 if (anchored or boarded) else max_speed() * float(SAIL_FACTORS[sail_level])
 	# Tàu hỏng nặng thì chậm lại.
 	target *= lerpf(0.6, 1.0, clampf(hp / max_hp * 2.0, 0.0, 1.0))
+	# Thủng thân: nước vào, tàu nặng và chậm.
+	for h: Dictionary in hazards:
+		if h.type == "leak":
+			target *= 0.85
 	# Bão: căng hết buồm thì gió giật làm tàu chậm lại (phải rút bớt buồm), nửa buồm chịu ít hơn.
 	if Waves.storm > 0.0 and sail_level > 0:
 		target *= lerpf(1.0, 0.72 if sail_level == 2 else 0.9, Waves.storm)
@@ -475,13 +488,126 @@ func take_damage(amount: float, pos: Vector3, attacker: Node) -> void:
 	hp = maxf(0.0, hp - amount)
 	last_attacker = attacker if is_instance_valid(attacker) else null
 	hit_people(pos, amount)
+	_maybe_hazard(pos, amount)
 	FX.hull_hit(get_parent(), pos)
 	damaged.emit(self, amount)
 	if hp <= 0.0:
 		_start_sinking()
 
 
+func _maybe_hazard(pos: Vector3, amount: float) -> void:
+	if hazards.size() >= 6:
+		return
+	var local := visual.to_local(pos)
+	var k := clampf(amount / 12.0, 0.4, 1.6)
+	var z := clampf(local.z, -half_len * 0.6, half_len * 0.6)
+	var side := 1.0 if local.x >= 0.0 else -1.0
+	if local.y < 1.6 and randf() < 0.22 * k:
+		var n: int = prof.n
+		var r := ShipLayout.level_range(prof, n)
+		var lz := clampf(z, r.x + 1.0, r.y - 1.0)
+		add_hazard("leak", Vector3(side * (ShipLayout.hold_half_width(prof, lz, n) - 0.35), ShipLayout.level_y(prof, n), lz), n)
+	elif randf() < 0.14 * k:
+		# Gần kho thuốc súng thì lửa có thể bén xuống đó.
+		for room: Dictionary in ShipLayout.rooms(prof):
+			if str(room.kind) == "thuoc_sung" and z > float(room.z0) - 2.0 and z < float(room.z1) + 2.0 and randf() < 0.35:
+				var pz := clampf(z, float(room.z0) + 1.0, float(room.z1) - 1.0)
+				add_hazard("fire", Vector3(0.8 * side, ShipLayout.level_y(prof, int(room.level)), pz), int(room.level), true)
+				return
+		var dz := clampf(z, ShipLayout.z_of(prof, 0.2), ShipLayout.z_of(prof, 0.7))
+		var x := side * ShipLayout.deck_half_width(prof, dz) * 0.4
+		add_hazard("fire", ShipLayout.off_hole(prof, Vector3(x, ShipLayout.floor_y(prof, x, dz), dz)), 0)
+
+
+func add_hazard(kind: String, at: Vector3, level: int, powder := false) -> void:
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.5, 0.15) if kind == "fire" else Color(0.4, 0.7, 1.0)
+	light.light_energy = 3.0 if kind == "fire" else 0.8
+	light.omni_range = 5.0
+	light.position = at + Vector3(0, 0.6, 0)
+	visual.add_child(light)
+	hazards.append({"type": kind, "pos": at, "level": level, "work": 0.0, "age": 0.0, "powder": powder, "light": light, "fx": 0.0})
+	hazard_started.emit("powder" if powder else kind)
+
+
+func _remove_hazard(h: Dictionary) -> void:
+	h["done"] = true
+	if is_instance_valid(h.light):
+		(h.light as Node).queue_free()
+	hazards.erase(h)
+
+
+func _hazard_workers(h: Dictionary) -> Array:
+	return crew.filter(func(c: Variant) -> bool: return is_instance_valid(c) and c.alive and c.ship == self and is_same(c.dc, h))
+
+
+func _update_hazards(delta: float) -> void:
+	if hazards.is_empty():
+		return
+	_hz_t -= delta
+	var tick := _hz_t <= 0.0
+	if tick:
+		_hz_t = 0.5
+	for h: Dictionary in hazards.duplicate():
+		h.age = float(h.age) + delta
+		var fire: bool = h.type == "fire"
+		hp = maxf(0.0, hp - max_hp * (0.004 if fire else 0.002) * delta)
+		var working := 0
+		if crew_spawned:
+			var gang := _hazard_workers(h)
+			for c: Variant in gang:
+				if c.route.is_empty():
+					working += 1
+			if tick:
+				if gang.size() < 3:
+					_send_damage_control(h, 3 - gang.size())
+				if fire:
+					for c_v: Variant in crew:
+						if is_instance_valid(c_v) and c_v.alive and c_v.ship == self and c_v.position.distance_to(h.pos) < 1.3:
+							c_v.hurt(4.0, null, "fire")
+		else:
+			working = 2 if crew_count > 4 else 0
+		h.work = float(h.work) + delta * working
+		h.fx = float(h.fx) - delta
+		if float(h.fx) <= 0.0 and is_inside_tree():
+			h.fx = 0.25 if fire else 0.6
+			var g: Vector3 = visual.global_transform * (h.pos as Vector3)
+			if fire:
+				FX.burst(get_parent(), g + Vector3(0, 0.2, 0), Color(1.0, 0.35, 0.05, 0.95), 18, Vector3.UP, 24.0, 0.8, 2.6, 0.8, 1.9, 0.8, Vector3(0, 1.6, 0))
+				FX.burst(get_parent(), g + Vector3(0, 0.5, 0), Color(1.0, 0.75, 0.2, 0.9), 8, Vector3.UP, 14.0, 1.0, 2.4, 0.6, 1.1, 0.6, Vector3(0, 1.4, 0))
+				FX.burst(get_parent(), g + Vector3(0, 1.8, 0), Color(0.10, 0.09, 0.08, 0.7), 4, Vector3.UP, 30.0, 1.0, 2.2, 2.5, 3.0, 2.2, Vector3(0, 1.2, 0))
+			else:
+				FX.burst(get_parent(), g + Vector3(0, 0.4, 0), Color(0.55, 0.75, 0.9, 0.8), 5, Vector3.UP, 40.0, 1.0, 2.5, 0.4, 0.7, 0.5, Vector3(0, -6.0, 0))
+		if float(h.work) >= (FIRE_WORK if fire else LEAK_WORK):
+			_remove_hazard(h)
+		elif bool(h.powder) and float(h.age) >= POWDER_FUSE:
+			var at: Vector3 = visual.global_transform * (h.pos as Vector3)
+			_remove_hazard(h)
+			hp = maxf(0.0, hp - max_hp * 0.4)
+			hit_people(at, 40.0, 0.8)
+			for i in 3:
+				FX.burst(get_parent(), at + Vector3(0, 1.0 + i, 0), Color(1.0, 0.5, 0.1, 0.9), 30, Vector3.UP, 180.0, 4.0, 11.0, 0.8, 1.6, 3.0, Vector3(0, -2.0, 0))
+			Sfx.play("cannon", at, 8.0)
+			hazard_started.emit("blast")
+	if hp <= 0.0 and not sinking:
+		_start_sinking()
+
+
+## Gọi người đang rảnh (dự bị, kéo buồm) tới chỗ cháy / thủng.
+func _send_damage_control(h: Dictionary, n: int) -> void:
+	for c_v: Variant in crew:
+		if n <= 0:
+			return
+		if not is_instance_valid(c_v) or not c_v.alive or c_v.ship != self or c_v.dc != null or c_v.shooter or c_v.muster:
+			continue
+		if str(c_v.station.get("kind", "")) in ["reserve", "sail"]:
+			c_v.go_damage_control(h, n)
+			n -= 1
+
+
 func repair_full() -> void:
+	for h: Dictionary in hazards.duplicate():
+		_remove_hazard(h)
 	hp = max_hp
 	for side in 2:
 		for i in gun_side.size():
