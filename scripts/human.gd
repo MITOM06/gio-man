@@ -65,10 +65,10 @@ const HAIRS := [Color(0.10, 0.08, 0.07), Color(0.25, 0.16, 0.09), Color(0.45, 0.
 
 ## Trang phục mẫu. hat: none | tricorn | bandana | straw.
 const OUTFITS := {
-	"player": {"shirt": Color(0.90, 0.88, 0.80), "vest": Color(0.16, 0.20, 0.30), "sash": Color(0.62, 0.10, 0.10), "trousers": Color(0.20, 0.17, 0.15), "boots": Color(0.13, 0.09, 0.06), "tall_boots": true, "sleeves": true, "hat": "tricorn", "hat_color": Color(0.10, 0.09, 0.09), "skin": 1, "hair": 1, "beard": false},
+	"player": {"shirt": Color(0.90, 0.88, 0.80), "vest": Color(0.16, 0.20, 0.30), "sash": Color(0.62, 0.10, 0.10), "trousers": Color(0.20, 0.17, 0.15), "boots": Color(0.13, 0.09, 0.06), "tall_boots": true, "sleeves": true, "hat": "tricorn", "hat_color": Color(0.10, 0.09, 0.09), "trim": Color(0.72, 0.56, 0.22), "skin": 1, "hair": 1, "beard": false},
 	"sailor": {"shirt": Color(0.85, 0.84, 0.78), "vest": null, "sash": Color(0.20, 0.30, 0.50), "trousers": Color(0.30, 0.34, 0.42), "boots": Color(0.16, 0.11, 0.07), "tall_boots": false, "sleeves": false, "hat": "bandana", "hat_color": Color(0.65, 0.12, 0.10)},
 	"pirate": {"shirt": Color(0.28, 0.24, 0.22), "vest": Color(0.36, 0.08, 0.08), "sash": Color(0.10, 0.10, 0.10), "trousers": Color(0.14, 0.13, 0.12), "boots": Color(0.10, 0.08, 0.06), "tall_boots": true, "sleeves": false, "hat": "bandana", "hat_color": Color(0.08, 0.08, 0.08)},
-	"pirate_captain": {"shirt": Color(0.20, 0.18, 0.18), "vest": Color(0.45, 0.06, 0.06), "sash": Color(0.75, 0.60, 0.20), "trousers": Color(0.10, 0.10, 0.10), "boots": Color(0.08, 0.06, 0.05), "tall_boots": true, "sleeves": true, "hat": "tricorn", "hat_color": Color(0.05, 0.05, 0.05), "beard": true},
+	"pirate_captain": {"shirt": Color(0.20, 0.18, 0.18), "vest": Color(0.45, 0.06, 0.06), "sash": Color(0.75, 0.60, 0.20), "trousers": Color(0.10, 0.10, 0.10), "boots": Color(0.08, 0.06, 0.05), "tall_boots": true, "sleeves": true, "hat": "tricorn", "hat_color": Color(0.05, 0.05, 0.05), "trim": Color(0.72, 0.56, 0.22), "beard": true},
 	"guard": {"shirt": Color(0.16, 0.26, 0.52), "vest": Color(0.90, 0.88, 0.82), "sash": Color(0.85, 0.80, 0.70), "trousers": Color(0.88, 0.86, 0.80), "boots": Color(0.08, 0.07, 0.06), "tall_boots": true, "sleeves": true, "hat": "tricorn", "hat_color": Color(0.08, 0.08, 0.10)},
 	"merchant": {"shirt": Color(0.86, 0.82, 0.70), "vest": Color(0.25, 0.40, 0.30), "sash": Color(0.50, 0.38, 0.20), "trousers": Color(0.35, 0.28, 0.20), "boots": Color(0.20, 0.14, 0.09), "tall_boots": false, "sleeves": true, "hat": "straw", "hat_color": Color(0.80, 0.70, 0.42)},
 	"shipwright": {"shirt": Color(0.70, 0.62, 0.48), "vest": Color(0.36, 0.25, 0.16), "sash": Color(0.25, 0.18, 0.12), "trousers": Color(0.30, 0.26, 0.22), "boots": Color(0.18, 0.12, 0.08), "tall_boots": false, "sleeves": false, "hat": "none", "beard": true},
@@ -313,6 +313,7 @@ func _merge_children(h: Node3D, key: String) -> void:
 	if _vc_mat == null:
 		_vc_mat = StandardMaterial3D.new()
 		_vc_mat.vertex_color_use_as_albedo = true
+		_vc_mat.vertex_color_is_srgb = true               # màu đỉnh lấy từ albedo (sRGB); thiếu dòng này thì nhạt đi
 		_vc_mat.roughness = 0.8
 	var merged: ArrayMesh = _head_cache.get(key, null)
 	if merged == null:
@@ -331,8 +332,8 @@ func _merge_children(h: Node3D, key: String) -> void:
 				var arr := mi.mesh.surface_get_arrays(si)
 				var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 				var nrm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
-				var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
-				var order: PackedInt32Array = idx if idx.size() > 0 else PackedInt32Array(range(v.size()))
+				var idx: Variant = arr[Mesh.ARRAY_INDEX]          # null nếu mesh không đánh chỉ số
+				var order: PackedInt32Array = idx if idx != null and (idx as PackedInt32Array).size() > 0 else PackedInt32Array(range(v.size()))
 				for k in order:
 					st.set_color(col)
 					st.set_normal((xf.basis * nrm[k]).normalized())
@@ -346,6 +347,80 @@ func _merge_children(h: Node3D, key: String) -> void:
 	one.material_override = _vc_mat
 	one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	h.add_child(one)
+
+
+# ---------- Mũ ba góc ----------
+# Toạ độ model lúc đứng nghỉ, +z là phía mặt. Ba góc ở 0°, ±120°; giữa các góc vành bẻ lên.
+
+const HAT_SEG := 36
+const HAT_CENTRE := Vector3(0, 1.772, -0.010)
+
+
+static func _brim(a: float) -> Vector2:
+	var corner := pow((cos(3.0 * a) + 1.0) * 0.5, 1.6)        # 1 ở góc, 0 giữa cạnh
+	return Vector2(lerpf(0.128, 0.196, corner), lerpf(0.062, -0.004, corner))   # (bán kính, độ nâng)
+
+
+static func _brim_point(a: float, rad: float, y: float) -> Vector3:
+	return HAT_CENTRE + Vector3(sin(a) * rad, y, cos(a) * rad)
+
+
+## Tam giác hai mặt (mỗi mặt một nhóm pháp tuyến riêng để không triệt tiêu nhau).
+static func _two_sided(st: SurfaceTool, tri: Array) -> void:
+	st.set_smooth_group(0)
+	for v: Vector3 in tri:
+		st.add_vertex(v)
+	st.set_smooth_group(1)
+	for i in [0, 2, 1]:
+		st.add_vertex(tri[i])
+
+
+static func _tricorn_crown() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in HAT_SEG:
+		var a := TAU * i / HAT_SEG
+		var b := TAU * (i + 1) / HAT_SEG
+		var ra: Array = []
+		var rb: Array = []
+		for pair: Array in [[a, ra], [b, rb]]:
+			var br := _brim(pair[0])
+			var ring: Array = pair[1]
+			ring.append(_brim_point(pair[0], 0.100, 0.0))
+			ring.append(_brim_point(pair[0], lerpf(0.100, br.x, 0.65), br.y * 0.22 - 0.004))
+			ring.append(_brim_point(pair[0], br.x, br.y))
+		for r in 2:
+			_two_sided(st, [ra[r], ra[r + 1], rb[r + 1]])
+			_two_sided(st, [ra[r], rb[r + 1], rb[r]])
+		# Chóp tròn.
+		for k in 4:
+			var t0 := float(k) / 4.0 * PI * 0.5
+			var t1 := float(k + 1) / 4.0 * PI * 0.5
+			var p := func(ang: float, t: float) -> Vector3:
+				return HAT_CENTRE + Vector3(sin(ang) * 0.100 * cos(t), 0.071 * sin(t), cos(ang) * 0.106 * cos(t))
+			_two_sided(st, [p.call(a, t0), p.call(b, t1), p.call(a, t1)])
+			_two_sided(st, [p.call(a, t0), p.call(b, t0), p.call(b, t1)])
+	st.generate_normals()
+	return st.commit()
+
+
+## Dải viền dọc mép vành.
+static func _tricorn_trim() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in HAT_SEG:
+		var a := TAU * i / HAT_SEG
+		var b := TAU * (i + 1) / HAT_SEG
+		var pa := _brim(a)
+		var pb := _brim(b)
+		var a0 := _brim_point(a, pa.x + 0.002, pa.y - 0.005)
+		var a1 := _brim_point(a, pa.x + 0.002, pa.y + 0.006)
+		var b0 := _brim_point(b, pb.x + 0.002, pb.y - 0.005)
+		var b1 := _brim_point(b, pb.x + 0.002, pb.y + 0.006)
+		_two_sided(st, [a0, a1, b1])
+		_two_sided(st, [a0, b1, b0])
+	st.generate_normals()
+	return st.commit()
 
 
 func _build_head() -> void:
@@ -379,18 +454,11 @@ func _build_head() -> void:
 	var hm := flat(hc, 0.9)
 	match hat:
 		"tricorn":
-			_mesh_node(h, _cyl(0.098, 0.090, 0.085, 10), hm, Vector3(0, 1.835, -0.012))
-			_mesh_node(h, _cyl(0.185, 0.195, 0.02, 3), hm, Vector3(0, 1.796, -0.012), Vector3(0, PI, 0))
-			# Ba vành bẻ lên.
-			for i in 3:
-				var a := PI + TAU * (i + 0.5) / 3.0
-				var out := Vector3(sin(a), 0, cos(a))
-				var panel := _mesh_node(h, _boxm(Vector3(0.30, 0.075, 0.012)), hm, Vector3(0, 1.830, -0.012) + out * 0.105)
-				panel.rotation = Vector3(0, a, 0)
-				panel.rotate_object_local(Vector3.RIGHT, -0.4)
+			_mesh_node(h, _tricorn_crown(), hm, Vector3.ZERO)
+			_mesh_node(h, _tricorn_trim(), flat(outfit.get("trim", hc.lightened(0.22)), 0.6), Vector3.ZERO)
 		"straw":
-			_mesh_node(h, _cyl(0.24, 0.10, 0.06, 12), hm, Vector3(0, 1.805, -0.012))
-			_mesh_node(h, _cyl(0.10, 0.085, 0.07, 12), hm, Vector3(0, 1.855, -0.012))
+			_mesh_node(h, _cyl(0.24, 0.10, 0.06, 12), hm, Vector3(0, 1.782, -0.012))
+			_mesh_node(h, _cyl(0.10, 0.085, 0.07, 12), hm, Vector3(0, 1.832, -0.012))
 		"bandana":
 			_mesh_node(h, _boxm(Vector3(0.05, 0.035, 0.07)), hm, Vector3(0.025, 1.70, -0.125), Vector3(0.4, 0.3, 0))
 	_merge_children(h, var_to_str(outfit).md5_text())

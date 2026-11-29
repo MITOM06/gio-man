@@ -190,4 +190,5 @@ static func outfit(id: String) -> Dictionary:
 		"shirt": Color(0.86, 0.82, 0.70), "vest": coat, "sash": Color(0.80, 0.62, 0.20) if r >= 2 else Color(0.55, 0.12, 0.10),
 		"trousers": Color(0.18, 0.15, 0.14), "boots": Color(0.10, 0.07, 0.05), "tall_boots": true, "sleeves": true,
 		"hat": "tricorn" if r >= 1 else "bandana", "hat_color": coat.darkened(0.35) if r >= 1 else coat,
+		"trim": Color(0.72, 0.56, 0.22) if r >= 2 else Color(0.75, 0.75, 0.78),
 	}
