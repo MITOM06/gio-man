@@ -15,6 +15,10 @@ void vertex() {
 }
 
 void fragment() {
+	// Lá mỏng vẽ hai mặt: mặt sau lấy pháp tuyến ngược để không bị đen.
+	if (!FRONT_FACING) {
+		NORMAL = -NORMAL;
+	}
 	ALBEDO = tint;
 	ROUGHNESS = 0.9;
 	BACKLIGHT = tint * 0.4;

@@ -5821,6 +5821,160 @@ func _run_scenario() -> void:
 			character.place(tc + Vector3(0, 0.4, 0), atan2(isl.port_dir.x, isl.port_dir.y))
 			await _wait(1.2)
 			await _shot("town")
+		"shore":
+			# J2: công trình trên bờ. GM_ISL = chỉ số đảo cảng (mặc định 0). Chạy có cửa sổ, đặt GM_SHOT.
+			_test_ship()
+			await _wait(0.5)
+			for e_v in enemies.duplicate():
+				(e_v as Node).queue_free()
+			enemies.clear()
+			weather.call("set_state", "clear", true)
+			daynight.call("set_hour", 10.0)
+			var ti: Island = islands[int(OS.get_environment("GM_ISL")) if OS.get_environment("GM_ISL") != "" else 0]
+			_do_land({"type": "port", "island": ti})
+			await _wait(1.0)
+			hud.visible = false
+			var cs := Camera3D.new()
+			cs.far = 7000.0
+			cs.near = 0.2
+			cs.fov = 60.0
+			add_child(cs)
+			cs.current = true
+			for isl_s: Island in islands:
+				var kinds_s: Array = []
+				for st_s: Dictionary in isl_s.settle_sites:
+					kinds_s.append(st_s["kind"])
+				print("SHORE ", isl_s.def["id"], " houses=", isl_s.houses_built, " built=", isl_s.built_spots.size(), " sites=", kinds_s)
+			var o3 := Vector3(ti.port_dir.x, 0, ti.port_dir.y)
+			var s3 := Vector3(-o3.z, 0, o3.x)
+			var tcg := ti.surface_point(ti.town_center.x, ti.town_center.y)
+			var view := func(from: Vector3, at: Vector3, nm: String, wait_s := 1.5) -> void:
+				character.place(from - Vector3(0, 1.0, 0) - (at - from).normalized() * 3.0 * Vector3(1, 0, 1), 0.0)
+				cs.global_position = from
+				cs.look_at(at)
+				await _wait(wait_s)
+				await _shot(nm)
+			var gp := func(a: float, l: float, dy: float) -> Vector3:
+				var q := ti.town_center + ti.port_dir * a + Vector2(-ti.port_dir.y, ti.port_dir.x) * l
+				return ti.surface_point(q.x, q.y) + Vector3(0, dy, 0)
+			cs.global_position = ti.position + o3 * (ti.shore_r + 150.0) + s3 * 30.0 + Vector3(0, 30.0, 0)
+			cs.look_at(tcg + Vector3(0, 4.0, 0))
+			await _wait(2.5)
+			print("SHORE fps_sea ", await _measure())
+			await _shot("town_sea")
+			await view.call(gp.call(-36.0, 30.0, 1.7), gp.call(-55.0, 8.0, 3.0), "street_back")
+			await view.call(gp.call(4.0, 36.0, 1.7), gp.call(-21.0, 49.0, 3.0), "street_side")
+			await view.call(gp.call(-6.0, -34.0, 1.7), gp.call(-21.0, -49.0, 3.0), "street_side2")
+			var pe := ti.pier_end
+			await view.call(Vector3(ti.position.x, 0, ti.position.z) + o3 * (ti.shore_r - 14.0) + s3 * 1.2 + Vector3(0, Island.PIER_Y + 1.7, 0), pe + Vector3(0, 0.5, 0), "pier")
+			await view.call(pe - o3 * 22.0 + s3 * 11.0 + Vector3(0, 0.2, 0), pe - o3 * 34.0 + Vector3(0, 0.2, 0), "pier_side")
+			for st: Dictionary in ti.settle_sites:
+				var sp: Vector3 = st["pos"]
+				var sd: Vector3 = st["dir"]
+				var tg := Vector3(-sd.z, 0, sd.x)
+				match str(st["kind"]):
+					"lighthouse":
+						await view.call(sp + sd * 55.0 + tg * 25.0 - Vector3(0, sp.y - 8.0, 0), sp - Vector3(0, 6.0, 0), "lighthouse")
+						await view.call(sp - sd * 14.0 + tg * 6.0 - Vector3(0, 16.0, 0), sp - Vector3(0, 10.0, 0), "lighthouse_near")
+					"slipway":
+						await view.call(sp + tg * 12.0 + sd * 6.0 + Vector3(0, 4.0, 0), sp + Vector3(0, 0.5, 0), "slipway")
+					"quay":
+						await view.call(sp + sd * 14.0 + tg * 10.0 + Vector3(0, 3.0, 0), sp - sd * 6.0 + Vector3(0, 1.0, 0), "quay")
+			var done := {}
+			for isl_w: Island in islands:
+				for st2: Dictionary in isl_w.settle_sites:
+					var k2 := str(st2["kind"])
+					if not k2 in ["hamlet", "ruin"] or done.has(k2):
+						continue
+					done[k2] = true
+					var p2: Vector3 = st2["pos"]
+					var d2: Vector3 = st2["dir"]
+					var t2 := Vector3(-d2.z, 0, d2.x)
+					player_ship.global_position = p2 + d2 * 160.0
+					player_ship.global_position.y = 0.0
+					if k2 == "hamlet":
+						await view.call(Vector3(p2.x, 0, p2.z) + d2 * 38.0 + t2 * 10.0 + Vector3(0, 7.0, 0), p2 + Vector3(0, 1.5, 0), "hamlet", 3.0)
+						await view.call(p2 - d2 * 4.0 + t2 * 6.0 + Vector3(0, 2.2, 0), p2 + d2 * 6.0 + Vector3(0, 1.0, 0), "hamlet_near")
+					else:
+						await view.call(p2 + d2 * 20.0 + t2 * 8.0 + Vector3(0, 5.0, 0), p2 + Vector3(0, 2.5, 0), "ruin", 3.0)
+			for isl_c: Island in islands:
+				if not isl_c.chests.is_empty() and is_instance_valid(isl_c.chests[0]["node"]):
+					var cn: Node3D = isl_c.chests[0]["node"]
+					player_ship.global_position = Vector3(cn.global_position.x, 0, cn.global_position.z) + Vector3(isl_c.radius + 60.0, 0, 0)
+					var fw := cn.global_transform.basis.z
+					await view.call(cn.global_position + fw * 2.4 + Vector3(0.8, 1.4, 0), cn.global_position + Vector3(0, 0.5, 0), "chest", 2.0)
+					break
+			get_tree().quit()
+		"seabed":
+			# J2: đáy biển quanh đảo. Lặn ở 2 đảo (GM_ISLS="3,0"), chụp san hô / tảo bẹ / cá + một cảnh từ mặt nước.
+			_test_ship()
+			await _wait(0.5)
+			for e_v in enemies.duplicate():
+				(e_v as Node).queue_free()
+			enemies.clear()
+			weather.call("set_state", "clear", true)
+			daynight.call("set_hour", 11.0)
+			hud.visible = false
+			var cb := Camera3D.new()
+			cb.far = 3000.0
+			cb.near = 0.1
+			cb.fov = 65.0
+			add_child(cb)
+			cb.current = true
+			var ids := (OS.get_environment("GM_ISLS") if OS.get_environment("GM_ISLS") != "" else "3,0").split(",")
+			for ii in ids.size():
+				var isl_b: Island = islands[int(ids[ii])]
+				var sb: Node = isl_b.get_meta("seabed")
+				sb.call("materialize")
+				var spots: Array = sb.get("spots")
+				var kelps: Array = sb.get("kelp_spots")
+				var sch: Array = sb.get("schools")
+				print("SEABED ", isl_b.def["id"], " patches=", spots.size(), " kelp=", kelps.size(), " schools=", sch.size())
+				if spots.is_empty():
+					continue
+				var best: Vector3 = spots[0]
+				for sp2: Vector3 in spots:
+					if sp2.y < best.y and sp2.y > -7.0:
+						best = sp2
+				var out_b := Vector3(best.x - isl_b.position.x, 0, best.z - isl_b.position.z).normalized()
+				player_ship.global_position = Vector3(best.x, 0, best.z) + out_b * 80.0
+				character.enter_water(Vector3(best.x, -1.0, best.z) + out_b * 5.0, 0.0)
+				cb.global_position = best + out_b * 7.0 + Vector3(0, 1.6, 0)
+				cb.global_position.y = minf(cb.global_position.y, -0.8)
+				cb.look_at(best + Vector3(0, 0.4, 0))
+				await _wait(2.0)
+				print("SEABED fps_under ", await _measure())
+				await _shot("coral_%s" % isl_b.def["id"])
+				cb.global_position = best + out_b * 3.8 + Vector3(1.2, 1.9, 0)
+				cb.global_position.y = minf(cb.global_position.y, -0.8)
+				cb.look_at(best + Vector3(0, 0.2, 0))
+				await _wait(1.0)
+				await _shot("coral_near_%s" % isl_b.def["id"])
+				if not kelps.is_empty():
+					var kp: Vector3 = kelps[0]
+					var ko := Vector3(kp.x - isl_b.position.x, 0, kp.z - isl_b.position.z).normalized()
+					cb.global_position = kp + ko * 11.0 + Vector3(0, 1.2, 0)
+					cb.look_at(kp + Vector3(0, 2.5, 0))
+					await _wait(1.5)
+					await _shot("kelp_%s" % isl_b.def["id"])
+				if not sch.is_empty():
+					var fs: Node3D = sch[0]
+					cb.global_position = fs.global_position + Vector3(6.0, 0.6, 3.0)
+					cb.global_position.y = minf(cb.global_position.y, -0.6)
+					cb.look_at(fs.global_position)
+					await _wait(1.2)
+					await _shot("fish_%s" % isl_b.def["id"])
+				if ii == 0:
+					cb.global_position = best + out_b * 9.0 + Vector3(0, -best.y + 2.2, 0)
+					cb.look_at(best)
+					await _wait(1.5)
+					print("SEABED fps_surface ", await _measure())
+					await _shot("surface")
+			cb.global_position = player_ship.global_position + Vector3(0, 25, 60)
+			cb.look_at(player_ship.global_position)
+			await _wait(1.0)
+			print("SEABED fps_sail ", await _measure())
+			get_tree().quit()
 		"shop":
 			await _wait(0.5)
 			_do_land({"type": "port", "island": islands[0]})

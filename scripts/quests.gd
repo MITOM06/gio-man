@@ -137,7 +137,7 @@ func _treasure_spot(isl: Island, seed_v: int) -> Vector3:
 		for c: Dictionary in isl.get("camps"):
 			if Vector2(isl.position.x + x - (c["pos"] as Vector3).x, isl.position.z + z - (c["pos"] as Vector3).z).length() < 25.0:
 				bad = true
-		if bad:
+		if bad or isl.is_built(isl.position.x + x, isl.position.z + z, 4.0):
 			continue
 		return Vector3(isl.position.x + x, h, isl.position.z + z)
 	return isl.surface_point(0.0, 0.0)

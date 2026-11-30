@@ -101,6 +101,13 @@ var _cyl_cache := {}
 var _flames: Array = []  # lửa trại: {light, seed, base} — đèn chập chờn trong _process
 var earth_zones: Array = []  # [Vector2 tâm cục bộ, bán kính ngoài, bán kính trong, màu, độ đậm]: sân đất (lục địa tô theo)
 var _main := false       # điểm trên bờ lục địa: không có địa hình riêng
+## Công trình thêm (scripts/settlement.gd): [Vector2 cục bộ, bán kính]. Kho báu không chôn vào đây.
+var built_spots: Array = []
+## Các cụm công trình đã dựng: [{kind, pos (toàn cục), dir}] (xóm chài, hải đăng, phế tích...).
+var settle_sites: Array = []
+var _occ: Array = []     # dấu chân collision đã đặt: [Vector2 tâm, Vector2 trục x, nửa rộng x, nửa rộng z]
+var house_view := 1800.0          # tầm nhìn của nhà dựng bằng _house
+var _town_batch: GeoKit.Batch = null   # khi dựng cảng: đèn, cầu tàu, công trình thêm gộp chung một mesh
 
 
 ## Cắt chi tiết ở xa: vật nào chưa đặt tầm nhìn thì ẩn ngoài ~1,3 km (sương mù đã che gần hết),
@@ -178,8 +185,11 @@ func setup(d: Dictionary) -> void:
 	for i in camp_spots.size():
 		_build_camp(camp_spots[i], i, camp_spots.size())
 	_place_chests()
+	# Công trình thêm chạy SAU trại / rương / tháp nên không làm xê dịch chúng.
+	Settlement.build(self)
 	_scatter_props()
 	_flush_multimeshes()
+	Seabed.build(self)
 	if biome == "home":
 		build_home()
 
@@ -639,10 +649,85 @@ static func _nature_mat(name: String) -> ShaderMaterial:
 	return m
 
 
-## Model của Kenney Pirate Kit (giữ cho code cũ ở world.gd dùng).
+## Model của Kenney Pirate Kit (giữ cho code cũ ở world.gd dùng). "chest" trả về rương dựng bằng code.
 static func kit(model: String) -> Node3D:
+	if model == "chest":
+		return chest_node()
 	var n: Node3D = scene(KIT + model + ".glb").instantiate()
 	return n
+
+
+## Rương kho báu: thân ván gỗ vát cạnh, nắp vòm, đai sắt, ke góc, quai, khoá đồng. Cỡ ~1,2 x 0,8 x 1,05 m.
+static func chest_node() -> Node3D:
+	var n := Node3D.new()
+	n.name = "Chest"
+	var mi := MeshInstance3D.new()
+	mi.mesh = chest_mesh()
+	n.add_child(mi)
+	return n
+
+
+static func chest_mesh() -> ArrayMesh:
+	if _house_cache.has("chest"):
+		return _house_cache["chest"]
+	var b := GeoKit.Batch.new()
+	var wood := _plank_mat("chest_wood", Color(0.50, 0.31, 0.17))
+	var iron := GeoKit.flat("iron", Color(0.12, 0.12, 0.13), 0.5, 0.65)
+	var gold := GeoKit.flat("chest_gold", Color(0.86, 0.64, 0.26), 0.35, 0.9)
+	var W := 1.16
+	var D := 0.78
+	var H := 0.58
+	# Thân: 3 tấm ván mỗi mặt (khe nhỏ), đáy, gờ chân.
+	for i in 3:
+		var y := 0.06 + (i + 0.5) * (H - 0.06) / 3.0
+		var th := (H - 0.06) / 3.0 - 0.012
+		b.box(wood, Vector3(W, th, D), Transform3D(Basis(), Vector3(0, y, 0)), 0.018)
+	b.box(wood, Vector3(W + 0.06, 0.07, D + 0.06), Transform3D(Basis(), Vector3(0, 0.035, 0)), 0.02)
+	# Nắp vòm: nửa trụ dọc trục X ghép từ các thanh ván.
+	var R := D * 0.5
+	var segs := 9
+	for i in segs:
+		var a0 := PI * i / segs
+		var a1 := PI * (i + 1) / segs
+		var am := (a0 + a1) * 0.5
+		var pa := Vector3(0, H + sin(a0) * R, cos(a0) * R)
+		var pb := Vector3(0, H + sin(a1) * R, cos(a1) * R)
+		var nrm := Vector3(0, sin(am), cos(am))
+		var xf := Transform3D(Basis(Vector3.RIGHT, nrm, Vector3.RIGHT.cross(nrm)), (pa + pb) * 0.5 - nrm * 0.03)
+		b.box(wood, Vector3(W, 0.06, pa.distance_to(pb) + 0.012), xf, 0.012)
+	# Hai đầu nắp (bán nguyệt) ghép từ các nan dọc.
+	for sx: float in [-1.0, 1.0]:
+		for k in 5:
+			var z := -R + (k + 0.5) * (2.0 * R / 5.0)
+			var hh := sqrt(maxf(R * R - z * z, 0.0)) - 0.02
+			b.box(wood, Vector3(0.05, hh, 2.0 * R / 5.0 - 0.01), Transform3D(Basis(), Vector3(sx * (W * 0.5 - 0.025), H + hh * 0.5, z)), 0.008)
+	# Đai sắt quanh thân và vòng qua nắp
+	for bx: float in [-0.42, 0.42]:
+		b.box(iron, Vector3(0.07, H - 0.02, D + 0.03), Transform3D(Basis(), Vector3(bx, H * 0.5 + 0.02, 0)), 0.01)
+		for i in segs:
+			var a0 := PI * i / segs
+			var a1 := PI * (i + 1) / segs
+			var am := (a0 + a1) * 0.5
+			var pa := Vector3(bx, H + sin(a0) * (R + 0.012), cos(a0) * (R + 0.012))
+			var pb := Vector3(bx, H + sin(a1) * (R + 0.012), cos(a1) * (R + 0.012))
+			var nrm := Vector3(0, sin(am), cos(am))
+			b.box(iron, Vector3(0.075, 0.025, pa.distance_to(pb) + 0.02), Transform3D(Basis(Vector3.RIGHT, nrm, Vector3.RIGHT.cross(nrm)), (pa + pb) * 0.5), 0.006)
+	# Nẹp mép nắp + ke góc
+	b.box(iron, Vector3(W + 0.03, 0.05, D + 0.03), Transform3D(Basis(), Vector3(0, H + 0.005, 0)), 0.01)
+	for sx2: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			b.box(iron, Vector3(0.12, 0.16, 0.12), Transform3D(Basis(), Vector3(sx2 * (W * 0.5 - 0.045), 0.12, sz * (D * 0.5 - 0.045))), 0.015)
+			b.box(iron, Vector3(0.12, 0.12, 0.12), Transform3D(Basis(), Vector3(sx2 * (W * 0.5 - 0.045), H - 0.06, sz * (D * 0.5 - 0.045))), 0.015)
+		# Quai hai bên
+		b.cyl(iron, Vector3(sx2 * (W * 0.5 + 0.03), H * 0.62, -0.13), Vector3(sx2 * (W * 0.5 + 0.08), H * 0.5, 0.0), 0.018, 0.018, 5)
+		b.cyl(iron, Vector3(sx2 * (W * 0.5 + 0.08), H * 0.5, 0.0), Vector3(sx2 * (W * 0.5 + 0.03), H * 0.62, 0.13), 0.018, 0.018, 5)
+	# Khoá đồng phía trước (+Z)
+	b.box(gold, Vector3(0.15, 0.17, 0.035), Transform3D(Basis(), Vector3(0, H - 0.07, D * 0.5 + 0.018)), 0.012)
+	b.box(gold, Vector3(0.06, 0.13, 0.025), Transform3D(Basis(Vector3.RIGHT, -0.25), Vector3(0, H + 0.07, D * 0.5 + 0.02)), 0.008)
+	b.box(GeoKit.flat("win_dark", Color(0.06, 0.06, 0.08), 0.3), Vector3(0.03, 0.06, 0.01), Transform3D(Basis(), Vector3(0, H - 0.08, D * 0.5 + 0.038)), 0.0)
+	var mesh := b.commit()
+	_house_cache["chest"] = mesh
+	return mesh
 
 
 static func _collect(n: Node, xf: Transform3D, out: Array) -> void:
@@ -716,6 +801,15 @@ static func _commit(sts: Dictionary, mats: Dictionary) -> ArrayMesh:
 static func _merged(path: String) -> ArrayMesh:
 	if _merged_cache.has(path):
 		return _merged_cache[path]
+	if path.get_file().begins_with("rock_small"):
+		# Đá nhỏ: tảng sần dựng bằng code + ảnh đá thật, thay khối góc cạnh của Kenney (cùng cỡ).
+		var rs := SurfaceTool.new()
+		rs.begin(Mesh.PRIMITIVE_TRIANGLES)
+		rs.append_from(GeoKit.rock_mesh(3 if path.contains("smallA") else 6), 0, Transform3D(Basis().scaled(Vector3.ONE * 0.17), Vector3(0, 0.02, 0)))
+		var rm := rs.commit()
+		rm.surface_set_material(0, GeoKit.rock_mat("rock_small", Color(0.62, 0.60, 0.56)))
+		_merged_cache[path] = rm
+		return rm
 	var sts := {}
 	var mats := {}
 	_append(sts, mats, path, Transform3D.IDENTITY)
@@ -823,6 +917,7 @@ func _prop_body_rid() -> RID:
 
 func _add_shape(shape: Shape3D, xf: Transform3D) -> void:
 	_note_obstacle(shape, xf)
+	_record_occ(shape, xf)
 	if not is_inside_tree():
 		var cs := CollisionShape3D.new()
 		cs.shape = shape
@@ -831,6 +926,83 @@ func _add_shape(shape: Shape3D, xf: Transform3D) -> void:
 		return
 	_shapes.append(shape)
 	PhysicsServer3D.body_add_shape(_prop_body_rid(), shape.get_rid(), xf)
+
+
+## Ghi dấu chân (hình chữ nhật trên mặt phẳng XZ) của một collision để công trình sau không đè lên.
+func _record_occ(shape: Shape3D, xf: Transform3D) -> void:
+	var hx := 0.0
+	var hz := 0.0
+	var cx := 0.0
+	var cz := 0.0
+	if shape is BoxShape3D:
+		var sz := (shape as BoxShape3D).size
+		hx = sz.x * 0.5
+		hz = sz.z * 0.5
+		# Hộp nghiêng (dốc, mái): chiều dài trên mặt đất ngắn lại theo độ nghiêng.
+		var bz := xf.basis.z.normalized()
+		hz *= maxf(Vector2(bz.x, bz.z).length(), 0.05)
+	elif shape is CylinderShape3D:
+		hx = (shape as CylinderShape3D).radius
+		hz = hx
+	elif shape is ConvexPolygonShape3D:
+		var lo := Vector2(1e9, 1e9)
+		var hi := Vector2(-1e9, -1e9)
+		for v: Vector3 in (shape as ConvexPolygonShape3D).points:
+			lo = Vector2(minf(lo.x, v.x), minf(lo.y, v.z))
+			hi = Vector2(maxf(hi.x, v.x), maxf(hi.y, v.z))
+		hx = (hi.x - lo.x) * 0.5
+		hz = (hi.y - lo.y) * 0.5
+		cx = (hi.x + lo.x) * 0.5
+		cz = (hi.y + lo.y) * 0.5
+	else:
+		return
+	var ax := Vector2(xf.basis.x.x, xf.basis.x.z)
+	ax = ax.normalized() if ax.length() > 0.01 else Vector2.RIGHT
+	var c3 := xf * Vector3(cx, 0, cz)
+	_occ.append([Vector2(c3.x, c3.z), ax, hx, hz])
+
+
+## Khoảnh đất tròn (cục bộ) có trống không: không đè collision, bụi rậm, rương, NPC, đường chính, công trình thêm.
+func is_free(p: Vector2, r: float) -> bool:
+	for o: Array in _occ:
+		var d: Vector2 = p - (o[0] as Vector2)
+		var ax: Vector2 = o[1]
+		var lx := absf(d.dot(ax)) - float(o[2])
+		var lz := absf(d.dot(Vector2(-ax.y, ax.x))) - float(o[3])
+		var ex := maxf(lx, 0.0)
+		var ez := maxf(lz, 0.0)
+		if ex * ex + ez * ez < r * r:
+			return false
+	for bsh: Dictionary in bushes:
+		var bp: Vector3 = bsh["pos"]
+		if p.distance_to(Vector2(bp.x - position.x, bp.z - position.z)) < float(bsh["radius"]) + r:
+			return false
+	for ch: Dictionary in chests:
+		if is_instance_valid(ch["node"]):
+			var cn: Node3D = ch["node"]
+			if p.distance_to(Vector2(cn.position.x, cn.position.z)) < r + 1.5:
+				return false
+	for n: Node in npcs:
+		if is_instance_valid(n):
+			var np: Vector3 = (n as Node3D).position
+			if p.distance_to(Vector2(np.x, np.z)) < r + 1.2:
+				return false
+	for rd: Array in _roads:
+		if _seg_dist(p, rd[0], rd[1]) < r + 3.0:
+			return false
+	for bs: Array in built_spots:
+		if p.distance_to(bs[0]) < r + float(bs[1]):
+			return false
+	return true
+
+
+## Điểm (toàn cục) có nằm trên công trình thêm không (xóm chài, phế tích, hải đăng...).
+func is_built(gx: float, gz: float, margin := 2.0) -> bool:
+	var p := Vector2(gx - position.x, gz - position.z)
+	for bs: Array in built_spots:
+		if p.distance_to(bs[0]) < float(bs[1]) + margin:
+			return true
+	return false
 
 
 func _exit_tree() -> void:
@@ -1014,12 +1186,40 @@ static func house_mesh(W: int, D: int, floors: int, brick_ground: bool, variant:
 	_append(sts, mats, V + "Roof_Front_Brick%d.gltf" % W, Transform3D(Basis(Vector3.UP, PI), Vector3(0, top, -D * 0.5)))
 	if variant % 3 != 1:
 		_append(sts, mats, V + "Prop_Chimney.gltf", Transform3D(Basis(), Vector3(W * 0.24, top + W * 0.18, -D * 0.2)))
-	# Móng đá và khối tối bên trong (để nhìn qua cửa sổ không thấy xuyên nhà).
-	_append_box(sts, mats, "foundation", _tex_mat("stone", "T_UnevenBrick_BaseColor.png", Color(0.80, 0.78, 0.74), 0.3),
-		Vector3(W + 0.7, 2.4, D + 0.7), Transform3D(Basis(), Vector3(0, -1.15, 0)))
+	# Khối tối bên trong (để nhìn qua cửa sổ không thấy xuyên nhà).
 	_append_box(sts, mats, "inside", _mat(Color(0.05, 0.04, 0.04), 1.0),
 		Vector3(W - 0.7, top - 0.1, D - 0.7), Transform3D(Basis(), Vector3(0, top * 0.5, 0)))
 	var mesh := _commit(sts, mats)
+	# Chi tiết dựng bằng code (I6): móng đá vát cạnh + gờ, bậc cửa, mái che cửa, bồn hoa dưới cửa sổ.
+	var b := GeoKit.Batch.new()
+	var stone := _tex_mat("stone", "T_UnevenBrick_BaseColor.png", Color(0.80, 0.78, 0.74), 0.3)
+	var dark := _plank_mat("wood_dark", Color(0.34, 0.24, 0.16))
+	b.box(stone, Vector3(W + 0.7, 2.4, D + 0.7), Transform3D(Basis(), Vector3(0, -1.15, 0)), 0.12)
+	b.box(stone, Vector3(W + 0.86, 0.14, D + 0.86), Transform3D(Basis(), Vector3(0, 0.0, 0)), 0.05)
+	var nd: int = W / 2
+	var door_x := -nd + 1.0 + 2.0 * (nd / 2)
+	b.box(stone, Vector3(1.5, 0.22, 0.75), Transform3D(Basis(), Vector3(door_x, -0.06, D * 0.5 + 0.72)), 0.05)
+	b.box(stone, Vector3(1.8, 0.2, 0.55), Transform3D(Basis(), Vector3(door_x, -0.26, D * 0.5 + 1.25)), 0.05)
+	var hood_y := 2.75
+	var hood := Transform3D(Basis(Vector3.RIGHT, 0.32), Vector3(door_x, hood_y, D * 0.5 + 0.5))
+	b.box(_tex_mat("roof_tiles", "T_RoundTiles_BaseColor.png", Color(0.86, 0.80, 0.76), 0.5), Vector3(1.8, 0.08, 0.95), hood, 0.02)
+	b.box(dark, Vector3(1.9, 0.12, 0.12), Transform3D(Basis(), Vector3(door_x, hood_y - 0.17, D * 0.5 + 0.93)), 0.02)
+	for sx: float in [-0.75, 0.75]:
+		b.beam(dark, Vector3(door_x + sx, hood_y - 0.75, D * 0.5 + 0.08), Vector3(door_x + sx, hood_y - 0.12, D * 0.5 + 0.85), 0.08, 0.1)
+	var r2 := RandomNumberGenerator.new()
+	r2.seed = hash(key + "_box")
+	var flowers := ["flower_redA", "flower_yellowA", "flower_purpleA", "flower_redB"]
+	for f2 in floors:
+		for i in nd:
+			var off := -nd + 1.0 + 2.0 * i
+			if (f2 == 0 and i == nd / 2) or r2.randf() < 0.55:
+				continue
+			var y2 := f2 * 3.0 + 0.92
+			b.box(dark, Vector3(1.15, 0.24, 0.26), Transform3D(Basis(), Vector3(off, y2, D * 0.5 + 0.28)), 0.03)
+			b.box(Island._mat(Color(0.20, 0.14, 0.09), 1.0), Vector3(1.05, 0.04, 0.2), Transform3D(Basis(), Vector3(off, y2 + 0.11, D * 0.5 + 0.28)), 0.0)
+			for k in 3:
+				b.model(NATURE + flowers[(i + k + f2) % flowers.size()] + ".glb", Transform3D(Basis(Vector3.UP, r2.randf() * TAU).scaled(Vector3.ONE * 1.3), Vector3(off - 0.35 + k * 0.35, y2 + 0.1, D * 0.5 + 0.28)))
+	b.commit(mesh)
 	_house_cache[key] = mesh
 	return mesh
 
@@ -1083,11 +1283,12 @@ func _house(l2: Vector2, yaw: float, W: int, D: int, floors: int, brick_ground: 
 			hi = maxf(hi, h)
 	if lo < 1.3 or hi - lo > 1.9:
 		return false
+	# Mỗi căn một MeshInstance dùng chung mesh đã cache (không nhân bản dữ liệu đỉnh).
 	var mi := MeshInstance3D.new()
 	mi.mesh = house_mesh(W, D, floors, brick_ground, variant)
 	mi.position = Vector3(l2.x, hi + 0.05, l2.y)
 	mi.rotation.y = yaw
-	mi.visibility_range_end = 1800.0
+	mi.visibility_range_end = house_view
 	add_child(mi)
 	var top := floors * 3.0
 	_collide_box(Vector3(l2.x, hi + (top - 1.5) * 0.5, l2.y), Vector3(W + 0.3, top + 1.5, D + 0.3), yaw)
@@ -1335,6 +1536,11 @@ func _add_npc(l2: Vector2, outfit: String, display: String, role: String, lines:
 
 
 func _lamp(l2: Vector2) -> void:
+	if _town_batch != null:
+		var sb := Settlement.new()
+		sb.isl = self
+		sb.lamp(_town_batch, l2, -999.0, _rng_free_yaw(l2))
+		return
 	var g := _lp(l2)
 	_box(g + Vector3(0, 1.5, 0), Vector3(0.16, 3.0, 0.16), 0.0, _wood_mat(), false)
 	var mi := MeshInstance3D.new()
@@ -1352,6 +1558,12 @@ func _lamp(l2: Vector2) -> void:
 	mi.position = g + Vector3(0, 3.15, 0)
 	add_child(mi)
 	_collide_cyl(g, 0.15, 3.0)
+
+
+## Hướng tay đèn (không dùng _rng để khỏi xê dịch thứ tự ngẫu nhiên): quay về phía tâm thị trấn.
+func _rng_free_yaw(l2: Vector2) -> float:
+	var v := (town_center - l2).normalized()
+	return atan2(-v.y, v.x)
 
 
 func _stall(l2: Vector2, yaw: float, goods: String) -> void:
@@ -1381,19 +1593,17 @@ func _build_port() -> void:
 	var out := port_dir
 	var side := Vector2(-out.y, out.x)
 	var yaw_out := atan2(out.x, out.y)     # yaw sao cho +Z cục bộ trỏ ra biển
-	var wood := _wood_mat()
+	_town_batch = GeoKit.Batch.new(Vector3(town_center.x, 0.0, town_center.y))
 
-	# Cầu tàu
+	# Cầu tàu: collision một khối; phần nhìn (ván, dầm, cọc tròn, giằng) gộp vào mesh thị trấn.
 	var p0 := shore_r - 16.0
 	var p1 := shore_r + 42.0
 	var mid := out * ((p0 + p1) * 0.5)
-	_box(Vector3(mid.x, PIER_Y - 0.2, mid.y), Vector3(5.0, 0.4, p1 - p0), yaw_out, wood)
-	var k := p0 + 6.0
-	while k <= p1:
-		for sx: float in [-1.0, 1.0]:
-			var pp := out * k + side * (2.3 * sx)
-			_box(Vector3(pp.x, -3.5, pp.y), Vector3(0.45, 11.5, 0.45), yaw_out, wood, false)
-		k += 8.0
+	_collide_box(Vector3(mid.x, PIER_Y - 0.2, mid.y), Vector3(5.0, 0.4, p1 - p0), yaw_out)
+	var sb := Settlement.new()
+	sb.isl = self
+	sb.rng.seed = int(def["seed"]) + 5
+	sb.pier(_town_batch, out * p0, out, p1 - p0, 5.0, PIER_Y, 8.0, false, false)
 	var pe := out * (p1 - 2.0)
 	pier_end = Vector3(position.x + pe.x, PIER_Y, position.z + pe.y)
 	var mo := out * (p1 + 10.0)
@@ -1470,6 +1680,12 @@ func _build_port() -> void:
 		var m2 := ["barrel", "crate", "crate-bottles", "barrel", "crate", "chest", "barrel", "crate"][i] as String
 		if m2 == "crate" and i % 2 == 0:
 			_place(VILLAGE + "Prop_Crate.gltf", _lp(q2), _rng.randf() * TAU, 0.9, 0.6, 1.0)
+		elif m2 == "chest":
+			var cn := chest_node()
+			cn.position = _lp(q2)
+			cn.rotation.y = _rng.randf() * TAU
+			add_child(cn)
+			_collide_cyl(_lp(q2), 0.6, 1.2)
 		else:
 			_add_prop(m2, _lp(q2), _rng.randf() * TAU, 0.95, 0.6, 1.2)
 	# Hàng rào sau dãy nhà
