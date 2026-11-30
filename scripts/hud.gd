@@ -47,6 +47,8 @@ var _plunder: PanelContainer
 var _plunder_fleet: Button
 var _cross: Control
 var _hurt: ColorRect
+var _flash: ColorRect            # chớp sáng khi vụ nổ ở sát bên
+var _fuse: Label                 # đếm ngược ngòi thuốc nổ gài tàu
 var _water: ColorRect
 var _breath: ProgressBar
 var _breath_label: Label
@@ -285,6 +287,11 @@ func _ready() -> void:
 	_hurt.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_hurt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_hurt)
+	_flash = ColorRect.new()
+	_flash.color = Color(1.0, 0.86, 0.62, 0.0)
+	_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_flash)
 
 	_heading = _label("", 20, GOLD)
 	_place(_heading, Control.PRESET_CENTER_TOP, Vector2(0, 14))
@@ -314,6 +321,10 @@ func _ready() -> void:
 	_prompt = _label("", 24, CREAM)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_place(_prompt, Control.PRESET_CENTER_BOTTOM, Vector2(0, 150))
+	_fuse = _label("", 28, Color(1.0, 0.55, 0.22))
+	_fuse.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_fuse.visible = false
+	_place(_fuse, Control.PRESET_CENTER, Vector2(0, 150))
 
 	_toasts = VBoxContainer.new()
 	_toasts.alignment = BoxContainer.ALIGNMENT_BEGIN
@@ -388,6 +399,7 @@ const HELP_ROWS := {
 		"Giữ Shift + W lao vào tường / vách đá: leo  ·  Space + W: bật lên",
 		"Đang leo: Space nhảy ra, C buông tay  ·  hết tường thì tự đu qua mép",
 		"Ra sát lan can, hướng ra ngoài + Space: nhảy qua lan can",
+		"G trên tàu địch: gài thuốc nổ (ngòi 10 giây, chạy khỏi tàu!)  ·  F trong kho thuốc súng: nổ tung cả tàu",
 		"Chạy / bơi vào mạn tàu: bám trèo lên",
 	],
 	"swim": [
@@ -860,6 +872,8 @@ func update_foot(ch: PlayerCharacter, on_foot: bool) -> void:
 	_foot_hp.value = ch.hp / ch.max_hp
 	_foot_reload.value = 1.0 - ch.reload_t / maxf(ch.reload_full, 0.01)
 	var arms := "%s [1]  ·  %s [2]" % [str(Weapons.MELEE[Game.melee].name), str(Weapons.GUNS[Game.gun].name)]
+	if Game.charges > 0:
+		arms += "  ·  Thuốc nổ gài tàu [G]: %d" % Game.charges
 	if _foot_arms.text != arms:
 		_foot_arms.text = arms
 	var st := ""
@@ -884,6 +898,22 @@ func set_water_tint(k: float, deep: float) -> void:
 
 func flash_damage() -> void:
 	_hurt.color.a = 0.35
+
+
+## Đếm ngược ngòi thuốc nổ (chuỗi rỗng thì ẩn).
+func set_fuse(text: String) -> void:
+	_fuse.visible = text != ""
+	if _fuse.text != text:
+		_fuse.text = text
+		_fuse.reset_size()
+		_reposition(_fuse)
+
+
+## Chớp sáng cả màn hình khi vụ nổ ở sát bên (k: 0..1, 1 = sát tâm nổ).
+func blast_flash(k: float) -> void:
+	_flash.color.a = maxf(_flash.color.a, clampf(0.15 + 0.5 * k, 0.0, 0.6))
+	var tw := _flash.create_tween()
+	tw.tween_property(_flash, "color:a", 0.0, 0.35 + 0.4 * k).set_ease(Tween.EASE_OUT)
 
 
 func show_dialogue(speaker: String, lines: Array, on_done := Callable()) -> void:

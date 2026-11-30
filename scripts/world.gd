@@ -245,6 +245,7 @@ func _setup_input() -> void:
 	_add_key("block", KEY_Q)
 	_add_key("leave_helm", KEY_R)
 	_add_key("board", KEY_G)
+	_add_key("plant", KEY_G)       # cùng phím G: cầm lái thì áp mạn, đi bộ trên tàu địch thì gài thuốc nổ
 	_add_key("mortar", KEY_T)
 	_add_key("map", KEY_M)
 	_add_key("combat", KEY_V)
@@ -261,6 +262,7 @@ func _setup_input() -> void:
 
 func _exit_tree() -> void:
 	FX.release()
+	PowderKeg.release()
 
 
 func _setup_env() -> void:
@@ -1863,6 +1865,88 @@ func _update_barrels(delta: float) -> void:
 		barrels += 1
 
 
+# ---------- Gài thuốc nổ lên tàu địch (L3, scripts/powder_keg.gd) ----------
+
+var kegs: Array = []             # các PowderKeg đang cháy ngòi / đang nổ dây chuyền
+var _sink_eject := false         # đã báo "tàu chìm dưới chân" cho lần này chưa
+
+
+## Phím G (đi bộ trên tàu địch) hoặc [F] trong kho thuốc súng: đặt một thùng ngay trước mặt rồi châm ngòi.
+func plant_keg() -> PowderKeg:
+	var ch := character
+	var s := ch.ship
+	if not ch.alive or s == null or not is_instance_valid(s) or s == player_ship or not (s in enemies) \
+			or s.sinking or not (ch.level == "deck" or ch.level == "hold"):
+		return null
+	if Game.charges <= 0:
+		Game.say("Hết thùng thuốc nổ gài tàu. Mua ở cảng (tab Vũ khí) hoặc chiếm tàu địch để lấy.")
+		return null
+	var p := s.prof
+	var fd := ch.facing_dir()
+	var lp := ShipLayout.walk(p, s.obstacles, s.built.get("obstacles_hold", []), ch.local, Vector2(fd.x, fd.z) * 1.0, true, false)
+	if ShipLayout.deck_of(p, lp) != ShipLayout.deck_of(p, ch.local):
+		lp = ch.local
+	lp = ShipLayout.off_hole(p, lp)
+	Game.charges -= 1
+	var k := PowderKeg.new()
+	k.ship = s
+	k.world = self
+	k.powder = PowderKeg.near_powder(p, lp)
+	s.visual.add_child(k)
+	k.position = lp
+	k.rotation.y = randf() * TAU
+	kegs.append(k)
+	Sfx.play("chest_open", k.global_position, -4.0)
+	if k.powder:
+		Game.say("Gài thuốc nổ vào KHO THUỐC SÚNG! Ngòi %d giây: chạy khỏi tàu, nổ là cả tàu tung lên!" % int(PowderKeg.FUSE))
+	else:
+		Game.say("Châm ngòi! %d giây nữa nổ: chạy khỏi tàu! (còn %d thùng)" % [int(PowderKeg.FUSE), Game.charges])
+	return k
+
+
+## Mỗi khung: đếm ngược ngòi trên HUD; tàu địch chìm dưới chân thì người chơi rơi xuống biển (không kẹt theo xác tàu).
+func _update_kegs() -> void:
+	kegs = kegs.filter(func(k: Variant) -> bool: return is_instance_valid(k))
+	var left := INF
+	var aboard := false
+	for k_v: Variant in kegs:
+		var k: PowderKeg = k_v
+		if k.exploded:
+			continue
+		left = minf(left, k.time_left())
+		aboard = aboard or (is_instance_valid(k.ship) and character.ship == k.ship)
+	if left == INF or _dead:
+		hud.set_fuse("")
+	elif aboard:
+		hud.set_fuse("Châm ngòi: chạy khỏi tàu!  ·  %d" % int(ceilf(left)))
+	else:
+		hud.set_fuse("Ngòi nổ: %d giây" % int(ceilf(left)))
+	_eject_from_sinking()
+
+
+func _eject_from_sinking() -> void:
+	var ch := character
+	var s := ch.ship
+	if mode != Mode.FOOT or s == null or not is_instance_valid(s) or s == player_ship or not s.sinking:
+		_sink_eject = false
+		return
+	# Dưới hầm: nước tràn vào gần như ngay; trên boong: khi mặt boong chỗ đứng ngập (hoặc tàu đã chìm sâu).
+	var under := ch.global_position.y < Waves.height(ch.global_position.x, ch.global_position.z) + 0.2
+	var wait := 1.0 if ch.level == "hold" else 3.5
+	if not under and s._sink_t < wait:
+		return
+	var side := signf(ch.local.x) if absf(ch.local.x) > 0.05 else 1.0
+	var out := s.visual.global_transform * Vector3(side * (s.half_beam + 2.5), 0.0, clampf(ch.local.z, -s.half_len * 0.8, s.half_len * 0.8))
+	out.y = Waves.height(out.x, out.z) - 0.3
+	var look := ch.pivot.global_rotation.y
+	ch.climb = {}
+	ch.enter_water(out, look)
+	on_enter_water()
+	if not _sink_eject:
+		Game.say("Tàu chìm dưới chân, bạn rơi xuống biển. Bơi về tàu mình!")
+	_sink_eject = true
+
+
 # ---------- Nấp tránh đạn ----------
 
 func _set_brace(on: bool) -> void:
@@ -3081,6 +3165,9 @@ func _check_boarding() -> void:
 	if _boarding.is_empty() or bool(_boarding["done"]):
 		return
 	var e: Ship = _boarding["enemy"]
+	# Tàu đang nổ / chìm (vd thuốc nổ gài): không tính là chiếm được, phần thưởng đánh chìm do _on_enemy_sunk lo.
+	if not is_instance_valid(e) or e.sinking or e.hp <= 0.0:
+		return
 	var left: Array = []
 	for c_v in _boarding["foes"]:
 		if is_instance_valid(c_v) and (c_v as Fighter).alive:
@@ -3109,6 +3196,9 @@ func _check_boarding() -> void:
 	Game.sunk_count += 1
 	Sfx.play("coin")
 	Game.say("Chiếm tàu thành công: +%s vàng." % HUD.fmt(reward))
+	if Game.charges < PowderKeg.MAX:
+		Game.charges += 1
+		Game.say("Lấy được một thùng thuốc nổ gài tàu từ kho địch (%d/%d, phím G)." % [Game.charges, PowderKeg.MAX])
 	_plunder = {"reward": reward, "faction": e.faction, "tier": int(e.get_meta("tier", 0))}
 	hud.open_plunder()
 
@@ -3240,6 +3330,7 @@ func _process(delta: float) -> void:
 	_update_loot(delta)
 	_update_spy()
 	_update_barrels(delta)
+	_update_kegs()
 	_update_fleet(delta)
 	_update_sea_hazards(delta)
 	_update_swivel()
@@ -3260,7 +3351,13 @@ func _process(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		var ships: Array = [player_ship]
-		ships.append_array(enemies)
+		# Đang ở dưới hầm tàu địch (gài thuốc nổ): tàu đó đứng đầu để mặt nước bị cắt trong thân nó.
+		var below_on: Ship = character.ship if mode == Mode.FOOT and character.level == "hold" else null
+		if is_instance_valid(below_on) and below_on != player_ship:
+			ships = [below_on, player_ship]
+		for e_s: Variant in enemies:
+			if e_s != below_on:
+				ships.append(e_s)
 		ocean.follow(cam.global_position, ships, mode == Mode.FOOT and character.level == "hold")
 	_update_presence()
 	_update_room()
@@ -3577,15 +3674,17 @@ func _update_foot() -> void:
 				_add_opt(best, 1.0, 2.2, {"type": "brig", "text": "[F] Tù binh (%d/%d)" % [Game.prisoners.size(), Crew.brig_cap(s)]})
 		elif ch.level == "top":
 			best = [0.0, {"type": "top_down", "text": "[F] Leo xuống"}]
-		if s == player_ship and (ch.level == "deck" or ch.level == "hold"):
-			# Cửa hầm / cửa khoang thuyền trưởng: đứng ở ngưỡng cửa (trong hay ngoài) bấm F mở / đóng.
+		if ch.level == "hold" and s != player_ship and Game.charges > 0 and not s.sinking and PowderKeg.near_powder(pr, lp):
+			_add_opt(best, 0.5, 2.0, {"type": "plant_powder", "text": "[F] Gài thuốc nổ vào kho thuốc súng (còn %d)" % Game.charges})
+		if ch.level == "deck" or ch.level == "hold":
+			# Cửa hầm / cửa khoang thuyền trưởng (cả trên tàu địch): đứng ở ngưỡng cửa (trong hay ngoài) bấm F mở / đóng.
 			for id: String in s.doors:
 				var dc := ShipLayout.door_center(pr, id)
 				var dd2 := lp.distance_to(dc - Vector3(0, 1.0, 0))
 				var opened := s.door_wanted(id)
 				var what := "cửa hầm" if id == "hatch" else "cửa khoang thuyền trưởng"
 				_add_opt(best, dd2 - 0.3, 1.7, {"type": "door", "id": id, "text": "[F] %s %s" % ["Đóng" if opened else "Mở", what]})
-			if ShipLayout.in_cabin(pr, lp) and lp.distance_to(s.built.get("cabin_bed", Vector3.ZERO)) < 1.9:
+			if s == player_ship and ShipLayout.in_cabin(pr, lp) and lp.distance_to(s.built.get("cabin_bed", Vector3.ZERO)) < 1.9:
 				_add_opt(best, 0.0, 2.2, {"type": "sleep", "text": "[F] Ngủ 8 tiếng và lưu hành trình"})
 	_foot_opt = best[1]
 	if ui_blocked():
@@ -3697,6 +3796,8 @@ func _interact() -> void:
 			open_home()
 		"swivel":
 			man_swivel(int(_foot_opt["idx"]))
+		"plant_powder":
+			plant_keg()
 		"feast":
 			feast()
 		"cargo":
@@ -4145,6 +4246,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle_combat()
 	elif hud.modal == "" and not _dead and mode == Mode.FOOT and (event.is_action_pressed("weapon_melee") or event.is_action_pressed("weapon_gun")):
 		cycle_weapon(event.is_action_pressed("weapon_gun"))
+	elif hud.modal == "" and not _dead and mode == Mode.FOOT and event.is_action_pressed("plant"):
+		plant_keg()
 	elif hud.modal == "" and not _dead and mode == Mode.SAIL:
 		if event.is_action_pressed("leave_helm") and is_instance_valid(player_ship) and not player_ship.sinking:
 			_enter_deck(ShipLayout.helm_pos(player_ship.prof) + Vector3(0.9, 0, 0.3), 0.0)
@@ -4618,6 +4721,55 @@ func _test_vault(side: float) -> void:
 			var who := "own" if character.ship == player_ship else ("none" if character.ship == null else "other")
 			print("  vault t=", i, " level=", character.level, " ship=", who, " y=", snappedf(character.global_position.y, 0.01), " local=", character.local.snapped(Vector3.ONE * 0.01))
 	Input.action_release("move_fwd")
+
+
+## Thử L3: tàu địch áp sát mạn phải tàu mình, vào áp mạn rồi đu dây sang boong nó. hp_k: phần máu còn lại của địch.
+func _charge_stage(hp_k: float, faction: String) -> Ship:
+	var cs := player_ship
+	if not _boarding.is_empty():
+		_end_boarding(false)
+	_enter_sail()
+	_cam_pin = null
+	character.camera.current = false
+	cs.global_position = Vector3(600, 0, -300)
+	cs.rotation.y = 0.0
+	cs.speed = 0.0
+	cs.anchored = false
+	cs.hp = cs.max_hp
+	var e := _spawn_enemy(true, faction if faction != "" else "pirate")
+	e.global_position = cs.global_position + Vector3(cs.half_beam + e.half_beam + 12.0, 0, 0)
+	e.rotation.y = 0.0
+	e.speed = 0.0
+	e.hp = e.max_hp * hp_k
+	await _wait(0.6)
+	_start_boarding(e)
+	await _wait(3.0)
+	await _test_vault(float(_boarding["side"]))
+	await _wait(0.3)
+	return e
+
+
+func _alive_crew(e: Ship) -> int:
+	if not is_instance_valid(e):
+		return 0
+	var n := 0
+	for c_v in e.crew:
+		if is_instance_valid(c_v) and (c_v as Fighter).alive:
+			n += 1
+	return n if e.crew_spawned else e.crew_count
+
+
+## Thử L3: camera đứng yên nhìn tàu địch từ phía tàu mình (đang đi bộ nên camera lái rảnh, ghim tạm).
+func _charge_cam(e: Ship, zoom: float) -> void:
+	var sp := player_ship.global_position
+	var ep := e.global_position
+	var back := (sp - ep)
+	back.y = 0.0
+	back = back.normalized()
+	# Đứng ngoài biển phía bên kia tàu địch (tàu mình nằm phía sau nó), chếch về mũi.
+	var at := ep - back * 34.0 * zoom + player_ship.forward() * 30.0 * zoom + Vector3.UP * 12.0 * zoom
+	ship_cam.global_transform = Transform3D.IDENTITY.translated(at).looking_at(ep + Vector3.UP * 3.0, Vector3.UP)
+	ship_cam.current = true
 
 
 func _bow_point(sh: Ship, t: float, y: float) -> Vector3:
@@ -5384,6 +5536,213 @@ func _run_scenario() -> void:
 			character.cam_yaw = 0.0
 			await _wait(0.5)
 			await _shot("hold_fwd")
+		"charge":
+			# L3: gài thuốc nổ lên tàu địch. Chụp: -w --resolution 1600x900 + GM_SHOT. Nên chạy GM_SHIP=manh_ho.
+			# A) gài trên boong rồi đu dây về tàu mình; B) gài trong kho thuốc súng (tàu đầy máu vẫn chìm nhanh);
+			# C) ở lại trên tàu khi nó chìm (phải rơi xuống nước, còn sống); D) chiếm tàu được thêm thùng; E) mua ở cảng.
+			_test_ship()
+			await _wait(0.5)
+			for e_v in enemies.duplicate():
+				(e_v as Node).queue_free()
+			enemies.clear()
+			_general_t = 1e9
+			_sea_t = 1e9
+			weather.call("set_state", "clear", true)
+			var cgood := true
+			# --- A ---
+			var ea := await _charge_stage(0.45, "")
+			print("CHARGE A ship=", ea.spec["id"], " decks=", ea.prof.n, " on_enemy=", character.ship == ea, " level=", character.level, " charges=", Game.charges)
+			var hp_a0 := ea.hp
+			var crew_a0 := _alive_crew(ea)
+			character.cam_yaw = character.yaw + PI + 0.9
+			character.cam_pitch = -0.35
+			var ka := plant_keg()
+			print("CHARGE A planted=", ka != null, " powder=", ka.powder if ka != null else false, " charges=", Game.charges, " fuse_hud=", hud.get("_fuse").text)
+			await _wait(1.2)
+			await _shot("ngoi")
+			print("CHARGE A fuse_hud=", hud.get("_fuse").text, " sparks=", ka.get("_sparks") != null)
+			# Chạy: đu dây về tàu mình, quay lại nhìn tàu địch (camera người chơi: thấy cả rung màn hình).
+			var aside := float(_boarding["side"])
+			await _test_vault(-aside)
+			print("CHARGE A escaped on_own=", character.ship == player_ship, " level=", character.level)
+			character.cam_yaw = -aside * PI * 0.5
+			character.cam_pitch = -0.22
+			var own_a0 := player_ship.hp
+			var me_a0 := character.hp
+			print("CHARGE A player_dist_to_keg=", snappedf(character.global_position.distance_to(ka.global_position), 0.1))
+			FX.shake_peak = 0.0
+			while is_instance_valid(ka) and not ka.exploded:
+				await get_tree().process_frame
+			var sum_a: Dictionary = ka.summary()
+			await _wait(0.08)
+			await _shot("no_dau")
+			await _wait(0.3)
+			print("CHARGE A shake_peak_player_cam=", snappedf(FX.shake_peak, 0.01))
+			_charge_cam(ea, 1.0)
+			await _wait(0.25)
+			await _shot("day_chuyen")
+			await _wait(1.0)
+			print("CHARGE A blast_own_dmg=", snappedf(float(sum_a.get("own_dmg", 0.0)), 0.1), " blast_player_dmg=", snappedf(float(sum_a.get("player_dmg", 0.0)), 0.1))
+			print("CHARGE A enemy_hp ", int(hp_a0), " -> ", int(ea.hp) if is_instance_valid(ea) else -1, "/", int(ea.max_hp) if is_instance_valid(ea) else -1,
+				" sank=", is_instance_valid(ea) and ea.sinking, " crew_alive ", crew_a0, " -> ", _alive_crew(ea), " killed=", sum_a.get("killed", 0),
+				" fires=", ea.hazards.size() if is_instance_valid(ea) else -1, " own_hp ", int(own_a0), " -> ", int(player_ship.hp),
+				" player_hp ", int(me_a0), " -> ", int(character.hp), " player_dmg=", snappedf(float(sum_a.get("player_dmg", 0.0)), 0.1),
+				" shake_peak=", snappedf(FX.shake_peak, 0.01), " sunk_count=", Game.sunk_count, " boarding_over=", _boarding.is_empty())
+			await _wait(3.5)
+			await _shot("chim")
+			if not (is_instance_valid(ea) and ea.sinking) or ea.last_attacker != player_ship:
+				cgood = false
+				print("CHARGE FAIL A: tàu không chìm / không tính cho người chơi")
+			await _wait(3.0)
+			# --- B: kho thuốc súng ---
+			Game.charges = PowderKeg.MAX
+			var cur := Game.current
+			if int(Game.current_spec().get("decks", 1)) < 3:
+				Game.current = "manh_ho"      # chỉ để chọn cỡ tàu địch có kho thuốc súng
+			var eb := await _charge_stage(1.0, "")
+			Game.current = cur
+			var room_b := {}
+			for r: Dictionary in ShipLayout.rooms(eb.prof):
+				if str(r.kind) == "thuoc_sung":
+					room_b = r
+			print("CHARGE B ship=", eb.spec["id"], " decks=", eb.prof.n, " powder_room=", not room_b.is_empty(), " on_enemy=", character.ship == eb)
+			if room_b.is_empty():
+				cgood = false
+			else:
+				var zb := (float(room_b.z0) + float(room_b.z1)) * 0.5
+				var lvb := int(room_b.level)
+				character.enter_ship(eb, Vector3(ShipLayout.hold_half_width(eb.prof, zb, lvb) * 0.35, ShipLayout.level_y(eb.prof, lvb), zb), "hold", 0.0)
+				await _wait(0.5)
+				_update_foot()
+				print("CHARGE B level=", character.level, " prompt='", str(_foot_opt.get("text", "")), "'")
+				await _shot("kho_thuoc")
+				var hp_b0 := eb.hp
+				print("CHARGE B stealth_target_near=", _stealth_target != null, " (F ưu tiên hạ gục lén)")
+				_stealth_target = null
+				_interact()
+				var kb: PowderKeg = kegs.back() if not kegs.is_empty() else null
+				print("CHARGE B planted=", kb != null and kb.ship == eb, " powder=", kb.powder if kb != null else false, " charges=", Game.charges)
+				if kb == null or not kb.powder:
+					cgood = false
+					kb = plant_keg()
+				await _wait(0.6)
+				await _shot("ngoi_kho")
+				# Chạy lên boong rồi đu dây về.
+				var bside := float(_boarding["side"])
+				var gz := ShipLayout.z_of(eb.prof, 0.45)
+				character.enter_ship(eb, Vector3(-bside * ShipLayout.deck_half_width(eb.prof, gz) * 0.5, ShipLayout.floor_y(eb.prof, 0.0, gz), gz), "deck", 0.0)
+				await _wait(0.3)
+				await _test_vault(-bside)
+				print("CHARGE B escaped on_own=", character.ship == player_ship)
+				_charge_cam(eb, 1.6)
+				# Thử: dẹp mấy tên địch đã nhảy sang tàu mình (người chơi không đánh trả trong kịch bản) để đo riêng sóng nổ.
+				for c_v in combatants:
+					if c_v is Fighter and (c_v as Fighter).alive and (c_v as Fighter).team == "enemy" and (c_v as Fighter).ship == player_ship:
+						(c_v as Fighter).hurt(999.0, null, "sword")
+				character.hp = 1000.0     # thử: lính bắn tỉa trên lan can địch vẫn bắn người chơi, đừng để chết trước lúc nổ
+				var own_b0 := player_ship.hp
+				var me_b0 := character.hp
+				print("CHARGE B player_dist_to_keg=", snappedf(character.global_position.distance_to(kb.global_position), 0.1))
+				while is_instance_valid(kb) and not kb.exploded:
+					await get_tree().process_frame
+				var tb := Time.get_ticks_msec()
+				var sum_b: Dictionary = kb.summary()
+				await _wait(0.1)
+				await _shot("kho_no")
+				await _wait(1.6)
+				await _shot("kho_chim")
+				print("CHARGE B enemy_hp ", int(hp_b0), " -> ", int(eb.hp) if is_instance_valid(eb) else -1, " sank=", is_instance_valid(eb) and eb.sinking,
+					" sink_speed=", eb.sink_speed if is_instance_valid(eb) else -1.0, " killed=", sum_b.get("killed", 0), " own_hp ", int(own_b0), " -> ", int(player_ship.hp),
+					" player_hp ", int(me_b0), " -> ", int(character.hp), " blast_player_dmg=", snappedf(float(sum_b.get("player_dmg", 0.0)), 0.1),
+					" blast_own_dmg=", snappedf(float(sum_b.get("own_dmg", 0.0)), 0.1), " sunk_count=", Game.sunk_count)
+				while is_instance_valid(eb):
+					await get_tree().process_frame
+				character.hp = minf(character.hp, character.max_hp)
+				print("CHARGE B gone_after=", snappedf((Time.get_ticks_msec() - tb) / 1000.0, 0.1), "s (chìm thường 11 s)")
+			await _wait(1.0)
+			# --- C: ở lại trên tàu (bơi lên tàu địch không qua áp mạn, tàu không người) ---
+			character.hp = character.max_hp
+			Game.charges = PowderKeg.MAX
+			if not _boarding.is_empty():
+				_end_boarding(false)
+			_enter_sail()
+			player_ship.global_position = Vector3(600, 0, -300)
+			player_ship.hp = player_ship.max_hp
+			var ec := _spawn_enemy(true, "pirate")
+			ec.global_position = player_ship.global_position + Vector3(60.0, 0, 0)
+			ec.rotation.y = 0.0
+			ec.anchored = true
+			ec.speed = 0.0
+			ec.sail_level = 0
+			ec.hp = ec.max_hp * 0.35
+			ec.crew_count = 0
+			(ec.get_meta("ai") as Node).process_mode = Node.PROCESS_MODE_DISABLED
+			await _wait(0.5)
+			var cz0 := ShipLayout.z_of(ec.prof, 0.5)
+			character.set_active(true)
+			mode = Mode.FOOT
+			character.enter_ship(ec, Vector3(1.0, ShipLayout.floor_y(ec.prof, 1.0, cz0), cz0), "deck", 0.0)
+			await _wait(0.4)
+			var kc := plant_keg()
+			var cz := ShipLayout.z_of(ec.prof, 0.2 if kc.position.z > 0.0 else 0.8)
+			var cx := ShipLayout.deck_half_width(ec.prof, cz) * 0.3
+			character.enter_ship(ec, Vector3(cx, ShipLayout.floor_y(ec.prof, cx, cz), cz), "deck", 0.0)
+			print("CHARGE C stay dist_to_keg=", snappedf(character.global_position.distance_to(kc.global_position), 0.1))
+			var me_c0 := character.hp
+			while is_instance_valid(kc) and not kc.exploded:
+				await get_tree().process_frame
+			await _wait(0.2)
+			print("CHARGE C blast player_hp ", int(me_c0), " -> ", int(character.hp), " sank=", is_instance_valid(ec) and ec.sinking, " level=", character.level)
+			var sum_c: Dictionary = kc.summary() if is_instance_valid(kc) else {}
+			var tc := 0.0
+			while is_instance_valid(ec) and character.ship == ec and tc < 15.0:
+				await _wait(0.1)
+				tc += 0.1
+			await _wait(0.5)
+			print("CHARGE C blast_player_dmg_total=", snappedf(float(sum_c.get("player_dmg", 0.0)), 0.1))
+			print("CHARGE C in_water=", character.level == "swim", " ship_null=", character.ship == null, " alive=", character.alive, " hp=", int(character.hp), " after=", snappedf(tc, 0.1), "s")
+			if character.level != "swim" or not character.alive:
+				cgood = false
+				print("CHARGE FAIL C")
+			while is_instance_valid(ec):
+				await _wait(0.2)
+			print("CHARGE C ship_gone char_valid=", is_instance_valid(character), " level=", character.level)
+			# --- D: chiếm tàu thì được thêm một thùng ---
+			Game.charges = 1
+			var ed := await _charge_stage(0.3, "")
+			for i in 60:
+				if _boarding.is_empty() or bool(_boarding.get("done", false)):
+					break
+				for c_v in ed.crew:
+					if is_instance_valid(c_v) and (c_v as Fighter).alive:
+						(c_v as Fighter).hurt(999.0, character, "sword")
+						break
+				await _wait(0.2)
+			print("CHARGE D boarding_won=", bool(_boarding.get("done", false)) or _boarding.is_empty(), " charges=", Game.charges, " (trước 1)")
+			if Game.charges != 2:
+				cgood = false
+			await _wait(4.0)
+			hud.close_modal()
+			# --- E: mua ở cảng ---
+			Game.charges = 0
+			Game.add_gold(1000 - Game.gold)
+			_do_land({"type": "port", "island": islands[0]})
+			await _wait(0.5)
+			var pp: PortPanel = hud.get("_port")
+			pp.open(0, "Cảng Bình Minh", "arms")
+			hud.modal = "port"
+			await _wait(0.4)
+			await _shot("cang")
+			pp.call("_buy_charges", 1)
+			var after1 := Game.charges
+			pp.call("_buy_charges", 9)
+			print("CHARGE E buy1=", after1, " buy_all=", Game.charges, " gold=", Game.gold, " price=", PowderKeg.PRICE)
+			if after1 != 1 or Game.charges != PowderKeg.MAX or Game.gold != 1000 - PowderKeg.MAX * PowderKeg.PRICE:
+				cgood = false
+			pp.call("_buy_charges", 1)
+			print("CHARGE E over_max charges=", Game.charges, " gold=", Game.gold)
+			hud.close_modal()
+			print("CHARGE ", "OK" if cgood else "FAIL")
 		"camp":
 			var isl2: Island = await _test_land_wild()
 			print("CAMPS ", island_list(isl2, "camps").size(), " TOWERS ", island_list(isl2, "towers").size(), " BUSHES ", island_list(isl2, "bushes").size(), " FIGHTERS ", _island_fighters.size())

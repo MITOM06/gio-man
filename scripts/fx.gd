@@ -604,6 +604,63 @@ static func explosion(parent: Node, pos: Vector3, scale := 1.0) -> void:
 		Splinters.pool(parent).spray(pos + up * 0.8 * s, up, int(20 * s) + 4, paint.lerp(RAW_WOOD, 0.2), RAW_WOOD, 1.5, 1.15 * maxf(s, 0.8), 0.0)
 
 
+## Sóng xung kích riêng (cho vụ nổ trên boong cao, chỗ explosion() không vẽ vòng trên nước):
+## vòng sóng lan trên mặt biển quanh chân vụ nổ + lớp không khí khúc xạ nở ra.
+static func shock_ring(parent: Node, pos: Vector3, radius: float) -> void:
+	prewarm()
+	if _cam_dist(parent, pos) > 900.0:
+		return
+	_ring(parent, Vector3(pos.x, Waves.height(pos.x, pos.z) + 0.25, pos.z), radius, 1.0 + radius * 0.008)
+	_ripple(parent, pos + Vector3.UP * 1.5, radius * 0.75, 0.22)
+
+
+## Ngòi nổ đang cháy: tia lửa toé liên tục + làn khói mỏng (gắn vào đầu ngòi, tự tắt khi nút bị xoá).
+static func fuse_sparks(parent: Node3D) -> Node3D:
+	prewarm()
+	var root := Node3D.new()
+	parent.add_child(root)
+	for k in 2:
+		var p := CPUParticles3D.new()
+		p.local_coords = false
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		p.direction = Vector3.UP
+		if k == 0:
+			p.mesh = _spark_quad
+			p.amount = 28
+			p.lifetime = 0.5
+			p.explosiveness = 0.0
+			p.randomness = 0.6
+			p.spread = 75.0
+			p.initial_velocity_min = 1.2
+			p.initial_velocity_max = 3.6
+			p.gravity = Vector3(0, -7.0, 0)
+			p.scale_amount_min = 0.035
+			p.scale_amount_max = 0.08
+			p.color = Color(1, 0.85, 0.5)
+			p.color_ramp = _ramp_spark
+		else:
+			p.mesh = _smoke_quad
+			p.amount = 7
+			p.lifetime = 1.8
+			p.spread = 18.0
+			p.initial_velocity_min = 0.4
+			p.initial_velocity_max = 0.9
+			p.gravity = wind_push() * 0.3 + Vector3(0, 0.5, 0)
+			p.scale_amount_min = 0.25
+			p.scale_amount_max = 0.45
+			var c := Curve.new()
+			c.add_point(Vector2(0.0, 0.35))
+			c.add_point(Vector2(1.0, 1.0))
+			p.scale_amount_curve = c
+			p.color = Color(0.55, 0.53, 0.5, 0.45)
+			p.color_ramp = _ramp_smoke
+			p.angle_min = -180.0
+			p.angle_max = 180.0
+		root.add_child(p)
+		p.emitting = true
+	return root
+
+
 static func _fireball(parent: Node, pos: Vector3, r: float, dur: float, delay: float) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _ball_mesh

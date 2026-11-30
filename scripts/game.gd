@@ -163,6 +163,7 @@ var paint_owned: Array = []       # món trang trí đã mua, dạng "hull:do_th
 var bottles: Array = []           # chai thư đã nhặt (id, scripts/bottles.gd)
 var bottle_arcs: Array = []       # bộ thư đã nhận thưởng ("all" = đủ 16)
 var bottle_hints: Array = []      # chai đã nghe tin đồn ở quán (khoanh trên hải đồ)
+var charges := 1                  # thùng thuốc nổ gài tàu đang mang (scripts/powder_keg.gd, tối đa PowderKeg.MAX)
 
 
 func _ready() -> void:
@@ -246,6 +247,7 @@ func save_game() -> void:
 		"crew": crew, "crew_seq": crew_seq, "prisoners": prisoners, "morale": morale, "crew_boost": crew_boost, "arms": arms_owned, "melee": melee, "gun": gun, "mates": mates, "shards": shards, "mate": mate, "fleet": fleet, "legends": legends, "map_pieces": map_pieces, "map_spot": map_spot, "maps_dug": maps_dug, "home": home,
 		"paint": paint, "paint_owned": paint_owned,
 		"bottles": bottles, "bottle_arcs": bottle_arcs, "bottle_hints": bottle_hints,
+		"charges": charges,
 	}
 	var f := FileAccess.open(save_path(), FileAccess.WRITE)
 	if f:
@@ -348,6 +350,7 @@ func load_game() -> void:
 				if not arr.has(str(x)):
 					arr.append(str(x))
 		set(bk, arr)
+	charges = clampi(int(d.get("charges", 1)), 0, PowderKeg.MAX)
 	var lg: Variant = d.get("legends", [])
 	legends = lg if lg is Array else []
 	mate = str(d.get("mate", ""))
