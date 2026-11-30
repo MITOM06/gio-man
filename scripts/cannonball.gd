@@ -61,6 +61,8 @@ func _physics_process(delta: float) -> void:
 		elif c.has_method("take_damage"):
 			if chain and c is Ship:
 				(c as Ship).slow_t = Ship.CHAIN_SLOW
+			if c is Ship:
+				ShipDamage.sail_hit(c as Ship, chain)
 			c.call("take_damage", dmg, hp, shooter)
 			Sfx.play("hit", hp, 2.0)
 		else:

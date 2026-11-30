@@ -54,7 +54,10 @@ var spot: Dictionary = {}      # chỗ sinh hoạt đang tới / đang làm (lú
 var _spot_t := 0.0             # còn làm bao lâu thì đổi việc
 var _stand_to: Variant = null  # vừa đứng dậy khỏi ghế: bước ra chỗ này trước
 var shooter := false           # được giao bắn súng sang tàu bên kia (từ lan can)
-var dc: Variant = null         # đám cháy / lỗ thủng đang được giao xử lý (Dictionary trong Ship.hazards)
+var dc: Variant = null         # đám cháy / lỗ thủng đang được giao xử lý (Dictionary trong Ship.hazards), hoặc việc sửa (Ship.repairs)
+var repair_k := 0              # việc sửa: đứng ở chỗ thứ mấy trong job.spots
+var _fetch := 1                # việc sửa: 0 = đang đi / đang lấy vật liệu ở hầm, 1 = mang tới chỗ làm
+var _fetch_t := 0.0
 var rail_yaw := 0.0
 var musket_t := randf_range(1.0, 5.0)   # còn bao lâu thì nạp xong để bắn phát nữa
 var _shoot_anim := 0.0
@@ -205,7 +208,7 @@ func _follow_route(delta: float) -> void:
 	var other_level := absf(goal.y - position.y) > 1.2
 	if to.length() < 0.3 and other_level:
 		# Lệch tầng so với lộ trình (vd bị đẩy khỏi chỗ): tính lại từ chỗ đang đứng.
-		route = [] if muster else Crew.route(ship.prof, position, station_pos())
+		route = [] if muster else Crew.route(ship.prof, position, route[route.size() - 1] if dc != null else station_pos())
 		return
 	if to.length() < 0.3:
 		route.pop_front()
@@ -223,7 +226,8 @@ func _follow_route(delta: float) -> void:
 	var spd := RUN if urgent else WALK * 1.3
 	# Chỉ bước lên cầu thang khi điểm kế ở tầng khác.
 	_step(to.normalized(), spd, delta, other_level)
-	var walk_anim := "u2/Walk_Carry" if str(spot.get("act", "")) == "carry" else Human.A_WALK
+	var carrying := str(spot.get("act", "")) == "carry" or (dc != null and (dc as Dictionary).has("job") and _fetch == 1)
+	var walk_anim := "u2/Walk_Carry" if carrying else Human.A_WALK
 	human.play(Human.A_JOG if urgent else walk_anim, 0.15)
 	var left := Vector2(goal.x - position.x, goal.z - position.z).length()
 	if left < _route_best - 0.08:
@@ -244,6 +248,9 @@ func _follow_route(delta: float) -> void:
 func _station_idle(delta: float) -> void:
 	if ship.bracing and dc == null:
 		human.play("Crouch_Idle", 0.12)
+		return
+	if dc != null and (dc as Dictionary).has("job"):
+		_repair_step(delta)
 		return
 	if dc != null:
 		# Đồ đạc chắn lối thì đứng ngay đó mà làm, không cần chui tới đúng điểm.
@@ -362,6 +369,54 @@ func go_damage_control(h: Dictionary, k: int) -> void:
 	var off := Vector3(-signf(at.x) if absf(at.x) > 0.3 else 1.0, 0, (k - 2) * 0.7) * Vector3(1.0, 0, 1.0)
 	route = _route_from_here(Vector3(at.x + off.x * 0.9, at.y, at.z + off.z))
 	_route_stuck = 0.0
+
+
+## Đi sửa (scripts/ship_damage.gd): xuống hầm lấy vật liệu rồi mang tới chỗ thứ k của việc.
+func go_repair(job: Dictionary, k: int) -> void:
+	_release_spot()
+	dc = job
+	repair_k = k
+	_fetch_t = 0.0
+	_fetch = 1 if job.get("fetch") == null else 0
+	route = _route_from_here(job.fetch if _fetch == 0 else _repair_spot()[0])
+	_route_stuck = 0.0
+
+
+## Thôi việc sửa, về trạm.
+func drop_repair() -> void:
+	dc = null
+	route = _route_from_here(station_pos())
+
+
+## Đang thực sự làm (đã mang vật liệu tới chỗ).
+func repair_working() -> bool:
+	return dc != null and _fetch == 1 and route.is_empty() and alive
+
+
+func _repair_spot() -> Array:
+	var spots: Array = dc.spots
+	return spots[repair_k % spots.size()]
+
+
+func _repair_step(delta: float) -> void:
+	if dc.has("done"):
+		drop_repair()
+		return
+	if not route.is_empty():
+		_follow_route(delta)
+		return
+	if _fetch == 0:
+		# Ở kho: cúi bê gỗ / sắt / vải.
+		_fetch_t += delta
+		human.play("PickUp_Table", 0.2)
+		if _fetch_t > 1.6:
+			_fetch = 1
+			route = _route_from_here(_repair_spot()[0])
+			_route_stuck = 0.0
+		return
+	var to: Vector3 = (_repair_spot()[1] as Vector3) - position
+	rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), 1.0 - exp(-6.0 * delta))
+	human.play("Fixing_Kneeling" if str(dc.job) == "sail" else "u2/TreeChopping", 0.2)
 
 
 ## Buông vũ khí: không còn là mục tiêu, cũng không đánh nữa.

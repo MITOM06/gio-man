@@ -105,9 +105,9 @@ Chỉ làm cơ chế; tên, nhân vật, cốt truyện, hình, nhạc đều c�
 - [ ] M1 Cửa hầm đúng kiểu tàu buồm: bỏ chòi mái dốc + cửa đứng; thay bằng gờ chắn nước (coaming) quanh miệng hầm và nắp sập có bản lề lật lên (theo tư liệu tàu chiến thế kỷ 18)
 - [ ] M2 Sửa lỗi đè hình (z-fighting) ở cửa khoang thuyền trưởng và bên trong khoang
 - [ ] M3 Khoang dưới giống thật hơn: võng thuỷ thủ, bàn ăn treo giữa các khẩu pháo, bếp lò, cột trụ, xà ngang có khuỷu, thùng nước, hộp đạn, đèn treo, tời neo
-- [ ] M4 Vá thân tàu: máu thân dưới 40% thì thuỷ thủ đi vá dần, tối đa về 40%, tốn Gỗ + Sắt trong kho; hết vật liệu thì không vá được
-- [ ] M5 Buồm rách khi giao chiến (đạn xích rách nhiều hơn): tàu chậm theo mức rách; thuỷ thủ vá buồm bằng Vải; buồm hiện vết rách
-- [ ] M6 Pháo bị bắn hỏng: mất ô bắn đó (mạn đó bắn ít phát hơn), có hình pháo hỏng (nòng lệch, bệ vỡ, cháy đen); sửa ở cảng (xưởng tàu) hoặc thuỷ thủ sửa bằng Sắt khi yên
+- [x] M4 Vá thân tàu: máu thân dưới 40% thì thuỷ thủ đi vá dần, tối đa về 40%, tốn Gỗ + Sắt trong kho; hết vật liệu thì không vá được
+- [x] M5 Buồm rách khi giao chiến (đạn xích rách nhiều hơn): tàu chậm theo mức rách; thuỷ thủ vá buồm bằng Vải; buồm hiện vết rách
+- [x] M6 Pháo bị bắn hỏng: mất ô bắn đó (mạn đó bắn ít phát hơn), có hình pháo hỏng (nòng lệch, bệ vỡ, cháy đen); sửa ở cảng (xưởng tàu) hoặc thuỷ thủ sửa bằng Sắt khi yên
 
 ## Giai đoạn O — thế giới rộng hơn và đồ hoạ chân thật (Khang yêu cầu 30/11 khuya: làm sau khi xong M và N; "đồ hoạ hiện tại như con nít, làm chân thật hơn")
 - [ ] O1 Bản đồ to ra: nới bán kính thế giới, thêm vùng biển + đảo mới (giữ đảo cũ), hải đồ/minimap theo kịp, hiệu năng nạp theo vùng
