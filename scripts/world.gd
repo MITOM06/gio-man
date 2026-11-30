@@ -113,6 +113,7 @@ var quests: Node = null       # scripts/quests.gd (nếu có)
 var daynight: Node = null     # scripts/daynight.gd (nếu có)
 var weather: Node = null      # scripts/weather.gd (nếu có)
 var ambience: Node = null     # scripts/ambience.gd (nếu có): âm nền theo vùng + tự chọn nhạc
+var bottles: Node = null      # scripts/bottles.gd: chai thư trôi dạt (phím L)
 
 
 func _ready() -> void:
@@ -187,6 +188,10 @@ func _ready() -> void:
 		quests = (load("res://scripts/quests.gd") as Script).new()
 		quests.set("world", self)
 		add_child(quests)
+	if ResourceLoader.exists("res://scripts/bottles.gd"):
+		bottles = (load("res://scripts/bottles.gd") as Script).new()
+		add_child(bottles)
+		bottles.call("setup", self)
 
 	var start: Island = _port_island(Game.last_port)
 	_spawn_player_ship(start.mooring)
@@ -3516,6 +3521,10 @@ func _update_foot() -> void:
 			_add_opt(best, 0.0, 3.0, {"type": "dig", "text": "[F] Đào kho báu"})
 		elif dd < Treasure.WARM_R:
 			hint("warm", "Đất quanh đây mềm lạ... kho báu ở gần lắm (dấu X trên bản đồ nhỏ khi đứng gần).")
+		if bottles != null:
+			var bo: Dictionary = bottles.call("foot_option", p)
+			if not bo.is_empty():
+				_add_opt(best, float(bo["dist"]), float(Bottles.FOOT_R), bo)
 		var qo: Variant = quest_event("foot_option", [p])
 		if qo is Dictionary and not (qo as Dictionary).is_empty():
 			_add_opt(best, float(qo["dist"]), float(qo["radius"]), qo)
@@ -3682,6 +3691,8 @@ func _interact() -> void:
 			open_mates()
 		"dig":
 			dig_treasure()
+		"bottle":
+			bottles.call("collect", str(_foot_opt["id"]))
 		"home":
 			open_home()
 		"swivel":
@@ -6042,6 +6053,258 @@ func _run_scenario() -> void:
 					hostile += 1
 			print("GUARDS hostile=", hostile, " fighting=", cr8.guards_fighting.size(), " hp=", snappedf(float(character.get("hp")), 0.1))
 			await _shot("guards")
+		"bottles":
+			# Chai thư trôi dạt (scripts/bottles.gd): kiểm vị trí, vớt ở biển bằng tàu, nhặt trên bãi, thưởng bộ, lưu / nạp.
+			_test_ship()
+			await _wait(0.5)
+			_general_t = 1e9
+			_sea_t = 1e9
+			_spawn_t = 1e9
+			for e_v in enemies.duplicate():
+				(e_v as Node).queue_free()
+			enemies.clear()
+			if daynight != null:
+				daynight.call("set_hour", 10.0)
+			Game.bottles = []
+			Game.bottle_arcs = []
+			Game.bottle_hints = []
+			while not bool(bottles.get("placed")):
+				await get_tree().physics_frame
+			var bspots: Dictionary = bottles.get("spots")
+			var space := get_world_3d().direct_space_state
+			var bad := 0
+			var n_sea := 0
+			var n_beach := 0
+			for l: Dictionary in Bottles.LETTERS:
+				var id := str(l["id"])
+				if not bspots.has(id):
+					print("BOTTLES BAD ", id, " không có chỗ")
+					bad += 1
+					continue
+				var p: Vector3 = bspots[id]
+				var why: Array = []
+				if l.has("sea"):
+					n_sea += 1
+					if not is_open_sea(p, 80.0):
+						why.append("gần đảo")
+					if terrain_height(p) > -5.0:
+						why.append("nước nông")
+					if p.length() > Game.WORLD_RADIUS - 300.0:
+						why.append("rìa hải đồ")
+					for d: Dictionary in DIVE_SITES:
+						if Vector2(p.x - float(d["x"]), p.z - float(d["z"])).length() < float(d["radius"]) + 150.0:
+							why.append("điểm lặn " + str(d["id"]))
+					for hz: Dictionary in Hunt.ZONES:
+						if Vector2(p.x - (hz["pos"] as Vector3).x, p.z - (hz["pos"] as Vector3).z).length() < float(hz["r"]) + 100.0:
+							why.append("bãi săn " + str(hz["id"]))
+					for lid: String in Legends.LIST:
+						if Vector2(p.x - Legends.lair(lid).x, p.z - Legends.lair(lid).z).length() < Legends.APPEAR + 100.0:
+							why.append("hang " + lid)
+					for fo: Node3D in forts:
+						if Vector2(p.x - fo.global_position.x, p.z - fo.global_position.z).length() < 800.0:
+							why.append("pháo đài")
+					print("BOTTLES sea ", id, " at=(", int(p.x), ",", int(p.z), ") depth=", int(terrain_height(p)), " ok=", why.is_empty(), " ", why)
+				else:
+					n_beach += 1
+					var th := terrain_height(p)
+					var isl := _island_at(p)
+					var shore := 999.0
+					for k in 24:
+						var dir := Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 24.0)
+						var t := 2.0
+						while t < 80.0:
+							if terrain_height(p + dir * t) < 0.0:
+								shore = minf(shore, t)
+								break
+							t += 1.0
+					if th < 1.0 or th > 3.5:
+						why.append("độ cao %.1f" % th)
+					if shore > 45.0:
+						why.append("xa mép nước")
+					if isl == null or str(isl.def["id"]) != str(l["isl"]):
+						why.append("sai đảo")
+					elif not bool(bottles.call("clear_of_specials", isl, p)):
+						why.append("gần chỗ đặc biệt")
+					if not bool(bottles.call("_no_collider", space, p)):
+						why.append("vướng vật")
+					print("BOTTLES beach ", id, " ", str(l["isl"]), " h=", snappedf(th, 0.1), " shore=", int(shore), "m ok=", why.is_empty(), " ", why)
+				if not why.is_empty():
+					bad += 1
+			print("BOTTLES positions sea=", n_sea, " beach=", n_beach, " bad=", bad, " items=", (bottles.get("items") as Array).size())
+			# Mỗi chai trên bãi: thả người xuống cạnh chai, phải đứng được trên đất và hiện [F] Nhặt chai thư.
+			var walk_ok := 0
+			for l2: Dictionary in Bottles.LETTERS:
+				if l2.has("sea") or not bspots.has(str(l2["id"])):
+					continue
+				var bp: Vector3 = bspots[str(l2["id"])]
+				var bisl := _island_at(bp)
+				var out := Vector3(bp.x - bisl.position.x, 0, bp.z - bisl.position.z).normalized()
+				player_ship.global_position = bisl.position + out * (bisl.radius + 60.0)
+				_enter_sail()
+				await _wait(0.2)
+				_do_land({"type": "beach", "island": bisl, "point": bp})
+				var stand := bp + out * 1.8
+				character.place(Vector3(stand.x, terrain_height(stand) + 0.5, stand.z), atan2(out.x, out.z))
+				await _wait(1.0)
+				_update_foot()
+				var ok2: bool = character.level == "land" and str(_foot_opt.get("type", "")) == "bottle"
+				if ok2:
+					walk_ok += 1
+				print("BOTTLES stand ", str(l2["id"]), " level=", character.level, " prompt=", _foot_opt.get("text", "-"), " ok=", ok2)
+			print("BOTTLES beach walkable=", walk_ok, "/", n_beach)
+			# Vớt một chai ngoài biển bằng cách chạy tàu qua.
+			var sea_id := "co1"
+			var sp: Vector3 = bspots[sea_id]
+			var sh := player_ship
+			_enter_sail()
+			var app := Vector3(1, 0, 0.35).normalized()
+			sh.global_position = sp - app * 150.0
+			sh.rotation.y = atan2(-app.x, -app.z)
+			sh.speed = 0.0
+			sh.anchored = true
+			_snap_cam_heading()
+			await _wait(1.0)
+			if OS.get_environment("GM_SHOT") != "":
+				# Nhìn từ sau đuôi về phía chai cách 150 m (lệch mũi tàu một chút): chỉ thấy ánh loé.
+				sh.rotation.y = atan2(-app.x, -app.z) + 0.35
+				_snap_cam_heading()
+				cam_pitch = 0.10
+				cam_dist = 30.0
+				bottles.set("force_flash", true)
+				await _wait(2.5)
+				await _shot("chai_xa")
+				bottles.set("force_flash", false)
+				sh.rotation.y = atan2(-app.x, -app.z)
+				_snap_cam_heading()
+				var bn: Node3D = null
+				for it: Dictionary in bottles.get("items"):
+					if str(it["id"]) == sea_id:
+						bn = it["node"]
+				_cam_pin = Transform3D.IDENTITY.translated(bn.global_position + Vector3(-5.0, 2.2, 3.5)).looking_at(bn.global_position, Vector3.UP)
+				await _wait(1.6)
+				await _shot("chai_bien")
+				_cam_pin = null
+			var g0 := Game.gold
+			sh.anchored = false
+			sh.sail_target = 2
+			var t0 := 0.0
+			while not Game.bottles.has(sea_id) and t0 < 40.0:
+				await _wait(0.25)
+				t0 += 0.25
+			print("BOTTLES sea collect=", Game.bottles.has(sea_id), " t=", t0, "s gold+", Game.gold - g0, " modal=", hud.modal, " lines=", bottles.get("last_lines"))
+			sh.sail_target = 0
+			sh.speed = 0.0
+			sh.anchored = true
+			if OS.get_environment("GM_SHOT") != "":
+				await _wait(0.5)
+				await _shot("thu")
+			hud.close_modal()
+			# Nhặt một chai trên bãi: thả neo, lên bờ, đi bộ tới, F.
+			var beach_id := "hai_do4"
+			var bp2: Vector3 = bspots[beach_id]
+			var bisl2 := _island_at(bp2)
+			var out2 := Vector3(bp2.x - bisl2.position.x, 0, bp2.z - bisl2.position.z).normalized()
+			sh.global_position = bisl2.position + out2 * (bisl2.radius + 60.0)
+			_enter_sail()
+			await _wait(0.3)
+			_do_land({"type": "beach", "island": bisl2, "point": bp2})
+			var from := bp2 + out2 * 7.0
+			from.y = maxf(terrain_height(from), Waves.height(from.x, from.z)) + 0.5
+			character.place(from, atan2(out2.x, out2.z))
+			await _wait(1.2)
+			if OS.get_environment("GM_SHOT") != "":
+				character.cam_pitch = -0.32
+				await _wait(0.5)
+				await _shot("chai_bai")
+			Input.action_press("move_fwd")
+			var t1 := 0.0
+			while str(_foot_opt.get("type", "")) != "bottle" and t1 < 6.0:
+				await get_tree().physics_frame
+				t1 += get_physics_process_delta_time()
+			Input.action_release("move_fwd")
+			print("BOTTLES beach walk t=", snappedf(t1, 0.1), "s level=", character.level, " prompt=", _foot_opt.get("text", "-"))
+			var g1 := Game.gold
+			_interact()
+			await _wait(0.4)
+			print("BOTTLES beach collect=", Game.bottles.has(beach_id), " gold+", Game.gold - g1, " modal=", hud.modal, " count=", Game.bottles.size())
+			hud.close_modal()
+			# Đủ bộ "Hai lá cờ": nhặt nốt 3 lá còn lại.
+			var g2 := Game.gold
+			var mp0 := Game.map_pieces
+			for id3: String in ["co2", "co3", "co4"]:
+				bottles.call("collect", id3)
+				hud.close_modal()
+			print("BOTTLES arc co done=", Game.bottle_arcs.has("co"), " gold+", Game.gold - g2, " map_pieces ", mp0, "->", Game.map_pieces, " lines=", bottles.get("last_lines"))
+			var gg := Game.gold
+			bottles.call("collect", "co2")
+			print("BOTTLES twice no-op=", Game.gold == gg)
+			# Tin đồn ở quán: phải đang cập cảng.
+			var port := _port_island(0)
+			sh.global_position = port.mooring.origin
+			_land_island = port
+			_enter_sail()
+			await _wait(0.3)
+			var gr := Game.gold
+			print("BOTTLES rumor at_port=", at_port(), " -> ", bottles.call("buy_rumor"), " cost=", gr - Game.gold, " hints=", Game.bottle_hints)
+			bottles.call("buy_rumor")
+			sh.global_position = port.mooring.origin + Vector3(900, 0, 0)
+			print("BOTTLES rumor away -> ", bottles.call("buy_rumor"))
+			if OS.get_environment("GM_SHOT") != "":
+				sh.global_position = port.mooring.origin
+				hud.open_letters()
+				await _wait(0.5)
+				await _shot("danh_sach")
+				hud.close_modal()
+				hud.toggle_map()
+				await _wait(0.6)
+				await _shot("haido")
+				hud.close_modal()
+			# Đủ 16: thưởng lớn + mảnh Hải Nguyệt.
+			var g3 := Game.gold
+			var sh0 := Mates.shards("hai_nguyet")
+			for l3: Dictionary in Bottles.LETTERS:
+				bottles.call("collect", str(l3["id"]))
+				hud.close_modal()
+			print("BOTTLES all count=", Game.bottles.size(), " arcs=", Game.bottle_arcs, " gold+", Game.gold - g3, " hai_nguyet shards ", sh0, "->", Mates.shards("hai_nguyet"), " items_left=", (bottles.get("items") as Array).size())
+			if OS.get_environment("GM_SHOT") != "":
+				hud.open_letter("tau4", ["+150 vàng", "Đủ bộ «Ba bóng tàu»: +1.500 vàng, +4 mảnh Hải Nguyệt"])
+				await _wait(0.4)
+				await _shot("thu_bo")
+				hud.close_modal()
+				hud.toggle_map()
+				await _wait(0.5)
+				await _shot("haido_du")
+				hud.close_modal()
+			# Phím L mở / đóng bộ sưu tập.
+			var lev := InputEventAction.new()
+			lev.action = "letters"
+			lev.pressed = true
+			Input.parse_input_event(lev)
+			await _wait(0.2)
+			var m1 := hud.modal
+			Input.parse_input_event(lev)
+			await _wait(0.2)
+			print("BOTTLES key L open=", m1, " then=", "'" + hud.modal + "'")
+			if OS.get_environment("GM_NOSAVE") == "":
+				Game.save_game()
+				var want := [Game.bottles.size(), Game.bottle_arcs.size(), Game.bottle_hints.size()]
+				Game.reset()
+				Game.load_game()
+				print("BOTTLES save roundtrip=", [Game.bottles.size(), Game.bottle_arcs.size(), Game.bottle_hints.size()] == want, " ", [Game.bottles.size(), Game.bottle_arcs.size(), Game.bottle_hints.size()])
+				# Save cũ không có khoá chai thư: nạp vẫn được, danh sách rỗng.
+				var f := FileAccess.open(Game.save_path(), FileAccess.READ)
+				var dd: Dictionary = JSON.parse_string(f.get_as_text())
+				f.close()
+				for k: String in ["bottles", "bottle_arcs", "bottle_hints"]:
+					dd.erase(k)
+				var f2 := FileAccess.open(Game.save_path(), FileAccess.WRITE)
+				f2.store_string(JSON.stringify(dd))
+				f2.close()
+				Game.reset()
+				Game.load_game()
+				print("BOTTLES old save ok=", Game.bottles.is_empty() and Game.bottle_arcs.is_empty() and Game.bottle_hints.is_empty(), " gold=", Game.gold)
+			print("BOTTLES DONE")
+			get_tree().quit()
 		"hunt":
 			var hz0: Dictionary = Hunt.ZONES[0]
 			player_ship.global_position = hz0["pos"]

@@ -250,6 +250,11 @@ func _draw() -> void:
 			draw_string_outline(font, c + gv2 + Vector2(-80, -12), gname, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, 4, Color(0, 0, 0, 0.9))
 			draw_string(font, c + gv2 + Vector2(-80, -12), gname, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, Color(1.0, 0.85, 0.35))
 
+	# Chai thư (scripts/bottles.gd): chai đã nhặt, vòng khoanh tin đồn.
+	var bt: Variant = world.get("bottles")
+	if bt != null:
+		(bt as Node).call("draw_map", self, c, origin, scale_m, rad, big, font)
+
 	for l: Dictionary in world.get("loot"):
 		var n: Node3D = l["node"]
 		var lv := (Vector2(n.global_position.x, n.global_position.z) - origin) / scale_m

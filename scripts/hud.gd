@@ -7,7 +7,7 @@ const GOLD := Color(1.0, 0.84, 0.35)
 const CREAM := Color(1.0, 0.96, 0.86)
 
 var world: Node
-var modal := ""           # "", "dialogue", "shop", "pause", "map", "contracts", "journal"
+var modal := ""           # "", "dialogue", "shop", "pause", "map", "contracts", "journal", "letter", "letters"
 
 var _root: Control
 var _gold: Label
@@ -60,6 +60,7 @@ var _contracts_title: Label
 var _contracts_rows: VBoxContainer
 var _journal: PanelContainer
 var _journal_rows: VBoxContainer
+var _letters: LetterPanel
 
 var _dlg_lines: Array = []
 var _dlg_i := 0
@@ -327,6 +328,11 @@ func _ready() -> void:
 	_build_map()
 	_build_contracts()
 	_build_journal()
+	_letters = LetterPanel.new()
+	_letters.world = world
+	_letters.visible = false
+	_letters.closed.connect(close_modal)
+	_place(_letters, Control.PRESET_CENTER, Vector2.ZERO)
 
 	_fade = ColorRect.new()
 	_fade.color = Color(0, 0, 0, 0)
@@ -396,7 +402,7 @@ const HELP_ROWS := {
 		"Camera càng thấp ném càng xa  ·  F: chèo về tàu",
 	],
 }
-const HELP_COMMON := ["— Chung —", "M: hải đồ (bấm cảng đã ghé để đi nhanh)  ·  J: nhiệm vụ", "H: ẩn / hiện bảng này  ·  Esc: tạm dừng, cài đặt"]
+const HELP_COMMON := ["— Chung —", "M: hải đồ (bấm cảng đã ghé để đi nhanh)  ·  J: nhiệm vụ  ·  L: thư trong chai", "H: ẩn / hiện bảng này  ·  Esc: tạm dừng, cài đặt"]
 
 var _help_box: VBoxContainer
 var _help_mode := ""
@@ -527,6 +533,11 @@ func _build_pause() -> void:
 	var b3 := _button("Bị kẹt? Thuỷ thủ đón về tàu (50 vàng)")
 	b3.pressed.connect(func() -> void: world.call("rescue_to_ship"))
 	v.add_child(b3)
+	var b6 := _button("Thư trong chai [L]")
+	b6.pressed.connect(func() -> void:
+		close_modal()
+		open_letters())
+	v.add_child(b6)
 	var b4 := _button("Cài đặt")
 	b4.pressed.connect(func() -> void:
 		_pause.visible = false
@@ -562,7 +573,7 @@ func _build_map() -> void:
 	m.custom_minimum_size = Vector2(720, 720)
 	v.add_child(m)
 	v.add_child(_label("Chuột trái vào cảng đã ghé: đi nhanh (khi đang cầm lái) · Chuột phải vào chỗ bất kỳ: đặt điểm đến cho người lái (bấm lại vào dấu để huỷ)", 14, GOLD))
-	v.add_child(_label("Chấm vàng: cảng · đỏ: hải tặc · trắng: hải quân · xanh: tàu buôn · đảo xám: chưa đặt chân tới · vùng màu: lãnh hải Đông Lam (lam), Xích Thạch (đỏ), Bạch Hải (lục)", 14, Color(0.85, 0.8, 0.65)))
+	v.add_child(_label("Chấm vàng: cảng · đỏ: hải tặc · trắng: hải quân · xanh: tàu buôn · đảo xám: chưa đặt chân tới · vùng màu: lãnh hải Đông Lam (lam), Xích Thạch (đỏ), Bạch Hải (lục) · chai xanh: thư đã nhặt, vòng đứt: tin đồn chai thư", 14, Color(0.85, 0.8, 0.65)))
 	_map.visible = false
 	_place(_map, Control.PRESET_CENTER, Vector2.ZERO)
 
@@ -1014,6 +1025,20 @@ func refresh_shop() -> void:
 		_shop_rows.add_child(row)
 
 
+## Đọc một lá thư trong chai vừa nhặt (lines: phần thưởng) hoặc đọc lại (lines rỗng).
+func open_letter(id: String, lines: Array = []) -> void:
+	close_modal()
+	_letters.show_letter(id, lines)
+	modal = "letter"
+
+
+## Bộ sưu tập thư trong chai (phím L).
+func open_letters() -> void:
+	close_modal()
+	_letters.show_list()
+	modal = "letters"
+
+
 func open_pause() -> void:
 	_pause.visible = true
 	modal = "pause"
@@ -1045,6 +1070,8 @@ func close_modal() -> void:
 	if _contracts != null:
 		_contracts.visible = false
 		_journal.visible = false
+	if _letters != null:
+		_letters.visible = false
 	modal = ""
 
 
