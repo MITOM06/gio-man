@@ -28,14 +28,14 @@ func _ready() -> void:
 	_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_head)
 	for t: Array in [["mine", "Của bạn"], ["shards", "Ghép mảnh"], ["tavern", "Quán rượu"]]:
-		var b := SettingsPanel.button(str(t[1]), 18)
+		var b := SettingsPanel.button(tr(str(t[1])), 18)
 		var id: String = t[0]
 		b.pressed.connect(func() -> void:
 			_tab = id
 			refresh())
 		_tab_buttons[id] = b
 		top.add_child(b)
-	var close := SettingsPanel.button("Đóng [Esc]", 18)
+	var close := SettingsPanel.button(tr("Đóng [Esc]"), 18)
 	close.pressed.connect(func() -> void: closed.emit())
 	top.add_child(close)
 	var sc := ScrollContainer.new()
@@ -90,7 +90,7 @@ func _act(text: String, enabled: bool, what: Callable) -> Button:
 
 func _title(id: String) -> String:
 	var m := Mates.info(id)
-	return "%s  ·  %s" % [str(m.name), str(Mates.RARITY[int(m.r)].name)]
+	return "%s  ·  %s" % [str(m.name), tr(str(Mates.RARITY[int(m.r)].name))]
 
 
 func refresh() -> void:
@@ -100,10 +100,10 @@ func refresh() -> void:
 	for c in _body.get_children():
 		_body.remove_child(c)
 		c.queue_free()
-	_head.text = "THUYỀN PHÓ  ·  Vàng: %s" % HUD.fmt(Game.gold)
+	_head.text = tr("THUYỀN PHÓ  ·  Vàng: %s") % HUD.fmt(Game.gold)
 	match _tab:
 		"mine":
-			_body.add_child(SettingsPanel.label("Thuyền phó cầm lái khi bạn rời bánh lái, hô khẩu lệnh và cộng sức cho tàu. Mỗi lúc mang một người.", 15))
+			_body.add_child(SettingsPanel.label(tr("Thuyền phó cầm lái khi bạn rời bánh lái, hô khẩu lệnh và cộng sức cho tàu. Mỗi lúc mang một người."), 15))
 			for id: String in Mates.LIST:
 				if not Mates.owned(id):
 					continue
@@ -111,32 +111,32 @@ func refresh() -> void:
 				var st := Mates.star(id)
 				var wid := id
 				var busy := world != null and bool(world.get("in_combat"))
-				var carry := _act("Đang mang" if Game.mate == id else ("Đang đánh nhau" if busy else "Mang theo"), Game.mate != id and not busy, func() -> void: Game.mate = wid)
-				var up := _act("Cấp tối đa" if lv >= Mates.MAX_LEVEL else "Lên cấp · %s" % HUD.fmt(Mates.level_cost(id)),
+				var carry := _act(tr("Đang mang") if Game.mate == id else (tr("Đang đánh nhau") if busy else tr("Mang theo")), Game.mate != id and not busy, func() -> void: Game.mate = wid)
+				var up := _act(tr("Cấp tối đa") if lv >= Mates.MAX_LEVEL else tr("Lên cấp · %s") % HUD.fmt(Mates.level_cost(id)),
 					lv < Mates.MAX_LEVEL and Game.gold >= Mates.level_cost(id), func() -> void: Mates.level_up(wid))
 				var need := Mates.star_cost(id)
-				var star := _act("Sao tối đa" if need == 0 else "Lên sao · %d/%d mảnh" % [Mates.shards(id), need],
+				var star := _act(tr("Sao tối đa") if need == 0 else tr("Lên sao · %d/%d mảnh") % [Mates.shards(id), need],
 					need > 0 and Mates.shards(id) >= need, func() -> void: Mates.star_up(wid))
-				_row(id, "%s  ·  cấp %d  ·  %s" % [_title(id), lv, "★".repeat(st) + "☆".repeat(Mates.MAX_STAR - st)],
-					"%s\n%s" % [Mates.skill_text(id, lv, st), str(Mates.info(id).bio)], [carry, up, star])
+				_row(id, tr("%s  ·  cấp %d  ·  %s") % [_title(id), lv, "★".repeat(st) + "☆".repeat(Mates.MAX_STAR - st)],
+					"%s\n%s" % [tr(Mates.skill_text(id, lv, st)), tr(str(Mates.info(id).bio))], [carry, up, star])
 		"shards":
-			_body.add_child(SettingsPanel.label("Đủ %d mảnh thì chiêu mộ được. Săn \"tàu tướng\" (dấu sao vàng trên hải đồ): đánh chìm được 4 mảnh, áp mạn chiếm được thì 10. Tàu hải tặc thường đôi khi rơi 1 mảnh." % Mates.UNLOCK_SHARDS, 15))
+			_body.add_child(SettingsPanel.label(tr("Đủ %d mảnh thì chiêu mộ được. Săn \"tàu tướng\" (dấu sao vàng trên hải đồ): đánh chìm được 4 mảnh, áp mạn chiếm được thì 10. Tàu hải tặc thường đôi khi rơi 1 mảnh.") % Mates.UNLOCK_SHARDS, 15))
 			for id2: String in Mates.LIST:
 				if Mates.owned(id2) or int(Mates.info(id2).r) == 0:
 					continue
 				var wid2 := id2
-				var b := _act("Chiêu mộ", Mates.shards(id2) >= Mates.UNLOCK_SHARDS, func() -> void: Mates.unlock_with_shards(wid2))
-				_row(id2, "%s  ·  %d/%d mảnh" % [_title(id2), Mates.shards(id2), Mates.UNLOCK_SHARDS],
-					"%s\n%s" % [Mates.skill_text(id2, 1, 1), str(Mates.info(id2).bio)], [b])
+				var b := _act(tr("Chiêu mộ"), Mates.shards(id2) >= Mates.UNLOCK_SHARDS, func() -> void: Mates.unlock_with_shards(wid2))
+				_row(id2, tr("%s  ·  %d/%d mảnh") % [_title(id2), Mates.shards(id2), Mates.UNLOCK_SHARDS],
+					"%s\n%s" % [tr(Mates.skill_text(id2, 1, 1)), tr(str(Mates.info(id2).bio))], [b])
 		"tavern":
-			_body.add_child(SettingsPanel.label("Mỗi ngày quán có người khác. Huyền thoại không bán: chỉ ghép từ mảnh.", 15))
+			_body.add_child(SettingsPanel.label(tr("Mỗi ngày quán có người khác. Huyền thoại không bán: chỉ ghép từ mảnh."), 15))
 			var offers := Mates.tavern_offers(Game.day_count, port_index)
 			if offers.is_empty():
-				_body.add_child(SettingsPanel.label("Hôm nay không còn ai để chiêu mộ.", 16))
+				_body.add_child(SettingsPanel.label(tr("Hôm nay không còn ai để chiêu mộ."), 16))
 			for id3: String in offers:
 				var wid3 := id3
 				var price := Mates.price(id3)
-				var b3 := _act("Chiêu mộ · %s" % HUD.fmt(price), Game.gold >= price and not Mates.owned(id3), func() -> void:
+				var b3 := _act(tr("Chiêu mộ · %s") % HUD.fmt(price), Game.gold >= price and not Mates.owned(id3), func() -> void:
 					Game.add_gold(-price)
 					Mates.recruit(wid3))
-				_row(id3, _title(id3), "%s\n%s" % [Mates.skill_text(id3, 1, 1), str(Mates.info(id3).bio)], [b3])
+				_row(id3, _title(id3), "%s\n%s" % [tr(Mates.skill_text(id3, 1, 1)), tr(str(Mates.info(id3).bio))], [b3])

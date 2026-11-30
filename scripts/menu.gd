@@ -16,7 +16,7 @@ func _ready() -> void:
 	if OS.get_environment("GM_SCENE") != "" and OS.get_environment("GM_MENU") == "":
 		get_tree().change_scene_to_file.call_deferred("res://main.tscn")
 		return
-	get_window().title = "Gió Mặn"
+	get_window().title = "Gió Mặn"   # no-tr  (tên game)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
@@ -85,11 +85,11 @@ func _build_ui() -> void:
 	_ui = Control.new()
 	_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(_ui)
-	var title := SettingsPanel.label("GIÓ MẶN", 96, Color(1.0, 0.86, 0.48))
+	var title := SettingsPanel.label("GIÓ MẶN", 96, Color(1.0, 0.86, 0.48))   # no-tr  (tên game)
 	title.add_theme_constant_override("outline_size", 14)
 	title.position = Vector2(90, 90)
 	_ui.add_child(title)
-	var sub := SettingsPanel.label("Biển rộng, gió mặn, và một con tàu của riêng bạn", 22)
+	var sub := SettingsPanel.label(tr("Biển rộng, gió mặn, và một con tàu của riêng bạn"), 22)
 	sub.position = Vector2(96, 220)
 	_ui.add_child(sub)
 	_main = VBoxContainer.new()
@@ -99,24 +99,24 @@ func _build_ui() -> void:
 	_ui.add_child(_main)
 	var has_save := not Game.slot_summary(Game.slot).is_empty()
 	if has_save:
-		var cont := SettingsPanel.button("Tiếp tục hành trình %d" % Game.slot, 24)
+		var cont := SettingsPanel.button(tr("Tiếp tục hành trình %d") % Game.slot, 24)
 		cont.pressed.connect(_start)
 		_main.add_child(cont)
-	var slots := SettingsPanel.button("Các hành trình (ô lưu)", 24)
+	var slots := SettingsPanel.button(tr("Các hành trình (ô lưu)"), 24)
 	slots.pressed.connect(func() -> void:
 		_main.visible = false
 		_refresh_slots()
 		_confirm.visible = true)
 	_main.add_child(slots)
-	var st := SettingsPanel.button("Cài đặt", 24)
+	var st := SettingsPanel.button(tr("Cài đặt"), 24)
 	st.pressed.connect(func() -> void:
 		_main.visible = false
 		_settings.visible = true)
 	_main.add_child(st)
-	var q := SettingsPanel.button("Thoát", 24)
+	var q := SettingsPanel.button(tr("Thoát"), 24)
 	q.pressed.connect(func() -> void: get_tree().quit())
 	_main.add_child(q)
-	var ver := SettingsPanel.label("Phiên bản %s" % str(ProjectSettings.get_setting("application/config/version", "")), 14, Color(0.9, 0.85, 0.75, 0.8))
+	var ver := SettingsPanel.label(tr("Phiên bản %s") % str(ProjectSettings.get_setting("application/config/version", "")), 14, Color(0.9, 0.85, 0.75, 0.8))
 	ver.position = Vector2(96, 860)
 	_ui.add_child(ver)
 
@@ -146,28 +146,28 @@ func _refresh_slots() -> void:
 	for c in _slot_box.get_children():
 		_slot_box.remove_child(c)
 		c.queue_free()
-	_slot_box.add_child(SettingsPanel.label("CÁC HÀNH TRÌNH", 24, Color(1.0, 0.84, 0.35)))
+	_slot_box.add_child(SettingsPanel.label(tr("CÁC HÀNH TRÌNH"), 24, Color(1.0, 0.84, 0.35)))
 	for n in range(1, Game.SLOTS + 1):
 		var info := Game.slot_summary(n)
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 8)
-		var txt := "Ô %d  ·  trống" % n
+		var txt := tr("Ô %d  ·  trống") % n
 		if not info.is_empty():
 			var dt := Time.get_datetime_dict_from_unix_time(int(info["time"]))
-			txt = "Ô %d  ·  %s  ·  %s vàng  ·  ngày %d  ·  %d đảo  ·  lưu %02d/%02d %02d:%02d" % [
-				n, str(info["ship"]), HUD.fmt(int(info["gold"])), int(info["day"]), int(info["islands"]),
+			txt = tr("Ô %d  ·  %s  ·  %s vàng  ·  ngày %d  ·  %d đảo  ·  lưu %02d/%02d %02d:%02d") % [
+				n, tr(str(info["ship"])), HUD.fmt(int(info["gold"])), int(info["day"]), int(info["islands"]),
 				int(dt["day"]), int(dt["month"]), int(dt["hour"]), int(dt["minute"])]
 		var l := SettingsPanel.label(txt, 17)
 		l.custom_minimum_size = Vector2(560, 0)
 		h.add_child(l)
 		var k := n
-		var play := SettingsPanel.button("Chơi" if not info.is_empty() else "Bắt đầu", 17)
+		var play := SettingsPanel.button(tr("Chơi") if not info.is_empty() else tr("Bắt đầu"), 17)
 		play.pressed.connect(func() -> void:
 			Game.use_slot(k)
 			_start())
 		h.add_child(play)
 		if not info.is_empty():
-			var del := SettingsPanel.button("Bấm lần nữa để xoá" if _armed_delete == k else "Xoá", 17)
+			var del := SettingsPanel.button(tr("Bấm lần nữa để xoá") if _armed_delete == k else tr("Xoá"), 17)
 			del.pressed.connect(func() -> void:
 				if _armed_delete == k:
 					Game.delete_slot(k)
@@ -179,7 +179,7 @@ func _refresh_slots() -> void:
 				_refresh_slots())
 			h.add_child(del)
 		_slot_box.add_child(h)
-	var back := SettingsPanel.button("Quay lại", 18)
+	var back := SettingsPanel.button(tr("Quay lại"), 18)
 	back.pressed.connect(func() -> void:
 		_armed_delete = -1
 		get_tree().reload_current_scene())

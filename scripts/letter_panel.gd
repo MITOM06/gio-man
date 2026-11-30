@@ -57,22 +57,22 @@ func show_letter(id: String, lines: Array) -> void:
 	for i in Bottles.arc_letters(arc).size():
 		if str(Bottles.arc_letters(arc)[i]["id"]) == id:
 			idx = i + 1
-	_box.add_child(_ink("THƯ TRONG CHAI  ·  %s %d/%d" % [str(Bottles.ARCS[arc]["name"]).to_upper(), idx, Bottles.arc_letters(arc).size()], 15, Color(0.45, 0.30, 0.14)))
-	_box.add_child(_ink(str(l.get("title", "")), 28))
-	var body := _ink(str(l.get("text", "")), 21)
+	_box.add_child(_ink(tr("THƯ TRONG CHAI  ·  %s %d/%d") % [tr(str(Bottles.ARCS[arc]["name"])).to_upper(), idx, Bottles.arc_letters(arc).size()], 15, Color(0.45, 0.30, 0.14)))
+	_box.add_child(_ink(tr(str(l.get("title", ""))), 28))
+	var body := _ink(tr(str(l.get("text", ""))), 21)
 	_box.add_child(body)
-	var sign := _ink("— " + str(l.get("sign", "")), 18, Color(0.35, 0.22, 0.10))
+	var sign := _ink("— " + tr(str(l.get("sign", ""))), 18, Color(0.35, 0.22, 0.10))
 	sign.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_box.add_child(sign)
 	if not lines.is_empty():
 		var sep := HSeparator.new()
 		_box.add_child(sep)
 		for r: String in lines:
-			_box.add_child(_ink(r, 17, Color(0.42, 0.26, 0.02) if r.begins_with("+") else Color(0.10, 0.36, 0.16)))
-	_box.add_child(_ink("Đã tìm %d/%d lá thư" % [Game.bottles.size(), Bottles.LETTERS.size()], 15, Color(0.45, 0.30, 0.14)))
-	var all_b := SettingsPanel.button("Tất cả thư [L]", 17)
+			_box.add_child(_ink(tr(r), 17, Color(0.42, 0.26, 0.02) if r.begins_with("+") else Color(0.10, 0.36, 0.16)))
+	_box.add_child(_ink(tr("Đã tìm %d/%d lá thư") % [Game.bottles.size(), Bottles.LETTERS.size()], 15, Color(0.45, 0.30, 0.14)))
+	var all_b := SettingsPanel.button(tr("Tất cả thư [L]"), 17)
 	all_b.pressed.connect(func() -> void: world.get("hud").call("open_letters"))
-	var close := SettingsPanel.button("Cất thư [F]", 17)
+	var close := SettingsPanel.button(tr("Cất thư [F]"), 17)
 	close.pressed.connect(func() -> void: closed.emit())
 	_row_btns(_box, [all_b, close])
 	visible = true
@@ -87,14 +87,14 @@ func show_list() -> void:
 	add_theme_stylebox_override("panel", SettingsPanel.style())
 	custom_minimum_size = Vector2(900, 0)
 	var top := HBoxContainer.new()
-	var t := SettingsPanel.label("THƯ TRONG CHAI  ·  %d/%d" % [Game.bottles.size(), Bottles.LETTERS.size()], 26, GOLD)
+	var t := SettingsPanel.label(tr("THƯ TRONG CHAI  ·  %d/%d") % [Game.bottles.size(), Bottles.LETTERS.size()], 26, GOLD)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(t)
-	var close := SettingsPanel.button("Đóng [L]", 18)
+	var close := SettingsPanel.button(tr("Đóng [L]"), 18)
 	close.pressed.connect(func() -> void: closed.emit())
 	top.add_child(close)
 	_box.add_child(top)
-	var intro := SettingsPanel.label("Chai trôi giữa biển: chạy tàu qua là vớt (thấy ánh loé trên mặt nước). Chai dạt lên bãi cát: lên bờ, bấm F để nhặt. Mỗi chai +%d vàng; đủ một bộ bốn lá được thưởng thêm." % Bottles.GOLD_EACH, 15, Color(0.86, 0.82, 0.70))
+	var intro := SettingsPanel.label(tr("Chai trôi giữa biển: chạy tàu qua là vớt (thấy ánh loé trên mặt nước). Chai dạt lên bãi cát: lên bờ, bấm F để nhặt. Mỗi chai +%d vàng; đủ một bộ bốn lá được thưởng thêm.") % Bottles.GOLD_EACH, 15, Color(0.86, 0.82, 0.70))
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	intro.custom_minimum_size = Vector2(860, 0)
 	_box.add_child(intro)
@@ -110,34 +110,34 @@ func show_list() -> void:
 		var a: Dictionary = Bottles.ARCS[arc]
 		var n := Bottles.found_in_arc(arc)
 		var done := Game.bottle_arcs.has(arc)
-		rows.add_child(SettingsPanel.label("%s  ·  %d/%d" % [str(a["name"]), n, Bottles.arc_letters(arc).size()], 21, GOLD))
-		rows.add_child(SettingsPanel.label(("Đã nhận: " if done else "Đủ bộ: ") + Bottles.reward_text(a), 14, Color(0.55, 0.95, 0.6) if done else Color(0.95, 0.85, 0.5)))
+		rows.add_child(SettingsPanel.label("%s  ·  %d/%d" % [tr(str(a["name"])), n, Bottles.arc_letters(arc).size()], 21, GOLD))
+		rows.add_child(SettingsPanel.label((tr("Đã nhận: %s") if done else tr("Đủ bộ: %s")) % tr(Bottles.reward_text(a)), 14, Color(0.55, 0.95, 0.6) if done else Color(0.95, 0.85, 0.5)))
 		for l: Dictionary in Bottles.arc_letters(arc):
 			var id := str(l["id"])
 			var got := Game.bottles.has(id)
 			var b := SettingsPanel.button("", 16)
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			if got:
-				b.text = "✉  %s   ·   %s" % [str(l["title"]), str(l["sign"])]
+				b.text = "✉  %s   ·   %s" % [tr(str(l["title"])), tr(str(l["sign"]))]
 				b.pressed.connect(func() -> void: world.get("hud").call("open_letter", id, []))
 			else:
-				b.text = "?  Chưa tìm thấy  ·  %s%s" % ["trôi đâu đó ngoài khơi" if l.has("sea") else "dạt lên một bãi cát", "  ·  đã nghe tin đồn" if Game.bottle_hints.has(id) else ""]
+				b.text = tr("?  Chưa tìm thấy  ·  %s%s") % [tr("trôi đâu đó ngoài khơi") if l.has("sea") else tr("dạt lên một bãi cát"), "  ·  " + tr("đã nghe tin đồn") if Game.bottle_hints.has(id) else ""]
 				b.disabled = true
 			rows.add_child(b)
 	var all_done := Game.bottle_arcs.has("all")
-	rows.add_child(SettingsPanel.label("%s: %s%s" % [str(Bottles.ALL_REWARD["name"]), Bottles.reward_text(Bottles.ALL_REWARD), "  ·  đã nhận" if all_done else ""], 16, Color(0.55, 0.95, 0.6) if all_done else Color(0.95, 0.85, 0.5)))
+	rows.add_child(SettingsPanel.label("%s: %s%s" % [tr(str(Bottles.ALL_REWARD["name"])), tr(Bottles.reward_text(Bottles.ALL_REWARD)), "  ·  " + tr("đã nhận") if all_done else ""], 16, Color(0.55, 0.95, 0.6) if all_done else Color(0.95, 0.85, 0.5)))
 	# Tin đồn ở quán: khoanh vùng một chai chưa nhặt trên hải đồ.
 	var bt: Node = world.get("bottles") if world != null else null
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
-	var rb := SettingsPanel.button("Hỏi chủ quán  ·  %d vàng" % Bottles.RUMOR_PRICE, 17)
+	var rb := SettingsPanel.button(tr("Hỏi chủ quán  ·  %d vàng") % Bottles.RUMOR_PRICE, 17)
 	var at_port: bool = bt != null and bool(bt.call("can_rumor"))
 	rb.disabled = not at_port or Game.bottles.size() >= Bottles.LETTERS.size()
 	rb.pressed.connect(func() -> void:
 		_rumor_msg = str(bt.call("buy_rumor"))
 		show_list())
 	h.add_child(rb)
-	var msg := SettingsPanel.label(_rumor_msg if _rumor_msg != "" else ("Đang ở cảng: chủ quán có thể biết chai nào dạt ở đâu." if at_port else "Cập cảng rồi mở bảng này để hỏi chủ quán tin đồn về chai thư."), 15, CREAM)
+	var msg := SettingsPanel.label(tr(_rumor_msg) if _rumor_msg != "" else (tr("Đang ở cảng: chủ quán có thể biết chai nào dạt ở đâu.") if at_port else tr("Cập cảng rồi mở bảng này để hỏi chủ quán tin đồn về chai thư.")), 15, CREAM)
 	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	msg.custom_minimum_size = Vector2(560, 0)
 	h.add_child(msg)
