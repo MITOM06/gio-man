@@ -746,7 +746,7 @@ static func _pieces(path: String) -> Array:
 	var out: Array = []
 	var ps: PackedScene = scene(path)
 	if ps == null:
-		push_warning("Island: thiếu asset " + path)
+		push_warning("Island: thiếu asset " + path)  # no-tr
 	else:
 		var n := ps.instantiate()
 		_collect(n, Transform3D.IDENTITY, out)
@@ -1717,7 +1717,7 @@ func _build_port() -> void:
 
 	var port_name := str(def["port"])
 	_add_npc(out * (shore_r - 20.0) + side * 5.0, "shipwright", "Thợ đóng tàu", "shipwright", [
-		"Chào thuyền trưởng. Xưởng %s đóng tàu tốt nhất vùng này." % port_name,
+		tr("Chào thuyền trưởng. Xưởng %s đóng tàu tốt nhất vùng này.") % tr(port_name),
 		"Muốn mua tàu mới, đổi tàu hay sửa vỏ thì cứ nói.",
 	])
 	_add_npc(tavern_door + side * 1.5, "tavern", "Chủ quán rượu", "tavern", [
@@ -1883,7 +1883,7 @@ func _build_tower(c: Vector2) -> void:
 	towers.append({
 		"base": Vector3(position.x + base.x, base.y, position.z + base.z),
 		"top": Vector3(position.x + top.x, top.y, position.z + top.z),
-		"name": "Tháp canh %s" % str(def["name"]),
+		"name": tr("Tháp canh %s") % tr(str(def["name"])),
 	})
 	# Cờ trên nóc
 	_add_prop("flag-pennant", o + Vector3(0, TOWER_H + 3.9, 0), yaw, 1.4)

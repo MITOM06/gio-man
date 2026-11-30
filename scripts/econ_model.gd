@@ -13,9 +13,9 @@ extends RefCounted
 ## Chặng chơi. tier = tàu đang lái; upg = cấp các nâng cấp tàu chính; home = cấp quán + bến hạm đội;
 ## fleet = số tàu hạm đội; cash = vốn buôn điển hình.
 const STAGES := [
-	{"id": "early", "name": "Đầu · Én Biển", "tier": 1, "upg": 0, "home": 0, "fleet": 3, "cash": 1500},
-	{"id": "mid", "name": "Giữa · Mãnh Hổ", "tier": 4, "upg": 1, "home": 1, "fleet": 6, "cash": 8000},
-	{"id": "late", "name": "Cuối · Hoàng Long", "tier": 7, "upg": 3, "home": 3, "fleet": 9, "cash": 30000},
+	{"id": "early", "name": "Đầu · Én Biển", "tier": 1, "upg": 0, "home": 0, "fleet": 3, "cash": 1500},  # no-tr
+	{"id": "mid", "name": "Giữa · Mãnh Hổ", "tier": 4, "upg": 1, "home": 1, "fleet": 6, "cash": 8000},  # no-tr
+	{"id": "late", "name": "Cuối · Hoàng Long", "tier": 7, "upg": 3, "home": 3, "fleet": 9, "cash": 30000},  # no-tr
 ]
 
 ## Đấu pháo mạn đứng yên cách 150 m (world._econ_broadside, GM_ECON_SIM=1, 4 trận mỗi ô, 30/11): giây tới lúc tàu
@@ -213,7 +213,7 @@ static func rates(tier: int, fleet_n: int, cash: float) -> Dictionary:
 		var nm := "pirate" if fac == "pirate" else "merchant"
 		out[nm + "_sink"] = g_sink * 3600.0 / t_sink
 		out[nm + "_capture"] = maxf(g_cap * 3600.0 / t_cap, g_sell * 3600.0 / t_sell)
-		out["_" + nm + "_capture_how"] = "vét sạch" if g_cap * 3600.0 / t_cap >= g_sell * 3600.0 / t_sell else "bán tàu"
+		out["_" + nm + "_capture_how"] = "vét sạch" if g_cap * 3600.0 / t_cap >= g_sell * 3600.0 / t_sell else "bán tàu"  # no-tr
 		if fac == "pirate":
 			out["_fights_h_capture"] = 3600.0 / t_cap
 			out["_fights_h_sink"] = 3600.0 / t_sink
@@ -314,10 +314,10 @@ static func rates(tier: int, fleet_n: int, cash: float) -> Dictionary:
 
 const ACTIVE := ["pirate_sink", "pirate_capture", "merchant_sink", "merchant_capture", "trade", "contract", "hunt", "general"]
 const LABELS := {
-	"pirate_sink": "Đánh chìm hải tặc", "pirate_capture": "Áp mạn chiếm tàu hải tặc", "merchant_sink": "Đánh chìm tàu buôn",
-	"merchant_capture": "Chiếm tàu buôn", "trade": "Buôn hàng giữa cảng", "contract": "Hợp đồng ở quán",
-	"hunt": "Săn cá lớn", "general": "Tàu tướng (lúc đánh)", "treasure_addon": "Kho báu (cộng khi chiếm tàu)",
-	"fleet": "Hạm đội (AFK, đủ việc)", "tavern": "Quán căn cứ", "passive": "Thụ động khi chơi (50% hạm đội + quán)",
+	"pirate_sink": "Đánh chìm hải tặc", "pirate_capture": "Áp mạn chiếm tàu hải tặc", "merchant_sink": "Đánh chìm tàu buôn",  # no-tr
+	"merchant_capture": "Chiếm tàu buôn", "trade": "Buôn hàng giữa cảng", "contract": "Hợp đồng ở quán",  # no-tr
+	"hunt": "Săn cá lớn", "general": "Tàu tướng (lúc đánh)", "treasure_addon": "Kho báu (cộng khi chiếm tàu)",  # no-tr
+	"fleet": "Hạm đội (AFK, đủ việc)", "tavern": "Quán căn cứ", "passive": "Thụ động khi chơi (50% hạm đội + quán)",  # no-tr
 }
 
 
@@ -381,7 +381,7 @@ static func progression() -> Dictionary:
 			best = maxf(best, float(r.get(k, 0.0)))
 		hours += cost / (inc * PLAY_EFFICIENCY)
 		hours_best += cost / ((best + float(r["passive"])) * PLAY_EFFICIENCY)
-		steps.append({"what": ("tàu " + str(Game.SHIPS[int(st.ship)]["name"])) if st.has("ship") else "nâng cấp", "cost": int(cost), "inc": int(inc), "h": snappedf(hours, 0.01)})
+		steps.append({"what": ("tàu " + str(Game.SHIPS[int(st.ship)]["name"])) if st.has("ship") else "nâng cấp", "cost": int(cost), "inc": int(inc), "h": snappedf(hours, 0.01)})  # no-tr
 		if st.has("ship"):
 			tier = int(st.ship)
 	return {"hours": hours, "hours_best": hours_best, "steps": steps}
@@ -456,8 +456,8 @@ static func report(w: Node) -> void:
 		var r := rates(int(st.tier), int(st.fleet), float(st.cash))
 		r["passive"] = float(r["fleet"]) * PASSIVE_UTIL + float(r["tavern"])
 		now[st.id] = r
-	print("ECON ===== Vàng / giờ chơi theo nguồn (TRƯỚC -> SAU) =====")
-	var head := "ECON %-34s" % "nguồn"
+	print("ECON ===== Vàng / giờ chơi theo nguồn (TRƯỚC -> SAU) =====")  # no-tr
+	var head := "ECON %-34s" % "nguồn"  # no-tr
 	for st: Dictionary in STAGES:
 		head += " | %-22s" % str(st.name)
 	print(head)
@@ -483,22 +483,22 @@ static func report(w: Node) -> void:
 			if k != top:
 				rest.append(float(r[k]))
 		var med := _median(act)
-		print("ECON chặng ", st.id, ": trung vị chủ động=", _fmt(med), " mạnh nhất=", LABELS[top], " ", _fmt(top_v), " (gấp ", snappedf(top_v / maxf(_median(rest), 1.0), 0.01), " trung vị còn lại)",
-			" · thụ động khi chơi=", _fmt(float(r["passive"])), " (", int(round(float(r["passive"]) / maxf(med, 1.0) * 100.0)), "% trung vị)",
-			" · hạm đội AFK=", _fmt(float(r["fleet"])), " (", r["_fleet_ships"], " tàu, ", r["_fleet_mission"], ", ", int(round(float(r["fleet"]) / maxf(med, 1.0) * 100.0)), "%)",
-			" · tàu tướng/giờ tối đa=", snappedf(float(r["_general_per_h"]), 0.1), " · một kho báu=", _fmt(Treasure.dig_gold(int(st.tier), 0.5)),
-			" · thùng trôi mỗi tàu máy chìm=", _fmt(float(r["_flotsam_each"])), " (vàng một tàu hải tặc=", _fmt(float(r["_pirate_kill"])), ")",
-			" · chiếm hải tặc lời nhất khi: ", r["_pirate_capture_how"])
+		print("ECON chặng ", st.id, ": trung vị chủ động=", _fmt(med), " mạnh nhất=", LABELS[top], " ", _fmt(top_v), " (gấp ", snappedf(top_v / maxf(_median(rest), 1.0), 0.01), " trung vị còn lại)",  # no-tr
+			" · thụ động khi chơi=", _fmt(float(r["passive"])), " (", int(round(float(r["passive"]) / maxf(med, 1.0) * 100.0)), "% trung vị)",  # no-tr
+			" · hạm đội AFK=", _fmt(float(r["fleet"])), " (", r["_fleet_ships"], " tàu, ", r["_fleet_mission"], ", ", int(round(float(r["fleet"]) / maxf(med, 1.0) * 100.0)), "%)",  # no-tr
+			" · tàu tướng/giờ tối đa=", snappedf(float(r["_general_per_h"]), 0.1), " · một kho báu=", _fmt(Treasure.dig_gold(int(st.tier), 0.5)),  # no-tr
+			" · thùng trôi mỗi tàu máy chìm=", _fmt(float(r["_flotsam_each"])), " (vàng một tàu hải tặc=", _fmt(float(r["_pirate_kill"])), ")",  # no-tr
+			" · chiếm hải tặc lời nhất khi: ", r["_pirate_capture_how"])  # no-tr
 	var pr := progression()
 	for s: Dictionary in pr.steps:
-		print("ECON lộ trình: ", s.what, " giá ", _fmt(float(s.cost)), " với thu nhập ", _fmt(float(s.inc)), "/giờ -> cộng dồn ", s.h, " giờ")
-	print("ECON tới Long Vương nâng cấp đủ: ", snappedf(float(pr.hours), 0.1), " giờ (điển hình; trước: ", BEFORE.get("hours", "-"), ") · chỉ cày nguồn mạnh nhất: ",
-		snappedf(float(pr.hours_best), 0.1), " giờ (trước: ", BEFORE.get("hours_best", "-"), ")")
+		print("ECON lộ trình: ", s.what, " giá ", _fmt(float(s.cost)), " với thu nhập ", _fmt(float(s.inc)), "/giờ -> cộng dồn ", s.h, " giờ")  # no-tr
+	print("ECON tới Long Vương nâng cấp đủ: ", snappedf(float(pr.hours), 0.1), " giờ (điển hình; trước: ", BEFORE.get("hours", "-"), ") · chỉ cày nguồn mạnh nhất: ",  # no-tr
+		snappedf(float(pr.hours_best), 0.1), " giờ (trước: ", BEFORE.get("hours_best", "-"), ")")  # no-tr
 	var ot := one_time()
-	print("ECON một lần: trùm (đánh chìm) ", _fmt(float(BEFORE.get("legends_sink", 0))), " -> ", _fmt(float(ot.legends_sink)),
-		" / (chiếm) ", _fmt(float(BEFORE.get("legends_capture", 0))), " -> ", _fmt(float(ot.legends_capture)),
-		" · chai thư ", _fmt(float(ot.bottles)), " (", _fmt(float(ot.bottles_h)), "/giờ lúc nhặt) + mảnh Hải Nguyệt ", BEFORE.get("bottle_shards", "-"), " -> ", ot.bottle_shards,
-		" (cần ", Mates.UNLOCK_SHARDS, ") · rương đảo ", _fmt(float(ot.island_chests)), " · đáy biển ", _fmt(float(ot.dive)), " · tháp ", _fmt(float(ot.towers)))
+	print("ECON một lần: trùm (đánh chìm) ", _fmt(float(BEFORE.get("legends_sink", 0))), " -> ", _fmt(float(ot.legends_sink)),  # no-tr
+		" / (chiếm) ", _fmt(float(BEFORE.get("legends_capture", 0))), " -> ", _fmt(float(ot.legends_capture)),  # no-tr
+		" · chai thư ", _fmt(float(ot.bottles)), " (", _fmt(float(ot.bottles_h)), "/giờ lúc nhặt) + mảnh Hải Nguyệt ", BEFORE.get("bottle_shards", "-"), " -> ", ot.bottle_shards,  # no-tr
+		" (cần ", Mates.UNLOCK_SHARDS, ") · rương đảo ", _fmt(float(ot.island_chests)), " · đáy biển ", _fmt(float(ot.dive)), " · tháp ", _fmt(float(ot.towers)))  # no-tr
 	# Kiểm mục tiêu nhịp I2.
 	var ok_dom := true
 	var ok_pas := true

@@ -6,7 +6,7 @@ var ship: Ship
 var world: Node
 var waypoint := Vector3.ZERO
 var wp_timer := 0.0
-var aggro := 0.0           # tàu buôn: thời gian còn "hoảng" sau khi bị bắn
+var aggro := 0.0           # tàu buôn: thời gian còn "hoảng" sau khi bị bắn  # no-tr
 var side_pref := 1.0
 var _avoid := 0.0
 var _avoid_dir := 1.0

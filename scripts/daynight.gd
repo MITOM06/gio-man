@@ -102,18 +102,18 @@ static func _sample(h: float) -> Array:
 
 static func period_name(h: float) -> String:
 	if h < 4.6 or h >= 21.0:
-		return "Đêm"
+		return Loc.t("Đêm")
 	if h < 7.0:
-		return "Bình minh"
+		return Loc.t("Bình minh")
 	if h < 11.0:
-		return "Sáng"
+		return Loc.t("Sáng")
 	if h < 14.0:
-		return "Trưa"
+		return Loc.t("Trưa")
 	if h < 17.5:
-		return "Chiều"
+		return Loc.t("Chiều")
 	if h < 19.6:
-		return "Hoàng hôn"
-	return "Tối"
+		return Loc.t("Hoàng hôn")
+	return Loc.t("Tối")
 
 
 func clock_text() -> String:

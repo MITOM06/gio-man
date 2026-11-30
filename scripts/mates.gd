@@ -81,7 +81,7 @@ static func bonus(skill: String) -> float:
 static func skill_text(id: String, lv: int, st: int) -> String:
 	var parts: Array = []
 	for k: String in LIST[id].skills:
-		parts.append("%s +%d%%" % [str(SKILLS[k]), int(round(power(id, lv, st) * 100.0))])
+		parts.append("%s +%d%%" % [Loc.t(str(SKILLS[k])), int(round(power(id, lv, st) * 100.0))])
 	return "  ·  ".join(parts)
 
 

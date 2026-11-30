@@ -165,11 +165,14 @@ func _on_fish_died(f: BigFish) -> void:
 	for k: String in lt:
 		var n := Economy.add_res(k, int(lt[k]))
 		if n > 0:
-			got.append("%d %s" % [n, Economy.res_name(k).to_lower()])
+			got.append("%d %s" % [n, tr(Economy.res_name(k)).to_lower()])
 	var gold := int(f.max_hp * GOLD_PER_HP)
 	Game.add_gold(gold)
 	Sfx.play("coin")
-	Game.say("Hạ được %s: +%s vàng%s." % [f.display_name, HUD.fmt(gold), (", " + ", ".join(got)) if not got.is_empty() else " (kho đầy, không lấy được hàng)"])
+	if got.is_empty():
+		Game.say(tr("Hạ được %s: +%s vàng (kho đầy, không lấy được hàng).") % [tr(f.display_name), HUD.fmt(gold)])
+	else:
+		Game.say(tr("Hạ được %s: +%s vàng, %s.") % [tr(f.display_name), HUD.fmt(gold), ", ".join(got)])
 	Game.save_game()
 	if active and state == "hunting":
 		_done_t = 4.0
@@ -186,7 +189,7 @@ func _on_rammed(f: BigFish) -> void:
 	if boat_hp <= 0:
 		capsize()
 	else:
-		Game.say("%s húc vào xuồng! Xuồng còn chịu được %d lần." % [f.display_name, boat_hp])
+		Game.say(tr("%s húc vào xuồng! Xuồng còn chịu được %d lần.") % [tr(f.display_name), boat_hp])
 
 
 # ---------- Bắt đầu / kết thúc ----------
@@ -236,7 +239,7 @@ func start(z: Dictionary) -> void:
 			(f as BigFish).boat = boat
 	Sfx.play("creak1", top, -2.0)
 	world.get("hud").call("set_prompt", "")
-	Game.say("Hạ xuồng xuống %s. Chuột phải ngắm, chuột trái ném lao." % str(z["name"]))
+	Game.say(tr("Hạ xuồng xuống %s. Chuột phải ngắm, chuột trái ném lao.") % tr(str(z["name"])))
 
 
 func _do_lowering(delta: float) -> void:
@@ -379,7 +382,7 @@ func _finish_aboard() -> void:
 	boat = null
 	_end_hunt()
 	world.call("hunt_finish_aboard")
-	Game.say("Đã về tàu%s." % ("" if kills == 0 else ", hàng săn đã chất vào kho"))
+	Game.say("Đã về tàu." if kills == 0 else "Đã về tàu, hàng săn đã chất vào kho.")
 	if is_instance_valid(s):
 		Sfx.play("climb", s.global_position, -4.0)
 
@@ -543,7 +546,7 @@ func _hit(bf: BigFish, n: Node3D) -> void:
 	Sfx.play("hit", n.global_position, 4.0)
 	bf.hurt(dmg)
 	if bf.alive:
-		Game.say("Trúng %s! Dây đang căng." % bf.display_name)
+		Game.say(tr("Trúng %s! Dây đang căng.") % tr(bf.display_name))
 
 
 # ---------- Vẽ dây, đường ngắm, camera, HUD ----------
@@ -601,15 +604,15 @@ func _update_cam(delta: float) -> void:
 
 func _panel() -> void:
 	var lines: Array = []
-	lines.append("%s  ·  xuồng còn %d/%d" % [str(zone.get("name", "")), boat_hp, BOAT_HP])
+	lines.append(tr("%s  ·  xuồng còn %d/%d") % [tr(str(zone.get("name", ""))), boat_hp, BOAT_HP])
 	if hooked != null and is_instance_valid(hooked):
 		var n := int(round(hooked.hp / hooked.max_hp * 10.0))
-		lines.append("Đang móc: %s  %s%s" % [hooked.display_name, "█".repeat(n), "░".repeat(10 - n)])
-	lines.append("Lao: %s" % ("sẵn sàng" if _throw_t <= 0.0 and _harpoon.is_empty() else "đang thu dây"))
+		lines.append(tr("Đang móc: %s  %s%s") % [tr(hooked.display_name), "█".repeat(n), "░".repeat(10 - n)])
+	lines.append(tr("Lao: %s") % (tr("sẵn sàng") if _throw_t <= 0.0 and _harpoon.is_empty() else tr("đang thu dây")))
 	world.call("hunt_set_panel", "\n".join(lines))
-	var prompt := "W A S D: chèo  ·  chuột phải: ngắm  ·  chuột trái: ném lao  ·  [F] chèo về tàu"
+	var prompt := tr("W A S D: chèo  ·  chuột phải: ngắm  ·  chuột trái: ném lao  ·  [F] chèo về tàu")
 	if state == "returning":
-		prompt = "Đang chèo về tàu…"
+		prompt = tr("Đang chèo về tàu…")
 	world.get("hud").call("set_prompt", prompt)
 
 

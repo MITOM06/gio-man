@@ -348,7 +348,7 @@ func _on_died(a: Animal) -> void:
 			o.flee_from(a.global_position, 8.0)
 	if (a.get("_def") as Dictionary).get("loot", {}).is_empty():
 		return
-	world.call("hint", "skin", "Hạ được thú: lại gần xác bấm [F] để lột da, lấy thịt. Thịt ăn bằng phím X (hồi máu) hoặc nấu ở bếp tàu cho anh em.")
+	world.call("hint", "skin", tr("Hạ được thú: lại gần xác bấm [F] để lột da, lấy thịt. Thịt ăn bằng phím X (hồi máu) hoặc nấu ở bếp tàu cho anh em."))
 
 
 ## Người chơi nổ súng: thú nhát quanh 70 m bỏ chạy, lợn rừng cũng chạy trừ khi đang cáu.
@@ -421,11 +421,12 @@ func loot(a: Animal) -> String:
 		var want := _rng.randi_range(int(r[0]), int(r[1]))
 		var n := Economy.add_res(k, want)
 		if n > 0:
-			got.append("%d %s" % [n, Economy.res_name(k).to_lower()])
+			got.append("%d %s" % [n, tr(Economy.res_name(k)).to_lower()])
 		if n < want:
 			full = true
 	Sfx.play("chest_open", a.global_position, -6.0)
-	var msg := "Xẻ %s: %s%s." % [a.display_name.to_lower(), ", ".join(got) if not got.is_empty() else "không lấy được gì", " (kho tàu đầy)" if full else ""]
+	var what := ", ".join(got) if not got.is_empty() else tr("không lấy được gì")
+	var msg := (tr("Xẻ %s: %s (kho tàu đầy).") if full else tr("Xẻ %s: %s.")) % [tr(a.display_name).to_lower(), what]
 	Game.say(msg)
 	Game.save_game()
 	return msg
@@ -434,7 +435,7 @@ func loot(a: Animal) -> String:
 ## Rắn cắn: trúng độc secs giây (cắn tiếp thì tính lại từ đầu, không cộng dồn).
 func poison_player(secs: float) -> void:
 	if poison_t <= 0.0:
-		Game.say("Bị rắn độc cắn! Máu tụt dần trong %d giây." % int(secs))
+		Game.say(tr("Bị rắn độc cắn! Máu tụt dần trong %d giây.") % int(secs))
 	poison_t = maxf(poison_t, secs)
 
 
@@ -475,7 +476,7 @@ func eat_meat() -> void:
 	ch.hp = minf(ch.max_hp, ch.hp + EAT_HEAL)
 	_eat_t = EAT_CD
 	Sfx.play("chest_open", ch.global_position, -12.0)
-	Game.say("Ăn thịt nướng: +%d máu (còn %d thịt)." % [int(EAT_HEAL), have - 1])
+	Game.say(tr("Ăn thịt nướng: +%d máu (còn %d thịt).") % [int(EAT_HEAL), have - 1])
 
 
 static func cook_meat_need() -> int:
@@ -496,11 +497,11 @@ func cook_meat() -> void:
 	var need := cook_meat_need()
 	var have := int(Game.res.get("thit", 0))
 	if have < need:
-		Game.say("Không đủ thịt để nấu: cần %d, kho có %d. Săn thú trên đảo." % [need, have])
+		Game.say(tr("Không đủ thịt để nấu: cần %d, kho có %d. Săn thú trên đảo.") % [need, have])
 		return
 	Game.res["thit"] = have - need
 	world.call("add_morale", COOK_GAIN)
 	s.work_rate = Crew.work_rate(Game.morale)
 	Sfx.play("chest_open")
-	Game.say("Nấu thịt cho anh em: -%d thịt, nhuệ khí %d." % [need, int(round(Game.morale))])
+	Game.say(tr("Nấu thịt cho anh em: -%d thịt, nhuệ khí %d.") % [need, int(round(Game.morale))])
 	Game.save_game()

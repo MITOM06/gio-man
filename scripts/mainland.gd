@@ -74,7 +74,7 @@ const NATURE := "res://assets/kenney_nature/"
 
 var world: Node
 var site_defs: Array = []        # def đầy đủ (x, z, port_angle...) cho world dựng Island
-var proxy: Island                # "đảo" đại diện cho đất liền khi thả neo ở bãi biển ngoài các điểm
+var proxy: Island                # "đảo" đại diện cho đất liền khi thả neo ở bãi biển ngoài các điểm  # no-tr
 var _bay_v := PackedFloat32Array()
 var _bay_d := PackedFloat32Array()
 var _bay_w := PackedFloat32Array()
@@ -202,7 +202,7 @@ func setup(w: Node) -> void:
 					break
 			if any:
 				_supers[Vector2i(sx, sy)] = {"node": null, "far": [], "built": false, "pending": false, "split": false, "shown": false}
-	print("Lục địa: ", _supers.size(), " khối")
+	print("Lục địa: ", _supers.size(), " khối")  # no-tr
 
 
 ## Chép đặc điểm san nền của các điểm trên bờ (gọi sau khi các Island đó đã dựng xong).
@@ -504,7 +504,7 @@ func prepare(pos: Vector3) -> void:
 		while not _done.is_empty():
 			_apply(_done.pop_front())
 	if Time.get_ticks_msec() - t0 > 50:
-		print("Lục địa: dựng sẵn quanh ", Vector2i(_focus), " mất ", Time.get_ticks_msec() - t0, " ms")
+		print("Lục địa: dựng sẵn quanh ", Vector2i(_focus), " mất ", Time.get_ticks_msec() - t0, " ms")  # no-tr
 
 
 func _collect() -> void:
