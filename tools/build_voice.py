@@ -1,8 +1,9 @@
-"""Tạo khẩu lệnh hô (giọng Piper vi_VN-vais1000) và chuông tàu báo chiến đấu.
+"""Tạo khẩu lệnh hô (giọng Piper) và chuông tàu báo chiến đấu.
 
-Chạy trong một venv có piper-tts, numpy, soundfile (cần Python <= 3.13):
-    python -I tools/build_voice.py <vi_VN-vais1000-medium.onnx> <thư mục repo>
-Model tải ở https://huggingface.co/rhasspy/piper-voices (vi/vi_VN/vais1000/medium); không đưa vào repo.
+Chạy trong một venv có piper-tts (>= 1.5), numpy, soundfile (cần Python <= 3.13):
+    python -I tools/build_voice.py <vi_VN-vais1000-medium.onnx> <thư mục repo>            # tiếng Việt -> audio/voice/
+    python -I tools/build_voice.py <en_US-joe-medium.onnx> <thư mục repo> --lang en       # tiếng Anh  -> audio/voice/en/
+Model tải ở https://huggingface.co/rhasspy/piper-voices (vi/vi_VN/vais1000/medium, en/en_US/joe/medium); không đưa vào repo.
 Giấy phép giọng: licenses/voice-SOURCES.md.
 """
 import io
@@ -43,6 +44,39 @@ LINES = {
     "barrel": "Thả thùng thuốc nổ!",
     "spout": "Vòi rồng! Tránh xa ra!",
     "rogue": "Sóng lớn! Quay mũi đón sóng!",
+}
+
+
+# Cùng bộ key với LINES; giọng en_US-joe (CC0).
+LINES_EN = {
+    "sail_full": "Full sail! Let her run!",
+    "sail_half": "Half sail!",
+    "sail_down": "Strike the sails!",
+    "anchor_up": "Weigh anchor!",
+    "anchor_down": "Drop anchor!",
+    "fire_left": "Port broadside! Fire!",
+    "fire_right": "Starboard broadside! Fire!",
+    "fire_chase": "Bow chasers! Fire!",
+    "mortar": "Mortar! Fire!",
+    "combat_on": "Beat to quarters! All hands to battle stations!",
+    "combat_off": "Stand down! Rest easy, lads!",
+    "boarding": "Prepare to board! Charge!",
+    "fire": "Fire on deck! Put it out!",
+    "leak": "We're holed! Plug that leak!",
+    "surrender": "They've struck their colors!",
+    "sunk": "Enemy ship's going down!",
+    "helm": "Aye! I have the helm!",
+    "hit": "We're hit! Hold steady!",
+    "need_combat": "We're not at battle stations!",
+    "course": "Aye! Setting course!",
+    "arrive": "We've arrived! Drop anchor!",
+    "brace": "Get down! Take cover!",
+    "ammo_round": "Load round shot!",
+    "ammo_chain": "Load chain shot!",
+    "ammo_heavy": "Load heavy shot!",
+    "barrel": "Drop the powder keg!",
+    "spout": "Waterspout! Steer clear!",
+    "rogue": "Rogue wave! Bow into the wave!",
 }
 
 
@@ -89,10 +123,12 @@ def ship_bell(sr: int = 44100) -> np.ndarray:
 def main() -> None:
     model, repo = sys.argv[1], sys.argv[2]
     voice = PiperVoice.load(model)
-    out_dir = os.path.join(repo, "audio", "voice")
+    en = "--lang" in sys.argv and sys.argv[sys.argv.index("--lang") + 1] == "en"
+    lines = LINES_EN if en else LINES
+    out_dir = os.path.join(repo, "audio", "voice", "en") if en else os.path.join(repo, "audio", "voice")
     os.makedirs(out_dir, exist_ok=True)
     cfg = SynthesisConfig(length_scale=0.86, noise_scale=0.55, noise_w_scale=0.35)
-    for key, text in LINES.items():
+    for key, text in lines.items():
         # Piper sinh mỗi lần mỗi khác: chỉ tạo câu còn thiếu (thêm --all để làm lại hết).
         if "--all" not in sys.argv and os.path.exists(os.path.join(out_dir, key + ".wav")):
             continue

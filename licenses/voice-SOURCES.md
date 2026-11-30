@@ -13,3 +13,13 @@ rồi xử lý (hạ giọng, nén, vọng) bằng `tools/build_voice.py`.
 
 Đây là ngoại lệ duy nhất so với quy tắc "asset chỉ CC0", do chủ dự án chọn ngày 29/11.
 Chuông báo chiến đấu (`audio/combat_bell.wav`) do `tools/build_voice.py` tự tổng hợp.
+
+## Giọng hô tiếng Anh (`audio/voice/en/`)
+
+Tạo bằng Piper với giọng `en_US-joe-medium` (https://huggingface.co/rhasspy/piper-voices, thư mục `en/en_US/joe/medium`),
+xử lý cùng cách bằng `tools/build_voice.py --lang en`.
+
+- Dữ liệu giọng: OHF-Voice voice-datasets, **CC0** (https://github.com/OHF-Voice/voice-datasets).
+- Model gốc để tinh chỉnh: `rdh` (nl_BE), **CC0**.
+
+Không cần ghi công; ghi lại để biết nguồn.
