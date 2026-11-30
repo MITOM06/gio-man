@@ -95,3 +95,16 @@ Chỉ làm cơ chế; tên, nhân vật, cốt truyện, hình, nhạc đều c�
 ## Chờ góp ý
 - [ ] Đồ hoạ đợt 2 (chờ Khang góp ý): mô hình người (mặt, tóc, quần áo có nếp — cần bộ nhân vật CC0 khác), đồ đạc trên đảo bớt khối
 
+
+## Giai đoạn N — ngôn ngữ (Khang yêu cầu 30/11 tối)
+- [x] N1 Góc lái gần tàu hơn; bấm quá nấc buồm thì kéo góc nhìn lại gần (trước đây hiểu nhầm thành xa ra)
+- [x] N2 Giọng hô khẩu lệnh tiếng Anh (Piper en_US-joe, CC0), chọn trong cài đặt: theo ngôn ngữ / Tiếng Việt / English
+- [ ] N3 Bộ ngôn ngữ tiếng Anh đầy đủ (chọn trong cài đặt), chữ gốc tiếng Việt = msgid, bản dịch ở `i18n/en_*.po`
+
+## Giai đoạn M — tàu thật hơn, hư hỏng và sửa chữa (Khang yêu cầu 30/11 tối)
+- [ ] M1 Cửa hầm đúng kiểu tàu buồm: bỏ chòi mái dốc + cửa đứng; thay bằng gờ chắn nước (coaming) quanh miệng hầm và nắp sập có bản lề lật lên (theo tư liệu tàu chiến thế kỷ 18)
+- [ ] M2 Sửa lỗi đè hình (z-fighting) ở cửa khoang thuyền trưởng và bên trong khoang
+- [ ] M3 Khoang dưới giống thật hơn: võng thuỷ thủ, bàn ăn treo giữa các khẩu pháo, bếp lò, cột trụ, xà ngang có khuỷu, thùng nước, hộp đạn, đèn treo, tời neo
+- [ ] M4 Vá thân tàu: máu thân dưới 40% thì thuỷ thủ đi vá dần, tối đa về 40%, tốn Gỗ + Sắt trong kho; hết vật liệu thì không vá được
+- [ ] M5 Buồm rách khi giao chiến (đạn xích rách nhiều hơn): tàu chậm theo mức rách; thuỷ thủ vá buồm bằng Vải; buồm hiện vết rách
+- [ ] M6 Pháo bị bắn hỏng: mất ô bắn đó (mạn đó bắn ít phát hơn), có hình pháo hỏng (nòng lệch, bệ vỡ, cháy đen); sửa ở cảng (xưởng tàu) hoặc thuỷ thủ sửa bằng Sắt khi yên
