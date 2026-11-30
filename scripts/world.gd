@@ -113,6 +113,8 @@ var quests: Node = null       # scripts/quests.gd (nếu có)
 var daynight: Node = null     # scripts/daynight.gd (nếu có)
 var weather: Node = null      # scripts/weather.gd (nếu có)
 var ambience: Node = null     # scripts/ambience.gd (nếu có): âm nền theo vùng + tự chọn nhạc
+var mainland: Mainland        # lục địa tây nam (scripts/mainland.gd)
+var _edge_foot_t := 0.0
 
 
 func _ready() -> void:
@@ -125,13 +127,24 @@ func _ready() -> void:
 	ocean = Ocean.new()
 	add_child(ocean)
 	var t0 := Time.get_ticks_msec()
-	for d: Dictionary in ISLANDS:
+	mainland = Mainland.new()
+	add_child(mainland)
+	mainland.setup(self)
+	Island.mainland = mainland
+	# Các điểm trên bờ lục địa (thủ phủ, đồn, làng) nối vào CUỐI danh sách đảo: chỉ số đảo cũ không đổi.
+	var t_main := Time.get_ticks_msec() - t0
+	var t_sites := 0
+	for d: Dictionary in ISLANDS + mainland.site_defs:
+		var t1 := Time.get_ticks_msec()
 		var isl := Island.new()
 		add_child(isl)
 		isl.setup(d.duplicate(true))
 		isl.apply_view_ranges()
 		islands.append(isl)
-	print("Dựng đảo: ", Time.get_ticks_msec() - t0, " ms")
+		if bool(d.get("main", false)):
+			t_sites += Time.get_ticks_msec() - t1
+	mainland.register_sites(islands.slice(ISLANDS.size()))
+	print("Dựng đảo: ", Time.get_ticks_msec() - t0, " ms (lục địa ", t_main, " ms, các điểm trên bờ ", t_sites, " ms)")
 	# Đám đông + lính tuần ở mọi thị trấn cảng (crowd.gd tự lo hoảng loạn / truy nã).
 	for isl_c: Island in islands:
 		if isl_c.has_port:
@@ -192,6 +205,7 @@ func _ready() -> void:
 	_spawn_player_ship(start.mooring)
 	_land_island = start
 	_enter_sail()
+	mainland.prepare(player_ship.global_position)
 	for i in MAX_ENEMIES - 2:
 		_spawn_enemy(false)
 
@@ -256,6 +270,7 @@ func _setup_input() -> void:
 
 func _exit_tree() -> void:
 	FX.release()
+	Island.mainland = null
 
 
 func _setup_env() -> void:
@@ -494,6 +509,8 @@ func terrain_height(p: Vector3) -> float:
 		var lim := isl.radius * 1.2
 		if dx * dx + dz * dz < lim * lim:
 			best = maxf(best, isl.height_at(p.x, p.z))
+	if mainland != null:
+		best = maxf(best, mainland.surface_height(p.x, p.z))
 	return best
 
 
@@ -501,6 +518,8 @@ func is_open_sea(p: Vector3, margin: float) -> bool:
 	for isl: Island in islands:
 		if Vector2(p.x - isl.position.x, p.z - isl.position.z).length() < isl.radius + margin:
 			return false
+	if mainland != null and mainland.sdist(p.x, p.z) > -margin - 60.0:
+		return false
 	return true
 
 
@@ -2155,7 +2174,7 @@ func _plan_course() -> Array:
 		var lands: Array = []
 		for isl0: Island in islands:
 			lands.append({"pos": isl0.position, "r": isl0.radius * 1.2 + Navigator.CELL})
-		_nav.setup(terrain_height, Game.WORLD_RADIUS, lands)
+		_nav.setup(terrain_height, Game.WORLD_RADIUS, lands, Game.WORLD_CENTER, mainland)
 	var avoid: Array = []
 	for fo: Node3D in forts:
 		if is_instance_valid(fo) and bool(fo.call("is_hostile")):
@@ -2199,7 +2218,7 @@ func map_set_course(at: Vector3, snap_r: float) -> void:
 		Game.say("Đã huỷ điểm đến.")
 		return
 	clear_course()
-	var goal := Vector3(at.x, 0.0, at.z).limit_length(Game.WORLD_RADIUS - 100.0)
+	var goal := Game.WORLD_CENTER + (Vector3(at.x, 0.0, at.z) - Game.WORLD_CENTER).limit_length(Game.WORLD_RADIUS - 100.0)
 	var name_ := "điểm đã đánh dấu"
 	_goal_port = false
 	for isl: Island in islands:
@@ -2359,10 +2378,10 @@ func _spawn_enemy(near_player: bool, faction := "", at: Variant = null, nat_over
 		elif near_player:
 			p = origin + Vector3(cos(a), 0, sin(a)) * randf_range(750.0, 1500.0)
 		else:
-			p = Vector3(cos(a), 0, sin(a)) * sqrt(randf()) * (Game.WORLD_RADIUS - 400.0)
+			p = Game.random_point(400.0)
 			if p.distance_to(origin) < 600.0:
 				continue
-		if p.length() > Game.WORLD_RADIUS - 300.0 or not is_open_sea(p, 220.0):
+		if Game.edge_dist(p) > Game.WORLD_RADIUS - 300.0 or not is_open_sea(p, 220.0):
 			continue
 		pos = p
 		found = true
@@ -3271,6 +3290,7 @@ func _process(delta: float) -> void:
 	_last_hour = Game.day_time
 	_update_underwater(delta, cam)
 	_update_sites(delta)
+	_keep_on_map(delta)
 	hud.update_sea(player_ship, mode == Mode.SAIL and not hunting())
 	hud.update_foot(character, mode == Mode.FOOT)
 	if hunting():
@@ -3281,6 +3301,22 @@ func _process(delta: float) -> void:
 		hud.set_help_mode("swim")
 	else:
 		hud.set_help_mode("foot")
+
+
+## Đi bộ / bơi ra ngoài mép hải đồ (chỉ có thể trên lục địa): đẩy lại vào trong.
+func _keep_on_map(delta: float) -> void:
+	_edge_foot_t -= delta
+	if mode != Mode.FOOT or character.ship != null or not character.active:
+		return
+	var p := character.global_position
+	var rel := Vector3(p.x - Game.WORLD_CENTER.x, 0.0, p.z - Game.WORLD_CENTER.z)
+	if rel.length() <= Game.WORLD_RADIUS:
+		return
+	rel = rel.limit_length(Game.WORLD_RADIUS)
+	character.global_position = Vector3(Game.WORLD_CENTER.x + rel.x, p.y, Game.WORLD_CENTER.z + rel.z)
+	if _edge_foot_t <= 0.0:
+		_edge_foot_t = 8.0
+		Game.say("Hải đồ kết thúc ở đây. Núi rừng phía trước chưa ai vẽ được, quay lại thôi.")
 
 
 ## Camera chìm dưới mặt nước thì đổi sương, ánh sáng sang tông xanh tối dần theo độ sâu.
@@ -3370,8 +3406,10 @@ func _update_sail(delta: float) -> void:
 
 	# Ra khỏi hải đồ thì dòng chảy đẩy tàu quay lại.
 	var p := s.global_position
-	if p.length() > Game.WORLD_RADIUS:
-		var ang := s.forward().signed_angle_to((-p).normalized(), Vector3.UP)
+	if Game.edge_dist(p) > Game.WORLD_RADIUS:
+		var back := Game.WORLD_CENTER - p
+		back.y = 0.0
+		var ang := s.forward().signed_angle_to(back.normalized(), Vector3.UP)
 		s.rotation.y += clampf(ang, -1.0, 1.0) * 0.7 * delta
 		_edge_warn -= delta
 		if _edge_warn <= 0.0:
@@ -3381,6 +3419,8 @@ func _update_sail(delta: float) -> void:
 	for isl: Island in islands:
 		if Vector2(p.x - isl.position.x, p.z - isl.position.z).length() < isl.radius + 260.0:
 			_discover(isl)
+	if mainland.sdist(p.x, p.z) > -900.0:
+		_discover(mainland.proxy)
 
 	_land_opt = _compute_land_option()
 	_board_opt = _find_board_target()
@@ -3446,6 +3486,17 @@ func _compute_land_option() -> Dictionary:
 			if h > 0.7:
 				return {"type": "beach", "island": isl, "point": Vector3(q.x, h, q.z), "dir": dir}
 			t += 3.0
+	# Bãi biển lục địa ngoài các điểm có tên: đi thẳng vào bờ.
+	if mainland.sdist(p.x, p.z) > -220.0:
+		var ind := mainland.inland_at(p.x, p.z)
+		var d3 := Vector3(ind.x, 0.0, ind.y)
+		var t2 := 6.0
+		while t2 < 150.0:
+			var q2 := p + d3 * t2
+			var h2 := mainland.height(q2.x, q2.z)
+			if h2 > 0.7:
+				return {"type": "beach", "island": mainland.proxy, "point": Vector3(q2.x, h2, q2.z), "dir": d3}
+			t2 += 3.0
 	return {}
 
 
@@ -4377,6 +4428,30 @@ func _measure() -> String:
 	var sec := (Time.get_ticks_usec() - t0) / 1000000.0
 	return "fps=%.1f draw=%d prim=%dk nodes=%d cpu_process=%.1fms physics=%.1fms nav=%.1fms" % [frames / sec, dc / maxi(frames, 1), prim / maxi(frames, 1) / 1000, get_tree().get_node_count(),
 		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_NAVIGATION_PROCESS) * 1000.0]
+
+
+## FPS trung bình và khung hình tệ nhất (ms) trong secs giây.
+func _frame_stats(secs: float) -> String:
+	var t0 := Time.get_ticks_usec()
+	var last := t0
+	var frames := 0
+	var worst := 0.0
+	var over := 0
+	while Time.get_ticks_usec() - t0 < int(secs * 1000000.0):
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		var ms := (now - last) / 1000.0
+		last = now
+		frames += 1
+		worst = maxf(worst, ms)
+		if ms > 25.0:
+			over += 1
+			if OS.get_environment("GM_HITCH") != "" and over <= 12:
+				print("  HITCH t=%.2fs %.1fms jobs=%d running=%d" % [(now - t0) / 1000000.0, ms, int(mainland.stats["jobs"]), mainland._running.size()])
+	var sec := (Time.get_ticks_usec() - t0) / 1000000.0
+	return "fps=%.1f worst=%.1fms frames>25ms=%d draw=%d prim=%dk" % [frames / sec, worst, over,
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000]
 
 
 ## Một trận robot (tàu mình) đấu một trùm; trả về kết quả.
@@ -5341,6 +5416,212 @@ func _run_scenario() -> void:
 		"help":
 			await _wait(1.0)
 			await _shot()
+		"mainland":
+			# J3: lục địa tây nam. Đo FPS: chạy -w --resolution 1920x1080 lúc máy rảnh (tắt vsync ở đây).
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+			_general_t = 1e9
+			_sea_t = 1e9
+			if weather != null:
+				weather.call("set_state", "clear", true)
+			if daynight != null:
+				daynight.call("set_hour", 10.5)
+			for e_v in enemies.duplicate():
+				(e_v as Node).queue_free()
+			enemies.clear()
+			var cap: Island = null
+			for isl_m: Island in islands:
+				if str(isl_m.def["id"]) == "lam_hai":
+					cap = isl_m
+			print("MAINLAND physics=", ProjectSettings.get_setting("physics/3d/physics_engine"), " supers=", mainland._supers.size())
+			for isl_m2: Island in islands.slice(ISLANDS.size()):
+				print("MAINLAND site ", isl_m2.def["id"], " at ", Vector2i(int(isl_m2.position.x), int(isl_m2.position.z)), " houses=", isl_m2.houses_built, " port=", isl_m2.has_port, " fort=", not isl_m2.fort_site.is_empty())
+			var mland := mainland
+			if OS.get_environment("GM_ML_AI") != "":
+				# Tàu máy chạy dọc bờ lục địa 2 phút: có mắc cạn / chạy lên đất không (chạy --headless --fixed-fps 20).
+				_test_ship()
+				var pp0 := Mainland.SW * (mland.coast_u(1500.0) - 700.0) + Mainland.ALONG * 1500.0
+				player_ship.global_position = Vector3(pp0.x, 0.0, pp0.y)
+				player_ship.anchored = true
+				_general_t = 1e9
+				for iv in 10:
+					var vv := -500.0 + iv * 450.0
+					var pv := Mainland.SW * (mland.coast_u(vv) - 420.0) + Mainland.ALONG * vv
+					_spawn_enemy(false, "", Vector3(pv.x, 0.0, pv.y))
+				print("ML_AI spawned=", enemies.size())
+				var aground := 0
+				var deepest_in := -9999.0
+				var stuck := {}
+				var stuck_n := 0
+				for step in 1200:
+					await _wait(0.1)
+					for e_v: Variant in enemies:
+						if not is_instance_valid(e_v) or (e_v as Ship).sinking:
+							continue
+						var es: Ship = e_v
+						var ep := es.global_position
+						deepest_in = maxf(deepest_in, mland.sdist(ep.x, ep.z))
+						if terrain_height(ep) > -float(es.spec["draft"]) * 0.8:
+							aground += 1
+						var eid := es.get_instance_id()
+						if es.sail_level > 0 and absf(es.speed) < 1.0:
+							stuck[eid] = float(stuck.get(eid, 0.0)) + 0.1
+							if is_equal_approx(snappedf(float(stuck[eid]), 0.1), 8.0):
+								stuck_n += 1
+						else:
+							stuck[eid] = 0.0
+				print("ML_AI aground_samples=", aground, " closest_to_coast(sdist)=", int(deepest_in), " stuck_over_8s=", stuck_n, " alive=", enemies.filter(func(e: Variant) -> bool: return is_instance_valid(e)).size())
+				get_tree().quit()
+				return
+			# 0) Thị trấn Bình Minh để so (cùng lần chạy, cùng cài đặt).
+			_do_land({"type": "port", "island": islands[0]})
+			await _wait(4.0)
+			print("MAINLAND ref_town ", await _frame_stats(4.0))
+			_enter_sail()
+			# 1) Chạy dọc bờ cách ~380 m, buồm căng, đo FPS + khung tệ nhất.
+			var sh := player_ship
+			var v0 := -2900.0
+			var u0 := mland.coast_u(v0) - 380.0
+			var p0 := Mainland.SW * u0 + Mainland.ALONG * v0
+			sh.global_position = Vector3(p0.x, 0.0, p0.y)
+			sh.rotation.y = atan2(-Mainland.ALONG.x, -Mainland.ALONG.y)
+			sh.anchored = false
+			sh.sail_level = 2
+			sh.speed = sh.max_speed() * 0.8
+			_snap_cam_heading()
+			cam_yaw = atan2(-Mainland.SW.x, -Mainland.SW.y) - 0.5
+			cam_pitch = 0.12
+			await _wait(1.0)
+			print("MAINLAND sail_coast ", await _frame_stats(12.0), " pos=", Vector2i(int(sh.global_position.x), int(sh.global_position.z)), " sdist=", int(mland.sdist(sh.global_position.x, sh.global_position.z)), " jobs=", mland.stats)
+			cam_yaw = atan2(-Mainland.SW.x, -Mainland.SW.y) - 0.25
+			cam_pitch = 0.1
+			await _wait(0.4)
+			await _shot("sea")
+			# Hướng thẳng vào thủ phủ từ ngoài khơi ~700 m.
+			var out3 := Vector3(cap.port_dir.x, 0.0, cap.port_dir.y)
+			sh.global_position = cap.mooring.origin + out3 * 650.0
+			sh.rotation.y = atan2(out3.x, out3.z)
+			sh.speed = 0.0
+			sh.sail_level = 0
+			sh.anchored = true
+			_snap_cam_heading()
+			cam_yaw = atan2(out3.x, out3.z)
+			cam_pitch = 0.14
+			await _wait(2.5)
+			await _shot("approach")
+			# 2) Hải đồ.
+			hud.toggle_map()
+			await _wait(0.6)
+			await _shot("map")
+			hud.toggle_map()
+			# Va chạm địa hình khớp công thức?
+			var probe := cap.position + Vector3(Mainland.SW.x, 0.0, Mainland.SW.y) * 420.0
+			await _wait(0.5)
+			var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(probe + Vector3(0, 600, 0), probe - Vector3(0, 100, 0), 1))
+			print("MAINLAND probe h=", snappedf(mland.height(probe.x, probe.z), 0.01), " surf=", snappedf(mland.surface_height(probe.x, probe.z), 0.01), " ray=", snappedf((hit["position"] as Vector3).y, 0.01) if not hit.is_empty() else "MISS")
+			# 3) Thả neo ở bãi biển ngoài các làng, bơi / lội vào, đi bộ vào trong.
+			var vb := 200.0
+			var ub := mland.coast_u(vb) - 110.0
+			var pb := Mainland.SW * ub + Mainland.ALONG * vb
+			sh.global_position = Vector3(pb.x, 0.0, pb.y)
+			sh.rotation.y = atan2(-Mainland.ALONG.x, -Mainland.ALONG.y)
+			sh.anchored = true
+			sh.speed = 0.0
+			await _wait(1.0)
+			var opt := _compute_land_option()
+			print("MAINLAND land_opt ", opt.get("type", "none"), " ", str((opt["island"] as Island).def["name"]) if opt.has("island") else "")
+			if opt.has("point"):
+				_do_land(opt)
+				await _wait(0.5)
+				var bp: Vector3 = opt["point"]
+				var ind: Vector3 = opt["dir"]
+				mode = Mode.FOOT
+				character.set_active(true)
+				character.place(bp + ind * 4.0 + Vector3(0, 1.0, 0), atan2(-ind.x, -ind.z))
+				await _wait(0.5)
+				Input.action_press("move_fwd")
+				await _wait(9.0)
+				Input.action_release("move_fwd")
+				var cpos := character.global_position
+				print("MAINLAND walk from ", Vector2i(int(bp.x), int(bp.z)), " to ", Vector2i(int(cpos.x), int(cpos.z)), " moved=", int(Vector2(cpos.x - bp.x, cpos.z - bp.z).length()), " y=", snappedf(cpos.y, 0.1), " ground=", snappedf(mland.surface_height(cpos.x, cpos.z), 0.1), " level=", character.level)
+				character.cam_yaw = atan2(-ind.x, -ind.z) + 0.4
+				character.cam_pitch = -0.08
+				await _wait(0.6)
+				await _shot("inland")
+				print("MAINLAND walk_stats ", await _frame_stats(3.0))
+			# 4) Cập cảng thủ phủ, đi lên phố.
+			_enter_sail()
+			_do_land({"type": "port", "island": cap})
+			await _wait(1.5)
+			await _shot("pier")
+			var gp := func(l2: Vector2) -> Vector3: return cap.surface_point(l2.x, l2.y)
+			var inl := -cap.port_dir
+			mode = Mode.FOOT
+			character.set_active(true)
+			character.place(gp.call(cap._cp(52.0, 0.0)) + Vector3(0, 0.5, 0), atan2(-inl.x, -inl.y))
+			await _wait(2.0)
+			character.cam_pitch = -0.05
+			await _shot("avenue")
+			Input.action_press("move_fwd")
+			print("MAINLAND city_walk ", await _frame_stats(8.0))
+			Input.action_release("move_fwd")
+			var side3 := Vector2(-cap.port_dir.y, cap.port_dir.x)
+			character.place(gp.call(cap._cp(161.0, -9.0)) + Vector3(0, 0.5, 0), atan2(-side3.x, -side3.y))
+			await _wait(1.5)
+			character.cam_pitch = -0.02
+			await _shot("palace")
+			print("MAINLAND city ", await _measure())
+			if OS.get_environment("GM_PERF") != "":
+				var city_mi := cap.get_node_or_null("City") as MeshInstance3D
+				if city_mi != null:
+					var tri := 0
+					for si in city_mi.mesh.get_surface_count():
+						tri += (city_mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+					print("PERF city_tris=", tri, " surfaces=", city_mi.mesh.get_surface_count())
+					city_mi.visible = false
+					print("PERF -city ", await _frame_stats(2.0))
+					city_mi.visible = true
+				var groups := {"tiles": [], "veg": [], "det": [], "supers": []}
+				for t_v: Dictionary in mland._tiles.values():
+					for kk: String in ["node", "veg", "det"]:
+						if t_v[kk] != null:
+							(groups["tiles" if kk == "node" else kk] as Array).append(t_v[kk])
+				for s_v: Dictionary in mland._supers.values():
+					if s_v["node"] != null:
+						(groups["supers"] as Array).append(s_v["node"])
+				groups["islands_other"] = islands.filter(func(i: Island) -> bool: return i != cap)
+				groups["cap_island"] = [cap]
+				groups["crowds"] = crowds
+				for gk: String in groups:
+					var was: Array = []
+					for n_v: Node3D in groups[gk]:
+						was.append(n_v.visible)
+						n_v.visible = false
+					print("PERF -", gk, " ", await _frame_stats(2.0))
+					for i_v in (groups[gk] as Array).size():
+						(groups[gk][i_v] as Node3D).visible = was[i_v]
+				_sun.shadow_enabled = false
+				print("PERF -shadow ", await _frame_stats(2.0))
+				_sun.shadow_enabled = true
+			print("MAINLAND crowd ", crowds.filter(func(c: Crowd) -> bool: return c.isl == cap).map(func(c: Crowd) -> String: return "nodes=%d people=%d" % [c.nodes.size(), c.people.size()]))
+			# Nhìn toàn thành từ trên cao.
+			_enter_sail()
+			_cam_pin = Transform3D.IDENTITY.translated(gp.call(cap._cp(-150.0, 160.0)) + Vector3(0, 120, 0)).looking_at(gp.call(cap._cp(110.0, 0.0)), Vector3.UP)
+			await _wait(1.5)
+			await _shot("aerial")
+			# Làng chài và đồn trên bờ, nhìn từ biển.
+			for sid: String in ["bai_dai", "ghenh_da"]:
+				for isl_v: Island in islands:
+					if str(isl_v.def["id"]) != sid:
+						continue
+					var sdir := mland.inland_at(isl_v.position.x, isl_v.position.z)
+					var eye := isl_v.position - Vector3(sdir.x, 0.0, sdir.y) * (isl_v.radius + 110.0) + Vector3(-sdir.y, 0.0, sdir.x) * 60.0 + Vector3(0, 45, 0)
+					_cam_pin = Transform3D.IDENTITY.translated(eye).looking_at(isl_v.position + Vector3(0, 4, 0), Vector3.UP)
+					sh.global_position = eye + Vector3(0, -45, 0) - Vector3(sdir.x, 0.0, sdir.y) * 40.0
+					await _wait(2.5)
+					await _shot(sid)
+			_cam_pin = null
+			print("MAINLAND jobs ", mland.stats)
+			get_tree().quit()
 		"deck":
 			# Đi trên boong, leo cột buồm, xuống khoang.
 			_test_ship()

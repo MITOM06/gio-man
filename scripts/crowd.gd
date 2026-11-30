@@ -262,7 +262,7 @@ func _spawn_people() -> void:
 	var talkable := 0
 	var outfits := ["villager", "villager", "sailor", "merchant", "villager", "tavern", "shipwright"]
 	# Người đi dạo (thủ phủ đông gấp đôi).
-	for i in (24 if bool(isl.def.get("city", false)) else 11):
+	for i in (20 if bool(isl.def.get("city", false)) else 11):
 		var n := _rand_node()
 		var c := _new_citizen(outfits[_rng.randi() % outfits.size()], "walker", nodes[n])
 		c.at = n

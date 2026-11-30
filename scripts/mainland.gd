@@ -52,7 +52,7 @@ const SITES := [
 	{"id": "lam_hai", "name": "Thành Lam Hải", "v": 900.0, "inland": 200.0, "r": 300.0, "h": 30.0, "seed": 263,
 		"port": "Cảng Lam Hải", "city": true, "chests": 0,
 		"rumor": "Lam Hải là kinh đô của Đông Lam. Thuyền Xích Thạch mà vào vịnh này thì đừng mong ra."},
-	{"id": "ghenh_da", "name": "Đảo Ghềnh Đá", "v": -2300.0, "inland": 130.0, "r": 210.0, "h": 30.0, "seed": 271,
+	{"id": "ghenh_da", "name": "Mũi Ghềnh Đá", "v": -2300.0, "inland": 130.0, "r": 210.0, "h": 30.0, "seed": 271,
 		"kind": "fort", "chests": 0},
 	{"id": "rach_dua", "name": "Làng Rạch Dừa", "v": -1350.0, "inland": 95.0, "r": 150.0, "h": 20.0, "seed": 277,
 		"kind": "village", "chests": 0},
@@ -915,8 +915,8 @@ func _apply(job: Dictionary) -> void:
 			var mi2 := MeshInstance3D.new()
 			mi2.mesh = mesh2
 			mi2.material_override = _mat
-			if lvl != 0:
-				mi2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			# Mặt đất không đổ bóng (đồi thoải, bóng cây / nhà vẫn rơi lên đất): đỡ cả trăm nghìn tam giác ở lượt bóng.
+			mi2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root2.add_child(mi2)
 		if out.has("heights") and float(out["maxh"]) > -9.0:
 			var n: int = out["n"]

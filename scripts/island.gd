@@ -2494,6 +2494,7 @@ func _flush_city(lots: Array) -> void:
 		far.visibility_range_begin = CITY_NEAR
 		far.visibility_range_begin_margin = 10.0
 		far.visibility_range_end = 2600.0
+		far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(far)
 
 

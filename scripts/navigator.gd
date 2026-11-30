@@ -10,21 +10,25 @@ var _grids := {}             # mớn nước (làm tròn) -> AStarGrid2D chỉ c
 var _height: Callable        # terrain_height(Vector3) -> float
 var _radius := 5000.0
 var _lands: Array = []        # [{pos: Vector3, r: float}] vùng có đất; ngoài đó khỏi dò độ sâu
+var _origin := Vector3.ZERO   # tâm hải đồ (Game.WORLD_CENTER)
+var _main: Mainland = null    # lục địa: dò theo khoảng cách tới bờ thay cho danh sách vùng đất
 
 
-func setup(height_fn: Callable, world_radius: float, lands: Array) -> void:
+func setup(height_fn: Callable, world_radius: float, lands: Array, origin := Vector3.ZERO, main: Mainland = null) -> void:
 	_lands = lands
 	_height = height_fn
 	_radius = world_radius
+	_origin = origin
+	_main = main
 	_size = int(ceil(world_radius * 2.0 / CELL))
 
 
 func _cell(p: Vector3) -> Vector2i:
-	return Vector2i(clampi(int(floor((p.x + _radius) / CELL)), 0, _size - 1), clampi(int(floor((p.z + _radius) / CELL)), 0, _size - 1))
+	return Vector2i(clampi(int(floor((p.x - _origin.x + _radius) / CELL)), 0, _size - 1), clampi(int(floor((p.z - _origin.z + _radius) / CELL)), 0, _size - 1))
 
 
 func _center(c: Vector2i) -> Vector3:
-	return Vector3((c.x + 0.5) * CELL - _radius, 0.0, (c.y + 0.5) * CELL - _radius)
+	return Vector3((c.x + 0.5) * CELL - _radius + _origin.x, 0.0, (c.y + 0.5) * CELL - _radius + _origin.z)
 
 
 ## Lưới đất cho tàu có mớn nước draft. Ô cạn, và ô sát ô cạn, đều chặn (chừa bề ngang thân tàu).
@@ -46,6 +50,21 @@ func _grid(draft: float) -> AStarGrid2D:
 				for o: Vector2 in [Vector2.ZERO, Vector2(h, h), Vector2(-h, h), Vector2(h, -h), Vector2(-h, -h)]:
 					if float(_height.call(c + Vector3(o.x, 0.0, o.y))) > limit:
 						shallow[Vector2i(x, y)] = true
+						break
+	# Lục địa: ô sâu trong đất liền chặn luôn, ô ven bờ mới dò độ sâu.
+	if _main != null:
+		for y2 in _size:
+			for x2 in _size:
+				var c2 := _center(Vector2i(x2, y2))
+				var sd := _main.sdist(c2.x, c2.z)
+				if sd < -320.0:
+					continue
+				if sd > 40.0:
+					shallow[Vector2i(x2, y2)] = true
+					continue
+				for o2: Vector2 in [Vector2.ZERO, Vector2(h, h), Vector2(-h, h), Vector2(h, -h), Vector2(-h, -h)]:
+					if float(_height.call(c2 + Vector3(o2.x, 0.0, o2.y))) > limit:
+						shallow[Vector2i(x2, y2)] = true
 						break
 	var g := AStarGrid2D.new()
 	g.region = Rect2i(0, 0, _size, _size)
