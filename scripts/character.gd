@@ -86,6 +86,8 @@ var _rope: MeshInstance3D = null
 
 
 func _ready() -> void:
+	# Chạy sau tàu trong mỗi bước vật lý: tàu dời chỗ xong mới đẩy người ra khỏi vỏ.
+	process_physics_priority = 10
 	collision_layer = 4
 	collision_mask = 1
 	floor_max_angle = deg_to_rad(58.0)   # đi được trên mái ngói
@@ -686,6 +688,8 @@ func _move_land(delta: float, move: Vector3, spd: float, blocked: bool) -> void:
 		var dir := hv.normalized() if hv.length() > 0.5 else facing_dir()
 		if _wall_cd <= 0.0 and (move.length() > 0.3 or hv.length() > 2.0) and _try_wall_start(dir, true):
 			return
+	# Lội / rơi sát tàu: phần thân tàu dưới mặt boong là vật đặc.
+	_push_out_of_hulls(true)
 	if _on_floor and not was_floor:
 		_land_from(_fall_top - global_position.y)
 	var p := global_position
@@ -911,8 +915,11 @@ func _do_swim(delta: float, ix: float, iy: float, move: Vector3, blocked: bool) 
 		p.y = lerpf(p.y, float_y, 1.0 - exp(-8.0 * delta))
 		global_position = p
 	underwater = (wave - 1.42 - p.y) > 0.45
-	if not underwater and moving and _try_hull_start(move.normalized()):
+	# Bơi vào mạn thì bám trèo (thân người bị vỏ giữ lại cách mạn tới ~1 m nên với xa hơn lúc đi bộ).
+	if not underwater and moving and _try_hull_start(move.normalized(), 1.3):
 		return
+	_push_out_of_hulls(false)
+	p = global_position
 	_moving = velocity.length() > 0.5
 	_sprinting = false
 	in_bush = false
@@ -1191,10 +1198,49 @@ func _do_mantle(delta: float) -> void:
 
 ## Tham số t (0 = mũi, 1 = đuôi) của điểm cục bộ l trên thân tàu, tính cả độ vát mũi / đuôi (z_at).
 static func _hull_t(p: Dictionary, l: Vector3) -> float:
-	var t := ShipLayout.t_of(p, l.z)
-	for i in 3:
-		t = clampf(t - (ShipBuilder.z_at(p, t, l.y) - l.z) / float(p.L), 0.0, 1.0)
-	return t
+	return ShipLayout.hull_t(p, l)
+
+
+const HULL_R := 0.32     # bán kính mỗi quả cầu thân người khi va vỏ tàu
+
+
+## Vỏ tàu là vật đặc, không ai bơi / lặn / lội xuyên qua được. Thân người = vài quả cầu (giữa, đầu, chân,
+## trước, sau theo hướng đang bơi); quả nào lọt vào khối vỏ (hệ toạ độ visual: theo cả nhấp nhô, chòng chành)
+## thì đẩy cả người ra mặt vỏ gần nhất và bỏ phần vận tốc đâm vào vỏ — tính tương đối với tàu, nên tàu chạy
+## tới thì đẩy người đi chứ không lướt xuyên qua. Lặn xuống dưới sống tàu sang mạn kia vẫn được.
+## on_land: chỉ tính phần vỏ dưới mặt boong (đang đi bộ / nhảy: lên boong là việc của _try_ship_catch).
+func _push_out_of_hulls(on_land: bool) -> void:
+	if world == null:
+		return
+	var offs: Array = [Vector3.ZERO, Vector3(0, 0.55, 0), Vector3(0, -0.55, 0)]
+	if not on_land:
+		var f := velocity
+		f = f.normalized() if f.length() > 0.5 else facing_dir()
+		offs.append(f * 0.7)
+		offs.append(-f * 0.7)
+	for s_v: Variant in world.call("nearby_ships", global_position, 12.0):
+		var s: Ship = s_v
+		var xf := s.visual.global_transform
+		var inv := xf.affine_inverse()
+		var total := Vector3.ZERO
+		for _pass in 3:
+			var c := global_position + Vector3(0, 1.0, 0)
+			var pts: Array = []
+			for o: Vector3 in offs:
+				pts.append(inv * (c + o))
+			# Đang lặn thì có thể trượt xuống dọc đáy tàu; nổi trên mặt / lội thì chỉ bị đẩy sang ngang, trước, sau.
+			var push := ShipLayout.hull_push_body(s.prof, pts, HULL_R, on_land, 2.0 if underwater and not on_land else 1000.0)
+			if push == Vector3.ZERO:
+				break
+			var g := xf.basis * push
+			global_position += g
+			total += g
+		if total.length() > 0.0001:
+			var n := total.normalized()
+			var rel := velocity - s.velocity
+			var vn := rel.dot(n)
+			if vn < 0.0:
+				velocity -= n * vn
 
 
 ## Điểm trên mặt thân tàu (đã lùi ra ngoài 0,3 m) và pháp tuyến ngang hướng ra ngoài, tại t, độ cao y, mạn side.
@@ -1215,7 +1261,7 @@ static func _hull_point(p: Dictionary, t: float, y: float, side: float) -> Array
 
 
 ## Đang lao vào thân một con tàu (từ cầu tàu, bãi cạn hoặc dưới nước) thì bám vào trèo.
-func _try_hull_start(dir: Vector3) -> bool:
+func _try_hull_start(dir: Vector3, reach := 0.6) -> bool:
 	for s: Ship in world.call("nearby_ships", global_position, 70.0):
 		var p: Dictionary = s.prof
 		var l := s.visual.to_local(global_position + Vector3(0, 0.9, 0))
@@ -1231,7 +1277,7 @@ func _try_hull_start(dir: Vector3) -> bool:
 		var surf: Vector3 = hp[0]
 		var n: Vector3 = hp[1]
 		var off := Vector2(l.x - surf.x, l.z - surf.z).dot(Vector2(n.x, n.z))
-		if off < -0.7 or off > 0.6:
+		if off < -0.7 or off > reach:
 			continue
 		var dl := s.visual.global_transform.basis.inverse() * dir
 		if Vector2(dl.x, dl.z).dot(-Vector2(n.x, n.z)) < 0.45:

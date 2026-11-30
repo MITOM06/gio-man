@@ -409,6 +409,106 @@ static func _through_wall(p: Dictionary, i: int, from: Vector3, to: Vector3) -> 
 	return false
 
 
+# =====================================================================
+# Vỏ tàu như một khối đặc (cho người bơi / lặn / lội không đi xuyên thân tàu).
+# =====================================================================
+
+## Tham số t (0 = mũi, 1 = đuôi) của điểm cục bộ l trên thân tàu, tính cả độ vát mũi / đuôi (z_at).
+static func hull_t(p: Dictionary, l: Vector3) -> float:
+	var t := t_of(p, l.z)
+	for i in 3:
+		t = clampf(t - (ShipBuilder.z_at(p, t, l.y) - l.z) / float(p.L), 0.0, 1.0)
+	return t
+
+
+const _HULL_K := [-1.0, -0.7, -0.35, 0.0, 0.35, 0.7, 1.0]
+
+
+## Đỉnh khối vỏ tại t: mép lan can, hoặc (below_deck) ngay dưới mặt boong.
+static func _hull_top(p: Dictionary, t: float, below_deck: bool) -> float:
+	return ShipBuilder.deck_y(p, t) + (-0.2 if below_deck else float(p.bul))
+
+
+## Nửa bề ngang mà tâm quả cầu bán kính r tại độ cao y, dọc z phải giữ để không chạm vỏ; -1 = không chạm theo chiều cao / hai đầu.
+static func _hull_need(p: Dictionary, y: float, z: float, r: float, below_deck: bool) -> float:
+	var need := -1.0
+	for k: float in _HULL_K:
+		var dy := k * r
+		var yy := y + dy
+		var t := hull_t(p, Vector3(0.0, yy, z))
+		if yy < ShipBuilder.keel_y(p, t) or yy > _hull_top(p, t, below_deck):
+			continue
+		# Ngoài hai đầu tàu (ở độ cao này) thì không có vỏ.
+		if z < ShipBuilder.z_at(p, 0.0, yy) or z > ShipBuilder.z_at(p, 1.0, yy):
+			continue
+		need = maxf(need, ShipBuilder.half_breadth(p, t, yy) + sqrt(maxf(r * r - dy * dy, 0.0)))
+	return need
+
+
+## Một quả cầu (tâm l cục bộ tàu, bán kính r) chạm vỏ thì trả khoảng phải dời theo 4 hướng
+## [sang mạn sx, xuống dưới sống tàu, ra sau đuôi, ra trước mũi]; không chạm thì [].
+static func _hull_clear(p: Dictionary, l: Vector3, r: float, below_deck: bool, sx: float) -> Array:
+	if absf(l.x) > float(p.B) * 0.5 + r + 0.2:
+		return []
+	if l.y < -float(p.D) - r or l.y > float(p.F) * 1.2 + float(p.qh) + float(p.bul) + r:
+		return []
+	var need := _hull_need(p, l.y, l.z, r, below_deck)
+	if need < 0.0 or absf(l.x) >= need:
+		return []
+	var side := need - sx * l.x
+	# Xuống dưới: độ cao gần nhất phía dưới mà quả cầu lọt qua (vỏ hẹp dần về sống tàu).
+	var ax := absf(l.x)
+	var lo := -float(p.D) - r - 0.05
+	var hi := l.y
+	for i in 12:
+		var mid := (lo + hi) * 0.5
+		if _hull_need(p, mid, l.z, r, below_deck) <= ax:
+			lo = mid
+		else:
+			hi = mid
+	var down := l.y - lo
+	# Ra sau đuôi / trước mũi: đuôi, mũi vát theo độ cao nên lấy chỗ nhô nhất trong tầm quả cầu.
+	var z_aft := -INF
+	var z_fore := INF
+	for k: float in _HULL_K:
+		var yy := l.y + k * r
+		z_aft = maxf(z_aft, ShipBuilder.z_at(p, 1.0, yy))
+		z_fore = minf(z_fore, ShipBuilder.z_at(p, 0.0, yy))
+	return [side, down, maxf(0.0, z_aft + r - l.z), maxf(0.0, l.z - (z_fore - r))]
+
+
+## Một quả cầu chạm vỏ: vectơ đẩy ra ngắn nhất (cục bộ tàu), không chạm thì ZERO.
+static func hull_push(p: Dictionary, l: Vector3, r: float, below_deck := false) -> Vector3:
+	return hull_push_body(p, [l], r, below_deck)
+
+
+## Cả thân người (nhiều quả cầu, pts[0] là tâm, cục bộ tàu) chạm vỏ: chọn MỘT hướng thoát chung
+## (sang mạn phía tâm đang đứng, xuống dưới sống tàu, ra sau đuôi, ra trước mũi) sao cho quãng dời là ngắn nhất
+## mà mọi quả cầu đều ra khỏi vỏ. Không chạm thì ZERO. Chọn chung một hướng để người không bị một quả cầu
+## lẻ (chân chạm sống mũi chẳng hạn) lôi tuột xuống gầm tàu.
+## down_w: hệ số "ngại" hướng xuống (người nổi trên mặt nước thì không bị dìm xuống gầm tàu: để lớn).
+static func hull_push_body(p: Dictionary, pts: Array, r: float, below_deck := false, down_w := 2.0) -> Vector3:
+	var c: Vector3 = pts[0]
+	var sx := signf(c.x) if absf(c.x) > 0.001 else 1.0
+	var need := [0.0, 0.0, 0.0, 0.0]
+	var hit := false
+	for l: Vector3 in pts:
+		var cl := _hull_clear(p, l, r, below_deck, sx)
+		if cl.is_empty():
+			continue
+		hit = true
+		for i in 4:
+			need[i] = maxf(float(need[i]), float(cl[i]))
+	if not hit:
+		return Vector3.ZERO
+	var dirs := [Vector3(sx, 0, 0), Vector3.DOWN, Vector3(0, 0, 1), Vector3(0, 0, -1)]
+	var bi := 0
+	for i in range(1, 4):
+		if float(need[i]) * (down_w if i == 1 else 1.0) < float(need[bi]):
+			bi = i
+	return (dirs[bi] as Vector3) * (float(need[bi]) + 0.002)
+
+
 ## Camera đặt được ở q không, khi nhân vật đứng tại at (dưới boong) và q nối từ prev.
 static func cam_ok(p: Dictionary, at: Vector3, prev: Vector3, q: Vector3) -> bool:
 	var i := maxi(1, deck_of(p, at))

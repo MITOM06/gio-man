@@ -4175,6 +4175,79 @@ func _wait(sec: float) -> void:
 	await get_tree().create_timer(sec).timeout
 
 
+## Khoảng hở nhỏ nhất (m, âm = lấn vào) từ thân tàu a tới thân tàu b, và độ lệch ngang lớn nhất của đỉnh cột buồm a
+## so với mặt phẳng dọc giữa của a lúc đứng thẳng (dùng cho thử tàu chìm).
+func _hull_clearance(a: Ship, b: Ship) -> float:
+	var pa: Dictionary = a.prof
+	var pb: Dictionary = b.prof
+	var inv := b.visual.global_transform.affine_inverse()
+	var best := INF
+	for i in 21:
+		var t := i / 20.0
+		var ky := ShipBuilder.keel_y(pa, t)
+		var dy := ShipBuilder.deck_y(pa, t)
+		for y: float in [ky * 0.5, 0.0, dy * 0.5, dy, dy + float(pa.bul)]:
+			for sx: float in [-1.0, 1.0]:
+				var lp := Vector3(sx * ShipBuilder.half_breadth(pa, t, y), y, ShipBuilder.z_at(pa, t, y))
+				var l := inv * (a.visual.global_transform * lp)
+				var tb := ShipLayout.hull_t(pb, l)
+				if l.y < ShipBuilder.keel_y(pb, tb) or l.y > ShipBuilder.deck_y(pb, tb) + float(pb.bul):
+					continue
+				if l.z < ShipBuilder.z_at(pb, 0.0, l.y) or l.z > ShipBuilder.z_at(pb, 1.0, l.y):
+					continue
+				best = minf(best, absf(l.x) - ShipBuilder.half_breadth(pb, tb, l.y))
+	return best
+
+
+## Độ lọt sâu nhất của thân người bơi vào vỏ các tàu: [lõi (trục thân, r = 0), da (r = HULL_R)].
+func _hull_pen_now() -> Vector2:
+	var out := Vector2.ZERO
+	var c := character.global_position + Vector3(0, 1.0, 0)
+	for sh: Variant in [player_ship] + enemies:
+		if not is_instance_valid(sh) or (sh as Ship).sinking:
+			continue
+		var s := sh as Ship
+		var inv := s.visual.global_transform.affine_inverse()
+		for o: Vector3 in [Vector3.ZERO, Vector3(0, 0.55, 0), Vector3(0, -0.55, 0)]:
+			var l := inv * (c + o)
+			out.x = maxf(out.x, ShipLayout.hull_push(s.prof, l, 0.0).length())
+			out.y = maxf(out.y, ShipLayout.hull_push(s.prof, l, PlayerCharacter.HULL_R).length())
+	return out
+
+
+## Thả người xuống nước ở điểm cục bộ lp của tàu sh, bơi theo hướng cục bộ dir (W giữ, camera nhìn theo dir)
+## trong secs giây. Trả {pen (lõi), skin, end (cục bộ), hull (đã bám mạn), level}.
+func _swim_run(sh: Ship, lp: Vector3, dir: Vector3, secs: float, pitch := 0.0, press := true) -> Dictionary:
+	var g := sh.visual.to_global(lp)
+	var wd := (sh.visual.global_transform.basis * dir)
+	wd.y = 0.0
+	wd = wd.normalized()
+	character.set_active(true)
+	mode = Mode.FOOT
+	character.enter_water(g, atan2(-wd.x, -wd.z))
+	character.cam_pitch = pitch
+	if press:
+		Input.action_press("move_fwd")
+	var pen := 0.0
+	var skin := 0.0
+	var hull := false
+	var frames := int(secs * Engine.physics_ticks_per_second)
+	for i in frames:
+		await get_tree().physics_frame
+		if character.level == "swim":
+			var pv := _hull_pen_now()
+			pen = maxf(pen, pv.x)
+			skin = maxf(skin, pv.y)
+		hull = hull or character.level == "hull"
+		if OS.get_environment("GM_DEBUG") != "" and i % 6 == 0:
+			print("  t=", snappedf(i / float(Engine.physics_ticks_per_second), 0.01), " ", character.level, " local=", sh.visual.to_local(character.global_position).snapped(Vector3.ONE * 0.01), " v=", character.velocity.snapped(Vector3.ONE * 0.01), " uw=", character.underwater)
+		if character.level != "swim" and character.level != "hull" and character.level != "mantle":
+			break
+	Input.action_release("move_fwd")
+	var end := sh.visual.to_local(character.global_position)
+	return {"pen": pen, "skin": skin, "end": end, "hull": hull, "level": character.level}
+
+
 func _measure() -> String:
 	await _wait(0.6)
 	var t0 := Time.get_ticks_usec()
@@ -4334,6 +4407,137 @@ func _run_scenario() -> void:
 	print("SCENARIO ", scene)
 	hud.set_help(scene == "help")
 	match scene:
+		"swimhull":
+			# L1: bơi / lặn không xuyên thân tàu (tàu đứng yên và tàu đang chạy), vẫn lặn qua dưới sống tàu, vẫn bám mạn trèo lên.
+			_test_ship()
+			await _wait(0.5)
+			var shh := player_ship
+			shh.global_position = Vector3(600, 0, -300)
+			shh.rotation.y = 0.3
+			shh.anchored = true
+			shh.speed = 0.0
+			await _wait(1.0)
+			var ph: Dictionary = shh.prof
+			var hbm := shh.half_beam
+			var hlh := shh.half_len
+			var keel := ShipBuilder.keel_y(ph, 0.5)
+			print("SWIMHULL ship=", shh.spec["id"], " L=", ph.L, " B=", ph.B, " draft=", ph.D)
+			var worst := 0.0
+			var worst_skin := 0.0
+			var ok := true
+			var runs: Array = [
+				["side_mid_depth", Vector3(-(hbm + 3.0), -2.3, 0.0), Vector3(1, 0, 0), 3.0, 0.0],
+				["side_fore_depth", Vector3(hbm + 3.0, -2.3, ShipLayout.z_of(ph, 0.25)), Vector3(-1, 0, 0), 3.0, 0.0],
+				["side_deep", Vector3(hbm + 3.0, keel * 0.6 - 1.0, ShipLayout.z_of(ph, 0.55)), Vector3(-1, 0, 0), 3.0, 0.0],
+				["side_aft_oblique", Vector3(hbm + 3.0, -2.3, ShipLayout.z_of(ph, 0.8)), Vector3(-1, 0, -0.9).normalized(), 4.0, 0.0],
+				["surf_oblique", Vector3(-(hbm + 2.5), -1.0, ShipLayout.z_of(ph, 0.4)), Vector3(1, 0, 2.5).normalized(), 4.0, 0.0],
+				["bow_surf", Vector3(0.0, -1.0, -hlh - 5.0), Vector3(0, 0, 1), 4.0, 0.0],
+				["bow_on", Vector3(0.0, -2.3, -hlh - 5.0), Vector3(0, 0, 1), 4.0, 0.0],
+				["stern_on", Vector3(0.0, -2.3, hlh + 5.0), Vector3(0, 0, -1), 4.0, 0.0],
+				["stern_surf", Vector3(0.3, -1.0, hlh + 5.0), Vector3(0, 0, -1), 4.0, 0.0],
+				["up_into_bottom", Vector3(0.0, keel - 3.5, 0.0), Vector3(0, 0, 1), 3.0, 1.35],
+				["under_keel", Vector3(-(hbm + 3.0), keel - 2.6, 0.0), Vector3(1, 0, 0), (hbm * 2.0 + 7.0) / PlayerCharacter.SWIM, 0.0],
+			]
+			for r: Array in runs:
+				var res := await _swim_run(shh, r[1], r[2], r[3], r[4])
+				var e: Vector3 = res.end
+				print("SWIMHULL ", r[0], " pen=", snappedf(res.pen, 0.001), " skin=", snappedf(res.skin, 0.001), " end=", e.snapped(Vector3.ONE * 0.01), " level=", res.level)
+				worst = maxf(worst, res.pen)
+				worst_skin = maxf(worst_skin, res.skin)
+				if r[0] == "under_keel" and e.x < hbm:
+					ok = false
+					print("SWIMHULL FAIL under_keel không sang được mạn kia")
+				await _wait(0.2)
+			# Lặn sát mạn để chụp hình (người phải nằm ngoài vỏ).
+			var g0 := shh.visual.to_global(Vector3(-(hbm + 3.0), -3.0, 0.0))
+			character.enter_water(g0, 0.0)
+			var to0 := shh.global_position - g0
+			character.cam_yaw = atan2(-to0.x, -to0.z)
+			character.cam_pitch = 0.0
+			Input.action_press("move_fwd")
+			await _wait(2.5)
+			character.cam_yaw += 0.9
+			character.cam_pitch = 0.15
+			await _wait(0.4)
+			await _shot("side")
+			Input.action_release("move_fwd")
+			# Tàu đang chạy lao vào người đứng yên dưới nước / trên mặt nước.
+			for mv: Array in [["move_surf_center", 0.0, -1.0], ["move_depth_center", 0.0, -2.3], ["move_deep_off", 0.45, keel * 0.6 - 1.0], ["move_surf_off", 0.6, -1.0]]:
+				shh.global_position = Vector3(600, 0, -300)
+				shh.anchored = false
+				shh.sail_level = 2
+				shh.speed = minf(shh.max_speed(), 12.0)
+				var lp: Vector3 = Vector3(float(mv[1]) * hbm, float(mv[2]), -hlh - 6.0)
+				var res2 := await _swim_run(shh, lp, Vector3(0, 0, 1), (hlh * 2.0 + 12.0) / maxf(shh.speed, 1.0), 0.0, false)
+				print("SWIMHULL ", mv[0], " speed=", snappedf(shh.speed, 0.1), " pen=", snappedf(res2.pen, 0.001), " skin=", snappedf(res2.skin, 0.001), " end=", (res2.end as Vector3).snapped(Vector3.ONE * 0.01), " level=", res2.level)
+				worst = maxf(worst, res2.pen)
+				worst_skin = maxf(worst_skin, res2.skin)
+				shh.sail_level = 0
+				shh.speed = 0.0
+				shh.anchored = true
+				await _wait(0.3)
+			# Bơi thẳng vào mạn trên mặt nước: vẫn bám mạn và trèo lên boong.
+			shh.global_position = Vector3(600, 0, -300)
+			await _wait(0.5)
+			await _test_climb_aboard()
+			print("SWIMHULL MAX pen=", snappedf(worst, 0.001), " skin=", snappedf(worst_skin, 0.001), " ", "OK" if ok and worst < 0.01 else "FAIL")
+			get_tree().quit()
+		"sinkstraight":
+			# L2: tàu địch chìm sát mạn tàu mình phải chìm thẳng xuống, không lật nghiêng đè sang, không lấn thân.
+			_test_ship()
+			await _wait(0.5)
+			var ps := player_ship
+			ps.global_position = Vector3(600, 0, -300)
+			ps.rotation.y = 0.0
+			ps.anchored = true
+			ps.speed = 0.0
+			# Camera lái nhìn từ phía trước bên phải (tàu địch nằm ở mạn phải, giữa camera và tàu mình).
+			_snap_cam_heading()
+			cam_yaw = ps.rotation.y + PI - 0.8
+			cam_pitch = 0.18
+			cam_dist = 70.0
+			var sink_ok := true
+			for cs: Array in [["alongside", 0.9], ["overlap", -0.6]]:
+				_spawn_enemy(true)
+				var es: Ship = enemies[enemies.size() - 1]
+				es.rotation.y = 0.0
+				es.global_position = ps.global_position + ps.right() * (ps.half_beam + es.half_beam + float(cs[1]))
+				es.anchored = true
+				es.boarded = true
+				es.speed = 0.0
+				await _wait(1.5)
+				var c0 := _hull_clearance(es, ps)
+				var right0 := ps.right()
+				var mast_off0 := 0.0
+				es.take_damage(es.max_hp * 3.0, es.global_position, ps)
+				print("SINK ", cs[0], " ship=", es.spec["id"], " sinking=", es.sinking, " clear_before=", snappedf(c0, 0.01))
+				var max_roll := 0.0
+				var max_pitch := 0.0
+				var min_clear := INF
+				var max_lean := 0.0
+				var n := 0
+				while is_instance_valid(es) and n < 20 * 60:
+					await get_tree().physics_frame
+					n += 1
+					if not is_instance_valid(es):
+						break
+					max_roll = maxf(max_roll, absf(es.visual.rotation.z))
+					max_pitch = maxf(max_pitch, absf(es.visual.rotation.x))
+					if n % 3 == 0:
+						# Chỉ tính phần thân còn trên / gần mặt nước (đã chìm sâu thì không còn thấy).
+						if es.visual.position.y > -float(es.spec["freeboard"]) - 2.0:
+							min_clear = minf(min_clear, _hull_clearance(es, ps))
+						for m: Dictionary in es.mast_list:
+							var top := es.visual.global_transform * Vector3(0, float(m.top_y), float(m.z))
+							var foot := es.visual.global_transform * Vector3(0, float(m.deck), float(m.z))
+							max_lean = maxf(max_lean, absf((top - foot).dot(right0)))
+					if n == 4 * 60 or n == 8 * 60:
+						await _shot("%s_%d" % [cs[0], n / 60])
+				print("SINK ", cs[0], " max_roll_deg=", snappedf(rad_to_deg(max_roll), 0.1), " max_pitch_deg=", snappedf(rad_to_deg(max_pitch), 0.1), " min_hull_clear=", snappedf(min_clear, 0.01), " max_mast_lean_sideways=", snappedf(max_lean, 0.01), " frames=", n)
+				if max_roll > deg_to_rad(4.0) or min_clear < 0.0:
+					sink_ok = false
+			print("SINKSTRAIGHT ", "OK" if sink_ok else "FAIL")
+			get_tree().quit()
 		"sail":
 			_test_ship()
 			player_ship.anchored = false
