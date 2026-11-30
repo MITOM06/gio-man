@@ -323,7 +323,7 @@ func _step(dir: Vector3, speed: float, delta: float, stairs_ok := true) -> void:
 		return
 	if ship != null:
 		var mine: bool = team == "crew" and ship == world.get("player_ship")
-		position = ShipLayout.walk(ship.prof, ship.obstacles, ship.built.get("obstacles_hold", []), position, Vector2(dir.x, dir.z) * speed * delta, mine, stairs_ok)
+		position = ShipLayout.walk(ship.prof, ship.obstacles, ship.built.get("obstacles_hold", []), position, Vector2(dir.x, dir.z) * speed * delta, mine, stairs_ok, true)
 	else:
 		var np := position + dir * speed * delta
 		var gy := _ground(np)
@@ -632,7 +632,7 @@ func _separate(delta: float) -> void:
 			push += (d / len if len > 0.01 else Vector2.from_angle(randf() * TAU)) * (0.75 - len)
 	if push != Vector2.ZERO:
 		var mine: bool = team == "crew" and ship == world.get("player_ship")
-		position = ShipLayout.walk(ship.prof, ship.obstacles, ship.built.get("obstacles_hold", []), position, push.limit_length(1.0) * delta * 6.0, mine, false)
+		position = ShipLayout.walk(ship.prof, ship.obstacles, ship.built.get("obstacles_hold", []), position, push.limit_length(1.0) * delta * 6.0, mine, false, true)
 
 
 func _combat(delta: float) -> void:

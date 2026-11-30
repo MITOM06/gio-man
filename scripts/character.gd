@@ -719,8 +719,8 @@ func _move_ship(delta: float, move: Vector3, spd: float, blocked: bool) -> void:
 			local.x = np.x
 			local.z = np.z
 			level = "hold" if ShipLayout.deck_of(p, np) > 0 else "deck"
-			# Trên cầu thang và dưới boong: bám mặt sàn, không nhảy.
-			if level == "hold" or not ShipLayout.stair_at(p, np).is_empty():
+			# Trên cầu thang, dưới boong và trong khoang thuyền trưởng: bám mặt sàn, không nhảy.
+			if level == "hold" or not ShipLayout.stair_at(p, np).is_empty() or ShipLayout.in_cabin(p, np):
 				local.y = np.y
 				_vy = 0.0
 				_on_floor = true
@@ -1498,7 +1498,7 @@ func _end_swing_fall() -> void:
 
 ## Đang đứng sát lan can và hướng ra ngoài (Space lúc này là nhảy qua lan can, không phải lăn).
 func _rail_outward(move: Vector3) -> bool:
-	if ship == null or level != "deck":
+	if ship == null or level != "deck" or ShipLayout.in_cabin(ship.prof, local):
 		return false
 	var side := signf(local.x) if absf(local.x) > 0.05 else 1.0
 	return ShipLayout.deck_half_width(ship.prof, local.z) - absf(local.x) < 0.55 and move.x * side > 0.35
@@ -1591,7 +1591,7 @@ func _update_anim() -> void:
 func _indoors() -> bool:
 	if ship == null or (level != "hold" and level != "deck"):
 		return false
-	return level == "hold" or not ShipLayout.stair_at(ship.prof, local).is_empty()
+	return level == "hold" or not ShipLayout.stair_at(ship.prof, local).is_empty() or ShipLayout.in_cabin(ship.prof, local)
 
 
 ## Tay camera dài tối đa bao nhiêu mà không xuyên vách / trần.

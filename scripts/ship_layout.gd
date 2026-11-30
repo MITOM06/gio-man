@@ -10,6 +10,9 @@ const STAIR_W := 1.1
 const STAIR_RUN := 3.64         # chiều dài cầu thang đo dọc tàu
 const STEP_MAX := 0.5           # chênh cao tối đa một bước chân
 const TOP_FRAC := 0.62          # chòi quan sát nằm ở 62% chiều cao cột buồm
+const CABIN_MIN_H := 2.0        # khoang dưới lầu lái phải cao ít nhất chừng này (sàn tới mặt lầu lái) mới vào được
+const DOOR_OPEN := 0.85         # cửa mở quá chừng này mới đi qua được
+const HOOD_LEN := 1.25          # mái che miệng hầm dài chừng này dọc cầu thang
 
 
 static func t_of(p: Dictionary, z: float) -> float:
@@ -213,7 +216,29 @@ static func _plan(p: Dictionary) -> Dictionary:
 				var hw := _half_raw(p, t_of(p, wz), i)
 				wall_list.append({"level": i, "z": wz, "door": maxf(clampf(hw * 0.35, 0.9, 1.8), mast_r + 1.3)})
 
-	var out := {"stairs": stair_list, "ranges": ranges, "rooms": room_list, "walls": wall_list}
+	# Khoang thuyền trưởng dưới lầu lái: sàn ngang mặt trần tầng 1 (thấp hơn boong chính một bậc),
+	# trần là mặt dưới lầu lái, cửa giữa vách trước. Chỉ tàu có lầu lái đủ cao.
+	var cab := {}
+	var qs: float = p.qs
+	var y_q := ShipBuilder.deck_y(p, qs + 0.001)
+	var fl: float = p.F
+	if y_q - fl >= CABIN_MIN_H:
+		var sill := ShipBuilder.deck_y(p, qs - 0.01)
+		cab = {
+			"y": fl, "z0": z_of(p, qs), "z1": ShipBuilder.z_at(p, 1.0, fl) - 0.12, "door": 0.48,
+			"sill": sill, "top": sill + minf(1.95, y_q - sill - 0.14),
+		}
+	# Cửa: hai cánh ở đầu trên cầu thang xuống hầm (dưới mái che), một cánh ở vách trước khoang thuyền trưởng.
+	# z = mặt phẳng cửa, x0..x1 = khoảng đi qua được, y0..y1 = độ cao người đi qua, dir = phía trong cửa.
+	var s0: Dictionary = stair_list[0]
+	var yd := ShipBuilder.deck_y(p, t_of(p, float(s0.z_top)))
+	var door_list := {
+		"hatch": {"z": float(s0.z_top), "x0": float(s0.x0), "x1": float(s0.x1), "y0": yd - 1.2, "y1": yd + 2.2,
+			"dir": signf(float(s0.z_bot) - float(s0.z_top))},
+	}
+	if not cab.is_empty():
+		door_list["cabin"] = {"z": float(cab.z0), "x0": -float(cab.door), "x1": float(cab.door), "y0": fl - 1.0, "y1": fl + 1.0, "dir": 1.0}
+	var out := {"stairs": stair_list, "ranges": ranges, "rooms": room_list, "walls": wall_list, "cabin": cab, "doors": door_list}
 	_cache[key] = out
 	return out
 
@@ -228,6 +253,84 @@ static func rooms(p: Dictionary) -> Array:
 
 static func walls(p: Dictionary) -> Array:
 	return _plan(p).walls
+
+
+## Khoang thuyền trưởng dưới lầu lái: { y (sàn), z0 (vách trước), z1 (vách đuôi), door (nửa bề rộng cửa),
+## sill (mặt boong ở ngưỡng cửa), top (đỉnh khung cửa) }. {} nếu lầu lái thấp quá (tàu nhỏ).
+static func cabin(p: Dictionary) -> Dictionary:
+	return _plan(p).cabin
+
+
+## Đang ở trong khoang thuyền trưởng (không phải trên mặt lầu lái hay dưới hầm).
+static func in_cabin(p: Dictionary, pos: Vector3) -> bool:
+	var c: Dictionary = _plan(p).cabin
+	if c.is_empty():
+		return false
+	var y: float = c.y
+	return pos.z > float(c.z0) and pos.z < float(c.z1) + 0.5 and pos.y < y + 1.0 and pos.y > y - 1.0
+
+
+## Nửa bề ngang đi được trong khoang thuyền trưởng tại z (đã trừ vách lót).
+static func cabin_half(p: Dictionary, z: float) -> float:
+	return maxf(0.3, ShipBuilder.half_breadth(p, t_of(p, z), float(p.F) + 0.6) - 0.45)
+
+
+## Các cửa: id -> { z, x0, x1, y0, y1, dir }. "hatch" = miệng hầm trên boong chính, "cabin" = cửa khoang thuyền trưởng.
+static func doors(p: Dictionary) -> Dictionary:
+	return _plan(p).doors
+
+
+## Cửa đang mở đủ để đi qua không. Trạng thái nằm ở p.doors (Ship gắn vào); không có thì coi như mở.
+static func door_open(p: Dictionary, id: String) -> bool:
+	var st: Dictionary = p.get("doors", {})
+	if not st.has(id):
+		return true
+	return float((st[id] as Dictionary).get("open", 1.0)) >= DOOR_OPEN
+
+
+## Tâm cửa (ngang ngực người đứng ở ngưỡng cửa), để đo khoảng cách bấm F.
+static func door_center(p: Dictionary, id: String) -> Vector3:
+	var d: Dictionary = doors(p)[id]
+	var y: float = ShipBuilder.deck_y(p, t_of(p, float(d.z) - 0.3)) if id == "hatch" else float(cabin(p).sill)
+	return Vector3((float(d.x0) + float(d.x1)) * 0.5, y + 1.0, float(d.z))
+
+
+static func _crosses(a: float, b: float, z: float) -> bool:
+	return (a < z and b >= z) or (a > z and b <= z)
+
+
+## Bước from -> to đi xuyên cửa đang đóng. crew = thuỷ thủ (tự mở cửa hầm khi đi qua nên không bị chặn ở đó).
+static func _door_blocks(p: Dictionary, from: Vector3, to: Vector3, crew: bool) -> bool:
+	if not p.has("doors"):
+		return false
+	var all: Dictionary = doors(p)
+	for id: String in all:
+		var d: Dictionary = all[id]
+		var dz: float = d.z
+		# Cửa đóng: không đi xuyên, cũng không áp sát quá 0,3 m (thân người / camera khỏi lọt qua cánh cửa).
+		var nearer := absf(to.z - dz) < 0.3 and absf(to.z - dz) < absf(from.z - dz)
+		if not _crosses(from.z, to.z, dz) and not nearer:
+			continue
+		var x := (from.x + to.x) * 0.5
+		if x < float(d.x0) - 0.05 or x > float(d.x1) + 0.05 or from.y < float(d.y0) or from.y > float(d.y1):
+			continue
+		if id == "hatch" and crew:
+			continue
+		if not door_open(p, id):
+			return true
+	return false
+
+
+## Vách trước khoang thuyền trưởng: ngang tầm boong chính chỉ qua được ở khung cửa.
+static func _cabin_wall_blocks(p: Dictionary, from: Vector3, to: Vector3) -> bool:
+	var c: Dictionary = _plan(p).cabin
+	if c.is_empty() or not _crosses(from.z, to.z, float(c.z0)):
+		return false
+	var y: float = c.y
+	if minf(from.y, to.y) > y + 1.0 or maxf(from.y, to.y) < y - 1.0:
+		return false
+	var lim: float = float(c.door) - 0.22
+	return absf(from.x) > lim or absf(to.x) > lim
 
 
 ## Khoảng z đi được của tầng i (i >= 1).
@@ -325,6 +428,8 @@ static func _surface(p: Dictionary, x: float, z: float, cur_y: float, below_ok: 
 	if not below_ok and in_hole(p, x, z):
 		return NAN
 	var i := deck_of(p, Vector3(x, cur_y, z))
+	if i == 0 and in_cabin(p, Vector3(x, cur_y, z)):
+		return float(cabin(p).y)
 	return floor_y(p, x, z) if i == 0 else level_y(p, i)
 
 
@@ -332,7 +437,9 @@ static func _surface(p: Dictionary, x: float, z: float, cur_y: float, below_ok: 
 ## deck_ob: vật cản boong chính [{x, z, r}]; hold_ob: vật cản các tầng [{level, x, z, r}].
 ## below_ok = false: miệng cầu thang bị chặn (tàu không phải của mình).
 ## stairs_ok = false: không bước vào cầu thang (người máy đang đi trong một tầng); đang ở trên thang thì vẫn đi tiếp.
-static func walk(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vector3, d: Vector2, below_ok: bool, stairs_ok := true) -> Vector3:
+## crew = thuỷ thủ: cửa hầm tự mở khi họ đi qua nên không chặn (cửa khoang thuyền trưởng thì vẫn chặn).
+## Vật cản trong khoang thuyền trưởng nằm ở hold_ob với level = 0.
+static func walk(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vector3, d: Vector2, below_ok: bool, stairs_ok := true, crew := false) -> Vector3:
 	var on_stair := not stair_at(p, from).is_empty()
 	stairs_ok = stairs_ok or on_stair
 	var cur_deck := deck_of(p, from)
@@ -346,10 +453,13 @@ static func walk(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vector3, d
 		# Rơi khỏi bậc boong thì được, còn trong thang và dưới khoang thì không có chỗ hụt.
 		if (on_stair or cur_deck > 0) and from.y - y > STEP_MAX:
 			continue
+		if _door_blocks(p, from, to, crew) or _cabin_wall_blocks(p, from, to):
+			continue
 		var i := deck_of(p, to)
 		if not stair_at(p, to).is_empty():
 			return to
-		var slid: Variant = _slide(deck_ob if i == 0 else hold_ob, -1 if i == 0 else i, from, to)
+		var cab := i == 0 and in_cabin(p, to)
+		var slid: Variant = _slide(hold_ob if cab else (deck_ob if i == 0 else hold_ob), 0 if cab else (-1 if i == 0 else i), from, to)
 		if slid == null:
 			continue
 		var q: Vector3 = slid
@@ -358,7 +468,15 @@ static func walk(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vector3, d
 			q.y = _surface(p, q.x, q.z, from.y, below_ok)
 			if is_nan(q.y) or q.y - from.y > STEP_MAX or ((on_stair or cur_deck > 0) and from.y - q.y > STEP_MAX):
 				continue
-		if i == 0:
+		if cab:
+			var cb := cabin(p)
+			# Sát vách đuôi là ghế dài dưới cửa sổ.
+			if q.z > float(cb.z1) - 0.8 or absf(q.x) > cabin_half(p, q.z) or _cabin_wall_blocks(p, from, q):
+				continue
+			# Sát vách trước chỉ đứng được ở khung cửa.
+			if q.z < float(cb.z0) + 0.3 and absf(q.x) > float(cb.door) - 0.22:
+				continue
+		elif i == 0:
 			var t := t_of(p, q.z)
 			var rng := deck_range(p)
 			if t < rng.x or t > rng.y or absf(q.x) > deck_half_width(p, q.z):
@@ -511,6 +629,13 @@ static func hull_push_body(p: Dictionary, pts: Array, r: float, below_deck := fa
 
 ## Camera đặt được ở q không, khi nhân vật đứng tại at (dưới boong) và q nối từ prev.
 static func cam_ok(p: Dictionary, at: Vector3, prev: Vector3, q: Vector3) -> bool:
+	if in_cabin(p, at):
+		var c := cabin(p)
+		if q.z < float(c.z0) + 0.15 or q.z > float(c.z1) - 0.15 or q.y < float(c.y) + 0.3:
+			return false
+		if q.y > ShipBuilder.deck_y(p, t_of(p, q.z)) - 0.22:
+			return false
+		return absf(q.x) < cabin_half(p, q.z) + 0.25
 	var i := maxi(1, deck_of(p, at))
 	var lo := level_y(p, i)
 	var hi := float(p.F) if i == 1 else level_y(p, i - 1)
