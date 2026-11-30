@@ -87,6 +87,17 @@ func _hire(n: int, mx: int) -> void:
 	refresh()
 
 
+func _buy_charges(n: int) -> void:
+	var k := mini(n, mini(PowderKeg.MAX - Game.charges, Game.gold / PowderKeg.PRICE))
+	if k > 0:
+		Game.add_gold(-k * PowderKeg.PRICE)
+		Game.charges += k
+		Sfx.play("coin")
+		Game.say("Mua %d thùng thuốc nổ gài tàu (có %d/%d)." % [k, Game.charges, PowderKeg.MAX])
+		Game.save_game()
+	refresh()
+
+
 func refresh() -> void:
 	# Mở từ buồng giam giữa biển: không có chợ, xưởng hay người để thuê.
 	var in_port := ashore
@@ -222,6 +233,18 @@ func refresh() -> void:
 				_row(title, sub_text, btns)
 		"arms":
 			_body.add_child(SettingsPanel.label("Mang một món cận chiến và một khẩu súng. Ngoài cảng bấm [1] đổi món cận chiến, [2] đổi súng.", 15))
+			# Thùng thuốc nổ gài tàu (L3): mua lẻ, mang tối đa PowderKeg.MAX.
+			var kg := Game.charges
+			var room_k := PowderKeg.MAX - kg
+			var kb1 := SettingsPanel.button("Mua 1 · %d" % PowderKeg.PRICE, 16)
+			kb1.disabled = room_k < 1 or Game.gold < PowderKeg.PRICE
+			kb1.pressed.connect(func() -> void: _buy_charges(1))
+			var n_k := mini(room_k, Game.gold / PowderKeg.PRICE)
+			var kb2 := SettingsPanel.button("Mua đủ · %d" % (maxi(n_k, 0) * PowderKeg.PRICE), 16)
+			kb2.disabled = n_k < 1
+			kb2.pressed.connect(func() -> void: _buy_charges(n_k))
+			_row("Thùng thuốc nổ gài tàu  ·  có %d/%d" % [kg, PowderKeg.MAX],
+				"Đứng trên tàu địch bấm G: châm ngòi %d giây rồi nổ dây chuyền trên boong. Gài trong kho thuốc súng của nó (F) thì cả tàu nổ tung.\nChiếm được tàu địch cũng lấy thêm một thùng." % int(PowderKeg.FUSE), [kb1, kb2])
 			for id: String in Weapons.MELEE_ORDER + Weapons.GUN_ORDER:
 				var info := Weapons.info(id)
 				var is_gun := Weapons.GUNS.has(id)

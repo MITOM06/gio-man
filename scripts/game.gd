@@ -158,6 +158,7 @@ var map_pieces := 0               # mảnh bản đồ kho báu (scripts/treasur
 var map_spot: Dictionary = {}     # kho đang chờ đào {isl, x, z}
 var maps_dug := 0
 var home: Dictionary = {}         # công trình ở căn cứ (scripts/home.gd)
+var charges := 1                  # thùng thuốc nổ gài tàu đang mang (scripts/powder_keg.gd, tối đa PowderKeg.MAX)
 
 
 func _ready() -> void:
@@ -239,6 +240,7 @@ func save_game() -> void:
 		"chests": chests_opened, "last_port": last_port, "sunk": sunk_count, "notoriety": notoriety, "forts": forts, "res": res, "upgrades": upgrades, "gear": gear, "day_count": day_count, "hints": hints,
 		"discovered": discovered, "viewpoints": viewpoints, "wrecks": wrecks, "day_time": day_time, "quests": quests, "weather": weather,
 		"crew": crew, "crew_seq": crew_seq, "prisoners": prisoners, "morale": morale, "crew_boost": crew_boost, "arms": arms_owned, "melee": melee, "gun": gun, "mates": mates, "shards": shards, "mate": mate, "fleet": fleet, "legends": legends, "map_pieces": map_pieces, "map_spot": map_spot, "maps_dug": maps_dug, "home": home,
+		"charges": charges,
 	}
 	var f := FileAccess.open(save_path(), FileAccess.WRITE)
 	if f:
@@ -322,6 +324,7 @@ func load_game() -> void:
 	var ms: Variant = d.get("map_spot", {})
 	map_spot = ms if ms is Dictionary and (ms as Dictionary).has("isl") else {}
 	maps_dug = int(d.get("maps_dug", 0))
+	charges = clampi(int(d.get("charges", 1)), 0, PowderKeg.MAX)
 	var lg: Variant = d.get("legends", [])
 	legends = lg if lg is Array else []
 	mate = str(d.get("mate", ""))

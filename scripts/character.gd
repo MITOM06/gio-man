@@ -182,6 +182,39 @@ func stagger(_t := 0.0) -> void:
 	pass
 
 
+## Sóng xung kích vụ nổ đánh tới (from: tâm nổ, toàn cục; k: 0..1, 1 = sát tâm nổ): bị thương và bị hất ra xa.
+func blast_hit(from: Vector3, dmg: float, k: float) -> void:
+	if not active or not alive:
+		return
+	if dmg >= 1.0:
+		hurt(dmg, null, "blast")
+	if not alive or k <= 0.05:
+		return
+	var away := global_position - from
+	away.y = 0.0
+	away = away.normalized() if away.length() > 0.05 else facing_dir()
+	match level:
+		"deck", "hold":
+			if ship == null:
+				return
+			var la := ship.visual.global_basis.inverse() * away
+			var np := ShipLayout.walk(ship.prof, ship.obstacles, ship.built.get("obstacles_hold", []), local, Vector2(la.x, la.z) * 1.8 * k, true, false)
+			local.x = np.x
+			local.z = np.z
+			if level == "deck" and _on_floor and ShipLayout.stair_at(ship.prof, local).is_empty() and not ShipLayout.in_cabin(ship.prof, local):
+				# Bị hất bật lên khỏi boong (vẫn ở trong lan can).
+				_vy = 2.5 + 3.5 * k
+				_on_floor = false
+				_fall_top = local.y
+			else:
+				local.y = np.y
+			position = local
+		"land":
+			velocity += away * 8.0 * k + Vector3.UP * 4.0 * k
+		"swim":
+			velocity += away * 3.0 * k
+
+
 # ---------- Vào / ra các không gian ----------
 
 func set_active(on: bool) -> void:
@@ -713,9 +746,9 @@ func _move_ship(delta: float, move: Vector3, spd: float, blocked: bool) -> void:
 	in_bush = false
 	match level:
 		"deck", "hold":
-			var mine: bool = ship == world.get("player_ship")
 			var base_y: float = local.y if _on_floor else ShipLayout.floor_y(p, local.x, local.z)
-			var np := ShipLayout.walk(p, ship.obstacles, ship.built.get("obstacles_hold", []), Vector3(local.x, base_y, local.z), d, mine)
+			# Xuống hầm được cả trên tàu địch (mở cửa hầm bằng F), vd để gài thuốc nổ vào kho thuốc súng.
+			var np := ShipLayout.walk(p, ship.obstacles, ship.built.get("obstacles_hold", []), Vector3(local.x, base_y, local.z), d, true)
 			local.x = np.x
 			local.z = np.z
 			level = "hold" if ShipLayout.deck_of(p, np) > 0 else "deck"

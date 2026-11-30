@@ -83,6 +83,7 @@ const SAIL_STEP_ALONE := 7.0     # không ai ở trạm buồm
 
 var _rud := 0.0
 var _sink_t := 0.0
+var sink_speed := 1.0              # > 1: chìm nhanh hơn (vd kho thuốc súng nổ tung, scripts/powder_keg.gd)
 var _pending: Array = []
 var _bob := 0.0
 var _pitch := 0.0
@@ -244,6 +245,8 @@ func _physics_process(delta: float) -> void:
 	_update_guns(delta)
 	if not sinking:
 		_update_hazards(delta)
+	else:
+		_hazard_fx(delta)
 	chase_reload = maxf(0.0, chase_reload - delta)
 	mortar_reload = maxf(0.0, mortar_reload - delta)
 	_ram_cd = maxf(0.0, _ram_cd - delta)
@@ -348,8 +351,8 @@ func _process(delta: float) -> void:
 	if sinking:
 		# Chìm thẳng xuống: không lật nghiêng (cột buồm đổ ngang sẽ quật vào tàu bên cạnh), chỉ chúi mũi
 		# một chút và lắc nhẹ theo sóng cho đỡ cứng.
-		_sink_t += delta
-		ty -= _sink_t * _sink_t * 0.12
+		_sink_t += delta * sqrt(sink_speed)
+		ty -= _sink_t * _sink_t * 0.12 * sqrt(sink_speed)
 		tr = tr * 0.4 + sin(_sink_t * 1.3) * 0.025
 		tp -= _sink_t * 0.02
 		if _sink_t > 11.0:
@@ -747,16 +750,7 @@ func _update_hazards(delta: float) -> void:
 		else:
 			working = 2 if crew_count > 4 else 0
 		h.work = float(h.work) + delta * working * (1.0 + mate_repair)
-		h.fx = float(h.fx) - delta
-		if float(h.fx) <= 0.0 and is_inside_tree():
-			h.fx = 0.25 if fire else 0.6
-			var g: Vector3 = visual.global_transform * (h.pos as Vector3)
-			if fire:
-				FX.burst(get_parent(), g + Vector3(0, 0.2, 0), Color(1.0, 0.35, 0.05, 0.95), 18, Vector3.UP, 24.0, 0.8, 2.6, 0.8, 1.9, 0.8, Vector3(0, 1.6, 0))
-				FX.burst(get_parent(), g + Vector3(0, 0.5, 0), Color(1.0, 0.75, 0.2, 0.9), 8, Vector3.UP, 14.0, 1.0, 2.4, 0.6, 1.1, 0.6, Vector3(0, 1.4, 0))
-				FX.burst(get_parent(), g + Vector3(0, 1.8, 0), Color(0.10, 0.09, 0.08, 0.7), 4, Vector3.UP, 30.0, 1.0, 2.2, 2.5, 3.0, 2.2, Vector3(0, 1.2, 0))
-			else:
-				FX.burst(get_parent(), g + Vector3(0, 0.4, 0), Color(0.55, 0.75, 0.9, 0.8), 5, Vector3.UP, 40.0, 1.0, 2.5, 0.4, 0.7, 0.5, Vector3(0, -6.0, 0))
+		_one_hazard_fx(h, delta)
 		if float(h.work) >= (FIRE_WORK if fire else LEAK_WORK):
 			_remove_hazard(h)
 		elif bool(h.powder) and float(h.age) >= POWDER_FUSE:
@@ -770,6 +764,31 @@ func _update_hazards(delta: float) -> void:
 			hazard_started.emit("blast")
 	if hp <= 0.0 and not sinking:
 		_start_sinking()
+
+
+## Lửa / nước phụt ở một chỗ cháy / thủng (mỗi 0,25 / 0,6 giây một đợt hạt).
+func _one_hazard_fx(h: Dictionary, delta: float) -> void:
+	var fire: bool = h.type == "fire"
+	h.fx = float(h.fx) - delta
+	if float(h.fx) > 0.0 or not is_inside_tree():
+		return
+	h.fx = 0.25 if fire else 0.6
+	var g: Vector3 = visual.global_transform * (h.pos as Vector3)
+	if fire:
+		# Tàu đang chìm: chỗ cháy đã ngập thì tắt.
+		if sinking and g.y < Waves.height(g.x, g.z) + 0.1:
+			return
+		FX.burst(get_parent(), g + Vector3(0, 0.2, 0), Color(1.0, 0.35, 0.05, 0.95), 18, Vector3.UP, 24.0, 0.8, 2.6, 0.8, 1.9, 0.8, Vector3(0, 1.6, 0))
+		FX.burst(get_parent(), g + Vector3(0, 0.5, 0), Color(1.0, 0.75, 0.2, 0.9), 8, Vector3.UP, 14.0, 1.0, 2.4, 0.6, 1.1, 0.6, Vector3(0, 1.4, 0))
+		FX.burst(get_parent(), g + Vector3(0, 1.8, 0), Color(0.10, 0.09, 0.08, 0.7), 4, Vector3.UP, 30.0, 1.0, 2.2, 2.5, 3.0, 2.2, Vector3(0, 1.2, 0))
+	elif not sinking:
+		FX.burst(get_parent(), g + Vector3(0, 0.4, 0), Color(0.55, 0.75, 0.9, 0.8), 5, Vector3.UP, 40.0, 1.0, 2.5, 0.4, 0.7, 0.5, Vector3(0, -6.0, 0))
+
+
+## Tàu đang chìm: lửa vẫn cháy (chỉ hình, không còn ai dập, không trừ máu nữa) cho tới khi ngập.
+func _hazard_fx(delta: float) -> void:
+	for h: Dictionary in hazards:
+		_one_hazard_fx(h, delta)
 
 
 ## Gọi người tới chỗ cháy / thủng: trước hết dự bị và người kéo buồm; tàu thiếu người thì rút
