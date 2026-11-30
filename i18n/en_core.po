@@ -1,0 +1,51 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "CÀI ĐẶT"
+msgstr "SETTINGS"
+
+msgid "Độ nhạy chuột"
+msgstr "Mouse sensitivity"
+
+msgid "Đảo trục dọc chuột"
+msgstr "Invert mouse Y"
+
+msgid "Âm lượng chung"
+msgstr "Master volume"
+
+msgid "Nhạc"
+msgstr "Music"
+
+msgid "Hiệu ứng"
+msgstr "Effects"
+
+msgid "Chất lượng đồ hoạ"
+msgstr "Graphics quality"
+
+msgid "Thấp"
+msgstr "Low"
+
+msgid "Vừa"
+msgstr "Medium"
+
+msgid "Cao"
+msgstr "High"
+
+msgid "Toàn màn hình"
+msgstr "Fullscreen"
+
+msgid "Xong"
+msgstr "Done"
+
+msgid "Ngôn ngữ"
+msgstr "Language"
+
+msgid "Giọng hô khẩu lệnh"
+msgstr "Shouted orders voice"
+
+msgid "Theo ngôn ngữ"
+msgstr "Same as language"

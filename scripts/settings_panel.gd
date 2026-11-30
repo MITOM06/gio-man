@@ -58,7 +58,7 @@ func _ready() -> void:
 	h.add_child(ql)
 	var ob := OptionButton.new()
 	for q: String in Settings.QUALITY:
-		ob.add_item(q)
+		ob.add_item(tr(q))
 	ob.selected = Settings.quality
 	ob.add_theme_font_size_override("font_size", 18)
 	ob.focus_mode = Control.FOCUS_NONE
@@ -68,11 +68,36 @@ func _ready() -> void:
 	h.add_child(ob)
 	v.add_child(h)
 	_check(v, "Toàn màn hình", Settings.fullscreen, func(x: bool) -> void: Settings.fullscreen = x)
+	_option(v, "Ngôn ngữ", Settings.LANG_NAMES, Settings.LANGS.find(Settings.lang), func(i: int) -> void:
+		Settings.lang = Settings.LANGS[i])
+	var vnames: Array = [tr("Theo ngôn ngữ")] + Settings.LANG_NAMES
+	var vkeys: Array = [""] + Settings.LANGS
+	_option(v, "Giọng hô khẩu lệnh", vnames, maxi(0, vkeys.find(Settings.voice_lang)), func(i: int) -> void:
+		Settings.voice_lang = vkeys[i]
+		Sfx.clear_voice_cache())
 	var back := button("Xong")
 	back.pressed.connect(func() -> void:
 		Settings.save_settings()
 		closed.emit())
 	v.add_child(back)
+
+
+func _option(parent: Control, text: String, items: Array, sel: int, setter: Callable) -> void:
+	var h := HBoxContainer.new()
+	var l := label(text, 18)
+	l.custom_minimum_size = Vector2(220, 0)
+	h.add_child(l)
+	var ob := OptionButton.new()
+	for it: String in items:
+		ob.add_item(it)
+	ob.selected = sel
+	ob.add_theme_font_size_override("font_size", 18)
+	ob.focus_mode = Control.FOCUS_NONE
+	ob.item_selected.connect(func(i: int) -> void:
+		setter.call(i)
+		Settings.apply())
+	h.add_child(ob)
+	parent.add_child(h)
 
 
 func _slider(parent: Control, text: String, lo: float, hi: float, val: float, setter: Callable) -> void:

@@ -80,6 +80,11 @@ func _ready() -> void:
 		_ambience.play()
 
 
+## Đổi ngôn ngữ giọng hô: bỏ các câu đã nạp.
+func clear_voice_cache() -> void:
+	_shout_streams.clear()
+
+
 ## Hô một khẩu lệnh. cooldown: giây trước khi câu này được hô lại.
 func shout(key: String, cooldown := 4.0) -> void:
 	var now := Time.get_ticks_msec()
@@ -93,7 +98,7 @@ func shout(key: String, cooldown := 4.0) -> void:
 	if _shout_player.playing and priority < _shout_priority:
 		return
 	if not _shout_streams.has(key):
-		var path := "res://audio/voice/%s.wav" % key
+		var path := "res://audio/voice/%s%s.wav" % ["en/" if Settings.voice() == "en" else "", key]
 		_shout_streams[key] = load(path) if ResourceLoader.exists(path) else null
 	if _shout_streams[key] == null:
 		return

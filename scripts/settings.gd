@@ -6,6 +6,8 @@ signal changed
 
 const PATH := "user://settings.cfg"
 const QUALITY := ["Thấp", "Vừa", "Cao"]
+const LANGS := ["vi", "en"]
+const LANG_NAMES := ["Tiếng Việt", "English"]   # no-tr
 
 var mouse_sens := 1.0        # 0,3 .. 2,5
 var invert_y := false
@@ -14,6 +16,8 @@ var vol_music := 0.8
 var vol_sfx := 1.0
 var quality := 2             # 0 thấp, 1 vừa, 2 cao
 var fullscreen := true
+var lang := "vi"             # ngôn ngữ chữ: "vi" | "en"
+var voice_lang := ""         # giọng hô khẩu lệnh: "" = theo ngôn ngữ chữ, "vi", "en"
 
 
 func _ready() -> void:
@@ -38,6 +42,12 @@ func load_settings() -> void:
 	vol_sfx = float(cf.get_value("audio", "sfx", vol_sfx))
 	quality = int(cf.get_value("video", "quality", quality))
 	fullscreen = bool(cf.get_value("video", "fullscreen", fullscreen))
+	lang = str(cf.get_value("game", "lang", lang))
+	voice_lang = str(cf.get_value("game", "voice_lang", voice_lang))
+	if OS.get_environment("GM_LANG") != "":      # kịch bản thử: GM_LANG=en
+		lang = OS.get_environment("GM_LANG")
+	if OS.get_environment("GM_VOICE") != "":
+		voice_lang = OS.get_environment("GM_VOICE")
 
 
 func save_settings() -> void:
@@ -50,6 +60,8 @@ func save_settings() -> void:
 	cf.set_value("audio", "sfx", vol_sfx)
 	cf.set_value("video", "quality", quality)
 	cf.set_value("video", "fullscreen", fullscreen)
+	cf.set_value("game", "lang", lang)
+	cf.set_value("game", "voice_lang", voice_lang)
 	cf.save(PATH)
 
 
@@ -57,7 +69,14 @@ static func _db(v: float) -> float:
 	return linear_to_db(maxf(v, 0.0001))
 
 
+## Ngôn ngữ của giọng hô đang dùng ("vi" / "en").
+func voice() -> String:
+	return voice_lang if voice_lang != "" else lang
+
+
 func apply() -> void:
+	if TranslationServer.get_locale() != lang:
+		TranslationServer.set_locale(lang)
 	AudioServer.set_bus_volume_db(0, _db(vol_master))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), _db(vol_music))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("SFX"), _db(vol_sfx))
