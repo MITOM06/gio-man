@@ -99,7 +99,7 @@ Chỉ làm cơ chế; tên, nhân vật, cốt truyện, hình, nhạc đều c�
 ## Giai đoạn N — ngôn ngữ (Khang yêu cầu 30/11 tối)
 - [x] N1 Góc lái gần tàu hơn; bấm quá nấc buồm thì kéo góc nhìn lại gần (trước đây hiểu nhầm thành xa ra)
 - [x] N2 Giọng hô khẩu lệnh tiếng Anh (Piper en_US-joe, CC0), chọn trong cài đặt: theo ngôn ngữ / Tiếng Việt / English
-- [ ] N3 Bộ ngôn ngữ tiếng Anh đầy đủ (chọn trong cài đặt), chữ gốc tiếng Việt = msgid, bản dịch ở `i18n/en_*.po`
+- [x] N3 Bộ ngôn ngữ tiếng Anh đầy đủ (chọn trong cài đặt), chữ gốc tiếng Việt = msgid, bản dịch ở `i18n/en_*.po`
 
 ## Giai đoạn M — tàu thật hơn, hư hỏng và sửa chữa (Khang yêu cầu 30/11 tối)
 - [x] M1 Cửa hầm đúng kiểu tàu buồm: bỏ chòi mái dốc + cửa đứng; thay bằng gờ chắn nước (coaming) quanh miệng hầm và nắp sập có bản lề lật lên (theo tư liệu tàu chiến thế kỷ 18)
