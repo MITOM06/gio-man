@@ -33,7 +33,7 @@ func _ready() -> void:
 	_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_head)
 	for t: Array in [["market", "Chợ"], ["crew", "Thuỷ thủ"], ["prisoners", "Tù binh"], ["ship", "Nâng cấp tàu"], ["arms", "Vũ khí"], ["gear", "Trang bị"], ["fleet", "Hạm đội"], ["paint", "Trang trí"]]:
-		var b := SettingsPanel.button(str(t[1]), 18)
+		var b := SettingsPanel.button(tr(str(t[1])), 18)
 		var id: String = t[0]
 		b.pressed.connect(func() -> void:
 			if id == "paint" and _tab != "paint":
@@ -42,7 +42,7 @@ func _ready() -> void:
 			refresh())
 		_tab_buttons[id] = b
 		top.add_child(b)
-	var close := SettingsPanel.button("Đóng [Esc]", 18)
+	var close := SettingsPanel.button(tr("Đóng [Esc]"), 18)
 	close.pressed.connect(func() -> void: closed.emit())
 	top.add_child(close)
 	var sc := ScrollContainer.new()
@@ -99,7 +99,7 @@ func _hire(n: int, mx: int) -> void:
 	if got > 0:
 		Game.add_gold(-got * Crew.HIRE_PRICE)
 		Sfx.play("coin")
-		Game.say("Đã thuê %d thuỷ thủ. Họ đang lên tàu." % got)
+		Game.say(tr("Đã thuê %d thuỷ thủ. Họ đang lên tàu.") % got)
 		if world != null:
 			world.call("on_crew_hired")
 		Game.save_game()
@@ -112,7 +112,7 @@ func _buy_charges(n: int) -> void:
 		Game.add_gold(-k * PowderKeg.PRICE)
 		Game.charges += k
 		Sfx.play("coin")
-		Game.say("Mua %d thùng thuốc nổ gài tàu (có %d/%d)." % [k, Game.charges, PowderKeg.MAX])
+		Game.say(tr("Mua %d thùng thuốc nổ gài tàu (có %d/%d).") % [k, Game.charges, PowderKeg.MAX])
 		Game.save_game()
 	refresh()
 
@@ -128,57 +128,57 @@ func refresh() -> void:
 	for c in _body.get_children():
 		_body.remove_child(c)
 		c.queue_free()
-	_head.text = "%s  ·  Vàng: %s  ·  Kho: %d/%d" % [port_name if in_port else "Trên tàu", HUD.fmt(Game.gold), Economy.cargo(), Economy.capacity()]
+	_head.text = tr("%s  ·  Vàng: %s  ·  Kho: %d/%d") % [port_name if in_port else tr("Trên tàu"), HUD.fmt(Game.gold), Economy.cargo(), Economy.capacity()]
 	match _tab:
 		"paint":
 			_build_paint()
 		"home":
-			_body.add_child(SettingsPanel.label("Căn cứ của bạn. Công trình hiện ra trên đảo theo cấp.", 15))
+			_body.add_child(SettingsPanel.label(tr("Căn cứ của bạn. Công trình hiện ra trên đảo theo cấp."), 15))
 			var waiting := Home.chest()
 			if Home.level("quan") > 0:
-				var take := SettingsPanel.button("Thu %s vàng" % HUD.fmt(waiting), 16)
+				var take := SettingsPanel.button(tr("Thu %s vàng") % HUD.fmt(waiting), 16)
 				take.disabled = waiting <= 0
 				take.pressed.connect(func() -> void:
 					Home.collect()
 					Sfx.play("coin")
 					Game.save_game()
 					refresh())
-				_row("Hòm tiền của quán", "Đang có %s vàng." % HUD.fmt(waiting), [take])
+				_row(tr("Hòm tiền của quán"), tr("Đang có %s vàng.") % HUD.fmt(waiting), [take])
 			for bid: String in Home.ORDER:
 				var lv := Home.level(bid)
 				var c := Home.cost(bid)
-				var b := SettingsPanel.button("Đã tối đa" if c == 0 else "%s · %s" % ["Xây" if lv == 0 else "Nâng cấp", HUD.fmt(c)], 16)
+				var b := SettingsPanel.button(tr("Đã tối đa") if c == 0 else "%s · %s" % [tr("Xây") if lv == 0 else tr("Nâng cấp"), HUD.fmt(c)], 16)
 				b.disabled = c == 0 or Game.gold < c
 				var which := bid
 				b.pressed.connect(func() -> void:
 					if Home.build(which):
 						Sfx.play("coin")
-						Game.say("%s lên cấp %d." % [str(Home.BUILDINGS[which]["name"]), Home.level(which)])
+						Game.say(tr("%s lên cấp %d.") % [tr(str(Home.BUILDINGS[which]["name"])), Home.level(which)])
 						if world != null:
 							world.call("on_home_built")
 					refresh())
-				_row("%s  ·  cấp %d/%d" % [str(Home.BUILDINGS[bid]["name"]), lv, Home.MAX_LEVEL], str(Home.BUILDINGS[bid]["desc"]), [b])
+				_row(tr("%s  ·  cấp %d/%d") % [tr(str(Home.BUILDINGS[bid]["name"])), lv, Home.MAX_LEVEL], tr(str(Home.BUILDINGS[bid]["desc"])), [b])
 		"market":
-			_body.add_child(SettingsPanel.label("Giá đổi theo từng cảng và từng ngày. Mua rẻ chỗ này, bán đắt chỗ khác.", 15))
+			_body.add_child(SettingsPanel.label(tr("Giá đổi theo từng cảng và từng ngày. Mua rẻ chỗ này, bán đắt chỗ khác."), 15))
 			for id: String in Economy.RES_ORDER:
 				var have := int(Game.res.get(id, 0))
 				var buy_p := Economy.price(id, port_index, false)
 				var sell_p := Economy.price(id, port_index, true)
-				var b1 := SettingsPanel.button("Mua 5 · %d" % (buy_p * 5), 16)
+				var b1 := SettingsPanel.button(tr("Mua 5 · %d") % (buy_p * 5), 16)
 				b1.disabled = Game.gold < buy_p * 5 or Economy.cargo() + 5 > Economy.capacity()
 				b1.pressed.connect(func() -> void:
 					Game.add_gold(-buy_p * 5)
 					Economy.add_res(id, 5)
 					Sfx.play("coin")
 					refresh())
-				var b2 := SettingsPanel.button("Bán 5 · %d" % (sell_p * 5), 16)
+				var b2 := SettingsPanel.button(tr("Bán 5 · %d") % (sell_p * 5), 16)
 				b2.disabled = have < 5
 				b2.pressed.connect(func() -> void:
 					Game.res[id] = int(Game.res.get(id, 0)) - 5
 					Game.add_gold(sell_p * 5)
 					Sfx.play("coin")
 					refresh())
-				var b3 := SettingsPanel.button("Bán hết", 16)
+				var b3 := SettingsPanel.button(tr("Bán hết"), 16)
 				b3.disabled = have <= 0
 				b3.pressed.connect(func() -> void:
 					var n := int(Game.res.get(id, 0))
@@ -186,30 +186,30 @@ func refresh() -> void:
 					Game.add_gold(sell_p * n)
 					Sfx.play("coin")
 					refresh())
-				var kind := "hàng buôn" if bool(Economy.RES[id]["trade"]) else "vật liệu nâng cấp"
-				_row("%s  ·  có %d" % [Economy.res_name(id), have], "%s  ·  cảng bán %d / mua lại %d mỗi đơn vị" % [kind, buy_p, sell_p], [b1, b2, b3])
+				var kind := tr("hàng buôn") if bool(Economy.RES[id]["trade"]) else tr("vật liệu nâng cấp")
+				_row(tr("%s  ·  có %d") % [tr(Economy.res_name(id)), have], tr("%s  ·  cảng bán %d / mua lại %d mỗi đơn vị") % [kind, buy_p, sell_p], [b1, b2, b3])
 		"crew":
 			var s: Ship = world.get("player_ship") if world != null else null
 			var mx: int = s.crew_max if s != null else 0
 			var have := Game.crew.size()
-			_body.add_child(SettingsPanel.label("Thuỷ thủ đứng đúng vị trí: lái, mỗi khẩu pháo hai người nạp, kéo buồm, chòi quan sát, còn lại dự bị. Người chết là mất, phải thuê người mới.", 15))
+			_body.add_child(SettingsPanel.label(tr("Thuỷ thủ đứng đúng vị trí: lái, mỗi khẩu pháo hai người nạp, kéo buồm, chòi quan sát, còn lại dự bị. Người chết là mất, phải thuê người mới."), 15))
 			var room := maxi(0, mx - have)
-			var b1 := SettingsPanel.button("Thuê 1 · %d" % Crew.HIRE_PRICE, 16)
+			var b1 := SettingsPanel.button(tr("Thuê 1 · %d") % Crew.HIRE_PRICE, 16)
 			b1.disabled = room < 1 or Game.gold < Crew.HIRE_PRICE
 			b1.pressed.connect(func() -> void: _hire(1, mx))
 			var n_all := mini(room, Game.gold / Crew.HIRE_PRICE)
-			var b2 := SettingsPanel.button("Thuê đủ · %d" % (n_all * Crew.HIRE_PRICE), 16)
+			var b2 := SettingsPanel.button(tr("Thuê đủ · %d") % (n_all * Crew.HIRE_PRICE), 16)
 			b2.disabled = n_all < 1
 			b2.pressed.connect(func() -> void: _hire(n_all, mx))
-			_row("Thuỷ thủ trên tàu: %d / %d" % [have, mx], "%d vàng mỗi người, không lương. Tối đa theo số vị trí trên tàu đang dùng." % Crew.HIRE_PRICE, [b1, b2])
+			_row(tr("Thuỷ thủ trên tàu: %d / %d") % [have, mx], tr("%d vàng mỗi người, không lương. Tối đa theo số vị trí trên tàu đang dùng.") % Crew.HIRE_PRICE, [b1, b2])
 		"prisoners":
 			var ps: Ship = world.get("player_ship") if world != null else null
 			var cap: int = Crew.brig_cap(ps) if ps != null else 0
 			var have_p := Game.prisoners.size()
 			var at_port: bool = world != null and bool(world.call("at_port"))
-			_body.add_child(SettingsPanel.label("Địch đầu hàng thì một phần xin theo bạn, phần còn lại vào buồng giam. Chỉ bán được khi đang ở cảng.", 15))
+			_body.add_child(SettingsPanel.label(tr("Địch đầu hàng thì một phần xin theo bạn, phần còn lại vào buồng giam. Chỉ bán được khi đang ở cảng."), 15))
 			var btns: Array = []
-			for a: Array in [["sell", "Bán hết · %d" % (have_p * Crew.PRISONER_PRICE)], ["execute", "Xử hết · %d" % (have_p * Crew.PRISONER_BOUNTY)], ["free", "Thả hết"]]:
+			for a: Array in [["sell", tr("Bán hết · %d") % (have_p * Crew.PRISONER_PRICE)], ["execute", tr("Xử hết · %d") % (have_p * Crew.PRISONER_BOUNTY)], ["free", tr("Thả hết")]]:
 				var b := SettingsPanel.button(str(a[1]), 16)
 				var kind: String = a[0]
 				b.disabled = have_p == 0 or (kind == "sell" and not at_port)
@@ -217,31 +217,31 @@ func refresh() -> void:
 					world.call("prisoner_action", kind, Game.prisoners.size())
 					refresh())
 				btns.append(b)
-			_row("Tù binh: %d / %d" % [have_p, cap], "Bán %d vàng mỗi người, hoặc xử lấy %d vàng tiền thưởng." % [Crew.PRISONER_PRICE, Crew.PRISONER_BOUNTY], btns)
+			_row(tr("Tù binh: %d / %d") % [have_p, cap], tr("Bán %d vàng mỗi người, hoặc xử lấy %d vàng tiền thưởng.") % [Crew.PRISONER_PRICE, Crew.PRISONER_BOUNTY], btns)
 		"fleet":
-			_body.add_child(SettingsPanel.label("Tàu chiếm được gửi về đây (chọn \"Gửi tàu về hạm đội\" sau khi chiếm). Chuyến đi tính theo thời gian bạn đang chơi.", 15))
+			_body.add_child(SettingsPanel.label(tr("Tàu chiếm được gửi về đây (chọn \"Gửi tàu về hạm đội\" sau khi chiếm). Chuyến đi tính theo thời gian bạn đang chơi."), 15))
 			if Game.fleet.is_empty():
-				_body.add_child(SettingsPanel.label("Chưa có tàu nào.", 17))
+				_body.add_child(SettingsPanel.label(tr("Chưa có tàu nào."), 17))
 			for i in Game.fleet.size():
 				var e: Dictionary = Game.fleet[i]
 				var idx := i
 				var m := str(e.mission)
 				var btns: Array = []
-				var title := "%s (tàu %d)" % [Fleet.ship_name(e), i + 1]
+				var title := tr("%s (tàu %d)") % [tr(Fleet.ship_name(e)), i + 1]
 				var sub_text := ""
 				if m == "":
 					var lines: Array = []
 					for id: String in Fleet.MISSION_ORDER:
 						var info: Dictionary = Fleet.MISSIONS[id]
-						lines.append("%s %d phút: ~%d vàng, mất tàu %d%%  (%s)" % [str(info.name), int(info.minutes), Fleet.expected_gold(e, id), int(round(Fleet.risk(e, id) * 100.0)), str(info.desc)])
-						var b := SettingsPanel.button(str(info.name), 15)
+						lines.append(tr("%s %d phút: ~%d vàng, mất tàu %d%%  (%s)") % [tr(str(info.name)), int(info.minutes), Fleet.expected_gold(e, id), int(round(Fleet.risk(e, id) * 100.0)), tr(str(info.desc))])
+						var b := SettingsPanel.button(tr(str(info.name)), 15)
 						var mid := id
 						b.pressed.connect(func() -> void:
 							Fleet.send(idx, mid)
 							Game.save_game()
 							refresh())
 						btns.append(b)
-					var s := SettingsPanel.button("Bán %d" % Fleet.sell_price(e), 15)
+					var s := SettingsPanel.button(tr("Bán %d") % Fleet.sell_price(e), 15)
 					s.pressed.connect(func() -> void:
 						Fleet.sell(idx)
 						Sfx.play("coin")
@@ -250,29 +250,29 @@ func refresh() -> void:
 					btns.append(s)
 					sub_text = "\n".join(lines)
 				else:
-					sub_text = "Đang %s, còn %d phút %02d giây." % [str(Fleet.MISSIONS[m].name).to_lower(), int(e.left) / 60, int(e.left) % 60]
+					sub_text = tr("Đang %s, còn %d phút %02d giây.") % [tr(str(Fleet.MISSIONS[m].name)).to_lower(), int(e.left) / 60, int(e.left) % 60]
 				_row(title, sub_text, btns)
 		"arms":
-			_body.add_child(SettingsPanel.label("Mang một món cận chiến và một khẩu súng. Ngoài cảng bấm [1] đổi món cận chiến, [2] đổi súng.", 15))
+			_body.add_child(SettingsPanel.label(tr("Mang một món cận chiến và một khẩu súng. Ngoài cảng bấm [1] đổi món cận chiến, [2] đổi súng."), 15))
 			# Thùng thuốc nổ gài tàu (L3): mua lẻ, mang tối đa PowderKeg.MAX.
 			var kg := Game.charges
 			var room_k := PowderKeg.MAX - kg
-			var kb1 := SettingsPanel.button("Mua 1 · %d" % PowderKeg.PRICE, 16)
+			var kb1 := SettingsPanel.button(tr("Mua 1 · %d") % PowderKeg.PRICE, 16)
 			kb1.disabled = room_k < 1 or Game.gold < PowderKeg.PRICE
 			kb1.pressed.connect(func() -> void: _buy_charges(1))
 			var n_k := mini(room_k, Game.gold / PowderKeg.PRICE)
-			var kb2 := SettingsPanel.button("Mua đủ · %d" % (maxi(n_k, 0) * PowderKeg.PRICE), 16)
+			var kb2 := SettingsPanel.button(tr("Mua đủ · %d") % (maxi(n_k, 0) * PowderKeg.PRICE), 16)
 			kb2.disabled = n_k < 1
 			kb2.pressed.connect(func() -> void: _buy_charges(n_k))
-			_row("Thùng thuốc nổ gài tàu  ·  có %d/%d" % [kg, PowderKeg.MAX],
-				"Đứng trên tàu địch bấm G: châm ngòi %d giây rồi nổ dây chuyền trên boong. Gài trong kho thuốc súng của nó (F) thì cả tàu nổ tung.\nChiếm được tàu địch cũng lấy thêm một thùng." % int(PowderKeg.FUSE), [kb1, kb2])
+			_row(tr("Thùng thuốc nổ gài tàu  ·  có %d/%d") % [kg, PowderKeg.MAX],
+				tr("Đứng trên tàu địch bấm G: châm ngòi %d giây rồi nổ dây chuyền trên boong. Gài trong kho thuốc súng của nó (F) thì cả tàu nổ tung.\nChiếm được tàu địch cũng lấy thêm một thùng.") % int(PowderKeg.FUSE), [kb1, kb2])
 			for id: String in Weapons.MELEE_ORDER + Weapons.GUN_ORDER:
 				var info := Weapons.info(id)
 				var is_gun := Weapons.GUNS.has(id)
 				var owned := Game.arms_owned.has(id)
 				var using := (Game.gun if is_gun else Game.melee) == id
 				var price := int(info.price)
-				var btn := SettingsPanel.button("Đang mang" if using else ("Mang theo" if owned else "Mua · %d" % price), 16)
+				var btn := SettingsPanel.button(tr("Đang mang") if using else (tr("Mang theo") if owned else tr("Mua · %d") % price), 16)
 				btn.disabled = using or (not owned and Game.gold < price)
 				var wid := id
 				btn.pressed.connect(func() -> void:
@@ -283,20 +283,20 @@ func refresh() -> void:
 					world.call("equip_weapon", wid)
 					Game.save_game()
 					refresh())
-				var stats := "Sát thương %d%s  ·  tầm %d m  ·  nạp %.1f giây" % [int(info.dmg), " × %d viên" % int(info.pellets) if is_gun and int(info.pellets) > 1 else "", int(info.range), float(info.reload)] if is_gun \
-					else "Sát thương %d  ·  tầm %.1f m  ·  nhịp %d%%" % [int(info.dmg), float(info.reach), int(float(info.rate) * 100.0)]
-				_row("%s%s" % [str(info.name), "  (súng)" if is_gun else ""], "%s\n%s" % [str(info.desc), stats], [btn])
+				var stats := tr("Sát thương %d%s  ·  tầm %d m  ·  nạp %.1f giây") % [int(info.dmg), tr(" × %d viên") % int(info.pellets) if is_gun and int(info.pellets) > 1 else "", int(info.range), float(info.reload)] if is_gun \
+					else tr("Sát thương %d  ·  tầm %.1f m  ·  nhịp %d%%") % [int(info.dmg), float(info.reach), int(float(info.rate) * 100.0)]
+				_row("%s%s" % [tr(str(info.name)), tr("  (súng)") if is_gun else ""], "%s\n%s" % [tr(str(info.desc)), stats], [btn])
 		"ship", "gear":
 			var tbl: Dictionary = Economy.SHIP_UPGRADES if _tab == "ship" else Economy.GEAR
 			var order: Array = Economy.SHIP_UPG_ORDER if _tab == "ship" else Economy.GEAR_ORDER
 			var res_line: Array = []
 			for r: String in Economy.RES_ORDER:
-				res_line.append("%s %d" % [Economy.res_name(r), int(Game.res.get(r, 0))])
-			_body.add_child(SettingsPanel.label("Đang có: " + "  ·  ".join(res_line), 15))
+				res_line.append("%s %d" % [tr(Economy.res_name(r)), int(Game.res.get(r, 0))])
+			_body.add_child(SettingsPanel.label(tr("Đang có: %s") % "  ·  ".join(res_line), 15))
 			for id: String in order:
 				var lv := Economy.level(_tab, id)
 				var mx := int(tbl[id]["max"])
-				var b := SettingsPanel.button("Đã tối đa" if lv >= mx else "Nâng cấp", 16)
+				var b := SettingsPanel.button(tr("Đã tối đa") if lv >= mx else tr("Nâng cấp"), 16)
 				var c := Economy.cost(_tab, id)
 				b.disabled = lv >= mx or not Economy.can_pay(c)
 				var kind: String = _tab
@@ -306,16 +306,16 @@ func refresh() -> void:
 						Game.say(err)
 					else:
 						Sfx.play("coin")
-						Game.say("%s lên cấp %d." % [str(tbl[id]["name"]), Economy.level(kind, id)])
+						Game.say(tr("%s lên cấp %d.") % [tr(str(tbl[id]["name"])), Economy.level(kind, id)])
 						if kind == "ship" and world != null:
 							world.call("refresh_player_ship")
 						elif world != null:
 							world.call("apply_gear")
 					refresh())
-				var sub := "%s  ·  cấp %d/%d" % [str(tbl[id]["desc"]), lv, mx]
+				var sub := tr("%s  ·  cấp %d/%d") % [tr(str(tbl[id]["desc"])), lv, mx]
 				if lv < mx:
-					sub += "  ·  giá: " + Economy.cost_text(c)
-				_row(str(tbl[id]["name"]), sub, [b])
+					sub += "  ·  " + tr("giá: %s") % tr(Economy.cost_text(c))
+				_row(tr(str(tbl[id]["name"])), sub, [b])
 
 
 # ---------- Trang trí tàu ----------
@@ -333,21 +333,21 @@ func _build_paint() -> void:
 	var lines: Array = []
 	for s: String in Paint.SLOTS:
 		var id := str(_pick[s])
-		var state := "đang dùng" if str(Game.paint[s]) == id else ("đã có" if Paint.owns(s, id) else "%s vàng" % HUD.fmt(Paint.price(s, id)))
-		lines.append("%s: %s  (%s)" % [str(Paint.SLOT_NAME[s]), str(Paint.table(s)[id]["name"]), state])
+		var state := tr("đang dùng") if str(Game.paint[s]) == id else (tr("đã có") if Paint.owns(s, id) else tr("%s vàng") % HUD.fmt(Paint.price(s, id)))
+		lines.append("%s: %s  (%s)" % [tr(str(Paint.SLOT_NAME[s])), tr(str(Paint.table(s)[id]["name"])), state])
 	left.add_child(SettingsPanel.label("\n".join(lines), 15))
-	left.add_child(SettingsPanel.label("Bấm ô bên phải để xem thử. Món đã mua dùng lại miễn phí.", 13, Color(0.85, 0.8, 0.65)))
+	left.add_child(SettingsPanel.label(tr("Bấm ô bên phải để xem thử. Món đã mua dùng lại miễn phí."), 13, Color(0.85, 0.8, 0.65)))
 	var cost := Paint.cost(_pick)
 	var same := Paint.clean(_pick) == Paint.clean(Game.paint)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	left.add_child(row)
-	var buy := SettingsPanel.button("Đang dùng" if same else ("Dùng (đã có)" if cost == 0 else "Mua và dùng · %s" % HUD.fmt(cost)), 17)
+	var buy := SettingsPanel.button(tr("Đang dùng") if same else (tr("Dùng (đã có)") if cost == 0 else tr("Mua và dùng · %s") % HUD.fmt(cost)), 17)
 	buy.disabled = same or Game.gold < cost
 	buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buy.pressed.connect(paint_buy)
 	row.add_child(buy)
-	var back := SettingsPanel.button("Về như cũ", 17)
+	var back := SettingsPanel.button(tr("Về như cũ"), 17)
 	back.disabled = same
 	back.pressed.connect(func() -> void:
 		_pick = Game.paint.duplicate()
@@ -359,7 +359,7 @@ func _build_paint() -> void:
 	right.add_theme_constant_override("separation", 4)
 	h.add_child(right)
 	for s: String in Paint.SLOTS:
-		right.add_child(SettingsPanel.label(str(Paint.SLOT_NAME[s]), 16, GOLD))
+		right.add_child(SettingsPanel.label(tr(str(Paint.SLOT_NAME[s])), 16, GOLD))
 		var grid := GridContainer.new()
 		grid.columns = 9
 		grid.add_theme_constant_override("h_separation", 5)
@@ -381,7 +381,7 @@ func paint_buy() -> void:
 	var look := Paint.clean(_pick)
 	var c := Paint.cost(look)
 	if Game.gold < c:
-		Game.say("Không đủ vàng (thiếu %s)." % HUD.fmt(c - Game.gold))
+		Game.say(tr("Không đủ vàng (thiếu %s).") % HUD.fmt(c - Game.gold))
 		return
 	if c > 0:
 		Game.add_gold(-c)
@@ -394,16 +394,16 @@ func paint_buy() -> void:
 	Game.save_game()
 	if world != null:
 		world.call("refresh_player_ship")
-	Game.say("Thợ xưởng đã sơn lại tàu cho bạn.")
+	Game.say(tr("Thợ xưởng đã sơn lại tàu cho bạn."))
 	refresh()
 
 
 func _swatch(slot: String, id: String) -> Button:
 	var info: Dictionary = Paint.table(slot)[id]
 	var using := str(Game.paint[slot]) == id
-	var status := "Đang dùng" if using else ("Đã có" if Paint.owns(slot, id) else HUD.fmt(int(info["price"])))
+	var status := tr("Đang dùng") if using else (tr("Đã có") if Paint.owns(slot, id) else HUD.fmt(int(info["price"])))
 	var b := Button.new()
-	b.text = "%s\n%s" % [str(info["name"]), status]
+	b.text = "%s\n%s" % [tr(str(info["name"])), status]
 	b.icon = _swatch_icon(slot, id)
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP

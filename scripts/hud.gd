@@ -194,7 +194,7 @@ func _build_round_minimap() -> void:
 		# Kim chỉ Bắc trên vành.
 		ring.draw_circle(c + Vector2(0, -r + 3.0), 9.0, Color(0.10, 0.07, 0.04), true, -1.0, true)
 		var font := ring.get_theme_default_font()
-		ring.draw_string(font, c + Vector2(-5, -r + 8.5), "B", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 0.9, 0.6)))
+		ring.draw_string(font, c + Vector2(-5, -r + 8.5), tr("B"), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 0.9, 0.6)))
 	_place(ring, Control.PRESET_TOP_LEFT, Vector2(16, 16), Vector2(MINIMAP_SIZE, MINIMAP_SIZE))
 
 
@@ -222,7 +222,7 @@ func _ready() -> void:
 	var tl := _panel()
 	var tlv := VBoxContainer.new()
 	tl.add_child(tlv)
-	_gold = _label("Vàng: 0", 24, GOLD)
+	_gold = _label(tr("Vàng: %s") % "0", 24, GOLD)
 	tlv.add_child(_gold)
 	_ship = _label("", 17)
 	tlv.add_child(_ship)
@@ -237,9 +237,9 @@ func _ready() -> void:
 	_sea_panel = _panel()
 	var blv := VBoxContainer.new()
 	_sea_panel.add_child(blv)
-	_sail = _label("Buồm: hạ", 18)
+	_sail = _label(tr("Buồm: %s") % tr("hạ"), 18)
 	blv.add_child(_sail)
-	_speed = _label("Tốc độ: 0 hải lý", 18)
+	_speed = _label(tr("Tốc độ: %.1f hải lý") % 0.0, 18)
 	blv.add_child(_speed)
 	_weap = _label("", 14, Color(0.85, 0.85, 0.8))
 	blv.add_child(_weap)
@@ -254,14 +254,14 @@ func _ready() -> void:
 	_foot_panel = _panel()
 	var fv := VBoxContainer.new()
 	_foot_panel.add_child(fv)
-	fv.add_child(_label("Thuyền trưởng", 17))
+	fv.add_child(_label(tr("Thuyền trưởng"), 17))
 	_foot_hp = _bar(Color(0.30, 0.75, 0.30), 240.0, 16.0)
 	fv.add_child(_foot_hp)
 	_foot_arms = _label("", 14, Color(0.85, 0.85, 0.8))
 	fv.add_child(_foot_arms)
 	_foot_reload = _bar(Color(0.95, 0.75, 0.25))
 	fv.add_child(_foot_reload)
-	_breath_label = _label("Hơi thở", 14, Color(0.7, 0.9, 1.0))
+	_breath_label = _label(tr("Hơi thở"), 14, Color(0.7, 0.9, 1.0))
 	fv.add_child(_breath_label)
 	_breath = _bar(Color(0.35, 0.75, 0.95))
 	fv.add_child(_breath)
@@ -312,7 +312,7 @@ func _ready() -> void:
 	_spy_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_spy_label.visible = false
 	_place(_spy_label, Control.PRESET_CENTER_BOTTOM, Vector2(0, 14), Vector2(760, 100))
-	_combat_label = _label("CHIẾN ĐẤU", 24, Color(1.0, 0.36, 0.28))
+	_combat_label = _label(tr("CHIẾN ĐẤU"), 24, Color(1.0, 0.36, 0.28))
 	_combat_label.visible = false
 	_place(_combat_label, Control.PRESET_CENTER_TOP, Vector2(0, 66))
 
@@ -363,9 +363,9 @@ func _reposition_all() -> void:
 
 
 func _refresh_gold() -> void:
-	_gold.text = "Vàng: " + fmt(Game.gold)
+	_gold.text = tr("Vàng: %s") % fmt(Game.gold)
 	if _shop_gold:
-		_shop_gold.text = "Vàng: " + fmt(Game.gold)
+		_shop_gold.text = tr("Vàng: %s") % fmt(Game.gold)
 
 
 # ---------- Các bảng ----------
@@ -436,9 +436,9 @@ func set_help_mode(m: String) -> void:
 	for c in _help_box.get_children():
 		_help_box.remove_child(c)
 		c.queue_free()
-	_help_box.add_child(_label("ĐIỀU KHIỂN", 18, GOLD))
+	_help_box.add_child(_label(tr("ĐIỀU KHIỂN"), 18, GOLD))
 	for r: String in (HELP_ROWS[m] as Array) + HELP_COMMON:
-		_help_box.add_child(_label(r, 15, CREAM if not r.begins_with("—") else Color(0.8, 0.75, 0.6)))
+		_help_box.add_child(_label(tr(r), 15, CREAM if not r.begins_with("—") else Color(0.8, 0.75, 0.6)))
 	_help.reset_size()
 
 
@@ -452,7 +452,7 @@ func _build_dialogue() -> void:
 	_dlg_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_dlg_text.custom_minimum_size = Vector2(820, 70)
 	v.add_child(_dlg_text)
-	v.add_child(_label("[F] hoặc [Space] để tiếp tục", 14, Color(0.8, 0.75, 0.6)))
+	v.add_child(_label(tr("[F] hoặc [Space] để tiếp tục"), 14, Color(0.8, 0.75, 0.6)))
 	_dlg.visible = false
 	_place(_dlg, Control.PRESET_CENTER_BOTTOM, Vector2(0, 40), Vector2(860, 150))
 
@@ -464,38 +464,38 @@ func _build_shop() -> void:
 	_shop.add_child(v)
 	var top := HBoxContainer.new()
 	v.add_child(top)
-	_shop_title = _label("XƯỞNG ĐÓNG TÀU", 26, GOLD)
+	_shop_title = _label(tr("XƯỞNG ĐÓNG TÀU"), 26, GOLD)
 	_shop_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_shop_title)
-	_shop_gold = _label("Vàng: 0", 22, GOLD)
+	_shop_gold = _label(tr("Vàng: %s") % "0", 22, GOLD)
 	top.add_child(_shop_gold)
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(20, 0)
 	top.add_child(gap)
-	var close := _button("Đóng [Esc]")
+	var close := _button(tr("Đóng [Esc]"))
 	close.pressed.connect(close_modal)
 	top.add_child(close)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	v.add_child(row)
-	_repair_btn = _button("Sửa tàu")
+	_repair_btn = _button(tr("Sửa tàu"))
 	_repair_btn.pressed.connect(func() -> void: world.call("shop_repair"))
 	_repair_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_repair_btn)
-	var port_btn := _button("Chợ · nâng cấp · trang bị")
+	var port_btn := _button(tr("Chợ · nâng cấp · trang bị"))
 	port_btn.pressed.connect(func() -> void:
 		_shop.visible = false
 		var isl: Variant = world.get("_land_island")
 		var idx: int = (world.get("islands") as Array).find(isl)
-		_port.open(maxi(idx, 0), str((isl as Island).def.get("port", "Cảng")) if isl != null else "Cảng")
+		_port.open(maxi(idx, 0), str((isl as Island).def.get("port", tr("Cảng"))) if isl != null else tr("Cảng"))
 		modal = "port")
 	row.add_child(port_btn)
-	var paint_btn := _button("Trang trí tàu")
+	var paint_btn := _button(tr("Trang trí tàu"))
 	paint_btn.pressed.connect(func() -> void:
 		_shop.visible = false
 		var isl: Variant = world.get("_land_island")
 		var idx: int = (world.get("islands") as Array).find(isl)
-		open_paint(maxi(idx, 0), str((isl as Island).def.get("port", "Cảng")) if isl != null else "Cảng"))
+		open_paint(maxi(idx, 0), str((isl as Island).def.get("port", tr("Cảng"))) if isl != null else tr("Cảng")))
 	row.add_child(paint_btn)
 	var sc := ScrollContainer.new()
 	sc.custom_minimum_size = Vector2(900, 520)
@@ -529,7 +529,7 @@ func set_wanted(v: float) -> void:
 	var n := Game.wanted_stars()
 	_wanted.visible = n > 0
 	if n > 0:
-		_wanted.text = "Truy nã: " + "★".repeat(n) + "☆".repeat(4 - n)
+		_wanted.text = tr("Truy nã: %s") % ("★".repeat(n) + "☆".repeat(4 - n))
 
 
 func _build_pause() -> void:
@@ -537,30 +537,30 @@ func _build_pause() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
 	_pause.add_child(v)
-	var t := _label("TẠM DỪNG", 28, GOLD)
+	var t := _label(tr("TẠM DỪNG"), 28, GOLD)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
-	var b1 := _button("Tiếp tục")
+	var b1 := _button(tr("Tiếp tục"))
 	b1.pressed.connect(close_modal)
 	v.add_child(b1)
-	var b3 := _button("Bị kẹt? Thuỷ thủ đón về tàu (50 vàng)")
+	var b3 := _button(tr("Bị kẹt? Thuỷ thủ đón về tàu (50 vàng)"))
 	b3.pressed.connect(func() -> void: world.call("rescue_to_ship"))
 	v.add_child(b3)
-	var b6 := _button("Thư trong chai [L]")
+	var b6 := _button(tr("Thư trong chai [L]"))
 	b6.pressed.connect(func() -> void:
 		close_modal()
 		open_letters())
 	v.add_child(b6)
-	var b4 := _button("Cài đặt")
+	var b4 := _button(tr("Cài đặt"))
 	b4.pressed.connect(func() -> void:
 		_pause.visible = false
 		_settings_panel.visible = true
 		modal = "settings")
 	v.add_child(b4)
-	var b5 := _button("Lưu và về màn hình chính")
+	var b5 := _button(tr("Lưu và về màn hình chính"))
 	b5.pressed.connect(func() -> void: world.call("quit_to_menu"))
 	v.add_child(b5)
-	var b2 := _button("Lưu và thoát game")
+	var b2 := _button(tr("Lưu và thoát game"))
 	b2.pressed.connect(func() -> void: world.call("quit_game"))
 	v.add_child(b2)
 	_pause.visible = false
@@ -578,15 +578,15 @@ func _build_map() -> void:
 	_map = _panel()
 	var v := VBoxContainer.new()
 	_map.add_child(v)
-	v.add_child(_label("HẢI ĐỒ  ·  [M] hoặc [Esc] để đóng", 20, GOLD))
+	v.add_child(_label(tr("HẢI ĐỒ  ·  [M] hoặc [Esc] để đóng"), 20, GOLD))
 	var m := Control.new()
 	m.set_script(MinimapScript)
 	m.set("world", world)
 	m.set("big", true)
 	m.custom_minimum_size = Vector2(720, 720)
 	v.add_child(m)
-	v.add_child(_label("Chuột trái vào cảng đã ghé: đi nhanh (khi đang cầm lái) · Chuột phải vào chỗ bất kỳ: đặt điểm đến cho người lái (bấm lại vào dấu để huỷ)", 14, GOLD))
-	v.add_child(_label("Chấm vàng: cảng · đỏ: hải tặc · trắng: hải quân · xanh: tàu buôn · đảo xám: chưa đặt chân tới · vùng màu: lãnh hải Đông Lam (lam), Xích Thạch (đỏ), Bạch Hải (lục) · chai xanh: thư đã nhặt, vòng đứt: tin đồn chai thư", 14, Color(0.85, 0.8, 0.65)))
+	v.add_child(_label(tr("Chuột trái vào cảng đã ghé: đi nhanh (khi đang cầm lái) · Chuột phải vào chỗ bất kỳ: đặt điểm đến cho người lái (bấm lại vào dấu để huỷ)"), 14, GOLD))
+	v.add_child(_label(tr("Chấm vàng: cảng · đỏ: hải tặc · trắng: hải quân · xanh: tàu buôn · đảo xám: chưa đặt chân tới · vùng màu: lãnh hải Đông Lam (lam), Xích Thạch (đỏ), Bạch Hải (lục) · chai xanh: thư đã nhặt, vòng đứt: tin đồn chai thư"), 14, Color(0.85, 0.8, 0.65)))
 	_map.visible = false
 	_place(_map, Control.PRESET_CENTER, Vector2.ZERO)
 
@@ -613,19 +613,19 @@ func _build_contracts() -> void:
 	_contracts.add_child(v)
 	var top := HBoxContainer.new()
 	v.add_child(top)
-	_contracts_title = _label("HỢP ĐỒNG", 26, GOLD)
+	_contracts_title = _label(tr("HỢP ĐỒNG"), 26, GOLD)
 	_contracts_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_contracts_title)
-	var hire := _button("Thuê thuỷ thủ")
+	var hire := _button(tr("Thuê thuỷ thủ"))
 	hire.pressed.connect(func() -> void: world.call("open_crew_hire"))
 	top.add_child(hire)
-	var mate_btn := _button("Thuyền phó")
+	var mate_btn := _button(tr("Thuyền phó"))
 	mate_btn.pressed.connect(func() -> void: world.call("open_mates", "tavern"))
 	top.add_child(mate_btn)
-	var close := _button("Đóng [Esc]")
+	var close := _button(tr("Đóng [Esc]"))
 	close.pressed.connect(close_modal)
 	top.add_child(close)
-	v.add_child(_label("Chủ quán rỉ tai vài mối làm ăn. Nhận tối đa 3 hợp đồng cùng lúc; xem / huỷ ở nhật ký (phím J).", 15, Color(0.86, 0.82, 0.70)))
+	v.add_child(_label(tr("Chủ quán rỉ tai vài mối làm ăn. Nhận tối đa 3 hợp đồng cùng lúc; xem / huỷ ở nhật ký (phím J)."), 15, Color(0.86, 0.82, 0.70)))
 	_contracts_rows = VBoxContainer.new()
 	_contracts_rows.add_theme_constant_override("separation", 8)
 	_contracts_rows.custom_minimum_size = Vector2(880, 0)
@@ -641,10 +641,10 @@ func _build_journal() -> void:
 	_journal.add_child(v)
 	var top := HBoxContainer.new()
 	v.add_child(top)
-	var t := _label("NHẬT KÝ NHIỆM VỤ", 26, GOLD)
+	var t := _label(tr("NHẬT KÝ NHIỆM VỤ"), 26, GOLD)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(t)
-	var close := _button("Đóng [J]")
+	var close := _button(tr("Đóng [J]"))
 	close.pressed.connect(close_modal)
 	top.add_child(close)
 	_journal_rows = VBoxContainer.new()
@@ -656,6 +656,7 @@ func _build_journal() -> void:
 
 
 func set_clock(text: String) -> void:
+	text = tr(text)
 	if _clock != null and _clock.text != text:
 		_clock.text = text
 
@@ -668,7 +669,7 @@ func _tracker_obj_text(l: Dictionary) -> String:
 	var d: int = int(l["dist"])
 	if d >= 0:
 		d = int(round(d / 10.0)) * 10
-	return str(l["obj"]) + ("  ·  %s m" % fmt(d) if d >= 0 else "")
+	return tr(str(l["obj"])) + ("  ·  %s m" % fmt(d) if d >= 0 else "")
 
 
 func set_tracker(lines: Array) -> void:
@@ -693,9 +694,9 @@ func set_tracker(lines: Array) -> void:
 	_tracker.set_deferred("size", Vector2(210, 0))   # co lại khi ít dòng hơn
 	if lines.is_empty():
 		return
-	_tracker_box.add_child(_label("NHIỆM VỤ  ·  J", 14, Color(0.85, 0.75, 0.55)))
+	_tracker_box.add_child(_label(tr("NHIỆM VỤ  ·  J"), 14, Color(0.85, 0.75, 0.55)))
 	for l: Dictionary in lines:
-		var title := _label(("★ " if bool(l["story"]) else "") + str(l["title"]), 15, GOLD if bool(l["story"]) else CREAM)
+		var title := _label(("★ " if bool(l["story"]) else "") + tr(str(l["title"])), 15, GOLD if bool(l["story"]) else CREAM)
 		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		title.custom_minimum_size = Vector2(186, 0)
 		_tracker_box.add_child(title)
@@ -707,7 +708,7 @@ func set_tracker(lines: Array) -> void:
 
 
 func open_contracts(title: String, board: Array, on_accept: Callable) -> void:
-	_contracts_title.text = title
+	_contracts_title.text = tr(title)
 	for c in _contracts_rows.get_children():
 		_contracts_rows.remove_child(c)
 		c.queue_free()
@@ -719,13 +720,13 @@ func open_contracts(title: String, board: Array, on_accept: Callable) -> void:
 		var v := VBoxContainer.new()
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(v)
-		v.add_child(_label(str(q["title"]), 21, GOLD))
-		var d := _label(str(q["desc"]), 15)
+		v.add_child(_label(tr(str(q["title"])), 21, GOLD))
+		var d := _label(tr(str(q["desc"])), 15)
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		d.custom_minimum_size = Vector2(600, 0)
 		v.add_child(d)
-		v.add_child(_label("Thưởng: %s vàng" % fmt(int(q.get("reward", 0))), 15, Color(0.95, 0.85, 0.5)))
-		var b := _button("Nhận")
+		v.add_child(_label(tr("Thưởng: %s vàng") % fmt(int(q.get("reward", 0))), 15, Color(0.95, 0.85, 0.5)))
+		var b := _button(tr("Nhận"))
 		b.custom_minimum_size = Vector2(150, 0)
 		var qq := q
 		b.pressed.connect(func() -> void: on_accept.call(qq))
@@ -740,7 +741,7 @@ func open_journal(active: Array, on_abandon: Callable) -> void:
 		_journal_rows.remove_child(c)
 		c.queue_free()
 	if active.is_empty():
-		_journal_rows.add_child(_label("Chưa có nhiệm vụ nào. Ghé quán rượu ở các cảng để nhận hợp đồng.", 17))
+		_journal_rows.add_child(_label(tr("Chưa có nhiệm vụ nào. Ghé quán rượu ở các cảng để nhận hợp đồng."), 17))
 	for q: Dictionary in active:
 		var row := PanelContainer.new()
 		var story := bool(q.get("story", false))
@@ -750,14 +751,14 @@ func open_journal(active: Array, on_abandon: Callable) -> void:
 		var v := VBoxContainer.new()
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(v)
-		v.add_child(_label(("★ Cốt truyện · " if story else "Hợp đồng · ") + str(q["title"]), 20, GOLD))
-		var d := _label(str(q["desc"]), 15)
+		v.add_child(_label((tr("★ Cốt truyện · %s") if story else tr("Hợp đồng · %s")) % tr(str(q["title"])), 20, GOLD))
+		var d := _label(tr(str(q["desc"])), 15)
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		d.custom_minimum_size = Vector2(560, 0)
 		v.add_child(d)
-		v.add_child(_label("Thưởng: %s vàng" % fmt(int(q.get("reward", 0))), 15, Color(0.95, 0.85, 0.5)))
+		v.add_child(_label(tr("Thưởng: %s vàng") % fmt(int(q.get("reward", 0))), 15, Color(0.95, 0.85, 0.5)))
 		if not story:
-			var b := _button("Huỷ")
+			var b := _button(tr("Huỷ"))
 			b.custom_minimum_size = Vector2(120, 0)
 			var qq := q
 			b.pressed.connect(func() -> void:
@@ -773,6 +774,7 @@ var _recent_toasts := {}
 
 
 func toast(text: String) -> void:
+	text = tr(text)   # người gọi đã tr rồi thì tr lần nữa trả nguyên văn
 	# Cùng một câu trong 8 giây thì không hiện lại (tránh dồn thông báo trùng).
 	var now := Time.get_ticks_msec()
 	if now - int(_recent_toasts.get(text, -100000)) < 8000:
@@ -796,13 +798,15 @@ func toast(text: String) -> void:
 
 ## Gỡ ngay thông báo đã hết ý nghĩa (vd "nhảy xuống đây" khi đã ở dưới nước).
 func dismiss_toast(prefix: String) -> void:
+	var tp := tr(prefix)
 	for c in _toasts.get_children():
-		if c is Label and (c as Label).text.begins_with(prefix):
+		if c is Label and ((c as Label).text.begins_with(prefix) or (c as Label).text.begins_with(tp)):
 			_toasts.remove_child(c)
 			c.queue_free()
 
 
 func set_prompt(text: String) -> void:
+	text = tr(text)
 	if _prompt.text != text:
 		_prompt.text = text
 
@@ -825,38 +829,38 @@ func update_sea(ship: Ship, at_sea: bool) -> void:
 	_sea_panel.visible = at_sea
 	if not is_instance_valid(ship):
 		return
-	_ship.text = "%s  ·  %d / %d" % [str(ship.spec["name"]), int(round(ship.hp)), int(round(ship.max_hp))]
+	_ship.text = "%s  ·  %d / %d" % [tr(str(ship.spec["name"])), int(round(ship.hp)), int(round(ship.max_hp))]
 	_hp.value = ship.hp / ship.max_hp
 	if not at_sea:
 		_heading.text = ""
 		return
 	var sail_names := ["hạ", "nửa buồm", "căng hết"]
-	_sail.text = "Buồm: " + (sail_names[ship.sail_level] as String)
+	_sail.text = tr("Buồm: %s") % tr(sail_names[ship.sail_level] as String)
 	if ship.crew_managed and ship.sail_target != ship.sail_level:
-		_sail.text += " → %s (%s)" % [sail_names[ship.sail_target], "đang kéo" if ship.sail_hands() > 0 else "không ai kéo buồm"]
+		_sail.text += " → %s (%s)" % [tr(sail_names[ship.sail_target] as String), tr("đang kéo") if ship.sail_hands() > 0 else tr("không ai kéo buồm")]
 	elif ship.anchored:
-		_sail.text += "  (đang neo)"
-	_speed.text = "Tốc độ: %.1f hải lý" % (absf(ship.speed) * 0.6)
-	var w := "Súng mũi (nhìn trước + chuột trái): %s" % ("sẵn sàng" if ship.chase_reload <= 0.0 else "%.0fs" % ship.chase_reload)
+		_sail.text += "  " + tr("(đang neo)")
+	_speed.text = tr("Tốc độ: %.1f hải lý") % (absf(ship.speed) * 0.6)
+	var w := tr("Súng mũi (nhìn trước + chuột trái): %s") % (tr("sẵn sàng") if ship.chase_reload <= 0.0 else "%.0fs" % ship.chase_reload)
 	if Economy.level("ship", "coi") >= 1:
-		w += "\nPháo cối [T]: %s" % ("sẵn sàng" if ship.mortar_reload <= 0.0 else "%.0fs" % ship.mortar_reload)
+		w += "\n" + tr("Pháo cối [T]: %s") % (tr("sẵn sàng") if ship.mortar_reload <= 0.0 else "%.0fs" % ship.mortar_reload)
 	if ship.crew_managed:
-		w += "\nĐạn: %s [X]  ·  Thùng thuốc nổ [B]: %d" % [str(world.AMMO_NAMES[ship.ammo]), int(world.get("barrels"))]
+		w += "\n" + tr("Đạn: %s [X]  ·  Thùng thuốc nổ [B]: %d") % [tr(str(world.AMMO_NAMES[ship.ammo])), int(world.get("barrels"))]
 		if ship.slow_t > 0.0:
-			w += "\nĐang vướng đạn xích"
-	w += "\n[V] " + ("nghỉ chiến đấu" if bool(world.get("combat_manual")) else ("đang chiến đấu" if bool(world.get("in_combat")) else "vào chiến đấu mới bắn được pháo"))
+			w += "\n" + tr("Đang vướng đạn xích")
+	w += "\n[V] " + (tr("nghỉ chiến đấu") if bool(world.get("combat_manual")) else (tr("đang chiến đấu") if bool(world.get("in_combat")) else tr("vào chiến đấu mới bắn được pháo")))
 	if ship.crew_managed:
 		if Game.mate != "" and Mates.owned(Game.mate):
-			w += "\nPhó: %s  ·  cấp %d  ·  %s  [P]" % [str(Mates.info(Game.mate).name), Mates.level(Game.mate), "★".repeat(Mates.star(Game.mate))]
-		w += "\nThuỷ thủ: %d / %d  ·  Nhuệ khí: %d (%s)" % [Game.crew.size(), ship.crew_max, int(round(Game.morale)), Crew.morale_word(Game.morale)]
+			w += "\n" + tr("Phó: %s  ·  cấp %d  ·  %s  [P]") % [str(Mates.info(Game.mate).name), Mates.level(Game.mate), "★".repeat(Mates.star(Game.mate))]
+		w += "\n" + tr("Thuỷ thủ: %d / %d  ·  Nhuệ khí: %d (%s)") % [Game.crew.size(), ship.crew_max, int(round(Game.morale)), tr(Crew.morale_word(Game.morale))]
 		var fires := ship.hazards.filter(func(h: Dictionary) -> bool: return h.type == "fire").size()
 		if not ship.hazards.is_empty():
-			w += "\nĐang cháy: %d  ·  Lỗ thủng: %d" % [fires, ship.hazards.size() - fires]
+			w += "\n" + tr("Đang cháy: %d  ·  Lỗ thủng: %d") % [fires, ship.hazards.size() - fires]
 	_weap.text = w
 	var f := ship.forward()
 	var deg := fposmod(rad_to_deg(atan2(f.x, -f.z)), 360.0)
 	var names := ["Bắc", "Đông Bắc", "Đông", "Đông Nam", "Nam", "Tây Nam", "Tây", "Tây Bắc"]
-	_heading.text = "%03d°  %s" % [int(deg), names[int(round(deg / 45.0)) % 8]]
+	_heading.text = "%03d°  %s" % [int(deg), tr(names[int(round(deg / 45.0)) % 8] as String)]
 
 
 func update_foot(ch: PlayerCharacter, on_foot: bool) -> void:
@@ -872,28 +876,28 @@ func update_foot(ch: PlayerCharacter, on_foot: bool) -> void:
 	_breath.value = ch.breath
 	_foot_hp.value = ch.hp / ch.max_hp
 	_foot_reload.value = 1.0 - ch.reload_t / maxf(ch.reload_full, 0.01)
-	var arms := "%s [1]  ·  %s [2]" % [str(Weapons.MELEE[Game.melee].name), str(Weapons.GUNS[Game.gun].name)]
+	var arms := "%s [1]  ·  %s [2]" % [tr(str(Weapons.MELEE[Game.melee].name)), tr(str(Weapons.GUNS[Game.gun].name))]
 	if Game.charges > 0:
-		arms += "  ·  Thuốc nổ gài tàu [G]: %d" % Game.charges
+		arms += "  ·  " + tr("Thuốc nổ gài tàu [G]: %d") % Game.charges
 	if _foot_arms.text != arms:
 		_foot_arms.text = arms
 	var st := ""
 	if swimming:
-		st = ("Đang lặn  ·  Space ngoi lên" if ch.breath > 0.25 else "SẮP HẾT HƠI — ngoi lên!") if ch.underwater else "Đang bơi  ·  giữ C để lặn"
+		st = (tr("Đang lặn  ·  Space ngoi lên") if ch.breath > 0.25 else tr("SẮP HẾT HƠI — ngoi lên!")) if ch.underwater else tr("Đang bơi  ·  giữ C để lặn")
 	elif ch.crouching:
-		st = "Ẩn trong bụi rậm" if ch.in_bush else "Đang cúi lén"
+		st = tr("Ẩn trong bụi rậm") if ch.in_bush else tr("Đang cúi lén")
 	elif ch.blocking:
-		st = "Đang đỡ đòn"
+		st = tr("Đang đỡ đòn")
 	var wl: Node = world.get("wildlife")
 	if wl != null and float(wl.get("poison_t")) > 0.0:
-		st = ("Trúng nọc rắn  ·  " + st) if st != "" else "Trúng nọc rắn — máu tụt dần"
+		st = (tr("Trúng nọc rắn  ·  %s") % st) if st != "" else tr("Trúng nọc rắn — máu tụt dần")
 	_foot_state.text = st
 
 
 ## Bảng săn cá (xuồng, cá đang móc). Chuỗi rỗng thì ẩn.
 func set_hunt(text: String) -> void:
 	_hunt_panel.visible = text != ""
-	_hunt_label.text = text
+	_hunt_label.text = tr(text)
 
 
 func set_water_tint(k: float, deep: float) -> void:
@@ -907,6 +911,7 @@ func flash_damage() -> void:
 ## Đếm ngược ngòi thuốc nổ (chuỗi rỗng thì ẩn).
 func set_fuse(text: String) -> void:
 	_fuse.visible = text != ""
+	text = tr(text)
 	if _fuse.text != text:
 		_fuse.text = text
 		_fuse.reset_size()
@@ -924,8 +929,8 @@ func show_dialogue(speaker: String, lines: Array, on_done := Callable()) -> void
 	_dlg_lines = lines
 	_dlg_i = 0
 	_dlg_done = on_done
-	_dlg_name.text = speaker
-	_dlg_text.text = str(lines[0])
+	_dlg_name.text = tr(speaker)
+	_dlg_text.text = tr(str(lines[0]))
 	_dlg.visible = true
 	modal = "dialogue"
 
@@ -933,7 +938,7 @@ func show_dialogue(speaker: String, lines: Array, on_done := Callable()) -> void
 func advance_dialogue() -> void:
 	_dlg_i += 1
 	if _dlg_i < _dlg_lines.size():
-		_dlg_text.text = str(_dlg_lines[_dlg_i])
+		_dlg_text.text = tr(str(_dlg_lines[_dlg_i]))
 		Sfx.play("ui", null, -8.0)
 		return
 	_dlg.visible = false
@@ -947,7 +952,7 @@ func advance_dialogue() -> void:
 ## Bảng tù binh (mở từ buồng giam, cũng là một tab trong bảng cảng).
 func open_prisoners() -> void:
 	var isl: Variant = world.get("_land_island")
-	_port.open(0, str((isl as Island).def.get("port", "")) if isl != null and (isl as Island).has_port else "Trên tàu", "prisoners", bool(world.call("at_port")))
+	_port.open(0, str((isl as Island).def.get("port", "")) if isl != null and (isl as Island).has_port else tr("Trên tàu"), "prisoners", bool(world.call("at_port")))
 	modal = "port"
 
 
@@ -955,13 +960,15 @@ func set_spy(on: bool, text: String) -> void:
 	_spy.visible = on
 	_spy_label.visible = on
 	_prompt.visible = not on
+	text = tr(text)
 	if on and _spy_label.text != text:
 		_spy_label.text = text
 
 
 ## Sau khi chiếm tàu: chọn một phần thưởng thêm.
 func open_home() -> void:
-	_port.open(0, "Căn cứ Đảo Mỏ Neo", "home", true)
+	var home_isl := "Đảo Mỏ Neo"   # no-tr  (tên riêng)
+	_port.open(0, tr("Căn cứ %s") % home_isl, "home", true)
 	modal = "port"
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -972,8 +979,8 @@ func open_plunder() -> void:
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", 10)
 		_plunder.add_child(v)
-		v.add_child(_label("CHIẾN LỢI PHẨM — chọn một", 26, GOLD))
-		for opt: Array in [["repair", "Vá thân tàu mình (+45% độ bền)"], ["loot", "Vét thêm hàng và vàng (+%d%% vàng)" % int(round(Economy.PLUNDER_EXTRA * 100.0))], ["quiet", "Phao tin tàu kia đắm (truy nã giảm một sao)"]]:
+		v.add_child(_label(tr("CHIẾN LỢI PHẨM — chọn một"), 26, GOLD))
+		for opt: Array in [["repair", tr("Vá thân tàu mình (+45% độ bền)")], ["loot", tr("Vét thêm hàng và vàng (+%d%% vàng)") % int(round(Economy.PLUNDER_EXTRA * 100.0))], ["quiet", tr("Phao tin tàu kia đắm (truy nã giảm một sao)")]]:
 			var b := _button(str(opt[1]))
 			var kind: String = opt[0]
 			b.custom_minimum_size = Vector2(520, 0)
@@ -986,7 +993,7 @@ func open_plunder() -> void:
 		_place(_plunder, Control.PRESET_CENTER, Vector2.ZERO)
 	if _plunder_fleet != null:
 		_plunder_fleet.disabled = not Fleet.has_room()
-		_plunder_fleet.text = "Gửi tàu về hạm đội (%d/%d)" % [Game.fleet.size(), Fleet.cap()]
+		_plunder_fleet.text = tr("Gửi tàu về hạm đội (%d/%d)") % [Game.fleet.size(), Fleet.cap()]
 	close_modal()
 	_plunder.visible = true
 	modal = "plunder"
@@ -1013,7 +1020,7 @@ func open_paint(port_index: int, port_name: String) -> void:
 
 
 func open_shop(port_name: String) -> void:
-	_shop_title.text = "XƯỞNG ĐÓNG TÀU  ·  " + port_name
+	_shop_title.text = tr("XƯỞNG ĐÓNG TÀU  ·  %s") % port_name
 	refresh_shop()
 	_shop.visible = true
 	modal = "shop"
@@ -1028,7 +1035,7 @@ func refresh_shop() -> void:
 	var cost := 0
 	if is_instance_valid(ps):
 		cost = int(ceil((ps.max_hp - ps.hp) * Economy.REPAIR_PER_HP))
-	_repair_btn.text = "Tàu còn nguyên vẹn" if cost <= 0 else "Sửa tàu  ·  %s vàng" % fmt(cost)
+	_repair_btn.text = tr("Tàu còn nguyên vẹn") if cost <= 0 else tr("Sửa tàu  ·  %s vàng") % fmt(cost)
 	_repair_btn.disabled = cost <= 0 or Game.gold < cost
 	for s: Dictionary in Game.SHIPS:
 		var row := PanelContainer.new()
@@ -1039,19 +1046,19 @@ func refresh_shop() -> void:
 		var v := VBoxContainer.new()
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(v)
-		v.add_child(_label("%s   ·   %s" % [str(s["name"]), str(s["cls"])], 21, GOLD))
-		v.add_child(_label(str(s["desc"]), 16))
-		v.add_child(_label("Thân tàu: %d   ·   Pháo: %d khẩu   ·   Tốc độ: %.0f hải lý   ·   Bẻ lái: %d°/giây" % [
+		v.add_child(_label("%s   ·   %s" % [tr(str(s["name"])), tr(str(s["cls"]))], 21, GOLD))
+		v.add_child(_label(tr(str(s["desc"])), 16))
+		v.add_child(_label(tr("Thân tàu: %d   ·   Pháo: %d khẩu   ·   Tốc độ: %.0f hải lý   ·   Bẻ lái: %d°/giây") % [
 			int(s["hp"]), int(s["guns"]) * 2, float(s["speed"]) * 0.6, int(s["turn"])], 15, Color(0.86, 0.84, 0.76)))
 		var b: Button
 		var id: String = s["id"]
 		if is_cur:
-			b = _button("Đang dùng")
+			b = _button(tr("Đang dùng"))
 			b.disabled = true
 		elif Game.owned.has(id):
-			b = _button("Chuyển sang")
+			b = _button(tr("Chuyển sang"))
 		else:
-			b = _button("Mua  ·  %s vàng" % fmt(int(s["price"])))
+			b = _button(tr("Mua  ·  %s vàng") % fmt(int(s["price"])))
 			b.disabled = Game.gold < int(s["price"])
 		b.custom_minimum_size = Vector2(210, 0)
 		b.pressed.connect(func() -> void: world.call("shop_buy", id))
@@ -1148,7 +1155,8 @@ func _draw_overlay() -> void:
 		var w := 110.0
 		_overlay.draw_rect(Rect2(sp + Vector2(-w * 0.5 - 1, -1), Vector2(w + 2, 9)), Color(0, 0, 0, 0.7))
 		_overlay.draw_rect(Rect2(sp + Vector2(-w * 0.5, 0), Vector2(w * e.hp / e.max_hp, 7)), col)
-		var tw := font.get_string_size(e.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 8.0
+		var en_name := tr(e.display_name)
+		var tw := font.get_string_size(en_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 8.0
 		var ly := -6.0
 		var placed := false
 		for tries in 4:
@@ -1164,8 +1172,8 @@ func _draw_overlay() -> void:
 				break
 			ly -= 18.0
 		if placed:
-			_overlay.draw_string_outline(font, sp + Vector2(-240, ly), e.display_name, HORIZONTAL_ALIGNMENT_CENTER, 480, 15, 4, Color(0, 0, 0, 0.9))
-			_overlay.draw_string(font, sp + Vector2(-240, ly), e.display_name, HORIZONTAL_ALIGNMENT_CENTER, 480, 15, col.lightened(0.4))
+			_overlay.draw_string_outline(font, sp + Vector2(-240, ly), en_name, HORIZONTAL_ALIGNMENT_CENTER, 480, 15, 4, Color(0, 0, 0, 0.9))
+			_overlay.draw_string(font, sp + Vector2(-240, ly), en_name, HORIZONTAL_ALIGNMENT_CENTER, 480, 15, col.lightened(0.4))
 	for c: Variant in world.get("combatants"):
 		if is_instance_valid(c) and c is Animal:
 			# Thú bị thương: tên + thanh máu trên đầu (scripts/animal.gd).
@@ -1178,8 +1186,8 @@ func _draw_overlay() -> void:
 			var ap := _to_canvas(cam.unproject_position(ah))
 			_overlay.draw_rect(Rect2(ap + Vector2(-26, -4), Vector2(52, 6)), Color(0, 0, 0, 0.7))
 			_overlay.draw_rect(Rect2(ap + Vector2(-25, -3), Vector2(50.0 * an.hp / an.max_hp, 4)), Color(0.95, 0.25, 0.2))
-			_overlay.draw_string_outline(font, ap + Vector2(-80, -9), an.display_name, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, 4, Color(0, 0, 0, 0.9))
-			_overlay.draw_string(font, ap + Vector2(-80, -9), an.display_name, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, Color(1.0, 0.9, 0.75))
+			_overlay.draw_string_outline(font, ap + Vector2(-80, -9), tr(an.display_name), HORIZONTAL_ALIGNMENT_CENTER, 160, 14, 4, Color(0, 0, 0, 0.9))
+			_overlay.draw_string(font, ap + Vector2(-80, -9), tr(an.display_name), HORIZONTAL_ALIGNMENT_CENTER, 160, 14, Color(1.0, 0.9, 0.75))
 			continue
 		if not (c is Fighter) or not is_instance_valid(c):
 			continue
@@ -1222,7 +1230,7 @@ func _draw_overlay() -> void:
 				continue
 			_overlay.draw_circle(m2, 9.0, Color(0, 0, 0, 0.55))
 			_overlay.draw_polyline(dia + PackedVector2Array([dia[0]]), mc, 2.5)
-			var mt := "%s  ·  %s m" % [str(mk["label"]), fmt(int(md))]
+			var mt := "%s  ·  %s m" % [tr(str(mk["label"])), fmt(int(md))]
 			_overlay.draw_string_outline(font, m2 + Vector2(-150, -16), mt, HORIZONTAL_ALIGNMENT_CENTER, 300, 15, 5, Color(0, 0, 0, 0.9))
 			_overlay.draw_string(font, m2 + Vector2(-150, -16), mt, HORIZONTAL_ALIGNMENT_CENTER, 300, 15, mc)
 	var fts2: Variant = world.get("forts")
@@ -1237,9 +1245,9 @@ func _draw_overlay() -> void:
 			var f2d := _to_canvas(cam.unproject_position(fp))
 			var hostile: bool = fo.call("is_hostile")
 			var fcol := Color(1.0, 0.45, 0.35) if hostile else Color(0.5, 1.0, 0.55)
-			var ftxt := "%s  ·  %d m" % [str(fo.get("display_name")), int(fd)]
+			var ftxt := "%s  ·  %d m" % [tr(str(fo.get("display_name"))), int(fd)]
 			if hostile:
-				ftxt += "  ·  tháp còn %d" % int(fo.call("alive_towers"))
+				ftxt += "  ·  " + tr("tháp còn %d") % int(fo.call("alive_towers"))
 			_overlay.draw_string_outline(font, f2d + Vector2(-170, -34), ftxt, HORIZONTAL_ALIGNMENT_CENTER, 340, 16, 5, Color(0, 0, 0, 0.9))
 			_overlay.draw_string(font, f2d + Vector2(-170, -34), ftxt, HORIZONTAL_ALIGNMENT_CENTER, 340, 16, fcol)
 			if hostile:
@@ -1264,7 +1272,7 @@ func _draw_overlay() -> void:
 			if sdist > 900.0 or cam.is_position_behind(sp3):
 				continue
 			var s2d := _to_canvas(cam.unproject_position(sp3))
-			var stxt := "%s  ·  %d m" % [str(sd["name"]), int(sdist)]
+			var stxt := "%s  ·  %d m" % [tr(str(sd["name"])), int(sdist)]
 			_overlay.draw_string_outline(font, s2d + Vector2(-140, 0), stxt, HORIZONTAL_ALIGNMENT_CENTER, 280, 16, 5, Color(0, 0, 0, 0.9))
 			_overlay.draw_string(font, s2d + Vector2(-140, 0), stxt, HORIZONTAL_ALIGNMENT_CENTER, 280, 16, Color(0.55, 0.9, 1.0))
 	if bool(world.call("player_at_sea")):

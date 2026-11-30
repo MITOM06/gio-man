@@ -89,8 +89,8 @@ func _draw() -> void:
 		draw_colored_polygon(mpts, Color(0.74, 0.70, 0.50) if mknown else Color(0.45, 0.47, 0.45, 0.8))
 		if big:
 			var lbl := Mainland.SW * 9300.0 + Mainland.ALONG * -2500.0
-			draw_string_outline(font_or_default(), c + (lbl - origin) / scale_m + Vector2(-160, 0), "ĐẤT LIỀN ĐÔNG LAM", HORIZONTAL_ALIGNMENT_CENTER, 320, 18, 5, Color(0, 0, 0, 0.9))
-			draw_string(font_or_default(), c + (lbl - origin) / scale_m + Vector2(-160, 0), "ĐẤT LIỀN ĐÔNG LAM", HORIZONTAL_ALIGNMENT_CENTER, 320, 18, Color(0.75, 0.85, 1.0))
+			draw_string_outline(font_or_default(), c + (lbl - origin) / scale_m + Vector2(-160, 0), tr("ĐẤT LIỀN ĐÔNG LAM"), HORIZONTAL_ALIGNMENT_CENTER, 320, 18, 5, Color(0, 0, 0, 0.9))
+			draw_string(font_or_default(), c + (lbl - origin) / scale_m + Vector2(-160, 0), tr("ĐẤT LIỀN ĐÔNG LAM"), HORIZONTAL_ALIGNMENT_CENTER, 320, 18, Color(0.75, 0.85, 1.0))
 	if big:
 		draw_arc(c, Game.WORLD_RADIUS / scale_m, 0, TAU, 96, Color(1, 1, 1, 0.25), 1.5)
 	# Lãnh hải các nước: vòng màu nhạt quanh cảng.
@@ -143,8 +143,8 @@ func _draw() -> void:
 		draw_line(c + sv + Vector2(-5, -5), c + sv + Vector2(5, 5), wc, 2.5)
 		draw_line(c + sv + Vector2(-5, 5), c + sv + Vector2(5, -5), wc, 2.5)
 		if big:
-			draw_string_outline(font, c + sv + Vector2(-70, 20), str(sd["name"]), HORIZONTAL_ALIGNMENT_CENTER, 140, 14, 4, Color(0, 0, 0, 0.9))
-			draw_string(font, c + sv + Vector2(-70, 20), str(sd["name"]), HORIZONTAL_ALIGNMENT_CENTER, 140, 14, wc)
+			draw_string_outline(font, c + sv + Vector2(-70, 20), tr(str(sd["name"])), HORIZONTAL_ALIGNMENT_CENTER, 140, 14, 4, Color(0, 0, 0, 0.9))
+			draw_string(font, c + sv + Vector2(-70, 20), tr(str(sd["name"])), HORIZONTAL_ALIGNMENT_CENTER, 140, 14, wc)
 
 	var hn: Variant = world.get("hunt")
 	if hn != null:
@@ -159,8 +159,8 @@ func _draw() -> void:
 			draw_line(c + hv + Vector2(-4, 0), c + hv + Vector2(4, 0), hc, 2.0)
 			draw_line(c + hv + Vector2(0, -4), c + hv + Vector2(0, 4), hc, 2.0)
 			if big:
-				draw_string_outline(font, c + hv + Vector2(-80, hr + 16), str(hz["name"]), HORIZONTAL_ALIGNMENT_CENTER, 160, 14, 4, Color(0, 0, 0, 0.9))
-				draw_string(font, c + hv + Vector2(-80, hr + 16), str(hz["name"]), HORIZONTAL_ALIGNMENT_CENTER, 160, 14, hc)
+				draw_string_outline(font, c + hv + Vector2(-80, hr + 16), tr(str(hz["name"])), HORIZONTAL_ALIGNMENT_CENTER, 160, 14, 4, Color(0, 0, 0, 0.9))
+				draw_string(font, c + hv + Vector2(-80, hr + 16), tr(str(hz["name"])), HORIZONTAL_ALIGNMENT_CENTER, 160, 14, hc)
 
 	var fts: Variant = world.get("forts")
 	if fts is Array:
@@ -174,7 +174,7 @@ func _draw() -> void:
 			draw_rect(Rect2(c + fv - Vector2(6, 6), Vector2(12, 12)), Color(0, 0, 0, 0.8))
 			draw_rect(Rect2(c + fv - Vector2(5, 5), Vector2(10, 10)), fc)
 			if big:
-				var fname := str(fo.get("display_name"))
+				var fname := tr(str(fo.get("display_name")))
 				draw_string_outline(font, c + fv + Vector2(-80, 22), fname, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, 4, Color(0, 0, 0, 0.9))
 				draw_string(font, c + fv + Vector2(-80, 22), fname, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, fc)
 
@@ -214,8 +214,8 @@ func _draw() -> void:
 			draw_line(hat + Vector2(-4, 6), hat + Vector2(-4, -8), Color(0.9, 0.9, 0.85), 1.6)
 			draw_colored_polygon(PackedVector2Array([hat + Vector2(-3, -8), hat + Vector2(7, -5), hat + Vector2(-3, -2)]), Color(0.35, 0.85, 0.45))
 			if big:
-				draw_string_outline(font, hat + Vector2(-60, 20), "Căn cứ", HORIZONTAL_ALIGNMENT_CENTER, 120, 14, 4, Color(0, 0, 0, 0.9))
-				draw_string(font, hat + Vector2(-60, 20), "Căn cứ", HORIZONTAL_ALIGNMENT_CENTER, 120, 14, Color(0.55, 0.95, 0.6))
+				draw_string_outline(font, hat + Vector2(-60, 20), tr("Căn cứ"), HORIZONTAL_ALIGNMENT_CENTER, 120, 14, 4, Color(0, 0, 0, 0.9))
+				draw_string(font, hat + Vector2(-60, 20), tr("Căn cứ"), HORIZONTAL_ALIGNMENT_CENTER, 120, 14, Color(0.55, 0.95, 0.6))
 
 	# Bản đồ kho báu: vùng khoanh trên hải đồ (tâm lệch chỗ thật), dấu X khi đã đứng gần.
 	if not Game.map_spot.is_empty():
@@ -230,7 +230,7 @@ func _draw() -> void:
 			draw_line(xv + Vector2(-6, -6), xv + Vector2(6, 6), Color(1.0, 0.25, 0.2), 3.0)
 			draw_line(xv + Vector2(-6, 6), xv + Vector2(6, -6), Color(1.0, 0.25, 0.2), 3.0)
 		if big:
-			var line := "Kho báu"
+			var line := tr("Kho báu")
 			draw_string_outline(font, c + tv + Vector2(-60, -tr_ - 4), line, HORIZONTAL_ALIGNMENT_CENTER, 120, 14, 4, Color(0, 0, 0, 0.9))
 			draw_string(font, c + tv + Vector2(-60, -tr_ - 4), line, HORIZONTAL_ALIGNMENT_CENTER, 120, 14, Color(0.9, 0.65, 1.0))
 
@@ -248,7 +248,7 @@ func _draw() -> void:
 		draw_circle(at2 + Vector2(-2.2, -1), 1.6, Color(0.08, 0.04, 0.04))
 		draw_circle(at2 + Vector2(2.2, -1), 1.6, Color(0.08, 0.04, 0.04))
 		if big:
-			var ln := str(Legends.LIST[lid].name)
+			var ln := tr(str(Legends.LIST[lid].name))
 			draw_string_outline(font, at2 + Vector2(-80, 24), ln, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, 4, Color(0, 0, 0, 0.9))
 			draw_string(font, at2 + Vector2(-80, 24), ln, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, Color(1.0, 0.45, 0.4))
 
@@ -310,8 +310,8 @@ func _draw() -> void:
 				continue
 			draw_colored_polygon(PackedVector2Array([q + Vector2(0, -7), q + Vector2(5, 0), q + Vector2(0, 7), q + Vector2(-5, 0)]), mc)
 			if big:
-				draw_string_outline(font, q + Vector2(-80, -10), str(mk["label"]), HORIZONTAL_ALIGNMENT_CENTER, 160, 14, 4, Color(0, 0, 0, 0.9))
-				draw_string(font, q + Vector2(-80, -10), str(mk["label"]), HORIZONTAL_ALIGNMENT_CENTER, 160, 14, mc)
+				draw_string_outline(font, q + Vector2(-80, -10), tr(str(mk["label"])), HORIZONTAL_ALIGNMENT_CENTER, 160, 14, 4, Color(0, 0, 0, 0.9))
+				draw_string(font, q + Vector2(-80, -10), tr(str(mk["label"])), HORIZONTAL_ALIGNMENT_CENTER, 160, 14, mc)
 
 	# Đường người lái đang đi tới điểm đã đặt.
 	var goal: Variant = world.get("course_goal")
@@ -345,4 +345,4 @@ func _draw() -> void:
 
 	if not round_view:
 		draw_rect(Rect2(Vector2.ONE, size - Vector2.ONE * 2.0), Color(0.85, 0.70, 0.35), false, 2.5)
-		draw_string(font, c + Vector2(-5, -rad + 16), "B", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 0.9, 0.6))
+		draw_string(font, c + Vector2(-5, -rad + 16), tr("B"), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 0.9, 0.6))
