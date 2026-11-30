@@ -408,13 +408,16 @@ func _process(delta: float) -> void:
 
 # ---------- Lính gác, chiếm pháo đài ----------
 
-## Tên pháo đài để hiển thị, đã dịch (display_name gốc là "Pháo đài <tên riêng>").
+## Tên pháo đài để hiển thị, đã dịch. display_name giữ tiếng Việt "Pháo đài <tên riêng>" (không dịch ở nguồn).
 func title() -> String:
 	return tr("Pháo đài %s") % _short_name()
 
 
 func _short_name() -> String:
-	return display_name.replace("Pháo đài ", "")  # no-tr
+	for pre: String in ["Pháo đài ", "Fort "]:  # no-tr  (cả save cũ lỡ lưu tên đã dịch)
+		if display_name.begins_with(pre):
+			return display_name.substr(pre.length())
+	return display_name
 
 
 func _court_point(r_frac: float, a: float) -> Vector3:

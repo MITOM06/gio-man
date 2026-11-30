@@ -386,6 +386,7 @@ msgstr "Buy  ·  %s gold"
 msgid "Chợ"
 msgstr "Market"
 
+msgctxt "tab"
 msgid "Thuỷ thủ"
 msgstr "Crew"
 

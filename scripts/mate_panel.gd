@@ -90,7 +90,7 @@ func _act(text: String, enabled: bool, what: Callable) -> Button:
 
 func _title(id: String) -> String:
 	var m := Mates.info(id)
-	return "%s  ·  %s" % [str(m.name), tr(str(Mates.RARITY[int(m.r)].name))]
+	return "%s  ·  %s" % [tr(str(m.name)), tr(str(Mates.RARITY[int(m.r)].name))]
 
 
 func refresh() -> void:
