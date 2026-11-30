@@ -1,0 +1,998 @@
+class_name Mainland
+extends Node3D
+## Lục địa tây nam của Đông Lam (ROADMAP J3, docs/superpowers/specs/2026-11-30-quoc-gia-va-luc-dia-design.md).
+##
+## Bờ biển chạy chéo theo hướng tây bắc ↔ đông nam, cách gốc toạ độ chừng 5 km về phía tây nam
+## (tây = -X, nam = +Z), nằm ngoài vòng đảo cũ nên không đảo nào phải dời.
+##
+## Địa hình nạp theo vùng quanh camera:
+##   - "khối" 1024 m: lưới thô 16 m, dựng hết một lần lúc vào game (chân trời), kèm rừng thưa nhìn từ xa;
+##   - khối nào camera tới gần (< SPLIT_R) thì tách thành 16 ô 256 m: ô xa lưới 8 m, ô gần lưới 4 m
+##     (bằng độ mịn của đảo) kèm cây chi tiết và va chạm cây; mọi ô có va chạm địa hình (HeightMapShape3D).
+## Lưới, màu, vị trí cây được tính ở luồng phụ (WorkerThreadPool); luồng chính chỉ tạo mesh / shape,
+## mỗi khung vài ô, nên không khựng. Mép ô có "váy" thả xuống che khe giữa hai độ mịn.
+##
+## Các điểm trên bờ (thủ phủ, đồn, làng) là Island bình thường (def "main": true) nối vào cuối
+## danh sách đảo của world.gd; độ cao của chúng lấy từ lục địa, phần san nền (thị trấn, _flats)
+## được chép sang đây để lưới lục địa trùng khớp với nhà cửa.
+
+const SW := Vector2(-0.70710678, 0.70710678)      # hướng vào đất liền
+const ALONG := Vector2(0.70710678, 0.70710678)    # dọc bờ (+ = về đông nam)
+const COAST_U := 4950.0          # khoảng cách trung bình từ gốc tới bờ, theo hướng SW
+const COAST_MIN := 4300.0        # bờ không bao giờ gần gốc hơn mức này (lối tắt cho biển sâu)
+const DEEP := -30.0
+const TILE := 256.0
+const SUPER := 1024.0
+const PER_SUPER := 4
+const FINE_N := 64               # ô gần: 4 m
+const MID_N := 32                # ô xa: 8 m
+const FAR_N := 64                # khối: 16 m
+const FINE_R := 260.0            # ô cách camera dưới mức này thì dựng lưới mịn + cây chi tiết
+const SPLIT_R := 1100.0          # khối cách camera dưới mức này thì tách ô
+const HYST := 120.0
+const MAX_RUNNING := 8
+const TREE_NEAR := 230.0
+const TREE_MID := 700.0
+const TREE_FAR := 4500.0
+const DEEP_CUT := -12.0          # ô lưới sâu hơn mức này ở cả bốn góc thì bỏ, không vẽ
+
+## Vịnh / mũi đất trên bờ: [vị trí dọc bờ v, độ lõm vào (+) / lồi ra (-), bề rộng].
+const BAYS := [
+	[-495.0, 700.0, 650.0],      # vịnh lớn: hang chiến hạm Bạch Cốt (legends.gd) nằm giữa vịnh
+	[900.0, 170.0, 260.0],       # cảng thủ phủ
+	[-2300.0, -260.0, 420.0],    # mũi đá có đồn
+	[-1350.0, 70.0, 160.0],
+	[2350.0, 80.0, 170.0],
+	[3650.0, 60.0, 150.0],
+]
+
+## Các điểm trên bờ. v = vị trí dọc bờ, inland = tâm lùi vào đất liền bao xa.
+## Thêm mới ở CUỐI để chỉ số trong world.islands (save: last_port) không đổi.
+const SITES := [
+	{"id": "lam_hai", "name": "Thành Lam Hải", "v": 900.0, "inland": 200.0, "r": 300.0, "h": 30.0, "seed": 263,
+		"port": "Cảng Lam Hải", "city": true, "chests": 0,
+		"rumor": "Lam Hải là kinh đô của Đông Lam. Thuyền Xích Thạch mà vào vịnh này thì đừng mong ra."},
+	{"id": "ghenh_da", "name": "Đảo Ghềnh Đá", "v": -2300.0, "inland": 130.0, "r": 210.0, "h": 30.0, "seed": 271,
+		"kind": "fort", "chests": 0},
+	{"id": "rach_dua", "name": "Làng Rạch Dừa", "v": -1350.0, "inland": 95.0, "r": 150.0, "h": 20.0, "seed": 277,
+		"kind": "village", "chests": 0},
+	{"id": "bai_dai", "name": "Làng Bãi Dài", "v": 2350.0, "inland": 95.0, "r": 150.0, "h": 20.0, "seed": 281,
+		"kind": "village", "chests": 0},
+	{"id": "go_sim", "name": "Làng Gò Sim", "v": 3650.0, "inland": 95.0, "r": 150.0, "h": 20.0, "seed": 283,
+		"kind": "village", "chests": 0},
+]
+
+## Loại cây / đá rải trên lục địa: [model Kenney Nature, có bản chi tiết gần (TreeMesh), cỡ min, cỡ max, bán kính va chạm].
+const VEG := [
+	["tree_default", true, 4.6, 7.0, 0.4],
+	["tree_oak_dark", true, 4.6, 7.4, 0.4],
+	["tree_palmTall", true, 5.0, 7.5, 0.3],
+	["plant_bushLarge", true, 3.0, 4.6, 0.0],
+	["rock_largeA", false, 2.6, 6.0, 1.6],
+]
+const NATURE := "res://assets/kenney_nature/"
+
+var world: Node
+var site_defs: Array = []        # def đầy đủ (x, z, port_angle...) cho world dựng Island
+var proxy: Island                # "đảo" đại diện cho đất liền khi thả neo ở bãi biển ngoài các điểm
+var _bay_v := PackedFloat32Array()
+var _bay_d := PackedFloat32Array()
+var _bay_w := PackedFloat32Array()
+var _calm: Array = []            # [Vector2 tâm, r]: quanh các điểm trên bờ đất phẳng hơn, không vách đá
+var _feat: Array = []            # đặc điểm các điểm trên bờ (san nền, đường, sân đất), toạ độ toàn cục
+
+var _coast := FastNoiseLite.new()
+var _coast2 := FastNoiseLite.new()
+var _cliff := FastNoiseLite.new()
+var _hills := FastNoiseLite.new()
+var _ridge := FastNoiseLite.new()
+var _forest := FastNoiseLite.new()
+var _detail := FastNoiseLite.new()
+
+var _supers := {}                # Vector2i -> {node, far_veg, built, split, ready_tiles}
+var _tiles := {}                 # Vector2i -> {lvl, node, body, veg, det, tree_body, heights, n, step, pending}
+var _running := {}               # task id -> job
+var _done: Array = []            # job đã xong, chờ đưa vào cảnh
+var _focus := Vector2(INF, INF)
+var _last_focus := Vector2(INF, INF)
+var _tick := 0.0
+var _meshes: Array = []          # mesh thô cho từng loại cây (VEG)
+var _detail_meshes: Array = []   # mesh chi tiết (hoặc null)
+var _shapes: Array = []          # shape va chạm cho từng loại (hoặc null)
+var _mat: Material
+var _outline := PackedVector2Array()
+var stats := {"jobs": 0, "apply_ms_max": 0.0, "job_ms_max": 0.0}
+
+
+func _init() -> void:
+	_coast.seed = 9001
+	_coast.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_coast.frequency = 1.0 / 1800.0
+	_coast.fractal_octaves = 3
+	_coast2.seed = 9002
+	_coast2.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_coast2.frequency = 1.0 / 260.0
+	_coast2.fractal_octaves = 2
+	_cliff.seed = 9003
+	_cliff.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_cliff.frequency = 1.0 / 900.0
+	_cliff.fractal_type = FastNoiseLite.FRACTAL_NONE
+	_hills.seed = 9004
+	_hills.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_hills.frequency = 1.0 / 650.0
+	_hills.fractal_octaves = 4
+	_ridge.seed = 9005
+	_ridge.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_ridge.frequency = 1.0 / 1500.0
+	_ridge.fractal_octaves = 4
+	_forest.seed = 9006
+	_forest.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_forest.frequency = 1.0 / 520.0
+	_forest.fractal_octaves = 2
+	_detail.seed = 9007
+	_detail.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_detail.frequency = 1.0 / 30.0
+	_detail.fractal_octaves = 2
+	for b: Array in BAYS:
+		_bay_v.append(float(b[0]))
+		_bay_d.append(float(b[1]))
+		_bay_w.append(float(b[2]))
+	for sd: Dictionary in SITES:
+		var d := sd.duplicate(true)
+		var v := float(sd["v"])
+		var inland := _inland_dir(v)
+		var u := coast_u(v)
+		var coast := SW * u + ALONG * v
+		var c := coast + inland * float(sd["inland"])
+		d["x"] = snappedf(c.x, 0.1)
+		d["z"] = snappedf(c.y, 0.1)
+		d["main"] = true
+		var out_deg := rad_to_deg(atan2(-inland.y, -inland.x))
+		if d.has("port"):
+			d["port_angle"] = out_deg
+		elif str(d.get("kind", "")) == "fort":
+			d["fort_angle"] = out_deg
+		else:
+			d["shore_angle"] = out_deg
+		d.erase("v")
+		d.erase("inland")
+		site_defs.append(d)
+		_calm.append([c, float(sd["r"])])
+
+
+func setup(w: Node) -> void:
+	world = w
+	name = "Mainland"
+	proxy = Island.new()
+	proxy.name = "dat_lien"
+	proxy.def = {"id": "dat_lien", "name": "Đất liền Đông Lam", "r": 400.0}
+	proxy.collision_layer = 0
+	add_child(proxy)
+	proxy.position = Vector3(SW.x * COAST_U, 0.0, SW.y * COAST_U)
+	_mat = Island._terrain_mat()
+	for vg: Array in VEG:
+		var path := NATURE + str(vg[0]) + ".glb"
+		_meshes.append(Island._merged(path))
+		_detail_meshes.append(TreeMesh.for_model(str(vg[0])) if bool(vg[1]) else null)
+		var cr := float(vg[4])
+		if cr > 0.0:
+			var cyl := CylinderShape3D.new()
+			cyl.radius = cr
+			cyl.height = 3.0 if cr < 1.0 else 2.4
+			_shapes.append(cyl)
+		else:
+			_shapes.append(null)
+	# Khối thô: mọi khối có đất hoặc bãi cạn, trong vòng thế giới + một dải chân trời.
+	var c := Vector2(Game.WORLD_CENTER.x, Game.WORLD_CENTER.z)
+	var reach := Game.WORLD_RADIUS + 2200.0
+	var lo := Vector2i(int(floor((c.x - reach) / SUPER)), int(floor((c.y - reach) / SUPER)))
+	var hi := Vector2i(int(floor((c.x + reach) / SUPER)), int(floor((c.y + reach) / SUPER)))
+	for sy in range(lo.y, hi.y + 1):
+		for sx in range(lo.x, hi.x + 1):
+			var r := Rect2(sx * SUPER, sy * SUPER, SUPER, SUPER)
+			if _rect_dist(c, r) > reach:
+				continue
+			var any := false
+			for j in 9:
+				for i in 9:
+					if base_height(r.position.x + i * SUPER / 8.0, r.position.y + j * SUPER / 8.0) > -16.0:
+						any = true
+						break
+				if any:
+					break
+			if any:
+				_supers[Vector2i(sx, sy)] = {"node": null, "far": [], "built": false, "pending": false, "split": false, "shown": false}
+	print("Lục địa: ", _supers.size(), " khối")
+
+
+## Chép đặc điểm san nền của các điểm trên bờ (gọi sau khi các Island đó đã dựng xong).
+func register_sites(list: Array) -> void:
+	for isl: Island in list:
+		var o := Vector2(isl.position.x, isl.position.z)
+		var f := {"o": o, "r": isl.radius, "port": isl.has_port, "tc": o + isl.town_center, "flats": [], "roads": [], "earth": [], "isl": isl}
+		for fl: Array in isl.get("_flats"):
+			(f["flats"] as Array).append([o + (fl[0] as Vector2), float(fl[1]), float(fl[2])])
+		for rd: Array in isl.get("_roads"):
+			(f["roads"] as Array).append([o + (rd[0] as Vector2), o + (rd[1] as Vector2), float(rd[2]) if rd.size() > 2 else 7.0])
+		for ez: Array in isl.earth_zones:
+			(f["earth"] as Array).append([o + (ez[0] as Vector2), float(ez[1]), float(ez[2]), ez[3], float(ez[4])])
+		if isl.biome == "fort" and not isl.fort_site.is_empty():
+			var fp: Vector3 = isl.fort_site["pos"]
+			(f["earth"] as Array).append([Vector2(fp.x, fp.z), Island.FORT_R + 4.0, Island.FORT_R * 0.7, Color(0.55, 0.50, 0.42), 0.85])
+		_feat.append(f)
+
+
+# ---------- Hình dáng ----------
+
+static func along(x: float, z: float) -> float:
+	return (x + z) * 0.70710678
+
+
+static func inward(x: float, z: float) -> float:
+	return (z - x) * 0.70710678
+
+
+## Bờ biển: khoảng cách (theo hướng SW) từ gốc tới bờ tại vị trí dọc bờ v.
+func coast_u(v: float) -> float:
+	var c := COAST_U + _coast.get_noise_1d(v) * 240.0 + _coast2.get_noise_1d(v) * 55.0 + v * v * 0.00001
+	for i in _bay_v.size():
+		var t := (v - _bay_v[i]) / _bay_w[i]
+		if t > -3.0 and t < 3.0:
+			c += _bay_d[i] * exp(-t * t)
+	return c
+
+
+## Hướng vào đất liền (pháp tuyến bờ) tại vị trí dọc bờ v.
+func _inland_dir(v: float) -> Vector2:
+	var k := (coast_u(v + 20.0) - coast_u(v - 20.0)) / 40.0
+	return (SW - ALONG * k).normalized()
+
+
+## Khoảng cách gần đúng tới bờ: dương = trong đất liền, âm = ngoài biển.
+func sdist(x: float, z: float) -> float:
+	var u := inward(x, z)
+	if u < COAST_MIN - 1200.0:
+		return u - COAST_U
+	return u - coast_u(along(x, z))
+
+
+## Hướng vào đất liền tại một điểm (toàn cục XZ).
+func inland_at(x: float, z: float) -> Vector2:
+	return _inland_dir(along(x, z))
+
+
+func _calm_at(x: float, z: float) -> float:
+	var k := 1.0
+	for c: Array in _calm:
+		var p: Vector2 = c[0]
+		var r: float = c[1]
+		var dx := x - p.x
+		var dz := z - p.y
+		var d2 := dx * dx + dz * dz
+		if d2 < r * r * 1.6:
+			k = minf(k, smoothstep(r * 0.55, r * 1.25, sqrt(d2)))
+	return k
+
+
+## Độ cao lục địa gốc (chưa san nền chỗ thị trấn). An toàn khi gọi từ luồng phụ.
+func base_height(x: float, z: float) -> float:
+	var u := inward(x, z)
+	if u < COAST_MIN - 800.0:
+		return DEEP
+	var v := along(x, z)
+	var s := u - coast_u(v)
+	if s < -720.0:
+		return DEEP
+	var calm := _calm_at(x, z)
+	var cl := smoothstep(0.22, 0.55, _cliff.get_noise_1d(v)) * calm
+	if s < 0.0:
+		var gentle := 0.5 - 30.0 * (1.0 - exp(s / 170.0))
+		var steep := 0.5 - 30.0 * (1.0 - exp(s / 50.0))
+		return maxf(DEEP, lerpf(gentle, steep, cl * 0.7))
+	var h := 0.5 + lerpf(2.6 * smoothstep(0.0, 45.0, s), 13.0 * smoothstep(0.0, 18.0, s), cl)
+	h += minf(s, 700.0) * 0.008 * calm      # đồng bằng ven biển cao dần vào trong
+	var hn := _hills.get_noise_2d(x, z) * 0.5 + 0.5
+	h += pow(hn, 1.6) * 80.0 * smoothstep(25.0, 520.0, s) * calm
+	var mk := smoothstep(650.0, 1800.0, s)
+	if mk > 0.0:
+		var r := 1.0 - absf(_ridge.get_noise_2d(x, z))
+		h += (r * r * 300.0 + 30.0) * mk * lerpf(0.4, 1.0, calm)
+	return h
+
+
+## Độ cao mặt đất (kể cả san nền thị trấn, đồn, làng). An toàn khi gọi từ luồng phụ.
+func height(x: float, z: float) -> float:
+	var h := base_height(x, z)
+	if h <= DEEP:
+		return h
+	for f: Dictionary in _feat:
+		var o: Vector2 = f["o"]
+		var r: float = f["r"]
+		var dx := x - o.x
+		var dz := z - o.y
+		if dx * dx + dz * dz > r * r * 1.3:
+			continue
+		var p := Vector2(x, z)
+		if f["port"]:
+			var d := p.distance_to(f["tc"])
+			if d < Island.TOWN_R:
+				h = lerpf(h, Island.TOWN_H, smoothstep(Island.TOWN_R, Island.TOWN_R * 0.55, d))
+		for fl: Array in f["flats"]:
+			var d2 := p.distance_to(fl[0])
+			var R: float = fl[1]
+			if d2 < R:
+				h = lerpf(h, float(fl[2]), smoothstep(R, R * 0.62, d2))
+		break
+	return h
+
+
+## Độ cao đúng trên lưới đã dựng (nếu ô đó đang có), không thì theo công thức.
+func surface_height(x: float, z: float) -> float:
+	var k := Vector2i(int(floor(x / TILE)), int(floor(z / TILE)))
+	var t: Variant = _tiles.get(k)
+	if t != null and not (t["heights"] as PackedFloat32Array).is_empty():
+		return _grid_h(t, x - k.x * TILE, z - k.y * TILE)
+	return height(x, z)
+
+
+func _grid_h(t: Dictionary, lx: float, lz: float) -> float:
+	var n: int = t["n"]
+	var step: float = t["step"]
+	var hs: PackedFloat32Array = t["heights"]
+	var fx := clampf(lx / step, 0.0, n - 0.001)
+	var fz := clampf(lz / step, 0.0, n - 0.001)
+	var i := int(fx)
+	var j := int(fz)
+	var a := fx - i
+	var b := fz - j
+	var h00 := hs[j * (n + 1) + i]
+	var h11 := hs[(j + 1) * (n + 1) + i + 1]
+	if a >= b:
+		var h10 := hs[j * (n + 1) + i + 1]
+		return h00 + (h10 - h00) * a + (h11 - h10) * b
+	var h01 := hs[(j + 1) * (n + 1) + i]
+	return h00 + (h11 - h01) * a + (h01 - h00) * b
+
+
+func _forest_k(x: float, z: float) -> float:
+	return smoothstep(0.02, 0.32, _forest.get_noise_2d(x, z))
+
+
+## Có thuộc khu một điểm trên bờ (thị trấn / làng / đồn tự rải cây riêng) không.
+func _in_site(x: float, z: float, margin: float) -> bool:
+	for c: Array in _calm:
+		var p: Vector2 = c[0]
+		var r: float = c[1] * 0.95 + margin
+		if (x - p.x) * (x - p.x) + (z - p.y) * (z - p.y) < r * r:
+			return true
+	return false
+
+
+## Màu mặt đất (sRGB), cùng bảng màu với đảo (island.gd _ground_color). An toàn khi gọi từ luồng phụ.
+func ground_color(x: float, z: float, h: float, slope: float) -> Color:
+	var sand := Color(0.87, 0.80, 0.63)
+	var wet := Color(0.64, 0.58, 0.45)
+	var grass := Color(0.32, 0.44, 0.21)
+	var grass2 := Color(0.22, 0.33, 0.15)
+	var woods := Color(0.17, 0.27, 0.11)
+	var dry := Color(0.47, 0.45, 0.31)
+	var rock := Color(0.46, 0.44, 0.41)
+	var dirt := Color(0.52, 0.42, 0.30)
+	var earth := Color(0.55, 0.47, 0.35)
+	var c := wet.lerp(sand, smoothstep(-0.5, 0.8, h))
+	var dn := _detail.get_noise_2d(x, z)
+	var s := inward(x, z) - coast_u(along(x, z))
+	# Cát chỉ ở dải sát biển (hoặc chỗ thấp), vào trong là cỏ.
+	var gmix := maxf(smoothstep(2.9, 4.6, h + dn * 1.2), smoothstep(28.0, 60.0, s + dn * 12.0) * smoothstep(1.2, 2.4, h))
+	var g := grass.lerp(grass2, smoothstep(8.0, 30.0, h))
+	g = g.lerp(woods, _forest_k(x, z) * smoothstep(4.0, 9.0, h) * 0.75)
+	g = g.lerp(dry, smoothstep(110.0, 230.0, h) * 0.7)
+	c = c.lerp(g, gmix)
+	c = c.lerp(rock, smoothstep(0.16, 0.34, slope))
+	c = c.lerp(rock.lerp(Color(0.52, 0.50, 0.47), 0.5), smoothstep(230.0, 330.0, h) * 0.8)
+	for f: Dictionary in _feat:
+		var o: Vector2 = f["o"]
+		var r: float = f["r"]
+		if (x - o.x) * (x - o.x) + (z - o.y) * (z - o.y) > r * r * 1.3:
+			continue
+		var p := Vector2(x, z)
+		if f["port"]:
+			var dt := p.distance_to(f["tc"])
+			c = c.lerp(earth, smoothstep(Island.TOWN_R * 0.72, Island.TOWN_R * 0.45, dt) * 0.92)
+		for ez: Array in f["earth"]:
+			var de := p.distance_to(ez[0])
+			c = c.lerp(ez[3], smoothstep(float(ez[1]), float(ez[2]), de) * float(ez[4]))
+		for rd: Array in f["roads"]:
+			c = c.lerp(dirt, smoothstep(float(rd[2]), 2.0, Island._seg_dist(p, rd[0], rd[1])) * 0.85)
+		break
+	return c
+
+
+## Cỏ (cho grass_field.gd): chỉ ở ô đang dựng lưới mịn, độ cao bám đúng mặt lưới.
+func grass_at(x: float, z: float) -> Dictionary:
+	var k := Vector2i(int(floor(x / TILE)), int(floor(z / TILE)))
+	var t: Variant = _tiles.get(k)
+	if t == null or int(t["lvl"]) != 0 or (t["heights"] as PackedFloat32Array).is_empty():
+		return {}
+	var lx := x - k.x * TILE
+	var lz := z - k.y * TILE
+	var h := _grid_h(t, lx, lz)
+	if h < 2.9:
+		return {}
+	# Màu lấy từ màu đỉnh lưới đã tính sẵn (gọi hàng nghìn lần mỗi lượt dựng cỏ, phải rẻ).
+	var n: int = t["n"]
+	var step: float = t["step"]
+	var fx := clampf(lx / step, 0.0, n - 0.001)
+	var fz := clampf(lz / step, 0.0, n - 0.001)
+	var i := int(fx)
+	var j := int(fz)
+	var cols: PackedColorArray = t["cols"]
+	var k0 := j * (n + 1) + i
+	var c := cols[k0].lerp(cols[k0 + 1], fx - i).lerp(cols[k0 + n + 1].lerp(cols[k0 + n + 2], fx - i), fz - j)
+	if c.g - maxf(c.r, c.b) < 0.07:
+		return {}
+	var slope := maxf(absf(_grid_h(t, lx + step, lz) - h), absf(_grid_h(t, lx, lz + step) - h)) / step
+	if slope > 0.55:
+		return {}
+	for f: Dictionary in _feat:
+		var o: Vector2 = f["o"]
+		var r: float = f["r"]
+		if (x - o.x) * (x - o.x) + (z - o.y) * (z - o.y) < r * r:
+			var isl: Island = f["isl"]
+			if isl._is_blocked(Vector2(x - o.x, z - o.y), -0.3):
+				return {}
+	return {"h": h, "color": c}
+
+
+## Đường bờ cho hải đồ (toàn cục XZ): dải bờ rồi vòng ra xa khép lại.
+func map_outline() -> PackedVector2Array:
+	if not _outline.is_empty():
+		return _outline
+	var v := -8000.0
+	while v <= 8000.0:
+		var u := coast_u(v)
+		_outline.append(SW * u + ALONG * v)
+		v += 60.0
+	_outline.append(SW * 13000.0 + ALONG * 8000.0)
+	_outline.append(SW * 13000.0 + ALONG * -8000.0)
+	return _outline
+
+
+static func _rect_dist(p: Vector2, r: Rect2) -> float:
+	var dx := maxf(maxf(r.position.x - p.x, 0.0), p.x - r.end.x)
+	var dz := maxf(maxf(r.position.y - p.y, 0.0), p.y - r.end.y)
+	return sqrt(dx * dx + dz * dz)
+
+
+# ---------- Nạp theo vùng ----------
+
+func _process(delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var f := Vector2(cam.global_position.x, cam.global_position.z)
+	# Nhảy xa (đi nhanh, hồi sinh, kịch bản thử): dựng ngay vùng quanh chỗ mới, chờ xong mới chạy tiếp.
+	if _last_focus.x != INF and f.distance_to(_last_focus) > 500.0:
+		prepare(Vector3(f.x, 0.0, f.y))
+	_last_focus = f
+	_focus = f
+	_tick -= delta
+	if _tick <= 0.0:
+		_tick = 0.15
+		_update(false)
+	_collect()
+	var t0 := Time.get_ticks_usec()
+	while not _done.is_empty():
+		_apply(_done.pop_front())
+		if Time.get_ticks_usec() - t0 > 3000:
+			break
+
+
+## Dựng ngay (chặn luồng chính) mọi thứ cần quanh pos. Gọi lúc vào game / sau khi dịch chuyển xa.
+func prepare(pos: Vector3) -> void:
+	_focus = Vector2(pos.x, pos.z)
+	_last_focus = _focus
+	var t0 := Time.get_ticks_msec()
+	for round_i in 4:
+		_update(true)
+		if _running.is_empty() and _done.is_empty():
+			break
+		for tid: int in _running.keys():
+			WorkerThreadPool.wait_for_task_completion(tid)
+			_done.append(_running[tid])
+		_running.clear()
+		while not _done.is_empty():
+			_apply(_done.pop_front())
+	if Time.get_ticks_msec() - t0 > 50:
+		print("Lục địa: dựng sẵn quanh ", Vector2i(_focus), " mất ", Time.get_ticks_msec() - t0, " ms")
+
+
+func _collect() -> void:
+	for tid: int in _running.keys():
+		if WorkerThreadPool.is_task_completed(tid):
+			WorkerThreadPool.wait_for_task_completion(tid)
+			_done.append(_running[tid])
+			_running.erase(tid)
+
+
+func _busy(kind: String, key: Vector2i) -> bool:
+	for job: Dictionary in _running.values():
+		if job["kind"] == kind and job["key"] == key:
+			return true
+	for job2: Dictionary in _done:
+		if job2["kind"] == kind and job2["key"] == key:
+			return true
+	return false
+
+
+## Tính lại cần gì; giao việc cho luồng phụ (gần trước). all = không giới hạn số việc chạy cùng lúc.
+func _update(all: bool) -> void:
+	var want: Array = []     # [ưu tiên, kind, key, lvl]
+	for sk: Vector2i in _supers:
+		var s: Dictionary = _supers[sk]
+		var r := Rect2(sk.x * SUPER, sk.y * SUPER, SUPER, SUPER)
+		var d := _rect_dist(_focus, r)
+		if not s["built"] and not s["pending"]:
+			want.append([d * 0.5 + 400.0, "super", sk, 2])
+		var split: bool = d < (SPLIT_R + HYST if s["split"] else SPLIT_R)
+		if split and not s["split"]:
+			s["split"] = true
+			s["shown"] = false
+			for ty in PER_SUPER:
+				for tx in PER_SUPER:
+					var tk := Vector2i(sk.x * PER_SUPER + tx, sk.y * PER_SUPER + ty)
+					_tiles[tk] = {"lvl": -1, "node": null, "veg": null, "det": null, "tree_body": RID(), "heights": PackedFloat32Array(), "n": 0, "step": 0.0, "super": sk}
+		elif not split and s["split"]:
+			s["split"] = false
+			for ty in PER_SUPER:
+				for tx in PER_SUPER:
+					_free_tile(Vector2i(sk.x * PER_SUPER + tx, sk.y * PER_SUPER + ty))
+			_show_super(sk, true)
+		if s["split"]:
+			for ty in PER_SUPER:
+				for tx in PER_SUPER:
+					var tk2 := Vector2i(sk.x * PER_SUPER + tx, sk.y * PER_SUPER + ty)
+					var t: Dictionary = _tiles[tk2]
+					var dt := _rect_dist(_focus, Rect2(tk2.x * TILE, tk2.y * TILE, TILE, TILE))
+					var lvl := 0 if dt < (FINE_R + HYST * 0.5 if int(t["lvl"]) == 0 else FINE_R) else 1
+					if int(t["lvl"]) != lvl and not _busy("tile", tk2):
+						want.append([dt, "tile", tk2, lvl])
+	want.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	for w: Array in want:
+		if not all and _running.size() >= MAX_RUNNING:
+			break
+		var job := {"kind": w[1], "key": w[2], "lvl": w[3], "out": {}}
+		if w[1] == "super":
+			(_supers[w[2]] as Dictionary)["pending"] = true
+		var tid := WorkerThreadPool.add_task(_run_job.bind(job), false, "mainland")
+		_running[tid] = job
+	# Khối đã tách: khi mọi ô đã có lưới thì ẩn khối thô, hiện các ô.
+	for sk2: Vector2i in _supers:
+		var s2: Dictionary = _supers[sk2]
+		if not s2["split"] or s2["shown"]:
+			continue
+		var ok := true
+		for ty in PER_SUPER:
+			for tx in PER_SUPER:
+				if int((_tiles[Vector2i(sk2.x * PER_SUPER + tx, sk2.y * PER_SUPER + ty)] as Dictionary)["lvl"]) < 0:
+					ok = false
+		if ok:
+			s2["shown"] = true
+			_show_super(sk2, false)
+
+
+func _show_super(sk: Vector2i, coarse: bool) -> void:
+	var s: Dictionary = _supers[sk]
+	if s["node"] != null:
+		(s["node"] as Node3D).visible = coarse
+	if not coarse:
+		for ty in PER_SUPER:
+			for tx in PER_SUPER:
+				var t: Dictionary = _tiles[Vector2i(sk.x * PER_SUPER + tx, sk.y * PER_SUPER + ty)]
+				if t["node"] != null:
+					(t["node"] as Node3D).visible = true
+				if t["veg"] != null:
+					(t["veg"] as Node3D).visible = true
+				if t["det"] != null:
+					(t["det"] as Node3D).visible = true
+
+
+func _free_tile(tk: Vector2i) -> void:
+	var t: Variant = _tiles.get(tk)
+	if t == null:
+		return
+	for k: String in ["node", "veg", "det"]:
+		if t[k] != null:
+			(t[k] as Node).queue_free()
+	if (t["tree_body"] as RID).is_valid():
+		PhysicsServer3D.free_rid(t["tree_body"])
+	_tiles.erase(tk)
+
+
+# ---------- Việc ở luồng phụ ----------
+
+func _run_job(job: Dictionary) -> void:
+	var t0 := Time.get_ticks_usec()
+	var key: Vector2i = job["key"]
+	if job["kind"] == "super":
+		_build_grid(job["out"], Vector2(key.x * SUPER, key.y * SUPER), SUPER, FAR_N, 28.0)
+		_far_trees(job["out"], Vector2(key.x * SUPER, key.y * SUPER))
+	else:
+		var lvl: int = job["lvl"]
+		var o := Vector2(key.x * TILE, key.y * TILE)
+		_build_grid(job["out"], o, TILE, FINE_N if lvl == 0 else MID_N, 6.0 if lvl == 0 else 12.0)
+		_tile_veg(job["out"], key, o, lvl == 0)
+	job["ms"] = (Time.get_ticks_usec() - t0) / 1000.0
+
+
+## Lưới độ cao + mesh arrays cho một ô vuông góc o, cạnh size, n ô. Đỉnh tính theo tâm ô.
+func _build_grid(out: Dictionary, o: Vector2, size: float, n: int, skirt: float) -> void:
+	var step := size / n
+	var W := n + 3
+	var hb := PackedFloat32Array()
+	hb.resize(W * W)
+	var maxh := -999.0
+	for j in W:
+		for i in W:
+			var h := height(o.x + (i - 1) * step, o.y + (j - 1) * step)
+			hb[j * W + i] = h
+			maxh = maxf(maxh, h)
+	out["maxh"] = maxh
+	if maxh < DEEP_CUT:
+		return
+	var half := size * 0.5
+	var V := n + 1
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var cols := PackedColorArray()
+	var heights := PackedFloat32Array()
+	verts.resize(V * V)
+	norms.resize(V * V)
+	cols.resize(V * V)
+	heights.resize(V * V)
+	for j in V:
+		for i in V:
+			var k := j * V + i
+			var b := (j + 1) * W + (i + 1)
+			var h := hb[b]
+			var x := i * step
+			var z := j * step
+			verts[k] = Vector3(x - half, h, z - half)
+			heights[k] = h
+			var nrm := Vector3(hb[b - 1] - hb[b + 1], 2.0 * step, hb[b - W] - hb[b + W]).normalized()
+			norms[k] = nrm
+			cols[k] = ground_color(o.x + x, o.y + z, h, 1.0 - nrm.y)
+	var idx := PackedInt32Array()
+	for j in n:
+		for i in n:
+			var a := j * V + i
+			var b2 := a + 1
+			var c2 := a + V
+			var d2 := c2 + 1
+			if heights[a] < DEEP_CUT and heights[b2] < DEEP_CUT and heights[c2] < DEEP_CUT and heights[d2] < DEEP_CUT:
+				continue
+			idx.append_array(PackedInt32Array([a, b2, d2, a, d2, c2]))
+	# Váy mép: dải đứng thả xuống ở bốn cạnh, che khe với ô bên cạnh dựng thô hơn.
+	var edges := [
+		[range(0, V), Vector3(0, 0, -1)],                                   # z = 0
+		[range(0, V).map(func(i: int) -> int: return n * V + i), Vector3(0, 0, 1)],
+		[range(0, V).map(func(j: int) -> int: return j * V), Vector3(-1, 0, 0)],
+		[range(0, V).map(func(j: int) -> int: return j * V + n), Vector3(1, 0, 0)],
+	]
+	for e: Array in edges:
+		var ids: Array = e[0]
+		var outn: Vector3 = e[1]
+		var base := verts.size()
+		for k2: int in ids:
+			verts.append(verts[k2] - Vector3(0, skirt, 0))
+			norms.append(norms[k2])
+			cols.append(cols[k2])
+		# Chiều quấn: mặt trước theo chiều kim đồng hồ (như lưới địa hình), quay ra ngoài.
+		var t0: Vector3 = verts[ids[0]]
+		var t1: Vector3 = verts[ids[1]]
+		var b0: Vector3 = verts[base]
+		var flip := (t1 - t0).cross(b0 - t0).dot(outn) > 0.0
+		for q in ids.size() - 1:
+			var ta: int = ids[q]
+			var tb: int = ids[q + 1]
+			if heights[ta] < DEEP_CUT and heights[tb] < DEEP_CUT:
+				continue
+			var ba := base + q
+			var bb := base + q + 1
+			if flip:
+				idx.append_array(PackedInt32Array([ta, ba, tb, tb, ba, bb]))
+			else:
+				idx.append_array(PackedInt32Array([ta, tb, ba, tb, bb, ba]))
+	out["verts"] = verts
+	out["norms"] = norms
+	out["cols"] = cols
+	out["idx"] = idx
+	out["heights"] = heights
+	out["n"] = n
+	out["step"] = step
+
+
+## Vị trí cây / đá của một ô (cố định theo toạ độ ô). Mỗi loại một bộ buffer MultiMesh
+## (12 số / cây, toạ độ tương đối tâm ô). detail = cũng xuất bản gần (chia 4 ô con 128 m).
+func _tile_veg(out: Dictionary, key: Vector2i, o: Vector2, detail: bool) -> void:
+	if not out.has("heights"):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(key) ^ 0x5eed
+	var tmp := {"heights": out["heights"], "n": out["n"], "step": out["step"]}
+	var half := TILE * 0.5
+	var coarse: Array = []
+	var near: Array = []        # [kind][sub] -> PackedFloat32Array
+	for k in VEG.size():
+		# Gom vào Array thường (kiểu tham chiếu); Packed*Array lấy ra từ Array là bản sao, append vào sẽ mất.
+		coarse.append([])
+		near.append([[], [], [], []])
+	var solids := PackedFloat32Array()    # x, y, z, kind (toạ độ toàn cục) cho va chạm
+	for t in 1100:
+		var lx := rng.randf() * TILE
+		var lz := rng.randf() * TILE
+		var roll := rng.randf()
+		var yaw := rng.randf() * TAU
+		var sk := rng.randf()
+		var x := o.x + lx
+		var z := o.y + lz
+		var h := _grid_h(tmp, lx, lz)
+		if h < 0.8 or h > 260.0:
+			continue
+		if _in_site(x, z, 0.0):
+			continue
+		var step: float = tmp["step"]
+		var slope := maxf(absf(_grid_h(tmp, lx + step, lz) - h), absf(_grid_h(tmp, lx, lz + step) - h)) / step
+		var fk := _forest_k(x, z)
+		var kind := -1
+		var sd := inward(x, z) - coast_u(along(x, z))
+		if h < 12.0 and h > 1.3 and slope < 0.45 and sd < 160.0:
+			if roll < 0.12:
+				kind = 2
+		if kind < 0 and (h > 4.6 or (sd > 55.0 and h > 2.6)) and slope < 0.5:
+			var p_tree := lerpf(0.06, 0.6, fk)
+			if roll < p_tree:
+				kind = 0 if _detail.get_noise_2d(x * 0.05, z * 0.05) > -0.1 + (fk - 0.5) * 0.6 else 1
+			elif roll < p_tree + 0.05 + fk * 0.1:
+				kind = 3
+		if kind < 0 and roll > 0.965 and (slope > 0.2 or h > 60.0 or h < 2.4):
+			kind = 4
+		if kind < 0:
+			continue
+		var vg: Array = VEG[kind]
+		var s := lerpf(float(vg[2]), float(vg[3]), sk) * (1.0 + (fk * 0.35 if kind < 2 else 0.0))
+		var cy := cos(yaw) * s
+		var sy := sin(yaw) * s
+		var y := h - (0.25 if kind != 4 else 0.35)
+		var px := lx - half
+		var pz := lz - half
+		var row := [cy, 0.0, sy, px, 0.0, s, 0.0, y, -sy, 0.0, cy, pz]
+		if detail and bool(vg[1]):
+			var sub := (1 if lx >= half else 0) + (2 if lz >= half else 0)
+			(near[kind][sub] as Array).append_array(row)
+		(coarse[kind] as Array).append_array(row)
+		if detail and float(vg[4]) > 0.0:
+			solids.append_array(PackedFloat32Array([x, h, z, kind]))
+	for k2 in VEG.size():
+		coarse[k2] = PackedFloat32Array(coarse[k2])
+		for sb in 4:
+			near[k2][sb] = PackedFloat32Array(near[k2][sb])
+	out["veg"] = coarse
+	out["veg_near"] = near if detail else []
+	out["solids"] = solids
+
+
+## Rừng thưa nhìn từ xa cho một khối 1024 m (chỉ cây thô, không bóng).
+func _far_trees(out: Dictionary, o: Vector2) -> void:
+	if not out.has("heights"):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(o) ^ 0x7e3
+	var tmp := {"heights": out["heights"], "n": out["n"], "step": out["step"]}
+	var half := SUPER * 0.5
+	var bufs := [[], [], []]
+	var cell := 24.0
+	var cells := int(SUPER / cell)
+	for cj in cells:
+		for ci in cells:
+			var lx := (ci + rng.randf()) * cell
+			var lz := (cj + rng.randf()) * cell
+			var yaw := rng.randf() * TAU
+			var roll := rng.randf()
+			var sk := rng.randf()
+			var x := o.x + lx
+			var z := o.y + lz
+			var h := _grid_h(tmp, lx, lz)
+			if h < 1.3 or h > 240.0:
+				continue
+			if _in_site(x, z, 0.0):
+				continue
+			var fk := _forest_k(x, z)
+			var kind := -1
+			var sd2 := inward(x, z) - coast_u(along(x, z))
+			if (h > 4.6 or (sd2 > 55.0 and h > 2.6)) and roll < fk * 0.95 + 0.04:
+				kind = 0 if _detail.get_noise_2d(x * 0.05, z * 0.05) > -0.1 + (fk - 0.5) * 0.6 else 1
+			elif h < 12.0 and roll < 0.14 and sd2 < 160.0:
+				kind = 2
+			if kind < 0:
+				continue
+			var step: float = tmp["step"]
+			var slope := maxf(absf(_grid_h(tmp, lx + step, lz) - h), absf(_grid_h(tmp, lx, lz + step) - h)) / step
+			if slope > 0.55:
+				continue
+			var s := lerpf(6.0, 9.0, sk) * (1.0 + fk * 0.3)
+			var cy := cos(yaw) * s
+			var sy := sin(yaw) * s
+			(bufs[kind] as Array).append_array([cy, 0.0, sy, lx - half, 0.0, s, 0.0, h - 0.4, -sy, 0.0, cy, lz - half])
+	out["far"] = [PackedFloat32Array(bufs[0]), PackedFloat32Array(bufs[1]), PackedFloat32Array(bufs[2])]
+
+
+# ---------- Đưa vào cảnh (luồng chính) ----------
+
+func _mesh_from(out: Dictionary) -> ArrayMesh:
+	if not out.has("verts") or (out["idx"] as PackedInt32Array).is_empty():
+		return null
+	var arr: Array = []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = out["verts"]
+	arr[Mesh.ARRAY_NORMAL] = out["norms"]
+	arr[Mesh.ARRAY_COLOR] = out["cols"]
+	arr[Mesh.ARRAY_INDEX] = out["idx"]
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return mesh
+
+
+func _mm(mesh: Mesh, buf: PackedFloat32Array, at: Vector3, from: float, to: float, shadows: bool) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = buf.size() / 12
+	mm.buffer = buf
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.position = at
+	mi.visibility_range_begin = from
+	mi.visibility_range_end = to
+	mi.visibility_range_end_margin = 30.0
+	if not shadows:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+func _apply(job: Dictionary) -> void:
+	var t0 := Time.get_ticks_usec()
+	stats["jobs"] = int(stats["jobs"]) + 1
+	stats["job_ms_max"] = maxf(float(stats["job_ms_max"]), float(job.get("ms", 0.0)))
+	var key: Vector2i = job["key"]
+	var out: Dictionary = job["out"]
+	if job["kind"] == "super":
+		var s: Dictionary = _supers[key]
+		s["pending"] = false
+		s["built"] = true
+		var root := Node3D.new()
+		root.name = "Super_%d_%d" % [key.x, key.y]
+		add_child(root)
+		root.position = Vector3(key.x * SUPER + SUPER * 0.5, 0.0, key.y * SUPER + SUPER * 0.5)
+		var mesh := _mesh_from(out)
+		if mesh != null:
+			var mi := MeshInstance3D.new()
+			mi.mesh = mesh
+			mi.material_override = _mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(mi)
+		if out.has("far"):
+			for k in 3:
+				var buf: PackedFloat32Array = out["far"][k]
+				if buf.size() >= 12:
+					root.add_child(_mm(_meshes[k], buf, Vector3.ZERO, TREE_MID, TREE_FAR, false))
+		s["node"] = root
+		root.visible = not (s["split"] and s["shown"])
+	else:
+		var t: Variant = _tiles.get(key)
+		if t == null:
+			return
+		var lvl: int = job["lvl"]
+		var cen := Vector3(key.x * TILE + TILE * 0.5, 0.0, key.y * TILE + TILE * 0.5)
+		var vis: bool = (_supers[t["super"]] as Dictionary)["shown"]
+		if t["node"] != null:
+			(t["node"] as Node).queue_free()
+			t["node"] = null
+		if t["det"] != null:
+			(t["det"] as Node).queue_free()
+			t["det"] = null
+		if (t["tree_body"] as RID).is_valid():
+			PhysicsServer3D.free_rid(t["tree_body"])
+			t["tree_body"] = RID()
+		var root2 := StaticBody3D.new()
+		root2.collision_layer = 1
+		root2.collision_mask = 0
+		root2.name = "Tile_%d_%d" % [key.x, key.y]
+		add_child(root2)
+		root2.position = cen
+		var mesh2 := _mesh_from(out)
+		if mesh2 != null:
+			var mi2 := MeshInstance3D.new()
+			mi2.mesh = mesh2
+			mi2.material_override = _mat
+			if lvl != 0:
+				mi2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root2.add_child(mi2)
+		if out.has("heights") and float(out["maxh"]) > -9.0:
+			var n: int = out["n"]
+			var step: float = out["step"]
+			var hm := HeightMapShape3D.new()
+			hm.map_width = n + 1
+			hm.map_depth = n + 1
+			var hs: PackedFloat32Array = (out["heights"] as PackedFloat32Array).duplicate()
+			for i in hs.size():
+				hs[i] /= step
+			hm.map_data = hs
+			var cs := CollisionShape3D.new()
+			cs.shape = hm
+			cs.scale = Vector3.ONE * step
+			root2.add_child(cs)
+		root2.visible = vis
+		t["node"] = root2
+		t["heights"] = out.get("heights", PackedFloat32Array())
+		t["cols"] = out.get("cols", PackedColorArray())
+		t["n"] = int(out.get("n", 0))
+		t["step"] = float(out.get("step", 0.0))
+		t["lvl"] = lvl
+		if t["veg"] == null and out.has("veg"):
+			var vroot := Node3D.new()
+			add_child(vroot)
+			vroot.position = cen
+			for k2 in VEG.size():
+				var buf2: PackedFloat32Array = out["veg"][k2]
+				if buf2.size() >= 12:
+					vroot.add_child(_mm(_meshes[k2], buf2, Vector3.ZERO, TREE_NEAR if bool(VEG[k2][1]) else 0.0, TREE_MID, k2 == 4))
+			vroot.visible = vis
+			t["veg"] = vroot
+		if lvl == 0 and out.has("veg_near") and not (out["veg_near"] as Array).is_empty():
+			var droot := Node3D.new()
+			add_child(droot)
+			droot.position = cen
+			for k3 in VEG.size():
+				if _detail_meshes[k3] == null:
+					continue
+				for sub in 4:
+					var buf3: PackedFloat32Array = out["veg_near"][k3][sub]
+					if buf3.size() < 12:
+						continue
+					# Mỗi ô con một nút, gốc đặt ở tâm ô con để tầm nhìn tính theo ô con.
+					var off := Vector3((sub % 2) * TILE * 0.5 - TILE * 0.25, 0.0, (sub / 2) * TILE * 0.5 - TILE * 0.25)
+					var shifted := buf3.duplicate()
+					for r in range(0, shifted.size(), 12):
+						shifted[r + 3] -= off.x
+						shifted[r + 11] -= off.z
+					droot.add_child(_mm(_detail_meshes[k3], shifted, off, 0.0, TREE_NEAR, k3 != 3))
+			droot.visible = vis
+			t["det"] = droot
+			var solids: PackedFloat32Array = out["solids"]
+			if solids.size() > 0:
+				var body := PhysicsServer3D.body_create()
+				PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
+				PhysicsServer3D.body_set_space(body, get_world_3d().space)
+				PhysicsServer3D.body_set_collision_layer(body, 1)
+				PhysicsServer3D.body_set_collision_mask(body, 0)
+				PhysicsServer3D.body_attach_object_instance_id(body, root2.get_instance_id())
+				for r2 in range(0, solids.size(), 4):
+					var sh: Shape3D = _shapes[int(solids[r2 + 3])]
+					if sh == null:
+						continue
+					var hh := (sh as CylinderShape3D).height
+					PhysicsServer3D.body_add_shape(body, sh.get_rid(), Transform3D(Basis(), Vector3(solids[r2], solids[r2 + 1] + hh * 0.5 - 0.3, solids[r2 + 2])))
+				t["tree_body"] = body
+	stats["apply_ms_max"] = maxf(float(stats["apply_ms_max"]), (Time.get_ticks_usec() - t0) / 1000.0)
+
+
+func _exit_tree() -> void:
+	for tid: int in _running.keys():
+		WorkerThreadPool.wait_for_task_completion(tid)
+	_running.clear()
+	for tk: Vector2i in _tiles.keys():
+		var t: Dictionary = _tiles[tk]
+		if (t["tree_body"] as RID).is_valid():
+			PhysicsServer3D.free_rid(t["tree_body"])
+			t["tree_body"] = RID()

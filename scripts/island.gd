@@ -57,6 +57,8 @@ static var _merged_cache := {}
 static var _house_cache := {}
 ## Đặt false để dựng đảo không có NPC (scene thử).
 static var spawn_npcs := true
+## Lục địa (mainland.gd): các điểm trên bờ (def "main") lấy độ cao gốc từ đây.
+static var mainland: Mainland = null
 
 var def: Dictionary = {}
 var radius := 200.0
@@ -97,6 +99,8 @@ var _prop_body := RID()
 var _shapes: Array = []  # giữ tham chiếu Shape3D đã đưa vào PhysicsServer
 var _cyl_cache := {}
 var _flames: Array = []  # lửa trại: {light, seed, base} — đèn chập chờn trong _process
+var earth_zones: Array = []  # [Vector2 tâm cục bộ, bán kính ngoài, bán kính trong, màu, độ đậm]: sân đất (lục địa tô theo)
+var _main := false       # điểm trên bờ lục địa: không có địa hình riêng
 
 
 ## Cắt chi tiết ở xa: vật nào chưa đặt tầm nhìn thì ẩn ngoài ~1,3 km (sương mù đã che gần hết),
@@ -144,6 +148,7 @@ func setup(d: Dictionary) -> void:
 	_forest.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_forest.frequency = 1.0 / 55.0
 	biome = str(d.get("kind", ""))
+	_main = bool(d.get("main", false)) and mainland != null
 	if d.has("port"):
 		has_port = true
 		port_dir = Vector2.from_angle(deg_to_rad(float(d["port_angle"])))
@@ -153,14 +158,20 @@ func setup(d: Dictionary) -> void:
 		_blocked.append([town_center, TOWN_R * 0.8])
 		_roads.append([port_dir * (shore_r - 14.0), town_center - port_dir * 30.0])
 	_plan_biome()
+	if bool(d.get("city", false)):
+		_plan_city()
 	# Chọn vị trí trước khi dựng địa hình để tô màu đất và chừa chỗ không rải cây.
-	var want_tower := biome != "reef"
+	var want_tower := biome != "reef" and not _main
 	var tower_spot := _pick_tower_spot() if want_tower else Vector2.ZERO
-	var camp_spots: Array = _pick_camp_spots(tower_spot) if biome == "" else []
-	_build_terrain()
-	_build_outline()
+	var camp_spots: Array = _pick_camp_spots(tower_spot) if biome == "" and not _main else []
+	# Điểm trên lục địa: mặt đất do mainland.gd dựng theo vùng, ở đây chỉ dựng nhà cửa.
+	if not _main:
+		_build_terrain()
+		_build_outline()
 	if has_port:
 		_build_port()
+		if bool(d.get("city", false)):
+			_build_city()
 	_build_biome()
 	if want_tower:
 		_build_tower(tower_spot)
@@ -176,6 +187,8 @@ func setup(d: Dictionary) -> void:
 # ---------- Độ cao ----------
 
 func _raw_height(x: float, z: float) -> float:
+	if _main:
+		return mainland.base_height(position.x + x, position.z + z)
 	var r := sqrt(x * x + z * z) / radius
 	var rr := r + _coast.get_noise_2d(x, z) * 0.16
 	if biome == "volcano":
@@ -1993,6 +2006,15 @@ func _plan_biome() -> void:
 			_special["cave"] = [c2, dir2]
 		"volcano":
 			_blocked.append([Vector2.ZERO, radius * 0.17])
+		"village":
+			var vdir := Vector2.from_angle(deg_to_rad(float(def.get("shore_angle", 0.0))))
+			var vshore := _find_shore(vdir, true)
+			var vc := vdir * (vshore - 36.0)
+			_flats.append([vc, 38.0, 2.9])
+			_blocked.append([vc, 30.0])
+			earth_zones.append([vc, 27.0, 15.0, Color(0.55, 0.47, 0.35), 0.75])
+			_roads.append([vc + vdir * 6.0, vdir * (vshore - 4.0), 4.0])
+			_special["village"] = [vc, vdir, vshore]
 		"home":
 			home_out = Vector2.from_angle(deg_to_rad(float(def.get("home_angle", 0.0))))
 			home_center = home_out * (_find_shore(home_out, false) - 40.0)
@@ -2055,6 +2077,8 @@ func _build_biome() -> void:
 			_build_ruins(_special["ruins"])
 		"cave":
 			_build_cave(_special["cave"][0], _special["cave"][1])
+		"village":
+			_build_village()
 
 
 func _build_volcano() -> void:
@@ -2277,3 +2301,587 @@ func _build_cave(c: Vector2, dir: Vector2) -> void:
 	var cp := o - d3 * 4.2
 	_add_chest(Vector2(cp.x, cp.z), "%s_cave" % str(def["id"]), atan2(dir.x, dir.y))
 	_special["cave_inside"] = Vector3(position.x + o.x, g, position.z + o.z)
+
+
+# ---------- Lục địa (mainland.gd): thủ phủ, làng chài ----------
+
+## Toạ độ cục bộ quanh thị trấn cảng: a = lùi vào đất liền tính từ tâm thị trấn, b = sang ngang.
+func _cp(a: float, b: float) -> Vector2:
+	var side := Vector2(-port_dir.y, port_dir.x)
+	return town_center - port_dir * a + side * b
+
+
+## Thủ phủ: san nền khu phố trên (sau thị trấn cảng) trước khi dựng gì khác.
+func _plan_city() -> void:
+	for f: Array in [[100.0, -55.0, 72.0, 3.4], [100.0, 55.0, 72.0, 3.4], [140.0, 0.0, 62.0, 3.9],
+			[175.0, -52.0, 70.0, 4.4], [175.0, 52.0, 70.0, 4.4], [215.0, 0.0, 52.0, 4.6]]:
+		_flats.append([_cp(f[0], f[1]), float(f[2]), float(f[3])])
+	_blocked.append([_cp(125.0, 0.0), 122.0])
+	_blocked.append([_cp(20.0, 70.0), 28.0])
+	_blocked.append([_cp(20.0, -70.0), 28.0])
+	earth_zones.append([_cp(130.0, 0.0), 118.0, 96.0, Color(0.55, 0.47, 0.35), 0.8])
+	_roads.append([_cp(44.0, 0.0), _cp(236.0, 0.0), 5.0])
+
+
+## Nhà trong thủ phủ: kiểm đất như _house, thêm va chạm, ghi lại để _flush_city gộp theo cụm.
+func _merge_house(lots: Array, l2: Vector2, yaw: float, W: int, D: int, floors: int, brick: bool, variant: int) -> bool:
+	var fz := Vector2(sin(yaw), cos(yaw))
+	var fx := Vector2(cos(yaw), -sin(yaw))
+	var lo := 999.0
+	var hi := -999.0
+	for cx: float in [-0.5, 0.0, 0.5]:
+		for cz: float in [-0.5, 0.0, 0.5]:
+			var q := l2 + fx * (W * cx) + fz * (D * cz)
+			var h := height_local(q.x, q.y)
+			lo = minf(lo, h)
+			hi = maxf(hi, h)
+	if lo < 1.3 or hi - lo > 1.9:
+		return false
+	var at := Vector3(l2.x, hi + 0.05, l2.y)
+	lots.append([at, yaw, W, D, floors, brick, variant])
+	var top := floors * 3.0
+	_collide_box(Vector3(l2.x, hi + (top - 1.5) * 0.5, l2.y), Vector3(W + 0.3, top + 1.5, D + 0.3), yaw)
+	var rh := 0.57 * W + 1.45
+	var hw := W * 0.5 + 0.7
+	var hd := D * 0.5 + 0.3
+	var roof := ConvexPolygonShape3D.new()
+	roof.points = PackedVector3Array([
+		Vector3(-hw, top - 0.45, -hd), Vector3(hw, top - 0.45, -hd), Vector3(0, top + rh, -hd),
+		Vector3(-hw, top - 0.45, hd), Vector3(hw, top - 0.45, hd), Vector3(0, top + rh, hd),
+	])
+	_add_shape(roof, Transform3D(Basis(Vector3.UP, yaw), at))
+	houses_built += 1
+	return true
+
+
+# ---------- Gộp mesh trên CPU ----------
+# SurfaceTool.append_from đọc ngược dữ liệu đỉnh từ GPU mỗi lần gọi (rất chậm khi có cửa sổ: thủ phủ hơn
+# trăm căn nhà mất ~2 giây). Ở đây mỗi model chỉ đọc một lần, "rã" thành tam giác rời trên CPU (soup),
+# rồi ghép bằng phép nhân Transform3D * PackedVector3Array (chạy trong C++).
+# Một soup = mảng bề mặt [khoá vật liệu, Material, đỉnh, pháp tuyến, uv].
+
+static var _soup_cache := {}
+
+
+static func _soup_from_arrays(arr: Array, xf: Transform3D, key: String, m: Material) -> Array:
+	var st := SurfaceTool.new()
+	st.create_from_arrays(arr)
+	st.deindex()
+	var a := st.commit_to_arrays()
+	var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var nrm := PackedVector3Array()
+	if a[Mesh.ARRAY_NORMAL] != null:
+		nrm = a[Mesh.ARRAY_NORMAL]
+	nrm.resize(verts.size())
+	var uv := PackedVector2Array()
+	if a[Mesh.ARRAY_TEX_UV] != null:
+		uv = a[Mesh.ARRAY_TEX_UV]
+	uv.resize(verts.size())
+	return [key, m, xf * verts, Transform3D(xf.basis.orthonormalized(), Vector3.ZERO) * nrm, uv]
+
+
+## Soup của một model (đọc GPU một lần rồi giữ lại). Khoá vật liệu như _append.
+static func _piece_soup(path: String) -> Array:
+	if _soup_cache.has(path):
+		return _soup_cache[path]
+	var out: Array = []
+	for e: Array in _pieces(path):
+		var mesh: Mesh = e[0]
+		for s in mesh.get_surface_count():
+			var m: Material = mesh.surface_get_material(s)
+			var key := "mat%d" % s
+			if m != null and m.resource_name != "":
+				key = m.resource_name
+				if path.begins_with(NATURE) and NATURE_MATS.has(key):
+					m = _nature_mat(key)
+					key = "nat_" + key
+			out.append(_soup_from_arrays(mesh.surface_get_arrays(s), e[1], key, m))
+	_soup_cache[path] = out
+	return out
+
+
+static func _box_soup(key: String, mat: Material, size: Vector3, xf: Transform3D) -> Array:
+	var bm := BoxMesh.new()
+	bm.size = size
+	return [_soup_from_arrays(bm.get_mesh_arrays(), xf, key, mat)]
+
+
+## Thêm soup vào bộ gom acc (khoá -> [Material, [mảng đỉnh...], [pháp tuyến...], [uv...]]).
+static func _soup_add(acc: Dictionary, soup: Array, xf: Transform3D) -> void:
+	var rot := Transform3D(xf.basis.orthonormalized(), Vector3.ZERO)
+	for sf: Array in soup:
+		var key: String = sf[0]
+		if not acc.has(key):
+			acc[key] = [sf[1], [], [], []]
+		var a: Array = acc[key]
+		(a[1] as Array).append(xf * (sf[2] as PackedVector3Array))
+		(a[2] as Array).append(rot * (sf[3] as PackedVector3Array))
+		(a[3] as Array).append(sf[4])
+
+
+## Gộp bộ gom thành danh sách bề mặt (soup), để dùng lại như một model.
+static func _soup_flatten(acc: Dictionary) -> Array:
+	var out: Array = []
+	for key: String in acc:
+		var e: Array = acc[key]
+		var v := PackedVector3Array()
+		var n := PackedVector3Array()
+		var uv := PackedVector2Array()
+		for c: PackedVector3Array in e[1]:
+			v.append_array(c)
+		for c2: PackedVector3Array in e[2]:
+			n.append_array(c2)
+		for c3: PackedVector2Array in e[3]:
+			uv.append_array(c3)
+		out.append([key, e[0], v, n, uv])
+	return out
+
+
+## Dựng ArrayMesh từ bộ gom: mỗi vật liệu một bề mặt, gộp đỉnh trùng, tính tangent cho normal map.
+static func _soup_commit(acc: Dictionary) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	for sf: Array in _soup_flatten(acc):
+		var v: PackedVector3Array = sf[2]
+		if v.is_empty():
+			continue
+		var arr: Array = []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = v
+		arr[Mesh.ARRAY_NORMAL] = sf[3]
+		arr[Mesh.ARRAY_TEX_UV] = sf[4]
+		var st := SurfaceTool.new()
+		st.create_from_arrays(arr)
+		st.index()
+		st.generate_tangents()
+		st.commit(mesh)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, sf[1])
+	return mesh
+
+
+const CITY_CELL := 56.0     # nhà thủ phủ gộp theo ô vuông cạnh này
+const CITY_NEAR := 95.0     # gần hơn (tính từ tâm ô) thì vẽ nhà chi tiết, xa hơn vẽ khối giản lược
+
+
+## Gộp nhà thủ phủ theo ô: mỗi ô một mesh chi tiết (gần) và một mesh khối giản lược (xa, rất nhẹ).
+## Hơn trăm căn nhà mà chỉ vài chục draw call, và chỉ ô gần camera mới tốn nhiều tam giác.
+func _flush_city(lots: Array) -> void:
+	var cells := {}
+	for lot: Array in lots:
+		var at: Vector3 = lot[0]
+		var k := Vector2i(int(floor(at.x / CITY_CELL)), int(floor(at.z / CITY_CELL)))
+		if not cells.has(k):
+			cells[k] = []
+		(cells[k] as Array).append(lot)
+	for k2: Vector2i in cells:
+		var mid := Vector3((k2.x + 0.5) * CITY_CELL, 0.0, (k2.y + 0.5) * CITY_CELL)
+		var near_acc := {}
+		var far_acc := {}
+		for lot2: Array in cells[k2]:
+			var xf := Transform3D(Basis(Vector3.UP, float(lot2[1])), (lot2[0] as Vector3) - mid)
+			_soup_add(near_acc, city_house_soup(int(lot2[2]), int(lot2[3]), int(lot2[4]), bool(lot2[5]), int(lot2[6])), xf)
+			_soup_add(far_acc, house_proxy_soup(int(lot2[2]), int(lot2[3]), int(lot2[4]), bool(lot2[5])), xf)
+		var near := MeshInstance3D.new()
+		near.name = "CityNear"
+		near.mesh = _soup_commit(near_acc)
+		near.position = mid
+		near.visibility_range_end = CITY_NEAR
+		near.visibility_range_end_margin = 10.0
+		add_child(near)
+		var far := MeshInstance3D.new()
+		far.name = "CityFar"
+		far.mesh = _soup_commit(far_acc)
+		far.position = mid
+		far.visibility_range_begin = CITY_NEAR
+		far.visibility_range_begin_margin = 10.0
+		far.visibility_range_end = 2600.0
+		add_child(far)
+
+
+## Mái ngói phẳng (lăng trụ tam giác, ảnh ngói lặp lại) thay cho mái ngói 3D: nhẹ hơn ~3 nghìn tam giác / căn.
+static func _roof_tile_mat() -> StandardMaterial3D:
+	if _mats.has("roof_tile"):
+		return _mats["roof_tile"]
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load(VILLAGE + "T_RoundTiles_BaseColor.png")
+	var nm: Texture2D = load(VILLAGE + "T_RoundTiles_Normal.png")
+	if nm != null:
+		m.normal_enabled = true
+		m.normal_texture = nm
+		m.normal_scale = 1.6
+	m.albedo_color = Color(1.2, 1.08, 1.0)
+	m.roughness = 0.85
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mats["roof_tile"] = m
+	return m
+
+
+## Hai mái dốc của nhà W x D (đỉnh mái theo trục Z), cùng dáng với khối va chạm mái. Trả về soup.
+static func _roof_far_mat() -> StandardMaterial3D:
+	if _mats.has("roof_far"):
+		return _mats["roof_far"]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.66, 0.30, 0.20)
+	m.roughness = 0.9
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mats["roof_far"] = m
+	return m
+
+
+static func _roof_soup(W: int, D: int, top: float, key: String) -> Array:
+	var hw := W * 0.5 + 0.55
+	var hd := D * 0.5 + 0.35
+	var y0 := top - 0.35
+	var y1 := top + 0.57 * W + 1.3
+	var slope := Vector2(hw, y1 - y0).length()
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	for sx: float in [-1.0, 1.0]:
+		var nn := Vector3(sx * (y1 - y0), hw, 0.0).normalized()
+		var quad := [[Vector3(0.0, y1, -hd), Vector2(-hd, 0.0)], [Vector3(sx * hw, y0, -hd), Vector2(-hd, slope)], [Vector3(sx * hw, y0, hd), Vector2(hd, slope)],
+			[Vector3(0.0, y1, -hd), Vector2(-hd, 0.0)], [Vector3(sx * hw, y0, hd), Vector2(hd, slope)], [Vector3(0.0, y1, hd), Vector2(hd, 0.0)]]
+		if sx > 0.0:
+			quad = [quad[0], quad[2], quad[1], quad[3], quad[5], quad[4]]
+		for q: Array in quad:
+			v.append(q[0])
+			n.append(nn)
+			uv.append((q[1] as Vector2) / 1.9)
+	return [[key, _roof_far_mat() if key == "far_roof" else _roof_tile_mat(), v, n, uv]]
+
+
+## Nhà thủ phủ bản nhẹ: cửa gỗ đơn giản, ít ô cửa sổ hơn, mái ngói phẳng. Cùng cỡ với house_mesh.
+static func city_house_soup(W: int, D: int, floors: int, brick_ground: bool, variant: int) -> Array:
+	var key := "city_%d_%d_%d_%s_%d" % [W, D, floors, brick_ground, variant % 4]
+	if _soup_cache.has(key):
+		return _soup_cache[key]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(key)
+	var acc := {}
+	var V := VILLAGE
+	for f in floors:
+		var y := f * 3.0
+		var brick := brick_ground and f == 0
+		var wn := "Wall_UnevenBrick_" if brick else "Wall_Plaster_"
+		for side in 4:
+			var n: int = (W if side < 2 else D) / 2
+			for i in n:
+				var off := -n + 1.0 + 2.0 * i
+				var xf: Transform3D
+				match side:
+					0:
+						xf = Transform3D(Basis(), Vector3(off, y, D * 0.5))
+					1:
+						xf = Transform3D(Basis(Vector3.UP, PI), Vector3(-off, y, -D * 0.5))
+					2:
+						xf = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(W * 0.5, y, -off))
+					_:
+						xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-W * 0.5, y, off))
+				var kind := "Straight"
+				if f == 0 and side == 0 and i == n / 2:
+					kind = "Door_Flat"
+				elif rng.randf() < (0.62 if side == 0 else 0.38):
+					kind = "Window_Wide_Flat"
+				elif not brick and rng.randf() < 0.3:
+					kind = "WoodGrid"
+				_soup_add(acc, _piece_soup(V + wn + kind + ".gltf"), xf)
+				if kind == "Door_Flat":
+					_soup_add(acc, _piece_soup(V + "DoorFrame_Flat_WoodDark.gltf"), xf)
+					_soup_add(acc, _piece_soup(V + "Door_1_Flat.gltf"), xf * Transform3D(Basis(), Vector3(-0.51, 0.0, -0.08)))
+				elif kind == "Window_Wide_Flat":
+					_soup_add(acc, _piece_soup(V + "Window_Wide_Flat1.gltf"), xf)
+					if side == 0 and rng.randf() < 0.5:
+						_soup_add(acc, _piece_soup(V + "WindowShutters_Wide_Flat_Open.gltf"), xf)
+		for cx: float in [-1.0, 1.0]:
+			for cz: float in [-1.0, 1.0]:
+				_soup_add(acc, _piece_soup(V + "Corner_Exterior_Wood.gltf"), Transform3D(Basis(), Vector3(cx * W * 0.5, y, cz * D * 0.5)))
+	var top := floors * 3.0
+	_soup_add(acc, _roof_soup(W, D, top, "roof_tile"), Transform3D.IDENTITY)
+	_soup_add(acc, _piece_soup(V + "Roof_Front_Brick%d.gltf" % W), Transform3D(Basis(), Vector3(0, top, D * 0.5)))
+	_soup_add(acc, _piece_soup(V + "Roof_Front_Brick%d.gltf" % W), Transform3D(Basis(Vector3.UP, PI), Vector3(0, top, -D * 0.5)))
+	if variant % 3 == 0:
+		_soup_add(acc, _piece_soup(V + "Prop_Chimney.gltf"), Transform3D(Basis(), Vector3(W * 0.24, top + W * 0.18, -D * 0.2)))
+	_soup_add(acc, _box_soup("foundation", _tex_mat("stone", "T_UnevenBrick_BaseColor.png", Color(0.80, 0.78, 0.74), 0.3),
+		Vector3(W + 0.7, 2.4, D + 0.7), Transform3D(Basis(), Vector3(0, -1.15, 0))), Transform3D.IDENTITY)
+	_soup_add(acc, _box_soup("inside", _mat(Color(0.05, 0.04, 0.04), 1.0),
+		Vector3(W - 0.7, top - 0.1, D - 0.7), Transform3D(Basis(), Vector3(0, top * 0.5, 0))), Transform3D.IDENTITY)
+	var soup := _soup_flatten(acc)
+	_soup_cache[key] = soup
+	return soup
+
+
+## Khối giản lược của một căn nhà (nhìn từ xa): thân nhà + đầu hồi + mái, vài chục tam giác.
+static func house_proxy_soup(W: int, D: int, floors: int, brick: bool) -> Array:
+	var key := "proxy_%d_%d_%d_%s" % [W, D, floors, brick]
+	if _soup_cache.has(key):
+		return _soup_cache[key]
+	var top := floors * 3.0
+	var plaster := _tex_mat("plaster_far", "T_Plaster_BaseColor.png", Color(0.93, 0.90, 0.84), 0.5)
+	var stone := _tex_mat("stone", "T_UnevenBrick_BaseColor.png", Color(0.80, 0.78, 0.74), 0.3)
+	var acc := {}
+	if brick:
+		_soup_add(acc, _box_soup("far_stone", stone, Vector3(W, 3.0, D), Transform3D(Basis(), Vector3(0, 1.5, 0))), Transform3D.IDENTITY)
+		if floors > 1:
+			_soup_add(acc, _box_soup("far_plaster", plaster, Vector3(W, top - 3.0, D), Transform3D(Basis(), Vector3(0, 3.0 + (top - 3.0) * 0.5, 0))), Transform3D.IDENTITY)
+	else:
+		_soup_add(acc, _box_soup("far_plaster", plaster, Vector3(W, top, D), Transform3D(Basis(), Vector3(0, top * 0.5, 0))), Transform3D.IDENTITY)
+	_soup_add(acc, _box_soup("far_stone", stone, Vector3(W + 0.7, 2.4, D + 0.7), Transform3D(Basis(), Vector3(0, -1.15, 0))), Transform3D.IDENTITY)
+	# Hai đầu hồi tam giác, cả hai chiều quấn (khỏi phải đoán mặt trước).
+	var gv := PackedVector3Array()
+	var gn := PackedVector3Array()
+	var guv := PackedVector2Array()
+	var y1 := top + 0.57 * W + 1.3
+	for sz: float in [-1.0, 1.0]:
+		var tri := [Vector3(-W * 0.5, top, sz * D * 0.5), Vector3(W * 0.5, top, sz * D * 0.5), Vector3(0, y1 - 0.3, sz * D * 0.5)]
+		for p: Vector3 in [tri[0], tri[2], tri[1], tri[0], tri[1], tri[2]]:
+			gv.append(p)
+			gn.append(Vector3(0, 0, sz))
+			guv.append(Vector2(p.x, p.y) * 0.25)
+	_soup_add(acc, [["far_plaster", plaster, gv, gn, guv]], Transform3D.IDENTITY)
+	_soup_add(acc, _roof_soup(W, D, top, "far_roof"), Transform3D.IDENTITY)
+	var soup := _soup_flatten(acc)
+	_soup_cache[key] = soup
+	return soup
+
+
+## Một đoạn tường thành đá từ a tới b (toạ độ cục bộ), bám địa hình theo từng khúc ~10 m, có lỗ châu mai.
+func _city_wall(acc: Dictionary, a: Vector2, b: Vector2) -> void:
+	var stone := Fort._stone_mat()
+	var d := b - a
+	var n := maxi(1, int(ceil(d.length() / 10.0)))
+	var dir := d.normalized()
+	var yaw := atan2(dir.x, dir.y)
+	var seg := d.length() / n
+	for i in n:
+		var p := a + dir * (seg * (i + 0.5))
+		var h0 := height_local(a.x + dir.x * seg * i, a.y + dir.y * seg * i)
+		var h1 := height_local(a.x + dir.x * seg * (i + 1), a.y + dir.y * seg * (i + 1))
+		var hm := height_local(p.x, p.y)
+		var lo := minf(minf(h0, h1), hm)
+		if lo < 0.9:
+			continue
+		var top := maxf(maxf(h0, h1), hm) + 6.5
+		var bottom := lo - 3.0
+		var mid := Vector3(p.x, (top + bottom) * 0.5, p.y)
+		_soup_add(acc, _box_soup("wall", stone, Vector3(2.4, top - bottom, seg + 0.25), Transform3D(Basis(Vector3.UP, yaw), mid)), Transform3D.IDENTITY)
+		_collide_box(mid, Vector3(2.4, top - bottom, seg + 0.25), yaw)
+		var k := 0
+		var t := 1.0
+		while t < seg - 0.5:
+			if k % 2 == 0:
+				var q := a + dir * (seg * i + t)
+				_soup_add(acc, _box_soup("wall", stone, Vector3(2.4, 1.1, 1.3), Transform3D(Basis(Vector3.UP, yaw), Vector3(q.x, top + 0.55, q.y))), Transform3D.IDENTITY)
+			t += 1.3
+			k += 1
+
+
+func _city_tower(l2: Vector2, face: Vector2) -> void:
+	var tw := MeshInstance3D.new()
+	tw.mesh = fort_tower_mesh()
+	tw.position = _lp(l2, 0.1)
+	tw.rotation.y = atan2(face.x, face.y)
+	tw.scale = Vector3.ONE * 1.25
+	tw.visibility_range_end = 2600.0
+	add_child(tw)
+	_collide_box(_lp(l2, 7.5), Vector3(5.5, 17.0, 5.5), tw.rotation.y)
+
+
+## Thủ phủ Đông Lam: khu phố trên sau thị trấn cảng, đại lộ, hai phố ngang, quảng trường, dinh trấn thủ,
+## tường thành có cổng, bến phụ. Gọi sau _build_port (thị trấn cảng là khu phố dưới).
+func _build_city() -> void:
+	var out := port_dir
+	var side := Vector2(-out.y, out.x)
+	var yaw_out := atan2(out.x, out.y)
+	var lots: Array = []
+	var walls_acc := {}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(def["seed"]) * 7 + 3
+	# Đường: đại lộ từ sau quán rượu tới cổng thành, hai phố vòng qua quán, hai phố ngang.
+	_road_strip([_cp(46.0, 0.0), _cp(238.0, 0.0)], 6.0)
+	for sx: float in [-1.0, 1.0]:
+		_road_strip([_cp(12.0, 9.0 * sx), _cp(46.0, 9.0 * sx), _cp(54.0, 2.5 * sx)], 3.2)
+	_road_strip([_cp(130.0, -88.0), _cp(130.0, 88.0)], 4.5)
+	_road_strip([_cp(192.0, -88.0), _cp(192.0, 88.0)], 4.5)
+	_plaza(_cp(161.0, 0.0), 13.0)
+	# Nhà dọc đại lộ, mặt tiền quay vào đường.
+	var variant := 20
+	var a := 62.0
+	while a < 226.0:
+		if absf(a - 130.0) < 9.0 or absf(a - 192.0) < 9.0 or absf(a - 161.0) < 17.0:
+			a += 4.0
+			continue
+		for sx2: float in [-1.0, 1.0]:
+			var W: int = [4, 4, 6][rng.randi() % 3]
+			var D: int = [6, 8][rng.randi() % 2]
+			var face := -side * sx2
+			var hp := _cp(a, sx2 * (4.6 + D * 0.5))
+			_merge_house(lots, hp, atan2(face.x, face.y), W, D, 1 + rng.randi() % 3, rng.randf() < 0.45, variant)
+			variant += 1
+		a += 9.0
+	# Nhà dọc hai phố ngang, mặt tiền quay vào phố.
+	for street: float in [130.0, 192.0]:
+		for sb: float in [-1.0, 1.0]:
+			var b := 17.0
+			while b < 84.0:
+				for sa: float in [-1.0, 1.0]:
+					var W2: int = [4, 6][rng.randi() % 2]
+					var face2 := out * sa
+					var hp2 := _cp(street + sa * 6.6, sb * b)
+					_merge_house(lots, hp2, atan2(face2.x, face2.y), W2, 6, 1 + rng.randi() % 2, rng.randf() < 0.4, variant)
+					variant += 1
+				b += 9.5
+	# Phố sát tường thành hai bên, chạy từ gần bến vào tới cổng hông.
+	for sw: float in [-1.0, 1.0]:
+		_road_strip([_cp(10.0, sw * 64.0), _cp(124.0, sw * 64.0), _cp(130.0, sw * 70.0)], 3.6)
+		var wa := 18.0
+		while wa < 118.0:
+			for inner: float in [-1.0, 1.0]:
+				var W3: int = [4, 6][rng.randi() % 2]
+				var face3 := side * sw * inner
+				var hp3 := _cp(wa, sw * (64.0 - inner * 6.4))
+				_merge_house(lots, hp3, atan2(face3.x, face3.y), W3, 6, 1 + rng.randi() % 2, rng.randf() < 0.5, variant)
+				variant += 1
+			wa += 10.5
+	# Kho hàng ven bến, hai bên thị trấn cảng.
+	for sx3: float in [-1.0, 1.0]:
+		for k in 2:
+			_merge_house(lots, _cp(-12.0 + k * 13.0, sx3 * 62.0), yaw_out, 6, 8, 1, true, variant)
+			variant += 1
+	# Dinh trấn thủ bên quảng trường: nhà lớn 3 tầng, hai tháp canh hai bên.
+	var pface := -side
+	_house(_cp(161.0, 24.0), atan2(pface.x, pface.y), 8, 8, 3, true, 7)
+	_city_tower(_cp(148.0, 22.0), pface)
+	_city_tower(_cp(174.0, 22.0), pface)
+	_add_prop("flag-high", _lp(_cp(161.0, 13.0)), atan2(pface.x, pface.y), 2.6, 0.25, 7.0)
+	# Chợ bên kia quảng trường.
+	_stall(_cp(155.0, -18.0), atan2(side.x, side.y), "crop_pumpkin")
+	_stall(_cp(167.0, -18.0), atan2(side.x, side.y), "crops_wheatStageB")
+	_stall(_cp(161.0, -24.0), atan2(side.x, side.y), "pot_large")
+	# Tường thành: hai cánh chạy từ gần bờ vào, tường sau có cổng; cổng hông ở phố ngang 130.
+	var walls := [
+		[_cp(-18.0, -92.0), _cp(122.0, -92.0)], [_cp(138.0, -92.0), _cp(236.0, -92.0)],
+		[_cp(-18.0, 92.0), _cp(122.0, 92.0)], [_cp(138.0, 92.0), _cp(236.0, 92.0)],
+		[_cp(236.0, -92.0), _cp(236.0, -9.0)], [_cp(236.0, 9.0), _cp(236.0, 92.0)],
+	]
+	for wl: Array in walls:
+		_city_wall(walls_acc, wl[0], wl[1])
+	for tp: Array in [[-18.0, -92.0], [-18.0, 92.0], [236.0, -92.0], [236.0, 92.0], [236.0, -11.0], [236.0, 11.0],
+			[120.0, -92.0], [140.0, -92.0], [120.0, 92.0], [140.0, 92.0], [55.0, -92.0], [55.0, 92.0]]:
+		var tl := _cp(tp[0], tp[1])
+		if height_local(tl.x, tl.y) > 1.0:
+			_city_tower(tl, -out)
+	_flush_city(lots)
+	var mi := MeshInstance3D.new()
+	mi.name = "CityWalls"
+	mi.mesh = _soup_commit(walls_acc)
+	mi.visibility_range_end = 2600.0
+	add_child(mi)
+	# Đèn đường dọc đại lộ.
+	var la := 60.0
+	while la < 232.0:
+		for sx4: float in [-1.0, 1.0]:
+			_lamp(_cp(la, sx4 * 3.9))
+		la += 26.0
+	# Bến phụ hai bên cầu tàu chính: cầu gỗ ngắn, xuồng neo.
+	var wood := _wood_mat()
+	for sx5: float in [-1.0, 1.0]:
+		var o0 := shore_r - 10.0
+		var o1 := shore_r + 26.0
+		var mid := out * ((o0 + o1) * 0.5) + side * (40.0 * sx5)
+		_box(Vector3(mid.x, PIER_Y - 0.2, mid.y), Vector3(4.0, 0.4, o1 - o0), yaw_out, wood)
+		var kk := o0 + 6.0
+		while kk <= o1:
+			for px: float in [-1.0, 1.0]:
+				var pp := out * kk + side * (40.0 * sx5 + 1.8 * px)
+				_box(Vector3(pp.x, -3.5, pp.y), Vector3(0.4, 11.5, 0.4), yaw_out, wood, false)
+			kk += 8.0
+		for j in 2:
+			var bq := out * (o1 - 6.0 - j * 11.0) + side * (40.0 * sx5 + 4.6)
+			_add_prop("boat-row-large", Vector3(bq.x, 0.25, bq.y), yaw_out + PI * 0.5 + rng.randf_range(-0.2, 0.2), 1.7)
+		for j2 in 3:
+			var cq := out * (o0 + 4.0 + j2 * 7.0) + side * (40.0 * sx5 - 1.0)
+			_add_prop(["barrel", "crate", "crate-bottles"][j2], Vector3(cq.x, PIER_Y, cq.y), rng.randf() * TAU, 0.9, 0.6, 1.2)
+	# Người trong thành.
+	_add_npc(_cp(241.0, 6.5), "guard", "Lính gác cổng thành", "guard", [
+		"Đây là cổng sau của Lam Hải. Ra ngoài là đồi núi, đi bộ thì cẩn thận.",
+		"Thành có ba cổng. Đêm xuống đóng cổng hông, chỉ mở cổng sau.",
+	])
+	_add_npc(_cp(130.0, 96.0), "guard", "Lính gác cổng hông", "guard", [
+		"Đường ven biển chạy về phía đông nam tới làng Bãi Dài.",
+	])
+	_add_npc(_cp(156.0, 12.0), "merchant", "Quan thị chính", "villager", [
+		"Lam Hải là kinh đô của Đông Lam. Bến này đón cả tàu buôn Bạch Hải.",
+		"Xích Thạch đang gây chiến ngoài khơi. Ai đánh chìm tàu Xích Thạch, triều đình đều ghi công.",
+	])
+	_add_npc(_cp(163.0, -13.0), "villager", "Bà bán vải", "villager", [
+		"Vải lụa Lam Hải đi khắp các đảo. Ở đây rẻ hơn ngoài khơi nhiều.",
+	])
+	_add_npc(_cp(100.0, -4.0), "villager", "Cậu bé đưa thư", "villager", [
+		"Trên núi phía sau thành có rừng sâu lắm. Cha cháu bảo đừng vào một mình.",
+	])
+
+
+## Làng chài trên bờ lục địa: vài căn nhà quanh sân, cầu gỗ, xuồng, giàn phơi cá, ruộng nhỏ.
+func _build_village() -> void:
+	var vc: Vector2 = _special["village"][0]
+	var dir: Vector2 = _special["village"][1]
+	var shore: float = _special["village"][2]
+	var side := Vector2(-dir.y, dir.x)
+	var yaw_out := atan2(dir.x, dir.y)
+	var variant := int(def["seed"])
+	var lots: Array = []
+	for deg: float in [-105.0, -62.0, -22.0, 22.0, 62.0, 105.0]:
+		var off := (-dir).rotated(deg_to_rad(deg)) * _rng.randf_range(16.5, 19.5)
+		var p := vc + off
+		var face := -off.normalized()
+		_merge_house(lots, p, atan2(face.x, face.y), 4, [4, 6][_rng.randi() % 2], 1 + (1 if _rng.randf() < 0.25 else 0), _rng.randf() < 0.3, variant)
+		variant += 1
+	_flush_city(lots)
+	_campfire(_lp(vc, 0.25))
+	_place(SURVIVAL + "campfire-pit.glb", _lp(vc), 0.0, 5.0, 0.7, 0.5)
+	for i in 3:
+		var a2 := 0.6 + i * 2.1
+		_place(NATURE + "log.glb", _lp(vc + Vector2(cos(a2), sin(a2)) * 2.7), -a2, 4.5)
+	_lamp(vc + dir * 9.0 + side * 3.0)
+	_lamp(vc - dir * 10.0 - side * 4.0)
+	# Cầu gỗ ra biển + xuồng.
+	var wood := _wood_mat()
+	var p0 := shore - 10.0
+	var p1 := shore + 24.0
+	var mid := dir * ((p0 + p1) * 0.5) + side * 12.0
+	_box(Vector3(mid.x, PIER_Y - 0.2, mid.y), Vector3(3.0, 0.4, p1 - p0), yaw_out, wood)
+	var k := p0 + 5.0
+	while k <= p1:
+		for sx: float in [-1.0, 1.0]:
+			var pp := dir * k + side * (12.0 + 1.3 * sx)
+			_box(Vector3(pp.x, -3.5, pp.y), Vector3(0.35, 11.5, 0.35), yaw_out, wood, false)
+		k += 7.0
+	for j in 2:
+		var bq := dir * (p1 - 4.0 - j * 9.0) + side * (15.5 + j * 0.6)
+		_add_prop("boat-row-small", Vector3(bq.x, 0.3, bq.y), yaw_out + PI * 0.5 + _rng.randf_range(-0.3, 0.3), 1.8)
+	var beach := dir * (shore - 3.0) - side * 10.0
+	_add_prop("boat-row-large", _lp(beach, 0.15), yaw_out + 0.4, 1.6)
+	# Giàn phơi cá, thùng.
+	for i2 in 3:
+		var q := vc + dir * 14.0 - side * (8.0 + i2 * 4.0)
+		_place(SURVIVAL + "campfire-fishing-stand.glb", _lp(q), yaw_out, 4.5)
+		_place(SURVIVAL + "fish-large.glb", _lp(q, 1.1), yaw_out + 0.5, 3.0)
+	_add_prop("barrel", _lp(vc + dir * 12.0 + side * 5.0), 0.3, 1.0, 0.6, 1.2)
+	_add_prop("crate", _lp(vc + dir * 12.5 + side * 6.6), 0.8, 0.95, 0.6, 1.2)
+	# Ruộng ngô sau làng, rào gỗ.
+	var field := vc - dir * 34.0
+	if height_local(field.x, field.y) > 2.0:
+		for r in 5:
+			for c in 7:
+				var fq := field + side * (c * 2.6 - 7.8) + dir * (r * 2.6 - 5.2)
+				_mm_add(NATURE + ("crops_cornStageD" if r % 2 == 0 else "crops_wheatStageB") + ".glb", _lp(fq, -0.05), _rng.randf() * TAU, 3.2)
+		_fence_line(field - side * 10.5 - dir * 7.5, field + side * 10.5 - dir * 7.5)
+		_blocked.append([field, 13.0])
+	var names := ["Ông lão chài", "Cô gái vá lưới", "Anh đóng xuồng"]
+	var lines := [
+		["Mùa này cá thu chạy gần bờ. Sáng sớm ra khơi là đầy thuyền.", "Hải quân Đông Lam ghé đây lấy nước ngọt mỗi tuần."],
+		["Lưới rách vì đá ngầm ngoài mũi. Thuyền lớn đi qua đó phải coi chừng."],
+		["Gỗ trên núi tốt lắm, nhưng vào rừng sâu thì dễ lạc.", "Đi dọc bờ biển là tới Lam Hải, kinh đô của Đông Lam."],
+	]
+	for i3 in 3:
+		var np := vc + (-dir).rotated(deg_to_rad(-40.0 + i3 * 40.0)) * 8.0
+		_add_npc(np, "sailor" if i3 == 2 else "villager", names[i3], "villager", lines[i3])
