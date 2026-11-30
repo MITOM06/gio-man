@@ -701,12 +701,13 @@ static func _tube_coral() -> ArrayMesh:
 		var r1 := rng.randf_range(0.11, 0.16)
 		_tube(st, base, top, r0, r1, Color(0.55, 0.55, 0.55), Color(1, 1, 1), 8)
 		# Lòng ống tối (mặt trong, hơi thấp hơn miệng).
-		_tube(st, top - Vector3(0, 0.25, 0), top - Vector3(0, 0.02, 0), r1 * 0.82, r1 * 0.88, Color(0.12, 0.10, 0.10), Color(0.35, 0.3, 0.3), 8)
-		var cdisk := top - Vector3(0, 0.22, 0)
+		# (Nông và hẹp hơn thân ống để mặt trong không lòi ra ngoài thành ống.)
+		_tube(st, top - Vector3(0, 0.1, 0), top - Vector3(0, 0.02, 0), r1 * 0.74, r1 * 0.8, Color(0.12, 0.10, 0.10), Color(0.35, 0.3, 0.3), 8)
+		var cdisk := top - Vector3(0, 0.09, 0)
 		for j in 8:
 			var a0 := TAU * j / 8.0
 			var a1 := TAU * (j + 1) / 8.0
-			for v: Vector3 in [cdisk, cdisk + Vector3(cos(a1), 0, sin(a1)) * r1 * 0.85, cdisk + Vector3(cos(a0), 0, sin(a0)) * r1 * 0.85]:
+			for v: Vector3 in [cdisk, cdisk + Vector3(cos(a1), 0, sin(a1)) * r1 * 0.75, cdisk + Vector3(cos(a0), 0, sin(a0)) * r1 * 0.75]:
 				st.set_normal(Vector3.UP)
 				st.set_color(Color(0.08, 0.06, 0.06))
 				st.add_vertex(v)

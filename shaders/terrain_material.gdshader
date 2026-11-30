@@ -75,6 +75,19 @@ void fragment() {
 	// Cát sát mép nước sẫm và bóng vì ướt.
 	float wet = sandy * (1.0 - smoothstep(0.1, 0.9, wpos.y));
 
+	// Gân cát dưới nước: sóng gợn chạy theo một hướng, bị nhiễu bẻ cong; mờ dần theo khoảng cách.
+	float uw = sandy * smoothstep(-0.5, -1.6, wpos.y) * (1.0 - smoothstep(25.0, 70.0, dist));
+	if (uw > 0.001) {
+		vec2 rd = normalize(vec2(0.83, 0.56));
+		float warp = texture(noise_a, wpos.xz * 0.013).r;
+		float ph = dot(wpos.xz, rd) * 2.3 + warp * 22.0;
+		float crest = sin(ph) + 0.35 * sin(ph * 2.0 + 0.8);
+		float slope_r = (cos(ph) + 0.7 * cos(ph * 2.0 + 0.8)) * 0.4 * uw;
+		vec3 wn = normalize(wnrm + vec3(rd.x, 0.0, rd.y) * slope_r);
+		NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
+		lin *= 1.0 + crest * 0.07 * uw;
+	}
+
 	ALBEDO = lin * (1.0 - wet * 0.35);
 	ROUGHNESS = mix(mix(0.96, 0.86, rocky), 0.42, wet);
 	SPECULAR = 0.3;

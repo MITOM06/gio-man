@@ -37,6 +37,8 @@ static func pick(islands: Array, rng: RandomNumberGenerator) -> Dictionary:
 			continue
 		if absf(isl.height_at(x + 3.0, z) - h) > 1.2 or absf(isl.height_at(x, z + 3.0) - h) > 1.2:
 			continue
+		if isl.is_built(x, z, 4.0):
+			continue
 		return {"isl": str(isl.def["id"]), "x": snappedf(x, 0.1), "z": snappedf(z, 0.1)}
 	return {}
 
