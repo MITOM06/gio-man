@@ -33,7 +33,7 @@ func _ready() -> void:
 	_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_head)
 	for t: Array in [["market", "Chợ"], ["crew", "Thuỷ thủ"], ["prisoners", "Tù binh"], ["ship", "Nâng cấp tàu"], ["arms", "Vũ khí"], ["gear", "Trang bị"], ["fleet", "Hạm đội"], ["paint", "Trang trí"]]:
-		var b := SettingsPanel.button(tr(str(t[1])), 18)
+		var b := SettingsPanel.button(tr(str(t[1]), &"tab" if t[0] == "crew" else &""), 18)   # "Thuỷ thủ" tab = "Crew", khác người "Sailor"
 		var id: String = t[0]
 		b.pressed.connect(func() -> void:
 			if id == "paint" and _tab != "paint":

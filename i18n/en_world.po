@@ -228,7 +228,7 @@ msgid "Chòi quan sát: [F] leo xuống, [Space] lao xuống biển."
 msgstr "Crow's nest: [F] climb down, [Space] dive into the sea."
 
 msgid "Chưa có pháo cối. Nâng cấp ở xưởng tàu (Chợ · nâng cấp)."
-msgstr "No mortar yet. Upgrade at the shipyard (Market · upgrades)."
+msgstr "No mortar yet. Upgrade it at port (Market · upgrades · gear → Ship upgrades)."
 
 msgid "Chưa ghé cảng này nên chưa đi nhanh tới được."
 msgstr "You haven't visited this port yet, so you can't fast travel there."
@@ -324,7 +324,7 @@ msgid "đạn xích"
 msgstr "chain shot"
 
 msgid "Đạn xích và đạn nặng mở sau khi nâng \"Pháo mạn nặng\" cấp 1 ở xưởng tàu."
-msgstr "Chain and heavy shot unlock after upgrading \"Heavy Broadside\" to level 1 at the shipyard."
+msgstr "Chain and heavy shot unlock after upgrading \"Heavy broadside\" to level 1 (port, Ship upgrades tab)."
 
 msgid "Đang báo động, rượu để sau."
 msgstr "We're at battle stations, rum can wait."

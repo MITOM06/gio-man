@@ -123,6 +123,8 @@ var _edge_foot_t := 0.0
 
 func _ready() -> void:
 	_testing = OS.get_environment("GM_SCENE") != ""
+	if OS.get_environment("GM_I18N") != "" or OS.get_environment("GM_SCENE") == "i18n":
+		add_child((load("res://tools/i18n_dump.gd") as Script).new())   # soát chữ tiếng Việt còn sót (tools/i18n_dump.gd)
 	get_window().title = "Gió Mặn"  # no-tr
 	_setup_input()
 	_setup_env()
@@ -739,7 +741,7 @@ func on_tower_top(extra: Dictionary) -> void:
 		return
 	var id := str(isl.def["id"])
 	if Game.viewpoints.has(id):
-		Game.say(tr("Từ đây thấy toàn bộ %s.") % str(isl.def["name"]))
+		Game.say(tr("Từ đây thấy toàn bộ %s.") % tr(str(isl.def["name"])))
 		return
 	Game.viewpoints.append(id)
 	Game.add_gold(100)
@@ -3048,7 +3050,7 @@ func _do_land(opt: Dictionary) -> void:
 	else:
 		var to_land := player_ship.to_local(opt["point"])
 		side = signf(to_land.x) if absf(to_land.x) > 0.01 else 1.0
-		Game.say(tr("Đã thả neo. Ra mạn tàu nhấn Space nhảy xuống biển rồi bơi vào %s.") % str(isl.def["name"]))
+		Game.say(tr("Đã thả neo. Ra mạn tàu nhấn Space nhảy xuống biển rồi bơi vào %s.") % tr(str(isl.def["name"])))
 	_discover(isl)
 	var g := ShipLayout.gangway(player_ship.prof, side)
 	_enter_deck(g - Vector3(side * 0.8, 0, 0), -side * PI * 0.5)
@@ -3081,7 +3083,7 @@ func _discover(isl: Island) -> void:
 	if Game.discovered.has(id):
 		return
 	Game.discovered.append(id)
-	Game.say(tr("Hải đồ: đã ghi nhận %s.") % str(isl.def["name"]))
+	Game.say(tr("Hải đồ: đã ghi nhận %s.") % tr(str(isl.def["name"])))
 
 
 # ---------- Lính gác trên đảo ----------
@@ -3572,7 +3574,7 @@ func _update_sail(delta: float) -> void:
 	elif _land_opt["type"] == "port":
 		lines.append(tr("[F] Cập bến %s") % str((_land_opt["island"] as Island).def["port"]))
 	else:
-		lines.append(tr("[F] Thả neo gần %s (rồi nhảy xuống bơi vào bờ)") % str((_land_opt["island"] as Island).def["name"]))
+		lines.append(tr("[F] Thả neo gần %s (rồi nhảy xuống bơi vào bờ)") % tr(str((_land_opt["island"] as Island).def["name"])))
 	if hunt != null and _land_opt.is_empty() and not (hunt.call("can_start") as Dictionary).is_empty():
 		lines.append(tr("[F] Hạ xuồng săn ở %s") % tr(str((hunt.call("can_start") as Dictionary)["name"])))
 	if in_combat:
@@ -3686,7 +3688,7 @@ func _update_foot() -> void:
 		_stealth_target = _find_stealth_target()
 		if is_instance_valid(_land_island):
 			for n: Node3D in _land_island.npcs:
-				_add_opt(best, p.distance_to(n.global_position), 3.2, {"type": "npc", "npc": n, "text": tr("[F] Nói chuyện với %s") % str(n.get("display_name"))})
+				_add_opt(best, p.distance_to(n.global_position), 3.2, {"type": "npc", "npc": n, "text": tr("[F] Nói chuyện với %s") % tr(str(n.get("display_name")))})
 			for c: Dictionary in _land_island.chests:
 				var cn: Node3D = c["node"]
 				if is_instance_valid(cn):
@@ -3742,7 +3744,7 @@ func _update_foot() -> void:
 				if _boarding.is_empty():
 					_add_opt(best, lp.distance_to(ShipLayout.helm_pos(pr)), 2.2, {"type": "helm", "text": tr("[F] Cầm lái")})
 				if mate_ready() and _boarding.is_empty():
-					_add_opt(best, lp.distance_to(mate_node.position), 1.9, {"type": "mate", "text": tr("[F] Nói chuyện với phó %s") % mate_node.display_name})
+					_add_opt(best, lp.distance_to(mate_node.position), 1.9, {"type": "mate", "text": tr("[F] Nói chuyện với phó %s") % tr(mate_node.display_name)})
 				if not _gangway.is_empty():
 					var gt: Vector3 = _gangway.top
 					_add_opt(best, Vector2(lp.x - gt.x, lp.z - gt.z).length(), 2.0, {"type": "gang_down", "text": tr("[F] Xuống thang mạn")})
@@ -4014,7 +4016,7 @@ func _build_forts() -> void:
 	for isl: Island in islands:
 		var site: Variant = isl.get("fort_site")
 		if site is Dictionary and not (site as Dictionary).is_empty():
-			add_fort(isl, site, "fort_" + str(isl.def["id"]), tr("Pháo đài %s") % str(isl.def["name"]).replace("Đảo ", ""))  # no-tr: "Đảo " chỉ để cắt tên
+			add_fort(isl, site, "fort_" + str(isl.def["id"]), "Pháo đài %s" % str(isl.def["name"]).replace("Đảo ", ""))  # no-tr: tên gốc tiếng Việt, hiển thị qua Fort.title()
 
 
 func add_fort(isl: Island, site: Dictionary, id: String, name_: String) -> Fort:
@@ -4492,6 +4494,96 @@ func _test_decks() -> void:
 	await _walk_path(_ship_path(character.local, func(v: Vector3) -> bool:
 		return ShipLayout.deck_of(p, v) == 0 and ShipLayout.stair_at(p, v).is_empty()))
 	print("UP ", character.level)
+
+
+## Kịch bản "i18n": mở lần lượt mọi bảng (cảng từng tab, xưởng tàu, hải đồ, trợ giúp, thuyền phó, thư, nhật ký,
+## hợp đồng, chiến lợi phẩm, hội thoại) với dữ liệu đầy đủ để tools/i18n_dump.gd in chữ tiếng Việt còn sót.
+func _i18n_tour() -> void:
+	var dump: Node = null
+	for c in get_children():
+		if c.get_script() != null and str((c.get_script() as Script).resource_path).ends_with("i18n_dump.gd"):
+			dump = c
+	var scan := func(what: String) -> void:
+		print("I18N TOUR ", what)
+		if dump != null:
+			dump.call("scan")
+	await _wait(0.5)
+	Game.add_gold(200000)
+	for id: String in Mates.LIST:
+		Game.mates[id] = {"lv": 3, "star": 2}
+		Game.shards[id] = 5
+	Game.mate = Mates.STARTER
+	for l: Dictionary in Bottles.LETTERS:
+		if not Game.bottles.has(str(l["id"])):
+			Game.bottles.append(str(l["id"]))
+	Game.fleet = [{"tier": 2, "mission": "", "left": 0.0}, {"tier": 4, "mission": "trade", "left": 300.0}]
+	_do_land({"type": "port", "island": islands[0]})
+	await _wait(1.0)
+	scan.call("land")
+	var port_name := str(islands[0].def["port"])
+	var pp: Node = hud.get("_port")
+	for tab: String in ["market", "crew", "prisoners", "ship", "arms", "gear", "fleet", "paint", "home"]:
+		hud.close_modal()
+		pp.call("open", 0, port_name, tab, true)
+		hud.set("modal", "port")
+		await _wait(0.4)
+		scan.call("port " + tab)
+	hud.close_modal()
+	hud.open_shop(port_name)
+	await _wait(0.4)
+	scan.call("shop")
+	hud.close_modal()
+	hud.toggle_map()
+	await _wait(0.4)
+	scan.call("map")
+	hud.close_modal()
+	hud.set_help(true)
+	await _wait(0.3)
+	scan.call("help")
+	hud.set_help(false)
+	for tab: String in ["mine", "shards", "tavern"]:
+		hud.open_mates(true, 0, tab)
+		await _wait(0.4)
+		scan.call("mates " + tab)
+	hud.open_letters()
+	await _wait(0.4)
+	scan.call("letters")
+	for l: Dictionary in Bottles.LETTERS:
+		hud.open_letter(str(l["id"]))
+		await _wait(0.1)
+		scan.call("letter " + str(l["id"]))
+	hud.close_modal()
+	if quests != null:
+		var qd: Dictionary = quests.get("data")
+		for kind: String in ["assassinate", "ship", "treasure", "scout"]:
+			(qd["board"] as Array).append(quests.call("make_contract", kind))
+		hud.open_contracts(str(quests.call("_board_title")), qd["board"], func(_q: Dictionary) -> void: pass)
+		await _wait(0.4)
+		scan.call("contracts")
+		hud.close_modal()
+		hud.open_journal(qd["active"] + qd["board"], func(_q: Dictionary) -> void: pass)
+		await _wait(0.4)
+		scan.call("journal")
+		hud.close_modal()
+	hud.open_plunder()
+	await _wait(0.3)
+	scan.call("plunder")
+	hud.close_modal()
+	hud.open_pause()
+	scan.call("pause")          # soát ngay: bảng tạm dừng đặt time_scale = 0 nên không chờ timer được
+	hud.close_modal()
+	await get_tree().physics_frame
+	var isl: Island = islands[0]
+	for npc: Node in isl.npcs:
+		var ln: Variant = npc.get("lines")
+		hud.show_dialogue(str(npc.get("display_name")), ln if ln is Array else [], Callable())
+		await _wait(0.1)
+		scan.call("npc")
+		hud.close_modal()
+	_enter_sail()
+	await _wait(1.0)
+	scan.call("sail")
+	print("I18N TOUR done, missing ", dump.get("count") if dump != null else -1)
 
 
 func _wait(sec: float) -> void:
@@ -6051,6 +6143,9 @@ func _run_scenario() -> void:
 		"help":
 			await _wait(1.0)
 			await _shot()
+		"i18n":
+			# Soát bản dịch: GM_LANG=en GM_SCENE=i18n godot --headless --path .  → in "I18N-VI ..." cho chữ còn tiếng Việt.
+			await _i18n_tour()
 		"mainland":
 			# J3: lục địa tây nam. Đo FPS: chạy -w --resolution 1920x1080 lúc máy rảnh (tắt vsync ở đây).
 			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
