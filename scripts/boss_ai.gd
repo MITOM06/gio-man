@@ -41,11 +41,19 @@ func _physics_process(delta: float) -> void:
 				_steer_to(dir)
 			ship.sail_level = 2
 		"bomb":
-			_steer_to(side if dist < 260.0 else dir)
-			ship.sail_level = 2 if dist > 260.0 or dist < 120.0 else 1
+			# Đánh trong tầm pháo (150–240 m); xa thì nã cối, gần quá thì rải thùng rồi tách ra.
+			if dist > 240.0:
+				_steer_to(dir)
+				ship.sail_level = 2
+			elif dist < 150.0:
+				_steer_to((side - dir * 0.5).normalized())
+				ship.sail_level = 2
+			else:
+				_steer_to(side)
+				ship.sail_level = 1
 			if dist < 420.0 and _special_t <= 0.0:
 				_special_t = 6.0
-				if dist < 200.0:
+				if dist < 170.0:
 					var b := FireBarrel.new()
 					b.owner_ship = ship
 					world.add_child(b)
@@ -54,9 +62,10 @@ func _physics_process(delta: float) -> void:
 					ship.mortar_reload = 0.0
 					ship.fire_mortar(player.global_position + player.velocity * 4.0, 2)
 		"ghost":
-			if dist < 210.0:
+			# Giữ ở rìa tầm pháo (190–250 m): bắn trúng hơn mình nhưng vẫn ăn đạn được.
+			if dist < 180.0:
 				_steer_to((-dir + side * 0.8).normalized())
-			elif dist > 330.0:
+			elif dist > 255.0:
 				_steer_to(dir)
 			else:
 				_steer_to(side)
@@ -66,7 +75,7 @@ func _physics_process(delta: float) -> void:
 
 ## Trùm bắn trúng hơn tàu thường.
 func _try_fire(player: Ship, dist: float) -> void:
-	if dist > (340.0 if style == "ghost" else 260.0):
+	if dist > (280.0 if style == "ghost" else 260.0):
 		return
 	var p := ship.global_position
 	var lead := player.global_position + player.velocity * (dist / Game.BALL_SPEED)
