@@ -132,7 +132,7 @@ static func loot_cargo(faction: String, tier: int, mult := 1.0) -> String:
 	var total := 0.0
 	for k: String in weights:
 		total += float(weights[k])
-	var parts: Array = []
+	var got_by: Dictionary = {}       # gộp theo loại hàng, khỏi in "7 đường, 7 đường"
 	var picks := 2 + tier / 2
 	for i in picks:
 		var r := randf() * total
@@ -145,7 +145,10 @@ static func loot_cargo(faction: String, tier: int, mult := 1.0) -> String:
 		var amt := int(round(randf_range(3.0, 8.0) * (1.0 + tier * 0.4) * mult))
 		var got := add_res(id, amt)
 		if got > 0:
-			parts.append("%d %s" % [got, res_name(id).to_lower()])
+			got_by[id] = int(got_by.get(id, 0)) + got
+	var parts: Array = []
+	for k2: String in got_by:
+		parts.append("%d %s" % [int(got_by[k2]), res_name(k2).to_lower()])
 	if parts.is_empty():
 		return ""
 	return ", ".join(parts)
