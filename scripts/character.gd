@@ -429,7 +429,7 @@ func shoot() -> void:
 		reload_full = 0.35
 	else:
 		_barrel = 0
-		reload_full = float(gun.reload)
+		reload_full = float(gun.reload) * Economy.reload_mult()
 	reload_t = reload_full
 	_act_t = 0.45
 	human.restart(Human.A_PISTOL_SHOOT, 0.03)
@@ -592,7 +592,7 @@ func _physics_process(delta: float) -> void:
 				var to: Vector3 = (c.call("space_pos") as Vector3) - space_pos()
 				to.y = 0.0
 				if to.length() < float(_blade().reach) and (to.length() < 0.8 or facing_dir().dot(to.normalized()) > 0.25):
-					c.call("hurt", float(_blade().dmg), self, "sword")
+					c.call("hurt", float(_blade().dmg) * Economy.melee_mult(), self, "sword")
 					hit_any = true
 			if hit_any:
 				Sfx.play("sword_hit", global_position)
@@ -949,7 +949,7 @@ func _do_swim(delta: float, ix: float, iy: float, move: Vector3, blocked: bool) 
 				var c: Node = c_v
 				var to: Vector3 = (c.call("space_pos") as Vector3) - (p + Vector3(0, 1.0, 0))
 				if to.length() < float(_blade().reach) + 0.5:
-					c.call("hurt", float(_blade().dmg), self, "sword")
+					c.call("hurt", float(_blade().dmg) * Economy.melee_mult(), self, "sword")
 					Sfx.play("sword_hit", p)
 		if _atk_t >= 0.72:
 			_atk_t = -1.0

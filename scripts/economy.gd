@@ -12,8 +12,13 @@ const RES := {
 	"da": {"name": "Da cá", "base": 55, "trade": false},
 	"dau": {"name": "Dầu cá", "base": 70, "trade": true},
 	"rang": {"name": "Răng cá mập", "base": 95, "trade": true},
+	# Săn thú trên đảo (scripts/wildlife.gd): thịt ăn / nấu, da may đồ ở mục Trang bị.
+	"thit": {"name": "Thịt thú", "base": 12, "trade": true},
+	"da_thu": {"name": "Da thú", "base": 30, "trade": false},
+	"da_ran": {"name": "Da rắn", "base": 48, "trade": false},
+	"da_sau": {"name": "Da cá sấu", "base": 110, "trade": true},
 }
-const RES_ORDER := ["go", "sat", "vai", "duong", "rum", "da", "dau", "rang"]
+const RES_ORDER := ["go", "sat", "vai", "duong", "rum", "da", "dau", "rang", "thit", "da_thu", "da_ran", "da_sau"]
 
 ## Nâng cấp tàu: mỗi cấp tăng hiệu ứng; chi phí nhân theo cấp kế tiếp.
 const SHIP_UPGRADES := {
@@ -36,8 +41,21 @@ const GEAR := {
 	"nhom": {"name": "Ống nhòm", "desc": "Hải đồ hiện tàu địch xa hơn gấp đôi", "max": 1, "cost": {"gold": 1500}},
 	"ao_ca": {"name": "Áo da cá mập", "desc": "+20 máu mỗi cấp, may từ da cá săn được", "max": 2, "cost": {"gold": 500, "da": 12, "rang": 3}},
 	"lao": {"name": "Lao móc sắc", "desc": "+35% sát thương lao móc mỗi cấp", "max": 2, "cost": {"gold": 400, "rang": 5, "sat": 8}},
+	"ao_thu": {"name": "Áo da thú", "desc": "+15 máu mỗi cấp, may từ da thú săn trên đảo", "max": 2, "cost": {"gold": 250, "da_thu": 8}},
+	"tui_dan": {"name": "Túi đạn da", "desc": "Nạp súng nhanh hơn 12% mỗi cấp", "max": 2, "cost": {"gold": 400, "da_thu": 6, "sat": 4}},
+	"bao_kiem": {"name": "Bao kiếm da rắn", "desc": "+10% sát thương cận chiến mỗi cấp", "max": 2, "cost": {"gold": 350, "da_ran": 3, "da_thu": 2}},
 }
-const GEAR_ORDER := ["mau", "sung", "lan", "nhom", "ao_ca", "lao"]
+const GEAR_ORDER := ["mau", "sung", "lan", "nhom", "ao_ca", "lao", "ao_thu", "tui_dan", "bao_kiem"]
+
+
+## Hệ số thời gian nạp súng theo Túi đạn da.
+static func reload_mult() -> float:
+	return 1.0 - 0.12 * level("gear", "tui_dan")
+
+
+## Hệ số sát thương cận chiến theo Bao kiếm da rắn.
+static func melee_mult() -> float:
+	return 1.0 + 0.10 * level("gear", "bao_kiem")
 
 
 static func res_name(id: String) -> String:

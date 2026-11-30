@@ -100,6 +100,7 @@ var _coin_buf := 0
 var _coin_t := 0.0
 var dive_sites: Array = []      # các DiveSite
 var hunt: Node = null           # scripts/hunt.gd: săn cá lớn bằng xuồng
+var wildlife: Wildlife = null   # scripts/wildlife.gd: thú hoang trên đảo
 var forts: Array = []           # các Fort (scripts/fort.gd), dựng từ Island.fort_site
 var _env: Environment
 var _sun: DirectionalLight3D
@@ -148,6 +149,9 @@ func _ready() -> void:
 		hunt = (load("res://scripts/hunt.gd") as Script).new()
 		add_child(hunt)
 		hunt.call("setup", self)
+	wildlife = Wildlife.new()
+	add_child(wildlife)
+	wildlife.setup(self)
 	if ResourceLoader.exists("res://scripts/daynight.gd"):
 		daynight = (load("res://scripts/daynight.gd") as Script).new()
 		add_child(daynight)
@@ -250,6 +254,7 @@ func _setup_input() -> void:
 	_add_key("weapon_melee", KEY_1)
 	_add_key("weapon_gun", KEY_2)
 	_add_key("help", KEY_H)
+	_add_key("eat", KEY_X)          # trên bờ / boong: ăn thịt; ở bếp tàu: nấu thịt cho anh em (X lúc cầm lái vẫn là đổi đạn)
 	_add_key("pause", KEY_ESCAPE)
 	_add_mouse("aim", MOUSE_BUTTON_RIGHT)
 
@@ -740,13 +745,25 @@ func player_shot(origin: Vector3, dir: Vector3, dmg: float, max_range := 140.0) 
 		if miss < 0.55 + t * 0.004:
 			best = f
 			best_t = t
+	# Thú trên đảo: trúng con nào gần hơn lính thì tính con đó.
+	var beast: Animal = null
+	if wildlife != null:
+		var bp: Array = wildlife.ray_pick(origin, dir, best_t)
+		if not bp.is_empty():
+			beast = bp[0]
+			best = null
+			best_t = float(bp[1])
+		wildlife.on_gunshot(origin)
 	var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * max_range, 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if not hit.is_empty():
 		var hp3: Vector3 = hit["position"]
 		if origin.distance_to(hp3) < best_t:
 			best = null
+			beast = null
 			FX.dust(self, hp3)
+	if beast != null:
+		beast.hurt(dmg, character, "pistol")
 	if best != null:
 		best.hurt(dmg, character, "pistol")
 		FX.hull_hit(self, best.global_transform * Vector3(0, 1.2, 0))
@@ -804,7 +821,7 @@ func refresh_player_ship() -> void:
 
 ## Áp trang bị nhân vật (máu tối đa...).
 func apply_gear() -> void:
-	var mh := 100.0 + 25.0 * Economy.level("gear", "mau") + 20.0 * Economy.level("gear", "ao_ca")
+	var mh := 100.0 + 25.0 * Economy.level("gear", "mau") + 20.0 * Economy.level("gear", "ao_ca") + 15.0 * Economy.level("gear", "ao_thu")
 	character.hp = character.hp / character.max_hp * mh
 	character.max_hp = mh
 	character.human.set_arms(Game.melee, Game.gun)
@@ -2333,6 +2350,17 @@ func feast() -> void:
 	Game.save_game()
 
 
+## Phím X khi đi bộ: ở bếp tàu thì nấu thịt cho anh em, chỗ khác thì ăn một miếng hồi máu.
+func use_meat() -> void:
+	var ch := character
+	if not ch.alive or ch.level == "swim" or ch.level == "dive":
+		return
+	if ch.ship == player_ship and ch.level == "hold" and str(ShipLayout.room_at(player_ship.prof, ch.local).get("kind", "")) == "bep":
+		wildlife.cook_meat()
+	else:
+		wildlife.eat_meat()
+
+
 ## Nút "Thuê thuỷ thủ" ở bảng hợp đồng của chủ quán rượu.
 func open_crew_hire() -> void:
 	var isl := _land_island
@@ -3509,6 +3537,10 @@ func _update_foot() -> void:
 			for tw: Dictionary in island_list(_land_island, "towers"):
 				_add_opt(best, p.distance_to(tw["base"]), 2.6, {"type": "tower_up", "tower": tw, "text": "[F] Leo lên %s" % str(tw.get("name", "tháp quan sát"))})
 				_add_opt(best, p.distance_to(tw["top"]), 2.4, {"type": "tower_down", "tower": tw, "text": "[F] Leo xuống"})
+		if wildlife != null:
+			var carc := wildlife.carcass_near(p)
+			if carc != null:
+				_add_opt(best, 0.5, 2.6, {"type": "skin", "animal": carc, "text": "[F] Lột da, xẻ thịt %s" % carc.display_name.to_lower()})
 		if at_home_desk():
 			_add_opt(best, 0.0, 2.5, {"type": "home", "text": "[F] Quản lý căn cứ"})
 		var dd := dig_distance()
@@ -3563,7 +3595,10 @@ func _update_foot() -> void:
 			elif str(room.get("kind", "")) == "kho" and not (int(pr.n) == 1 and _near_cell(s, lp)):
 				_add_opt(best, 2.1, 2.2, {"type": "cargo", "text": "[F] Kiểm kho"})
 			if str(room.get("kind", "")) == "bep":
-				_add_opt(best, 2.0, 2.2, {"type": "feast", "text": "[F] Phát rượu cho anh em (%d rum, +%d nhuệ khí)" % [Crew.feast_rum(), int(Crew.FEAST_GAIN)]})
+				var cook := ""
+				if int(Game.res.get("thit", 0)) > 0:
+					cook = "  ·  [X] Nấu thịt (%d thịt, +%d nhuệ khí)" % [Wildlife.cook_meat_need(), int(Wildlife.COOK_GAIN)]
+				_add_opt(best, 2.0, 2.2, {"type": "feast", "text": "[F] Phát rượu cho anh em (%d rum, +%d nhuệ khí)%s" % [Crew.feast_rum(), int(Crew.FEAST_GAIN), cook]})
 			if str(room.get("kind", "")) == "giam" or (int(pr.n) == 1 and _near_cell(s, lp)):
 				_add_opt(best, 1.0, 2.2, {"type": "brig", "text": "[F] Tù binh (%d/%d)" % [Game.prisoners.size(), Crew.brig_cap(s)]})
 		elif ch.level == "top":
@@ -3688,6 +3723,8 @@ func _interact() -> void:
 			man_swivel(int(_foot_opt["idx"]))
 		"feast":
 			feast()
+		"skin":
+			wildlife.loot(_foot_opt["animal"])
 		"cargo":
 			Sfx.play("chest_open")
 			Game.say("Kho hàng: %d / %d chỗ. %s" % [Economy.cargo(), Economy.capacity(), _cargo_list()])
@@ -4134,6 +4171,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle_combat()
 	elif hud.modal == "" and not _dead and mode == Mode.FOOT and (event.is_action_pressed("weapon_melee") or event.is_action_pressed("weapon_gun")):
 		cycle_weapon(event.is_action_pressed("weapon_gun"))
+	elif hud.modal == "" and not _dead and mode == Mode.FOOT and event.is_action_pressed("eat") and wildlife != null:
+		use_meat()
 	elif hud.modal == "" and not _dead and mode == Mode.SAIL:
 		if event.is_action_pressed("leave_helm") and is_instance_valid(player_ship) and not player_ship.sinking:
 			_enter_deck(ShipLayout.helm_pos(player_ship.prof) + Vector3(0.9, 0, 0.3), 0.0)
@@ -4582,6 +4621,78 @@ func _test_land_wild() -> Island:
 		character.place(Vector3(q.x, terrain_height(q) + 0.4, q.z), atan2(-dir.x, -dir.z))
 	await _wait(0.5)
 	return isl
+
+
+## Thử thú hoang: điểm đất hợp với loài kind gần p (lan dần ra ngoài), có độ cao mặt đất.
+func _wild_spot(isl: Island, p: Vector3, kind: String, min_r := 3.0) -> Vector3:
+	for r in range(int(min_r), 80, 2):
+		for k in 24:
+			var a := TAU * k / 24.0
+			var q := p + Vector3(cos(a), 0, sin(a)) * r
+			if wildlife.ground_ok(isl, q, kind):
+				return Vector3(q.x, isl.ground_y(q.x, q.z), q.z)
+	return p
+
+
+## Thử thú hoang: đặt nhân vật lên một chỗ đất bằng trên đảo (không qua bơi vào bờ).
+func _test_stand_on(isl: Island) -> Vector3:
+	var best := isl.position
+	for k in 72:
+		var a := TAU * k / 72.0
+		for f: float in [0.35, 0.5, 0.25, 0.6]:
+			var q := isl.position + Vector3(cos(a), 0, sin(a)) * isl.radius * f
+			var h := isl.ground_y(q.x, q.z)
+			if h > 5.0 and h < 14.0 and wildlife.ground_ok(isl, q, "nai") and isl.grass_at(q.x, q.z).size() > 0:
+				best = Vector3(q.x, h, q.z)
+				break
+		if best != isl.position:
+			break
+	_enter_deck(ShipLayout.gangway(player_ship.prof, 1.0), 0.0)
+	character.place(best + Vector3(0, 0.4, 0), 0.0)
+	await _wait(0.5)
+	return best
+
+
+## Thử thú hoang: xoay camera nhân vật nhìn thẳng vào điểm at.
+func _look_at_point(at: Vector3) -> void:
+	for i in 3:
+		var d := (at - character.camera.global_position).normalized()
+		character.cam_yaw = atan2(-d.x, -d.z)
+		character.cam_pitch = asin(clampf(d.y, -0.9, 0.9))
+		await _wait(0.15)
+
+
+## Thử thú hoang: con thú đứng yên cho chụp; camera riêng đặt chéo phía trước cách dist m (null để trả camera).
+var _photo_cam: Camera3D = null
+
+
+func _pose_animal(a: Animal, dist: float, side := 0.6, h := 1.4) -> void:
+	a.tame = true
+	a.set("_speed", 0.0)
+	a.state = "idle"
+	var fwd := a.facing_dir()
+	var right := Vector3(fwd.z, 0, -fwd.x)
+	var c := a.global_position + (fwd + right * side).normalized() * dist
+	var back := c + (c - a.global_position).normalized() * 3.0
+	character.place(Vector3(back.x, terrain_height(back) + 0.2, back.z), 0.0)
+	if _photo_cam == null:
+		_photo_cam = Camera3D.new()
+		_photo_cam.fov = 55.0
+		_photo_cam.near = 0.05
+		_photo_cam.far = 3000.0
+		add_child(_photo_cam)
+	var cp := Vector3(c.x, maxf(terrain_height(c), 0.0) + h, c.z)
+	_photo_cam.global_position = cp
+	_photo_cam.look_at(a.global_position + Vector3(0, float(Animal.KINDS[a.kind]["h"]) * 0.7, 0))
+	_photo_cam.current = true
+	await _wait(0.5)
+
+
+func _photo_done() -> void:
+	if _photo_cam != null:
+		_photo_cam.queue_free()
+		_photo_cam = null
+	character.camera.current = true
 
 
 ## Thử: đứng sát mạn tàu, hướng ra ngoài, giữ W và nhấn Space (nhảy qua lan can).
@@ -5725,6 +5836,303 @@ func _run_scenario() -> void:
 			enemies.erase(pe)
 			await _wait(9.0)
 			await probe.call("after")
+		"wildlife":
+			# I5: săn thú trên đảo hoang — sinh đàn, chém lợn rừng, bắn nai, bị rắn cắn, lột da, may đồ ở cảng, nấu thịt.
+			_test_ship()
+			await _wait(0.5)
+			daynight.call("set_hour", 10.5)
+			weather.call("set_state", "clear", true)
+			var wi: Island = islands[10]          # Đảo Rừng Thiêng: rừng rậm, có cá sấu
+			var stand := await _test_stand_on(wi)
+			print("WILD island=", wi.def["id"], " stand=", stand.snappedf(0.1), " eligible=", Wildlife.eligible(wi), " port0=", Wildlife.eligible(islands[0]), " reef=", Wildlife.eligible(islands[12]))
+			await _wait(9.0)
+			var census := {}
+			var dmin := 1e9
+			for a_v in wildlife.animals:
+				var an0: Animal = a_v
+				census[an0.kind] = int(census.get(an0.kind, 0)) + 1
+				dmin = minf(dmin, an0.global_position.distance_to(character.global_position))
+			print("WILD spawned n=", wildlife.animals.size(), " kinds=", census, " nearest=", snappedf(dmin, 0.1), " in_combatants=", combatants.has(wildlife.animals[0]) if not wildlife.animals.is_empty() else false)
+			await _shot("arrive")
+			# Ảnh cận từng loài.
+			for pk: String in ["lon", "nai", "de", "khi", "ran", "sau"]:
+				var at := _wild_spot(wi, character.global_position + Vector3(12, 0, 0), pk, 2.0)
+				var one: Animal = wildlife.spawn_herd(wi, pk, at, 1)[0]
+				one.tame = true
+				var dist: float = {"lon": 3.2, "nai": 4.2, "de": 3.0, "khi": 2.0, "ran": 1.7, "sau": 6.0}[pk]
+				await _pose_animal(one, dist, 0.9, {"ran": 0.7, "khi": 0.9, "sau": 2.2}.get(pk, 1.3))
+				await _shot("a_" + pk)
+				if pk == "lon" or pk == "nai":
+					one.state = "walk"
+					one.set("_goal", one.global_position + one.facing_dir() * 50.0)
+					await _wait(0.45)
+					await _pose_animal(one, dist + 1.0, 1.6, 1.0)
+					one.state = "walk"
+					one.set("_speed", float(Animal.KINDS[pk]["run"]) * 0.6)
+					await _wait(0.2)
+					await _shot("run_" + pk)
+				one.queue_free()
+				await _wait(0.1)
+			# Đàn nai ở xa.
+			var hp0 := _wild_spot(wi, character.global_position + Vector3(0, 0, 18), "nai", 2.0)
+			var herd: Array = wildlife.spawn_herd(wi, "nai", hp0, 4)
+			for a_v in herd:
+				(a_v as Animal).tame = true
+			await _pose_animal(herd[0], 14.0, 0.3, 2.5)
+			await _wait(1.5)
+			await _shot("herd")
+			for a_v in herd:
+				(a_v as Node).queue_free()
+			_photo_done()
+			await _wait(0.3)
+			wildlife.enabled = false
+			wildlife.clear_all()
+			await _wait(0.2)
+			# Lợn rừng: chém bằng kiếm, nó húc lại.
+			character.revive()
+			var bp := _wild_spot(wi, character.global_position + Vector3(0, 0, 6), "lon", 2.0)
+			var boar: Animal = wildlife.spawn_herd(wi, "lon", bp, 1)[0]
+			var hp_before := character.hp
+			var swings := 0
+			var t_b := 0.0
+			var boar_states := {}
+			while boar.alive and t_b < 25.0 and character.alive:
+				var to_b := boar.global_position - character.global_position
+				to_b.y = 0.0
+				if to_b.length() > 1.9:
+					var q := boar.global_position - to_b.normalized() * 1.5
+					character.place(Vector3(q.x, terrain_height(q) + 0.2, q.z), atan2(-to_b.x, -to_b.z))
+				character.yaw = atan2(to_b.x, to_b.z)
+				character.attack()
+				swings += 1
+				if swings == 2:
+					await _wait(0.2)
+					await _shot("boar_fight")
+				for i9 in 6:
+					await _wait(0.14)
+					boar_states[boar.state] = true
+				t_b += 0.85
+			print("WILD boar dead=", not boar.alive, " swings=", swings, " states=", boar_states.keys(), " player_hp ", snappedf(hp_before, 0.1), "->", snappedf(character.hp, 0.1))
+			await _wait(1.0)
+			await _shot("boar_dead")
+			_update_foot()
+			print("WILD carcass prompt: ", _foot_opt.get("text", "(none)"))
+			var res0 := Game.res.duplicate()
+			_interact()
+			print("WILD boar loot thit ", int(res0.get("thit", 0)), "->", int(Game.res.get("thit", 0)), " da_thu ", int(res0.get("da_thu", 0)), "->", int(Game.res.get("da_thu", 0)))
+			# Nai: bắn bằng súng từ 20 m.
+			character.revive()
+			var dp := _wild_spot(wi, character.global_position + Vector3(20, 0, 0), "nai", 2.0)
+			var deer: Animal = wildlife.spawn_herd(wi, "nai", dp, 1)[0]
+			deer.tame = true                     # đứng yên cho ngắm (phản xạ chạy thử ở dưới)
+			Input.action_press("aim")
+			await _wait(0.6)
+			await _look_at_point(deer.hit_points()[1])
+			await _wait(0.4)
+			var dhp := deer.hp
+			character.shoot()
+			await _wait(0.1)
+			await _shot("deer_shot")
+			Input.action_release("aim")
+			print("WILD deer shot hp ", dhp, "->", deer.hp, " dead=", not deer.alive, " dist=", snappedf(deer.global_position.distance_to(character.global_position), 0.1))
+			if deer.alive:
+				var o2 := character.global_position + Vector3(0, 1.5, 0)
+				player_shot(o2, (deer.hit_points()[1] - o2).normalized(), 70.0)
+				print("WILD deer direct shot hp=", deer.hp)
+			var dq := deer.global_position + (character.global_position - deer.global_position).normalized() * 1.2
+			character.place(Vector3(dq.x, terrain_height(dq) + 0.2, dq.z), 0.0)
+			await _wait(0.6)
+			_update_foot()
+			print("WILD deer prompt: ", _foot_opt.get("text", "(none)"))
+			res0 = Game.res.duplicate()
+			_interact()
+			print("WILD deer loot thit ", int(res0.get("thit", 0)), "->", int(Game.res.get("thit", 0)), " da_thu ", int(res0.get("da_thu", 0)), "->", int(Game.res.get("da_thu", 0)))
+			# Phản xạ: tiếng súng làm cả đàn chạy; người đi tới gần thì nai chạy.
+			var fp := _wild_spot(wi, character.global_position + Vector3(-30, 0, 0), "nai", 2.0)
+			var shy: Array = wildlife.spawn_herd(wi, "nai", fp, 3)
+			await _wait(0.5)
+			var st0 := (shy[0] as Animal).state
+			wildlife.on_gunshot(character.global_position)
+			await _wait(1.5)
+			var fled := 0
+			for a_v in shy:
+				if (a_v as Animal).state == "flee":
+					fled += 1
+			print("WILD deer herd state before=", st0, " fled_after_shot=", fled, "/", shy.size(), " moved=", snappedf((shy[0] as Animal).global_position.distance_to(fp), 0.1))
+			var np2 := _wild_spot(wi, character.global_position + Vector3(0, 0, 30), "nai", 2.0)
+			var near_deer: Animal = wildlife.spawn_herd(wi, "nai", np2, 1)[0]
+			await _wait(0.3)
+			var nd0 := near_deer.state
+			var walk_to := near_deer.global_position + (character.global_position - near_deer.global_position).normalized() * 15.0
+			character.place(Vector3(walk_to.x, terrain_height(walk_to) + 0.2, walk_to.z), 0.0)
+			await _wait(0.6)
+			print("WILD deer sees player at 15m: ", nd0, "->", near_deer.state)
+			# Rắn: bước sát là bị cắn, trúng độc.
+			character.revive()
+			var sp := _wild_spot(wi, character.global_position + Vector3(0, 0, -5), "ran", 2.0)
+			var snake: Animal = wildlife.spawn_herd(wi, "ran", sp, 1)[0]
+			await _wait(0.2)
+			var to_s := snake.global_position - character.global_position
+			to_s.y = 0.0
+			var sq := snake.global_position - to_s.normalized() * 1.2
+			character.place(Vector3(sq.x, terrain_height(sq) + 0.2, sq.z), atan2(-to_s.x, -to_s.z))
+			var shp := character.hp
+			await _wait(1.0)
+			var hp_bite := character.hp
+			print("WILD snake bite hp ", shp, "->", snappedf(hp_bite, 0.1), " poison_t=", snappedf(wildlife.poison_t, 0.1))
+			await _wait(4.0)
+			print("WILD poison after 4s hp=", snappedf(character.hp, 0.1), " poison_t=", snappedf(wildlife.poison_t, 0.1), " state_text=", hud._foot_state.text)
+			await _shot("poison")
+			# Chém rắn, lột da rắn.
+			var tsn := 0.0
+			while snake.alive and tsn < 10.0:
+				var ts2 := snake.space_pos() - character.global_position
+				ts2.y = 0.0
+				if ts2.length() > 1.6:
+					var q2 := snake.global_position - ts2.normalized() * 1.0
+					character.place(Vector3(q2.x, terrain_height(q2) + 0.2, q2.z), 0.0)
+					ts2 = snake.global_position - character.global_position
+					ts2.y = 0.0
+				character.yaw = atan2(ts2.x, ts2.z)
+				character.attack()
+				await _wait(0.8)
+				tsn += 0.8
+			await _wait(0.5)
+			_update_foot()
+			res0 = Game.res.duplicate()
+			_interact()
+			print("WILD snake dead=", not snake.alive, " da_ran ", int(res0.get("da_ran", 0)), "->", int(Game.res.get("da_ran", 0)))
+			await _wait(6.0)
+			print("WILD poison end hp=", snappedf(character.hp, 0.1), " poison_t=", wildlife.poison_t)
+			# Cá sấu ở bờ nước: đớp người lại gần, vài phát súng mới hạ.
+			character.revive()
+			var shore := wi.position
+			var inland := Vector3.ZERO
+			for k8 in 72:
+				var a8 := TAU * k8 / 72.0
+				var dir8 := Vector3(cos(a8), 0, sin(a8))
+				var r8 := wi.radius * 1.1
+				while r8 > 20.0 and wi.ground_y(wi.position.x + dir8.x * r8, wi.position.z + dir8.z * r8) < 0.9:
+					r8 -= 1.0
+				var q8 := wi.position + dir8 * r8
+				if wildlife.ground_ok(wi, q8, "sau") and wildlife.ground_ok(wi, q8 - dir8 * 6.0, "nai"):
+					shore = q8
+					inland = -dir8
+					break
+			var croc: Animal = wildlife.spawn_herd(wi, "sau", shore, 1)[0]
+			croc.set("_dir", inland)
+			var cq := shore + inland * 6.0
+			character.place(Vector3(cq.x, terrain_height(cq) + 0.2, cq.z), 0.0)
+			var chp := character.hp
+			await _wait(3.0)
+			print("WILD croc shore=", shore.snappedf(0.1), " state=", croc.state, " player_hp ", chp, "->", snappedf(character.hp, 0.1))
+			await _shot("croc")
+			var shots := 0
+			while croc.alive and shots < 6:
+				var o := character.global_position + Vector3(0, 1.5, 0)
+				player_shot(o, (croc.hit_points()[1] - o).normalized(), 70.0)
+				shots += 1
+				await _wait(0.3)
+			await _wait(0.8)
+			var cc := croc.space_pos()
+			character.place(Vector3(cc.x, terrain_height(cc) + 0.2, cc.z) + inland * 1.0, 0.0)
+			await _wait(0.4)
+			_update_foot()
+			res0 = Game.res.duplicate()
+			_interact()
+			print("WILD croc shots=", shots, " dead=", not croc.alive, " da_sau ", int(res0.get("da_sau", 0)), "->", int(Game.res.get("da_sau", 0)), " thit ", int(res0.get("thit", 0)), "->", int(Game.res.get("thit", 0)))
+			# Khỉ: không lột được gì.
+			var mp := _wild_spot(wi, character.global_position + inland * 10.0, "khi", 2.0)
+			var monkey: Animal = wildlife.spawn_herd(wi, "khi", mp, 1)[0]
+			monkey.hurt(999.0, character, "pistol")
+			await _wait(0.3)
+			print("WILD monkey carcass lootable=", wildlife.carcass_near(monkey.global_position) != null)
+			# Ăn thịt hồi máu.
+			character.hp = 50.0
+			var th0 := int(Game.res.get("thit", 0))
+			use_meat()
+			print("WILD eat hp 50->", character.hp, " thit ", th0, "->", int(Game.res.get("thit", 0)))
+			use_meat()
+			print("WILD eat again (cooldown) hp=", character.hp)
+			# Lên cảng may đồ.
+			Game.add_gold(5000)
+			Game.res["da_thu"] = int(Game.res.get("da_thu", 0)) + 30
+			Game.res["da_ran"] = int(Game.res.get("da_ran", 0)) + 6
+			Game.res["sat"] = int(Game.res.get("sat", 0)) + 10
+			_do_land({"type": "port", "island": islands[0]})
+			var town: Vector3 = islands[0].surface_point(islands[0].town_center.x, islands[0].town_center.y)
+			character.place(town + Vector3(0, 0.4, 0), 0.0)
+			await _wait(0.4)
+			var mh0 := character.max_hp
+			var rl0 := Economy.reload_mult()
+			var mm0 := Economy.melee_mult()
+			hud.open_shop(str(islands[0].def["port"]))
+			await _wait(0.2)
+			hud._port.open(0, str(islands[0].def["port"]), "gear")
+			hud.modal = "port"
+			await _wait(0.4)
+			var psc: ScrollContainer = hud._port.find_children("*", "ScrollContainer", true, false)[0]
+			psc.scroll_vertical = 100000
+			await _wait(0.3)
+			await _shot("craft")
+			var e1 := Economy.buy_upgrade("gear", "ao_thu")
+			var e2 := Economy.buy_upgrade("gear", "tui_dan")
+			var e3 := Economy.buy_upgrade("gear", "bao_kiem")
+			apply_gear()
+			print("WILD craft ao_thu='", e1, "' tui_dan='", e2, "' bao_kiem='", e3, "' max_hp ", mh0, "->", character.max_hp, " reload x", rl0, "->", Economy.reload_mult(), " melee x", mm0, "->", Economy.melee_mult())
+			print("WILD price thit p0/p1=", Economy.price("thit", 0, true), "/", Economy.price("thit", 1, true), " da_sau p0/p1=", Economy.price("da_sau", 0, true), "/", Economy.price("da_sau", 1, true))
+			hud._port.open(0, str(islands[0].def["port"]), "market")
+			await _wait(0.3)
+			await _shot("market")
+			hud.close_modal()
+			# Nấu thịt ở bếp tàu.
+			var pr7 := player_ship.prof
+			var galley := {}
+			for r7: Dictionary in ShipLayout.rooms(pr7):
+				if str(r7.kind) == "bep":
+					galley = r7
+			if galley.is_empty():
+				print("WILD cook: tàu ", player_ship.spec["id"], " không có bếp")
+			else:
+				Crew.hire(999, player_ship.crew_max)
+				on_crew_hired()
+				await _wait(0.3)
+				var gz := (float(galley.z0) + float(galley.z1)) * 0.5
+				character.enter_ship(player_ship, Vector3(0.0, ShipLayout.level_y(pr7, int(galley.level)), gz), "hold", 0.0)
+				await _wait(0.5)
+				_update_foot()
+				print("WILD galley prompt: ", _foot_opt.get("text", "(none)"))
+				Game.morale = 40.0
+				player_ship.alarm = false
+				_force_alarm = false
+				in_combat = false
+				Game.res["thit"] = maxi(int(Game.res.get("thit", 0)), Wildlife.cook_meat_need())
+				var t0c := int(Game.res["thit"])
+				use_meat()
+				print("WILD cook crew=", Game.crew.size(), " need=", Wildlife.cook_meat_need(), " thit ", t0c, "->", int(Game.res["thit"]), " morale 40->", snappedf(Game.morale, 0.1))
+				await _shot("galley")
+			print("WILD kills=", wildlife.kills, " res thit=", Game.res.get("thit", 0), " da_thu=", Game.res.get("da_thu", 0), " da_ran=", Game.res.get("da_ran", 0), " da_sau=", Game.res.get("da_sau", 0))
+		"wildfps":
+			# Đo FPS trên đảo hoang: tắt thú / bật thú (đủ đàn quanh người, thêm vài đàn ngay trước mặt).
+			daynight.call("set_hour", 10.5)
+			weather.call("set_state", "clear", true)
+			var wf: Island = islands[int(OS.get_environment("GM_ISL")) if OS.get_environment("GM_ISL") != "" else 10]
+			wildlife.enabled = false
+			wildlife.clear_all()
+			await _test_stand_on(wf)
+			character.cam_pitch = -0.15
+			await _wait(3.0)
+			print("WILDFPS off ", await _measure(), " animals=", wildlife.animals.size())
+			wildlife.enabled = true
+			await _wait(10.0)
+			for k9 in 3:
+				var fwd9 := -character.camera.global_transform.basis.z
+				fwd9.y = 0.0
+				var at9 := character.global_position + fwd9.normalized() * (14.0 + k9 * 9.0) + Vector3(k9 * 4.0 - 4.0, 0, 0)
+				wildlife.spawn_herd(wf, "nai" if k9 != 1 else "lon", _wild_spot(wf, at9, "nai", 0.0), 3)
+			await _wait(1.0)
+			print("WILDFPS on ", await _measure(), " animals=", wildlife.animals.size())
+			await _shot("fps")
 		"fort":
 			var isl8: Island = islands[6]
 			# Tìm điểm phẳng sát bờ phía biển ngoài khơi để dựng pháo đài thử.

@@ -292,6 +292,20 @@ func _mesh_height(x: float, z: float) -> float:
 	return h00 + (h11 - h01) * u + (h01 - h00) * v
 
 
+## Độ cao đúng mặt lưới địa hình tại toạ độ toàn cục (thú đi trên đảo, scripts/animal.gd).
+func ground_y(gx: float, gz: float) -> float:
+	var x := gx - position.x
+	var z := gz - position.z
+	if _hgrid.is_empty() or absf(x) >= _hext or absf(z) >= _hext:
+		return height_at(gx, gz)
+	return _mesh_height(x, z)
+
+
+## Độ rậm rừng tại toạ độ toàn cục (-1..1, > 0 là trong mảng rừng): khỉ, lợn rừng ở đây (scripts/wildlife.gd).
+func wood_at(gx: float, gz: float) -> float:
+	return _forest.get_noise_2d(gx - position.x, gz - position.z)
+
+
 ## Chỗ này có mọc cỏ không (toạ độ toàn cục): {h, color} hoặc {} — cho scripts/grass_field.gd.
 func grass_at(gx: float, gz: float) -> Dictionary:
 	var x := gx - position.x
