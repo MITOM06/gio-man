@@ -81,7 +81,7 @@ var cam_pitch := 0.32
 var cam_dist := 60.0
 var _prev_heading := 0.0
 # Góc nhìn rộng (kiểu AC4): bấm quá nấc buồm cuối thì camera lùi ra một chút; bấm ngược lại thì về.
-var cam_wide := 0            # 0 thường; 1 rộng từ nấc căng hết; -1 rộng khi buồm đã hạ
+var cam_wide := 0            # 0 thường; 1 kéo gần từ nấc căng hết; -1 kéo gần khi buồm đã hạ
 var _wide_k := 0.0
 var _follow_heading := 0.0
 var _land_opt: Dictionary = {}
@@ -910,7 +910,7 @@ func _spawn_player_ship(xf: Transform3D) -> void:
 	s.work_rate = Crew.work_rate(Game.morale)
 	clear_course()
 	player_ship = s
-	cam_dist = clampf(float(spec["length"]) * 2.4, 42.0, 160.0)
+	cam_dist = clampf(float(spec["length"]) * 1.7, 30.0, 115.0)   # Khang 30/11: góc lái gần tàu hơn
 	_snap_cam_heading()
 	s.crew_managed = true
 	if Game.mates.is_empty():
@@ -3512,7 +3512,7 @@ func _sail_step(dir: int) -> void:
 			s.anchored = false
 			s.sail_target = mini(2, s.sail_target + 1)
 			if s.sail_target == 2:
-				hint("wide", "Buồm căng hết: bấm W thêm lần nữa để nhìn rộng ra, S để về góc cũ.")
+				hint("wide", "Buồm căng hết: bấm W thêm lần nữa để kéo góc nhìn lại gần, S để về góc cũ.")
 	elif s.sail_target <= 0:
 		cam_wide = -1
 	else:
@@ -3986,14 +3986,14 @@ func _update_camera() -> void:
 	_prev_heading = _follow_heading
 	_wide_k = move_toward(_wide_k, 1.0 if cam_wide != 0 else 0.0, dt / 1.6)
 	var e := smoothstep(0.0, 1.0, _wide_k)
-	var target := ps.global_position + Vector3(0, float(ps.spec["freeboard"]) + 5.0 + e * (2.0 + ps.half_len * 0.08), 0)
-	var dist := cam_dist * (1.0 + 0.22 * e)
+	var target := ps.global_position + Vector3(0, float(ps.spec["freeboard"]) + 5.0 - e * 1.5, 0)
+	var dist := cam_dist * (1.0 - 0.35 * e)   # bấm quá nấc buồm: kéo góc nhìn lại gần
 	var off := Vector3(sin(cam_yaw) * cos(cam_pitch), sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch)) * dist
 	var pos := target + off
 	pos.y = maxf(pos.y, Waves.height(pos.x, pos.z) + 1.5)
 	ship_cam.global_position = pos
 	ship_cam.look_at(target)
-	ship_cam.fov = 60.0 + 6.0 * e
+	ship_cam.fov = 60.0 - 4.0 * e
 	if spying:
 		# Đứng trên cao, nhìn ra chân trời theo hướng camera đang quay.
 		var look := Vector3(-sin(cam_yaw), -clampf(cam_pitch * 0.06, 0.0, 0.08), -cos(cam_yaw))
