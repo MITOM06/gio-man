@@ -707,6 +707,17 @@ func set_tracker(lines: Array) -> void:
 		_tracker_box.add_child(obj)
 
 
+## Tiêu đề / mô tả nhiệm vụ theo ngôn ngữ đang chơi (qua quests.title_of / desc_of nếu có).
+func _q_title(q: Dictionary) -> String:
+	var qs: Variant = world.get("quests") if world != null else null
+	return str(qs.call("title_of", q)) if qs != null else tr(str(q.get("title", "")))
+
+
+func _q_desc(q: Dictionary) -> String:
+	var qs: Variant = world.get("quests") if world != null else null
+	return str(qs.call("desc_of", q)) if qs != null else tr(str(q.get("desc", "")))
+
+
 func open_contracts(title: String, board: Array, on_accept: Callable) -> void:
 	_contracts_title.text = tr(title)
 	for c in _contracts_rows.get_children():
@@ -720,8 +731,8 @@ func open_contracts(title: String, board: Array, on_accept: Callable) -> void:
 		var v := VBoxContainer.new()
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(v)
-		v.add_child(_label(tr(str(q["title"])), 21, GOLD))
-		var d := _label(tr(str(q["desc"])), 15)
+		v.add_child(_label(_q_title(q), 21, GOLD))
+		var d := _label(_q_desc(q), 15)
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		d.custom_minimum_size = Vector2(600, 0)
 		v.add_child(d)
@@ -751,8 +762,8 @@ func open_journal(active: Array, on_abandon: Callable) -> void:
 		var v := VBoxContainer.new()
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(v)
-		v.add_child(_label((tr("★ Cốt truyện · %s") if story else tr("Hợp đồng · %s")) % tr(str(q["title"])), 20, GOLD))
-		var d := _label(tr(str(q["desc"])), 15)
+		v.add_child(_label((tr("★ Cốt truyện · %s") if story else tr("Hợp đồng · %s")) % _q_title(q), 20, GOLD))
+		var d := _label(_q_desc(q), 15)
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		d.custom_minimum_size = Vector2(560, 0)
 		v.add_child(d)
@@ -851,7 +862,7 @@ func update_sea(ship: Ship, at_sea: bool) -> void:
 	w += "\n[V] " + (tr("nghỉ chiến đấu") if bool(world.get("combat_manual")) else (tr("đang chiến đấu") if bool(world.get("in_combat")) else tr("vào chiến đấu mới bắn được pháo")))
 	if ship.crew_managed:
 		if Game.mate != "" and Mates.owned(Game.mate):
-			w += "\n" + tr("Phó: %s  ·  cấp %d  ·  %s  [P]") % [str(Mates.info(Game.mate).name), Mates.level(Game.mate), "★".repeat(Mates.star(Game.mate))]
+			w += "\n" + tr("Phó: %s  ·  cấp %d  ·  %s  [P]") % [tr(str(Mates.info(Game.mate).name)), Mates.level(Game.mate), "★".repeat(Mates.star(Game.mate))]
 		w += "\n" + tr("Thuỷ thủ: %d / %d  ·  Nhuệ khí: %d (%s)") % [Game.crew.size(), ship.crew_max, int(round(Game.morale)), tr(Crew.morale_word(Game.morale))]
 		var fires := ship.hazards.filter(func(h: Dictionary) -> bool: return h.type == "fire").size()
 		if not ship.hazards.is_empty():
@@ -1246,7 +1257,7 @@ func _draw_overlay() -> void:
 			var f2d := _to_canvas(cam.unproject_position(fp))
 			var hostile: bool = fo.call("is_hostile")
 			var fcol := Color(1.0, 0.45, 0.35) if hostile else Color(0.5, 1.0, 0.55)
-			var ftxt := "%s  ·  %d m" % [tr(str(fo.get("display_name"))), int(fd)]
+			var ftxt := "%s  ·  %d m" % [str(fo.call("title")), int(fd)]
 			if hostile:
 				ftxt += "  ·  " + tr("tháp còn %d") % int(fo.call("alive_towers"))
 			_overlay.draw_string_outline(font, f2d + Vector2(-170, -34), ftxt, HORIZONTAL_ALIGNMENT_CENTER, 340, 16, 5, Color(0, 0, 0, 0.9))

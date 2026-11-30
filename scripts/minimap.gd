@@ -126,7 +126,7 @@ func _draw() -> void:
 				draw_arc(c + pv, 4.5, 0, TAU, 12, Color(0.2, 0.1, 0.0), 1.2)
 		if big and known:
 			var lp := (Vector2(isl.position.x, isl.position.z) - origin) / scale_m
-			var label := str(isl.def["port"]) if isl.has_port else str(isl.def["name"])
+			var label := tr(str(isl.def["port"]) if isl.has_port else str(isl.def["name"]))
 			if Nations.PORT_NATION.has(str(isl.def["id"])):
 				label += " (" + Nations.name_of(Nations.PORT_NATION[str(isl.def["id"])]) + ")"
 			draw_string_outline(font, c + lp + Vector2(-140, 6), label, HORIZONTAL_ALIGNMENT_CENTER, 280, 16, 5, Color(0, 0, 0, 0.9))
@@ -174,7 +174,7 @@ func _draw() -> void:
 			draw_rect(Rect2(c + fv - Vector2(6, 6), Vector2(12, 12)), Color(0, 0, 0, 0.8))
 			draw_rect(Rect2(c + fv - Vector2(5, 5), Vector2(10, 10)), fc)
 			if big:
-				var fname := tr(str(fo.get("display_name")))
+				var fname := str(fo.call("title"))
 				draw_string_outline(font, c + fv + Vector2(-80, 22), fname, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, 4, Color(0, 0, 0, 0.9))
 				draw_string(font, c + fv + Vector2(-80, 22), fname, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, fc)
 
@@ -263,7 +263,7 @@ func _draw() -> void:
 			star.append(c + gv2 + Vector2(cos(a), sin(a)) * (8.0 if i % 2 == 0 else 3.4))
 		draw_colored_polygon(star, Color(1.0, 0.82, 0.2))
 		if big:
-			var gname := str(Mates.info(str((gen as Ship).get_meta("general", ""))).get("name", ""))
+			var gname := tr(str(Mates.info(str((gen as Ship).get_meta("general", ""))).get("name", "")))
 			draw_string_outline(font, c + gv2 + Vector2(-80, -12), gname, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, 4, Color(0, 0, 0, 0.9))
 			draw_string(font, c + gv2 + Vector2(-80, -12), gname, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, Color(1.0, 0.85, 0.35))
 

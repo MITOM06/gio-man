@@ -28,7 +28,7 @@ func setup(outfit: String, display: String, r: String, l: Array) -> void:
 	if r == "guard":
 		human.set_weapon("sword")
 	var label := Label3D.new()
-	label.text = display
+	label.text = tr(display)   # display_name giữ tiếng Việt (hash chọn ngoại hình), chỉ dịch lúc hiện
 	label.font_size = 44
 	label.pixel_size = 0.004
 	label.outline_size = 12

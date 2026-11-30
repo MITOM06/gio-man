@@ -312,7 +312,7 @@ msgid "  (thưởng thêm vì không bị phát hiện)"
 msgstr "  (bonus for staying unseen)"
 
 msgid "[F] Đào kho báu"
-msgstr "[F] Dig up the treasure"
+msgstr "[F] Dig for treasure"
 
 msgid "Mục tiêu  ·  %s"
 msgstr "Target  ·  %s"
@@ -669,7 +669,7 @@ msgid "Băng Cá Nhám"
 msgstr "Cá Nhám Gang"
 
 msgid "Hải tặc"
-msgstr "Pirates"
+msgstr "Pirate"
 
 msgid "Tuần tra nhanh %s"
 msgstr "%s fast patrol"

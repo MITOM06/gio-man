@@ -108,6 +108,8 @@ var _smoke_t := 0.0
 var doors := {}
 const DOOR_SPEED := 3.2
 const DOOR_SWING := 1.48
+const LID_SWING := 1.83           # nắp hầm lật lên ~105°, ngả tựa vào thanh chống trên lưới hầm
+const LID_PROP := 0.62            # có người đứng ngay dưới nắp đang đóng: nắp chỉ hạ tới chừng này (gác lên đầu)
 
 
 func setup(s: Dictionary, fac: String, nat := "") -> void:
@@ -130,7 +132,7 @@ func setup(s: Dictionary, fac: String, nat := "") -> void:
 	prof = built["profile"]
 	mast_list = ShipLayout.masts(prof, int(s["masts"]))
 	for id: String in ShipLayout.doors(prof):
-		doors[id] = {"open": 0.0, "want": false, "auto": 0.0}
+		doors[id] = {"open": 0.0, "want": false, "auto": 0.0, "vis": 0.0, "under": 0.0}
 	prof["doors"] = doors
 	obstacles = mast_list.duplicate()
 	for ob: Dictionary in built.get("obstacles_deck", []):
@@ -192,6 +194,7 @@ func set_door(id: String, open_it: bool, instant := false) -> void:
 	d.want = open_it
 	if instant:
 		d.open = 1.0 if open_it else 0.0
+		d.vis = d.open
 		_pose_door(id)
 
 
@@ -199,12 +202,18 @@ func door_wanted(id: String) -> bool:
 	return doors.has(id) and bool(doors[id].want)
 
 
+## Cánh cửa đứng quay quanh trục Y; nắp hầm (leaf[2] == "x") lật quanh bản lề nằm ngang (trục X).
+## Hình theo "vis" (có thể hé hơn "open" khi nắp gác lên đầu người đứng dưới), còn chặn đi theo "open".
 func _pose_door(id: String) -> void:
-	var k: float = doors[id].open
+	var k: float = doors[id].vis
 	var e := k * k * (3.0 - 2.0 * k)
 	for leaf: Array in (built.get("door_nodes", {}) as Dictionary).get(id, []):
 		var n: Node3D = leaf[0]
-		if is_instance_valid(n):
+		if not is_instance_valid(n):
+			continue
+		if leaf.size() > 2 and str(leaf[2]) == "x":
+			n.rotation.x = float(leaf[1]) * LID_SWING * e
+		else:
 			n.rotation.y = float(leaf[1]) * DOOR_SWING * e
 
 
@@ -235,9 +244,13 @@ func _update_doors(delta: float, near_cam: bool) -> void:
 	for id: String in doors:
 		var d: Dictionary = doors[id]
 		d.auto = maxf(0.0, float(d.auto) - delta)
+		d.under = maxf(0.0, float(d.under) - delta)
 		var target := 1.0 if (bool(d.want) or float(d.auto) > 0.0) else 0.0
 		if float(d.open) != target:
 			d.open = move_toward(float(d.open), target, DOOR_SPEED * delta)
+		var vt := maxf(float(d.open), LID_PROP if float(d.under) > 0.0 else 0.0)
+		if float(d.vis) != vt:
+			d.vis = move_toward(float(d.vis), vt, DOOR_SPEED * delta)
 			_pose_door(id)
 
 
