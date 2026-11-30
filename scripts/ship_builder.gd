@@ -2455,6 +2455,7 @@ static func _build_hold(cx: Dictionary) -> void:
 			var ly := hi2 - 0.36
 			var lx := ShipLayout.hold_half_width(p, z, i) * (0.66 if (k + i) % 2 == 0 else -0.66)
 			_lantern(cx, Vector3(lx, ly, z), hi2, Color(1.0, 0.72, 0.42), 3.0)
+	HoldDecor.build(cx)
 
 	# Ánh sáng trời lọt qua miệng thang để tầng 1 không tối om.
 	var hp := ShipLayout.hatch_pos(p)
