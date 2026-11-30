@@ -189,6 +189,7 @@ func _physics_process(delta: float) -> void:
 		speed = move_toward(speed, 0.0, 3.0 * delta)
 		velocity = forward() * speed
 		move_and_slide()
+		_sink_clear(delta)
 		return
 	var target: float = 0.0 if (anchored or boarded) else max_speed() * float(SAIL_FACTORS[sail_level])
 	# Tàu hỏng nặng thì chậm lại.
@@ -279,10 +280,12 @@ func _process(delta: float) -> void:
 		tr += Waves.storm * size_k * (sin(Waves.time * 0.9 + half_len) * 0.05 + sin(Waves.time * 2.3) * 0.015)
 		tp += Waves.storm * size_k * sin(Waves.time * 0.7 + half_beam) * 0.02
 	if sinking:
+		# Chìm thẳng xuống: không lật nghiêng (cột buồm đổ ngang sẽ quật vào tàu bên cạnh), chỉ chúi mũi
+		# một chút và lắc nhẹ theo sóng cho đỡ cứng.
 		_sink_t += delta
 		ty -= _sink_t * _sink_t * 0.12
-		tr += _sink_t * 0.09
-		tp -= _sink_t * 0.03
+		tr = tr * 0.4 + sin(_sink_t * 1.3) * 0.025
+		tp -= _sink_t * 0.02
 		if _sink_t > 11.0:
 			queue_free()
 			return
@@ -724,6 +727,54 @@ func repair_full() -> void:
 	for side in 2:
 		for i in gun_side.size():
 			gun_broken[side][i] = false
+
+
+## Khoảng chừa giữa thân tàu đang chìm và tàu khác.
+const SINK_GAP := 1.5
+
+
+## Vectơ (toàn cục, ngang) phải dời tàu này để thân nó (hình chữ nhật trên mặt nước, kể cả mũi vát,
+## nở thêm gap) hết chồng lên tàu o. ZERO nếu hai tàu không chồng nhau.
+func overlap_with(o: Ship, gap: float) -> Vector3:
+	var d := Vector2(global_position.x - o.global_position.x, global_position.z - o.global_position.z)
+	var fa := Vector2(forward().x, forward().z).normalized()
+	var fb := Vector2(o.forward().x, o.forward().z).normalized()
+	var ra := Vector2(-fa.y, fa.x)
+	var rb := Vector2(-fb.y, fb.x)
+	var la := half_len * 1.1
+	var lb := o.half_len * 1.1
+	var best := INF
+	var axis := Vector2.ZERO
+	for ax: Vector2 in [fa, ra, fb, rb]:
+		var pa := la * absf(fa.dot(ax)) + half_beam * absf(ra.dot(ax))
+		var pb := lb * absf(fb.dot(ax)) + o.half_beam * absf(rb.dot(ax))
+		var dist := d.dot(ax)
+		var ov := pa + pb + gap - absf(dist)
+		if ov <= 0.0:
+			return Vector3.ZERO
+		if ov < best:
+			best = ov
+			axis = ax * (signf(dist) if absf(dist) > 0.001 else 1.0)
+	return Vector3(axis.x, 0.0, axis.y) * best
+
+
+## Tàu đang chìm nhường chỗ: tàu khác nằm sát / lấn vào thì đẩy tàu chìm ra xa (lấn vào trong 0,9 m cuối
+## thì dời ngay, phần khoảng chừa còn lại thì trôi ra từ từ). Tàu đang chìm không còn va chạm vật lý nên phải tự làm.
+func _sink_clear(delta: float) -> void:
+	for o_v: Variant in get_tree().get_nodes_in_group("ships"):
+		if not is_instance_valid(o_v) or o_v == self:
+			continue
+		var o := o_v as Ship
+		if o == null:
+			continue
+		var mtv := overlap_with(o, SINK_GAP)
+		var need := mtv.length()
+		if need <= 0.0:
+			continue
+		# Hai tàu cùng chìm: mỗi tàu nhường một nửa.
+		var share := 0.5 if o.sinking else 1.0
+		var step := minf(need, maxf(need - SINK_GAP * 0.4, 0.0) + 1.2 * delta) * share
+		global_position += mtv / need * step
 
 
 func _start_sinking() -> void:
