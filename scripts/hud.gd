@@ -395,6 +395,7 @@ const HELP_ROWS := {
 		"Q giữ: đỡ  ·  Space khi cầm kiếm và di chuyển: lăn né",
 		"Giữ chuột phải: ngắm súng, chuột trái: bắn  ·  1: đổi món cận chiến  ·  2: đổi súng",
 		"F: nói chuyện, mở rương, cầm lái, xuống khoang, leo dây / thang",
+		"F cạnh xác thú: lột da, xẻ thịt  ·  X: ăn thịt hồi máu (ở bếp tàu: nấu cho anh em)",
 		"— Leo trèo —",
 		"Giữ Shift + W lao vào tường / vách đá: leo  ·  Space + W: bật lên",
 		"Đang leo: Space nhảy ra, C buông tay  ·  hết tường thì tự đu qua mép",
@@ -883,6 +884,9 @@ func update_foot(ch: PlayerCharacter, on_foot: bool) -> void:
 		st = "Ẩn trong bụi rậm" if ch.in_bush else "Đang cúi lén"
 	elif ch.blocking:
 		st = "Đang đỡ đòn"
+	var wl: Node = world.get("wildlife")
+	if wl != null and float(wl.get("poison_t")) > 0.0:
+		st = ("Trúng nọc rắn  ·  " + st) if st != "" else "Trúng nọc rắn — máu tụt dần"
 	_foot_state.text = st
 
 
@@ -1163,6 +1167,20 @@ func _draw_overlay() -> void:
 			_overlay.draw_string_outline(font, sp + Vector2(-240, ly), e.display_name, HORIZONTAL_ALIGNMENT_CENTER, 480, 15, 4, Color(0, 0, 0, 0.9))
 			_overlay.draw_string(font, sp + Vector2(-240, ly), e.display_name, HORIZONTAL_ALIGNMENT_CENTER, 480, 15, col.lightened(0.4))
 	for c: Variant in world.get("combatants"):
+		if is_instance_valid(c) and c is Animal:
+			# Thú bị thương: tên + thanh máu trên đầu (scripts/animal.gd).
+			var an := c as Animal
+			if not an.alive or an.hp >= an.max_hp:
+				continue
+			var ah := an.head_global()
+			if ah.distance_to(cam.global_position) > 60.0 or cam.is_position_behind(ah):
+				continue
+			var ap := _to_canvas(cam.unproject_position(ah))
+			_overlay.draw_rect(Rect2(ap + Vector2(-26, -4), Vector2(52, 6)), Color(0, 0, 0, 0.7))
+			_overlay.draw_rect(Rect2(ap + Vector2(-25, -3), Vector2(50.0 * an.hp / an.max_hp, 4)), Color(0.95, 0.25, 0.2))
+			_overlay.draw_string_outline(font, ap + Vector2(-80, -9), an.display_name, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, 4, Color(0, 0, 0, 0.9))
+			_overlay.draw_string(font, ap + Vector2(-80, -9), an.display_name, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, Color(1.0, 0.9, 0.75))
+			continue
 		if not (c is Fighter) or not is_instance_valid(c):
 			continue
 		var f := c as Fighter
