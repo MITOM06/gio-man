@@ -86,12 +86,18 @@ func _process(delta: float) -> void:
 
 func _build(k: Vector2i, reach: float) -> MultiMeshInstance3D:
 	var origin := Vector3(k.x * CELL, 0.0, k.y * CELL)
-	var isl: Island = null
+	var isl: Object = null
 	for i: Island in world.get("islands"):
+		if bool(i.def.get("main", false)):
+			continue      # điểm trên lục địa: cỏ theo lưới lục địa
 		var d := Vector2(origin.x + CELL * 0.5 - i.position.x, origin.z + CELL * 0.5 - i.position.z).length()
 		if d < i.radius * 1.1 + CELL:
 			isl = i
 			break
+	if isl == null:
+		var ml: Variant = world.get("mainland")
+		if ml != null and (ml as Mainland).sdist(origin.x + CELL * 0.5, origin.z + CELL * 0.5) > -CELL * 2.0:
+			isl = ml
 	if isl == null:
 		return null
 	var rng := RandomNumberGenerator.new()
@@ -101,7 +107,7 @@ func _build(k: Vector2i, reach: float) -> MultiMeshInstance3D:
 	for n in PER_CELL:
 		var x := origin.x + rng.randf() * CELL
 		var z := origin.z + rng.randf() * CELL
-		var g: Dictionary = isl.grass_at(x, z)
+		var g: Dictionary = isl.call("grass_at", x, z)
 		if g.is_empty():
 			continue
 		var s := rng.randf_range(0.75, 1.35)

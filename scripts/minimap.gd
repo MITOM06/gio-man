@@ -40,7 +40,7 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
 		var mid := size * 0.5
 		var per_px: float = (Game.WORLD_RADIUS * 1.05) / (minf(size.x, size.y) * 0.5)
-		var at: Vector2 = ((event as InputEventMouseButton).position - mid) * per_px
+		var at: Vector2 = ((event as InputEventMouseButton).position - mid) * per_px + Vector2(Game.WORLD_CENTER.x, Game.WORLD_CENTER.z)
 		world.call("map_set_course", Vector3(at.x, 0.0, at.y), 14.0 * per_px)
 		queue_redraw()
 		accept_event()
@@ -55,13 +55,17 @@ func _gui_input(event: InputEvent) -> void:
 		for isl: Island in world.get("islands"):
 			if not isl.has_port:
 				continue
-			var pv := c + Vector2(isl.pier_end.x, isl.pier_end.z) / scale_m
+			var pv := c + (Vector2(isl.pier_end.x, isl.pier_end.z) - Vector2(Game.WORLD_CENTER.x, Game.WORLD_CENTER.z)) / scale_m
 			if pv.distance_to(click) < bd:
 				bd = pv.distance_to(click)
 				best = isl
 		if best != null:
 			world.call("fast_travel_to", best)
 			accept_event()
+
+
+func font_or_default() -> Font:
+	return get_theme_default_font()
 
 
 func _draw() -> void:
@@ -72,9 +76,21 @@ func _draw() -> void:
 	var focus: Vector3 = world.call("focus_position")
 	var on_land: bool = not bool(world.call("player_aboard"))
 	var scale_m: float = (Game.WORLD_RADIUS * 1.05) / rad if big else ((170.0 if on_land else 1100.0) / rad)
-	var origin := Vector2.ZERO if big else Vector2(focus.x, focus.z)
+	var origin := Vector2(Game.WORLD_CENTER.x, Game.WORLD_CENTER.z) if big else Vector2(focus.x, focus.z)
 
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.07, 0.20, 0.30, 0.85))
+	# Lục địa tây nam: một dải bờ dài, vẽ trước các đảo.
+	var ml: Variant = world.get("mainland")
+	if ml != null:
+		var mpts := PackedVector2Array()
+		for q0: Vector2 in (ml as Mainland).map_outline():
+			mpts.append(c + (q0 - origin) / scale_m)
+		var mknown: bool = Game.discovered.has("dat_lien")
+		draw_colored_polygon(mpts, Color(0.74, 0.70, 0.50) if mknown else Color(0.45, 0.47, 0.45, 0.8))
+		if big:
+			var lbl := Mainland.SW * 9300.0 + Mainland.ALONG * -2500.0
+			draw_string_outline(font_or_default(), c + (lbl - origin) / scale_m + Vector2(-160, 0), "ĐẤT LIỀN ĐÔNG LAM", HORIZONTAL_ALIGNMENT_CENTER, 320, 18, 5, Color(0, 0, 0, 0.9))
+			draw_string(font_or_default(), c + (lbl - origin) / scale_m + Vector2(-160, 0), "ĐẤT LIỀN ĐÔNG LAM", HORIZONTAL_ALIGNMENT_CENTER, 320, 18, Color(0.75, 0.85, 1.0))
 	if big:
 		draw_arc(c, Game.WORLD_RADIUS / scale_m, 0, TAU, 96, Color(1, 1, 1, 0.25), 1.5)
 	# Lãnh hải các nước: vòng màu nhạt quanh cảng.
@@ -101,7 +117,8 @@ func _draw() -> void:
 			continue
 		var known: bool = Game.discovered.has(str(isl.def["id"]))
 		var col := Color(0.80, 0.74, 0.52) if known else Color(0.45, 0.47, 0.45, 0.8)
-		draw_colored_polygon(pts, col)
+		if pts.size() >= 3:
+			draw_colored_polygon(pts, col)
 		if isl.has_port:
 			var pv := (Vector2(isl.pier_end.x, isl.pier_end.z) - origin) / scale_m
 			if big or (absf(pv.x) < rad - 4.0 and absf(pv.y) < rad - 4.0):

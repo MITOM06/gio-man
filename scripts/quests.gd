@@ -112,7 +112,7 @@ func _camp_islands() -> Array:
 func _wild_islands() -> Array:
 	var out: Array = []
 	for isl: Island in world.get("islands"):
-		if not isl.has_port and str(isl.def["id"]) != Home.ISLAND:
+		if not isl.has_port and str(isl.def["id"]) != Home.ISLAND and not bool(isl.def.get("main", false)):
 			out.append(isl)
 	return out
 
@@ -149,7 +149,7 @@ func _open_sea_point(seed_v: int) -> Vector3:
 	for attempt in 80:
 		var a := r.randf() * TAU
 		var d := sqrt(r.randf()) * (Game.WORLD_RADIUS - 700.0)
-		var p := Vector3(cos(a) * d, 0, sin(a) * d)
+		var p := Game.WORLD_CENTER + Vector3(cos(a) * d, 0, sin(a) * d)
 		if bool(world.call("is_open_sea", p, 350.0)):
 			return p
 	return Vector3(600, 0, -900)

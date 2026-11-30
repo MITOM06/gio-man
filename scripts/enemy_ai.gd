@@ -75,7 +75,7 @@ func _pick_waypoint() -> void:
 		var a := randf() * TAU
 		var d := randf_range(400.0, 1500.0)
 		var p := ship.global_position + Vector3(cos(a), 0, sin(a)) * d
-		if p.length() > Game.WORLD_RADIUS - 350.0:
+		if Game.edge_dist(p) > Game.WORLD_RADIUS - 350.0:
 			continue
 		if world.call("is_open_sea", p, 160.0):
 			waypoint = p
@@ -113,7 +113,7 @@ func _physics_process(delta: float) -> void:
 		ship.sail_level = 1
 		return
 
-	if p.length() > Game.WORLD_RADIUS - 200.0:
+	if Game.edge_dist(p) > Game.WORLD_RADIUS - 200.0:
 		waypoint = Vector3.ZERO
 		wp_timer = 60.0
 

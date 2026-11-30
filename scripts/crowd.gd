@@ -130,6 +130,28 @@ func _build() -> void:
 		for i in 10:
 			var ang := TAU * i / 10.0 + (0.3 if r > 5.0 else 0.0)
 			cand.append(_tc + Vector2(cos(ang), sin(ang)) * r)
+	# Thủ phủ (lục địa): đại lộ, hai phố vòng qua quán rượu, hai phố ngang (island.gd _build_city).
+	if bool(isl.def.get("city", false)):
+		var ca := 14.0
+		while ca < 236.0:
+			var lats: Array = [-2.4, 2.4] if ca > 50.0 else [-9.0, 9.0]
+			for lat2: float in lats:
+				cand.append(_tc - _out * ca + _side * lat2)
+			ca += 5.0
+		for sw: float in [-1.0, 1.0]:
+			var wa := 12.0
+			while wa < 124.0:
+				cand.append(_tc - _out * wa + _side * (sw * 64.0))
+				wa += 5.0
+		for street: float in [130.0, 192.0]:
+			var cb := -84.0
+			while cb <= 84.0:
+				cand.append(_tc - _out * (street + (1.6 if int(cb) % 2 == 0 else -1.6)) + _side * cb)
+				cb += 5.0
+		for r2: float in [7.0, 11.0]:
+			for i2 in 10:
+				var ang2 := TAU * i2 / 10.0
+				cand.append(_tc - _out * 161.0 + Vector2(cos(ang2), sin(ang2)) * r2)
 	# Cầu tàu.
 	var pa := _pier_a + 3.0
 	while pa < _pier_b - 3.0:
@@ -239,8 +261,8 @@ func _random_walk(c: Citizen, hops: int) -> void:
 func _spawn_people() -> void:
 	var talkable := 0
 	var outfits := ["villager", "villager", "sailor", "merchant", "villager", "tavern", "shipwright"]
-	# Người đi dạo.
-	for i in 11:
+	# Người đi dạo (thủ phủ đông gấp đôi).
+	for i in (20 if bool(isl.def.get("city", false)) else 11):
 		var n := _rand_node()
 		var c := _new_citizen(outfits[_rng.randi() % outfits.size()], "walker", nodes[n])
 		c.at = n

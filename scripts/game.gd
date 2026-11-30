@@ -51,7 +51,22 @@ func delete_slot(n: int) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 const BALL_SPEED := 95.0
 const BALL_GRAV := 14.0
-const WORLD_RADIUS := 5000.0
+## Hải đồ là một hình tròn. Từ bản lục địa (J3) tâm lệch 1100 m về tây nam và bán kính 6100 m:
+## mép đông bắc vẫn ở 5000 m như cũ, phía tây nam mở tới 7200 m để chứa bờ lục địa (mainland.gd).
+const WORLD_RADIUS := 6100.0
+const WORLD_CENTER := Vector3(-777.8, 0.0, 777.8)
+
+
+## Khoảng cách (mặt phẳng XZ) từ tâm hải đồ tới p.
+func edge_dist(p: Vector3) -> float:
+	return Vector2(p.x - WORLD_CENTER.x, p.z - WORLD_CENTER.z).length()
+
+
+## Điểm ngẫu nhiên đều trong hải đồ, cách mép ít nhất margin.
+func random_point(margin: float, rng: RandomNumberGenerator = null) -> Vector3:
+	var a := (rng.randf() if rng != null else randf()) * TAU
+	var d := sqrt(rng.randf() if rng != null else randf()) * (WORLD_RADIUS - margin)
+	return WORLD_CENTER + Vector3(cos(a) * d, 0.0, sin(a) * d)
 
 ## Danh mục thuyền. Kích thước tính bằng mét, tốc độ m/s, turn = độ/giây.
 const SHIPS := [
