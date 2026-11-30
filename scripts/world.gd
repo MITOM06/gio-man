@@ -72,6 +72,7 @@ var character: PlayerCharacter
 var hud: HUD
 var ocean: Ocean
 var ship_cam: Camera3D
+var _cam_pin: Variant = null          # kịch bản thử: ghim camera lái tại Transform3D này (null = bình thường)
 
 var cam_yaw := 0.0
 var cam_pitch := 0.32
@@ -119,6 +120,8 @@ func _ready() -> void:
 	get_window().title = "Gió Mặn"
 	_setup_input()
 	_setup_env()
+	FX.prewarm()
+	FX.warm_up(self)
 	ocean = Ocean.new()
 	add_child(ocean)
 	var t0 := Time.get_ticks_msec()
@@ -248,6 +251,10 @@ func _setup_input() -> void:
 	_add_key("help", KEY_H)
 	_add_key("pause", KEY_ESCAPE)
 	_add_mouse("aim", MOUSE_BUTTON_RIGHT)
+
+
+func _exit_tree() -> void:
+	FX.release()
 
 
 func _setup_env() -> void:
@@ -1070,6 +1077,8 @@ func swivel_fire() -> bool:
 	# Khói nhỏ, lệch xuống: không che mất mục tiêu.
 	FX.pistol_smoke(self, muzzle + dir * 0.2, dir)
 	FX.pistol_smoke(self, muzzle + dir * 1.1 + Vector3(0, -0.2, 0), dir)
+	FX.muzzle_blast(self, muzzle, dir, 0.35, true)
+	FX.shake(0.12, 0.18)
 	Sfx.play("cannon", muzzle, -3.0)
 	_grapeshot(from, dir)
 	# Tàu địch gần nhất nằm trên đường ngắm.
@@ -2281,6 +2290,7 @@ func add_morale(amount: float) -> void:
 func _on_player_damaged(ship: Ship, amount: float) -> void:
 	if ship == player_ship:
 		_hit_ms = Time.get_ticks_msec()
+		FX.shake(clampf(0.15 + amount / 70.0, 0.15, 0.6), 0.35)
 		Sfx.shout("hit", 14.0)
 		add_morale(-25.0 * amount / ship.max_hp)
 
@@ -3692,6 +3702,9 @@ func _update_camera() -> void:
 		ship_cam.global_position = eye
 		ship_cam.look_at(eye + look * 100.0)
 		ship_cam.fov = 13.0
+	if _cam_pin != null:
+		ship_cam.global_transform = _cam_pin
+	FX.apply_shake(ship_cam)
 
 
 # ---------- Bắn pháo ----------
@@ -4191,6 +4204,89 @@ func _measure() -> String:
 		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_NAVIGATION_PROCESS) * 1000.0]
 
 
+## Thử hiệu ứng: tàu mình đứng yên giữa biển, hai tàu địch neo hai bên mạn (cách dist m), không chìm.
+func _fx_stage(dist: float) -> Array:
+	_test_ship()
+	await _wait(0.5)
+	var sb := player_ship
+	for e_v in enemies.duplicate():
+		(e_v as Node).queue_free()
+	enemies.clear()
+	_general_t = 1e9
+	_sea_t = 1e9
+	weather.call("set_state", "clear", true)
+	sb.global_position = Vector3(600, 0, -1200)
+	sb.rotation.y = 0.0
+	_enter_sail()
+	sb.anchored = true
+	sb.max_hp = 1e6
+	sb.hp = 1e6
+	var foes: Array = []
+	for side: float in [-1.0, 1.0]:
+		_spawn_enemy(true, "pirate")
+		var en: Ship = enemies.back()
+		en.max_hp = 1e6
+		en.hp = 1e6
+		en.global_position = sb.global_position + sb.right() * side * dist
+		en.rotation.y = sb.rotation.y
+		en.anchored = true
+		en.sail_level = 0
+		(en.get_meta("ai") as Node).process_mode = Node.PROCESS_MODE_DISABLED
+		foes.append(en)
+	cam_yaw = 0.7
+	cam_pitch = 0.22
+	cam_dist = 75.0
+	await _wait(1.0)
+	return foes
+
+
+## Đo 2.5 giây: FPS, thời gian CPU dựng khung vẽ, thời gian _process trung bình, khung chậm nhất.
+func _fx_measure() -> String:
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	await _wait(0.3)
+	var t0 := Time.get_ticks_usec()
+	var frames := 0
+	var cpu := 0.0
+	var proc := 0.0
+	var worst := 0.0
+	var last := t0
+	while Time.get_ticks_usec() - t0 < 2500000:
+		await get_tree().process_frame
+		frames += 1
+		cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp)
+		proc += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+		var now := Time.get_ticks_usec()
+		worst = maxf(worst, (now - last) / 1000.0)
+		last = now
+	var sec := (Time.get_ticks_usec() - t0) / 1000000.0
+	return "fps=%.1f render_cpu=%.2fms process=%.2fms worst_frame=%.1fms draw=%d nodes=%d" % [frames / sec, cpu / frames, proc / frames, worst,
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), get_tree().get_node_count()]
+
+
+## Mọi tàu trong danh sách nạp đầy và bắn liên tục vào nhau trong secs giây (chạy song song, không cần await).
+func _fx_barrage(ships: Array, secs: float) -> void:
+	var t := 0.0
+	var k := 0
+	while t < secs:
+		for i in ships.size():
+			var s: Ship = ships[i]
+			if not is_instance_valid(s):
+				continue
+			var tgt: Ship = ships[(i + 1 + k) % ships.size()]
+			if tgt == s:
+				tgt = ships[(i + 2 + k) % ships.size()]
+			var side := 1 if s.to_local(tgt.global_position).x > 0.0 else 0
+			for g in s.gun_side.size():
+				s.gun_loaded[side][g] = true
+				s.gun_broken[side][g] = false
+			s.fire(side, tgt.global_position, 1.0)
+			s.hp = s.max_hp
+		k += 1
+		await _wait(1.5)
+		t += 1.5
+
+
 func _test_ship() -> void:
 	var id := OS.get_environment("GM_SHIP")
 	if id != "":
@@ -4342,6 +4438,167 @@ func _run_scenario() -> void:
 			await _wait(7.0)
 			print("FPS ", Engine.get_frames_per_second())
 			await _shot()
+		"fxbench":
+			# Đo FPS khi đấu pháo nặng: tàu mình kẹp giữa hai tàu địch, cả ba bắn liên tục.
+			# Chạy -w --resolution 1920x1080 lúc máy rảnh, GM_SHIP=long_vuong.
+			seed(4242)
+			var foes := await _fx_stage(75.0)
+			var sb := player_ship
+			print("FXBENCH idle ", await _fx_measure())
+			_fx_barrage([sb] + foes, 12.0)
+			await _wait(1.0)
+			print("FXBENCH barrage ", await _fx_measure())
+			print("FXBENCH barrage2 ", await _fx_measure())
+			print("FXBENCH barrage3 ", await _fx_measure())
+			get_tree().quit()
+		"fxshow":
+			# K1/K2/L4: lửa nòng, mảnh gỗ, vụ nổ, rung màn hình. Chụp: -w --resolution 1600x900 + GM_SHOT.
+			# GM_FXPART = muzzle | hits | boom | big (mặc định: tất cả).
+			var part := OS.get_environment("GM_FXPART")
+			var foes := await _fx_stage(60.0)
+			var sh := player_ship
+			var fl: Ship = foes[0]
+			var fr: Ship = foes[1]
+			if part in ["", "muzzle"]:
+				# 1) Tàu mình nã loạt mạn phải: lửa phụt nòng, chớp sáng, khói dày.
+				cam_yaw = PI * 0.5 + 0.8
+				cam_pitch = 0.08
+				cam_dist = 40.0
+				await _wait(1.0)
+				FX.shake_peak = 0.0
+				for g in sh.gun_side.size():
+					sh.gun_loaded[1][g] = true
+				sh.fire(1, fr.global_position, 0.6)
+				await _wait(0.1)
+				await _shot("nong_a")
+				await _wait(0.12)
+				await _shot("nong_b")
+				await _wait(0.8)
+				await _shot("khoi")
+				await _wait(2.0)
+				await _shot("khoi_b")
+				print("FXSHOW broadside shake_peak=", snappedf(FX.shake_peak, 0.01), " lights_live=", FX._lights)
+			if part in ["", "hits"]:
+				# 2) Cận cảnh mạn tàu địch trúng đạn: mảnh gỗ văng, rơi boong / nổi trên nước, vết cháy xém.
+				var fr_side := fr.global_position - fr.right() * (fr.half_beam + 20.0)
+				_cam_pin = Transform3D.IDENTITY.translated(fr_side + Vector3(0, 7.0, 12.0)).looking_at(fr.global_position + Vector3(-fr.half_beam, 2.5, 0), Vector3.UP)
+				await _wait(2.5)
+				for g in sh.gun_side.size():
+					sh.gun_loaded[1][g] = true
+				Splinters.peak = 0
+				sh.fire(1, fr.global_position, 0.5)
+				await _wait(0.8)
+				await _shot("trung_a")
+				await _wait(0.3)
+				await _shot("trung_b")
+				await _wait(2.0)
+				await _shot("trung_c")
+				print("FXSHOW hull hits splinters live=", Splinters.live_count(), " peak=", Splinters.peak, " marks=", (fr.get_meta("fx_marks", []) as Array).size())
+				# Mảnh rơi trên boong tàu địch (nhìn từ trên cao).
+				_cam_pin = Transform3D.IDENTITY.translated(fr.global_position + Vector3(-9.0, 16.0, 10.0)).looking_at(fr.global_position + Vector3(0, 3.0, 0), Vector3.UP)
+				await _wait(0.3)
+				await _shot("trung_boong")
+				_cam_pin = null
+				# 3) Tàu mình trúng đạn: màn hình giật.
+				cam_yaw = PI * 0.5 - 0.45
+				cam_pitch = 0.25
+				cam_dist = 32.0
+				await _wait(1.5)
+				FX.shake_peak = 0.0
+				for g in fr.gun_side.size():
+					fr.gun_loaded[0][g] = true
+				fr.fire(0, sh.global_position, 0.5)
+				await _wait(0.8)
+				await _shot("bitrung")
+				await _wait(0.6)
+				print("FXSHOW own ship hit shake_peak=", snappedf(FX.shake_peak, 0.01), " splinters live=", Splinters.live_count())
+			if part == "ball":
+				# Cận cảnh một vụ nổ giữa biển (để chỉnh quả cầu lửa / khói).
+				var at := sh.global_position + sh.forward() * (sh.half_len + 45.0)
+				_cam_pin = Transform3D.IDENTITY.translated(at + Vector3(40.0, 7.0, 6.0)).looking_at(at + Vector3(0, 7.0, 0), Vector3.UP)
+				await _wait(1.0)
+				if OS.get_environment("GM_SHOT") == "":
+					# Khung chậm nhất quanh từng vụ nổ: có giật vì dựng shader / tạo nút không?
+					for k in 3:
+						var worst := 0.0
+						var last := Time.get_ticks_usec()
+						var t_spawn := Time.get_ticks_usec()
+						FX.explosion(self, Vector3(at.x, Waves.height(at.x, at.z) + 0.5, at.z), 1.2)
+						var spawn_ms := (Time.get_ticks_usec() - t_spawn) / 1000.0
+						for f in 90:
+							await get_tree().process_frame
+							var now := Time.get_ticks_usec()
+							worst = maxf(worst, (now - last) / 1000.0)
+							last = now
+						print("FXSHOW explosion%d spawn=%.2fms worst_frame=%.1fms" % [k, spawn_ms, worst])
+				FX.explosion(self, Vector3(at.x, Waves.height(at.x, at.z) + 0.5, at.z), 1.0)
+				var t_prev := 0.0
+				for tt: float in [0.05, 0.15, 0.3, 0.55, 0.9, 1.5, 3.0, 6.0]:
+					await _wait(tt - t_prev)
+					t_prev = tt
+					await _shot("ball_%d" % int(tt * 100))
+				_cam_pin = null
+			if part in ["", "boom"]:
+				# 4) Thùng thuốc nổ trước mũi tàu mình: quả cầu lửa, sóng xung kích, cột khói.
+				cam_yaw = PI - 0.75
+				cam_pitch = 0.12
+				cam_dist = 70.0
+				await _wait(2.0)
+				var bar := FireBarrel.new()
+				bar.owner_ship = sh
+				add_child(bar)
+				bar.global_position = sh.global_position + sh.forward() * (sh.half_len + 12.0) + sh.right() * 6.0
+				await _wait(0.4)
+				FX.shake_peak = 0.0
+				var bar_at := bar.global_position
+				bar._blow()
+				await _wait(0.06)
+				print("FXSHOW barrel shake_now=", snappedf(FX.shake_amount(), 0.01), " cam_d=", int(get_viewport().get_camera_3d().global_position.distance_to(bar_at)))
+				await _shot("no_a")
+				await _wait(0.12)
+				await _shot("no_b")
+				await _wait(0.25)
+				await _shot("no_song")
+				await _wait(1.4)
+				await _shot("no_khoi")
+				await _wait(3.0)
+				await _shot("no_khoi_b")
+				print("FXSHOW barrel shake_peak=", snappedf(FX.shake_peak, 0.01))
+			if part in ["", "big"]:
+				# 5) Kho thuốc súng tàu địch phát nổ.
+				_cam_pin = Transform3D.IDENTITY.translated(fl.global_position + Vector3(30.0, 16.0, 38.0)).looking_at(fl.global_position + Vector3(0, 4.0, 0), Vector3.UP)
+				await _wait(2.0)
+				for room: Dictionary in ShipLayout.rooms(fl.prof):
+					if str(room.kind) == "thuoc_sung":
+						fl.add_hazard("fire", Vector3(0.8, ShipLayout.level_y(fl.prof, int(room.level)), (float(room.z0) + float(room.z1)) * 0.5), int(room.level), true)
+						break
+				for hz: Dictionary in fl.hazards:
+					if bool(hz.powder):
+						hz.age = Ship.POWDER_FUSE - 0.05
+				await _wait(0.2)
+				await _shot("thuocsung_a")
+				await _wait(0.4)
+				await _shot("thuocsung_b")
+				await _wait(2.0)
+				await _shot("thuocsung_c")
+				# 6) Pháo cối rơi xuống tàu địch.
+				_cam_pin = Transform3D.IDENTITY.translated(fr.global_position + Vector3(-34.0, 14.0, 30.0)).looking_at(fr.global_position + Vector3(0, 3.0, 0), Vector3.UP)
+				sh.mortar_reload = 0.0
+				sh.fire_mortar(fr.global_position, 3)
+				await _wait(3.55)
+				await _shot("phaocoi")
+				await _wait(1.5)
+				# 7) Tàu địch chìm: nổ giữa thân.
+				fr.max_hp = 100.0
+				fr.hp = 1.0
+				fr.take_damage(50.0, fr.global_position + Vector3(-fr.half_beam, 2.0, 0), sh)
+				await _wait(0.9)
+				await _shot("chim_a")
+				await _wait(1.2)
+				await _shot("chim_b")
+				_cam_pin = null
+			print("FXSHOW done splinter_peak=", Splinters.peak, " live=", Splinters.live_count(), " shake_peak=", snappedf(FX.shake_peak, 0.01), " fps=", Engine.get_frames_per_second())
+			get_tree().quit()
 		"battle":
 			player_ship.global_position = Vector3(600, 0, -300)
 			player_ship.rotation.y = 0.0

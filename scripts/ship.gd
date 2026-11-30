@@ -473,8 +473,11 @@ func _shoot(s: Dictionary) -> void:
 		ball.set("chain", true)
 	get_parent().add_child(ball)
 	ball.global_position = m + dir * 0.6
-	FX.cannon_smoke(get_parent(), m, dir)
+	FX.muzzle_blast(get_parent(), m, dir, 1.0)
 	Sfx.play("cannon", m, 0.0)
+	if ram_level >= 0:
+		# Tàu mình nã loạt mạn: màn hình giật nhẹ.
+		FX.shake(0.16, 0.22)
 
 
 # ---------- Súng bắn đuổi, pháo cối, mũi húc ----------
@@ -530,8 +533,10 @@ func fire_mortar(target: Vector3, shells: int, dmg_mult := 1.0) -> bool:
 		ball.set("life", 20.0)
 		get_parent().add_child(ball)
 		ball.global_position = origin + Vector3(0, 0.5 * i, 0)
-	FX.cannon_smoke(get_parent(), origin + Vector3(0, 1.0, 0), Vector3.UP)
+	FX.muzzle_blast(get_parent(), origin + Vector3(0, 1.0, 0), Vector3.UP, 1.3)
 	Sfx.play("cannon", origin, 6.0)
+	if ram_level >= 0:
+		FX.shake(0.25, 0.3)
 	return true
 
 
@@ -542,7 +547,7 @@ func _ram(other: Ship, hit_speed: float, at: Vector3) -> void:
 	other.take_damage(dmg, at, self)
 	take_damage(dmg * 0.35 / (1.0 + ram_level), at, other)
 	Sfx.play("hit", at, 6.0)
-	FX.hull_hit(get_parent(), at + Vector3(0, 2, 0))
+	FX.hull_hit(get_parent(), at + Vector3(0, 2, 0), other, dmg)
 	other.speed *= 0.4
 
 
@@ -559,7 +564,7 @@ func take_damage(amount: float, pos: Vector3, attacker: Node) -> void:
 	hit_people(pos, amount)
 	_maybe_hazard(pos, amount)
 	morale = maxf(0.0, morale - amount / max_hp * 30.0)
-	FX.hull_hit(get_parent(), pos)
+	FX.hull_hit(get_parent(), pos, self, amount)
 	damaged.emit(self, amount)
 	if hp <= 0.0:
 		_start_sinking()
@@ -575,7 +580,7 @@ func weather_damage(amount: float, pos: Vector3) -> void:
 	hp = maxf(0.0, hp - amount)
 	hit_people(pos, amount * 0.5)
 	morale = maxf(0.0, morale - amount / max_hp * 30.0)
-	FX.hull_hit(get_parent(), pos)
+	FX.hull_hit(get_parent(), pos, self, amount)
 	if hp <= 0.0:
 		last_attacker = null
 		_start_sinking()
@@ -688,8 +693,8 @@ func _update_hazards(delta: float) -> void:
 			_remove_hazard(h)
 			hp = maxf(0.0, hp - max_hp * 0.4)
 			hit_people(at, 40.0, 0.8)
-			for i in 3:
-				FX.burst(get_parent(), at + Vector3(0, 1.0 + i, 0), Color(1.0, 0.5, 0.1, 0.9), 30, Vector3.UP, 180.0, 4.0, 11.0, 0.8, 1.6, 3.0, Vector3(0, -2.0, 0))
+			# Kho thuốc nằm dưới boong: quả cầu lửa trồi lên khỏi mặt boong.
+			FX.explosion(get_parent(), visual.global_transform * Vector3(0, ShipBuilder.deck_y(prof, ShipLayout.t_of(prof, (h.pos as Vector3).z)), (h.pos as Vector3).z), 1.6)
 			Sfx.play("cannon", at, 8.0)
 			hazard_started.emit("blast")
 	if hp <= 0.0 and not sinking:
@@ -722,6 +727,14 @@ func repair_full() -> void:
 	for side in 2:
 		for i in gun_side.size():
 			gun_broken[side][i] = false
+	FX.clear_marks(self)
+
+
+func _sink_blast() -> void:
+	if not is_instance_valid(visual) or not is_inside_tree():
+		return
+	FX.explosion(get_parent(), visual.global_transform * Vector3(0, ShipBuilder.deck_y(prof, 0.5) - 0.5, ShipLayout.z_of(prof, 0.45)), clampf(half_len / 16.0, 0.9, 1.6))
+	Sfx.play("cannon", global_position, 6.0)
 
 
 func _start_sinking() -> void:
@@ -730,5 +743,7 @@ func _start_sinking() -> void:
 	collision_layer = 0
 	collision_mask = 1
 	Sfx.play("sink", global_position, 3.0)
+	# Tàu vỡ: một tiếng nổ lớn giữa thân (lửa bén kho thuốc) ngay sau khi bắt đầu chìm.
+	get_tree().create_timer(randf_range(0.35, 0.8)).timeout.connect(_sink_blast)
 	# Kẻ bắn có thể đã chìm và biến mất trước (vd tàu mình chìm vì cháy): không chuyền đối tượng đã huỷ đi.
 	sunk.emit(self, last_attacker if is_instance_valid(last_attacker) else null)

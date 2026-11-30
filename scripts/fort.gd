@@ -259,7 +259,7 @@ func _tower_hit(t: Tower, amount: float, pos: Vector3, attacker: Node) -> void:
 	if attacker == t or attacker is Tower:
 		return
 	t.hp = maxf(0.0, t.hp - amount)
-	FX.hull_hit(world, pos)
+	FX.stone_hit(world, pos)
 	Sfx.play("hit", pos, 2.0)
 	if t.hp <= 0.0:
 		_collapse(t)
@@ -282,8 +282,10 @@ func _collapse(t: Tower) -> void:
 	t.alive = false
 	Sfx.play("sink", t.global_position, 6.0)
 	Game.say("%s: một tháp pháo đã sập (%d/%d còn lại)." % [display_name, alive_towers(), towers.size()])
+	FX.explosion(world, t.global_position + Vector3(0, 10.0 * TOWER_SCALE, 0), 1.3)
 	for k in 3:
 		FX.burst(world, t.global_position + Vector3(0, 4.0 + k * 3.0, 0), Color(0.55, 0.50, 0.44, 0.85), 16, Vector3.UP, 80.0, 2.0, 7.0, 3.0, 5.0, 3.0, Vector3(0, -1.0, 0))
+	FX.stone_hit(world, t.global_position + Vector3(0, 6.0 * TOWER_SCALE, 0))
 	var tw := create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(t.visual, "position:y", -10.225 * TOWER_SCALE * 0.55, 2.6).set_ease(Tween.EASE_IN)
@@ -355,6 +357,7 @@ func _fire_mortar(ship: Ship) -> void:
 	ball.set("life", 20.0)
 	world.add_child(ball)
 	ball.global_position = from
+	FX.muzzle_blast(world, from, Vector3.UP, 1.3)
 	Sfx.play("cannon", from, 6.0)
 	Game.say("%s đang nã pháo cối! Đừng đứng yên." % display_name)
 

@@ -1624,3 +1624,4 @@ func _apply_cam(delta: float) -> void:
 	camera.fov = lerpf(camera.fov, want_fov, k)
 	pivot.rotation.y = cam_yaw
 	arm.rotation.x = cam_pitch
+	FX.apply_shake(camera, true)

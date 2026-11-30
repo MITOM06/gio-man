@@ -30,10 +30,7 @@ func _ready() -> void:
 
 
 func _explode(at: Vector3) -> void:
-	FX.hull_hit(get_parent(), at)
-	FX.splash(get_parent(), at)
-	FX.burst(get_parent(), at, Color(1.0, 0.6, 0.2, 0.9), 18, Vector3.UP, 70.0, 4.0, 12.0, 0.6, 2.2, 2.0, Vector3(0, -6, 0))
-	FX.burst(get_parent(), at, Color(0.2, 0.19, 0.18, 0.7), 10, Vector3.UP, 40.0, 2.0, 5.0, 2.4, 5.0, 3.0, Vector3(0, 1.5, 0))
+	FX.explosion(get_parent(), at, 0.7)
 	Sfx.play("cannon", at, 4.0)
 	for n: Node in get_tree().get_nodes_in_group("ships"):
 		var sh := n as Ship

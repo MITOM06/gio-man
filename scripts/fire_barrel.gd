@@ -45,9 +45,7 @@ func _physics_process(delta: float) -> void:
 
 func _blow() -> void:
 	var at := global_position
-	for i in 3:
-		FX.burst(get_parent(), at + Vector3(0, 1.0 + i, 0), Color(1.0, 0.5, 0.1, 0.9), 24, Vector3.UP, 180.0, 4.0, 10.0, 0.7, 1.5, 2.6, Vector3(0, -3.0, 0))
-	FX.splash(get_parent(), at)
+	FX.explosion(get_parent(), at, 1.0)
 	Sfx.play("cannon", at, 7.0)
 	var by: Node = owner_ship if is_instance_valid(owner_ship) else null
 	for n: Node in get_tree().get_nodes_in_group("ships"):
