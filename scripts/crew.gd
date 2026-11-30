@@ -294,6 +294,12 @@ static func _detour(p: Dictionary, a: Vector3, b: Vector3, i: int) -> Array:
 		var inner: float = float(st.x0) - 0.65 if xm > 0.0 else float(st.x1) + 0.65
 		var z0 := minf(st.z_top, st.z_bot) - 0.55
 		var z1 := maxf(st.z_top, st.z_bot) + 0.55
+		# Điểm đến nằm hẳn bên kia ô thang (vd chỗ tựa lan can cạnh miệng hầm): vòng qua đầu thang gần hơn.
+		var bx0: float = st.x0
+		var bx1: float = st.x1
+		if (a.x < bx0 and b.x > bx1) or (a.x > bx1 and b.x < bx0):
+			var end := z0 if absf(a.z - z0) + absf(b.z - z0) <= absf(a.z - z1) + absf(b.z - z1) else z1
+			return [Crew._at(p, i, a.x, end, a.y), Crew._at(p, i, b.x, end, a.y)]
 		var dir := signf(b.z - a.z) if absf(b.z - a.z) > 0.01 else 1.0
 		var near_end := z0 if dir > 0.0 else z1
 		var far_end := z1 if dir > 0.0 else z0

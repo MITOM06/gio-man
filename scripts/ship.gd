@@ -89,6 +89,11 @@ var _roll := 0.0
 var _kick_roll := 0.0             # chao sau cú sóng độc, tắt dần
 var _kick_pitch := 0.0
 var _smoke_t := 0.0
+# Cửa trên tàu (cửa hầm, cửa khoang thuyền trưởng): id -> {open 0..1, want (người chơi muốn mở), auto (giây
+# còn tự mở vì thuỷ thủ đi qua)}. Gắn vào prof["doors"] để ShipLayout.walk biết cửa nào đang đóng.
+var doors := {}
+const DOOR_SPEED := 3.2
+const DOOR_SWING := 1.48
 
 
 func setup(s: Dictionary, fac: String) -> void:
@@ -109,6 +114,9 @@ func setup(s: Dictionary, fac: String) -> void:
 	add_child(visual)
 	prof = built["profile"]
 	mast_list = ShipLayout.masts(prof, int(s["masts"]))
+	for id: String in ShipLayout.doors(prof):
+		doors[id] = {"open": 0.0, "want": false, "auto": 0.0}
+	prof["doors"] = doors
 	obstacles = mast_list.duplicate()
 	for ob: Dictionary in built.get("obstacles_deck", []):
 		if float(ob.get("r", 0.0)) > 0.05:
@@ -159,6 +167,63 @@ func _haul_sails(delta: float) -> void:
 		_sail_t = 0.0
 		sail_level += signi(sail_target - sail_level)
 		_sail_applied = sail_level
+
+
+## Mở / đóng cửa theo ý người chơi. instant = đặt ngay (kịch bản thử, nạp lại).
+func set_door(id: String, open_it: bool, instant := false) -> void:
+	if not doors.has(id):
+		return
+	var d: Dictionary = doors[id]
+	d.want = open_it
+	if instant:
+		d.open = 1.0 if open_it else 0.0
+		_pose_door(id)
+
+
+func door_wanted(id: String) -> bool:
+	return doors.has(id) and bool(doors[id].want)
+
+
+func _pose_door(id: String) -> void:
+	var k: float = doors[id].open
+	var e := k * k * (3.0 - 2.0 * k)
+	for leaf: Array in (built.get("door_nodes", {}) as Dictionary).get(id, []):
+		var n: Node3D = leaf[0]
+		if is_instance_valid(n):
+			n.rotation.y = float(leaf[1]) * DOOR_SWING * e
+
+
+## Cửa quay dần về trạng thái muốn; thuỷ thủ đi tới gần cửa hầm thì cửa tự mở cho họ qua rồi đóng lại.
+func _update_doors(delta: float, near_cam: bool) -> void:
+	if doors.is_empty():
+		return
+	if doors.has("hatch") and crew_spawned and near_cam:
+		var hc := ShipLayout.door_center(prof, "hatch")
+		var dz: float = ShipLayout.doors(prof).hatch.z
+		for c_v in crew:
+			if not is_instance_valid(c_v) or not (c_v as Node3D).visible or not bool(c_v.get("alive")):
+				continue
+			var cp: Vector3 = (c_v as Node3D).position
+			if Vector2(cp.x - hc.x, cp.z - hc.z).length() > 2.3 or absf(cp.y - hc.y) > 2.6:
+				continue
+			# Chỉ người đang đi qua cửa (điểm kế bên kia cửa hoặc khác tầng); đứng chơi gần đó thì cửa vẫn đóng.
+			var rt: Array = c_v.get("route")
+			if rt.is_empty():
+				continue
+			var through := false
+			for k in mini(2, rt.size()):
+				var nx: Vector3 = rt[k]
+				through = through or (nx.z - dz) * (cp.z - dz) < 0.0 or absf(nx.y - cp.y) > 1.2
+			if through:
+				doors.hatch.auto = 0.8
+				break
+	for id: String in doors:
+		var d: Dictionary = doors[id]
+		d.auto = maxf(0.0, float(d.auto) - delta)
+		var target := 1.0 if (bool(d.want) or float(d.auto) > 0.0) else 0.0
+		if float(d.open) != target:
+			d.open = move_toward(float(d.open), target, DOOR_SPEED * delta)
+			_pose_door(id)
 
 
 func forward() -> Vector3:
@@ -258,6 +323,7 @@ func _process(delta: float) -> void:
 	var hold: Node3D = built.get("hold")
 	if cam != null and hold != null:
 		hold.visible = cam.global_position.distance_to(global_position) < half_len + 25.0
+	_update_doors(delta, hold != null and hold.visible)
 	var p := global_position
 	var f := forward()
 	var r := right()

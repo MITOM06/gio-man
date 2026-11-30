@@ -106,6 +106,21 @@ func _check(spec: Dictionary) -> String:
 				return "khoang %s tầng %d bị chặn quanh z = %.1f" % [r.kind, r.level, z]
 			z += 1.0
 
+	# Khoang thuyền trưởng dưới lầu lái: vào được qua cửa, đi tới tận ghế dưới cửa sổ đuôi, không lọt ra ngoài thân.
+	var cab := ShipLayout.cabin(p)
+	if not cab.is_empty():
+		var inside := 0
+		var aft := false
+		for v: Vector3 in nodes:
+			if not ShipLayout.in_cabin(p, v):
+				continue
+			inside += 1
+			aft = aft or v.z > float(cab.z1) - 1.4
+			if absf(v.x) > ShipBuilder.half_breadth(p, ShipLayout.t_of(p, v.z), v.y + 0.6) - 0.3:
+				return "cabin ra ngoài thân tại %s" % v
+		if inside < 60 or not aft:
+			return "cabin chỉ có %d điểm đi được (tới đuôi: %s)" % [inside, aft]
+
 	var back := _flood(p, deck_ob, hold_ob, deepest)
 	if back.bad != "":
 		return back.bad

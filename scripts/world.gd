@@ -2689,7 +2689,13 @@ func _update_room() -> void:
 	if mode == Mode.FOOT and character.ship != null and character.level == "hold":
 		var r := ShipLayout.room_at(character.ship.prof, character.local)
 		if not r.is_empty():
-			name_now = "%s · tầng %d" % [ROOM_NAMES[str(r.kind)], int(r.level)]
+			var rname: String = ROOM_NAMES[str(r.kind)]
+			# Tàu có khoang thuyền trưởng dưới lầu lái thì phòng ở đuôi tầng 1 là phòng sĩ quan.
+			if str(r.kind) == "cabin" and not ShipLayout.cabin(character.ship.prof).is_empty():
+				rname = "Phòng sĩ quan"
+			name_now = "%s · tầng %d" % [rname, int(r.level)]
+	elif mode == Mode.FOOT and character.ship != null and character.level == "deck" and ShipLayout.in_cabin(character.ship.prof, character.local):
+		name_now = "Cabin thuyền trưởng · dưới lầu lái"
 	if name_now != "" and name_now != _room_now:
 		Game.say(name_now)
 	_room_now = name_now
@@ -3478,6 +3484,16 @@ func _update_foot() -> void:
 				_add_opt(best, 1.0, 2.2, {"type": "brig", "text": "[F] Tù binh (%d/%d)" % [Game.prisoners.size(), Crew.brig_cap(s)]})
 		elif ch.level == "top":
 			best = [0.0, {"type": "top_down", "text": "[F] Leo xuống"}]
+		if s == player_ship and (ch.level == "deck" or ch.level == "hold"):
+			# Cửa hầm / cửa khoang thuyền trưởng: đứng ở ngưỡng cửa (trong hay ngoài) bấm F mở / đóng.
+			for id: String in s.doors:
+				var dc := ShipLayout.door_center(pr, id)
+				var dd2 := lp.distance_to(dc - Vector3(0, 1.0, 0))
+				var opened := s.door_wanted(id)
+				var what := "cửa hầm" if id == "hatch" else "cửa khoang thuyền trưởng"
+				_add_opt(best, dd2 - 0.3, 1.7, {"type": "door", "id": id, "text": "[F] %s %s" % ["Đóng" if opened else "Mở", what]})
+			if ShipLayout.in_cabin(pr, lp) and lp.distance_to(s.built.get("cabin_bed", Vector3.ZERO)) < 1.9:
+				_add_opt(best, 0.0, 2.2, {"type": "sleep", "text": "[F] Ngủ 8 tiếng và lưu hành trình"})
 	_foot_opt = best[1]
 	if ui_blocked():
 		hud.set_prompt("")
@@ -3489,7 +3505,8 @@ func _update_foot() -> void:
 		hud.set_prompt("W A S D: leo  ·  Space + W: bật lên  ·  Space: nhảy ra  ·  C: buông tay")
 	elif ch.level == "mantle":
 		hud.set_prompt("")
-	elif _foot_opt.is_empty() and ch.level == "deck" and ch.ship != null and ShipLayout.deck_half_width(ch.ship.prof, ch.local.z) - absf(ch.local.x) < 0.55:
+	elif _foot_opt.is_empty() and ch.level == "deck" and ch.ship != null and not ShipLayout.in_cabin(ch.ship.prof, ch.local) \
+			and ShipLayout.deck_half_width(ch.ship.prof, ch.local.z) - absf(ch.local.x) < 0.55:
 		var rside := signf(ch.local.x) if absf(ch.local.x) > 0.05 else 1.0
 		if boarding_partner(ch.ship, rside) != null:
 			hud.set_prompt("Hướng ra ngoài + Space: đu dây sang tàu bên kia")
@@ -3570,6 +3587,11 @@ func _interact() -> void:
 			ch.start_climb(_gangway.foot, _gangway.top, "gangway")
 		"sleep":
 			_sleep()
+		"door":
+			var did: String = _foot_opt["id"]
+			var sd2 := ch.ship
+			sd2.set_door(did, not sd2.door_wanted(did))
+			Sfx.play("chest_open", ch.global_position, -6.0)
 		"brig":
 			hud.open_prisoners()
 		"mate":
@@ -4141,6 +4163,12 @@ func _test_decks() -> void:
 	var dir := signf(float(ShipLayout.stairs(p)[0].z_bot) - float(ShipLayout.stairs(p)[0].z_top))
 	character.enter_ship(player_ship, top + Vector3(0, 0, -0.5 * dir), "deck", 0.0)
 	await _wait(0.3)
+	# Cửa hầm đóng sẵn: mở bằng F như người chơi.
+	_update_foot()
+	if str(_foot_opt.get("type", "")) == "door" and not player_ship.door_wanted("hatch"):
+		_interact()
+	await _wait(0.6)
+	print("HATCH open=", ShipLayout.door_open(p, "hatch"))
 	var n: int = p.n
 	var reached := 0
 	for r: Dictionary in ShipLayout.rooms(p):
@@ -4359,6 +4387,297 @@ func _run_scenario() -> void:
 			_player_fire(1)
 			await _wait(0.75)
 			await _shot("a")
+		"cabin":
+			# Khoang thuyền trưởng dưới lầu lái: cửa đóng thì không vào được, mở F rồi đi vào, không xuyên vách / đồ đạc.
+			_test_ship()
+			await _wait(0.5)
+			player_ship.global_position = Vector3(600, 0, -300)
+			daynight.call("set_hour", 15.0)
+			weather.call("set_state", "clear", true)
+			await _wait(0.3)
+			var pc := player_ship.prof
+			var cb := ShipLayout.cabin(pc)
+			print("CABIN ", str(player_ship.spec["id"]), " ", "có" if not cb.is_empty() else "không (lầu lái thấp)")
+			if cb.is_empty():
+				get_tree().quit()
+				return
+			var zq: float = cb.z0
+			var out_at := Vector3(0.0, ShipLayout.floor_y(pc, 0.0, zq - 2.2), zq - 2.2)
+			_enter_deck(out_at, PI)
+			character.cam_yaw = PI
+			character.cam_pitch = -0.12
+			await _wait(1.0)
+			await _shot("closed")
+			Input.action_press("move_fwd")
+			await _wait(2.0)
+			Input.action_release("move_fwd")
+			print("CLOSED blocked=", character.local.z < zq, " z=", snappedf(character.local.z - zq, 0.01))
+			_update_foot()
+			print("OPT ", _foot_opt.get("text", "none"))
+			_interact()
+			await _wait(0.8)
+			print("OPEN ", ShipLayout.door_open(pc, "cabin"))
+			character.cam_yaw = PI
+			character.local = out_at
+			character.position = out_at
+			await _wait(0.6)
+			await _shot("open")
+			var hold_c: Array = player_ship.built.get("obstacles_hold", [])
+			var clear := func() -> float:
+				var m := 99.0
+				for ob: Dictionary in hold_c:
+					if int(ob.get("level", 1)) == 0:
+						m = minf(m, Vector2(character.local.x - float(ob.x), character.local.z - float(ob.z)).length() - float(ob.r) - 0.3)
+				return m
+			await _walk_path(_ship_path(character.local, func(v: Vector3) -> bool:
+				return ShipLayout.in_cabin(pc, v) and v.z > float(cb.z1) - 1.6 and absf(v.x) < 1.2))
+			print("INSIDE in_cabin=", ShipLayout.in_cabin(pc, character.local), " level=", character.level, " y=", snappedf(character.local.y - float(cb.y), 0.01), " clear=", snappedf(clear.call(), 0.01))
+			_update_room()
+			print("ROOMNAME ", _room_now)
+			character.cam_yaw = 0.0
+			character.cam_pitch = -0.15
+			await _wait(1.0)
+			await _shot("fwd")
+			# Nhìn về đuôi (cửa sổ): đứng giữa khoang.
+			var mid := Vector3(0.0, float(cb.y), lerpf(float(cb.z0), float(cb.z1), 0.52))
+			character.local = mid
+			character.position = mid
+			character.cam_yaw = PI
+			character.cam_pitch = -0.1
+			await _wait(1.0)
+			await _shot("aft")
+			# Đi thẳng vào vách mạn và vào bàn: không xuyên qua.
+			var worst := 99.0
+			for side: float in [1.0, -1.0]:
+				character.local = mid + Vector3(0, 0, -1.6)
+				character.position = character.local
+				character.cam_yaw = atan2(-side, 0.0)
+				var c0: float = minf(clear.call(), 0.0)
+				Input.action_press("move_fwd")
+				for f in 150:
+					await get_tree().physics_frame
+					worst = minf(worst, clear.call() - c0)
+				Input.action_release("move_fwd")
+				print("WALL side=", side, " x=", snappedf(character.local.x, 0.01), " limit=", snappedf(ShipLayout.cabin_half(pc, character.local.z), 0.01), " ok=", absf(character.local.x) <= ShipLayout.cabin_half(pc, character.local.z) + 0.01)
+			for ob: Dictionary in hold_c:
+				if int(ob.get("level", 1)) != 0:
+					continue
+				var from := Vector3(float(ob.x), float(cb.y), float(ob.z)) + Vector3(0, 0, -(float(ob.r) + 1.2))
+				if not ShipLayout.in_cabin(pc, from) or from.z < float(cb.z0) + 0.5:
+					continue
+				character.local = from
+				character.position = from
+				if clear.call() < 0.0:
+					continue
+				character.cam_yaw = PI
+				Input.action_press("move_fwd")
+				for f2 in 30:
+					await get_tree().physics_frame
+					worst = minf(worst, clear.call())
+				Input.action_release("move_fwd")
+			print("FURNITURE min_clear=", snappedf(worst, 0.01), " ok=", worst > -0.06)
+			var bed: Vector3 = player_ship.built.get("cabin_bed", Vector3.ZERO)
+			await _walk_path(_ship_path(character.local, func(v: Vector3) -> bool:
+				return ShipLayout.in_cabin(pc, v) and v.distance_to(bed) < 1.6))
+			_update_foot()
+			print("BED ", _foot_opt.get("type", "none"))
+			character.cam_yaw = atan2(-(bed.x - character.local.x), -(bed.z - character.local.z))
+			character.cam_pitch = -0.25
+			await _wait(0.8)
+			await _shot("bed")
+			# Ra lại boong, đóng cửa, thử vào: bị chặn.
+			await _walk_path(_ship_path(character.local, func(v: Vector3) -> bool:
+				return ShipLayout.deck_of(pc, v) == 0 and not ShipLayout.in_cabin(pc, v) and v.z < zq - 1.0 and absf(v.x) < 0.5))
+			_update_foot()
+			print("OPT2 ", _foot_opt.get("text", "none"))
+			_interact()
+			await _wait(0.8)
+			character.cam_yaw = PI
+			Input.action_press("move_fwd")
+			await _wait(2.0)
+			Input.action_release("move_fwd")
+			print("RECLOSED blocked=", not ShipLayout.in_cabin(pc, character.local), " open=", ShipLayout.door_open(pc, "cabin"))
+			get_tree().quit()
+		"hatchdoor":
+			# Cửa hầm: đóng thì không xuống được, mở F rồi xuống; đóng từ dưới thì không lên được; thuỷ thủ tự mở.
+			_test_ship()
+			await _wait(0.5)
+			player_ship.global_position = Vector3(600, 0, -300)
+			daynight.call("set_hour", 15.0)
+			weather.call("set_state", "clear", true)
+			await _wait(0.3)
+			var ph := player_ship.prof
+			var s0: Dictionary = ShipLayout.stairs(ph)[0]
+			var dh := signf(float(s0.z_bot) - float(s0.z_top))
+			var xm2: float = (float(s0.x0) + float(s0.x1)) * 0.5
+			var zt: float = s0.z_top
+			var start2 := Vector3(xm2, ShipLayout.floor_y(ph, xm2, zt - 2.4 * dh), zt - 2.4 * dh)
+			var face := atan2(0.0, -dh)
+			_enter_deck(start2, face)
+			character.cam_yaw = face + 0.35
+			character.cam_pitch = -0.18
+			await _wait(1.0)
+			await _shot("closed")
+			character.cam_yaw = face
+			var crew_opened := 0.0
+			Input.action_press("move_fwd")
+			for fr in 150:
+				await get_tree().physics_frame
+				crew_opened = maxf(crew_opened, float(player_ship.doors.hatch.open))
+			Input.action_release("move_fwd")
+			print("TRY_DOWN level=", character.level, " past_door=", (character.local.z - zt) * dh > 0.02, " open=", ShipLayout.door_open(ph, "hatch"), " crew_opened_max=", snappedf(crew_opened, 0.01))
+			_update_foot()
+			print("OPT ", _foot_opt.get("text", "none"))
+			_interact()
+			await _wait(0.15)
+			character.cam_yaw = face + 0.35
+			await _wait(0.1)
+			await _shot("opening")
+			await _wait(0.6)
+			await _shot("open")
+			character.cam_yaw = face
+			Input.action_press("move_fwd")
+			await _wait(4.0)
+			Input.action_release("move_fwd")
+			print("DOWN level=", character.level, " deck=", ShipLayout.deck_of(ph, character.local))
+			# Đứng trên thang gần miệng hầm, đóng cửa từ trong rồi thử đi lên.
+			var on_st := Vector3(xm2, 0.0, zt + 0.7 * dh)
+			on_st.y = ShipLayout._ramp_y(ph, s0, on_st.x, on_st.z)
+			character.local = on_st
+			character.position = on_st
+			character.level = "deck"
+			await _wait(0.3)
+			_update_foot()
+			print("OPT_IN ", _foot_opt.get("text", "none"))
+			_interact()
+			await _wait(0.8)
+			character.cam_yaw = atan2(0.0, dh)
+			Input.action_press("move_fwd")
+			await _wait(2.0)
+			Input.action_release("move_fwd")
+			print("TRY_UP blocked=", (character.local.z - zt) * dh > 0.0, " open=", ShipLayout.door_open(ph, "hatch"))
+			character.cam_pitch = -0.1
+			await _wait(0.3)
+			await _shot("inside_closed")
+			_update_foot()
+			_interact()
+			await _wait(0.8)
+			Input.action_press("move_fwd")
+			await _wait(2.5)
+			Input.action_release("move_fwd")
+			print("UP level=", character.level, " out=", (character.local.z - zt) * dh < 0.0)
+			# Thuỷ thủ đi qua cửa đang đóng: cửa tự mở cho họ, không ai kẹt.
+			player_ship.set_door("hatch", false, true)
+			_force_alarm = true
+			Crew.hire(999, player_ship.crew_max)
+			_spawn_player_crew(player_ship)
+			Fighter.route_snaps = 0
+			var people2: Array = player_ship.crew.filter(func(c: Fighter) -> bool: return c.alive and str(c.station.kind) != "top")
+			var sts2: Array = player_ship.get_meta("stations")
+			for k in people2.size():
+				(people2[k] as Fighter).assign((people2[(k + people2.size() / 2) % people2.size()] as Fighter).station)
+			character.local = start2
+			character.position = start2
+			character.cam_yaw = face + 0.35
+			var max_open := 0.0
+			var shot_auto := false
+			var t5 := 0.0
+			var moving2 := 99
+			while moving2 > 0 and t5 < 60.0:
+				await get_tree().physics_frame
+				t5 += get_physics_process_delta_time()
+				var o: float = player_ship.doors.hatch.open
+				max_open = maxf(max_open, o)
+				if o > 0.95 and not shot_auto:
+					shot_auto = true
+					await _shot("crew_auto")
+				moving2 = people2.filter(func(c: Fighter) -> bool: return not c.route.is_empty()).size()
+			print("CREW_HATCH arrived_all=", moving2 == 0, " after ", snappedf(t5, 0.1), "s snaps=", Fighter.route_snaps, " auto_max_open=", snappedf(max_open, 0.01), " want=", player_ship.door_wanted("hatch"))
+			for k in people2.size():
+				(people2[k] as Fighter).assign(sts2[int((people2[k] as Fighter).station.idx)])
+			await _wait(3.0)
+			print("CREW_HATCH after closes open=", snappedf(float(player_ship.doors.hatch.open), 0.01))
+			get_tree().quit()
+		"gundeck":
+			# Tầng pháo dưới: mỗi lỗ pháo một khẩu, nòng thò ra ngoài nhìn từ xa vẫn thấy; tổ pháo đứng sau khẩu.
+			_test_ship()
+			await _wait(0.5)
+			var sg2 := player_ship
+			sg2.global_position = Vector3(600, 0, -300)
+			sg2.rotation.y = 0.0
+			daynight.call("set_hour", 15.0)
+			weather.call("set_state", "clear", true)
+			await _wait(0.3)
+			var pg := sg2.prof
+			var per := {}
+			for m: Vector3 in sg2.built["muzzles_l"]:
+				var lv := ShipLayout.deck_of(pg, m - Vector3(0, 0.5, 0))
+				per[lv] = int(per.get(lv, 0)) + 1
+			print("MUZZLES per_level=", per, " total_l=", (sg2.built["muzzles_l"] as Array).size(), " r=", (sg2.built["muzzles_r"] as Array).size())
+			_force_alarm = true
+			Crew.hire(999, sg2.crew_max)
+			_spawn_player_crew(sg2)
+			var tg := 0.0
+			var manned2 := 0
+			var need2 := 0
+			while tg < 40.0:
+				await _wait(0.5)
+				tg += 0.5
+				manned2 = 0
+				need2 = 0
+				for c_v in sg2.crew:
+					var fg: Fighter = c_v
+					if str(fg.station.kind) == "gun":
+						need2 += 1
+						if fg.at_station():
+							manned2 += 1
+				if manned2 == need2:
+					break
+			# Người ở trạm pháo tầng dưới đứng sau khẩu của mình: cùng tầng với lỗ pháo, lệch dọc tàu ít
+			# (trạm sát miệng thang bị dời ra quá đầu thang nên có thể lệch tới ~2,5 m).
+			var far := 0
+			var lower_st := 0
+			var max_dz := 0.0
+			for st: Dictionary in sg2.get_meta("stations"):
+				if str(st.kind) != "gun" or int(st.level) == 0:
+					continue
+				lower_st += 1
+				var mz: Vector3 = (sg2.built["muzzles_l"] as Array)[int(st.gun)]
+				var dzs := absf((st.pos as Vector3).z - mz.z)
+				max_dz = maxf(max_dz, dzs)
+				if dzs > 3.0 or ShipLayout.deck_of(pg, st.pos) != ShipLayout.deck_of(pg, mz - Vector3(0, 0.5, 0)):
+					far += 1
+			print("GUNCREW manned=", manned2, "/", need2, " lower_stations=", lower_st, " wrong=", far, " max_dz=", snappedf(max_dz, 0.01), " after ", tg, "s")
+			var levels: Array = per.keys()
+			levels.sort()
+			for lv2: int in levels:
+				if lv2 == 0:
+					continue
+				var zs: Array = []
+				for m2: Vector3 in sg2.built["muzzles_l"]:
+					if ShipLayout.deck_of(pg, m2 - Vector3(0, 0.5, 0)) == lv2:
+						zs.append(m2.z)
+				zs.sort()
+				var at2 := Vector3(0.6, ShipLayout.level_y(pg, lv2), float(zs[0]) - 2.2)
+				_enter_deck(at2, PI)
+				character.enter_ship(sg2, at2, "hold", PI)
+				character.cam_yaw = PI - 0.55
+				character.cam_pitch = -0.12
+				await _wait(1.2)
+				await _shot("lv%d" % lv2)
+			_enter_sail()
+			cam_yaw = PI * 0.5
+			cam_pitch = 0.06
+			cam_dist = sg2.half_len + 30.0
+			await _wait(1.5)
+			print("HOLD visible from outside=", (sg2.built["hold"] as Node3D).visible)
+			await _shot("outside")
+			cam_yaw = 0.0
+			cam_pitch = 0.06
+			cam_dist = sg2.half_len + 16.0
+			await _wait(1.2)
+			await _shot("stern")
+			get_tree().quit()
 		"port":
 			await _wait(0.5)
 			_do_land({"type": "port", "island": islands[0]})

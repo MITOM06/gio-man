@@ -714,24 +714,31 @@ static func _build_stern(cx: Dictionary) -> void:
 	var sc: float = cx.sc
 	var dy1 := deck_y(p, 1.0)
 	var rail1: float = dy1 + p.bul
-	# Cửa sổ khoang thuyền trưởng + khung
-	var wy: float = dy1 - 0.9
-	var wz: float = z_at(p, 1.0, wy)
-	var hw: float = half_breadth(p, 1.0, wy)
+	# Cửa sổ khoang thuyền trưởng + khung. Tàu có khoang dưới lầu lái: hàng cửa sổ ngang tầm mắt người
+	# đứng trong khoang, đuôi cao thì thêm hàng thứ hai ở trên (nhìn từ trong cũng thấy đúng hai hàng ấy).
 	var count := 3 if L < 30.0 else 5
-	var ww: float = hw * 1.5 / count
-	for i in count:
-		var x: float = lerpf(-hw * 0.68, hw * 0.68, i / float(count - 1))
-		gl.box(Vector3(x, wy, wz + 0.03), Vector3(ww * 0.78, 0.72, 0.05), C_GLASS)
-		g.box(Vector3(x, wy, wz + 0.07), Vector3(0.04, 0.72, 0.04), col.wale)
-		g.box(Vector3(x, wy, wz + 0.07), Vector3(ww * 0.78, 0.04, 0.04), col.wale)
-		if i > 0:
-			var xm: float = x - hw * 1.36 / float(count - 1) * 0.5
-			g.box(Vector3(xm, wy, wz + 0.06), Vector3(0.09, 0.86, 0.10), col.stern.darkened(0.3))
-	for dyb: float in [0.44, -0.44]:
-		var yb := wy + dyb
-		g.box(Vector3(0, yb, z_at(p, 1.0, yb) + 0.06), Vector3(half_breadth(p, 1.0, yb) * 1.9, 0.09, 0.12), C_GOLD if dyb > 0.0 else col.wale)
-	cx["stern_window"] = {"y": wy, "hw": hw, "count": count, "ww": ww}
+	var rows: Array = [dy1 - 0.9]
+	var cab := ShipLayout.cabin(p)
+	if not cab.is_empty():
+		var low_row: float = float(cab.y) + 1.6
+		rows = [low_row, dy1 - 0.9] if dy1 - 0.9 - low_row >= 1.1 else [minf(low_row, dy1 - 0.9)]
+	var wy: float = rows[0]
+	for ry: float in rows:
+		var wz: float = z_at(p, 1.0, ry)
+		var hw: float = half_breadth(p, 1.0, ry)
+		var ww: float = hw * 1.5 / count
+		for i in count:
+			var x: float = lerpf(-hw * 0.68, hw * 0.68, i / float(count - 1))
+			gl.box(Vector3(x, ry, wz + 0.03), Vector3(ww * 0.78, 0.72, 0.05), C_GLASS)
+			g.box(Vector3(x, ry, wz + 0.07), Vector3(0.04, 0.72, 0.04), col.wale)
+			g.box(Vector3(x, ry, wz + 0.07), Vector3(ww * 0.78, 0.04, 0.04), col.wale)
+			if i > 0:
+				var xm: float = x - hw * 1.36 / float(count - 1) * 0.5
+				g.box(Vector3(xm, ry, wz + 0.06), Vector3(0.09, 0.86, 0.10), col.stern.darkened(0.3))
+		for dyb: float in [0.44, -0.44]:
+			var yb := ry + dyb
+			g.box(Vector3(0, yb, z_at(p, 1.0, yb) + 0.06), Vector3(half_breadth(p, 1.0, yb) * 1.9, 0.09, 0.12), C_GOLD if dyb > 0.0 else col.wale)
+	cx["stern_rows"] = rows
 	# Viền vàng + bảng tên
 	var ty: float = wy - 0.72
 	if ty > 0.5:
@@ -857,6 +864,69 @@ static func _coil(g: Geo, base: Vector3, r := 0.32) -> void:
 		g.ring(base + Vector3(0, 0.04 + k * 0.07, 0), Vector3.RIGHT, Vector3.BACK, r - k * 0.03, 0.04, C_ROPE, 10)
 
 
+## Cánh cửa gỗ có bản lề: nút xoay nm đặt ở bản lề (cục bộ tàu), cánh nằm về phía +x * ext khi đóng.
+## Nút riêng để Ship xoay mở / đóng; mọi thứ khác của tàu vẫn gộp mesh.
+static func _door_leaf(cx: Dictionary, nm: String, hinge: Vector3, w: float, h: float, ext: float, wood: Color) -> void:
+	var g := Geo.new()
+	var mid := w * 0.5 * ext
+	g.box(Vector3(mid, h * 0.5, 0), Vector3(w, h, 0.05), wood)
+	var n := maxi(2, int(w / 0.16))
+	for k in range(1, n):
+		g.box(Vector3(w * k / float(n) * ext, h * 0.5, 0), Vector3(0.014, h - 0.04, 0.056), wood.darkened(0.35))
+	for hy: float in [0.24, h - 0.24]:
+		g.box(Vector3(mid, hy, 0), Vector3(w - 0.05, 0.10, 0.07), wood.darkened(0.15))
+	var diag := Vector2(w - 0.1, h - 0.58)
+	g.box(Vector3(mid, h * 0.5, 0), Vector3(diag.length(), 0.08, 0.066), wood.darkened(0.15), Basis(Vector3.BACK, atan2(diag.y, diag.x) * ext))
+	for hy2: float in [0.30, h - 0.30]:
+		g.box(Vector3(0.13 * ext, hy2, 0), Vector3(0.28, 0.05, 0.08), C_IRON)
+	g.box(Vector3((w - 0.11) * ext, h * 0.47, 0), Vector3(0.05, 0.13, 0.13), C_BRASS)
+	var pv := Node3D.new()
+	pv.name = nm
+	pv.position = hinge
+	pv.add_child(g.node("Leaf", _detail_mat()))
+	(cx.root as Node3D).add_child(pv)
+
+
+## Mái che đầu cầu thang xuống hầm: hai vách bên, mái dốc, khung cửa và hai cánh cửa mở vào trong (xuôi theo thang).
+static func _hatch_hood(cx: Dictionary, st: Dictionary) -> void:
+	var p: Dictionary = cx.p
+	var g: Geo = cx.det
+	var col: Dictionary = cx.col
+	var hl := ShipLayout.HOOD_LEN
+	var dir := signf(float(st.z_bot) - float(st.z_top))
+	var z0: float = st.z_top
+	var z1 := z0 + dir * hl
+	var zc := (z0 + z1) * 0.5
+	var y0 := deck_y(p, ShipLayout.t_of(p, z0))
+	var h := 2.05
+	var x0: float = float(st.x0) - 0.05
+	var x1: float = float(st.x1) + 0.05
+	var xm := (x0 + x1) * 0.5
+	var wood: Color = col.stern
+	for x: float in [x0, x1]:
+		g.box(Vector3(x, y0 + h * 0.5, zc), Vector3(0.07, h, hl), wood)
+		g.box(Vector3(x, y0 + 0.09, zc), Vector3(0.12, 0.18, hl + 0.02), col.wale)
+		g.box(Vector3(x, y0 + h - 0.05, zc), Vector3(0.11, 0.10, hl + 0.02), col.wale)
+		for zz: float in [z0, z1]:
+			g.box(Vector3(x, y0 + h * 0.5, zz), Vector3(0.13, h, 0.12), col.wale)
+	# Mái hai dốc + đầu hồi tam giác
+	var half := (x1 - x0) * 0.5 + 0.14
+	var a := 0.32
+	var ridge := y0 + h + sin(a) * half
+	for sx: float in [1.0, -1.0]:
+		g.box(Vector3(xm + cos(a) * half * 0.5 * sx, ridge - sin(a) * half * 0.5 + 0.03, zc), Vector3(half, 0.06, hl + 0.24), wood.darkened(0.25), Basis(Vector3.BACK, -a * sx))
+	g.box(Vector3(xm, ridge + 0.04, zc), Vector3(0.10, 0.08, hl + 0.26), col.wale)
+	for zz2: float in [z0, z1]:
+		g.tri(Vector3(x0 - 0.05, y0 + h, zz2), Vector3(x1 + 0.05, y0 + h, zz2), Vector3(xm, ridge, zz2), wood)
+	# Khung cửa: lanh tô, ngưỡng
+	g.box(Vector3(xm, y0 + 1.97, z0), Vector3(x1 - x0, 0.16, 0.14), col.wale)
+	g.box(Vector3(xm, y0 + 0.02, z0), Vector3(x1 - x0, 0.04, 0.14), col.wale.darkened(0.2))
+	var w := (float(st.x1) - float(st.x0)) * 0.5 - 0.01
+	_door_leaf(cx, "HatchDoorA", Vector3(float(st.x0), y0 + 0.03, z0), w, 1.86, 1.0, wood.lightened(0.06))
+	_door_leaf(cx, "HatchDoorB", Vector3(float(st.x1), y0 + 0.03, z0), w, 1.86, -1.0, wood.lightened(0.06))
+	cx.out.door_defs["hatch"] = [["HatchDoorA", -dir], ["HatchDoorB", dir]]
+
+
 static func _build_deck(cx: Dictionary) -> void:
 	var p: Dictionary = cx.p
 	var col: Dictionary = cx.col
@@ -877,12 +947,28 @@ static func _build_deck(cx: Dictionary) -> void:
 	var low_q := deck_y(p, qs - 0.01)
 	var inner := ShipLayout.stair_inner(p, qs)
 	var qh := y_q - low_q
-	g.box(Vector3(0, (low_q + y_q) * 0.5, zq - 0.035), Vector3(inner * 2.0, qh, 0.07), col.stern)
+	var cab := ShipLayout.cabin(p)
+	if cab.is_empty():
+		# Lầu lái thấp: vách liền, cửa chỉ là hình vẽ.
+		g.box(Vector3(0, (low_q + y_q) * 0.5, zq - 0.035), Vector3(inner * 2.0, qh, 0.07), col.stern)
+		var door_h := minf(1.75, qh - 0.10)
+		g.box(Vector3(0, low_q + door_h * 0.5, zq - 0.08), Vector3(0.92, door_h, 0.05), C_DARK.lightened(0.08))
+		g.box(Vector3(0, low_q + door_h * 0.5, zq - 0.10), Vector3(0.06, door_h, 0.03), col.wale)
+		g.box(Vector3(0.30, low_q + door_h * 0.5, zq - 0.115), Vector3(0.06, 0.06, 0.05), C_BRASS)
+	else:
+		# Vách có khung cửa thật vào khoang thuyền trưởng; cánh cửa là nút riêng (bản lề bên trái, mở vào trong).
+		var dw: float = cab.door
+		var top: float = cab.top
+		for sx: float in [1.0, -1.0]:
+			var w := inner - dw
+			g.box(Vector3((dw + w * 0.5) * sx, (low_q + y_q) * 0.5, zq - 0.035), Vector3(w, qh, 0.07), col.stern)
+			g.box(Vector3((dw + 0.04) * sx, (low_q + top) * 0.5, zq - 0.06), Vector3(0.10, top - low_q, 0.14), col.wale)
+		g.box(Vector3(0, (top + y_q) * 0.5, zq - 0.035), Vector3(dw * 2.0, y_q - top, 0.07), col.stern)
+		g.box(Vector3(0, top + 0.05, zq - 0.06), Vector3(dw * 2.0 + 0.2, 0.10, 0.14), col.wale)
+		g.box(Vector3(0, low_q + 0.02, zq - 0.035), Vector3(dw * 2.0, 0.04, 0.16), col.wale.darkened(0.2))
+		_door_leaf(cx, "CabinDoor", Vector3(-dw, low_q + 0.03, zq - 0.035), dw * 2.0 - 0.02, top - low_q - 0.05, 1.0, col.stern.lightened(0.05))
+		cx.out.door_defs["cabin"] = [["CabinDoor", -1.0]]
 	g.box(Vector3(0, y_q - 0.04, zq - 0.06), Vector3(inner * 2.0 + 0.1, 0.10, 0.14), C_GOLD)
-	var door_h := minf(1.75, qh - 0.10)
-	g.box(Vector3(0, low_q + door_h * 0.5, zq - 0.08), Vector3(0.92, door_h, 0.05), C_DARK.lightened(0.08))
-	g.box(Vector3(0, low_q + door_h * 0.5, zq - 0.10), Vector3(0.06, door_h, 0.03), col.wale)
-	g.box(Vector3(0.30, low_q + door_h * 0.5, zq - 0.115), Vector3(0.06, 0.06, 0.05), C_BRASS)
 	if qh >= 1.4:
 		for sx: float in [1.0, -1.0]:
 			gl.box(Vector3(inner * 0.62 * sx, low_q + qh * 0.62, zq - 0.08), Vector3(0.5, 0.45, 0.04), C_GLASS)
@@ -906,18 +992,20 @@ static func _build_deck(cx: Dictionary) -> void:
 			g.box(Vector3(0.22 * sx, y_f + 1.05, zf - 0.10), Vector3(0.06, 0.4, 0.06), col.wale)
 		g.cyl(Vector3(0, y_f + 0.98, zf - 0.10), Vector3(0, y_f + 1.2, zf - 0.10), 0.13, 0.06, C_BRASS, 8, true)
 
-	# --- Miệng cầu thang xuống tầng dưới: thành gỗ + lan can, chừa đầu trên để bước vào ---
+	# --- Miệng cầu thang xuống tầng dưới: thành gỗ + lan can; đầu trên có mái che và cửa hai cánh ---
 	var st: Dictionary = ShipLayout.stairs(p)[0]
 	var za: float = minf(st.z_top, st.z_bot)
 	var zb: float = maxf(st.z_top, st.z_bot)
+	var hl := ShipLayout.HOOD_LEN
 	for x: float in [float(st.x0) - 0.05, float(st.x1) + 0.05]:
 		var y0 := deck_y(p, ShipLayout.t_of(p, (za + zb) * 0.5))
 		g.box(Vector3(x, y0 + 0.07, (za + zb) * 0.5), Vector3(0.10, 0.16, zb - za), col.wale)
-		var zr := za + 0.8
+		var zr := za + hl + 0.1
 		while zr <= zb + 0.01:
 			g.box(Vector3(x, y0 + 0.5, minf(zr, zb)), Vector3(0.07, 0.9, 0.07), col.wale)
 			zr += 0.93
-		g.box(Vector3(x, y0 + 0.95, (za + 0.8 + zb) * 0.5), Vector3(0.09, 0.07, zb - za - 0.8), col.wale.lightened(0.15))
+		g.box(Vector3(x, y0 + 0.95, (za + hl + 0.1 + zb) * 0.5), Vector3(0.09, 0.07, zb - za - hl - 0.1), col.wale.lightened(0.15))
+	_hatch_hood(cx, st)
 	var xm: float = (float(st.x0) + float(st.x1)) * 0.5
 	var yb_st := deck_y(p, ShipLayout.t_of(p, zb))
 	g.box(Vector3(xm, yb_st + 0.07, zb + 0.05), Vector3(ShipLayout.STAIR_W + 0.2, 0.16, 0.10), col.wale)
@@ -1003,7 +1091,9 @@ static func _build_deck(cx: Dictionary) -> void:
 # Pháo
 # =====================================================================
 
-static func _deck_gun(g: Geo, hx: float, y_deck: float, y: float, z: float, sx: float, wood: Color) -> void:
+## Một khẩu pháo trên bệ gỗ bốn bánh, nòng thò ra lỗ pháo. out_g != null: đoạn nòng từ vách lót trở ra
+## vẽ vào out_g (mesh ngoài thân, luôn hiện) để nhìn từ xa lỗ pháo tầng dưới vẫn có nòng.
+static func _deck_gun(g: Geo, hx: float, y_deck: float, y: float, z: float, sx: float, wood: Color, out_g: Geo = null) -> void:
 	var bed := y_deck + 0.24
 	g.box(Vector3((hx - 0.95) * sx, bed, z), Vector3(1.05, 0.12, 0.54), wood)
 	for sz: float in [1.0, -1.0]:
@@ -1013,11 +1103,64 @@ static func _deck_gun(g: Geo, hx: float, y_deck: float, y: float, z: float, sx: 
 			g.cyl(Vector3((hx - wx) * sx, y_deck + 0.15, z + 0.27 * sz), Vector3((hx - wx) * sx, y_deck + 0.15, z + 0.37 * sz), 0.15, 0.15, wood.darkened(0.3), 8, true)
 	var a := Vector3((hx - 1.35) * sx, y, z)
 	var b := Vector3((hx + 0.55) * sx, y, z)
-	g.cyl(a, b, 0.175, 0.115, C_IRON, 8, true, true)
-	g.cyl(Vector3((hx + 0.45) * sx, y, z), Vector3((hx + 0.60) * sx, y, z), 0.15, 0.14, C_IRON, 8, true)
+	var og: Geo = g if out_g == null else out_g
+	if out_g == null:
+		g.cyl(a, b, 0.175, 0.115, C_IRON, 8, true, true)
+	else:
+		var cut := Vector3((hx - 0.2) * sx, y, z)
+		var rc := lerpf(0.175, 0.115, 1.15 / 1.9)
+		g.cyl(a, cut, 0.175, rc, C_IRON, 8, true, true)
+		out_g.cyl(cut, b, rc, 0.115, C_IRON, 8, true, true)
+	og.cyl(Vector3((hx + 0.45) * sx, y, z), Vector3((hx + 0.60) * sx, y, z), 0.15, 0.14, C_IRON, 8, true)
 	g.cyl(Vector3((hx - 1.25) * sx, y, z), Vector3((hx - 1.15) * sx, y, z), 0.195, 0.195, C_IRON, 8)
 	g.cyl(Vector3((hx - 0.55) * sx, y, z), Vector3((hx - 0.47) * sx, y, z), 0.165, 0.165, C_IRON, 8)
 	g.cyl(Vector3((hx - 1.48) * sx, y, z), a, 0.06, 0.12, C_IRON, 6, true)
+
+
+## Đồ lề quanh một khẩu pháo tầng dưới: lỗ pháo nhìn từ trong (khung gỗ + ánh trời), dây hãm giật,
+## giá đạn, xô thuốc, gậy thông nòng treo vách. Tất cả gộp vào mesh khoang (không đổ bóng).
+static func _gun_gear(cx: Dictionary, lv: int, hx: float, floor_y: float, y: float, z: float, sx: float) -> void:
+	var p: Dictionary = cx.p
+	var g: Geo = cx.hold_det
+	var gl: Geo = cx.hold_glass
+	var kit: Kit = cx.hold_kit
+	var wood: Color = (cx.col.mast as Color).darkened(0.15)
+	var t := ShipLayout.t_of(p, z)
+	var lx := _lining_x(p, t, y)
+	# Lỗ pháo từ phía trong: ô sáng (biển / trời) sau nòng, khung gỗ dày, bậu cửa.
+	gl.box(Vector3((lx - 0.01) * sx, y + 0.02, z), Vector3(0.02, 0.56, 0.62), Color(0.42, 0.55, 0.62))
+	for dz: float in [0.36, -0.36]:
+		g.box(Vector3((lx - 0.05) * sx, y + 0.02, z + dz), Vector3(0.12, 0.74, 0.11), C_INNER.darkened(0.35))
+	for dy: float in [0.33, -0.31]:
+		g.box(Vector3((lx - 0.05) * sx, y + dy, z), Vector3(0.12, 0.10, 0.84), C_INNER.darkened(0.35))
+	# Dây hãm giật: hai sợi từ vòng sắt trên vách tới bệ pháo.
+	for sz: float in [1.0, -1.0]:
+		var ring := Vector3((lx - 0.04) * sx, y - 0.05, z + 0.55 * sz)
+		g.box(ring, Vector3(0.05, 0.08, 0.08), C_IRON)
+		g.cyl(ring, Vector3((hx - 1.2) * sx, floor_y + 0.45, z + 0.28 * sz), 0.025, 0.025, C_ROPE, 4)
+	# Giá đạn (ba quả) phía trước, xô thuốc phía sau.
+	var rx := (lx - 0.42) * sx
+	var rz := z + 0.78
+	g.box(Vector3(rx, floor_y + 0.06, rz), Vector3(0.24, 0.12, 0.62), wood)
+	for k in 3:
+		kit.put("cannon-ball", Vector3(rx, floor_y + 0.12, rz + (k - 1) * 0.2), 0.0, 0.3)
+	var bp := Vector3((lx - 0.40) * sx, floor_y, z - 0.68)
+	g.cyl(bp, bp + Vector3(0, 0.30, 0), 0.13, 0.15, Color(0.30, 0.20, 0.12), 8, true)
+	g.cyl(bp + Vector3(0, 0.08, 0), bp + Vector3(0, 0.11, 0), 0.142, 0.142, C_IRON, 8)
+	g.cyl(bp + Vector3(0, 0.24, 0), bp + Vector3(0, 0.27, 0), 0.152, 0.152, C_IRON, 8)
+	_obst(cx, lv, rx, rz, 0.2)
+	_obst(cx, lv, bp.x, bp.z, 0.18)
+	# Gậy thông nòng và cây nhồi đạn gác trên hai móc vách, phía trên khẩu pháo.
+	var ry := y + 0.75
+	var rl := _lining_x(p, t, ry) - 0.08
+	for k2 in 2:
+		var yy := ry + k2 * 0.16
+		var xa := Vector3(rl * sx, yy, z - 1.0)
+		var xb := Vector3(rl * sx, yy, z + 1.0)
+		g.cyl(xa, xb, 0.022, 0.022, wood.lightened(0.1), 5)
+		g.cyl(xb, xb + Vector3(0, 0, 0.16), 0.07, 0.07, C_ROPE.darkened(0.3) if k2 == 0 else wood.darkened(0.2), 6, true)
+	for hz: float in [-0.6, 0.6]:
+		g.box(Vector3((rl + 0.03) * sx, ry + 0.06, z + hz), Vector3(0.10, 0.26, 0.05), C_IRON)
 
 
 static func _port(cx: Dictionary, hx: float, y: float, z: float, sx: float, upper: bool) -> void:
@@ -1095,7 +1238,8 @@ static func _build_guns(cx: Dictionary) -> void:
 			var y: float = floor_y + 0.55
 			var hx: float = half_breadth(p, t, y)
 			for sx: float in [-1.0, 1.0]:
-				_deck_gun(hg, hx, floor_y, y, z, sx, wood)
+				_deck_gun(hg, hx, floor_y, y, z, sx, wood, g)
+				_gun_gear(cx, gl, hx, floor_y, y, z, sx)
 				_port(cx, hx, y, z, sx, false)
 				var mz := Vector3((hx + 0.75) * sx, y, z)
 				if sx < 0.0:
@@ -1923,6 +2067,225 @@ static func _room_cabin(cx: Dictionary, i: int, r: Dictionary) -> void:
 		g.box(Vector3(0, lo + 1.03, zc - 0.10), Vector3(hwi * 1.7, 0.07, 0.22), col.wale)
 
 
+## Ghế tựa nhỏ quay mặt theo hướng face (vector đơn vị trên mặt phẳng).
+static func _chair(g: Geo, base: Vector3, face: Vector3, col: Color) -> void:
+	var yaw := atan2(face.x, face.z)
+	var bs := Basis(Vector3.UP, yaw)
+	g.box(base + Vector3(0, 0.46, 0), Vector3(0.44, 0.06, 0.42), col, bs)
+	for lx: float in [0.18, -0.18]:
+		for lz: float in [0.17, -0.17]:
+			g.box(base + bs * Vector3(lx, 0.22, lz), Vector3(0.05, 0.44, 0.05), col.darkened(0.2), bs)
+	g.box(base + bs * Vector3(0, 0.78, -0.19), Vector3(0.42, 0.58, 0.05), col, bs)
+
+
+## Khoang thuyền trưởng dưới lầu lái (chỉ tàu đủ cao, xem ShipLayout.cabin): sàn, vách lót, xà trần,
+## vách trước có khung cửa, vách đuôi có cửa sổ và ghế dài, bàn ăn, bàn hải đồ, giường, rương, bàn viết,
+## tủ sách, đèn lồng. Gộp vào mesh khoang (ẩn khi camera ở xa), vật cản ghi ở obstacles_hold với level 0.
+static func _build_cabin(cx: Dictionary) -> void:
+	var p: Dictionary = cx.p
+	var cab := ShipLayout.cabin(p)
+	if cab.is_empty():
+		return
+	var col: Dictionary = cx.col
+	var g: Geo = cx.hold_det
+	var gl: Geo = cx.hold_glass
+	var kit: Kit = cx.hold_kit
+	var lo: float = cab.y
+	var z0: float = cab.z0
+	var z1: float = cab.z1
+	var lc := z1 - z0
+	var panel := Color(0.56, 0.40, 0.25)
+	var fw := Color(0.34, 0.20, 0.12)            # gỗ gụ cho đồ đạc
+	var trim := Color(0.55, 0.36, 0.20)
+	var ceil_at := func(z: float) -> float: return deck_y(p, ShipLayout.t_of(p, z)) - 0.01
+	# Sàn ván + thảm
+	_planks(p, g, lo + 0.004, z0 + 0.02, z1, {}, C_FLOOR.lightened(0.06))
+	# Vách lót hai bên, sườn, xà trần, nẹp ngang tầm hông
+	var cnt := maxi(6, int(lc / 1.1))
+	var prev: Array = []
+	for k in cnt + 1:
+		var z := lerpf(z0 + 0.02, z1, k / float(cnt))
+		var t := ShipLayout.t_of(p, z)
+		var hi: float = ceil_at.call(z)
+		var cur: Array = []
+		for y: float in _lining_rows(p, t, lo, hi):
+			cur.append(Vector3(_lining_x(p, t, y), y, z))
+		if not prev.is_empty():
+			for r in cur.size() - 1:
+				var wc: Color = panel.darkened(0.04 * (r % 3))
+				for sx: float in [1.0, -1.0]:
+					var m := Vector3(sx, 1, 1)
+					g.quad((prev[r] as Vector3) * m, (cur[r] as Vector3) * m, (cur[r + 1] as Vector3) * m, (prev[r + 1] as Vector3) * m, wc)
+			var zm := (z + float((prev[0] as Vector3).z)) * 0.5
+			var tm := ShipLayout.t_of(p, zm)
+			for sx2: float in [1.0, -1.0]:
+				g.box(Vector3((_lining_x(p, tm, lo + 0.95) - 0.025) * sx2, lo + 0.95, zm), Vector3(0.05, 0.07, z - float((prev[0] as Vector3).z) + 0.01), trim)
+				g.box(Vector3((_lining_x(p, tm, lo + 0.08) - 0.03) * sx2, lo + 0.08, zm), Vector3(0.06, 0.16, z - float((prev[0] as Vector3).z) + 0.01), fw)
+		if k % 2 == 1 or k == cnt:
+			var bw := _lining_x(p, t, hi) - 0.03
+			g.box(Vector3(0, hi - 0.08, z), Vector3(bw * 2.0, 0.15, 0.17), C_INNER.darkened(0.25))
+			for sx3: float in [1.0, -1.0]:
+				for r2 in cur.size() - 1:
+					var pa: Vector3 = (cur[r2] as Vector3) * Vector3(sx3, 1, 1) - Vector3(0.05 * sx3, 0, 0)
+					var pb: Vector3 = (cur[r2 + 1] as Vector3) * Vector3(sx3, 1, 1) - Vector3(0.05 * sx3, 0, 0)
+					g.cyl(pa, pb, 0.06, 0.06, C_INNER.darkened(0.3), 4)
+		prev = cur
+	# Vách trước nhìn từ trong: kín từ sàn tới ngưỡng, chừa khung cửa, khung cửa gỗ sáng.
+	var zf := z0 + 0.025
+	var tf := ShipLayout.t_of(p, zf)
+	var hf: float = ceil_at.call(zf)
+	var dw: float = cab.door
+	var sill: float = cab.sill
+	var top: float = cab.top
+	var ys := _lining_rows(p, tf, lo, hf)
+	for r3 in ys.size() - 1:
+		var xa := _lining_x(p, tf, ys[r3])
+		var xb := _lining_x(p, tf, ys[r3 + 1])
+		for sx4: float in [1.0, -1.0]:
+			g.quad(Vector3(dw * sx4, ys[r3], zf), Vector3(xa * sx4, ys[r3], zf), Vector3(xb * sx4, ys[r3 + 1], zf), Vector3(dw * sx4, ys[r3 + 1], zf), panel.darkened(0.08))
+	g.quad(Vector3(-dw, lo, zf), Vector3(dw, lo, zf), Vector3(dw, sill, zf), Vector3(-dw, sill, zf), panel.darkened(0.08))
+	g.quad(Vector3(-dw, top, zf), Vector3(dw, top, zf), Vector3(dw, hf, zf), Vector3(-dw, hf, zf), panel.darkened(0.08))
+	for sx5: float in [1.0, -1.0]:
+		g.box(Vector3((dw + 0.05) * sx5, (lo + top) * 0.5, zf + 0.03), Vector3(0.10, top - lo, 0.06), trim)
+	g.box(Vector3(0, top + 0.05, zf + 0.03), Vector3(dw * 2.0 + 0.2, 0.10, 0.06), trim)
+	g.box(Vector3(0, (lo + sill) * 0.5, zf + 0.03), Vector3(dw * 2.0, sill - lo, 0.06), fw)
+	# Vách đuôi + cửa sổ (đúng các hàng cửa sổ ở đuôi tàu) + ghế dài dưới cửa sổ
+	var tb := ShipLayout.t_of(p, z1)
+	var hb: float = ceil_at.call(z1)
+	var yb := _lining_rows(p, tb, lo, hb)
+	for r4 in yb.size() - 1:
+		var x0b := _lining_x(p, tb, yb[r4])
+		var x1b := _lining_x(p, tb, yb[r4 + 1])
+		g.quad(Vector3(-x0b, yb[r4], z1), Vector3(x0b, yb[r4], z1), Vector3(x1b, yb[r4 + 1], z1), Vector3(-x1b, yb[r4 + 1], z1), panel.darkened(0.1))
+	var count := 3 if float(p.L) < 30.0 else 5
+	for ry: float in cx.get("stern_rows", []):
+		if ry + 0.42 > hb - 0.1:
+			continue
+		var hwi := _lining_x(p, tb, ry) - 0.15
+		var ww := hwi * 1.5 / count * 0.78
+		for i in count:
+			var x: float = lerpf(-hwi * 0.68, hwi * 0.68, i / float(count - 1))
+			gl.box(Vector3(x, ry, z1 - 0.02), Vector3(ww, 0.70, 0.02), C_SKYLIGHT)
+			g.box(Vector3(x, ry, z1 - 0.04), Vector3(0.04, 0.70, 0.03), fw)
+			g.box(Vector3(x, ry, z1 - 0.04), Vector3(ww, 0.04, 0.03), fw)
+			for ex: float in [-0.5, 0.5]:
+				g.box(Vector3(x + ex * (ww + 0.06), ry, z1 - 0.05), Vector3(0.06, 0.82, 0.06), trim)
+			g.box(Vector3(x, ry + 0.41, z1 - 0.05), Vector3(ww + 0.12, 0.06, 0.06), trim)
+		g.box(Vector3(0, ry - 0.42, z1 - 0.09), Vector3(hwi * 1.85, 0.06, 0.16), trim)
+	var bench_w := _lining_x(p, tb, lo + 0.45) - 0.1
+	g.box(Vector3(0, lo + 0.44, z1 - 0.25), Vector3(bench_w * 2.0, 0.08, 0.48), fw.lightened(0.18))
+	g.box(Vector3(0, lo + 0.2, z1 - 0.47), Vector3(bench_w * 2.0, 0.40, 0.04), fw)
+	g.box(Vector3(0, lo + 0.49, z1 - 0.25), Vector3(bench_w * 1.9, 0.04, 0.42), Color(0.50, 0.12, 0.10))
+	# Chân cột buồm lái xuyên qua khoang: đai đồng ở sàn và trần
+	for mz: float in p.get("mast_z", []):
+		if mz > z0 + 0.3 and mz < z1 - 0.3:
+			var mr: float = cx.mast_r
+			g.cyl(Vector3(0, lo, mz), Vector3(0, lo + 0.12, mz), mr + 0.10, mr + 0.06, fw, 10, true)
+			g.cyl(Vector3(0, lo + 1.2, mz), Vector3(0, lo + 1.26, mz), mr + 0.02, mr + 0.02, C_BRASS, 10)
+			g.cyl(Vector3(0, float(ceil_at.call(mz)) - 0.2, mz), Vector3(0, float(ceil_at.call(mz)), mz), mr + 0.05, mr + 0.12, fw, 10, true)
+			_obst(cx, 0, 0.0, mz, mr + 0.12)
+	# Bàn ăn dài giữa khoang, ghế hai bên
+	var zd := z0 + lc * 0.40
+	var tl := clampf(lc * 0.2, 2.0, 3.4)
+	g.box(Vector3(0, lo + 0.005, zd), Vector3(2.9, 0.012, tl + 1.6), Color(0.45, 0.10, 0.09))
+	g.box(Vector3(0, lo + 0.009, zd), Vector3(2.5, 0.012, tl + 1.2), Color(0.60, 0.42, 0.18))
+	g.box(Vector3(0, lo + 0.76, zd), Vector3(1.05, 0.06, tl), trim)
+	for sz: float in [1.0, -1.0]:
+		for sx6: float in [1.0, -1.0]:
+			g.box(Vector3(0.42 * sx6, lo + 0.37, zd + (tl * 0.5 - 0.12) * sz), Vector3(0.07, 0.74, 0.07), fw)
+	var nch := maxi(2, int(tl / 0.75))
+	for c in nch:
+		var cz := zd + lerpf(-tl * 0.5 + 0.4, tl * 0.5 - 0.4, c / float(maxi(1, nch - 1)))
+		for sx7: float in [1.0, -1.0]:
+			_chair(g, Vector3(0.82 * sx7, lo, cz), Vector3(-sx7, 0, 0), fw.lightened(0.1))
+		kit.put("bottle", Vector3(0.15 * (1.0 if c % 2 == 0 else -1.0), lo + 0.79, cz), 0.0, 0.36)
+		g.cyl(Vector3(-0.2, lo + 0.79, cz + 0.2), Vector3(-0.2, lo + 0.81, cz + 0.2), 0.12, 0.13, C_BRASS, 8, true)
+	for oz in range(0, int(tl / 0.7) + 1):
+		_obst(cx, 0, 0.0, zd - tl * 0.5 + 0.15 + oz * 0.7, 0.95)
+	# Bàn hải đồ: hải đồ trải, compa, nến, quả địa cầu cạnh bàn
+	var zc := z0 + lc * 0.66
+	g.box(Vector3(0, lo + 0.86, zc), Vector3(1.6, 0.07, 1.05), fw.lightened(0.2))
+	g.box(Vector3(0, lo + 0.42, zc), Vector3(1.3, 0.8, 0.75), fw)
+	g.box(Vector3(-0.1, lo + 0.9, zc), Vector3(1.15, 0.01, 0.78), Color(0.88, 0.80, 0.60))
+	for a: float in [0.6, -0.6]:
+		g.box(Vector3(-0.3, lo + 0.91, zc + 0.05), Vector3(0.18, 0.01, 0.025), C_BRASS, Basis(Vector3.UP, a))
+	g.box(Vector3(0.25, lo + 0.91, zc - 0.15), Vector3(0.30, 0.01, 0.012), C_DARK, Basis(Vector3.UP, 0.4))
+	g.cyl(Vector3(0.6, lo + 0.895, zc - 0.3), Vector3(0.6, lo + 1.05, zc - 0.3), 0.03, 0.03, Color(0.92, 0.9, 0.82), 6)
+	gl.box(Vector3(0.6, lo + 1.09, zc - 0.3), Vector3(0.04, 0.08, 0.04), C_GLASS)
+	var gp := Vector3(1.25, lo, zc + 0.2)
+	g.cyl(gp, gp + Vector3(0, 0.75, 0), 0.05, 0.05, fw, 6)
+	g.cyl(gp + Vector3(0, 0.0, 0), gp + Vector3(0, 0.05, 0), 0.25, 0.25, fw, 8, true)
+	g.ring(gp + Vector3(0, 1.0, 0), Vector3.RIGHT, Vector3.UP, 0.27, 0.018, C_BRASS, 14)
+	g.ring(gp + Vector3(0, 1.0, 0), Vector3.RIGHT, Vector3.BACK, 0.27, 0.014, C_BRASS, 14)
+	for band in 8:
+		var a0 := -PI * 0.5 + PI * band / 8.0
+		var a1 := -PI * 0.5 + PI * (band + 1) / 8.0
+		var gc := Color(0.62, 0.55, 0.35) if band % 3 == 1 else Color(0.30, 0.45, 0.55)
+		g.cyl(gp + Vector3(0, 1.0 + sin(a0) * 0.24, 0), gp + Vector3(0, 1.0 + sin(a1) * 0.24, 0), cos(a0) * 0.24, cos(a1) * 0.24, gc, 12, false, true)
+	_chair(g, Vector3(0, lo, zc + 0.85), Vector3(0, 0, -1), fw.lightened(0.1))
+	_obst(cx, 0, 0.0, zc, 0.85)
+	_obst(cx, 0, 1.25, zc + 0.2, 0.3)
+	# Giường có màn (mạn trái, sát đuôi) + rương cuối giường
+	var zk := z1 - 0.8 - 1.35
+	var hwk := minf(ShipLayout.cabin_half(p, zk - 1.0), ShipLayout.cabin_half(p, zk + 1.0)) + 0.3
+	var bx := -(hwk - 0.55)
+	g.box(Vector3(bx, lo + 0.25, zk), Vector3(1.0, 0.50, 2.0), fw)
+	g.box(Vector3(bx, lo + 0.54, zk + 0.12), Vector3(0.94, 0.09, 1.6), Color(0.46, 0.12, 0.12))
+	g.box(Vector3(bx, lo + 0.58, zk - 0.78), Vector3(0.70, 0.12, 0.34), Color(0.92, 0.90, 0.84))
+	for px: float in [-0.46, 0.46]:
+		for pz: float in [-0.96, 0.96]:
+			g.box(Vector3(bx + px, lo + 0.95, zk + pz), Vector3(0.07, 1.9, 0.07), fw.darkened(0.1))
+	g.box(Vector3(bx, lo + 1.92, zk), Vector3(1.04, 0.07, 2.04), fw.darkened(0.1))
+	g.box(Vector3(bx + 0.5, lo + 1.45, zk + 0.45), Vector3(0.02, 0.9, 1.0), Color(0.55, 0.14, 0.12))
+	cx.out["cabin_bed"] = Vector3(bx, lo, zk)
+	for oz2: float in [-0.6, 0.0, 0.6]:
+		_obst(cx, 0, bx, zk + oz2, 0.5)
+	kit.put("chest", Vector3(bx, lo, zk - 1.45), 0.0, 0.62)
+	_obst(cx, 0, bx, zk - 1.45, 0.45)
+	# Bàn viết (mạn phải, sát đuôi): sổ, lọ mực, đèn
+	var zw := z1 - 0.8 - 1.2
+	var wx := ShipLayout.cabin_half(p, zw) + 0.3 - 0.45
+	g.box(Vector3(wx, lo + 0.76, zw), Vector3(0.75, 0.06, 1.3), trim)
+	g.box(Vector3(wx + 0.05, lo + 0.37, zw), Vector3(0.6, 0.74, 1.2), fw)
+	g.box(Vector3(wx - 0.05, lo + 0.80, zw + 0.2), Vector3(0.28, 0.03, 0.36), Color(0.35, 0.18, 0.12))
+	g.box(Vector3(wx - 0.05, lo + 0.815, zw + 0.2), Vector3(0.26, 0.01, 0.30), Color(0.88, 0.84, 0.70))
+	g.cyl(Vector3(wx, lo + 0.79, zw - 0.25), Vector3(wx, lo + 0.86, zw - 0.25), 0.04, 0.035, C_DARK, 6, true)
+	_chair(g, Vector3(wx - 0.75, lo, zw), Vector3(1, 0, 0), fw.lightened(0.1))
+	_obst(cx, 0, wx, zw, 0.55)
+	# Tủ sách (mạn phải, giữa khoang) và tủ rượu (mạn trái)
+	var zs := z0 + lc * 0.66
+	for sx8: float in [1.0, -1.0]:
+		var hx2 := ShipLayout.cabin_half(p, zs) + 0.3
+		var cxp := (hx2 - 0.28) * sx8
+		# Tủ rỗng: hậu, hai hông, nóc, đế; các ngăn để sách / chai.
+		g.box(Vector3(cxp + 0.2 * sx8, lo + 0.9, zs), Vector3(0.04, 1.8, 1.3), fw.darkened(0.2))
+		for ez: float in [-0.63, 0.63]:
+			g.box(Vector3(cxp, lo + 0.9, zs + ez), Vector3(0.45, 1.8, 0.05), fw)
+		g.box(Vector3(cxp, lo + 1.81, zs), Vector3(0.5, 0.06, 1.38), trim)
+		g.box(Vector3(cxp, lo + 0.06, zs), Vector3(0.45, 0.12, 1.3), fw)
+		for sh in 4:
+			var shy := lo + 0.25 + sh * 0.45
+			g.box(Vector3(cxp, shy - 0.02, zs), Vector3(0.42, 0.04, 1.24), fw.lightened(0.15))
+			if sh == 3:
+				continue
+			if sx8 > 0.0:
+				for bk in 7:
+					var bc := Color.from_hsv(fmod(0.05 + bk * 0.13 + sh * 0.31, 1.0), 0.55, 0.42)
+					var bh := 0.30 - 0.03 * (bk % 3)
+					g.box(Vector3(cxp + 0.02 * sx8, shy + bh * 0.5, zs - 0.47 + bk * 0.155), Vector3(0.26, bh, 0.11), bc)
+			else:
+				for bt in 3:
+					kit.put("bottle", Vector3(cxp, shy, zs - 0.4 + bt * 0.4), 0.0, 0.34)
+		_obst(cx, 0, cxp, zs - 0.35, 0.35)
+		_obst(cx, 0, cxp, zs + 0.35, 0.35)
+	# Đèn lồng treo xà trần
+	var lamps := maxi(2, int(round(lc / 6.0)))
+	for k2 in lamps:
+		var lz := z0 + lc * (k2 + 0.5) / lamps
+		var lch: float = ceil_at.call(lz)
+		_lantern(cx, Vector3(0.9 * (1.0 if k2 % 2 == 0 else -1.0), lch - 0.42, lz), lch, Color(1.0, 0.74, 0.45), 2.6)
+
+
 static func _build_hold(cx: Dictionary) -> void:
 	var p: Dictionary = cx.p
 	var col: Dictionary = cx.col
@@ -2081,6 +2444,7 @@ static func _build_template(spec: Dictionary, faction: String) -> Dictionary:
 	var out := {
 		"root": root, "muzzles_l": [], "muzzles_r": [], "sails": [], "profile": p,
 		"hold": hold, "obstacles_deck": [], "obstacles_hold": [], "bed": Vector3.ZERO, "seats": [], "cells": [],
+		"door_defs": {}, "cabin_bed": Vector3.ZERO,
 	}
 	var cx := {
 		"p": p, "col": col, "spec": spec, "faction": faction, "root": root, "out": out, "hold": hold,
@@ -2101,6 +2465,7 @@ static func _build_template(spec: Dictionary, faction: String) -> Dictionary:
 	_build_guns(cx)
 	_build_deck(cx)
 	_build_hold(cx)
+	_build_cabin(cx)
 
 	root.add_child((cx.det as Geo).node("Detail", _detail_mat()))
 	root.add_child((cx.glass as Geo).node("Glass", _shader_mat("emissive", "res://shaders/emissive.gdshader"), false))
@@ -2171,4 +2536,12 @@ static func build(spec: Dictionary, faction: String) -> Dictionary:
 	for s: Dictionary in tpl["sails"]:
 		sails.append({"node": root.get_node(NodePath(str(s["name"]))), "level": s["level"], "kind": s["kind"], "f": 1.0})
 	out["sails"] = sails
+	# Cánh cửa: id -> [[nút bản lề, chiều xoay mở]].
+	var doors := {}
+	for id: String in tpl["door_defs"]:
+		var leaves: Array = []
+		for d: Array in tpl["door_defs"][id]:
+			leaves.append([root.get_node(NodePath(str(d[0]))), float(d[1])])
+		doors[id] = leaves
+	out["door_nodes"] = doors
 	return out
