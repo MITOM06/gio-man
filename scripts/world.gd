@@ -5460,6 +5460,159 @@ func _run_scenario() -> void:
 				print("BOARDING DONE ", _boarding.is_empty(), " GOLD ", Game.gold, " SAIL ", mode == Mode.SAIL, " HP ", character.hp)
 				await _wait(1.0)
 				await _shot("end")
+		"paint":
+			# I3: trang trí tàu (sơn thân, viền, buồm, cờ riêng) mua ở cảng. Chụp: -w --resolution 1600x900 + GM_SHOT.
+			# Thử lưu / nạp lại chỉ chạy khi GM_NOSAVE rỗng và HOME là thư mục tạm (không đụng save thật).
+			var pok := true
+			var sea_xf := player_ship.global_transform
+			var away := Vector3(sea_xf.origin.x - islands[0].position.x, 0, sea_xf.origin.z - islands[0].position.z).normalized()
+			sea_xf.origin += away * 260.0
+			# Tàu máy cùng loại để kiểm tra không bị nhuộm theo.
+			var foe := Ship.new()
+			add_child(foe)
+			foe.setup(Game.current_spec(), "pirate", "dau_lau")
+			foe.global_position = sea_xf.origin + sea_xf.basis.x * 70.0
+			foe.anchored = true
+			var foe_cols := ShipBuilder.colors(foe.spec, "pirate@dau_lau")
+			var tint_of := func(sh: Ship) -> Color:
+				var sn: MeshInstance3D = (sh.built["sails"] as Array)[0]["node"]
+				return (sn.material_override as ShaderMaterial).get_shader_parameter("tint")
+			var foe_tint: Color = tint_of.call(foe)
+			# 1) Cảng: đứng trên cầu tàu, mở tab Trang trí.
+			_do_land({"type": "port", "island": islands[0]})
+			await _wait(0.5)
+			var pisl: Island = islands[0]
+			character.place((pisl.npcs[0] as Node3D).global_position + Vector3(2.2, 0.3, 1.2), 0.9)
+			await _wait(0.6)
+			Game.add_gold(60000)
+			hud.open_paint(0, "Cảng Bình Minh")
+			await _wait(1.2)
+			await _shot("tab")
+			var pp: PortPanel = hud.get("_port")
+			var look1 := {"hull": "do_tham", "stripe": "vang_kim", "sail": "soc_do", "flag": "song_kiem"}
+			for k: String in look1:
+				pp.paint_pick(k, str(look1[k]))
+			await _wait(1.2)
+			await _shot("pick")
+			var g_before := Game.gold
+			var want_cost := Paint.cost(look1)
+			pp.paint_buy()
+			await _wait(1.0)
+			await _shot("bought")
+			print("PAINT buy cost=", want_cost, " paid=", g_before - Game.gold, " paint=", Game.paint, " owned=", Game.paint_owned)
+			if g_before - Game.gold != want_cost or Game.paint != Paint.clean(look1) or Game.paint_owned.size() != 4:
+				pok = false
+				print("PAINT FAIL mua")
+			# Dùng lại món đã có: không tốn tiền.
+			pp.paint_pick("hull", "goc")
+			var g2 := Game.gold
+			pp.paint_buy()
+			pp.paint_pick("hull", "do_tham")
+			pp.paint_buy()
+			if Game.gold != g2 or str(Game.paint["hull"]) != "do_tham":
+				pok = false
+				print("PAINT FAIL dùng lại món đã có tốn tiền: ", g2 - Game.gold)
+			var ptint: Color = tint_of.call(player_ship)
+			print("PAINT player sail tint=", ptint, " want=", Paint.SAILS["soc_do"]["c"])
+			if not ptint.is_equal_approx(Paint.SAILS["soc_do"]["c"]):
+				pok = false
+				print("PAINT FAIL buồm tàu mình chưa đổi màu")
+			hud.close_modal()
+			_do_board()
+			player_ship.global_transform = sea_xf
+			player_ship.anchored = true
+			await _wait(0.5)
+			# 2) Ba bộ trang trí trên hai cỡ tàu, chụp từ biển.
+			var combos: Array = [
+				{"hull": "do_tham", "stripe": "vang_kim", "sail": "soc_do", "flag": "song_kiem"},
+				{"hull": "trang_nga", "stripe": "lam", "sail": "kem", "flag": "mo_neo"},
+				{"hull": "den", "stripe": "do", "sail": "den", "flag": "qua_den"},
+			]
+			for sid: String in ["thuyen_chai", "than_phong"]:
+				if sid != str(Game.current):
+					Game.add_gold(99999)
+					shop_buy(sid)
+					player_ship.global_transform = sea_xf
+					player_ship.anchored = true
+				if not is_instance_valid(foe) or str(foe.spec["id"]) != sid:
+					if is_instance_valid(foe):
+						foe.queue_free()
+					foe = Ship.new()
+					add_child(foe)
+					foe.setup(Game.current_spec(), "pirate", "dau_lau")
+					foe.global_position = sea_xf.origin + sea_xf.basis.x * 90.0
+					foe.anchored = true
+					foe_tint = tint_of.call(foe)
+					foe_cols = ShipBuilder.colors(foe.spec, "pirate@dau_lau")
+				for ci in combos.size():
+					var lk: Dictionary = combos[ci]
+					for k2: String in lk:
+						var ok2 := "%s:%s" % [k2, lk[k2]]
+						if not Game.paint_owned.has(ok2):
+							Game.paint_owned.append(ok2)
+					Game.paint = lk.duplicate()
+					refresh_player_ship()
+					player_ship.anchored = true
+					player_ship.sail_level = 2
+					var L := float(player_ship.spec["length"])
+					cam_dist = clampf(L * 2.3, 40.0, 130.0)
+					cam_pitch = 0.10
+					cam_yaw = player_ship.rotation.y + PI * 0.5 + 0.55
+					await _wait(1.5)
+					await _shot("%s_%d" % [sid, ci + 1])
+					var pt: Color = tint_of.call(player_ship)
+					var want: Color = Paint.SAILS[str(lk["sail"])]["c"]
+					if not pt.is_equal_approx(want):
+						pok = false
+						print("PAINT FAIL ", sid, " combo ", ci + 1, " buồm ", pt, " != ", want)
+					# Tàu máy cùng loại: màu giữ nguyên, kể cả tàu mới sinh ra sau khi mình sơn.
+					var foe2 := Ship.new()
+					add_child(foe2)
+					foe2.setup(Game.current_spec(), "pirate", "dau_lau")
+					foe2.global_position = sea_xf.origin + sea_xf.basis.x * 400.0
+					var same_cols := ShipBuilder.colors(foe2.spec, "pirate@dau_lau") == foe_cols
+					var same_tint: bool = (tint_of.call(foe2) as Color).is_equal_approx(foe_tint) and (tint_of.call(foe) as Color).is_equal_approx(foe_tint)
+					var foe_flag: Variant = (foe2.built["flag"] as MeshInstance3D).material_override
+					var my_flag: Variant = (player_ship.built["flag"] as MeshInstance3D).material_override
+					print("PAINT ", sid, " combo ", ci + 1, " ", lk, " foe_same_cols=", same_cols, " foe_same_tint=", same_tint, " flag_differs=", foe_flag != my_flag)
+					if not same_cols or not same_tint or foe_flag == my_flag:
+						pok = false
+						print("PAINT FAIL tàu máy bị nhuộm theo")
+					foe2.queue_free()
+			# Màn hình chính vẫn dựng được tàu "player".
+			var mb := ShipBuilder.build(Game.spec("than_phong"), "player")
+			print("PAINT menu build ok=", is_instance_valid(mb["root"]))
+			(mb["root"] as Node).free()
+			# 3) Lưu rồi nạp lại (HOME tạm), và save cũ không có trường trang trí vẫn nạp được.
+			var home_env := OS.get_environment("HOME")
+			var udir := OS.get_user_data_dir()
+			if OS.get_environment("GM_NOSAVE") == "" and home_env != "" and not home_env.begins_with("/Users/") and udir.begins_with(home_env):
+				var keep := Game.paint.duplicate()
+				var keep_owned := Game.paint_owned.duplicate()
+				Game.save_game()
+				Game.paint = Paint.default_look()
+				Game.paint_owned = []
+				Game.load_game()
+				var rt_ok := Game.paint == keep and Game.paint_owned == keep_owned
+				print("PAINT roundtrip ok=", rt_ok, " dir=", udir, " paint=", Game.paint, " owned=", Game.paint_owned.size(), "/", keep_owned.size())
+				var fr := FileAccess.open(Game.save_path(), FileAccess.READ)
+				var dd: Dictionary = JSON.parse_string(fr.get_as_text())
+				fr.close()
+				dd.erase("paint")
+				dd.erase("paint_owned")
+				var fw := FileAccess.open(Game.save_path(), FileAccess.WRITE)
+				fw.store_string(JSON.stringify(dd))
+				fw.close()
+				Game.load_game()
+				var old_ok := Game.paint == Paint.default_look() and Game.paint_owned.is_empty() and str(Game.current) == "than_phong"
+				print("PAINT old save ok=", old_ok, " paint=", Game.paint)
+				if not rt_ok or not old_ok:
+					pok = false
+				refresh_player_ship()
+				await _wait(0.5)
+			else:
+				print("PAINT roundtrip bỏ qua (cần GM_NOSAVE rỗng và HOME tạm)")
+			print("PAINT OK" if pok else "PAINT FAIL")
 		"dive":
 			_test_ship()
 			var sd: Dictionary = DIVE_SITES[int(OS.get_environment("GM_SITE")) if OS.get_environment("GM_SITE") != "" else 1]

@@ -471,6 +471,13 @@ func _build_shop() -> void:
 		_port.open(maxi(idx, 0), str((isl as Island).def.get("port", "Cảng")) if isl != null else "Cảng")
 		modal = "port")
 	row.add_child(port_btn)
+	var paint_btn := _button("Trang trí tàu")
+	paint_btn.pressed.connect(func() -> void:
+		_shop.visible = false
+		var isl: Variant = world.get("_land_island")
+		var idx: int = (world.get("islands") as Array).find(isl)
+		open_paint(maxi(idx, 0), str((isl as Island).def.get("port", "Cảng")) if isl != null else "Cảng"))
+	row.add_child(paint_btn)
 	var sc := ScrollContainer.new()
 	sc.custom_minimum_size = Vector2(900, 520)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -950,6 +957,13 @@ func open_mates(ashore: bool, port_index: int, tab := "mine") -> void:
 func open_crew_hire(port_index: int, port_name: String) -> void:
 	close_modal()
 	_port.open(port_index, port_name, "crew")
+	modal = "port"
+
+
+## Bảng cảng mở thẳng tab Trang trí (sơn thân, màu buồm, cờ riêng).
+func open_paint(port_index: int, port_name: String) -> void:
+	close_modal()
+	_port.open(port_index, port_name, "paint")
 	modal = "port"
 
 

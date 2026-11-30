@@ -22,6 +22,8 @@ const C_CLOTH := Color(0.80, 0.76, 0.64)
 static var _tex := {}
 static var _mats := {}
 static var _templates := {}
+static var _paint_keys: Array = []      # khuôn dựng của các kiểu sơn người chơi (giữ ít, bỏ cái cũ nhất)
+const PAINT_KEEP := 4
 static var _kit_cache := {}
 static var _kit_mat: Material
 
@@ -253,7 +255,15 @@ static func _cloth_tex() -> ImageTexture:
 	return t
 
 
+## Cờ người chơi chỉ phụ thuộc mẫu cờ đang chọn, không phụ thuộc màu sơn.
+static func _flag_key(faction: String) -> String:
+	if faction.begins_with("player"):
+		return "player#" + str(Paint.look_of(faction)["flag"])
+	return faction
+
+
 static func _flag_tex(faction: String) -> ImageTexture:
+	faction = _flag_key(faction)
 	var key := "flag_" + faction
 	if _tex.has(key):
 		return _tex[key]
@@ -263,11 +273,14 @@ static func _flag_tex(faction: String) -> ImageTexture:
 	var white := Color(0.93, 0.92, 0.88)
 	var kind := faction.get_slice("@", 0)
 	var nat := faction.get_slice("@", 1) if faction.contains("@") else ""
+	var own_flag := faction.get_slice("#", 1) if faction.begins_with("player#") else ""
 	for y in H:
 		for x in W:
 			var col: Color
 			var p := Vector2(x, y)
 			var np: Variant = Nations.flag_pixel(nat, x, y, W, H) if nat != "" else null
+			if own_flag != "":
+				np = Paint.flag_pixel(own_flag, x, y, W, H)
 			if np != null:
 				col = np
 			elif kind == "pirate":
@@ -378,17 +391,24 @@ static func _shader_mat(key: String, path: String) -> ShaderMaterial:
 	return m
 
 
-static func _sail_mat(c: Color) -> ShaderMaterial:
+## c2 / stripes: buồm sọc hai màu (stripes = số cặp sọc mỗi cánh, 0 = một màu).
+static func _sail_mat(c: Color, c2 := Color.BLACK, stripes := 0.0) -> ShaderMaterial:
 	var key := "sail_" + c.to_html()
+	if stripes > 0.0:
+		key += "_%s_%d" % [c2.to_html(), int(stripes)]
 	if _mats.has(key):
 		return _mats[key]
 	var m := _shader_mat(key, "res://shaders/sail.gdshader")
 	m.set_shader_parameter("tint", c)
 	m.set_shader_parameter("cloth", _cloth_tex())
+	if stripes > 0.0:
+		m.set_shader_parameter("tint2", c2)
+		m.set_shader_parameter("stripes", stripes)
 	return m
 
 
 static func _flag_mat(faction: String) -> ShaderMaterial:
+	faction = _flag_key(faction)
 	var key := "flagmat_" + faction
 	if _mats.has(key):
 		return _mats[key]
@@ -1430,7 +1450,7 @@ static func _build_rig(cx: Dictionary) -> void:
 	var B: float = p.B
 	var sc: float = cx.sc
 	var lines: PackedVector3Array = cx.lines
-	var sail_mat := _sail_mat(col.sail)
+	var sail_mat := _sail_mat(col.sail, col.get("sail2", col.sail), float(col.get("sail_n", 0.0)))
 	var defs := _mast_defs(p, int(spec["masts"]))
 	var masts: Array = cx.masts
 	var mast_r: float = cx.mast_r
@@ -2432,9 +2452,22 @@ static func colors(spec: Dictionary, faction: String) -> Dictionary:
 	hull = own.get("hull", hull)
 	stripe = own.get("stripe", stripe)
 	sail = own.get("sail", sail)
+	# Trang trí của người chơi (scripts/paint.gd).
+	var sail2 := sail
+	var sail_n := 0.0
+	if faction.begins_with("player"):
+		var lk := Paint.look_of(faction)
+		var ph: Dictionary = Paint.HULLS[lk.hull]
+		var pst: Dictionary = Paint.STRIPES[lk.stripe]
+		var psl: Dictionary = Paint.SAILS[lk.sail]
+		hull = ph.get("c", hull)
+		stripe = pst.get("c", stripe)
+		sail = psl.get("c", sail)
+		sail2 = psl.get("c2", sail)
+		sail_n = float(psl.get("n", 0.0))
 	var two_deck: bool = int(spec["guns"]) > 8
 	return {
-		"hull": hull, "stripe": stripe, "sail": sail, "flag": flag,
+		"hull": hull, "stripe": stripe, "sail": sail, "flag": flag, "sail2": sail2, "sail_n": sail_n,
 		"hull_b": stripe if two_deck else hull,
 		"wale": hull.darkened(0.35),
 		"stern": hull.lightened(0.08),
@@ -2521,7 +2554,14 @@ static func _own(n: Node, owner: Node) -> void:
 ## hold (Node3D khoang dưới), tops (tâm sàn chòi quan sát), wheel_pos, flag,
 ## obstacles_deck ([{x, z, r}]), obstacles_hold ([{level, x, z, r}]) toạ độ cục bộ, bed (chỗ ngủ trong cabin).
 static func build(spec: Dictionary, faction: String) -> Dictionary:
+	# Tàu người chơi: phe kèm kiểu sơn đang dùng, để khuôn dựng tách riêng theo từng kiểu sơn.
+	if faction == "player":
+		faction = Paint.faction()
 	var key := "%s|%s|%s" % [str(spec.get("id", "")), faction, str(spec.get("length", 0))]
+	if faction.begins_with("player~") and not _templates.has(key):
+		_paint_keys.append(key)
+		while _paint_keys.size() > PAINT_KEEP:
+			_templates.erase(_paint_keys.pop_front())
 	if not _templates.has(key):
 		var built := _build_template(spec, faction)
 		var troot: Node3D = built["root"]

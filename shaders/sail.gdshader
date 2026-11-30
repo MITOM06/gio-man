@@ -6,6 +6,9 @@ render_mode cull_disabled, shadows_disabled;
 uniform vec3 tint : source_color = vec3(0.93, 0.90, 0.80);
 uniform sampler2D cloth : source_color, repeat_enable, filter_linear_mipmap;
 uniform float flutter = 0.10;
+// Buồm sọc (trang trí của người chơi): stripes = số cặp sọc mỗi cánh, 0 = một màu.
+uniform vec3 tint2 : source_color = vec3(0.93, 0.90, 0.80);
+uniform float stripes = 0.0;
 varying float FURL;
 
 void vertex() {
@@ -25,7 +28,13 @@ void vertex() {
 void fragment() {
 	// Buồm cuộn: nếp gấp tối / sáng xen kẽ để nhìn ra bó vải tròn.
 	float folds = 0.78 + 0.22 * sin(UV.x * 60.0);
-	ALBEDO = tint * texture(cloth, UV).rgb * mix(1.0, folds * 0.85, FURL);
+	vec3 base = tint;
+	if (stripes > 0.0) {
+		float f = fract(UV.x * stripes);
+		float aa = fwidth(UV.x * stripes);
+		base = mix(tint, tint2, smoothstep(0.5 - aa, 0.5 + aa, f));
+	}
+	ALBEDO = base * texture(cloth, UV).rgb * mix(1.0, folds * 0.85, FURL);
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.1;
 	BACKLIGHT = vec3(0.30, 0.28, 0.24);
