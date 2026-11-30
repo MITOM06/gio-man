@@ -6126,7 +6126,11 @@ func _run_scenario() -> void:
 			cam_yaw = atan2(-Mainland.SW.x, -Mainland.SW.y) - 0.5
 			cam_pitch = 0.12
 			await _wait(1.0)
-			print("MAINLAND sail_coast ", await _frame_stats(12.0), " pos=", Vector2i(int(sh.global_position.x), int(sh.global_position.z)), " sdist=", int(mland.sdist(sh.global_position.x, sh.global_position.z)), " jobs=", mland.stats)
+			var coast_stats: String = await _frame_stats(12.0)
+			# Đo theo giờ thật: chạy kèm --fixed-fps thì 12 giây thành vài phút trong game, tàu có thể đã đổi / mất.
+			if not is_instance_valid(sh):
+				sh = player_ship
+			print("MAINLAND sail_coast ", coast_stats, " pos=", Vector2i(int(sh.global_position.x), int(sh.global_position.z)), " sdist=", int(mland.sdist(sh.global_position.x, sh.global_position.z)), " jobs=", mland.stats)
 			cam_yaw = atan2(-Mainland.SW.x, -Mainland.SW.y) - 0.25
 			cam_pitch = 0.1
 			await _wait(0.4)

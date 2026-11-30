@@ -751,7 +751,7 @@ func _check() -> void:
 		return
 	if not (is_finite(s.global_position.x) and is_finite(s.global_position.z) and is_finite(s.speed) and is_finite(s.yaw_rate)):
 		_flag("vị trí / tốc độ tàu không phải số")
-	if s.global_position.length() > Game.WORLD_RADIUS + 400.0:
+	if Game.edge_dist(s.global_position) > Game.WORLD_RADIUS + 400.0:
 		_flag("tàu ra ngoài hải đồ")
 	if absf(s.global_position.y) > 1.0:
 		_flag("tàu rời mặt nước")

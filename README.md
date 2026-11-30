@@ -2,7 +2,7 @@
 
 Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Silicon). Dựng bằng **Godot 4.7** + GDScript, code 100% do AI viết.
 
-Bản hiện tại: **0.28.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
+Bản hiện tại: **0.29.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
 
 | | |
 |---|---|
@@ -38,7 +38,7 @@ Mở `/Applications/Gió Mặn.app` → màn hình bắt đầu (Tiếp tục / 
 | F | cập cầu tàu (ở cảng), thả neo (gần bãi biển) hoặc hạ xuồng săn (ở bãi săn); cập / neo xong bạn đứng trên boong rồi tự nhảy xuống (tàu mạn cao thì leo thang mạn) |
 | R | rời bánh lái, đi lại trên boong; người giữ lái đi theo điểm đến đã đặt, chưa đặt thì giữ hướng và tránh đất (không còn ai ở bánh lái thì tàu trôi thẳng) |
 | Chuột phải trên hải đồ (`M`) | đặt điểm đến cho người lái; bấm lại vào dấu để huỷ |
-| G | áp mạn tàu địch đã mất hơn nửa thân tàu và đang ở sát |
+| G | áp mạn tàu địch đã mất hơn nửa thân tàu và đang ở sát (khi đi bộ trên tàu địch: gài thuốc nổ) |
 | Lao thẳng vào tàu địch khi đang chạy nhanh | húc |
 
 | Đi bộ (trên bờ và trên boong) | |
@@ -50,6 +50,8 @@ Mở `/Applications/Gió Mặn.app` → màn hình bắt đầu (Tiếp tục / 
 | Space khi đang cầm kiếm và di chuyển | lăn né |
 | Chuột phải (giữ) + chuột trái | ngắm và bắn súng đang mang |
 | 1 / 2 | đổi món cận chiến / đổi súng (trong số đã có) |
+| X | ăn thịt thú (hồi máu); đứng ở bếp tàu thì nấu thịt cho anh em |
+| L | xem thư trong chai đã nhặt |
 | F | nói chuyện, mở rương, hạ gục lén, cầm lái, leo dây / leo thang tháp / thang mạn, mở / đóng cửa hầm và cửa khoang thuyền trưởng, ngủ (giường thuyền trưởng), kiểm kho, phát rượu (bếp), tù binh (buồng giam) |
 
 | Leo trèo và lên xuống tàu (không dịch chuyển, đều là động tác) | |
@@ -89,14 +91,20 @@ Chung: `M` hải đồ (bấm vào cảng đã ghé để đi nhanh khi đang c�
 - **Biển:** rộng khoảng 10 km, 16 đảo; 5 cảng, 2 pháo đài, đảo núi lửa, phế tích trong rừng, hang, rạn đá ngầm; 9 điểm lặn. Hải tặc (cờ đen) tấn công khi thấy, tàu buôn (cờ xanh) bị bắn thì chạy, tàu tuần tra (cờ trắng) săn bạn khi bị truy nã; tàu buôn lớn đi thành đoàn có hộ tống.
 - **Vũ khí:** mang một món cận chiến và một khẩu súng; mua ở bảng cảng, mục **Vũ khí**. Kiếm cong, dao găm (nhanh, tầm ngắn), rìu đổ bộ (chậm, rất đau, 600 vàng), kiếm dài (tầm xa nhất, 900); súng ngắn, súng loe (bắn chùm, cận chiến, 1200), súng trường kíp (hai tay, xa và đau, nạp 5 giây, 1800). Súng dài không cầm thì đeo chéo lưng. Lính và thuỷ thủ cầm đủ loại; xạ thủ bắn qua mạn dùng súng trường.
 - **Chế độ chiến đấu và khẩu lệnh:** vào trận thì chuông tàu đổ hồi, thuỷ thủ bỏ việc về trạm, nhạc đổi; khi lái có tiếng hô khẩu lệnh (căng / hạ buồm, nhổ / thả neo, khai hoả, cháy, thủng, áp mạn…). Giọng tạo bằng Piper, ghi công ở `licenses/voice-SOURCES.md`.
-- **Chiến lợi phẩm:** chiếm được tàu thì ngoài vàng và hàng còn chọn thêm một: vá thân +45% / vét thêm (+40% vàng) / phao tin đắm (truy nã giảm một sao) / gửi tàu về hạm đội. Bấm Esc coi như chọn vá.
-- **Chiến hạm huyền thoại** (dấu đầu lâu đỏ trên hải đồ): Bạch Cốt (lao húc), Hỏa Long Đỏ (rải thùng nổ, nã cối), Sương Ma (giữ cự ly, bắn rất trúng, kéo theo sương). Lại gần hang thì xuất hiện; hạ một lần được 14.000–28.000 vàng và đủ mảnh một thuyền phó Huyền thoại.
-- **Bản đồ kho báu:** đánh chìm (18%), chiếm tàu (40%) hay mở rương (35%) đôi khi được mảnh bản đồ; đủ 3 mảnh thì hiện vòng tím trên hải đồ kèm lời chỉ (đảo nào, phía nào). Lên đảo tìm, đứng gần có dấu X trên bản đồ nhỏ, bấm F đào: 2.500 vàng trở lên (kho sau đầy hơn), rượu rum, đôi khi mảnh thuyền phó.
+- **Chiến lợi phẩm:** chiếm được tàu thì ngoài vàng và hàng còn chọn thêm một: vá thân +45% / vét thêm (+30% vàng) / phao tin đắm (truy nã giảm một sao) / gửi tàu về hạm đội. Bấm Esc coi như chọn vá.
+- **Chiến hạm huyền thoại** (dấu đầu lâu đỏ trên hải đồ): Bạch Cốt (lao húc), Hỏa Long Đỏ (rải thùng nổ, nã cối), Sương Ma (giữ cự ly, bắn rất trúng, kéo theo sương). Lại gần hang thì xuất hiện; hạ một lần được 8.000–16.000 vàng và đủ mảnh một thuyền phó Huyền thoại.
+- **Bản đồ kho báu:** đánh chìm (18%), chiếm tàu (40%) hay mở rương (35%) đôi khi được mảnh bản đồ; đủ 3 mảnh thì hiện vòng tím trên hải đồ kèm lời chỉ (đảo nào, phía nào). Lên đảo tìm, đứng gần có dấu X trên bản đồ nhỏ, bấm F đào: 600–1.000 vàng nhân theo cỡ tàu đang lái (khoảng 1.400 lúc đầu, 5.000 cuối game), rượu rum, đôi khi mảnh thuyền phó.
+- **Lục địa Đông Lam** ở tây nam (hải đồ mở rộng): đồi núi, rừng, bãi biển lên bờ được; thủ phủ Cảng Lam Hải có tường thành, dinh trấn thủ; pháo đài Mũi Ghềnh Đá; làng chài Rạch Dừa, Bãi Dài, Gò Sim.
+- **Trên bờ và dưới biển:** cảng có hải đăng, kè đá, kho, sạp chợ, triền đóng tàu; đảo hoang có xóm chài nhà sàn hoặc phế tích; đáy biển quanh mọi đảo có san hô, tảo bẹ, đá, sò, đàn cá.
+- **Gài thuốc nổ:** đi bộ trên tàu địch bấm G đặt thùng (ngòi 10 giây, chạy khỏi tàu!); gài trong kho thuốc súng (F) thì cả tàu nổ tung. Mang tối đa 3 thùng, 240 vàng ở cảng mục Vũ khí, chiếm tàu được thêm 1.
+- **Săn thú trên đảo:** lợn rừng (húc lại), nai, dê núi, khỉ, rắn độc (cắn kèm nọc), cá sấu ở bờ nước một số đảo. F ở xác để lột thịt, da; may Áo da thú, Túi đạn da, Bao kiếm da rắn ở mục Trang bị; X để ăn thịt (hồi máu), ở bếp tàu là nấu cho anh em (+nhuệ khí).
+- **Chai thư:** 16 chai (8 trôi biển có ánh loé, 8 dạt bãi cát), 4 bộ chuyện của vùng biển; mỗi chai 150 vàng, đủ bộ có thưởng thêm. Phím L xem bộ sưu tập; hỏi chủ quán 250 vàng để khoanh một chai trên hải đồ.
+- **Trang trí tàu:** bảng cảng mục Trang trí: 9 màu sơn thân, 7 màu viền, 8 màu buồm (có buồm sọc), 7 cờ riêng; xem thử trước khi mua, món đã mua dùng lại miễn phí, đổi tàu vẫn giữ.
 - **Trên tàu:** tàu từ Bão Táp trở lên có khoang thuyền trưởng dưới lầu lái (F mở cửa; giường ngủ để lưu). Miệng hầm có cửa: F để mở / đóng, thuỷ thủ tự mở khi đi qua. Tầng pháo dưới có pháo thật sau từng lỗ.
 - **Quốc gia và băng hải tặc:** Đông Lam (cờ lam sao trắng), Xích Thạch (đỏ vạch vàng) đang đánh nhau; Bạch Hải (trắng sóng lục) là liên minh buôn trung lập giữ Cảng Bình Minh. Ba băng hải tặc: Đầu Lâu, Rắn Lục, Cá Nhám, đánh cả nhau. Mỗi cảng thuộc một nước, có cờ ở đầu cầu tàu; hải đồ tô màu lãnh hải. Tàu buôn, hải quân, hải tặc tự bắn nhau theo quan hệ; tàu chìm vì tàu khác để lại thùng hàng trôi, chạy tàu qua là vớt.
 - **Căn cứ** (Đảo Mỏ Neo, cờ xanh trên hải đồ, gần Cảng Bình Minh): lên đảo, tới bàn sổ sách bấm F. Bốn công trình, mỗi cái ba cấp: quán rượu (sinh vàng khi đang chơi), xưởng (+5% máu tàu mỗi cấp, ghé là được vá), lò đúc súng (+4% sát thương pháo mỗi cấp), bến hạm đội (+1 chỗ, +10% vàng mỗi chuyến).
 - **Hiểm hoạ trong giông:** vòi rồng đi lang thang, hút tàu vào và xé dần (vòng trắng trên bản đồ nhỏ). Sóng độc là bức tường nước ập tới: quay mũi hoặc đuôi vào sóng thì mất 4% máu, ăn ngang mạn mất 17%, chao và dễ thủng; giữ Space để giảm thêm.
-- **Hạm đội:** tối đa 6 tàu, quản ở bảng cảng mục **Hạm đội**. Chuyến buôn 5 phút (an toàn), đi cướp 10 phút (lãi gấp 2,6 kèm hàng, tàu nhỏ mất 28%), dò la 8 phút (2 mảnh thuyền phó). Thời gian chỉ trôi khi đang chơi. Có thể bán tàu.
+- **Hạm đội:** tối đa 6 tàu (thêm chỗ ở bến căn cứ), quản ở bảng cảng mục **Hạm đội**. Chuyến buôn 15 phút (an toàn), đi cướp 25 phút (lãi gấp 2 kèm ít hàng, tàu nhỏ mất 28%), dò la 20 phút (1 mảnh thuyền phó). Hạm đội là thu nhập phụ, không bằng tự đi đánh. Thời gian chỉ trôi khi đang chơi. Có thể bán tàu.
 - **Thuyền phó:** 16 người, bốn độ hiếm (Thường 4% mỗi kỹ năng, Hiếm 6%, Sử thi 8% × 2 kỹ năng, Huyền thoại 10% × 2). Phó đứng ở bánh lái, cầm lái khi bạn rời đi, hô khẩu lệnh (mỗi người một độ trầm bổng) và cộng sức cho tàu: nạp pháo, kéo buồm, bẻ lái, tốc độ, sát thương, giáp, sửa chữa, nhuệ khí, giáp lá cà, vàng. Được tặng Tư Đờn lúc đầu. Quán rượu bày 3 người đổi theo ngày (600 / 2.500 / 9.000 vàng; Huyền thoại không bán). Nâng cấp 1→10 bằng vàng, sao 1→5 bằng mảnh. **Tàu tướng** (sao vàng trên hải đồ): đánh chìm được 4 mảnh, áp mạn chiếm được 10; tàu hải tặc thường đôi khi rơi 1 mảnh. Đủ 10 mảnh thì chiêu mộ.
 - **Lái tàu có quán tính:** tàu càng to càng ì; bẻ lái thì đáp chậm, còn đà quay sau khi trả lái, thân trượt ngang và nghiêng khi vào cua; hạ buồm còn trôi khá xa. Tàu địch cũng vậy.
 - **Thời tiết và ngày đêm:** một ngày 16 phút; quang, mây, mưa, giông bão (sóng lớn, sét), sương mù sáng sớm. Đêm, mưa, sương làm lính khó thấy hơn.
@@ -179,7 +187,7 @@ Kiểm bố trí tàu (đi tới được mọi khoang của cả 9 thuyền): `
 
 Robot chơi thử ngẫu nhiên (đánh, áp mạn, cập bến, mua bán, săn cá, nhiệm vụ, chết, lưu / tải…), soát các trạng thái luôn phải đúng: `GM_SCENE=soak GM_SEED=1 GM_STEPS=220` (`tools/soak.gd`; chạy `--headless --fixed-fps 20`, muốn thử cả lưu / tải thì đặt `HOME` là thư mục tạm và bỏ `GM_NOSAVE`).
 
-Kịch bản thử: `swimhull`, `sinkstraight`, `cabin`, `hatchdoor`, `gundeck`, `fxshow` (`GM_FXPART=muzzle|hits|boom|big|ball`), `fxbench`, `nations`, `duel` (robot đấu trùm, `GM_DUEL`), `swivel`, `storm`, `home`, `treasure`, `legends`, `fleet`, `h2`, `h1`, `mates`, `combat` (chế độ chiến đấu + khẩu lệnh), `rowback`, `hire`, `arms` (mọi vũ khí), `handling` (đo cảm giác lái), `ai_sail` (tàu địch tự chạy), `helm_cam`, `gfx` (6 góc máy cố định + FPS để so đồ hoạ; `GM_WX=storm` để xem giông), `course` (người lái đi vòng mọi cảng; chạy `--headless --fixed-fps 20` cho nhanh), `morale`, `surrender`, `fire`, `muskets`, `life`, `guns`, `crew`, `decks`, `gangway`, `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `parkour`, `hunt`, `fort`, `crowd`, `ambience`, `weapons`, `economy`, `quest`, `weather`, `perf`, `fps` (đo FPS bốn cảnh nặng), `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
+Kịch bản thử: `mainland`, `shore`, `seabed`, `charge`, `paint`, `bottles`, `wildlife`, `econ` (vàng / giờ từng nguồn), `swimhull`, `sinkstraight`, `cabin`, `hatchdoor`, `gundeck`, `fxshow` (`GM_FXPART=muzzle|hits|boom|big|ball`), `fxbench`, `nations`, `duel` (robot đấu trùm, `GM_DUEL`), `swivel`, `storm`, `home`, `treasure`, `legends`, `fleet`, `h2`, `h1`, `mates`, `combat` (chế độ chiến đấu + khẩu lệnh), `rowback`, `hire`, `arms` (mọi vũ khí), `handling` (đo cảm giác lái), `ai_sail` (tàu địch tự chạy), `helm_cam`, `gfx` (6 góc máy cố định + FPS để so đồ hoạ; `GM_WX=storm` để xem giông), `course` (người lái đi vòng mọi cảng; chạy `--headless --fixed-fps 20` cho nhanh), `morale`, `surrender`, `fire`, `muskets`, `life`, `guns`, `crew`, `decks`, `gangway`, `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `parkour`, `hunt`, `fort`, `crowd`, `ambience`, `weapons`, `economy`, `quest`, `weather`, `perf`, `fps` (đo FPS bốn cảnh nặng), `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
 
 Lưu ý khi build: tên file bên trong `.app` phải không dấu. Tên có dấu làm chữ ký báo `sealed resource is missing or invalid`; `tools/build_app.sh` đã xử lý bằng cách ghi tên hiển thị vào `Info.plist` rồi ký lại.
 
@@ -197,6 +205,7 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 
 ## Lịch sử bản
 
+- **0.29** — lục địa Đông Lam và thủ phủ Lam Hải; công trình trên bờ, đáy biển, đồ đạc đảo bớt khối; gài thuốc nổ lên tàu địch; trang trí tàu; chai thư; săn thú trên đảo; cân bằng lại kinh tế theo mô hình vàng / giờ.
 - **0.28** — bơi / lặn không xuyên thân tàu, tàu chìm thẳng; mảnh gỗ văng, lửa phụt nòng, vụ nổ có sóng xung kích và rung màn hình; khoang thuyền trưởng, cửa hầm, pháo sau mọi lỗ pháo tầng dưới.
 - **0.27** — ba quốc gia và ba băng hải tặc, tàu máy tự đánh nhau, lãnh hải trên hải đồ, thùng hàng trôi; cân bằng lại chiến hạm huyền thoại.
 - **0.26** — súng quay ở lan can.
