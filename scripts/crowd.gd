@@ -621,7 +621,7 @@ func _watch_player(delta: float, ch: Node3D, on_land: bool, tc_g: Vector3) -> vo
 	if rl > _last_reload + 0.2:
 		panic(p, 40.0)
 		if witnesses > 0:
-			world.call("_add_notoriety", 0.35, "nổ súng giữa thị trấn")
+			world.call("_add_notoriety", 0.35, tr("nổ súng giữa thị trấn"))
 	_last_reload = rl
 	# Vung kiếm / đánh nhau.
 	var swinging := float(ch.get("_atk_t")) >= 0.0
@@ -632,14 +632,14 @@ func _watch_player(delta: float, ch: Node3D, on_land: bool, tc_g: Vector3) -> vo
 			break
 	if swinging and not _was_swinging and witnesses > 0:
 		# Mỗi nhát kiếm giữa đám đông là một lần bị nhìn thấy.
-		world.call("_add_notoriety", 0.12, "vung kiếm giữa thị trấn")
+		world.call("_add_notoriety", 0.12, tr("vung kiếm giữa thị trấn"))
 	_was_swinging = swinging
 	if swinging or fighting:
 		panic(p)
 		_heat_t += delta
 		if _heat_t > 1.5 and witnesses > 0:
 			_heat_t = 0.0
-			world.call("_add_notoriety", 0.15, "đánh nhau trong thị trấn")
+			world.call("_add_notoriety", 0.15, tr("đánh nhau trong thị trấn"))
 	elif bool(ch.get("aiming")) and witnesses > 0:
 		panic(p, 12.0)
 
@@ -679,7 +679,7 @@ func _update_guards(delta: float, ch: Node3D, on_land: bool) -> void:
 		var f: Fighter = f_v
 		if not f.alive and not _counted.has(f.get_instance_id()):
 			_counted[f.get_instance_id()] = true
-			world.call("_add_notoriety", 0.5, "hạ lính cảng")
+			world.call("_add_notoriety", 0.5, tr("hạ lính cảng"))
 		elif f.alive and f.state == "idle" and Game.wanted_stars() < 2:
 			_restore_guard(f)
 

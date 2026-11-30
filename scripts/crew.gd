@@ -26,12 +26,12 @@ static func work_rate(morale: float) -> float:
 
 static func morale_word(morale: float) -> String:
 	if morale >= 80.0:
-		return "hăng hái"
+		return Loc.t("hăng hái")
 	if morale >= 50.0:
-		return "ổn"
+		return Loc.t("ổn")
 	if morale >= 25.0:
-		return "nản"
-	return "rệu rã"
+		return Loc.t("nản")
+	return Loc.t("rệu rã")
 
 
 static func has_galley(p: Dictionary) -> bool:

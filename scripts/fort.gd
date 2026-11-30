@@ -281,7 +281,7 @@ func _wall_hit(amount: float, pos: Vector3, attacker: Node) -> void:
 func _collapse(t: Tower) -> void:
 	t.alive = false
 	Sfx.play("sink", t.global_position, 6.0)
-	Game.say("%s: một tháp pháo đã sập (%d/%d còn lại)." % [display_name, alive_towers(), towers.size()])
+	Game.say(tr("%s: một tháp pháo đã sập (%d/%d còn lại).") % [title(), alive_towers(), towers.size()])
 	FX.explosion(world, t.global_position + Vector3(0, 10.0 * TOWER_SCALE, 0), 1.3)
 	for k in 3:
 		FX.burst(world, t.global_position + Vector3(0, 4.0 + k * 3.0, 0), Color(0.55, 0.50, 0.44, 0.85), 16, Vector3.UP, 80.0, 2.0, 7.0, 3.0, 5.0, 3.0, Vector3(0, -1.0, 0))
@@ -295,7 +295,7 @@ func _collapse(t: Tower) -> void:
 	t.shape.position.y = cyl.height * 0.5
 	if alive_towers() == 0 and state == "hostile":
 		state = "breached"
-		Game.say("%s đã mất hết tháp pháo! Đổ bộ vào, hạ chỉ huy để chiếm pháo đài." % display_name)
+		Game.say(tr("%s đã mất hết tháp pháo! Đổ bộ vào, hạ chỉ huy để chiếm pháo đài.") % title())
 		world.call("quest_event", "on_fort_breached", [self])
 
 
@@ -359,7 +359,7 @@ func _fire_mortar(ship: Ship) -> void:
 	ball.global_position = from
 	FX.muzzle_blast(world, from, Vector3.UP, 1.3)
 	Sfx.play("cannon", from, 6.0)
-	Game.say("%s đang nã pháo cối! Đừng đứng yên." % display_name)
+	Game.say(tr("%s đang nã pháo cối! Đừng đứng yên.") % title())
 
 
 func _process(delta: float) -> void:
@@ -401,12 +401,21 @@ func _process(delta: float) -> void:
 				ship.repair_full()
 				Game.hp_frac = 1.0
 				Sfx.play("coin")
-				Game.say("Lính ở %s đã sửa tàu cho bạn, không lấy tiền." % display_name)
+				Game.say(tr("Lính ở %s đã sửa tàu cho bạn, không lấy tiền.") % title())
 		elif sd > 400.0:
 			_repaired = false
 
 
 # ---------- Lính gác, chiếm pháo đài ----------
+
+## Tên pháo đài để hiển thị, đã dịch (display_name gốc là "Pháo đài <tên riêng>").
+func title() -> String:
+	return tr("Pháo đài %s") % _short_name()
+
+
+func _short_name() -> String:
+	return display_name.replace("Pháo đài ", "")  # no-tr
+
 
 func _court_point(r_frac: float, a: float) -> Vector3:
 	var l := Vector3(cos(a), 0, sin(a)) * half * r_frac
@@ -417,7 +426,7 @@ func _court_point(r_frac: float, a: float) -> Vector3:
 func _spawn_guards() -> void:
 	_ever_spawned = true
 	commander = Fighter.spawn(world, world, _court_point(0.15, 0.3), "enemy", "guard")
-	commander.display_name = "Chỉ huy " + display_name.replace("Pháo đài ", "")
+	commander.display_name = tr("Chỉ huy %s") % _short_name()
 	commander.hp = 240.0
 	commander.max_hp = 240.0
 	commander.damage = 18.0
@@ -477,7 +486,10 @@ func _set_captured(announce: bool) -> void:
 	var cargo := Economy.loot_cargo("navy", 4, 2.0)
 	Game.add_gold(3000)
 	Sfx.play("coin")
-	Game.say("Đã chiếm %s! +3.000 vàng%s. Tàu cập gần đây sẽ được sửa miễn phí." % [display_name, (", " + cargo) if cargo != "" else ""])
+	if cargo == "":
+		Game.say(tr("Đã chiếm %s! +3.000 vàng. Tàu cập gần đây sẽ được sửa miễn phí.") % title())
+	else:
+		Game.say(tr("Đã chiếm %s! +3.000 vàng, %s. Tàu cập gần đây sẽ được sửa miễn phí.") % [title(), cargo])
 	# Lộ rương trên đảo và các điểm lặn trong vùng lên hải đồ.
 	if island != null and island.get("def") != null:
 		var iid := str((island.get("def") as Dictionary)["id"])

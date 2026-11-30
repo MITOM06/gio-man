@@ -60,7 +60,7 @@ func setup(w: Node, e: Environment, s: DirectionalLight3D) -> void:
 
 
 func label() -> String:
-	return str(LABELS.get(state, ""))
+	return tr(str(LABELS.get(state, "")))
 
 
 ## Đặt ngay một trạng thái (bỏ qua chuyển dần nếu instant).

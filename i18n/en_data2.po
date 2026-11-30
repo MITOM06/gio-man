@@ -4,3 +4,597 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+
+msgid "Thợ đóng tàu"
+msgstr "Shipwright"
+
+msgid "Chào thuyền trưởng. Xưởng %s đóng tàu tốt nhất vùng này."
+msgstr "Ahoy, captain. The %s yard builds the finest ships in these waters."
+
+msgid "Muốn mua tàu mới, đổi tàu hay sửa vỏ thì cứ nói."
+msgstr "Want a new ship, a trade-in or a hull patched? Just say the word."
+
+msgid "Chủ quán rượu"
+msgstr "Tavern keeper"
+
+msgid "Rượu rum thì có, tin đồn cũng có."
+msgstr "Got rum, and rumors too."
+
+msgid "Nghe nói mấy đảo hoang phía xa có rương kho báu, nhưng hải tặc dựng trại canh cả rồi."
+msgstr "Word is the far-off desert isles hide treasure chests, but pirates have camps guarding them all."
+
+msgid "Lính gác cảng"
+msgstr "Harbor guard"
+
+msgid "Cờ đen ngoài khơi là hải tặc. Chúng nổ súng trước, hỏi sau."
+msgstr "Black flag out at sea means pirates. They shoot first, ask later."
+
+msgid "Tàu buôn treo cờ xanh thì hiền, nhưng bắn chúng nó thì đừng mong ai thương."
+msgstr "Merchants fly blue and mean no harm. Fire on them and nobody'll pity you."
+
+msgid "Thuỷ thủ già"
+msgstr "Old sailor"
+
+msgid "Giữ buồm nửa chừng khi vào bờ, kẻo mắc cạn."
+msgstr "Keep sails at half when you come ashore, or you'll run aground."
+
+msgid "Xoay ngang mạn rồi hãy bắn. Pháo nằm ở hai bên sườn, không phải ở mũi."
+msgstr "Turn your broadside before you fire. The guns are on the flanks, not the bow."
+
+msgid "Bà bán rau"
+msgstr "Greengrocer"
+
+msgid "Bí đỏ mới hái sáng nay đấy, thuyền trưởng."
+msgstr "Pumpkins picked fresh this morning, captain."
+
+msgid "Dạo này tàu buôn ít ghé, chắc sợ hải tặc."
+msgstr "Few merchants call these days. Scared of pirates, I reckon."
+
+msgid "Thợ gốm"
+msgstr "Potter"
+
+msgid "Chum này đựng nước ngọt đi biển cả tháng không hỏng."
+msgstr "This jar keeps fresh water sweet a whole month at sea."
+
+msgid "Phu khuân vác"
+msgstr "Porter"
+
+msgid "Hàng về thì có việc, hàng không về thì ngồi chơi."
+msgstr "Cargo comes in, there's work. No cargo, we sit idle."
+
+msgid "Trên đồi có cái tháp canh, leo lên nhìn được cả vùng biển."
+msgstr "There's a watchtower on the hill. Climb it and you can see the whole sea."
+
+msgid "Ngư dân"
+msgstr "Fisherman"
+
+msgid "Cá đi theo dòng nước ấm. Hải tặc thì đi theo tàu buôn."
+msgstr "Fish follow the warm currents. Pirates follow the merchants."
+
+msgid "Cô hầu rượu"
+msgstr "Barmaid"
+
+msgid "Mấy gã trong quán kháo nhau về trại hải tặc trên đảo hoang."
+msgstr "The lads in the tavern keep whispering about pirate camps on the desert isles."
+
+msgid "Chúng canh rương kỹ lắm. Lẻn vào từ bụi rậm thì may ra."
+msgstr "They guard those chests close. Sneak in through the brush and you might stand a chance."
+
+msgid "Tháp canh %s"
+msgstr "Watchtower of %s"
+
+msgid "Trại Cá Mập"
+msgstr "Shark Camp"
+
+msgid "Trại Đầu Lâu"
+msgstr "Skull Camp"
+
+msgid "Trại Dao Găm"
+msgstr "Dagger Camp"
+
+msgid "Trại Quạ Đen"
+msgstr "Black Raven Camp"
+
+msgid "Lính gác cổng thành"
+msgstr "City gate guard"
+
+msgid "Đây là cổng sau của Lam Hải. Ra ngoài là đồi núi, đi bộ thì cẩn thận."
+msgstr "This is the back gate of Lam Hải. Beyond lie the hills, so watch your step out there."
+
+msgid "Thành có ba cổng. Đêm xuống đóng cổng hông, chỉ mở cổng sau."
+msgstr "The city has three gates. At nightfall the side gate shuts and only the back gate stays open."
+
+msgid "Lính gác cổng hông"
+msgstr "Side gate guard"
+
+msgid "Đường ven biển chạy về phía đông nam tới làng Bãi Dài."
+msgstr "The coast road runs southeast to the village of Bãi Dài."
+
+msgid "Quan thị chính"
+msgstr "Magistrate"
+
+msgid "Lam Hải là kinh đô của Đông Lam. Bến này đón cả tàu buôn Bạch Hải."
+msgstr "Lam Hải is the capital of Đông Lam. Even Bạch Hải merchants dock here."
+
+msgid "Xích Thạch đang gây chiến ngoài khơi. Ai đánh chìm tàu Xích Thạch, triều đình đều ghi công."
+msgstr "Xích Thạch is making war out at sea. Sink a Xích Thạch ship and the court will mark your service."
+
+msgid "Bà bán vải"
+msgstr "Cloth seller"
+
+msgid "Vải lụa Lam Hải đi khắp các đảo. Ở đây rẻ hơn ngoài khơi nhiều."
+msgstr "Lam Hải silk sails to every isle. It's far cheaper here than out there."
+
+msgid "Cậu bé đưa thư"
+msgstr "Messenger boy"
+
+msgid "Trên núi phía sau thành có rừng sâu lắm. Cha cháu bảo đừng vào một mình."
+msgstr "The mountain behind the city has a deep, deep forest. My pa says never go in alone."
+
+msgid "Ông lão chài"
+msgstr "Old fisherman"
+
+msgid "Cô gái vá lưới"
+msgstr "Net mender"
+
+msgid "Anh đóng xuồng"
+msgstr "Boatbuilder"
+
+msgid "Mùa này cá thu chạy gần bờ. Sáng sớm ra khơi là đầy thuyền."
+msgstr "Mackerel run close to shore this season. Head out at dawn and you'll fill the boat."
+
+msgid "Hải quân Đông Lam ghé đây lấy nước ngọt mỗi tuần."
+msgstr "The Đông Lam navy stops here for fresh water every week."
+
+msgid "Lưới rách vì đá ngầm ngoài mũi. Thuyền lớn đi qua đó phải coi chừng."
+msgstr "The reef off the point tore my nets. Big ships passing there had better mind it."
+
+msgid "Gỗ trên núi tốt lắm, nhưng vào rừng sâu thì dễ lạc."
+msgstr "The timber up the mountain is fine, but go deep in the woods and you'll get lost."
+
+msgid "Đi dọc bờ biển là tới Lam Hải, kinh đô của Đông Lam."
+msgstr "Follow the coast and you'll reach Lam Hải, capital of Đông Lam."
+
+msgid "Thường"
+msgstr "Common"
+
+msgid "Hiếm"
+msgstr "Rare"
+
+msgid "Sử thi"
+msgstr "Epic"
+
+msgid "Huyền thoại"
+msgstr "Legendary"
+
+msgid "nạp pháo nhanh"
+msgstr "faster reloading"
+
+msgid "kéo buồm nhanh"
+msgstr "faster sail handling"
+
+msgid "bẻ lái lanh"
+msgstr "sharper turning"
+
+msgid "tàu chạy nhanh"
+msgstr "faster sailing"
+
+msgid "pháo đánh đau"
+msgstr "harder-hitting cannons"
+
+msgid "thân tàu chịu đòn"
+msgstr "tougher hull"
+
+msgid "dập lửa, bịt lỗ nhanh"
+msgstr "faster firefighting and patching"
+
+msgid "giữ nhuệ khí"
+msgstr "steadier morale"
+
+msgid "giáp lá cà mạnh"
+msgstr "stronger boarding"
+
+msgid "vớt được nhiều vàng"
+msgstr "more gold salvaged"
+
+msgid "Tư Đờn"
+msgstr "Tư Đờn"
+
+msgid "Vừa đờn vừa giục anh em kéo dây cho đều nhịp."
+msgstr "Plays his lute and keeps the crew hauling in time."
+
+msgid "Bảy Rựa"
+msgstr "Bảy Rựa"
+
+msgid "Thợ rừng bỏ núi xuống biển, xông lên trước."
+msgstr "A woodsman who left the hills for the sea. First over the rail."
+
+msgid "Út Lưới"
+msgstr "Út Lưới"
+
+msgid "Dân chài vá lưới giỏi thì vá ván cũng giỏi."
+msgstr "A fisher who can mend nets can mend planks just as well."
+
+msgid "Lớn lên trên ghe, lách lạch nào cũng qua."
+msgstr "Raised on a riverboat, threads any channel."
+
+msgid "Cò Gầy"
+msgstr "Cò Gầy"
+
+msgid "Mắt tinh: thùng nào trôi cũng vớt được."
+msgstr "Sharp eyes: no floating barrel gets past him."
+
+msgid "Chín Muối"
+msgstr "Chín Muối"
+
+msgid "Già dặn, một câu nói là anh em yên lòng."
+msgstr "Seasoned and steady. One word from him and the crew settles."
+
+msgid "Sáu Thần Công"
+msgstr "Sáu Thần Công"
+
+msgid "Đúc súng mười năm, biết đạn rơi chỗ nào."
+msgstr "Ten years casting cannon. Knows just where every ball will land."
+
+msgid "Năm Buồm Đỏ"
+msgstr "Năm Buồm Đỏ"
+
+msgid "Chưa ai đuổi kịp lá buồm đỏ của ông."
+msgstr "No one has ever caught his red sail."
+
+msgid "Mạc Thiết"
+msgstr "Mạc Thiết"
+
+msgid "Thợ rèn đóng đai sắt quanh mạn tàu."
+msgstr "A smith who bands the hull in iron."
+
+msgid "Lâm Hoả"
+msgstr "Lâm Hoả"
+
+msgid "Nhồi thuốc nhanh hơn người khác đếm."
+msgstr "Packs powder faster than others can count."
+
+msgid "Bà Tám Bến"
+msgstr "Bà Tám Bến"
+
+msgid "Bến nào cũng có người quen, giá nào cũng ép được."
+msgstr "Has friends in every port and can haggle any price down."
+
+msgid "Hồ Lôi"
+msgstr "Hồ Lôi"
+
+msgid "Pháo thủ cũ của hải quân, đổi cờ vì một lời hứa."
+msgstr "A former navy gunner who changed flags over a promise."
+
+msgid "Diệp Phong"
+msgstr "Diệp Phong"
+
+msgid "Đọc gió như đọc chữ."
+msgstr "Reads the wind like words on a page."
+
+msgid "Đinh Thạch"
+msgstr "Đinh Thạch"
+
+msgid "Ba lần đắm tàu, ba lần đóng lại."
+msgstr "Shipwrecked three times, rebuilt three times."
+
+msgid "Hải Nguyệt"
+msgstr "Hải Nguyệt"
+
+msgid "Nữ chúa một vùng đảo, chỉ theo người thắng được mình."
+msgstr "Queen of the isles. She follows only one who can best her."
+
+msgid "Lão Kình"
+msgstr "Lão Kình"
+
+msgid "Người ta bảo lão từng một mình chiếm một chiến hạm."
+msgstr "They say the old man once took a warship single-handed."
+
+msgid "Dân cảng"
+msgstr "Townsfolk"
+
+msgid "Bà bán cá"
+msgstr "Fishwife"
+
+msgid "Anh thợ rèn"
+msgstr "Blacksmith"
+
+msgid "Cô thợ may"
+msgstr "Seamstress"
+
+msgid "Lão chài"
+msgstr "Old fisher"
+
+msgid "Gã phu bến"
+msgstr "Dockhand"
+
+msgid "Cậu học việc"
+msgstr "Apprentice"
+
+msgid "Bà hàng xóm"
+msgstr "Neighbor"
+
+msgid "Hôm nay biển êm, tàu buôn chắc về sớm."
+msgstr "Calm seas today. The merchants should be in early."
+
+msgid "Đừng có rút kiếm trong cảng, lính tuần không nương tay đâu."
+msgstr "Don't draw steel in the harbor. The watch shows no mercy."
+
+msgid "Giá rum ở Bến San Hô rẻ hơn ở đây đấy, nghe nói vậy."
+msgstr "Rum's cheaper at Bến San Hô than here, or so I hear."
+
+msgid "Đêm qua có ánh đèn lạ ngoài khơi. Chắc lại hải tặc."
+msgstr "Strange lights out at sea last night. Pirates again, I'd wager."
+
+msgid "Tôi chỉ là người bán hàng, đừng hỏi gì nhiều."
+msgstr "I just sell things. Don't ask too many questions."
+
+msgid "Leo lên mái nhà nhìn cả cảng đẹp lắm. Miễn đừng để lính thấy."
+msgstr "Climb a rooftop and the whole harbor's a fine sight. Just don't let the guards see you."
+
+msgid "Lính tuần"
+msgstr "Watchman"
+
+msgid "Đi đứng cho đàng hoàng, thuyền trưởng."
+msgstr "Mind your manners, captain."
+
+msgid "Có lệnh truy nã thì liệu mà tránh mặt bọn ta."
+msgstr "If there's a bounty on you, best keep out of our sight."
+
+msgid "nổ súng giữa thị trấn"
+msgstr "firing a gun in town"
+
+msgid "vung kiếm giữa thị trấn"
+msgstr "swinging a sword in town"
+
+msgid "đánh nhau trong thị trấn"
+msgstr "brawling in town"
+
+msgid "Lính tuần nhận ra kẻ bị truy nã!"
+msgstr "The watch has spotted a wanted man!"
+
+msgid "hạ lính cảng"
+msgstr "cutting down a harbor guard"
+
+msgid "Lính cảng"
+msgstr "Harbor guard"
+
+msgid "Lần này tha cho ngươi."
+msgstr "I'll let you off this time."
+
+msgid "Bãi săn Mỏm Đông"
+msgstr "Mỏm Đông Hunting Grounds"
+
+msgid "Bãi săn Gió Lạnh"
+msgstr "Gió Lạnh Hunting Grounds"
+
+msgid "Bãi săn Khói Xa"
+msgstr "Khói Xa Hunting Grounds"
+
+msgid "Bãi săn Răng Trắng"
+msgstr "Răng Trắng Hunting Grounds"
+
+msgid "Hạ được %s: +%s vàng (kho đầy, không lấy được hàng)."
+msgstr "Took down the %s: +%s gold (hold full, no spoils taken)."
+
+msgid "Hạ được %s: +%s vàng, %s."
+msgstr "Took down the %s: +%s gold, %s."
+
+msgid "%s húc vào xuồng! Xuồng còn chịu được %d lần."
+msgstr "The %s rams the boat! She can take %d more hits."
+
+msgid "Hạ xuồng xuống %s. Chuột phải ngắm, chuột trái ném lao."
+msgstr "Boat lowered at %s. Right mouse to aim, left mouse to throw the harpoon."
+
+msgid "Chèo về tàu."
+msgstr "Rowing back to the ship."
+
+msgid "Xuồng bị lật! Bơi về tàu."
+msgstr "The boat's capsized! Swim for the ship."
+
+msgid "Dây đứt, cá đã thoát."
+msgstr "The line snapped. The fish got away."
+
+msgid "Đã về tàu."
+msgstr "Back aboard."
+
+msgid "Đã về tàu, hàng săn đã chất vào kho."
+msgstr "Back aboard. The catch is stowed in the hold."
+
+msgid "Trúng %s! Dây đang căng."
+msgstr "Harpooned the %s! The line's taut."
+
+msgid "%s  ·  xuồng còn %d/%d"
+msgstr "%s  ·  boat %d/%d"
+
+msgid "Đang móc: %s  %s%s"
+msgstr "Hooked: %s  %s%s"
+
+msgid "Lao: %s"
+msgstr "Harpoon: %s"
+
+msgid "sẵn sàng"
+msgstr "ready"
+
+msgid "đang thu dây"
+msgstr "reeling in"
+
+msgid "W A S D: chèo  ·  chuột phải: ngắm  ·  chuột trái: ném lao  ·  [F] chèo về tàu"
+msgstr "W A S D: row  ·  right mouse: aim  ·  left mouse: throw harpoon  ·  [F] row back to ship"
+
+msgid "Đang chèo về tàu…"
+msgstr "Rowing back to the ship…"
+
+msgid "Thành Lam Hải"
+msgstr "Lam Hải City"
+
+msgid "Cảng Lam Hải"
+msgstr "Lam Hải Harbor"
+
+msgid "Lam Hải là kinh đô của Đông Lam. Thuyền Xích Thạch mà vào vịnh này thì đừng mong ra."
+msgstr "Lam Hải is the capital of Đông Lam. Any Xích Thạch ship that sails into this bay won't sail out."
+
+msgid "Mũi Ghềnh Đá"
+msgstr "Cape Ghềnh Đá"
+
+msgid "Làng Rạch Dừa"
+msgstr "Rạch Dừa Village"
+
+msgid "Làng Bãi Dài"
+msgstr "Bãi Dài Village"
+
+msgid "Làng Gò Sim"
+msgstr "Gò Sim Village"
+
+msgid "Đất liền Đông Lam"
+msgstr "Đông Lam Mainland"
+
+msgid "Hạ được thú: lại gần xác bấm [F] để lột da, lấy thịt. Thịt ăn bằng phím X (hồi máu) hoặc nấu ở bếp tàu cho anh em."
+msgstr "Kill made: walk up to the carcass and press [F] to skin it and take the meat. Eat meat with X (restores health) or cook it in the ship's galley for the crew."
+
+msgid "không lấy được gì"
+msgstr "nothing taken"
+
+msgid "Xẻ %s: %s (kho tàu đầy)."
+msgstr "Butchered the %s: %s (ship's hold full)."
+
+msgid "Xẻ %s: %s."
+msgstr "Butchered the %s: %s."
+
+msgid "Bị rắn độc cắn! Máu tụt dần trong %d giây."
+msgstr "Bitten by a viper! Losing health for %d seconds."
+
+msgid "Không có thịt. Săn thú trên đảo, hoặc mua ở chợ cảng."
+msgstr "No meat. Hunt game on the islands, or buy some at a port market."
+
+msgid "Đang no, máu đầy rồi."
+msgstr "You're full, and your health is already maxed."
+
+msgid "Ăn thịt nướng: +%d máu (còn %d thịt)."
+msgstr "Ate roast meat: +%d health (%d meat left)."
+
+msgid "Đang báo động, nấu nướng để sau."
+msgstr "We're at battle stations. Cooking can wait."
+
+msgid "Anh em đang hăng sẵn rồi."
+msgstr "The crew's already in high spirits."
+
+msgid "Không đủ thịt để nấu: cần %d, kho có %d. Săn thú trên đảo."
+msgstr "Not enough meat to cook: need %d, hold has %d. Hunt game on the islands."
+
+msgid "Nấu thịt cho anh em: -%d thịt, nhuệ khí %d."
+msgstr "Cooked meat for the crew: -%d meat, morale %d."
+
+msgid "%s: một tháp pháo đã sập (%d/%d còn lại)."
+msgstr "%s: a gun tower has fallen (%d/%d left)."
+
+msgid "%s đã mất hết tháp pháo! Đổ bộ vào, hạ chỉ huy để chiếm pháo đài."
+msgstr "%s has lost all its gun towers! Land, take down the commander and seize the fort."
+
+msgid "%s đang nã pháo cối! Đừng đứng yên."
+msgstr "%s is lobbing mortars! Don't stand still."
+
+msgid "Lính ở %s đã sửa tàu cho bạn, không lấy tiền."
+msgstr "The garrison at %s repaired your ship free of charge."
+
+msgid "Pháo đài %s"
+msgstr "Fort %s"
+
+msgid "Chỉ huy %s"
+msgstr "Commander of %s"
+
+msgid "Lính pháo đài"
+msgstr "Fort soldier"
+
+msgid "Lính gác của bạn"
+msgstr "Your sentry"
+
+msgid "Đã chiếm %s! +3.000 vàng. Tàu cập gần đây sẽ được sửa miễn phí."
+msgstr "%s is ours! +3,000 gold. Ships docking nearby get free repairs."
+
+msgid "Đã chiếm %s! +3.000 vàng, %s. Tàu cập gần đây sẽ được sửa miễn phí."
+msgstr "%s is ours! +3,000 gold, %s. Ships docking nearby get free repairs."
+
+msgid "Đêm"
+msgstr "Night"
+
+msgid "Bình minh"
+msgstr "Dawn"
+
+msgid "Sáng"
+msgstr "Morning"
+
+msgid "Trưa"
+msgstr "Noon"
+
+msgid "Chiều"
+msgstr "Afternoon"
+
+msgid "Hoàng hôn"
+msgstr "Sunset"
+
+msgid "Tối"
+msgstr "Evening"
+
+msgid "Lợn rừng"
+msgstr "Wild boar"
+
+msgid "Nai"
+msgstr "Deer"
+
+msgid "Dê núi"
+msgstr "Mountain goat"
+
+msgid "Khỉ"
+msgstr "Monkey"
+
+msgid "Rắn độc"
+msgstr "Viper"
+
+msgid "Cá sấu"
+msgstr "Crocodile"
+
+msgid "hăng hái"
+msgstr "eager"
+
+msgid "ổn"
+msgstr "steady"
+
+msgid "nản"
+msgstr "low"
+
+msgid "rệu rã"
+msgstr "broken"
+
+msgid "Cá mập trắng lớn"
+msgstr "Great white shark"
+
+msgid "Cá đuối khổng lồ"
+msgstr "Giant manta ray"
+
+msgid "Cá voi sát thủ"
+msgstr "Orca"
+
+msgid "Trời quang"
+msgstr "Clear skies"
+
+msgid "Nhiều mây"
+msgstr "Overcast"
+
+msgid "Mưa"
+msgstr "Rain"
+
+msgid "Giông bão"
+msgstr "Storm"
+
+msgid "Sương mù"
+msgstr "Fog"
+
+msgid "Cá mập"
+msgstr "Shark"
+
+msgid "Hải tặc"
+msgstr "Pirate"
+
+msgid "Thuyền trưởng"
+msgstr "Captain"

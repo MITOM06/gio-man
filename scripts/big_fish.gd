@@ -257,6 +257,6 @@ func _process(delta: float) -> void:
 	_label.visible = boat != null and dboat < 60.0
 	if _label.visible:
 		var n := int(round(hp / max_hp * 10.0))
-		_label.text = "%s\n%s%s" % [display_name, "█".repeat(n), "░".repeat(10 - n)]
+		_label.text = "%s\n%s%s" % [tr(display_name), "█".repeat(n), "░".repeat(10 - n)]
 		_label.modulate = Color(1.0, 0.55, 0.4) if hooked else Color(1.0, 0.92, 0.75)
 		_label.global_position = np + Vector3(0, absf(_depth) + 3.5, 0)

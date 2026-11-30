@@ -37,7 +37,7 @@ func _setup() -> void:
 	for n: String in names:
 		var i := sk.find_bone(n)
 		if i < 0:
-			push_warning("ClimbPose: thiếu xương " + n)
+			push_warning("ClimbPose: thiếu xương " + n)  # no-tr
 			return
 		_b[n] = i
 		_rest[i] = sk.get_bone_global_rest(i)
