@@ -555,7 +555,7 @@ func _build_map() -> void:
 	m.custom_minimum_size = Vector2(720, 720)
 	v.add_child(m)
 	v.add_child(_label("Chuột trái vào cảng đã ghé: đi nhanh (khi đang cầm lái) · Chuột phải vào chỗ bất kỳ: đặt điểm đến cho người lái (bấm lại vào dấu để huỷ)", 14, GOLD))
-	v.add_child(_label("Chấm vàng: cảng · đỏ: hải tặc · trắng: tuần tra · xanh: tàu buôn · đảo xám: chưa đặt chân tới", 14, Color(0.85, 0.8, 0.65)))
+	v.add_child(_label("Chấm vàng: cảng · đỏ: hải tặc · trắng: hải quân · xanh: tàu buôn · đảo xám: chưa đặt chân tới · vùng màu: lãnh hải Đông Lam (lam), Xích Thạch (đỏ), Bạch Hải (lục)", 14, Color(0.85, 0.8, 0.65)))
 	_map.visible = false
 	_place(_map, Control.PRESET_CENTER, Vector2.ZERO)
 
@@ -1054,12 +1054,17 @@ func _draw_overlay() -> void:
 	var focus: Vector3 = world.call("focus_position")
 	var ch: Node = world.get("character")
 	var below: bool = ch != null and bool(ch.get("active")) and str(ch.get("level")) == "hold"
-	for e: Ship in world.get("enemies"):
-		if below or not is_instance_valid(e) or e.sinking:
-			continue
-		var d := e.global_position.distance_to(focus)
-		if d > 520.0:
-			continue
+	# Tàu gần vẽ trước; nhãn nào đè lên nhãn đã vẽ thì đẩy lên, đẩy mãi không lọt thì bỏ tên (vẫn giữ thanh máu).
+	var near_ships: Array = []
+	for e0: Variant in world.get("enemies"):
+		if not below and is_instance_valid(e0) and not (e0 as Ship).sinking:
+			var d0 := (e0 as Ship).global_position.distance_to(focus)
+			if d0 <= 520.0:
+				near_ships.append([d0, e0])
+	near_ships.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var taken: Array = []
+	for pair: Array in near_ships:
+		var e: Ship = pair[1]
 		var wp := e.global_position + Vector3(0, float(e.spec["freeboard"]) + float(e.spec["length"]) * 0.5 + 6.0, 0)
 		if cam.is_position_behind(wp):
 			continue
@@ -1068,8 +1073,24 @@ func _draw_overlay() -> void:
 		var w := 110.0
 		_overlay.draw_rect(Rect2(sp + Vector2(-w * 0.5 - 1, -1), Vector2(w + 2, 9)), Color(0, 0, 0, 0.7))
 		_overlay.draw_rect(Rect2(sp + Vector2(-w * 0.5, 0), Vector2(w * e.hp / e.max_hp, 7)), col)
-		_overlay.draw_string_outline(font, sp + Vector2(-240, -6), e.display_name, HORIZONTAL_ALIGNMENT_CENTER, 480, 15, 4, Color(0, 0, 0, 0.9))
-		_overlay.draw_string(font, sp + Vector2(-240, -6), e.display_name, HORIZONTAL_ALIGNMENT_CENTER, 480, 15, col.lightened(0.4))
+		var tw := font.get_string_size(e.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 8.0
+		var ly := -6.0
+		var placed := false
+		for tries in 4:
+			var r := Rect2(sp + Vector2(-tw * 0.5, ly - 15.0), Vector2(tw, 17.0))
+			var hit := false
+			for q: Rect2 in taken:
+				if q.intersects(r):
+					hit = true
+					break
+			if not hit:
+				taken.append(r)
+				placed = true
+				break
+			ly -= 18.0
+		if placed:
+			_overlay.draw_string_outline(font, sp + Vector2(-240, ly), e.display_name, HORIZONTAL_ALIGNMENT_CENTER, 480, 15, 4, Color(0, 0, 0, 0.9))
+			_overlay.draw_string(font, sp + Vector2(-240, ly), e.display_name, HORIZONTAL_ALIGNMENT_CENTER, 480, 15, col.lightened(0.4))
 	for c: Variant in world.get("combatants"):
 		if not (c is Fighter) or not is_instance_valid(c):
 			continue

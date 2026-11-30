@@ -10,6 +10,12 @@ var aggro := 0.0           # tàu buôn: thời gian còn "hoảng" sau khi bị
 var side_pref := 1.0
 var _avoid := 0.0
 var _avoid_dir := 1.0
+var target: Ship = null     # tàu đang nhắm (người chơi hoặc tàu máy khác)
+var grudge: Ship = null     # kẻ vừa bắn mình: coi là thù một lúc, dù cùng phe
+var grudge_t := 0.0
+var _scan_t := 0.0
+const SEE_R := 700.0
+const ENGAGE_R := 430.0
 
 
 func _ready() -> void:
@@ -20,7 +26,47 @@ func _ready() -> void:
 
 
 func _on_damaged(_s: Ship, _amount: float) -> void:
-	aggro = 70.0
+	var by: Variant = ship.last_attacker
+	if by is Ship and is_instance_valid(by) and by != world.get("player_ship"):
+		grudge = by
+		grudge_t = 60.0
+		_scan_t = 0.0
+	else:
+		aggro = 70.0
+
+
+## Người chơi có phải thù của tàu này không (luật cũ: hải tặc luôn; hải quân khi bị truy nã / vừa bị bắn).
+func _hates_player() -> bool:
+	return ship.faction == "pirate" or (ship.faction == "navy" and (Game.notoriety >= 0.25 or aggro > 0.0))
+
+
+## Tàu thù gần nhất mình muốn đánh (tàu buôn: kẻ đang đe doạ mình gần nhất).
+func _scan() -> void:
+	target = null
+	var best := SEE_R
+	var p := ship.global_position
+	var player: Ship = world.get("player_ship")
+	var merchant := ship.faction == "merchant"
+	if is_instance_valid(player) and not player.sinking and bool(world.call("player_at_sea")):
+		var want := (aggro > 0.0) if merchant else _hates_player()
+		var dp := p.distance_to(player.global_position)
+		if want and dp < best:
+			best = dp
+			target = player
+	for o_v in world.get("enemies"):
+		if not is_instance_valid(o_v):
+			continue
+		var o: Ship = o_v
+		if o == ship or o.sinking:
+			continue
+		var feud := o == grudge and grudge_t > 0.0
+		var want2 := feud or (Nations.hostile(o, ship) if merchant else Nations.hostile(ship, o))
+		if not want2:
+			continue
+		var d := p.distance_to(o.global_position)
+		if d < best:
+			best = d
+			target = o
 
 
 func _pick_waypoint() -> void:
@@ -71,26 +117,33 @@ func _physics_process(delta: float) -> void:
 		waypoint = Vector3.ZERO
 		wp_timer = 60.0
 
-	var player: Ship = world.get("player_ship")
-	var target_ok: bool = is_instance_valid(player) and not player.sinking and bool(world.call("player_at_sea"))
+	grudge_t = maxf(0.0, grudge_t - delta)
+	_scan_t -= delta
+	if _scan_t <= 0.0 or not is_instance_valid(target) or target.sinking:
+		_scan_t = 0.7
+		_scan()
+	var target_ok := is_instance_valid(target) and not target.sinking
+	if target_ok and target == world.get("player_ship") and not bool(world.call("player_at_sea")):
+		target_ok = false
 	var dist := 99999.0
 	var to_p := Vector3.ZERO
 	if target_ok:
-		to_p = player.global_position - p
+		to_p = target.global_position - p
 		to_p.y = 0.0
 		dist = to_p.length()
 
-	var hostile := ship.faction == "pirate" or (ship.faction == "navy" and (Game.notoriety >= 0.25 or aggro > 0.0))
+	var merchant := ship.faction == "merchant"
 	var weak := ship.hp < ship.max_hp * 0.25
-	var fleeing := target_ok and ((hostile and weak and dist < 700.0) or (not hostile and aggro > 0.0 and dist < 900.0))
-	var engaging := target_ok and hostile and not weak and dist < 430.0
+	var fleeing := target_ok and ((not merchant and weak and dist < SEE_R) or (merchant and dist < SEE_R + 200.0))
+	var engaging := target_ok and not merchant and not weak and dist < ENGAGE_R
 
 	if fleeing:
 		_steer_to(-to_p.normalized())
 		ship.sail_level = 2
-		_try_fire(player, dist)
+		if not merchant or aggro > 0.0:
+			_try_fire(target, dist)
 	elif engaging:
-		var lead := player.global_position + player.velocity * (dist / Game.BALL_SPEED)
+		var lead := target.global_position + target.velocity * (dist / Game.BALL_SPEED)
 		var to_lead := lead - p
 		to_lead.y = 0.0
 		var dir := to_lead.normalized()
@@ -98,7 +151,7 @@ func _physics_process(delta: float) -> void:
 			_steer_to(dir)
 			ship.sail_level = 2
 		else:
-			# Xoay ngang mạn về phía người chơi.
+			# Xoay ngang mạn về phía mục tiêu.
 			var a := dir.rotated(Vector3.UP, PI * 0.5)
 			var b := dir.rotated(Vector3.UP, -PI * 0.5)
 			var pick := a if fwd.dot(a) > fwd.dot(b) else b
@@ -106,7 +159,7 @@ func _physics_process(delta: float) -> void:
 				pick = (pick - dir * 0.5).normalized()
 			_steer_to(pick)
 			ship.sail_level = 1
-		_try_fire(player, dist)
+		_try_fire(target, dist)
 	else:
 		var to_w := waypoint - p
 		to_w.y = 0.0
@@ -114,8 +167,6 @@ func _physics_process(delta: float) -> void:
 			_pick_waypoint()
 		_steer_to(to_w.normalized())
 		ship.sail_level = 1
-		if target_ok and not hostile and aggro > 0.0:
-			_try_fire(player, dist)
 
 
 func _try_fire(player: Ship, dist: float) -> void:

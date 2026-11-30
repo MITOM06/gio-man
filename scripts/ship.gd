@@ -11,6 +11,7 @@ const SAIL_FACTORS := [0.0, 0.5, 1.0]
 
 var spec: Dictionary = {}
 var faction := "player"
+var nation := ""                  # quốc gia / băng (scripts/nations.gd); "" = không thuộc phe nào
 var display_name := ""
 var max_hp := 100.0
 var hp := 100.0
@@ -91,10 +92,11 @@ var _kick_pitch := 0.0
 var _smoke_t := 0.0
 
 
-func setup(s: Dictionary, fac: String) -> void:
+func setup(s: Dictionary, fac: String, nat := "") -> void:
 	add_to_group("ships")
 	spec = s
 	faction = fac
+	nation = nat
 	max_hp = float(s["hp"])
 	hp = max_hp
 	reload_time = float(s["reload"])
@@ -104,7 +106,7 @@ func setup(s: Dictionary, fac: String) -> void:
 	collision_layer = 2
 	collision_mask = 1 | 2
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
-	built = ShipBuilder.build(s, fac)
+	built = ShipBuilder.build(s, fac if nat == "" else fac + "@" + nat)
 	visual = built["root"]
 	add_child(visual)
 	prof = built["profile"]

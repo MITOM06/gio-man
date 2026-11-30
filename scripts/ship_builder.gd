@@ -261,11 +261,16 @@ static func _flag_tex(faction: String) -> ImageTexture:
 	var H := 64
 	var img := Image.create(W, H, true, Image.FORMAT_RGB8)
 	var white := Color(0.93, 0.92, 0.88)
+	var kind := faction.get_slice("@", 0)
+	var nat := faction.get_slice("@", 1) if faction.contains("@") else ""
 	for y in H:
 		for x in W:
 			var col: Color
 			var p := Vector2(x, y)
-			if faction == "pirate":
+			var np: Variant = Nations.flag_pixel(nat, x, y, W, H) if nat != "" else null
+			if np != null:
+				col = np
+			elif kind == "pirate":
 				col = Color(0.03, 0.03, 0.03)
 				var skull := p.distance_to(Vector2(48, 24)) < 13.0 or (absf(x - 48.0) < 7.5 and y >= 30 and y < 41)
 				var eyes := p.distance_to(Vector2(43, 23)) < 3.6 or p.distance_to(Vector2(53, 23)) < 3.6 or (absf(x - 48.0) < 1.5 and y >= 28 and y < 32)
@@ -279,11 +284,11 @@ static func _flag_tex(faction: String) -> ImageTexture:
 						bones = true
 				if (skull and not eyes and not teeth) or bones:
 					col = white
-			elif faction == "merchant":
+			elif kind == "merchant":
 				col = Color(0.10, 0.27, 0.66)
 				if absf(y - 32.0) < 6.0 or absf(x - 34.0) < 6.0:
 					col = white
-			elif faction == "navy":
+			elif kind == "navy":
 				# Cờ tuần tra: nền trắng, chữ thập xanh đậm chéo, viền đỏ.
 				col = white
 				var dd := absf((x - 48.0) * 0.67 - (y - 32.0))
@@ -2042,6 +2047,8 @@ static func colors(spec: Dictionary, faction: String) -> Dictionary:
 	var stripe: Color = spec["stripe"]
 	var sail: Color = spec["sail"]
 	var flag := Color(0.72, 0.08, 0.08)
+	var nat := faction.get_slice("@", 1) if faction.contains("@") else ""
+	faction = faction.get_slice("@", 0)
 	if faction == "pirate":
 		hull = Color(0.09, 0.08, 0.08)
 		stripe = Color(0.42, 0.07, 0.07)
@@ -2057,6 +2064,11 @@ static func colors(spec: Dictionary, faction: String) -> Dictionary:
 		stripe = Color(0.88, 0.86, 0.78)
 		sail = Color(0.97, 0.96, 0.92)
 		flag = Color(0.93, 0.92, 0.88)
+	# Màu riêng của quốc gia / băng.
+	var own := Nations.ship_colors(faction, nat)
+	hull = own.get("hull", hull)
+	stripe = own.get("stripe", stripe)
+	sail = own.get("sail", sail)
 	var two_deck: bool = int(spec["guns"]) > 8
 	return {
 		"hull": hull, "stripe": stripe, "sail": sail, "flag": flag,

@@ -66,6 +66,32 @@ Chỉ làm cơ chế; tên, nhân vật, cốt truyện, hình, nhạc đều c�
 - [x] H6 Đảo căn cứ: quán, xưởng, lò đúc súng, bến hạm đội, ba cấp mỗi cái (0.24)
 - [x] H7 Hiểm hoạ biển: vòi rồng, sóng độc trong giông (0.25)
 
+## Giai đoạn J — quốc gia, phe phái, lục địa (Khang yêu cầu 30/11; thiết kế `docs/superpowers/specs/2026-11-30-quoc-gia-va-luc-dia-design.md`)
+- [x] J1 Ba quốc gia + ba băng hải tặc, cờ và màu riêng, lãnh thổ tô màu trên hải đồ; tàu buôn / hải quân / hải tặc tự đánh nhau theo quan hệ
+- [ ] J2 Trên bờ nhiều công trình hơn (làng chài, hải đăng, bến, kho); đáy biển ven đảo có san hô, rong, đá, đàn cá
+- [ ] J3 Lục địa lớn ở tây nam (thế giới mở rộng, đảo cũ giữ nguyên): địa hình nạp theo vùng, thủ phủ cảng, đồn, làng
+
+## Giai đoạn L — va chạm và vụ nổ (Khang yêu cầu 30/11: "không được đi xuyên vật thể" là luật tối thượng; L1, L2 làm ngay sau J1)
+- [ ] L1 Bơi / lặn không xuyên qua thân tàu (và mọi vật rắn); soát lại mọi chỗ người đi xuyên
+- [ ] L2 Tàu chìm theo phương thẳng đứng, không ngả đè lên tàu bên cạnh
+- [ ] L3 Gài thuốc nổ lên tàu địch (khi đang trên tàu nó): nổ dây chuyền trên boong rồi tàu chìm
+- [ ] L4 Vụ nổ thật hơn: cầu lửa, sóng xung kích lan trên mặt nước, mảnh vỡ, rung màn hình theo khoảng cách
+
+## Giai đoạn K — tàu chi tiết và trận đánh thật hơn (Khang yêu cầu 30/11; làm ngay sau J1)
+- [ ] K1 Trúng đạn: mảnh gỗ văng ra thật (mảnh có hình, xoay, rơi xuống nước / boong), vết vỡ trên thân
+- [ ] K2 Bắn pháo: lửa phụt và chớp sáng ở miệng nòng, khói dày, nòng giật lùi
+- [ ] K3 Cabin thuyền trưởng dưới chỗ cầm lái: có cửa, đi vào được, bàn hải đồ, giường, rương
+- [ ] K4 Lối xuống hầm có cửa: phải mở (F) mới xuống được; thuỷ thủ tự mở khi đi qua
+- [ ] K5 Tầng dưới: pháo đặt đúng sau từng lỗ pháo (hiện lỗ pháo tầng dưới trống trơn, không hợp lý)
+
+## Giai đoạn I — cân bằng và lấp chỗ còn thiếu (Claude tự chọn 30/11 vì Khang dặn "cứ làm, đừng dừng"; Khang sửa thứ tự được)
+- [x] I1 Cân bằng trùm bằng mô phỏng (`GM_SCENE=duel`, 30/11): trùm từng đứng ngoài tầm pháo nã cối / bắn tỉa (không thể thắng) → giờ đánh trong 150–255 m; hạ máu ~40%, sát thương ~15%. Kết quả: Thần Phong thua, Hoàng Long nâng cấp thắng Bạch Cốt, Long Vương nâng cấp + căn cứ thắng Bạch Cốt và Hỏa Long Đỏ, Sương Ma vẫn khó nhất
+- [ ] I2 Cân bằng kinh tế: đo vàng mỗi giờ của từng nguồn (cướp, hạm đội, căn cứ, kho báu, trùm, buôn), hãm nguồn nào làm giàu quá nhanh
+- [ ] I3 Trang trí tàu: màu buồm, sơn thân, cờ riêng; mua ở xưởng tàu
+- [ ] I4 Chai thư trôi dạt: sưu tầm mẩu chuyện gốc của vùng biển, đủ bộ được thưởng
+- [ ] I5 Săn thú trên đảo (lợn rừng, rắn…) lấy da / thịt để làm đồ và nấu ăn
+- [ ] I6 Đồ đạc trên đảo bớt khối (nhà, bến, rương, đá nhỏ)
+
 ## Chờ góp ý
 - [ ] Đồ hoạ đợt 2 (chờ Khang góp ý): mô hình người (mặt, tóc, quần áo có nếp — cần bộ nhân vật CC0 khác), đồ đạc trên đảo bớt khối
 

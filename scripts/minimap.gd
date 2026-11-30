@@ -77,6 +77,19 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.07, 0.20, 0.30, 0.85))
 	if big:
 		draw_arc(c, Game.WORLD_RADIUS / scale_m, 0, TAU, 96, Color(1, 1, 1, 0.25), 1.5)
+	# Lãnh hải các nước: vòng màu nhạt quanh cảng.
+	for isl0: Island in world.get("islands"):
+		var nid: String = Nations.PORT_NATION.get(str(isl0.def["id"]), "")
+		if nid == "":
+			continue
+		var zc := (Vector2(isl0.position.x, isl0.position.z) - origin) / scale_m
+		var zr := Nations.ZONE_R / scale_m
+		if absf(zc.x) > rad + zr or absf(zc.y) > rad + zr:
+			continue
+		var zcol: Color = Nations.LIST[nid]["map"]
+		draw_circle(c + zc, zr, Color(zcol.r, zcol.g, zcol.b, 0.09 if big else 0.06))
+		if big:
+			draw_arc(c + zc, zr, 0, TAU, 64, Color(zcol.r, zcol.g, zcol.b, 0.45), 1.4)
 
 	var font := get_theme_default_font()
 	for isl: Island in world.get("islands"):
@@ -97,8 +110,10 @@ func _draw() -> void:
 		if big and known:
 			var lp := (Vector2(isl.position.x, isl.position.z) - origin) / scale_m
 			var label := str(isl.def["port"]) if isl.has_port else str(isl.def["name"])
-			draw_string_outline(font, c + lp + Vector2(-70, 6), label, HORIZONTAL_ALIGNMENT_CENTER, 140, 16, 5, Color(0, 0, 0, 0.9))
-			draw_string(font, c + lp + Vector2(-70, 6), label, HORIZONTAL_ALIGNMENT_CENTER, 140, 16, Color(1, 0.96, 0.85))
+			if Nations.PORT_NATION.has(str(isl.def["id"])):
+				label += " (" + Nations.name_of(Nations.PORT_NATION[str(isl.def["id"])]) + ")"
+			draw_string_outline(font, c + lp + Vector2(-140, 6), label, HORIZONTAL_ALIGNMENT_CENTER, 280, 16, 5, Color(0, 0, 0, 0.9))
+			draw_string(font, c + lp + Vector2(-140, 6), label, HORIZONTAL_ALIGNMENT_CENTER, 280, 16, Color(1, 0.96, 0.85))
 
 	for site: Node3D in world.get("dive_sites"):
 		var sd: Dictionary = site.get("def")

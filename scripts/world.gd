@@ -140,6 +140,7 @@ func _ready() -> void:
 
 	_build_sea_life()
 	_build_forts()
+	_build_port_flags()
 	if ResourceLoader.exists("res://scripts/hunt.gd"):
 		hunt = (load("res://scripts/hunt.gd") as Script).new()
 		add_child(hunt)
@@ -2330,24 +2331,12 @@ func open_crew_hire() -> void:
 
 
 ## Tạo tàu địch. faction "" = ngẫu nhiên hải tặc / tàu buôn; "navy" = tàu tuần tra săn người bị truy nã.
-func _spawn_enemy(near_player: bool, faction := "", at: Variant = null) -> Ship:
+func _spawn_enemy(near_player: bool, faction := "", at: Variant = null, nat_override := "") -> Ship:
 	var pt := Game.tier(Game.current)
 	var t := clampi(pt + ([-1, -1, 0, 0, 0, 1][randi() % 6] as int), 0, Game.SHIPS.size() - 1)
 	if faction == "navy":
 		t = clampi(pt + (1 if Game.notoriety >= 3.0 else 0), 0, Game.SHIPS.size() - 1)
 	var base: Dictionary = Game.SHIPS[t]
-	var fac := faction if faction != "" else ("pirate" if randf() < 0.6 else "merchant")
-	var pirate := fac == "pirate"
-	var navy := fac == "navy"
-	var s: Dictionary = base.duplicate()
-	s["hp"] = float(base["hp"]) * (1.0 if navy else (0.8 if pirate else 0.65))
-	s["reload"] = float(base["reload"]) * (1.25 if navy else (1.35 if pirate else 1.8))
-	s["speed"] = float(base["speed"]) * (1.0 if navy else (0.9 if pirate else 0.8))
-	# Một phần tàu tuần tra là loại nhanh (vỏ mỏng hơn).
-	var fast_patrol := navy and randf() < 0.35
-	if fast_patrol:
-		s["speed"] = float(s["speed"]) * 1.2
-		s["hp"] = float(s["hp"]) * 0.75
 	var origin := focus_position()
 	var pos := Vector3.ZERO
 	var found := false
@@ -2370,12 +2359,27 @@ func _spawn_enemy(near_player: bool, faction := "", at: Variant = null) -> Ship:
 		break
 	if not found:
 		return null
+	# Loại tàu và phe theo vùng biển (scripts/nations.gd).
+	var who := Nations.pick(pos, islands, faction)
+	var fac: String = who[0]
+	var nat: String = nat_override if nat_override != "" else str(who[1])
+	var pirate := fac == "pirate"
+	var navy := fac == "navy"
+	var s: Dictionary = base.duplicate()
+	s["hp"] = float(base["hp"]) * (1.0 if navy else (0.8 if pirate else 0.65))
+	s["reload"] = float(base["reload"]) * (1.25 if navy else (1.35 if pirate else 1.8))
+	s["speed"] = float(base["speed"]) * (1.0 if navy else (0.9 if pirate else 0.8))
+	# Một phần tàu tuần tra là loại nhanh (vỏ mỏng hơn).
+	var fast_patrol := navy and randf() < 0.35
+	if fast_patrol:
+		s["speed"] = float(s["speed"]) * 1.2
+		s["hp"] = float(s["hp"]) * 0.75
 	var e := Ship.new()
 	add_child(e)
-	e.setup(s, fac)
+	e.setup(s, fac, nat)
 	e.global_position = pos
 	e.rotation.y = randf() * TAU
-	e.display_name = (("Tuần tra nhanh" if fast_patrol else "Tàu tuần tra") if navy else ("Hải tặc" if pirate else "Tàu buôn")) + "  ·  " + str(base["name"])
+	e.display_name = Nations.label(fac, nat, fast_patrol) + "  ·  " + str(base["name"])
 	e.loot_gold = int((150.0 + float(base["price"]) * 0.055) * (1.2 if navy else (1.0 if pirate else 1.7)))
 	e.damaged.connect(_on_enemy_damaged)
 	e.sail_level = 1
@@ -2398,10 +2402,10 @@ func _spawn_enemy(near_player: bool, faction := "", at: Variant = null) -> Ship:
 	e.crew_count = int(round(sts.size() * randf_range(0.75, 1.0)))
 	# Tàu buôn lớn thường đi thành đoàn có tàu tuần tra hộ tống.
 	if fac == "merchant" and t >= 2 and randf() < 0.4 and enemies.size() < MAX_ENEMIES + 2:
-		var esc := _spawn_enemy(false, "navy", e.global_position)
+		var esc := _spawn_enemy(false, "navy", e.global_position, nat if nat != "" and Nations.LIST[nat]["kind"] == "nation" else "")
 		if esc != null:
 			esc.set_meta("escort_of", e)
-			esc.display_name = "Hộ tống  ·  " + str(Game.SHIPS[int(esc.get_meta("tier", 0))]["name"])
+			esc.display_name = "Hộ tống " + Nations.name_of(esc.nation) + "  ·  " + str(Game.SHIPS[int(esc.get_meta("tier", 0))]["name"])
 	return e
 
 
@@ -2588,8 +2592,77 @@ func fast_travel_to(isl: Island) -> void:
 	Game.save_game()
 
 
+# ---------- Cờ quốc gia ở cảng, xác hàng trôi ----------
+
+func _build_port_flags() -> void:
+	for isl: Island in islands:
+		var nid: String = Nations.PORT_NATION.get(str(isl.def["id"]), "")
+		if nid == "" or not isl.has_port:
+			continue
+		var out := Vector3(isl.pier_end.x - isl.position.x, 0, isl.pier_end.z - isl.position.z).normalized()
+		var at := isl.pier_end + out.rotated(Vector3.UP, PI * 0.5) * 2.7 - out * 3.0
+		var pole := MeshInstance3D.new()
+		var pm := CylinderMesh.new()
+		pm.top_radius = 0.09
+		pm.bottom_radius = 0.14
+		pm.height = 11.0
+		pole.mesh = pm
+		pole.material_override = Human.flat(Color(0.35, 0.25, 0.16), 0.8)
+		add_child(pole)
+		pole.global_position = at + Vector3(0, 5.5, 0)
+		var flag := ShipBuilder._flag_mesh(3.6, 2.4, ShipBuilder._flag_mat("navy@" + nid))
+		add_child(flag)
+		flag.global_position = at + Vector3(0, 10.8, 0)
+		flag.rotation.y = atan2(out.x, out.z) + PI * 0.5
+
+
+var flotsam: Array = []          # [{node, gold, tier, t}]
+
+
+## Tàu máy đánh chìm nhau: để lại thùng hàng trôi, chạy tàu qua là vớt.
+func _spawn_flotsam(at: Vector3, gold: int, tier: int) -> void:
+	for i in 3:
+		var n := Island.kit("barrel" if i != 1 else "crate")
+		n.scale = Vector3.ONE * 1.7
+		add_child(n)
+		n.global_position = at + Vector3(randf_range(-9, 9), 0, randf_range(-9, 9))
+		flotsam.append({"node": n, "gold": int(gold / 3.0), "tier": tier, "t": 0.0, "cargo": i == 0})
+
+
+func _update_flotsam(delta: float) -> void:
+	if flotsam.is_empty():
+		return
+	var keep: Array = []
+	for f: Dictionary in flotsam:
+		var n: Node3D = f.node
+		if not is_instance_valid(n):
+			continue
+		f["t"] = float(f.t) + delta
+		var p := n.global_position
+		n.global_position.y = Waves.height(p.x, p.z) - 0.25
+		n.rotation = Vector3(sin(float(f.t) * 1.3) * 0.2, float(f.t) * 0.1, cos(float(f.t) * 1.1) * 0.2)
+		if float(f.t) > 240.0:
+			n.queue_free()
+			continue
+		if mode == Mode.SAIL and is_instance_valid(player_ship) and player_ship.global_position.distance_to(p) < player_ship.half_beam + 10.0:
+			var line := "Vớt được thùng trôi: +%d vàng" % int(f.gold)
+			Game.add_gold(int(f.gold))
+			if bool(f.cargo):
+				var got := Economy.loot_cargo("merchant", int(f.tier), 0.6)
+				if got != "":
+					line += ", " + got
+			Game.say(line + ".")
+			Sfx.play("coin")
+			n.queue_free()
+			continue
+		keep.append(f)
+	flotsam = keep
+
+
 func _on_enemy_sunk(ship: Ship, killer: Node) -> void:
 	quest_event("on_enemy_sunk", [ship, killer])
+	if killer is Ship and killer != player_ship:
+		_spawn_flotsam(ship.global_position, int(ship.loot_gold * 0.4), int(ship.get_meta("tier", 0)))
 	enemies.erase(ship)
 	for c0_v in ship.crew:
 		if not is_instance_valid(c0_v):
@@ -3149,6 +3222,7 @@ func _process(delta: float) -> void:
 	_update_fleet(delta)
 	_update_sea_hazards(delta)
 	_update_swivel()
+	_update_flotsam(delta)
 	if mode != Mode.SAIL:
 		_set_brace(false)
 	# Đóng bảng mà không chọn (Esc): coi như vá tàu.
@@ -4189,6 +4263,103 @@ func _measure() -> String:
 	var sec := (Time.get_ticks_usec() - t0) / 1000000.0
 	return "fps=%.1f draw=%d prim=%dk nodes=%d cpu_process=%.1fms physics=%.1fms nav=%.1fms" % [frames / sec, dc / maxi(frames, 1), prim / maxi(frames, 1) / 1000, get_tree().get_node_count(),
 		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_NAVIGATION_PROCESS) * 1000.0]
+
+
+## Một trận robot (tàu mình) đấu một trùm; trả về kết quả.
+func _duel(ship_id: String, upg: int, boss_id: String, arena: Vector3) -> Dictionary:
+	for e_v in enemies.duplicate():
+		if is_instance_valid(e_v):
+			(e_v as Node).queue_free()
+	enemies.clear()
+	bosses.clear()
+	Game.legends = []
+	Game.upgrades = {}
+	Game.home = {}
+	if upg >= 1:
+		for u: String in ["giap", "phao", "nap", "buom"]:
+			Game.upgrades[u] = 3
+	if upg >= 2:
+		Game.home = {"xuong": 3, "lo": 3}
+	Game.add_gold(200000)
+	Game.current = ship_id
+	Game.hp_frac = 1.0
+	_spawn_player_ship(Transform3D(Basis.IDENTITY, arena))
+	_enter_sail()
+	var me := player_ship
+	me.anchored = false
+	Game.crew = []
+	Crew.hire(999, me.crew_max)
+	on_crew_hired()
+	Game.morale = 100.0
+	var boss := spawn_boss(boss_id)
+	boss.global_position = arena + Vector3(0, 0, -420).rotated(Vector3.UP, randf() * TAU)
+	await _wait(1.0)
+	var t := 0.0
+	var avoid := 0.0
+	var avoid_dir := 1.0
+	var shots := 0
+	var result := "timeout"
+	while t < 300.0:
+		await _wait(0.1)
+		t += 0.1
+		for e_v in enemies.duplicate():
+			if is_instance_valid(e_v) and e_v != boss:
+				enemies.erase(e_v)
+				(e_v as Node).queue_free()
+		if not is_instance_valid(boss) or boss.sinking:
+			result = "win"
+			break
+		if not is_instance_valid(me) or me.sinking or me != player_ship:
+			result = "lose"
+			break
+		var p := me.global_position
+		var fwd := me.forward()
+		# Né đất như AI.
+		avoid = maxf(0.0, avoid - 0.1)
+		if terrain_height(p + fwd * 90.0 * maxf(1.0, me.heft)) > -4.5:
+			if avoid <= 0.0:
+				avoid_dir = 1.0 if terrain_height(p + fwd.rotated(Vector3.UP, 0.8) * 110.0) < terrain_height(p + fwd.rotated(Vector3.UP, -0.8) * 110.0) else -1.0
+			avoid = 2.5
+		var to := boss.global_position - p
+		to.y = 0.0
+		var dist := to.length()
+		var dir := to / maxf(dist, 1.0)
+		var want := dir
+		me.sail_level = 2
+		if dist < 210.0:
+			var a := dir.rotated(Vector3.UP, PI * 0.5)
+			var b := -a
+			want = a if fwd.dot(a) > fwd.dot(b) else b
+			if dist < 80.0:
+				want = (want - dir * 0.6).normalized()
+			me.sail_level = 1
+		if avoid > 0.0:
+			me.rudder = -avoid_dir
+		else:
+			me.rudder = me.helm_for(fwd.signed_angle_to(want, Vector3.UP))
+		var lead := boss.global_position + boss.velocity * (dist / Game.BALL_SPEED)
+		var d := (lead - p).normalized().dot(me.right())
+		if dist < 260.0 and absf(d) > 0.9:
+			var side := 1 if d > 0.0 else 0
+			if me.can_fire(side):
+				me.fire(side, lead, 2.0)
+				shots += 1
+		if OS.get_environment("GM_TRACE") != "" and int(t * 10.0) % 100 == 0:
+			print("  t=", int(t), " dist=", int(dist), " d=", snappedf(d, 0.01), " shots=", shots, " me=", int(me.hp), " boss=", int(boss.hp), " loaded=", me.guns_ready(0), me.guns_ready(1), " combat=", in_combat)
+	if result == "lose":
+		# Chờ tàu mới hồi sinh xong, kẻo trận sau bị cái hồi sinh trễ đè lên.
+		for k in 300:
+			if is_instance_valid(player_ship) and player_ship != me and not _dead:
+				break
+			await _wait(0.1)
+		await _wait(1.0)
+	var out := {"shots": shots, "result": result, "t": int(t), "me_hp": snappedf(me.hp / me.max_hp, 0.01) if result != "lose" and is_instance_valid(me) else 0.0,
+		"boss_hp": snappedf(boss.hp / boss.max_hp, 0.01) if is_instance_valid(boss) and not boss.sinking else 0.0, "me_max": int(me.max_hp) if is_instance_valid(me) else 0}
+	if is_instance_valid(boss):
+		enemies.erase(boss)
+		boss.queue_free()
+	await _wait(0.5)
+	return out
 
 
 func _test_ship() -> void:
@@ -6848,6 +7019,143 @@ func _run_scenario() -> void:
 			character.place(base.home_desk + Vector3(base.home_out.x * 14.0, 0.6, base.home_out.y * 14.0), atan2(base.home_out.x, base.home_out.y))
 			await _wait(4.0)
 			print("FPSCENE home ", await _measure())
+			get_tree().quit()
+		"duel":
+			# Cân bằng trùm: robot lái tàu mình đấu từng chiến hạm huyền thoại. Chạy --headless --fixed-fps 20.
+			# GM_DUEL="than_phong:0,long_vuong:1"  (tàu:mức nâng cấp 0 = không, 1 = đủ nâng cấp tàu, 2 = thêm căn cứ cấp 3)
+			_general_t = 1e9
+			_sea_t = 1e9
+			weather.call("set_state", "clear", true)
+			var arena := Vector3.ZERO
+			for k in 400:
+				var cand := Vector3(randf_range(-4000, 4000), 0, randf_range(-4000, 4000))
+				if cand.length() < 4300.0 and is_open_sea(cand, 650.0):
+					arena = cand
+					break
+			print("DUEL arena=", arena)
+			var cfgs := OS.get_environment("GM_DUEL")
+			if cfgs == "":
+				cfgs = "than_phong:0,than_phong:1,hoang_long:1,long_vuong:0,long_vuong:2"
+			var runs := int(OS.get_environment("GM_DUEL_RUNS")) if OS.get_environment("GM_DUEL_RUNS") != "" else 2
+			for cfg: String in cfgs.split(","):
+				var parts := cfg.split(":")
+				var tier_lv := int(parts[1])
+				for boss_id: String in Legends.LIST:
+					for run in runs:
+						var r: Dictionary = await _duel(parts[0], tier_lv, boss_id, arena)
+						print("DUEL ship=", parts[0], " upg=", tier_lv, " boss=", boss_id, " run=", run, " ", r)
+			get_tree().quit()
+		"nations":
+			_test_ship()
+			await _wait(0.5)
+			_general_t = 1e9
+			_sea_t = 1e9
+			_spawn_t = 1e9
+			for e_v in enemies.duplicate():
+				(e_v as Node).queue_free()
+			enemies.clear()
+			# Tỉ lệ loại tàu theo vùng.
+			var mix := {}
+			for isl: Island in islands:
+				if Nations.PORT_NATION.has(str(isl.def["id"])):
+					for k in 200:
+						var r: Array = Nations.pick(isl.position + Vector3(900, 0, 0), islands, "")
+						var key := "%s@%s" % [Nations.PORT_NATION[str(isl.def["id"])], r[0]]
+						mix[key] = int(mix.get(key, 0)) + 1
+						if r[1] != Nations.PORT_NATION[str(isl.def["id"])] and r[0] != "pirate":
+							mix["foreign"] = int(mix.get("foreign", 0)) + 1
+			print("NATIONS zone mix ", mix)
+			var arena := Vector3.ZERO
+			for k2 in 600:
+				var cand := Vector3(randf_range(-4000, 4000), 0, randf_range(-4000, 4000))
+				if cand.length() < 2800.0 and is_open_sea(cand + Vector3(1000, 0, 0), 900.0) and is_open_sea(cand, 200.0):
+					arena = cand
+					break
+			var sh := player_ship
+			sh.global_position = arena
+			sh.anchored = true
+			_enter_sail()
+			await _wait(0.5)
+			var pairs := [["navy", "dong_lam", "navy", "xich_thach", true], ["pirate", "ran_luc", "merchant", "bach_hai", true],
+				["pirate", "dau_lau", "pirate", "ca_nham", true], ["pirate", "dau_lau", "pirate", "dau_lau", false],
+				["navy", "bach_hai", "pirate", "ran_luc", true], ["navy", "dong_lam", "merchant", "xich_thach", true],
+				["navy", "bach_hai", "merchant", "dong_lam", false]]
+			# Từng cặp một, không có tàu nào khác, tàu mình đứng xa ngoài tầm nhìn của chúng.
+			for i in (0 if OS.get_environment("GM_QUICK") != "" else pairs.size()):
+				var pr: Array = pairs[i]
+				for e_v in enemies.duplicate():
+					if is_instance_valid(e_v):
+						(e_v as Node).queue_free()
+				enemies.clear()
+				await _wait(0.3)
+				var cen := arena + Vector3(1000, 0, 0)
+				var a: Ship = _spawn_enemy(false, pr[0], cen, pr[1])
+				var b: Ship = _spawn_enemy(false, pr[2], cen + Vector3(0, 0, 300), pr[3])
+				if a == null or b == null:
+					print("NATIONS pair ", i, " could not spawn")
+					continue
+				for x: Ship in [a, b]:
+					x.max_hp *= 3.0
+					x.hp = x.max_hp
+				var b0 := b.global_position
+				var t := 0.0
+				var closest := 1e9
+				while t < 90.0 and is_instance_valid(a) and is_instance_valid(b) and not a.sinking and not b.sinking:
+					await _wait(1.0)
+					t += 1.0
+					closest = minf(closest, a.global_position.distance_to(b.global_position))
+				var da: float = 1.0 - a.hp / a.max_hp if is_instance_valid(a) else 1.0
+				var db: float = 1.0 - b.hp / b.max_hp if is_instance_valid(b) else 1.0
+				var moved := int((b.global_position - b0).length()) if is_instance_valid(b) else -1
+				# Tàu buôn bỏ chạy thoát cũng là phản ứng đúng với kẻ thù.
+				var fought: bool = da > 0.02 or db > 0.02 or (pr[2] == "merchant" and moved > 500 and bool(pr[4]))
+				print("NATIONS ", pr[0], "@", pr[1], " vs ", pr[2], "@", pr[3], " dmg=", snappedf(da, 0.01), "/", snappedf(db, 0.01), " fought=", fought, " expected=", pr[4], " ok=", fought == bool(pr[4]), " closest=", int(closest), " b_moved=", moved, " t=", int(t))
+			# Xác hàng: đánh chìm một tàu bằng tàu khác rồi vớt.
+			var v1 := _spawn_enemy(false, "merchant", sh.global_position + Vector3(60, 0, 0), "dong_lam")
+			var v2 := _spawn_enemy(false, "pirate", sh.global_position + Vector3(-300, 0, 0), "ca_nham")
+			v1.take_damage(99999.0, v1.global_position, v2)
+			await _wait(1.0)
+			var fl := flotsam.size()
+			var g0 := Game.gold
+			var spots: Array = []
+			for f: Dictionary in flotsam:
+				if is_instance_valid(f.node):
+					spots.append((f.node as Node3D).global_position)
+			for at: Vector3 in spots:
+				sh.global_position = Vector3(at.x, 0, at.z)
+				await _wait(0.3)
+			print("NATIONS flotsam spawned=", fl, " left=", flotsam.size(), " gold+", Game.gold - g0)
+			if OS.get_environment("GM_SHOT") != "":
+				for e_v in enemies.duplicate():
+					(e_v as Node).queue_free()
+				enemies.clear()
+				sh.global_position = arena
+				sh.rotation.y = 0.0
+				if daynight != null:
+					daynight.call("set_hour", 10.0)
+				var row := [["navy", "dong_lam"], ["navy", "xich_thach"], ["navy", "bach_hai"], ["pirate", "dau_lau"], ["pirate", "ran_luc"], ["pirate", "ca_nham"]]
+				for i in row.size():
+					var e3 := _spawn_enemy(false, row[i][0], arena, row[i][1])
+					e3.global_position = arena + Vector3(-190 + i * 76, 0, -230 - (i % 2) * 40)
+					e3.rotation.y = PI * 0.5
+					e3.set_physics_process(false)
+					(e3.get_meta("ai") as Node).set_physics_process(false)
+				cam_yaw = 0.0
+				cam_pitch = 0.08
+				cam_dist = 40.0
+				await _wait(1.5)
+				await _shot("hangtau")
+				hud.toggle_map()
+				await _wait(0.6)
+				await _shot("haido")
+				hud.toggle_map()
+				var port: Island = islands[1]
+				sh.global_position = port.pier_end + (port.pier_end - port.position).normalized() * 70.0
+				sh.global_position.y = 0.0
+				cam_yaw = atan2((port.pier_end - port.position).x, (port.pier_end - port.position).z)
+				cam_pitch = 0.1
+				await _wait(2.0)
+				await _shot("cocang")
 			get_tree().quit()
 		"surrender":
 			_test_ship()
