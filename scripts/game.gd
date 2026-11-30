@@ -158,6 +158,8 @@ var map_pieces := 0               # mảnh bản đồ kho báu (scripts/treasur
 var map_spot: Dictionary = {}     # kho đang chờ đào {isl, x, z}
 var maps_dug := 0
 var home: Dictionary = {}         # công trình ở căn cứ (scripts/home.gd)
+var paint: Dictionary = {"hull": "goc", "stripe": "goc", "sail": "goc", "flag": "goc"}   # trang trí tàu đang dùng (scripts/paint.gd)
+var paint_owned: Array = []       # món trang trí đã mua, dạng "hull:do_tham"
 
 
 func _ready() -> void:
@@ -239,6 +241,7 @@ func save_game() -> void:
 		"chests": chests_opened, "last_port": last_port, "sunk": sunk_count, "notoriety": notoriety, "forts": forts, "res": res, "upgrades": upgrades, "gear": gear, "day_count": day_count, "hints": hints,
 		"discovered": discovered, "viewpoints": viewpoints, "wrecks": wrecks, "day_time": day_time, "quests": quests, "weather": weather,
 		"crew": crew, "crew_seq": crew_seq, "prisoners": prisoners, "morale": morale, "crew_boost": crew_boost, "arms": arms_owned, "melee": melee, "gun": gun, "mates": mates, "shards": shards, "mate": mate, "fleet": fleet, "legends": legends, "map_pieces": map_pieces, "map_spot": map_spot, "maps_dug": maps_dug, "home": home,
+		"paint": paint, "paint_owned": paint_owned,
 	}
 	var f := FileAccess.open(save_path(), FileAccess.WRITE)
 	if f:
@@ -318,6 +321,17 @@ func load_game() -> void:
 		for hid: String in Home.ORDER:
 			home[hid] = clampi(int((base_v as Dictionary).get(hid, 0)), 0, Home.MAX_LEVEL)
 		home["chest"] = maxf(0.0, float((base_v as Dictionary).get("chest", 0.0)))
+	paint_owned = []
+	var po: Variant = d.get("paint_owned", [])
+	if po is Array:
+		for one: Variant in (po as Array):
+			var k3 := str(one)
+			if k3.contains(":") and Paint.SLOTS.has(k3.get_slice(":", 0)) and Paint.table(k3.get_slice(":", 0)).has(k3.get_slice(":", 1)) and not paint_owned.has(k3):
+				paint_owned.append(k3)
+	paint = Paint.clean(d.get("paint", {}))
+	for ps: String in Paint.SLOTS:
+		if not Paint.owns(ps, str(paint[ps])):
+			paint[ps] = "goc"
 	map_pieces = int(d.get("map_pieces", 0))
 	var ms: Variant = d.get("map_spot", {})
 	map_spot = ms if ms is Dictionary and (ms as Dictionary).has("isl") else {}

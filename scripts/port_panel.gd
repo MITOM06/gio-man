@@ -1,6 +1,6 @@
 class_name PortPanel
 extends PanelContainer
-## Bảng cảng: chợ (mua bán hàng hoá), nâng cấp tàu, trang bị nhân vật.
+## Bảng cảng: chợ (mua bán hàng hoá), nâng cấp tàu, trang bị nhân vật, trang trí tàu.
 
 signal closed
 
@@ -15,6 +15,10 @@ var _body: VBoxContainer
 var _head: Label
 var _tab := "market"
 var _tab_buttons := {}
+var _pick := {}                # tab Trang trí: bộ sơn / buồm / cờ đang xem thử (chưa mua)
+var _prev_pivot: Node3D        # tàu xem thử trong khung bên trái
+var _prev_yaw := 0.6
+static var _icons := {}
 
 
 func _ready() -> void:
@@ -28,10 +32,12 @@ func _ready() -> void:
 	_head = SettingsPanel.label("", 24, GOLD)
 	_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_head)
-	for t: Array in [["market", "Chợ"], ["crew", "Thuỷ thủ"], ["prisoners", "Tù binh"], ["ship", "Nâng cấp tàu"], ["arms", "Vũ khí"], ["gear", "Trang bị"], ["fleet", "Hạm đội"]]:
+	for t: Array in [["market", "Chợ"], ["crew", "Thuỷ thủ"], ["prisoners", "Tù binh"], ["ship", "Nâng cấp tàu"], ["arms", "Vũ khí"], ["gear", "Trang bị"], ["fleet", "Hạm đội"], ["paint", "Trang trí"]]:
 		var b := SettingsPanel.button(str(t[1]), 18)
 		var id: String = t[0]
 		b.pressed.connect(func() -> void:
+			if id == "paint" and _tab != "paint":
+				_pick = Game.paint.duplicate()
 			_tab = id
 			refresh())
 		_tab_buttons[id] = b
@@ -47,6 +53,12 @@ func _ready() -> void:
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_body.add_theme_constant_override("separation", 8)
 	sc.add_child(_body)
+	# Đóng bảng thì bỏ tàu xem thử (khỏi giữ một con tàu và khung vẽ riêng trong bộ nhớ).
+	visibility_changed.connect(func() -> void:
+		if not visible and is_instance_valid(_prev_pivot):
+			for c in _body.get_children():
+				_body.remove_child(c)
+				c.queue_free())
 
 
 func open(index: int, name_: String, tab := "market", ashore_ := true) -> void:
@@ -54,8 +66,15 @@ func open(index: int, name_: String, tab := "market", ashore_ := true) -> void:
 	port_index = index
 	port_name = name_
 	_tab = tab
+	_pick = Game.paint.duplicate()
 	visible = true
 	refresh()
+
+
+func _process(delta: float) -> void:
+	if visible and is_instance_valid(_prev_pivot):
+		_prev_yaw += delta * 0.3
+		_prev_pivot.rotation.y = _prev_yaw
 
 
 func _row(title: String, sub: String, buttons: Array) -> void:
@@ -100,6 +119,8 @@ func refresh() -> void:
 		c.queue_free()
 	_head.text = "%s  ·  Vàng: %s  ·  Kho: %d/%d" % [port_name if in_port else "Trên tàu", HUD.fmt(Game.gold), Economy.cargo(), Economy.capacity()]
 	match _tab:
+		"paint":
+			_build_paint()
 		"home":
 			_body.add_child(SettingsPanel.label("Căn cứ của bạn. Công trình hiện ra trên đảo theo cấp.", 15))
 			var waiting := Home.chest()
@@ -272,3 +293,207 @@ func refresh() -> void:
 				if lv < mx:
 					sub += "  ·  giá: " + Economy.cost_text(c)
 				_row(str(tbl[id]["name"]), sub, [b])
+
+
+# ---------- Trang trí tàu ----------
+
+func _build_paint() -> void:
+	if _pick.is_empty():
+		_pick = Game.paint.duplicate()
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 16)
+	_body.add_child(h)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 8)
+	h.add_child(left)
+	_paint_preview(left)
+	var lines: Array = []
+	for s: String in Paint.SLOTS:
+		var id := str(_pick[s])
+		var state := "đang dùng" if str(Game.paint[s]) == id else ("đã có" if Paint.owns(s, id) else "%s vàng" % HUD.fmt(Paint.price(s, id)))
+		lines.append("%s: %s  (%s)" % [str(Paint.SLOT_NAME[s]), str(Paint.table(s)[id]["name"]), state])
+	left.add_child(SettingsPanel.label("\n".join(lines), 15))
+	left.add_child(SettingsPanel.label("Bấm ô bên phải để xem thử. Món đã mua dùng lại miễn phí.", 13, Color(0.85, 0.8, 0.65)))
+	var cost := Paint.cost(_pick)
+	var same := Paint.clean(_pick) == Paint.clean(Game.paint)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	left.add_child(row)
+	var buy := SettingsPanel.button("Đang dùng" if same else ("Dùng (đã có)" if cost == 0 else "Mua và dùng · %s" % HUD.fmt(cost)), 17)
+	buy.disabled = same or Game.gold < cost
+	buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	buy.pressed.connect(paint_buy)
+	row.add_child(buy)
+	var back := SettingsPanel.button("Về như cũ", 17)
+	back.disabled = same
+	back.pressed.connect(func() -> void:
+		_pick = Game.paint.duplicate()
+		refresh())
+	row.add_child(back)
+
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation", 4)
+	h.add_child(right)
+	for s: String in Paint.SLOTS:
+		right.add_child(SettingsPanel.label(str(Paint.SLOT_NAME[s]), 16, GOLD))
+		var grid := GridContainer.new()
+		grid.columns = 9
+		grid.add_theme_constant_override("h_separation", 5)
+		grid.add_theme_constant_override("v_separation", 5)
+		right.add_child(grid)
+		for id: String in Paint.order(s):
+			grid.add_child(_swatch(s, id))
+
+
+## Chọn một món để xem thử (dùng cả cho kịch bản kiểm thử).
+func paint_pick(slot: String, id: String) -> void:
+	if Paint.table(slot).has(id):
+		_pick[slot] = id
+		refresh()
+
+
+## Mua những món chưa có trong bộ đang xem thử rồi sơn lại tàu.
+func paint_buy() -> void:
+	var look := Paint.clean(_pick)
+	var c := Paint.cost(look)
+	if Game.gold < c:
+		Game.say("Không đủ vàng (thiếu %s)." % HUD.fmt(c - Game.gold))
+		return
+	if c > 0:
+		Game.add_gold(-c)
+	for s: String in Paint.SLOTS:
+		var key := "%s:%s" % [s, look[s]]
+		if str(look[s]) != "goc" and not Game.paint_owned.has(key):
+			Game.paint_owned.append(key)
+	Game.paint = look
+	Sfx.play("coin")
+	Game.save_game()
+	if world != null:
+		world.call("refresh_player_ship")
+	Game.say("Thợ xưởng đã sơn lại tàu cho bạn.")
+	refresh()
+
+
+func _swatch(slot: String, id: String) -> Button:
+	var info: Dictionary = Paint.table(slot)[id]
+	var using := str(Game.paint[slot]) == id
+	var status := "Đang dùng" if using else ("Đã có" if Paint.owns(slot, id) else HUD.fmt(int(info["price"])))
+	var b := Button.new()
+	b.text = "%s\n%s" % [str(info["name"]), status]
+	b.icon = _swatch_icon(slot, id)
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	b.add_theme_font_size_override("font_size", 13)
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(104, 0)
+	var picked := str(_pick[slot]) == id
+	var bg := Color(0.46, 0.32, 0.12, 0.98) if picked else Color(0.26, 0.18, 0.09, 0.95)
+	var border := Color(1.0, 0.86, 0.40) if picked else (Color(0.55, 0.75, 0.45, 0.9) if using else Color(0.60, 0.48, 0.25, 0.8))
+	for st: String in ["normal", "hover", "pressed"]:
+		var sb := SettingsPanel.style(bg.lightened(0.08) if st == "hover" else bg, border)
+		sb.set_content_margin_all(4)
+		sb.set_border_width_all(3 if picked else 2)
+		b.add_theme_stylebox_override(st, sb)
+	b.add_theme_color_override("font_color", GOLD if picked else CREAM)
+	b.add_theme_color_override("font_hover_color", GOLD)
+	b.pressed.connect(func() -> void: paint_pick(slot, id))
+	return b
+
+
+## Ô màu nhỏ: thân tàu có dải viền, buồm (có sọc), hoặc lá cờ thu nhỏ.
+func _swatch_icon(slot: String, id: String) -> Texture2D:
+	var look := Paint.clean(_pick)
+	look[slot] = id
+	var spec := Game.current_spec()
+	var key := "%s|%s|%s|%s" % [slot, id, str(spec["id"]), Paint.faction(look) if slot in ["hull", "stripe"] else ""]
+	if _icons.has(key):
+		return _icons[key]
+	var img: Image
+	if slot == "flag":
+		img = (ShipBuilder._flag_tex(Paint.faction({"flag": id})) as ImageTexture).get_image()
+		img.clear_mipmaps()
+		img.resize(42, 28, Image.INTERPOLATE_BILINEAR)
+	else:
+		var col := ShipBuilder.colors(spec, Paint.faction(look))
+		img = Image.create(42, 26, false, Image.FORMAT_RGB8)
+		for y in 26:
+			for x in 42:
+				var c: Color
+				if slot == "sail":
+					c = col.sail
+					if float(col.sail_n) > 0.0 and fmod(x / 42.0 * float(col.sail_n), 1.0) >= 0.5:
+						c = col.sail2
+					c = c.darkened(0.10 * float(y) / 26.0)
+				else:
+					c = col.hull
+					var band := 6 if slot == "stripe" else 3
+					if absi(y - 10) * 2 < band:
+						c = col.stripe
+					elif y > 20:
+						c = Color(0.07, 0.06, 0.06)
+				if x == 0 or y == 0 or x == 41 or y == 25:
+					c = Color(0.05, 0.04, 0.03)
+				img.set_pixel(x, y, c)
+	var t := ImageTexture.create_from_image(img)
+	_icons[key] = t
+	return t
+
+
+## Khung xem thử: tàu đang dùng khoác bộ trang trí đang chọn, xoay chậm trên mặt biển.
+func _paint_preview(parent: Control) -> void:
+	var box := SubViewportContainer.new()
+	box.custom_minimum_size = Vector2(400, 255)
+	box.stretch = true
+	parent.add_child(box)
+	var vp := SubViewport.new()
+	vp.own_world_3d = true
+	vp.msaa_3d = Viewport.MSAA_4X
+	vp.size = Vector2i(400, 255)
+	box.add_child(vp)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var sm := ProceduralSkyMaterial.new()
+	sm.sky_top_color = Color(0.30, 0.50, 0.78)
+	sm.sky_horizon_color = Color(0.78, 0.82, 0.86)
+	sm.ground_horizon_color = Color(0.30, 0.42, 0.50)
+	sm.ground_bottom_color = Color(0.06, 0.16, 0.24)
+	sky.sky_material = sm
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.8
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	var we := WorldEnvironment.new()
+	we.environment = env
+	vp.add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-38.0, -35.0, 0.0)
+	sun.light_energy = 1.3
+	sun.shadow_enabled = true
+	vp.add_child(sun)
+	var spec := Economy.apply_ship(Game.current_spec())
+	var built := ShipBuilder.build(spec, Paint.faction(_pick))
+	_prev_pivot = Node3D.new()
+	_prev_pivot.rotation.y = _prev_yaw
+	vp.add_child(_prev_pivot)
+	_prev_pivot.add_child(built["root"] as Node3D)
+	var sea := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(2000, 2000)
+	sea.mesh = pm
+	var wm := StandardMaterial3D.new()
+	wm.albedo_color = Color(0.05, 0.20, 0.30)
+	wm.roughness = 0.15
+	wm.metallic_specular = 0.6
+	sea.material_override = wm
+	vp.add_child(sea)
+	var L := float(spec["length"])
+	var cam := Camera3D.new()
+	cam.fov = 38.0
+	cam.far = 3000.0
+	var pos := Vector3(L * 2.1, L * 0.50, 0.0)
+	var target := Vector3(0, L * 0.45, 0)
+	cam.transform = Transform3D(Basis.looking_at(target - pos), pos)
+	vp.add_child(cam)
+	cam.current = true
