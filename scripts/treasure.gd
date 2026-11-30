@@ -24,13 +24,13 @@ static func add_piece() -> String:
 	if not Game.map_spot.is_empty():
 		return ""
 	Game.map_pieces += 1
-	return "Nhặt được một mảnh bản đồ cũ (%d/%d)." % [Game.map_pieces, PIECES]
+	return Loc.t("Nhặt được một mảnh bản đồ cũ (%d/%d).") % [Game.map_pieces, PIECES]
 
 
-## Hướng tiếng Việt của một điểm so với tâm đảo.
+## Hướng (đã dịch) của một điểm so với tâm đảo.
 static func direction(dx: float, dz: float) -> String:
 	var names := ["đông", "đông nam", "nam", "tây nam", "tây", "tây bắc", "bắc", "đông bắc"]
-	return names[posmod(int(round(atan2(dz, dx) / (PI / 4.0))), 8)]
+	return Loc.t(names[posmod(int(round(atan2(dz, dx) / (PI / 4.0))), 8)])
 
 
 ## Chọn chỗ chôn trên một đảo hoang: đất khô, không quá dốc. Trả về {} nếu không tìm được.
@@ -59,5 +59,5 @@ static func clue(islands: Array) -> String:
 			var dx := float(Game.map_spot.x) - i.position.x
 			var dz := float(Game.map_spot.z) - i.position.z
 			var far := Vector2(dx, dz).length() / i.radius
-			return "%s, phía %s, %s" % [str(i.def["name"]), direction(dx, dz), "gần giữa đảo" if far < 0.38 else ("lưng chừng" if far < 0.58 else "ra gần bờ")]
+			return Loc.t("%s, phía %s, %s") % [Loc.t(str(i.def["name"])), direction(dx, dz), Loc.t("gần giữa đảo") if far < 0.38 else (Loc.t("lưng chừng") if far < 0.58 else Loc.t("ra gần bờ"))]
 	return ""

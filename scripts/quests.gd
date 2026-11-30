@@ -5,9 +5,9 @@ extends Node
 
 const MAX_CONTRACTS := 3
 
-const CAPTAIN_NAMES := ["Râu Sắt Bảy Ngón", "Ba Sẹo", "Lão Mắt Chột", "Cá Nhám Đen", "Tư Móc Câu", "Năm Thùng Rượu",
-	"Bà Chúa Sóng", "Hai Lưỡi Dao", "Sáu Răng Vàng", "Gã Không Tai"]
-const SHIP_NAMES := ["Bạch Hạc", "Hắc Ưng", "Gió Nồm", "Rồng Xám", "Sao Bắc", "Cánh Diều", "Hải Mã", "Kim Ngư"]
+const CAPTAIN_NAMES := ["Râu Sắt Bảy Ngón", "Ba Sẹo", "Lão Mắt Chột", "Cá Nhám Đen", "Tư Móc Câu", "Năm Thùng Rượu",   # no-tr
+	"Bà Chúa Sóng", "Hai Lưỡi Dao", "Sáu Răng Vàng", "Gã Không Tai"]   # no-tr
+const SHIP_NAMES := ["Bạch Hạc", "Hắc Ưng", "Gió Nồm", "Rồng Xám", "Sao Bắc", "Cánh Diều", "Hải Mã", "Kim Ngư"]   # no-tr
 
 ## Chuỗi cốt truyện. Mỗi bước là một mục tiêu; "talk" = nói chuyện với chủ quán ở cảng chỉ định.
 const STORY := [
@@ -66,6 +66,14 @@ func _island(id: String) -> Island:
 
 
 func _isl_name(id: String) -> String:
+	var isl := _island(id)
+	if isl == null:
+		return id
+	return tr(str(isl.def["port"]) if isl.has_port else str(isl.def["name"]))
+
+
+## Tên đảo / cảng tiếng Việt (để ghép chữ lưu vào save).
+func _isl_vi(id: String) -> String:
 	var isl := _island(id)
 	if isl == null:
 		return id
@@ -174,8 +182,9 @@ func make_contract(kind := "", island_id := "") -> Dictionary:
 			var nm: String = CAPTAIN_NAMES[_rng.randi() % CAPTAIN_NAMES.size()]
 			q["island"] = str(isl.def["id"])
 			q["name"] = nm
+			# title / desc lưu save bằng tiếng Việt; hiển thị qua title_of / desc_of.
 			q["title"] = "Ám sát: %s" % nm
-			q["desc"] = "%s cầm đầu một trại hải tặc trên %s. Hạ hắn. Không để ai phát hiện thì được thưởng thêm." % [nm, _isl_name(q["island"])]
+			q["desc"] = "%s cầm đầu một trại hải tặc trên %s. Hạ hắn. Không để ai phát hiện thì được thưởng thêm." % [nm, _isl_vi(q["island"])]
 			q["reward"] = 600 + tier * 500 + _rng.randi_range(0, 200)
 		"ship":
 			var nm2: String = SHIP_NAMES[_rng.randi() % SHIP_NAMES.size()]
@@ -190,8 +199,8 @@ func make_contract(kind := "", island_id := "") -> Dictionary:
 			var isl2: Island = _island(island_id) if island_id != "" else wild[_rng.randi() % wild.size()]
 			q["island"] = str(isl2.def["id"])
 			q["pos"] = _arr(_treasure_spot(isl2, _rng.randi()))
-			q["title"] = "Bản đồ kho báu: %s" % _isl_name(q["island"])
-			q["desc"] = "Tấm bản đồ chỉ một chỗ chôn rương trên %s. Tới gần dấu X rồi đào lên." % _isl_name(q["island"])
+			q["title"] = "Bản đồ kho báu: %s" % _isl_vi(q["island"])
+			q["desc"] = "Tấm bản đồ chỉ một chỗ chôn rương trên %s. Tới gần dấu X rồi đào lên." % _isl_vi(q["island"])
 			q["reward"] = 500 + tier * 400 + _rng.randi_range(0, 300)
 		_:
 			var list: Array = []
@@ -203,8 +212,8 @@ func make_contract(kind := "", island_id := "") -> Dictionary:
 			var isl4: Island = _island(island_id) if island_id != "" else list[_rng.randi() % list.size()]
 			q["kind"] = "scout"
 			q["island"] = str(isl4.def["id"])
-			q["title"] = "Do thám: %s" % _isl_name(q["island"])
-			q["desc"] = "Leo lên tháp quan sát trên %s và báo lại tình hình." % _isl_name(q["island"])
+			q["title"] = "Do thám: %s" % _isl_vi(q["island"])
+			q["desc"] = "Leo lên tháp quan sát trên %s và báo lại tình hình." % _isl_vi(q["island"])
 			q["reward"] = 350 + tier * 200
 	return q
 
@@ -232,7 +241,7 @@ func _start_story_step(i: int, announce := true) -> void:
 	Game.save_game()
 	if announce:
 		Sfx.play("ui")
-		_say("Nhiệm vụ mới · %s: %s" % [st["title"], st["desc"]])
+		_say(tr("Nhiệm vụ mới · %s: %s") % [title_of(st), desc_of(st)])
 	var isl2 := _island(str(st.get("island", "")))
 	if isl2 != null and isl2 == world.get("_here_island"):
 		on_island_arrive(isl2)
@@ -244,13 +253,13 @@ func accept(q: Dictionary) -> void:
 		if not bool(a.get("story", false)):
 			n += 1
 	if n >= MAX_CONTRACTS:
-		_say("Đã nhận đủ %d hợp đồng. Làm xong hoặc huỷ bớt (phím J)." % MAX_CONTRACTS)
+		_say(tr("Đã nhận đủ %d hợp đồng. Làm xong hoặc huỷ bớt (phím J).") % MAX_CONTRACTS)
 		return
 	(data["board"] as Array).erase(q)
 	data["active"].append(q)
 	_refill_board()
 	Sfx.play("coin")
-	_say("Nhận hợp đồng · %s" % str(q["title"]))
+	_say(tr("Nhận hợp đồng · %s") % title_of(q))
 	Game.save_game()
 	var hud: Node = world.get("hud")
 	if hud != null and str(hud.get("modal")) == "contracts":
@@ -265,7 +274,7 @@ func abandon(q: Dictionary) -> void:
 		return
 	(data["active"] as Array).erase(q)
 	_despawn(str(q["id"]))
-	_say("Đã huỷ hợp đồng · %s" % str(q["title"]))
+	_say(tr("Đã huỷ hợp đồng · %s") % title_of(q))
 	Game.save_game()
 
 
@@ -287,12 +296,12 @@ func _complete(q: Dictionary, bonus := 0, note := "") -> void:
 	data["done"] = int(data["done"]) + 1
 	Sfx.play("coin")
 	Sfx.play("chest_open")
-	_say("Hoàn thành · %s: +%s vàng%s" % [str(q["title"]), HUD.fmt(reward), note])
+	_say(tr("Hoàn thành · %s: +%s vàng%s") % [title_of(q), HUD.fmt(reward), note])
 	if bool(q.get("story", false)):
 		var nxt := int(q.get("step", 0)) + 1
 		data["story"] = nxt
 		if nxt >= STORY.size():
-			_say("Cốt truyện Tấm hải đồ rách đã xong. Kho vàng Mắt Bão là của bạn!")
+			_say(tr("Cốt truyện Tấm hải đồ rách đã xong. Kho vàng Mắt Bão là của bạn!"))
 		else:
 			_start_story_step(nxt)
 	Game.save_game()
@@ -308,7 +317,10 @@ func on_npc_talk(n: Node) -> bool:
 	var st: Variant = _find_story()
 	if st != null and str(st["kind"]) == "talk" and here != null and str(here.def["id"]) == str(st["island"]):
 		var q: Dictionary = st
-		hud.call("show_dialogue", str(n.get("display_name")), q.get("lines", [q["desc"]]), func() -> void: _complete(q))
+		var lines: Array = []
+		for ln: Variant in q.get("lines", [q["desc"]]):
+			lines.append(tr(str(ln)))
+		hud.call("show_dialogue", str(n.get("display_name")), lines, func() -> void: _complete(q))
 		return true
 	_refill_board()
 	hud.call("open_contracts", _board_title(), data["board"], accept)
@@ -317,7 +329,7 @@ func on_npc_talk(n: Node) -> bool:
 
 func _board_title() -> String:
 	var here: Island = world.get("_land_island")
-	return "HỢP ĐỒNG  ·  Quán rượu %s" % (str(here.def["port"]) if here != null and here.has_port else "")
+	return tr("HỢP ĐỒNG  ·  Quán rượu %s") % (tr(str(here.def["port"])) if here != null and here.has_port else "")
 
 
 func on_island_arrive(isl: Island) -> void:
@@ -364,7 +376,7 @@ func on_fighter_died(f: Fighter, kind: String) -> void:
 			if is_instance_valid(o) and (o as Fighter).alive and (o as Fighter).state == "combat":
 				unseen = false
 		var bonus := int(int(q.get("reward", 0)) * 0.5) if unseen else 0
-		_complete(q, bonus, "  (thưởng thêm vì không bị phát hiện)" if unseen else "")
+		_complete(q, bonus, tr("  (thưởng thêm vì không bị phát hiện)") if unseen else "")
 
 
 func on_tower_top(isl: Island, _extra: Dictionary) -> void:
@@ -405,7 +417,7 @@ func foot_option(p: Vector3) -> Dictionary:
 		var tp := _v3(q.get("pos", []))
 		var d := Vector2(p.x - tp.x, p.z - tp.z).length()
 		if d < 3.2 and absf(p.y - tp.y) < 3.0:
-			return {"type": "quest", "quest": q, "dist": d, "radius": 3.2, "text": "[F] Đào kho báu"}
+			return {"type": "quest", "quest": q, "dist": d, "radius": 3.2, "text": tr("[F] Đào kho báu")}
 	return {}
 
 
@@ -467,7 +479,7 @@ func _check_ships(focus: Vector3) -> void:
 		var p := z + Vector3(_rng.randf_range(-150, 150), 0, _rng.randf_range(-150, 150))
 		if bool(world.call("is_open_sea", p, 200.0)):
 			e.global_position = Vector3(p.x, 0, p.z)
-		e.display_name = "Mục tiêu  ·  %s" % str(q["name"])
+		e.display_name = tr("Mục tiêu  ·  %s") % str(q["name"])
 		e.loot_gold = int(e.loot_gold * 1.5)
 		e.set_meta("quest_id", qid)
 		_spawned[qid] = e
@@ -520,7 +532,7 @@ func markers() -> Array:
 		var t := target_of(q)
 		if t.is_empty():
 			continue
-		out.append({"pos": t["pos"], "r": t["r"], "label": str(q.get("name", q["title"])), "story": bool(q.get("story", false))})
+		out.append({"pos": t["pos"], "r": t["r"], "label": str(q["name"]) if q.has("name") else title_of(q), "story": bool(q.get("story", false))})
 	return out
 
 
@@ -534,23 +546,55 @@ func tracker_lines() -> Array:
 		if not t.is_empty():
 			var p: Vector3 = t["pos"]
 			dist = int(Vector2(p.x - focus.x, p.z - focus.z).length())
-		out.append({"title": str(q["title"]), "obj": _objective(q), "dist": dist, "story": bool(q.get("story", false))})
+		out.append({"title": title_of(q), "obj": _objective(q), "dist": dist, "story": bool(q.get("story", false))})
 	return out
 
 
 func _objective(q: Dictionary) -> String:
 	match str(q["kind"]):
 		"talk":
-			return "Nói chuyện với chủ quán · %s" % _isl_name(str(q["island"]))
+			return tr("Nói chuyện với chủ quán · %s") % _isl_name(str(q["island"]))
 		"assassinate":
-			return "Hạ %s · %s" % [str(q["name"]), _isl_name(str(q["island"]))]
+			return tr("Hạ %s · %s") % [str(q["name"]), _isl_name(str(q["island"]))]
 		"ship":
-			return "Đánh chìm / chiếm tàu %s" % str(q["name"])
+			return tr("Đánh chìm / chiếm tàu %s") % str(q["name"])
 		"treasure":
-			return "Đào kho báu · %s" % _isl_name(str(q["island"]))
+			return tr("Đào kho báu · %s") % _isl_name(str(q["island"]))
 		"scout":
-			return "Leo tháp quan sát · %s" % _isl_name(str(q["island"]))
+			return tr("Leo tháp quan sát · %s") % _isl_name(str(q["island"]))
 	return ""
+
+
+## Tiêu đề nhiệm vụ theo ngôn ngữ đang chơi. q["title"] trong save giữ tiếng Việt; hợp đồng ngẫu nhiên
+## dựng lại từ mẫu + tên, bước cốt truyện dịch thẳng (msgid là tiêu đề trong STORY).
+func title_of(q: Dictionary) -> String:
+	if not bool(q.get("story", false)):
+		match str(q.get("kind", "")):
+			"assassinate":
+				return tr("Ám sát: %s") % str(q.get("name", ""))
+			"ship":
+				return tr("Cướp tàu: %s") % str(q.get("name", ""))
+			"treasure":
+				return tr("Bản đồ kho báu: %s") % _isl_name(str(q.get("island", "")))
+			"scout":
+				return tr("Do thám: %s") % _isl_name(str(q.get("island", "")))
+	return tr(str(q.get("title", "")))
+
+
+## Mô tả nhiệm vụ theo ngôn ngữ đang chơi (như title_of).
+func desc_of(q: Dictionary) -> String:
+	if not bool(q.get("story", false)):
+		var isl := _isl_name(str(q.get("island", "")))
+		match str(q.get("kind", "")):
+			"assassinate":
+				return tr("%s cầm đầu một trại hải tặc trên %s. Hạ hắn. Không để ai phát hiện thì được thưởng thêm.") % [str(q.get("name", "")), isl]
+			"ship":
+				return tr("Tàu %s đang chở hàng quý quanh vùng đánh dấu trên hải đồ. Đánh chìm hoặc áp mạn chiếm lấy.") % str(q.get("name", ""))
+			"treasure":
+				return tr("Tấm bản đồ chỉ một chỗ chôn rương trên %s. Tới gần dấu X rồi đào lên.") % isl
+			"scout":
+				return tr("Leo lên tháp quan sát trên %s và báo lại tình hình.") % isl
+	return tr(str(q.get("desc", "")))
 
 
 func _unhandled_input(event: InputEvent) -> void:
