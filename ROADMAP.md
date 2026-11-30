@@ -108,3 +108,10 @@ Chỉ làm cơ chế; tên, nhân vật, cốt truyện, hình, nhạc đều c�
 - [ ] M4 Vá thân tàu: máu thân dưới 40% thì thuỷ thủ đi vá dần, tối đa về 40%, tốn Gỗ + Sắt trong kho; hết vật liệu thì không vá được
 - [ ] M5 Buồm rách khi giao chiến (đạn xích rách nhiều hơn): tàu chậm theo mức rách; thuỷ thủ vá buồm bằng Vải; buồm hiện vết rách
 - [ ] M6 Pháo bị bắn hỏng: mất ô bắn đó (mạn đó bắn ít phát hơn), có hình pháo hỏng (nòng lệch, bệ vỡ, cháy đen); sửa ở cảng (xưởng tàu) hoặc thuỷ thủ sửa bằng Sắt khi yên
+
+## Giai đoạn O — thế giới rộng hơn và đồ hoạ chân thật (Khang yêu cầu 30/11 khuya: làm sau khi xong M và N; "đồ hoạ hiện tại như con nít, làm chân thật hơn")
+- [ ] O1 Bản đồ to ra: nới bán kính thế giới, thêm vùng biển + đảo mới (giữ đảo cũ), hải đồ/minimap theo kịp, hiệu năng nạp theo vùng
+- [ ] O2 Lục địa có nhiều thành phố và làng mạc (mỗi nơi bố cục riêng: chợ, nhà thờ/đình, pháo đài, bến, ruộng, đường nối), đường đi bộ giữa các nơi
+- [ ] O3 Công trình cổ để khám phá: phế tích đền, tháp canh đổ, hang động, mộ cổ, xác tàu mắc cạn — có đồ / manh mối / câu đố nhỏ, ghi trên hải đồ khi phát hiện
+- [ ] O4 Đồ hoạ chân thật: vật liệu PBR (texture CC0 Poly Haven / ambientCG) cho gỗ tàu, đá, mái, đất; ánh sáng (GI/SDFGI hoặc LightmapGI tuỳ hiệu năng, sương nhẹ, tone mapping ACES), nước biển (bọt, khúc xạ), cây cối mật độ cao; giữ ≥ 60 FPS 1080p
+- [ ] O5 Mô hình người chân thật hơn (bộ nhân vật CC0 chi tiết hơn) — trước là "Đồ hoạ đợt 2"
