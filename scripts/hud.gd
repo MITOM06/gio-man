@@ -973,7 +973,7 @@ func open_plunder() -> void:
 		v.add_theme_constant_override("separation", 10)
 		_plunder.add_child(v)
 		v.add_child(_label("CHIẾN LỢI PHẨM — chọn một", 26, GOLD))
-		for opt: Array in [["repair", "Vá thân tàu mình (+45% độ bền)"], ["loot", "Vét thêm hàng và vàng (+40% vàng)"], ["quiet", "Phao tin tàu kia đắm (truy nã giảm một sao)"]]:
+		for opt: Array in [["repair", "Vá thân tàu mình (+45% độ bền)"], ["loot", "Vét thêm hàng và vàng (+%d%% vàng)" % int(round(Economy.PLUNDER_EXTRA * 100.0))], ["quiet", "Phao tin tàu kia đắm (truy nã giảm một sao)"]]:
 			var b := _button(str(opt[1]))
 			var kind: String = opt[0]
 			b.custom_minimum_size = Vector2(520, 0)
@@ -1027,7 +1027,7 @@ func refresh_shop() -> void:
 	var ps: Ship = world.get("player_ship")
 	var cost := 0
 	if is_instance_valid(ps):
-		cost = int(ceil((ps.max_hp - ps.hp) * 1.5))
+		cost = int(ceil((ps.max_hp - ps.hp) * Economy.REPAIR_PER_HP))
 	_repair_btn.text = "Tàu còn nguyên vẹn" if cost <= 0 else "Sửa tàu  ·  %s vàng" % fmt(cost)
 	_repair_btn.disabled = cost <= 0 or Game.gold < cost
 	for s: Dictionary in Game.SHIPS:

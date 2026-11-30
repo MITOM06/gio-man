@@ -5,6 +5,8 @@ extends Node3D
 const BossAI := preload("res://scripts/boss_ai.gd")
 const EnemyAI := preload("res://scripts/enemy_ai.gd")
 const MAX_ENEMIES := 9
+const ENEMY_TIER_STEPS := [-1, -1, 0, 0, 0, 1]   # tàu thường ngoài khơi: cỡ tàu mình + một trong các bước này
+const SPAWN_EVERY := 6.0                          # giây giữa hai lần thả tàu thường (khi chưa đủ MAX_ENEMIES)
 
 ## Các đảo. x, z, r tính bằng mét; port_angle = hướng cảng nhìn ra biển (độ, 0 = +X, 90 = +Z).
 const ISLANDS := [
@@ -1336,7 +1338,7 @@ func dig_treasure() -> void:
 	for i in 3:
 		FX.dust(self, at + Vector3(randf_range(-0.6, 0.6), 0.2, randf_range(-0.6, 0.6)))
 	Sfx.play("chest_open")
-	var gold := int(randf_range(2500.0, 4500.0) * (1.0 + minf(Game.maps_dug, 6) * 0.25) * (1.0 + Mates.bonus("loot")))
+	var gold := int(Treasure.dig_gold(Game.tier(Game.current), randf()) * (1.0 + Mates.bonus("loot")))
 	Game.add_gold(gold)
 	Economy.add_res("rum", 6)
 	var extra := ""
@@ -1390,7 +1392,7 @@ func spawn_boss(id: String) -> Ship:
 	e.global_position = p
 	e.rotation.y = randf() * TAU
 	e.display_name = "Chiến hạm huyền thoại  ·  %s" % str(info.name)
-	e.loot_gold = int(info.gold / 2.5)
+	e.loot_gold = int(info.gold / Economy.CAPTURE_MULT)
 	e.ram_level = 3 if str(info.style) == "ram" else 0
 	e.damaged.connect(_on_enemy_damaged)
 	e.sunk.connect(_on_enemy_sunk)
@@ -1444,6 +1446,8 @@ func _award_legend(e: Ship) -> void:
 # ---------- Tàu tướng: săn mảnh thuyền phó ----------
 
 const GENERAL_RESPAWN := 240.0
+const GENERAL_HP := Vector2(1.4, 0.2)       # máu tàu tướng x (x + y * độ hiếm)
+const GENERAL_LOOT := Vector2(1.6, 0.4)     # vàng tàu tướng x (x + y * độ hiếm)
 var general: Ship                # tàu tướng đang lang thang
 var _general_t := 45.0
 
@@ -1468,11 +1472,11 @@ func spawn_general(id := "") -> Ship:
 		_general_t = 20.0
 		return null
 	var r := int(Mates.info(who).r)
-	e.max_hp *= 1.4 + 0.2 * r
+	e.max_hp *= GENERAL_HP.x + GENERAL_HP.y * r
 	e.hp = e.max_hp
 	e.reload_time *= 0.8
 	e.spec["dmg"] = float(e.spec["dmg"]) * (1.05 + 0.08 * r)
-	e.loot_gold = int(e.loot_gold * (1.6 + 0.4 * r))
+	e.loot_gold = int(e.loot_gold * (GENERAL_LOOT.x + GENERAL_LOOT.y * r))
 	e.set_meta("general", who)
 	e.display_name = "Tàu tướng  ·  %s" % str(Mates.info(who).name)
 	general = e
@@ -2032,7 +2036,7 @@ func spy_text(e: Ship) -> String:
 	var men := e.crew.filter(func(c: Variant) -> bool: return is_instance_valid(c) and c.alive).size() if e.crew_spawned else e.crew_count
 	var lines: Array = ["%s  ·  %d m" % [e.display_name, int(e.global_position.distance_to(focus_position()))],
 		"Thân %d / %d  ·  %d khẩu pháo  ·  %d người" % [int(e.hp), int(e.max_hp), int(e.spec["guns"]) * 2, men],
-		"Chiếm được: khoảng %s vàng" % HUD.fmt(int(e.loot_gold * 2.5))]
+		"Chiếm được: khoảng %s vàng" % HUD.fmt(int(e.loot_gold * Economy.CAPTURE_MULT))]
 	if e.has_meta("general"):
 		lines.append("Hạ được nhận mảnh %s" % str(Mates.info(str(e.get_meta("general"))).name))
 	return "\n".join(lines)
@@ -2057,9 +2061,9 @@ func plunder_choose(kind: String) -> void:
 			else:
 				Game.say("Hạm đội đã đủ tàu, đành bỏ lại.")
 		"loot":
-			var extra := int(int(info.reward) * 0.4)
+			var extra := int(int(info.reward) * Economy.PLUNDER_EXTRA)
 			Game.add_gold(extra)
-			var got := Economy.loot_cargo(str(info.faction), int(info.tier), 1.0)
+			var got := Economy.loot_cargo(str(info.faction), int(info.tier), Economy.PLUNDER_CARGO)
 			Game.say("Vét sạch tàu địch: thêm %s vàng%s." % [HUD.fmt(extra), (", " + got) if got != "" else ""])
 		"quiet":
 			Game.notoriety = maxf(0.0, Game.notoriety - 1.0)
@@ -2479,7 +2483,7 @@ func open_crew_hire() -> void:
 ## Tạo tàu địch. faction "" = ngẫu nhiên hải tặc / tàu buôn; "navy" = tàu tuần tra săn người bị truy nã.
 func _spawn_enemy(near_player: bool, faction := "", at: Variant = null, nat_override := "") -> Ship:
 	var pt := Game.tier(Game.current)
-	var t := clampi(pt + ([-1, -1, 0, 0, 0, 1][randi() % 6] as int), 0, Game.SHIPS.size() - 1)
+	var t := clampi(pt + (ENEMY_TIER_STEPS[randi() % ENEMY_TIER_STEPS.size()] as int), 0, Game.SHIPS.size() - 1)
 	if faction == "navy":
 		t = clampi(pt + (1 if Game.notoriety >= 3.0 else 0), 0, Game.SHIPS.size() - 1)
 	var base: Dictionary = Game.SHIPS[t]
@@ -2526,7 +2530,7 @@ func _spawn_enemy(near_player: bool, faction := "", at: Variant = null, nat_over
 	e.global_position = pos
 	e.rotation.y = randf() * TAU
 	e.display_name = Nations.label(fac, nat, fast_patrol) + "  ·  " + str(base["name"])
-	e.loot_gold = int((150.0 + float(base["price"]) * 0.055) * (1.2 if navy else (1.0 if pirate else 1.7)))
+	e.loot_gold = Economy.ship_loot(t, fac)
 	e.damaged.connect(_on_enemy_damaged)
 	e.sail_level = 1
 	e.speed = e.max_speed() * 0.5
@@ -2674,7 +2678,7 @@ func _guard_talk(n: Node) -> bool:
 	if Game.notoriety < 0.25:
 		return false
 	var stars := int(ceil(Game.notoriety))
-	var price := stars * 350
+	var price := stars * Economy.BRIBE_PER_STAR
 	var lines: Array = ["Mặt ngươi đang dán khắp các bến cảng đấy, thuyền trưởng.", "%d vàng thì ta xé lệnh truy nã, coi như chưa từng gặp." % price]
 	var cb := func() -> void:
 		if Game.gold >= price:
@@ -2794,7 +2798,7 @@ func _update_flotsam(delta: float) -> void:
 			var line := "Vớt được thùng trôi: +%d vàng" % int(f.gold)
 			Game.add_gold(int(f.gold))
 			if bool(f.cargo):
-				var got := Economy.loot_cargo("merchant", int(f.tier), 0.6)
+				var got := Economy.loot_cargo("merchant", int(f.tier), Economy.FLOTSAM_CARGO)
 				if got != "":
 					line += ", " + got
 			Game.say(line + ".")
@@ -2808,7 +2812,7 @@ func _update_flotsam(delta: float) -> void:
 func _on_enemy_sunk(ship: Ship, killer: Node) -> void:
 	quest_event("on_enemy_sunk", [ship, killer])
 	if killer is Ship and killer != player_ship:
-		_spawn_flotsam(ship.global_position, int(ship.loot_gold * 0.4), int(ship.get_meta("tier", 0)))
+		_spawn_flotsam(ship.global_position, int(ship.loot_gold * Economy.FLOTSAM_SHARE), int(ship.get_meta("tier", 0)))
 	enemies.erase(ship)
 	for c0_v in ship.crew:
 		if not is_instance_valid(c0_v):
@@ -3230,12 +3234,12 @@ func _check_boarding() -> void:
 		_add_notoriety(1.0, "cướp tàu buôn")
 	elif e.faction == "navy":
 		_add_notoriety(0.6, "chiếm tàu tuần tra")
-	var cargo2 := Economy.loot_cargo(e.faction, int(e.get_meta("tier", 0)), 1.6)
+	var cargo2 := Economy.loot_cargo(e.faction, int(e.get_meta("tier", 0)), Economy.CAPTURE_CARGO)
 	if cargo2 != "":
 		Game.say("Chuyển hàng từ tàu bị chiếm: " + cargo2 + ".")
 	elif Economy.cargo() >= Economy.capacity():
 		Game.say("Kho tàu đã đầy, không lấy thêm được hàng.")
-	var reward := int(e.loot_gold * 2.5 * (1.0 + Mates.bonus("loot")))
+	var reward := int(e.loot_gold * Economy.CAPTURE_MULT * (1.0 + Mates.bonus("loot")))
 	_award_shards(e, true)
 	maybe_map_piece(0.4)
 	_award_legend(e)
@@ -3928,7 +3932,7 @@ func _update_loot(delta: float) -> void:
 				got = true
 				Game.add_gold(int(l["gold"]))
 				Sfx.play("coin")
-				var cargo := Economy.loot_cargo(str(l.get("faction", "pirate")), int(l.get("tier", 0)), 0.5)
+				var cargo := Economy.loot_cargo(str(l.get("faction", "pirate")), int(l.get("tier", 0)), Economy.CRATE_CARGO)
 				Game.say("Vớt được hàng: +%s vàng%s." % [HUD.fmt(int(l["gold"])), (", " + cargo) if cargo != "" else ""])
 				Game.save_game()
 		if got or float(l["ttl"]) <= 0.0:
@@ -3954,7 +3958,7 @@ func _update_enemies(delta: float) -> void:
 	enemies = keep
 	_spawn_t -= delta
 	if _spawn_t <= 0.0 and enemies.size() < MAX_ENEMIES:
-		_spawn_t = 6.0
+		_spawn_t = SPAWN_EVERY
 		_spawn_enemy(true)
 
 
@@ -4249,7 +4253,7 @@ func shop_buy(id: String) -> void:
 
 func shop_repair() -> void:
 	var s := player_ship
-	var cost := int(ceil((s.max_hp - s.hp) * 1.5))
+	var cost := int(ceil((s.max_hp - s.hp) * Economy.REPAIR_PER_HP))
 	if cost <= 0 or Game.gold < cost:
 		return
 	Game.add_gold(-cost)
@@ -4700,6 +4704,61 @@ func _duel(ship_id: String, upg: int, boss_id: String, arena: Vector3) -> Dictio
 	if is_instance_valid(boss):
 		enemies.erase(boss)
 		boss.queue_free()
+	await _wait(0.5)
+	return out
+
+
+## Kịch bản econ (I2): tàu mình và một tàu thường của phe fac neo song song cách dist m, hai bên nã hết mạn
+## mỗi khi nạp xong. Trả về giây tới lúc tàu địch chìm và phần máu thân mình mất (đo sức pháo thật, cả tỉ lệ trúng).
+## upg = cấp giáp / pháo / nạp / buồm, home = cấp xưởng / lò ở căn cứ.
+func _econ_broadside(ship_id: String, upg: int, home: int, fac: String, arena: Vector3, dist := 150.0) -> Dictionary:
+	for e_v in enemies.duplicate():
+		if is_instance_valid(e_v):
+			(e_v as Node).queue_free()
+	enemies.clear()
+	Game.upgrades = {}
+	for u: String in ["giap", "phao", "nap", "buom"]:
+		Game.upgrades[u] = upg
+	Game.home = {"xuong": home, "lo": home}
+	Game.current = ship_id
+	Game.hp_frac = 1.0
+	_spawn_player_ship(Transform3D(Basis.IDENTITY, arena))
+	_enter_sail()
+	var me := player_ship
+	me.anchored = true
+	Game.crew = []
+	Crew.hire(999, me.crew_max)
+	on_crew_hired()
+	Game.morale = 100.0
+	var foe := _spawn_enemy(true, fac)
+	if foe == null:
+		return {"result": "no_spawn"}
+	foe.global_position = me.global_position + me.right() * dist
+	foe.rotation.y = me.rotation.y
+	foe.anchored = true
+	foe.sail_level = 0
+	(foe.get_meta("ai") as Node).process_mode = Node.PROCESS_MODE_DISABLED
+	await _wait(1.0)
+	var t := 0.0
+	while t < 400.0:
+		await _wait(0.1)
+		t += 0.1
+		for e_v in enemies.duplicate():
+			if is_instance_valid(e_v) and e_v != foe:
+				enemies.erase(e_v)
+				(e_v as Node).queue_free()
+		if not is_instance_valid(foe) or foe.sinking or not is_instance_valid(me) or me.sinking:
+			break
+		foe.global_position = me.global_position + me.right() * dist
+		if me.can_fire(1):
+			me.fire(1, foe.global_position, 2.0)
+		if foe.can_fire(0):
+			foe.fire(0, me.global_position, 2.0)
+	var out := {"t": snappedf(t, 0.1), "won": is_instance_valid(foe) and foe.sinking, "tier": int(foe.get_meta("tier", 0)) if is_instance_valid(foe) else -1,
+		"lost": snappedf(1.0 - me.hp / me.max_hp, 0.01) if is_instance_valid(me) and not me.sinking else 1.0}
+	if is_instance_valid(foe):
+		enemies.erase(foe)
+		foe.queue_free()
 	await _wait(0.5)
 	return out
 
@@ -9150,11 +9209,12 @@ func _run_scenario() -> void:
 				sh0 += int(v)
 			var rng := RandomNumberGenerator.new()
 			rng.seed = 3
-			var news: Array = Fleet.tick(299.0, rng)
+			var trade_s := float(Fleet.MISSIONS["trade"].minutes) * 60.0
+			var news: Array = Fleet.tick(trade_s - 1.0, rng)
 			var early := news.size()
 			news = Fleet.tick(2.0, rng)
-			print("FLEET at 5min early=", early, " news=", news)
-			news = Fleet.tick(600.0, rng)
+			print("FLEET at trade end (", int(trade_s / 60.0), "min) early=", early, " news=", news)
+			news = Fleet.tick(float(Fleet.MISSIONS["raid"].minutes) * 60.0, rng)
 			var sh1 := 0
 			for v2: Variant in Game.shards.values():
 				sh1 += int(v2)
@@ -10100,6 +10160,38 @@ func _run_scenario() -> void:
 			await _wait(8.0)
 			print("RESPAWNED dead=", _dead, " hp=", player_ship.hp)
 			print("AUTO OK enemies=", enemies.size())
+		"econ":
+			# I2 cân bằng kinh tế: in bảng vàng mỗi giờ của từng nguồn theo chặng (scripts/econ_model.gd).
+			# GM_ECON_SIM=1 (chạy --fixed-fps 20): tàu mình đấu pháo mạn với tàu thường từng phe để đo sức pháo thật,
+			# kết quả chép vào EconModel.FIGHT. GM_ECON_SIM_RUNS = số trận mỗi ô (mặc định 3), GM_ECON_STAGE = chỉ một chặng.
+			_general_t = 1e9
+			_sea_t = 1e9
+			if OS.get_environment("GM_ECON_SIM") != "":
+				weather.call("set_state", "clear", true)
+				var arena := Vector3.ZERO
+				for k in 400:
+					var cand := Vector3(randf_range(-4000, 4000), 0, randf_range(-4000, 4000))
+					if Game.edge_dist(cand) < 4000.0 and is_open_sea(cand, 650.0):
+						arena = cand
+						break
+				var runs := int(OS.get_environment("GM_ECON_SIM_RUNS")) if OS.get_environment("GM_ECON_SIM_RUNS") != "" else 3
+				for st: Dictionary in EconModel.STAGES:
+					if OS.get_environment("GM_ECON_STAGE") not in ["", str(st.id)]:
+						continue
+					for fac: String in ["pirate", "merchant"]:
+						var tt := 0.0
+						var lost := 0.0
+						var won := 0
+						for run in runs:
+							var r: Dictionary = await _econ_broadside(str(Game.SHIPS[int(st.tier)]["id"]), int(st.upg), int(st.home), fac, arena)
+							print("ECON SIM ", st.id, " ", fac, " run=", run, " ", r)
+							if bool(r.get("won", false)):
+								won += 1
+								tt += float(r.t)
+								lost += float(r.lost)
+						print("ECON SIM ", st.id, " ", fac, " won=", won, "/", runs, " avg_t=", int(tt / maxf(won, 1)), " avg_hp_lost=", snappedf(lost / maxf(won, 1), 0.01))
+			EconModel.report(self)
+			get_tree().quit()
 		"weather":
 			# GM_WEATHER=<clear|cloudy|rain|storm|fog>: chụp trên biển, trong thị trấn, dưới nước; in FPS.
 			var wx: Node = weather

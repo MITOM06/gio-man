@@ -5,11 +5,19 @@ extends RefCounted
 
 const MAX_SHIPS := 6
 ## minutes: thời gian chuyến; pay: hệ số vàng; risk: khả năng mất tàu (giảm theo cỡ tàu).
+## I2: hạm đội từng sinh vàng hơn cả tự đi đánh (đi cướp 6 tàu lớn ~ 300k / giờ). Giờ là phần thưởng thêm, chừng 15–35%
+## thu nhập lúc chơi: trade 5 -> 15 phút, raid 10 -> 25 phút (x2,6 -> x2,0, hàng x1 -> x0,25), scout 8 -> 20 phút và 2 -> 1 mảnh.
 const MISSIONS := {
-	"trade": {"name": "Chuyến buôn", "minutes": 5.0, "pay": 1.0, "risk": 0.0, "desc": "An toàn, lãi vừa phải"},
-	"raid": {"name": "Đi cướp", "minutes": 10.0, "pay": 2.6, "risk": 0.28, "desc": "Lãi lớn kèm hàng, có thể mất tàu"},
-	"scout": {"name": "Dò la tin tức", "minutes": 8.0, "pay": 0.3, "risk": 0.08, "desc": "Đem về 2 mảnh thuyền phó"},
+	"trade": {"name": "Chuyến buôn", "minutes": 15.0, "pay": 1.0, "risk": 0.0, "desc": "An toàn, lãi vừa phải"},
+	"raid": {"name": "Đi cướp", "minutes": 25.0, "pay": 2.0, "risk": 0.28, "desc": "Lãi lớn kèm hàng, có thể mất tàu"},
+	"scout": {"name": "Dò la tin tức", "minutes": 20.0, "pay": 0.3, "risk": 0.08, "desc": "Đem về 1 mảnh thuyền phó"},
 }
+const SCOUT_SHARDS := 1
+const RAID_CARGO := 0.25         # đi cướp về kèm loot_cargo x chừng này
+const PAY_BASE := 100            # vàng một chuyến = PAY_BASE + giá tàu x PAY_PRICE (I2: 220 + 3,5% -> 100 + 1%)
+const PAY_PRICE := 0.01
+const SELL_BASE := 100           # bán tàu hạm đội = SELL_BASE + giá tàu x SELL_PRICE (I2: 150 + 12% -> 100 + 4%)
+const SELL_PRICE := 0.04
 const MISSION_ORDER := ["trade", "raid", "scout"]
 
 
@@ -33,7 +41,7 @@ static func add(tier: int) -> bool:
 
 
 static func base_pay(tier: int) -> int:
-	return 220 + int(float(Game.SHIPS[clampi(tier, 0, Game.SHIPS.size() - 1)]["price"]) * 0.035)
+	return PAY_BASE + int(float(Game.SHIPS[clampi(tier, 0, Game.SHIPS.size() - 1)]["price"]) * PAY_PRICE)
 
 
 static func expected_gold(e: Dictionary, mission: String) -> int:
@@ -46,7 +54,7 @@ static func risk(e: Dictionary, mission: String) -> float:
 
 
 static func sell_price(e: Dictionary) -> int:
-	return 150 + int(float(Game.SHIPS[clampi(int(e.tier), 0, Game.SHIPS.size() - 1)]["price"]) * 0.12)
+	return SELL_BASE + int(float(Game.SHIPS[clampi(int(e.tier), 0, Game.SHIPS.size() - 1)]["price"]) * SELL_PRICE)
 
 
 static func send(i: int, mission: String) -> bool:
@@ -83,14 +91,14 @@ static func tick(dt: float, rng: RandomNumberGenerator) -> Array:
 		Game.add_gold(gold)
 		var extra := ""
 		if m == "raid":
-			var cargo := Economy.loot_cargo("merchant", int(e.tier), 1.0)
+			var cargo := Economy.loot_cargo("merchant", int(e.tier), RAID_CARGO)
 			if cargo != "":
 				extra = ", " + cargo
 		elif m == "scout":
 			var id := Mates.next_general(rng)
 			if id != "":
-				Mates.add_shards(id, 2)
-				extra = ", 2 mảnh %s" % str(Mates.info(id).name)
+				Mates.add_shards(id, SCOUT_SHARDS)
+				extra = ", %d mảnh %s" % [SCOUT_SHARDS, str(Mates.info(id).name)]
 		e["mission"] = ""
 		e["left"] = 0.0
 		news.append("%s đã về: +%d vàng%s." % [who, gold, extra])
