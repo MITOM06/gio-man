@@ -33,6 +33,9 @@ var animals: Array = []
 var poison_t := 0.0              # còn bao lâu hết nọc rắn
 var kills := 0
 var enabled := true              # kịch bản đo hiệu năng tắt đi để so sánh
+var ship_obs: Array = []         # hộp thân tàu gần đây [1, x, z, nửa ngang, nửa dọc, góc] (toàn cục)
+var collide_us := 0.0            # riêng phần chống xuyên vật thể (micro giây / khung, trung bình trượt)
+var cost_us := 0.0               # thời gian xử lý mỗi khung (micro giây, trung bình trượt) — kịch bản thử đọc
 
 var _spawn_t := 0.0
 var _herd_seq := 0
@@ -78,6 +81,7 @@ func ground_ok(isl: Island, p: Vector3, kind: String) -> bool:
 func _process(delta: float) -> void:
 	if world == null:
 		return
+	var t0 := Time.get_ticks_usec()
 	_frame += 1
 	_eat_t = maxf(0.0, _eat_t - delta)
 	_update_poison(delta)
@@ -90,6 +94,8 @@ func _process(delta: float) -> void:
 		_despawn(focus)
 		if enabled:
 			_try_spawn(ch)
+	if _frame % 10 == 0:
+		_update_ship_obs(focus)
 	var cam := get_viewport().get_camera_3d()
 	var cp := cam.global_position if cam != null else focus
 	var on_land := ch != null and ch.active and ch.ship == null
@@ -113,6 +119,87 @@ func _process(delta: float) -> void:
 			continue
 		a.set_meta("acc", 0.0)
 		a.tick(acc, ch if on_land else null)
+	_separate(ch if on_land else null)
+	cost_us = lerpf(cost_us, float(Time.get_ticks_usec() - t0), 0.05)
+	collide_us = lerpf(collide_us, float(Animal.resolve_us), 0.05)
+	Animal.resolve_us = 0
+
+
+## Thú không chồng lên nhau (xét từng cặp vòng thân của hai con ở gần), không lấn vào người chơi.
+## Đẩy bằng nudge nên không bao giờ đẩy một con vào vật thể.
+func _separate(ch: PlayerCharacter) -> void:
+	# Cộng dồn lực tách của mọi cặp, mỗi con chỉ xê dịch (và xét vật thể) một lần mỗi khung.
+	var n := animals.size()
+	var pushes: Array = []
+	pushes.resize(n)
+	pushes.fill(Vector3.ZERO)
+	for i in n:
+		var a: Animal = animals[i]
+		if not is_instance_valid(a) or not a.alive or a.far:
+			continue
+		var ca: Array = a.body_circles()
+		var ext_a := float(Animal.KINDS[a.kind]["half"]) * 1.4 + a.hit_radius()
+		for j in range(i + 1, n):
+			var b: Animal = animals[j]
+			if not is_instance_valid(b) or not b.alive or b.far:
+				continue
+			var d0 := a.global_position - b.global_position
+			d0.y = 0.0
+			if d0.length() > ext_a + float(Animal.KINDS[b.kind]["half"]) * 1.4 + b.hit_radius():
+				continue
+			var push := Vector3.ZERO
+			for c1: Array in ca:
+				var p1 := a.global_position + a.facing_dir() * float(c1[0])
+				for c2: Array in b.body_circles():
+					var p2 := b.global_position + b.facing_dir() * float(c2[0])
+					var d := p1 - p2
+					d.y = 0.0
+					var need := float(c1[1]) + float(c2[1])
+					var len := d.length()
+					if len < need:
+						push += (d / len if len > 0.001 else Vector3(1, 0, 0)) * (need - len)
+			if push != Vector3.ZERO:
+				pushes[i] += push * 0.5
+				pushes[j] -= push * 0.5
+		if ch != null:
+			for c3: Array in ca:
+				var p3 := a.global_position + a.facing_dir() * float(c3[0])
+				var dp := p3 - ch.global_position
+				dp.y = 0.0
+				var need2 := float(c3[1]) + 0.4
+				if dp.length() < need2 and dp.length() > 0.001:
+					pushes[i] += dp.normalized() * (need2 - dp.length())
+					break
+	for k in n:
+		var v: Vector3 = pushes[k]
+		if v != Vector3.ZERO:
+			(animals[k] as Animal).nudge(v.limit_length(0.5))
+
+
+## Vector đẩy vòng tròn (c, r) ra khỏi thân tàu neo gần bờ (hộp quanh thân, tính sẵn mỗi khung ở ship_obs).
+func ship_push(c: Vector3, r: float) -> Vector2:
+	var out := Vector2.ZERO
+	for ob: Array in ship_obs:
+		out += Island._ob_push(ob, Vector2(c.x, c.z) + out, r)
+	return out
+
+
+## Hộp thân các tàu gần người chơi (để thú ở bờ không lấn vào thân tàu).
+func _update_ship_obs(focus: Vector3) -> void:
+	ship_obs = []
+	if animals.is_empty():
+		return
+	var ships: Array = [world.get("player_ship")]
+	ships.append_array(world.get("enemies"))
+	for s_v in ships:
+		if not is_instance_valid(s_v):
+			continue
+		var s: Ship = s_v
+		var sp := s.global_position
+		if Vector2(sp.x - focus.x, sp.z - focus.z).length() > DESPAWN + s.half_len:
+			continue
+		var ax := s.global_transform.basis.z
+		ship_obs.append([1, sp.x, sp.z, s.half_beam, s.half_len, atan2(ax.z, ax.x) - PI * 0.5])
 
 
 # ---------- Sinh / dọn ----------
@@ -223,6 +310,18 @@ func spawn_herd(isl: Island, kind: String, p: Vector3, n := -1) -> Array:
 		an.global_position = Vector3(q.x, y, q.z)
 		an.rotation.y = _rng.randf() * TAU
 		an.set("_dir", Vector3(sin(an.rotation.y), 0, cos(an.rotation.y)))
+		# Không đặt thú lún vào gốc cây / đá / nhà: đẩy ra; kẹt thì thử chỗ khác quanh đàn, hết cách thì bỏ con này.
+		var fit := an.resolve(an.global_position, an.facing_dir())
+		for t2 in 8:
+			if fit.x != INF and ground_ok(isl, fit, kind):
+				break
+			var a2 := _rng.randf() * TAU
+			var q2 := p + Vector3(cos(a2), 0, sin(a2)) * _rng.randf_range(1.0, 7.0)
+			fit = an.resolve(Vector3(q2.x, isl.ground_y(q2.x, q2.z), q2.z), an.facing_dir())
+		if fit.x == INF or not ground_ok(isl, fit, kind):
+			an.queue_free()
+			continue
+		an.global_position = Vector3(fit.x, isl.ground_y(fit.x, fit.z), fit.z)
 		an.died.connect(_on_died)
 		animals.append(an)
 		(world.get("combatants") as Array).append(an)

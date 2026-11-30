@@ -4662,6 +4662,154 @@ func _look_at_point(at: Vector3) -> void:
 		await _wait(0.15)
 
 
+## Thử thú hoang: thả ~15 con vào chỗ dày khối nhất của đảo (trees = chỉ tính thân cây / đá tròn, không thì tính
+## tường / nhà / bậc đá), làm chúng chạy tán loạn secs giây, in độ lún sâu nhất vào vật thể + chụp ảnh.
+func _wild_run_through(wi: Island, trees: bool, secs: float, tag: String) -> void:
+	wildlife.clear_all()
+	await _wait(0.2)
+	var grid: Dictionary = wi.get("_obs_grid")
+	var fc := wi.position
+	var best_n := -1
+	for k0: Vector2i in grid:
+		var cc0 := Vector3(wi.position.x + (k0.x + 0.5) * Island.OBS_CELL, 0, wi.position.z + (k0.y + 0.5) * Island.OBS_CELL)
+		if not wildlife.ground_ok(wi, cc0, "nai"):
+			continue
+		var dens := 0
+		for ox in range(-1, 2):
+			for oz in range(-1, 2):
+				for ob0: Array in grid.get(k0 + Vector2i(ox, oz), []):
+					if (int(ob0[0]) == 0) == trees:
+						dens += 1
+		if dens > best_n:
+			best_n = dens
+			fc = cc0
+	var trunks := 0
+	for ob: Array in wi.obstacles:
+		if Vector2(float(ob[1]) + wi.position.x - fc.x, float(ob[2]) + wi.position.z - fc.z).length() < 15.0:
+			trunks += 1
+	wildlife.enabled = true          # đàn thường quanh người vẫn sinh: đo chi phí với ~20 con
+	var ppos := fc + Vector3(28, 0, 0)
+	character.place(Vector3(ppos.x, terrain_height(ppos) + 0.3, ppos.z), 0.0)
+	var forest: Array = []
+	for fk: Array in [["nai", 4], ["lon", 3], ["khi", 3], ["de", 2], ["nai", 3]]:
+		forest.append_array(wildlife.spawn_herd(wi, str(fk[0]), _wild_spot(wi, fc, str(fk[0]), 0.0), int(fk[1])))
+	await _wait(0.2)
+	forest = forest.filter(func(a: Variant) -> bool: return is_instance_valid(a))
+	var start_pos := {}
+	var last_pos := {}
+	var path_len := 0.0
+	var stuck := 0
+	for a_v in forest:
+		start_pos[a_v] = (a_v as Animal).global_position
+		last_pos[a_v] = (a_v as Animal).global_position
+	var worst_pen := 0.0
+	var worst_kind := ""
+	var touches := 0
+	var buried := 0
+	var overlap := 0.0
+	var samples := 0
+	var cost_max := 0.0
+	var coll_max := 0.0
+	var cost_sum := 0.0
+	var coll_sum := 0.0
+	var ticks := 0
+	var t_f := 0.0
+	var scare_t := 0.0
+	var shot_done := false
+	while t_f < secs:
+		if t_f >= scare_t:
+			scare_t += 2.5
+			var a9 := randf() * TAU
+			var from9 := fc + Vector3(cos(a9), 0, sin(a9)) * 12.0
+			wildlife.on_gunshot(from9)
+			for a_v in forest:
+				if is_instance_valid(a_v) and (a_v as Animal).alive and (a_v as Animal).state != "flee":
+					(a_v as Animal).flee_from(from9, 3.0)
+		await _wait(0.25)
+		t_f += 0.25
+		cost_max = maxf(cost_max, wildlife.cost_us)
+		coll_max = maxf(coll_max, wildlife.collide_us)
+		cost_sum += wildlife.cost_us
+		coll_sum += wildlife.collide_us
+		ticks += 1
+		for a_v in forest:
+			if is_instance_valid(a_v) and last_pos.has(a_v):
+				var step := (a_v as Animal).global_position.distance_to(last_pos[a_v])
+				path_len += step
+				if (a_v as Animal).alive and (a_v as Animal).state == "flee" and step < 0.15:
+					stuck += 1
+				last_pos[a_v] = (a_v as Animal).global_position
+		for a_v in wildlife.animals:
+			if not is_instance_valid(a_v):
+				continue
+			var an9: Animal = a_v
+			var pen := an9.penetration()
+			samples += 1
+			# Đối chứng bằng va chạm vật lý thật: thả tia từ trên xuống tâm từng vòng thân; chạm một mặt
+			# cao hơn đất 0,3–1,6 m (ngang thân thú, không tính đầu cột / sàn tháp ở trên cao) = thú lọt trong khối.
+			for c8: Array in an9.body_circles():
+				var cp8 := an9.global_position + an9.facing_dir() * float(c8[0])
+				var q8 := PhysicsRayQueryParameters3D.create(cp8 + Vector3(0, 6.0, 0), cp8 + Vector3(0, -1.0, 0), 1)
+				var h8 := get_world_3d().direct_space_state.intersect_ray(q8)
+				var g8 := wi.ground_y(cp8.x, cp8.z)
+				if not h8.is_empty() and (h8["position"] as Vector3).y > g8 + 0.3 and (h8["position"] as Vector3).y < g8 + 1.6:
+					buried += 1
+					break
+			if pen > worst_pen:
+				worst_pen = pen
+				worst_kind = an9.kind
+			if an9.alive and not an9.far:
+				for b_v in wildlife.animals:
+					if b_v == a_v or not is_instance_valid(b_v) or not (b_v as Animal).alive:
+						continue
+					var bn: Animal = b_v
+					if bn.global_position.distance_to(an9.global_position) > 6.0:
+						continue
+					for c5: Array in an9.body_circles():
+						for c6: Array in bn.body_circles():
+							var dd := (an9.global_position + an9.facing_dir() * float(c5[0])) - (bn.global_position + bn.facing_dir() * float(c6[0]))
+							dd.y = 0.0
+							overlap = maxf(overlap, float(c5[1]) + float(c6[1]) - dd.length())
+			for c9: Array in an9.body_circles(0.12):
+				var cp9 := an9.global_position + an9.facing_dir() * float(c9[0])
+				if wi.obstacle_depth(cp9.x, cp9.z, float(c9[1])) > 0.0:
+					touches += 1
+					break
+		if not shot_done and t_f >= 1.5:
+			# Chụp: đứng sau con thú gần chướng ngại nhất, nhìn qua nó.
+			var tgt: Animal = null
+			for a_v in forest:
+				if is_instance_valid(a_v) and (a_v as Animal).alive:
+					tgt = a_v
+					break
+			if tgt != null:
+				shot_done = true
+				if _photo_cam == null:
+					_photo_cam = Camera3D.new()
+					_photo_cam.fov = 60.0
+					add_child(_photo_cam)
+				var tp := tgt.global_position
+				var away := (tp - fc)
+				away.y = 0.0
+				away = away.normalized() if away.length() > 0.5 else Vector3(1, 0, 0)
+				var cpos := tp + away * 7.0 + Vector3(away.z, 0, -away.x) * 2.0
+				_photo_cam.global_position = Vector3(cpos.x, maxf(terrain_height(cpos), tp.y) + 2.6, cpos.z)
+				_photo_cam.look_at(Vector3(fc.x, tp.y + 0.6, fc.z))
+				_photo_cam.current = true
+				await _wait(0.1)
+				await _shot(tag)
+				_photo_done()
+	var travelled := 0.0
+	for a_v in forest:
+		if is_instance_valid(a_v) and start_pos.has(a_v):
+			travelled += (a_v as Animal).global_position.distance_to(start_pos[a_v])
+	print("WILD ", tag, " obstacles_within15m=", trunks, " animals=", forest.size(), " samples=", samples, " near_obstacle(<12cm)=", touches,
+		" max_penetration=", snappedf(worst_pen, 0.001), " m (", worst_kind, ") buried_by_physics_ray=", buried, " max_animal_overlap=", snappedf(overlap, 0.01), " m avg_travel=", snappedf(travelled / maxf(1.0, forest.size()), 0.1), " m avg_path=", snappedf(path_len / maxf(1.0, forest.size()), 0.1), " stuck_samples=", stuck,
+		" wildlife_cpu avg/max=", snappedf(cost_sum / maxf(1.0, ticks) / 1000.0, 0.01), "/", snappedf(cost_max / 1000.0, 0.01),
+		" ms/frame (chống xuyên avg/max ", snappedf(coll_sum / maxf(1.0, ticks) / 1000.0, 0.01), "/", snappedf(coll_max / 1000.0, 0.01), " ms) alive_total=", wildlife.animals.size())
+	wildlife.enabled = false
+
+
 ## Thử thú hoang: con thú đứng yên cho chụp; camera riêng đặt chéo phía trước cách dist m (null để trả camera).
 var _photo_cam: Camera3D = null
 
@@ -5888,6 +6036,27 @@ func _run_scenario() -> void:
 			wildlife.enabled = false
 			wildlife.clear_all()
 			await _wait(0.2)
+			# Đàn thú chạy qua rừng rậm ~30 giây, rồi quanh phế tích (tường, bậc đá) 15 giây:
+			# không được lún vào thân cây / đá / tường / nhà (độ lún sâu nhất phải ~0).
+			await _wild_run_through(wi, true, 30.0, "forest")
+			await _wild_run_through(wi, false, 15.0, "walls")
+			# Kiểm tra lưới ô khớp với duyệt toàn bộ: một vòng tròn đặt sát mỗi khối thì đẩy ra phải hết lún.
+			var bad := 0
+			for ob2: Array in wi.obstacles:
+				var gp := Vector3(float(ob2[1]) + wi.position.x + 0.05, 0, float(ob2[2]) + wi.position.z)
+				for it in 4:
+					var pu := wi.obstacle_push(gp.x, gp.z, 0.3)
+					gp += Vector3(pu.x, 0, pu.y)
+				if wi.obstacle_depth(gp.x, gp.z, 0.3) > 0.02:
+					bad += 1
+			print("WILD obstacle grid check: obstacles=", wi.obstacles.size(), " unresolved=", bad)
+			if OS.get_environment("GM_WILDQUICK") != "":
+				get_tree().quit()
+				return
+			wildlife.enabled = false
+			wildlife.clear_all()
+			character.place(stand + Vector3(0, 0.4, 0), 0.0)
+			await _wait(0.2)
 			# Lợn rừng: chém bằng kiếm, nó húc lại.
 			character.revive()
 			var bp := _wild_spot(wi, character.global_position + Vector3(0, 0, 6), "lon", 2.0)
@@ -5922,7 +6091,15 @@ func _run_scenario() -> void:
 			print("WILD boar loot thit ", int(res0.get("thit", 0)), "->", int(Game.res.get("thit", 0)), " da_thu ", int(res0.get("da_thu", 0)), "->", int(Game.res.get("da_thu", 0)))
 			# Nai: bắn bằng súng từ 20 m.
 			character.revive()
+			# Chỗ đặt nai: cách 20 m, đường ngắm không vướng cây / đồi.
 			var dp := _wild_spot(wi, character.global_position + Vector3(20, 0, 0), "nai", 2.0)
+			for k7 in 16:
+				var a7 := TAU * k7 / 16.0
+				var c7 := _wild_spot(wi, character.global_position + Vector3(cos(a7), 0, sin(a7)) * 20.0, "nai", 0.0)
+				var q7 := PhysicsRayQueryParameters3D.create(character.global_position + Vector3(0, 1.6, 0), c7 + Vector3(0, 1.0, 0), 1)
+				if get_world_3d().direct_space_state.intersect_ray(q7).is_empty():
+					dp = c7
+					break
 			var deer: Animal = wildlife.spawn_herd(wi, "nai", dp, 1)[0]
 			deer.tame = true                     # đứng yên cho ngắm (phản xạ chạy thử ở dưới)
 			Input.action_press("aim")
@@ -6131,7 +6308,13 @@ func _run_scenario() -> void:
 				var at9 := character.global_position + fwd9.normalized() * (14.0 + k9 * 9.0) + Vector3(k9 * 4.0 - 4.0, 0, 0)
 				wildlife.spawn_herd(wf, "nai" if k9 != 1 else "lon", _wild_spot(wf, at9, "nai", 0.0), 3)
 			await _wait(1.0)
-			print("WILDFPS on ", await _measure(), " animals=", wildlife.animals.size())
+			print("WILDFPS on ", await _measure(), " animals=", wildlife.animals.size(), " wildlife_cpu=", snappedf(wildlife.cost_us / 1000.0, 0.001), " ms chống_xuyên=", snappedf(wildlife.collide_us / 1000.0, 0.001), " ms")
+			# Cả đàn hoảng chạy (mọi con đều di chuyển, chống xuyên chạy nhiều nhất).
+			wildlife.on_gunshot(character.global_position)
+			for a_v in wildlife.animals:
+				if is_instance_valid(a_v) and (a_v as Animal).alive:
+					(a_v as Animal).flee_from(character.global_position, 8.0)
+			print("WILDFPS flee ", await _measure(), " animals=", wildlife.animals.size(), " wildlife_cpu=", snappedf(wildlife.cost_us / 1000.0, 0.001), " ms chống_xuyên=", snappedf(wildlife.collide_us / 1000.0, 0.001), " ms")
 			await _shot("fps")
 		"fort":
 			var isl8: Island = islands[6]

@@ -292,6 +292,108 @@ func _mesh_height(x: float, z: float) -> float:
 	return h00 + (h11 - h01) * u + (h01 - h00) * v
 
 
+# ---------- Chướng ngại cho thú (scripts/animal.gd) ----------
+# Mọi khối va chạm tĩnh (thân cây, đá lớn, nhà, tường trại, tháp...) ghi thêm hình chiếu xuống đất vào lưới ô
+# OBS_CELL mét: hình tròn [0, x, z, r] hoặc hộp xoay [1, x, z, nửa rộng, nửa dài, yaw] (toạ độ cục bộ).
+# Thú hỏi theo ô nên rẻ; khối nằm cao hơn đầu thú (mái nhà, sàn tháp) thì bỏ qua.
+const OBS_CELL := 8.0
+const OBS_MARGIN := 1.0          # nới mỗi khối khi xếp vào ô (lớn hơn bán kính vòng thân thú lớn nhất)
+var _obs_grid := {}              # Vector2i -> Array các khối
+var obstacles: Array = []        # toàn bộ khối (kịch bản thử đo độ lún)
+var _obs_near := {}              # Vector2i -> true: ô có khối trong vòng 3 m
+
+
+func _note_obstacle(shape: Shape3D, xf: Transform3D) -> void:
+	var o := xf.origin
+	var ground := height_local(o.x, o.z)
+	var ob: Array = []
+	var reach := 0.0
+	if shape is CylinderShape3D:
+		var cy := shape as CylinderShape3D
+		if o.y - cy.height * 0.5 > ground + 1.3:
+			return
+		ob = [0, o.x, o.z, cy.radius + 0.06]
+		reach = cy.radius
+	elif shape is BoxShape3D:
+		var bx := shape as BoxShape3D
+		if o.y - bx.size.y * 0.5 > ground + 1.3 or o.y + bx.size.y * 0.5 < ground + 0.15:
+			return
+		var ax := xf.basis.x
+		ob = [1, o.x, o.z, bx.size.x * 0.5, bx.size.z * 0.5, atan2(ax.z, ax.x)]
+		reach = Vector2(bx.size.x, bx.size.z).length() * 0.5
+	else:
+		return
+	obstacles.append(ob)
+	# Ô "có khối trong tầm 3 m": thú cả con (cá sấu dài 4 m) hỏi một lần, ô trống thì khỏi xét từng vòng.
+	var rr := reach + 3.0
+	for ax2 in range(int(floor((o.x - rr) / OBS_CELL)), int(floor((o.x + rr) / OBS_CELL)) + 1):
+		for az2 in range(int(floor((o.z - rr) / OBS_CELL)), int(floor((o.z + rr) / OBS_CELL)) + 1):
+			_obs_near[Vector2i(ax2, az2)] = true
+	var r := reach + OBS_MARGIN
+	for cx in range(int(floor((o.x - r) / OBS_CELL)), int(floor((o.x + r) / OBS_CELL)) + 1):
+		for cz in range(int(floor((o.z - r) / OBS_CELL)), int(floor((o.z + r) / OBS_CELL)) + 1):
+			var k := Vector2i(cx, cz)
+			if not _obs_grid.has(k):
+				_obs_grid[k] = []
+			(_obs_grid[k] as Array).append(ob)
+
+
+## Quanh (gx, gz) trong ~3 m có khối nào không (lọc nhanh trước khi xét từng vòng thân).
+func obstacles_near(gx: float, gz: float) -> bool:
+	return _obs_near.has(Vector2i(int(floor((gx - position.x) / OBS_CELL)), int(floor((gz - position.z) / OBS_CELL))))
+
+
+## Vector đẩy (toàn cục XZ) để vòng tròn tâm (gx, gz) bán kính r ra khỏi mọi khối; (0, 0) nếu không chạm.
+func obstacle_push(gx: float, gz: float, r: float) -> Vector2:
+	var p := Vector2(gx - position.x, gz - position.z)
+	var list: Variant = _obs_grid.get(Vector2i(int(floor(p.x / OBS_CELL)), int(floor(p.y / OBS_CELL))))
+	if list == null:
+		return Vector2.ZERO
+	var push := Vector2.ZERO
+	for ob: Array in list:
+		push += _ob_push(ob, p + push, r)
+	return push
+
+
+## Độ lún sâu nhất của vòng tròn (gx, gz, r) vào các khối, duyệt toàn bộ danh sách (chỉ dùng để kiểm thử).
+func obstacle_depth(gx: float, gz: float, r: float) -> float:
+	var p := Vector2(gx - position.x, gz - position.z)
+	var worst := 0.0
+	for ob: Array in obstacles:
+		worst = maxf(worst, _ob_push(ob, p, r).length())
+	return worst
+
+
+static func _ob_push(ob: Array, p: Vector2, r: float) -> Vector2:
+	var c := Vector2(float(ob[1]), float(ob[2]))
+	var d := p - c
+	if int(ob[0]) == 0:
+		var rr := float(ob[3]) + r
+		var len := d.length()
+		if len >= rr:
+			return Vector2.ZERO
+		return (d / len if len > 0.001 else Vector2.RIGHT) * (rr - len)
+	# Hộp xoay: đổi về hệ trục của hộp, tìm điểm gần nhất.
+	var yaw := float(ob[5])
+	var l := d.rotated(-yaw)
+	var hx := float(ob[3])
+	var hz := float(ob[4])
+	var q := Vector2(clampf(l.x, -hx, hx), clampf(l.y, -hz, hz))
+	var off := l - q
+	var dist := off.length()
+	if dist > 0.0001:
+		if dist >= r:
+			return Vector2.ZERO
+		return (off / dist * (r - dist)).rotated(yaw)
+	# Tâm nằm trong hộp: đẩy ra cạnh gần nhất.
+	var ex := hx - absf(l.x)
+	var ez := hz - absf(l.y)
+	var out := Vector2(signf(l.x) * (ex + r), 0.0) if ex < ez else Vector2(0.0, signf(l.y) * (ez + r))
+	if out.x == 0.0 and out.y == 0.0:
+		out = Vector2(hx + r, 0.0)
+	return out.rotated(yaw)
+
+
 ## Độ cao đúng mặt lưới địa hình tại toạ độ toàn cục (thú đi trên đảo, scripts/animal.gd).
 func ground_y(gx: float, gz: float) -> float:
 	var x := gx - position.x
@@ -707,6 +809,7 @@ func _prop_body_rid() -> RID:
 
 
 func _add_shape(shape: Shape3D, xf: Transform3D) -> void:
+	_note_obstacle(shape, xf)
 	if not is_inside_tree():
 		var cs := CollisionShape3D.new()
 		cs.shape = shape

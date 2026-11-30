@@ -26,7 +26,19 @@ const KINDS := {
 		"half": 1.6, "r": 0.4, "h": 0.3, "gait": 3.0, "loot": {"da_sau": [2, 3], "thit": [3, 5]}, "shadow": true},
 }
 
+## Hình chiếu thân xuống đất để không đi xuyên vật thể: các vòng [độ lệch dọc thân (mét, + là phía đầu), bán kính].
+## Rắn và đuôi cá sấu tính cả độ uốn sang ngang của shader.
+const BODY := {
+	"lon": [[-0.45, 0.30], [0.1, 0.37], [0.65, 0.25], [1.0, 0.12]],
+	"nai": [[-0.45, 0.26], [0.1, 0.28], [0.6, 0.16], [0.9, 0.24]],
+	"de": [[-0.3, 0.23], [0.15, 0.23], [0.6, 0.16]],
+	"khi": [[-0.5, 0.12], [-0.15, 0.16], [0.2, 0.16], [0.36, 0.12]],
+	"ran": [[0.85, 0.07], [0.45, 0.12], [0.0, 0.18], [-0.45, 0.2], [-0.8, 0.18]],
+	"sau": [[1.8, 0.14], [1.35, 0.2], [0.85, 0.32], [0.55, 0.6], [0.0, 0.42], [-0.5, 0.62], [-1.0, 0.28], [-1.5, 0.3], [-2.0, 0.32]],
+}
+
 static var _meshes := {}
+static var resolve_us := 0       # thời gian chống xuyên vật thể cộng dồn (wildlife.gd đọc rồi xoá mỗi khung)
 static var _shader: Shader
 
 var kind := "lon"
@@ -61,6 +73,9 @@ var _stagger := 0.0
 var _roll := 0.0
 var _rng := RandomNumberGenerator.new()
 var _tilt := Basis.IDENTITY
+var _detour := Vector3.ZERO
+var _circles: Array = []
+var _detour_t := 0.0
 
 
 static func create(kind_name: String, seed_v: int, variant := 0) -> Animal:
@@ -167,6 +182,10 @@ func _die() -> void:
 	_mat.set_shader_parameter("stride", 0.0)
 	_mat.set_shader_parameter("slither", 0.0)
 	Sfx.play("hit", global_position, -4.0 if kind in ["lon", "sau", "nai"] else -10.0)
+	# Ngã nghiêng thì thân choán rộng thêm: đẩy xác ra khỏi gốc cây / vách gần đó.
+	var lie := resolve(global_position, _dir, float(_def["h"]) * 0.5)
+	if lie.x != INF:
+		global_position = Vector3(lie.x, _ground(lie), lie.z)
 	died.emit(self)
 
 
@@ -312,6 +331,11 @@ func _ground_ok(p: Vector3) -> bool:
 
 func _move(delta: float, want: Vector3, spd: float) -> void:
 	want.y = 0.0
+	var old_p := global_position
+	var old_dir := _dir
+	if _detour_t > 0.0:
+		_detour_t -= delta
+		want = _detour
 	if want.length() > 0.01:
 		var turn := 5.0 if state in ["flee", "charge"] else 2.5
 		_dir = _dir.slerp(want.normalized(), 1.0 - exp(-turn * delta)).normalized()
@@ -330,6 +354,19 @@ func _move(delta: float, want: Vector3, spd: float) -> void:
 			_dir = back.normalized() if back.length() > 0.5 else -_dir
 			if state == "walk" or state == "flee":
 				_goal = home
+	# Không đi xuyên vật thể: đẩy thân ra khỏi thân cây, đá, nhà, tường, thân tàu (đứng yên, không xoay thì khỏi xét).
+	var fixed := p if (p == old_p and _dir == old_dir) else resolve(p, _dir)
+	if fixed.x == INF:
+		# Kẹt (giữa hai khối): đứng lại chỗ cũ, rẽ ngang một lúc.
+		p = old_p
+		_dir = old_dir
+		_speed *= 0.3
+		_start_detour(old_dir)
+	else:
+		var moved := Vector2(fixed.x - old_p.x, fixed.z - old_p.z).length()
+		if _speed > 0.5 and moved < _speed * delta * 0.25 and _detour_t <= 0.0:
+			_start_detour(_dir)       # bị chặn đầu: vòng sang bên
+		p = fixed
 	var gy := _ground(p)
 	p.y = gy
 	global_position = p
@@ -340,6 +377,79 @@ func _move(delta: float, want: Vector3, spd: float) -> void:
 	var pitch := atan2(fy - by, half * 2.0) if kind != "ran" else 0.0
 	_tilt = _tilt.slerp(Basis(Vector3.RIGHT, -clampf(pitch, -0.6, 0.6)), 1.0 - exp(-8.0 * delta))
 	global_transform.basis = Basis.looking_at(_dir, Vector3.UP, true) * _tilt
+
+
+func _start_detour(d: Vector3) -> void:
+	var side := Vector3(d.z, 0, -d.x)
+	if _rng.randf() < 0.5:
+		side = -side
+	_detour = (side + d * 0.2).normalized()
+	_detour_t = 0.8
+
+
+## Các vòng tròn chiếm chỗ của thân (dọc trục thân): [độ lệch theo hướng mặt, bán kính], đã nhân tỉ lệ.
+func body_circles(extra := 0.0) -> Array:
+	if _circles.is_empty():
+		var sc := _mesh.scale.x
+		for c: Array in BODY[kind]:
+			_circles.append([float(c[0]) * sc, float(c[1]) * sc])
+	if extra == 0.0:
+		return _circles
+	var out: Array = []
+	for c: Array in _circles:
+		out.append([c[0], float(c[1]) + extra])
+	return out
+
+
+## Đặt thân ở p hướng dir mà không lún vào vật thể nào: trả vị trí đã đẩy ra, hoặc Vector3(INF, 0, 0) nếu kẹt.
+func resolve(p: Vector3, dir: Vector3, extra := 0.0) -> Vector3:
+	if island == null:
+		return p
+	var t0 := Time.get_ticks_usec()
+	var out := _resolve(p, dir, extra)
+	resolve_us += Time.get_ticks_usec() - t0
+	return out
+
+
+func _resolve(p: Vector3, dir: Vector3, extra: float) -> Vector3:
+	var circles := body_circles(extra)
+	var wl: Wildlife = world.get("wildlife") if world != null else null
+	var ships := wl != null and not wl.ship_obs.is_empty()
+	if not ships and not island.obstacles_near(p.x, p.z):
+		return p
+	for pass_i in 4:
+		var total := Vector2.ZERO
+		for c: Array in circles:
+			var cx := p.x + dir.x * float(c[0])
+			var cz := p.z + dir.z * float(c[0])
+			var push := island.obstacle_push(cx, cz, float(c[1]))
+			if ships:
+				push += wl.ship_push(Vector3(cx + push.x, 0, cz + push.y), float(c[1]))
+			if push != Vector2.ZERO:
+				p.x += push.x
+				p.z += push.y
+				total += push
+		if total == Vector2.ZERO:
+			return p
+	return Vector3(INF, 0, 0)
+
+
+## Độ lún sâu nhất của thân vào vật thể (kiểm thử, duyệt toàn bộ khối của đảo).
+func penetration() -> float:
+	if island == null:
+		return 0.0
+	var worst := 0.0
+	for c: Array in body_circles(0.0 if alive else float(_def["h"]) * 0.5):
+		var cp := global_position + _dir * float(c[0])
+		worst = maxf(worst, island.obstacle_depth(cp.x, cp.z, float(c[1])))
+	return worst
+
+
+## Xê dịch thân một đoạn v (tách khỏi con khác / khỏi người chơi) nếu chỗ mới không lún vào vật thể.
+func nudge(v: Vector3) -> void:
+	var p := resolve(global_position + v, _dir)
+	if p.x != INF:
+		global_position = Vector3(p.x, _ground(p), p.z)
 
 
 func _ground(p: Vector3) -> float:
