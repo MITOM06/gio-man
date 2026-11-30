@@ -72,17 +72,17 @@ Chỉ làm cơ chế; tên, nhân vật, cốt truyện, hình, nhạc đều c�
 - [ ] J3 Lục địa lớn ở tây nam (thế giới mở rộng, đảo cũ giữ nguyên): địa hình nạp theo vùng, thủ phủ cảng, đồn, làng
 
 ## Giai đoạn L — va chạm và vụ nổ (Khang yêu cầu 30/11: "không được đi xuyên vật thể" là luật tối thượng; L1, L2 làm ngay sau J1)
-- [ ] L1 Bơi / lặn không xuyên qua thân tàu (và mọi vật rắn); soát lại mọi chỗ người đi xuyên
-- [ ] L2 Tàu chìm theo phương thẳng đứng, không ngả đè lên tàu bên cạnh
+- [x] L1 Bơi / lặn không xuyên qua thân tàu (và mọi vật rắn); soát lại mọi chỗ người đi xuyên
+- [x] L2 Tàu chìm theo phương thẳng đứng, không ngả đè lên tàu bên cạnh
 - [ ] L3 Gài thuốc nổ lên tàu địch (khi đang trên tàu nó): nổ dây chuyền trên boong rồi tàu chìm
-- [ ] L4 Vụ nổ thật hơn: cầu lửa, sóng xung kích lan trên mặt nước, mảnh vỡ, rung màn hình theo khoảng cách
+- [x] L4 Vụ nổ thật hơn: cầu lửa, sóng xung kích lan trên mặt nước, mảnh vỡ, rung màn hình theo khoảng cách
 
 ## Giai đoạn K — tàu chi tiết và trận đánh thật hơn (Khang yêu cầu 30/11; làm ngay sau J1)
-- [ ] K1 Trúng đạn: mảnh gỗ văng ra thật (mảnh có hình, xoay, rơi xuống nước / boong), vết vỡ trên thân
-- [ ] K2 Bắn pháo: lửa phụt và chớp sáng ở miệng nòng, khói dày, nòng giật lùi
-- [ ] K3 Cabin thuyền trưởng dưới chỗ cầm lái: có cửa, đi vào được, bàn hải đồ, giường, rương
-- [ ] K4 Lối xuống hầm có cửa: phải mở (F) mới xuống được; thuỷ thủ tự mở khi đi qua
-- [ ] K5 Tầng dưới: pháo đặt đúng sau từng lỗ pháo (hiện lỗ pháo tầng dưới trống trơn, không hợp lý)
+- [x] K1 Trúng đạn: mảnh gỗ văng ra thật (mảnh có hình, xoay, rơi xuống nước / boong), vết vỡ trên thân
+- [x] K2 Bắn pháo: lửa phụt và chớp sáng ở miệng nòng, khói dày, nòng giật lùi
+- [x] K3 Cabin thuyền trưởng dưới chỗ cầm lái: có cửa, đi vào được, bàn hải đồ, giường, rương (chỉ tàu có lầu lái cao ≥ 2 m: Bão Táp, Thần Phong, Hoàng Long, Long Vương)
+- [x] K4 Lối xuống hầm có cửa: phải mở (F) mới xuống được; thuỷ thủ tự mở khi đi qua (cửa ở miệng hầm boong chính; cầu thang giữa các tầng dưới vẫn để trống)
+- [x] K5 Tầng dưới: pháo đặt đúng sau từng lỗ pháo (hiện lỗ pháo tầng dưới trống trơn, không hợp lý)
 
 ## Giai đoạn I — cân bằng và lấp chỗ còn thiếu (Claude tự chọn 30/11 vì Khang dặn "cứ làm, đừng dừng"; Khang sửa thứ tự được)
 - [x] I1 Cân bằng trùm bằng mô phỏng (`GM_SCENE=duel`, 30/11): trùm từng đứng ngoài tầm pháo nã cối / bắn tỉa (không thể thắng) → giờ đánh trong 150–255 m; hạ máu ~40%, sát thương ~15%. Kết quả: Thần Phong thua, Hoàng Long nâng cấp thắng Bạch Cốt, Long Vương nâng cấp + căn cứ thắng Bạch Cốt và Hỏa Long Đỏ, Sương Ma vẫn khó nhất

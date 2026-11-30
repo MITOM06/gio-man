@@ -2,7 +2,7 @@
 
 Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Silicon). Dựng bằng **Godot 4.7** + GDScript, code 100% do AI viết.
 
-Bản hiện tại: **0.27.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
+Bản hiện tại: **0.28.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
 
 | | |
 |---|---|
@@ -50,7 +50,7 @@ Mở `/Applications/Gió Mặn.app` → màn hình bắt đầu (Tiếp tục / 
 | Space khi đang cầm kiếm và di chuyển | lăn né |
 | Chuột phải (giữ) + chuột trái | ngắm và bắn súng đang mang |
 | 1 / 2 | đổi món cận chiến / đổi súng (trong số đã có) |
-| F | nói chuyện, mở rương, hạ gục lén, cầm lái, leo dây / leo thang tháp / thang mạn, ngủ (cabin), kiểm kho, phát rượu (bếp), tù binh (buồng giam) |
+| F | nói chuyện, mở rương, hạ gục lén, cầm lái, leo dây / leo thang tháp / thang mạn, mở / đóng cửa hầm và cửa khoang thuyền trưởng, ngủ (giường thuyền trưởng), kiểm kho, phát rượu (bếp), tù binh (buồng giam) |
 
 | Leo trèo và lên xuống tàu (không dịch chuyển, đều là động tác) | |
 |---|---|
@@ -92,6 +92,7 @@ Chung: `M` hải đồ (bấm vào cảng đã ghé để đi nhanh khi đang c�
 - **Chiến lợi phẩm:** chiếm được tàu thì ngoài vàng và hàng còn chọn thêm một: vá thân +45% / vét thêm (+40% vàng) / phao tin đắm (truy nã giảm một sao) / gửi tàu về hạm đội. Bấm Esc coi như chọn vá.
 - **Chiến hạm huyền thoại** (dấu đầu lâu đỏ trên hải đồ): Bạch Cốt (lao húc), Hỏa Long Đỏ (rải thùng nổ, nã cối), Sương Ma (giữ cự ly, bắn rất trúng, kéo theo sương). Lại gần hang thì xuất hiện; hạ một lần được 14.000–28.000 vàng và đủ mảnh một thuyền phó Huyền thoại.
 - **Bản đồ kho báu:** đánh chìm (18%), chiếm tàu (40%) hay mở rương (35%) đôi khi được mảnh bản đồ; đủ 3 mảnh thì hiện vòng tím trên hải đồ kèm lời chỉ (đảo nào, phía nào). Lên đảo tìm, đứng gần có dấu X trên bản đồ nhỏ, bấm F đào: 2.500 vàng trở lên (kho sau đầy hơn), rượu rum, đôi khi mảnh thuyền phó.
+- **Trên tàu:** tàu từ Bão Táp trở lên có khoang thuyền trưởng dưới lầu lái (F mở cửa; giường ngủ để lưu). Miệng hầm có cửa: F để mở / đóng, thuỷ thủ tự mở khi đi qua. Tầng pháo dưới có pháo thật sau từng lỗ.
 - **Quốc gia và băng hải tặc:** Đông Lam (cờ lam sao trắng), Xích Thạch (đỏ vạch vàng) đang đánh nhau; Bạch Hải (trắng sóng lục) là liên minh buôn trung lập giữ Cảng Bình Minh. Ba băng hải tặc: Đầu Lâu, Rắn Lục, Cá Nhám, đánh cả nhau. Mỗi cảng thuộc một nước, có cờ ở đầu cầu tàu; hải đồ tô màu lãnh hải. Tàu buôn, hải quân, hải tặc tự bắn nhau theo quan hệ; tàu chìm vì tàu khác để lại thùng hàng trôi, chạy tàu qua là vớt.
 - **Căn cứ** (Đảo Mỏ Neo, cờ xanh trên hải đồ, gần Cảng Bình Minh): lên đảo, tới bàn sổ sách bấm F. Bốn công trình, mỗi cái ba cấp: quán rượu (sinh vàng khi đang chơi), xưởng (+5% máu tàu mỗi cấp, ghé là được vá), lò đúc súng (+4% sát thương pháo mỗi cấp), bến hạm đội (+1 chỗ, +10% vàng mỗi chuyến).
 - **Hiểm hoạ trong giông:** vòi rồng đi lang thang, hút tàu vào và xé dần (vòng trắng trên bản đồ nhỏ). Sóng độc là bức tường nước ập tới: quay mũi hoặc đuôi vào sóng thì mất 4% máu, ăn ngang mạn mất 17%, chao và dễ thủng; giữ Space để giảm thêm.
@@ -178,7 +179,7 @@ Kiểm bố trí tàu (đi tới được mọi khoang của cả 9 thuyền): `
 
 Robot chơi thử ngẫu nhiên (đánh, áp mạn, cập bến, mua bán, săn cá, nhiệm vụ, chết, lưu / tải…), soát các trạng thái luôn phải đúng: `GM_SCENE=soak GM_SEED=1 GM_STEPS=220` (`tools/soak.gd`; chạy `--headless --fixed-fps 20`, muốn thử cả lưu / tải thì đặt `HOME` là thư mục tạm và bỏ `GM_NOSAVE`).
 
-Kịch bản thử: `nations`, `duel` (robot đấu trùm, `GM_DUEL`), `swivel`, `storm`, `home`, `treasure`, `legends`, `fleet`, `h2`, `h1`, `mates`, `combat` (chế độ chiến đấu + khẩu lệnh), `rowback`, `hire`, `arms` (mọi vũ khí), `handling` (đo cảm giác lái), `ai_sail` (tàu địch tự chạy), `helm_cam`, `gfx` (6 góc máy cố định + FPS để so đồ hoạ; `GM_WX=storm` để xem giông), `course` (người lái đi vòng mọi cảng; chạy `--headless --fixed-fps 20` cho nhanh), `morale`, `surrender`, `fire`, `muskets`, `life`, `guns`, `crew`, `decks`, `gangway`, `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `parkour`, `hunt`, `fort`, `crowd`, `ambience`, `weapons`, `economy`, `quest`, `weather`, `perf`, `fps` (đo FPS bốn cảnh nặng), `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
+Kịch bản thử: `swimhull`, `sinkstraight`, `cabin`, `hatchdoor`, `gundeck`, `fxshow` (`GM_FXPART=muzzle|hits|boom|big|ball`), `fxbench`, `nations`, `duel` (robot đấu trùm, `GM_DUEL`), `swivel`, `storm`, `home`, `treasure`, `legends`, `fleet`, `h2`, `h1`, `mates`, `combat` (chế độ chiến đấu + khẩu lệnh), `rowback`, `hire`, `arms` (mọi vũ khí), `handling` (đo cảm giác lái), `ai_sail` (tàu địch tự chạy), `helm_cam`, `gfx` (6 góc máy cố định + FPS để so đồ hoạ; `GM_WX=storm` để xem giông), `course` (người lái đi vòng mọi cảng; chạy `--headless --fixed-fps 20` cho nhanh), `morale`, `surrender`, `fire`, `muskets`, `life`, `guns`, `crew`, `decks`, `gangway`, `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `parkour`, `hunt`, `fort`, `crowd`, `ambience`, `weapons`, `economy`, `quest`, `weather`, `perf`, `fps` (đo FPS bốn cảnh nặng), `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
 
 Lưu ý khi build: tên file bên trong `.app` phải không dấu. Tên có dấu làm chữ ký báo `sealed resource is missing or invalid`; `tools/build_app.sh` đã xử lý bằng cách ghi tên hiển thị vào `Info.plist` rồi ký lại.
 
@@ -196,6 +197,7 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 
 ## Lịch sử bản
 
+- **0.28** — bơi / lặn không xuyên thân tàu, tàu chìm thẳng; mảnh gỗ văng, lửa phụt nòng, vụ nổ có sóng xung kích và rung màn hình; khoang thuyền trưởng, cửa hầm, pháo sau mọi lỗ pháo tầng dưới.
 - **0.27** — ba quốc gia và ba băng hải tặc, tàu máy tự đánh nhau, lãnh hải trên hải đồ, thùng hàng trôi; cân bằng lại chiến hạm huyền thoại.
 - **0.26** — súng quay ở lan can.
 - **0.25** — vòi rồng và sóng độc trong giông.
