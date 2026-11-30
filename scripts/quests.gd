@@ -157,7 +157,8 @@ func _open_sea_point(seed_v: int) -> Vector3:
 
 # ---------- Tạo nhiệm vụ ----------
 
-## Hợp đồng ngẫu nhiên. kind = "" thì chọn ngẫu nhiên.
+## Hợp đồng ngẫu nhiên. kind = "" thì chọn ngẫu nhiên. Thưởng tăng theo cỡ tàu (I2: phần theo cỡ tàu x2,
+## kẻo cuối game hợp đồng chỉ bằng nửa đánh tàu thường).
 func make_contract(kind := "", island_id := "") -> Dictionary:
 	var kinds := ["assassinate", "ship", "treasure", "scout"]
 	if kind == "":
@@ -175,7 +176,7 @@ func make_contract(kind := "", island_id := "") -> Dictionary:
 			q["name"] = nm
 			q["title"] = "Ám sát: %s" % nm
 			q["desc"] = "%s cầm đầu một trại hải tặc trên %s. Hạ hắn. Không để ai phát hiện thì được thưởng thêm." % [nm, _isl_name(q["island"])]
-			q["reward"] = 700 + tier * 250 + _rng.randi_range(0, 200)
+			q["reward"] = 600 + tier * 500 + _rng.randi_range(0, 200)
 		"ship":
 			var nm2: String = SHIP_NAMES[_rng.randi() % SHIP_NAMES.size()]
 			var p := _open_sea_point(_rng.randi())
@@ -183,7 +184,7 @@ func make_contract(kind := "", island_id := "") -> Dictionary:
 			q["zone"] = [snappedf(p.x, 1.0), snappedf(p.z, 1.0)]
 			q["title"] = "Cướp tàu: %s" % nm2
 			q["desc"] = "Tàu %s đang chở hàng quý quanh vùng đánh dấu trên hải đồ. Đánh chìm hoặc áp mạn chiếm lấy." % nm2
-			q["reward"] = 900 + tier * 350 + _rng.randi_range(0, 250)
+			q["reward"] = 800 + tier * 700 + _rng.randi_range(0, 250)
 		"treasure":
 			var wild := _wild_islands()
 			var isl2: Island = _island(island_id) if island_id != "" else wild[_rng.randi() % wild.size()]
@@ -191,7 +192,7 @@ func make_contract(kind := "", island_id := "") -> Dictionary:
 			q["pos"] = _arr(_treasure_spot(isl2, _rng.randi()))
 			q["title"] = "Bản đồ kho báu: %s" % _isl_name(q["island"])
 			q["desc"] = "Tấm bản đồ chỉ một chỗ chôn rương trên %s. Tới gần dấu X rồi đào lên." % _isl_name(q["island"])
-			q["reward"] = 600 + tier * 200 + _rng.randi_range(0, 300)
+			q["reward"] = 500 + tier * 400 + _rng.randi_range(0, 300)
 		_:
 			var list: Array = []
 			for isl3: Island in world.get("islands"):
@@ -204,7 +205,7 @@ func make_contract(kind := "", island_id := "") -> Dictionary:
 			q["island"] = str(isl4.def["id"])
 			q["title"] = "Do thám: %s" % _isl_name(q["island"])
 			q["desc"] = "Leo lên tháp quan sát trên %s và báo lại tình hình." % _isl_name(q["island"])
-			q["reward"] = 350 + tier * 100
+			q["reward"] = 350 + tier * 200
 	return q
 
 

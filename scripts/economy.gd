@@ -100,6 +100,30 @@ static func buy_upgrade(kind: String, id: String) -> String:
 	return ""
 
 
+# ---------- Chiến lợi phẩm tàu địch ----------
+
+## Vàng chở trên tàu thường (loot_gold): đánh chìm vớt được cả chừng này (3 thùng), áp mạn chiếm được x CAPTURE_MULT.
+## Tàu buôn chở nhiều vàng nhất, tàu tuần tra hơn hải tặc một chút. Cân bằng ở ROADMAP I2 (kịch bản econ).
+const LOOT_BASE := 150.0
+const LOOT_PRICE := 0.03         # phần giá tàu cùng loại (I2: 0,055 -> 0,03, tàu lớn chở ít vàng hơn so với giá)
+const LOOT_FACTION := {"pirate": 1.0, "navy": 1.2, "merchant": 1.15}   # I2: tàu buôn 1,7 -> 1,15 (vỏ mỏng, đánh nhanh, hàng nhiều)
+const CAPTURE_MULT := 2.0        # áp mạn chiếm tàu: vàng = loot_gold x chừng này (I2: 2,5 -> 2,0)
+const PLUNDER_EXTRA := 0.3       # chọn "vét sạch" sau khi chiếm: thêm chừng này phần thưởng chiếm (I2: 0,4 -> 0,3)
+const FLOTSAM_SHARE := 0.2       # tàu máy đánh chìm nhau: thùng trôi chứa chừng này loot_gold (I2: 0,4 -> 0,2)
+const FLOTSAM_CARGO := 0.3       # ... và một thùng hàng loot_cargo x chừng này (I2: 0,6 -> 0,3)
+const CRATE_CARGO := 0.35        # đánh chìm: mỗi thùng trong 3 thùng vớt được có loot_cargo x chừng này (I2: 0,5 -> 0,35)
+const CAPTURE_CARGO := 1.0       # áp mạn chiếm: chuyển hàng loot_cargo x chừng này (I2: 1,6 -> 1,0)
+const PLUNDER_CARGO := 0.8       # chọn "vét sạch": thêm loot_cargo x chừng này (I2: 1,0 -> 0,8)
+const CARGO_TIER := 0.25         # loot_cargo: lượng hàng mỗi lượt x (1 + cỡ tàu x chừng này) (I2: 0,4 -> 0,25)
+const REPAIR_PER_HP := 1.5       # xưởng ở cảng vá tàu: vàng mỗi điểm máu thân
+const BRIBE_PER_STAR := 350      # hối lộ lính gác cảng xoá truy nã: vàng mỗi sao
+
+
+static func ship_loot(tier: int, faction: String) -> int:
+	var base: Dictionary = Game.SHIPS[clampi(tier, 0, Game.SHIPS.size() - 1)]
+	return int((LOOT_BASE + float(base["price"]) * LOOT_PRICE) * float(LOOT_FACTION.get(faction, 1.0)))
+
+
 # ---------- Kho hàng ----------
 
 static func capacity() -> int:
@@ -142,7 +166,7 @@ static func loot_cargo(faction: String, tier: int, mult := 1.0) -> String:
 			if r <= 0.0:
 				id = k
 				break
-		var amt := int(round(randf_range(3.0, 8.0) * (1.0 + tier * 0.4) * mult))
+		var amt := int(round(randf_range(3.0, 8.0) * (1.0 + tier * CARGO_TIER) * mult))
 		var got := add_res(id, amt)
 		if got > 0:
 			got_by[id] = int(got_by.get(id, 0)) + got

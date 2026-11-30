@@ -15,6 +15,7 @@ const ROPE := 28.0
 const THROW_SPEED := 27.0
 const THROW_CD := 1.1
 const BASE_DMG := 34.0
+const GOLD_PER_HP := 1.2          # hạ cá được chừng này vàng mỗi điểm máu của nó (I2: 2,5 -> 1,2; da, dầu, răng vẫn đủ)
 
 var world: Node
 var active := false
@@ -165,7 +166,7 @@ func _on_fish_died(f: BigFish) -> void:
 		var n := Economy.add_res(k, int(lt[k]))
 		if n > 0:
 			got.append("%d %s" % [n, Economy.res_name(k).to_lower()])
-	var gold := int(f.max_hp * 2.5)
+	var gold := int(f.max_hp * GOLD_PER_HP)
 	Game.add_gold(gold)
 	Sfx.play("coin")
 	Game.say("Hạ được %s: +%s vàng%s." % [f.display_name, HUD.fmt(gold), (", " + ", ".join(got)) if not got.is_empty() else " (kho đầy, không lấy được hàng)"])

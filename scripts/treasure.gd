@@ -7,6 +7,16 @@ const PIECES := 3
 const CIRCLE := 42.0       # bán kính vùng khoanh trên hải đồ
 const DIG_R := 3.0         # đứng trong chừng này thì đào được
 const WARM_R := 14.0
+## Vàng trong kho: GOLD_MIN..GOLD_MAX x (1 + TIER_GROW x cỡ tàu đang lái). ROADMAP I2: trước là 2.500–4.500
+## tăng 25% mỗi kho đã đào (tới x2,5): đầu game một kho bằng 20 trận, đào càng nhiều càng giàu. Giờ theo cỡ tàu.
+const GOLD_MIN := 600.0
+const GOLD_MAX := 1000.0
+const TIER_GROW := 0.8
+
+
+## Vàng một kho khi đang lái tàu cỡ tier, roll 0..1 chọn trong khoảng.
+static func dig_gold(tier: int, roll: float) -> float:
+	return lerpf(GOLD_MIN, GOLD_MAX, roll) * (1.0 + TIER_GROW * tier)
 
 
 ## Thêm một mảnh; trả về câu thông báo.

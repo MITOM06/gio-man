@@ -18,11 +18,12 @@ const SCALE := 2.2              # chai to hơn thật cho dễ thấy
 const ARC_ORDER := ["co", "tau", "cheo", "hai_do"]
 const ARCS := {
 	"co": {"name": "Hai lá cờ", "gold": 1500, "map": 1},
-	"tau": {"name": "Ba bóng tàu", "gold": 1500, "mate": "hai_nguyet", "shards": 4},
+	"tau": {"name": "Ba bóng tàu", "gold": 1500, "mate": "hai_nguyet", "shards": 2},
 	"cheo": {"name": "Băng Ba Mái Chèo", "gold": 2500},
 	"hai_do": {"name": "Người vẽ hải đồ", "gold": 1500, "map": 1},
 }
-const ALL_REWARD := {"name": "Đủ mười sáu lá thư", "gold": 5000, "mate": "hai_nguyet", "shards": 6}
+## I2: mảnh Hải Nguyệt 4 + 6 -> 2 + 3 (đủ 10 mảnh là chiêu mộ được thuyền phó huyền thoại mà lẽ ra phải hạ Sương Ma).
+const ALL_REWARD := {"name": "Đủ mười sáu lá thư", "gold": 5000, "mate": "hai_nguyet", "shards": 3}
 
 ## sea: toạ độ (x, z) giữa biển; isl + ang: dạt lên bãi của đảo đó, quanh hướng ang (độ, 0 = +X, 90 = +Z).
 const LETTERS := [
