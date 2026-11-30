@@ -102,8 +102,8 @@ Chỉ làm cơ chế; tên, nhân vật, cốt truyện, hình, nhạc đều c�
 - [ ] N3 Bộ ngôn ngữ tiếng Anh đầy đủ (chọn trong cài đặt), chữ gốc tiếng Việt = msgid, bản dịch ở `i18n/en_*.po`
 
 ## Giai đoạn M — tàu thật hơn, hư hỏng và sửa chữa (Khang yêu cầu 30/11 tối)
-- [ ] M1 Cửa hầm đúng kiểu tàu buồm: bỏ chòi mái dốc + cửa đứng; thay bằng gờ chắn nước (coaming) quanh miệng hầm và nắp sập có bản lề lật lên (theo tư liệu tàu chiến thế kỷ 18)
-- [ ] M2 Sửa lỗi đè hình (z-fighting) ở cửa khoang thuyền trưởng và bên trong khoang
+- [x] M1 Cửa hầm đúng kiểu tàu buồm: bỏ chòi mái dốc + cửa đứng; thay bằng gờ chắn nước (coaming) quanh miệng hầm và nắp sập có bản lề lật lên (theo tư liệu tàu chiến thế kỷ 18)
+- [x] M2 Sửa lỗi đè hình (z-fighting) ở cửa khoang thuyền trưởng và bên trong khoang
 - [ ] M3 Khoang dưới giống thật hơn: võng thuỷ thủ, bàn ăn treo giữa các khẩu pháo, bếp lò, cột trụ, xà ngang có khuỷu, thùng nước, hộp đạn, đèn treo, tời neo
 - [ ] M4 Vá thân tàu: máu thân dưới 40% thì thuỷ thủ đi vá dần, tối đa về 40%, tốn Gỗ + Sắt trong kho; hết vật liệu thì không vá được
 - [ ] M5 Buồm rách khi giao chiến (đạn xích rách nhiều hơn): tàu chậm theo mức rách; thuỷ thủ vá buồm bằng Vải; buồm hiện vết rách
