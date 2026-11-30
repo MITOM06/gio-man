@@ -5,9 +5,9 @@ extends RefCounted
 ## Ship.faction vẫn là loại tàu (pirate / merchant / navy); Ship.nation là id ở đây.
 
 const LIST := {
-	"dong_lam": {"name": "Đông Lam", "kind": "nation", "map": Color(0.25, 0.45, 0.95)},
-	"xich_thach": {"name": "Xích Thạch", "kind": "nation", "map": Color(0.90, 0.22, 0.16)},
-	"bach_hai": {"name": "Bạch Hải", "kind": "nation", "map": Color(0.35, 0.85, 0.55)},
+	"dong_lam": {"name": "Đông Lam", "kind": "nation", "map": Color(0.25, 0.45, 0.95)},   # no-tr (tên riêng)
+	"xich_thach": {"name": "Xích Thạch", "kind": "nation", "map": Color(0.90, 0.22, 0.16)},   # no-tr
+	"bach_hai": {"name": "Bạch Hải", "kind": "nation", "map": Color(0.35, 0.85, 0.55)},   # no-tr
 	"dau_lau": {"name": "Băng Đầu Lâu", "kind": "gang", "map": Color(0.1, 0.1, 0.1)},
 	"ran_luc": {"name": "Băng Rắn Lục", "kind": "gang", "map": Color(0.2, 0.6, 0.25)},
 	"ca_nham": {"name": "Băng Cá Nhám", "kind": "gang", "map": Color(0.55, 0.58, 0.62)},
@@ -21,8 +21,9 @@ const AT_WAR := [["dong_lam", "xich_thach"]]
 const ZONE_R := 1800.0       # vùng biển quanh cảng tính là của nước đó
 
 
+## Tên đã dịch (tên nước giữ nguyên, "Băng ..." dịch).
 static func name_of(id: String) -> String:
-	return str(LIST[id]["name"]) if LIST.has(id) else ""
+	return Loc.t(str(LIST[id]["name"])) if LIST.has(id) else ""
 
 
 static func at_war(a: String, b: String) -> bool:
@@ -82,11 +83,11 @@ static func pick(pos: Vector3, islands: Array, kind: String) -> Array:
 static func label(fac: String, nat: String, fast := false) -> String:
 	match fac:
 		"pirate":
-			return name_of(nat) if nat != "" else "Hải tặc"
+			return name_of(nat) if nat != "" else Loc.t("Hải tặc")
 		"navy":
-			return ("Tuần tra nhanh " if fast else "Hải quân ") + name_of(nat)
+			return (Loc.t("Tuần tra nhanh %s") if fast else Loc.t("Hải quân %s")) % name_of(nat)
 		"merchant":
-			return "Tàu buôn " + name_of(nat)
+			return Loc.t("Tàu buôn %s") % name_of(nat)
 	return ""
 
 

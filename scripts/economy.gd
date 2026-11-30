@@ -58,8 +58,9 @@ static func melee_mult() -> float:
 	return 1.0 + 0.10 * level("gear", "bao_kiem")
 
 
+## Tên hàng đã dịch theo ngôn ngữ đang chơi.
 static func res_name(id: String) -> String:
-	return str(RES[id]["name"])
+	return Loc.t(str(RES[id]["name"]))
 
 
 static func level(kind: String, id: String) -> int:
@@ -80,7 +81,7 @@ static func cost(kind: String, id: String) -> Dictionary:
 static func cost_text(c: Dictionary) -> String:
 	var parts: Array = []
 	if c.has("gold"):
-		parts.append("%s vàng" % HUD.fmt(int(c["gold"])))
+		parts.append(Loc.t("%s vàng") % HUD.fmt(int(c["gold"])))
 	for r: String in RES_ORDER:
 		if c.has(r):
 			parts.append("%d %s" % [int(c[r]), res_name(r).to_lower()])
@@ -107,10 +108,10 @@ static func pay(c: Dictionary) -> void:
 static func buy_upgrade(kind: String, id: String) -> String:
 	var tbl: Dictionary = SHIP_UPGRADES if kind == "ship" else GEAR
 	if level(kind, id) >= int(tbl[id]["max"]):
-		return "Đã đạt cấp cao nhất."
+		return Loc.t("Đã đạt cấp cao nhất.")
 	var c := cost(kind, id)
 	if not can_pay(c):
-		return "Thiếu vàng hoặc vật liệu."
+		return Loc.t("Thiếu vàng hoặc vật liệu.")
 	pay(c)
 	var d: Dictionary = Game.upgrades if kind == "ship" else Game.gear
 	d[id] = level(kind, id) + 1
@@ -126,12 +127,12 @@ const LOOT_BASE := 150.0
 const LOOT_PRICE := 0.03         # phần giá tàu cùng loại (I2: 0,055 -> 0,03, tàu lớn chở ít vàng hơn so với giá)
 const LOOT_FACTION := {"pirate": 1.0, "navy": 1.2, "merchant": 1.15}   # I2: tàu buôn 1,7 -> 1,15 (vỏ mỏng, đánh nhanh, hàng nhiều)
 const CAPTURE_MULT := 2.0        # áp mạn chiếm tàu: vàng = loot_gold x chừng này (I2: 2,5 -> 2,0)
-const PLUNDER_EXTRA := 0.3       # chọn "vét sạch" sau khi chiếm: thêm chừng này phần thưởng chiếm (I2: 0,4 -> 0,3)
+const PLUNDER_EXTRA := 0.3       # chọn "vét sạch" sau khi chiếm: thêm chừng này phần thưởng chiếm (I2: 0,4 -> 0,3)  no-tr
 const FLOTSAM_SHARE := 0.2       # tàu máy đánh chìm nhau: thùng trôi chứa chừng này loot_gold (I2: 0,4 -> 0,2)
 const FLOTSAM_CARGO := 0.3       # ... và một thùng hàng loot_cargo x chừng này (I2: 0,6 -> 0,3)
 const CRATE_CARGO := 0.35        # đánh chìm: mỗi thùng trong 3 thùng vớt được có loot_cargo x chừng này (I2: 0,5 -> 0,35)
 const CAPTURE_CARGO := 1.0       # áp mạn chiếm: chuyển hàng loot_cargo x chừng này (I2: 1,6 -> 1,0)
-const PLUNDER_CARGO := 0.8       # chọn "vét sạch": thêm loot_cargo x chừng này (I2: 1,0 -> 0,8)
+const PLUNDER_CARGO := 0.8       # chọn "vét sạch": thêm loot_cargo x chừng này (I2: 1,0 -> 0,8)  no-tr
 const CARGO_TIER := 0.25         # loot_cargo: lượng hàng mỗi lượt x (1 + cỡ tàu x chừng này) (I2: 0,4 -> 0,25)
 const REPAIR_PER_HP := 1.5       # xưởng ở cảng vá tàu: vàng mỗi điểm máu thân
 const BRIBE_PER_STAR := 350      # hối lộ lính gác cảng xoá truy nã: vàng mỗi sao
@@ -174,7 +175,7 @@ static func loot_cargo(faction: String, tier: int, mult := 1.0) -> String:
 	var total := 0.0
 	for k: String in weights:
 		total += float(weights[k])
-	var got_by: Dictionary = {}       # gộp theo loại hàng, khỏi in "7 đường, 7 đường"
+	var got_by: Dictionary = {}       # gộp theo loại hàng, khỏi in "7 đường, 7 đường" (no-tr)
 	var picks := 2 + tier / 2
 	for i in picks:
 		var r := randf() * total

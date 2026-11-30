@@ -8,11 +8,11 @@ const LEAVE := 2600.0       # đi xa chừng này thì nó rút (đầy máu tr�
 ## gold: thưởng khi hạ (I2: 14k / 20k / 28k -> 8k / 12k / 16k; chiếm được còn nhận thêm chừng đó lần nữa).
 
 const LIST := {
-	"bach_cot": {"name": "Bạch Cốt", "style": "ram", "pos": Vector2(-3900, 3200), "tier": 6, "hp": 1.8, "dmg": 1.0, "speed": 1.15,
+	"bach_cot": {"name": "Bạch Cốt", "style": "ram", "pos": Vector2(-3900, 3200), "tier": 6, "hp": 1.8, "dmg": 1.0, "speed": 1.15,   # no-tr (tên riêng)
 		"gold": 8000, "mate": "lao_kinh", "rumor": "Mũi sắt trắng như xương, chuyên lao thẳng vào mạn người ta."},
-	"lua_do": {"name": "Hỏa Long Đỏ", "style": "bomb", "pos": Vector2(4100, -700), "tier": 7, "hp": 1.6, "dmg": 1.05, "speed": 1.0,
+	"lua_do": {"name": "Hỏa Long Đỏ", "style": "bomb", "pos": Vector2(4100, -700), "tier": 7, "hp": 1.6, "dmg": 1.05, "speed": 1.0,   # no-tr (tên riêng)
 		"gold": 12000, "mate": "lao_kinh", "rumor": "Rải thùng thuốc nổ sau đuôi và nã pháo cối không ngớt."},
-	"suong_ma": {"name": "Sương Ma", "style": "ghost", "pos": Vector2(-600, -4400), "tier": 8, "hp": 1.4, "dmg": 1.12, "speed": 1.35,
+	"suong_ma": {"name": "Sương Ma", "style": "ghost", "pos": Vector2(-600, -4400), "tier": 8, "hp": 1.4, "dmg": 1.12, "speed": 1.35,   # no-tr (tên riêng)
 		"gold": 16000, "mate": "hai_nguyet", "rumor": "Chỉ hiện trong sương, giữ khoảng cách mà nã rất trúng."},
 }
 

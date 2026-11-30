@@ -4,3 +4,819 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+
+msgid "Hai lá cờ"
+msgstr "Two Flags"
+
+msgid "Ba bóng tàu"
+msgstr "Three Shadows at Sea"
+
+msgid "Băng Ba Mái Chèo"
+msgstr "The Three Oars Gang"
+
+msgid "Người vẽ hải đồ"
+msgstr "The Chartmaker"
+
+msgid "Đủ mười sáu lá thư"
+msgstr "All Sixteen Letters"
+
+msgid "Gửi em gái ở Bến San Hô"
+msgstr "To My Sister at Bến San Hô"
+
+msgid "Lâm Vĩnh, lính chèo tàu tuần Đông Lam"
+msgstr "Lâm Vĩnh, oarsman on a Đông Lam patrol ship"
+
+msgid "Ngân ơi, anh được xuống tàu tuần rồi. Người ta bảo Xích Thạch chặn đường muối của mình nên phải đánh, mà anh chưa thấy hạt muối nào bị chặn, chỉ thấy khói pháo mỗi chiều. Em cất thư này giùm anh, nếu cái chai trôi được tới nhà."
+msgstr "Ngân, they've finally put me aboard a patrol ship. They say Xích Thạch is blocking our salt routes, so we have to fight. Yet I haven't seen a single grain of salt blocked, only cannon smoke every evening. Keep this letter for me, little sister, if the bottle ever drifts as far as home."
+
+msgid "Thư của một pháo thủ"
+msgstr "A Gunner's Letter"
+
+msgid "Thạch Khôi, pháo thủ Xích Thạch"
+msgstr "Thạch Khôi, gunner of Xích Thạch"
+
+msgid "Hôm qua khẩu pháo của tôi làm chìm một tàu cờ lam. Tôi vớt được một cậu lính chèo còn thở, tên Vĩnh, khóc vì làm mất cái chai định gửi cho em gái. Tôi giấu cậu ta dưới khoang dây, và tới giờ vẫn chưa biết phải làm gì tiếp."
+msgstr "Yesterday my gun sank a blue-flagged ship. I fished out an oarsman still breathing, a lad named Vĩnh, weeping because he'd lost the bottle he meant to send his sister. I hid him down in the cable tier, and I still don't know what to do next."
+
+msgid "Đứa em họ câm ở Gió Bấc"
+msgstr "The Mute Cousin of Gió Bấc"
+
+msgid "Thạch Khôi"
+msgstr "Thạch Khôi"
+
+msgid "Tôi đưa Vĩnh lên Cảng Gió Bấc, nói với cả xóm rằng đó là đứa em họ bị câm. Ở đây ai cũng chửi cờ lam, nhưng ai cũng ăn cá khô thuyền Đông Lam lén chở sang. Đánh nhau là việc của mấy ông đội mũ lông; dân hai bờ thì vẫn đổi muối lấy cá như trăm năm nay."
+msgstr "I brought Vĩnh to Cảng Gió Bấc and told the whole village he was my mute cousin. Everyone here curses the blue flag, yet everyone eats the dried fish that Đông Lam boats smuggle across. War is the business of men in plumed hats; the folk on both shores still trade salt for fish, as they have for a hundred years."
+
+msgid "Dưới cờ trắng sóng lục"
+msgstr "Under the White Flag and Green Wave"
+
+msgid "Vĩnh và Khôi"
+msgstr "Vĩnh and Khôi"
+
+msgid "Hai đứa tôi giờ chở hàng thuê cho Bạch Hải, không treo cờ nào khác ngoài cờ trắng sóng lục. Ai nhặt được thư này mà ghé Bến San Hô, xin nhắn cô Lâm Ngân rằng anh cô còn sống. Anh ấy chỉ chưa về được, chừng nào hai lá cờ kia còn bắn nhau."
+msgstr "The two of us haul cargo for hire for Bạch Hải now, flying no flag but the white one with the green wave. Whoever finds this letter, if you put in at Bến San Hô, please tell Miss Lâm Ngân that her brother is alive. He just can't come home yet, not while those other two flags keep firing at each other."
+
+msgid "Cái mũi sắt"
+msgstr "The Iron Prow"
+
+msgid "Một thợ đóng tàu già ở Vịnh Cá Voi"
+msgstr "An old shipwright of Vịnh Cá Voi"
+
+msgid "Bạch Cốt thuở trước là tàu chở dầu cá của Bạch Hải, mũi bọc sắt để phá băng ở biển bắc. Chủ tàu thua bạc, gán luôn cả tàu lẫn người cho chủ nợ. Từ hôm ấy cái mũi sắt thôi phá băng, nó chuyển sang phá mạn tàu người ta."
+msgstr "Bạch Cốt was once a fish-oil carrier for Bạch Hải, her prow sheathed in iron to break the ice of the northern sea. Her owner lost at dice and pledged ship and crew alike to his creditor. From that day on the iron prow stopped breaking ice and took to breaking other ships' hulls."
+
+msgid "Đêm kho thuốc bốc lửa"
+msgstr "The Night the Magazine Burned"
+
+msgid "Người gác kho pháo Xích Thạch, đã về hưu"
+msgstr "A retired powder-store keeper of Xích Thạch"
+
+msgid "Hỏa Long Đỏ từng là niềm tự hào của xưởng pháo Xích Thạch, chuyên chở loại thuốc nổ mới. Một đêm kho thuốc dưới khoang bắt lửa mà tàu vẫn nổi. Đám thuỷ thủ sống sót cho đó là điềm trời, xé cờ nước, sơn thân tàu đỏ như than và thề không phục tùng ai nữa."
+msgstr "Hỏa Long Đỏ was once the pride of the Xích Thạch gun foundry, built to carry a new kind of powder. One night the magazine below decks caught fire, and still she stayed afloat. The surviving crew took it as a sign from heaven: they tore down their nation's colors, painted the hull red as embers, and swore to bow to no one ever again."
+
+msgid "Mật lệnh không tới"
+msgstr "The Order That Never Arrived"
+
+msgid "Không ký tên"
+msgstr "Unsigned"
+
+msgid "Sương Ma vốn là tàu đưa thư nhanh nhất của Đông Lam. Mùa sương năm ấy nó chở thư xin đình chiến sang Xích Thạch, rồi bị chính tàu nhà bắn chặn, vì có kẻ cần chiến tranh kéo dài. Nó không chìm hẳn mà lạc vào sương, và từ đó chỉ ra khỏi sương để bắn."
+msgstr "Sương Ma was once the fastest dispatch ship in Đông Lam. In the fog season of that year she carried a plea for truce to Xích Thạch, and was fired on by her own side, because someone needed the war to go on. She never quite sank; she lost herself in the fog, and since then she leaves it only to fire."
+
+msgid "Ba tấm bảng gỗ"
+msgstr "Three Wooden Plaques"
+
+msgid "Một người từng ở cả ba con tàu"
+msgstr "One who served aboard all three ships"
+
+msgid "Ba chiến hạm ấy giống nhau ở một điều: chiếc nào cũng từng là tàu của một nước, và đều bị chính nước mình bỏ rơi. Dưới lầu lái mỗi chiếc có đóng một tấm bảng gỗ khắc cùng một câu: \"Biển không có chủ.\" Ai hạ được cả ba sẽ hiểu vì sao chúng không chịu treo cờ."
+msgstr "Those three warships share one thing: each once belonged to a nation, and each was abandoned by its own. Beneath the quarterdeck of every one is nailed a wooden plaque carved with the same words: \"The sea has no master.\" Whoever sinks all three will understand why they fly no flag."
+
+msgid "Ba mái chèo một thuyền"
+msgstr "Three Oars, One Boat"
+
+msgid "Lời kể ở quán rượu"
+msgstr "A tale told in a tavern"
+
+msgid "Đầu Lâu, Rắn Lục, Cá Nhám thuở trước là một băng, gọi là Băng Ba Mái Chèo, do ba anh em kết nghĩa cầm đầu. Họ chôn chung một rương vàng trên hòn đảo mà nay mang tên Đầu Lâu. Cả ba thề không ai được đào khi thiếu hai người kia."
+msgstr "Đầu Lâu, Rắn Lục and Cá Nhám were once a single crew, the Three Oars Gang, led by three sworn brothers. Together they buried a chest of gold on the island that now bears the name Đầu Lâu. All three swore that none of them would dig it up without the other two."
+
+msgid "Bản đồ, cái xẻng, lời thề"
+msgstr "The Map, the Spade, the Oath"
+
+msgid "Anh cả, Lão Sọ, giữ tấm bản đồ chỗ chôn. Anh hai, Rắn, giữ cái xẻng khắc dấu của băng. Em út, Nhám, giữ lời thề. Một đêm say, Lão Sọ lén đi đào một mình, và sáng hôm sau ba người không còn là anh em."
+msgstr "The eldest, Lão Sọ, kept the map of the burial spot. The second, Rắn, kept the spade carved with the gang's mark. The youngest, Nhám, kept the oath. One drunken night Lão Sọ slipped off to dig alone, and by morning the three were brothers no more."
+
+msgid "Cái rương rỗng"
+msgstr "The Empty Chest"
+
+msgid "Rương Lão Sọ đào lên chỉ có cát. Lão nghĩ Rắn lấy trước, Rắn nghĩ Nhám, còn Nhám chẳng buồn nghĩ, kéo người của mình ra khơi và cắn bất cứ ai. Ba băng đánh nhau tới giờ chỉ vì một cái rương không ai biết kẻ nào đã vét."
+msgstr "The chest Lão Sọ dug up held nothing but sand. He thought Rắn had got there first, Rắn thought it was Nhám, and Nhám didn't bother thinking at all: he took his men to sea and bit anyone in reach. The three gangs fight to this day over a chest nobody knows who emptied."
+
+msgid "Lời thú của đầu bếp"
+msgstr "The Cook's Confession"
+
+msgid "Người nấu ăn cho Băng Ba Mái Chèo"
+msgstr "Cook to the Three Oars Gang"
+
+msgid "Người vét cái rương là tôi, đầu bếp của Băng Ba Mái Chèo. Ba anh em quên trả công tôi bốn năm liền, nên tôi tự lấy phần của mình, chỉ hơi nhiều một chút. Số vàng ấy tôi dùng mở một quán rượu ở một bến xa; có khi bạn từng ngồi uống ở đó rồi. Xin đừng kể với ai."
+msgstr "The one who emptied that chest was me, cook of the Three Oars Gang. The three brothers forgot to pay my wages four years running, so I took my share myself, just a little more than my share. With that gold I opened a tavern at a faraway harbor; you may well have drunk there already. Please don't tell a soul."
+
+msgid "Tên của các đảo"
+msgstr "The Names of the Islands"
+
+msgid "Tô Diệp, người vẽ hải đồ"
+msgstr "Tô Diệp, chartmaker"
+
+msgid "Tôi là Tô Diệp, người vẽ hải đồ cho thương hội Bạch Hải. Hòn đảo đầu tiên tôi đặt chân lên, tôi gọi là Bình Minh vì tới nơi đúng lúc mặt trời mọc. Những tên sau thì dễ dãi hơn: thấy cá voi thì gọi Cá Voi, thấy rùa thì gọi Rùa."
+msgstr "I am Tô Diệp, chartmaker to the Bạch Hải trading guild. The first island I set foot on I named Bình Minh, Dawn, because I landed just as the sun came up. The names after that came lazier: see a whale, call it Cá Voi; see a turtle, call it Rùa."
+
+msgid "Ba đêm trên bãi rùa"
+msgstr "Three Nights on Turtle Beach"
+
+msgid "Tô Diệp"
+msgstr "Tô Diệp"
+
+msgid "Ở Đảo Rùa, rùa biển lên bãi đẻ trứng mỗi kỳ trăng tròn. Tôi ở lại đếm ba đêm liền, quên cả tìm nước ngọt, tới lúc khát quá mới chịu về tàu. Nếu bạn lên bãi này vào đêm trăng, xin đi khẽ chân."
+msgstr "On Đảo Rùa, sea turtles come ashore to lay their eggs every full moon. I stayed three nights running to count them, forgot even to look for fresh water, and only went back aboard when my thirst grew too fierce. If you land on this beach on a moonlit night, please tread softly."
+
+msgid "Đảo cuối cùng"
+msgstr "The Last Island"
+
+msgid "Hòn đảo xa nhất về phía đông nam tôi đặt tên là Hoàng Hôn, không phải vì cảnh đẹp mà vì tới được đó thì tôi đã già. Tấm hải đồ của tôi có mười sáu đảo. Tôi vẫn ngờ ngoài vành ngoài còn nữa, chỉ là gió không cho tôi đi."
+msgstr "The farthest island to the southeast I named Hoàng Hôn, Sunset, not for the view but because by the time I reached it I had grown old. My chart holds sixteen islands. I still suspect there are more beyond the outer rim; the wind just never let me go."
+
+msgid "Phần của bạn"
+msgstr "Your Share"
+
+msgid "Tấm hải đồ đầu tiên ấy tôi không bán cho nước nào. Tôi chép ra nhiều bản, nhét vào chai rồi thả trôi khắp nơi, để ai cũng có, để không ai giữ riêng được biển. Nếu bạn đang cầm lá thư này thì bạn đã có phần của mình."
+msgstr "That first chart I sold to no nation. I copied it many times, stuffed the copies into bottles and set them adrift everywhere, so that everyone would have one and no one could keep the sea to themselves. If you are holding this letter, you already have your share."
+
+msgid "%s vàng"
+msgstr "%s gold"
+
+msgid "%d mảnh bản đồ kho báu"
+msgstr "%d treasure map piece(s)"
+
+msgid "%d mảnh thuyền phó %s"
+msgstr "%d shards of mate %s"
+
+msgid "[F] Nhặt chai thư"
+msgstr "[F] Pick up the bottle"
+
+msgid "+%d vàng"
+msgstr "+%d gold"
+
+msgid "Vớt được chai thư «%s» (%d/%d): bấm L để đọc. %s."
+msgstr "Fished up a message in a bottle «%s» (%d/%d): press L to read. %s."
+
+msgid "Đủ bộ «%s»: %s"
+msgstr "Set complete «%s»: %s"
+
+msgid "1 mảnh bản đồ kho báu (ghép đủ bản đồ!)"
+msgstr "1 treasure map piece (map complete!)"
+
+msgid "1 mảnh bản đồ kho báu"
+msgstr "1 treasure map piece"
+
+msgid "+%s vàng"
+msgstr "+%s gold"
+
+msgid "+%d mảnh %s (đủ mảnh chiêu mộ, mở bảng thuyền phó P)"
+msgstr "+%d %s shards (enough to recruit: open the mates panel with P)"
+
+msgid "+%d mảnh %s"
+msgstr "+%d %s shards"
+
+msgid "Chỉ hỏi được chủ quán khi tàu đang cập cảng."
+msgstr "You can only ask the barkeep while your ship is docked."
+
+msgid "Không đủ vàng (cần %d)."
+msgstr "Not enough gold (need %d)."
+
+msgid "Chủ quán lắc đầu: \"Chai nào trôi dạt quanh đây thì cậu nhặt hết rồi.\""
+msgstr "The barkeep shakes his head: \"Every bottle that drifted round these parts, you've already picked up.\""
+
+msgid "dạt lên bãi %s, phía %s"
+msgstr "washed up on a beach of %s, on the %s side"
+
+msgid "trôi ngoài khơi, cách đây chừng %s m về phía %s"
+msgstr "drifting offshore, about %s m to the %s"
+
+msgid "Chủ quán ghé tai: \"Có người thấy một cái chai %s.\" Đã khoanh trên hải đồ."
+msgstr "The barkeep leans in close: \"Someone saw a bottle %s.\" Circled on your chart."
+
+msgid "Chai thư?"
+msgstr "Bottle?"
+
+msgid "Tấm hải đồ rách"
+msgstr "The Torn Chart"
+
+msgid "Lão chủ quán ở Cảng Bình Minh có chuyện muốn nói riêng với bạn."
+msgstr "The old barkeep at Cảng Bình Minh wants a private word with you."
+
+msgid "Thuyền trưởng, ngồi xuống đây. Lão giữ nửa tấm hải đồ của Kho vàng Mắt Bão."
+msgstr "Sit down, Captain. This old man holds half the chart to the Eye of the Storm Hoard."
+
+msgid "Ba mảnh còn lại nằm trong tay bọn hải tặc ở các đảo hoang phía xa."
+msgstr "The other three pieces are in the hands of pirates on the far wild islands."
+
+msgid "Trước hết, leo tháp quan sát trên Đảo Rùa. Từ đó nhìn ra khói hiệu của chúng."
+msgstr "First, climb the lookout tower on Đảo Rùa. From up there you'll spot their signal smoke."
+
+msgid "Khói hiệu trên biển"
+msgstr "Smoke on the Horizon"
+
+msgid "Leo lên tháp quan sát trên Đảo Rùa để dò xem bọn hải tặc đóng trại ở đâu."
+msgstr "Climb the lookout tower on Đảo Rùa to find out where the pirates have made camp."
+
+msgid "Râu Sắt Bảy Ngón"
+msgstr "Râu Sắt Bảy Ngón"
+
+msgid "Mảnh thứ nhất"
+msgstr "The First Piece"
+
+msgid "Râu Sắt Bảy Ngón giữ mảnh hải đồ đầu tiên, đóng trại trên Đảo Sương Mù. Hạ hắn."
+msgstr "Râu Sắt Bảy Ngón holds the first chart piece and is camped on Đảo Sương Mù. Take him down."
+
+msgid "Bạch Hạc"
+msgstr "Bạch Hạc"
+
+msgid "Chuyến hàng muối"
+msgstr "The Salt Run"
+
+msgid "Tàu Bạch Hạc chở mảnh thứ hai, lảng vảng giữa Đảo Núi Lửa và Đảo Rùa. Đánh chìm hoặc chiếm nó."
+msgstr "The Bạch Hạc carries the second piece and prowls between Đảo Núi Lửa and Đảo Rùa. Sink her or take her."
+
+msgid "Bà Chúa Sóng"
+msgstr "Bà Chúa Sóng"
+
+msgid "Mảnh cuối cùng"
+msgstr "The Last Piece"
+
+msgid "Bà Chúa Sóng cầm mảnh cuối, trại của mụ trên Đảo Núi Lửa canh gác dày. Đi lén thì hơn."
+msgstr "Bà Chúa Sóng holds the last piece, and her camp on Đảo Núi Lửa is heavily guarded. Best go in quietly."
+
+msgid "Kho vàng Mắt Bão"
+msgstr "The Eye of the Storm Hoard"
+
+msgid "Ghép đủ bốn mảnh: kho vàng chôn trên Bãi Cát Trắng. Đào lên!"
+msgstr "All four pieces together: the gold lies buried on Bãi Cát Trắng. Dig it up!"
+
+msgid "Ám sát: %s"
+msgstr "Assassinate: %s"
+
+msgid "%s cầm đầu một trại hải tặc trên %s. Hạ hắn. Không để ai phát hiện thì được thưởng thêm."
+msgstr "%s runs a pirate camp on %s. Take him down. Stay unseen for a bonus."
+
+msgid "Cướp tàu: %s"
+msgstr "Seize ship: %s"
+
+msgid "Tàu %s đang chở hàng quý quanh vùng đánh dấu trên hải đồ. Đánh chìm hoặc áp mạn chiếm lấy."
+msgstr "The %s is hauling precious cargo around the area marked on your chart. Sink her, or board and take her."
+
+msgid "Bản đồ kho báu: %s"
+msgstr "Treasure map: %s"
+
+msgid "Tấm bản đồ chỉ một chỗ chôn rương trên %s. Tới gần dấu X rồi đào lên."
+msgstr "The map marks a buried chest on %s. Get close to the X and dig it up."
+
+msgid "Do thám: %s"
+msgstr "Scout: %s"
+
+msgid "Leo lên tháp quan sát trên %s và báo lại tình hình."
+msgstr "Climb the lookout tower on %s and report back."
+
+msgid "Nhiệm vụ mới · %s: %s"
+msgstr "New quest · %s: %s"
+
+msgid "Đã nhận đủ %d hợp đồng. Làm xong hoặc huỷ bớt (phím J)."
+msgstr "You already hold %d contracts. Finish or abandon one first (J key)."
+
+msgid "Nhận hợp đồng · %s"
+msgstr "Contract accepted · %s"
+
+msgid "Đã huỷ hợp đồng · %s"
+msgstr "Contract abandoned · %s"
+
+msgid "Hoàn thành · %s: +%s vàng%s"
+msgstr "Completed · %s: +%s gold%s"
+
+msgid "Cốt truyện Tấm hải đồ rách đã xong. Kho vàng Mắt Bão là của bạn!"
+msgstr "The Torn Chart story is complete. The Eye of the Storm Hoard is yours!"
+
+msgid "HỢP ĐỒNG  ·  Quán rượu %s"
+msgstr "CONTRACTS  ·  %s Tavern"
+
+msgid "  (thưởng thêm vì không bị phát hiện)"
+msgstr "  (bonus for staying unseen)"
+
+msgid "[F] Đào kho báu"
+msgstr "[F] Dig up the treasure"
+
+msgid "Mục tiêu  ·  %s"
+msgstr "Target  ·  %s"
+
+msgid "Nói chuyện với chủ quán · %s"
+msgstr "Talk to the barkeep · %s"
+
+msgid "Hạ %s · %s"
+msgstr "Take down %s · %s"
+
+msgid "Đánh chìm / chiếm tàu %s"
+msgstr "Sink / capture the %s"
+
+msgid "Đào kho báu · %s"
+msgstr "Dig up the treasure · %s"
+
+msgid "Leo tháp quan sát · %s"
+msgstr "Climb the lookout tower · %s"
+
+msgid "Gỗ"
+msgstr "Timber"
+
+msgid "Sắt"
+msgstr "Iron"
+
+msgid "Vải"
+msgstr "Canvas"
+
+msgid "Đường"
+msgstr "Sugar"
+
+msgid "Rượu rum"
+msgstr "Rum"
+
+msgid "Da cá"
+msgstr "Fish hide"
+
+msgid "Dầu cá"
+msgstr "Fish oil"
+
+msgid "Răng cá mập"
+msgstr "Shark teeth"
+
+msgid "Thịt thú"
+msgstr "Game meat"
+
+msgid "Da thú"
+msgstr "Animal hide"
+
+msgid "Da rắn"
+msgstr "Snakeskin"
+
+msgid "Da cá sấu"
+msgstr "Crocodile hide"
+
+msgid "Giáp thân tàu"
+msgstr "Hull armor"
+
+msgid "+15% độ bền thân mỗi cấp"
+msgstr "+15% hull strength per level"
+
+msgid "Pháo mạn nặng"
+msgstr "Heavy broadside"
+
+msgid "+12% sát thương pháo mỗi cấp"
+msgstr "+12% cannon damage per level"
+
+msgid "Đội nạp đạn"
+msgstr "Loading crew"
+
+msgid "-10% thời gian nạp pháo mỗi cấp"
+msgstr "-10% cannon reload time per level"
+
+msgid "Buồm tốt"
+msgstr "Fine sails"
+
+msgid "+7% tốc độ mỗi cấp"
+msgstr "+7% speed per level"
+
+msgid "Kho chứa"
+msgstr "Cargo hold"
+
+msgid "+40 chỗ chứa hàng mỗi cấp"
+msgstr "+40 cargo space per level"
+
+msgid "Súng bắn đuổi"
+msgstr "Bow chasers"
+
+msgid "+30% sát thương súng ở mũi mỗi cấp (bắn khi nhìn về phía trước)"
+msgstr "+30% bow chaser damage per level (fires when you look ahead)"
+
+msgid "Pháo cối"
+msgstr "Mortar"
+
+msgid "Cấp 1 mở khoá pháo cối (phím T), mỗi cấp thêm 1 quả đạn"
+msgstr "Level 1 unlocks the mortar (T key); each level adds 1 shell"
+
+msgid "Mũi húc gia cố"
+msgstr "Reinforced ram"
+
+msgid "Húc tàu địch mạnh hơn, tàu mình ít hỏng hơn"
+msgstr "Ram enemy ships harder and take less damage yourself"
+
+msgid "Áo da dày"
+msgstr "Thick leather coat"
+
+msgid "+25 máu mỗi cấp"
+msgstr "+25 health per level"
+
+msgid "Súng hai nòng"
+msgstr "Double-barrel pistol"
+
+msgid "Súng ngắn bắn hai phát trước khi nạp lại"
+msgstr "Pistol fires twice before reloading"
+
+msgid "Đồ lặn"
+msgstr "Diving gear"
+
+msgid "+50% thời gian nín thở mỗi cấp"
+msgstr "+50% breath-holding time per level"
+
+msgid "Ống nhòm"
+msgstr "Spyglass"
+
+msgid "Hải đồ hiện tàu địch xa hơn gấp đôi"
+msgstr "Chart shows enemy ships at twice the range"
+
+msgid "Áo da cá mập"
+msgstr "Sharkskin coat"
+
+msgid "+20 máu mỗi cấp, may từ da cá săn được"
+msgstr "+20 health per level, sewn from hunted fish hide"
+
+msgid "Lao móc sắc"
+msgstr "Sharpened harpoon"
+
+msgid "+35% sát thương lao móc mỗi cấp"
+msgstr "+35% harpoon damage per level"
+
+msgid "Áo da thú"
+msgstr "Hide coat"
+
+msgid "+15 máu mỗi cấp, may từ da thú săn trên đảo"
+msgstr "+15 health per level, sewn from hides hunted on the islands"
+
+msgid "Túi đạn da"
+msgstr "Leather shot pouch"
+
+msgid "Nạp súng nhanh hơn 12% mỗi cấp"
+msgstr "Reload guns 12% faster per level"
+
+msgid "Bao kiếm da rắn"
+msgstr "Snakeskin scabbard"
+
+msgid "+10% sát thương cận chiến mỗi cấp"
+msgstr "+10% melee damage per level"
+
+msgid "Đã đạt cấp cao nhất."
+msgstr "Already at max level."
+
+msgid "Thiếu vàng hoặc vật liệu."
+msgstr "Not enough gold or materials."
+
+msgid "Sơn thân"
+msgstr "Hull paint"
+
+msgid "Màu viền"
+msgstr "Trim color"
+
+msgid "Màu buồm"
+msgstr "Sail color"
+
+msgid "Cờ riêng"
+msgstr "Personal flag"
+
+msgid "Nguyên bản"
+msgstr "Original"
+
+msgid "Gỗ mộc sáng"
+msgstr "Bare light wood"
+
+msgid "Đen hắc ín"
+msgstr "Tar black"
+
+msgid "Đỏ thẫm"
+msgstr "Crimson"
+
+msgid "Lam đậm"
+msgstr "Deep blue"
+
+msgid "Lục rừng"
+msgstr "Forest green"
+
+msgid "Xám bạc"
+msgstr "Silver grey"
+
+msgid "Tím than"
+msgstr "Indigo"
+
+msgid "Trắng ngà"
+msgstr "Ivory"
+
+msgid "Vàng kim"
+msgstr "Gold"
+
+msgid "Trắng"
+msgstr "White"
+
+msgid "Đỏ son"
+msgstr "Vermilion"
+
+msgid "Lam trời"
+msgstr "Sky blue"
+
+msgid "Đen"
+msgstr "Black"
+
+msgid "Lục ngọc"
+msgstr "Jade"
+
+msgid "Trắng tinh"
+msgstr "Pure white"
+
+msgid "Vàng kem"
+msgstr "Cream"
+
+msgid "Nâu đất"
+msgstr "Earth brown"
+
+msgid "Đỏ"
+msgstr "Red"
+
+msgid "Sọc đỏ trắng"
+msgstr "Red-and-white stripes"
+
+msgid "Sọc lam trắng"
+msgstr "Blue-and-white stripes"
+
+msgid "Mặt Trời Đỏ"
+msgstr "Red Sun"
+
+msgid "Song Kiếm"
+msgstr "Crossed Swords"
+
+msgid "Mỏ Neo"
+msgstr "Anchor"
+
+msgid "Bình Minh"
+msgstr "Dawn"
+
+msgid "Ba Lớp Sóng"
+msgstr "Three Waves"
+
+msgid "Quạ Đen"
+msgstr "Black Crow"
+
+msgid "La Bàn"
+msgstr "Compass"
+
+msgid "Thuyền Chài"
+msgstr "Thuyền Chài"
+
+msgid "Sloop · 1 cột buồm"
+msgstr "Sloop · 1 mast"
+
+msgid "Nhỏ, rẻ, xoay trở nhanh. Đủ để bắt đầu."
+msgstr "Small, cheap and nimble. Enough to get you started."
+
+msgid "Én Biển"
+msgstr "Én Biển"
+
+msgid "Schooner · 2 cột buồm"
+msgstr "Schooner · 2 masts"
+
+msgid "Nhanh nhất vùng biển này. Vỏ mỏng, đánh rồi chạy."
+msgstr "The fastest hull in these waters. Thin planking: hit and run."
+
+msgid "Hải Yến"
+msgstr "Hải Yến"
+
+msgid "Lugger · 2 cột buồm"
+msgstr "Lugger · 2 masts"
+
+msgid "Lướt nhanh hơn Én Biển, thêm hai khẩu pháo mỗi mạn."
+msgstr "Skims faster than the Én Biển, with two more guns per side."
+
+msgid "Sóng Bạc"
+msgstr "Sóng Bạc"
+
+msgid "Brig · 2 cột buồm"
+msgstr "Brig · 2 masts"
+
+msgid "Cân bằng giữa hoả lực và tốc độ."
+msgstr "A fine balance of firepower and speed."
+
+msgid "Mãnh Hổ"
+msgstr "Mãnh Hổ"
+
+msgid "Corvette · 3 cột buồm"
+msgstr "Corvette · 3 masts"
+
+msgid "Tàu săn mồi: ba cột buồm, mười bốn khẩu pháo."
+msgstr "A predator: three masts, fourteen guns."
+
+msgid "Bão Táp"
+msgstr "Bão Táp"
+
+msgid "Corvette nhẹ · 3 cột buồm"
+msgstr "Light corvette · 3 masts"
+
+msgid "Ba cột buồm mà vẫn nhanh như tàu nhỏ. Hợp người thích đuổi bắt."
+msgstr "Three masts, yet quick as a small boat. Made for captains who love the chase."
+
+msgid "Thần Phong"
+msgstr "Thần Phong"
+
+msgid "Frigate · 3 cột buồm"
+msgstr "Frigate · 3 masts"
+
+msgid "Chiến hạm hai tầng pháo. Ít đối thủ dám đấu mạn."
+msgstr "A warship with two gun decks. Few dare trade broadsides with her."
+
+msgid "Hoàng Long"
+msgstr "Hoàng Long"
+
+msgid "Galleon · chiến hạm lớn"
+msgstr "Galleon · great warship"
+
+msgid "Pháo đài nổi. Chậm, nhưng một loạt đạn là xong chuyện."
+msgstr "A floating fortress. Slow, but one broadside settles the matter."
+
+msgid "Long Vương"
+msgstr "Long Vương"
+
+msgid "Thuyền chiến ba tầng pháo"
+msgstr "Three-decker ship of the line"
+
+msgid "Ba mươi sáu khẩu pháo. Ai thấy cờ của nó là tự hạ buồm."
+msgstr "Thirty-six guns. Whoever sights her colors strikes sail on the spot."
+
+msgid "Bạn đang dùng thuyền này."
+msgstr "You're already sailing this ship."
+
+msgid "Không đủ vàng (thiếu %d)."
+msgstr "Not enough gold (%d short)."
+
+msgid "Băng Đầu Lâu"
+msgstr "Đầu Lâu Gang"
+
+msgid "Băng Rắn Lục"
+msgstr "Rắn Lục Gang"
+
+msgid "Băng Cá Nhám"
+msgstr "Cá Nhám Gang"
+
+msgid "Hải tặc"
+msgstr "Pirates"
+
+msgid "Tuần tra nhanh %s"
+msgstr "%s fast patrol"
+
+msgid "Hải quân %s"
+msgstr "%s navy"
+
+msgid "Tàu buôn %s"
+msgstr "%s merchant"
+
+msgid "Mũi sắt trắng như xương, chuyên lao thẳng vào mạn người ta."
+msgstr "An iron prow white as bone, and she rams it straight into your hull."
+
+msgid "Rải thùng thuốc nổ sau đuôi và nã pháo cối không ngớt."
+msgstr "Drops powder kegs off her stern and lobs mortar shells without end."
+
+msgid "Chỉ hiện trong sương, giữ khoảng cách mà nã rất trúng."
+msgstr "Shows herself only in fog, keeps her distance and shoots dead true."
+
+msgid "Chuyến buôn"
+msgstr "Trade run"
+
+msgid "An toàn, lãi vừa phải"
+msgstr "Safe, modest profit"
+
+msgid "Đi cướp"
+msgstr "Raid"
+
+msgid "Lãi lớn kèm hàng, có thể mất tàu"
+msgstr "Big profit plus cargo, but the ship may be lost"
+
+msgid "Dò la tin tức"
+msgstr "Scouting"
+
+msgid "Đem về 1 mảnh thuyền phó"
+msgstr "Brings back 1 mate shard"
+
+msgid "%s đi %s không về: mất tàu."
+msgstr "%s never came back from the %s: ship lost."
+
+msgid ", %d mảnh %s"
+msgstr ", %d %s shard(s)"
+
+msgid "%s đã về: +%d vàng%s."
+msgstr "%s is back: +%d gold%s."
+
+msgid "Nhặt được một mảnh bản đồ cũ (%d/%d)."
+msgstr "Found a piece of an old map (%d/%d)."
+
+msgid "đông"
+msgstr "east"
+
+msgid "đông nam"
+msgstr "southeast"
+
+msgid "tây nam"
+msgstr "southwest"
+
+msgid "tây"
+msgstr "west"
+
+msgid "tây bắc"
+msgstr "northwest"
+
+msgid "bắc"
+msgstr "north"
+
+msgid "đông bắc"
+msgstr "northeast"
+
+msgid "%s, phía %s, %s"
+msgstr "%s, %s side, %s"
+
+msgid "gần giữa đảo"
+msgstr "near the middle of the island"
+
+msgid "lưng chừng"
+msgstr "halfway inland"
+
+msgid "ra gần bờ"
+msgstr "out near the shore"
+
+msgid "Quán rượu bến nhà"
+msgstr "Home Port Tavern"
+
+msgid "Sinh vàng khi bạn đang chơi (20 / 45 / 80 mỗi phút, hòm chứa 30 phút). Ghé căn cứ để thu."
+msgstr "Earns gold while you play (20 / 45 / 80 per minute, the till holds 30 minutes' worth). Visit the base to collect."
+
+msgid "Xưởng đóng tàu"
+msgstr "Shipyard"
+
+msgid "+5% máu thân tàu mỗi cấp. Ghé căn cứ thì tàu được vá đầy, không mất tiền."
+msgstr "+5% hull health per level. Dock at the base for free full repairs."
+
+msgid "Lò đúc súng"
+msgstr "Gun foundry"
+
+msgid "+4% sát thương pháo mỗi cấp."
+msgstr "+4% cannon damage per level."
+
+msgid "Bến hạm đội"
+msgstr "Fleet dock"
+
+msgid "Mỗi cấp thêm 1 chỗ trong hạm đội và +10% vàng mỗi chuyến."
+msgstr "Each level adds 1 fleet berth and +10% gold per voyage."
+
+msgid "Kiếm cong"
+msgstr "Cutlass"
+
+msgid "Cân bằng giữa tầm, lực và nhịp chém"
+msgstr "Balanced reach, power and swing speed"
+
+msgid "Dao găm"
+msgstr "Dagger"
+
+msgid "Đâm rất nhanh, tầm ngắn, vết nông"
+msgstr "Very fast stabs, short reach, shallow wounds"
+
+msgid "Rìu đổ bộ"
+msgstr "Boarding axe"
+
+msgid "Bổ chậm nhưng rất đau"
+msgstr "Slow chops that hit very hard"
+
+msgid "Kiếm dài"
+msgstr "Longsword"
+
+msgid "Tầm xa nhất, đâm nhanh hơn kiếm cong"
+msgstr "Longest reach, thrusts faster than the cutlass"
+
+msgid "Súng ngắn"
+msgstr "Pistol"
+
+msgid "Một tay, nạp vừa phải"
+msgstr "One-handed, moderate reload"
+
+msgid "Súng loe"
+msgstr "Blunderbuss"
+
+msgid "Bắn chùm 8 viên: cực mạnh khi áp sát, vô dụng ở xa"
+msgstr "Fires 8 pellets: devastating up close, useless at range"
+
+msgid "Súng trường kíp"
+msgstr "Flintlock musket"
+
+msgid "Hai tay, bắn xa và rất đau, nạp lâu"
+msgstr "Two-handed, long range and brutal, slow to reload"
+
+msgid "nam"
+msgstr "south"

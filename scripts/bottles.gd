@@ -105,11 +105,11 @@ static func found_in_arc(arc: String) -> int:
 
 ## Mô tả phần thưởng của một bộ (hoặc ALL_REWARD) để hiện trong bảng.
 static func reward_text(r: Dictionary) -> String:
-	var parts: Array = ["%s vàng" % HUD.fmt(int(r.get("gold", 0)))]
+	var parts: Array = [Loc.t("%s vàng") % HUD.fmt(int(r.get("gold", 0)))]
 	if int(r.get("map", 0)) > 0:
-		parts.append("%d mảnh bản đồ kho báu" % int(r["map"]))
+		parts.append(Loc.t("%d mảnh bản đồ kho báu") % int(r["map"]))
 	if r.has("mate"):
-		parts.append("%d mảnh thuyền phó %s" % [int(r["shards"]), str(Mates.info(str(r["mate"])).get("name", ""))])
+		parts.append(Loc.t("%d mảnh thuyền phó %s") % [int(r["shards"]), Loc.t(str(Mates.info(str(r["mate"])).get("name", "")))])
 	return " + ".join(PackedStringArray(parts))
 
 
@@ -196,7 +196,7 @@ func _place_all() -> void:
 			if isl != null:
 				p = beach_spot(isl, float(l["ang"]))
 		if p == Vector3.INF:
-			push_warning("Chai thư %s: không tìm được chỗ đặt" % id)
+			push_warning("Chai thư %s: không tìm được chỗ đặt" % id)   # no-tr
 			continue
 		spots[id] = p
 		if Game.bottles.has(id):
@@ -353,7 +353,7 @@ func foot_option(p: Vector3) -> Dictionary:
 		var d := p.distance_to((it["node"] as Node3D).global_position)
 		if d < bd:
 			bd = d
-			best = {"type": "bottle", "id": it["id"], "dist": d, "text": "[F] Nhặt chai thư"}
+			best = {"type": "bottle", "id": it["id"], "dist": d, "text": tr("[F] Nhặt chai thư")}
 	return best
 
 
@@ -371,7 +371,7 @@ func collect(id: String) -> void:
 					(it[k] as Node).queue_free()
 			items.erase(it)
 	Game.add_gold(GOLD_EACH)
-	var lines: Array = ["+%d vàng" % GOLD_EACH]
+	var lines: Array = [tr("+%d vàng") % GOLD_EACH]
 	lines.append_array(check_arcs())
 	last_lines = lines
 	Sfx.play("chest_open")
@@ -380,7 +380,7 @@ func collect(id: String) -> void:
 	var l := letter(id)
 	var hud: Node = world.get("hud")
 	if bool(world.get("in_combat")) or str(hud.get("modal")) != "":
-		Game.say("Vớt được chai thư «%s» (%d/%d): bấm L để đọc. %s." % [str(l["title"]), Game.bottles.size(), LETTERS.size(), ", ".join(PackedStringArray(lines))])
+		Game.say(tr("Vớt được chai thư «%s» (%d/%d): bấm L để đọc. %s.") % [tr(str(l["title"])), Game.bottles.size(), LETTERS.size(), ", ".join(PackedStringArray(lines))])
 	else:
 		hud.call("open_letter", id, lines)
 
@@ -392,10 +392,10 @@ func check_arcs() -> Array:
 		if Game.bottle_arcs.has(arc) or found_in_arc(arc) < arc_letters(arc).size():
 			continue
 		Game.bottle_arcs.append(arc)
-		out.append("Đủ bộ «%s»: %s" % [str(ARCS[arc]["name"]), _grant(ARCS[arc])])
+		out.append(tr("Đủ bộ «%s»: %s") % [tr(str(ARCS[arc]["name"])), _grant(ARCS[arc])])
 	if not Game.bottle_arcs.has("all") and Game.bottles.size() >= LETTERS.size():
 		Game.bottle_arcs.append("all")
-		out.append("%s: %s" % [str(ALL_REWARD["name"]), _grant(ALL_REWARD)])
+		out.append("%s: %s" % [tr(str(ALL_REWARD["name"])), _grant(ALL_REWARD)])
 	return out
 
 
@@ -406,19 +406,20 @@ func _grant(r: Dictionary) -> String:
 		if Game.map_spot.is_empty():
 			var before := Game.map_pieces
 			world.call("maybe_map_piece", 1.0)
-			parts.append("1 mảnh bản đồ kho báu" + (" (ghép đủ bản đồ!)" if Game.map_pieces < before + 1 else ""))
+			parts.append(tr("1 mảnh bản đồ kho báu (ghép đủ bản đồ!)") if Game.map_pieces < before + 1 else tr("1 mảnh bản đồ kho báu"))
 		else:
 			g += MAP_FALLBACK
 	if g > 0:
 		Game.add_gold(g)
-		parts.push_front("+%s vàng" % HUD.fmt(g))
+		parts.push_front(tr("+%s vàng") % HUD.fmt(g))
 	if r.has("mate"):
 		var who := str(r["mate"])
 		Mates.add_shards(who, int(r["shards"]))
-		var line := "+%d mảnh %s" % [int(r["shards"]), str(Mates.info(who).get("name", who))]
+		var mate_name := tr(str(Mates.info(who).get("name", who)))
 		if not Mates.owned(who) and Mates.shards(who) >= Mates.UNLOCK_SHARDS:
-			line += " (đủ mảnh chiêu mộ, mở bảng thuyền phó P)"
-		parts.append(line)
+			parts.append(tr("+%d mảnh %s (đủ mảnh chiêu mộ, mở bảng thuyền phó P)") % [int(r["shards"]), mate_name])
+		else:
+			parts.append(tr("+%d mảnh %s") % [int(r["shards"]), mate_name])
 	return ", ".join(PackedStringArray(parts))
 
 
@@ -431,9 +432,9 @@ func can_rumor() -> bool:
 ## Mua một tin đồn: khoanh vùng chai chưa nhặt gần nhất chưa ai kể. Trả câu chủ quán nói.
 func buy_rumor() -> String:
 	if not can_rumor():
-		return "Chỉ hỏi được chủ quán khi tàu đang cập cảng."
+		return tr("Chỉ hỏi được chủ quán khi tàu đang cập cảng.")
 	if Game.gold < RUMOR_PRICE:
-		return "Không đủ vàng (cần %d)." % RUMOR_PRICE
+		return tr("Không đủ vàng (cần %d).") % RUMOR_PRICE
 	var here: Vector3 = world.call("focus_position")
 	var best := ""
 	var bd := 1e12
@@ -446,7 +447,7 @@ func buy_rumor() -> String:
 			bd = d
 			best = id
 	if best == "":
-		return "Chủ quán lắc đầu: \"Chai nào trôi dạt quanh đây thì cậu nhặt hết rồi.\""
+		return tr("Chủ quán lắc đầu: \"Chai nào trôi dạt quanh đây thì cậu nhặt hết rồi.\"")
 	Game.add_gold(-RUMOR_PRICE)
 	Game.bottle_hints.append(best)
 	Game.save_game()
@@ -454,10 +455,10 @@ func buy_rumor() -> String:
 	var where := ""
 	var isl: Island = world.call("_island_at", p)
 	if isl != null and not letter(best).has("sea"):
-		where = "dạt lên bãi %s, phía %s" % [str(isl.def["name"]), Treasure.direction(p.x - isl.position.x, p.z - isl.position.z)]
+		where = tr("dạt lên bãi %s, phía %s") % [tr(str(isl.def["name"])), Treasure.direction(p.x - isl.position.x, p.z - isl.position.z)]
 	else:
-		where = "trôi ngoài khơi, cách đây chừng %s m về phía %s" % [HUD.fmt(int(round(bd / 100.0)) * 100), Treasure.direction(p.x - here.x, p.z - here.z)]
-	return "Chủ quán ghé tai: \"Có người thấy một cái chai %s.\" Đã khoanh trên hải đồ." % where
+		where = tr("trôi ngoài khơi, cách đây chừng %s m về phía %s") % [HUD.fmt(int(round(bd / 100.0)) * 100), Treasure.direction(p.x - here.x, p.z - here.z)]
+	return tr("Chủ quán ghé tai: \"Có người thấy một cái chai %s.\" Đã khoanh trên hải đồ.") % where
 
 
 ## Tâm vòng khoanh (lệch khỏi chỗ thật một chút cho khỏi lộ).
@@ -484,8 +485,9 @@ func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: 
 			var a0 := TAU * i / 12.0
 			ci.draw_arc(c + v, r, a0, a0 + TAU / 24.0, 4, col, 2.0)
 		if big:
-			ci.draw_string_outline(font, c + v + Vector2(-60, -r - 4), "Chai thư?", HORIZONTAL_ALIGNMENT_CENTER, 120, 13, 4, Color(0, 0, 0, 0.9))
-			ci.draw_string(font, c + v + Vector2(-60, -r - 4), "Chai thư?", HORIZONTAL_ALIGNMENT_CENTER, 120, 13, col)
+			var lbl := tr("Chai thư?")
+			ci.draw_string_outline(font, c + v + Vector2(-60, -r - 4), lbl, HORIZONTAL_ALIGNMENT_CENTER, 120, 13, 4, Color(0, 0, 0, 0.9))
+			ci.draw_string(font, c + v + Vector2(-60, -r - 4), lbl, HORIZONTAL_ALIGNMENT_CENTER, 120, 13, col)
 	if not big:
 		return
 	for id2: String in Game.bottles:

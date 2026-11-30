@@ -28,7 +28,7 @@ func slot_summary(n: int) -> Dictionary:
 		return {}
 	var dd: Dictionary = d
 	return {
-		"gold": int(dd.get("gold", 0)), "ship": str(spec(str(dd.get("current", "thuyen_chai")))["name"]),
+		"gold": int(dd.get("gold", 0)), "ship": tr(str(spec(str(dd.get("current", "thuyen_chai")))["name"])),
 		"islands": (dd.get("discovered", []) as Array).size(), "day": int(dd.get("day_count", 0)) + 1,
 		"time": FileAccess.get_modified_time(p),
 	}
@@ -226,19 +226,20 @@ func add_gold(amount: int) -> void:
 	gold_changed.emit(gold)
 
 
+## Hiện thông báo. Tự dịch text (an toàn kể cả khi người gọi đã dịch: chữ không có msgid giữ nguyên).
 func say(text: String) -> void:
-	toast.emit(text)
+	toast.emit(tr(text))
 
 
 ## Mua thuyền mới hoặc chuyển sang thuyền đã có. Trả về "" nếu được, hoặc lý do.
 func buy_or_switch(id: String) -> String:
 	var s := spec(id)
 	if id == current:
-		return "Bạn đang dùng thuyền này."
+		return tr("Bạn đang dùng thuyền này.")
 	if not owned.has(id):
 		var price: int = s["price"]
 		if gold < price:
-			return "Không đủ vàng (thiếu %d)." % (price - gold)
+			return tr("Không đủ vàng (thiếu %d).") % (price - gold)
 		add_gold(-price)
 		owned.append(id)
 	current = id

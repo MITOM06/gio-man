@@ -22,7 +22,7 @@ const MISSION_ORDER := ["trade", "raid", "scout"]
 
 
 static func ship_name(e: Dictionary) -> String:
-	return str(Game.SHIPS[clampi(int(e.tier), 0, Game.SHIPS.size() - 1)]["name"])
+	return Loc.t(str(Game.SHIPS[clampi(int(e.tier), 0, Game.SHIPS.size() - 1)]["name"]))
 
 
 static func cap() -> int:
@@ -85,7 +85,7 @@ static func tick(dt: float, rng: RandomNumberGenerator) -> Array:
 		var who := ship_name(e)
 		if rng.randf() < risk(e, m):
 			Game.fleet.remove_at(i)
-			news.append("%s đi %s không về: mất tàu." % [who, str(MISSIONS[m].name).to_lower()])
+			news.append(Loc.t("%s đi %s không về: mất tàu.") % [who, Loc.t(str(MISSIONS[m].name)).to_lower()])
 			continue
 		var gold := int(expected_gold(e, m) * rng.randf_range(0.85, 1.2))
 		Game.add_gold(gold)
@@ -98,8 +98,8 @@ static func tick(dt: float, rng: RandomNumberGenerator) -> Array:
 			var id := Mates.next_general(rng)
 			if id != "":
 				Mates.add_shards(id, SCOUT_SHARDS)
-				extra = ", %d mảnh %s" % [SCOUT_SHARDS, str(Mates.info(id).name)]
+				extra = Loc.t(", %d mảnh %s") % [SCOUT_SHARDS, Loc.t(str(Mates.info(id).name))]
 		e["mission"] = ""
 		e["left"] = 0.0
-		news.append("%s đã về: +%d vàng%s." % [who, gold, extra])
+		news.append(Loc.t("%s đã về: +%d vàng%s.") % [who, gold, extra])
 	return news
