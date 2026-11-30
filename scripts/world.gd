@@ -10,41 +10,41 @@ const SPAWN_EVERY := 6.0                          # giây giữa hai lần thả
 
 ## Các đảo. x, z, r tính bằng mét; port_angle = hướng cảng nhìn ra biển (độ, 0 = +X, 90 = +Z).
 const ISLANDS := [
-	{"id": "binh_minh", "name": "Đảo Bình Minh", "x": -150.0, "z": 350.0, "r": 300.0, "h": 42.0, "seed": 11,
-		"port": "Cảng Bình Minh", "port_angle": -67.0, "chests": 0,
+	{"id": "binh_minh", "name": "Đảo Bình Minh", "x": -150.0, "z": 350.0, "r": 300.0, "h": 42.0, "seed": 11,  # no-tr
+		"port": "Cảng Bình Minh", "port_angle": -67.0, "chests": 0,  # no-tr
 		"rumor": "Đảo Đầu Lâu ở phía bắc có rương chôn trong trại hải tặc. Đi thẳng hướng Bắc là tới."},
-	{"id": "san_ho", "name": "Đảo San Hô", "x": 1500.0, "z": -900.0, "r": 260.0, "h": 58.0, "seed": 23,
-		"port": "Bến San Hô", "port_angle": 149.0, "chests": 1,
+	{"id": "san_ho", "name": "Đảo San Hô", "x": 1500.0, "z": -900.0, "r": 260.0, "h": 58.0, "seed": 23,  # no-tr
+		"port": "Bến San Hô", "port_angle": 149.0, "chests": 1,  # no-tr
 		"rumor": "Đảo Núi Lửa phía đông giấu nhiều vàng nhất, nhưng lính canh đông và có súng."},
-	{"id": "ca_voi", "name": "Đảo Cá Voi", "x": -1700.0, "z": -1200.0, "r": 340.0, "h": 78.0, "seed": 37,
-		"port": "Vịnh Cá Voi", "port_angle": 35.0, "chests": 1,
+	{"id": "ca_voi", "name": "Đảo Cá Voi", "x": -1700.0, "z": -1200.0, "r": 340.0, "h": 78.0, "seed": 37,  # no-tr
+		"port": "Vịnh Cá Voi", "port_angle": 35.0, "chests": 1,  # no-tr
 		"rumor": "Leo lên tháp quan sát trước khi vào trại: từ trên cao thấy hết lính gác và rương."},
-	{"id": "rua", "name": "Đảo Rùa", "x": 950.0, "z": 1500.0, "r": 180.0, "h": 30.0, "seed": 41, "chests": 2},
-	{"id": "suong_mu", "name": "Đảo Sương Mù", "x": -1350.0, "z": 1550.0, "r": 230.0, "h": 55.0, "seed": 53, "chests": 2},
-	{"id": "dau_lau", "name": "Đảo Đầu Lâu", "x": 250.0, "z": -1900.0, "r": 170.0, "h": 36.0, "seed": 67, "chests": 2, "chest_mult": 1.3},
-	{"id": "nui_lua", "name": "Đảo Núi Lửa", "x": 2350.0, "z": 700.0, "r": 210.0, "h": 72.0, "seed": 79, "chests": 3, "chest_mult": 1.8},
-	{"id": "cat_trang", "name": "Bãi Cát Trắng", "x": -2450.0, "z": 250.0, "r": 150.0, "h": 22.0, "seed": 83, "chests": 2},
+	{"id": "rua", "name": "Đảo Rùa", "x": 950.0, "z": 1500.0, "r": 180.0, "h": 30.0, "seed": 41, "chests": 2},  # no-tr
+	{"id": "suong_mu", "name": "Đảo Sương Mù", "x": -1350.0, "z": 1550.0, "r": 230.0, "h": 55.0, "seed": 53, "chests": 2},  # no-tr
+	{"id": "dau_lau", "name": "Đảo Đầu Lâu", "x": 250.0, "z": -1900.0, "r": 170.0, "h": 36.0, "seed": 67, "chests": 2, "chest_mult": 1.3},  # no-tr
+	{"id": "nui_lua", "name": "Đảo Núi Lửa", "x": 2350.0, "z": 700.0, "r": 210.0, "h": 72.0, "seed": 79, "chests": 3, "chest_mult": 1.8},  # no-tr
+	{"id": "cat_trang", "name": "Bãi Cát Trắng", "x": -2450.0, "z": 250.0, "r": 150.0, "h": 22.0, "seed": 83, "chests": 2},  # no-tr
 	# --- Vành ngoài (bản đồ mở rộng, bán kính 5000 m). kind: kiểu đảo đặc biệt, xem island.gd _plan_biome. ---
-	{"id": "gio_bac", "name": "Đảo Gió Bấc", "x": -3000.0, "z": -2700.0, "r": 280.0, "h": 52.0, "seed": 131,
-		"port": "Cảng Gió Bấc", "port_angle": 42.0, "chests": 1,
+	{"id": "gio_bac", "name": "Đảo Gió Bấc", "x": -3000.0, "z": -2700.0, "r": 280.0, "h": 52.0, "seed": 131,  # no-tr
+		"port": "Cảng Gió Bấc", "port_angle": 42.0, "chests": 1,  # no-tr
 		"rumor": "Đồn Đá Xám ở phía tây có pháo canh biển. Đừng neo tàu trong tầm bắn của nó."},
-	{"id": "hoang_hon", "name": "Đảo Hoàng Hôn", "x": 3200.0, "z": 2900.0, "r": 270.0, "h": 46.0, "seed": 149,
-		"port": "Bến Hoàng Hôn", "port_angle": -138.0, "chests": 1,
+	{"id": "hoang_hon", "name": "Đảo Hoàng Hôn", "x": 3200.0, "z": 2900.0, "r": 270.0, "h": 46.0, "seed": 149,  # no-tr
+		"port": "Bến Hoàng Hôn", "port_angle": -138.0, "chests": 1,  # no-tr
 		"rumor": "Rạn Răng Cưa phía tây nông lắm: tàu lớn vào là mắc cạn, nhưng dưới nước có rương."},
-	{"id": "rung_thieng", "name": "Đảo Rừng Thiêng", "x": 3600.0, "z": -1800.0, "r": 260.0, "h": 48.0, "seed": 163,
+	{"id": "rung_thieng", "name": "Đảo Rừng Thiêng", "x": 3600.0, "z": -1800.0, "r": 260.0, "h": 48.0, "seed": 163,  # no-tr
 		"kind": "ruins", "chests": 0, "chest_mult": 1.5},
-	{"id": "hoa_son", "name": "Đảo Hoả Sơn", "x": -700.0, "z": 4000.0, "r": 380.0, "h": 160.0, "seed": 179,
+	{"id": "hoa_son", "name": "Đảo Hoả Sơn", "x": -700.0, "z": 4000.0, "r": 380.0, "h": 160.0, "seed": 179,  # no-tr
 		"kind": "volcano", "chests": 2, "chest_mult": 2.0},
-	{"id": "rang_cua", "name": "Rạn Răng Cưa", "x": 1900.0, "z": 3900.0, "r": 220.0, "h": 0.0, "seed": 191,
+	{"id": "rang_cua", "name": "Rạn Răng Cưa", "x": 1900.0, "z": 3900.0, "r": 220.0, "h": 0.0, "seed": 191,  # no-tr
 		"kind": "reef", "chests": 0},
-	{"id": "hang_doi", "name": "Đảo Hang Dơi", "x": -4000.0, "z": 1700.0, "r": 150.0, "h": 30.0, "seed": 211,
+	{"id": "hang_doi", "name": "Đảo Hang Dơi", "x": -4000.0, "z": 1700.0, "r": 150.0, "h": 30.0, "seed": 211,  # no-tr
 		"kind": "cave", "cave_angle": 20.0, "chests": 0, "chest_mult": 1.6},
-	{"id": "mui_kiem", "name": "Đảo Mũi Kiếm", "x": 1000.0, "z": -3900.0, "r": 230.0, "h": 34.0, "seed": 223,
+	{"id": "mui_kiem", "name": "Đảo Mũi Kiếm", "x": 1000.0, "z": -3900.0, "r": 230.0, "h": 34.0, "seed": 223,  # no-tr
 		"kind": "fort", "fort_angle": 90.0, "chests": 0},
-	{"id": "da_xam", "name": "Đảo Đá Xám", "x": -3900.0, "z": -800.0, "r": 240.0, "h": 40.0, "seed": 239,
+	{"id": "da_xam", "name": "Đảo Đá Xám", "x": -3900.0, "z": -800.0, "r": 240.0, "h": 40.0, "seed": 239,  # no-tr
 		"kind": "fort", "fort_angle": 10.0, "chests": 0},
 	# Căn cứ của người chơi (thêm cuối danh sách để không xê dịch đảo cũ).
-	{"id": "can_cu", "name": "Đảo Mỏ Neo", "x": -750.0, "z": 750.0, "r": 150.0, "h": 20.0, "seed": 251,
+	{"id": "can_cu", "name": "Đảo Mỏ Neo", "x": -750.0, "z": 750.0, "r": 150.0, "h": 20.0, "seed": 251,  # no-tr
 		"kind": "home", "home_angle": -45.0, "chests": 0},
 ]
 
@@ -123,7 +123,7 @@ var _edge_foot_t := 0.0
 
 func _ready() -> void:
 	_testing = OS.get_environment("GM_SCENE") != ""
-	get_window().title = "Gió Mặn"
+	get_window().title = "Gió Mặn"  # no-tr
 	_setup_input()
 	_setup_env()
 	FX.prewarm()
@@ -148,7 +148,7 @@ func _ready() -> void:
 		if bool(d.get("main", false)):
 			t_sites += Time.get_ticks_msec() - t1
 	mainland.register_sites(islands.slice(ISLANDS.size()))
-	print("Dựng đảo: ", Time.get_ticks_msec() - t0, " ms (lục địa ", t_main, " ms, các điểm trên bờ ", t_sites, " ms)")
+	print("Dựng đảo: ", Time.get_ticks_msec() - t0, " ms (lục địa ", t_main, " ms, các điểm trên bờ ", t_sites, " ms)")  # no-tr
 	# Đám đông + lính tuần ở mọi thị trấn cảng (crowd.gd tự lo hoảng loạn / truy nã).
 	for isl_c: Island in islands:
 		if isl_c.has_port:
@@ -221,7 +221,7 @@ func _ready() -> void:
 		_spawn_enemy(false)
 
 	_music("music_sea")
-	Game.say("Chào thuyền trưởng. Nhấn W để nhổ neo và kéo buồm.")
+	Game.say(tr("Chào thuyền trưởng. Nhấn W để nhổ neo và kéo buồm."))
 	if _testing:
 		_run_scenario.call_deferred()
 
@@ -392,14 +392,14 @@ func hint(id: String, text: String) -> bool:
 
 ## Người chơi vừa xuống nước (lội từ bờ hoặc nhảy từ tàu).
 func on_enter_water() -> void:
-	hud.dismiss_toast("Điểm lặn ngay bên dưới")
+	hud.dismiss_toast(tr("Điểm lặn ngay bên dưới"))
 	for site: Node3D in dive_sites:
 		site.call("set_target", character)
-	if hint("water", "Dưới nước: giữ C để lặn, giữ Space để ngoi lên, Shift bơi nhanh. Coi chừng thanh hơi thở."):
+	if hint("water", tr("Dưới nước: giữ C để lặn, giữ Space để ngoi lên, Shift bơi nhanh. Coi chừng thanh hơi thở.")):
 		return
 	var site2 := _nearest_site(character.global_position, 40.0)
 	if site2 != null:
-		Game.say("%s: giữ C để lặn xuống." % str((site2.get("def") as Dictionary)["name"]))
+		Game.say(tr("%s: giữ C để lặn xuống.") % tr(str((site2.get("def") as Dictionary)["name"])))
 
 
 ## Người chơi bơi vào bờ.
@@ -473,7 +473,7 @@ func _update_presence() -> void:
 		return
 	_here_island = isl
 	_land_island = isl
-	hint("land", "Trên bờ: C để cúi lén, chuột trái chém, giữ chuột phải ngắm súng. Giữ Shift chạy vào tường để leo.")
+	hint("land", tr("Trên bờ: C để cúi lén, chuột trái chém, giữ chuột phải ngắm súng. Giữ Shift chạy vào tường để leo."))
 	_discover(isl)
 	_spawn_island_fighters(isl)
 	quest_event("on_island_arrive", [isl])
@@ -503,7 +503,7 @@ func _dive_off_ship(side: float) -> void:
 func on_mast_dive() -> void:
 	var side := signf(character.local.x)
 	_dive_off_ship(side if side != 0.0 else 1.0)
-	Game.say("Lao xuống biển!")
+	Game.say(tr("Lao xuống biển!"))
 
 
 # ---------- Truy vấn dùng chung ----------
@@ -714,7 +714,7 @@ func on_fighter_died(f: Fighter, _kind: String) -> void:
 	if f.team == "crew" and f.crew_id >= 0:
 		add_morale(-60.0 / maxf(8.0, float(Game.crew.size())))
 		Crew.remove(f.crew_id)
-		Game.say("Một thuỷ thủ tử trận.")
+		Game.say(tr("Một thuỷ thủ tử trận."))
 		if is_instance_valid(player_ship):
 			_reassign_crew(player_ship)
 	if f.team == "enemy" and f.loot > 0:
@@ -728,7 +728,7 @@ func on_player_died() -> void:
 	_dead = true
 	_dead_t = 0.0
 	_dead_kind = "foot"
-	Game.say("Bạn đã gục ngã.")
+	Game.say(tr("Bạn đã gục ngã."))
 	hud.fade(1.0, 3.0)
 
 
@@ -739,17 +739,17 @@ func on_tower_top(extra: Dictionary) -> void:
 		return
 	var id := str(isl.def["id"])
 	if Game.viewpoints.has(id):
-		Game.say("Từ đây thấy toàn bộ %s." % str(isl.def["name"]))
+		Game.say(tr("Từ đây thấy toàn bộ %s.") % str(isl.def["name"]))
 		return
 	Game.viewpoints.append(id)
 	Game.add_gold(100)
 	Sfx.play("coin")
-	Game.say("%s: đã đánh dấu rương và lính gác trên bản đồ. +100 vàng." % str(extra.get("name", "Tháp quan sát")))
+	Game.say(tr("%s: đã đánh dấu rương và lính gác trên bản đồ. +100 vàng.") % tr(str(extra.get("name", "Tháp quan sát"))))
 	Game.save_game()
 
 
 func on_mast_top() -> void:
-	Game.say("Chòi quan sát: [F] leo xuống, [Space] lao xuống biển.")
+	Game.say(tr("Chòi quan sát: [F] leo xuống, [Space] lao xuống biển."))
 
 
 ## Người chơi bắn súng: tìm kẻ địch trúng tia ngắm.
@@ -860,11 +860,11 @@ func cycle_weapon(gun_slot: bool) -> void:
 	var order: Array = Weapons.GUN_ORDER if gun_slot else Weapons.MELEE_ORDER
 	var mine: Array = order.filter(func(id: String) -> bool: return Game.arms_owned.has(id))
 	if mine.size() < 2:
-		Game.say("Bạn mới có một khẩu súng. Mua thêm ở cảng, mục Vũ khí." if gun_slot else "Bạn mới có một món. Mua thêm ở cảng, mục Vũ khí.")
+		Game.say(tr("Bạn mới có một khẩu súng. Mua thêm ở cảng, mục Vũ khí.") if gun_slot else tr("Bạn mới có một món. Mua thêm ở cảng, mục Vũ khí."))
 		return
 	var now := Game.gun if gun_slot else Game.melee
 	equip_weapon(mine[(mine.find(now) + 1) % mine.size()])
-	Game.say("Cầm %s." % str(Weapons.info(Game.gun if gun_slot else Game.melee).name))
+	Game.say(tr("Cầm %s.") % tr(str(Weapons.info(Game.gun if gun_slot else Game.melee).name)))
 
 
 func equip_weapon(id: String) -> void:
@@ -901,7 +901,7 @@ func _spawn_player_ship(xf: Transform3D) -> void:
 	s.hp = maxf(1.0, s.max_hp * Game.hp_frac)
 	s.anchored = true
 	s.ram_level = Economy.level("ship", "hup")
-	s.display_name = str(spec["name"])
+	s.display_name = tr(str(spec["name"]))
 	s.sunk.connect(_on_player_sunk)
 	s.hazard_started.connect(_on_hazard)
 	s.damaged.connect(_on_player_damaged)
@@ -942,11 +942,11 @@ func _spawn_player_crew(s: Ship) -> void:
 		Game.crew_boost = true
 		var more := Crew.hire(ceili(Game.crew.size() * (Crew.CREW_SCALE - 1.0)), sts.size())
 		if more > 0:
-			Game.say("Thêm %d thuỷ thủ lên tàu." % more)
+			Game.say(tr("Thêm %d thuỷ thủ lên tàu.") % more)
 	if Game.crew.size() > sts.size():
 		var gone := Game.crew.size() - sts.size()
 		Game.crew.resize(sts.size())
-		Game.say("%s chỉ đủ chỗ cho %d người: %d thuỷ thủ ở lại cảng." % [str(s.spec["name"]), sts.size(), gone])
+		Game.say(tr("%s chỉ đủ chỗ cho %d người: %d thuỷ thủ ở lại cảng.") % [tr(str(s.spec["name"])), sts.size(), gone])
 	if Game.mate != "" and not sts.is_empty():
 		# Thuyền phó đứng ở bánh lái, người lái phụ dịch sang bên.
 		var aside: Vector3 = ShipLayout.helm_pos(s.prof) + Vector3(-1.1, 0, 0.45)
@@ -991,7 +991,7 @@ func _spawn_mate(s: Ship) -> void:
 	f.assign({"kind": "mate", "pos": at, "level": 0, "yaw": PI, "gun": -1, "idx": -1})
 	# Bảng tên trên đầu để nhận ra giữa đám thuỷ thủ.
 	var tag := Label3D.new()
-	tag.text = "Phó  %s" % str(info.name)
+	tag.text = tr("Phó  %s") % tr(str(info.name))
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.font_size = 40
 	tag.pixel_size = 0.0042
@@ -1225,7 +1225,7 @@ func spawn_spout(at := Vector3.ZERO) -> Waterspout:
 	s.global_position = at
 	s.velocity = (c - at).normalized().rotated(Vector3.UP, randf_range(-0.5, 0.5)) * randf_range(5.0, 8.0)
 	spouts.append(s)
-	Game.say("Vòi rồng! Tránh xa ra!")
+	Game.say(tr("Vòi rồng! Tránh xa ra!"))
 	Sfx.shout("spout", 6.0)
 	return s
 
@@ -1241,7 +1241,7 @@ func spawn_wave(dir := Vector3.ZERO) -> RogueWave:
 	s.global_position = player_ship.global_position - dir * 240.0
 	s.hit.connect(_on_wave_hit)
 	waves_out.append(s)
-	Game.say("Sóng độc! Quay mũi hoặc đuôi đón sóng, giữ Space để nấp!")
+	Game.say(tr("Sóng độc! Quay mũi hoặc đuôi đón sóng, giữ Space để nấp!"))
 	Sfx.shout("rogue", 6.0)
 	return s
 
@@ -1249,7 +1249,7 @@ func spawn_wave(dir := Vector3.ZERO) -> RogueWave:
 func _on_wave_hit(s: Ship, head_on: bool) -> void:
 	if s != player_ship:
 		return
-	Game.say("Đón sóng đúng hướng, tàu chỉ chao nhẹ." if head_on else "Sóng đánh ngang mạn!")
+	Game.say(tr("Đón sóng đúng hướng, tàu chỉ chao nhẹ.") if head_on else tr("Sóng đánh ngang mạn!"))
 
 
 ## Có sóng độc đang lao tới gần tàu mình (cho phép nấp dù không đánh nhau).
@@ -1285,10 +1285,10 @@ func open_home() -> void:
 	# Ghé nhà: thợ xưởng vá tàu, quán đãi rượu.
 	if Home.level("xuong") > 0 and is_instance_valid(player_ship) and player_ship.hp < player_ship.max_hp:
 		player_ship.repair_full()
-		Game.say("Thợ xưởng đã vá xong tàu.")
+		Game.say(tr("Thợ xưởng đã vá xong tàu."))
 	if Home.level("quan") > 0 and Game.morale < 75.0:
 		Game.morale = 75.0
-		Game.say("Quán đãi anh em một chầu: nhuệ khí lên lại.")
+		Game.say(tr("Quán đãi anh em một chầu: nhuệ khí lên lại."))
 	hud.open_home()
 
 
@@ -1317,7 +1317,7 @@ func maybe_map_piece(chance: float) -> void:
 		if not spot.is_empty():
 			Game.map_pieces = 0
 			Game.map_spot = spot
-			Game.say("Ghép xong bản đồ! Kho chôn ở %s (vòng tím trên hải đồ)." % Treasure.clue(islands))
+			Game.say(tr("Ghép xong bản đồ! Kho chôn ở %s (vòng tím trên hải đồ).") % Treasure.clue(islands))
 	Game.save_game()
 
 
@@ -1347,9 +1347,9 @@ func dig_treasure() -> void:
 	var id := Mates.next_general(rng)
 	if id != "" and randf() < 0.5:
 		Mates.add_shards(id, 3)
-		extra = ", 3 mảnh %s" % str(Mates.info(id).name)
+		extra = tr(", 3 mảnh %s") % tr(str(Mates.info(id).name))
 	Sfx.play("coin")
-	Game.say("Đào trúng kho! +%s vàng, 6 rượu rum%s." % [HUD.fmt(gold), extra])
+	Game.say(tr("Đào trúng kho! +%s vàng, 6 rượu rum%s.") % [HUD.fmt(gold), extra])
 	Game.save_game()
 
 
@@ -1391,7 +1391,7 @@ func spawn_boss(id: String) -> Ship:
 		p += Vector3(randf_range(-250, 250), 0, randf_range(-250, 250))
 	e.global_position = p
 	e.rotation.y = randf() * TAU
-	e.display_name = "Chiến hạm huyền thoại  ·  %s" % str(info.name)
+	e.display_name = tr("Chiến hạm huyền thoại  ·  %s") % tr(str(info.name))
 	e.loot_gold = int(info.gold / Economy.CAPTURE_MULT)
 	e.ram_level = 3 if str(info.style) == "ram" else 0
 	e.damaged.connect(_on_enemy_damaged)
@@ -1422,8 +1422,8 @@ func spawn_boss(id: String) -> Ship:
 		if str(Game.SHIPS[i2]["id"]) == Game.current:
 			mine = i2
 	if mine < int(info.tier) - 1:
-		warn = " Tàu bạn còn nhỏ hơn nó nhiều: đánh không lại thì chạy."
-	Game.say("%s đang tới. %s%s" % [str(info.name), str(info.rumor), warn])
+		warn = tr(" Tàu bạn còn nhỏ hơn nó nhiều: đánh không lại thì chạy.")
+	Game.say(tr("%s đang tới. %s%s") % [tr(str(info.name)), tr(str(info.rumor)), warn])
 	return e
 
 
@@ -1439,7 +1439,7 @@ func _award_legend(e: Ship) -> void:
 	Game.legends.append(id)
 	Game.add_gold(int(info.gold))
 	Mates.add_shards(str(info.mate), Mates.UNLOCK_SHARDS)
-	Game.say("Bạn đã hạ %s! Thưởng %s vàng và %d mảnh %s." % [str(info.name), HUD.fmt(int(info.gold)), Mates.UNLOCK_SHARDS, str(Mates.info(str(info.mate)).name)])
+	Game.say(tr("Bạn đã hạ %s! Thưởng %s vàng và %d mảnh %s.") % [tr(str(info.name)), HUD.fmt(int(info.gold)), Mates.UNLOCK_SHARDS, tr(str(Mates.info(str(info.mate)).name))])
 	Game.save_game()
 
 
@@ -1478,9 +1478,9 @@ func spawn_general(id := "") -> Ship:
 	e.spec["dmg"] = float(e.spec["dmg"]) * (1.05 + 0.08 * r)
 	e.loot_gold = int(e.loot_gold * (GENERAL_LOOT.x + GENERAL_LOOT.y * r))
 	e.set_meta("general", who)
-	e.display_name = "Tàu tướng  ·  %s" % str(Mates.info(who).name)
+	e.display_name = tr("Tàu tướng  ·  %s") % tr(str(Mates.info(who).name))
 	general = e
-	Game.say("Có tin: %s đang cho tàu lảng vảng ngoài khơi (dấu sao vàng trên hải đồ)." % str(Mates.info(who).name))
+	Game.say(tr("Có tin: %s đang cho tàu lảng vảng ngoài khơi (dấu sao vàng trên hải đồ).") % tr(str(Mates.info(who).name)))
 	return e
 
 
@@ -1492,21 +1492,21 @@ func _award_shards(e: Ship, captured: bool) -> void:
 		Mates.add_shards(who, n)
 		e.remove_meta("general")
 		general = null
-		Game.say("%s: nhận %d mảnh %s (đang có %d)." % ["Chiếm được tàu tướng" if captured else "Hạ được tàu tướng", n, str(Mates.info(who).name), Mates.shards(who)])
+		Game.say(tr("%s: nhận %d mảnh %s (đang có %d).") % [tr("Chiếm được tàu tướng") if captured else tr("Hạ được tàu tướng"), n, tr(str(Mates.info(who).name)), Mates.shards(who)])
 		if not Mates.owned(who) and Mates.shards(who) >= Mates.UNLOCK_SHARDS:
-			Game.say("Đủ mảnh chiêu mộ %s: mở bảng thuyền phó (phím P)." % str(Mates.info(who).name))
+			Game.say(tr("Đủ mảnh chiêu mộ %s: mở bảng thuyền phó (phím P).") % tr(str(Mates.info(who).name)))
 	elif e.faction == "pirate" and randf() < 0.15:
 		var rng := RandomNumberGenerator.new()
 		rng.randomize()
 		var lucky := Mates.next_general(rng)
 		if lucky != "":
 			Mates.add_shards(lucky, 1)
-			Game.say("Trong đống đồ có 1 mảnh %s." % str(Mates.info(lucky).name))
+			Game.say(tr("Trong đống đồ có 1 mảnh %s.") % tr(str(Mates.info(lucky).name)))
 
 
 func _spawn_crew_member(s: Ship, rec: Dictionary, st: Dictionary, at: Vector3) -> Fighter:
 	var f := Fighter.spawn(self, s.visual, at, "crew", Crew.outfit("player", int(rec.get("id", 0))), s)
-	f.display_name = "Thuỷ thủ"
+	f.display_name = tr("Thuỷ thủ")
 	f.human.set_arms(Weapons.random_melee(int(rec.get("id", 0))), "sung_ngan")
 	f.crew_id = int(rec.get("id", -1))
 	f.hp = 110.0
@@ -1711,8 +1711,8 @@ func _second_wave(delta: float) -> void:
 
 func _on_hazard(kind: String) -> void:
 	Sfx.shout("leak" if kind == "leak" else "fire", 8.0)
-	Game.say({"fire": "Cháy trên boong!", "leak": "Thủng thân tàu! Nước đang vào.",
-		"powder": "Cháy KHO THUỐC SÚNG! Dập ngay kẻo nổ!", "blast": "Kho thuốc súng phát nổ!"}.get(kind, ""))
+	Game.say({"fire": tr("Cháy trên boong!"), "leak": tr("Thủng thân tàu! Nước đang vào."),
+		"powder": tr("Cháy KHO THUỐC SÚNG! Dập ngay kẻo nổ!"), "blast": tr("Kho thuốc súng phát nổ!")}.get(kind, ""))
 
 
 # ---------- Đầu hàng và tù binh ----------
@@ -1742,12 +1742,12 @@ func _surrender(left: Array) -> void:
 			freed += 1
 	var parts: Array = []
 	if joined > 0:
-		parts.append("%d người xin theo bạn" % joined)
+		parts.append(tr("%d người xin theo bạn") % joined)
 	if jailed > 0:
-		parts.append("%d bị đưa vào buồng giam (%d/%d)" % [jailed, Game.prisoners.size(), cap])
+		parts.append(tr("%d bị đưa vào buồng giam (%d/%d)") % [jailed, Game.prisoners.size(), cap])
 	if freed > 0:
-		parts.append("%d được thả vì buồng giam đầy" % freed)
-	Game.say("Địch đầu hàng! " + ", ".join(parts) + ".")
+		parts.append(tr("%d được thả vì buồng giam đầy") % freed)
+	Game.say(tr("Địch đầu hàng! %s.") % ", ".join(parts))
 	Sfx.shout("surrender")
 
 
@@ -1780,12 +1780,12 @@ func prisoner_action(kind: String, n: int) -> void:
 	match kind:
 		"sell":
 			Game.add_gold(n * Crew.PRISONER_PRICE)
-			Game.say("Đã bán %d tù binh, thu %d vàng." % [n, n * Crew.PRISONER_PRICE])
+			Game.say(tr("Đã bán %d tù binh, thu %d vàng.") % [n, n * Crew.PRISONER_PRICE])
 		"execute":
 			Game.add_gold(n * Crew.PRISONER_BOUNTY)
-			Game.say("Đã xử %d tù binh, nhận %d vàng tiền thưởng." % [n, n * Crew.PRISONER_BOUNTY])
+			Game.say(tr("Đã xử %d tù binh, nhận %d vàng tiền thưởng.") % [n, n * Crew.PRISONER_BOUNTY])
 		_:
-			Game.say("Đã thả %d tù binh." % n)
+			Game.say(tr("Đã thả %d tù binh.") % n)
 	Sfx.play("coin")
 	_spawn_prisoners(player_ship)
 	Game.save_game()
@@ -1830,10 +1830,10 @@ func _update_alarm() -> void:
 		if on:
 			Sfx.play("combat_bell", null, -3.0)
 			Sfx.shout("combat_on", 6.0)
-			Game.say("Chuông báo động! Thuỷ thủ về vị trí chiến đấu.")
+			Game.say(tr("Chuông báo động! Thuỷ thủ về vị trí chiến đấu."))
 		elif not _dead:
 			Sfx.shout("combat_off", 6.0)
-			Game.say("Hết báo động.")
+			Game.say(tr("Hết báo động."))
 	s.alarm = on
 
 
@@ -1851,7 +1851,7 @@ func _update_fleet(delta: float) -> void:
 	var news := Fleet.tick(_fleet_t, _fleet_rng)
 	_fleet_t = 0.0
 	for line: String in news:
-		Game.say("Hạm đội: " + line)
+		Game.say(tr("Hạm đội: %s") % line)
 		Sfx.play("coin")
 	if not news.is_empty():
 		Game.save_game()
@@ -1870,12 +1870,12 @@ var _barrel_t := 0.0
 ## Phím X: đổi loại đạn (cần nâng "Pháo mạn nặng" cấp 1).
 func cycle_ammo() -> void:
 	if Economy.level("ship", "phao") < 1:
-		Game.say("Đạn xích và đạn nặng mở sau khi nâng \"Pháo mạn nặng\" cấp 1 ở xưởng tàu.")
+		Game.say(tr("Đạn xích và đạn nặng mở sau khi nâng \"Pháo mạn nặng\" cấp 1 ở xưởng tàu."))
 		return
 	var s := player_ship
 	s.ammo = AMMO_ORDER[(AMMO_ORDER.find(s.ammo) + 1) % AMMO_ORDER.size()]
 	Sfx.shout("ammo_" + s.ammo, 1.0)
-	Game.say("Nạp %s." % str(AMMO_NAMES[s.ammo]))
+	Game.say(tr("Nạp %s.") % tr(str(AMMO_NAMES[s.ammo])))
 
 
 ## Phím B: thả một thùng thuốc nổ sau đuôi.
@@ -1883,7 +1883,7 @@ func drop_barrel() -> void:
 	if not _can_shoot():
 		return
 	if barrels <= 0:
-		Game.say("Hết thùng thuốc nổ, đang lăn thùng mới ra.")
+		Game.say(tr("Hết thùng thuốc nổ, đang lăn thùng mới ra."))
 		return
 	barrels -= 1
 	var s := player_ship
@@ -1908,7 +1908,7 @@ func _update_barrels(delta: float) -> void:
 # ---------- Gài thuốc nổ lên tàu địch (L3, scripts/powder_keg.gd) ----------
 
 var kegs: Array = []             # các PowderKeg đang cháy ngòi / đang nổ dây chuyền
-var _sink_eject := false         # đã báo "tàu chìm dưới chân" cho lần này chưa
+var _sink_eject := false         # đã báo "tàu chìm dưới chân" cho lần này chưa  # no-tr
 
 
 ## Phím G (đi bộ trên tàu địch) hoặc [F] trong kho thuốc súng: đặt một thùng ngay trước mặt rồi châm ngòi.
@@ -1919,7 +1919,7 @@ func plant_keg() -> PowderKeg:
 			or s.sinking or not (ch.level == "deck" or ch.level == "hold"):
 		return null
 	if Game.charges <= 0:
-		Game.say("Hết thùng thuốc nổ gài tàu. Mua ở cảng (tab Vũ khí) hoặc chiếm tàu địch để lấy.")
+		Game.say(tr("Hết thùng thuốc nổ gài tàu. Mua ở cảng (tab Vũ khí) hoặc chiếm tàu địch để lấy."))
 		return null
 	var p := s.prof
 	var fd := ch.facing_dir()
@@ -1938,9 +1938,9 @@ func plant_keg() -> PowderKeg:
 	kegs.append(k)
 	Sfx.play("chest_open", k.global_position, -4.0)
 	if k.powder:
-		Game.say("Gài thuốc nổ vào KHO THUỐC SÚNG! Ngòi %d giây: chạy khỏi tàu, nổ là cả tàu tung lên!" % int(PowderKeg.FUSE))
+		Game.say(tr("Gài thuốc nổ vào KHO THUỐC SÚNG! Ngòi %d giây: chạy khỏi tàu, nổ là cả tàu tung lên!") % int(PowderKeg.FUSE))
 	else:
-		Game.say("Châm ngòi! %d giây nữa nổ: chạy khỏi tàu! (còn %d thùng)" % [int(PowderKeg.FUSE), Game.charges])
+		Game.say(tr("Châm ngòi! %d giây nữa nổ: chạy khỏi tàu! (còn %d thùng)") % [int(PowderKeg.FUSE), Game.charges])
 	return k
 
 
@@ -1958,9 +1958,9 @@ func _update_kegs() -> void:
 	if left == INF or _dead:
 		hud.set_fuse("")
 	elif aboard:
-		hud.set_fuse("Châm ngòi: chạy khỏi tàu!  ·  %d" % int(ceilf(left)))
+		hud.set_fuse(tr("Châm ngòi: chạy khỏi tàu!  ·  %d") % int(ceilf(left)))
 	else:
-		hud.set_fuse("Ngòi nổ: %d giây" % int(ceilf(left)))
+		hud.set_fuse(tr("Ngòi nổ: %d giây") % int(ceilf(left)))
 	_eject_from_sinking()
 
 
@@ -1983,7 +1983,7 @@ func _eject_from_sinking() -> void:
 	ch.enter_water(out, look)
 	on_enter_water()
 	if not _sink_eject:
-		Game.say("Tàu chìm dưới chân, bạn rơi xuống biển. Bơi về tàu mình!")
+		Game.say(tr("Tàu chìm dưới chân, bạn rơi xuống biển. Bơi về tàu mình!"))
 	_sink_eject = true
 
 
@@ -2032,13 +2032,13 @@ func _update_spy() -> void:
 
 func spy_text(e: Ship) -> String:
 	if e == null:
-		return "Chĩa vào một con tàu để soi"
+		return tr("Chĩa vào một con tàu để soi")
 	var men := e.crew.filter(func(c: Variant) -> bool: return is_instance_valid(c) and c.alive).size() if e.crew_spawned else e.crew_count
 	var lines: Array = ["%s  ·  %d m" % [e.display_name, int(e.global_position.distance_to(focus_position()))],
-		"Thân %d / %d  ·  %d khẩu pháo  ·  %d người" % [int(e.hp), int(e.max_hp), int(e.spec["guns"]) * 2, men],
-		"Chiếm được: khoảng %s vàng" % HUD.fmt(int(e.loot_gold * Economy.CAPTURE_MULT))]
+		tr("Thân %d / %d  ·  %d khẩu pháo  ·  %d người") % [int(e.hp), int(e.max_hp), int(e.spec["guns"]) * 2, men],
+		tr("Chiếm được: khoảng %s vàng") % HUD.fmt(int(e.loot_gold * Economy.CAPTURE_MULT))]
 	if e.has_meta("general"):
-		lines.append("Hạ được nhận mảnh %s" % str(Mates.info(str(e.get_meta("general"))).name))
+		lines.append(tr("Hạ được nhận mảnh %s") % tr(str(Mates.info(str(e.get_meta("general"))).name)))
 	return "\n".join(lines)
 
 
@@ -2057,21 +2057,21 @@ func plunder_choose(kind: String) -> void:
 	match kind:
 		"fleet":
 			if Fleet.add(int(info.tier)):
-				Game.say("Gửi %s về hạm đội (%d/%d). Cử đi chuyến ở bảng cảng, mục Hạm đội." % [str(Game.SHIPS[clampi(int(info.tier), 0, Game.SHIPS.size() - 1)]["name"]), Game.fleet.size(), Fleet.cap()])
+				Game.say(tr("Gửi %s về hạm đội (%d/%d). Cử đi chuyến ở bảng cảng, mục Hạm đội.") % [tr(str(Game.SHIPS[clampi(int(info.tier), 0, Game.SHIPS.size() - 1)]["name"])), Game.fleet.size(), Fleet.cap()])
 			else:
-				Game.say("Hạm đội đã đủ tàu, đành bỏ lại.")
+				Game.say(tr("Hạm đội đã đủ tàu, đành bỏ lại."))
 		"loot":
 			var extra := int(int(info.reward) * Economy.PLUNDER_EXTRA)
 			Game.add_gold(extra)
 			var got := Economy.loot_cargo(str(info.faction), int(info.tier), Economy.PLUNDER_CARGO)
-			Game.say("Vét sạch tàu địch: thêm %s vàng%s." % [HUD.fmt(extra), (", " + got) if got != "" else ""])
+			Game.say(tr("Vét sạch tàu địch: thêm %s vàng%s.") % [HUD.fmt(extra), (", " + got) if got != "" else ""])
 		"quiet":
 			Game.notoriety = maxf(0.0, Game.notoriety - 1.0)
-			Game.say("Phao tin con tàu kia đắm vì bão: truy nã giảm một sao.")
+			Game.say(tr("Phao tin con tàu kia đắm vì bão: truy nã giảm một sao."))
 		_:
 			if is_instance_valid(player_ship):
 				player_ship.hp = minf(player_ship.max_hp, player_ship.hp + player_ship.max_hp * 0.45)
-			Game.say("Lấy gỗ tàu địch vá thân tàu mình.")
+			Game.say(tr("Lấy gỗ tàu địch vá thân tàu mình."))
 	Game.save_game()
 
 
@@ -2098,9 +2098,9 @@ func toggle_combat() -> void:
 		combat_manual = false
 		_update_alarm()
 		if in_combat:
-			Game.say("Địch còn trong tầm, chưa nghỉ được.")
+			Game.say(tr("Địch còn trong tầm, chưa nghỉ được."))
 	elif in_combat:
-		Game.say("Đang chiến đấu rồi.")
+		Game.say(tr("Đang chiến đấu rồi."))
 	else:
 		combat_manual = true
 		_update_alarm()
@@ -2114,7 +2114,7 @@ func _can_shoot() -> bool:
 	if in_combat:
 		return true
 	Sfx.shout("need_combat", 6.0)
-	Game.say("Chưa vào chiến đấu: nhấn V để rung chuông.")
+	Game.say(tr("Chưa vào chiến đấu: nhấn V để rung chuông."))
 	return false
 
 
@@ -2130,7 +2130,7 @@ func _spawn_ship_crew(e: Ship) -> void:
 		var captain := str(st.kind) == "helm"
 		var outfit: Variant = ("pirate_captain" if pirate else "merchant") if captain else Crew.outfit(e.faction, rng.randi())
 		var f := Fighter.spawn(self, e.visual, st.pos, "enemy", outfit, e)
-		f.display_name = "Thuyền trưởng địch" if captain else ("Hải tặc" if pirate else ("Lính tuần tra" if navy else "Thuỷ thủ tàu buôn"))
+		f.display_name = tr("Thuyền trưởng địch") if captain else (tr("Hải tặc") if pirate else (tr("Lính tuần tra") if navy else tr("Thuỷ thủ tàu buôn")))
 		var weak := not pirate
 		f.hp = (55.0 if weak else 85.0) * (1.7 if captain else 1.0)
 		f.max_hp = f.hp
@@ -2231,7 +2231,7 @@ func _autopilot() -> void:
 	if course_goal != null and character.ship != s:
 		clear_course()
 		s.sail_target = 0
-		Game.say("Thuyền trưởng rời tàu: thuỷ thủ hạ buồm chờ.")
+		Game.say(tr("Thuyền trưởng rời tàu: thuỷ thủ hạ buồm chờ."))
 		return
 	if s.anchored and course_goal == null:
 		return
@@ -2320,16 +2320,16 @@ func map_set_course(at: Vector3, snap_r: float) -> void:
 	var s := player_ship
 	var aboard := mode == Mode.SAIL or (is_instance_valid(s) and character.ship == s)
 	if not is_instance_valid(s) or s.sinking or not aboard or hunting():
-		Game.say("Phải đang ở trên tàu mình mới đặt được điểm đến.")
+		Game.say(tr("Phải đang ở trên tàu mình mới đặt được điểm đến."))
 		return
 	if course_goal != null and Vector2(at.x - (course_goal as Vector3).x, at.z - (course_goal as Vector3).z).length() < snap_r:
 		clear_course()
 		_auto_heading = s.rotation.y
-		Game.say("Đã huỷ điểm đến.")
+		Game.say(tr("Đã huỷ điểm đến."))
 		return
 	clear_course()
 	var goal := Game.WORLD_CENTER + (Vector3(at.x, 0.0, at.z) - Game.WORLD_CENTER).limit_length(Game.WORLD_RADIUS - 100.0)
-	var name_ := "điểm đã đánh dấu"
+	var name_ := tr("điểm đã đánh dấu")
 	_goal_port = false
 	for isl: Island in islands:
 		if isl.has_port and Vector2(at.x - isl.pier_end.x, at.z - isl.pier_end.z).length() < maxf(snap_r * 1.5, 90.0):
@@ -2344,14 +2344,14 @@ func map_set_course(at: Vector3, snap_r: float) -> void:
 	course_path = _plan_course()
 	if course_path.is_empty():
 		clear_course()
-		Game.say("Không có đường biển tới chỗ đó.")
+		Game.say(tr("Không có đường biển tới chỗ đó."))
 		return
 	# Bấm vào đất liền: điểm đến là chỗ nước sâu gần nhất.
 	course_goal = course_path[course_path.size() - 1]
 	if mode == Mode.SAIL:
-		Game.say("Đã đặt hướng tới %s. Đóng hải đồ, nhấn R rời bánh lái để thuỷ thủ đưa tàu đi." % name_)
+		Game.say(tr("Đã đặt hướng tới %s. Đóng hải đồ, nhấn R rời bánh lái để thuỷ thủ đưa tàu đi.") % name_)
 	else:
-		Game.say("Người lái nhận hướng tới %s." % name_)
+		Game.say(tr("Người lái nhận hướng tới %s.") % name_)
 
 
 func _follow_course(s: Ship) -> void:
@@ -2360,13 +2360,13 @@ func _follow_course(s: Ship) -> void:
 		clear_course()
 		_auto_heading = s.rotation.y
 		s.sail_target = mini(s.sail_target, 1)
-		Game.say("Có địch gần! Người lái bỏ hải trình, giữ hướng chờ lệnh.")
+		Game.say(tr("Có địch gần! Người lái bỏ hải trình, giữ hướng chờ lệnh."))
 		return
 	var p := s.global_position
 	var goal: Vector3 = course_goal
 	var left := Vector2(goal.x - p.x, goal.z - p.z).length()
 	if left < COURSE_ARRIVE:
-		Game.say("Đã tới %s. Thuỷ thủ hạ buồm, thả neo." % course_name)
+		Game.say(tr("Đã tới %s. Thuỷ thủ hạ buồm, thả neo.") % course_name)
 		Sfx.shout("arrive")
 		clear_course()
 		_auto_heading = s.rotation.y
@@ -2381,7 +2381,7 @@ func _follow_course(s: Ship) -> void:
 		if course_path.is_empty():
 			clear_course()
 			s.sail_target = 0
-			Game.say("Người lái không tìm được đường, đã hạ buồm.")
+			Game.say(tr("Người lái không tìm được đường, đã hạ buồm."))
 			return
 	var accept := maxf(60.0, s.half_len * 2.0)
 	while course_path.size() > 1 and Vector2((course_path[0] as Vector3).x - p.x, (course_path[0] as Vector3).z - p.z).length() < (25.0 if course_path[0] == _depart else accept):
@@ -2403,7 +2403,7 @@ func _follow_course(s: Ship) -> void:
 		if _stuck_n >= 4:
 			clear_course()
 			s.sail_target = 0
-			Game.say("Tàu bị vướng, người lái hạ buồm. Bạn cầm lái gỡ ra nhé.")
+			Game.say(tr("Tàu bị vướng, người lái hạ buồm. Bạn cầm lái gỡ ra nhé."))
 
 
 # ---------- Nhuệ khí thuỷ thủ mình ----------
@@ -2436,7 +2436,7 @@ func _update_morale(dt: float) -> void:
 	s.work_rate = Crew.work_rate(Game.morale)
 	if Game.morale < 40.0 and not _morale_warned:
 		_morale_warned = true
-		Game.say("Anh em đang nản: nạp pháo, kéo buồm chậm hẳn. %s" % ("Phát rượu ở bếp hoặc cập bến cho họ nghỉ." if galley else "Cập bến cho họ nghỉ."))
+		Game.say(tr("Anh em đang nản: nạp pháo, kéo buồm chậm hẳn. %s") % (tr("Phát rượu ở bếp hoặc cập bến cho họ nghỉ.") if galley else tr("Cập bến cho họ nghỉ.")))
 	elif Game.morale >= 55.0:
 		_morale_warned = false
 
@@ -2444,21 +2444,21 @@ func _update_morale(dt: float) -> void:
 ## Phát rượu ở bếp: tốn rum, nhuệ khí lên.
 func feast() -> void:
 	if not _boarding.is_empty() or player_ship.alarm:
-		Game.say("Đang báo động, rượu để sau.")
+		Game.say(tr("Đang báo động, rượu để sau."))
 		return
 	if Game.morale >= 99.0:
-		Game.say("Anh em đang hăng sẵn rồi.")
+		Game.say(tr("Anh em đang hăng sẵn rồi."))
 		return
 	var need := Crew.feast_rum()
 	var have := int(Game.res.get("rum", 0))
 	if have < need:
-		Game.say("Không đủ rượu rum: cần %d, kho có %d. Mua ở chợ cảng." % [need, have])
+		Game.say(tr("Không đủ rượu rum: cần %d, kho có %d. Mua ở chợ cảng.") % [need, have])
 		return
 	Game.res["rum"] = have - need
 	add_morale(Crew.FEAST_GAIN)
 	player_ship.work_rate = Crew.work_rate(Game.morale)
 	Sfx.play("chest_open")
-	Game.say("Rượu ra bàn! Nhuệ khí %d." % int(round(Game.morale)))
+	Game.say(tr("Rượu ra bàn! Nhuệ khí %d.") % int(round(Game.morale)))
 	Game.save_game()
 
 
@@ -2477,7 +2477,7 @@ func use_meat() -> void:
 func open_crew_hire() -> void:
 	var isl := _land_island
 	var idx := maxi(islands.find(isl), 0)
-	hud.open_crew_hire(idx, str(isl.def.get("port", "Cảng")) if isl != null else "Cảng")
+	hud.open_crew_hire(idx, str(isl.def.get("port", tr("Cảng"))) if isl != null else tr("Cảng"))
 
 
 ## Tạo tàu địch. faction "" = ngẫu nhiên hải tặc / tàu buôn; "navy" = tàu tuần tra săn người bị truy nã.
@@ -2529,7 +2529,7 @@ func _spawn_enemy(near_player: bool, faction := "", at: Variant = null, nat_over
 	e.setup(s, fac, nat)
 	e.global_position = pos
 	e.rotation.y = randf() * TAU
-	e.display_name = Nations.label(fac, nat, fast_patrol) + "  ·  " + str(base["name"])
+	e.display_name = "%s  ·  %s" % [Nations.label(fac, nat, fast_patrol), tr(str(base["name"]))]
 	e.loot_gold = Economy.ship_loot(t, fac)
 	e.damaged.connect(_on_enemy_damaged)
 	e.sail_level = 1
@@ -2555,7 +2555,7 @@ func _spawn_enemy(near_player: bool, faction := "", at: Variant = null, nat_over
 		var esc := _spawn_enemy(false, "navy", e.global_position, nat if nat != "" and Nations.LIST[nat]["kind"] == "nation" else "")
 		if esc != null:
 			esc.set_meta("escort_of", e)
-			esc.display_name = "Hộ tống " + Nations.name_of(esc.nation) + "  ·  " + str(Game.SHIPS[int(esc.get_meta("tier", 0))]["name"])
+			esc.display_name = tr("Hộ tống %s  ·  %s") % [tr(Nations.name_of(esc.nation)), tr(str(Game.SHIPS[int(esc.get_meta("tier", 0))]["name"]))]
 	return e
 
 
@@ -2628,7 +2628,7 @@ func _add_notoriety(amount: float, why: String) -> void:
 	var after := int(Game.notoriety)
 	if after > before:
 		Sfx.play("alert", null, -6.0)
-		Game.say("Truy nã tăng lên %d sao: %s. Tàu tuần tra sẽ săn bạn." % [after, why])
+		Game.say(tr("Truy nã tăng lên %d sao: %s. Tàu tuần tra sẽ săn bạn.") % [after, why])
 		_hunt_t = minf(_hunt_t, 8.0)
 
 
@@ -2636,7 +2636,7 @@ func _on_enemy_damaged(ship: Ship, _amount: float) -> void:
 	if ship.last_attacker != player_ship:
 		return
 	if ship.faction == "merchant":
-		_add_notoriety(0.06, "bắn tàu buôn")
+		_add_notoriety(0.06, tr("bắn tàu buôn"))
 	# Đụng vào đoàn tàu thì tàu hộ tống / tuần tra gần đó trở mặt.
 	for e_v in enemies:
 		if not is_instance_valid(e_v):
@@ -2669,7 +2669,7 @@ func _update_wanted(delta: float) -> void:
 		if hunters < mini(want, 3) and mode == Mode.SAIL:
 			var h := _spawn_enemy(true, "navy")
 			if h != null:
-				Game.say("Một tàu tuần tra đang tiến về phía bạn.")
+				Game.say(tr("Một tàu tuần tra đang tiến về phía bạn."))
 	hud.call("set_wanted", Game.notoriety) if hud.has_method("set_wanted") else null
 
 
@@ -2679,16 +2679,16 @@ func _guard_talk(n: Node) -> bool:
 		return false
 	var stars := int(ceil(Game.notoriety))
 	var price := stars * Economy.BRIBE_PER_STAR
-	var lines: Array = ["Mặt ngươi đang dán khắp các bến cảng đấy, thuyền trưởng.", "%d vàng thì ta xé lệnh truy nã, coi như chưa từng gặp." % price]
+	var lines: Array = [tr("Mặt ngươi đang dán khắp các bến cảng đấy, thuyền trưởng."), tr("%d vàng thì ta xé lệnh truy nã, coi như chưa từng gặp.") % price]
 	var cb := func() -> void:
 		if Game.gold >= price:
 			Game.add_gold(-price)
 			Game.notoriety = 0.0
 			Sfx.play("coin")
-			Game.say("Đã hối lộ %s vàng. Lệnh truy nã được xoá." % HUD.fmt(price))
+			Game.say(tr("Đã hối lộ %s vàng. Lệnh truy nã được xoá.") % HUD.fmt(price))
 			Game.save_game()
 		else:
-			Game.say("Không đủ %s vàng để hối lộ." % HUD.fmt(price))
+			Game.say(tr("Không đủ %s vàng để hối lộ.") % HUD.fmt(price))
 	hud.show_dialogue(str(n.get("display_name")), lines, cb)
 	return true
 
@@ -2709,13 +2709,13 @@ func _hostiles_near(r: float) -> bool:
 ## Bấm vào một cảng trên hải đồ: tàu đi tới cảng đó (màn hình tối dần, thời gian trôi theo quãng đường).
 func fast_travel_to(isl: Island) -> void:
 	if isl == null or not isl.has_port or not Game.discovered.has(str(isl.def["id"])):
-		Game.say("Chưa ghé cảng này nên chưa đi nhanh tới được.")
+		Game.say(tr("Chưa ghé cảng này nên chưa đi nhanh tới được."))
 		return
 	if mode != Mode.SAIL or hunting() or not is_instance_valid(player_ship) or player_ship.sinking or not _boarding.is_empty():
-		Game.say("Phải đang cầm lái mới đi nhanh được.")
+		Game.say(tr("Phải đang cầm lái mới đi nhanh được."))
 		return
 	if _hostiles_near(600.0):
-		Game.say("Có tàu địch gần đây, không thể rời đi.")
+		Game.say(tr("Có tàu địch gần đây, không thể rời đi."))
 		return
 	hud.close_modal()
 	hud.fade(1.0, 0.6)
@@ -2738,7 +2738,7 @@ func fast_travel_to(isl: Island) -> void:
 			(e_v as Ship).queue_free()
 	await get_tree().create_timer(0.3).timeout
 	hud.fade(0.0, 0.8)
-	Game.say("Đã tới %s." % str(isl.def["port"]))
+	Game.say(tr("Đã tới %s.") % str(isl.def["port"]))
 	Game.save_game()
 
 
@@ -2795,7 +2795,7 @@ func _update_flotsam(delta: float) -> void:
 			n.queue_free()
 			continue
 		if mode == Mode.SAIL and is_instance_valid(player_ship) and player_ship.global_position.distance_to(p) < player_ship.half_beam + 10.0:
-			var line := "Vớt được thùng trôi: +%d vàng" % int(f.gold)
+			var line := tr("Vớt được thùng trôi: +%d vàng") % int(f.gold)
 			Game.add_gold(int(f.gold))
 			if bool(f.cargo):
 				var got := Economy.loot_cargo("merchant", int(f.tier), Economy.FLOTSAM_CARGO)
@@ -2824,16 +2824,16 @@ func _on_enemy_sunk(ship: Ship, killer: Node) -> void:
 	if killer != player_ship:
 		return
 	if ship.faction == "merchant":
-		_add_notoriety(1.0, "đánh chìm tàu buôn")
+		_add_notoriety(1.0, tr("đánh chìm tàu buôn"))
 	elif ship.faction == "navy":
-		_add_notoriety(0.6, "đánh chìm tàu tuần tra")
+		_add_notoriety(0.6, tr("đánh chìm tàu tuần tra"))
 	Game.sunk_count += 1
 	_award_shards(ship, false)
 	maybe_map_piece(0.18)
 	_award_legend(ship)
 	Sfx.shout("sunk")
 	add_morale(8.0)
-	Game.say("Đã đánh chìm %s. Vớt hàng trôi trên mặt nước." % ship.display_name)
+	Game.say(tr("Đã đánh chìm %s. Vớt hàng trôi trên mặt nước.") % ship.display_name)
 	var share := int(ship.loot_gold / 3.0 * (1.0 + Mates.bonus("loot")))
 	for i in 3:
 		var n := Island.kit("crate" if i != 1 else "barrel")
@@ -2857,7 +2857,7 @@ func _on_player_sunk(_ship: Ship, _killer: Node) -> void:
 	_dead = true
 	_dead_t = 0.0
 	_dead_kind = "ship"
-	Game.say("Tàu của bạn đã chìm.")
+	Game.say(tr("Tàu của bạn đã chìm."))
 	hud.fade(1.0, 4.0)
 
 
@@ -2875,9 +2875,9 @@ func _respawn() -> void:
 		var port: Island = _port_island(Game.last_port)
 		_spawn_player_ship(port.mooring)
 		_land_island = port
-		Game.say("Bạn dạt về %s. Mất %s vàng để trục vớt và sửa tàu." % [str(port.def["port"]), HUD.fmt(lost)])
+		Game.say(tr("Bạn dạt về %s. Mất %s vàng để trục vớt và sửa tàu.") % [str(port.def["port"]), HUD.fmt(lost)])
 	else:
-		Game.say("Thuỷ thủ kéo bạn về tàu. Mất %s vàng." % HUD.fmt(lost))
+		Game.say(tr("Thuỷ thủ kéo bạn về tàu. Mất %s vàng.") % HUD.fmt(lost))
 	_dead = false
 	_enter_sail()
 	_music("music_sea")
@@ -2912,13 +2912,13 @@ func _update_room() -> void:
 	if mode == Mode.FOOT and character.ship != null and character.level == "hold":
 		var r := ShipLayout.room_at(character.ship.prof, character.local)
 		if not r.is_empty():
-			var rname: String = ROOM_NAMES[str(r.kind)]
+			var rname: String = tr(ROOM_NAMES[str(r.kind)])
 			# Tàu có khoang thuyền trưởng dưới lầu lái thì phòng ở đuôi tầng 1 là phòng sĩ quan.
 			if str(r.kind) == "cabin" and not ShipLayout.cabin(character.ship.prof).is_empty():
-				rname = "Phòng sĩ quan"
-			name_now = "%s · tầng %d" % [rname, int(r.level)]
+				rname = tr("Phòng sĩ quan")
+			name_now = tr("%s · tầng %d") % [rname, int(r.level)]
 	elif mode == Mode.FOOT and character.ship != null and character.level == "deck" and ShipLayout.in_cabin(character.ship.prof, character.local):
-		name_now = "Cabin thuyền trưởng · dưới lầu lái"
+		name_now = tr("Cabin thuyền trưởng · dưới lầu lái")
 	if name_now != "" and name_now != _room_now:
 		Game.say(name_now)
 	_room_now = name_now
@@ -2935,17 +2935,17 @@ func _cargo_list() -> String:
 	var parts: Array = []
 	for k: String in Game.res.keys():
 		if int(Game.res[k]) > 0:
-			parts.append("%s %d" % [str(Economy.RES.get(k, {}).get("name", k)), int(Game.res[k])])
-	return "Kho đang trống." if parts.is_empty() else ", ".join(parts) + "."
+			parts.append("%s %d" % [tr(str(Economy.RES.get(k, {}).get("name", k))), int(Game.res[k])])
+	return tr("Kho đang trống.") if parts.is_empty() else ", ".join(parts) + "."
 
 
 func _sleep() -> void:
 	if not _boarding.is_empty():
-		Game.say("Đang giáp lá cà, ngủ sao được.")
+		Game.say(tr("Đang giáp lá cà, ngủ sao được."))
 		return
 	for e_v in enemies:
 		if is_instance_valid(e_v) and (e_v as Ship).faction == "pirate" and (e_v as Ship).global_position.distance_to(player_ship.global_position) < 300.0:
-			Game.say("Có tàu địch quanh đây, chưa ngủ được.")
+			Game.say(tr("Có tàu địch quanh đây, chưa ngủ được."))
 			return
 	hud.fade(1.0, 0.3)
 	await get_tree().create_timer(0.4).timeout
@@ -2955,7 +2955,7 @@ func _sleep() -> void:
 	Game.morale = maxf(Game.morale, 70.0)
 	Game.save_game()
 	hud.fade(0.0, 1.8)
-	Game.say("Bạn ngủ một giấc. Đã lưu hành trình.")
+	Game.say(tr("Bạn ngủ một giấc. Đã lưu hành trình."))
 
 
 ## Rời bánh lái, đi lại trên boong tàu mình.
@@ -3042,13 +3042,13 @@ func _do_land(opt: Dictionary) -> void:
 		Game.morale = maxf(Game.morale, 60.0)   # anh em được lên bờ
 		if float(player_ship.prof.F) >= GANGWAY_MIN_F:
 			_drop_gangway(isl, side)
-			Game.say("Đã cập bến %s. Thang mạn đã thả: ra mạn tàu nhấn F để leo xuống cầu tàu." % str(isl.def["port"]))
+			Game.say(tr("Đã cập bến %s. Thang mạn đã thả: ra mạn tàu nhấn F để leo xuống cầu tàu.") % str(isl.def["port"]))
 		else:
-			Game.say("Đã cập bến %s. Ra mạn tàu, nhấn Space để nhảy sang cầu tàu." % str(isl.def["port"]))
+			Game.say(tr("Đã cập bến %s. Ra mạn tàu, nhấn Space để nhảy sang cầu tàu.") % str(isl.def["port"]))
 	else:
 		var to_land := player_ship.to_local(opt["point"])
 		side = signf(to_land.x) if absf(to_land.x) > 0.01 else 1.0
-		Game.say("Đã thả neo. Ra mạn tàu nhấn Space nhảy xuống biển rồi bơi vào %s." % str(isl.def["name"]))
+		Game.say(tr("Đã thả neo. Ra mạn tàu nhấn Space nhảy xuống biển rồi bơi vào %s.") % str(isl.def["name"]))
 	_discover(isl)
 	var g := ShipLayout.gangway(player_ship.prof, side)
 	_enter_deck(g - Vector3(side * 0.8, 0, 0), -side * PI * 0.5)
@@ -3064,7 +3064,7 @@ func rescue_to_ship() -> void:
 	Game.add_gold(-fee)
 	hud.close_modal()
 	_do_board()
-	Game.say("Thuỷ thủ chèo xuồng đón bạn về tàu (-%d vàng)." % fee)
+	Game.say(tr("Thuỷ thủ chèo xuồng đón bạn về tàu (-%d vàng).") % fee)
 
 
 func _do_board() -> void:
@@ -3072,7 +3072,7 @@ func _do_board() -> void:
 	_here_island = null
 	_enter_sail()
 	_music("music_sea")
-	Game.say("Đã về tàu. Nhấn W để nhổ neo, R để rời bánh lái.")
+	Game.say(tr("Đã về tàu. Nhấn W để nhổ neo, R để rời bánh lái."))
 	Game.save_game()
 
 
@@ -3081,7 +3081,7 @@ func _discover(isl: Island) -> void:
 	if Game.discovered.has(id):
 		return
 	Game.discovered.append(id)
-	Game.say("Hải đồ: đã ghi nhận %s." % str(isl.def["name"]))
+	Game.say(tr("Hải đồ: đã ghi nhận %s.") % str(isl.def["name"]))
 
 
 # ---------- Lính gác trên đảo ----------
@@ -3102,7 +3102,7 @@ func _spawn_island_fighters(isl: Island) -> void:
 				var a := TAU * i / 3.0 + randf()
 				var q := cn.global_position + Vector3(cos(a), 0, sin(a)) * randf_range(4.0, 8.0)
 				pts.append(Vector3(q.x, terrain_height(q), q.z))
-			camps.append({"pos": cn.global_position, "radius": 10.0, "guards": pts, "name": "Trại hải tặc"})
+			camps.append({"pos": cn.global_position, "radius": 10.0, "guards": pts, "name": tr("Trại hải tặc")})
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(str(isl.def["id"]))
 	for camp: Dictionary in camps:
@@ -3110,7 +3110,7 @@ func _spawn_island_fighters(isl: Island) -> void:
 		for i in pts2.size():
 			var gp: Vector3 = pts2[i]
 			var f := Fighter.spawn(self, self, Vector3(gp.x, terrain_height(gp), gp.z), "enemy", "pirate_captain" if i == 0 else "pirate")
-			f.display_name = "Thủ lĩnh trại" if i == 0 else "Hải tặc"
+			f.display_name = tr("Thủ lĩnh trại") if i == 0 else tr("Hải tặc")
 			f.hp = 140.0 if i == 0 else 80.0
 			f.max_hp = f.hp
 			f.loot = 140 if i == 0 else rng.randi_range(25, 55)
@@ -3209,7 +3209,7 @@ func _start_boarding(e: Ship) -> void:
 	Sfx.play("board")
 	Sfx.shout("boarding")
 	_music("music_combat")
-	Game.say("Áp mạn! Chạy ra mạn sát tàu địch, hướng sang đó rồi nhấn Space để đu dây qua.")
+	Game.say(tr("Áp mạn! Chạy ra mạn sát tàu địch, hướng sang đó rồi nhấn Space để đu dây qua."))
 
 
 func _check_boarding() -> void:
@@ -3231,14 +3231,14 @@ func _check_boarding() -> void:
 	_boarding["t"] = -2.5
 	quest_event("on_boarding_won", [e])
 	if e.faction == "merchant":
-		_add_notoriety(1.0, "cướp tàu buôn")
+		_add_notoriety(1.0, tr("cướp tàu buôn"))
 	elif e.faction == "navy":
-		_add_notoriety(0.6, "chiếm tàu tuần tra")
+		_add_notoriety(0.6, tr("chiếm tàu tuần tra"))
 	var cargo2 := Economy.loot_cargo(e.faction, int(e.get_meta("tier", 0)), Economy.CAPTURE_CARGO)
 	if cargo2 != "":
-		Game.say("Chuyển hàng từ tàu bị chiếm: " + cargo2 + ".")
+		Game.say(tr("Chuyển hàng từ tàu bị chiếm: %s.") % cargo2)
 	elif Economy.cargo() >= Economy.capacity():
-		Game.say("Kho tàu đã đầy, không lấy thêm được hàng.")
+		Game.say(tr("Kho tàu đã đầy, không lấy thêm được hàng."))
 	var reward := int(e.loot_gold * Economy.CAPTURE_MULT * (1.0 + Mates.bonus("loot")))
 	_award_shards(e, true)
 	maybe_map_piece(0.4)
@@ -3246,10 +3246,10 @@ func _check_boarding() -> void:
 	Game.add_gold(reward)
 	Game.sunk_count += 1
 	Sfx.play("coin")
-	Game.say("Chiếm tàu thành công: +%s vàng." % HUD.fmt(reward))
+	Game.say(tr("Chiếm tàu thành công: +%s vàng.") % HUD.fmt(reward))
 	if Game.charges < PowderKeg.MAX:
 		Game.charges += 1
-		Game.say("Lấy được một thùng thuốc nổ gài tàu từ kho địch (%d/%d, phím G)." % [Game.charges, PowderKeg.MAX])
+		Game.say(tr("Lấy được một thùng thuốc nổ gài tàu từ kho địch (%d/%d, phím G).") % [Game.charges, PowderKeg.MAX])
 	_plunder = {"reward": reward, "faction": e.faction, "tier": int(e.get_meta("tier", 0))}
 	hud.open_plunder()
 
@@ -3397,7 +3397,7 @@ func _process(delta: float) -> void:
 		_coin_t -= delta
 		if _coin_t <= 0.0:
 			Game.add_gold(_coin_buf)
-			Game.say("Nhặt được %s vàng." % HUD.fmt(_coin_buf))
+			Game.say(tr("Nhặt được %s vàng.") % HUD.fmt(_coin_buf))
 			_coin_buf = 0
 	var cam := get_viewport().get_camera_3d()
 	if cam:
@@ -3450,7 +3450,7 @@ func _keep_on_map(delta: float) -> void:
 	character.global_position = Vector3(Game.WORLD_CENTER.x + rel.x, p.y, Game.WORLD_CENTER.z + rel.z)
 	if _edge_foot_t <= 0.0:
 		_edge_foot_t = 8.0
-		Game.say("Hải đồ kết thúc ở đây. Núi rừng phía trước chưa ai vẽ được, quay lại thôi.")
+		Game.say(tr("Hải đồ kết thúc ở đây. Núi rừng phía trước chưa ai vẽ được, quay lại thôi."))
 
 
 ## Camera chìm dưới mặt nước thì đổi sương, ánh sáng sang tông xanh tối dần theo độ sâu.
@@ -3485,14 +3485,14 @@ func _update_sites(delta: float) -> void:
 		if dist < 320.0 and not Game.wrecks.has(str(d["id"])) and player_aboard():
 			Game.wrecks.append(str(d["id"]))
 			Sfx.play("ui")
-			Game.say("Hoa tiêu thấy bóng dưới nước: %s. Đã ghi vào hải đồ." % str(d["name"]))
+			Game.say(tr("Hoa tiêu thấy bóng dưới nước: %s. Đã ghi vào hải đồ.") % tr(str(d["name"])))
 			Game.save_game()
 	if mode == Mode.SAIL:
 		_site_hint -= delta
 		var site2 := _nearest_site(p, 10.0)
 		if site2 != null and absf(player_ship.speed) < 4.0 and _site_hint <= 0.0:
 			_site_hint = 25.0
-			Game.say("Điểm lặn ngay bên dưới: [R] rời bánh lái, ra lan can, hướng ra ngoài + Space để nhảy xuống.")
+			Game.say(tr("Điểm lặn ngay bên dưới: [R] rời bánh lái, ra lan can, hướng ra ngoài + Space để nhảy xuống."))
 
 
 ## Một lần bấm W (dir = 1) hoặc S (dir = -1) ở bánh lái.
@@ -3512,7 +3512,7 @@ func _sail_step(dir: int) -> void:
 			s.anchored = false
 			s.sail_target = mini(2, s.sail_target + 1)
 			if s.sail_target == 2:
-				hint("wide", "Buồm căng hết: bấm W thêm lần nữa để kéo góc nhìn lại gần, S để về góc cũ.")
+				hint("wide", tr("Buồm căng hết: bấm W thêm lần nữa để kéo góc nhìn lại gần, S để về góc cũ."))
 	elif s.sail_target <= 0:
 		cam_wide = -1
 	else:
@@ -3548,7 +3548,7 @@ func _update_sail(delta: float) -> void:
 		_edge_warn -= delta
 		if _edge_warn <= 0.0:
 			_edge_warn = 8.0
-			Game.say("Hải đồ kết thúc ở đây. Dòng chảy đang đẩy tàu quay lại.")
+			Game.say(tr("Hải đồ kết thúc ở đây. Dòng chảy đang đẩy tàu quay lại."))
 
 	for isl: Island in islands:
 		if Vector2(p.x - isl.position.x, p.z - isl.position.z).length() < isl.radius + 260.0:
@@ -3561,41 +3561,41 @@ func _update_sail(delta: float) -> void:
 	if not Game.hints.has("enemy"):
 		for e_v in enemies:
 			if is_instance_valid(e_v) and (e_v as Ship).faction != "merchant" and (e_v as Ship).global_position.distance_to(s.global_position) < 450.0:
-				hint("enemy", "Tàu địch! Xoay ngang mạn về phía nó rồi bấm chuột trái (hoặc Q / E) để bắn. Giữ chuột phải để ngắm tay.")
+				hint("enemy", tr("Tàu địch! Xoay ngang mạn về phía nó rồi bấm chuột trái (hoặc Q / E) để bắn. Giữ chuột phải để ngắm tay."))
 				break
 	var lines: Array = []
 	if _board_opt != null:
-		lines.append("[G] Áp mạn %s" % _board_opt.display_name)
+		lines.append(tr("[G] Áp mạn %s") % _board_opt.display_name)
 	if _land_opt.is_empty():
 		if s.anchored:
-			lines.append("[W] Nhổ neo, kéo buồm  ·  [R] Rời bánh lái")
+			lines.append(tr("[W] Nhổ neo, kéo buồm  ·  [R] Rời bánh lái"))
 	elif _land_opt["type"] == "port":
-		lines.append("[F] Cập bến %s" % str((_land_opt["island"] as Island).def["port"]))
+		lines.append(tr("[F] Cập bến %s") % str((_land_opt["island"] as Island).def["port"]))
 	else:
-		lines.append("[F] Thả neo gần %s (rồi nhảy xuống bơi vào bờ)" % str((_land_opt["island"] as Island).def["name"]))
+		lines.append(tr("[F] Thả neo gần %s (rồi nhảy xuống bơi vào bờ)") % str((_land_opt["island"] as Island).def["name"]))
 	if hunt != null and _land_opt.is_empty() and not (hunt.call("can_start") as Dictionary).is_empty():
-		lines.append("[F] Hạ xuồng săn ở %s" % str((hunt.call("can_start") as Dictionary)["name"]))
+		lines.append(tr("[F] Hạ xuồng săn ở %s") % tr(str((hunt.call("can_start") as Dictionary)["name"])))
 	if in_combat:
-		lines.append("[Space] giữ để nấp tránh đạn  ·  [Z] ống nhòm  ·  [B] thùng thuốc nổ")
+		lines.append(tr("[Space] giữ để nấp tránh đạn  ·  [Z] ống nhòm  ·  [B] thùng thuốc nổ"))
 	if course_goal != null:
 		if Vector2(p.x - (course_goal as Vector3).x, p.z - (course_goal as Vector3).z).length() < COURSE_ARRIVE:
 			clear_course()
 		else:
-			lines.append("[R] Giao lái: thuỷ thủ đưa tàu tới %s" % course_name)
+			lines.append(tr("[R] Giao lái: thuỷ thủ đưa tàu tới %s") % course_name)
 	if _land_opt.is_empty() and absf(s.speed) > 5.0:
 		for isl2: Island in islands:
 			if isl2.has_port and p.distance_to(isl2.mooring.origin) < 220.0:
-				lines.append("Sắp tới %s: hạ buồm (S) cho tàu chậm lại để cập bến" % str(isl2.def["port"]))
+				lines.append(tr("Sắp tới %s: hạ buồm (S) cho tàu chậm lại để cập bến") % str(isl2.def["port"]))
 				break
 	if hunt != null and not hunting() and absf(s.speed) > 4.0:
 		var zone: Dictionary = hunt.call("zone_at", p, 60.0)
 		if not zone.is_empty():
-			lines.append("Bãi săn %s: hạ buồm (S) cho tàu chậm lại để hạ xuồng" % str(zone.get("name", "")))
+			lines.append(tr("Bãi săn %s: hạ buồm (S) cho tàu chậm lại để hạ xuồng") % tr(str(zone.get("name", ""))))
 	_update_cannon_aim()
 	if _aim_point != null:
-		lines = ["Chuột trái: bắn pháo mạn %s theo đường ngắm" % ("phải" if _aim_side == 1 else "trái"), "Hạ / nâng camera để chỉnh tầm"]
+		lines = [tr("Chuột trái: bắn pháo mạn phải theo đường ngắm") if _aim_side == 1 else tr("Chuột trái: bắn pháo mạn trái theo đường ngắm"), tr("Hạ / nâng camera để chỉnh tầm")]
 		if not in_combat:
-			lines = ["[V] rung chuông vào chiến đấu rồi mới bắn được"]
+			lines = [tr("[V] rung chuông vào chiến đấu rồi mới bắn được")]
 	hud.set_prompt("\n".join(lines))
 
 
@@ -3674,37 +3674,37 @@ func _update_foot() -> void:
 		return
 	if swivel_at >= 0:
 		var sw: Swivel = swivels[swivel_at]
-		var state := "sẵn sàng" if sw.reload_t <= 0.0 else "đang nạp %.0f s" % ceilf(sw.reload_t)
-		hud.set_prompt("[Chuột trái] Bắn đạn ghém (%s)  ·  [F] Rời súng%s" % [state, "" if in_combat else "  ·  [V] vào chiến đấu mới bắn được"])
+		var state := tr("sẵn sàng") if sw.reload_t <= 0.0 else tr("đang nạp %.0f s") % ceilf(sw.reload_t)
+		hud.set_prompt(tr("[Chuột trái] Bắn đạn ghém (%s)  ·  [F] Rời súng%s") % [state, "" if in_combat else tr("  ·  [V] vào chiến đấu mới bắn được")])
 		return
 	var best: Array = [99.0, {}]
 	var si := swivel_near()
 	if si >= 0:
-		_add_opt(best, 0.4, 2.0, {"type": "swivel", "idx": si, "text": "[F] Đứng súng quay"})
+		_add_opt(best, 0.4, 2.0, {"type": "swivel", "idx": si, "text": tr("[F] Đứng súng quay")})
 	if ch.ship == null and ch.level == "land":
 		var p := ch.global_position
 		_stealth_target = _find_stealth_target()
 		if is_instance_valid(_land_island):
 			for n: Node3D in _land_island.npcs:
-				_add_opt(best, p.distance_to(n.global_position), 3.2, {"type": "npc", "npc": n, "text": "[F] Nói chuyện với %s" % str(n.get("display_name"))})
+				_add_opt(best, p.distance_to(n.global_position), 3.2, {"type": "npc", "npc": n, "text": tr("[F] Nói chuyện với %s") % str(n.get("display_name"))})
 			for c: Dictionary in _land_island.chests:
 				var cn: Node3D = c["node"]
 				if is_instance_valid(cn):
-					_add_opt(best, p.distance_to(cn.global_position), 3.6, {"type": "chest", "chest": c, "text": "[F] Mở rương"})
+					_add_opt(best, p.distance_to(cn.global_position), 3.6, {"type": "chest", "chest": c, "text": tr("[F] Mở rương")})
 			for tw: Dictionary in island_list(_land_island, "towers"):
-				_add_opt(best, p.distance_to(tw["base"]), 2.6, {"type": "tower_up", "tower": tw, "text": "[F] Leo lên %s" % str(tw.get("name", "tháp quan sát"))})
-				_add_opt(best, p.distance_to(tw["top"]), 2.4, {"type": "tower_down", "tower": tw, "text": "[F] Leo xuống"})
+				_add_opt(best, p.distance_to(tw["base"]), 2.6, {"type": "tower_up", "tower": tw, "text": tr("[F] Leo lên %s") % tr(str(tw.get("name", "tháp quan sát")))})
+				_add_opt(best, p.distance_to(tw["top"]), 2.4, {"type": "tower_down", "tower": tw, "text": tr("[F] Leo xuống")})
 		if wildlife != null:
 			var carc := wildlife.carcass_near(p)
 			if carc != null:
-				_add_opt(best, 0.5, 2.6, {"type": "skin", "animal": carc, "text": "[F] Lột da, xẻ thịt %s" % carc.display_name.to_lower()})
+				_add_opt(best, 0.5, 2.6, {"type": "skin", "animal": carc, "text": tr("[F] Lột da, xẻ thịt %s") % tr(carc.display_name).to_lower()})
 		if at_home_desk():
-			_add_opt(best, 0.0, 2.5, {"type": "home", "text": "[F] Quản lý căn cứ"})
+			_add_opt(best, 0.0, 2.5, {"type": "home", "text": tr("[F] Quản lý căn cứ")})
 		var dd := dig_distance()
 		if dd < Treasure.DIG_R:
-			_add_opt(best, 0.0, 3.0, {"type": "dig", "text": "[F] Đào kho báu"})
+			_add_opt(best, 0.0, 3.0, {"type": "dig", "text": tr("[F] Đào kho báu")})
 		elif dd < Treasure.WARM_R:
-			hint("warm", "Đất quanh đây mềm lạ... kho báu ở gần lắm (dấu X trên bản đồ nhỏ khi đứng gần).")
+			hint("warm", tr("Đất quanh đây mềm lạ... kho báu ở gần lắm (dấu X trên bản đồ nhỏ khi đứng gần)."))
 		if bottles != null:
 			var bo: Dictionary = bottles.call("foot_option", p)
 			if not bo.is_empty():
@@ -3714,7 +3714,7 @@ func _update_foot() -> void:
 			_add_opt(best, float(qo["dist"]), float(qo["radius"]), qo)
 		if not _gangway.is_empty():
 			var foot_g: Vector3 = player_ship.visual.to_global(_gangway.foot)
-			_add_opt(best, p.distance_to(foot_g), 2.2, {"type": "gang_up", "text": "[F] Leo thang lên tàu"})
+			_add_opt(best, p.distance_to(foot_g), 2.2, {"type": "gang_up", "text": tr("[F] Leo thang lên tàu")})
 	elif ch.ship == null and ch.level == "swim":
 		var p2 := ch.global_position
 		var site := _nearest_site(p2, 20.0)
@@ -3722,13 +3722,13 @@ func _update_foot() -> void:
 			for c: Dictionary in site.get("chests"):
 				var cn2: Node3D = c["node"]
 				if is_instance_valid(cn2):
-					_add_opt(best, (p2 + Vector3(0, 1.0, 0)).distance_to(cn2.global_position), 3.6, {"type": "sea_chest", "chest": c, "site": site, "text": "[F] Mở rương"})
+					_add_opt(best, (p2 + Vector3(0, 1.0, 0)).distance_to(cn2.global_position), 3.6, {"type": "sea_chest", "chest": c, "site": site, "text": tr("[F] Mở rương")})
 			var pearls: Array = site.get("pearls")
 			for pr2: Dictionary in pearls.duplicate():
 				var pn: Node3D = pr2["node"]
 				if is_instance_valid(pn) and (p2 + Vector3(0, 1.0, 0)).distance_to(pn.global_position) < 1.9:
 					Game.add_gold(int(pr2["gold"]))
-					Game.say("Nhặt được ngọc trai: +%d vàng." % int(pr2["gold"]))
+					Game.say(tr("Nhặt được ngọc trai: +%d vàng.") % int(pr2["gold"]))
 					Sfx.play("coin")
 					pn.queue_free()
 					pearls.erase(pr2)
@@ -3740,65 +3740,65 @@ func _update_foot() -> void:
 		if ch.level == "deck":
 			if s == player_ship:
 				if _boarding.is_empty():
-					_add_opt(best, lp.distance_to(ShipLayout.helm_pos(pr)), 2.2, {"type": "helm", "text": "[F] Cầm lái"})
+					_add_opt(best, lp.distance_to(ShipLayout.helm_pos(pr)), 2.2, {"type": "helm", "text": tr("[F] Cầm lái")})
 				if mate_ready() and _boarding.is_empty():
-					_add_opt(best, lp.distance_to(mate_node.position), 1.9, {"type": "mate", "text": "[F] Nói chuyện với phó %s" % mate_node.display_name})
+					_add_opt(best, lp.distance_to(mate_node.position), 1.9, {"type": "mate", "text": tr("[F] Nói chuyện với phó %s") % mate_node.display_name})
 				if not _gangway.is_empty():
 					var gt: Vector3 = _gangway.top
-					_add_opt(best, Vector2(lp.x - gt.x, lp.z - gt.z).length(), 2.0, {"type": "gang_down", "text": "[F] Xuống thang mạn"})
+					_add_opt(best, Vector2(lp.x - gt.x, lp.z - gt.z).length(), 2.0, {"type": "gang_down", "text": tr("[F] Xuống thang mạn")})
 				for m: Dictionary in s.mast_list:
 					for sd: float in [-1.0, 1.0]:
-						_add_opt(best, lp.distance_to(ShipLayout.shroud_foot(pr, m, sd)), 1.7, {"type": "shroud", "mast": m, "side": sd, "text": "[F] Leo dây lên chòi quan sát"})
+						_add_opt(best, lp.distance_to(ShipLayout.shroud_foot(pr, m, sd)), 1.7, {"type": "shroud", "mast": m, "side": sd, "text": tr("[F] Leo dây lên chòi quan sát")})
 		elif ch.level == "hold" and s == player_ship:
 			var room := ShipLayout.room_at(pr, lp)
 			if lp.distance_to(s.built.get("bed", Vector3.ZERO)) < 1.9:
-				_add_opt(best, 0.0, 2.2, {"type": "sleep", "text": "[F] Ngủ 8 tiếng và lưu hành trình"})
+				_add_opt(best, 0.0, 2.2, {"type": "sleep", "text": tr("[F] Ngủ 8 tiếng và lưu hành trình")})
 			elif str(room.get("kind", "")) == "kho" and not (int(pr.n) == 1 and _near_cell(s, lp)):
-				_add_opt(best, 2.1, 2.2, {"type": "cargo", "text": "[F] Kiểm kho"})
+				_add_opt(best, 2.1, 2.2, {"type": "cargo", "text": tr("[F] Kiểm kho")})
 			if str(room.get("kind", "")) == "bep":
 				var cook := ""
 				if int(Game.res.get("thit", 0)) > 0:
-					cook = "  ·  [X] Nấu thịt (%d thịt, +%d nhuệ khí)" % [Wildlife.cook_meat_need(), int(Wildlife.COOK_GAIN)]
-				_add_opt(best, 2.0, 2.2, {"type": "feast", "text": "[F] Phát rượu cho anh em (%d rum, +%d nhuệ khí)%s" % [Crew.feast_rum(), int(Crew.FEAST_GAIN), cook]})
+					cook = tr("  ·  [X] Nấu thịt (%d thịt, +%d nhuệ khí)") % [Wildlife.cook_meat_need(), int(Wildlife.COOK_GAIN)]
+				_add_opt(best, 2.0, 2.2, {"type": "feast", "text": tr("[F] Phát rượu cho anh em (%d rum, +%d nhuệ khí)%s") % [Crew.feast_rum(), int(Crew.FEAST_GAIN), cook]})
 			if str(room.get("kind", "")) == "giam" or (int(pr.n) == 1 and _near_cell(s, lp)):
-				_add_opt(best, 1.0, 2.2, {"type": "brig", "text": "[F] Tù binh (%d/%d)" % [Game.prisoners.size(), Crew.brig_cap(s)]})
+				_add_opt(best, 1.0, 2.2, {"type": "brig", "text": tr("[F] Tù binh (%d/%d)") % [Game.prisoners.size(), Crew.brig_cap(s)]})
 		elif ch.level == "top":
-			best = [0.0, {"type": "top_down", "text": "[F] Leo xuống"}]
+			best = [0.0, {"type": "top_down", "text": tr("[F] Leo xuống")}]
 		if ch.level == "hold" and s != player_ship and Game.charges > 0 and not s.sinking and PowderKeg.near_powder(pr, lp):
-			_add_opt(best, 0.5, 2.0, {"type": "plant_powder", "text": "[F] Gài thuốc nổ vào kho thuốc súng (còn %d)" % Game.charges})
+			_add_opt(best, 0.5, 2.0, {"type": "plant_powder", "text": tr("[F] Gài thuốc nổ vào kho thuốc súng (còn %d)") % Game.charges})
 		if ch.level == "deck" or ch.level == "hold":
 			# Cửa hầm / cửa khoang thuyền trưởng (cả trên tàu địch): đứng ở ngưỡng cửa (trong hay ngoài) bấm F mở / đóng.
 			for id: String in s.doors:
 				var dc := ShipLayout.door_center(pr, id)
 				var dd2 := lp.distance_to(dc - Vector3(0, 1.0, 0))
 				var opened := s.door_wanted(id)
-				var what := "cửa hầm" if id == "hatch" else "cửa khoang thuyền trưởng"
-				_add_opt(best, dd2 - 0.3, 1.7, {"type": "door", "id": id, "text": "[F] %s %s" % ["Đóng" if opened else "Mở", what]})
+				var what := tr("cửa hầm") if id == "hatch" else tr("cửa khoang thuyền trưởng")
+				_add_opt(best, dd2 - 0.3, 1.7, {"type": "door", "id": id, "text": "[F] %s %s" % [tr("Đóng") if opened else tr("Mở"), what]})
 			if s == player_ship and ShipLayout.in_cabin(pr, lp) and lp.distance_to(s.built.get("cabin_bed", Vector3.ZERO)) < 1.9:
-				_add_opt(best, 0.0, 2.2, {"type": "sleep", "text": "[F] Ngủ 8 tiếng và lưu hành trình"})
+				_add_opt(best, 0.0, 2.2, {"type": "sleep", "text": tr("[F] Ngủ 8 tiếng và lưu hành trình")})
 	_foot_opt = best[1]
 	if ui_blocked():
 		hud.set_prompt("")
 	elif _stealth_target != null:
-		hud.set_prompt("[F] hoặc chuột trái: Hạ gục")
+		hud.set_prompt(tr("[F] hoặc chuột trái: Hạ gục"))
 	elif ch.level == "climb":
-		hud.set_prompt("W / S: leo lên / xuống")
+		hud.set_prompt(tr("W / S: leo lên / xuống"))
 	elif ch.level == "wall" or ch.level == "hull":
-		hud.set_prompt("W A S D: leo  ·  Space + W: bật lên  ·  Space: nhảy ra  ·  C: buông tay")
+		hud.set_prompt(tr("W A S D: leo  ·  Space + W: bật lên  ·  Space: nhảy ra  ·  C: buông tay"))
 	elif ch.level == "mantle":
 		hud.set_prompt("")
 	elif _foot_opt.is_empty() and ch.level == "deck" and ch.ship != null and not ShipLayout.in_cabin(ch.ship.prof, ch.local) \
 			and ShipLayout.deck_half_width(ch.ship.prof, ch.local.z) - absf(ch.local.x) < 0.55:
 		var rside := signf(ch.local.x) if absf(ch.local.x) > 0.05 else 1.0
 		if boarding_partner(ch.ship, rside) != null:
-			hud.set_prompt("Hướng ra ngoài + Space: đu dây sang tàu bên kia")
+			hud.set_prompt(tr("Hướng ra ngoài + Space: đu dây sang tàu bên kia"))
 		else:
-			hud.set_prompt("Hướng ra ngoài + Space: nhảy qua lan can")
+			hud.set_prompt(tr("Hướng ra ngoài + Space: nhảy qua lan can"))
 	elif _foot_opt.is_empty() and ch.wall_ahead():
-		hud.set_prompt("Giữ Shift + W (hoặc Space): leo lên")
-		hint("wall", "Leo trèo: giữ Shift và chạy vào tường. Khi leo: W A S D di chuyển, Space + W bật lên, C buông tay.")
+		hud.set_prompt(tr("Giữ Shift + W (hoặc Space): leo lên"))
+		hint("wall", tr("Leo trèo: giữ Shift và chạy vào tường. Khi leo: W A S D di chuyển, Space + W bật lên, C buông tay."))
 	elif ch.level == "top":
-		hud.set_prompt("[F] Leo xuống  ·  [Space] Lao xuống biển")
+		hud.set_prompt(tr("[F] Leo xuống  ·  [Space] Lao xuống biển"))
 	elif _foot_opt.is_empty():
 		hud.set_prompt("")
 	else:
@@ -3851,7 +3851,7 @@ func _interact() -> void:
 			Sfx.play("chest_open")
 			Sfx.play("coin")
 			var cargo3 := Economy.loot_cargo("pirate", 1, 0.8)
-			Game.say("Rương kho báu: +%s vàng%s." % [HUD.fmt(g), (", " + cargo3) if cargo3 != "" else ""])
+			Game.say(tr("Rương kho báu: +%s vàng%s.") % [HUD.fmt(g), (", " + cargo3) if cargo3 != "" else ""])
 			Game.save_game()
 		"tower_up":
 			var tw: Dictionary = _foot_opt["tower"]
@@ -3894,7 +3894,7 @@ func _interact() -> void:
 			wildlife.loot(_foot_opt["animal"])
 		"cargo":
 			Sfx.play("chest_open")
-			Game.say("Kho hàng: %d / %d chỗ. %s" % [Economy.cargo(), Economy.capacity(), _cargo_list()])
+			Game.say(tr("Kho hàng: %d / %d chỗ. %s") % [Economy.cargo(), Economy.capacity(), _cargo_list()])
 		"shroud":
 			var m: Dictionary = _foot_opt["mast"]
 			var path := ShipLayout.shroud_path(ch.ship.prof, m, float(_foot_opt["side"]))
@@ -3914,7 +3914,7 @@ func _interact() -> void:
 			((_foot_opt["site"] as Node).get("chests") as Array).erase(c3)
 			Sfx.play("chest_open")
 			Sfx.play("coin")
-			Game.say("Rương dưới đáy biển: +%s vàng." % HUD.fmt(g3))
+			Game.say(tr("Rương dưới đáy biển: +%s vàng.") % HUD.fmt(g3))
 			Game.save_game()
 
 
@@ -3933,7 +3933,7 @@ func _update_loot(delta: float) -> void:
 				Game.add_gold(int(l["gold"]))
 				Sfx.play("coin")
 				var cargo := Economy.loot_cargo(str(l.get("faction", "pirate")), int(l.get("tier", 0)), Economy.CRATE_CARGO)
-				Game.say("Vớt được hàng: +%s vàng%s." % [HUD.fmt(int(l["gold"])), (", " + cargo) if cargo != "" else ""])
+				Game.say(tr("Vớt được hàng: +%s vàng%s.") % [HUD.fmt(int(l["gold"])), (", " + cargo) if cargo != "" else ""])
 				Game.save_game()
 		if got or float(l["ttl"]) <= 0.0:
 			n.queue_free()
@@ -4014,7 +4014,7 @@ func _build_forts() -> void:
 	for isl: Island in islands:
 		var site: Variant = isl.get("fort_site")
 		if site is Dictionary and not (site as Dictionary).is_empty():
-			add_fort(isl, site, "fort_" + str(isl.def["id"]), "Pháo đài " + str(isl.def["name"]).replace("Đảo ", ""))
+			add_fort(isl, site, "fort_" + str(isl.def["id"]), tr("Pháo đài %s") % str(isl.def["name"]).replace("Đảo ", ""))  # no-tr: "Đảo " chỉ để cắt tên
 
 
 func add_fort(isl: Island, site: Dictionary, id: String, name_: String) -> Fort:
@@ -4208,16 +4208,16 @@ func _fire_mortar() -> void:
 		return
 	var lv := Economy.level("ship", "coi")
 	if lv < 1:
-		Game.say("Chưa có pháo cối. Nâng cấp ở xưởng tàu (Chợ · nâng cấp).")
+		Game.say(tr("Chưa có pháo cối. Nâng cấp ở xưởng tàu (Chợ · nâng cấp)."))
 		return
 	if s.mortar_reload > 0.0:
-		Game.say("Pháo cối đang nạp: %d giây." % int(ceil(s.mortar_reload)))
+		Game.say(tr("Pháo cối đang nạp: %d giây.") % int(ceil(s.mortar_reload)))
 		return
 	var target: Variant = _aim_point
 	if target == null:
 		var t := _nearest_hostile(520.0)
 		if t == null:
-			Game.say("Không có mục tiêu trong tầm pháo cối (giữ chuột phải để tự ngắm).")
+			Game.say(tr("Không có mục tiêu trong tầm pháo cối (giữ chuột phải để tự ngắm)."))
 			return
 		target = t.global_position + t.velocity * 4.0
 	s.fire_mortar(target, lv + 1)
@@ -4235,7 +4235,7 @@ func shop_buy(id: String) -> void:
 	var was_owned: bool = Game.owned.has(id)
 	var err := Game.buy_or_switch(id)
 	if err != "":
-		Game.say(err)
+		Game.say(tr(err))
 		return
 	Sfx.play("coin")
 	var xf := _land_island.mooring if is_instance_valid(_land_island) and _land_island.has_port else player_ship.global_transform
@@ -4246,8 +4246,8 @@ func shop_buy(id: String) -> void:
 		player_ship.anchored = true
 		if float(player_ship.prof.F) >= GANGWAY_MIN_F:
 			_drop_gangway(_land_island, signf(player_ship.to_local(_land_island.pier_end).x))
-	var nm := str(Game.current_spec()["name"])
-	Game.say(("Đã chuyển sang %s." if was_owned else "Chúc mừng! %s giờ là của bạn.") % nm)
+	var nm := tr(str(Game.current_spec()["name"]))
+	Game.say((tr("Đã chuyển sang %s.") if was_owned else tr("Chúc mừng! %s giờ là của bạn.")) % nm)
 	hud.refresh_shop()
 
 
@@ -4261,7 +4261,7 @@ func shop_repair() -> void:
 	Game.hp_frac = 1.0
 	Game.save_game()
 	Sfx.play("coin")
-	Game.say("Tàu đã được sửa xong.")
+	Game.say(tr("Tàu đã được sửa xong."))
 	hud.refresh_shop()
 
 
@@ -4345,8 +4345,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif hud.modal == "" and not _dead and mode == Mode.SAIL:
 		if event.is_action_pressed("leave_helm") and is_instance_valid(player_ship) and not player_ship.sinking:
 			_enter_deck(ShipLayout.helm_pos(player_ship.prof) + Vector3(0.9, 0, 0.3), 0.0)
-			if not hint("deck", "Trên boong: F ở bánh lái để cầm lái lại, F ở miệng hầm xuống khoang, ra lan can hướng ra ngoài + Space để nhảy xuống biển."):
-				Game.say("Rời bánh lái. Tàu giữ nguyên buồm.")
+			if not hint("deck", tr("Trên boong: F ở bánh lái để cầm lái lại, F ở miệng hầm xuống khoang, ra lan can hướng ra ngoài + Space để nhảy xuống biển.")):
+				Game.say(tr("Rời bánh lái. Tàu giữ nguyên buồm."))
 		elif event.is_action_pressed("mortar"):
 			_fire_mortar()
 		elif event.is_action_pressed("ammo"):
@@ -4445,9 +4445,9 @@ func _walk_path(path: Array) -> void:
 		stuck += get_physics_process_delta_time()
 	Input.action_release("move_fwd")
 	if k < path.size():
-		print("KẸT tại ", character.local, " đích ", path[k], " (", k, "/", path.size(), ")")
+		print("KẸT tại ", character.local, " đích ", path[k], " (", k, "/", path.size(), ")")  # no-tr
 	elif path.is_empty():
-		print("KHÔNG CÓ ĐƯỜNG từ ", character.local)
+		print("KHÔNG CÓ ĐƯỜNG từ ", character.local)  # no-tr
 	await _wait(0.2)
 
 
@@ -4474,7 +4474,7 @@ func _test_decks() -> void:
 		await _walk_path(path)
 		var here := ShipLayout.room_at(p, character.local)
 		var ok: bool = character.level == "hold" and str(here.get("kind", "")) == str(r.kind)
-		print("ROOM ", r.kind, " tầng ", i, " ", "ok" if ok else "TRƯỢT %s %s" % [character.level, character.local])
+		print("ROOM ", r.kind, " tầng ", i, " ", "ok" if ok else "TRƯỢT %s %s" % [character.level, character.local])  # no-tr
 		if ok:
 			reached = maxi(reached, i)
 		if OS.has_environment("GM_SHOT"):
@@ -5054,7 +5054,7 @@ func _wild_run_through(wi: Island, trees: bool, secs: float, tag: String) -> voi
 	print("WILD ", tag, " obstacles_within15m=", trunks, " animals=", forest.size(), " samples=", samples, " near_obstacle(<12cm)=", touches,
 		" max_penetration=", snappedf(worst_pen, 0.001), " m (", worst_kind, ") buried_by_physics_ray=", buried, " max_animal_overlap=", snappedf(overlap, 0.01), " m avg_travel=", snappedf(travelled / maxf(1.0, forest.size()), 0.1), " m avg_path=", snappedf(path_len / maxf(1.0, forest.size()), 0.1), " stuck_samples=", stuck,
 		" wildlife_cpu avg/max=", snappedf(cost_sum / maxf(1.0, ticks) / 1000.0, 0.01), "/", snappedf(cost_max / 1000.0, 0.01),
-		" ms/frame (chống xuyên avg/max ", snappedf(coll_sum / maxf(1.0, ticks) / 1000.0, 0.01), "/", snappedf(coll_max / 1000.0, 0.01), " ms) alive_total=", wildlife.animals.size())
+		" ms/frame (chống xuyên avg/max ", snappedf(coll_sum / maxf(1.0, ticks) / 1000.0, 0.01), "/", snappedf(coll_max / 1000.0, 0.01), " ms) alive_total=", wildlife.animals.size())  # no-tr
 	wildlife.enabled = false
 
 
@@ -5297,7 +5297,7 @@ func _run_scenario() -> void:
 				worst_skin = maxf(worst_skin, res.skin)
 				if r[0] == "under_keel" and e.x < hbm:
 					ok = false
-					print("SWIMHULL FAIL under_keel không sang được mạn kia")
+					print("SWIMHULL FAIL under_keel không sang được mạn kia")  # no-tr
 				await _wait(0.2)
 			# Lặn sát mạn để chụp hình (người phải nằm ngoài vỏ).
 			var g0 := shh.visual.to_global(Vector3(-(hbm + 3.0), -3.0, 0.0))
@@ -5585,7 +5585,7 @@ func _run_scenario() -> void:
 			await _wait(0.3)
 			var pc := player_ship.prof
 			var cb := ShipLayout.cabin(pc)
-			print("CABIN ", str(player_ship.spec["id"]), " ", "có" if not cb.is_empty() else "không (lầu lái thấp)")
+			print("CABIN ", str(player_ship.spec["id"]), " ", "có" if not cb.is_empty() else "không (lầu lái thấp)")  # no-tr
 			if cb.is_empty():
 				get_tree().quit()
 				return
@@ -6039,7 +6039,7 @@ func _run_scenario() -> void:
 			_do_land({"type": "port", "island": islands[0]})
 			await _wait(0.5)
 			Game.add_gold(60000)
-			hud.open_shop("Cảng Bình Minh")
+			hud.open_shop("Cảng Bình Minh")  # no-tr
 			await _wait(0.6)
 			await _shot("a")
 			hud.close_modal()
@@ -6349,7 +6349,7 @@ func _run_scenario() -> void:
 			await _shot("chim")
 			if not (is_instance_valid(ea) and ea.sinking) or ea.last_attacker != player_ship:
 				cgood = false
-				print("CHARGE FAIL A: tàu không chìm / không tính cho người chơi")
+				print("CHARGE FAIL A: tàu không chìm / không tính cho người chơi")  # no-tr
 			await _wait(3.0)
 			# --- B: kho thuốc súng ---
 			Game.charges = PowderKeg.MAX
@@ -6374,7 +6374,7 @@ func _run_scenario() -> void:
 				print("CHARGE B level=", character.level, " prompt='", str(_foot_opt.get("text", "")), "'")
 				await _shot("kho_thuoc")
 				var hp_b0 := eb.hp
-				print("CHARGE B stealth_target_near=", _stealth_target != null, " (F ưu tiên hạ gục lén)")
+				print("CHARGE B stealth_target_near=", _stealth_target != null, " (F ưu tiên hạ gục lén)")  # no-tr
 				_stealth_target = null
 				_interact()
 				var kb: PowderKeg = kegs.back() if not kegs.is_empty() else null
@@ -6415,7 +6415,7 @@ func _run_scenario() -> void:
 				while is_instance_valid(eb):
 					await get_tree().process_frame
 				character.hp = minf(character.hp, character.max_hp)
-				print("CHARGE B gone_after=", snappedf((Time.get_ticks_msec() - tb) / 1000.0, 0.1), "s (chìm thường 11 s)")
+				print("CHARGE B gone_after=", snappedf((Time.get_ticks_msec() - tb) / 1000.0, 0.1), "s (chìm thường 11 s)")  # no-tr
 			await _wait(1.0)
 			# --- C: ở lại trên tàu (bơi lên tàu địch không qua áp mạn, tàu không người) ---
 			character.hp = character.max_hp
@@ -6475,7 +6475,7 @@ func _run_scenario() -> void:
 						(c_v as Fighter).hurt(999.0, character, "sword")
 						break
 				await _wait(0.2)
-			print("CHARGE D boarding_won=", bool(_boarding.get("done", false)) or _boarding.is_empty(), " charges=", Game.charges, " (trước 1)")
+			print("CHARGE D boarding_won=", bool(_boarding.get("done", false)) or _boarding.is_empty(), " charges=", Game.charges, " (trước 1)")  # no-tr
 			if Game.charges != 2:
 				cgood = false
 			await _wait(4.0)
@@ -6486,7 +6486,7 @@ func _run_scenario() -> void:
 			_do_land({"type": "port", "island": islands[0]})
 			await _wait(0.5)
 			var pp: PortPanel = hud.get("_port")
-			pp.open(0, "Cảng Bình Minh", "arms")
+			pp.open(0, "Cảng Bình Minh", "arms")  # no-tr
 			hud.modal = "port"
 			await _wait(0.4)
 			await _shot("cang")
@@ -6612,7 +6612,7 @@ func _run_scenario() -> void:
 			character.place((pisl.npcs[0] as Node3D).global_position + Vector3(2.2, 0.3, 1.2), 0.9)
 			await _wait(0.6)
 			Game.add_gold(60000)
-			hud.open_paint(0, "Cảng Bình Minh")
+			hud.open_paint(0, "Cảng Bình Minh")  # no-tr
 			await _wait(1.2)
 			await _shot("tab")
 			var pp: PortPanel = hud.get("_port")
@@ -6638,12 +6638,12 @@ func _run_scenario() -> void:
 			pp.paint_buy()
 			if Game.gold != g2 or str(Game.paint["hull"]) != "do_tham":
 				pok = false
-				print("PAINT FAIL dùng lại món đã có tốn tiền: ", g2 - Game.gold)
+				print("PAINT FAIL dùng lại món đã có tốn tiền: ", g2 - Game.gold)  # no-tr
 			var ptint: Color = tint_of.call(player_ship)
 			print("PAINT player sail tint=", ptint, " want=", Paint.SAILS["soc_do"]["c"])
 			if not ptint.is_equal_approx(Paint.SAILS["soc_do"]["c"]):
 				pok = false
-				print("PAINT FAIL buồm tàu mình chưa đổi màu")
+				print("PAINT FAIL buồm tàu mình chưa đổi màu")  # no-tr
 			hud.close_modal()
 			_do_board()
 			player_ship.global_transform = sea_xf
@@ -6691,7 +6691,7 @@ func _run_scenario() -> void:
 					var want: Color = Paint.SAILS[str(lk["sail"])]["c"]
 					if not pt.is_equal_approx(want):
 						pok = false
-						print("PAINT FAIL ", sid, " combo ", ci + 1, " buồm ", pt, " != ", want)
+						print("PAINT FAIL ", sid, " combo ", ci + 1, " buồm ", pt, " != ", want)  # no-tr
 					# Tàu máy cùng loại: màu giữ nguyên, kể cả tàu mới sinh ra sau khi mình sơn.
 					var foe2 := Ship.new()
 					add_child(foe2)
@@ -6704,7 +6704,7 @@ func _run_scenario() -> void:
 					print("PAINT ", sid, " combo ", ci + 1, " ", lk, " foe_same_cols=", same_cols, " foe_same_tint=", same_tint, " flag_differs=", foe_flag != my_flag)
 					if not same_cols or not same_tint or foe_flag == my_flag:
 						pok = false
-						print("PAINT FAIL tàu máy bị nhuộm theo")
+						print("PAINT FAIL tàu máy bị nhuộm theo")  # no-tr
 					foe2.queue_free()
 			# Màn hình chính vẫn dựng được tàu "player".
 			var mb := ShipBuilder.build(Game.spec("than_phong"), "player")
@@ -6738,7 +6738,7 @@ func _run_scenario() -> void:
 				refresh_player_ship()
 				await _wait(0.5)
 			else:
-				print("PAINT roundtrip bỏ qua (cần GM_NOSAVE rỗng và HOME tạm)")
+				print("PAINT roundtrip bỏ qua (cần GM_NOSAVE rỗng và HOME tạm)")  # no-tr
 			print("PAINT OK" if pok else "PAINT FAIL")
 		"dive":
 			_test_ship()
@@ -6889,9 +6889,9 @@ func _run_scenario() -> void:
 			print("LOOT ", c0, " cargo ", Economy.cargo(), "/", Economy.capacity())
 			_do_land({"type": "port", "island": islands[0]})
 			await _wait(0.3)
-			hud.open_shop("Cảng Bình Minh")
+			hud.open_shop("Cảng Bình Minh")  # no-tr
 			await _wait(0.3)
-			hud._port.open(0, "Cảng Bình Minh", "market")
+			hud._port.open(0, "Cảng Bình Minh", "market")  # no-tr
 			hud.modal = "port"
 			await _wait(0.4)
 			await _shot("market")
@@ -6905,7 +6905,7 @@ func _run_scenario() -> void:
 			print("GEAR mau ", Economy.buy_upgrade("gear", "mau"), " sung ", Economy.buy_upgrade("gear", "sung"))
 			apply_gear()
 			print("CHAR max_hp ", character.max_hp)
-			hud._port.open(0, "Cảng Bình Minh", "ship")
+			hud._port.open(0, "Cảng Bình Minh", "ship")  # no-tr
 			await _wait(0.4)
 			await _shot("upgrades")
 			var sell := Economy.price("rum", 0, true)
@@ -7290,7 +7290,7 @@ func _run_scenario() -> void:
 				if str(r7.kind) == "bep":
 					galley = r7
 			if galley.is_empty():
-				print("WILD cook: tàu ", player_ship.spec["id"], " không có bếp")
+				print("WILD cook: tàu ", player_ship.spec["id"], " không có bếp")  # no-tr
 			else:
 				Crew.hire(999, player_ship.crew_max)
 				on_crew_hired()
@@ -7329,13 +7329,13 @@ func _run_scenario() -> void:
 				var at9 := character.global_position + fwd9.normalized() * (14.0 + k9 * 9.0) + Vector3(k9 * 4.0 - 4.0, 0, 0)
 				wildlife.spawn_herd(wf, "nai" if k9 != 1 else "lon", _wild_spot(wf, at9, "nai", 0.0), 3)
 			await _wait(1.0)
-			print("WILDFPS on ", await _measure(), " animals=", wildlife.animals.size(), " wildlife_cpu=", snappedf(wildlife.cost_us / 1000.0, 0.001), " ms chống_xuyên=", snappedf(wildlife.collide_us / 1000.0, 0.001), " ms")
+			print("WILDFPS on ", await _measure(), " animals=", wildlife.animals.size(), " wildlife_cpu=", snappedf(wildlife.cost_us / 1000.0, 0.001), " ms chống_xuyên=", snappedf(wildlife.collide_us / 1000.0, 0.001), " ms")  # no-tr
 			# Cả đàn hoảng chạy (mọi con đều di chuyển, chống xuyên chạy nhiều nhất).
 			wildlife.on_gunshot(character.global_position)
 			for a_v in wildlife.animals:
 				if is_instance_valid(a_v) and (a_v as Animal).alive:
 					(a_v as Animal).flee_from(character.global_position, 8.0)
-			print("WILDFPS flee ", await _measure(), " animals=", wildlife.animals.size(), " wildlife_cpu=", snappedf(wildlife.cost_us / 1000.0, 0.001), " ms chống_xuyên=", snappedf(wildlife.collide_us / 1000.0, 0.001), " ms")
+			print("WILDFPS flee ", await _measure(), " animals=", wildlife.animals.size(), " wildlife_cpu=", snappedf(wildlife.cost_us / 1000.0, 0.001), " ms chống_xuyên=", snappedf(wildlife.collide_us / 1000.0, 0.001), " ms")  # no-tr
 			await _shot("fps")
 		"fort":
 			var isl8: Island = islands[6]
@@ -7357,7 +7357,7 @@ func _run_scenario() -> void:
 					site8 = {"pos": Vector3(isl8.position.x + c8.x, h8, isl8.position.z + c8.y), "yaw": atan2(dir8.x, dir8.y), "radius": 35.0}
 					break
 			print("FORT site ", site8)
-			var fort := add_fort(isl8, site8, "fort_test", "Pháo đài Núi Lửa")
+			var fort := add_fort(isl8, site8, "fort_test", "Pháo đài Núi Lửa")  # no-tr
 			var outw := Vector3(sin(float(site8["yaw"])), 0, cos(float(site8["yaw"])))
 			player_ship.global_position = fort.global_position + outw * 300.0
 			player_ship.global_position.y = 0.0
@@ -7526,7 +7526,7 @@ func _run_scenario() -> void:
 			for l: Dictionary in Bottles.LETTERS:
 				var id := str(l["id"])
 				if not bspots.has(id):
-					print("BOTTLES BAD ", id, " không có chỗ")
+					print("BOTTLES BAD ", id, " không có chỗ")  # no-tr
 					bad += 1
 					continue
 				var p: Vector3 = bspots[id]
@@ -7534,23 +7534,23 @@ func _run_scenario() -> void:
 				if l.has("sea"):
 					n_sea += 1
 					if not is_open_sea(p, 80.0):
-						why.append("gần đảo")
+						why.append("gần đảo")  # no-tr
 					if terrain_height(p) > -5.0:
-						why.append("nước nông")
+						why.append("nước nông")  # no-tr
 					if p.length() > Game.WORLD_RADIUS - 300.0:
-						why.append("rìa hải đồ")
+						why.append("rìa hải đồ")  # no-tr
 					for d: Dictionary in DIVE_SITES:
 						if Vector2(p.x - float(d["x"]), p.z - float(d["z"])).length() < float(d["radius"]) + 150.0:
-							why.append("điểm lặn " + str(d["id"]))
+							why.append("điểm lặn " + str(d["id"]))  # no-tr
 					for hz: Dictionary in Hunt.ZONES:
 						if Vector2(p.x - (hz["pos"] as Vector3).x, p.z - (hz["pos"] as Vector3).z).length() < float(hz["r"]) + 100.0:
-							why.append("bãi săn " + str(hz["id"]))
+							why.append("bãi săn " + str(hz["id"]))  # no-tr
 					for lid: String in Legends.LIST:
 						if Vector2(p.x - Legends.lair(lid).x, p.z - Legends.lair(lid).z).length() < Legends.APPEAR + 100.0:
 							why.append("hang " + lid)
 					for fo: Node3D in forts:
 						if Vector2(p.x - fo.global_position.x, p.z - fo.global_position.z).length() < 800.0:
-							why.append("pháo đài")
+							why.append("pháo đài")  # no-tr
 					print("BOTTLES sea ", id, " at=(", int(p.x), ",", int(p.z), ") depth=", int(terrain_height(p)), " ok=", why.is_empty(), " ", why)
 				else:
 					n_beach += 1
@@ -7566,15 +7566,15 @@ func _run_scenario() -> void:
 								break
 							t += 1.0
 					if th < 1.0 or th > 3.5:
-						why.append("độ cao %.1f" % th)
+						why.append("độ cao %.1f" % th)  # no-tr
 					if shore > 45.0:
-						why.append("xa mép nước")
+						why.append("xa mép nước")  # no-tr
 					if isl == null or str(isl.def["id"]) != str(l["isl"]):
-						why.append("sai đảo")
+						why.append("sai đảo")  # no-tr
 					elif not bool(bottles.call("clear_of_specials", isl, p)):
-						why.append("gần chỗ đặc biệt")
+						why.append("gần chỗ đặc biệt")  # no-tr
 					if not bool(bottles.call("_no_collider", space, p)):
-						why.append("vướng vật")
+						why.append("vướng vật")  # no-tr
 					print("BOTTLES beach ", id, " ", str(l["isl"]), " h=", snappedf(th, 0.1), " shore=", int(shore), "m ok=", why.is_empty(), " ", why)
 				if not why.is_empty():
 					bad += 1
@@ -7715,7 +7715,7 @@ func _run_scenario() -> void:
 				hud.close_modal()
 			print("BOTTLES all count=", Game.bottles.size(), " arcs=", Game.bottle_arcs, " gold+", Game.gold - g3, " hai_nguyet shards ", sh0, "->", Mates.shards("hai_nguyet"), " items_left=", (bottles.get("items") as Array).size())
 			if OS.get_environment("GM_SHOT") != "":
-				hud.open_letter("tau4", ["+150 vàng", "Đủ bộ «Ba bóng tàu»: +1.500 vàng, +4 mảnh Hải Nguyệt"])
+				hud.open_letter("tau4", ["+150 vàng", "Đủ bộ «Ba bóng tàu»: +1.500 vàng, +4 mảnh Hải Nguyệt"])  # no-tr
 				await _wait(0.4)
 				await _shot("thu_bo")
 				hud.close_modal()
@@ -8126,7 +8126,7 @@ func _run_scenario() -> void:
 			_do_land({"type": "port", "island": islands[0]})
 			await _wait(1.0)
 			var side_g: float = _gangway.get("side", 0.0)
-			print("GANGWAY ", "thả" if side_g != 0.0 else "không")
+			print("GANGWAY ", "thả" if side_g != 0.0 else "không")  # no-tr
 			var gz: float = (_gangway.top as Vector3).z
 			character.enter_ship(player_ship, Vector3(side_g * (ShipLayout.deck_half_width(player_ship.prof, gz) - 0.3), ShipBuilder.deck_y(player_ship.prof, ShipLayout.t_of(player_ship.prof, gz)), gz), "deck", 0.0)
 			await _wait(0.3)
@@ -8502,7 +8502,7 @@ func _run_scenario() -> void:
 				Game.morale = 34.0
 				await _wait(1.5)
 				await _shot("hud")
-				hud.open_contracts("HỢP ĐỒNG  ·  thử", [], func(_q: Dictionary) -> void: pass)
+				hud.open_contracts("HỢP ĐỒNG  ·  thử", [], func(_q: Dictionary) -> void: pass)  # no-tr
 				await _wait(0.5)
 				await _shot("quanruou")
 			get_tree().quit()
@@ -8765,7 +8765,7 @@ func _run_scenario() -> void:
 				if is_instance_valid(c_v):
 					kinds[(c_v as Fighter).human.melee_id] = int(kinds.get((c_v as Fighter).human.melee_id, 0)) + 1
 			print("ARMS crew blades ", kinds)
-			hud._port.open(0, "Cảng Bình Minh", "arms")
+			hud._port.open(0, "Cảng Bình Minh", "arms")  # no-tr
 			hud.modal = "port"
 			await _wait(0.5)
 			await _shot("shop")
@@ -8924,7 +8924,7 @@ func _run_scenario() -> void:
 			print("COMBAT try V with enemy near -> ", in_combat)
 			p9.global_position = sc5.global_position + Vector3(520, 0, 0)
 			await _wait(1.2)
-			print("COMBAT pirate 520m (vùng đệm) -> ", in_combat)
+			print("COMBAT pirate 520m (vùng đệm) -> ", in_combat)  # no-tr
 			p9.global_position = sc5.global_position + Vector3(640, 0, 0)
 			await _wait(1.2)
 			print("COMBAT pirate 640m -> ", in_combat)
@@ -9244,7 +9244,7 @@ func _run_scenario() -> void:
 			if OS.get_environment("GM_SHOT") != "":
 				Game.fleet = [{"tier": 4, "mission": "", "left": 0.0}, {"tier": 2, "mission": "raid", "left": 421.0}]
 				_do_land({"type": "port", "island": islands[0]})
-				hud._port.open(0, "Cảng Bình Minh", "fleet")
+				hud._port.open(0, "Cảng Bình Minh", "fleet")  # no-tr
 				hud.modal = "port"
 				await _wait(0.5)
 				await _shot("hamdoi")
@@ -9892,7 +9892,7 @@ func _run_scenario() -> void:
 			while sg.guns_ready(1).x < n and tg < 45.0:
 				await _wait(0.5)
 				tg += 0.5
-			print("RELOAD R full after ", tg, "s (gồm chạy sang mạn phải)")
+			print("RELOAD R full after ", tg, "s (gồm chạy sang mạn phải)")  # no-tr
 			await _shot("nap")
 			# Đạn trúng ngay cạnh khẩu 0 mạn phải: người quanh đó chết, pháo hỏng.
 			var m0: Vector3 = sg.visual.global_transform * (sg.built["muzzles_r"][0] as Vector3)

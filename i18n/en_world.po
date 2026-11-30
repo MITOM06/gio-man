@@ -4,3 +4,702 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+
+msgid "  ·  [V] vào chiến đấu mới bắn được"
+msgstr "  ·  [V] battle stations to fire"
+
+msgid "  ·  [X] Nấu thịt (%d thịt, +%d nhuệ khí)"
+msgstr "  ·  [X] Cook meat (%d meat, +%d morale)"
+
+msgid " Tàu bạn còn nhỏ hơn nó nhiều: đánh không lại thì chạy."
+msgstr " Your ship is far smaller: if you can't win, run."
+
+msgid ", 3 mảnh %s"
+msgstr ", 3 %s shards"
+
+msgid "[Chuột trái] Bắn đạn ghém (%s)  ·  [F] Rời súng%s"
+msgstr "[Left click] Fire grapeshot (%s)  ·  [F] Leave gun%s"
+
+msgid "[F] Cầm lái"
+msgstr "[F] Take the helm"
+
+msgid "[F] Cập bến %s"
+msgstr "[F] Dock at %s"
+
+msgid "[F] Đào kho báu"
+msgstr "[F] Dig for treasure"
+
+msgid "[F] Đứng súng quay"
+msgstr "[F] Man the swivel gun"
+
+msgid "[F] Gài thuốc nổ vào kho thuốc súng (còn %d)"
+msgstr "[F] Rig the powder magazine (%d left)"
+
+msgid "[F] Hạ xuồng săn ở %s"
+msgstr "[F] Lower the hunting boat at %s"
+
+msgid "[F] hoặc chuột trái: Hạ gục"
+msgstr "[F] or left click: Takedown"
+
+msgid "[F] Kiểm kho"
+msgstr "[F] Check the hold"
+
+msgid "[F] Leo dây lên chòi quan sát"
+msgstr "[F] Climb the shrouds to the crow's nest"
+
+msgid "[F] Leo lên %s"
+msgstr "[F] Climb the %s"
+
+msgid "[F] Leo thang lên tàu"
+msgstr "[F] Climb the ladder aboard"
+
+msgid "[F] Leo xuống"
+msgstr "[F] Climb down"
+
+msgid "[F] Leo xuống  ·  [Space] Lao xuống biển"
+msgstr "[F] Climb down  ·  [Space] Dive into the sea"
+
+msgid "[F] Lột da, xẻ thịt %s"
+msgstr "[F] Skin and butcher the %s"
+
+msgid "[F] Mở rương"
+msgstr "[F] Open chest"
+
+msgid "[F] Ngủ 8 tiếng và lưu hành trình"
+msgstr "[F] Sleep 8 hours and save the voyage"
+
+msgid "[F] Nói chuyện với %s"
+msgstr "[F] Talk to %s"
+
+msgid "[F] Nói chuyện với phó %s"
+msgstr "[F] Talk to mate %s"
+
+msgid "[F] Phát rượu cho anh em (%d rum, +%d nhuệ khí)%s"
+msgstr "[F] Serve rum to the crew (%d rum, +%d morale)%s"
+
+msgid "[F] Quản lý căn cứ"
+msgstr "[F] Manage base"
+
+msgid "[F] Thả neo gần %s (rồi nhảy xuống bơi vào bờ)"
+msgstr "[F] Anchor near %s (then jump in and swim ashore)"
+
+msgid "[F] Tù binh (%d/%d)"
+msgstr "[F] Prisoners (%d/%d)"
+
+msgid "[F] Xuống thang mạn"
+msgstr "[F] Climb down the gangway"
+
+msgid "[G] Áp mạn %s"
+msgstr "[G] Board %s"
+
+msgid "[R] Giao lái: thuỷ thủ đưa tàu tới %s"
+msgstr "[R] Hand over the helm: crew sails to %s"
+
+msgid "[Space] giữ để nấp tránh đạn  ·  [Z] ống nhòm  ·  [B] thùng thuốc nổ"
+msgstr "[Space] hold to take cover  ·  [Z] spyglass  ·  [B] powder barrel"
+
+msgid "[V] rung chuông vào chiến đấu rồi mới bắn được"
+msgstr "[V] ring the bell for battle stations before firing"
+
+msgid "[W] Nhổ neo, kéo buồm  ·  [R] Rời bánh lái"
+msgstr "[W] Weigh anchor, hoist sails  ·  [R] Leave the helm"
+
+msgid "%d bị đưa vào buồng giam (%d/%d)"
+msgstr "%d thrown in the brig (%d/%d)"
+
+msgid "%d được thả vì buồng giam đầy"
+msgstr "%d set free, the brig is full"
+
+msgid "%d người xin theo bạn"
+msgstr "%d men joined your crew"
+
+msgid "%d vàng thì ta xé lệnh truy nã, coi như chưa từng gặp."
+msgstr "%d gold and I tear up the warrant. We never met."
+
+msgid "%s · tầng %d"
+msgstr "%s · deck %d"
+
+msgid "%s chỉ đủ chỗ cho %d người: %d thuỷ thủ ở lại cảng."
+msgstr "%s only has room for %d men: %d sailors stay in port."
+
+msgid "%s đang tới. %s%s"
+msgstr "%s approaches. %s%s"
+
+msgid "%s: đã đánh dấu rương và lính gác trên bản đồ. +100 vàng."
+msgstr "%s: chests and guards marked on the map. +100 gold."
+
+msgid "%s: giữ C để lặn xuống."
+msgstr "%s: hold C to dive."
+
+msgid "%s: nhận %d mảnh %s (đang có %d)."
+msgstr "%s: got %d %s shards (now %d)."
+
+msgid "Anh em đang hăng sẵn rồi."
+msgstr "The crew's already in high spirits."
+
+msgid "Anh em đang nản: nạp pháo, kéo buồm chậm hẳn. %s"
+msgstr "The crew is disheartened: reloading and sail handling are much slower. %s"
+
+msgid "Áp mạn! Chạy ra mạn sát tàu địch, hướng sang đó rồi nhấn Space để đu dây qua."
+msgstr "Grapples out! Run to the rail facing the enemy, aim across and press Space to swing over."
+
+msgid "Bãi săn %s: hạ buồm (S) cho tàu chậm lại để hạ xuồng"
+msgstr "Hunting ground %s: strike sail (S) to slow down and lower the boat"
+
+msgid "Bạn đã gục ngã."
+msgstr "You've been struck down."
+
+msgid "Bạn đã hạ %s! Thưởng %s vàng và %d mảnh %s."
+msgstr "You defeated %s! Reward: %s gold and %d %s shards."
+
+msgid "Bạn dạt về %s. Mất %s vàng để trục vớt và sửa tàu."
+msgstr "You washed up at %s. Salvage and repairs cost %s gold."
+
+msgid "Bạn mới có một khẩu súng. Mua thêm ở cảng, mục Vũ khí."
+msgstr "You only have one gun. Buy more at port, under Weapons."
+
+msgid "Bạn mới có một món. Mua thêm ở cảng, mục Vũ khí."
+msgstr "You only have one. Buy more at port, under Weapons."
+
+msgid "Bạn ngủ một giấc. Đã lưu hành trình."
+msgstr "You sleep soundly. Voyage saved."
+
+msgid "bắn tàu buôn"
+msgstr "firing on merchants"
+
+msgid "Bếp"
+msgstr "Galley"
+
+msgid "Buồm căng hết: bấm W thêm lần nữa để kéo góc nhìn lại gần, S để về góc cũ."
+msgstr "Full sail: press W again to pull the camera closer, S to go back."
+
+msgid "Buồng giam"
+msgstr "Brig"
+
+msgid "Cabin thuyền trưởng"
+msgstr "Captain's cabin"
+
+msgid "Cabin thuyền trưởng · dưới lầu lái"
+msgstr "Captain's cabin · under the quarterdeck"
+
+msgid "Cầm %s."
+msgstr "Equipped %s."
+
+msgid "Cảng"
+msgstr "Port"
+
+msgid "Cập bến cho họ nghỉ."
+msgstr "Make port to rest them."
+
+msgid "Châm ngòi: chạy khỏi tàu!  ·  %d"
+msgstr "Fuse lit: abandon ship!  ·  %d"
+
+msgid "Châm ngòi! %d giây nữa nổ: chạy khỏi tàu! (còn %d thùng)"
+msgstr "Fuse lit! %d seconds to blast: get off the ship! (%d kegs left)"
+
+msgid "Chào thuyền trưởng. Nhấn W để nhổ neo và kéo buồm."
+msgstr "Welcome aboard, Captain. Press W to weigh anchor and hoist sails."
+
+msgid "Cháy KHO THUỐC SÚNG! Dập ngay kẻo nổ!"
+msgstr "Fire in the POWDER MAGAZINE! Douse it before she blows!"
+
+msgid "Cháy trên boong!"
+msgstr "Fire on deck!"
+
+msgid "Chĩa vào một con tàu để soi"
+msgstr "Aim at a ship to inspect it"
+
+msgid "Chiếm được tàu tướng"
+msgstr "Flagship captured"
+
+msgid "Chiếm được: khoảng %s vàng"
+msgstr "If captured: about %s gold"
+
+msgid "Chiếm tàu thành công: +%s vàng."
+msgstr "Ship captured: +%s gold."
+
+msgid "chiếm tàu tuần tra"
+msgstr "capturing a patrol ship"
+
+msgid "Chiến hạm huyền thoại  ·  %s"
+msgstr "Legendary warship  ·  %s"
+
+msgid "Chòi quan sát: [F] leo xuống, [Space] lao xuống biển."
+msgstr "Crow's nest: [F] climb down, [Space] dive into the sea."
+
+msgid "Chưa có pháo cối. Nâng cấp ở xưởng tàu (Chợ · nâng cấp)."
+msgstr "No mortar yet. Upgrade at the shipyard (Market · upgrades)."
+
+msgid "Chưa ghé cảng này nên chưa đi nhanh tới được."
+msgstr "You haven't visited this port yet, so you can't fast travel there."
+
+msgid "Chưa vào chiến đấu: nhấn V để rung chuông."
+msgstr "Not at battle stations: press V to ring the bell."
+
+msgid "Chúc mừng! %s giờ là của bạn."
+msgstr "Congratulations! The %s is yours now."
+
+msgid "Chuông báo động! Thuỷ thủ về vị trí chiến đấu."
+msgstr "Alarm bell! All hands to battle stations."
+
+msgid "Chuột trái: bắn pháo mạn phải theo đường ngắm"
+msgstr "Left click: fire starboard broadside along the aim line"
+
+msgid "Chuột trái: bắn pháo mạn trái theo đường ngắm"
+msgstr "Left click: fire port broadside along the aim line"
+
+msgid "Chuyển hàng từ tàu bị chiếm: %s."
+msgstr "Cargo taken from the prize: %s."
+
+msgid "Có địch gần! Người lái bỏ hải trình, giữ hướng chờ lệnh."
+msgstr "Enemy close! The helmsman drops the course and holds heading for orders."
+
+msgid "Có tàu địch gần đây, không thể rời đi."
+msgstr "Enemy ships nearby, you can't leave."
+
+msgid "Có tàu địch quanh đây, chưa ngủ được."
+msgstr "Enemy ships nearby, no sleeping yet."
+
+msgid "Có tin: %s đang cho tàu lảng vảng ngoài khơi (dấu sao vàng trên hải đồ)."
+msgstr "Word is %s has a ship prowling offshore (gold star on the chart)."
+
+msgid "cửa hầm"
+msgstr "hatch"
+
+msgid "cửa khoang thuyền trưởng"
+msgstr "captain's cabin door"
+
+msgid "cướp tàu buôn"
+msgstr "plundering a merchant"
+
+msgid "Đã bán %d tù binh, thu %d vàng."
+msgstr "Sold %d prisoners for %d gold."
+
+msgid "Đã cập bến %s. Ra mạn tàu, nhấn Space để nhảy sang cầu tàu."
+msgstr "Docked at %s. Go to the side and press Space to jump onto the pier."
+
+msgid "Đã cập bến %s. Thang mạn đã thả: ra mạn tàu nhấn F để leo xuống cầu tàu."
+msgstr "Docked at %s. Gangway's down: go to the side and press F to climb down to the pier."
+
+msgid "Đã chuyển sang %s."
+msgstr "Switched to the %s."
+
+msgid "Đã đánh chìm %s. Vớt hàng trôi trên mặt nước."
+msgstr "Sank %s. Collect the floating cargo."
+
+msgid "Đã đặt hướng tới %s. Đóng hải đồ, nhấn R rời bánh lái để thuỷ thủ đưa tàu đi."
+msgstr "Course set for %s. Close the chart and press R to leave the helm so the crew can sail her."
+
+msgid "Đã hối lộ %s vàng. Lệnh truy nã được xoá."
+msgstr "Paid a %s gold bribe. Your warrant is cleared."
+
+msgid "Đã huỷ điểm đến."
+msgstr "Destination cleared."
+
+msgid "Đã thả %d tù binh."
+msgstr "Released %d prisoners."
+
+msgid "Đã thả neo. Ra mạn tàu nhấn Space nhảy xuống biển rồi bơi vào %s."
+msgstr "Anchor dropped. Go to the side, press Space to jump in, then swim to %s."
+
+msgid "Đã tới %s."
+msgstr "Arrived at %s."
+
+msgid "Đã tới %s. Thuỷ thủ hạ buồm, thả neo."
+msgstr "Arrived at %s. The crew strikes sail and drops anchor."
+
+msgid "Đã về tàu. Nhấn W để nhổ neo, R để rời bánh lái."
+msgstr "Back aboard. Press W to weigh anchor, R to leave the helm."
+
+msgid "Đã xử %d tù binh, nhận %d vàng tiền thưởng."
+msgstr "Executed %d prisoners, collected %d gold in bounties."
+
+msgid "đạn nặng"
+msgstr "heavy shot"
+
+msgid "đạn tròn"
+msgstr "round shot"
+
+msgid "đạn xích"
+msgstr "chain shot"
+
+msgid "Đạn xích và đạn nặng mở sau khi nâng \"Pháo mạn nặng\" cấp 1 ở xưởng tàu."
+msgstr "Chain and heavy shot unlock after upgrading \"Heavy Broadside\" to level 1 at the shipyard."
+
+msgid "Đang báo động, rượu để sau."
+msgstr "We're at battle stations, rum can wait."
+
+msgid "Đang chiến đấu rồi."
+msgstr "Already at battle stations."
+
+msgid "Đang giáp lá cà, ngủ sao được."
+msgstr "No sleeping in the middle of a boarding fight."
+
+msgid "đang nạp %.0f s"
+msgstr "reloading %.0f s"
+
+msgid "đánh chìm tàu buôn"
+msgstr "sinking a merchant"
+
+msgid "đánh chìm tàu tuần tra"
+msgstr "sinking a patrol ship"
+
+msgid "Đảo Đầu Lâu ở phía bắc có rương chôn trong trại hải tặc. Đi thẳng hướng Bắc là tới."
+msgstr "Đảo Đầu Lâu to the north has chests buried in a pirate camp. Sail due north and you'll find it."
+
+msgid "Đảo Núi Lửa phía đông giấu nhiều vàng nhất, nhưng lính canh đông và có súng."
+msgstr "Đảo Núi Lửa to the east hides the most gold, but it's heavily guarded and the guards carry guns."
+
+msgid "Đào trúng kho! +%s vàng, 6 rượu rum%s."
+msgstr "Struck treasure! +%s gold, 6 rum%s."
+
+msgid "Đất quanh đây mềm lạ... kho báu ở gần lắm (dấu X trên bản đồ nhỏ khi đứng gần)."
+msgstr "The ground here feels oddly soft... the treasure is close (X on the minimap when you're near)."
+
+msgid "Địch còn trong tầm, chưa nghỉ được."
+msgstr "Enemies still in range, can't stand down yet."
+
+msgid "Địch đầu hàng! %s."
+msgstr "The enemy surrenders! %s."
+
+msgid "điểm đã đánh dấu"
+msgstr "the marked spot"
+
+msgid "Điểm lặn ngay bên dưới"
+msgstr "Dive spot right below"
+
+msgid "Điểm lặn ngay bên dưới: [R] rời bánh lái, ra lan can, hướng ra ngoài + Space để nhảy xuống."
+msgstr "Dive spot right below: [R] leave the helm, go to the rail, face outward + Space to jump in."
+
+msgid "Đồn Đá Xám ở phía tây có pháo canh biển. Đừng neo tàu trong tầm bắn của nó."
+msgstr "The Đá Xám fort to the west has guns covering the sea. Don't anchor within their range."
+
+msgid "Đón sóng đúng hướng, tàu chỉ chao nhẹ."
+msgstr "Took the wave head-on, she barely rocked."
+
+msgid "Đóng"
+msgstr "Close"
+
+msgid "Đủ mảnh chiêu mộ %s: mở bảng thuyền phó (phím P)."
+msgstr "Enough shards to recruit %s: open the Mates panel (P key)."
+
+msgid "Dưới nước: giữ C để lặn, giữ Space để ngoi lên, Shift bơi nhanh. Coi chừng thanh hơi thở."
+msgstr "In the water: hold C to dive, hold Space to surface, Shift to swim fast. Watch your breath bar."
+
+msgid "Gài thuốc nổ vào KHO THUỐC SÚNG! Ngòi %d giây: chạy khỏi tàu, nổ là cả tàu tung lên!"
+msgstr "Charge set in the POWDER MAGAZINE! %d-second fuse: get off the ship, she'll blow sky-high!"
+
+msgid "Ghép xong bản đồ! Kho chôn ở %s (vòng tím trên hải đồ)."
+msgstr "Map pieced together! The treasure is buried at %s (purple circle on the chart)."
+
+msgid "Giữ Shift + W (hoặc Space): leo lên"
+msgstr "Hold Shift + W (or Space): climb up"
+
+msgid "Gửi %s về hạm đội (%d/%d). Cử đi chuyến ở bảng cảng, mục Hạm đội."
+msgstr "Sent the %s to your fleet (%d/%d). Dispatch voyages from the port panel, Fleet tab."
+
+msgid "Hạ / nâng camera để chỉnh tầm"
+msgstr "Lower / raise the camera to adjust range"
+
+msgid "Hạ được nhận mảnh %s"
+msgstr "Defeat her for %s shards"
+
+msgid "Hạ được tàu tướng"
+msgstr "Flagship sunk"
+
+msgid "Hải đồ kết thúc ở đây. Dòng chảy đang đẩy tàu quay lại."
+msgstr "The chart ends here. The current is pushing the ship back."
+
+msgid "Hải đồ kết thúc ở đây. Núi rừng phía trước chưa ai vẽ được, quay lại thôi."
+msgstr "The chart ends here. No one has mapped the wilds ahead, so turn back."
+
+msgid "Hải đồ: đã ghi nhận %s."
+msgstr "Chart updated: %s."
+
+msgid "Hải tặc"
+msgstr "Pirate"
+
+msgid "Hạm đội đã đủ tàu, đành bỏ lại."
+msgstr "Your fleet is full, so she's left behind."
+
+msgid "Hạm đội: %s"
+msgstr "Fleet: %s"
+
+msgid "Hết báo động."
+msgstr "Stand down."
+
+msgid "Hết thùng thuốc nổ gài tàu. Mua ở cảng (tab Vũ khí) hoặc chiếm tàu địch để lấy."
+msgstr "Out of demolition kegs. Buy them at port (Weapons tab) or take them from captured ships."
+
+msgid "Hết thùng thuốc nổ, đang lăn thùng mới ra."
+msgstr "Out of powder barrels, rolling out fresh ones."
+
+msgid "Hộ tống %s  ·  %s"
+msgstr "%s escort  ·  %s"
+
+msgid "Hoa tiêu thấy bóng dưới nước: %s. Đã ghi vào hải đồ."
+msgstr "The navigator spots a shape below: %s. Marked on the chart."
+
+msgid "Hướng ra ngoài + Space: đu dây sang tàu bên kia"
+msgstr "Face outward + Space: swing across to the other ship"
+
+msgid "Hướng ra ngoài + Space: nhảy qua lan can"
+msgstr "Face outward + Space: jump over the rail"
+
+msgid "Kho đang trống."
+msgstr "The hold is empty."
+
+msgid "Kho hàng"
+msgstr "Cargo hold"
+
+msgid "Kho hàng: %d / %d chỗ. %s"
+msgstr "Cargo hold: %d / %d slots. %s"
+
+msgid "Kho tàu đã đầy, không lấy thêm được hàng."
+msgstr "The hold is full, no room for more cargo."
+
+msgid "Kho thuốc súng"
+msgstr "Powder magazine"
+
+msgid "Kho thuốc súng phát nổ!"
+msgstr "The powder magazine exploded!"
+
+msgid "Không có đường biển tới chỗ đó."
+msgstr "No sea route to that spot."
+
+msgid "Không có mục tiêu trong tầm pháo cối (giữ chuột phải để tự ngắm)."
+msgstr "No target in mortar range (hold right click to aim by hand)."
+
+msgid "Không đủ %s vàng để hối lộ."
+msgstr "You don't have %s gold for the bribe."
+
+msgid "Không đủ rượu rum: cần %d, kho có %d. Mua ở chợ cảng."
+msgstr "Not enough rum: need %d, have %d. Buy some at the port market."
+
+msgid "Lao xuống biển!"
+msgstr "Into the sea!"
+
+msgid "Lấy được một thùng thuốc nổ gài tàu từ kho địch (%d/%d, phím G)."
+msgstr "Took a demolition keg from the enemy's stores (%d/%d, G key)."
+
+msgid "Lấy gỗ tàu địch vá thân tàu mình."
+msgstr "Used the enemy's timbers to patch your hull."
+
+msgid "Leo lên tháp quan sát trước khi vào trại: từ trên cao thấy hết lính gác và rương."
+msgstr "Climb the watchtower before raiding a camp: from up high you'll spot every guard and chest."
+
+msgid "Leo trèo: giữ Shift và chạy vào tường. Khi leo: W A S D di chuyển, Space + W bật lên, C buông tay."
+msgstr "Climbing: hold Shift and run at a wall. While climbing: W A S D to move, Space + W to leap up, C to let go."
+
+msgid "Lính tuần tra"
+msgstr "Marine"
+
+msgid "Mặt ngươi đang dán khắp các bến cảng đấy, thuyền trưởng."
+msgstr "Your face is posted in every harbor, Captain."
+
+msgid "Mở"
+msgstr "Open"
+
+msgid "Một tàu tuần tra đang tiến về phía bạn."
+msgstr "A patrol ship is closing in on you."
+
+msgid "Một thuỷ thủ tử trận."
+msgstr "A sailor has fallen."
+
+msgid "Nạp %s."
+msgstr "Loading %s."
+
+msgid "Ngòi nổ: %d giây"
+msgstr "Fuse: %d s"
+
+msgid "Người lái không tìm được đường, đã hạ buồm."
+msgstr "The helmsman can't find a way through and has struck sail."
+
+msgid "Người lái nhận hướng tới %s."
+msgstr "The helmsman sets course for %s."
+
+msgid "Nhặt được %s vàng."
+msgstr "Picked up %s gold."
+
+msgid "Nhặt được ngọc trai: +%d vàng."
+msgstr "Found a pearl: +%d gold."
+
+msgid "Phải đang cầm lái mới đi nhanh được."
+msgstr "You must be at the helm to fast travel."
+
+msgid "Phải đang ở trên tàu mình mới đặt được điểm đến."
+msgstr "You must be aboard your ship to set a destination."
+
+msgid "Pháo cối đang nạp: %d giây."
+msgstr "Mortar reloading: %d s."
+
+msgid "Phao tin con tàu kia đắm vì bão: truy nã giảm một sao."
+msgstr "Spread word she went down in a storm: wanted level down one star."
+
+msgid "Phát rượu ở bếp hoặc cập bến cho họ nghỉ."
+msgstr "Serve rum in the galley or make port to rest them."
+
+msgid "Phó  %s"
+msgstr "Mate  %s"
+
+msgid "Phòng ngủ thuỷ thủ"
+msgstr "Crew quarters"
+
+msgid "Phòng sĩ quan"
+msgstr "Officers' quarters"
+
+msgid "Quán đãi anh em một chầu: nhuệ khí lên lại."
+msgstr "The tavern stood the crew a round: morale is back up."
+
+msgid "Rạn Răng Cưa phía tây nông lắm: tàu lớn vào là mắc cạn, nhưng dưới nước có rương."
+msgstr "Rạn Răng Cưa to the west is very shallow: big ships run aground, but there are chests underwater."
+
+msgid "Rạn Trăng Khuyết"
+msgstr "Trăng Khuyết Reef"
+
+msgid "Rời bánh lái. Tàu giữ nguyên buồm."
+msgstr "Left the helm. She holds her sails."
+
+msgid "Rương dưới đáy biển: +%s vàng."
+msgstr "Seabed chest: +%s gold."
+
+msgid "Rương kho báu: +%s vàng%s."
+msgstr "Treasure chest: +%s gold%s."
+
+msgid "Rượu ra bàn! Nhuệ khí %d."
+msgstr "Rum's out! Morale %d."
+
+msgid "sẵn sàng"
+msgstr "ready"
+
+msgid "Sắp tới %s: hạ buồm (S) cho tàu chậm lại để cập bến"
+msgstr "Nearing %s: strike sail (S) to slow down and dock"
+
+msgid "Sóng đánh ngang mạn!"
+msgstr "Wave hit us broadside!"
+
+msgid "Sóng độc! Quay mũi hoặc đuôi đón sóng, giữ Space để nấp!"
+msgstr "Rogue wave! Turn bow or stern into it, hold Space to brace!"
+
+msgid "Tầng pháo"
+msgstr "Gun deck"
+
+msgid "Tàu bị vướng, người lái hạ buồm. Bạn cầm lái gỡ ra nhé."
+msgstr "We're snagged, the helmsman struck sail. Take the helm and work her free."
+
+msgid "Tàu chìm dưới chân, bạn rơi xuống biển. Bơi về tàu mình!"
+msgstr "The ship sank beneath you. Swim back to your own ship!"
+
+msgid "Tàu của bạn đã chìm."
+msgstr "Your ship has sunk."
+
+msgid "Tàu đã được sửa xong."
+msgstr "Your ship is fully repaired."
+
+msgid "Tàu địch! Xoay ngang mạn về phía nó rồi bấm chuột trái (hoặc Q / E) để bắn. Giữ chuột phải để ngắm tay."
+msgstr "Enemy ship! Turn your broadside toward her and left click (or Q / E) to fire. Hold right click to aim by hand."
+
+msgid "Tàu tướng  ·  %s"
+msgstr "Flagship  ·  %s"
+
+msgid "Thân %d / %d  ·  %d khẩu pháo  ·  %d người"
+msgstr "Hull %d / %d  ·  %d guns  ·  %d crew"
+
+msgid "tháp quan sát"
+msgstr "watchtower"
+
+msgid "Tháp quan sát"
+msgstr "Watchtower"
+
+msgid "Thêm %d thuỷ thủ lên tàu."
+msgstr "%d more sailors came aboard."
+
+msgid "Thợ xưởng đã vá xong tàu."
+msgstr "The shipwrights have patched up the ship."
+
+msgid "Thủ lĩnh trại"
+msgstr "Camp chief"
+
+msgid "Thủng thân tàu! Nước đang vào."
+msgstr "Hull breached! We're taking on water."
+
+msgid "Thuỷ thủ"
+msgstr "Sailor"
+
+msgid "Thuỷ thủ chèo xuồng đón bạn về tàu (-%d vàng)."
+msgstr "The crew rowed out to bring you aboard (-%d gold)."
+
+msgid "Thuỷ thủ kéo bạn về tàu. Mất %s vàng."
+msgstr "The crew hauled you back aboard. Cost: %s gold."
+
+msgid "Thuỷ thủ tàu buôn"
+msgstr "Merchant sailor"
+
+msgid "Thuyền trưởng địch"
+msgstr "Enemy captain"
+
+msgid "Thuyền trưởng rời tàu: thuỷ thủ hạ buồm chờ."
+msgstr "Captain's off the helm: the crew strikes sail and waits."
+
+msgid "Trại hải tặc"
+msgstr "Pirate camp"
+
+msgid "Trên bờ: C để cúi lén, chuột trái chém, giữ chuột phải ngắm súng. Giữ Shift chạy vào tường để leo."
+msgstr "Ashore: C to sneak, left click to slash, hold right click to aim your pistol. Hold Shift and run at a wall to climb."
+
+msgid "Trên boong: F ở bánh lái để cầm lái lại, F ở miệng hầm xuống khoang, ra lan can hướng ra ngoài + Space để nhảy xuống biển."
+msgstr "On deck: F at the wheel to take the helm, F at the hatch to go below, at the rail face outward + Space to jump overboard."
+
+msgid "Trong đống đồ có 1 mảnh %s."
+msgstr "Among the spoils: 1 %s shard."
+
+msgid "Truy nã tăng lên %d sao: %s. Tàu tuần tra sẽ săn bạn."
+msgstr "Wanted level up to %d stars: %s. Patrols will hunt you."
+
+msgid "Từ đây thấy toàn bộ %s."
+msgstr "From here you can see all of %s."
+
+msgid "Vét sạch tàu địch: thêm %s vàng%s."
+msgstr "Stripped the enemy ship bare: +%s gold%s."
+
+msgid "Vòi rồng! Tránh xa ra!"
+msgstr "Waterspout! Keep clear!"
+
+msgid "Vớt được hàng: +%s vàng%s."
+msgstr "Salvaged cargo: +%s gold%s."
+
+msgid "Vớt được thùng trôi: +%d vàng"
+msgstr "Fished up floating cargo: +%d gold"
+
+msgid "Vực Cá Mập"
+msgstr "Cá Mập Deep"
+
+msgid "Vực Rồng Biển"
+msgstr "Rồng Biển Deep"
+
+msgid "Vườn San Hô Răng Cưa"
+msgstr "Răng Cưa Coral Garden"
+
+msgid "W / S: leo lên / xuống"
+msgstr "W / S: climb up / down"
+
+msgid "W A S D: leo  ·  Space + W: bật lên  ·  Space: nhảy ra  ·  C: buông tay"
+msgstr "W A S D: climb  ·  Space + W: leap up  ·  Space: jump off  ·  C: let go"
+
+msgid "Xác tàu Bão Tố"
+msgstr "Wreck of the Bão Tố"
+
+msgid "Xác tàu Hắc Mã"
+msgstr "Wreck of the Hắc Mã"
+
+msgid "Xác tàu Hải Âu"
+msgstr "Wreck of the Hải Âu"
+
+msgid "Xác tàu Kim Long"
+msgstr "Wreck of the Kim Long"
+
+msgid "Xác tàu Ngọc Trai"
+msgstr "Wreck of the Ngọc Trai"
+
+msgid "Pháo đài %s"
+msgstr "Fort %s"
