@@ -2,7 +2,7 @@
 
 Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Silicon). Dựng bằng **Godot 4.7** + GDScript, code 100% do AI viết.
 
-Bản hiện tại: **0.29.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
+Bản hiện tại: **0.30.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
 
 | | |
 |---|---|
@@ -206,6 +206,7 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 
 ## Lịch sử bản
 
+- **0.30** — bản tiếng Anh đầy đủ + giọng hô tiếng Anh (chọn trong cài đặt); cửa hầm kiểu tàu buồm, khoang dưới giống tàu chiến thế kỷ 18; thuỷ thủ vá thân tàu (tới 40%) bằng gỗ + sắt, buồm rách làm chậm tàu và vá bằng vải, pháo bị bắn hỏng sửa bằng sắt hoặc ở xưởng cảng.
 - **0.29** — lục địa Đông Lam và thủ phủ Lam Hải; công trình trên bờ, đáy biển, đồ đạc đảo bớt khối; gài thuốc nổ lên tàu địch; trang trí tàu; chai thư; săn thú trên đảo; cân bằng lại kinh tế theo mô hình vàng / giờ.
 - **0.28** — bơi / lặn không xuyên thân tàu, tàu chìm thẳng; mảnh gỗ văng, lửa phụt nòng, vụ nổ có sóng xung kích và rung màn hình; khoang thuyền trưởng, cửa hầm, pháo sau mọi lỗ pháo tầng dưới.
 - **0.27** — ba quốc gia và ba băng hải tặc, tàu máy tự đánh nhau, lãnh hải trên hải đồ, thùng hàng trôi; cân bằng lại chiến hạm huyền thoại.
