@@ -915,6 +915,7 @@ func _spawn_player_ship(xf: Transform3D) -> void:
 	cam_dist = clampf(float(spec["length"]) * 1.7, 30.0, 115.0)   # Khang 30/11: góc lái gần tàu hơn
 	_snap_cam_heading()
 	s.crew_managed = true
+	ShipDamage.load_from_game(s)
 	if Game.mates.is_empty():
 		Mates.recruit(Mates.STARTER)
 	Mates.apply_ship(s, spec)
@@ -2873,6 +2874,8 @@ func _respawn() -> void:
 	character.revive()
 	if _dead_kind == "ship" or not is_instance_valid(player_ship) or player_ship.sinking:
 		Game.hp_frac = 1.0
+		Game.sail_tear = 0.0
+		Game.guns_broken = []
 		Game.morale = 50.0
 		var port: Island = _port_island(Game.last_port)
 		_spawn_player_ship(port.mooring)
@@ -4255,7 +4258,7 @@ func shop_buy(id: String) -> void:
 
 func shop_repair() -> void:
 	var s := player_ship
-	var cost := int(ceil((s.max_hp - s.hp) * Economy.REPAIR_PER_HP))
+	var cost := ShipDamage.port_cost(s)
 	if cost <= 0 or Game.gold < cost:
 		return
 	Game.add_gold(-cost)
@@ -9955,6 +9958,198 @@ func _run_scenario() -> void:
 			var held := Game.prisoners.size()
 			prisoner_action("execute", held)
 			print("EXECUTE ", held, " gold+", Game.gold - gold, " left=", Game.prisoners.size())
+			get_tree().quit()
+		"repair":
+			# M4: máu thân dưới 40% thì thuỷ thủ lấy gỗ + sắt ở hầm đi vá, dừng đúng 40%; hết vật liệu thì ngừng.
+			_test_ship()
+			await _wait(0.5)
+			var sr := player_ship
+			sr.global_position = Vector3(600, 0, -300)
+			Crew.hire(999, sr.crew_max)
+			_spawn_player_crew(sr)
+			await _wait(1.0)
+			Game.res["go"] = 20
+			Game.res["sat"] = 20
+			sr._last_hit = Vector3(sr.half_beam, 0.8, ShipLayout.z_of(sr.prof, 0.42))
+			sr.hp = sr.max_hp * 0.3
+			print("REPAIR start hp=", snappedf(sr.hp / sr.max_hp, 0.001), " go=", Game.res.go, " sat=", Game.res.sat)
+			Engine.time_scale = 3.0
+			var tr0 := 0.0
+			var shot_done := false
+			var hull_job: Dictionary = {}
+			while tr0 < 150.0 and (sr.hp < sr.max_hp * ShipDamage.HULL_FLOOR - 0.001 or sr.repairs.has("hull")):
+				await _wait(1.0)
+				tr0 += 1.0
+				if sr.repairs.has("hull"):
+					hull_job = sr.repairs["hull"]
+				if int(tr0) % 10 == 0 and not hull_job.is_empty():
+					var gang := ShipDamage.workers(sr, hull_job)
+					print("  t=", tr0, " hp=", snappedf(sr.hp / sr.max_hp, 0.001), " workers=", gang.size(), " working=", ShipDamage._working(sr, hull_job),
+						" fetch=", hull_job.fetch, " at=", gang.map(func(c: Fighter) -> String: return "%s lv%d" % [c.station.kind, ShipLayout.deck_of(sr.prof, c.position)]))
+				if not shot_done and not hull_job.is_empty() and ShipDamage._working(sr, hull_job) >= 2:
+					shot_done = true
+					Engine.time_scale = 1.0
+					var hs: Vector3 = (hull_job.spots[0] as Array)[0]
+					_enter_deck(Vector3(-hs.x * 0.3, ShipLayout.floor_y(sr.prof, -hs.x * 0.3, hs.z + 4.0), hs.z + 4.0), 0.0)
+					character.cam_pitch = -0.35
+					await _wait(1.5)
+					await _shot("va_than")
+					Engine.time_scale = 3.0
+			var reached := sr.hp / sr.max_hp
+			await _wait(10.0)
+			var after := sr.hp / sr.max_hp
+			var go_used := 20 - int(Game.res.go)
+			var sat_used := 20 - int(Game.res.sat)
+			print("REPAIR reached=", snappedf(reached, 0.0001), " after10s=", snappedf(after, 0.0001), " t=", tr0, "s patches=", sr.patches_used, " go_used=", go_used, " sat_used=", sat_used)
+			var ok_hull := absf(reached - 0.4) < 0.002 and absf(after - 0.4) < 0.002 and go_used == sr.patches_used * ShipDamage.PATCH_GO and sat_used == sr.patches_used * ShipDamage.PATCH_SAT and sr.patches_used == 3
+			# Đang báo động: vá chậm hơn.
+			sr.hp = sr.max_hp * 0.3
+			_force_alarm = true
+			await _wait(25.0)
+			var gain_alarm := sr.hp / sr.max_hp - 0.3
+			_force_alarm = false
+			sr.hp = sr.max_hp * 0.3
+			await _wait(25.0)
+			var gain_calm := sr.hp / sr.max_hp - 0.3
+			print("REPAIR gain 25s alarm=", snappedf(gain_alarm, 0.001), " calm=", snappedf(gain_calm, 0.001))
+			# Hết vật liệu: ngừng, máu đứng yên.
+			Game.res["go"] = 1
+			Game.res["sat"] = 0
+			sr._hull_left = 0.0
+			sr.hp = sr.max_hp * 0.25
+			await _wait(15.0)
+			var stuck := sr.hp / sr.max_hp
+			print("REPAIR no-material hp=", snappedf(stuck, 0.001), " job=", sr.repairs.has("hull"), " warned=", sr._short.has("hull"))
+			Engine.time_scale = 1.0
+			if ok_hull and gain_alarm < gain_calm and gain_alarm > 0.0 and absf(stuck - 0.25) < 0.02 and not sr.repairs.has("hull"):
+				print("REPAIR OK")
+			get_tree().quit()
+		"sailtear":
+			# M5: đạn xích làm rách buồm, tàu chậm theo mức rách; thuỷ thủ vá bằng vải thì tốc độ hồi lại.
+			_test_ship()
+			await _wait(0.5)
+			var st5 := player_ship
+			st5.global_position = Vector3(600, 0, -300)
+			Crew.hire(999, st5.crew_max)
+			_spawn_player_crew(st5)
+			await _wait(1.0)
+			Game.res["vai"] = 0
+			st5.anchored = false
+			st5.sail_level = 2
+			st5.rudder = 0.0
+			Engine.time_scale = 3.0
+			# Chạy thẳng tại chỗ: mỗi giây kéo tàu về điểm đầu (giữ nguyên tốc độ) cho khỏi đâm đảo / gặp địch.
+			var home5 := st5.global_position
+			var cruise := func(sec: float) -> void:
+				for k5 in int(sec):
+					await _wait(1.0)
+					if is_instance_valid(st5):
+						st5.global_position = home5
+			await cruise.call(30.0)
+			var v0 := st5.speed
+			for k in 10:
+				ShipDamage.sail_hit(st5, true)
+			var tear := st5.sail_tear
+			await cruise.call(30.0)
+			var v1 := st5.speed
+			print("SAILTEAR tear=", snappedf(tear, 0.01), " v0=", snappedf(v0, 0.01), " v1=", snappedf(v1, 0.01), " ratio=", snappedf(v1 / v0, 0.01), " want=", snappedf(ShipDamage.speed_factor(tear), 0.01), " warned=", st5._short.has("sail"))
+			Engine.time_scale = 1.0
+			hud.visible = true
+			character.cam_pitch = 0.25
+			await _wait(1.0)
+			await _shot("buom_rach")
+			Game.res["vai"] = 40
+			Engine.time_scale = 3.0
+			var t5 := 0.0
+			while st5.sail_tear > 0.0 and t5 < 240.0:
+				await cruise.call(1.0)
+				t5 += 1.0
+			var vai_used := 40 - int(Game.res.vai)
+			await cruise.call(30.0)
+			var v2 := st5.speed
+			Engine.time_scale = 1.0
+			var masts5 := maxi(1, int(st5.spec["masts"]))
+			var steps := ceili(tear / ShipDamage.SAIL_STEP - 0.0001)
+			print("SAILTEAR mended tear=", st5.sail_tear, " after ", t5, "s vai_used=", vai_used, " expect=", steps * masts5, " v2=", snappedf(v2, 0.01), " save=", Game.sail_tear)
+			if absf(v1 / v0 - ShipDamage.speed_factor(tear)) < 0.04 and st5.sail_tear == 0.0 and absf(v2 - v0) < 0.1 and vai_used == steps * masts5:
+				print("SAILTEAR OK")
+			get_tree().quit()
+		"gunbreak":
+			# M6: pháo bị bắn hỏng thì không bắn, mạn đó ít phát hơn, có hình hỏng; thuỷ thủ sửa bằng sắt khi yên.
+			_test_ship()
+			await _wait(0.5)
+			var sgb := player_ship
+			sgb.global_position = Vector3(600, 0, -300)
+			Crew.hire(999, sgb.crew_max)
+			_spawn_player_crew(sgb)
+			await _wait(1.0)
+			var n6: int = sgb.gun_side.size()
+			_force_alarm = true
+			await _wait(0.5)
+			var shots_before := sgb.guns_ready(0).x
+			sgb.fire(0)
+			await _wait(0.6)
+			# Đạn trúng sát khẩu 0 mạn trái (chắc chắn hỏng).
+			var mz6: Vector3 = sgb.visual.global_transform * (sgb.built["muzzles_l"][0] as Vector3)
+			sgb.hit_people(mz6 + sgb.visual.global_transform.basis.x * 0.3, 10.0, 1.0)
+			var mmi6 := sgb.visual.get_node_or_null("Barrels") as MultiMeshInstance3D
+			var bi6: int = sgb.built["barrels_l"][0]
+			# Chạy không cửa sổ thì máy vẽ giả không đọc lại được vị trí trong MultiMesh: chỉ kiểm khi có cửa sổ.
+			var headless := DisplayServer.get_name() == "headless"
+			var moved: bool = headless or (mmi6 != null and mmi6.multimesh.get_instance_transform(bi6).origin.distance_to(ShipDamage._barrel_base(sgb, 0, 0).origin) > 0.3)
+			var wreck := sgb.visual.get_node_or_null("Wreck0_0") != null
+			var t6 := 0.0
+			while sgb.guns_ready(0).y > 0 and sgb.guns_ready(0).x < sgb.guns_ready(0).y and t6 < 30.0:
+				await _wait(0.5)
+				t6 += 0.5
+			var ready_after := sgb.guns_ready(0)
+			await _wait(0.8)
+			sgb.fire(0)
+			var balls := sgb._pending.size()
+			print("GUNBREAK n=", n6, " ready_before=", shots_before, " broken=", sgb.gun_broken[0][0], " ready_after=", ready_after, " volley=", balls, " barrel_moved=", moved, " wreck=", wreck, " save=", Game.guns_broken, " hud=", ShipDamage.status_text(sgb).replace("\n", " | "))
+			# Tàu địch cũng hỏng pháo.
+			_spawn_enemy(true)
+			var eg6: Ship = enemies[enemies.size() - 1]
+			eg6.global_position = sgb.global_position + Vector3(0, 0, 120)
+			var en_before := eg6.guns_ready(1).y
+			eg6.hit_people(eg6.visual.global_transform * (eg6.built["muzzles_r"][0] as Vector3), 10.0, 1.0)
+			print("GUNBREAK enemy ok ", en_before, "->", eg6.guns_ready(1).y, " can_fire=", eg6.can_fire(1))
+			eg6.queue_free()
+			enemies.erase(eg6)
+			# Ảnh: đứng trên boong nhìn khẩu hỏng.
+			var g0: Vector3 = sgb.built["muzzles_l"][0]
+			var lv6 := ShipLayout.deck_of(sgb.prof, g0 - Vector3(0, 0.5, 0))
+			var stand := Vector3(g0.x + 3.6, 0.0, g0.z + 2.6)
+			stand.y = ShipLayout.floor_y(sgb.prof, stand.x, stand.z) if lv6 == 0 else ShipLayout.level_y(sgb.prof, lv6)
+			_enter_deck(stand, PI * 0.5 - 0.5)
+			character.cam_pitch = -0.45
+			await _wait(2.0)
+			await _shot("phao_hong")
+			# Đang báo động: không sửa.
+			Game.res["sat"] = 10
+			await _wait(8.0)
+			var fixed_in_combat: bool = not sgb.gun_broken[0][0]
+			_force_alarm = false
+			Engine.time_scale = 3.0
+			var t7 := 0.0
+			while sgb.gun_broken[0][0] and t7 < 150.0:
+				await _wait(1.0)
+				t7 += 1.0
+			Engine.time_scale = 1.0
+			var sat_used6 := 10 - int(Game.res.sat)
+			var back: bool = headless or mmi6.multimesh.get_instance_transform(bi6).origin.distance_to(ShipDamage._barrel_base(sgb, 0, 0).origin) < 0.01
+			_force_alarm = true
+			await _wait(0.5)
+			t6 = 0.0
+			while sgb.guns_ready(0).x < n6 and t6 < 30.0:
+				await _wait(0.5)
+				t6 += 0.5
+			await _wait(0.8)
+			sgb.fire(0)
+			var balls2 := sgb._pending.size()
+			print("GUNBREAK fixed_in_combat=", fixed_in_combat, " fixed after ", t7, "s sat_used=", sat_used6, " barrel_back=", back, " wreck_gone=", sgb.visual.get_node_or_null("Wreck0_0") == null or sgb.visual.get_node("Wreck0_0").is_queued_for_deletion(), " volley=", balls2, " save=", Game.guns_broken)
+			if moved and wreck and balls == n6 - 1 and not fixed_in_combat and not sgb.gun_broken[0][0] and sat_used6 == ShipDamage.GUN_SAT and back and balls2 == n6 and Game.guns_broken.is_empty():
+				print("GUNBREAK OK")
 			get_tree().quit()
 		"guns":
 			_test_ship()
