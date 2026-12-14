@@ -1,11 +1,16 @@
 extends Node3D
-## Xem thử người kiểu O5 (da / tóc / quần áo UBC): godot res://tools/people_view.tscn -- <png> [góc: front|back|side|head|feet] [nhóm: mix|crew|town|skins]
-## Dựng một hàng người đủ kiểu (nam / nữ, mũ, khăn, da sáng / tối), đứng yên ở dáng Idle.
+## Xem thử người kiểu O5 (da / tóc / quần áo UBC):
+##   godot res://tools/people_view.tscn -- <png> [góc: front|back|side|quarter|head|feet] [nhóm: mix|crew|town|skins|few] [animation] [thời điểm]
+## Dựng một hàng người đủ kiểu (nam / nữ, mũ, khăn, da sáng / tối), mặc định đứng yên ở dáng Idle.
+## animation: tên animation (Walk, Sprint, Sword_Attack, u2/Sword_Regular_A, Swim_Fwd, Sitting_Idle…) hoặc climb_wall / climb_hang.
+## Nhóm "few" (5 người) cho camera gần hơn để soi quần áo.
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out_path: String = args[0] if args.size() > 0 else "user://people.png"
 	var view: String = args[1] if args.size() > 1 else "front"
 	var group: String = args[2] if args.size() > 2 else "mix"
+	var an: String = args[3] if args.size() > 3 else "Idle"
+	var at: float = float(args[4]) if args.size() > 4 else 0.5
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.55, 0.68, 0.80)
@@ -39,28 +44,39 @@ func _ready() -> void:
 				o["skin"] = i % 5
 				o["hat"] = "none"
 				people.append([o, 20 + i, 1 if i >= 5 else 0])
+		"few":
+			people = [["player", 7, 0], ["sailor", 2, 0], ["villager", 8, 1], ["merchant", 6, 1], ["villager", 9, 0]]
 		"town":
 			for i in 8:
 				people.append([["villager", "tavern", "merchant", "villager"][i % 4], 3 + i, 1 if i % 2 == 0 else 0])
 		_:
 			people = [["player", 7, 0], ["sailor", 2, 0], ["pirate_captain", 4, 0], ["guard", 5, 0],
 				["villager", 1, 1], ["villager", 8, 1], ["tavern", 3, 1], ["merchant", 6, 0], ["villager", 9, 0]]
-	var x := -(people.size() - 1) * 0.45
+	var gap := 0.9 if an == "Idle" else 1.15
+	var x := -(people.size() - 1) * gap * 0.5
+	var hs: Array = []
 	for p: Array in people:
 		var h := Human.create(p[0], p[1], p[2])
 		h.position = Vector3(x, 0, 0)
 		add_child(h)
-		h.play("Idle", 0.0)
-		h.anim.seek(0.5, true)
-		h.anim.pause()
-		x += 0.9
+		hs.append(h)
+		if an.begins_with("climb_"):
+			h.set_climb(an.substr(6), at)
+		else:
+			h.play(an, 0.0)
+			h.anim.seek(at, true)
+			h.anim.pause()
+		x += gap
 	var cam := Camera3D.new()
 	add_child(cam)
 	cam.fov = 30
-	var dist := 2.0 + people.size() * 1.05
+	# Khoảng cách vừa khít cả hàng (khung 16:9, fov dọc 30°).
+	var half_w := (people.size() - 1) * gap * 0.5 + 0.55
+	var dist := maxf(4.0, half_w / tan(atan(tan(deg_to_rad(15.0)) * 16.0 / 9.0)))
 	var target := Vector3(0, 1.0, 0)
 	match view:
 		"side": cam.position = target + Vector3(dist, 0.3, 0.6)
+		"quarter": cam.position = target + Vector3(dist * 0.55, 0.5, dist * 0.85)
 		"back": cam.position = target + Vector3(0.3, 0.4, -dist)
 		"head":
 			target = Vector3(0, 1.62, 0)
@@ -74,6 +90,9 @@ func _ready() -> void:
 	cam.current = true
 	for i in 12:
 		await get_tree().process_frame
+		if an.begins_with("climb_"):
+			for h: Human in hs:
+				h.set_climb(an.substr(6), at)
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out_path)
 	print("saved ", out_path)
