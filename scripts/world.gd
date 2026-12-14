@@ -1439,7 +1439,8 @@ func _update_legends() -> void:
 		var d := Vector2(at.x - Legends.lair(id).x, at.z - Legends.lair(id).z).length()
 		if s == null:
 			bosses.erase(id)
-			if not Legends.beaten(id) and d < Legends.APPEAR and player_at_sea():
+			# Q1: bước cốt truyện "Mắt Bão mở" gọi Sương Ma ra lần nữa dù đã hạ (không thưởng lần hai).
+			if (not Legends.beaten(id) or quest_event("wants_legend", [id]) == true) and d < Legends.APPEAR and player_at_sea():
 				spawn_boss(id)
 		elif not s.sinking and not s.boarded and d > Legends.LEAVE and at.distance_to(s.global_position) > Legends.LEAVE:
 			enemies.erase(s)
@@ -1507,6 +1508,7 @@ func _award_legend(e: Ship) -> void:
 	var id := str(e.get_meta("legend"))
 	e.remove_meta("legend")
 	bosses.erase(id)
+	quest_event("on_legend_down", [id])
 	if Legends.beaten(id):
 		return
 	var info: Dictionary = Legends.LIST[id]
@@ -10536,6 +10538,178 @@ func _run_scenario() -> void:
 				if is_instance_valid(c_v) and (c_v as Fighter).alive:
 					alive9 += 1
 			print("HIRE got=", got, " crew ", before, "->", Game.crew.size(), " visible=", alive9)
+			get_tree().quit()
+		"story2":
+			# Q1: cốt truyện hồi 2 "Người Sóng Đá" (scripts/quests.gd, bước 6–13). Đi qua từng bước bằng đúng hook
+			# của game (nói chuyện NPC, cờ công trình cổ, lính chết, trùm chìm, đào kho), kiểm bước kế bắt đầu,
+			# target_of hợp lệ, lưu / nạp giữa chừng (nạp = dựng lại node quests từ Game.quests qua JSON như save thật).
+			_general_t = 1e9
+			_sea_t = 1e9
+			_spawn_t = 1e9
+			for e_s in enemies.duplicate():
+				(e_s as Node).queue_free()
+			enemies.clear()
+			var fails2: Array = []
+			var msgs2: Array = []
+			Game.toast.connect(func(t: String) -> void: msgs2.append(t))
+			var chk2 := func(ok: bool, what: String) -> void:
+				if not ok:
+					fails2.append(what)
+					print("STORY2 CHECK FAIL ", what)  # no-tr
+			var reload2 := func() -> void:
+				var txt := JSON.stringify(Game.quests)
+				remove_child(quests)
+				quests.free()
+				Game.quests = JSON.parse_string(txt)
+				quests = (load("res://scripts/quests.gd") as Script).new()
+				quests.set("world", self)
+				add_child(quests)
+			var cur2 := func() -> Dictionary:
+				var s2: Variant = quests.call("_find_story")
+				return s2 if s2 != null else {}
+			var tgt_ok := func(q2: Dictionary) -> bool:
+				var t2: Dictionary = quests.call("target_of", q2)
+				if t2.is_empty() or not (t2.get("pos") is Vector3):
+					return false
+				var p2: Vector3 = t2["pos"]
+				return p2.is_finite() and Vector2(p2.x, p2.z).length() < 20000.0 and p2 != Vector3.ZERO
+			var expect := func(step: int, kind: String) -> Dictionary:
+				var q3: Dictionary = cur2.call()
+				var ok3: bool = not q3.is_empty() and int(q3.get("step", -1)) == step and str(q3.get("kind", "")) == kind
+				chk2.call(ok3, "bước %d (%s) chưa bắt đầu, đang có %s" % [step + 1, kind, str(q3.get("step", "-"))])  # no-tr
+				if ok3:
+					chk2.call(tgt_ok.call(q3), "target_of bước %d không hợp lệ: %s" % [step + 1, str(quests.call("target_of", q3))])  # no-tr
+					print("STORY2 step ", step + 1, " ", kind, " · ", quests.call("title_of", q3), " · ", quests.call("_objective", q3), " · target=", quests.call("target_of", q3))
+				return q3
+			Game.ruins = {}
+			Game.legends = []
+			# (a) Đang giữa hồi 1: nạp không bị đụng tới, không có thông báo hồi 2.
+			Game.quests = {"active": [], "story": 2, "done": 2, "seq": 0, "board": []}
+			msgs2.clear()
+			reload2.call()
+			var q_a: Dictionary = cur2.call()
+			chk2.call(int(q_a.get("step", -1)) == 2 and str(q_a.get("kind", "")) == "assassinate", "save hồi 1 (story 2) bị đổi")  # no-tr
+			chk2.call(not str(msgs2).contains("Sóng Đá") and not str(msgs2).contains("Stonewave"), "save hồi 1 hiện thông báo hồi 2")  # no-tr
+			# (b) Bước cuối hồi 1 (đào Kho vàng Mắt Bão) -> mở hồi 2.
+			Game.quests = {"active": [], "story": 5, "done": 5, "seq": 0, "board": []}
+			reload2.call()
+			var q_b: Dictionary = cur2.call()
+			chk2.call(str(q_b.get("kind", "")) == "treasure", "bước 6 hồi 1 không phải đào kho")  # no-tr
+			if not q_b.is_empty():
+				var ob: Dictionary = quests.call("foot_option", quests.call("_v3", q_b["pos"]))
+				chk2.call(not ob.is_empty(), "không đào được kho bước 6")  # no-tr
+				quests.call("on_quest_interact", ob)
+			expect.call(6, "talk")
+			# (c) Save cũ đã xong hồi 1 (story = 6, không có bước nào): nạp -> tự bắt đầu bước 7 kèm thông báo.
+			Game.quests = {"active": [], "story": 6, "done": 6, "seq": 3, "board": []}
+			msgs2.clear()
+			reload2.call()
+			chk2.call(str(msgs2).contains(tr("Hồi 2 · Người Sóng Đá: trong Kho vàng Mắt Bão còn sót một cái ấn đồng khắc sóng.")), "save cũ không có thông báo hồi 2: %s" % str(msgs2))  # no-tr
+			# Bước 7: chủ quán Kim Sa.
+			var q7s: Dictionary = expect.call(6, "talk")
+			var talk2 := func(q4: Dictionary, want_tavern: bool) -> void:
+				var isl4: Island = quests.call("_island", str(q4["island"]))
+				var n4: Node3D = quests.call("_talk_npc", q4, isl4) if isl4 != null else null
+				chk2.call(n4 != null, "không có người để nói chuyện ở %s" % str(q4["island"]))  # no-tr
+				if n4 == null:
+					return
+				chk2.call((str(n4.get("role")) == "tavern") == want_tavern, "nói nhầm người ở %s: %s" % [str(q4["island"]), str(n4.get("display_name"))])  # no-tr
+				_land_island = isl4
+				if not want_tavern:
+					# Chủ quán ở đây không mở bước này (chỉ bảng hợp đồng).
+					for n5: Node3D in isl4.npcs:
+						if str(n5.get("role")) == "tavern":
+							quest_event("on_npc_talk", [n5])
+							chk2.call(hud.modal == "contracts", "chủ quán Vọng Hải không mở bảng hợp đồng")  # no-tr
+							hud.close_modal()
+							break
+					chk2.call(not (cur2.call() as Dictionary).is_empty() and int((cur2.call() as Dictionary)["step"]) == int(q4["step"]), "chủ quán làm xong bước của người giữ gác chuông")  # no-tr
+				quest_event("on_npc_talk", [n4])
+				chk2.call(hud.modal == "dialogue", "nói chuyện không mở hội thoại")  # no-tr
+				var guard := 0
+				while hud.modal == "dialogue" and guard < 10:
+					hud.advance_dialogue()
+					guard += 1
+			if not q7s.is_empty():
+				talk2.call(q7s, true)
+			# Bước 8: người giữ gác chuông ở Vọng Hải.
+			var q8s: Dictionary = expect.call(7, "talk")
+			if not q8s.is_empty():
+				talk2.call(q8s, false)
+			# Bước 9: đọc bia Tháp Mỏm Đá. Lưu / nạp giữa chừng trước đã.
+			var q9s: Dictionary = expect.call(8, "ruin")
+			var id9 := str(q9s.get("id", ""))
+			reload2.call()
+			var q9r: Dictionary = cur2.call()
+			chk2.call(str(q9r.get("id", "")) == id9 and int(q9r.get("step", -1)) == 8 and str(q9r.get("site", "")) == "thap_mom_da", "nạp lại mất bước 9: %s" % str(q9r))  # no-tr
+			var g9 := Game.gold
+			ruins.call("_flag", "thap_mom_da", "seen")
+			chk2.call(int((cur2.call() as Dictionary).get("step", -1)) == 8, "cờ seen làm xong bước đọc bia")  # no-tr
+			ruins.call("_read", "thap_mom_da")
+			while hud.modal == "dialogue":
+				hud.advance_dialogue()
+			chk2.call(Game.gold > g9, "đọc bia không được thưởng")  # no-tr
+			# Bước 10: câu đố Đền Bà Khơi (cờ "solved" do ruins._solve ghi).
+			expect.call(9, "ruin")
+			ruins.call("_flag", "den_ba_khoi", "solved")
+			# Bước 11: Lão Đào Mộ. Đặt sẵn cờ Vòng Đá Ba Gió để thử "đã làm từ trước thì xong ngay".
+			var q11: Dictionary = expect.call(10, "assassinate")
+			Game.ruins["vong_da_ba_gio"] = ["seen", "solved"]
+			if not q11.is_empty():
+				var isl11: Island = quests.call("_island", str(q11["island"]))
+				chk2.call(isl11 != null and not (isl11.get("camps") as Array).is_empty(), "đảo của Lão Đào Mộ không có trại: %s" % str(q11["island"]))  # no-tr
+				reload2.call()
+				chk2.call(str((cur2.call() as Dictionary).get("island", "")) == str(q11["island"]), "nạp lại đổi đảo của Lão Đào Mộ")  # no-tr
+				if isl11 != null:
+					quests.call("on_island_arrive", isl11)
+					var f11: Variant = (quests.get("_spawned") as Dictionary).get(str(q11["id"]))
+					chk2.call(f11 != null and is_instance_valid(f11), "Lão Đào Mộ không xuất hiện")  # no-tr
+					if f11 != null and is_instance_valid(f11):
+						chk2.call(str((f11 as Fighter).display_name) == "Lão Đào Mộ" and (f11 as Fighter).max_hp > 300.0, "Lão Đào Mộ sai tên / máu")  # no-tr
+						print("STORY2 Lão Đào Mộ ở ", q11["island"], " pos=", (f11 as Fighter).global_position)  # no-tr
+						(f11 as Fighter).hurt(99999.0, character, "sword")
+			# Bước 12 xong ngay (cờ có sẵn) -> bước 13: Sương Ma. Đặt "đã hạ từ trước" để thử nó vẫn hiện lại.
+			var q13: Dictionary = expect.call(12, "legend")
+			chk2.call(int(Game.quests.get("story", 0)) == 12, "bước 12 (Vòng Đá có sẵn cờ) không xong ngay")  # no-tr
+			if not q13.is_empty():
+				Game.legends = ["suong_ma"]
+				var lp2 := Legends.lair("suong_ma")
+				_enter_sail()
+				player_ship.global_position = lp2 + Vector3(0, 0, 700)
+				player_ship.anchored = true
+				var t13 := 0.0
+				while t13 < 6.0 and (bosses.get("suong_ma") == null or not is_instance_valid(bosses.get("suong_ma"))):
+					await _wait(0.5)
+					t13 += 0.5
+				var b13: Variant = bosses.get("suong_ma")
+				chk2.call(b13 != null and is_instance_valid(b13), "Sương Ma không hiện ra cho bước 13")  # no-tr
+				if b13 != null and is_instance_valid(b13):
+					var tb: Dictionary = quests.call("target_of", cur2.call())
+					chk2.call(not tb.is_empty() and (tb["pos"] as Vector3).distance_to((b13 as Ship).global_position) < 120.0, "target_of bước 13 không bám Sương Ma")  # no-tr
+					var leg0 := Game.legends.size()
+					(b13 as Ship).take_damage(999999.0, (b13 as Ship).global_position, player_ship)
+					await _wait(1.0)
+					chk2.call(Game.legends.size() == leg0, "hạ lại Sương Ma bị ghi / thưởng lần hai")  # no-tr
+			# Bước 14: đào kho trên Đảo Mây Trắng.
+			var q14: Dictionary = expect.call(13, "treasure")
+			if not q14.is_empty():
+				reload2.call()
+				var g14 := Game.gold
+				var sh14 := Mates.shards("hai_nguyet")
+				var o14: Dictionary = quests.call("foot_option", quests.call("_v3", (cur2.call() as Dictionary).get("pos", [])))
+				chk2.call(not o14.is_empty(), "không đào được kho bước 14")  # no-tr
+				quests.call("on_quest_interact", o14)
+				chk2.call(Game.gold - g14 >= 12000, "kho bước 14 thưởng thiếu: %d" % (Game.gold - g14))  # no-tr
+				chk2.call(Mates.shards("hai_nguyet") == sh14 + 5, "kho bước 14 không cho mảnh thuyền phó")  # no-tr
+			chk2.call(int(Game.quests.get("story", 0)) == 14 and (cur2.call() as Dictionary).is_empty(), "hồi 2 chưa xong: story=%s" % str(Game.quests.get("story")))  # no-tr
+			reload2.call()
+			chk2.call((cur2.call() as Dictionary).is_empty(), "nạp lại sau khi xong hồi 2 lại mở bước mới")  # no-tr
+			for m2: Variant in msgs2.slice(maxi(0, msgs2.size() - 6)):
+				print("STORY2 msg ", m2)
+			if fails2.is_empty():
+				print("STORY2 OK")
+			else:
+				print("STORY2 FAIL ", fails2)
 			get_tree().quit()
 		"auto":
 			# Chạy lướt qua mọi luồng chính để bắt lỗi script.

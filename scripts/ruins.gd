@@ -319,9 +319,12 @@ static func clean(v: Variant) -> Dictionary:
 
 func _flag(id: String, f: String) -> void:
 	var fl := flags(id).duplicate()
-	if not fl.has(f):
-		fl.append(f)
+	if fl.has(f):
+		return
+	fl.append(f)
 	Game.ruins[id] = fl
+	if world != null:
+		world.call("quest_event", "on_ruin_flag", [id, f])   # Q1: bước cốt truyện kiểu "ruin" (quests.gd)
 
 
 # ================= Vòng lặp =================
