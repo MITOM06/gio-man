@@ -114,7 +114,7 @@ Chỉ làm cơ chế; tên, nhân vật, cốt truyện, hình, nhạc đều c�
 - [x] O2 Lục địa có nhiều thành phố và làng mạc (mỗi nơi bố cục riêng: chợ, nhà thờ/đình, pháo đài, bến, ruộng, đường nối), đường đi bộ giữa các nơi
 - [x] O3 Công trình cổ để khám phá: phế tích đền, tháp canh đổ, hang động, mộ cổ, xác tàu mắc cạn — có đồ / manh mối / câu đố nhỏ, ghi trên hải đồ khi phát hiện
 - [ ] O4 Đồ hoạ chân thật: vật liệu PBR (texture CC0 Poly Haven / ambientCG) cho gỗ tàu, đá, mái, đất; ánh sáng (GI/SDFGI hoặc LightmapGI tuỳ hiệu năng, sương nhẹ, tone mapping ACES), nước biển (bọt, khúc xạ), cây cối mật độ cao; giữ ≥ 60 FPS 1080p
-- [ ] O5 Mô hình người chân thật hơn (bộ nhân vật CC0 chi tiết hơn) — trước là "Đồ hoạ đợt 2". Ứng viên: Quaternius Universal Base Characters (CC0, cùng bộ xương UAL đang dùng)
+- [x] O5 (0.33) Mô hình người chân thật hơn (bộ nhân vật CC0 chi tiết hơn) — trước là "Đồ hoạ đợt 2". Ứng viên: Quaternius Universal Base Characters (CC0, cùng bộ xương UAL đang dùng)
 
 O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCENE=gfx` + FPS đo xen kẽ 2 lần, tắt vsync khi đo):
 - [x] O4a Ánh sáng: tone mapping, sương theo độ cao, SSAO / SSIL, thử SDFGI
@@ -125,7 +125,9 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 - [ ] O4e Hiệu năng sau O4 (đo 14/12, 1080p, tắt vsync: thị trấn ~61, áp mạn 56–65, giông 91, căn cứ 73; 0.31 là 70–84): biển đọc ảnh màn hình mỗi khung (khúc xạ), áp mạn thêm ~1 triệu tam giác, cpu_process 15–19 ms (0.31: 12–14). Cây cối dày hơn, có LOD / impostor để giữ FPS; số node từ 0.31 đã 25k (0.30: 15k), xem lại dựng sẵn thành phố / phế tích ở xa
 
 ## Giai đoạn Q — cốt truyện hồi 2 (Claude tự đề 14/12: cốt truyện mới 6 bước, chưa đi qua thế giới mới)
-- [ ] Q1 6–8 bước nối tiếp "Tấm hải đồ rách": qua lục địa, 2–3 công trình cổ, cảng mới, trùm cuối; nội dung gốc, có bản tiếng Anh
+- [x] Q1 (0.33, hồi 2 "Người Sóng Đá", bước 7–14) 6–8 bước nối tiếp "Tấm hải đồ rách": qua lục địa, 2–3 công trình cổ, cảng mới, trùm cuối; nội dung gốc, có bản tiếng Anh
+- [ ] O5b Quần áo người còn bó sát như đồ legging (shader trên da): thêm lớp vải rộng (áo dài tay phồng, quần ống rộng, váy / áo dài cho nữ) bằng mesh riêng hoặc phồng đỉnh theo xương; nón lá cần vân lá; giày mũi nhọn.
+- [ ] Q2 Khang chốt: Sương Ma đã bị hạ trước hồi 2 thì bước 13 cho hiện lại để đánh (đang làm vậy, không thưởng trùm lần hai) hay tính xong ngay?
 
 ## Giai đoạn R — robot chơi thử dài và sửa lỗi
 - [x] R1 Sửa kịch bản `swivel` — 14/12: lỗi game thật — `swivel_near()` lấy súng ĐẦU TIÊN trong 1,6 m chứ không phải gần nhất, trên tàu nhỏ bấm F vào nhầm súng mạn bên kia. `sailtear` / `charge` chập chờn khi máy bận: sailtear tắt sinh địch, charge kiểm ngay sau vụ nổ.

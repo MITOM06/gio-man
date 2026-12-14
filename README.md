@@ -208,6 +208,7 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 
 ## Lịch sử bản
 
+- **0.33** — người có da, mặt, mắt, tóc, râu (Quaternius Universal Base Characters, CC0), có dân nữ; cốt truyện hồi 2 "Người Sóng Đá" (8 bước qua Kim Sa, Vọng Hải, ba công trình cổ, trùm Sương Ma); luống chè thành bụi lá; súng quay chọn đúng súng gần nhất.
 - **0.32** — đồ hoạ chân thật hơn: ánh sáng ACES + bóng mềm, sương tán xạ, biển phản chiếu trời / nước ven bờ trong / sóng bạc đầu / vệt sau đuôi tàu; vật liệu ảnh chụp cho công trình trên bờ; kiến trúc riêng từng nơi (lò rồng, chùa hai tầng mái, đình, gác chuông + tường thành Vọng Hải, ruộng muối); chạy thử không chiếm màn hình.
 - **0.31** — thế giới rộng hơn (bán kính 9,5 km, thêm đảo, 4 cảng mới), lục địa có thêm 2 thành phố và 3 làng nối bằng đường đất, 7 công trình cổ có câu đố; nhãn hải đồ không còn đè nhau.
 - **0.30** — bản tiếng Anh đầy đủ + giọng hô tiếng Anh (chọn trong cài đặt); cửa hầm kiểu tàu buồm, khoang dưới giống tàu chiến thế kỷ 18; thuỷ thủ vá thân tàu (tới 40%) bằng gỗ + sắt, buồm rách làm chậm tàu và vá bằng vải, pháo bị bắn hỏng sửa bằng sắt hoặc ở xưởng cảng.
