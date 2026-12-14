@@ -21,7 +21,14 @@ func setup(outfit: String, display: String, r: String, l: Array) -> void:
 	var o: String = legacy.get(outfit, outfit)
 	if not Human.OUTFITS.has(o):
 		o = r if Human.OUTFITS.has(r) else "villager"
-	human = Human.create(o, hash(display + str(global_position if is_inside_tree() else position)) & 0xffff)
+	# Giới theo cách gọi trong tên: "Bà bán rau", "Cô hầu rượu" là nữ; còn lại nam.
+	var fem := 0
+	for pre: String in ["Bà ", "Cô ", "Chị ", "Thím ", "Dì ", "Mợ ", "Mụ ", "Nàng "]:  # no-tr
+		if display.begins_with(pre):
+			fem = 1
+	if display.contains(" gái"):  # no-tr
+		fem = 1
+	human = Human.create(o, hash(display + str(global_position if is_inside_tree() else position)) & 0xffff, fem)
 	add_child(human)
 	human.play(Human.A_IDLE, 0.0)
 	human.anim.seek(randf() * 2.0)
