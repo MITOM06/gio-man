@@ -11,3 +11,20 @@ Tải ngày 2026-11-29, bản 1K JPG. File `*_detail.jpg` đã chỉnh từ ản
 | sand_* | coast_sand_01 | https://polyhaven.com/a/coast_sand_01 |
 | grass_* | leafy_grass | https://polyhaven.com/a/leafy_grass |
 | rock_* | rock_face_03 | https://polyhaven.com/a/rock_face_03 |
+
+## Vật liệu công trình (ROADMAP O4b, tải 2026-12-14)
+
+Bản 1K JPG, mỗi bộ 3 file: `*_albedo.jpg` (ảnh màu "Diffuse", giữ màu gốc), `*_normal.jpg` (normal map OpenGL "nor_gl"),
+`*_orm.jpg` (ảnh "arm": AO / độ nhám / kim loại, thu về 512 px). Đã nén lại JPG (sips) cho repo nhẹ.
+Dùng qua `GeoKit.mat()` (`scripts/geo_kit.gd`) và `shaders/building_material.gdshaderinc`.
+
+| File trong repo | Tài nguyên gốc | Cỡ thật | Trang |
+|---|---|---|---|
+| plaster_* | white_rough_plaster | 1 m | https://polyhaven.com/a/white_rough_plaster |
+| brick_* | medieval_red_brick | 2 m | https://polyhaven.com/a/medieval_red_brick |
+| roof_tile_* | clay_roof_tiles_02 | 2,5 m | https://polyhaven.com/a/clay_roof_tiles_02 |
+| dirt_* | dirt_floor | 2,07 m | https://polyhaven.com/a/dirt_floor |
+| stone_paving_* | rock_tile_floor | 1,96 m | https://polyhaven.com/a/rock_tile_floor |
+| stone_wall_* | japanese_stone_wall | 1,9 m | https://polyhaven.com/a/japanese_stone_wall |
+| stone_old_* | rustic_stone_wall | 1,52 m | https://polyhaven.com/a/rustic_stone_wall |
+| thatch_* | thatch_roof_angled | 0,54 m | https://polyhaven.com/a/thatch_roof_angled |

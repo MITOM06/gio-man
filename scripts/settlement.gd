@@ -45,50 +45,40 @@ static func build(island: Island) -> void:
 
 
 # ---------- Vật liệu ----------
+# Gỗ, đá, vôi, rơm: ảnh chụp CC0 qua GeoKit.mat() (ROADMAP O4b), phủ theo kích thước thật.
+# towns.gd / ruins.gd / island.gd cũng gọi các hàm này nên đổi ở đây là đổi chung.
 
 static func m_wood() -> Material:
-	return Island._wood_mat()
+	return GeoKit.mat("wood_planks")
 
 
 static func m_dark() -> Material:
-	return Island._plank_mat("wood_dark", Color(0.34, 0.24, 0.16))
+	return GeoKit.mat("wood_planks", Color(0.34, 0.24, 0.16))
 
 
 static func m_old() -> Material:
-	return GeoKit.old_wood_mat("old_wood", Color(0.78, 0.70, 0.62), 0.55)
+	return GeoKit.mat("wood_old")
 
 
 static func m_stone() -> Material:
-	return Island._tex_mat("stone", "T_UnevenBrick_BaseColor.png", Color(0.80, 0.78, 0.74), 0.3)
+	return GeoKit.mat("stone_wall", Color(1.0, 0.96, 0.90))
 
 
 static func m_ruin() -> Material:
-	return Island._tex_mat("ruin_stone", "T_Brick_BaseColor.png", Color(0.60, 0.64, 0.54), 0.35)
+	return GeoKit.mat("stone_old", Color(0.80, 0.86, 0.76))
 
 
 static func m_white() -> Material:
-	return Island._tex_mat("lh_white", "T_Plaster_BaseColor.png", Color(0.97, 0.95, 0.91), 0.3)
+	return GeoKit.mat("plaster", Color(1.0, 0.97, 0.92))
 
 
 static func m_red() -> Material:
-	return Island._tex_mat("lh_red", "T_Plaster_BaseColor.png", Color(0.70, 0.17, 0.13), 0.3)
+	return GeoKit.mat("plaster", Color(0.78, 0.25, 0.17))
 
 
+## Rơm: UV theo mét (hộp GeoKit, mái Island._roof_soup), hai mặt để nhìn được từ dưới hiên.
 static func m_thatch() -> Material:
-	if Island._mats.has("thatch2"):
-		return Island._mats["thatch2"]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.86, 0.72, 0.46)
-	m.albedo_texture = load("res://assets/polyhaven/hull_detail.jpg")
-	m.normal_enabled = true
-	m.normal_texture = load("res://assets/polyhaven/hull_normal.jpg")
-	m.normal_scale = 1.6
-	m.uv1_triplanar = true
-	m.uv1_world_triplanar = true
-	m.uv1_scale = Vector3(1.4, 0.35, 1.4)
-	m.roughness = 1.0
-	Island._mats["thatch2"] = m
-	return m
+	return GeoKit.mat("thatch", Color(-1, -1, -1), 1.0, 2.0, true)
 
 
 static func m_iron() -> Material:
