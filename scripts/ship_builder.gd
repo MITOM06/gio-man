@@ -1163,7 +1163,7 @@ static func _build_deck(cx: Dictionary) -> void:
 
 ## Một khẩu pháo trên bệ gỗ bốn bánh, nòng thò ra lỗ pháo. out_g != null: đoạn nòng từ vách lót trở ra
 ## vẽ vào out_g (mesh ngoài thân, luôn hiện) để nhìn từ xa lỗ pháo tầng dưới vẫn có nòng.
-static func _deck_gun(g: Geo, hx: float, y_deck: float, y: float, z: float, sx: float, wood: Color, out_g: Geo = null) -> void:
+static func _deck_gun(g: Geo, hx: float, y_deck: float, y: float, z: float, sx: float, wood: Color, out_g: Geo = null, barrels: Variant = null) -> void:
 	var bed := y_deck + 0.24
 	g.box(Vector3((hx - 0.95) * sx, bed, z), Vector3(1.05, 0.12, 0.54), wood)
 	for sz: float in [1.0, -1.0]:
@@ -1171,6 +1171,10 @@ static func _deck_gun(g: Geo, hx: float, y_deck: float, y: float, z: float, sx: 
 		g.box(Vector3((hx - 0.75) * sx, bed + 0.33, z + 0.23 * sz), Vector3(0.40, 0.14, 0.09), wood)
 		for wx: float in [0.55, 1.30]:
 			g.cyl(Vector3((hx - wx) * sx, y_deck + 0.15, z + 0.27 * sz), Vector3((hx - wx) * sx, y_deck + 0.15, z + 0.37 * sz), 0.15, 0.15, wood.darkened(0.3), 8, true)
+	if barrels != null:
+		# Nòng vẽ riêng (MultiMesh "Barrels" của tàu) để khẩu bị bắn hỏng thì nòng bật khỏi bệ được (scripts/ship_damage.gd).
+		(barrels as Array).append(Transform3D(Basis.IDENTITY if sx > 0.0 else Basis(Vector3.UP, PI), Vector3(hx * sx, y, z)))
+		return
 	var a := Vector3((hx - 1.35) * sx, y, z)
 	var b := Vector3((hx + 0.55) * sx, y, z)
 	var og: Geo = g if out_g == null else out_g
@@ -1268,6 +1272,9 @@ static func _build_guns(cx: Dictionary) -> void:
 	for m: Dictionary in cx.masts:
 		avoid.append(float(m.z) + 1.5)
 	var wood: Color = (col.mast as Color).darkened(0.15)
+	var barrels: Array = []
+	out["barrels_l"] = []
+	out["barrels_r"] = []
 	for i in upper:
 		var t: float = lerpf(t0, t1, (i + 0.5) / float(upper))
 		var z: float = ShipLayout.z_of(p, t)
@@ -1279,7 +1286,8 @@ static func _build_guns(cx: Dictionary) -> void:
 		var y: float = yd + 0.5
 		var hx: float = half_breadth(p, t, y)
 		for sx: float in [-1.0, 1.0]:
-			_deck_gun(g, hx, yd, y, z, sx, wood)
+			(out["barrels_l" if sx < 0.0 else "barrels_r"] as Array).append(barrels.size())
+			_deck_gun(g, hx, yd, y, z, sx, wood, null, barrels)
 			_port(cx, hx, y, z, sx, true)
 			var mz := Vector3((hx + 0.75) * sx, y, z)
 			if sx < 0.0:
@@ -1308,7 +1316,8 @@ static func _build_guns(cx: Dictionary) -> void:
 			var y: float = floor_y + 0.55
 			var hx: float = half_breadth(p, t, y)
 			for sx: float in [-1.0, 1.0]:
-				_deck_gun(hg, hx, floor_y, y, z, sx, wood, g)
+				(out["barrels_l" if sx < 0.0 else "barrels_r"] as Array).append(barrels.size())
+				_deck_gun(hg, hx, floor_y, y, z, sx, wood, g, barrels)
 				_gun_gear(cx, gl, hx, floor_y, y, z, sx)
 				_port(cx, hx, y, z, sx, false)
 				var mz := Vector3((hx + 0.75) * sx, y, z)
@@ -1317,6 +1326,39 @@ static func _build_guns(cx: Dictionary) -> void:
 				else:
 					out.muzzles_r.append(mz)
 				cx.out.obstacles_hold.append({"level": gl, "x": (hx - 0.95) * sx, "z": z, "r": 0.55})
+	if not barrels.is_empty():
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = _barrel_mesh()
+		mm.instance_count = barrels.size()
+		for k in barrels.size():
+			mm.set_instance_transform(k, barrels[k])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "Barrels"
+		mmi.multimesh = mm
+		mmi.material_override = _detail_mat()
+		(cx.root as Node3D).add_child(mmi)
+
+
+## Một nòng pháo (gốc ở chốt nòng, nòng chĩa theo +X) cho MultiMesh "Barrels". Hình như bản vẽ cũ trong _deck_gun.
+static func _barrel_mesh() -> ArrayMesh:
+	if _mats.has("barrel_mesh"):
+		return _mats["barrel_mesh"]
+	var g := Geo.new()
+	g.cyl(Vector3(-1.35, 0, 0), Vector3(0.55, 0, 0), 0.175, 0.115, C_IRON, 8, true, true)
+	g.cyl(Vector3(0.45, 0, 0), Vector3(0.60, 0, 0), 0.15, 0.14, C_IRON, 8, true)
+	g.cyl(Vector3(-1.25, 0, 0), Vector3(-1.15, 0, 0), 0.195, 0.195, C_IRON, 8)
+	g.cyl(Vector3(-0.55, 0, 0), Vector3(-0.47, 0, 0), 0.165, 0.165, C_IRON, 8)
+	g.cyl(Vector3(-1.48, 0, 0), Vector3(-1.35, 0, 0), 0.06, 0.12, C_IRON, 6, true)
+	var arr: Array = []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = g.v
+	arr[Mesh.ARRAY_NORMAL] = g.n
+	arr[Mesh.ARRAY_COLOR] = g.c
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	_mats["barrel_mesh"] = m
+	return m
 
 
 ## Các tầng dưới boong có đặt pháo (rỗng nếu mọi pháo đều nằm trên boong).

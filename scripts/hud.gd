@@ -867,6 +867,7 @@ func update_sea(ship: Ship, at_sea: bool) -> void:
 		var fires := ship.hazards.filter(func(h: Dictionary) -> bool: return h.type == "fire").size()
 		if not ship.hazards.is_empty():
 			w += "\n" + tr("Đang cháy: %d  ·  Lỗ thủng: %d") % [fires, ship.hazards.size() - fires]
+		w += "\n" + ShipDamage.status_text(ship)
 	_weap.text = w
 	var f := ship.forward()
 	var deg := fposmod(rad_to_deg(atan2(f.x, -f.z)), 360.0)
@@ -1045,7 +1046,7 @@ func refresh_shop() -> void:
 	var ps: Ship = world.get("player_ship")
 	var cost := 0
 	if is_instance_valid(ps):
-		cost = int(ceil((ps.max_hp - ps.hp) * Economy.REPAIR_PER_HP))
+		cost = ShipDamage.port_cost(ps)
 	_repair_btn.text = tr("Tàu còn nguyên vẹn") if cost <= 0 else tr("Sửa tàu  ·  %s vàng") % fmt(cost)
 	_repair_btn.disabled = cost <= 0 or Game.gold < cost
 	for s: Dictionary in Game.SHIPS:

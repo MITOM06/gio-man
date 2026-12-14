@@ -80,6 +80,18 @@ signal hazard_started(kind: String)
 var morale := 100.0              # nhuệ khí (tàu địch): tụt khi người chết, thuyền trưởng ngã, thân tàu nát
 const SAIL_STEP := 1.2           # giây mỗi nấc khi đủ người ở mọi cột
 const SAIL_STEP_ALONE := 7.0     # không ai ở trạm buồm
+# Hư hại kéo dài và sửa chữa trên biển (scripts/ship_damage.gd).
+var sail_tear := 0.0              # buồm rách 0..1: tốc độ tối đa giảm theo
+var repairs := {}                 # việc sửa đang làm: "hull" | "sail" | "gun" -> việc (Fighter.dc trỏ vào)
+var gun_fix := {}                 # mạn:khẩu -> {prog, paid}: tiến độ sửa pháo dở dang
+var patches_used := 0             # số miếng vá thân đã dùng (kiểm thử đọc)
+var _hull_left := 0.0             # người·giây còn lại của miếng vá đã trả vật liệu
+var _sail_left := 0.0
+var _rep_t := 0.0
+var _short := {}                  # đã báo thiếu vật liệu cho việc nào
+var _last_hit := Vector3.INF      # chỗ trúng đạn gần nhất (toạ độ visual)
+var _tear_shown := 0.0
+var _smoke_guns: Array = []       # khẩu vừa hỏng đang bốc khói: {pos, t, fx}
 
 var _rud := 0.0
 var _sink_t := 0.0
@@ -266,6 +278,7 @@ func _physics_process(delta: float) -> void:
 	_process_pending(delta)
 	if crew_managed:
 		_haul_sails(delta)
+	ShipDamage.update(self, delta)
 	if sinking:
 		speed = move_toward(speed, 0.0, 3.0 * delta)
 		velocity = forward() * speed
@@ -275,6 +288,8 @@ func _physics_process(delta: float) -> void:
 	var target: float = 0.0 if (anchored or boarded) else max_speed() * float(SAIL_FACTORS[sail_level])
 	# Tàu hỏng nặng thì chậm lại.
 	target *= lerpf(0.6, 1.0, clampf(hp / max_hp * 2.0, 0.0, 1.0))
+	# Buồm rách: hứng gió kém.
+	target *= ShipDamage.speed_factor(sail_tear)
 	if slow_t > 0.0:
 		slow_t = maxf(0.0, slow_t - delta)
 		target *= 0.55
@@ -490,10 +505,31 @@ func hit_people(pos: Vector3, amount: float, break_chance := 0.6) -> int:
 				best = d2
 				bs = side
 				bi = i
-	if bs >= 0 and randf() < break_chance:
-		gun_broken[bs][bi] = true
-		gun_loaded[bs][bi] = false
+	# Trúng sát khẩu nào thì khẩu đó dễ hỏng (ngay bệ: break_chance, cách 2,2 m: gần như không).
+	if bs >= 0 and not gun_broken[bs][bi] and randf() < break_chance * clampf(1.4 - best / 2.2, 0.0, 1.0):
+		break_gun(bs, bi)
 	return killed
+
+
+## Khẩu bị bắn hỏng: không bắn được, hình nòng bật khỏi bệ, bốc khói một lúc.
+func break_gun(side: int, i: int, fresh := true) -> void:
+	gun_broken[side][i] = true
+	gun_loaded[side][i] = false
+	ShipDamage.show_gun(self, side, i, true)
+	if fresh:
+		var m: Vector3 = _muzzles(side)[i]
+		_smoke_guns.append({"pos": m - Vector3(signf(m.x) * 1.4, 0.0, 0.0), "t": ShipDamage.SMOKE_TIME, "fx": 0.0})
+		if crew_managed:
+			Game.say(Loc.t("Một khẩu pháo mạn %s bị bắn hỏng!") % Loc.t("trái" if side == 0 else "phải"))
+	ShipDamage._store_guns(self)
+
+
+func fix_gun(side: int, i: int) -> void:
+	if not gun_broken[side][i]:
+		return
+	gun_broken[side][i] = false
+	ShipDamage.show_gun(self, side, i, false)
+	ShipDamage._store_guns(self)
 
 
 func _muzzles(side: int) -> Array:
@@ -648,6 +684,7 @@ func take_damage(amount: float, pos: Vector3, attacker: Node) -> void:
 		amount *= BRACE_TAKE
 	hp = maxf(0.0, hp - amount)
 	last_attacker = attacker if is_instance_valid(attacker) else null
+	_last_hit = visual.to_local(pos)
 	hit_people(pos, amount)
 	_maybe_hazard(pos, amount)
 	morale = maxf(0.0, morale - amount / max_hp * 30.0)
@@ -815,7 +852,8 @@ func _send_damage_control(h: Dictionary, n: int) -> void:
 		for c_v: Variant in crew:
 			if n <= 0:
 				return
-			if not is_instance_valid(c_v) or not c_v.alive or c_v.ship != self or c_v.dc != null or c_v.shooter or c_v.muster:
+			# Người đang sửa chữa (vá thân, buồm, pháo) bỏ việc đó đi dập lửa / bịt thủng trước.
+			if not is_instance_valid(c_v) or not c_v.alive or c_v.ship != self or (c_v.dc != null and not (c_v.dc as Dictionary).has("job")) or c_v.shooter or c_v.muster:
 				continue
 			if str(c_v.station.get("kind", "")) in kinds:
 				c_v.go_damage_control(h, n)
@@ -829,7 +867,13 @@ func repair_full() -> void:
 	hp = max_hp
 	for side in 2:
 		for i in gun_side.size():
-			gun_broken[side][i] = false
+			fix_gun(side, i)
+	gun_fix.clear()
+	ShipDamage.set_tear(self, 0.0)
+	for kind: String in repairs.keys():
+		ShipDamage.end_job(self, kind)
+	_hull_left = 0.0
+	_sail_left = 0.0
 	FX.clear_marks(self)
 
 

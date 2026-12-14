@@ -49,3 +49,48 @@ msgstr "Shouted orders voice"
 
 msgid "Theo ngôn ngữ"
 msgstr "Same as language"
+
+msgid "Một khẩu pháo mạn %s bị bắn hỏng!"
+msgstr "A %s-side cannon has been knocked out!"
+
+msgid "trái"
+msgstr "port"
+
+msgid "phải"
+msgstr "starboard"
+
+msgid "Hết gỗ / sắt trong kho: thuỷ thủ không vá được thân tàu."
+msgstr "Out of wood / iron in the hold: the crew can't patch the hull."
+
+msgid "Hết vải trong kho: không vá được buồm."
+msgstr "Out of cloth in the hold: the sails can't be mended."
+
+msgid "Hết sắt trong kho: thuỷ thủ không sửa được pháo hỏng."
+msgstr "Out of iron in the hold: the crew can't fix the broken cannon."
+
+msgid "Thuỷ thủ đã vá thân tàu tạm được 40%. Vào xưởng ở cảng để sửa hết."
+msgstr "The crew patched the hull up to 40%. Visit a port shipyard for full repairs."
+
+msgid "Buồm đã vá lành."
+msgstr "The sails are mended."
+
+msgid "Đã sửa xong khẩu pháo mạn %s."
+msgstr "The %s-side cannon is repaired."
+
+msgid "Pháo dùng được: trái %d/%d · phải %d/%d"
+msgstr "Working guns: port %d/%d · starboard %d/%d"
+
+msgid "Buồm rách %d%% (tốc độ còn %d%%)"
+msgstr "Sails torn %d%% (speed %d%%)"
+
+msgid "vá thân"
+msgstr "patching hull"
+
+msgid "vá buồm"
+msgstr "mending sails"
+
+msgid "sửa pháo"
+msgstr "fixing guns"
+
+msgid "Thuỷ thủ đang: %s"
+msgstr "Crew busy: %s"
