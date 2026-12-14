@@ -12,6 +12,7 @@ static var _cache := {}
 
 # ---------- Vật liệu (một chỗ duy nhất) ----------
 
+## O4b: tường, gạch, đá lát, đất dùng vật liệu ảnh chụp GeoKit.mat (gộp 14/12).
 static func mat(kind: String) -> Material:
 	match kind:
 		"roof_tile":
@@ -25,17 +26,17 @@ static func mat(kind: String) -> Material:
 		"plaster_red":
 			return Settlement.m_red()
 		"plaster_ochre":
-			return Island._tex_mat("o4c_ochre", "T_Plaster_BaseColor.png", Color(0.90, 0.76, 0.50), 0.3)
+			return GeoKit.mat("plaster", Color(0.96, 0.90, 0.78))
 		"brick":
-			return Island._tex_mat("o4c_brick", "T_Brick_BaseColor.png", Color(0.92, 0.66, 0.54), 0.5)
+			return GeoKit.mat("brick")
 		"brick_kiln":
-			return Island._tex_mat("o4c_kiln", "T_Brick_BaseColor.png", Color(0.72, 0.48, 0.38), 0.6)
+			return GeoKit.mat("brick", Color(0.70, 0.55, 0.48))
 		"stone":
 			return Settlement.m_stone()
 		"stone_wall":
 			return Fort._stone_mat()
 		"paving":
-			return Island._tex_mat("o4c_paving", "T_RockTrim_BaseColor.png", Color(0.88, 0.86, 0.82), 0.22)
+			return GeoKit.mat("stone_paving")
 		"wood":
 			return Settlement.m_wood()
 		"wood_dark":
@@ -51,7 +52,7 @@ static func mat(kind: String) -> Material:
 		"iron":
 			return Settlement.m_iron()
 		"earth":
-			return Island._nature_mat("dirt")
+			return GeoKit.mat("dirt")
 		"clay":
 			return GeoKit.flat("o4c_clay", Color(0.50, 0.33, 0.23), 0.5)
 		"terracotta":
@@ -414,9 +415,10 @@ static func curved_roof(I: Island, bt: GeoKit.Batch, origin: Vector3, yaw: float
 				bt.beam(ridge, origin + bs * (pts[j] as Vector3), origin + bs * (pts[j + 1] as Vector3), 0.3 - j * 0.015, 0.32, 0.03)
 			var tip: Vector3 = pts[6]
 			var hd2 := Vector2(tip.x, tip.z).normalized()
-			var o1 := tip + Vector3(hd2.x * 0.55, 0.45, hd2.y * 0.55)
-			var o2 := o1 + Vector3(hd2.x * 0.2, 0.55, hd2.y * 0.2)
-			var o3 := o2 + Vector3(-hd2.x * 0.18, 0.28, -hd2.y * 0.18)
+			# Đầu đao: vểnh vừa phải như đình chùa Bắc Bộ (bản đầu quá cong, trông như móng vuốt).
+			var o1 := tip + Vector3(hd2.x * 0.45, 0.22, hd2.y * 0.45)
+			var o2 := o1 + Vector3(hd2.x * 0.22, 0.26, hd2.y * 0.22)
+			var o3 := o2 + Vector3(hd2.x * 0.02, 0.12, hd2.y * 0.02)
 			bt.beam(ridge, origin + bs * tip, origin + bs * o1, 0.24, 0.26, 0.03)
 			bt.beam(ridge, origin + bs * o1, origin + bs * o2, 0.2, 0.2, 0.03)
 			bt.beam(ridge, origin + bs * o2, origin + bs * o3, 0.15, 0.15, 0.02)
@@ -1004,9 +1006,28 @@ static func banyan(I: Island, bt: GeoKit.Batch, at: Vector2, s: float, rng: Rand
 			var rp := b0.lerp(b1, 0.45 + j * 0.22) + Vector3(rng.randf_range(-0.3, 0.3), -0.1, rng.randf_range(-0.3, 0.3))
 			var gy := I.height_local(rp.x, rp.z)
 			bt.cyl(bark, rp, Vector3(rp.x, gy - 0.1, rp.z), 0.05 * s, 0.07 * s, 5, false)
-	I._place(Island.NATURE + "tree_fat.glb", base + Vector3(0, 0.6 * s, 0), rng.randf() * TAU, 10.5 * s)
-	I._place(Island.NATURE + "tree_oak_dark.glb", base + Vector3(2.2 * s, 0.8 * s, 1.4 * s), rng.randf() * TAU, 7.0 * s)
+	# Tán: nhiều cây lá thật (TreeMesh) chụm trên các cành, thay cho model khối phóng to (trông như pha lê).
+	_leaf_tree(I, "tree_fat", base + Vector3(0, 1.2 * s, 0), rng.randf() * TAU, 5.2 * s)
+	for k3 in 6:
+		var a3 := TAU * k3 / 6.0 + 0.3 + rng.randf_range(-0.25, 0.25)
+		var off := Vector3(cos(a3), 0.0, sin(a3)) * (3.4 + rng.randf() * 1.2) * s
+		_leaf_tree(I, "tree_oak_dark" if k3 % 2 == 0 else "tree_default", base + off + Vector3(0, (2.2 + rng.randf()) * s, 0), rng.randf() * TAU, (3.6 + rng.randf() * 0.8) * s)
 	I._collide_cyl(base - Vector3(0, 0.3, 0), 1.25 * s, 5.0 * s)
+
+
+## Cây lá thật (TreeMesh) như cây trên đảo; không có bản chi tiết thì dùng model.
+static func _leaf_tree(I: Island, model: String, pos: Vector3, yaw: float, sc: float) -> void:
+	var mesh := TreeMesh.for_model(model)
+	if mesh == null:
+		I._place(Island.NATURE + model + ".glb", pos, yaw, sc)
+		return
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.position = pos
+	mi.rotation.y = yaw
+	mi.scale = Vector3.ONE * sc
+	mi.visibility_range_end = 900.0
+	I.add_child(mi)
 
 
 ## Chậu cây cảnh trên bệ đá.
