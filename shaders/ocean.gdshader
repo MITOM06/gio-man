@@ -1,5 +1,6 @@
 shader_type spatial;
-render_mode world_vertex_coords, cull_disabled;
+// Ánh sáng nền / phản chiếu trời tự tính (bỏ bản đồ phản xạ 128 px của Godot: mây phản chiếu bị vỡ ô).
+render_mode world_vertex_coords, cull_disabled, ambient_light_disabled;
 
 // Sóng: xy = hướng (đã chuẩn hoá), z = số sóng k, w = biên độ. Khớp với scripts/waves.gd.
 uniform vec4 wave0;
@@ -12,6 +13,7 @@ uniform float wave_time = 0.0;
 uniform float amp_scale = 1.0;
 uniform float rain_amt = 0.0;
 uniform float storm_amt = 0.0;
+uniform float wind_amt = 0.2;     // Waves.wind: 0,1 lặng .. 1 bão — quyết định bao nhiêu ngọn sóng bạc đầu
 
 uniform vec3 center = vec3(0.0);
 uniform float fade_start = 520.0;
@@ -19,17 +21,29 @@ uniform float fade_end = 790.0;
 uniform float is_far = 0.0;
 uniform float hole_radius = 770.0;
 
-uniform vec3 deep_color : source_color = vec3(0.015, 0.13, 0.27);
-uniform vec3 mid_color : source_color = vec3(0.03, 0.27, 0.40);
-uniform vec3 shallow_color : source_color = vec3(0.14, 0.62, 0.60);
+uniform vec3 deep_color : source_color = vec3(0.010, 0.075, 0.15);
+uniform vec3 mid_color : source_color = vec3(0.020, 0.16, 0.25);
+uniform vec3 shallow_color : source_color = vec3(0.10, 0.52, 0.50);
 uniform vec3 foam_color : source_color = vec3(0.93, 0.97, 1.0);
-uniform vec3 sky_tint : source_color = vec3(0.55, 0.70, 0.84);
+// Bầu trời để phản chiếu: daynight.gd chép từ shaders/sky.gdshader mỗi khung (menu: ocean.gd đọc từ Environment).
+uniform vec3 sky_top : source_color = vec3(0.16, 0.38, 0.72);
+uniform vec3 sky_hor : source_color = vec3(0.66, 0.80, 0.92);
+uniform vec3 sun_color : source_color = vec3(1.0, 0.96, 0.88);
+uniform float sky_energy = 1.0;
+uniform float amb_energy = 0.7;
+uniform float cloud_cover = 0.34;
+uniform vec2 cloud_shift = vec2(0.0);
+uniform sampler2D cloud_noise : hint_default_black, repeat_enable, filter_linear_mipmap;
 uniform vec3 sun_dir = vec3(0.3, 0.7, 0.4);
 uniform float sun_power = 1.0;
 
 uniform sampler2D detail_normal : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D foam_noise : repeat_enable, filter_linear_mipmap;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
+// Ảnh cảnh phía sau mặt nước (đáy cát, đá, chân cột cầu): khúc xạ + hấp thụ theo độ sâu.
+uniform sampler2D screen_tex : hint_screen_texture, repeat_disable, filter_linear;
+// Hệ số hấp thụ ánh sáng của nước (1/m): đỏ tắt nhanh, lục / lam đi xa nên nước nông ngả xanh ngọc.
+uniform vec3 absorb = vec3(0.45, 0.10, 0.075);
 
 // Vệt nước sau tàu: xy = vị trí xz, z = hướng (rad), w = tốc độ.
 uniform vec4 ship_data[8];
@@ -44,6 +58,54 @@ void add_wave(vec4 w, float c, vec2 p, inout float h, inout vec2 g) {
 	float ph = w.z * (dot(w.xy, p) - c * wave_time);
 	h += w.w * amp_scale * sin(ph);
 	g += w.w * amp_scale * w.z * cos(ph) * w.xy;
+}
+
+// Gợn ngắn chỉ để làm mặt nước (pháp tuyến), không đổi hình lưới / độ nổi tàu: hướng xz, bước sóng (m), độ dốc.
+// Tắt dần theo khoảng cách để khỏi nhiễu răng cưa ở xa.
+const vec4 CHOP[6] = {
+	vec4(0.96, 0.28, 9.0, 0.065),
+	vec4(0.70, 0.71, 6.3, 0.060),
+	vec4(0.99, -0.12, 4.4, 0.055),
+	vec4(0.45, 0.89, 3.1, 0.050),
+	vec4(0.88, -0.47, 2.2, 0.045),
+	vec4(0.62, 0.30, 1.5, 0.040)
+};
+
+vec2 chop_grad(vec2 p, float t, float dist, float graze, out float hs) {
+	vec2 g = vec2(0.0);
+	hs = 0.0;
+	for (int i = 0; i < 6; i++) {
+		vec4 c = CHOP[i];
+		vec2 d = normalize(c.xy);
+		float k = 6.2831853 / c.z;
+		float sp = sqrt(9.8 / k);
+		float vis = 1.0 - smoothstep(c.z * 5.0 * graze, c.z * 22.0 * graze, dist);
+		if (vis <= 0.0) {
+			continue;
+		}
+		float ph = k * (dot(d, p) - sp * t) + float(i) * 1.7;
+		float a = c.w / k * vis;
+		hs += a * sin(ph);
+		g += a * k * cos(ph) * d;
+	}
+	return g;
+}
+
+// Màu bầu trời theo hướng r (cùng công thức với sky.gdshader, bớt chi tiết): dải màu + mây.
+vec3 sky_reflect(vec3 r) {
+	float up = max(r.y, 0.0);
+	vec3 c = mix(sky_hor, sky_top, pow(up, 0.45));
+	vec2 uv = r.xz / (up + 0.16) * 0.55;
+	float n = texture(cloud_noise, uv * 0.23 + cloud_shift).r * 0.68
+		+ texture(cloud_noise, uv * 0.71 + cloud_shift * 1.7 + vec2(0.37, 0.11)).r * 0.32;
+	float edge = mix(0.72, 0.18, cloud_cover);
+	float d = smoothstep(edge, edge + 0.22, n) * smoothstep(0.004, 0.16, up);
+	float lum = dot(sky_hor, vec3(0.299, 0.587, 0.114));
+	vec3 cc = mix(mix(sky_hor, sky_top, 0.35) * 0.85, vec3(lum) * 0.62 + sun_color * sun_power * 0.4 * clamp(lum * 1.6, 0.0, 1.0), 0.7);
+	c = mix(c, cc, d * 0.65);
+	float sd = max(dot(r, sun_dir), 0.0);
+	c += sun_color * sun_power * pow(sd, 6.0) * 0.12;
+	return c * sky_energy;
 }
 
 // Khoảng cách (m) từ điểm p tới mép thân tàu thứ i: âm là nằm trong thân.
@@ -103,20 +165,25 @@ void fragment() {
 	g *= fade;
 
 	float t = wave_time;
-	float dist = length(wpos - CAMERA_POSITION_WORLD);
-	vec3 n1 = texture(detail_normal, wpos.xz * 0.045 + vec2(t * 0.020, t * 0.012)).rgb * 2.0 - 1.0;
-	vec3 n2 = texture(detail_normal, wpos.xz * 0.11 + vec2(-t * 0.028, t * 0.021)).rgb * 2.0 - 1.0;
-	float detail = 0.50 * (1.0 - smoothstep(120.0, 900.0, dist)) + 0.06;
+	vec3 to_cam = CAMERA_POSITION_WORLD - wpos;
+	float dist = length(to_cam);
+	// Nhìn càng xiên thì một điểm ảnh phủ càng dài trên mặt nước: tắt gợn nhỏ sớm hơn.
+	float graze = clamp(abs(to_cam.y) / max(dist, 0.001) * 2.5, 0.25, 1.0);
+	float hs = 0.0;
+	vec2 gc = chop_grad(wpos.xz, t, dist, graze, hs) * fade * (1.0 + storm_amt * 0.6);
+	vec3 n1 = texture(detail_normal, wpos.xz * 0.021 + vec2(t * 0.012, t * 0.007)).rgb * 2.0 - 1.0;
+	vec3 n2 = texture(detail_normal, wpos.xz * 0.067 + vec2(-t * 0.019, t * 0.014)).rgb * 2.0 - 1.0;
+	float detail = 0.16 * (1.0 - smoothstep(80.0, 700.0, dist)) + 0.025;
 	// Gợn lăn tăn sát camera cho mặt nước có hạt.
-	vec3 n0 = texture(detail_normal, wpos.xz * 0.31 + vec2(t * 0.055, -t * 0.040)).rgb * 2.0 - 1.0;
-	vec2 dn = (n1.xy + n2.xy) * detail * (1.0 + storm_amt * 0.8) + n0.xy * 0.22 * (1.0 - smoothstep(14.0, 90.0, dist));
+	vec3 n0 = texture(detail_normal, wpos.xz * 0.27 + vec2(t * 0.050, -t * 0.036)).rgb * 2.0 - 1.0;
+	vec2 dn = (n1.xy + n2.xy) * detail * (1.0 + storm_amt * 1.5) + n0.xy * 0.10 * (1.0 - smoothstep(10.0, 60.0, dist));
 	// Mưa: gợn lấm tấm dày đặc trên mặt nước gần camera.
 	if (rain_amt > 0.01) {
 		vec3 r1 = texture(detail_normal, wpos.xz * 0.9 + vec2(t * 0.7, -t * 0.55)).rgb * 2.0 - 1.0;
 		vec3 r2 = texture(detail_normal, wpos.xz * 1.7 + vec2(-t * 0.9, t * 0.8)).rgb * 2.0 - 1.0;
 		dn += (r1.xy + r2.xy) * 0.35 * rain_amt * (1.0 - smoothstep(20.0, 140.0, dist));
 	}
-	vec3 nw = normalize(vec3(-g.x + dn.x, 1.0, -g.y + dn.y));
+	vec3 nw = normalize(vec3(-g.x - gc.x + dn.x, 1.0, -g.y - gc.y + dn.y));
 	if (!FRONT_FACING) {
 		nw = -nw;
 	}
@@ -157,27 +224,63 @@ void fragment() {
 	}
 	water_depth = mix(water_depth, 100.0, hull_near);
 
-	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
-	vec3 col = mix(deep_color, mid_color, smoothstep(-0.7, 0.9, h));
-	col = mix(shallow_color, col, smoothstep(0.0, 9.0, water_depth));
-	col = mix(col, sky_tint, fres * 0.55);
+	// Khúc xạ: lệch ảnh đáy theo gợn sóng, mạnh hơn khi nước sâu hơn; nếu chỗ lệch tới là vật nổi
+	// TRƯỚC mặt nước (chân người, mạn tàu) thì thôi không lệch, kẻo vật đó lem xuống nước.
+	vec2 ruv = SCREEN_UV + (NORMAL.xy) * 0.035 * clamp(water_depth / 3.0, 0.0, 1.0) / (1.0 + dist * 0.03);
+	float rd = texture(depth_tex, ruv).x;
+	vec4 rview = INV_PROJECTION_MATRIX * vec4(ruv * 2.0 - 1.0, rd, 1.0);
+	rview.xyz /= rview.w;
+	float rdiff = -rview.z + VERTEX.z;
+	if (rdiff < 0.05) {
+		ruv = SCREEN_UV;
+		rdiff = water_depth;
+	}
+	float path = mix(max(rdiff, 0.0), 100.0, hull_near);
+	vec3 trans = exp(-absorb * path);
+	// Đáy sâu quá vài mét thì coi như không thấy (đáy đảo có mép lưới bậc thang ở ~10 m sâu).
+	float vd_bottom = path * clamp(abs(to_cam.y) / max(dist, 0.001) + 0.08, 0.0, 1.0);
+	trans *= 1.0 - smoothstep(3.5, 8.0, vd_bottom);
+	vec3 bottom = texture(screen_tex, ruv).rgb;
+
+	// Màu thân nước (ánh sáng tán xạ ngược từ trong lòng nước): sâu lam đậm, đỉnh sóng sáng hơn.
+	float hh = h + hs;
+	vec3 body = mix(deep_color, mid_color, smoothstep(-0.7, 0.9, hh));
+	// Nước nông trên cát: tán xạ ngả xanh ngọc (ánh sáng dội lên từ đáy sáng). Tính theo độ sâu thẳng
+	// đứng (ước từ quãng tia nhìn xuyên nước) để đứng trên bãi nhìn xiên vẫn thấy dải nước ngọc ven bờ.
+	float vdepth = water_depth * clamp(abs(to_cam.y) / max(dist, 0.001) + 0.08, 0.0, 1.0);
+	body = mix(shallow_color, body, smoothstep(0.0, 4.0, vdepth));
 	// Nắng xuyên qua đỉnh sóng: nhìn ngược nắng thì ngọn sóng ửng xanh ngọc.
-	vec3 view_dir = normalize(wpos - CAMERA_POSITION_WORLD);
+	vec3 view_dir = -to_cam / max(dist, 0.001);
 	vec2 sun_flat = normalize(sun_dir.xz + vec2(0.0001));
 	float through = pow(max(dot(normalize(view_dir.xz + vec2(0.0001)), sun_flat), 0.0), 3.0);
-	col += vec3(0.010, 0.110, 0.095) * smoothstep(0.0, 0.9, h) * (0.25 + through) * sun_power * (1.0 - storm_amt);
+	body += vec3(0.010, 0.120, 0.100) * smoothstep(0.0, 0.9, hh) * (0.25 + through) * sun_power * (1.0 - storm_amt);
 	// Bão: nước xám xanh tối.
-	col = mix(col, vec3(0.05, 0.10, 0.13), storm_amt * 0.55);
+	body = mix(body, vec3(0.05, 0.10, 0.13), storm_amt * 0.55);
 
+	// --- Bọt ---
 	float fn = texture(foam_noise, wpos.xz * 0.05 + vec2(t * 0.012, -t * 0.008)).r;
 	float fn2 = texture(foam_noise, wpos.xz * 0.13 + vec2(-t * 0.02, t * 0.015)).r;
 	float shore = 1.0 - smoothstep(0.0, 1.8, water_depth);
 	float foam = shore * smoothstep(0.25, 0.55, fn * 0.6 + fn2 * 0.4 + shore * 0.35);
-	foam += smoothstep(0.55 * amp_scale, 0.95 * amp_scale, h) * smoothstep(0.45, 0.7, fn) * 0.55;
+	// Sóng bạc đầu: ngọn sóng cao + dốc vỡ thành mảng bọt, càng gió càng nhiều; vệt bọt cũ loang mỏng
+	// kéo dài theo hướng gió ở chân sóng.
+	float amp = 1.03 * amp_scale;
+	float crest = smoothstep(0.35, 0.9, h / amp);
+	float cover = clamp(wind_amt * 0.6 + storm_amt * 0.1, 0.0, 0.7);
+	vec2 wuv = vec2(dot(wpos.xz, vec2(0.96, 0.28)), dot(wpos.xz, vec2(-0.28, 0.96)));
+	// Mảng bọt rời rạc (nhiễu to) có mép vụn (nhiễu nhỏ), trôi chậm theo sóng.
+	float brk = texture(foam_noise, wuv * vec2(0.022, 0.05) + vec2(-t * 0.018, t * 0.006)).r;
+	float brk2 = texture(foam_noise, wpos.xz * 0.19 + vec2(t * 0.04, t * 0.02)).r;
+	float cap = crest * smoothstep(0.80 - cover * 0.36, 0.93 - cover * 0.30, brk * 0.85 + brk2 * 0.22)
+		* mix(1.0, smoothstep(0.25, 0.6, brk2), cover);
+	foam += cap * (0.6 + 0.4 * cover) * (1.0 - smoothstep(400.0, 1500.0, dist) * 0.6);
 	// Bão: bọt trắng xoá trên đỉnh sóng và vệt bọt kéo dài theo gió.
-	foam += storm_amt * smoothstep(0.2 * amp_scale, 0.8 * amp_scale, h) * smoothstep(0.35, 0.65, fn * 0.7 + fn2 * 0.5) * 0.8;
+	foam += storm_amt * smoothstep(0.3 * amp_scale, 0.9 * amp_scale, h) * smoothstep(0.5, 0.8, fn * 0.7 + fn2 * 0.5) * 0.55;
 
+	// Vệt nước sau tàu: lằn nước xáo trộn sau đuôi (bọt + nước bọt khí màu ngọc nhạt) và hai cánh sóng
+	// Kelvin xoè ~19° hai bên, có vạch sóng chéo như vảy cá.
 	float wake = 0.0;
+	float churn_col = 0.0;
 	for (int i = 0; i < 8; i++) {
 		if (i >= ship_count) {
 			break;
@@ -192,26 +295,55 @@ void fragment() {
 		float lz = -dot(rel, f);
 		float lx = dot(rel, r);
 		float sp = clamp(ship_data[i].w / 14.0, 0.0, 1.0);
+		if (sp < 0.01) {
+			continue;
+		}
 		float hl = ship_dims[i].x;
 		float hb = ship_dims[i].y;
 		float behind = lz - hl * 0.7;
-		float trail = step(0.0, behind) * exp(-behind / (38.0 * sp + 1.0))
-			* (1.0 - smoothstep(hb * 0.25 + behind * 0.05, hb * 0.75 + behind * 0.11, abs(lx)));
+		float bh = max(behind, 0.0);
+		// Lằn nước hẹp sát đuôi rồi loe dần, mép lượn theo nhiễu chứ không thẳng như thước kẻ.
+		float wob = (texture(foam_noise, vec2(lz * 0.012, 0.3) + ship_data[i].xy * 0.001).r - 0.5) * (2.0 + bh * 0.08);
+		float width = hb * (0.45 + 0.2 * sp) + bh * 0.075;
+		float core = step(0.0, behind + 2.0) * (1.0 - smoothstep(width * 0.25, width, abs(lx + wob)));
+		// Bọt vụn trong lằn nước: dày ở sát đuôi, rã thành mảng rồi tan nhanh; nước xáo trộn còn lâu hơn.
+		float bub = texture(foam_noise, vec2(lx * 0.20, lz * 0.06) + vec2(0.0, t * 0.02) + ship_data[i].xy * 0.001).r;
+		float fresh = exp(-bh / (16.0 + 18.0 * sp));
+		float trail = core * exp(-bh / (45.0 * sp + 4.0)) * smoothstep(0.78 - 0.5 * fresh, 0.95 - 0.25 * fresh, bub * 0.75 + fn2 * 0.4);
+		churn_col = max(churn_col, core * sp * exp(-bh / (90.0 * sp + 4.0)));
 		float along = lz + hl * 0.9;
-		float vdist = abs(abs(lx) - (hb * 0.3 + along * 0.30));
-		float vee = step(0.0, along) * (1.0 - smoothstep(0.0, 0.5 + along * 0.035, vdist))
-			* exp(-along / (26.0 * sp + 1.0));
-		float patchy = mix(0.15, 1.0, smoothstep(0.35, 0.7, fn)) * mix(0.4, 1.0, fn2);
-		wake += (trail * 0.75 + vee * 0.5) * sp * patchy;
+		float arm_x = hb * 0.3 + along * 0.354;
+		float vdist = abs(abs(lx) - arm_x);
+		float arm = step(0.0, along) * (1.0 - smoothstep(0.0, 0.6 + along * 0.05, vdist))
+			* exp(-along / (55.0 * sp + 2.0));
+		// Vạch sóng chéo dọc cánh (sóng ngang của Kelvin), lặp theo quãng đường đi.
+		float cusp = 0.55 + 0.45 * sin(along * 1.6 - abs(lx) * 0.9 + t * 3.0);
+		float patchy = mix(0.25, 1.0, smoothstep(0.35, 0.7, fn)) * mix(0.5, 1.0, fn2);
+		wake += (trail * 0.9 * sp + arm * cusp * 0.28 * sp * patchy);
 	}
 	float churn = texture(foam_noise, wpos.xz * 0.34 + vec2(t * 0.05, t * 0.031)).r;
 	foam += hull_foam * smoothstep(0.42, 0.68, churn * 0.65 + fn2 * 0.35 + hull_foam * 0.12);
 	foam = clamp(foam + wake, 0.0, 1.0);
+	// Nước bị chân vịt / mũi tàu xáo trộn chứa bọt khí li ti: sáng và ngả ngọc.
+	body = mix(body, vec3(0.06, 0.26, 0.28), churn_col * 0.35);
 
-	ALBEDO = mix(col, foam_color, foam);
-	ROUGHNESS = mix(0.07, 0.6, foam);
-	SPECULAR = 0.55;
+	// Phản chiếu trời do Godot tính (bản đồ phản xạ của bầu trời, Fresnel theo góc nhìn): nhìn xiên
+	// thì nước gần như gương trời, nhìn thẳng xuống thì thấy lòng nước / đáy.
+	float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	float fres = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
+	// Xa thì gợn nhỏ hơn điểm ảnh: mặt nước trung bình phẳng hơn, Fresnel tiến về góc nhìn xiên của mặt phẳng.
+	float fres_flat = 0.02 + 0.98 * pow(1.0 - clamp(abs(to_cam.y) / max(dist, 0.001), 0.0, 1.0), 5.0);
+	fres = mix(fres, fres_flat, smoothstep(150.0, 1200.0, dist) * 0.6);
+	vec3 rv = reflect(view_dir, nw);
+	vec3 refl = sky_reflect(normalize(vec3(rv.x, max(rv.y, 0.0) + 0.02, rv.z)));
+	float opaque = 1.0 - dot(trans, vec3(0.333));
+	vec3 amb = mix(sky_hor, sky_top, 0.5) * sky_energy * amb_energy;
+	vec3 base = body * opaque * (1.0 - fres);
+	ALBEDO = mix(base, foam_color, foam);
+	EMISSION = (bottom * trans * (1.0 - fres) + refl * fres + base * amb) * (1.0 - foam) + foam_color * amb * 0.8 * foam;
+	ROUGHNESS = mix(0.04 + 0.05 * smoothstep(200.0, 1500.0, dist), 0.7, foam);
+	SPECULAR = mix(0.5, 0.2, foam);
 	METALLIC = 0.0;
-	ALPHA = max(mix(0.5, 1.0, smoothstep(0.0, 3.5, water_depth)), foam);
+	ALPHA = 1.0;
 	}
 }

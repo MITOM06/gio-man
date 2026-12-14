@@ -65,6 +65,29 @@ func _ready() -> void:
 	far.material_override = far_mat
 	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(far)
+	_match_scene_sky.call_deferred()
+
+
+## Mặt biển tự tính phản chiếu trời (shader ocean). Ngoài thế giới chính (daynight.gd cập nhật mỗi khung),
+## vd màn hình menu, lấy màu trời và mặt trời từ cảnh hiện có để khỏi phản chiếu bầu trời trưa mặc định.
+func _match_scene_sky() -> void:
+	var e: Environment = get_world_3d().environment if get_world_3d() != null else null
+	if e == null or e.sky == null or not (e.sky.sky_material is ProceduralSkyMaterial):
+		return
+	var psm := e.sky.sky_material as ProceduralSkyMaterial
+	var sun: DirectionalLight3D = null
+	for n: Node in get_parent().get_children():
+		if n is DirectionalLight3D:
+			sun = n
+			break
+	for m: ShaderMaterial in [mat, far_mat]:
+		m.set_shader_parameter("sky_top", psm.sky_top_color)
+		m.set_shader_parameter("sky_hor", psm.sky_horizon_color)
+		m.set_shader_parameter("sky_energy", psm.sky_energy_multiplier)
+		m.set_shader_parameter("cloud_cover", 0.0)
+		if sun != null:
+			m.set_shader_parameter("sun_dir", sun.global_transform.basis.z)
+			m.set_shader_parameter("sun_color", sun.light_color)
 
 
 ## Gọi mỗi frame: đặt lưới theo camera và cập nhật vệt nước của các tàu.
@@ -104,3 +127,4 @@ func follow(cam_pos: Vector3, ships: Array, mask_hull := false) -> void:
 		m.set_shader_parameter("amp_scale", Waves.amp_scale)
 		m.set_shader_parameter("rain_amt", Waves.rain)
 		m.set_shader_parameter("storm_amt", Waves.storm)
+		m.set_shader_parameter("wind_amt", Waves.wind)

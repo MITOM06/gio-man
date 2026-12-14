@@ -129,6 +129,8 @@ var _env: Environment
 var _sun: DirectionalLight3D
 var _water_k := 0.0             # 0 = camera trên mặt nước, 1 = dưới nước
 var _site_hint := 0.0
+## Sương phủ lên bầu trời bao nhiêu (trên mặt nước); dưới nước thì phủ hết.
+const FOG_SKY_AFFECT := 0.2
 ## Ánh sáng nền (trên mặt nước). Chu kỳ ngày đêm (scripts/daynight.gd) ghi vào đây; cảnh dưới nước pha từ đây.
 var sky_base := {"sun": 1.25, "sun_color": Color(1.0, 0.96, 0.88), "ambient": 0.9, "fog_color": Color(0.66, 0.80, 0.92), "fog_density": 0.00028}
 ## Hệ số tầm nhìn của lính gác (đêm tối thì nhỏ hơn 1).
@@ -340,14 +342,43 @@ func _setup_env() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.9
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	# Tone mapping ACES: tương phản và màu như phim chụp, nắng gắt cuộn mềm chứ không cháy trắng.
+	# (Đã thử AgX: chân thật về lý thuyết nhưng trời hoàng hôn xám đục, cả cảnh nhạt; Filmic cũ phẳng, "nhựa".)
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.0
+	env.tonemap_white = 6.0
+	# Sương: mỏng theo khoảng cách (không mờ gần), nhìn về phía mặt trời thì hơi nước sáng lên; bầu trời chỉ
+	# nhạt đi một phần để giữ dải màu. (Sương theo độ cao của Godot không tính theo khoảng cách — mặt nước
+	# ngay dưới chân cũng mờ — nên không dùng.)
 	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	env.fog_light_color = Color(0.66, 0.80, 0.92)
 	env.fog_density = 0.00028
+	env.fog_sun_scatter = 0.18
 	env.fog_aerial_perspective = 0.5
+	env.fog_sky_affect = FOG_SKY_AFFECT
+	# Ánh sáng chói (mặt trời, đèn, lửa, bọt dưới nắng) mới loá; phần còn lại giữ nét.
 	env.glow_enabled = true
-	env.glow_intensity = 0.4
+	env.glow_intensity = 0.35
+	env.glow_strength = 1.0
+	env.glow_bloom = 0.02
+	env.glow_hdr_threshold = 1.1
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	# Che sáng góc khuất (chân tường, gầm mái, giữa các tấm ván) và ánh dội màu giữa các mặt gần nhau.
 	env.ssao_enabled = true
+	env.ssao_radius = 1.6
+	env.ssao_intensity = 1.8
+	env.ssao_power = 1.4
+	env.ssao_detail = 0.6
+	env.ssao_light_affect = 0.15
+	env.ssil_radius = 4.0
+	env.ssil_intensity = 0.7
+	# Sương thể tích: chỉ bật khi thử (GM_GFX=vol=1). Đã thử 14/12: cả cảnh xám mờ, gần cũng mờ, không đẹp hơn.
+	env.volumetric_fog_density = 0.003
+	env.volumetric_fog_anisotropy = 0.55
+	env.volumetric_fog_length = 220.0
+	env.volumetric_fog_detail_spread = 3.0
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -356,7 +387,17 @@ func _setup_env() -> void:
 	sun.rotation_degrees = Vector3(-46.0, 38.0, 0.0)
 	sun.light_color = Color(1.0, 0.96, 0.88)
 	sun.light_energy = 1.25
+	# Mặt trời to ~0,5°: mép bóng mềm dần theo khoảng cách tới vật che (cột buồm đổ bóng xa thì nhoè).
+	sun.light_angular_distance = 0.5
 	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_split_1 = 0.06
+	sun.directional_shadow_split_2 = 0.16
+	sun.directional_shadow_split_3 = 0.42
+	sun.directional_shadow_blend_splits = true
+	sun.directional_shadow_fade_start = 0.75
+	sun.shadow_bias = 0.04
+	sun.shadow_normal_bias = 1.2
 	sun.directional_shadow_max_distance = 380.0
 	add_child(sun)
 	_sun = sun
@@ -3499,7 +3540,7 @@ func _update_underwater(delta: float, cam: Camera3D) -> void:
 	_env.fog_density = lerpf(float(sky_base["fog_density"]), lerpf(0.028, 0.05, deep), k)
 	_env.fog_light_color = (sky_base["fog_color"] as Color).lerp(Color(0.05, 0.30, 0.38).lerp(Color(0.01, 0.10, 0.17), deep), k)
 	_env.fog_aerial_perspective = lerpf(0.5, 0.0, k)
-	_env.fog_sky_affect = 1.0
+	_env.fog_sky_affect = lerpf(FOG_SKY_AFFECT, 1.0, k)
 	var amb: float = sky_base["ambient"]
 	var sun_e: float = sky_base["sun"]
 	_env.ambient_light_energy = lerpf(amb, amb * lerpf(0.83, 0.45, deep), k)
@@ -8746,6 +8787,12 @@ func _run_scenario() -> void:
 				cam_g.global_position = sg.global_position + sg.global_transform.basis * off
 				cam_g.look_at(sg.global_position + sg.global_transform.basis * aim)
 			await _wait(6.0)
+			# Tàu đang chạy: nhìn từ trên cao phía sau xem vệt nước sau đuôi và sóng mũi.
+			ship_view.call(Vector3(14.0, 26.0, sg.half_len + 40.0), Vector3(0, 0.0, sg.half_len * 0.2))
+			await _wait(0.3)
+			print("GFX vet speed=", snappedf(sg.speed, 0.1), " ", await _measure())
+			ship_view.call(Vector3(14.0, 26.0, sg.half_len + 40.0), Vector3(0, 0.0, sg.half_len * 0.2))
+			await _shot("vet")
 			sg.anchored = true
 			sg.speed = 0.0
 			sg.sail_level = 2
@@ -8793,6 +8840,11 @@ func _run_scenario() -> void:
 			await _wait(3.0)
 			print("GFX dao ", await _measure(), " spot=", spot)
 			await _shot("dao")
+			# Bờ biển nhìn chéo từ trên cao: nước nông trong, ngả ngọc, bọt sóng vỗ.
+			cam_g.global_position = spot + Vector3(0, 26.0, -14.0)
+			cam_g.look_at(spot + Vector3(0, 0.0, -70.0))
+			await _wait(1.0)
+			await _shot("bo")
 			print("GFX window ", get_window().size, " quality=", Settings.quality)
 			get_tree().quit()
 		"handling":
@@ -9824,6 +9876,8 @@ func _run_scenario() -> void:
 			get_tree().quit()
 		"fps":
 			# Bốn cảnh nặng; chạy -w --resolution 1920x1080 lúc máy rảnh, GM_SHIP=long_vuong.
+			# Tắt vsync để thấy dư địa (không thì khoá 60).
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 			_general_t = 1e9
 			_sea_t = 1e9
 			var town: Island = islands[0]
