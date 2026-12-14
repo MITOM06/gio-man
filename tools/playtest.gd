@@ -59,8 +59,12 @@ func run(world: Node) -> void:
 	w = world
 	_err = ErrCatcher.new()
 	OS.add_logger(_err)
+	Game.toast.connect(func(t: String) -> void: print("PT toast [", leg, " t=", int(t_game), "] ", t))  # no-tr
 	print("PT start ver=", ProjectSettings.get_setting("application/config/version"), " nosave=", OS.get_environment("GM_NOSAVE") != "", " user=", OS.get_user_data_dir())  # no-tr
 	_monitor()
+	if OS.get_environment("GM_PT_PROBE") != "":
+		leg = "probe"
+		await _probe(OS.get_environment("GM_PT_PROBE"))
 	var only := OS.get_environment("GM_PT_LEGS")
 	for l: String in LEGS:
 		if only != "" and not (only.split(",") as Array).has(l):
@@ -185,7 +189,22 @@ func _monitor() -> void:
 			real0 = now
 
 
+var _was_dead := false
+var _last_hp := 100.0
+var _last_hurt := ""
+
+
 func _check() -> void:
+	var chd: PlayerCharacter = w.character
+	if chd.hp < _last_hp - 0.5:
+		_last_hurt = "hp %d->%d lvl=%s at %s foes<15m=%d" % [int(_last_hp), int(chd.hp), chd.level, _vstr(chd.global_position), _foes_near(15.0)]
+	_last_hp = chd.hp
+	if w._dead and not _was_dead:
+		var info := "kind=%s mode=%d lvl=%s at %s last_hurt=[%s]" % [w._dead_kind, w.mode, chd.level, _vstr(chd.global_position), _last_hurt]
+		print("PT died [", leg, "] ", info)  # no-tr
+		if not leg in ["fight", "board", "legend"]:
+			flag("chết ngoài trận đánh (%s)" % leg)
+	_was_dead = w._dead
 	if Game.gold < 0:
 		flag("vàng âm: %d" % Game.gold)
 	for k: Variant in Game.res:
@@ -247,6 +266,14 @@ func _check() -> void:
 		flag("danh sách người đánh nhau phình to: %d" % w.combatants.size())
 	if Engine.time_scale < 0.5 and w.hud.modal == "":
 		flag("thời gian đứng mà không có bảng nào mở")
+
+
+func _foes_near(r: float) -> int:
+	var n := 0
+	for c: Variant in w.foes_of(w.character):
+		if is_instance_valid(c) and (c as Node3D).global_position.distance_to(w.character.global_position) < r:
+			n += 1
+	return n
 
 
 func _report() -> void:
@@ -314,6 +341,7 @@ func walk_to(target: Vector3, max_t := 60.0, run := false, arrive := 2.2, label 
 	var side := 1.0
 	var stuck_n := 0
 	var ok := false
+	var wall_t := 0.0
 	Input.action_press("move_fwd")
 	if run:
 		Input.action_press("sprint")
@@ -331,6 +359,27 @@ func walk_to(target: Vector3, max_t := 60.0, run := false, arrive := 2.2, label 
 			ok = true
 			break
 		ch.cam_yaw = atan2(-d.x, -d.y) + (detour if detour_t > 0.0 else 0.0)
+		# Chạy (Shift) đâm vào tường là leo tường. Leo quá 4 giây mà chưa qua: ghi lại rồi leo xuống, đi vòng.
+		wall_t = wall_t + 0.1 if ch.level == "wall" else 0.0
+		if wall_t > 4.0:
+			var gw: float = w.terrain_height(p)
+			note("bám tường %ds ở %s (cao hơn đất %.1f m) khi đi tới %s -> leo xuống" % [int(wall_t), _vstr(p), p.y - gw, label])
+			Input.action_release("move_fwd")
+			Input.action_release("sprint")
+			Input.action_press("move_back")
+			var tb := 0.0
+			while ch.level == "wall" and tb < 15.0:
+				await _wait(0.2)
+				tb += 0.2
+			Input.action_release("move_back")
+			if ch.level == "wall":
+				flag("giữ S 15 giây vẫn không leo xuống được tường ở %s" % _vstr(ch.global_position))
+				ch.place(Vector3(p.x, gw + 0.6, p.z) + Vector3(cos(ch.cam_yaw), 0, -sin(ch.cam_yaw)) * 2.0, ch.cam_yaw)
+			wall_t = 0.0
+			run = false
+			detour = side * 1.4
+			detour_t = 3.0
+			Input.action_press("move_fwd")
 		await _wait(0.1)
 		t += 0.1
 		detour_t -= 0.1
@@ -341,12 +390,13 @@ func walk_to(target: Vector3, max_t := 60.0, run := false, arrive := 2.2, label 
 				stuck_n += 1
 				if stuck_n % 3 == 0:
 					side = -side
-				detour = side * 1.25
-				detour_t = 1.6
+				# Kẹt lâu (vd. giữa các luống chè): né rộng dần và lâu hơn.
+				var k := mini(stuck_n / 6, 3)
+				detour = side * [1.25, 1.6, 2.1, 2.6][k]
+				detour_t = [1.6, 2.5, 3.5, 4.5][k]
 				if stuck_n % 2 == 0:
 					Input.action_press("jump")
-					await get_tree().physics_frame
-					await get_tree().physics_frame
+					await _wait(0.15)
 					Input.action_release("jump")
 			chk_p = p2
 			chk_t = 0.0
@@ -378,7 +428,7 @@ func follow_road(pts: PackedVector2Array, forward: bool, label: String) -> void:
 		var j: int = idx[k]
 		var q: Vector2 = pts[j]
 		var tgt := Vector3(q.x, ml.height(q.x, q.y), q.y)
-		var ok := await walk_to(tgt, 40.0, true, 4.0, "%s điểm %d/%d" % [label, k, n])
+		var ok := await walk_to(tgt, 60.0 if k == 0 else 40.0, k > 0, 4.0, "%s điểm %d/%d" % [label, k, n])
 		if not ok:
 			note("đường %s: kẹt ở điểm %d/%d %s" % [label, k, n, _vstr(tgt)])
 		var cp := ch.global_position
@@ -445,7 +495,8 @@ func talk_to(n: Node3D, label: String) -> bool:
 		Input.action_release("move_fwd")
 	var fo2: Dictionary = w._foot_opt
 	if not (str(fo2.get("type", "")) == "npc" and fo2.get("npc") == n):
-		note("đứng cạnh %s mà không có lời nhắc [F] nói chuyện (foot_opt=%s)" % [label, str(fo2.get("type", "-"))])
+		var li: Variant = w._land_island
+		flag("đứng cạnh %s (cách %.1f m) mà không có lời nhắc [F] nói chuyện (foot_opt=%s, land_island=%s, lvl=%s)" % [label, n.global_position.distance_to(w.character.global_position), str(fo2.get("type", "-")), str((li as Island).def["id"]) if li != null else "null", w.character.level])
 		return false
 	w._interact()
 	await _wait(0.3)
@@ -460,6 +511,11 @@ func dock_and_go_ashore(isl: Island) -> bool:
 		await _await_alive()
 	w._enter_sail()
 	var s: Ship = w.player_ship
+	# Vừa tới: buồm hạ, tàu còn trớn. Chờ chậm lại như người chơi.
+	var tw := 0.0
+	while absf(s.speed) > 4.5 and tw < 20.0 and _ok_ship():
+		await _wait(0.5)
+		tw += 0.5
 	if s.global_position.distance_to(isl.mooring.origin) > 90.0 or absf(s.speed) > 5.0:
 		note("tới %s chưa sát cảng (cách %dm, tốc %.1f) -> kéo tàu vào" % [isl.def["id"], int(s.global_position.distance_to(isl.mooring.origin)), s.speed])
 		s.speed = 0.0
@@ -537,14 +593,14 @@ func back_to_ship(isl: Island) -> void:
 			await _wait(1.5)
 			Input.action_release("move_fwd")
 		if ch.ship == w.player_ship:
-			ch.local = ShipLayout.helm_pos(w.player_ship.prof) + Vector3(0.6, 0, 0.3)
+			ch.local = ShipLayout.helm_pos(w.player_ship.prof) + Vector3(-0.7, 0, 0.2)
 			ch.position = ch.local
 			await _wait(0.4)
 			if str(w._foot_opt.get("type", "")) == "helm":
 				w._interact()
 				await _wait(0.3)
 				return
-			note("về tới boong nhưng đứng cạnh bánh lái không có [F] cầm lái (foot_opt=%s)" % str(w._foot_opt.get("type", "-")))
+			note("về tới boong (fo lúc lên=%s) nhưng đứng cạnh bánh lái không có [F] cầm lái (foot_opt=%s, lvl=%s, local=%s, helm=%s, boarding=%s)" % [fo, str(w._foot_opt.get("type", "-")), ch.level, ch.local.snapped(Vector3.ONE * 0.01), ShipLayout.helm_pos(w.player_ship.prof), not w._boarding.is_empty()])
 			w._enter_sail()
 			return
 		note("không tự về được tàu từ cầu tàu %s (fo=%s ship=%s lvl=%s) -> gọi xuồng đón" % [isl.def["id"], fo, ch.ship != null, ch.level])
@@ -593,10 +649,16 @@ func sail_course(at: Vector3, label: String, speed := 3.0, max_t := 900.0, on_ti
 		# Tàu địch chặn đường: hải trình tự huỷ khi có địch < 300 m. Robot dẹp chúng (trận đánh thật đã thử ở chặng fight).
 		var cleared := false
 		for e_v: Variant in w.enemies.duplicate():
-			if is_instance_valid(e_v) and not (e_v as Ship).sinking and (e_v as Ship).global_position.distance_to(s.global_position) < 450.0 and not w.bosses.values().has(e_v):
+			if is_instance_valid(e_v) and not (e_v as Ship).sinking and (e_v as Ship).global_position.distance_to(s.global_position) < 450.0:
 				_encounters += 1
-				(e_v as Ship).take_damage(999999.0, (e_v as Ship).global_position, null)
 				cleared = true
+				if w.bosses.values().has(e_v):
+					# Trùm: cho rời đi như khi người chơi bỏ xa (không tính là hạ).
+					w.enemies.erase(e_v)
+					w.bosses.erase(w.bosses.find_key(e_v))
+					(e_v as Ship).queue_free()
+				else:
+					(e_v as Ship).take_damage(999999.0, (e_v as Ship).global_position, null)
 		if w.course_goal == null:
 			if dist < 60.0:
 				break
@@ -621,6 +683,47 @@ func sail_course(at: Vector3, label: String, speed := 3.0, max_t := 900.0, on_ti
 	w._enter_sail()
 	await _wait(0.5)
 	return miss < 90.0
+
+
+## Từ biển chạy chậm vào phía target (đất) tới khi có lời nhắc thả neo bãi biển (như người chơi lái vào bờ).
+func approach_land(target: Vector3, label: String) -> Dictionary:
+	w._enter_sail()
+	var s: Ship = w.player_ship
+	var t := 0.0
+	while t < 150.0 and _ok_ship():
+		w._land_opt = w._compute_land_option()
+		if not w._land_opt.is_empty() and absf(s.speed) < 5.0:
+			break
+		# Đang cầm lái: bẻ lái bằng phím A / D như người chơi (_update_sail ghi đè bánh lái mỗi khung).
+		var rel := s.to_local(target)
+		var ang := atan2(rel.x, -rel.z)
+		Input.action_release("move_left")
+		Input.action_release("move_right")
+		if absf(ang) > 0.08:
+			Input.action_press("move_right" if ang > 0.0 else "move_left")
+		s.anchored = false
+		var shallow: bool = w.terrain_height(s.global_position + s.forward() * (s.half_len + 25.0)) > -float(s.spec["draft"]) - 1.5
+		s.sail_target = 0 if (shallow or not w._land_opt.is_empty()) else 1
+		await _wait(0.5)
+		t += 0.5
+	Input.action_release("move_left")
+	Input.action_release("move_right")
+	if not _ok_ship():
+		note("tàu chìm khi lái vào bờ %s" % label)
+		await _await_alive()
+		return {}
+	s.sail_target = 0
+	var t2 := 0.0
+	while _ok_ship() and absf(s.speed) > 4.5 and t2 < 30.0:
+		await _wait(0.5)
+		t2 += 0.5
+	if not _ok_ship():
+		await _await_alive()
+		return {}
+	w._land_opt = w._compute_land_option()
+	if w._land_opt.is_empty():
+		flag("lái vào bờ %s (cách đích %dm, đáy %.1f) mà không có lời nhắc thả neo" % [label, int(Vector2(target.x - s.global_position.x, target.z - s.global_position.z).length()), w.terrain_height(s.global_position)])
+	return w._land_opt
 
 
 # ================= Các chặng =================
@@ -864,12 +967,9 @@ func _leg_scout() -> void:
 	if not _ok_ship():
 		return
 	var s: Ship = w.player_ship
-	s.speed = 0.0
-	w._land_opt = w._compute_land_option()
-	if str(w._land_opt.get("type", "")) != "beach":
-		flag("sát Đảo Rùa mà không có lựa chọn thả neo bãi biển (%s) ở %s" % [str(w._land_opt.get("type", "-")), _vstr(s.global_position)])
+	var opt: Dictionary = await approach_land(base, "Đảo Rùa")
+	if str(opt.get("type", "")) != "beach":
 		return
-	var opt: Dictionary = w._land_opt
 	w._interact()
 	await _wait(0.6)
 	# Nhảy xuống biển, bơi vào bờ, đi tới chân tháp.
@@ -1144,33 +1244,10 @@ func _leg_tower_ruin() -> void:
 	if not _ok_ship():
 		return
 	var s: Ship = w.player_ship
-	# Lái vào gần bờ (thả neo được khi cách đất < ~150 m).
-	var t := 0.0
-	w._enter_sail()
-	while t < 120.0:
-		w._land_opt = w._compute_land_option()
-		if not w._land_opt.is_empty():
-			break
-		var d := pos - s.global_position
-		var want := atan2(-d.x, -d.z)
-		var err := wrapf(want - s.rotation.y, -PI, PI)
-		s.sail_target = 1
-		s.anchored = false
-		s.rudder = s.helm_for(err, 2.0)
-		if w.terrain_height(s.global_position + s.forward() * 40.0) > -float(s.spec["draft"]) - 1.0:
-			break
-		await _wait(0.5)
-		t += 0.5
-	s.sail_target = 0
-	var t2 := 0.0
-	while absf(s.speed) > 4.5 and t2 < 30.0:
-		await _wait(0.5)
-		t2 += 0.5
-	w._land_opt = w._compute_land_option()
-	if w._land_opt.is_empty():
-		flag("sát bờ Tháp Mỏm Đá (cách %dm) mà không có lựa chọn thả neo" % int(Vector2(pos.x - s.global_position.x, pos.z - s.global_position.z).length()))
-		w._land_opt = {"type": "beach", "island": w.mainland.proxy, "point": pos, "dir": -fwd}
-	var opt: Dictionary = w._land_opt
+	var opt: Dictionary = await approach_land(pos, "Tháp Mỏm Đá")
+	if opt.is_empty():
+		return
+	w._land_opt = opt
 	w._interact()
 	await _wait(0.6)
 	allow_swim = true
@@ -1401,3 +1478,42 @@ func _leg_sleep_end() -> void:
 	if w.character.hp < w.character.max_hp - 0.5:
 		flag("ngủ dậy chưa đầy máu")
 	print("PT end ship=", Game.current, " gold=", Game.gold, " story=", Game.quests.get("story"), " ruins=", Game.ruins.keys(), " legends=", Game.legends, " at ", _vstr(s.global_position))  # no-tr
+
+
+## Gỡ lỗi: GM_PT_PROBE="x,z,tx,tz": đặt người ở (x, z), giữ W đi về (tx, tz), in trạng thái mỗi giây.
+func _probe(spec: String) -> void:
+	var v := spec.split(",")
+	var at := Vector3(float(v[0]), 0, float(v[1]))
+	var to := Vector3(float(v[2]), 0, float(v[3]))
+	w._enter_sail()
+	w.mainland.prepare(at)
+	at.y = w.terrain_height(at) + 1.0
+	w.mode = 1
+	w.character.set_active(true)
+	var ch: PlayerCharacter = w.character
+	ch.place(at, 0.0)
+	await _wait(1.0)
+	Input.action_press("move_fwd")
+	for i in 12:
+		var d := to - ch.global_position
+		ch.cam_yaw = atan2(-d.x, -d.z)
+		await _wait(1.0)
+		var cols: Array = []
+		for k in ch.get_slide_collision_count():
+			var c := ch.get_slide_collision(k)
+			var info := ""
+			var body: Variant = c.get_collider()
+			if body is CollisionObject3D:
+				var co: CollisionObject3D = body
+				var sidx := c.get_collider_shape_index()
+				var brid := c.get_collider_rid()
+				var srid := PhysicsServer3D.body_get_shape(brid, sidx)
+				var xf: Transform3D = PhysicsServer3D.body_get_state(brid, PhysicsServer3D.BODY_STATE_TRANSFORM) * PhysicsServer3D.body_get_shape_transform(brid, sidx)
+				var stype := PhysicsServer3D.shape_get_type(srid)
+				info += " idx=%d type=%d data=%s at %s yaw=%d" % [sidx, stype, PhysicsServer3D.shape_get_data(srid) if stype in [PhysicsServer3D.SHAPE_BOX, PhysicsServer3D.SHAPE_CYLINDER, PhysicsServer3D.SHAPE_SPHERE] else "-", xf.origin.snapped(Vector3.ONE * 0.01), int(rad_to_deg(xf.basis.get_euler().y))]
+				if body is Node3D and (body as Node).get_parent() is Island:
+					var il: Island = (body as Node).get_parent()
+					info += " local=%s" % (xf.origin - il.position).snapped(Vector3.ONE * 0.1) + " co=%s" % co
+			cols.append("%s n=%s [%s]" % [c.get_collider(), c.get_normal().snapped(Vector3.ONE * 0.01), info])
+		print("PT probe ", _vstr(ch.global_position), " y=", snappedf(ch.global_position.y, 0.01), " gnd=", snappedf(w.terrain_height(ch.global_position), 0.01), " lvl=", ch.level, " floor=", ch.is_on_floor(), " vel=", ch.velocity.snapped(Vector3.ONE * 0.01), " blocked=", w.ui_blocked(), " modal=", w.hud.modal, " cols=", cols)  # no-tr
+	Input.action_release("move_fwd")

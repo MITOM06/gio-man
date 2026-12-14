@@ -3072,7 +3072,7 @@ func _drop_gangway(isl: Island, side: float) -> void:
 	_remove_gangway()
 	var p := player_ship.prof
 	var pier := player_ship.to_local(isl.pier_end)
-	var z := clampf(pier.z, -1.5, 1.5)
+	var z := _gangway_z(player_ship.mast_list, clampf(pier.z, -1.5, 1.5), pier.z)
 	var t := ShipLayout.t_of(p, z)
 	var rail := ShipBuilder.deck_y(p, t) + float(p.bul)
 	var top := Vector3(side * (ShipBuilder.half_breadth(p, t, rail) + 0.2), rail, z)
@@ -3092,6 +3092,24 @@ func _drop_gangway(isl: Island, side: float) -> void:
 	var node := g.node("Gangway", ShipBuilder._detail_mat())
 	player_ship.visual.add_child(node)
 	_gangway = {"node": node, "foot": foot, "top": top, "side": side, "at": player_ship.global_position}
+
+
+## Chỗ thả thang (z cục bộ): gần giữa đầu cầu tàu nhưng tránh chân dây leo cột buồm (R2, 15/12: thang thả ngay
+## cạnh chân dây cột giữa nên đứng đầu thang lời nhắc lại là "Leo dây lên chòi", không xuống được). Chân thang
+## vẫn phải nằm trên mặt cầu tàu (rộng 5 m quanh pier_z).
+func _gangway_z(masts: Array, z0: float, pier_z: float) -> float:
+	var best := z0
+	var best_s := -INF
+	for k in 17:
+		var zc := pier_z - 2.0 + k * 0.25
+		var clear := 99.0
+		for m: Dictionary in masts:
+			clear = minf(clear, absf(zc - (float(m.z) + 1.5)))
+		var sc := minf(clear, 2.6) * 2.0 - absf(zc - z0)
+		if sc > best_s:
+			best_s = sc
+			best = zc
+	return best
 
 
 func _remove_gangway() -> void:
@@ -3832,7 +3850,9 @@ func _update_foot() -> void:
 				if _boarding.is_empty():
 					_add_opt(best, lp.distance_to(ShipLayout.helm_pos(pr)), 2.2, {"type": "helm", "text": tr("[F] Cầm lái")})
 				if mate_ready() and _boarding.is_empty():
-					_add_opt(best, lp.distance_to(mate_node.position), 1.9, {"type": "mate", "text": tr("[F] Nói chuyện với phó %s") % tr(mate_node.display_name)})
+					# Phó đang đứng bánh lái (cách tâm bánh lái 0,1 m) thì lùi sang bên khi mình lại gần, nhưng lúc đi
+					# tới thì lời nhắc "Nói chuyện với phó" che mất "Cầm lái" (R2, 15/12). Cộng 0,6 m để bánh lái được ưu tiên.
+					_add_opt(best, lp.distance_to(mate_node.position) + 0.6, 2.5, {"type": "mate", "text": tr("[F] Nói chuyện với phó %s") % tr(mate_node.display_name)})
 				if not _gangway.is_empty():
 					var gt: Vector3 = _gangway.top
 					_add_opt(best, Vector2(lp.x - gt.x, lp.z - gt.z).length(), 2.0, {"type": "gang_down", "text": tr("[F] Xuống thang mạn")})
