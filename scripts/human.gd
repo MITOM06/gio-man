@@ -1,7 +1,8 @@
 class_name Human
 extends Node3D
-## Người có tỉ lệ thật, dùng model + animation CC0 (Quaternius Universal Animation Library).
-## Quần áo được "sơn" lên model bằng màu đỉnh theo khớp xương; mũ và vũ khí gắn vào xương.
+## Người có tỉ lệ thật: bộ xương + animation của Quaternius Universal Animation Library (CC0), thân có da / mặt /
+## mắt / tóc của Quaternius Universal Base Characters (CC0, xem HumanBody). Quần áo phủ lên da bằng shader theo vùng
+## cơ thể (shaders/human_body.gdshader); mắt, lông mày, tóc, râu, mũ gộp thành một mesh gắn xương đầu.
 ## Model nhìn về +Z cục bộ.
 
 const SCENE_PATH := "res://assets/ual/AnimationLibrary_Godot_Standard.gltf"
@@ -61,11 +62,18 @@ const UAL2_BONES := {
 }
 
 const SKINS := [Color(0.93, 0.76, 0.62), Color(0.85, 0.65, 0.48), Color(0.72, 0.52, 0.36), Color(0.52, 0.36, 0.25), Color(0.38, 0.26, 0.19)]
+## Tông da trên texture UBC: [texture tối?, hệ số nhân] theo chỉ số SKINS.
+const SKIN_TONES := [[false, Color(1.04, 1.0, 0.97)], [false, Color(0.96, 0.90, 0.84)], [false, Color(0.84, 0.74, 0.64)], [true, Color(1.06, 1.02, 0.98)], [true, Color(0.84, 0.80, 0.78)]]
 const HAIRS := [Color(0.10, 0.08, 0.07), Color(0.25, 0.16, 0.09), Color(0.45, 0.30, 0.15), Color(0.62, 0.60, 0.58), Color(0.55, 0.20, 0.10)]
+## Tỉ lệ nữ theo trang phục (dân thị trấn). Thuỷ thủ, hải tặc, lính: nam.
+const FEMALE_CHANCE := {"villager": 0.5, "tavern": 0.5, "merchant": 0.3}
+## Áo bà ba / áo cánh và quần cho nữ.
+const FEMALE_SHIRTS := [Color(0.90, 0.88, 0.80), Color(0.22, 0.26, 0.42), Color(0.42, 0.28, 0.18), Color(0.12, 0.11, 0.11), Color(0.62, 0.70, 0.76), Color(0.36, 0.44, 0.32)]
+const FEMALE_TROUSERS := [Color(0.08, 0.08, 0.08), Color(0.10, 0.09, 0.09), Color(0.22, 0.16, 0.12), Color(0.85, 0.83, 0.78)]
 
 ## Trang phục mẫu. hat: none | tricorn | bandana | straw.
 const OUTFITS := {
-	"player": {"shirt": Color(0.90, 0.88, 0.80), "vest": Color(0.16, 0.20, 0.30), "sash": Color(0.62, 0.10, 0.10), "trousers": Color(0.20, 0.17, 0.15), "boots": Color(0.13, 0.09, 0.06), "tall_boots": true, "sleeves": true, "hat": "tricorn", "hat_color": Color(0.10, 0.09, 0.09), "trim": Color(0.72, 0.56, 0.22), "skin": 1, "hair": 1, "beard": false},
+	"player": {"shirt": Color(0.90, 0.88, 0.80), "vest": Color(0.16, 0.20, 0.30), "sash": Color(0.62, 0.10, 0.10), "trousers": Color(0.20, 0.17, 0.15), "boots": Color(0.13, 0.09, 0.06), "tall_boots": true, "sleeves": true, "hat": "tricorn", "hat_color": Color(0.10, 0.09, 0.09), "trim": Color(0.72, 0.56, 0.22), "skin": 1, "hair": 1, "beard": false, "hair_style": "parted", "female": false},
 	"sailor": {"shirt": Color(0.85, 0.84, 0.78), "vest": null, "sash": Color(0.20, 0.30, 0.50), "trousers": Color(0.30, 0.34, 0.42), "boots": Color(0.16, 0.11, 0.07), "tall_boots": false, "sleeves": false, "hat": "bandana", "hat_color": Color(0.65, 0.12, 0.10)},
 	"pirate": {"shirt": Color(0.28, 0.24, 0.22), "vest": Color(0.36, 0.08, 0.08), "sash": Color(0.10, 0.10, 0.10), "trousers": Color(0.14, 0.13, 0.12), "boots": Color(0.10, 0.08, 0.06), "tall_boots": true, "sleeves": false, "hat": "bandana", "hat_color": Color(0.08, 0.08, 0.08)},
 	"pirate_captain": {"shirt": Color(0.20, 0.18, 0.18), "vest": Color(0.45, 0.06, 0.06), "sash": Color(0.75, 0.60, 0.20), "trousers": Color(0.10, 0.10, 0.10), "boots": Color(0.08, 0.06, 0.05), "tall_boots": true, "sleeves": true, "hat": "tricorn", "hat_color": Color(0.05, 0.05, 0.05), "trim": Color(0.72, 0.56, 0.22), "beard": true},
@@ -77,8 +85,6 @@ const OUTFITS := {
 }
 
 static var _scene: PackedScene
-static var _meshes := {}
-static var _mat: StandardMaterial3D
 static var _mats := {}
 static var _ual2_lib: AnimationLibrary
 
@@ -110,13 +116,15 @@ var _upper_touch := 0         # lần cuối nơi gọi giữ thân trên (ms); 
 
 
 ## Tạo người theo tên trang phục (hoặc dict). seed_v khác nhau cho da/tóc/màu áo khác nhau.
-static func create(outfit_name: Variant, seed_v := -1) -> Human:
+## female: -1 = theo tỉ lệ của trang phục, 0 = nam, 1 = nữ.
+static func create(outfit_name: Variant, seed_v := -1, female := -1) -> Human:
 	var h := Human.new()
-	h._build(resolve_outfit(outfit_name, seed_v))
+	var o := resolve_outfit(outfit_name, seed_v, female)
+	h._build(o)
 	return h
 
 
-static func resolve_outfit(outfit_name: Variant, seed_v := -1) -> Dictionary:
+static func resolve_outfit(outfit_name: Variant, seed_v := -1, female := -1) -> Dictionary:
 	var o: Dictionary
 	if outfit_name is Dictionary:
 		o = (outfit_name as Dictionary).duplicate()
@@ -124,26 +132,36 @@ static func resolve_outfit(outfit_name: Variant, seed_v := -1) -> Dictionary:
 		o = (OUTFITS.get(str(outfit_name), OUTFITS["villager"]) as Dictionary).duplicate()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_v if seed_v >= 0 else randi()
+	if female >= 0:
+		o["female"] = female == 1
+	elif not o.has("female"):
+		o["female"] = outfit_name is String and rng.randf() < float(FEMALE_CHANCE.get(outfit_name, 0.0))
+	var fem: bool = o["female"]
 	if not o.has("skin"):
 		o["skin"] = rng.randi() % SKINS.size()
 	if not o.has("hair"):
-		o["hair"] = rng.randi() % HAIRS.size()
+		# Phần lớn tóc đen / nâu sẫm.
+		o["hair"] = rng.randi() % HAIRS.size() if rng.randf() < 0.45 else rng.randi() % 2
 	if not o.has("beard"):
 		o["beard"] = rng.randf() < 0.35
+	if fem:
+		o["beard"] = false
+	if not o.has("hair_style"):
+		var styles: Array = HumanBody.HAIR_STYLES["f" if fem else "m"]
+		o["hair_style"] = styles[rng.randi() % styles.size()]
+	if fem and outfit_name is String and FEMALE_CHANCE.has(outfit_name):
+		# Áo cánh / áo bà ba tay dài, quần đen hoặc nâu; quán rượu và lái buôn giữ áo ghi-lê.
+		o["shirt"] = FEMALE_SHIRTS[rng.randi() % FEMALE_SHIRTS.size()]
+		o["trousers"] = FEMALE_TROUSERS[rng.randi() % FEMALE_TROUSERS.size()]
+		o["sash"] = (o["shirt"] as Color).darkened(0.25)
+		o["sleeves"] = true
+		o["tall_boots"] = false
+		o["boots"] = Color(0.24, 0.17, 0.11)
 	if seed_v >= 0 or not (outfit_name is String and outfit_name == "player"):
 		# Lệch màu áo một chút để đám đông không giống hệt nhau.
 		var shirt: Color = o["shirt"]
 		o["shirt"] = shirt.lerp(Color(rng.randf(), rng.randf(), rng.randf()), 0.10)
 	return o
-
-
-static func _material() -> StandardMaterial3D:
-	if _mat == null:
-		_mat = StandardMaterial3D.new()
-		_mat.vertex_color_use_as_albedo = true
-		_mat.vertex_color_is_srgb = true
-		_mat.roughness = 0.85
-	return _mat
 
 
 static func flat(c: Color, rough := 0.7, metal := 0.0) -> StandardMaterial3D:
@@ -157,91 +175,6 @@ static func flat(c: Color, rough := 0.7, metal := 0.0) -> StandardMaterial3D:
 	return _mats[key]
 
 
-## Sơn quần áo lên model: mỗi đỉnh lấy màu theo khớp xương ảnh hưởng mạnh nhất.
-static func _colored_mesh(src: Mesh, sk: Skeleton3D, o: Dictionary) -> ArrayMesh:
-	var key := var_to_str(o).md5_text()
-	if _meshes.has(key):
-		return _meshes[key]
-	var skin: Color = SKINS[int(o["skin"]) % SKINS.size()]
-	var hair: Color = HAIRS[int(o["hair"]) % HAIRS.size()]
-	var shirt: Color = o["shirt"]
-	var vest: Color = o["vest"] if o.get("vest") != null else shirt
-	var sash: Color = o["sash"]
-	var trousers: Color = o["trousers"]
-	var boots: Color = o["boots"]
-	var bandana: bool = o.get("hat", "none") == "bandana"
-	var head_cover: Color = (o.get("hat_color", hair) as Color) if bandana else hair
-	var region := {}
-	for i in sk.get_bone_count():
-		var n := sk.get_bone_name(i)
-		var r := "leg"
-		if n.contains("head") or n.contains("neck"):
-			r = "head"
-		elif n.contains("hand") or n.contains("f_") or n.contains("thumb"):
-			r = "skin"
-		elif n.contains("forearm"):
-			r = "shirt" if bool(o.get("sleeves", true)) else "skin"
-		elif n.contains("upper_arm"):
-			r = "shirt"
-		elif n.contains("spine") or n.contains("shoulder") or n.contains("hips") or n == "root":
-			r = "torso"
-		elif n.contains("foot") or n.contains("toe"):
-			r = "boots"
-		elif n.contains("shin"):
-			r = "shin"
-		region[i] = r
-	var out := ArrayMesh.new()
-	for s in src.get_surface_count():
-		var a := src.surface_get_arrays(s)
-		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-		var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]
-		var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
-		var per := bones.size() / v.size()
-		var cols := PackedColorArray()
-		cols.resize(v.size())
-		for k in v.size():
-			var best := 0
-			for j in range(1, per):
-				if w[k * per + j] > w[k * per + best]:
-					best = j
-			var c := trousers
-			var p := v[k]
-			match str(region.get(bones[k * per + best], "leg")):
-				"head":
-					c = skin
-					# Tóc / khăn: đỉnh đầu, hai bên và sau gáy. Râu: cằm phía trước.
-					if p.y > 1.772 - maxf(0.0, p.z) * 0.12 or (p.z < -0.02 and p.y > 1.635):
-						c = head_cover
-					elif bool(o.get("beard", false)) and p.y < 1.66 and p.y > 1.555 and p.z > 0.01:
-						c = hair
-					elif p.y < 1.50:
-						c = vest
-				"skin":
-					c = skin
-				"shirt":
-					c = shirt
-				"torso":
-					if p.y < 0.985:
-						c = trousers
-					elif p.y < 1.10:
-						c = sash
-					else:
-						c = vest
-						# Áo ghi-lê hở ngực hình chữ V lộ áo trong.
-						if o.get("vest") != null and p.z > 0.0 and absf(p.x) < (p.y - 1.14) * 0.24:
-							c = shirt
-				"boots":
-					c = boots
-				"shin":
-					var top := 0.47 if bool(o.get("tall_boots", false)) else 0.17
-					c = boots if p.y < top else trousers
-			cols[k] = c
-		a[Mesh.ARRAY_COLOR] = cols
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	_meshes[key] = out
-	return out
-
-
 func _build(o: Dictionary) -> void:
 	add_to_group("humans")
 	outfit = o
@@ -252,8 +185,7 @@ func _build(o: Dictionary) -> void:
 	skeleton = inst.find_child("Skeleton3D", true, false) as Skeleton3D
 	anim = inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	body = inst.find_child("Mannequin", true, false) as MeshInstance3D
-	body.mesh = _colored_mesh(body.mesh, skeleton, o)
-	body.material_override = _material()
+	_dress()
 	for n: String in [A_SWORD_IDLE, A_PISTOL_AIM]:
 		if anim.has_animation(n):
 			anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
@@ -266,13 +198,51 @@ func _build(o: Dictionary) -> void:
 	set_process(false)   # chỉ bật khi đang chuyển vào / ra dáng leo
 
 
+func female() -> bool:
+	return bool(outfit.get("female", false))
+
+
+## Thân UBC: dời khớp xương theo giới, gắn mesh da, đặt màu quần áo riêng người này.
+func _dress() -> void:
+	var g := "f" if female() else "m"
+	var d := HumanBody.data(g, skeleton)
+	HumanBody.apply(skeleton, d)
+	anim.clear_caches()
+	body.mesh = d["mesh"]
+	body.skin = d["skin"]
+	var tone: Array = SKIN_TONES[int(outfit["skin"]) % SKIN_TONES.size()]
+	body.material_override = (d["mats"] as Array)[1 if tone[0] else 0]
+	var lin := func(c: Color) -> Vector3:
+		var l := c.srgb_to_linear()
+		return Vector3(l.r, l.g, l.b)
+	var shirt: Color = outfit["shirt"]
+	var vest: Variant = outfit.get("vest")
+	body.set_instance_shader_parameter("c_shirt", lin.call(shirt))
+	if vest != null:
+		var lv: Vector3 = lin.call(vest)
+		body.set_instance_shader_parameter("c_vest", Vector4(lv.x, lv.y, lv.z, 1.0))
+	else:
+		body.set_instance_shader_parameter("c_vest", Vector4.ZERO)
+	body.set_instance_shader_parameter("c_sash", lin.call(outfit["sash"]))
+	body.set_instance_shader_parameter("c_trousers", lin.call(outfit["trousers"]))
+	body.set_instance_shader_parameter("c_boots", lin.call(outfit["boots"]))
+	var m: Color = tone[1]
+	body.set_instance_shader_parameter("skin_mul", Vector3(m.r, m.g, m.b))
+	# Cổ áo hở chữ V cho nam không mặc ghi-lê; nữ (áo cánh / áo bà ba) cổ tròn.
+	var open_neck: bool = outfit.get("open_neck", vest == null and outfit.get("hat") != "tricorn" and not female())
+	body.set_instance_shader_parameter("cut", Vector4(1.0 if bool(outfit.get("sleeves", true)) else 0.0,
+		1.0 if bool(outfit.get("tall_boots", false)) else 0.0, 1.0 if open_neck else 0.0, 0.0))
+
+
 ## Nút gắn vào xương nhưng dùng toạ độ model lúc đứng nghỉ (T-pose) cho dễ đặt đồ.
-func _holder(bone: String) -> Node3D:
+## Mặc định theo bộ xương UAL1 gốc (vũ khí đo theo đó); ubc = true thì theo khớp đã dời (mắt, tóc UBC).
+func _holder(bone: String, ubc := false) -> Node3D:
 	var ba := BoneAttachment3D.new()
 	ba.bone_name = bone
 	skeleton.add_child(ba)
 	var h := Node3D.new()
-	h.transform = skeleton.get_bone_global_rest(skeleton.find_bone(bone)).affine_inverse()
+	var bi := skeleton.find_bone(bone)
+	h.transform = (skeleton.get_bone_global_rest(bi) if ubc else HumanBody.ual_global_rest(bi)).affine_inverse()
 	ba.add_child(h)
 	return h
 
@@ -304,49 +274,96 @@ static func _boxm(size: Vector3) -> BoxMesh:
 
 
 static var _head_cache := {}
-static var _vc_mat: StandardMaterial3D
 
 
-## Gộp mọi mảnh (mắt, mũi, tai, mũ...) dưới h thành MỘT mesh màu đỉnh: từ ~15 draw call (×2 vì bóng) còn 1.
-## Cùng trang phục thì dùng lại mesh đã gộp.
-func _merge_children(h: Node3D, key: String) -> void:
-	if _vc_mat == null:
-		_vc_mat = StandardMaterial3D.new()
-		_vc_mat.vertex_color_use_as_albedo = true
-		_vc_mat.vertex_color_is_srgb = true               # màu đỉnh lấy từ albedo (sRGB); thiếu dòng này thì nhạt đi
-		_vc_mat.roughness = 0.8
+## Mesh gộp trên đầu: mắt, lông mày, tóc, râu (UBC) + mũ / khăn → MỘT mesh, một draw call, không đổ bóng
+## (thân đã đổ bóng cả đầu). Cùng giới / tóc / mũ thì dùng lại mesh đã gộp.
+func _build_head() -> void:
+	var g := "f" if female() else "m"
+	var d := HumanBody.data(g, skeleton)
+	var hat := str(outfit.get("hat", "none"))
+	var style := str(outfit.get("hair_style", "none"))
+	var beard := bool(outfit.get("beard", false)) and g == "m"
+	var key := var_to_str([g, style, beard, int(outfit["hair"]) % HAIRS.size(), hat, outfit.get("hat_color"), outfit.get("trim")]).md5_text()
 	var merged: ArrayMesh = _head_cache.get(key, null)
 	if merged == null:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for c in h.get_children():
-			var mi := c as MeshInstance3D
-			if mi == null or mi.mesh == null:
-				continue
-			var col := Color.WHITE
-			var mat := mi.material_override as StandardMaterial3D
-			if mat != null:
-				col = mat.albedo_color
-			var xf := mi.transform
-			for si in mi.mesh.get_surface_count():
-				var arr := mi.mesh.surface_get_arrays(si)
-				var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-				var nrm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
-				var idx: Variant = arr[Mesh.ARRAY_INDEX]          # null nếu mesh không đánh chỉ số
-				var order: PackedInt32Array = idx if idx != null and (idx as PackedInt32Array).size() > 0 else PackedInt32Array(range(v.size()))
-				for k in order:
-					st.set_color(col)
-					st.set_normal((xf.basis * nrm[k]).normalized())
-					st.add_vertex(xf * v[k])
-		merged = st.commit()
+		var parts: Dictionary = d["parts"]
+		var hair: Color = HAIRS[int(outfit["hair"]) % HAIRS.size()]
+		var hb := HumanBody.HeadBuilder.new()
+		hb.add_part(parts["eyes"], Color.WHITE, 0.2)
+		hb.add_part(parts["brows"], hair.darkened(0.25), 0.8)
+		var hc: Color = outfit.get("hat_color", Color(0.1, 0.1, 0.1))
+		var top: float = d["top"]
+		var hair_part: Variant = parts.get(style)
+		if hair_part != null:
+			top = maxf(top, ((hair_part as Dictionary)["aabb"] as AABB).end.y - 0.012)
+		if hat == "bandana":
+			# Khăn trùm: dáng tóc cạo sát phồng ra vài mm, tô màu khăn; nút buộc sau gáy.
+			var cap: Dictionary = parts["buzzed" if g == "m" else "buzzed_f"]
+			hb.add_part(cap, hc, 0.9, Transform3D.IDENTITY, HumanBody.K_FLAT, 0.007 if g == "m" else 0.012)
+			if g == "f" and hair_part != null:
+				hb.add_part(hair_part, hair, 0.7)
+			var cb: AABB = cap["aabb"]
+			var knot := Transform3D(Basis.from_euler(Vector3(0.4, 0.3, 0)), Vector3(0.02, cb.position.y + 0.06, cb.position.z - 0.006))
+			hb.add_mesh(_boxm(Vector3(0.05, 0.035, 0.06)), hc, 0.9, knot)
+		elif hair_part != null:
+			hb.add_part(hair_part, hair, 0.7)
+		if beard:
+			hb.add_part(parts["beard"], hair, 0.8)
+		var head_z := (skeleton.get_bone_global_rest(skeleton.find_bone("DEF-head")) as Transform3D).origin.z
+		match hat:
+			"tricorn":
+				# Vành mũ thấp hơn đỉnh đầu ~4 cm.
+				var xf := Transform3D(Basis(), Vector3(0, top - 0.04 - HAT_CENTRE.y, head_z + 0.002 - HAT_CENTRE.z))
+				hb.add_mesh(_tricorn_crown(), hc, 0.85, xf)
+				hb.add_mesh(_tricorn_trim(), outfit.get("trim", hc.lightened(0.22)), 0.5, xf)
+			"straw":
+				hb.add_mesh(_non_la(), hc, 0.9, Transform3D(Basis(), Vector3(0, top - 0.055, head_z + 0.004)))
+		merged = hb.commit()
 		_head_cache[key] = merged
-	for c in h.get_children():
-		c.queue_free()
+	var h := _holder("DEF-head", true)
 	var one := MeshInstance3D.new()
 	one.mesh = merged
-	one.material_override = _vc_mat
+	one.material_override = HumanBody.head_material()
 	one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	one.visibility_range_end = 90.0     # xa hơn thì mặt / tóc chỉ vài điểm ảnh: bớt một draw call mỗi người
 	h.add_child(one)
+
+
+## Nón lá: chóp nón đáy rộng, mép vành cuộn; gốc toạ độ ở tâm vành.
+static var _non_la_mesh: ArrayMesh
+
+
+static func _non_la() -> ArrayMesh:
+	if _non_la_mesh != null:
+		return _non_la_mesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const SEG := 28
+	const RINGS := 7
+	const R := 0.235
+	const H := 0.155
+	for i in SEG:
+		var a := TAU * i / SEG
+		var b := TAU * (i + 1) / SEG
+		for k in RINGS:
+			var t0 := float(k) / RINGS
+			var t1 := float(k + 1) / RINGS
+			var r0 := R * (1.0 - t0)
+			var r1 := R * (1.0 - t1)
+			var y0 := H * t0
+			var y1 := H * t1
+			var p := func(ang: float, r: float, y: float) -> Vector3: return Vector3(sin(ang) * r, y, cos(ang) * r)
+			if k < RINGS - 1:   # vòng chóp: hai đỉnh trên trùng nhau, chỉ còn một tam giác
+				_two_sided(st, [p.call(a, r0, y0), p.call(b, r1, y1), p.call(a, r1, y1)])
+			_two_sided(st, [p.call(a, r0, y0), p.call(b, r0, y0), p.call(b, r1, y1)])
+		# Mép vành cuộn: dải hẹp gần như đứng.
+		var e := func(ang: float, dy: float) -> Vector3: return Vector3(sin(ang) * (R + 0.004), dy, cos(ang) * (R + 0.004))
+		_two_sided(st, [e.call(a, -0.008), e.call(b, -0.008), e.call(b, 0.003)])
+		_two_sided(st, [e.call(a, -0.008), e.call(b, 0.003), e.call(a, 0.003)])
+	st.generate_normals()
+	_non_la_mesh = st.commit()
+	return _non_la_mesh
 
 
 # ---------- Mũ ba góc ----------
@@ -421,47 +438,6 @@ static func _tricorn_trim() -> ArrayMesh:
 		_two_sided(st, [a0, b1, b0])
 	st.generate_normals()
 	return st.commit()
-
-
-func _build_head() -> void:
-	var h := _holder("DEF-head")
-	var skin: Color = SKINS[int(outfit["skin"]) % SKINS.size()]
-	var hair: Color = HAIRS[int(outfit["hair"]) % HAIRS.size()]
-	var eye := SphereMesh.new()
-	eye.radius = 0.013
-	eye.height = 0.026
-	eye.radial_segments = 8
-	eye.rings = 4
-	var pupil := SphereMesh.new()
-	pupil.radius = 0.0075
-	pupil.height = 0.015
-	pupil.radial_segments = 6
-	pupil.rings = 3
-	var white := flat(Color(0.93, 0.92, 0.90), 0.5)
-	var dark := flat(Color(0.05, 0.04, 0.04), 0.4)
-	var skin_m := flat(skin.darkened(0.06), 0.85)
-	for sx: float in [-1.0, 1.0]:
-		_mesh_node(h, eye, white, Vector3(0.031 * sx, 1.712, 0.104))
-		_mesh_node(h, pupil, dark, Vector3(0.031 * sx, 1.712, 0.1125))
-		_mesh_node(h, _boxm(Vector3(0.034, 0.007, 0.012)), flat(hair.darkened(0.2), 0.9), Vector3(0.031 * sx, 1.734, 0.113), Vector3(0, 0, -0.12 * sx))
-		_mesh_node(h, _boxm(Vector3(0.014, 0.045, 0.028)), skin_m, Vector3(0.088 * sx, 1.70, 0.005))
-	var nose := PrismMesh.new()
-	nose.size = Vector3(0.026, 0.05, 0.03)
-	_mesh_node(h, nose, skin_m, Vector3(0, 1.682, 0.124), Vector3(-0.25, 0, 0))
-	_mesh_node(h, _boxm(Vector3(0.04, 0.006, 0.008)), flat(skin.darkened(0.45), 0.8), Vector3(0, 1.633, 0.112))
-	var hat := str(outfit.get("hat", "none"))
-	var hc: Color = outfit.get("hat_color", Color(0.1, 0.1, 0.1))
-	var hm := flat(hc, 0.9)
-	match hat:
-		"tricorn":
-			_mesh_node(h, _tricorn_crown(), hm, Vector3.ZERO)
-			_mesh_node(h, _tricorn_trim(), flat(outfit.get("trim", hc.lightened(0.22)), 0.6), Vector3.ZERO)
-		"straw":
-			_mesh_node(h, _cyl(0.24, 0.10, 0.06, 12), hm, Vector3(0, 1.782, -0.012))
-			_mesh_node(h, _cyl(0.10, 0.085, 0.07, 12), hm, Vector3(0, 1.832, -0.012))
-		"bandana":
-			_mesh_node(h, _boxm(Vector3(0.05, 0.035, 0.07)), hm, Vector3(0.025, 1.70, -0.125), Vector3(0.4, 0.3, 0))
-	_merge_children(h, var_to_str(outfit).md5_text())
 
 
 func _build_weapons() -> void:
@@ -611,7 +587,10 @@ static func _ual2_library() -> AnimationLibrary:
 				var path := str(dst.track_get_path(i))
 				var parts := path.split(":")
 				var bone := parts[1] if parts.size() > 1 else ""
-				if not parts[0].ends_with(src_prefix.get_file()) or not UAL2_BONES.has(bone):
+				var ty := dst.track_get_type(i)
+				# Chỉ giữ góc xoay (+ vị trí hông / gốc): vị trí khớp lấy theo bộ xương của từng người.
+				if not parts[0].ends_with(src_prefix.get_file()) or not UAL2_BONES.has(bone) or ty == Animation.TYPE_SCALE_3D \
+						or (ty == Animation.TYPE_POSITION_3D and bone != "pelvis" and bone != "root"):
 					dst.remove_track(i)
 					continue
 				dst.track_set_path(i, NodePath("%s:%s" % [sk_path, UAL2_BONES[bone]]))

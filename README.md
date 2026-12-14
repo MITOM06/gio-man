@@ -196,6 +196,7 @@ Lưu ý khi build: tên file bên trong `.app` phải không dấu. Tên có d�
 ## Asset bên ngoài (đều CC0, file giấy phép trong `licenses/`)
 
 - Người và animation: **Quaternius Universal Animation Library** và **Universal Animation Library 2** (bản Standard).
+- Thân người có da, mặt, mắt, tóc, râu, lông mày: **Quaternius Universal Base Characters** (bản Standard miễn phí, chỉ có dáng "Superhero" nam / nữ; `assets/ubc/`, texture thu về 1K, glTF bỏ ảnh nhúng). Thân được làm mượt chỗ có quần áo cho bớt cơ bắp, quần áo phủ lên da bằng shader (`shaders/human_body.gdshader`); tóc / mắt / mũ gộp một mesh. Khoảng một nửa dân thị trấn (dân thường, quán rượu) và ~30% lái buôn là nữ, NPC tên "Bà / Cô…" là nữ; thuỷ thủ, hải tặc, lính giữ nam. Xem cả hàng: `tools/people_view.tscn`.
 - Nhà trong thị trấn: **Quaternius Medieval Village MegaKit**.
 - Cây, đá, lều, rào, sạp chợ: **Kenney Nature Kit**, **Kenney Survival Kit**.
 - Thùng, rương, tháp, xuồng, cờ: **Kenney Pirate Kit**.
