@@ -9,7 +9,7 @@ extends RefCounted
 ##   (đỉnh ngực kéo vào), khe ngực và dưới ngực đẩy ra cùng mặt → không lộ dáng ngực.
 ## - Tay áo: chiếu lên ống tròn quanh trục tay (bán kính nở dần về cổ tay). Ống quần: chiếu lên ống tròn quanh
 ##   tâm từng lát đùi / ống chân, phía trong đùi kéo về giữa ở dải dưới háng → đáy quần thấp, hai ống liền vải.
-## - Gấu áo, gấu tay, gấu quần, miệng ủng: mặt lượn vào trong (ghi độ "bên trong" vào CUSTOM0.w, shader tô tối như
+## - Gấu áo, gấu tay, gấu quần, miệng ủng: mặt lượn vào trong (ghi độ bên trong vào CUSTOM0.w, shader tô tối như
 ##   lòng vải). Biến thể (tay dài / ngắn, ủng / giày, cổ chữ V, có thắt lưng) là mesh riêng dùng chung theo giới.
 ## Toạ độ: +z là phía mặt, tay dọc trục ±x (tư thế chữ T).
 
@@ -221,7 +221,7 @@ static func build(base: Dictionary, land: Dictionary, flags: Dictionary) -> Arra
 
 	var D := PackedVector3Array()
 	D.resize(nw)
-	var S := PackedFloat32Array()       # độ "lòng vải" (0 mặt ngoài, 1 bên trong gấu)
+	var S := PackedFloat32Array()       # độ lòng vải: 0 mặt ngoài, 1 bên trong gấu
 	S.resize(nw)
 	var lock := PackedByteArray()        # 1 = không làm mượt độ dời (gấu, da, chân)
 	lock.resize(nw)
