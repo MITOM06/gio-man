@@ -5,17 +5,21 @@ extends Node
 
 const DAY_SECONDS := 960.0          # một ngày trong game = 16 phút thật
 const NIGHT_VISION := 0.55
+## Cân nắng / ánh sáng nền cho tone mapping ACES: nắng mạnh hơn, nền (trời hắt xuống) yếu hơn để có bóng
+## khối rõ thay vì ánh sáng đều bẹt. Chỉ áp lên đèn thật; bầu trời và mặt biển vẫn đọc mốc gốc trong KEYS.
+const SUN_GAIN := 1.6
+const AMB_GAIN := 0.75
 
 ## Mốc màu theo giờ: [giờ, trời đỉnh, chân trời, nắng (năng lượng), màu nắng, ánh sáng nền, sương, độ sáng bầu trời]
 const KEYS := [
 	[0.0, Color(0.015, 0.025, 0.07), Color(0.05, 0.08, 0.15), 0.0, Color(0.6, 0.7, 1.0), 0.32, Color(0.05, 0.08, 0.15), 0.35],
 	[4.6, Color(0.03, 0.05, 0.13), Color(0.12, 0.12, 0.22), 0.0, Color(0.9, 0.6, 0.5), 0.34, Color(0.10, 0.11, 0.20), 0.40],
-	[5.8, Color(0.14, 0.20, 0.42), Color(0.88, 0.52, 0.40), 0.35, Color(1.0, 0.58, 0.38), 0.52, Color(0.62, 0.48, 0.46), 0.75],
+	[5.8, Color(0.13, 0.22, 0.44), Color(0.96, 0.60, 0.40), 0.35, Color(1.0, 0.60, 0.38), 0.52, Color(0.66, 0.54, 0.48), 0.75],
 	[7.2, Color(0.18, 0.36, 0.66), Color(0.86, 0.76, 0.66), 0.95, Color(1.0, 0.86, 0.70), 0.78, Color(0.72, 0.74, 0.78), 0.95],
 	[9.0, Color(0.16, 0.38, 0.72), Color(0.66, 0.80, 0.92), 1.25, Color(1.0, 0.96, 0.88), 0.90, Color(0.66, 0.80, 0.92), 1.0],
 	[16.0, Color(0.16, 0.38, 0.72), Color(0.66, 0.80, 0.92), 1.25, Color(1.0, 0.96, 0.88), 0.90, Color(0.66, 0.80, 0.92), 1.0],
-	[17.6, Color(0.20, 0.32, 0.62), Color(0.95, 0.70, 0.45), 0.95, Color(1.0, 0.70, 0.42), 0.75, Color(0.85, 0.66, 0.50), 0.95],
-	[18.6, Color(0.16, 0.18, 0.40), Color(0.98, 0.45, 0.25), 0.45, Color(1.0, 0.48, 0.25), 0.55, Color(0.70, 0.40, 0.32), 0.75],
+	[17.6, Color(0.20, 0.38, 0.68), Color(1.0, 0.80, 0.56), 0.95, Color(1.0, 0.74, 0.46), 0.75, Color(0.86, 0.76, 0.64), 0.95],
+	[18.6, Color(0.14, 0.22, 0.44), Color(1.0, 0.54, 0.28), 0.45, Color(1.0, 0.50, 0.26), 0.55, Color(0.72, 0.50, 0.38), 0.75],
 	[19.6, Color(0.05, 0.06, 0.16), Color(0.30, 0.18, 0.26), 0.0, Color(0.9, 0.5, 0.4), 0.38, Color(0.16, 0.12, 0.20), 0.45],
 	[21.0, Color(0.015, 0.025, 0.07), Color(0.05, 0.08, 0.15), 0.0, Color(0.6, 0.7, 1.0), 0.32, Color(0.05, 0.08, 0.15), 0.35],
 	[24.0, Color(0.015, 0.025, 0.07), Color(0.05, 0.08, 0.15), 0.0, Color(0.6, 0.7, 1.0), 0.32, Color(0.05, 0.08, 0.15), 0.35],
@@ -47,7 +51,7 @@ func setup(w: Node, e: Environment, s: DirectionalLight3D) -> void:
 	moon = DirectionalLight3D.new()
 	moon.light_color = Color(0.62, 0.72, 1.0)
 	moon.light_energy = 0.0
-	moon.shadow_enabled = true
+	moon.shadow_enabled = Settings.quality >= 1
 	moon.directional_shadow_max_distance = 220.0
 	moon.visible = false
 	world.add_child(moon)
@@ -172,7 +176,8 @@ func _apply(_delta: float) -> void:
 	night = clampf(1.0 - raw_sun / 0.45, 0.0, 1.0) if raw_sun < 0.45 else 0.0
 	moon.light_energy = 0.42 * night
 	moon.visible = night > 0.02
-	sun.shadow_enabled = not moon.visible or sun_e > 0.2
+	sun.shadow_enabled = Settings.quality >= 1 and (not moon.visible or sun_e > 0.2)
+	moon.shadow_enabled = Settings.quality >= 1
 
 	if sky_mat != null:
 		var cloud := 0.0
@@ -187,7 +192,9 @@ func _apply(_delta: float) -> void:
 		var by_moon := moon.visible and sun_e < 0.05
 		sky_mat.set_shader_parameter("top_color", top)
 		sky_mat.set_shader_parameter("horizon_color", hor)
-		sky_mat.set_shader_parameter("ground_color", top.darkened(0.4))
+		# Nửa dưới bầu trời (biển phản chiếu khi sóng nghiêng, ánh dội từ mặt biển lên) gần màu chân trời,
+		# không tối đen, kẻo mặt biển xa lốm đốm vệt sẫm.
+		sky_mat.set_shader_parameter("ground_color", hor.lerp(top, 0.3) * 0.8)
 		sky_mat.set_shader_parameter("energy", sky_e)
 		sky_mat.set_shader_parameter("sun_dir", (moon if by_moon else sun).global_transform.basis.z)
 		sky_mat.set_shader_parameter("sun_color", moon.light_color if by_moon else sun_c)
@@ -198,21 +205,31 @@ func _apply(_delta: float) -> void:
 		sky_mat.set_shader_parameter("star_alpha", night * 0.95 * stars)
 
 	var base: Dictionary = world.get("sky_base")
-	base["sun"] = sun_e
+	base["sun"] = sun_e * SUN_GAIN
 	base["sun_color"] = sun_c
-	base["ambient"] = amb
+	base["ambient"] = amb * AMB_GAIN
 	base["fog_color"] = fog
 	base["fog_density"] = lerpf(0.00028, 0.00045, night) + fog_d
 	world.set("vision_scale", lerpf(1.0, NIGHT_VISION, night) * vision)
 
-	# Mặt biển phản chiếu màu chân trời.
+	# Mặt biển phản chiếu bầu trời (màu, mây, quầng nắng) và nhận ánh sáng nền theo giờ.
 	var oc: Variant = world.get("ocean")
 	if oc != null:
 		for m: Variant in [oc.get("mat"), oc.get("far_mat")]:
 			if m is ShaderMaterial:
-				(m as ShaderMaterial).set_shader_parameter("sky_tint", hor.lerp(Color(0.55, 0.70, 0.84), 0.35 * (1.0 - night)))
-				(m as ShaderMaterial).set_shader_parameter("sun_dir", sun.global_transform.basis.z)
-				(m as ShaderMaterial).set_shader_parameter("sun_power", clampf(sun_e / 1.1, 0.0, 1.0))
+				var om := m as ShaderMaterial
+				om.set_shader_parameter("sky_top", top)
+				om.set_shader_parameter("sky_hor", hor)
+				om.set_shader_parameter("sky_energy", sky_e)
+				om.set_shader_parameter("amb_energy", amb * AMB_GAIN)
+				om.set_shader_parameter("sun_dir", sun.global_transform.basis.z)
+				om.set_shader_parameter("sun_color", sun_c)
+				om.set_shader_parameter("sun_power", clampf(sun_e / 1.1, 0.0, 1.0))
+				if sky_mat != null:
+					om.set_shader_parameter("cloud_cover", sky_mat.get_shader_parameter("cloud_cover"))
+					om.set_shader_parameter("cloud_shift", _cloud_shift)
+					if om.get_shader_parameter("cloud_noise") == null:
+						om.set_shader_parameter("cloud_noise", sky_mat.get_shader_parameter("cloud_noise"))
 
 	# Đèn: đèn đường bật khi trời tối dần, lửa trại sáng hơn về đêm.
 	var dusk := clampf(1.0 - sun_e / 0.8, 0.0, 1.0)   # trời bão / sương tối thì đèn cũng bật

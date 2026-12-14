@@ -92,13 +92,53 @@ func apply() -> void:
 
 
 ## Áp chất lượng lên môi trường / ánh sáng của một cảnh (gọi lúc dựng cảnh và khi đổi cài đặt).
+## Thấp: không bóng, không SSAO / glow. Vừa: bóng mềm nhẹ, SSAO nửa độ phân giải, glow.
+## Cao: bóng mềm hơn và xa hơn, SSAO đủ độ phân giải, SSIL (ánh dội màu).
+## Kịch bản thử có thể ép từng hiệu ứng: GM_GFX="ssil=0,ssao=1,vol=1,sdfgi=1,tm=aces".
 func apply_env(env: Environment, sun: DirectionalLight3D) -> void:
+	var q := clampi(quality, 0, 2)
+	var force := _gfx_overrides()
 	if env:
-		env.ssao_enabled = quality >= 2
-		env.glow_enabled = quality >= 1
+		env.ssao_enabled = bool(force.get("ssao", q >= 1))
+		env.ssil_enabled = bool(force.get("ssil", q >= 2))
+		env.glow_enabled = bool(force.get("glow", q >= 1))
+		env.sdfgi_enabled = bool(force.get("sdfgi", false))
+		env.volumetric_fog_enabled = bool(force.get("vol", false))
+		if force.has("exp"):
+			env.tonemap_exposure = float(force["exp"])
+		if force.has("white"):
+			env.tonemap_agx_white = float(force["white"])
+			env.tonemap_white = float(force["white"])
+		if force.has("sat"):
+			env.adjustment_enabled = true
+			env.adjustment_saturation = float(force["sat"])
+		if force.has("tm"):
+			env.tonemap_mode = {"aces": Environment.TONE_MAPPER_ACES, "agx": Environment.TONE_MAPPER_AGX, "filmic": Environment.TONE_MAPPER_FILMIC}.get(str(force["tm"]), env.tonemap_mode)
+		# Chất lượng SSAO / SSIL: Vừa tính nửa độ phân giải; mờ dần ở xa vì xa thì chẳng thấy mà tốn.
+		RenderingServer.environment_set_ssao_quality(
+			[RenderingServer.ENV_SSAO_QUALITY_LOW, RenderingServer.ENV_SSAO_QUALITY_LOW, RenderingServer.ENV_SSAO_QUALITY_MEDIUM][q],
+			q < 2, 0.5, 2, 60.0, 220.0)
+		RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_LOW, true, 0.5, 2, 50.0, 200.0)
 	if sun:
-		sun.shadow_enabled = quality >= 1
-		sun.directional_shadow_max_distance = [160.0, 260.0, 380.0][clampi(quality, 0, 2)]
+		sun.shadow_enabled = q >= 1
+		sun.directional_shadow_max_distance = [160.0, 260.0, 380.0][q]
+		# Vừa: hai tầng bóng là đủ; Cao: bốn tầng, gần thì nét, xa vẫn có bóng.
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q < 2 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		sun.light_angular_distance = 0.5 if q >= 2 else 0.0
+	RenderingServer.directional_soft_shadow_filter_set_quality(
+		[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][q])
+	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096][q], true)
+
+
+## GM_GFX="ssil=0,vol=1,tm=aces": ép bật / tắt từng hiệu ứng khi so ảnh và đo FPS.
+static func _gfx_overrides() -> Dictionary:
+	var out := {}
+	for part: String in OS.get_environment("GM_GFX").split(",", false):
+		var kv := part.split("=")
+		if kv.size() != 2:
+			continue
+		out[kv[0]] = kv[1] if kv[0] in ["tm", "exp", "white", "sat"] else kv[1] == "1"
+	return out
 
 
 ## Hệ số nhân độ nhạy chuột, và dấu trục dọc.
