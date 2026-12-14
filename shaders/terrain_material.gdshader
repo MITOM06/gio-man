@@ -11,6 +11,9 @@ uniform sampler2D grass_d : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grass_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_d : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+// Lớp đất (đường đất, sân làng trên lục địa): trọng số = 1 - COLOR.a (mainland.gd ground_color).
+uniform sampler2D dirt_d : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D dirt_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 
 varying vec3 wpos;
 varying vec3 wnrm;
@@ -35,6 +38,10 @@ void fragment() {
 	rocky = max(rocky, smoothstep(0.72, 0.55, wnrm.y));
 	grassy *= 1.0 - rocky;
 	float sandy = clamp(1.0 - grassy - rocky, 0.0, 1.0);
+	float dirty = clamp(1.0 - COLOR.a, 0.0, 1.0) * (1.0 - smoothstep(0.72, 0.55, wnrm.y));
+	grassy *= 1.0 - dirty;
+	rocky *= 1.0 - dirty;
+	sandy *= 1.0 - dirty;
 
 	float macro = texture(noise_a, wpos.xz * 0.011).r;
 	float macro2 = texture(noise_a, wpos.xz * 0.047 + vec2(0.41, 0.17)).r;
@@ -62,9 +69,17 @@ void fragment() {
 		det += d * rocky;
 		nrm += texture(rock_n, ruv * 0.16).rgb * rocky;
 	}
-	if (sandy + grassy + rocky < 0.999) {
-		det += vec3(1.0) * (1.0 - sandy - grassy - rocky);
-		nrm += vec3(0.5, 0.5, 1.0) * (1.0 - sandy - grassy - rocky);
+	if (dirty > 0.001) {
+		// Ảnh đất chia cho màu trung bình của chính nó (mip nhỏ nhất) = chi tiết, tông màu vẫn theo màu đỉnh.
+		vec3 avg = max(textureLod(dirt_d, vec2(0.5), 12.0).rgb, vec3(0.05));
+		vec3 d = mix(texture(dirt_d, wpos.xz * 0.22).rgb, texture(dirt_d, wpos.xz * 0.05).rgb, far_k) / avg;
+		det += mix(vec3(1.0), d, 0.9) * dirty;
+		nrm += texture(dirt_n, wpos.xz * 0.22).rgb * dirty;
+	}
+	float rest = 1.0 - sandy - grassy - rocky - dirty;
+	if (rest > 0.001) {
+		det += vec3(1.0) * rest;
+		nrm += vec3(0.5, 0.5, 1.0) * rest;
 	}
 
 	vec3 lin = to_linear(c * det);

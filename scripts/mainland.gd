@@ -571,10 +571,14 @@ func ground_color(x: float, z: float, h: float, slope: float) -> Color:
 	c = c.lerp(g, gmix)
 	c = c.lerp(rock, smoothstep(0.16, 0.34, slope))
 	c = c.lerp(rock.lerp(Color(0.52, 0.50, 0.47), 0.5), smoothstep(230.0, 330.0, h) * 0.8)
+	# dw: trọng số lớp đất (đường, sân làng) -> alpha màu đỉnh, shader địa hình phủ ảnh đất Poly Haven.
+	var dw := 0.0
 	if not _sa.is_empty():
 		var rd := road_at(x, z)
 		if rd.x < ROAD_W + 2.0:
-			c = c.lerp(dirt.lerp(Color(0.60, 0.50, 0.36), smoothstep(-0.4, 0.6, dn) * 0.5), (1.0 - smoothstep(ROAD_W - 0.8, ROAD_W + 1.6, rd.x)) * 0.9)
+			var wr := (1.0 - smoothstep(ROAD_W - 0.8, ROAD_W + 1.6, rd.x)) * 0.9
+			c = c.lerp(dirt.lerp(Color(0.60, 0.50, 0.36), smoothstep(-0.4, 0.6, dn) * 0.5), wr)
+			dw = maxf(dw, wr)
 	for f: Dictionary in _feat:
 		var o: Vector2 = f["o"]
 		var r: float = f["r"]
@@ -583,13 +587,20 @@ func ground_color(x: float, z: float, h: float, slope: float) -> Color:
 		var p := Vector2(x, z)
 		if f["port"]:
 			var dt := p.distance_to(f["tc"])
-			c = c.lerp(earth, smoothstep(Island.TOWN_R * 0.72, Island.TOWN_R * 0.45, dt) * 0.92)
+			var wt := smoothstep(Island.TOWN_R * 0.72, Island.TOWN_R * 0.45, dt) * 0.92
+			c = c.lerp(earth, wt)
+			dw = maxf(dw, wt)
 		for ez: Array in f["earth"]:
 			var de := p.distance_to(ez[0])
-			c = c.lerp(ez[3], smoothstep(float(ez[1]), float(ez[2]), de) * float(ez[4]))
+			var we := smoothstep(float(ez[1]), float(ez[2]), de) * float(ez[4])
+			c = c.lerp(ez[3], we)
+			dw = maxf(dw, we)
 		for rd: Array in f["roads"]:
-			c = c.lerp(dirt, smoothstep(float(rd[2]), 2.0, Island._seg_dist(p, rd[0], rd[1])) * 0.85)
+			var wd := smoothstep(float(rd[2]), 2.0, Island._seg_dist(p, rd[0], rd[1])) * 0.85
+			c = c.lerp(dirt, wd)
+			dw = maxf(dw, wd)
 		break
+	c.a = 1.0 - dw
 	return c
 
 
