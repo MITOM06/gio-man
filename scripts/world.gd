@@ -118,6 +118,8 @@ var _dead_kind := ""
 var _edge_warn := 0.0
 var _spawn_t := 3.0
 var _testing := false
+## Kịch bản thử tua nhanh (robot chơi thử): _process đặt Engine.time_scale bằng số này; bảng tạm dừng / cài đặt vẫn đứng hình.
+var test_speed := 1.0
 var _stealth_target: Fighter = null
 var _coin_buf := 0
 var _coin_t := 0.0
@@ -2342,6 +2344,7 @@ var _course_t := 0.0             # đến lúc vẽ lại đường
 var _stuck_t := 0.0
 var _stuck_n := 0
 var _depart: Variant = null       # điểm đi thẳng cho thoát cầu tàu trước khi bẻ lái
+var _depart_from := Vector3.ZERO  # chỗ tàu đậu lúc bắt đầu đi thẳng ra khỏi cầu tàu
 var _goal_port := false
 
 
@@ -2379,6 +2382,7 @@ func _plan_course() -> Array:
 		if rel.length() < 25.0:
 			var out := Vector3(isl.port_dir.x, 0.0, isl.port_dir.y)
 			_depart = from + s.forward() * (s.half_len + 45.0) + out * 18.0
+			_depart_from = from
 			break
 	var start: Vector3 = from if _depart == null else _depart
 	var rest: Array = _nav.path(start, course_goal, float(s.spec["draft"]), avoid)
@@ -2465,6 +2469,10 @@ func _follow_course(s: Ship) -> void:
 			_depart = null
 	var d: Vector3 = (course_path[0] as Vector3) - p
 	var diff := wrapf(atan2(-d.x, -d.z) - s.rotation.y, -PI, PI)
+	# Mạn tàu đang áp sát đầu cầu tàu: bẻ lái ngay thì đuôi quét vào cầu, kẹt (R2, 15/12: Bão Táp rời Bình Minh
+	# đứng ì ~40 giây). Đi thẳng tới khi đuôi qua khỏi đầu cầu đã rồi mới nhắm điểm thoát.
+	if _depart != null and course_path[0] == _depart and Vector2(p.x - _depart_from.x, p.z - _depart_from.z).length() < s.half_len + 6.0:
+		diff = 0.0
 	s.anchored = false
 	s.rudder = s.helm_for(diff, 2.0)
 	s.sail_target = 1 if absf(diff) > 0.9 or left < 220.0 or _depart != null else 2
@@ -3438,7 +3446,7 @@ func _update_boarding(delta: float) -> void:
 # ---------- Vòng lặp ----------
 
 func _process(delta: float) -> void:
-	Engine.time_scale = 0.0 if (hud.modal == "pause" or hud.modal == "settings") else 1.0
+	Engine.time_scale = 0.0 if (hud.modal == "pause" or hud.modal == "settings") else test_speed
 	if not _testing:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if hud.modal != "" else Input.MOUSE_MODE_CAPTURED
 	Sfx.listener = focus_position()
@@ -9139,6 +9147,18 @@ func _run_scenario() -> void:
 				await _wait(0.4)
 				await _shot("bo_riu")
 			get_tree().quit()
+		"playtest":
+			# R2: robot chơi thử dài theo lộ trình (tools/playtest.gd, không đóng vào app). Robot gắn vào gốc cây cảnh
+			# để sống qua lần nạp lại cảnh (thử lưu / nạp như mở lại game); cảnh mới chỉ báo cho robot rồi trả quyền.
+			var pt: Node = Engine.get_meta("playtest_bot") if Engine.has_meta("playtest_bot") else null
+			if pt != null and is_instance_valid(pt):
+				pt.call("attach", self)
+				return
+			pt = (load("res://tools/playtest.gd") as Script).new()
+			Engine.set_meta("playtest_bot", pt)
+			get_tree().root.add_child.call_deferred(pt)
+			pt.call_deferred("run", self)
+			return   # robot tự thoát game khi xong
 		"soak":
 			# Robot chơi thử (tools/soak.gd, không đóng vào app).
 			var bot: Node = (load("res://tools/soak.gd") as Script).new()
