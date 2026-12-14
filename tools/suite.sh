@@ -1,0 +1,22 @@
+#!/bin/zsh
+# Chạy toàn bộ kịch bản GM_SCENE (headless, tắt tiếng) + decks cho đủ 9 tàu + layout_check.
+# Dùng: tools/suite.sh <thư mục log> [số chạy song song, mặc định 2]
+# Xem kết quả: grep -l "SCRIPT ERROR" <dir>/*.log ; grep -h -E "FAIL|ok=false" <dir>/*.log
+# course / duel / nations / soak chạy lâu hơn 420 s là bình thường (TIMEOUT không phải lỗi).
+# Chạy 3 cái song song trở lên thì sailtear / charge đôi khi hỏng vì máy bận: chạy lại riêng để chắc.
+out=${1:?thư mục log}; par=${2:-2}; mkdir -p $out
+cd "${0:A:h}/.."
+n=$(grep -n "^\tmatch scene:" scripts/world.gd | head -1 | cut -d: -f1)
+scenes=($(awk -v s=$n 'NR>s && /^\t\t"[a-z0-9_]+":/{gsub(/[\t":]/,""); print} NR>s && /^\t[^\t]/{exit}' scripts/world.gd))
+ships=($(awk '/^const SHIPS := \[/{f=1} f&&/"id": "/{match($0,/"id": "[a-z_]+"/); print substr($0,RSTART+7,RLENGTH-8)} f&&/^\]/{exit}' scripts/game.gd))
+jobs_list=()
+for sc in $scenes; do
+  case $sc in decks) ;; gangway) jobs_list+=("gangway:bao_tap");; *) jobs_list+=("$sc:");; esac
+done
+for sh in $ships; do jobs_list+=("decks:$sh"); done
+run_one() { local sc=${1%%:*} sh=${1#*:}; local log=$out/${sc}${sh:+_$sh}.log
+  GM_NOSAVE=1 GM_SCENE=$sc ${sh:+GM_SHIP=$sh} tools/run.sh 420 $log --headless --path . ; }
+i=0
+for j in $jobs_list; do run_one $j & ((i++)); (( i % par == 0 )) && wait; done; wait
+godot --headless --audio-driver Dummy --path . res://tools/layout_check.tscn > $out/layout_check.log 2>&1
+echo "SUITE DONE: ${#jobs_list} kịch bản" | tee $out/DONE
