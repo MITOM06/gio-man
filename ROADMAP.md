@@ -128,5 +128,5 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 - [ ] Q1 6–8 bước nối tiếp "Tấm hải đồ rách": qua lục địa, 2–3 công trình cổ, cảng mới, trùm cuối; nội dung gốc, có bản tiếng Anh
 
 ## Giai đoạn R — robot chơi thử dài và sửa lỗi
-- [ ] R1 Sửa kịch bản `swivel` (`SWIVEL arc ok=false`, có sẵn từ 0.30); `sailtear` / `charge` đôi khi hỏng khi máy bận (chạy song song) — làm kịch bản bền hơn
+- [ ] R1 ~~Sửa kịch bản `swivel`~~ XONG 14/12: lỗi game thật — `swivel_near()` lấy súng ĐẦU TIÊN trong 1,6 m chứ không phải gần nhất, trên tàu nhỏ bấm F vào nhầm súng mạn bên kia. Còn: `sailtear` / `charge` đôi khi hỏng khi máy bận (chạy song song) — làm kịch bản bền hơn
 - [ ] R2 Robot chơi dài trên thế giới 0.31 (đi qua thành phố mới, phế tích, đường đất), sửa lỗi tìm được

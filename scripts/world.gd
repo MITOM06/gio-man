@@ -1121,14 +1121,19 @@ var swivel_at := -1             # đang đứng súng nào (-1 = không)
 func swivel_near() -> int:
 	if mode != Mode.FOOT or character.ship != player_ship or character.level != "deck":
 		return -1
+	# Súng GẦN NHẤT trong 1,6 m (tàu nhỏ: hai súng hai mạn chỉ cách nhau ~1,9 m, lấy cái đầu tiên là vào nhầm mạn).
+	var best := -1
+	var best_d := 1.6
 	for i in swivels.size():
 		if not is_instance_valid(swivels[i]):
 			continue
 		var sw: Swivel = swivels[i]
 		var d: Vector3 = character.local - sw.position
-		if Vector2(d.x, d.z).length() < 1.6 and absf(d.y) < 1.2:
-			return i
-	return -1
+		var dd := Vector2(d.x, d.z).length()
+		if dd < best_d and absf(d.y) < 1.2:
+			best = i
+			best_d = dd
+	return best
 
 
 func man_swivel(i: int) -> void:
