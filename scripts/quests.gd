@@ -1,6 +1,6 @@
 extends Node
-## Nhiệm vụ: hợp đồng nhận ở quán rượu (ám sát, cướp tàu, kho báu, do thám) và chuỗi cốt truyện
-## "Tấm hải đồ rách". world.gd tạo node này sau HUD và gọi các hàm on_* qua quest_event(...).
+## Nhiệm vụ: hợp đồng nhận ở quán rượu (ám sát, cướp tàu, kho báu, do thám) và chuỗi cốt truyện hai hồi
+## ("Tấm hải đồ rách", "Người Sóng Đá"). world.gd tạo node này sau HUD và gọi các hàm on_* qua quest_event(...).
 ## Tiến độ lưu trong Game.quests: {"active": [...], "story": int, "done": int, "seq": int, "board": [...]}.
 
 const MAX_CONTRACTS := 3
@@ -9,7 +9,16 @@ const CAPTAIN_NAMES := ["Râu Sắt Bảy Ngón", "Ba Sẹo", "Lão Mắt Chột
 	"Bà Chúa Sóng", "Hai Lưỡi Dao", "Sáu Răng Vàng", "Gã Không Tai"]   # no-tr
 const SHIP_NAMES := ["Bạch Hạc", "Hắc Ưng", "Gió Nồm", "Rồng Xám", "Sao Bắc", "Cánh Diều", "Hải Mã", "Kim Ngư"]   # no-tr
 
-## Chuỗi cốt truyện. Mỗi bước là một mục tiêu; "talk" = nói chuyện với chủ quán ở cảng chỉ định.
+## Chuỗi cốt truyện hai hồi. Mỗi bước là một mục tiêu:
+##   "talk"        nói chuyện với chủ quán ở cảng chỉ định ("npc" = tên người khác ở đó, vd. người giữ gác chuông;
+##                 nếu không có người đó thì vẫn hỏi chủ quán).
+##   "scout" / "assassinate" / "ship" / "treasure" như hợp đồng ("island" rỗng = chọn đảo có trại xa người chơi).
+##   "ruin"        xong khi Game.ruins[site] có cờ "flag" (ruins.gd báo qua on_ruin_flag); có sẵn lúc bắt đầu thì xong ngay.
+##   "legend"      xong khi chiến hạm huyền thoại "legend" bị đánh chìm / chiếm (world._award_legend báo on_legend_down);
+##                 đã hạ từ trước thì nó vẫn hiện lại cho bước này (không thưởng lần hai, chỉ thưởng nhiệm vụ).
+## "after": câu hiện thêm khi xong bước (manh mối dẫn sang bước sau). "%s" trong desc = tên đảo của bước.
+## Hồi 1 "Tấm hải đồ rách" = bước 0–5, hồi 2 "Người Sóng Đá" = bước 6–13 (thiết kế: build/work/q-hoi2-design.md).
+const ACT2 := 6
 const STORY := [
 	{"kind": "talk", "island": "binh_minh", "title": "Tấm hải đồ rách",
 		"desc": "Lão chủ quán ở Cảng Bình Minh có chuyện muốn nói riêng với bạn.",
@@ -26,6 +35,34 @@ const STORY := [
 		"desc": "Bà Chúa Sóng cầm mảnh cuối, trại của mụ trên Đảo Núi Lửa canh gác dày. Đi lén thì hơn."},
 	{"kind": "treasure", "island": "cat_trang", "title": "Kho vàng Mắt Bão",
 		"desc": "Ghép đủ bốn mảnh: kho vàng chôn trên Bãi Cát Trắng. Đào lên!", "reward": 6000},
+	# ----- Hồi 2: Người Sóng Đá -----
+	{"kind": "talk", "island": "kim_sa", "title": "Ấn đồng khắc sóng",
+		"desc": "Dưới đáy Kho vàng Mắt Bão có một cái ấn đồng khắc sóng, không giống đồ hải tặc. Chủ quán ở Cảng Kim Sa buôn đồ cổ khắp bờ đông, mang tới hỏi.",
+		"lines": ["Để lão xem... Sóng chồng lên đá thế này không phải dấu hải tặc. Đây là ấn của người Sóng Đá.",
+			"Họ đi biển ở vùng này từ trước khi có ba nước. Mà Mắt Bão là tên một cửa biển của họ, không phải tên kho vàng đâu.",
+			"Chữ sau lưng ấn thì lão chịu. Lên Thành Vọng Hải hỏi người giữ gác chuông. Cả bờ này chỉ ông ấy còn đọc được chữ cổ."]},
+	{"kind": "talk", "island": "vong_hai", "npc": "Người giữ gác chuông", "title": "Chữ trên gác chuông",
+		"desc": "Người giữ gác chuông ở Thành Vọng Hải đọc được chữ của người Sóng Đá. Mang ấn đồng tới hỏi ông.",
+		"lines": ["Ông nội tôi khắc lại mấy chữ này lên xà gác chuông. Không ai hiểu, chỉ biết giữ cho khỏi mòn.",
+			"Dòng trên ấn của anh đây: \"Ba ngọn lửa gọi gió, Mắt Bão mở.\"",
+			"Người Sóng Đá đốt lửa báo nhau trên Tháp Mỏm Đá, dọc bờ về phía Làng Rạch Dừa. Dưới chân tháp có bia. Đọc nó trước đã."]},
+	{"kind": "ruin", "site": "thap_mom_da", "flag": "stele", "title": "Ngọn lửa không tên",
+		"desc": "Tìm Tháp Mỏm Đá trên bờ lục địa và đọc bia dưới chân tháp.",
+		"after": "Mặt sau bia khắc một hình nhỏ: ngôi đền giữa sương, trước cửa ba người đá đứng canh. Đó là Đền Bà Khơi trên Đảo Sương Mù."},
+	{"kind": "ruin", "site": "den_ba_khoi", "flag": "solved", "title": "Mặt nạ Bà Khơi",
+		"desc": "Đền Bà Khơi trên Đảo Sương Mù giữ mặt nạ đồng của Bà. Xoay ba người canh đền cho cùng nhìn về lửa thờ để mở cửa trong.",
+		"after": "Dưới chân bàn thờ có dấu cuốc còn mới và một mảnh giấy ai đó đánh rơi: lời chỉ tới Vòng Đá Ba Gió, đã bị xé mất nửa."},
+	{"kind": "assassinate", "island": "", "name": "Lão Đào Mộ", "hp": 320.0, "title": "Lão Đào Mộ",
+		"desc": "Một băng đào mộ đi trước bạn một bước. Thủ lĩnh của chúng, Lão Đào Mộ, giữ nửa kia của lời chỉ và đang đóng trại trên %s. Hạ lão."},
+	{"kind": "ruin", "site": "vong_da_ba_gio", "flag": "solved", "title": "Ba ngọn lửa gọi gió",
+		"desc": "Đủ lời chỉ rồi: tới Vòng Đá Ba Gió trên lục địa, thắp ba bát lửa theo đường mặt trời.",
+		"after": "Ba ngọn lửa cháy cùng lúc. Gió đổi chiều, và ngoài khơi phía bắc sương trắng kéo về như có ai gọi."},
+	{"kind": "legend", "legend": "suong_ma", "title": "Mắt Bão mở",
+		"desc": "Cửa biển Mắt Bão đã mở trong sương phía bắc, và Sương Ma canh ở đó. Đánh chìm hoặc chiếm nó.",
+		"after": "Sương tan dần. Giữa biển lộ ra một vòng đá ngầm hình con mắt, mũi nhọn chỉ về Đảo Mây Trắng."},
+	{"kind": "treasure", "island": "may_trang", "title": "Kho của người Sóng Đá",
+		"desc": "Lời chỉ cuối cùng dẫn tới Đảo Mây Trắng. Kho của người Sóng Đá chôn ở đó. Đào lên!",
+		"reward": 12000, "shards": ["hai_nguyet", 5]},
 ]
 
 var world: Node
@@ -52,8 +89,12 @@ func _ready() -> void:
 		ev.physical_keycode = KEY_J
 		InputMap.action_add_event("journal", ev)
 	_rng.seed = hash("gioman") + int(data["seq"])
-	if _find_story() == null and int(data["story"]) < STORY.size():
-		_start_story_step(int(data["story"]), false)
+	var s := int(data["story"])
+	if _find_story() == null and s < STORY.size():
+		# Save cũ đã xong hồi 1 (story = 6, chưa có bước nào đang làm): mở hồi 2 kèm thông báo.
+		if s == ACT2:
+			_say(tr("Hồi 2 · Người Sóng Đá: trong Kho vàng Mắt Bão còn sót một cái ấn đồng khắc sóng."))
+		_start_story_step(s, s == ACT2)
 
 
 # ---------- Tiện ích ----------
@@ -235,6 +276,8 @@ func _start_story_step(i: int, announce := true) -> void:
 		var isl := _island(str(st["island"]))
 		if isl != null:
 			st["pos"] = _arr(_treasure_spot(isl, 777))
+	if st["kind"] == "assassinate" and str(st.get("island", "")) == "":
+		st["island"] = _far_camp()
 	if not st.has("reward"):
 		st["reward"] = 500 + i * 250
 	data["active"].append(st)
@@ -242,9 +285,36 @@ func _start_story_step(i: int, announce := true) -> void:
 	if announce:
 		Sfx.play("ui")
 		_say(tr("Nhiệm vụ mới · %s: %s") % [title_of(st), desc_of(st)])
+	if st["kind"] == "ruin" and Ruins.has_flag(str(st["site"]), str(st["flag"])):
+		_complete(st)       # đã làm việc này từ trước: tính xong ngay
+		return
 	var isl2 := _island(str(st.get("island", "")))
 	if isl2 != null and isl2 == world.get("_here_island"):
 		on_island_arrive(isl2)
+
+
+## Đảo có trại hải tặc cho bước ám sát không chỉ định đảo: chọn ngẫu nhiên trong các đảo cách người chơi
+## từ 1500 m (không có thì đảo xa nhất).
+func _far_camp() -> String:
+	var camps := _camp_islands()
+	if camps.is_empty():
+		return "suong_mu"
+	var at := Vector3.ZERO
+	var ps: Variant = world.get("player_ship")
+	if ps != null and is_instance_valid(ps):
+		at = world.call("focus_position")
+	var far: Array = []
+	var best: Island = camps[0]
+	var bd := -1.0
+	for isl: Island in camps:
+		var d := Vector2(isl.position.x - at.x, isl.position.z - at.z).length()
+		if d >= 1500.0:
+			far.append(isl)
+		if d > bd:
+			bd = d
+			best = isl
+	var pick: Island = far[_rng.randi() % far.size()] if not far.is_empty() else best
+	return str(pick.def["id"])
 
 
 func accept(q: Dictionary) -> void:
@@ -296,12 +366,21 @@ func _complete(q: Dictionary, bonus := 0, note := "") -> void:
 	data["done"] = int(data["done"]) + 1
 	Sfx.play("coin")
 	Sfx.play("chest_open")
+	var sh: Variant = q.get("shards")
+	if sh is Array and (sh as Array).size() == 2:
+		Mates.add_shards(str(sh[0]), int(sh[1]))
+		note += tr("  (+%d mảnh thuyền phó %s)") % [int(sh[1]), tr(str(Mates.info(str(sh[0])).get("name", "")))]
 	_say(tr("Hoàn thành · %s: +%s vàng%s") % [title_of(q), HUD.fmt(reward), note])
 	if bool(q.get("story", false)):
+		if q.has("after"):
+			_say(tr(str(q["after"])))
 		var nxt := int(q.get("step", 0)) + 1
 		data["story"] = nxt
-		if nxt >= STORY.size():
+		if nxt == ACT2:
 			_say(tr("Cốt truyện Tấm hải đồ rách đã xong. Kho vàng Mắt Bão là của bạn!"))
+			_say(tr("Hồi 2 · Người Sóng Đá: trong Kho vàng Mắt Bão còn sót một cái ấn đồng khắc sóng."))
+		if nxt >= STORY.size():
+			_say(tr("Hồi 2 · Người Sóng Đá đã xong. Cửa biển Mắt Bão đã mở, và kho của người Sóng Đá là của bạn."))
 		else:
 			_start_story_step(nxt)
 	Game.save_game()
@@ -310,21 +389,35 @@ func _complete(q: Dictionary, bonus := 0, note := "") -> void:
 # ---------- Hook từ world.gd ----------
 
 func on_npc_talk(n: Node) -> bool:
-	if str(n.get("role")) != "tavern":
-		return false
 	var hud: Node = world.get("hud")
 	var here: Island = world.get("_land_island")
 	var st: Variant = _find_story()
-	if st != null and str(st["kind"]) == "talk" and here != null and str(here.def["id"]) == str(st["island"]):
+	if st != null and str(st["kind"]) == "talk" and here != null and str(here.def["id"]) == str(st["island"]) \
+			and _talk_npc(st, here) == n:
 		var q: Dictionary = st
 		var lines: Array = []
 		for ln: Variant in q.get("lines", [q["desc"]]):
 			lines.append(tr(str(ln)))
 		hud.call("show_dialogue", str(n.get("display_name")), lines, func() -> void: _complete(q))
 		return true
+	if str(n.get("role")) != "tavern":
+		return false
 	_refill_board()
 	hud.call("open_contracts", _board_title(), data["board"], accept)
 	return true
+
+
+## Người cần nói chuyện ở bước "talk": người có tên q["npc"] trên đảo, không có thì chủ quán. null nếu đảo chưa có dân.
+func _talk_npc(q: Dictionary, isl: Island) -> Node3D:
+	var tav: Node3D = null
+	for n: Node3D in isl.npcs:
+		if not is_instance_valid(n):
+			continue
+		if q.has("npc") and str(n.get("display_name")) == str(q["npc"]):
+			return n
+		if tav == null and str(n.get("role")) == "tavern":
+			tav = n
+	return tav
 
 
 func _board_title() -> String:
@@ -353,8 +446,8 @@ func _spawn_target(q: Dictionary, isl: Island) -> void:
 	pos.y = float(world.call("terrain_height", pos))
 	var f := Fighter.spawn(world, world, pos, "enemy", "pirate_captain")
 	f.display_name = str(q["name"])
-	f.hp = 230.0
-	f.max_hp = 230.0
+	f.hp = float(q.get("hp", 230.0))
+	f.max_hp = f.hp
 	f.damage = 18.0
 	f.loot = 120
 	f.has_pistol = true
@@ -407,6 +500,28 @@ func _ship_done(ship: Ship) -> void:
 
 func on_chest_opened(_id: String) -> void:
 	pass
+
+
+## ruins.gd vừa ghi cờ mới f cho công trình cổ site (đọc bia, giải câu đố...).
+func on_ruin_flag(site: String, f: String) -> void:
+	for q: Dictionary in (data["active"] as Array).duplicate():
+		if str(q["kind"]) == "ruin" and str(q.get("site", "")) == site and str(q.get("flag", "")) == f:
+			_complete(q)
+
+
+## world._award_legend: chiến hạm huyền thoại id vừa bị đánh chìm / chiếm (cả khi đã hạ từ trước).
+func on_legend_down(id: String) -> void:
+	for q: Dictionary in (data["active"] as Array).duplicate():
+		if str(q["kind"]) == "legend" and str(q.get("legend", "")) == id:
+			_complete(q)
+
+
+## world._update_legends hỏi: có bước nào cần trùm id hiện ra (kể cả khi nó đã bị hạ trước đó)?
+func wants_legend(id: String) -> bool:
+	for q: Dictionary in data["active"]:
+		if str(q["kind"]) == "legend" and str(q.get("legend", "")) == id:
+			return true
+	return false
 
 
 ## Lựa chọn F khi đi bộ trên đảo (đào kho báu). Trả {} nếu không có.
@@ -494,9 +609,11 @@ func target_of(q: Dictionary) -> Dictionary:
 		"talk":
 			var isl := _island(str(q["island"]))
 			if isl != null:
-				for n: Node3D in isl.npcs:
-					if str(n.get("role")) == "tavern":
-						return {"pos": n.global_position + Vector3(0, 2.4, 0), "r": 0.0}
+				var n := _talk_npc(q, isl)
+				if n != null:
+					return {"pos": n.global_position + Vector3(0, 2.4, 0), "r": 0.0}
+				var tc := isl.surface_point(isl.town_center.x, isl.town_center.y) if isl.has_port else isl.surface_point(0, 0)
+				return {"pos": tc + Vector3(0, 3, 0), "r": 30.0}
 		"assassinate":
 			if _spawned.has(qid) and is_instance_valid(_spawned[qid]):
 				return {"pos": (_spawned[qid] as Node3D).global_position + Vector3(0, 2.3, 0), "r": 0.0}
@@ -522,6 +639,20 @@ func target_of(q: Dictionary) -> Dictionary:
 				if not tws.is_empty():
 					return {"pos": (tws[0]["top"] as Vector3) + Vector3(0, 2.5, 0), "r": 0.0}
 				return {"pos": isl3.surface_point(0, 0) + Vector3(0, 3, 0), "r": 0.0}
+		"ruin":
+			var sp: Dictionary = Ruins.spots.get(str(q.get("site", "")), {})
+			if not sp.is_empty():
+				return {"pos": (sp["pos"] as Vector3) + Vector3(0, 4, 0), "r": 0.0}
+			var isl4 := _island(str(Ruins.SITES.get(str(q.get("site", "")), {}).get("isl", "")))
+			if isl4 != null:
+				return {"pos": isl4.surface_point(0, 0) + Vector3(0, 3, 0), "r": isl4.radius * 0.6}
+		"legend":
+			var lid := str(q.get("legend", ""))
+			var b: Variant = (world.get("bosses") as Dictionary).get(lid)
+			if b != null and is_instance_valid(b) and not (b as Ship).sinking:
+				return {"pos": (b as Ship).global_position + Vector3(0, float((b as Ship).spec["length"]) + 8.0, 0), "r": 0.0}
+			if Legends.LIST.has(lid):
+				return {"pos": Legends.lair(lid) + Vector3(0, 8, 0), "r": 450.0}
 	return {}
 
 
@@ -553,7 +684,19 @@ func tracker_lines() -> Array:
 func _objective(q: Dictionary) -> String:
 	match str(q["kind"]):
 		"talk":
+			var isl := _island(str(q["island"]))
+			var tn: Node3D = _talk_npc(q, isl) if isl != null else null
+			if q.has("npc") and (tn == null or str(tn.get("display_name")) == str(q["npc"])):
+				return tr("Nói chuyện với %s · %s") % [tr(str(q["npc"])), _isl_name(str(q["island"]))]
 			return tr("Nói chuyện với chủ quán · %s") % _isl_name(str(q["island"]))
+		"ruin":
+			var site := str(q.get("site", ""))
+			var nm := tr(str(Ruins.SITES.get(site, {}).get("name", site)))
+			if str(q.get("flag", "")) == "stele":
+				return tr("Đọc bia · %s") % nm
+			return tr("Giải câu đố · %s") % nm
+		"legend":
+			return tr("Đánh chìm / chiếm tàu %s") % tr(str(Legends.LIST.get(str(q.get("legend", "")), {}).get("name", "")))
 		"assassinate":
 			return tr("Hạ %s · %s") % [str(q["name"]), _isl_name(str(q["island"]))]
 		"ship":
@@ -594,7 +737,10 @@ func desc_of(q: Dictionary) -> String:
 				return tr("Tấm bản đồ chỉ một chỗ chôn rương trên %s. Tới gần dấu X rồi đào lên.") % isl
 			"scout":
 				return tr("Leo lên tháp quan sát trên %s và báo lại tình hình.") % isl
-	return tr(str(q.get("desc", "")))
+	var d := tr(str(q.get("desc", "")))
+	if d.contains("%s"):
+		d = d % _isl_name(str(q.get("island", "")))
+	return d
 
 
 func _unhandled_input(event: InputEvent) -> void:

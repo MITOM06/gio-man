@@ -598,3 +598,100 @@ msgstr "Pirate"
 
 msgid "Thuyền trưởng"
 msgstr "Captain"
+
+# ----- Q1: cốt truyện hồi 2 "Người Sóng Đá" (scripts/quests.gd) -----
+msgid "Ấn đồng khắc sóng"
+msgstr "The Wave-Carved Seal"
+
+msgid "Dưới đáy Kho vàng Mắt Bão có một cái ấn đồng khắc sóng, không giống đồ hải tặc. Chủ quán ở Cảng Kim Sa buôn đồ cổ khắp bờ đông, mang tới hỏi."
+msgstr "At the bottom of the Eye of the Storm Hoard lay a bronze seal carved with waves, nothing like pirate goods. The barkeep at Kim Sa Harbor trades antiques all along the east coast. Take it to him."
+
+msgid "Để lão xem... Sóng chồng lên đá thế này không phải dấu hải tặc. Đây là ấn của người Sóng Đá."
+msgstr "Let me see... Waves stacked on stone like this, that's no pirate mark. This is a seal of the Stonewave people."
+
+msgid "Họ đi biển ở vùng này từ trước khi có ba nước. Mà Mắt Bão là tên một cửa biển của họ, không phải tên kho vàng đâu."
+msgstr "They sailed these waters long before the three nations. And the Eye of the Storm was one of their sea gates, not the name of some treasure hoard."
+
+msgid "Chữ sau lưng ấn thì lão chịu. Lên Thành Vọng Hải hỏi người giữ gác chuông. Cả bờ này chỉ ông ấy còn đọc được chữ cổ."
+msgstr "The writing on the back beats me. Go up to Vọng Hải Citadel and ask the bell-tower keeper. He's the only one on this coast who can still read the old script."
+
+msgid "Chữ trên gác chuông"
+msgstr "Words in the Bell Tower"
+
+msgid "Người giữ gác chuông ở Thành Vọng Hải đọc được chữ của người Sóng Đá. Mang ấn đồng tới hỏi ông."
+msgstr "The bell-tower keeper in Vọng Hải Citadel can read the Stonewave script. Bring him the bronze seal."
+
+msgid "Ông nội tôi khắc lại mấy chữ này lên xà gác chuông. Không ai hiểu, chỉ biết giữ cho khỏi mòn."
+msgstr "My grandfather carved these letters into the bell-tower beams. Nobody understood them. We just kept them from wearing away."
+
+msgid "Dòng trên ấn của anh đây: \"Ba ngọn lửa gọi gió, Mắt Bão mở.\""
+msgstr "Here's the line on your seal: \"Three fires call the wind, and the Eye of the Storm opens.\""
+
+msgid "Người Sóng Đá đốt lửa báo nhau trên Tháp Mỏm Đá, dọc bờ về phía Làng Rạch Dừa. Dưới chân tháp có bia. Đọc nó trước đã."
+msgstr "The Stonewave people signalled each other with fires on Crag Tower, down the coast toward Rạch Dừa Village. There's a stele at its foot. Read that first."
+
+msgid "Ngọn lửa không tên"
+msgstr "The Nameless Flame"
+
+msgid "Tìm Tháp Mỏm Đá trên bờ lục địa và đọc bia dưới chân tháp."
+msgstr "Find Crag Tower on the mainland coast and read the stele at its foot."
+
+msgid "Mặt sau bia khắc một hình nhỏ: ngôi đền giữa sương, trước cửa ba người đá đứng canh. Đó là Đền Bà Khơi trên Đảo Sương Mù."
+msgstr "A small picture is carved on the back of the stele: a temple in the mist, three stone figures guarding its door. The Temple of the Offshore Mother, on Đảo Sương Mù."
+
+msgid "Mặt nạ Bà Khơi"
+msgstr "The Offshore Mother's Mask"
+
+msgid "Đền Bà Khơi trên Đảo Sương Mù giữ mặt nạ đồng của Bà. Xoay ba người canh đền cho cùng nhìn về lửa thờ để mở cửa trong."
+msgstr "The Temple of the Offshore Mother on Đảo Sương Mù keeps her bronze mask. Turn the three temple guardians to face the altar fire to open the inner door."
+
+msgid "Dưới chân bàn thờ có dấu cuốc còn mới và một mảnh giấy ai đó đánh rơi: lời chỉ tới Vòng Đá Ba Gió, đã bị xé mất nửa."
+msgstr "At the foot of the altar: fresh pick marks, and a scrap of paper someone dropped. Directions to the Circle of the Three Winds, with half torn away."
+
+msgid "Lão Đào Mộ"
+msgstr "Lão Đào Mộ"
+
+msgid "Một băng đào mộ đi trước bạn một bước. Thủ lĩnh của chúng, Lão Đào Mộ, giữ nửa kia của lời chỉ và đang đóng trại trên %s. Hạ lão."
+msgstr "A gang of grave robbers is one step ahead of you. Their leader, Lão Đào Mộ, holds the other half of the directions and is camped on %s. Take the old man down."
+
+msgid "Ba ngọn lửa gọi gió"
+msgstr "Three Fires Call the Wind"
+
+msgid "Đủ lời chỉ rồi: tới Vòng Đá Ba Gió trên lục địa, thắp ba bát lửa theo đường mặt trời."
+msgstr "The directions are whole again: go to the Circle of the Three Winds on the mainland and light the three braziers along the sun's path."
+
+msgid "Ba ngọn lửa cháy cùng lúc. Gió đổi chiều, và ngoài khơi phía bắc sương trắng kéo về như có ai gọi."
+msgstr "All three fires burn at once. The wind turns, and out at sea to the north a white fog rolls in, as if something had called it."
+
+msgid "Mắt Bão mở"
+msgstr "The Eye Opens"
+
+msgid "Cửa biển Mắt Bão đã mở trong sương phía bắc, và Sương Ma canh ở đó. Đánh chìm hoặc chiếm nó."
+msgstr "The Eye of the Storm has opened in the northern fog, and Sương Ma stands guard there. Sink her or take her."
+
+msgid "Sương tan dần. Giữa biển lộ ra một vòng đá ngầm hình con mắt, mũi nhọn chỉ về Đảo Mây Trắng."
+msgstr "The fog thins. In open water a ring of reef rises into view, shaped like an eye, its point aimed at Đảo Mây Trắng."
+
+msgid "Kho của người Sóng Đá"
+msgstr "The Stonewave Hoard"
+
+msgid "Lời chỉ cuối cùng dẫn tới Đảo Mây Trắng. Kho của người Sóng Đá chôn ở đó. Đào lên!"
+msgstr "The last clue leads to Đảo Mây Trắng. The Stonewave hoard is buried there. Dig it up!"
+
+msgid "Hồi 2 · Người Sóng Đá: trong Kho vàng Mắt Bão còn sót một cái ấn đồng khắc sóng."
+msgstr "Act 2 · The Stonewave People: something was left behind in the Eye of the Storm Hoard, a bronze seal carved with waves."
+
+msgid "  (+%d mảnh thuyền phó %s)"
+msgstr "  (+%d %s shards)"
+
+msgid "Hồi 2 · Người Sóng Đá đã xong. Cửa biển Mắt Bão đã mở, và kho của người Sóng Đá là của bạn."
+msgstr "Act 2 · The Stonewave People is complete. The Eye of the Storm gate is open, and the Stonewave hoard is yours."
+
+msgid "Nói chuyện với %s · %s"
+msgstr "Talk to the %s · %s"
+
+msgid "Đọc bia · %s"
+msgstr "Read the stele · %s"
+
+msgid "Giải câu đố · %s"
+msgstr "Solve the puzzle · %s"
