@@ -109,9 +109,23 @@ Chỉ làm cơ chế; tên, nhân vật, cốt truyện, hình, nhạc đều c�
 - [x] M5 Buồm rách khi giao chiến (đạn xích rách nhiều hơn): tàu chậm theo mức rách; thuỷ thủ vá buồm bằng Vải; buồm hiện vết rách
 - [x] M6 Pháo bị bắn hỏng: mất ô bắn đó (mạn đó bắn ít phát hơn), có hình pháo hỏng (nòng lệch, bệ vỡ, cháy đen); sửa ở cảng (xưởng tàu) hoặc thuỷ thủ sửa bằng Sắt khi yên
 
-## Giai đoạn O — thế giới rộng hơn và đồ hoạ chân thật (Khang yêu cầu 30/11 khuya: làm sau khi xong M và N; "đồ hoạ hiện tại như con nít, làm chân thật hơn")
-- [ ] O1 Bản đồ to ra: nới bán kính thế giới, thêm vùng biển + đảo mới (giữ đảo cũ), hải đồ/minimap theo kịp, hiệu năng nạp theo vùng
-- [ ] O2 Lục địa có nhiều thành phố và làng mạc (mỗi nơi bố cục riêng: chợ, nhà thờ/đình, pháo đài, bến, ruộng, đường nối), đường đi bộ giữa các nơi
-- [ ] O3 Công trình cổ để khám phá: phế tích đền, tháp canh đổ, hang động, mộ cổ, xác tàu mắc cạn — có đồ / manh mối / câu đố nhỏ, ghi trên hải đồ khi phát hiện
+## Giai đoạn O — thế giới rộng hơn và đồ hoạ chân thật (Khang yêu cầu 30/11 khuya: làm sau khi xong M và N; "đồ hoạ hiện tại như con nít, làm chân thật hơn"). O1–O3 xong ở 0.31 (14/12: phiên 1/12 bị ngắt, cứu lại từ worktree, gộp, kiểm đủ bộ kịch bản)
+- [x] O1 Bản đồ to ra: nới bán kính thế giới, thêm vùng biển + đảo mới (giữ đảo cũ), hải đồ/minimap theo kịp, hiệu năng nạp theo vùng
+- [x] O2 Lục địa có nhiều thành phố và làng mạc (mỗi nơi bố cục riêng: chợ, nhà thờ/đình, pháo đài, bến, ruộng, đường nối), đường đi bộ giữa các nơi
+- [x] O3 Công trình cổ để khám phá: phế tích đền, tháp canh đổ, hang động, mộ cổ, xác tàu mắc cạn — có đồ / manh mối / câu đố nhỏ, ghi trên hải đồ khi phát hiện
 - [ ] O4 Đồ hoạ chân thật: vật liệu PBR (texture CC0 Poly Haven / ambientCG) cho gỗ tàu, đá, mái, đất; ánh sáng (GI/SDFGI hoặc LightmapGI tuỳ hiệu năng, sương nhẹ, tone mapping ACES), nước biển (bọt, khúc xạ), cây cối mật độ cao; giữ ≥ 60 FPS 1080p
-- [ ] O5 Mô hình người chân thật hơn (bộ nhân vật CC0 chi tiết hơn) — trước là "Đồ hoạ đợt 2"
+- [ ] O5 Mô hình người chân thật hơn (bộ nhân vật CC0 chi tiết hơn) — trước là "Đồ hoạ đợt 2". Ứng viên: Quaternius Universal Base Characters (CC0, cùng bộ xương UAL đang dùng)
+
+O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCENE=gfx` + FPS đo xen kẽ 2 lần, tắt vsync khi đo):
+- [ ] O4a Ánh sáng: tone mapping, sương theo độ cao, SSAO / SSIL, thử SDFGI
+- [ ] O4b Vật liệu PBR CC0 cho nhà: tường vôi, gạch, mái ngói, gỗ, đất đường, đá lát
+- [ ] O4c Kiến trúc từng nơi: lò rồng / lò tròn thật ở Lò Gốm, chùa hai tầng mái cong, đình, gác chuông Vọng Hải; quảng trường Kim Sa và Vọng Hải khác nhau (hiện dùng chung lõi cảng)
+- [ ] O4d Biển: bọt theo đỉnh sóng, vệt nước sau đuôi tàu, nước ven bờ trong hơn
+- [ ] O4e Cây cối dày hơn, có LOD / impostor để giữ FPS; số node từ 0.31 đã 25k (0.30: 15k), xem lại dựng sẵn thành phố / phế tích ở xa
+
+## Giai đoạn Q — cốt truyện hồi 2 (Claude tự đề 14/12: cốt truyện mới 6 bước, chưa đi qua thế giới mới)
+- [ ] Q1 6–8 bước nối tiếp "Tấm hải đồ rách": qua lục địa, 2–3 công trình cổ, cảng mới, trùm cuối; nội dung gốc, có bản tiếng Anh
+
+## Giai đoạn R — robot chơi thử dài và sửa lỗi
+- [ ] R1 Sửa kịch bản `swivel` (`SWIVEL arc ok=false`, có sẵn từ 0.30); `sailtear` / `charge` đôi khi hỏng khi máy bận (chạy song song) — làm kịch bản bền hơn
+- [ ] R2 Robot chơi dài trên thế giới 0.31 (đi qua thành phố mới, phế tích, đường đất), sửa lỗi tìm được
