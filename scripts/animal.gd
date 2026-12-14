@@ -231,6 +231,9 @@ func tick(delta: float, ch: PlayerCharacter) -> void:
 		to_p.y = 0.0
 		dp = to_p.length()
 	var vis := ch.visibility() if p_ok else 1.0
+	# Người đang leo thang / tường / cây ở trên cao ngay trên đầu thì không với tới (R2, 15/12: lợn rừng đứng dưới chân
+	# tháp quan sát Đảo Rùa húc chết người đang leo thang ở độ cao 5-9 m vì chỉ đo khoảng cách ngang).
+	var reach_ok := p_ok and absf(ch.global_position.y - global_position.y) < 2.0
 	var spd := 0.0
 	var want := _dir
 	if _stagger > 0.0:
@@ -280,7 +283,7 @@ func tick(delta: float, ch: PlayerCharacter) -> void:
 					spd = float(_def["run"])
 					if temper == "ambush" and dp > 5.0:
 						spd *= 0.55        # cá sấu bò chậm trên cạn, chỉ đớp nhanh khi sát
-					if dp < float(_def["reach"]) and _cd <= 0.0:
+					if dp < float(_def["reach"]) and _cd <= 0.0 and reach_ok:
 						_bite(ch)
 						_set_state("back")
 			"back":
@@ -294,7 +297,7 @@ func tick(delta: float, ch: PlayerCharacter) -> void:
 				want = to_p
 				spd = 0.0
 				if _state_t > 0.25:
-					if p_ok and dp < float(_def["reach"]):
+					if reach_ok and dp < float(_def["reach"]):
 						_bite(ch)
 					else:
 						_cd = 1.0

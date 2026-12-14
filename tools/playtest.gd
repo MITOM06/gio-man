@@ -379,7 +379,8 @@ func _report() -> void:
 		so = float(o1 - o0)
 		print("PT nodes first=", samples[0][1], " min=", _min_col(1), " max=", _min_col(1, true), " last=", samples[samples.size() - 1][1],
 			" slope=", snappedf(slope * 60.0, 0.1), "/phút  orphans ", o0, "->", o1)  # no-tr
-		if slope * 60.0 > 40.0 and float(pts[pts.size() - 1][0]) - float(pts[0][0]) > 600.0:
+		# Số node đổi theo chỗ đứng (ô lục địa, thành phố gần) nên chỉ xét khi chạy đủ dài (cả bộ chặng ~40 phút game).
+		if slope * 60.0 > 40.0 and float(pts[pts.size() - 1][0]) - float(pts[0][0]) > 1500.0:
 			flag("số node tăng đều %.0f/phút (nghi rò rỉ)" % (slope * 60.0))
 		if so > 200.0:
 			flag("node mồ côi tăng %d" % int(so))
@@ -679,7 +680,11 @@ func back_to_ship(isl: Island) -> void:
 	var ch: PlayerCharacter = w.character
 	if isl != null and isl.has_port and is_instance_valid(w.player_ship) and w.player_ship.global_position.distance_to(isl.mooring.origin) < 40.0:
 		var out := Vector3(isl.port_dir.x, 0, isl.port_dir.y)
-		await walk_to(isl.pier_end - out * 1.5, 60.0, false, 1.6, "đầu cầu tàu %s" % isl.def["id"])
+		var dest := isl.pier_end - out * 1.5
+		if not w._gangway.is_empty():
+			# Thang mạn đã thả: tới chân thang (không phải lúc nào cũng ngay giữa đầu cầu tàu).
+			dest = w.player_ship.visual.to_global(w._gangway.foot) - out * 0.6
+		await walk_to(dest, 60.0, false, 1.0, "đầu cầu tàu %s" % isl.def["id"])
 		await _wait(0.3)
 		var fo: String = str(w._foot_opt.get("type", ""))
 		if fo == "gang_up":
