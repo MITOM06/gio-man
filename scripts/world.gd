@@ -47,6 +47,23 @@ const ISLANDS := [
 	{"id": "can_cu", "name": "Đảo Mỏ Neo", "x": -750.0, "z": 750.0, "r": 150.0, "h": 20.0, "seed": 251,  # no-tr
 		"kind": "home", "home_angle": -45.0, "chests": 0},
 ]
+## O1 (30/11): đảo ở vùng biển mới (hải đồ nới bán kính 6100 -> 9500 m). Dựng SAU các điểm trên lục địa
+## (world.islands = ISLANDS + mainland.site_defs + ISLANDS_FAR) để chỉ số đảo cũ trong save (last_port) không đổi.
+const ISLANDS_FAR := [
+	{"id": "may_trang", "name": "Đảo Mây Trắng", "x": -1200.0, "z": -6800.0, "r": 300.0, "h": 64.0, "seed": 401, "chests": 2, "chest_mult": 1.6},  # no-tr
+	{"id": "chim_en", "name": "Hòn Chim Én", "x": 3800.0, "z": -5600.0, "r": 190.0, "h": 40.0, "seed": 409, "chests": 2, "chest_mult": 1.5},  # no-tr
+	{"id": "thach_ban", "name": "Đảo Thạch Bàn", "x": 6400.0, "z": -3200.0, "r": 300.0, "h": 50.0, "seed": 419,  # no-tr
+		"port": "Bến Thạch Bàn", "port_angle": 200.0, "chests": 1,  # no-tr
+		"rumor": "Ngoài khơi phía bắc có Rạn Vỏ Ốc, cạn tới mức sóng vỡ trắng giữa biển. Đi vòng thì hơn."},
+	{"id": "rung_duoc", "name": "Đảo Rừng Đước", "x": 7600.0, "z": 1800.0, "r": 260.0, "h": 26.0, "seed": 421, "kind": "ruins", "chests": 0, "chest_mult": 1.8},  # no-tr
+	{"id": "sao_hom", "name": "Đảo Sao Hôm", "x": 5600.0, "z": 5200.0, "r": 240.0, "h": 44.0, "seed": 431, "chests": 2, "chest_mult": 1.7},  # no-tr
+	{"id": "ganh_hen", "name": "Đảo Gành Hến", "x": -6200.0, "z": -4600.0, "r": 280.0, "h": 46.0, "seed": 433,  # no-tr
+		"port": "Cảng Gành Hến", "port_angle": 40.0, "chests": 1,  # no-tr
+		"rumor": "Tàu buôn Bạch Hải ghé Gành Hến lấy nước rồi mới vượt sang vùng biển phía đông. Hải tặc biết thế."},
+	{"id": "vo_oc", "name": "Rạn Vỏ Ốc", "x": 1800.0, "z": -6600.0, "r": 220.0, "h": 0.0, "seed": 439, "kind": "reef", "chests": 0},  # no-tr
+	{"id": "mat_bao", "name": "Đảo Mắt Bão", "x": 7400.0, "z": -1400.0, "r": 160.0, "h": 34.0, "seed": 443,  # no-tr
+		"kind": "cave", "cave_angle": 160.0, "chests": 0, "chest_mult": 1.9},
+]
 
 ## Điểm lặn giữa biển: xác tàu đắm, rương, cá, cá mập. depth = độ sâu đáy (mét).
 const DIVE_SITES := [
@@ -59,6 +76,10 @@ const DIVE_SITES := [
 	{"id": "wreck_hac_ma", "name": "Xác tàu Hắc Mã", "x": 2600.0, "z": -3000.0, "depth": 22.0, "seed": 107, "chests": 2, "sharks": 1, "radius": 70.0},
 	{"id": "wreck_ngoc_trai", "name": "Xác tàu Ngọc Trai", "x": -2600.0, "z": 3200.0, "depth": 18.0, "seed": 108, "chests": 2, "sharks": 1, "radius": 70.0},
 	{"id": "wreck_rong_bien", "name": "Vực Rồng Biển", "x": 4300.0, "z": 400.0, "depth": 28.0, "seed": 109, "chests": 3, "sharks": 3, "radius": 70.0},
+	# O1: vùng biển mới.
+	{"id": "wreck_thuong_thuyen", "name": "Xác thương thuyền Ngọc Lan", "x": 4900.0, "z": -4300.0, "depth": 24.0, "seed": 110, "chests": 3, "sharks": 2, "radius": 70.0},
+	{"id": "vuc_bac", "name": "Vực Bắc Hải", "x": 200.0, "z": -7600.0, "depth": 30.0, "seed": 111, "chests": 3, "sharks": 3, "radius": 70.0},
+	{"id": "wreck_hong_ha", "name": "Xác tàu Hồng Hà", "x": 6800.0, "z": 3700.0, "depth": 20.0, "seed": 112, "chests": 2, "sharks": 1, "radius": 70.0},
 ]
 
 enum Mode { SAIL, FOOT }
@@ -140,7 +161,7 @@ func _ready() -> void:
 	# Các điểm trên bờ lục địa (thủ phủ, đồn, làng) nối vào CUỐI danh sách đảo: chỉ số đảo cũ không đổi.
 	var t_main := Time.get_ticks_msec() - t0
 	var t_sites := 0
-	for d: Dictionary in ISLANDS + mainland.site_defs:
+	for d: Dictionary in ISLANDS + mainland.site_defs + ISLANDS_FAR:
 		var t1 := Time.get_ticks_msec()
 		var isl := Island.new()
 		add_child(isl)
@@ -149,11 +170,11 @@ func _ready() -> void:
 		islands.append(isl)
 		if bool(d.get("main", false)):
 			t_sites += Time.get_ticks_msec() - t1
-	mainland.register_sites(islands.slice(ISLANDS.size()))
+	mainland.register_sites(islands.filter(func(i: Island) -> bool: return bool(i.def.get("main", false))))
 	print("Dựng đảo: ", Time.get_ticks_msec() - t0, " ms (lục địa ", t_main, " ms, các điểm trên bờ ", t_sites, " ms)")  # no-tr
 	# Đám đông + lính tuần ở mọi thị trấn cảng (crowd.gd tự lo hoảng loạn / truy nã).
 	for isl_c: Island in islands:
-		if isl_c.has_port:
+		if isl_c.has_port or not isl_c.walk_pts.is_empty():
 			var cr := Crowd.new()
 			cr.name = "Crowd_" + str(isl_c.def.get("id", isl_c.name))
 			add_child(cr)
@@ -2502,7 +2523,8 @@ func _spawn_enemy(near_player: bool, faction := "", at: Variant = null, nat_over
 			p = origin + Vector3(cos(a), 0, sin(a)) * randf_range(750.0, 1500.0)
 		else:
 			p = Game.random_point(400.0)
-			if p.distance_to(origin) < 600.0:
+			# O1: hải đồ rộng gấp 2,4 lần; tàu vẫn sinh quanh người chơi là chính cho biển khỏi vắng.
+			if p.distance_to(origin) < 600.0 or (p.distance_to(origin) > 5200.0 and attempt < 30):
 				continue
 		if Game.edge_dist(p) > Game.WORLD_RADIUS - 300.0 or not is_open_sea(p, 220.0):
 			continue
@@ -6146,6 +6168,82 @@ func _run_scenario() -> void:
 		"i18n":
 			# Soát bản dịch: GM_LANG=en GM_SCENE=i18n godot --headless --path .  → in "I18N-VI ..." cho chữ còn tiếng Việt.
 			await _i18n_tour()
+		"cities":
+			# O2: đi qua từng thành phố / làng trên lục địa (in tên, số nhà, dân), rồi đi bộ trên đường đất giữa các nơi.
+			# GM_SHOT=<ảnh.png> để chụp mỗi nơi; chạy -w --resolution 1600x900 (hoặc --headless chỉ để soát).
+			_general_t = 1e9
+			_sea_t = 1e9
+			if weather != null:
+				weather.call("set_state", "clear", true)
+			if daynight != null:
+				daynight.call("set_hour", 10.0)
+			for e_c in enemies.duplicate():
+				(e_c as Node).queue_free()
+			enemies.clear()
+			print("CITIES radius=", Game.WORLD_RADIUS, " islands=", islands.size(), " roads=", mainland.road_report)
+			var bad_c := 0
+			_enter_sail()
+			_do_land({"type": "port", "island": islands[0]})
+			await _wait(1.0)
+			mode = Mode.FOOT
+			character.set_active(true)
+			for isl_c: Island in islands:
+				if not bool(isl_c.def.get("main", false)) or not isl_c.fort_site.is_empty():
+					continue
+				var spot_l: Vector2 = isl_c.walk_center if not isl_c.walk_pts.is_empty() else (isl_c.town_center if isl_c.has_port else isl_c._special.get("village", [Vector2.ZERO])[0])
+				var outd: Vector2 = (isl_c._special["town"]["out"] if isl_c._special.has("town") else (isl_c.port_dir if isl_c.has_port else Vector2.RIGHT))
+				var stand := isl_c.surface_point(spot_l.x, spot_l.y)
+				mainland.prepare(stand)
+				character.place(stand + Vector3(0, 1.0, 0), atan2(outd.x, outd.y))
+				await _wait(2.5)
+				var people_n := 0
+				for cr_v: Variant in crowds:
+					if (cr_v as Crowd).isl == isl_c:
+						people_n = (cr_v as Crowd).people.size()
+				var cp := character.global_position
+				var gnd := mainland.surface_height(cp.x, cp.z)
+				var ok_c := isl_c.houses_built > 0 and absf(cp.y - gnd) < 3.0
+				if not ok_c:
+					bad_c += 1
+				print("CITY ", isl_c.def["id"], " ", isl_c.def["name"], " port=", isl_c.def.get("port", "-"), " houses=", isl_c.houses_built, " npcs=", isl_c.npcs.size(), " crowd=", people_n, " walk_pts=", isl_c.walk_pts.size(), " y=", snappedf(cp.y, 0.1), " ground=", snappedf(gnd, 0.1), " ok=", ok_c)
+				if OS.get_environment("GM_SHOT") != "":
+					character.cam_yaw = atan2(outd.x, outd.y) + 0.35
+					character.cam_pitch = -0.18
+					await _wait(1.0)
+					await _shot(str(isl_c.def["id"]))
+			# Đi bộ trên đường đất: giữa mỗi tuyến, đi 8 giây theo hướng đường.
+			for li in mainland.roads.size():
+				var pts: PackedVector2Array = mainland.roads[li]
+				var mi := pts.size() / 2
+				var a2: Vector2 = pts[mi]
+				var b2: Vector2 = pts[mi + 3]
+				var dir2 := (b2 - a2).normalized()
+				var st3 := Vector3(a2.x, mainland.height(a2.x, a2.y) + 1.0, a2.y)
+				mainland.prepare(st3)
+				character.place(st3, atan2(-dir2.x, -dir2.y))
+				await _wait(1.0)
+				Input.action_press("move_fwd")
+				await _wait(8.0)
+				Input.action_release("move_fwd")
+				var cp2 := character.global_position
+				var moved := Vector2(cp2.x - a2.x, cp2.z - a2.y).length()
+				var on_road := mainland.road_at(cp2.x, cp2.z).x
+				if moved < 20.0:
+					bad_c += 1
+				print("ROAD ", mainland.road_ends[li], " moved=", int(moved), " off_road=", snappedf(on_road, 0.1), " y=", snappedf(cp2.y, 0.1), " ground=", snappedf(mainland.surface_height(cp2.x, cp2.z), 0.1))
+				if OS.get_environment("GM_SHOT") != "" and li % 3 == 0:
+					character.cam_yaw = atan2(-dir2.x, -dir2.y)
+					character.cam_pitch = -0.1
+					await _wait(0.8)
+					await _shot("road%d" % li)
+			if OS.get_environment("GM_SHOT") != "":
+				_enter_sail()
+				hud.toggle_map()
+				await _wait(0.6)
+				await _shot("map")
+				hud.toggle_map()
+			print("CITIES OK" if bad_c == 0 else "CITIES FAIL bad=%d" % bad_c)
+			get_tree().quit()
 		"mainland":
 			# J3: lục địa tây nam. Đo FPS: chạy -w --resolution 1920x1080 lúc máy rảnh (tắt vsync ở đây).
 			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
@@ -7632,7 +7730,7 @@ func _run_scenario() -> void:
 						why.append("gần đảo")  # no-tr
 					if terrain_height(p) > -5.0:
 						why.append("nước nông")  # no-tr
-					if p.length() > Game.WORLD_RADIUS - 300.0:
+					if Game.edge_dist(p) > Game.WORLD_RADIUS - 300.0:
 						why.append("rìa hải đồ")  # no-tr
 					for d: Dictionary in DIVE_SITES:
 						if Vector2(p.x - float(d["x"]), p.z - float(d["z"])).length() < float(d["radius"]) + 150.0:

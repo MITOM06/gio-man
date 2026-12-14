@@ -91,6 +91,7 @@ func _draw() -> void:
 			var lbl := Mainland.SW * 9300.0 + Mainland.ALONG * -2500.0
 			draw_string_outline(font_or_default(), c + (lbl - origin) / scale_m + Vector2(-160, 0), tr("ĐẤT LIỀN ĐÔNG LAM"), HORIZONTAL_ALIGNMENT_CENTER, 320, 18, 5, Color(0, 0, 0, 0.9))
 			draw_string(font_or_default(), c + (lbl - origin) / scale_m + Vector2(-160, 0), tr("ĐẤT LIỀN ĐÔNG LAM"), HORIZONTAL_ALIGNMENT_CENTER, 320, 18, Color(0.75, 0.85, 1.0))
+		(ml as Mainland).draw_map(self, c, origin, scale_m, rad, big, font_or_default())   # O2: đường bộ, thành phố, làng
 	if big:
 		draw_arc(c, Game.WORLD_RADIUS / scale_m, 0, TAU, 96, Color(1, 1, 1, 0.25), 1.5)
 	# Lãnh hải các nước: vòng màu nhạt quanh cảng.

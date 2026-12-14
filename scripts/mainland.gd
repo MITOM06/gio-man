@@ -44,6 +44,10 @@ const BAYS := [
 	[-1350.0, 70.0, 160.0],
 	[2350.0, 80.0, 170.0],
 	[3650.0, 60.0, 150.0],
+	# O2: cảng hai thành phố mới, bãi làng muối (bản đồ to ra, bờ dài tới ±8700 m).
+	[5600.0, 150.0, 240.0],
+	[-4600.0, 130.0, 230.0],
+	[7300.0, 70.0, 170.0],
 ]
 
 ## Các điểm trên bờ. v = vị trí dọc bờ, inland = tâm lùi vào đất liền bao xa.
@@ -60,6 +64,19 @@ const SITES := [
 		"kind": "village", "chests": 0},
 	{"id": "go_sim", "name": "Làng Gò Sim", "v": 3650.0, "inland": 95.0, "r": 150.0, "h": 20.0, "seed": 283,
 		"kind": "village", "chests": 0},
+	# --- O2 (30/11): hai thành phố cảng + làng mới, mỗi nơi bố cục riêng (scripts/towns.gd, khoá "layout"). ---
+	{"id": "kim_sa", "name": "Phố Kim Sa", "v": 5600.0, "inland": 190.0, "r": 290.0, "h": 24.0, "seed": 307,
+		"port": "Cảng Kim Sa", "kind": "town", "layout": "market", "chests": 0,
+		"rumor": "Kim Sa là chợ lớn nhất bờ đông. Muối, gốm, chè trong đất liền đều chở về đây rồi mới xuống tàu."},
+	{"id": "vong_hai", "name": "Thành Vọng Hải", "v": -4600.0, "inland": 190.0, "r": 290.0, "h": 30.0, "seed": 311,
+		"port": "Cảng Vọng Hải", "kind": "town", "layout": "citadel", "chests": 0,
+		"rumor": "Thành Vọng Hải xây trên đồi, gác chuông nhìn thấy buồm từ cách nửa ngày đường."},
+	{"id": "ruong_muoi", "name": "Làng Ruộng Muối", "v": 7300.0, "inland": 110.0, "r": 160.0, "h": 16.0, "seed": 313,
+		"kind": "town", "layout": "salt", "chests": 0},
+	{"id": "lo_gom", "name": "Làng Lò Gốm", "v": -3450.0, "inland": 420.0, "r": 140.0, "h": 24.0, "seed": 317,
+		"kind": "town", "layout": "pottery", "chests": 0},
+	{"id": "doi_che", "name": "Làng Đồi Chè", "v": 1750.0, "inland": 430.0, "r": 150.0, "h": 24.0, "seed": 331,
+		"kind": "town", "layout": "tea", "chests": 0},
 ]
 
 ## Loại cây / đá rải trên lục địa: [model Kenney Nature, có bản chi tiết gần (TreeMesh), cỡ min, cỡ max, bán kính va chạm].
@@ -71,6 +88,13 @@ const VEG := [
 	["rock_largeA", false, 2.6, 6.0, 1.6],
 ]
 const NATURE := "res://assets/kenney_nature/"
+
+## O2: thứ tự các điểm trên đường bộ dọc bờ (tây bắc -> đông nam), có rẽ vào làng trong đất liền.
+const ROUTE := ["vong_hai", "lo_gom", "ghenh_da", "rach_dua", "lam_hai", "doi_che", "bai_dai", "go_sim", "kim_sa", "ruong_muoi"]
+const ROAD_W := 3.0              # nửa bề rộng mặt đường
+const ROAD_S := 170.0            # đường giữa hai nơi lùi vào đất liền ít nhất chừng này (tránh vách bờ)
+const ROAD_GRADE := 0.22         # dốc tối đa của mặt đường
+const ROAD_CELL := 64.0
 
 var world: Node
 var site_defs: Array = []        # def đầy đủ (x, z, port_angle...) cho world dựng Island
@@ -101,6 +125,16 @@ var _detail_meshes: Array = []   # mesh chi tiết (hoặc null)
 var _shapes: Array = []          # shape va chạm cho từng loại (hoặc null)
 var _mat: Material
 var _outline := PackedVector2Array()
+## O2: đường đất nối các thành phố / làng (dựng ở register_sites). Mỗi đoạn: a, b (XZ toàn cục), độ cao a, b.
+var _sa := PackedVector2Array()
+var _sb := PackedVector2Array()
+var _sha := PackedFloat32Array()
+var _shb := PackedFloat32Array()
+var _sgrid := {}                 # Vector2i (ô ROAD_CELL) -> PackedInt32Array chỉ số đoạn
+var roads: Array = []            # mỗi tuyến một PackedVector2Array (vẽ hải đồ, kịch bản thử)
+var road_report := {}            # đào / đắp lớn nhất so với đất gốc (kịch bản thử)
+var road_ends: Array = []        # [id đầu, id cuối] của từng tuyến trong roads
+var _disc_t := 0.0
 var stats := {"jobs": 0, "apply_ms_max": 0.0, "job_ms_max": 0.0}
 
 
@@ -202,7 +236,8 @@ func setup(w: Node) -> void:
 					break
 			if any:
 				_supers[Vector2i(sx, sy)] = {"node": null, "far": [], "built": false, "pending": false, "split": false, "shown": false}
-	print("Lục địa: ", _supers.size(), " khối")  # no-tr
+	_build_roads()
+	print("Lục địa: ", _supers.size(), " khối, đường ", road_report)  # no-tr
 
 
 ## Chép đặc điểm san nền của các điểm trên bờ (gọi sau khi các Island đó đã dựng xong).
@@ -220,6 +255,144 @@ func register_sites(list: Array) -> void:
 			var fp: Vector3 = isl.fort_site["pos"]
 			(f["earth"] as Array).append([Vector2(fp.x, fp.z), Island.FORT_R + 4.0, Island.FORT_R * 0.7, Color(0.55, 0.50, 0.42), 0.85])
 		_feat.append(f)
+	_place_signposts(list)
+
+
+# ---------- Đường bộ (O2) ----------
+
+## Cổng ra đường của một điểm trên bờ (toàn cục XZ), tính từ def trước khi dựng nhà (scripts/towns.gd).
+func _gates(d: Dictionary) -> Array:
+	var o := Vector2(float(d["x"]), float(d["z"]))
+	var out: Array = []
+	for g: Vector2 in Towns.gates(self, d):
+		out.append(o + g)
+	return out
+
+
+static func _nearest(pts: Array, to: Vector2) -> Vector2:
+	var best: Vector2 = pts[0]
+	for p: Vector2 in pts:
+		if p.distance_to(to) < best.distance_to(to):
+			best = p
+	return best
+
+
+## Dựng đường từ def các điểm (gọi cuối setup, TRƯỚC khi world dựng các điểm: đảo con khỏi rải cây lên đường).
+func _build_roads() -> void:
+	var by_id := {}
+	for sd: Dictionary in site_defs:
+		by_id[str(sd["id"])] = sd
+	var max_cut := 0.0
+	var max_fill := 0.0
+	var max_grade := 0.0
+	for i in ROUTE.size() - 1:
+		if not by_id.has(ROUTE[i]) or not by_id.has(ROUTE[i + 1]):
+			continue
+		var A: Dictionary = by_id[ROUTE[i]]
+		var B: Dictionary = by_id[ROUTE[i + 1]]
+		var ga := _nearest(_gates(A), Vector2(float(B["x"]), float(B["z"])))
+		var gb := _nearest(_gates(B), Vector2(float(A["x"]), float(A["z"])))
+		var va := along(ga.x, ga.y)
+		var vb := along(gb.x, gb.y)
+		var sa := inward(ga.x, ga.y) - coast_u(va)
+		var sb := inward(gb.x, gb.y) - coast_u(vb)
+		var n := maxi(8, int(ceil(absf(vb - va) / 16.0)))
+		var pts := PackedVector2Array()
+		for k in n + 1:
+			var t := k / float(n)
+			var v := lerpf(va, vb, t)
+			var sl := lerpf(sa, sb, t)
+			var w := smoothstep(0.0, 0.2, t) * smoothstep(1.0, 0.8, t)
+			var sd := lerpf(sl, maxf(sl, ROAD_S), w)
+			pts.append(SW * (coast_u(v) + sd) + ALONG * v)
+		pts[0] = ga
+		pts[n] = gb
+		# Độ cao mặt đường: đất gốc làm mượt rồi giới hạn dốc; hai đầu ghim vào cổng.
+		var hs := PackedFloat32Array()
+		var h0 := PackedFloat32Array()
+		for p: Vector2 in pts:
+			var hh := maxf(height(p.x, p.y), 1.6)
+			hs.append(hh)
+			h0.append(hh)
+		for pass_i in 3:
+			var sm := hs.duplicate()
+			for k2 in range(1, n):
+				var acc := 0.0
+				var cnt := 0
+				for j in range(maxi(0, k2 - 4), mini(n, k2 + 4) + 1):
+					acc += hs[j]
+					cnt += 1
+				sm[k2] = acc / cnt
+			hs = sm
+		for it in 30:
+			for k3 in range(1, n + 1):
+				var d := pts[k3].distance_to(pts[k3 - 1])
+				hs[k3] = clampf(hs[k3], hs[k3 - 1] - ROAD_GRADE * d, hs[k3 - 1] + ROAD_GRADE * d)
+			hs[n] = h0[n]
+			for k4 in range(n - 1, -1, -1):
+				var d2 := pts[k4].distance_to(pts[k4 + 1])
+				hs[k4] = clampf(hs[k4], hs[k4 + 1] - ROAD_GRADE * d2, hs[k4 + 1] + ROAD_GRADE * d2)
+			hs[0] = h0[0]
+		for k5 in n:
+			var seg := _sa.size()
+			_sa.append(pts[k5])
+			_sb.append(pts[k5 + 1])
+			_sha.append(hs[k5])
+			_shb.append(hs[k5 + 1])
+			max_cut = maxf(max_cut, h0[k5] - hs[k5])
+			max_fill = maxf(max_fill, hs[k5] - h0[k5])
+			max_grade = maxf(max_grade, absf(hs[k5 + 1] - hs[k5]) / maxf(pts[k5].distance_to(pts[k5 + 1]), 0.1))
+			var lo := Vector2i(int(floor((minf(pts[k5].x, pts[k5 + 1].x) - 16.0) / ROAD_CELL)), int(floor((minf(pts[k5].y, pts[k5 + 1].y) - 16.0) / ROAD_CELL)))
+			var hi := Vector2i(int(floor((maxf(pts[k5].x, pts[k5 + 1].x) + 16.0) / ROAD_CELL)), int(floor((maxf(pts[k5].y, pts[k5 + 1].y) + 16.0) / ROAD_CELL)))
+			for gy in range(lo.y, hi.y + 1):
+				for gx in range(lo.x, hi.x + 1):
+					var key := Vector2i(gx, gy)
+					var arr: PackedInt32Array = _sgrid.get(key, PackedInt32Array())
+					arr.append(seg)
+					_sgrid[key] = arr
+		roads.append(pts)
+		road_ends.append([str(A["id"]), str(B["id"])])
+	road_report = {"legs": roads.size(), "segs": _sa.size(), "max_cut": snappedf(max_cut, 0.1), "max_fill": snappedf(max_fill, 0.1), "max_grade": snappedf(max_grade, 0.001)}
+
+
+## Biển chỉ đường ở hai đầu mỗi tuyến (có va chạm), gắn vào điểm trên bờ tương ứng.
+func _place_signposts(list: Array) -> void:
+	var by_id := {}
+	for isl: Island in list:
+		by_id[str(isl.def["id"])] = isl
+	for li in roads.size():
+		var pts: PackedVector2Array = roads[li]
+		var n := pts.size() - 1
+		for e in 2:
+			var isl_e: Island = by_id.get(str(road_ends[li][e]))
+			if isl_e == null:
+				continue
+			var g: Vector2 = pts[0] if e == 0 else pts[n]
+			var nx: Vector2 = pts[1] if e == 0 else pts[n - 1]
+			var dir := (nx - g).normalized()
+			var spot := g + Vector2(-dir.y, dir.x) * (ROAD_W + 2.2)
+			var l2 := spot - Vector2(isl_e.position.x, isl_e.position.z)
+			isl_e._place(Island.SURVIVAL + "signpost.glb", Vector3(l2.x, isl_e.height_local(l2.x, l2.y) - 0.05, l2.y), atan2(dir.x, dir.y), 2.4, 0.18, 2.2)
+
+
+## Đoạn đường gần nhất quanh (x, z): Vector2(khoảng cách, độ cao mặt đường); x = INF nếu không có.
+## An toàn khi gọi từ luồng phụ (chỉ đọc).
+func road_at(x: float, z: float) -> Vector2:
+	var best := Vector2(INF, 0.0)
+	if _sa.is_empty():
+		return best
+	var arr: Variant = _sgrid.get(Vector2i(int(floor(x / ROAD_CELL)), int(floor(z / ROAD_CELL))))
+	if arr == null:
+		return best
+	var p := Vector2(x, z)
+	for i: int in arr:
+		var a := _sa[i]
+		var ab := _sb[i] - a
+		var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.001), 0.0, 1.0)
+		var d := p.distance_to(a + ab * t)
+		if d < best.x:
+			best = Vector2(d, lerpf(_sha[i], _shb[i], t))
+	return best
 
 
 # ---------- Hình dáng ----------
@@ -305,6 +478,10 @@ func height(x: float, z: float) -> float:
 	var h := base_height(x, z)
 	if h <= DEEP:
 		return h
+	if not _sa.is_empty():
+		var rd := road_at(x, z)
+		if rd.x < ROAD_W + 8.0:
+			h = lerpf(h, rd.y, 1.0 - smoothstep(ROAD_W, ROAD_W + 8.0, rd.x))
 	for f: Dictionary in _feat:
 		var o: Vector2 = f["o"]
 		var r: float = f["r"]
@@ -390,6 +567,10 @@ func ground_color(x: float, z: float, h: float, slope: float) -> Color:
 	c = c.lerp(g, gmix)
 	c = c.lerp(rock, smoothstep(0.16, 0.34, slope))
 	c = c.lerp(rock.lerp(Color(0.52, 0.50, 0.47), 0.5), smoothstep(230.0, 330.0, h) * 0.8)
+	if not _sa.is_empty():
+		var rd := road_at(x, z)
+		if rd.x < ROAD_W + 2.0:
+			c = c.lerp(dirt.lerp(Color(0.60, 0.50, 0.36), smoothstep(-0.4, 0.6, dn) * 0.5), (1.0 - smoothstep(ROAD_W - 0.8, ROAD_W + 1.6, rd.x)) * 0.9)
 	for f: Dictionary in _feat:
 		var o: Vector2 = f["o"]
 		var r: float = f["r"]
@@ -448,14 +629,60 @@ func grass_at(x: float, z: float) -> Dictionary:
 func map_outline() -> PackedVector2Array:
 	if not _outline.is_empty():
 		return _outline
-	var v := -8000.0
-	while v <= 8000.0:
+	var v := -11500.0
+	while v <= 11500.0:
 		var u := coast_u(v)
 		_outline.append(SW * u + ALONG * v)
 		v += 60.0
-	_outline.append(SW * 13000.0 + ALONG * 8000.0)
-	_outline.append(SW * 13000.0 + ALONG * -8000.0)
+	_outline.append(SW * 17000.0 + ALONG * 11500.0)
+	_outline.append(SW * 17000.0 + ALONG * -11500.0)
 	return _outline
+
+
+## Vẽ đường bộ và dấu các thành phố / làng lên hải đồ (minimap.gd gọi). Tên hiện ở minimap khi đã ghé;
+## nơi chưa ghé thì ghi tên mờ (dân đi biển đều biết tên các thành phố trên đất liền).
+func draw_map(cv: Control, c: Vector2, origin: Vector2, scale_m: float, rad: float, big: bool, font: Font) -> void:
+	if not Game.discovered.has("dat_lien"):
+		return
+	var road_col := Color(0.50, 0.36, 0.22, 0.9)
+	for pts: PackedVector2Array in roads:
+		var line := PackedVector2Array()
+		var stride := 4 if big else 1
+		for i in range(0, pts.size(), stride):
+			line.append(c + (pts[i] - origin) / scale_m)
+		line.append(c + (pts[pts.size() - 1] - origin) / scale_m)
+		if not big:
+			var any := false
+			for q: Vector2 in line:
+				if absf(q.x - c.x) < rad and absf(q.y - c.y) < rad:
+					any = true
+					break
+			if not any:
+				continue
+		cv.draw_polyline(line, road_col, 2.0 if big else 3.0)
+	for fd: Dictionary in _feat:
+		var isl: Island = fd["isl"]
+		if not isl.fort_site.is_empty():
+			continue
+		var pv: Vector2 = (fd["tc"] if isl.has_port else (fd["o"] as Vector2)) - origin
+		pv /= scale_m
+		if absf(pv.x) > rad - 6.0 or absf(pv.y) > rad - 6.0:
+			continue
+		var at := c + pv + (Vector2(0, -12) if isl.has_port else Vector2.ZERO)
+		var city: bool = isl.has_port
+		var wall := Color(0.30, 0.22, 0.16)
+		if city:
+			cv.draw_rect(Rect2(at - Vector2(7, 4), Vector2(14, 9)), Color(0.86, 0.80, 0.70))
+			cv.draw_rect(Rect2(at - Vector2(7, 4), Vector2(14, 9)), wall, false, 1.4)
+			cv.draw_rect(Rect2(at + Vector2(-2, -10), Vector2(4, 6)), Color(0.86, 0.80, 0.70))
+			cv.draw_rect(Rect2(at + Vector2(-2, -10), Vector2(4, 6)), wall, false, 1.2)
+		else:
+			cv.draw_colored_polygon(PackedVector2Array([at + Vector2(-6, 0), at + Vector2(0, -6), at + Vector2(6, 0)]), Color(0.70, 0.28, 0.18))
+			cv.draw_rect(Rect2(at + Vector2(-4.5, 0), Vector2(9, 5)), Color(0.90, 0.84, 0.70))
+		if big and not Game.discovered.has(str(isl.def["id"])):
+			var nm := tr(str(isl.def["name"]))
+			cv.draw_string_outline(font, at + Vector2(-110, 20), nm, HORIZONTAL_ALIGNMENT_CENTER, 220, 13, 4, Color(0, 0, 0, 0.7))
+			cv.draw_string(font, at + Vector2(-110, 20), nm, HORIZONTAL_ALIGNMENT_CENTER, 220, 13, Color(0.85, 0.82, 0.72, 0.75))
 
 
 static func _rect_dist(p: Vector2, r: Rect2) -> float:
@@ -476,6 +703,14 @@ func _process(delta: float) -> void:
 		prepare(Vector3(f.x, 0.0, f.y))
 	_last_focus = f
 	_focus = f
+	# Đi bộ / chạy tàu tới gần một thành phố, làng trên bờ thì hải đồ ghi nhận (làng trong đất liền chỉ tới bằng đường bộ).
+	_disc_t -= delta
+	if _disc_t <= 0.0 and world != null:
+		_disc_t = 0.5
+		for fd: Dictionary in _feat:
+			var isl_d: Island = fd["isl"]
+			if f.distance_to(fd["o"]) < isl_d.radius + 60.0 and not Game.discovered.has(str(isl_d.def["id"])):
+				world.call("_discover", isl_d)
 	_tick -= delta
 	if _tick <= 0.0:
 		_tick = 0.15
@@ -532,7 +767,8 @@ func _update(all: bool) -> void:
 		var s: Dictionary = _supers[sk]
 		var r := Rect2(sk.x * SUPER, sk.y * SUPER, SUPER, SUPER)
 		var d := _rect_dist(_focus, r)
-		if not s["built"] and not s["pending"]:
+		# Lúc dựng sẵn (all) chỉ chờ khối gần; khối xa (chân trời, bản đồ to O1) dựng dần ở luồng phụ.
+		if not s["built"] and not s["pending"] and (not all or d < 2600.0):
 			want.append([d * 0.5 + 400.0, "super", sk, 2])
 		var split: bool = d < (SPLIT_R + HYST if s["split"] else SPLIT_R)
 		if split and not s["split"]:
@@ -739,7 +975,7 @@ func _tile_veg(out: Dictionary, key: Vector2i, o: Vector2, detail: bool) -> void
 		var h := _grid_h(tmp, lx, lz)
 		if h < 0.8 or h > 260.0:
 			continue
-		if _in_site(x, z, 0.0):
+		if _in_site(x, z, 0.0) or road_at(x, z).x < ROAD_W + 3.0:
 			continue
 		var step: float = tmp["step"]
 		var slope := maxf(absf(_grid_h(tmp, lx + step, lz) - h), absf(_grid_h(tmp, lx, lz + step) - h)) / step
@@ -805,7 +1041,7 @@ func _far_trees(out: Dictionary, o: Vector2) -> void:
 			var h := _grid_h(tmp, lx, lz)
 			if h < 1.3 or h > 240.0:
 				continue
-			if _in_site(x, z, 0.0):
+			if _in_site(x, z, 0.0) or road_at(x, z).x < ROAD_W + 3.0:
 				continue
 			var fk := _forest_k(x, z)
 			var kind := -1

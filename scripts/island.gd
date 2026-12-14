@@ -101,6 +101,10 @@ var _cyl_cache := {}
 var _flames: Array = []  # lửa trại: {light, seed, base} — đèn chập chờn trong _process
 var earth_zones: Array = []  # [Vector2 tâm cục bộ, bán kính ngoài, bán kính trong, màu, độ đậm]: sân đất (lục địa tô theo)
 var _main := false       # điểm trên bờ lục địa: không có địa hình riêng
+## O2 (scripts/towns.gd): cổng ra đường bộ, điểm đi lại cho đám đông (toạ độ cục bộ), tâm khu dân cư.
+var gates: Array = []
+var walk_pts: Array = []
+var walk_center := Vector2.ZERO
 ## Công trình thêm (scripts/settlement.gd): [Vector2 cục bộ, bán kính]. Kho báu không chôn vào đây.
 var built_spots: Array = []
 ## Các cụm công trình đã dựng: [{kind, pos (toàn cục), dir}] (xóm chài, hải đăng, phế tích...).
@@ -167,6 +171,8 @@ func setup(d: Dictionary) -> void:
 	_plan_biome()
 	if bool(d.get("city", false)):
 		_plan_city()
+	if d.has("layout"):
+		Towns.plan(self)
 	# Chọn vị trí trước khi dựng địa hình để tô màu đất và chừa chỗ không rải cây.
 	var want_tower := biome != "reef" and not _main
 	var tower_spot := _pick_tower_spot() if want_tower else Vector2.ZERO
@@ -180,6 +186,8 @@ func setup(d: Dictionary) -> void:
 		if bool(d.get("city", false)):
 			_build_city()
 	_build_biome()
+	if d.has("layout"):
+		Towns.build(self)
 	if want_tower:
 		_build_tower(tower_spot)
 	for i in camp_spots.size():
@@ -1458,6 +1466,8 @@ func _scatter_props() -> void:
 			continue
 		var p2 := Vector2(x, z)
 		if _is_blocked(p2):
+			continue
+		if _main and mainland.road_at(position.x + x, position.z + z).x < Mainland.ROAD_W + 3.0:
 			continue
 		var slope := _slope_at(x, z)
 		var roll := _rng.randf()

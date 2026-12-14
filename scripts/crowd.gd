@@ -74,6 +74,11 @@ func setup(w: Node, island: Island) -> void:
 	var pe := Vector2(island.pier_end.x - island.position.x, island.pier_end.z - island.position.z)
 	_pier_b = pe.dot(_out) + 2.0
 	_pier_a = island.shore_r - 16.0
+	if not island.has_port:
+		# Làng trên lục địa (scripts/towns.gd): chỉ đi theo các điểm đi lại của làng, không có cầu tàu.
+		_tc = island.walk_center
+		_pier_a = 1e9
+		_pier_b = -1e9
 	_build.call_deferred()
 
 
@@ -120,13 +125,13 @@ func _build() -> void:
 	var cand: Array = []
 	var tca := _tc.dot(_out)
 	# Phố chính: từ chân cầu tàu tới quán rượu, hai bên lề.
-	var a := isl.shore_r - 12.0
+	var a := isl.shore_r - 12.0 if isl.has_port else -1e9
 	while a > tca - 26.0:
 		for lat: float in [-1.8, 1.8, -7.5, 7.5]:
 			cand.append(_out * a + _side * lat)
 		a -= 4.5
 	# Quảng trường.
-	for r: float in [4.5, 9.0]:
+	for r: float in ([4.5, 9.0] if isl.has_port else []):
 		for i in 10:
 			var ang := TAU * i / 10.0 + (0.3 if r > 5.0 else 0.0)
 			cand.append(_tc + Vector2(cos(ang), sin(ang)) * r)
@@ -152,6 +157,8 @@ func _build() -> void:
 			for i2 in 10:
 				var ang2 := TAU * i2 / 10.0
 				cand.append(_tc - _out * 161.0 + Vector2(cos(ang2), sin(ang2)) * r2)
+	# Phố, chợ, sân của thành phố / làng mới (scripts/towns.gd).
+	cand.append_array(isl.walk_pts)
 	# Cầu tàu.
 	var pa := _pier_a + 3.0
 	while pa < _pier_b - 3.0:
@@ -262,7 +269,13 @@ func _spawn_people() -> void:
 	var talkable := 0
 	var outfits := ["villager", "villager", "sailor", "merchant", "villager", "tavern", "shipwright"]
 	# Người đi dạo (thủ phủ đông gấp đôi).
-	for i in (20 if bool(isl.def.get("city", false)) else 11):
+	var village := not isl.has_port
+	var walkers := 11
+	if bool(isl.def.get("city", false)) or isl.walk_pts.size() > 120:
+		walkers = 20
+	elif village:
+		walkers = 8
+	for i in walkers:
 		var n := _rand_node()
 		var c := _new_citizen(outfits[_rng.randi() % outfits.size()], "walker", nodes[n])
 		c.at = n
@@ -274,7 +287,7 @@ func _spawn_people() -> void:
 			c.lines = LINES[_rng.randi() % LINES.size()]
 			isl.npcs.append(c)
 	# Nhóm đứng nói chuyện ở quảng trường / phố.
-	for gi in 2:
+	for gi in (1 if village else 2):
 		var centre: Vector3 = _g(_tc + _side * (5.0 if gi == 0 else -5.0) - _out * (9.0 + gi * 4.0))
 		if not _free_spot(centre):
 			centre = nodes[_rand_node()]
@@ -287,6 +300,14 @@ func _spawn_people() -> void:
 			c2.spot = p
 			c2.face = (centre - p) * Vector3(1, 0, 1)
 			c2.talk_t = _rng.randf() * 5.0
+	if village:
+		# Làng: thêm trẻ con chạy chơi, không có chợ / cầu tàu / quán / phu / lính tuần.
+		for i2 in 3:
+			var n5 := _rand_node()
+			var kid := _new_citizen("villager", "kid", nodes[n5], 0.64)
+			kid.at = n5
+			kid.speed = 3.3
+		return
 	# Khách ở chợ: đứng trước các sạp.
 	for st: Vector2 in [_tc + _out * 0.5 + _side * 4.8, _tc - _out * 5.0 - _side * 4.8, _tc + _out * 6.0 - _side * 4.8]:
 		var p2 := _g(st)

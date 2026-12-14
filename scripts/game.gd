@@ -51,9 +51,9 @@ func delete_slot(n: int) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 const BALL_SPEED := 95.0
 const BALL_GRAV := 14.0
-## Hải đồ là một hình tròn. Từ bản lục địa (J3) tâm lệch 1100 m về tây nam và bán kính 6100 m:
-## mép đông bắc vẫn ở 5000 m như cũ, phía tây nam mở tới 7200 m để chứa bờ lục địa (mainland.gd).
-const WORLD_RADIUS := 6100.0
+## Hải đồ là một hình tròn. Từ bản lục địa (J3) tâm lệch 1100 m về tây nam. O1 (30/11) nới bán kính
+## 6100 -> 9500 m (tâm giữ nguyên, đảo cũ giữ nguyên chỗ): mép đông bắc ra tới 8400 m, bờ lục địa dài gấp đôi.
+const WORLD_RADIUS := 9500.0
 const WORLD_CENTER := Vector3(-777.8, 0.0, 777.8)
 
 

@@ -39,7 +39,7 @@ static func build(island: Island) -> void:
 	s.rng.seed = hash(str(island.def["id"]) + "_settle")
 	if island.has_port:
 		s._port_town()
-	elif not island.biome in ["reef", "volcano", "fort", "home"]:
+	elif not island.biome in ["reef", "volcano", "fort", "home", "town"]:
 		s._wild()
 	island.settle_sites = s.sites
 
