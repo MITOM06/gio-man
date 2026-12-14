@@ -80,7 +80,11 @@ static func mat(kind: String) -> Material:
 		"salt_crust":
 			return GeoKit.flat("o4c_crust", Color(0.90, 0.90, 0.86), 0.7)
 		"tea":
-			return Island._nature_mat("leafsDark")
+			if not _cache.has("mat_tea"):
+				var sm := ShaderMaterial.new()
+				sm.shader = load("res://shaders/tea_bush.gdshader")
+				_cache["mat_tea"] = sm
+			return _cache["mat_tea"]
 		"leaf":
 			return Island._nature_mat("leafsGreen")
 		"bark":
@@ -1524,6 +1528,54 @@ static func salt_pans(I: Island, bt: GeoKit.Batch, pc: Vector2, out: Vector2, co
 
 # ---------- Đồi chè ----------
 
+## Một đoạn luống chè: ống tròn đầu chia đốt ~0,8 m bám mặt đất, mỗi vòng to nhỏ khác nhau (bụi nối bụi),
+## hai đầu thu nhỏ. Shader tea_bush làm phần còn lại (xô lệch đỉnh, lá, đọt non).
+static func _tea_tube(I: Island, g: Geo, prof: Array, A3: Vector3, B3: Vector3) -> void:
+	var flat := Vector3(B3.x - A3.x, 0.0, B3.z - A3.z)
+	var ln := flat.length()
+	if ln < 1e-3:
+		return
+	var z := flat / ln
+	var x := Vector3.UP.cross(z).normalized()
+	var y := Vector3.UP
+	var m := prof.size()
+	var k := maxi(1, int(ceil(ln / 0.8)))
+	var rings: Array = []
+	for r in k + 1:
+		var t := float(r) / k
+		var P := A3.lerp(B3, t)
+		if r > 0 and r < k:
+			P.y = I.height_local(P.x, P.z) - 0.04
+		var hsh := fposmod(sin(P.x * 12.9898 + P.z * 78.233) * 43758.5453, 1.0)
+		var sc := 0.86 + 0.28 * hsh
+		if r == 0 or r == k:
+			sc *= 0.8
+		var ring := PackedVector3Array()
+		for i in m:
+			var p2: Vector2 = prof[i]
+			ring.append(P + x * p2.x * sc + y * p2.y * sc)
+		rings.append(ring)
+	var nrm: Array = []
+	for i in m:
+		var t2: Vector2 = (prof[mini(i + 1, m - 1)] as Vector2) - (prof[maxi(i - 1, 0)] as Vector2)
+		var n2 := Vector2(-t2.y, t2.x).normalized()
+		nrm.append(x * n2.x + y * n2.y)
+	for r in k:
+		var R0: PackedVector3Array = rings[r]
+		var R1: PackedVector3Array = rings[r + 1]
+		for i in m - 1:
+			g.quad(R0[i], R0[i + 1], R1[i + 1], R1[i], nrm[i], nrm[i + 1], nrm[i + 1], nrm[i])
+	for e: Array in [[rings[0], -z], [rings[k], z]]:
+		var R: PackedVector3Array = e[0]
+		var cn: Vector3 = e[1]
+		var cc := Vector3.ZERO
+		for q in R:
+			cc += q
+		cc /= m
+		for i in m - 1:
+			g.tri(cc, R[i], R[i + 1], cn, cn, cn)
+
+
 ## Luống chè chạy theo đường đồng mức: marching squares trên lưới quanh c (bán kính r0..r1) của trường
 ## cao độ + 0,06 x khoảng cách tới c (chỗ đất phẳng luống thành vòng quanh xóm, lên sườn thì bám đồng mức), mức
 ## cách nhau thích nghi theo độ dốc (luống cách nhau ~2 m trên mặt đất). skip(p) = true thì bỏ (đường, nhà, chùa).
@@ -1598,7 +1650,7 @@ static func tea_rows(I: Island, c: Vector2, r0: float, r1: float, skip: Callable
 					var ext := (b2 - a2).normalized() * 0.22
 					var A3 := Vector3(a2.x - ext.x, I.height_local(a2.x, a2.y) - 0.04, a2.y - ext.y)
 					var B3 := Vector3(b2.x + ext.x, I.height_local(b2.x, b2.y) - 0.04, b2.y + ext.y)
-					g.prism(prof, A3, B3, true)
+					_tea_tube(I, g, prof, A3, B3)
 					var shp := BoxShape3D.new()
 					shp.size = Vector3(1.0, 0.75, A3.distance_to(B3))
 					I._shapes.append(shp)

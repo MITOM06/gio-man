@@ -121,12 +121,12 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 - [x] O4b Vật liệu PBR CC0 cho nhà: tường vôi, gạch, mái ngói, gỗ, đất đường, đá lát
 - [x] O4c Kiến trúc từng nơi: lò rồng / lò tròn thật ở Lò Gốm, chùa hai tầng mái cong, đình, gác chuông Vọng Hải; quảng trường Kim Sa và Vọng Hải khác nhau (hiện dùng chung lõi cảng)
 - [x] O4d Biển: bọt theo đỉnh sóng, vệt nước sau đuôi tàu, nước ven bờ trong hơn
-- [ ] O4f Còn yếu sau O4 (14/12): luống chè Đồi Chè nhìn như khối / ống cụt; đống củi xám như đá; nhà nguyện châu Âu cạnh tháp chuông mái cong ở Vọng Hải; hoàng hôn có mây nước gần hơi lốm đốm nâu tím; đêm mặt biển quá tối; bão bọt sát mạn còn to; đường đất lục địa chưa có vật liệu ảnh chụp (tô màu đỉnh trong mainland.gd)
+- [ ] O4f Còn yếu sau O4 (14/12): ~~luống chè như ống cụt~~ (xong 14/12: shader lá `shaders/tea_bush.gdshader` + luống chia đốt 0,8 m); đống củi xám như đá; nhà nguyện châu Âu cạnh tháp chuông mái cong ở Vọng Hải; hoàng hôn có mây nước gần hơi lốm đốm nâu tím; đêm mặt biển quá tối; bão bọt sát mạn còn to; đường đất lục địa chưa có vật liệu ảnh chụp (tô màu đỉnh trong mainland.gd)
 - [ ] O4e Hiệu năng sau O4 (đo 14/12, 1080p, tắt vsync: thị trấn ~61, áp mạn 56–65, giông 91, căn cứ 73; 0.31 là 70–84): biển đọc ảnh màn hình mỗi khung (khúc xạ), áp mạn thêm ~1 triệu tam giác, cpu_process 15–19 ms (0.31: 12–14). Cây cối dày hơn, có LOD / impostor để giữ FPS; số node từ 0.31 đã 25k (0.30: 15k), xem lại dựng sẵn thành phố / phế tích ở xa
 
 ## Giai đoạn Q — cốt truyện hồi 2 (Claude tự đề 14/12: cốt truyện mới 6 bước, chưa đi qua thế giới mới)
 - [ ] Q1 6–8 bước nối tiếp "Tấm hải đồ rách": qua lục địa, 2–3 công trình cổ, cảng mới, trùm cuối; nội dung gốc, có bản tiếng Anh
 
 ## Giai đoạn R — robot chơi thử dài và sửa lỗi
-- [ ] R1 ~~Sửa kịch bản `swivel`~~ XONG 14/12: lỗi game thật — `swivel_near()` lấy súng ĐẦU TIÊN trong 1,6 m chứ không phải gần nhất, trên tàu nhỏ bấm F vào nhầm súng mạn bên kia. Còn: `sailtear` / `charge` đôi khi hỏng khi máy bận (chạy song song) — làm kịch bản bền hơn
+- [x] R1 Sửa kịch bản `swivel` — 14/12: lỗi game thật — `swivel_near()` lấy súng ĐẦU TIÊN trong 1,6 m chứ không phải gần nhất, trên tàu nhỏ bấm F vào nhầm súng mạn bên kia. `sailtear` / `charge` chập chờn khi máy bận: sailtear tắt sinh địch, charge kiểm ngay sau vụ nổ.
 - [ ] R2 Robot chơi dài trên thế giới 0.31 (đi qua thành phố mới, phế tích, đường đất), sửa lỗi tìm được

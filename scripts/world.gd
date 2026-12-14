@@ -6647,9 +6647,11 @@ func _run_scenario() -> void:
 				" fires=", ea.hazards.size() if is_instance_valid(ea) else -1, " own_hp ", int(own_a0), " -> ", int(player_ship.hp),
 				" player_hp ", int(me_a0), " -> ", int(character.hp), " player_dmg=", snappedf(float(sum_a.get("player_dmg", 0.0)), 0.1),
 				" shake_peak=", snappedf(FX.shake_peak, 0.01), " sunk_count=", Game.sunk_count, " boarding_over=", _boarding.is_empty())
+			# Kiểm NGAY: chờ 3,5 s rồi mới kiểm thì lúc máy bận tàu đã chìm hẳn, bị xoá -> báo sai FAIL.
+			var a_ok := is_instance_valid(ea) and ea.sinking and ea.last_attacker == player_ship
 			await _wait(3.5)
 			await _shot("chim")
-			if not (is_instance_valid(ea) and ea.sinking) or ea.last_attacker != player_ship:
+			if not a_ok:
 				cgood = false
 				print("CHARGE FAIL A: tàu không chìm / không tính cho người chơi")  # no-tr
 			await _wait(3.0)
@@ -10253,6 +10255,13 @@ func _run_scenario() -> void:
 			_test_ship()
 			await _wait(0.5)
 			var st5 := player_ship
+			# Không cho địch / sự kiện sinh ra: chạy x3 thời gian, máy bận thì tàu địch kịp tới đánh chìm tàu thử -> "previously freed".
+			for e5 in enemies.duplicate():
+				(e5 as Node).queue_free()
+			enemies.clear()
+			_general_t = 1e9
+			_sea_t = 1e9
+			weather.call("set_state", "clear", true)
 			st5.global_position = Vector3(600, 0, -300)
 			Crew.hire(999, st5.crew_max)
 			_spawn_player_crew(st5)
