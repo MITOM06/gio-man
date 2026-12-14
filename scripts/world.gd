@@ -6264,6 +6264,57 @@ func _run_scenario() -> void:
 					character.cam_pitch = -0.18
 					await _wait(1.0)
 					await _shot(str(isl_c.def["id"]))
+				# O4c: đi thẳng vào công trình (lò, chùa, đình, cổng...) phải bị chặn lại (không đi xuyên vật thể).
+				for pr_v: Variant in isl_c.get_meta("o4c_probes", []):
+					var pr: Array = pr_v
+					var from_p: Vector3 = isl_c.position + (pr[1] as Vector3)
+					var dir_p: Vector2 = pr[2]
+					character.place(from_p + Vector3(0, 0.6, 0), atan2(-dir_p.x, -dir_p.y))
+					character.cam_yaw = atan2(-dir_p.x, -dir_p.y)
+					await _wait(0.6)
+					var st_p := character.global_position
+					Input.action_press("move_fwd")
+					var top_y := st_p.y
+					for _k in 30:
+						await _wait(0.1)
+						top_y = maxf(top_y, character.global_position.y)
+					Input.action_release("move_fwd")
+					await _wait(0.2)
+					var mv := character.global_position - st_p
+					var along := Vector2(mv.x, mv.z).dot(dir_p)
+					# Có khối va chạm chắn trên đường (tia ngang ở tầm gối và ngực). Người có thể leo qua tường
+					# (parkour), nên quãng đi được chỉ in ra để xem, còn đạt / không do tia quyết định.
+					var sp3 := get_world_3d().direct_space_state
+					var d3 := Vector3(dir_p.x, 0, dir_p.y) * float(pr[3])
+					var hit_n := 0
+					for hy: float in [0.35, 1.0]:
+						var a3 := from_p + Vector3(0, hy, 0)
+						var q3 := PhysicsRayQueryParameters3D.create(a3, a3 + d3, 1)
+						if not sp3.intersect_ray(q3).is_empty():
+							hit_n += 1
+					var ok_p := hit_n > 0
+					if not ok_p:
+						bad_c += 1
+					print("PROBE ", pr[0], " blocked=", hit_n, "/2 walked=", snappedf(along, 0.01), " climb=", snappedf(top_y - st_p.y, 0.01), " max=", pr[3], " ok=", ok_p)
+				# O4c: góc chụp riêng từng công trình (camera rời, không bị cột / người che).
+				if OS.get_environment("GM_SHOT") != "" and isl_c.has_meta("o4c_views"):
+					var cam_v := Camera3D.new()
+					cam_v.far = 4000.0
+					cam_v.near = 0.1
+					cam_v.fov = 62.0
+					add_child(cam_v)
+					cam_v.current = true
+					hud.visible = false
+					for vw_v: Variant in isl_c.get_meta("o4c_views"):
+						var vw: Array = vw_v
+						cam_v.global_position = isl_c.position + (vw[1] as Vector3)
+						cam_v.look_at(isl_c.position + (vw[2] as Vector3))
+						await _wait(1.2)
+						await _shot(str(vw[0]))
+					cam_v.queue_free()
+					hud.visible = true
+					if character.camera != null:
+						character.camera.current = true
 			# Đi bộ trên đường đất: giữa mỗi tuyến, đi 8 giây theo hướng đường.
 			for li in mainland.roads.size():
 				var pts: PackedVector2Array = mainland.roads[li]

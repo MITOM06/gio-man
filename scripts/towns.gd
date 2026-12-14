@@ -7,6 +7,9 @@ extends RefCounted
 ##   citadel — Thành Vọng Hải: khu phố dưới ven cảng, thành tròn trên đồi có tường, gác chuông + nhà nguyện,
 ##             phố vòng, vườn và ruộng ngoài tường.
 ##   salt    — Làng Ruộng Muối: ô ruộng muối ven biển, đụn muối, lán, miếu nhỏ, cầu gỗ.
+## O4c (14/12): kiến trúc riêng từng nơi dựng bằng scripts/town_props.gd (mái cong đầu đao, đình, chùa hai tầng
+## tám mái, tam quan, lò rồng, lò bầu, chum vại, gác chuông, nhà nguyện, cổng thành, ruộng muối có bờ, luống chè
+## theo đường đồng mức). Quảng trường bến Kim Sa / Vọng Hải (lõi cảng chung) thêm đồ riêng vào chỗ còn trống.
 ##   pottery — Làng Lò Gốm (trong đất liền): làng một phố, lò rồng nối dài, lò tròn, sân phơi gốm, hố đất sét, giếng.
 ##   tea     — Làng Đồi Chè (trong đất liền): xóm quanh sân phơi chè, chùa hai tầng mái, đồi chè từng vòng.
 ## Nhà gộp mesh theo cụm (Island._merge_house / _flush_city), công trình khác gộp vào một GeoKit.Batch;
@@ -133,6 +136,11 @@ static func plan(I: Island) -> void:
 			I.earth_zones.append([c, 50.0, 28.0, EARTH, 0.6])
 			I.earth_zones.append([c + out * 44.0 + side * 26.0, 13.0, 7.0, Color(0.60, 0.34, 0.22), 0.9])
 			I._roads.append([c - side * 60.0, c + side * 60.0, 3.6])
+			# Lò rồng trên sườn đồi sau làng (ngoài bãi san phẳng): chừa chỗ để cây lục địa không mọc lên lò.
+			var kl := kiln_line(I, fr)
+			fr["kiln"] = kl
+			for kt in 9:
+				I._blocked.append([(kl[0] as Vector2) + (kl[1] as Vector2) * (kt * 5.0 - 4.0), 8.5])
 		"tea":
 			var h1 := clampf(I._raw_height(c.x, c.y), 2.6, 220.0)
 			fr["h0"] = h1
@@ -140,6 +148,29 @@ static func plan(I: Island) -> void:
 			I._blocked.append([c, 100.0])
 			I.earth_zones.append([c, 34.0, 20.0, EARTH, 0.6])
 			I._roads.append([c - side * 46.0, c + side * 46.0, 3.0])
+
+
+## Lò rồng Làng Lò Gốm: [chân lò, hướng lên dốc]. Ưu tiên lên sườn đồi sau làng (bãi san phẳng hết ở ~66 m),
+## tránh đường đất (cách tim đường > 7 m); không được thì dựng trong làng trên nền đắp.
+static func kiln_line(I: Island, fr: Dictionary) -> Array:
+	var c: Vector2 = fr["c"]
+	var out: Vector2 = fr["out"]
+	var side: Vector2 = fr["side"]
+	var org := Vector2(I.position.x, I.position.z)
+	var cands := [[c + out * -62.0 - side * 24.0, -out], [c + out * -62.0 + side * 24.0, -out], [c + out * -58.0 - side * 40.0, (-out - side * 0.45).normalized()]]
+	for cd: Array in cands:
+		var st: Vector2 = cd[0]
+		var dr: Vector2 = cd[1]
+		var pp := Vector2(-dr.y, dr.x)
+		var ok := true
+		for t in 14:
+			for lat: float in [-6.0, 0.0, 6.0]:
+				var q := org + st + dr * (t * 3.0 - 4.0) + pp * lat
+				if Island.mainland != null and Island.mainland.road_at(q.x, q.y).x < 7.0:
+					ok = false
+		if ok:
+			return cd
+	return [c + out * -19.0 - side * 26.0, -out]
 
 
 # ---------- Dựng ----------
@@ -262,76 +293,6 @@ class TownBuild:
 		for i in n:
 			I.walk_pts.append(cc + Vector2.from_angle(TAU * i / n) * r)
 
-	## Mái ngói (hoặc tranh) hai dốc, đỉnh theo trục Z cục bộ; có va chạm (đứng / leo lên được).
-	func roof(at: Vector2, base_y: float, yaw: float, W: int, D: int, ky := 1.0, thatch := false) -> void:
-		var soup: Array = Island._roof_soup(W, D, 0.0, "roof_tile")
-		var sf: Array = soup[0]
-		var mat: Material = Settlement.m_thatch() if thatch else Island._roof_tile_mat()
-		var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(1.0, ky, 1.0)), Vector3(at.x, base_y, at.y))
-		b._add("thatch" if thatch else "roof_tile", mat, [sf[2], sf[3], sf[4]], xf)
-		var hw := W * 0.5 + 0.6
-		var hd := D * 0.5 + 0.35
-		var top := (0.57 * W + 1.3) * ky
-		var cs := ConvexPolygonShape3D.new()
-		cs.points = PackedVector3Array([
-			Vector3(-hw, -0.4 * ky, -hd), Vector3(hw, -0.4 * ky, -hd), Vector3(0, top, -hd),
-			Vector3(-hw, -0.4 * ky, hd), Vector3(hw, -0.4 * ky, hd), Vector3(0, top, hd),
-		])
-		I._add_shape(cs, Transform3D(Basis(Vector3.UP, yaw), Vector3(at.x, base_y, at.y)))
-
-	## Nhà kiểu đình / chùa / chợ: cột tròn quanh, tường bao bên trong (hoặc để trống), mái lớn.
-	## Trả về độ cao chân nhà.
-	func hall(at: Vector2, face: Vector2, W: int, D: int, col_h: float, walled: bool, ky: float, col_mat: Material, wall_mat: Material, thatch := false) -> float:
-		var yaw := yaw_of(face)
-		var bs := Basis(Vector3.UP, yaw)
-		var y := h(at)
-		for cx: float in [-0.5, 0.5]:
-			for cz: float in [-0.5, 0.5]:
-				var q := at + Vector2(cos(yaw), -sin(yaw)) * (W * cx) + face * (D * cz)
-				y = maxf(y, h(q))
-		var base := Vector3(at.x, y, at.y)
-		# Nền đá thấp (nhô 8 cm, đi lên được).
-		b.box(Settlement.m_stone(), Vector3(W + 1.6, 0.6, D + 1.6), Transform3D(bs, base + Vector3(0, -0.22, 0)), 0.06)
-		var nx := maxi(2, int(round(W / 3.0)) + 1)
-		var nz := maxi(2, int(round(D / 3.2)) + 1)
-		for ix in nx:
-			for iz in nz:
-				if ix != 0 and ix != nx - 1 and iz != 0 and iz != nz - 1:
-					continue
-				var lx := -W * 0.5 + W * ix / float(nx - 1)
-				var lz := -D * 0.5 + D * iz / float(nz - 1)
-				var cp := base + bs * Vector3(lx, 0.0, lz)
-				b.cyl(col_mat, cp, cp + Vector3(0, col_h, 0), 0.2, 0.17, 10, true)
-				b.box(Settlement.m_stone(), Vector3(0.55, 0.25, 0.55), Transform3D(bs, cp + Vector3(0, 0.12, 0)), 0.04)
-				I._collide_cyl(cp, 0.24, col_h)
-		# Xà đầu cột.
-		for sz: float in [-0.5, 0.5]:
-			b.box(Settlement.m_dark(), Vector3(W + 0.4, 0.3, 0.3), Transform3D(bs, base + bs * Vector3(0, col_h, D * sz)), 0.03)
-		for sx: float in [-0.5, 0.5]:
-			b.box(Settlement.m_dark(), Vector3(0.3, 0.3, D + 0.4), Transform3D(bs, base + bs * Vector3(W * sx, col_h, 0)), 0.03)
-		if walled:
-			var iw := W - 1.6
-			var idp := D - 1.6
-			b.box(wall_mat, Vector3(iw, col_h, idp), Transform3D(bs, base + Vector3(0, col_h * 0.5, 0)), 0.04)
-			I._collide_box(base + Vector3(0, col_h * 0.5, 0), Vector3(iw, col_h, idp), yaw)
-			# Cửa bức bàn gỗ ở mặt trước.
-			var nd := maxi(1, int(iw / 1.6))
-			for k in nd:
-				var dx := -iw * 0.5 + (k + 0.5) * iw / nd
-				b.box(Settlement.m_dark(), Vector3(iw / nd - 0.12, col_h - 0.5, 0.08), Transform3D(bs, base + bs * Vector3(dx, (col_h - 0.5) * 0.5 + 0.1, idp * 0.5 + 0.03)), 0.01)
-		roof(at, y + col_h + 0.15, yaw, W, D, ky, thatch)
-		# Đầu đao: bốn góc mái cong vểnh (khối nghiêng), bờ nóc có hai đầu kìm.
-		if not thatch:
-			var rt := y + col_h + 0.15 + (0.57 * W + 1.3) * ky
-			for sz2: float in [-1.0, 1.0]:
-				b.box(Settlement.m_stone(), Vector3(0.5, 0.9, 0.5), Transform3D(bs, base + bs * Vector3(0, rt - y + 0.25, (D * 0.5 + 0.3) * sz2)), 0.08)
-				for sx2: float in [-1.0, 1.0]:
-					var corner := base + bs * Vector3((W * 0.5 + 0.5) * sx2, col_h - 0.15, (D * 0.5 + 0.3) * sz2)
-					b.box(Island._roof_tile_mat(), Vector3(0.35, 0.25, 1.3), Transform3D(bs * Basis(Vector3.RIGHT, -0.55 * sz2) * Basis(Vector3.FORWARD, 0.4 * sx2), corner + Vector3(0, 0.35, 0)), 0.05)
-			b.box(Island._roof_tile_mat(), Vector3(0.45, 0.35, D + 0.6), Transform3D(bs, base + bs * Vector3(0, rt - y + 0.05, 0)), 0.05)
-		claim(at, maxf(W, D) * 0.6 + 1.0)
-		return y
-
 	func lamp(p: Vector2) -> void:
 		sb.lamp(b, p, -999.0, rng.randf() * TAU)
 
@@ -374,7 +335,7 @@ class TownBuild:
 
 	## Lán mái tranh trên 6 cột (để trống bên dưới).
 	func shed(p: Vector2, face: Vector2, W: int, D: int) -> void:
-		hall(p, face, W, D, 2.6, false, 0.55, Settlement.m_dark(), null, true)
+		thatch_shed(p, face, W, D, 2.6)
 
 	## Một đống thùng / bao dưới lán.
 	func sacks(p: Vector2, yaw: float, n: int, col: Color) -> void:
@@ -390,6 +351,71 @@ class TownBuild:
 	func npc(p: Vector2, outfit: String, display: String, role: String, lines: Array) -> void:
 		I._add_npc(p, outfit, display, role, lines)
 
+	# ----- O4c: góc chụp, điểm soát va chạm (kịch bản "cities" trong world.gd đọc các meta này) -----
+
+	## Góc chụp: camera ở cam, nhìn vào at (cục bộ đảo).
+	func view(nm: String, at: Vector3, cam: Vector3) -> void:
+		var arr: Array = I.get_meta("o4c_views", [])
+		arr.append([nm, cam, at])
+		I.set_meta("o4c_views", arr)
+
+	## Góc chụp quanh điểm p: camera lùi dist theo hướng dir (từ vật ra camera), cao hc trên mặt đất.
+	func view_from(nm: String, p: Vector2, dy: float, dir: Vector2, dist: float, hc: float) -> void:
+		var cp := p + dir.normalized() * dist
+		view(nm, g3(p, dy), g3(cp, hc))
+
+	## Đi thử: đặt người ở from, đi thẳng theo dir; phải dừng trước max_d (bị công trình chặn).
+	func probe(nm: String, from: Vector2, dir: Vector2, max_d: float) -> void:
+		var arr: Array = I.get_meta("o4c_probes", [])
+		arr.append([nm, g3(from, 0.2), dir.normalized(), max_d])
+		I.set_meta("o4c_probes", arr)
+
+	## Chỗ tròn (p, r) không đè va chạm / NPC đã có của đảo (lõi cảng chung). Không xét đường.
+	func occ_free(p: Vector2, r: float) -> bool:
+		for o: Array in I._occ:
+			var d: Vector2 = p - (o[0] as Vector2)
+			var ax: Vector2 = o[1]
+			var lx := maxf(absf(d.dot(ax)) - float(o[2]), 0.0)
+			var lz := maxf(absf(d.dot(Vector2(-ax.y, ax.x))) - float(o[3]), 0.0)
+			if lx * lx + lz * lz < r * r:
+				return false
+		for n: Node in I.npcs:
+			if is_instance_valid(n):
+				var np: Vector3 = (n as Node3D).position
+				if p.distance_to(Vector2(np.x, np.z)) < r + 0.8:
+					return false
+		return true
+
+	## Điểm đầu tiên còn trống trong danh sách; Vector2.INF nếu không có.
+	func first_free(cands: Array, r: float) -> Vector2:
+		for q: Vector2 in cands:
+			if occ_free(q, r):
+				return q
+		return Vector2.INF
+
+	## Lán mái tranh bốn mái trên cột gỗ (để trống bên dưới).
+	func thatch_shed(p: Vector2, face: Vector2, W: float, D: float, col_h := 2.5) -> float:
+		var yaw := yaw_of(face)
+		var bs := Basis(Vector3.UP, yaw)
+		var y := TownProps.ground_max(I, p, yaw, W, D)
+		var base := Vector3(p.x, y, p.y)
+		var nx := maxi(2, int(round(W / 3.0)) + 1)
+		var nz := maxi(2, int(round(D / 3.0)) + 1)
+		for ix in nx:
+			for iz in nz:
+				if ix != 0 and ix != nx - 1 and iz != 0 and iz != nz - 1:
+					continue
+				var cp := base + bs * Vector3(-W * 0.5 + W * ix / (nx - 1), 0, -D * 0.5 + D * iz / (nz - 1))
+				var gy := h(Vector2(cp.x, cp.z))
+				b.cyl(TownProps.mat("wood_dark"), Vector3(cp.x, gy - 0.2, cp.z), Vector3(cp.x, y + col_h + 0.1, cp.z), 0.12, 0.1, 7, true)
+				I._collide_cyl(Vector3(cp.x, gy - 0.2, cp.z), 0.15, y + col_h - gy + 0.3)
+		for sz: float in [-0.5, 0.5]:
+			b.box(TownProps.mat("wood_dark"), Vector3(W + 0.3, 0.18, 0.18), Transform3D(bs, base + bs * Vector3(0, col_h, D * sz)), 0.02)
+		var th := TownProps.mat("thatch")
+		TownProps.curved_roof(I, b, base + Vector3(0, col_h - 0.05, 0), yaw, W, D, minf(W, D) * 0.42 + 0.8, 0.9, 0.1, 0.0, {"mat": th, "ridge_mat": th, "hips": false, "finial": false})
+		claim(p, maxf(W, D) * 0.6 + 1.0)
+		return y
+
 	# ===================== Phố Kim Sa =====================
 
 	func market() -> void:
@@ -401,10 +427,11 @@ class TownBuild:
 		for sg: float in [-1.0, 1.0]:
 			I._road_strip([P(60.0, 52.0 * sg), P(236.0, 52.0 * sg)], 3.6)
 			I._road_strip([P(160.0, 25.0 * sg), P(160.0, 112.0 * sg)], 4.5)
+		_port_square_market()
 		I._plaza(P(160.0, 0.0), 26.0)
 		claim(P(160.0, 0.0), 27.0)
-		# Chợ có mái giữa quảng trường (đại lộ đi xuyên qua giữa hai hàng cột).
-		hall(P(160.0, 0.0), out, 10, 20, 4.2, false, 0.62, Island._mat(Color(0.42, 0.20, 0.10), 0.7), null)
+		# Nhà chợ mái chồng diêm giữa quảng trường (đại lộ đi xuyên qua giữa hai hàng cột).
+		TownProps.market_hall(I, b, P(160.0, 0.0), out, 10.0, 20.0, 4.0)
 		var goods := ["fish", "pots", "veg", "fish", "pots", "veg", "veg", "pots"]
 		var gi := 0
 		for ang: float in [30.0, 65.0, 115.0, 150.0, -30.0, -65.0, -115.0, -150.0]:
@@ -412,21 +439,36 @@ class TownBuild:
 			var sp := P(160.0, 0.0) + d * 19.5
 			sb.stall(b, small, sp, yaw_of(-d), gi % 4, goods[gi])
 			gi += 1
-		# Đình Kim Sa trong sân có tường thấp, cây đa, hai cột đèn đá.
+		# Giếng có mái và cột cờ hai bên nhà chợ.
+		TownProps.covered_well(I, b, small, P(160.0, 16.5), yaw_out)
+		TownProps.flag_pole(I, b, P(160.0, -16.5), yaw_out, 13.0)
+		view_from("kimsa_market", P(160.0, 0.0), 3.0, side * 0.75 + out * 0.66, 33.0, 8.0)
+		probe("kimsa_well", P(160.0, 21.5), -side, 4.0)
+		# Đình Kim Sa: sân tường thấp có mũ ngói, nghi môn hai trụ biểu, cây đa, đình mái lớn đầu đao.
 		var Q := P(181.0, -80.0)
 		var face := side
-		var yq := hall(Q, face, 10, 14, 3.6, true, 0.75, Island._mat(Color(0.45, 0.13, 0.08), 0.6), Settlement.m_red())
 		var fx := Vector2(-face.y, face.x)
+		var yq := TownProps.dinh(I, b, Q, face, 16.0, 10.0, 3.0, 5)
+		var cwall := TownProps.mat("plaster_ochre")
 		for e: Array in [[Q - face * 14.0 - fx * 13.0, Q - face * 14.0 + fx * 13.0], [Q - face * 14.0 + fx * 13.0, Q + face * 14.0 + fx * 13.0],
 				[Q - face * 14.0 - fx * 13.0, Q + face * 14.0 - fx * 13.0], [Q + face * 14.0 - fx * 13.0, Q + face * 14.0 - fx * 3.5], [Q + face * 14.0 + fx * 3.5, Q + face * 14.0 + fx * 13.0]]:
-			_low_wall(e[0], e[1], 1.3, Settlement.m_stone())
+			TownProps.low_wall(I, b, e[0], e[1], 1.4, cwall, true)
 		claim(Q, 19.0)
-		prop(Island.NATURE + "tree_fat.glb", Q - face * 9.0 + fx * 9.5, rng.randf() * TAU, 9.0, 0.7, 4.0)
 		for sx: float in [-1.0, 1.0]:
-			var lp := Q + face * 10.0 + fx * (4.5 * sx)
-			prop(Island.NATURE + "statue_column.glb", lp, 0.0, 1.6, 0.35, 2.0)
-		small.model(Island.NATURE + "pot_large.glb", Transform3D(Basis().scaled(Vector3.ONE * 3.2), Vector3(Q.x, yq, Q.y) + Vector3(face.x, 0, face.y) * 8.5))
-		I._collide_cyl(Vector3(Q.x, yq, Q.y) + Vector3(face.x, 0, face.y) * 8.5, 0.6, 1.2)
+			TownProps.pillar(I, b, Q + face * 14.0 + fx * (4.0 * sx), 4.6)
+		TownProps.paving(b, I, Q + face * 11.4, yaw_of(face), 6.0, 5.0, 2.5)
+		TownProps.banyan(I, b, Q + face * 9.6 + fx * 9.2, 0.72, rng)
+		for sx2: float in [-1.0, 1.0]:
+			prop(Island.NATURE + "statue_column.glb", Q + face * 10.0 + fx * (4.5 * sx2), 0.0, 1.6, 0.35, 2.0)
+		# Lư hương đồng trước sân.
+		var lu := Q + face * 12.2
+		var ylu := h(lu)
+		b.box(TownProps.mat("stone"), Vector3(1.2, 0.7, 1.2), Transform3D(Basis(Vector3.UP, yaw_of(face)), Vector3(lu.x, ylu + 0.2, lu.y)), 0.05)
+		TownProps.jar(small, "ang", "bronze", Vector3(lu.x, ylu + 0.55, lu.y), 0.0, 1.2)
+		I._collide_box(Vector3(lu.x, ylu + 0.45, lu.y), Vector3(1.2, 0.9, 1.2), yaw_of(face))
+		view_from("kimsa_dinh", Q + face * 2.0, 3.0, face * 0.85 + fx * 0.4, 27.0, 5.0)
+		probe("kimsa_dinh", Q + face * 11.0 - fx * 6.0, -face, 9.8)
+		var _yq := yq
 		# Nhà: dọc đại lộ (trừ chỗ phố ngang / quảng trường), phố ngang, phố dọc.
 		for seg: Array in [[60.0, 93.0], [107.0, 131.0], [189.0, 208.0], [222.0, 240.0]]:
 			street(P(seg[0], 0.0), P(seg[1], 0.0), 4.4, 10.0, 3, 0.45)
@@ -508,7 +550,25 @@ class TownBuild:
 			walk_line(P(62.0, 52.0 * sg3), P(236.0, 52.0 * sg3), [0.0])
 			walk_line(P(160.0, 27.0 * sg3), P(160.0, 110.0 * sg3), [0.0])
 		walk_ring(P(160.0, 0.0), 23.0, 22)
-		walk_ring(P(160.0, 0.0), 13.0, 14)
+		walk_ring(P(160.0, 0.0), 12.0, 14)
+
+	## Quảng trường bến Kim Sa (lõi cảng dùng chung): cổng chợ gỗ mái cong chắn đầu phố, giếng có mái ngói.
+	## Chỉ đặt vào chỗ còn trống của lõi cảng (không sửa island.gd / settlement.gd).
+	func _port_square_market() -> void:
+		var yaw_out := yaw_of(out)
+		var gp := P(27.0, 0.0)
+		var ok := true
+		for bx2: float in [-5.3, -3.0, 3.0, 5.3]:
+			if not occ_free(gp + side * bx2, 0.45):
+				ok = false
+		if ok:
+			TownProps.market_gate(I, b, gp, out, 6.0)
+			probe("kimsa_gate", gp + out * 3.0 + side * 3.0, -out, 2.8)
+		var wp := first_free([P(21.0, 7.4), P(20.0, -7.6), P(19.0, 8.2)], 1.9)
+		if wp != Vector2.INF:
+			TownProps.covered_well(I, b, small, wp, yaw_out)
+			probe("kimsa_square_well", wp + out * 4.0, -out, 3.0)
+		view("kimsa_square", g3(P(22.0, 2.0), 2.4), g3(P(-2.0, -6.0), 3.2))
 
 	## Sườn thuyền đang đóng: sống đáy, các đôi sườn cong, giàn giáo.
 	func _hull_frame(p: Vector2, dir: Vector2) -> void:
@@ -558,10 +618,10 @@ class TownBuild:
 	# ===================== Thành Vọng Hải =====================
 
 	func citadel() -> void:
-		var hk: float = fr["hk"]
 		var K := P(190.0, 0.0)
 		var RW := 62.0
 		var yaw_out := yaw_of(out)
+		_port_square_citadel()
 		# Đường dốc từ bến lên cổng thành, phố khu dưới, phố vòng và phố ngang trong thành.
 		I._road_strip([P(46.0, 0.0), P(128.0, 0.0), K + out * 6.0], 5.0)
 		I._road_strip([P(230.0, 0.0), P(262.0, 0.0)], 4.0)
@@ -572,7 +632,6 @@ class TownBuild:
 		I._road_strip(ring, 3.6)
 		for sg: float in [-1.0, 1.0]:
 			I._road_strip([K + side * (12.0 * sg), K + side * (56.0 * sg)], 3.0)
-		I._plaza(K + out * 18.0, 9.0)
 		# Tường thành: đa giác 14 cạnh, cổng trước (ra biển) và cổng sau; tháp ở hai bên cổng và cách một đỉnh.
 		var N := 14
 		var step := TAU / N
@@ -587,10 +646,28 @@ class TownBuild:
 			if i2 % 2 == 0 or i2 == N - 1 or i2 == N / 2:
 				var vtx := K + Vector2.from_angle(af + (i2 + 0.5) * step) * RW
 				I._city_tower(vtx, (vtx - K).normalized())
+		# Cổng thành: khối đá có lối vòm, lỗ châu mai, cánh cửa gỗ mở (trước và sau).
+		for gi: int in [0, N / 2]:
+			var ga := K + Vector2.from_angle(af + (gi - 0.5) * step) * RW
+			var gb := K + Vector2.from_angle(af + (gi + 0.5) * step) * RW
+			TownProps.gatehouse(I, b, ga, gb, 2.6)
+		var gfront := K + Vector2.from_angle(af) * RW * cos(step * 0.5)
+		view_from("vonghai_gate", gfront, 5.0, out * 0.9 + side * 0.42, 34.0, 4.0)
+		probe("vonghai_gate_wall", gfront + out * 6.0 + side * 4.5, -out, 4.5)
 		claim(K, RW + 2.0)
-		# Gác chuông + nhà nguyện giữa thành.
-		_bell_tower(K, out)
-		hall(K - out * 15.0, out, 8, 14, 5.0, true, 0.8, Settlement.m_white(), Settlement.m_white())
+		# Giữa thành: nhà nguyện, gác chuông bên hông, quảng trường lát đá có đài phun và hai đài tưởng niệm.
+		var CH := K - out * 15.0
+		TownProps.chapel(I, b, CH, out, 9.0, 16.0)
+		TownProps.bell_tower(I, b, K - out * 6.0 + side * 13.0, out, 12.5)
+		TownProps.paving(b, I, K + out * 9.0, yaw_out, 26.0, 26.0, 3.25)
+		TownProps.fountain(I, b, K + out * 10.0, 3.2)
+		for sg4: float in [-1.0, 1.0]:
+			TownProps.monument(I, b, K + out * 20.5 + side * (9.5 * sg4), yaw_out, 4.2)
+			lamp(K + out * 2.0 + side * (11.5 * sg4))
+		view_from("vonghai_center", K + out * 2.0, 4.0, out * 0.86 - side * 0.5, 36.0, 7.0)
+		view_from("vonghai_bell", K - out * 6.0 + side * 13.0, 9.0, out * 0.5 + side * 0.86, 24.0, 6.0)
+		probe("vonghai_chapel", CH + out * 12.0 + side * 3.0, -out, 4.5)
+		probe("vonghai_fountain", K + out * 16.0, -out, 3.0)
 		# Nhà dọc phố vòng (hai bên), chừa bốn ngả.
 		for k in 32:
 			var ang := TAU * k / 32.0 + step * 0.25
@@ -623,7 +700,7 @@ class TownBuild:
 		for k3 in 8:
 			lamp(K + Vector2.from_angle(af + TAU * (k3 + 0.5) / 8.0) * 36.8)
 		# Người.
-		npc(K + out * 9.0 + side * 3.0, "villager", "Người giữ gác chuông", "villager", [
+		npc(K - out * 1.0 + side * 9.5, "villager", "Người giữ gác chuông", "villager", [
 			"Chuông Vọng Hải đánh ba hồi khi thấy buồm đỏ Xích Thạch, đánh một hồi khi thấy tàu buôn.",
 			"Leo lên gác chuông thì thấy cả vùng biển phía tây bắc.",
 		])
@@ -640,28 +717,27 @@ class TownBuild:
 		walk_line(P(14.0, 0.0), P(126.0, 0.0), [-2.2, 2.2])
 		walk_line(P(66.0, -100.0), P(66.0, 100.0), [0.0])
 		walk_ring(K, 40.0, 40)
-		walk_ring(K + out * 18.0, 7.0, 10)
+		walk_ring(K + out * 10.0, 6.4, 12)
 		for sg3: float in [-1.0, 1.0]:
 			walk_line(K + side * (14.0 * sg3), K + side * (54.0 * sg3), [0.0])
 
-	## Gác chuông: thân đá vuông, tầng chuông có bốn cột, mái ngói, chuông đồng.
-	func _bell_tower(p: Vector2, face: Vector2) -> void:
-		var yaw := yaw_of(face)
-		var bs := Basis(Vector3.UP, yaw)
-		var y := h(p)
-		var base := Vector3(p.x, y, p.y)
-		var st := Settlement.m_stone()
-		b.box(st, Vector3(6.0, 13.0, 6.0), Transform3D(bs, base + Vector3(0, 6.0, 0)), 0.08)
-		I._collide_box(base + Vector3(0, 6.0, 0), Vector3(6.0, 13.0, 6.0), yaw)
-		b.box(Settlement.m_dark(), Vector3(1.6, 2.6, 0.2), Transform3D(bs, base + bs * Vector3(0, 1.3, 3.02)), 0.02)
-		for sx: float in [-1.0, 1.0]:
-			for sz: float in [-1.0, 1.0]:
-				b.box(st, Vector3(1.0, 4.0, 1.0), Transform3D(bs, base + bs * Vector3(sx * 2.5, 14.5, sz * 2.5)), 0.05)
-		b.box(st, Vector3(6.4, 0.5, 6.4), Transform3D(bs, base + Vector3(0, 16.6, 0)), 0.05)
-		var bell := Island._mat(Color(0.55, 0.40, 0.18), 0.35)
-		b.cyl(bell, base + Vector3(0, 13.6, 0), base + Vector3(0, 15.4, 0), 1.0, 0.5, 14, true)
-		roof(p, y + 16.8, yaw, 6, 6, 0.9)
-		claim(p, 5.0)
+	## Quảng trường bến Vọng Hải (lõi cảng dùng chung): đài tưởng niệm mỏ neo bằng đá giữa sân, cổng đá vòm
+	## chắn đầu phố lên thành. Khác hẳn Kim Sa (cổng gỗ mái cong + giếng mái ngói).
+	func _port_square_citadel() -> void:
+		var yaw_out := yaw_of(out)
+		var mp := first_free([P(4.6, 0.0), P(5.4, 1.2), P(5.4, -1.2), P(-9.0, 0.0)], 1.9)
+		if mp != Vector2.INF:
+			TownProps.monument(I, b, mp, yaw_out, 3.8)
+			probe("vonghai_monument", mp - out * 4.5, out, 3.5)
+		var gp := P(27.0, 0.0)
+		var ok := true
+		for bx2: float in [-4.3, -3.2, 3.2, 4.3]:
+			if not occ_free(gp + side * bx2, 0.4):
+				ok = false
+		if ok:
+			TownProps.stone_arch(I, b, gp, out, 2.3)
+			probe("vonghai_arch", gp + out * 3.0 + side * 3.6, -out, 2.6)
+		view("vonghai_square", g3(P(18.0, 1.0), 2.6), g3(P(-6.0, -6.0), 3.2))
 
 	# ===================== Làng Ruộng Muối =====================
 
@@ -669,40 +745,46 @@ class TownBuild:
 		var pc: Vector2 = fr["pc"]
 		var shore_r: float = fr["shore"]
 		var yaw_out := yaw_of(out)
-		# Ô ruộng muối: bốn cột ba hàng, ô nước biển xen ô muối đã kết.
-		var brine := Island._mat(Color(0.55, 0.66, 0.70), 0.12)
-		var crust := Island._mat(Color(0.94, 0.94, 0.91), 0.6)
-		for i in 4:
-			for j in 3:
-				var q := pc + side * ((i - 1.5) * 10.0) + out * ((j - 1) * 10.0)
-				var y := h(q)
-				b.box(brine if (i + j) % 3 != 0 else crust, Vector3(8.4, 0.06, 8.4), Transform3D(Basis(Vector3.UP, yaw_out), Vector3(q.x, y + 0.03, q.y)), 0.0)
-				I.walk_pts.append(q + side * 5.0 + out * 5.0)
+		# Ruộng muối: lưới 4 x 3 ô, bờ đất đắp, ô nước mặn lóng lánh xen ô muối đã kết, muối cào thành luống.
+		var pans := TownProps.salt_pans(I, b, pc, out, 4, 3, 10.0, rng)
+		for q: Vector2 in pans:
+			I.walk_pts.append(q + side * 5.0 + out * 5.0)
 		claim(pc, 22.0)
-		# Đụn muối, cào, quang gánh.
-		var cone := CylinderMesh.new()
-		cone.top_radius = 0.05
-		cone.bottom_radius = 1.0
-		cone.height = 1.0
-		cone.radial_segments = 12
+		# Đụn muối trắng hình nón dọc bờ ruộng phía làng, cào tựa vào đụn, quang gánh.
+		var cones: Array = []
 		for k in 5:
-			var hp := pc - out * 19.0 + side * ((k - 2) * 6.5)
-			var y2 := h(hp)
-			var s := rng.randf_range(1.2, 1.6)
-			b.mesh(cone, Transform3D(Basis().scaled(Vector3(s, s * 0.9, s)), Vector3(hp.x, y2 + s * 0.45, hp.y)), crust)
-			I._collide_cyl(Vector3(hp.x, y2, hp.y), s * 0.85, s * 0.9)
+			var hp := pc - out * 19.5 + side * ((k - 2) * 6.5)
+			var s := rng.randf_range(1.35, 1.75)
+			TownProps.salt_cone(I, b, hp, s)
+			cones.append([hp, s])
 			claim(hp, s)
 		for k2 in 3:
-			small.model(Island.SURVIVAL + "tool-hoe.glb", Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * 2.6), g3(pc - out * 15.0 + side * (k2 * 4.0 - 4.0), 0.05)))
+			var cp: Vector2 = cones[k2 * 2][0]
+			var cs: float = cones[k2 * 2][1]
+			var foot := cp + side * (cs + 0.9) - out * 0.4
+			TownProps.salt_rake(small, g3(foot, 0.02), g3(cp + side * (cs * 0.45), cs * 0.62))
+		for k3 in 2:
+			TownProps.basket_pole(small, I, pc - out * 16.6 + side * (k3 * 6.5 - 3.3), yaw_out + PI * 0.5)
+		# Cào nằm trên mấy ô muối đã kết.
+		for k4 in 4:
+			var q2: Vector2 = pans[(k4 * 3) % pans.size()]
+			TownProps.salt_rake(small, g3(q2 + side * 1.2 - out * 2.0, 0.12), g3(q2 + side * 2.4 + out * 0.4, 0.14))
+		view_from("salt_pans", pc - out * 6.0, 0.5, -out * 0.8 + side * 0.6, 34.0, 7.5)
+		view_from("salt_cones", pc - out * 19.5, 1.0, -out * 0.55 - side * 0.83, 14.0, 2.2)
+		probe("salt_cone", pc - out * 19.5 - out * 4.5, out, 3.6)
 		# Nhà dọc xóm (song song bờ), chừa lối ra ruộng muối.
 		claim(c + out * 6.0, 4.0)
 		street(c - side * 44.0, c + side * 44.0, 3.6, 10.0, 1, 0.2)
-		# Hai lán chứa muối.
+		# Hai lán mái rơm chứa muối + một lán nhỏ cạnh ruộng.
 		for sg: float in [-1.0, 1.0]:
 			var sp := c + out * 18.0 + side * (sg * 24.0)
 			if is_open(sp, 5.0):
-				shed(sp, out, 6, 8)
+				thatch_shed(sp, out, 6.0, 8.0)
 				sacks(sp + side * 0.5, yaw_out, 9, Color(0.86, 0.84, 0.78))
+		var hut := pc - out * 20.5 + side * 22.0
+		if is_open(hut, 3.5):
+			thatch_shed(hut, -side, 4.0, 5.0, 2.3)
+			sacks(hut, yaw_out, 4, Color(0.90, 0.89, 0.84))
 		# Miếu thờ cá Ông trên gò nhỏ, cây cổ thụ.
 		var M := c - out * 24.0 + side * 18.0
 		_shrine(M, out)
@@ -714,9 +796,9 @@ class TownBuild:
 			var bq := out * (shore_r + 16.0 - j2 * 8.0) - side * (26.5 - j2 * 0.4)
 			I._add_prop("boat-row-small", Vector3(bq.x, 0.3, bq.y), yaw_out + PI * 0.5 + rng.randf_range(-0.3, 0.3), 1.8)
 		I._add_prop("boat-row-large", g3(out * (shore_r - 4.0) + side * 36.0, 0.15), yaw_out + 0.5, 1.6)
-		for k3 in 4:
-			small.model(Island.NATURE + "pot_large.glb", Transform3D(Basis().scaled(Vector3.ONE * 2.6), g3(c + out * 16.0 - side * (8.0 + k3 * 1.4))))
-		I._collide_box(g3(c + out * 16.0 - side * 10.1, 0.6), Vector3(6.0, 1.2, 1.2), yaw_of(out))
+		for k5 in 4:
+			TownProps.jar(small, "chum", "glaze_brown", g3(c + out * 16.0 - side * (8.0 + k5 * 1.4), -0.02), rng.randf() * TAU, 1.05)
+		I._collide_box(g3(c + out * 16.0 - side * 10.1, 0.5), Vector3(6.0, 1.0, 1.2), yaw_of(out))
 		lamp(c + side * 6.0 + out * 2.0)
 		lamp(c - side * 22.0 + out * 2.0)
 		npc(pc - out * 12.0 + side * 3.0, "villager", "Ông cào muối", "villager", [
@@ -733,18 +815,20 @@ class TownBuild:
 		walk_line(c + out * 4.0, pc - out * 16.0, [0.0])
 		I.walk_center = c
 
-	## Miếu nhỏ: thân tường đỏ, mái ngói, bát hương trước cửa.
+	## Miếu nhỏ: thân tường đỏ, mái ngói cong đầu đao, bát hương trước cửa.
 	func _shrine(p: Vector2, face: Vector2) -> void:
 		var yaw := yaw_of(face)
 		var bs := Basis(Vector3.UP, yaw)
 		var y := h(p)
 		var base := Vector3(p.x, y, p.y)
-		b.box(Settlement.m_stone(), Vector3(4.4, 0.6, 5.0), Transform3D(bs, base + Vector3(0, -0.2, 0)), 0.05)
-		b.box(Settlement.m_red(), Vector3(3.0, 2.4, 3.4), Transform3D(bs, base + Vector3(0, 1.2, 0)), 0.04)
-		b.box(Settlement.m_dark(), Vector3(1.0, 1.7, 0.08), Transform3D(bs, base + bs * Vector3(0, 0.9, 1.72)), 0.01)
-		I._collide_box(base + Vector3(0, 1.2, 0), Vector3(3.0, 2.4, 3.4), yaw)
-		roof(p, y + 2.45, yaw, 4, 4, 0.55)
-		small.model(Island.NATURE + "pot_small.glb", Transform3D(bs.scaled(Vector3.ONE * 2.6), base + bs * Vector3(0, 0.05, 2.6)))
+		TownProps.platform(I, b, base, yaw, 4.6, 5.0, 0.35, Settlement.m_stone(), 2.0)
+		var fl := base + Vector3(0, 0.35, 0)
+		b.box(Settlement.m_red(), Vector3(3.0, 2.3, 3.4), Transform3D(bs, fl + Vector3(0, 1.15, 0)), 0.04)
+		b.box(TownProps.mat("lacquer"), Vector3(1.2, 1.8, 0.08), Transform3D(bs, fl + bs * Vector3(0, 0.9, 1.72)), 0.01)
+		b.box(Settlement.m_dark(), Vector3(0.95, 1.6, 0.06), Transform3D(bs, fl + bs * Vector3(0, 0.82, 1.75)), 0.01)
+		I._collide_box(fl + Vector3(0, 1.15, 0), Vector3(3.0, 2.3, 3.4), yaw)
+		TownProps.curved_roof(I, b, fl + Vector3(0, 2.2, 0), yaw, 3.0, 3.4, 1.5, 0.8, 0.45, 0.3, {})
+		TownProps.jar(small, "ang", "bronze", fl + bs * Vector3(0, 0.0, 2.6) - Vector3(0, 0.35, 0), 0.0, 0.9)
 		claim(p, 4.0)
 
 	# ===================== Làng Lò Gốm =====================
@@ -754,69 +838,74 @@ class TownBuild:
 		# Phố làng một dãy, giếng giữa làng.
 		claim(c, 7.0)
 		well(c + out * 2.0)
-		# Miếu tổ nghề gốm cuối phố.
-		hall(c + side * 46.0 - out * 13.0, out, 6, 8, 3.0, true, 0.7, Island._mat(Color(0.45, 0.13, 0.08), 0.6), Settlement.m_red())
+		# Miếu tổ nghề gốm cuối phố: đình nhỏ mái cong.
+		TownProps.dinh(I, b, c + side * 46.0 - out * 14.0, out, 7.0, 5.0, 2.6, 2)
+		claim(c + side * 46.0 - out * 14.0, 7.0)
 		street(c - side * 56.0, c + side * 56.0, 3.8, 10.0, 2, 0.3)
-		# Lò rồng: sáu bầu nối nhau leo theo sườn sau làng, cuối là ống khói.
-		var kiln := Island._mat(Color(0.56, 0.30, 0.20), 0.95)
-		var dome := SphereMesh.new()
-		dome.radius = 1.0
-		dome.height = 1.0
-		dome.is_hemisphere = true
-		dome.radial_segments = 14
-		dome.rings = 6
-		var k0 := c - out * 22.0 - side * 30.0
-		var kd := side
-		for k in 6:
-			var q := k0 + kd * (k * 3.6)
-			var y := h(q)
-			b.mesh(dome, Transform3D(Basis(Vector3.UP, yaw_of(kd)).scaled(Vector3(2.0, 2.2, 2.2)), Vector3(q.x, y - 0.1, q.y)), kiln)
-			b.box(Settlement.m_dark(), Vector3(0.7, 0.9, 0.1), Transform3D(Basis(Vector3.UP, yaw_of(out)), Vector3(q.x, y + 0.45, q.y) + Vector3(out.x, 0, out.y) * 1.95), 0.0)
-			I._collide_cyl(Vector3(q.x, y, q.y), 2.05, 2.0)
-		var chim := k0 + kd * 22.0
-		b.box(kiln, Vector3(1.4, 6.0, 1.4), Transform3D(Basis(Vector3.UP, yaw_of(kd)), g3(chim, 3.0)), 0.05)
-		I._collide_box(g3(chim, 3.0), Vector3(1.4, 6.0, 1.4), yaw_of(kd))
-		claim(k0 + kd * 10.0, 13.0)
-		# Hai lò tròn + củi.
+		# Lò rồng: thân vòm gạch dài 34 m nằm theo sườn đồi sau làng, mái tranh từng bậc, ống khói đầu trên.
+		var kl: Array = fr["kiln"]
+		var k0: Vector2 = kl[0]
+		var kd: Vector2 = kl[1]
+		var kp := Vector2(-kd.y, kd.x)
+		if (c - k0).dot(kp) < 0.0:
+			kp = -kp
+		TownProps.dragon_kiln(I, b, small, k0, kd, 14, rng)
+		claim(k0 + kd * 17.0, 19.0)
+		view_from("pottery_kiln", k0 + kd * 15.0, 2.0, kp * 0.85 - kd * 0.5, 32.0, 7.0)
+		view_from("pottery_kiln_mouth", k0, 1.5, -kd * 0.75 + kp * 0.66, 11.0, 2.0)
+		probe("pottery_kiln_side", k0 + kd * 12.0 - kp * 6.5, kp, 5.2)
+		# Củi xếp đống dọc thân lò (phía làng) và cạnh cửa lò.
+		for e: Array in [[5.5, 6.0], [14.0, 6.0], [23.0, 5.0]]:
+			TownProps.woodpile(I, b, k0 + kd * float(e[0]) + kp * 5.6, yaw_of(kd), float(e[1]), 1.1, 6, rng)
+		TownProps.woodpile(I, b, k0 - kd * 4.0 - kp * 5.5, yaw_of(kp), 4.0, 1.1, 5, rng)
+		# Hai lò bầu, đống củi giữa.
 		for sg: float in [-1.0, 1.0]:
-			var r0 := c - out * 22.0 + side * (24.0 + sg * 8.0)
-			var y3 := h(r0)
-			b.mesh(dome, Transform3D(Basis().scaled(Vector3(2.8, 3.0, 2.8)), Vector3(r0.x, y3 - 0.1, r0.y)), kiln)
-			b.box(kiln, Vector3(0.8, 2.2, 0.8), Transform3D(Basis(), Vector3(r0.x, y3 + 3.6, r0.y)), 0.04)
-			I._collide_cyl(Vector3(r0.x, y3, r0.y), 2.85, 2.9)
-			claim(r0, 3.5)
-		prop(Island.NATURE + "log_stackLarge.glb", c - out * 30.0 + side * 12.0, yaw_out, 4.0, 1.4, 1.4)
-		prop(Island.NATURE + "log_stack.glb", c - out * 28.0 - side * 4.0, yaw_out + 0.4, 4.0, 1.0, 1.0)
-		# Sân phơi gốm trước làng: giá gỗ bày chum, hàng vại lớn.
+			var r0 := P(22.0, 25.0 + sg * 7.5)
+			TownProps.round_kiln(I, b, r0, out)
+			claim(r0, 3.6)
+		TownProps.woodpile(I, b, P(23.0, 25.0), yaw_of(out), 4.0, 1.2, 5, rng)
+		view_from("pottery_round", P(22.0, 25.0), 2.0, -out * 0.85 + side * 0.5, 17.0, 9.0)
+		probe("pottery_round", P(22.0, 17.5) + out * 7.0, -out, 4.4)
+		# Lán nặn gốm: mái tranh, bàn xoay, gốm mộc chờ phơi.
+		var WS := P(-16.0, 19.0)
+		var yw := thatch_shed(WS, -out, 5.0, 6.0, 2.4)
+		var wb := Basis(Vector3.UP, yaw_of(-out))
+		for k in 2:
+			var wp := Vector3(WS.x, yw, WS.y) + wb * Vector3(-1.2 + k * 2.4, 0, 0.6)
+			b.cyl(TownProps.mat("wood_dark"), wp, wp + Vector3(0, 0.55, 0), 0.08, 0.08, 6, true)
+			b.cyl(TownProps.mat("wood"), wp + Vector3(0, 0.55, 0), wp + Vector3(0, 0.62, 0), 0.42, 0.42, 14, true)
+			TownProps.jar(small, ["vai", "binh"][k], "clay", wp + Vector3(0, 0.62, 0), 0.0, 0.5)
+			I._collide_cyl(wp, 0.45, 0.62)
+		for k2 in 7:
+			var gp := Vector3(WS.x, yw, WS.y) + wb * Vector3(-2.1 + k2 * 0.7, 0, -2.2)
+			TownProps.jar(small, ["chum", "vai", "binh", "ang"][k2 % 4], "clay", gp, rng.randf() * TAU, 0.6)
+		I._collide_box(Vector3(WS.x, yw + 0.35, WS.y) + wb * Vector3(0, 0, -2.2), Vector3(5.0, 0.7, 0.7), yaw_of(-out))
+		# Sân phơi gốm trước làng: giá hai tầng bày chum bình, hàng chum vại lớn dưới đất.
 		var Y := c + out * 22.0
 		for r in 3:
-			var ry := Y + out * (r * 3.2) - side * 10.0
-			var yy := h(ry)
-			var bs := Basis(Vector3.UP, yaw_of(side))
-			b.box(Settlement.m_wood(), Vector3(0.9, 0.08, 12.0), Transform3D(bs, Vector3(ry.x, yy + 0.8, ry.y)), 0.02)
-			for k2 in 5:
-				var pp := Vector3(ry.x, yy, ry.y) + bs * Vector3(0, 0, -5.0 + k2 * 2.5)
-				b.box(Settlement.m_dark(), Vector3(0.1, 0.8, 0.1), Transform3D(bs, pp + Vector3(0, 0.4, 0)), 0.01)
-			for k3 in 9:
-				small.model(Island.NATURE + "pot_small.glb", Transform3D(bs.scaled(Vector3.ONE * 2.4), Vector3(ry.x, yy + 0.84, ry.y) + bs * Vector3(0, 0, -5.3 + k3 * 1.3)))
-			I._collide_box(Vector3(ry.x, yy + 0.6, ry.y), Vector3(1.0, 1.2, 12.0), yaw_of(side))
-		for r2 in 2:
+			TownProps.drying_rack(I, b, small, P(-22.0 - r * 3.4, -10.0), yaw_of(side), 11.0, rng)
+		var glz := ["glaze_brown", "glaze_brown", "glaze_celadon", "glaze_blue", "terracotta", "glaze_cream"]
+		for r2 in 3:
 			for k4 in 5:
-				var jp := Y + out * (2.0 + r2 * 2.2) + side * (6.0 + k4 * 2.0)
-				small.model(Island.NATURE + "pot_large.glb", Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * 3.0), g3(jp)))
-				I._collide_cyl(g3(jp), 0.55, 1.1)
+				var jp := P(-23.0 - r2 * 2.1, 6.0 + k4 * 2.0)
+				var kind: String = ["chum", "vai"][(r2 + k4) % 2]
+				TownProps.jar(b, kind, glz[rng.randi() % glz.size()], g3(jp, -0.03), rng.randf() * TAU, 1.15 if kind == "chum" else 1.05)
+				I._collide_cyl(g3(jp, -0.03), 0.52, 1.15)
 		claim(Y + out * 3.0, 14.0)
-		# Hố đất sét: xô, xẻng.
+		view_from("pottery_yard", P(-25.0, 0.0), 0.8, out * 0.8 - side * 0.6, 15.0, 3.0)
+		probe("pottery_rack", P(-31.5, -10.0), -out, 2.6)
+		# Hố đất sét.
 		var pit := c + out * 44.0 + side * 26.0
-		small.model(Island.SURVIVAL + "bucket.glb", Transform3D(Basis().scaled(Vector3.ONE * 3.0), g3(pit + side * 3.0)))
-		small.model(Island.SURVIVAL + "tool-shovel.glb", Transform3D(Basis(Vector3.UP, 0.7).scaled(Vector3.ONE * 3.0), g3(pit - side * 2.0, 0.05)))
+		TownProps.clay_pit(I, b, small, pit, 3.2, rng)
+		small.model(Island.SURVIVAL + "bucket.glb", Transform3D(Basis().scaled(Vector3.ONE * 3.0), g3(pit + side * 5.8 - out * 1.5)))
+		small.model(Island.SURVIVAL + "tool-shovel.glb", Transform3D(Basis(Vector3.UP, 0.7).scaled(Vector3.ONE * 3.0), g3(pit - side * 5.2, 0.05)))
 		lamp(c - side * 8.0 + out * 4.0)
 		lamp(c + side * 20.0 + out * 4.0)
-		npc(c - out * 16.0 - side * 18.0, "villager", "Người đốt lò", "villager", [
+		npc(k0 - kd * 3.2 + kp * 3.0, "villager", "Người đốt lò", "villager", [
 			"Lò rồng đốt ba ngày ba đêm. Củi phải chở từ rừng trên núi xuống.",
 			"Đừng đứng sát miệng lò, nóng tới cháy lông mày.",
 		])
-		npc(Y + out * 1.0 - side * 4.0, "villager", "Thợ gốm già", "villager", [
+		npc(P(-23.0, -2.6), "villager", "Thợ gốm già", "villager", [
 			"Đất sét ở hố bên kia dẻo nhất vùng. Chum làng này đựng nước đi biển cả tháng không hỏng.",
 			"Gốm làng gánh xuống Thành Vọng Hải, hoặc đi đường đất về Ghềnh Đá.",
 		])
@@ -831,6 +920,28 @@ class TownBuild:
 
 	func tea() -> void:
 		var yaw_out := yaw_of(out)
+		# Chùa trên đầu xóm: cổng tam quan, sân lát đá, cây đa, chậu cảnh, chùa hai tầng tám mái.
+		TownProps.tam_quan(I, b, P(22.0, 0.0), out, 6.0)
+		claim(P(22.0, 0.0), 6.0)
+		for sx: float in [-1.0, 1.0]:
+			claim(P(22.0, 8.5 * sx), 3.5)
+		TownProps.paving(b, I, P(35.0, 0.0), yaw_out, 18.0, 22.0, 3.0)
+		var yp := TownProps.pagoda(I, b, P(37.0, 0.0), out, 8.0)
+		claim(P(37.0, 0.0), 8.0)
+		TownProps.banyan(I, b, P(27.5, -9.5), 0.8, rng)
+		claim(P(27.5, -9.5), 4.0)
+		for sx2: float in [-1.0, 1.0]:
+			TownProps.bonsai(I, b, small, P(31.0, 7.2 * sx2), rng)
+			TownProps.bonsai(I, b, small, P(25.5, 5.0 * sx2), rng)
+		# Lư hương đá giữa sân.
+		var lu := P(28.3, 0.0)
+		b.box(TownProps.mat("stone"), Vector3(1.0, 0.7, 1.0), Transform3D(Basis(Vector3.UP, yaw_out), g3(lu, 0.2)), 0.05)
+		TownProps.jar(small, "ang", "bronze", g3(lu, 0.55), 0.0, 1.0)
+		I._collide_box(g3(lu, 0.45), Vector3(1.0, 0.9, 1.0), yaw_out)
+		view_from("tea_pagoda", P(34.0, 0.0), 4.0, out * 0.95 + side * 0.3, 28.0, 3.2)
+		probe("tea_pagoda", P(37.0, 0.0) + side * 10.5, -side, 8.0)
+		probe("tea_gate_pillar", P(22.0, 4.75) + out * 3.0, -out, 2.8)
+		var _yp := yp
 		# Xóm quanh sân phơi chè, chừa lối đi hai bên.
 		var trays := c + out * 5.0
 		for k in 6:
@@ -845,37 +956,39 @@ class TownBuild:
 		for ang: float in [0.0, 45.0, 135.0, 180.0, 225.0, 315.0]:
 			var dir := out.rotated(deg_to_rad(ang))
 			house(c + dir * 22.0, -dir, [4, 6][rng.randi() % 2], 6, 1 + (1 if rng.randf() < 0.3 else 0), rng.randf() < 0.25)
-		shed(c - out * 9.0, out, 6, 8)
+		thatch_shed(c - out * 9.0, out, 6.0, 8.0)
 		sacks(c - out * 9.0, yaw_out, 6, Color(0.36, 0.44, 0.22))
 		well(c + side * 10.0 - out * 12.0)
-		# Chùa hai tầng mái phía sau xóm.
-		_pagoda(c - out * 34.0, out)
-		# Đồi chè: từng vòng bụi chè quanh xóm, chừa hai lối đi và lối lên chùa.
-		var r := 44.0
-		var n_bush := 0
-		while r < 96.0:
-			var stepa := 1.7 / r
-			var ang2 := rng.randf() * stepa
-			while ang2 < TAU:
-				var d := Vector2.from_angle(ang2)
-				ang2 += stepa
-				if absf(d.dot(side)) > 0.96 or d.dot(-out) > 0.985:
-					continue
-				var q := c + d * (r + rng.randf_range(-0.25, 0.25))
-				var hq := h(q)
-				if hq < 1.5 or I._slope_at(q.x, q.y) > 0.55:
-					continue
-				I._mm_add(Island.NATURE + "plant_bush.glb", Vector3(q.x, hq - 0.2, q.y), rng.randf() * TAU, rng.randf_range(2.2, 2.7))
-				n_bush += 1
-			r += 3.4
-		# Cây bóng mát rải trên đồi chè.
+		# Cây bóng mát rải trên đồi chè (đặt trước để luống chè chừa gốc).
+		var trees: Array = []
 		for k2 in 10:
 			var d2 := Vector2.from_angle(rng.randf() * TAU)
-			if absf(d2.dot(side)) > 0.9:
+			if absf(d2.dot(side)) > 0.9 or d2.dot(-out) > 0.7:
 				continue
-			var q2 := c + d2 * rng.randf_range(50.0, 92.0)
+			var q2 := c + d2 * rng.randf_range(54.0, 92.0)
 			prop(Island.NATURE + "tree_thin.glb", q2, rng.randf() * TAU, rng.randf_range(5.0, 6.5), 0.3, 3.0)
+			trees.append(q2)
+		# Đồi chè: luống chạy theo đường đồng mức quanh xóm, chừa đường đất, chùa, nhà, cây.
+		var ml := Island.mainland
+		var org := Vector2(I.position.x, I.position.z)
+		var skip := func(p: Vector2) -> bool:
+			var rel := p - c
+			var ao := rel.dot(-out)
+			if ao > 14.0 and ao < 52.0 and absf(rel.dot(side)) < 17.0:
+				return true
+			for t: Vector2 in trees:
+				if p.distance_to(t) < 1.6:
+					return true
+			for q: Array in placed:
+				if p.distance_to(q[0]) < float(q[1]) + 1.0:
+					return true
+			if ml != null and ml.road_at(org.x + p.x, org.y + p.y).x < 4.5:
+				return true
+			return absf(rel.dot(side)) > 40.0 and absf(rel.dot(out)) < 5.0
+		var n_rows := TownProps.tea_rows(I, c, 50.0, 100.0, skip)
 		claim(c, 40.0)
+		view_from("tea_hill", c - out * 20.0, 0.0, out * 0.3 + side * 0.95, 95.0, 30.0)
+		view_from("tea_rows", c + side * 62.0, 1.0, -side * 0.6 + out * 0.8, 22.0, 3.0)
 		for la: float in [-1.0, 1.0]:
 			lamp(c + side * (la * 30.0) + out * 2.0)
 		npc(c + side * 34.0 + out * 3.0, "villager", "Cô hái chè", "villager", [
@@ -885,31 +998,11 @@ class TownBuild:
 		npc(trays - side * 7.0, "merchant", "Ông chủ đồi chè", "villager", [
 			"Cả đồi này ba đời nhà tôi trồng. Đường đất bên kia xuống Thành Lam Hải, bên này ra Làng Bãi Dài.",
 		])
-		npc(c - out * 27.0, "villager", "Sư trụ trì", "villager", [
+		npc(P(26.8, 2.6), "villager", "Sư trụ trì", "villager", [
 			"Chùa nhỏ, nhưng chuông nghe tới tận bờ biển khi trời lặng gió.",
 			"Người đi biển lên đây xin quẻ trước chuyến xa. Quẻ nào cũng bảo: đừng tham.",
 		])
 		walk_line(c - side * 44.0, c + side * 44.0, [-1.2, 1.2])
 		walk_ring(trays, 8.5, 12)
-		walk_line(c - out * 2.0, c - out * 28.0, [0.0])
-		I.set_meta("tea_bushes", n_bush)
-
-	## Chùa hai tầng mái.
-	func _pagoda(p: Vector2, face: Vector2) -> void:
-		var yaw := yaw_of(face)
-		var bs := Basis(Vector3.UP, yaw)
-		var y := h(p)
-		var base := Vector3(p.x, y, p.y)
-		var wall := Settlement.m_white()
-		b.box(Settlement.m_stone(), Vector3(8.6, 0.6, 8.6), Transform3D(bs, base + Vector3(0, -0.22, 0)), 0.06)
-		b.box(wall, Vector3(6.0, 3.4, 6.0), Transform3D(bs, base + Vector3(0, 1.7, 0)), 0.05)
-		I._collide_box(base + Vector3(0, 1.7, 0), Vector3(6.0, 3.4, 6.0), yaw)
-		b.box(Settlement.m_dark(), Vector3(1.6, 2.4, 0.08), Transform3D(bs, base + bs * Vector3(0, 1.2, 3.03)), 0.01)
-		roof(p, y + 3.45, yaw, 8, 8, 0.45)
-		b.box(wall, Vector3(3.6, 2.4, 3.6), Transform3D(bs, base + Vector3(0, 6.6, 0)), 0.05)
-		I._collide_box(base + Vector3(0, 6.6, 0), Vector3(3.6, 2.4, 3.6), yaw)
-		roof(p, y + 7.85, yaw, 4, 4, 0.7)
-		b.box(Island._roof_tile_mat(), Vector3(0.3, 1.2, 0.3), Transform3D(bs, base + Vector3(0, 11.0, 0)), 0.05)
-		small.model(Island.NATURE + "pot_large.glb", Transform3D(bs.scaled(Vector3.ONE * 2.6), base + bs * Vector3(0, 0.05, 5.4)))
-		I._collide_cyl(base + bs * Vector3(0, 0, 5.4), 0.5, 1.0)
-		claim(p, 6.0)
+		walk_line(c - out * 2.0, c - out * 25.5, [0.0])
+		I.set_meta("tea_bushes", n_rows)
