@@ -80,7 +80,24 @@ func _process(delta: float) -> void:
 			_goal = _home + Vector3(cos(a), 0, sin(a)) * randf_range(2.0, 9.0)
 		return
 	var dir := to_goal.normalized()
-	position += dir * 1.3 * delta
+	var np := position + dir * 1.3 * delta
+	# Không đi xuyên nhà, tường, quầy (R2, 15/12: dân đi dạo không xét va chạm, cứ thế lọt vào trong nhà / chân tháp
+	# chuông, người chơi đứng ngoài tường không tới gần nói chuyện được). Bước làm lún sâu thêm thì đứng lại, chọn hướng khác.
+	if _blocked_step(position, np):
+		_goal = position
+		_wait = randf_range(1.0, 3.0)
+		human.play(Human.A_IDLE)
+		return
+	position = np
 	position.y = float(_island.call("height_local", position.x, position.z))
 	rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), 1.0 - exp(-6.0 * delta))
 	human.play(Human.A_WALK)
+
+
+## Bước từ a tới b (toạ độ cục bộ của đảo) có lún vào chướng ngại của đảo hơn chỗ đang đứng không.
+func _blocked_step(a: Vector3, b: Vector3) -> bool:
+	var isl := _island as Island
+	if isl == null:
+		return false
+	var o := isl.position
+	return isl.obstacle_push(o.x + b.x, o.z + b.z, 0.3).length() > isl.obstacle_push(o.x + a.x, o.z + a.z, 0.3).length() + 0.001

@@ -65,6 +65,9 @@ func run(world: Node) -> void:
 	if OS.get_environment("GM_PT_PROBE") != "":
 		leg = "probe"
 		await _probe(OS.get_environment("GM_PT_PROBE"))
+	if OS.get_environment("GM_PT_NPCS") != "":
+		leg = "npcs"
+		await _npc_check()
 	var only := OS.get_environment("GM_PT_LEGS")
 	for l: String in LEGS:
 		if only != "" and not (only.split(",") as Array).has(l):
@@ -606,6 +609,8 @@ func talk_to(n: Node3D, label: String) -> bool:
 	var fo2: Dictionary = w._foot_opt
 	if not (str(fo2.get("type", "")) == "npc" and fo2.get("npc") == n):
 		var li: Variant = w._land_island
+		var dd: Vector3 = n.global_position - w.character.global_position
+		print("PT talk fail ", label, " npc=", n.get("display_name"), " at ", n.global_position, " me ", w.character.global_position, " dy=", snappedf(dd.y, 0.01), " in_list=", li != null and (li as Island).npcs.has(n), " parent=", n.get_parent().name, " cols=", _cols(w.character).slice(0, 2))  # no-tr
 		flag("đứng cạnh %s (cách %.1f m) mà không có lời nhắc [F] nói chuyện (foot_opt=%s, land_island=%s, lvl=%s)" % [label, n.global_position.distance_to(w.character.global_position), str(fo2.get("type", "-")), str((li as Island).def["id"]) if li != null else "null", w.character.level])
 		return false
 	w._interact()
@@ -1616,6 +1621,30 @@ func _leg_sleep_end() -> void:
 
 ## Gỡ lỗi: GM_PT_PROBE="x,z,tx,tz": đặt người ở (x, z), giữ W đi về (tx, tz) 20 giây, nửa giây nhảy một lần
 ## (GM_PT_PROBE_SPRINT=1: giữ Shift thay vì nhảy), in trạng thái mỗi 2 giây và báo khi nhân vật kẹt cứng.
+## Gỡ lỗi: GM_PT_NPCS=1: dân đi dạo 10 phút game, đếm ai lún vào nhà / tường (hình chiếu chướng ngại của đảo).
+func _npc_check() -> void:
+	var list: Array = []
+	for isl: Island in w.islands:
+		for n: Node3D in isl.npcs:
+			if is_instance_valid(n) and str(n.get("role")) == "villager":
+				list.append([isl, n])
+	w.test_speed = 8.0
+	for k in 5:
+		await _wait(120.0)
+		var bad_n := 0
+		var worst := ""
+		for e: Array in list:
+			var isl: Island = e[0]
+			var n: Node3D = e[1]
+			var g := n.global_position
+			var dep := isl.obstacle_depth(g.x, g.z, 0.3)
+			if dep > 0.25:
+				bad_n += 1
+				worst = "%s ở %s lún %.2f m (nhà %s)" % [n.get("display_name"), _vstr(g), dep, isl.def["id"]]
+		print("PT npcs t=", int(t_game), " dân=", list.size(), " lún vào vật=", bad_n, " vd ", worst)  # no-tr
+	w.test_speed = 1.0
+
+
 func _probe(spec: String) -> void:
 	var v := spec.split(",")
 	var at := Vector3(float(v[0]), 0, float(v[1]))
