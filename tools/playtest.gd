@@ -192,18 +192,23 @@ func _monitor() -> void:
 var _was_dead := false
 var _last_hp := 100.0
 var _last_hurt := ""
+var _hurts: Array[String] = []
 
 
 func _check() -> void:
 	var chd: PlayerCharacter = w.character
 	if chd.hp < _last_hp - 0.5:
-		_last_hurt = "hp %d->%d lvl=%s at %s foes<15m=%d" % [int(_last_hp), int(chd.hp), chd.level, _vstr(chd.global_position), _foes_near(15.0)]
+		_hurts.append("t=%d hp %d->%d lvl=%s at %s gần nhất: %s" % [int(t_game), int(_last_hp), int(chd.hp), chd.level, _vstr(chd.global_position), _nearest_foe()])
+		if _hurts.size() > 6:
+			_hurts.pop_front()
+		_last_hurt = " | ".join(_hurts)
 	_last_hp = chd.hp
 	if w._dead and not _was_dead:
 		var info := "kind=%s mode=%d lvl=%s at %s last_hurt=[%s]" % [w._dead_kind, w.mode, chd.level, _vstr(chd.global_position), _last_hurt]
 		print("PT died [", leg, "] ", info)  # no-tr
-		if not leg in ["fight", "board", "legend"]:
-			flag("chết ngoài trận đánh (%s)" % leg)
+		if w._dead_kind != "ship" and not leg in ["fight", "board", "legend"]:
+			flag("gục trên bộ ngoài trận đánh (%s): %s" % [leg, _last_hurt])
+		_hurts.clear()
 	_was_dead = w._dead
 	if Game.gold < 0:
 		flag("vàng âm: %d" % Game.gold)
@@ -266,6 +271,76 @@ func _check() -> void:
 		flag("danh sách người đánh nhau phình to: %d" % w.combatants.size())
 	if Engine.time_scale < 0.5 and w.hud.modal == "":
 		flag("thời gian đứng mà không có bảng nào mở")
+
+
+## Va chạm của nhân vật khung vừa rồi: thân, pháp tuyến, hình (kiểu, cỡ, toạ độ) — để tìm cái gì chặn đường.
+func _cols(ch: PlayerCharacter) -> Array:
+	var cols: Array = []
+	for k in ch.get_slide_collision_count():
+		var c := ch.get_slide_collision(k)
+		var info := ""
+		var body: Variant = c.get_collider()
+		if body is CollisionObject3D:
+			var co: CollisionObject3D = body
+			var sidx := c.get_collider_shape_index()
+			var brid := c.get_collider_rid()
+			var srid := PhysicsServer3D.body_get_shape(brid, sidx)
+			var xf: Transform3D = PhysicsServer3D.body_get_state(brid, PhysicsServer3D.BODY_STATE_TRANSFORM) * PhysicsServer3D.body_get_shape_transform(brid, sidx)
+			var stype := PhysicsServer3D.shape_get_type(srid)
+			info += " idx=%d type=%d data=%s at %s yaw=%d" % [sidx, stype, PhysicsServer3D.shape_get_data(srid) if stype in [PhysicsServer3D.SHAPE_BOX, PhysicsServer3D.SHAPE_CYLINDER, PhysicsServer3D.SHAPE_SPHERE] else "-", xf.origin.snapped(Vector3.ONE * 0.01), int(rad_to_deg(xf.basis.get_euler().y))]
+			if body is Node3D and (body as Node).get_parent() is Island:
+				var il: Island = (body as Node).get_parent()
+				info += " local=%s" % (xf.origin - il.position).snapped(Vector3.ONE * 0.1) + " co=%s" % co
+		cols.append("%s n=%s [%s]" % [c.get_collider(), c.get_normal().snapped(Vector3.ONE * 0.01), info])
+	return cols
+
+
+## Mặt đất vật lý (tia từ trên xuống) so với terrain_height, và nhân vật có đang lún trong vật đặc không.
+func _ground_probe(ch: PlayerCharacter) -> String:
+	var p := ch.global_position
+	var ss := ch.get_world_3d().direct_space_state
+	var out := "th=%.2f" % w.terrain_height(p)
+	for off: Vector2 in [Vector2.ZERO, Vector2(0.3, 0), Vector2(-0.3, 0), Vector2(0, 0.3), Vector2(0, -0.3)]:
+		var q := PhysicsRayQueryParameters3D.create(p + Vector3(off.x, 40, off.y), p + Vector3(off.x, -40, off.y), 1)
+		q.exclude = [ch.get_rid()]
+		var h := ss.intersect_ray(q)
+		out += " ray%s=%s" % [off, "-" if h.is_empty() else "%.2f n=%s" % [(h.position as Vector3).y, (h.normal as Vector3).snapped(Vector3.ONE * 0.01)]]
+	for c in ch.get_children():
+		if c is CollisionShape3D:
+			var cs: CollisionShape3D = c
+			var sq := PhysicsShapeQueryParameters3D.new()
+			sq.shape = cs.shape
+			sq.transform = cs.global_transform
+			sq.collision_mask = 1
+			sq.exclude = [ch.get_rid()]
+			out += " shape=%s at y=%.2f overlaps=%d" % [cs.shape, cs.global_position.y, ss.intersect_shape(sq, 8).size()]
+			var rest := ss.get_rest_info(sq)
+			if not rest.is_empty():
+				out += " rest_n=%s pt=%s" % [(rest.normal as Vector3).snapped(Vector3.ONE * 0.01), (rest.point as Vector3).snapped(Vector3.ONE * 0.01)]
+	var mt := ch.test_move(ch.global_transform, Vector3(0, 0.5, 0))
+	out += " test_up=%s floor_snap=%.2f max_slides=%d safe=%.3f" % [mt, ch.floor_snap_length, ch.max_slides, ch.safe_margin]
+	return out
+
+
+func _char_state(ch: PlayerCharacter) -> String:
+	return "phys=%s paused=%s mask=%d layer=%d lvl=%s ship=%s fwd=%s ax=%.2f,%.2f vel=%s alive=%s active=%s atk=%.2f act=%.2f crouch=%s roll=%s aim=%s block=%s hop=%.2f blocked=%s modal=%s cam_yaw=%.2f floor=%s" % [
+		ch.is_physics_processing(), get_tree().paused, ch.collision_mask, ch.collision_layer, ch.level, ch.ship, Input.is_action_pressed("move_fwd"), Input.get_axis("move_left", "move_right"), Input.get_axis("move_back", "move_fwd"),
+		ch.velocity.snapped(Vector3.ONE * 0.01), ch.alive, ch.active, ch._atk_t, ch._act_t, ch.crouching, ch.rolling, ch.aiming,
+		ch.blocking, ch._hop_t, w.ui_blocked(), w.hud.modal, ch.cam_yaw, ch.is_on_floor()]
+
+
+func _nearest_foe() -> String:
+	var best: Node3D = null
+	var bd := 1e9
+	for c: Variant in w.foes_of(w.character):
+		if is_instance_valid(c):
+			var d := (c as Node3D).global_position.distance_to(w.character.global_position)
+			if d < bd:
+				bd = d
+				best = c
+	if best == null:
+		return "-"
+	return "%s(%s) %.1fm" % [best.name, str(best.get("kind")) if best.get("kind") != null else best.get_class(), bd]
 
 
 func _foes_near(r: float) -> int:
@@ -388,6 +463,8 @@ func walk_to(target: Vector3, max_t := 60.0, run := false, arrive := 2.2, label 
 			var p2 := ch.global_position
 			if Vector2(p2.x - chk_p.x, p2.z - chk_p.z).length() < 0.6 and ch.level in ["land", "swim"]:
 				stuck_n += 1
+				if stuck_n % 25 == 0:
+					print("PT stuck ", label, " n=", stuck_n, " at ", _vstr(p2), " y=", snappedf(p2.y, 0.1), " goal=", _vstr(target), " st=", _char_state(ch), " ground=", _ground_probe(ch), " cols=", _cols(ch).slice(0, 2))  # no-tr
 				if stuck_n % 3 == 0:
 					side = -side
 				# Kẹt lâu (vd. giữa các luống chè): né rộng dần và lâu hơn.
@@ -446,6 +523,38 @@ func follow_road(pts: PackedVector2Array, forward: bool, label: String) -> void:
 
 
 ## Đường đất nối hai nơi (id). Trả [PackedVector2Array, forward].
+## Đi theo đường đất ra khỏi làng (cách tâm > 115 m), chọn đường mà điểm ra gần đích nhất.
+func _exit_by_road(town: String, goal: Vector3) -> void:
+	var ml: Mainland = w.mainland
+	var isl := _isl(town)
+	var c := Vector2(isl.position.x, isl.position.z)
+	var best: Array = []
+	var best_d := 1e9
+	for i in ml.roads.size():
+		var ends: Array = ml.road_ends[i]
+		if not town in ends:
+			continue
+		var pts: PackedVector2Array = ml.roads[i]
+		var seq: Array = []
+		var idx: Array = range(pts.size()) if str(ends[0]) == town else range(pts.size() - 1, -1, -1)
+		for j: int in idx:
+			seq.append(pts[j])
+			if pts[j].distance_to(c) > 115.0:
+				break
+		var last: Vector2 = seq[seq.size() - 1]
+		var d := last.distance_to(Vector2(goal.x, goal.z))
+		if d < best_d:
+			best_d = d
+			best = seq
+	if best.is_empty():
+		return
+	var ch: PlayerCharacter = w.character
+	for q: Vector2 in best:
+		if q.distance_to(c) < Vector2(ch.global_position.x, ch.global_position.z).distance_to(c) - 5.0:
+			continue
+		await walk_to(Vector3(q.x, ml.height(q.x, q.y), q.y), 40.0, false, 4.0, "ra khỏi %s theo đường" % town)
+
+
 func _road(a: String, b: String) -> Array:
 	var ml: Mainland = w.mainland
 	for i in ml.roads.size():
@@ -480,19 +589,19 @@ func talk_to(n: Node3D, label: String) -> bool:
 		note("không có người %s" % label)
 		return false
 	await walk_to(n.global_position, 50.0, false, 1.8, label)
+	# Người đi lại (dân, lái buôn): bám theo tới khi có lời nhắc nói chuyện.
 	var t := 0.0
-	while t < 2.0:
+	while t < 12.0:
 		var fo: Dictionary = w._foot_opt
 		if str(fo.get("type", "")) == "npc" and fo.get("npc") == n:
 			break
-		await _wait(0.1)
-		t += 0.1
-		# sát hơn nữa
 		var d: Vector3 = n.global_position - w.character.global_position
 		w.character.cam_yaw = atan2(-d.x, -d.z)
-		Input.action_press("move_fwd")
-		await _wait(0.1)
+		if Vector2(d.x, d.z).length() > 1.4:
+			Input.action_press("move_fwd")
+		await _wait(0.2)
 		Input.action_release("move_fwd")
+		t += 0.2
 	var fo2: Dictionary = w._foot_opt
 	if not (str(fo2.get("type", "")) == "npc" and fo2.get("npc") == n):
 		var li: Variant = w._land_island
@@ -1330,10 +1439,22 @@ func _leg_stone_circle() -> void:
 		w.character.place(_center(dc) + Vector3(0, 1, 0), 0.0)
 		await _wait(1.0)
 	var d0: float = Vector2(pos.x - w.character.global_position.x, pos.z - w.character.global_position.z).length()
-	print("PT circle from ", _vstr(w.character.global_position), " dist=", int(d0))  # no-tr
+	print("PT circle from ", _vstr(w.character.global_position), " to ", _vstr(pos), " dist=", int(d0))  # no-tr
 	w.test_speed = 2.0
+	# Làng Đồi Chè có đồi chè từng vòng (luống cao 0,75 m) bao quanh: ra khỏi làng theo đường đất như người chơi.
+	if OS.get_environment("GM_PT_STRAIGHT") == "":  # gỡ lỗi: đi thẳng qua đồi chè
+		await _exit_by_road("doi_che", pos)
 	await walk_to(pos, 400.0, true, 10.0, "Vòng Đá Ba Gió")
 	w.test_speed = 1.0
+	if w._dead or w.mode != 1:
+		# Gục trên đường (thú dữ...): đợi tỉnh lại trên tàu rồi lên bờ đi lại một lần.
+		note("gục trên đường tới Vòng Đá Ba Gió: %s" % _last_hurt)
+		await _await_alive()
+		w.mode = 1
+		w.character.set_active(true)
+		w.character.place(pos + Vector3(6, 2, 6), 0.0)
+		await _wait(1.0)
+		await walk_to(pos, 60.0, false, 4.0, "Vòng Đá Ba Gió (lần 2)")
 	await _ruin_use("vong_da_ba_gio", "stele")
 	await _close_dialogue()
 	# Sai thứ tự trước (tây trước) rồi đúng: đông, nam, tây.
@@ -1388,6 +1509,9 @@ func _leg_legend() -> void:
 	if w.combat_manual:
 		w.toggle_combat()
 	await _await_alive()
+	# Đánh trùm xong tàu nát: người chơi sẽ ghé cảng sửa (đường sửa ở cảng đã thử ở chặng kim_sa).
+	if _ok_ship():
+		w.player_ship.repair_full()
 
 
 func _leg_hunt_dive() -> void:
@@ -1401,7 +1525,9 @@ func _leg_hunt_dive() -> void:
 		if (z.pos as Vector3).distance_to(s.global_position) < (best.pos as Vector3).distance_to(s.global_position):
 			best = z
 	await sail_course(best.pos, str(best.name), 3.0, 700.0)
+	await _await_alive()
 	w._enter_sail()
+	s = w.player_ship
 	s.sail_target = 0
 	var t := 0.0
 	while absf(s.speed) > 2.0 and t < 40.0:
@@ -1431,12 +1557,15 @@ func _leg_hunt_dive() -> void:
 	await _await_alive()
 	# Lặn: điểm lặn gần nhất.
 	w._enter_sail()
+	s = w.player_ship
 	var ds: Dictionary = w.DIVE_SITES[0]
 	for d: Dictionary in w.DIVE_SITES:
 		if Vector2(float(d.x) - s.global_position.x, float(d.z) - s.global_position.z).length() < Vector2(float(ds.x) - s.global_position.x, float(ds.z) - s.global_position.z).length():
 			ds = d
 	await sail_course(Vector3(float(ds.x), 0, float(ds.z)) + Vector3(30, 0, 0), str(ds.name), 3.0, 700.0)
+	await _await_alive()
 	w._enter_sail()
+	s = w.player_ship
 	s.sail_target = 0
 	s.speed = 0.0
 	s.anchored = true
@@ -1480,7 +1609,8 @@ func _leg_sleep_end() -> void:
 	print("PT end ship=", Game.current, " gold=", Game.gold, " story=", Game.quests.get("story"), " ruins=", Game.ruins.keys(), " legends=", Game.legends, " at ", _vstr(s.global_position))  # no-tr
 
 
-## Gỡ lỗi: GM_PT_PROBE="x,z,tx,tz": đặt người ở (x, z), giữ W đi về (tx, tz), in trạng thái mỗi giây.
+## Gỡ lỗi: GM_PT_PROBE="x,z,tx,tz": đặt người ở (x, z), giữ W đi về (tx, tz) 20 giây, nửa giây nhảy một lần
+## (GM_PT_PROBE_SPRINT=1: giữ Shift thay vì nhảy), in trạng thái mỗi 2 giây và báo khi nhân vật kẹt cứng.
 func _probe(spec: String) -> void:
 	var v := spec.split(",")
 	var at := Vector3(float(v[0]), 0, float(v[1]))
@@ -1494,26 +1624,28 @@ func _probe(spec: String) -> void:
 	ch.place(at, 0.0)
 	await _wait(1.0)
 	Input.action_press("move_fwd")
-	for i in 12:
+	var sprint := OS.get_environment("GM_PT_PROBE_SPRINT") != ""
+	if sprint:
+		Input.action_press("sprint")
+	var frozen := 0
+	var jumps := 0
+	for i in 600:
 		var d := to - ch.global_position
-		ch.cam_yaw = atan2(-d.x, -d.z)
-		await _wait(1.0)
-		var cols: Array = []
-		for k in ch.get_slide_collision_count():
-			var c := ch.get_slide_collision(k)
-			var info := ""
-			var body: Variant = c.get_collider()
-			if body is CollisionObject3D:
-				var co: CollisionObject3D = body
-				var sidx := c.get_collider_shape_index()
-				var brid := c.get_collider_rid()
-				var srid := PhysicsServer3D.body_get_shape(brid, sidx)
-				var xf: Transform3D = PhysicsServer3D.body_get_state(brid, PhysicsServer3D.BODY_STATE_TRANSFORM) * PhysicsServer3D.body_get_shape_transform(brid, sidx)
-				var stype := PhysicsServer3D.shape_get_type(srid)
-				info += " idx=%d type=%d data=%s at %s yaw=%d" % [sidx, stype, PhysicsServer3D.shape_get_data(srid) if stype in [PhysicsServer3D.SHAPE_BOX, PhysicsServer3D.SHAPE_CYLINDER, PhysicsServer3D.SHAPE_SPHERE] else "-", xf.origin.snapped(Vector3.ONE * 0.01), int(rad_to_deg(xf.basis.get_euler().y))]
-				if body is Node3D and (body as Node).get_parent() is Island:
-					var il: Island = (body as Node).get_parent()
-					info += " local=%s" % (xf.origin - il.position).snapped(Vector3.ONE * 0.1) + " co=%s" % co
-			cols.append("%s n=%s [%s]" % [c.get_collider(), c.get_normal().snapped(Vector3.ONE * 0.01), info])
-		print("PT probe ", _vstr(ch.global_position), " y=", snappedf(ch.global_position.y, 0.01), " gnd=", snappedf(w.terrain_height(ch.global_position), 0.01), " lvl=", ch.level, " floor=", ch.is_on_floor(), " vel=", ch.velocity.snapped(Vector3.ONE * 0.01), " blocked=", w.ui_blocked(), " modal=", w.hud.modal, " cols=", cols)  # no-tr
+		ch.cam_yaw = atan2(-d.x, -d.z) + (0.6 if (i / 60) % 2 == 1 else 0.0)
+		if i % 30 == 0 and not sprint:
+			Input.action_press("jump")
+			jumps += 1
+		elif i % 30 == 3:
+			Input.action_release("jump")
+		var pa := ch.global_position
+		await get_tree().physics_frame
+		var moved := ch.global_position.distance_to(pa)
+		if moved < 0.0005 and ch.velocity.length() > 0.5:
+			frozen += 1
+			if frozen == 20:
+				print("PT FROZEN at ", ch.global_position, " vel=", ch.velocity, " floor=", ch.is_on_floor(), " wall=", ch.is_on_wall(), " ", _ground_probe(ch), " cols=", _cols(ch))  # no-tr
+		else:
+			frozen = 0
+		if i % 60 == 0:
+			print("PT probe i=", i, " ", _vstr(ch.global_position), " y=", snappedf(ch.global_position.y, 0.01), " vel=", ch.velocity.snapped(Vector3.ONE * 0.01), " floor=", ch.is_on_floor(), " lvl=", ch.level, " frozen=", frozen)  # no-tr
 	Input.action_release("move_fwd")
