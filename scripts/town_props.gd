@@ -617,7 +617,9 @@ static func woodpile(I: Island, bt: GeoKit.Batch, at: Vector2, yaw: float, L: fl
 	var bs := Basis(Vector3.UP, yaw)
 	var y := ground_min(I, at, yaw, depth, L)
 	var base := Vector3(at.x, y, at.y)
-	var wood := mat("wood_old")
+	# Củi chẻ: phần lớn thấy vỏ nâu, vài khúc lộ mặt gỗ chẻ sáng (trước toàn wood_old xám, nhìn như đá).
+	var bark := Island._nature_mat("woodBark")
+	var split := Island._nature_mat("wood") if Island.NATURE_MATS.has("wood") else mat("wood")
 	var la := log_arrays()
 	var nrow := maxi(2, int(L / 0.22))
 	for ly in layers:
@@ -627,7 +629,7 @@ static func woodpile(I: Island, bt: GeoKit.Batch, at: Vector2, yaw: float, L: fl
 			var z := -L * 0.5 + (k + 0.5) * L / nrow
 			var rr := rng.randf_range(0.085, 0.12)
 			var q := base + bs * Vector3(rng.randf_range(-0.08, 0.08), 0.1 + ly * 0.2, z)
-			put(bt, wood, la, Transform3D(bs * Basis(Vector3.UP, PI * 0.5 + rng.randf_range(-0.08, 0.08)).scaled(Vector3(depth * rng.randf_range(0.9, 1.05), rr * 2.0, rr * 2.0)), q))
+			put(bt, split if rng.randf() < 0.3 else bark, la, Transform3D(bs * Basis(Vector3.UP, PI * 0.5 + rng.randf_range(-0.08, 0.08)).scaled(Vector3(depth * rng.randf_range(0.9, 1.05), rr * 2.0, rr * 2.0)), q))
 	for sz: float in [-1.0, 1.0]:
 		for sx: float in [-1.0, 1.0]:
 			var pp := base + bs * Vector3(sx * depth * 0.42, 0, sz * (L * 0.5 + 0.08))
