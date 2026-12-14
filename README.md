@@ -87,7 +87,7 @@ Chung: `M` hải đồ (bấm vào cảng đã ghé để đi nhanh khi đang c�
 
 ## Có gì
 
-- **Đồ hoạ:** gỗ tàu, cát, cỏ, đá dùng texture ảnh chụp; bầu trời có mây trôi theo gió, sao đêm, mây bão; mặt biển ánh nắng xuyên đỉnh sóng, bọt sát mạn; thân tàu ướt và bám rêu ở mớn nước; cây, dừa, bụi có tán lá thật ở gần; thảm cỏ quanh chân (tắt ở mức đồ hoạ Thấp).
+- **Đồ hoạ:** gỗ tàu, cát, cỏ, đá dùng texture ảnh chụp; bầu trời có mây trôi theo gió, sao đêm, mây bão; mặt biển ánh nắng xuyên đỉnh sóng, bọt sát mạn; thân tàu ướt và bám rêu ở mớn nước; cây, dừa, bụi có tán lá thật ở gần; thảm cỏ quanh chân (tắt ở mức đồ hoạ Thấp). Từ 0.32: tone mapping ACES, nắng có khối và bóng mềm 4 tầng, sương tán xạ phía mặt trời; biển phản chiếu trời theo góc nhìn, nước ven bờ trong thấy đáy và ngả xanh ngọc, sóng bạc đầu theo gió, vệt nước và sóng xoè sau đuôi tàu; công trình trên bờ (đá lát, kè, hải đăng, tường vôi, gạch, mái ngói, mái rơm) dùng vật liệu ảnh chụp theo kích thước thật.
 - **Biển:** hải đồ tròn bán kính 9,5 km (từ 0.31, trước là 6,1 km), 26 đảo; 10 cảng (7 trên đảo, 3 trên lục địa), 2 pháo đài, đảo núi lửa, phế tích trong rừng, hang, rạn đá ngầm; 12 điểm lặn. Hải tặc (cờ đen) tấn công khi thấy, tàu buôn (cờ xanh) bị bắn thì chạy, tàu tuần tra (cờ trắng) săn bạn khi bị truy nã; tàu buôn lớn đi thành đoàn có hộ tống.
 - **Vũ khí:** mang một món cận chiến và một khẩu súng; mua ở bảng cảng, mục **Vũ khí**. Kiếm cong, dao găm (nhanh, tầm ngắn), rìu đổ bộ (chậm, rất đau, 600 vàng), kiếm dài (tầm xa nhất, 900); súng ngắn, súng loe (bắn chùm, cận chiến, 1200), súng trường kíp (hai tay, xa và đau, nạp 5 giây, 1800). Súng dài không cầm thì đeo chéo lưng. Lính và thuỷ thủ cầm đủ loại; xạ thủ bắn qua mạn dùng súng trường.
 - **Chế độ chiến đấu và khẩu lệnh:** vào trận thì chuông tàu đổ hồi, thuỷ thủ bỏ việc về trạm, nhạc đổi; khi lái có tiếng hô khẩu lệnh (căng / hạ buồm, nhổ / thả neo, khai hoả, cháy, thủng, áp mạn…). Giọng tạo bằng Piper, ghi công ở `licenses/voice-SOURCES.md`.
@@ -199,7 +199,7 @@ Lưu ý khi build: tên file bên trong `.app` phải không dấu. Tên có d�
 - Nhà trong thị trấn: **Quaternius Medieval Village MegaKit**.
 - Cây, đá, lều, rào, sạp chợ: **Kenney Nature Kit**, **Kenney Survival Kit**.
 - Thùng, rương, tháp, xuồng, cờ: **Kenney Pirate Kit**.
-- Texture gỗ, cát, cỏ, đá: **Poly Haven** (CC0; nguồn từng file ở `licenses/polyhaven-SOURCES.md`).
+- Texture gỗ, cát, cỏ, đá, tường vôi, gạch, ngói, đá lát, đá xây, đất, mái rơm: **Poly Haven** (CC0; nguồn từng file ở `licenses/polyhaven-SOURCES.md`).
 - Giọng hô: **Piper** `vi_VN-vais1000` — dữ liệu VAIS-1000, **CC BY 4.0** (ghi công bắt buộc; ngoại lệ so với quy tắc CC0, xem `licenses/voice-SOURCES.md`).
 - Âm thanh và nhạc: OpenGameArt (CC0) và Kenney; từng file ghi ở `licenses/audio-SOURCES.md`.
 
