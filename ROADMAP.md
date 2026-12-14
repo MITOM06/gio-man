@@ -119,10 +119,10 @@ Chỉ làm cơ chế; tên, nhân vật, cốt truyện, hình, nhạc đều c�
 O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCENE=gfx` + FPS đo xen kẽ 2 lần, tắt vsync khi đo):
 - [x] O4a Ánh sáng: tone mapping, sương theo độ cao, SSAO / SSIL, thử SDFGI
 - [x] O4b Vật liệu PBR CC0 cho nhà: tường vôi, gạch, mái ngói, gỗ, đất đường, đá lát
-- [ ] O4c Kiến trúc từng nơi: lò rồng / lò tròn thật ở Lò Gốm, chùa hai tầng mái cong, đình, gác chuông Vọng Hải; quảng trường Kim Sa và Vọng Hải khác nhau (hiện dùng chung lõi cảng)
+- [x] O4c Kiến trúc từng nơi: lò rồng / lò tròn thật ở Lò Gốm, chùa hai tầng mái cong, đình, gác chuông Vọng Hải; quảng trường Kim Sa và Vọng Hải khác nhau (hiện dùng chung lõi cảng)
 - [x] O4d Biển: bọt theo đỉnh sóng, vệt nước sau đuôi tàu, nước ven bờ trong hơn
-- [ ] O4f Còn yếu sau O4a/O4d (14/12): hoàng hôn có mây nước gần hơi lốm đốm nâu tím; đêm mặt biển quá tối; bão bọt sát mạn còn to; đường đất lục địa chưa có vật liệu ảnh chụp (tô màu đỉnh trong mainland.gd)
-- [ ] O4e Cây cối dày hơn, có LOD / impostor để giữ FPS; số node từ 0.31 đã 25k (0.30: 15k), xem lại dựng sẵn thành phố / phế tích ở xa
+- [ ] O4f Còn yếu sau O4 (14/12): luống chè Đồi Chè nhìn như khối / ống cụt; đống củi xám như đá; nhà nguyện châu Âu cạnh tháp chuông mái cong ở Vọng Hải; hoàng hôn có mây nước gần hơi lốm đốm nâu tím; đêm mặt biển quá tối; bão bọt sát mạn còn to; đường đất lục địa chưa có vật liệu ảnh chụp (tô màu đỉnh trong mainland.gd)
+- [ ] O4e Hiệu năng sau O4 (đo 14/12, 1080p, tắt vsync: thị trấn ~61, áp mạn 56–65, giông 91, căn cứ 73; 0.31 là 70–84): biển đọc ảnh màn hình mỗi khung (khúc xạ), áp mạn thêm ~1 triệu tam giác, cpu_process 15–19 ms (0.31: 12–14). Cây cối dày hơn, có LOD / impostor để giữ FPS; số node từ 0.31 đã 25k (0.30: 15k), xem lại dựng sẵn thành phố / phế tích ở xa
 
 ## Giai đoạn Q — cốt truyện hồi 2 (Claude tự đề 14/12: cốt truyện mới 6 bước, chưa đi qua thế giới mới)
 - [ ] Q1 6–8 bước nối tiếp "Tấm hải đồ rách": qua lục địa, 2–3 công trình cổ, cảng mới, trùm cuối; nội dung gốc, có bản tiếng Anh

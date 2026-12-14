@@ -367,10 +367,10 @@ func _setup_env() -> void:
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	# Che sáng góc khuất (chân tường, gầm mái, giữa các tấm ván) và ánh dội màu giữa các mặt gần nhau.
 	env.ssao_enabled = true
-	env.ssao_radius = 1.6
+	env.ssao_radius = 1.0   # 1.6 đẹp hơn chút nhưng tốn FPS ở thị trấn (đo 14/12)
 	env.ssao_intensity = 1.8
 	env.ssao_power = 1.4
-	env.ssao_detail = 0.6
+	env.ssao_detail = 0.0
 	env.ssao_light_affect = 0.15
 	env.ssil_radius = 4.0
 	env.ssil_intensity = 0.7

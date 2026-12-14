@@ -93,14 +93,15 @@ func apply() -> void:
 
 ## Áp chất lượng lên môi trường / ánh sáng của một cảnh (gọi lúc dựng cảnh và khi đổi cài đặt).
 ## Thấp: không bóng, không SSAO / glow. Vừa: bóng mềm nhẹ, SSAO nửa độ phân giải, glow.
-## Cao: bóng mềm hơn và xa hơn, SSAO đủ độ phân giải, SSIL (ánh dội màu).
+## Cao: bóng mềm hơn và xa hơn, SSAO nhẹ (nửa độ phân giải). SSIL chỉ bật khi thử.
 ## Kịch bản thử có thể ép từng hiệu ứng: GM_GFX="ssil=0,ssao=1,vol=1,sdfgi=1,tm=aces".
 func apply_env(env: Environment, sun: DirectionalLight3D) -> void:
 	var q := clampi(quality, 0, 2)
 	var force := _gfx_overrides()
 	if env:
 		env.ssao_enabled = bool(force.get("ssao", q >= 1))
-		env.ssil_enabled = bool(force.get("ssil", q >= 2))
+		# SSIL tắt mặc định: đo 14/12 ở 1080p tốn ~6 FPS mà ảnh gần như không khác (GM_GFX=ssil=1 để thử).
+		env.ssil_enabled = bool(force.get("ssil", false))
 		env.glow_enabled = bool(force.get("glow", q >= 1))
 		env.sdfgi_enabled = bool(force.get("sdfgi", false))
 		env.volumetric_fog_enabled = bool(force.get("vol", false))
@@ -115,9 +116,10 @@ func apply_env(env: Environment, sun: DirectionalLight3D) -> void:
 		if force.has("tm"):
 			env.tonemap_mode = {"aces": Environment.TONE_MAPPER_ACES, "agx": Environment.TONE_MAPPER_AGX, "filmic": Environment.TONE_MAPPER_FILMIC}.get(str(force["tm"]), env.tonemap_mode)
 		# Chất lượng SSAO / SSIL: Vừa tính nửa độ phân giải; mờ dần ở xa vì xa thì chẳng thấy mà tốn.
+		# SSAO chất lượng thấp, nửa độ phân giải ở mọi mức: đủ độ phân giải / chất lượng vừa ở mức Cao làm thị trấn tụt 87 -> 57 FPS (đo 14/12, 1080p).
 		RenderingServer.environment_set_ssao_quality(
-			[RenderingServer.ENV_SSAO_QUALITY_LOW, RenderingServer.ENV_SSAO_QUALITY_LOW, RenderingServer.ENV_SSAO_QUALITY_MEDIUM][q],
-			q < 2, 0.5, 2, 60.0, 220.0)
+			RenderingServer.ENV_SSAO_QUALITY_LOW,
+			true, 0.5, 2, 60.0, 220.0)
 		RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_LOW, true, 0.5, 2, 50.0, 200.0)
 	if sun:
 		sun.shadow_enabled = q >= 1
@@ -126,7 +128,7 @@ func apply_env(env: Environment, sun: DirectionalLight3D) -> void:
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q < 2 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 		sun.light_angular_distance = 0.5 if q >= 2 else 0.0
 	RenderingServer.directional_soft_shadow_filter_set_quality(
-		[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][q])
+		[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW][q])
 	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096][q], true)
 
 

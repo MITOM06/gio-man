@@ -207,6 +207,7 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 
 ## Lịch sử bản
 
+- **0.32** — đồ hoạ chân thật hơn: ánh sáng ACES + bóng mềm, sương tán xạ, biển phản chiếu trời / nước ven bờ trong / sóng bạc đầu / vệt sau đuôi tàu; vật liệu ảnh chụp cho công trình trên bờ; kiến trúc riêng từng nơi (lò rồng, chùa hai tầng mái, đình, gác chuông + tường thành Vọng Hải, ruộng muối); chạy thử không chiếm màn hình.
 - **0.31** — thế giới rộng hơn (bán kính 9,5 km, thêm đảo, 4 cảng mới), lục địa có thêm 2 thành phố và 3 làng nối bằng đường đất, 7 công trình cổ có câu đố; nhãn hải đồ không còn đè nhau.
 - **0.30** — bản tiếng Anh đầy đủ + giọng hô tiếng Anh (chọn trong cài đặt); cửa hầm kiểu tàu buồm, khoang dưới giống tàu chiến thế kỷ 18; thuỷ thủ vá thân tàu (tới 40%) bằng gỗ + sắt, buồm rách làm chậm tàu và vá bằng vải, pháo bị bắn hỏng sửa bằng sắt hoặc ở xưởng cảng.
 - **0.29** — lục địa Đông Lam và thủ phủ Lam Hải; công trình trên bờ, đáy biển, đồ đạc đảo bớt khối; gài thuốc nổ lên tàu địch; trang trí tàu; chai thư; săn thú trên đảo; cân bằng lại kinh tế theo mô hình vàng / giờ.
