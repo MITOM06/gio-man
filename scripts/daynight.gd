@@ -222,9 +222,12 @@ func _apply(_delta: float) -> void:
 				om.set_shader_parameter("sky_hor", hor)
 				om.set_shader_parameter("sky_energy", sky_e)
 				om.set_shader_parameter("amb_energy", amb * AMB_GAIN)
-				om.set_shader_parameter("sun_dir", sun.global_transform.basis.z)
-				om.set_shader_parameter("sun_color", sun_c)
-				om.set_shader_parameter("sun_power", clampf(sun_e / 1.1, 0.0, 1.0))
+				# Đêm (không còn nắng): mặt biển lấy trăng làm nguồn sáng phản chiếu, thành vệt trăng.
+				var lit_by_moon := moon.visible and sun_e < 0.05
+				om.set_shader_parameter("sun_dir", (moon if lit_by_moon else sun).global_transform.basis.z)
+				om.set_shader_parameter("sun_color", moon.light_color if lit_by_moon else sun_c)
+				om.set_shader_parameter("sun_power", 0.45 * night if lit_by_moon else clampf(sun_e / 1.1, 0.0, 1.0))
+				om.set_shader_parameter("night_amt", night)
 				if sky_mat != null:
 					om.set_shader_parameter("cloud_cover", sky_mat.get_shader_parameter("cloud_cover"))
 					om.set_shader_parameter("cloud_shift", _cloud_shift)

@@ -36,6 +36,8 @@ uniform vec2 cloud_shift = vec2(0.0);
 uniform sampler2D cloud_noise : hint_default_black, repeat_enable, filter_linear_mipmap;
 uniform vec3 sun_dir = vec3(0.3, 0.7, 0.4);
 uniform float sun_power = 1.0;
+// 0 ngày .. 1 đêm: ban đêm sun_* là trăng (daynight.gd), thêm vệt trăng sắc và ánh trời đêm trên mặt nước.
+uniform float night_amt = 0.0;
 
 uniform sampler2D detail_normal : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D foam_noise : repeat_enable, filter_linear_mipmap;
@@ -92,20 +94,29 @@ vec2 chop_grad(vec2 p, float t, float dist, float graze, out float hs) {
 }
 
 // Màu bầu trời theo hướng r (cùng công thức với sky.gdshader, bớt chi tiết): dải màu + mây.
-vec3 sky_reflect(vec3 r) {
+// rc: hướng phản xạ của mặt nước làm phẳng bớt, chỉ dùng để tra mây (tra theo từng gợn nhỏ thì mây vỡ
+// thành mảng lốm đốm, rõ nhất lúc hoàng hôn).
+vec3 sky_reflect(vec3 r, vec3 rc) {
 	float up = max(r.y, 0.0);
 	vec3 c = mix(sky_hor, sky_top, pow(up, 0.45));
-	vec2 uv = r.xz / (up + 0.16) * 0.55;
+	float upc = max(rc.y, 0.0);
+	vec2 uv = rc.xz / (upc + 0.16) * 0.55;
 	float n = texture(cloud_noise, uv * 0.23 + cloud_shift).r * 0.68
 		+ texture(cloud_noise, uv * 0.71 + cloud_shift * 1.7 + vec2(0.37, 0.11)).r * 0.32;
 	float edge = mix(0.72, 0.18, cloud_cover);
-	float d = smoothstep(edge, edge + 0.22, n) * smoothstep(0.004, 0.16, up);
+	float d = smoothstep(edge, edge + 0.22, n) * smoothstep(0.004, 0.16, upc);
 	float lum = dot(sky_hor, vec3(0.299, 0.587, 0.114));
 	vec3 cc = mix(mix(sky_hor, sky_top, 0.35) * 0.85, vec3(lum) * 0.62 + sun_color * sun_power * 0.4 * clamp(lum * 1.6, 0.0, 1.0), 0.7);
-	c = mix(c, cc, d * 0.65);
+	// Mặt trời thấp (hoàng hôn / bình minh): mây nâu vàng trên nước tím tương phản quá mạnh -> lốm đốm; giảm bớt.
+	float sun_hi = smoothstep(0.04, 0.4, sun_dir.y);
+	c = mix(c, cc, d * mix(0.22, 0.65, max(sun_hi, night_amt)));
 	float sd = max(dot(r, sun_dir), 0.0);
 	c += sun_color * sun_power * pow(sd, 6.0) * 0.12;
-	return c * sky_energy;
+	vec3 o = c * sky_energy;
+	// Đêm: vệt trăng sắc trên sóng + trời đêm phản chiếu đủ để thấy mặt biển (trước gần như đen).
+	o += sun_color * sun_power * pow(sd, 220.0) * 3.0 * night_amt;
+	o += vec3(0.035, 0.055, 0.095) * night_amt * (0.6 + 0.4 * (1.0 - up));
+	return o;
 }
 
 // Khoảng cách (m) từ điểm p tới mép thân tàu thứ i: âm là nằm trong thân.
@@ -334,8 +345,12 @@ void fragment() {
 	// Xa thì gợn nhỏ hơn điểm ảnh: mặt nước trung bình phẳng hơn, Fresnel tiến về góc nhìn xiên của mặt phẳng.
 	float fres_flat = 0.02 + 0.98 * pow(1.0 - clamp(abs(to_cam.y) / max(dist, 0.001), 0.0, 1.0), 5.0);
 	fres = mix(fres, fres_flat, smoothstep(150.0, 1200.0, dist) * 0.6);
-	vec3 rv = reflect(view_dir, nw);
-	vec3 refl = sky_reflect(normalize(vec3(rv.x, max(rv.y, 0.0) + 0.02, rv.z)));
+	// Mặt trời thấp: trời chân vàng / đỉnh tím chênh rất lớn, gợn nhỏ làm phản chiếu nhảy giữa hai màu -> lốm đốm.
+	// Làm phẳng bớt pháp tuyến cho tia phản chiếu khi mặt trời thấp (ban ngày giữ nguyên chi tiết).
+	float low_sun = (1.0 - smoothstep(0.05, 0.4, sun_dir.y)) * (1.0 - night_amt);
+	vec3 rv = reflect(view_dir, normalize(mix(nw, vec3(0.0, 1.0, 0.0), 0.55 * low_sun)));
+	vec3 rvc = reflect(view_dir, normalize(mix(nw, vec3(0.0, 1.0, 0.0), 0.8)));
+	vec3 refl = sky_reflect(normalize(vec3(rv.x, max(rv.y, 0.0) + 0.02, rv.z)), normalize(vec3(rvc.x, max(rvc.y, 0.0) + 0.02, rvc.z)));
 	float opaque = 1.0 - dot(trans, vec3(0.333));
 	vec3 amb = mix(sky_hor, sky_top, 0.5) * sky_energy * amb_energy;
 	vec3 base = body * opaque * (1.0 - fres);

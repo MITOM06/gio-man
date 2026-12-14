@@ -8884,6 +8884,16 @@ func _run_scenario() -> void:
 			await _wait(1.5)
 			print("GFX chieu ", await _measure())
 			await _shot("chieu")
+			# Đêm: mặt biển dưới trăng (O4f: trước quá tối).
+			daynight.call("set_hour", 22.0)
+			await _wait(1.5)
+			await _shot("dem")
+			var mz: Vector3 = (daynight.get("moon") as Node3D).global_transform.basis.z
+			var mflat := Vector3(mz.x, 0.0, mz.z).normalized()
+			cam_g.global_position = sg.global_position - mflat * 60.0 + Vector3(0, 7.0, 0)
+			cam_g.look_at(cam_g.global_position + mflat * 100.0 + Vector3(0, -12.0, 0))
+			await _wait(0.8)
+			await _shot("dem_trang")
 			daynight.call("set_hour", 10.0)
 			ship_view.call(Vector3(2.2, sg.prof.F + 2.4, sg.half_len * 0.35), Vector3(-0.6, sg.prof.F + 0.4, -sg.half_len * 0.4))
 			await _wait(1.0)
