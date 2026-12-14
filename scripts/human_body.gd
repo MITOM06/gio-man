@@ -20,17 +20,18 @@ const HAIR_FILE := {
 }
 ## Kiểu tóc theo giới (tóc UBC dựng sẵn cho đầu nam hoặc nữ, không dùng chéo được).
 const HAIR_STYLES := {"m": ["parted", "buzzed", "parted", "none"], "f": ["long", "buns", "long"]}
-## Loại vân trong shader đầu: 0 màu trơn (mũ), 1 tóc kiểu 1, 2 tóc kiểu 2, 3 mắt.
+## Loại vân trong shader đầu: 0 màu trơn (mũ), 1 tóc kiểu 1, 2 tóc kiểu 2, 3 mắt, 4 nón lá.
 const K_FLAT := 0
 const K_HAIR1 := 1
 const K_HAIR2 := 2
 const K_EYE := 3
+const K_STRAW := 4      # nón lá (UV.x vành → chóp, UV.y góc)
 
 const HumanCloth := preload("res://scripts/human_cloth.gd")
 const BODY_SHADER := "res://shaders/human_body.gdshader"
 ## Số vòng làm mượt thân dưới quần áo (càng nhiều càng bớt cơ bắp, thân gầy đi một chút).
 const SMOOTH_ITER := 20
-const HEAD_SHADER := "res://shaders/human_head.gdshader"
+const HEAD_SHADER := "res://shaders/human_body_head.gdshader"
 
 static var _ual_global: Array = []     # rest toàn cục của bộ xương UAL1 gốc (chưa dời khớp)
 static var _ual_names: Array = []
@@ -374,14 +375,14 @@ class HeadBuilder:
 		for i2 in (p["i"] as PackedInt32Array):
 			idx.append(base + i2)
 
-	## Mesh tự dựng (mũ): màu trơn.
-	func add_mesh(mesh: Mesh, col: Color, rough: float, xf: Transform3D) -> void:
+	## Mesh tự dựng (mũ): màu trơn, hoặc kind khác kèm UV của mesh (nón lá).
+	func add_mesh(mesh: Mesh, col: Color, rough: float, xf: Transform3D, kind := K_FLAT) -> void:
 		for si in mesh.get_surface_count():
 			var a := mesh.surface_get_arrays(si)
 			var vv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 			var ii: Variant = a[Mesh.ARRAY_INDEX]
-			add_part({"v": vv, "n": a[Mesh.ARRAY_NORMAL], "t": null, "uv": null,
-				"i": ii if ii != null and (ii as PackedInt32Array).size() > 0 else PackedInt32Array(range(vv.size())), "kind": K_FLAT},
+			add_part({"v": vv, "n": a[Mesh.ARRAY_NORMAL], "t": null, "uv": a[Mesh.ARRAY_TEX_UV] if kind != K_FLAT else null,
+				"i": ii if ii != null and (ii as PackedInt32Array).size() > 0 else PackedInt32Array(range(vv.size())), "kind": kind},
 				col, rough, xf)
 
 	func commit() -> ArrayMesh:

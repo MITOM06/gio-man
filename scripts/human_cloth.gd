@@ -23,7 +23,7 @@ const P_TORSO := 2
 const P_LEG := 3
 
 const EASE_TOP := 0.007              # vải trên vai, quanh cổ: dày hơn da bấy nhiêu
-const HEM_W := 0.02                  # bề cao dải gấu áo lượn vào trong
+const HEM_W := 0.015                 # bề cao dải gấu áo lượn vào trong
 const CUFF_W := 0.025                # bề dài dải miệng tay áo lượn vào
 const DROP := 0.085                  # đáy quần thấp hơn háng thật bấy nhiêu
 
@@ -35,8 +35,9 @@ static func add_landmarks(land: Dictionary, wpos: PackedVector3Array, female: bo
 		if absf(p.x) < 0.015 and p.y > 0.6 and p.y < float(land["waist"]) and absf(p.z) < 0.15:
 			crotch = minf(crotch, p.y)
 	land["crotch"] = crotch
-	# Vạt áo dài quá thắt lưng, dừng ngay trên háng (dưới háng hai chân tách nhau, vạt áo không liền được).
-	land["hem"] = maxf(float(land["waist"]) - (0.13 if female else 0.11), crotch + 0.012)
+	# Vạt áo dài quá thắt lưng: nam (có thắt lưng) buông 6 cm dưới thắt lưng; nữ (áo cánh / bà ba, không thắt lưng)
+	# dài tới ngay trên háng (dưới háng hai chân tách nhau, vạt áo không liền được).
+	land["hem"] = maxf(float(land["waist"]) - (0.12 if female else 0.06), crotch + 0.012)
 	land["sleeve_long"] = float(land["wrist_x"]) - 0.008
 	land["sleeve_short"] = lerpf(float(land["shoulder_x"]), float(land["elbow_x"]), 0.62)
 	# Giày thấp lên tới trên mắt cá một chút; gấu quần rộng phủ xuống tận đó (không lộ cổ chân gầy).
@@ -75,7 +76,7 @@ static func build(base: Dictionary, land: Dictionary, flags: Dictionary) -> Arra
 	var ankle: float = land["ankle"]
 	var crotch: float = land["crotch"]
 	var hem: float = land["hem"]
-	var hull_top := ay + 0.15
+	var hull_top := collar - 0.035      # từ ngang ngực trên trở xuống: vải rủ, không bám cơ ngực
 
 	var part := PackedInt32Array()
 	part.resize(nw)
@@ -305,7 +306,7 @@ static func build(base: Dictionary, land: Dictionary, flags: Dictionary) -> Arra
 							var th := atan2(p.x, p.z - (ext.y + ext.z) * 0.5)
 							var amp := 0.004 * drape * (0.6 + 0.4 * sin(th * 3.0 + 1.7))
 							hull_d += Vector3(sin(th), 0.0, cos(th)) * amp * sin(th * 9.0 + 0.8 * sin(th * 2.0))
-					var wt := smoothstep(hull_top, hull_top - 0.06, p.y)
+					var wt := smoothstep(hull_top, hull_top - 0.08, p.y)
 					d = top_d.lerp(hull_d, wt)
 					# Viền cổ áo: lượn về da trong 1,2 cm.
 					var fn := smoothstep(neck - 0.012, neck, p.y)
@@ -407,14 +408,14 @@ static func build(base: Dictionary, land: Dictionary, flags: Dictionary) -> Arra
 static func _torso_ext(y: float, b: int, SX: PackedFloat32Array, SF: PackedFloat32Array, SB: PackedFloat32Array,
 		HX: PackedFloat32Array, HF: PackedFloat32Array, HB: PackedFloat32Array,
 		waist: float, sash_h: float, hem: float, sash: bool, female: bool) -> Vector3:
-	var flare := maxf(0.0, (waist if sash else waist + sash_h) - y) * (0.10 if sash else 0.06)
-	var loose := Vector3(SX[b] + 0.012 + flare, SF[b] + (0.016 if female else 0.022) + flare * 0.6,
-		SB[b] - 0.018 - flare * 0.6)
+	var flare := maxf(0.0, (waist if sash else waist + sash_h) - y) * (0.05 if sash else 0.06)
+	var loose := Vector3(SX[b] + 0.010 + flare, SF[b] + (0.014 if female else 0.014) + flare * 0.6,
+		SB[b] - 0.016 - flare * 0.6)
 	if not sash:
 		return loose
 	# Thắt lưng bó áo lại; trên thắt lưng áo phồng, dưới thắt lưng vạt xoè ra.
 	var belt := Vector3(HX[b] + 0.016, HF[b] + 0.018, HB[b] - 0.016)
-	var below := Vector3(HX[b] + 0.018 + flare, HF[b] + 0.024 + flare, HB[b] - 0.020 - flare * 0.6)
+	var below := Vector3(HX[b] + 0.016 + flare, HF[b] + 0.018 + flare, HB[b] - 0.016 - flare * 0.6)
 	var a0 := waist
 	var a1 := waist + sash_h
 	if y > a1 + 0.05:
