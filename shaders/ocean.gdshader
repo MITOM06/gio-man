@@ -219,6 +219,8 @@ void fragment() {
 	// Thân tàu dưới mặt nước không phải đáy nông: quanh tàu vẫn là nước sâu, chỉ có viền bọt vỡ sát mạn.
 	float hull_foam = 0.0;
 	float hull_near = 0.0;
+	// Bề rộng dải bọt đổi dần dọc thân tàu (trước là dải đều tăm tắp, đốm to như da báo).
+	float hw_n = texture(foam_noise, wpos.xz * 0.06 + vec2(TIME * 0.02, -TIME * 0.013)).r;
 	for (int i = 0; i < 8; i++) {
 		if (i >= ship_count) {
 			break;
@@ -231,7 +233,8 @@ void fragment() {
 		float d0 = hull_dist(i, wpos.xz);
 		hull_near = max(hull_near, 1.0 - smoothstep(4.0, 9.0, d0));
 		float sp0 = clamp(ship_data[i].w / 12.0, 0.0, 1.0);
-		hull_foam = max(hull_foam, (1.0 - smoothstep(0.0, 1.4 + sp0 * 1.8, d0)) * (0.65 + 0.35 * sp0));
+		float hw = (0.5 + sp0 * 1.5) * mix(0.45, 1.4, hw_n);
+		hull_foam = max(hull_foam, (1.0 - smoothstep(0.0, hw, d0)) * (0.55 + 0.45 * sp0));
 	}
 	water_depth = mix(water_depth, 100.0, hull_near);
 
@@ -333,7 +336,9 @@ void fragment() {
 		wake += (trail * 0.9 * sp + arm * cusp * 0.28 * sp * patchy);
 	}
 	float churn = texture(foam_noise, wpos.xz * 0.34 + vec2(t * 0.05, t * 0.031)).r;
-	foam += hull_foam * smoothstep(0.42, 0.68, churn * 0.65 + fn2 * 0.35 + hull_foam * 0.12);
+	// Bọt ren sát mạn: đứt quãng theo nhiễu nhỏ, dày dần về phía thân tàu.
+	float lace = smoothstep(0.42, 0.66, churn * 0.5 + fn2 * 0.25 + brk2 * 0.25 + hull_foam * 0.22);
+	foam += hull_foam * lace * 0.9;
 	foam = clamp(foam + wake, 0.0, 1.0);
 	// Nước bị chân vịt / mũi tàu xáo trộn chứa bọt khí li ti: sáng và ngả ngọc.
 	body = mix(body, vec3(0.06, 0.26, 0.28), churn_col * 0.35);

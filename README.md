@@ -208,6 +208,7 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 
 ## Lịch sử bản
 
+- **0.36** — đường đất / sân làng lục địa dùng ảnh đất thật; bọt sát mạn tàu mảnh, loang tự nhiên.
 - **0.35** — đêm thấy được mặt biển dưới trăng (có vệt trăng), hoàng hôn hết lốm đốm; đống củi ra màu gỗ.
 - **0.34** — nhanh hơn ~25% ở thị trấn: Cài đặt có "Khử răng cưa" — MetalFX (mặc định: dựng 85% rồi phóng lên, khử răng cưa theo thời gian) hoặc MSAA (nét nhất, nặng như cũ); kịch bản fps đo trung bình mọi khung.
 - **0.33** — người có da, mặt, mắt, tóc, râu (Quaternius Universal Base Characters, CC0), có dân nữ; cốt truyện hồi 2 "Người Sóng Đá" (8 bước qua Kim Sa, Vọng Hải, ba công trình cổ, trùm Sương Ma); luống chè thành bụi lá; súng quay chọn đúng súng gần nhất.
