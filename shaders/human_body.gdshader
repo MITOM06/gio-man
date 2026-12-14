@@ -1,25 +1,31 @@
 shader_type spatial;
 render_mode cull_back;
 
-// Thân người (scripts/human_body.gd): da ảnh chụp của Quaternius UBC, quần áo phủ lên theo vùng cơ thể.
-// CUSTOM0.xyz = toạ độ đỉnh lúc đứng nghỉ (tư thế chữ T, mặt nhìn +Z): vùng áo / quần / ủng tính theo đó
-// nên đường nối sắc từng điểm ảnh, không phụ thuộc lưới. Màu quần áo đặt riêng từng người (instance uniform,
-// đã đổi sang tuyến tính bên GDScript).
+// Thân người (scripts/human_body.gd): da ảnh chụp của Quaternius UBC, quần áo tô lên theo vùng cơ thể.
+// Dáng vải rộng (tay áo, thân áo rủ, ống quần, gấu) đã dời sẵn vào đỉnh mesh (scripts/human_cloth.gd) nên vertex()
+// không làm gì; ở đây chỉ chọn màu / vật liệu theo vùng.
+// CUSTOM0.xyz = toạ độ đỉnh lúc đứng nghỉ CHƯA dời (tư thế chữ T, mặt nhìn +Z): vùng áo / quần / ủng tính theo đó
+// nên đường nối sắc từng điểm ảnh, không phụ thuộc lưới. CUSTOM0.w = độ "lòng vải" (mặt gấu lượn vào trong: tô tối).
+// Màu quần áo đặt riêng từng người (instance uniform, đã đổi sang tuyến tính bên GDScript).
 
 uniform sampler2D skin_albedo : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D skin_normal : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D skin_rough : hint_default_white, filter_linear_mipmap;
 
-// Mốc cơ thể theo giới (đặt từ human_body.gd).
-uniform float waist = 1.02;       // mép trên quần
+// Mốc cơ thể theo giới (đặt từ human_body.gd / human_cloth.gd).
+uniform float waist = 1.02;       // mép dưới thắt lưng
 uniform float sash_h = 0.105;     // bề cao thắt lưng
+uniform float hem = 0.92;         // vạt áo (dưới đó là quần)
 uniform float collar = 1.51;      // chân cổ
 uniform float shoulder_x = 0.18;  // từ đây ra ngoài (và cao hơn armpit_y) là tay
 uniform float armpit_y = 1.28;
 uniform float elbow_x = 0.46;
 uniform float wrist_x = 0.69;
+uniform float sleeve_long = 0.68;  // hết tay áo dài / ngắn (kể cả dải miệng tay lượn vào)
+uniform float sleeve_short = 0.35;
 uniform float knee = 0.54;
 uniform float ankle = 0.09;
+uniform float shoe_top = 0.13;
 
 instance uniform vec3 c_shirt = vec3(0.8);
 instance uniform vec4 c_vest = vec4(0.0);       // a > 0.5: có áo ghi-lê
@@ -27,26 +33,28 @@ instance uniform vec3 c_sash = vec3(0.3);
 instance uniform vec3 c_trousers = vec3(0.2);
 instance uniform vec3 c_boots = vec3(0.05);
 instance uniform vec3 skin_mul = vec3(1.0);     // chỉnh tông da trong cùng một texture
-instance uniform vec4 cut = vec4(1.0, 0.0, 0.0, 0.0);  // x: 1 tay áo dài / 0 tay ngắn; y: 1 ủng cao; z: 1 hở cổ chữ V
+// x: 1 tay áo dài / 0 tay ngắn; y: 1 ủng cao; z: 1 hở cổ chữ V; w: 1 có thắt lưng
+instance uniform vec4 cut = vec4(1.0, 0.0, 0.0, 1.0);
 
 varying vec3 rp;
+varying float inner;
 
 // 0 da, 1 áo, 2 ghi-lê, 3 thắt lưng, 4 quần, 5 ủng / giày.
 int region(vec3 p) {
 	float ax = abs(p.x);
 	if (ax > shoulder_x && p.y > armpit_y) {
 		if (ax > wrist_x) return 0;
-		float sleeve = cut.x > 0.5 ? wrist_x - 0.035 : mix(shoulder_x, elbow_x, 0.62);
+		float sleeve = cut.x > 0.5 ? sleeve_long : sleeve_short;
 		return ax < sleeve ? 1 : 0;
 	}
-	float boot_top = cut.y > 0.5 ? knee - 0.07 : ankle + 0.075;
+	float boot_top = cut.y > 0.5 ? knee - 0.07 : shoe_top;
 	if (p.y < boot_top) return 5;
-	if (p.y < waist) return 4;
-	if (p.y < waist + sash_h) return 3;
+	if (p.y < hem) return 4;
+	if (cut.w > 0.5 && p.y > waist && p.y < waist + sash_h) return 3;
 	// Cổ áo: sau gáy cao hơn, phía trước khoét xuống.
 	float neck = collar + 0.01 - max(p.z, 0.0) * 0.35 + max(-p.z, 0.0) * 0.1;
 	if (p.y > neck) return 0;
-	if (c_vest.a > 0.5) {
+	if (c_vest.a > 0.5 && p.y > waist) {
 		// Ghi-lê hở ngực chữ V lộ áo trong.
 		if (p.z > 0.0 && ax < (p.y - (waist + sash_h + 0.07)) * 0.22) {
 			if (cut.z > 0.5 && p.z > 0.0 && ax < (p.y - (collar - 0.16)) * 0.35) return 0;
@@ -58,19 +66,9 @@ int region(vec3 p) {
 	return 1;
 }
 
-float push_of(vec3 p) {
-	int r = region(p);
-	return r == 0 ? 0.0 : (r == 1 ? 0.009 : (r == 2 ? 0.013 : (r == 3 ? 0.017 : (r == 4 ? 0.014 : 0.016))));
-}
-
 void vertex() {
 	rp = CUSTOM0.xyz;
-	// Vải dày hơn da một chút: phồng ra theo pháp tuyến để không giống sơn lên người.
-	// Lấy trung bình quanh điểm (±1,2 cm) để mép áo vuốt thoải, không thành bậc răng cưa theo lưới.
-	const float SPAN = 0.012;
-	float push = push_of(rp) * 0.4 + (push_of(rp + vec3(SPAN, 0.0, 0.0)) + push_of(rp - vec3(SPAN, 0.0, 0.0))
-		+ push_of(rp + vec3(0.0, SPAN, 0.0)) + push_of(rp - vec3(0.0, SPAN, 0.0))) * 0.15;
-	VERTEX += NORMAL * push;
+	inner = CUSTOM0.w;
 }
 
 float hash(vec2 p) {
@@ -96,34 +94,22 @@ void fragment() {
 		NORMAL_MAP = nm;
 	} else {
 		vec3 c = r == 1 ? c_shirt : (r == 2 ? c_vest.rgb : (r == 3 ? c_sash : (r == 4 ? c_trousers : c_boots)));
-		// Nếp vải: vệt dọc theo chi + nhiễu thưa, tối dần ở khe (lấy độ tối của da làm AO).
+		// Nếp vải: vệt dài dọc theo chi / thân (vải rủ), nhiễu thưa; không lấy vân cơ của da nữa.
 		float ax = abs(rp.x);
 		bool arm = ax > shoulder_x && rp.y > armpit_y;
-		vec2 q = arm ? vec2(rp.y * 30.0 + rp.z * 20.0, ax * 7.0) : vec2(ax * 26.0 + rp.z * 18.0, rp.y * 6.0);
+		vec2 q = arm ? vec2(rp.y * 26.0 + rp.z * 20.0, ax * 5.0) : vec2(ax * 22.0 + rp.z * 16.0, rp.y * 3.5);
 		float folds = vnoise(q) * 0.6 + vnoise(q * 2.3 + 7.0) * 0.4;
-		// Giày / ủng không lấy độ tối của da (lộ kẽ ngón chân vẽ trên texture).
-		float ao = r == 5 ? 1.0 : clamp(dot(skin, vec3(0.333)) * 2.2, 0.8, 1.0);
-		c *= (0.86 + 0.20 * folds) * mix(1.0, ao, 0.4);
-		// Viền gấu: dải tối mảnh ở mép tay áo, cổ áo, mép ủng.
-		float edge = 1.0;
-		if (arm && r == 1) {
-			float sleeve = cut.x > 0.5 ? wrist_x - 0.035 : mix(shoulder_x, elbow_x, 0.62);
-			edge = smoothstep(0.0, 0.012, sleeve - ax);
-		}
-		if (r == 5) {
-			float boot_top = cut.y > 0.5 ? knee - 0.07 : ankle + 0.075;
-			edge = smoothstep(0.0, 0.015, boot_top - rp.y);
-		}
+		c *= 0.88 + 0.18 * folds;
+		// Mép thắt lưng.
 		if (r == 3) {
-			edge = smoothstep(0.0, 0.008, min(rp.y - waist, waist + sash_h - rp.y));
+			c *= mix(0.75, 1.0, smoothstep(0.0, 0.008, min(rp.y - waist, waist + sash_h - rp.y)));
 		}
-		c *= mix(0.72, 1.0, edge);
+		// Lòng vải ở gấu áo, miệng tay, gấu quần, miệng ủng.
+		c *= 1.0 - 0.6 * smoothstep(0.0, 1.0, inner);
 		ALBEDO = c;
-		// Pháp tuyến vải: bớt cơ bắp của da, thêm gợn nếp.
-		vec3 flat_n = vec3(0.5, 0.5, 1.0);
-		vec3 fold_n = vec3(0.5 + (vnoise(q + 3.1) - 0.5) * 0.35, 0.5 + (folds - 0.5) * 0.35, 1.0);
-		NORMAL_MAP = r == 5 ? flat_n : mix(mix(nm, flat_n, 0.7), fold_n, 0.5);
-		ROUGHNESS = r == 5 ? 0.55 : (r == 2 ? 0.78 : 0.92);
-		SPECULAR = r == 5 ? 0.45 : 0.25;
+		vec3 fold_n = vec3(0.5 + (vnoise(q + 3.1) - 0.5) * 0.3, 0.5 + (folds - 0.5) * 0.3, 1.0);
+		NORMAL_MAP = r == 5 ? vec3(0.5, 0.5, 1.0) : fold_n;
+		ROUGHNESS = r == 5 ? 0.5 : (r == 2 ? 0.8 : 0.93);
+		SPECULAR = r == 5 ? 0.45 : 0.22;
 	}
 }

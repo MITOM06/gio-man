@@ -1,8 +1,9 @@
 class_name Human
 extends Node3D
 ## Người có tỉ lệ thật: bộ xương + animation của Quaternius Universal Animation Library (CC0), thân có da / mặt /
-## mắt / tóc của Quaternius Universal Base Characters (CC0, xem HumanBody). Quần áo phủ lên da bằng shader theo vùng
-## cơ thể (shaders/human_body.gdshader); mắt, lông mày, tóc, râu, mũ gộp thành một mesh gắn xương đầu.
+## mắt / tóc của Quaternius Universal Base Characters (CC0, xem HumanBody). Quần áo rộng: đỉnh thân dời ra dáng vải
+## lúc đứng nghỉ (HumanCloth), màu / vùng vải tô bằng shader (shaders/human_body.gdshader); mắt, lông mày, tóc, râu,
+## mũ gộp thành một mesh gắn xương đầu.
 ## Model nhìn về +Z cục bộ.
 
 const SCENE_PATH := "res://assets/ual/AnimationLibrary_Godot_Standard.gltf"
@@ -208,7 +209,14 @@ func _dress() -> void:
 	var d := HumanBody.data(g, skeleton)
 	HumanBody.apply(skeleton, d)
 	anim.clear_caches()
-	body.mesh = d["mesh"]
+	var vest_v: Variant = outfit.get("vest")
+	# Cổ áo hở chữ V cho nam không mặc ghi-lê; nữ (áo cánh / áo bà ba) cổ tròn.
+	var open_neck: bool = outfit.get("open_neck", vest_v == null and outfit.get("hat") != "tricorn" and not female())
+	# Nữ mặc áo cánh / áo bà ba buông thẳng, không thắt lưng.
+	var sash: bool = outfit.get("sash_on", not female())
+	var sleeves: bool = outfit.get("sleeves", true)
+	var tall: bool = outfit.get("tall_boots", false)
+	body.mesh = HumanBody.body_mesh(d, {"sleeves": sleeves, "boots": tall, "neck": open_neck, "sash": sash})
 	body.skin = d["skin"]
 	var tone: Array = SKIN_TONES[int(outfit["skin"]) % SKIN_TONES.size()]
 	body.material_override = (d["mats"] as Array)[1 if tone[0] else 0]
@@ -228,10 +236,8 @@ func _dress() -> void:
 	body.set_instance_shader_parameter("c_boots", lin.call(outfit["boots"]))
 	var m: Color = tone[1]
 	body.set_instance_shader_parameter("skin_mul", Vector3(m.r, m.g, m.b))
-	# Cổ áo hở chữ V cho nam không mặc ghi-lê; nữ (áo cánh / áo bà ba) cổ tròn.
-	var open_neck: bool = outfit.get("open_neck", vest == null and outfit.get("hat") != "tricorn" and not female())
-	body.set_instance_shader_parameter("cut", Vector4(1.0 if bool(outfit.get("sleeves", true)) else 0.0,
-		1.0 if bool(outfit.get("tall_boots", false)) else 0.0, 1.0 if open_neck else 0.0, 0.0))
+	body.set_instance_shader_parameter("cut", Vector4(1.0 if sleeves else 0.0, 1.0 if tall else 0.0,
+		1.0 if open_neck else 0.0, 1.0 if sash else 0.0))
 
 
 ## Nút gắn vào xương nhưng dùng toạ độ model lúc đứng nghỉ (T-pose) cho dễ đặt đồ.

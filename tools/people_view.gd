@@ -1,9 +1,9 @@
 extends Node3D
 ## Xem thử người kiểu O5 (da / tóc / quần áo UBC):
-##   godot res://tools/people_view.tscn -- <png> [góc: front|back|side|quarter|head|feet] [nhóm: mix|crew|town|skins|few] [animation] [thời điểm]
+##   godot res://tools/people_view.tscn -- <png> [góc: front|back|side|quarter|head|feet|shoe] [nhóm: mix|crew|town|skins|few] [animation] [thời điểm]
 ## Dựng một hàng người đủ kiểu (nam / nữ, mũ, khăn, da sáng / tối), mặc định đứng yên ở dáng Idle.
 ## animation: tên animation (Walk, Sprint, Sword_Attack, u2/Sword_Regular_A, Swim_Fwd, Sitting_Idle…) hoặc climb_wall / climb_hang.
-## Nhóm "few" (5 người) cho camera gần hơn để soi quần áo.
+## Nhóm "few" (5 người) / "duo" (3 người) cho camera gần hơn để soi quần áo.
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out_path: String = args[0] if args.size() > 0 else "user://people.png"
@@ -44,6 +44,8 @@ func _ready() -> void:
 				o["skin"] = i % 5
 				o["hat"] = "none"
 				people.append([o, 20 + i, 1 if i >= 5 else 0])
+		"duo":
+			people = [["player", 7, 0], ["villager", 8, 1], ["sailor", 2, 0]]
 		"few":
 			people = [["player", 7, 0], ["sailor", 2, 0], ["villager", 8, 1], ["merchant", 6, 1], ["villager", 9, 0]]
 		"town":
@@ -72,10 +74,14 @@ func _ready() -> void:
 	cam.fov = 30
 	# Khoảng cách vừa khít cả hàng (khung 16:9, fov dọc 30°).
 	var half_w := (people.size() - 1) * gap * 0.5 + 0.55
-	var dist := maxf(4.0, half_w / tan(atan(tan(deg_to_rad(15.0)) * 16.0 / 9.0)))
+	var dist := maxf(3.4, half_w / tan(atan(tan(deg_to_rad(15.0)) * 16.0 / 9.0)))
 	var target := Vector3(0, 1.0, 0)
 	match view:
 		"side": cam.position = target + Vector3(dist, 0.3, 0.6)
+		"shoe":
+			# Bàn chân người thứ hai trong hàng, nhìn chếch từ trước bên phải, thấp.
+			target = (hs[1] as Human).position + Vector3(0, 0.12, 0.05)
+			cam.position = target + Vector3(0.55, 0.22, 0.75)
 		"quarter": cam.position = target + Vector3(dist * 0.55, 0.5, dist * 0.85)
 		"back": cam.position = target + Vector3(0.3, 0.4, -dist)
 		"head":
