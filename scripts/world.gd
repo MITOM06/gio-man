@@ -4745,20 +4745,33 @@ func _swim_run(sh: Ship, lp: Vector3, dir: Vector3, secs: float, pitch := 0.0, p
 	return {"pen": pen, "skin": skin, "end": end, "hull": hull, "level": character.level}
 
 
+## 15/12: cpu_process / physics trước đây chỉ là mẫu của khung cuối (nhiễu, từng tưởng nhầm là nghẽn CPU);
+## giờ là trung bình mọi khung đo, thêm gpu / render_cpu (thời gian dựng hình của viewport chính) để biết nghẽn ở đâu.
 func _measure() -> String:
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
 	await _wait(0.6)
 	var t0 := Time.get_ticks_usec()
 	var frames := 0
 	var dc := 0
 	var prim := 0
+	var tp := 0.0
+	var tph := 0.0
+	var gpu := 0.0
+	var rcpu := 0.0
 	while Time.get_ticks_usec() - t0 < 2000000:
 		await get_tree().process_frame
 		frames += 1
 		dc += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
 		prim += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+		tp += Performance.get_monitor(Performance.TIME_PROCESS)
+		tph += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
+		gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+		rcpu += RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
 	var sec := (Time.get_ticks_usec() - t0) / 1000000.0
-	return "fps=%.1f draw=%d prim=%dk nodes=%d cpu_process=%.1fms physics=%.1fms nav=%.1fms" % [frames / sec, dc / maxi(frames, 1), prim / maxi(frames, 1) / 1000, get_tree().get_node_count(),
-		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_NAVIGATION_PROCESS) * 1000.0]
+	var f := float(maxi(frames, 1))
+	return "fps=%.1f draw=%d prim=%dk nodes=%d cpu_process=%.1fms physics=%.1fms gpu=%.1fms render_cpu=%.1fms" % [frames / sec, dc / maxi(frames, 1), prim / maxi(frames, 1) / 1000, get_tree().get_node_count(),
+		tp / f * 1000.0, tph / f * 1000.0, gpu / f, rcpu / f]
 
 
 ## FPS trung bình và khung hình tệ nhất (ms) trong secs giây.

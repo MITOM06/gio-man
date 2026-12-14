@@ -264,3 +264,12 @@ msgstr "The stone lid slides aside. Carved beneath: \"When stone can no longer h
 
 msgid "Công trình cổ: đã tìm thấy %d/%d · khám phá hết %d"
 msgstr "Ancient sites: found %d/%d · fully explored %d"
+
+msgid "MSAA (nét nhất, nặng)"
+msgstr "MSAA (sharpest, heavier)"
+
+msgid "MetalFX (nhanh hơn)"
+msgstr "MetalFX (faster)"
+
+msgid "Khử răng cưa"
+msgstr "Anti-aliasing"

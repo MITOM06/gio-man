@@ -67,6 +67,12 @@ func _ready() -> void:
 		Settings.apply())
 	h.add_child(ob)
 	v.add_child(h)
+	var aa_names: Array = []
+	for m: String in Settings.AA_MODES:
+		aa_names.append(tr(m))
+	_option(v, "Khử răng cưa", aa_names, Settings.aa_mode, func(i: int) -> void:
+		Settings.aa_mode = i
+		Settings.apply())
 	_check(v, "Toàn màn hình", Settings.fullscreen, func(x: bool) -> void: Settings.fullscreen = x)
 	_option(v, "Ngôn ngữ", Settings.LANG_NAMES, Settings.LANGS.find(Settings.lang), func(i: int) -> void:
 		Settings.lang = Settings.LANGS[i])

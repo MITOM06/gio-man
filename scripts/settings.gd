@@ -6,6 +6,7 @@ signal changed
 
 const PATH := "user://settings.cfg"
 const QUALITY := ["Thấp", "Vừa", "Cao"]
+const AA_MODES := ["MSAA (nét nhất, nặng)", "MetalFX (nhanh hơn)"]
 const LANGS := ["vi", "en"]
 const LANG_NAMES := ["Tiếng Việt", "English"]   # no-tr
 
@@ -15,6 +16,7 @@ var vol_master := 1.0        # 0 .. 1
 var vol_music := 0.8
 var vol_sfx := 1.0
 var quality := 2             # 0 thấp, 1 vừa, 2 cao
+var aa_mode := 1             # 0 MSAA, 1 MetalFX temporal (dựng 85% rồi phóng + khử răng cưa; đo 15/12: thị trấn 1080p 62 -> 78 FPS)
 var fullscreen := true
 var lang := "vi"             # ngôn ngữ chữ: "vi" | "en"
 var voice_lang := ""         # giọng hô khẩu lệnh: "" = theo ngôn ngữ chữ, "vi", "en"
@@ -41,6 +43,7 @@ func load_settings() -> void:
 	vol_music = float(cf.get_value("audio", "music", vol_music))
 	vol_sfx = float(cf.get_value("audio", "sfx", vol_sfx))
 	quality = int(cf.get_value("video", "quality", quality))
+	aa_mode = int(cf.get_value("video", "aa_mode", aa_mode))
 	fullscreen = bool(cf.get_value("video", "fullscreen", fullscreen))
 	lang = str(cf.get_value("game", "lang", lang))
 	voice_lang = str(cf.get_value("game", "voice_lang", voice_lang))
@@ -59,6 +62,7 @@ func save_settings() -> void:
 	cf.set_value("audio", "music", vol_music)
 	cf.set_value("audio", "sfx", vol_sfx)
 	cf.set_value("video", "quality", quality)
+	cf.set_value("video", "aa_mode", aa_mode)
 	cf.set_value("video", "fullscreen", fullscreen)
 	cf.set_value("game", "lang", lang)
 	cf.set_value("game", "voice_lang", voice_lang)
@@ -82,8 +86,27 @@ func apply() -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("SFX"), _db(vol_sfx))
 	var vp := get_viewport()
 	if vp:
-		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][clampi(quality, 0, 2)]
-		vp.scaling_3d_scale = [0.75, 0.9, 1.0][clampi(quality, 0, 2)]
+		var q := clampi(quality, 0, 2)
+		if aa_mode == 1 and q >= 1:
+			# Dựng ở 75% / 85% rồi phóng lên có khử răng cưa theo thời gian (MetalFX trên Mac, FSR2 nơi khác).
+			vp.msaa_3d = Viewport.MSAA_DISABLED
+			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_METALFX_TEMPORAL if OS.get_name() == "macOS" else Viewport.SCALING_3D_MODE_FSR2
+			vp.scaling_3d_scale = [0.75, 0.75, 0.85][q]
+		else:
+			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+			vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
+			vp.scaling_3d_scale = [0.75, 0.9, 1.0][q]
+		# Thử khi đo FPS: GM_GFX="msaa=0,scale=0.75,up=metalfx_t" (up: bilinear, fsr, fsr2, metalfx_s, metalfx_t).
+		var force := _gfx_overrides()
+		if force.has("msaa"):
+			vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_8X][clampi(int(force["msaa"]) / 2, 0, 3)] if int(force["msaa"]) > 0 else Viewport.MSAA_DISABLED
+		if force.has("scale"):
+			vp.scaling_3d_scale = float(force["scale"])
+		if force.has("up"):
+			vp.scaling_3d_mode = {"bilinear": Viewport.SCALING_3D_MODE_BILINEAR, "fsr": Viewport.SCALING_3D_MODE_FSR, "fsr2": Viewport.SCALING_3D_MODE_FSR2,
+				"metalfx_s": Viewport.SCALING_3D_MODE_METALFX_SPATIAL, "metalfx_t": Viewport.SCALING_3D_MODE_METALFX_TEMPORAL}.get(str(force["up"]), vp.scaling_3d_mode)
+		if force.has("taa"):
+			vp.use_taa = bool(force["taa"])
 	if OS.get_environment("GM_SCENE") == "":
 		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != want:
@@ -139,7 +162,7 @@ static func _gfx_overrides() -> Dictionary:
 		var kv := part.split("=")
 		if kv.size() != 2:
 			continue
-		out[kv[0]] = kv[1] if kv[0] in ["tm", "exp", "white", "sat"] else kv[1] == "1"
+		out[kv[0]] = kv[1] if kv[0] in ["tm", "exp", "white", "sat", "msaa", "scale", "up"] else kv[1] == "1"
 	return out
 
 
