@@ -4,3 +4,5 @@ build/
 *.import.bak
 # Nhân vật đầu to của bản 0.1, không còn dùng
 assets/kaykit/
+# Thư viện chặn giành màn hình khi chạy thử (dựng bằng tools/nofocus/build.sh)
+tools/nofocus/libnofocus.dylib
