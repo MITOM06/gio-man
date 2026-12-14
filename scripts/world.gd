@@ -6612,6 +6612,7 @@ func _run_scenario() -> void:
 			var ea := await _charge_stage(0.45, "")
 			print("CHARGE A ship=", ea.spec["id"], " decks=", ea.prof.n, " on_enemy=", character.ship == ea, " level=", character.level, " charges=", Game.charges)
 			var hp_a0 := ea.hp
+			var sunk_a0 := Game.sunk_count
 			var crew_a0 := _alive_crew(ea)
 			character.cam_yaw = character.yaw + PI + 0.9
 			character.cam_pitch = -0.35
@@ -6648,7 +6649,8 @@ func _run_scenario() -> void:
 				" player_hp ", int(me_a0), " -> ", int(character.hp), " player_dmg=", snappedf(float(sum_a.get("player_dmg", 0.0)), 0.1),
 				" shake_peak=", snappedf(FX.shake_peak, 0.01), " sunk_count=", Game.sunk_count, " boarding_over=", _boarding.is_empty())
 			# Kiểm NGAY: chờ 3,5 s rồi mới kiểm thì lúc máy bận tàu đã chìm hẳn, bị xoá -> báo sai FAIL.
-			var a_ok := is_instance_valid(ea) and ea.sinking and ea.last_attacker == player_ship
+			# Tính cho người chơi = sunk_count tăng (last_attacker có thể bị lửa cháy trên tàu ghi đè thành null).
+			var a_ok := is_instance_valid(ea) and ea.sinking and Game.sunk_count > sunk_a0
 			await _wait(3.5)
 			await _shot("chim")
 			if not a_ok:
