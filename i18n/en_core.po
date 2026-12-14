@@ -94,3 +94,173 @@ msgstr "fixing guns"
 
 msgid "Thuỷ thủ đang: %s"
 msgstr "Crew busy: %s"
+
+# --- O3 công trình cổ (scripts/ruins.gd) ---
+
+msgid "Đền Bà Khơi"
+msgstr "Temple of the Offshore Mother"
+
+msgid "Mặt nạ đồng Bà Khơi"
+msgstr "Bronze mask of the Offshore Mother"
+
+msgid "Bia đá trước đền"
+msgstr "Stele before the temple"
+
+msgid "Chúng ta là người Sóng Đá. Khi chưa có tàu, chưa có cờ, Bà Khơi đã thở ra biển này, và mỗi con sóng là một hơi thở của Bà."
+msgstr "We are the Stonewave people. Before there were ships or flags, the Offshore Mother breathed out this sea, and every wave is one of her breaths."
+
+msgid "Ba người canh giữ đền phải cùng nhìn về lửa thờ thì Bà mới nghe lời khấn. Ai xoay họ quay lưng lại, Bà sẽ đóng cửa trong."
+msgstr "Only when the three keepers of the temple all face the altar fire does the Mother hear a prayer. Whoever turns their backs on it, she shuts the inner door."
+
+msgid "Hang Triều"
+msgstr "Tide Cave"
+
+msgid "Bình muối sứ cổ"
+msgstr "Ancient porcelain salt jar"
+
+msgid "Vách đá khắc chữ"
+msgstr "Carved cave wall"
+
+msgid "Nước lên thì hang ngủ, nước xuống thì hang thức. Người Sóng Đá cất muối và thuyền ở đây, chờ mùa gió đổi."
+msgstr "When the tide is in, the cave sleeps; when it ebbs, the cave wakes. The Stonewave people kept their salt and boats here, waiting for the winds to turn."
+
+msgid "Song sắt cuối hang nghe lời một cái cần đồng. Ai kéo nó là người nhà, người lạ thì xin để lại chút muối."
+msgstr "The iron bars at the back of the cave obey a bronze lever. Whoever pulls it is family; strangers are asked to leave a little salt."
+
+msgid "Lăng Vua Biển"
+msgstr "Tomb of the Sea King"
+
+msgid "Ấn ngọc Vua Thạch Hải"
+msgstr "Jade seal of King Thach Hai"
+
+msgid "Bia trước lăng"
+msgstr "Stele before the tomb"
+
+msgid "Đây là nơi Vua Thạch Hải nằm nghỉ, người đã dẫn dân Sóng Đá qua mùa Sóng Cả. Vua không mang vàng theo, chỉ mang theo tên của từng con thuyền."
+msgstr "Here rests King Thach Hai, who led the Stonewave people through the season of the Great Wave. He took no gold with him, only the name of every boat."
+
+msgid "Muốn vào chào vua, hãy làm như đêm vua đi: trăng gọi trước, sóng thưa sau, gió tiễn cuối cùng."
+msgstr "To greet the king, do as on the night he left: first the moon calls, then the wave answers, and last the wind sees him off."
+
+msgid "Xác tàu Cánh Diều"
+msgstr "Wreck of the Kite"
+
+msgid "Bát đồng khắc sóng"
+msgstr "Wave-carved bronze bowl"
+
+msgid "Nhật ký thuyền trưởng"
+msgstr "Captain's log"
+
+msgid "Ngày thứ mười hai: tàu Cánh Diều mắc cạn trên bãi trắng. Tôi, Lư Văn Khải, học giả của thương hội Bạch Hải, vẫn tin người Sóng Đá có thật."
+msgstr "Day twelve: the Kite has run aground on the white beach. I, Lu Van Khai, scholar of the Bach Hai guild, still believe the Stonewave people were real."
+
+msgid "Tôi đã thấy bia của họ trên đảo sương mù và trong rừng thiêng. Họ thờ Bà Khơi, xếp đá thành vòng để gọi gió, và dựng một người đá khổng lồ canh biển ở phía đông nam."
+msgstr "I have seen their steles on the misty island and in the sacred forest. They worshipped the Offshore Mother, set stones in circles to call the wind, and raised a stone giant to watch the sea in the southeast."
+
+msgid "Thuỷ thủ bỏ đi hết rồi. Ai đọc được dòng này, xin mang cái bát đồng trong rương về cho thương hội, coi như chuyến đi của tôi không uổng."
+msgstr "The crew have all gone. Whoever reads this, please take the bronze bowl in the chest back to the guild, so that my voyage was not in vain."
+
+msgid "Tượng Người Gác Biển"
+msgstr "Statue of the Sea Warden"
+
+msgid "Mảnh vương miện đá"
+msgstr "Stone crown fragment"
+
+msgid "Chữ khắc trên bệ tượng"
+msgstr "Inscription on the pedestal"
+
+msgid "Người Gác Biển đứng đây ba trăm năm, mắt nhìn ra khơi để báo Sóng Cả. Đêm sóng tới, ông ngã xuống, nhưng dân trên đảo đã kịp lên núi."
+msgstr "The Sea Warden stood here three hundred years, eyes on the open sea to warn of the Great Wave. The night it came he fell, but the islanders had reached the hills in time."
+
+msgid "Đừng dựng ông lên nữa. Ông đã canh xong phần mình."
+msgstr "Do not raise him again. He has kept his watch."
+
+msgid "Tháp Mỏm Đá"
+msgstr "Crag Tower"
+
+msgid "Đèn hiệu đồng"
+msgstr "Bronze signal lamp"
+
+msgid "Bia dưới chân tháp"
+msgstr "Stele at the tower's foot"
+
+msgid "Lửa trên tháp này nhìn thấy được từ ba đảo. Khi biển rút xa bất thường, người canh đốt lửa đỏ, và cả vùng bờ bỏ thuyền chạy lên cao."
+msgstr "The fire on this tower could be seen from three islands. When the sea drew back strangely far, the keeper lit a red fire, and the whole coast left their boats and ran for high ground."
+
+msgid "Tháp đổ trong mùa Sóng Cả, người canh cuối cùng vẫn đứng trên đỉnh. Tên ông không ai nhớ, chỉ nhớ ngọn lửa."
+msgstr "The tower fell in the season of the Great Wave with the last keeper still at the top. No one remembers his name, only the fire."
+
+msgid "Vòng Đá Ba Gió"
+msgstr "Circle of the Three Winds"
+
+msgid "Đĩa đồng ba gió"
+msgstr "Bronze disc of the three winds"
+
+msgid "Bia đá phía bắc"
+msgstr "North stele"
+
+msgid "Ba gió nuôi người Sóng Đá: gió nồm đưa thuyền đi, gió bấc đưa thuyền về, gió lặng cho mẹ con ngủ yên."
+msgstr "Three winds fed the Stonewave people: the south wind carried the boats out, the north wind brought them home, and the still wind let mothers and children sleep."
+
+msgid "Lửa ở đây phải đi theo đường mặt trời: thắp nơi mặt trời mọc, rồi nơi mặt trời đứng bóng, cuối cùng nơi mặt trời lặn."
+msgstr "Fire here must follow the sun's road: light it where the sun rises, then where it stands at noon, and last where it sets."
+
+msgid "Phát hiện công trình cổ: %s (%d/%d). Đã ghi lên hải đồ."
+msgstr "Ancient site discovered: %s (%d/%d). Marked on the chart."
+
+msgid "Thương hội ở %s mua %d món đồ cổ: +%s vàng."
+msgstr "The guild at %s buys %d relics: +%s gold."
+
+msgid "[F] Đọc: %s"
+msgstr "[F] Read: %s"
+
+msgid "[F] Xoay tượng"
+msgstr "[F] Turn the statue"
+
+msgid "[F] Kéo đòn bẩy"
+msgstr "[F] Pull the lever"
+
+msgid "[F] Thắp lửa"
+msgstr "[F] Light the fire"
+
+msgid "[F] Xem bàn đá"
+msgstr "[F] Examine the stone altar"
+
+msgid "Nắp đá nặng trịch, không nhấc nổi. Quanh vòng có ba bát lửa nguội."
+msgstr "The stone lid is far too heavy to lift. Around the circle stand three cold fire bowls."
+
+msgid "Các lời khắc đã đọc (%d) chỉ ra một góc bản đồ cũ."
+msgstr "The inscriptions you have read (%d) point to a corner of an old map."
+
+msgid "Các lời khắc đã đọc (%d) dẫn tới một hũ vàng chôn: +%s vàng."
+msgstr "The inscriptions you have read (%d) lead to a buried jar of gold: +%s gold."
+
+msgid "Mở rương ở %s: +%s vàng và đồ cổ «%s» (bán cho thương hội ở bất kỳ cảng nào)."
+msgstr "Opened the chest at %s: +%s gold and the relic «%s» (sell it to the guild at any port)."
+
+msgid "Đã khám phá hết %s (%d/%d công trình cổ)."
+msgstr "Fully explored %s (%d/%d ancient sites)."
+
+msgid "Khám phá hết mọi công trình cổ của người Sóng Đá: +%s vàng."
+msgstr "Every Stonewave site explored: +%s gold."
+
+msgid "Ba tượng cùng nhìn về lửa thờ. Cửa đá trong đền từ từ hạ xuống."
+msgstr "All three statues face the altar fire. The inner stone door slowly sinks."
+
+msgid "Song sắt cuối hang kéo lên."
+msgstr "The iron bars at the back of the cave rise."
+
+msgid "Các đòn bẩy bật ngược lên: thứ tự chưa đúng."
+msgstr "The levers spring back up: wrong order."
+
+msgid "Cửa đá của lăng mở ra."
+msgstr "The tomb's stone door grinds open."
+
+msgid "Lửa tắt phụt cả ba bát: thứ tự chưa đúng."
+msgstr "All three fires gutter out: wrong order."
+
+msgid "Nắp bàn đá trượt ra. Bên dưới khắc: \"Khi đá không giữ nổi sóng, chúng ta sẽ ra khơi. Biển không có chủ.\""
+msgstr "The stone lid slides aside. Carved beneath: \"When stone can no longer hold back the waves, we will sail away. The sea has no master.\""
+
+msgid "Công trình cổ: đã tìm thấy %d/%d · khám phá hết %d"
+msgstr "Ancient sites: found %d/%d · fully explored %d"

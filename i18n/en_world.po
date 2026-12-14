@@ -703,3 +703,185 @@ msgstr "Wreck of the Ngọc Trai"
 
 msgid "Pháo đài %s"
 msgstr "Fort %s"
+
+# --- O1 + O2: đảo mới, thành phố và làng trên lục địa (scripts/world.gd, scripts/towns.gd) ---
+
+msgid "Phố Kim Sa"
+msgstr "Kim Sa Town"
+
+msgid "Cảng Kim Sa"
+msgstr "Kim Sa Harbor"
+
+msgid "Kim Sa là chợ lớn nhất bờ đông. Muối, gốm, chè trong đất liền đều chở về đây rồi mới xuống tàu."
+msgstr "Kim Sa is the biggest market on the east coast. Salt, pottery and tea from inland all come here before they go aboard."
+
+msgid "Thành Vọng Hải"
+msgstr "Vọng Hải Citadel"
+
+msgid "Cảng Vọng Hải"
+msgstr "Vọng Hải Harbor"
+
+msgid "Thành Vọng Hải xây trên đồi, gác chuông nhìn thấy buồm từ cách nửa ngày đường."
+msgstr "Vọng Hải Citadel sits on a hill; from its bell tower you can spot sails half a day away."
+
+msgid "Làng Ruộng Muối"
+msgstr "Ruộng Muối Village"
+
+msgid "Làng Lò Gốm"
+msgstr "Lò Gốm Village"
+
+msgid "Làng Đồi Chè"
+msgstr "Đồi Chè Village"
+
+msgid "Chợ trưởng Kim Sa"
+msgstr "Kim Sa market master"
+
+msgid "Muối Ruộng Muối, gốm Lò Gốm, chè Đồi Chè đều qua chợ này rồi mới xuống tàu."
+msgstr "Salt from Ruộng Muối, pottery from Lò Gốm, tea from Đồi Chè: it all passes through this market before it goes aboard."
+
+msgid "Chợ họp từ sáng sớm. Ai đến trưa chỉ còn mua được cá khô."
+msgstr "The market opens at dawn. Come at noon and all that's left is dried fish."
+
+msgid "Ông từ giữ đình"
+msgstr "Shrine keeper"
+
+msgid "Đình Kim Sa thờ người lập phố, một ông lái buôn đắm tàu ở mũi đá ngoài kia mà sống sót."
+msgstr "The Kim Sa shrine honors the town's founder, a merchant who was wrecked on the rocky point out there and lived."
+
+msgid "Rằm tháng giêng cả phố rước kiệu ra bến. Năm nào cũng có người rơi xuống nước."
+msgstr "At the first full moon of the year the whole town carries the palanquin to the pier. Every year someone falls in."
+
+msgid "Thợ đóng thuyền"
+msgstr "Boatwright"
+
+msgid "Sườn thuyền này đóng cho một nhà buôn Bạch Hải. Họ trả bằng bạc, không trả bằng cá."
+msgstr "This hull is for a Bạch Hải merchant house. They pay in silver, not in fish."
+
+msgid "Gỗ lim trên núi sau phố là tốt nhất. Chở xuống bằng xe trâu theo đường đất."
+msgstr "The ironwood on the mountain behind town is the best. It comes down by ox cart along the dirt road."
+
+msgid "Pháo đài này canh bến từ hồi Xích Thạch còn dám vào vịnh."
+msgstr "This fort has guarded the pier since the days Xích Thạch still dared to sail into the bay."
+
+msgid "Bà bán gốm"
+msgstr "Pottery seller"
+
+msgid "Chum vại này nung ở Làng Lò Gốm, đi bộ theo đường đất về phía tây bắc là tới."
+msgstr "These jars were fired in Lò Gốm Village. Walk the dirt road northwest and you'll get there."
+
+msgid "Phu xe trâu"
+msgstr "Ox-cart driver"
+
+msgid "Đường đất chạy dọc bờ, nối hết các thành và làng. Đi bộ mỏi chân nhưng không lạc."
+msgstr "The dirt road runs along the coast and links every town and village. Hard on the feet, but you won't get lost."
+
+msgid "Người giữ gác chuông"
+msgstr "Bell-tower keeper"
+
+msgid "Chuông Vọng Hải đánh ba hồi khi thấy buồm đỏ Xích Thạch, đánh một hồi khi thấy tàu buôn."
+msgstr "The Vọng Hải bell rings three times for the red sails of Xích Thạch, once for a merchant ship."
+
+msgid "Leo lên gác chuông thì thấy cả vùng biển phía tây bắc."
+msgstr "Climb the bell tower and you can see the whole northwestern sea."
+
+msgid "Quan trấn thủ Vọng Hải"
+msgstr "Governor of Vọng Hải"
+
+msgid "Vọng Hải giữ đầu tây bắc của Đông Lam. Thành nhỏ nhưng chưa ai phá được cổng."
+msgstr "Vọng Hải holds the northwestern end of Đông Lam. A small citadel, but no one has ever broken its gate."
+
+msgid "Đường đất về phía đông nam qua Làng Lò Gốm rồi tới đồn Ghềnh Đá."
+msgstr "The dirt road southeast passes Lò Gốm Village and then reaches Ghềnh Đá outpost."
+
+msgid "Lên dốc thì đi chậm, xe trâu xuống không kịp phanh đâu."
+msgstr "Go slow on the slope. Ox carts coming down can't stop in time."
+
+msgid "Bà làm vườn"
+msgstr "Gardener"
+
+msgid "Đất trên đồi này trồng bí với ngô, dưới chân thành gió biển mặn quá."
+msgstr "Up on this hill we grow squash and corn. Below the walls the sea wind is too salty."
+
+msgid "Ông cào muối"
+msgstr "Salt raker"
+
+msgid "Nắng ba ngày là muối kết. Mưa một trận là mất trắng."
+msgstr "Three days of sun and the salt sets. One rain and it's all gone."
+
+msgid "Muối làng này gánh lên Phố Kim Sa bán, đi đường đất về phía tây bắc."
+msgstr "Our salt is carried up to Kim Sa Town to sell, along the dirt road to the northwest."
+
+msgid "Bà gánh muối"
+msgstr "Salt porter"
+
+msgid "Tàu Xích Thạch từng ghé mua muối. Giờ đánh nhau, chỉ còn tàu Bạch Hải."
+msgstr "Xích Thạch ships used to stop for salt. Now there's a war, only Bạch Hải ships come."
+
+msgid "Cụ từ miếu Ông"
+msgstr "Whale-shrine keeper"
+
+msgid "Miếu thờ cá Ông. Cá Ông cứu người đắm thuyền, dân chài nào cũng phải thắp hương."
+msgstr "This shrine honors the whale. The whale saves the shipwrecked, so every fisherman lights incense here."
+
+msgid "Người đốt lò"
+msgstr "Kiln stoker"
+
+msgid "Lò rồng đốt ba ngày ba đêm. Củi phải chở từ rừng trên núi xuống."
+msgstr "The dragon kiln burns three days and three nights. The firewood comes down from the mountain forest."
+
+msgid "Đừng đứng sát miệng lò, nóng tới cháy lông mày."
+msgstr "Don't stand by the kiln mouth. It's hot enough to singe your eyebrows."
+
+msgid "Thợ gốm già"
+msgstr "Old potter"
+
+msgid "Đất sét ở hố bên kia dẻo nhất vùng. Chum làng này đựng nước đi biển cả tháng không hỏng."
+msgstr "The clay in that pit is the finest around. Our jars keep water fresh for a month at sea."
+
+msgid "Gốm làng gánh xuống Thành Vọng Hải, hoặc đi đường đất về Ghềnh Đá."
+msgstr "Our pottery is carried down to Vọng Hải Citadel, or along the dirt road to Ghềnh Đá."
+
+msgid "Cô vẽ men"
+msgstr "Glaze painter"
+
+msgid "Men lam là màu của Đông Lam. Bên Xích Thạch người ta chuộng men đỏ."
+msgstr "Blue glaze is the color of Đông Lam. Over in Xích Thạch they prefer red."
+
+msgid "Cô hái chè"
+msgstr "Tea picker"
+
+msgid "Hái chè phải hái lúc sương chưa tan, một tôm hai lá thôi."
+msgstr "Pick tea before the dew lifts, just one bud and two leaves."
+
+msgid "Chè này gánh xuống Lam Hải, quan trên đó uống mỗi sáng."
+msgstr "This tea goes down to Lam Hải. The officials there drink it every morning."
+
+msgid "Ông chủ đồi chè"
+msgstr "Tea-hill owner"
+
+msgid "Cả đồi này ba đời nhà tôi trồng. Đường đất bên kia xuống Thành Lam Hải, bên này ra Làng Bãi Dài."
+msgstr "Three generations of my family have farmed this hill. That road goes down to Lam Hải City, this one out to Bãi Dài Village."
+
+msgid "Sư trụ trì"
+msgstr "Abbot"
+
+msgid "Chùa nhỏ, nhưng chuông nghe tới tận bờ biển khi trời lặng gió."
+msgstr "A small pagoda, but on a still day you can hear its bell all the way to the shore."
+
+msgid "Người đi biển lên đây xin quẻ trước chuyến xa. Quẻ nào cũng bảo: đừng tham."
+msgstr "Sailors come up here for a fortune before a long voyage. Every fortune says the same: don't be greedy."
+
+msgid "Ngoài khơi phía bắc có Rạn Vỏ Ốc, cạn tới mức sóng vỡ trắng giữa biển. Đi vòng thì hơn."
+msgstr "Off to the north lies Rạn Vỏ Ốc, so shallow the waves break white in open water. Better to sail around."
+
+msgid "Tàu buôn Bạch Hải ghé Gành Hến lấy nước rồi mới vượt sang vùng biển phía đông. Hải tặc biết thế."
+msgstr "Bạch Hải merchant ships stop at Gành Hến for water before crossing to the eastern sea. The pirates know it."
+
+msgid "Xác thương thuyền Ngọc Lan"
+msgstr "Wreck of the merchantman Ngọc Lan"
+
+msgid "Vực Bắc Hải"
+msgstr "Bắc Hải Trench"
+
+msgid "Xác tàu Hồng Hà"
+msgstr "Wreck of the Hồng Hà"

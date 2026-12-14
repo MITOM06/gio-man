@@ -139,6 +139,7 @@ var weather: Node = null      # scripts/weather.gd (nếu có)
 var ambience: Node = null     # scripts/ambience.gd (nếu có): âm nền theo vùng + tự chọn nhạc
 var bottles: Node = null      # scripts/bottles.gd: chai thư trôi dạt (phím L)
 var mainland: Mainland        # lục địa tây nam (scripts/mainland.gd)
+var ruins: Ruins              # công trình cổ để khám phá (scripts/ruins.gd)
 var _edge_foot_t := 0.0
 
 
@@ -234,6 +235,9 @@ func _ready() -> void:
 		bottles = (load("res://scripts/bottles.gd") as Script).new()
 		add_child(bottles)
 		bottles.call("setup", self)
+	ruins = Ruins.new()
+	add_child(ruins)
+	ruins.setup(self)
 
 	var start: Island = _port_island(Game.last_port)
 	_spawn_player_ship(start.mooring)
@@ -3736,6 +3740,9 @@ func _update_foot() -> void:
 			var bo: Dictionary = bottles.call("foot_option", p)
 			if not bo.is_empty():
 				_add_opt(best, float(bo["dist"]), float(Bottles.FOOT_R), bo)
+		var ro := ruins.foot_option(p)
+		if not ro.is_empty():
+			_add_opt(best, float(ro["dist"]), float(ro["radius"]), ro)
 		var qo: Variant = quest_event("foot_option", [p])
 		if qo is Dictionary and not (qo as Dictionary).is_empty():
 			_add_opt(best, float(qo["dist"]), float(qo["radius"]), qo)
@@ -3909,6 +3916,8 @@ func _interact() -> void:
 			dig_treasure()
 		"bottle":
 			bottles.call("collect", str(_foot_opt["id"]))
+		"ruin":
+			ruins.interact(_foot_opt)
 		"home":
 			open_home()
 		"swivel":
@@ -7697,6 +7706,8 @@ func _run_scenario() -> void:
 					hostile += 1
 			print("GUARDS hostile=", hostile, " fighting=", cr8.guards_fighting.size(), " hp=", snappedf(float(character.get("hp")), 0.1))
 			await _shot("guards")
+		"ruins":
+			await ruins.run_test()   # O3: công trình cổ (scripts/ruins.gd)
 		"bottles":
 			# Chai thư trôi dạt (scripts/bottles.gd): kiểm vị trí, vớt ở biển bằng tàu, nhặt trên bãi, thưởng bộ, lưu / nạp.
 			_test_ship()
