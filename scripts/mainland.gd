@@ -685,8 +685,7 @@ func draw_map(cv: Control, c: Vector2, origin: Vector2, scale_m: float, rad: flo
 			cv.draw_rect(Rect2(at + Vector2(-4.5, 0), Vector2(9, 5)), Color(0.90, 0.84, 0.70))
 		if big and not Game.discovered.has(str(isl.def["id"])):
 			var nm := tr(str(isl.def["name"]))
-			cv.draw_string_outline(font, at + Vector2(-110, 20), nm, HORIZONTAL_ALIGNMENT_CENTER, 220, 13, 4, Color(0, 0, 0, 0.7))
-			cv.draw_string(font, at + Vector2(-110, 20), nm, HORIZONTAL_ALIGNMENT_CENTER, 220, 13, Color(0.85, 0.82, 0.72, 0.75))
+			cv.call("_lbl", at + Vector2(-110, 20), nm, 220, 13, Color(0.85, 0.82, 0.72, 0.75), 4)
 
 
 static func _rect_dist(p: Vector2, r: Rect2) -> float:

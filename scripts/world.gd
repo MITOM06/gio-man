@@ -8330,6 +8330,11 @@ func _run_scenario() -> void:
 		"gangway":
 			_test_ship()
 			await _wait(0.5)
+			if float(player_ship.prof.F) < GANGWAY_MIN_F:
+				# Tàu nhỏ không có thang mạn: kịch bản này phải chạy với tàu lớn (GM_SHIP=bao_tap …).
+				print("GANGWAY SKIP tàu ", player_ship.prof.get("id", "?"), " quá nhỏ, đặt GM_SHIP=bao_tap")  # no-tr
+				get_tree().quit()
+				return
 			_do_land({"type": "port", "island": islands[0]})
 			await _wait(1.0)
 			var side_g: float = _gangway.get("side", 0.0)

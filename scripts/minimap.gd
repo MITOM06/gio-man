@@ -64,6 +64,53 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 
 
+var _labels: Array = []
+
+
+## Nhãn chữ trên hải đồ: gom lại, cuối _draw mới xếp chỗ (tránh đè nhau) rồi vẽ. pos = góc trái
+## đường chân chữ của ô rộng w (giống draw_string căn giữa). Nhãn gọi trước được ưu tiên giữ chỗ.
+func _lbl(pos: Vector2, text: String, w: float, fsize: int, col: Color, outline: int = 4) -> void:
+	_labels.append([pos, text, w, fsize, col, outline])
+
+
+func _flush_labels(font: Font) -> void:
+	var placed: Array[Rect2] = []
+	# Chữ to (cảng, lục địa) giữ chỗ trước, chữ nhỏ (làng, bãi săn…) né ra.
+	var idx := range(_labels.size())
+	idx.sort_custom(func(a: int, b: int) -> bool: return _labels[a][3] > _labels[b][3] or (_labels[a][3] == _labels[b][3] and a < b))
+	for i: int in idx:
+		var l: Array = _labels[i]
+		var pos: Vector2 = l[0]
+		var text: String = l[1]
+		var w: float = l[2]
+		var fs: int = l[3]
+		var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var base := Rect2(pos.x + (w - tw) * 0.5 - 2.0, pos.y - fs * 0.85, tw + 4.0, fs * 1.1)
+		# Thử dịch lên / xuống trước, chật quá thì sang trái / phải nửa bề rộng chữ.
+		var mv := Vector2.ZERO
+		var found := false
+		for dx: float in [0.0, -0.6, 0.6]:
+			for off: float in [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0]:
+				var d := Vector2(dx * tw, off * fs * 1.1)
+				var r := Rect2(base.position + d, base.size)
+				var hit := false
+				for q: Rect2 in placed:
+					if q.intersects(r):
+						hit = true
+						break
+				if not hit:
+					mv = d
+					found = true
+					break
+			if found:
+				break
+		var p2 := pos + mv
+		placed.append(Rect2(base.position + mv, base.size))
+		draw_string_outline(font, p2, text, HORIZONTAL_ALIGNMENT_CENTER, w, fs, int(l[5]), Color(0, 0, 0, 0.9))
+		draw_string(font, p2, text, HORIZONTAL_ALIGNMENT_CENTER, w, fs, l[4])
+	_labels.clear()
+
+
 func font_or_default() -> Font:
 	return get_theme_default_font()
 
@@ -71,6 +118,7 @@ func font_or_default() -> Font:
 func _draw() -> void:
 	if world == null:
 		return
+	_labels.clear()
 	var c := size * 0.5
 	var rad := minf(size.x, size.y) * 0.5
 	var focus: Vector3 = world.call("focus_position")
@@ -86,11 +134,21 @@ func _draw() -> void:
 		for q0: Vector2 in (ml as Mainland).map_outline():
 			mpts.append(c + (q0 - origin) / scale_m)
 		var mknown: bool = Game.discovered.has("dat_lien")
-		draw_colored_polygon(mpts, Color(0.74, 0.70, 0.50) if mknown else Color(0.45, 0.47, 0.45, 0.8))
+		var mcol := Color(0.74, 0.70, 0.50) if mknown else Color(0.45, 0.47, 0.45, 0.8)
+		if big:
+			var ring := PackedVector2Array()
+			var wr := Game.WORLD_RADIUS / scale_m
+			var wc := c + (Vector2(Game.WORLD_CENTER.x, Game.WORLD_CENTER.z) - origin) / scale_m
+			for k in 96:
+				ring.append(wc + Vector2.from_angle(TAU * k / 96.0) * wr)
+			for part: PackedVector2Array in Geometry2D.intersect_polygons(mpts, ring):
+				if not Geometry2D.is_polygon_clockwise(part):
+					draw_colored_polygon(part, mcol)
+		else:
+			draw_colored_polygon(mpts, mcol)
 		if big:
 			var lbl := Mainland.SW * 9300.0 + Mainland.ALONG * -2500.0
-			draw_string_outline(font_or_default(), c + (lbl - origin) / scale_m + Vector2(-160, 0), tr("ĐẤT LIỀN ĐÔNG LAM"), HORIZONTAL_ALIGNMENT_CENTER, 320, 18, 5, Color(0, 0, 0, 0.9))
-			draw_string(font_or_default(), c + (lbl - origin) / scale_m + Vector2(-160, 0), tr("ĐẤT LIỀN ĐÔNG LAM"), HORIZONTAL_ALIGNMENT_CENTER, 320, 18, Color(0.75, 0.85, 1.0))
+			_lbl(c + (lbl - origin) / scale_m + Vector2(-160, 0), tr("ĐẤT LIỀN ĐÔNG LAM"), 320, 18, Color(0.75, 0.85, 1.0), 5)
 		(ml as Mainland).draw_map(self, c, origin, scale_m, rad, big, font_or_default())   # O2: đường bộ, thành phố, làng
 	if big:
 		draw_arc(c, Game.WORLD_RADIUS / scale_m, 0, TAU, 96, Color(1, 1, 1, 0.25), 1.5)
@@ -130,8 +188,7 @@ func _draw() -> void:
 			var label := tr(str(isl.def["port"]) if isl.has_port else str(isl.def["name"]))
 			if Nations.PORT_NATION.has(str(isl.def["id"])):
 				label += " (" + Nations.name_of(Nations.PORT_NATION[str(isl.def["id"])]) + ")"
-			draw_string_outline(font, c + lp + Vector2(-140, 6), label, HORIZONTAL_ALIGNMENT_CENTER, 280, 16, 5, Color(0, 0, 0, 0.9))
-			draw_string(font, c + lp + Vector2(-140, 6), label, HORIZONTAL_ALIGNMENT_CENTER, 280, 16, Color(1, 0.96, 0.85))
+			_lbl(c + lp + Vector2(-140, 6), label, 280, 16, Color(1, 0.96, 0.85), 5)
 
 	for site: Node3D in world.get("dive_sites"):
 		var sd: Dictionary = site.get("def")
@@ -144,8 +201,7 @@ func _draw() -> void:
 		draw_line(c + sv + Vector2(-5, -5), c + sv + Vector2(5, 5), wc, 2.5)
 		draw_line(c + sv + Vector2(-5, 5), c + sv + Vector2(5, -5), wc, 2.5)
 		if big:
-			draw_string_outline(font, c + sv + Vector2(-70, 20), tr(str(sd["name"])), HORIZONTAL_ALIGNMENT_CENTER, 140, 14, 4, Color(0, 0, 0, 0.9))
-			draw_string(font, c + sv + Vector2(-70, 20), tr(str(sd["name"])), HORIZONTAL_ALIGNMENT_CENTER, 140, 14, wc)
+			_lbl(c + sv + Vector2(-70, 20), tr(str(sd["name"])), 140, 14, wc, 4)
 
 	var hn: Variant = world.get("hunt")
 	if hn != null:
@@ -160,8 +216,7 @@ func _draw() -> void:
 			draw_line(c + hv + Vector2(-4, 0), c + hv + Vector2(4, 0), hc, 2.0)
 			draw_line(c + hv + Vector2(0, -4), c + hv + Vector2(0, 4), hc, 2.0)
 			if big:
-				draw_string_outline(font, c + hv + Vector2(-80, hr + 16), tr(str(hz["name"])), HORIZONTAL_ALIGNMENT_CENTER, 160, 14, 4, Color(0, 0, 0, 0.9))
-				draw_string(font, c + hv + Vector2(-80, hr + 16), tr(str(hz["name"])), HORIZONTAL_ALIGNMENT_CENTER, 160, 14, hc)
+				_lbl(c + hv + Vector2(-80, hr + 16), tr(str(hz["name"])), 160, 14, hc, 4)
 
 	var fts: Variant = world.get("forts")
 	if fts is Array:
@@ -176,8 +231,7 @@ func _draw() -> void:
 			draw_rect(Rect2(c + fv - Vector2(5, 5), Vector2(10, 10)), fc)
 			if big:
 				var fname := str(fo.call("title"))
-				draw_string_outline(font, c + fv + Vector2(-80, 22), fname, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, 4, Color(0, 0, 0, 0.9))
-				draw_string(font, c + fv + Vector2(-80, 22), fname, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, fc)
+				_lbl(c + fv + Vector2(-80, 22), fname, 160, 14, fc, 4)
 
 	for e: Ship in world.get("enemies"):
 		if not is_instance_valid(e) or e.sinking:
@@ -215,8 +269,7 @@ func _draw() -> void:
 			draw_line(hat + Vector2(-4, 6), hat + Vector2(-4, -8), Color(0.9, 0.9, 0.85), 1.6)
 			draw_colored_polygon(PackedVector2Array([hat + Vector2(-3, -8), hat + Vector2(7, -5), hat + Vector2(-3, -2)]), Color(0.35, 0.85, 0.45))
 			if big:
-				draw_string_outline(font, hat + Vector2(-60, 20), tr("Căn cứ"), HORIZONTAL_ALIGNMENT_CENTER, 120, 14, 4, Color(0, 0, 0, 0.9))
-				draw_string(font, hat + Vector2(-60, 20), tr("Căn cứ"), HORIZONTAL_ALIGNMENT_CENTER, 120, 14, Color(0.55, 0.95, 0.6))
+				_lbl(hat + Vector2(-60, 20), tr("Căn cứ"), 120, 14, Color(0.55, 0.95, 0.6), 4)
 
 	# Bản đồ kho báu: vùng khoanh trên hải đồ (tâm lệch chỗ thật), dấu X khi đã đứng gần.
 	if not Game.map_spot.is_empty():
@@ -232,8 +285,7 @@ func _draw() -> void:
 			draw_line(xv + Vector2(-6, 6), xv + Vector2(6, -6), Color(1.0, 0.25, 0.2), 3.0)
 		if big:
 			var line := tr("Kho báu")
-			draw_string_outline(font, c + tv + Vector2(-60, -tr_ - 4), line, HORIZONTAL_ALIGNMENT_CENTER, 120, 14, 4, Color(0, 0, 0, 0.9))
-			draw_string(font, c + tv + Vector2(-60, -tr_ - 4), line, HORIZONTAL_ALIGNMENT_CENTER, 120, 14, Color(0.9, 0.65, 1.0))
+			_lbl(c + tv + Vector2(-60, -tr_ - 4), line, 120, 14, Color(0.9, 0.65, 1.0), 4)
 
 	# Hang chiến hạm huyền thoại chưa hạ: dấu đầu lâu đỏ.
 	for lid: String in Legends.LIST:
@@ -250,8 +302,7 @@ func _draw() -> void:
 		draw_circle(at2 + Vector2(2.2, -1), 1.6, Color(0.08, 0.04, 0.04))
 		if big:
 			var ln := tr(str(Legends.LIST[lid].name))
-			draw_string_outline(font, at2 + Vector2(-80, 24), ln, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, 4, Color(0, 0, 0, 0.9))
-			draw_string(font, at2 + Vector2(-80, 24), ln, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, Color(1.0, 0.45, 0.4))
+			_lbl(at2 + Vector2(-80, 24), ln, 160, 14, Color(1.0, 0.45, 0.4), 4)
 
 	# Tàu tướng: sao vàng, hải đồ lớn ghi tên người.
 	var gen: Variant = world.get("general")
@@ -265,8 +316,7 @@ func _draw() -> void:
 		draw_colored_polygon(star, Color(1.0, 0.82, 0.2))
 		if big:
 			var gname := tr(str(Mates.info(str((gen as Ship).get_meta("general", ""))).get("name", "")))
-			draw_string_outline(font, c + gv2 + Vector2(-80, -12), gname, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, 4, Color(0, 0, 0, 0.9))
-			draw_string(font, c + gv2 + Vector2(-80, -12), gname, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, Color(1.0, 0.85, 0.35))
+			_lbl(c + gv2 + Vector2(-80, -12), gname, 160, 14, Color(1.0, 0.85, 0.35), 4)
 
 	# Chai thư (scripts/bottles.gd): chai đã nhặt, vòng khoanh tin đồn.
 	var bt: Variant = world.get("bottles")
@@ -314,8 +364,7 @@ func _draw() -> void:
 				continue
 			draw_colored_polygon(PackedVector2Array([q + Vector2(0, -7), q + Vector2(5, 0), q + Vector2(0, 7), q + Vector2(-5, 0)]), mc)
 			if big:
-				draw_string_outline(font, q + Vector2(-80, -10), tr(str(mk["label"])), HORIZONTAL_ALIGNMENT_CENTER, 160, 14, 4, Color(0, 0, 0, 0.9))
-				draw_string(font, q + Vector2(-80, -10), tr(str(mk["label"])), HORIZONTAL_ALIGNMENT_CENTER, 160, 14, mc)
+				_lbl(q + Vector2(-80, -10), tr(str(mk["label"])), 160, 14, mc, 4)
 
 	# Đường người lái đang đi tới điểm đã đặt.
 	var goal: Variant = world.get("course_goal")
@@ -347,6 +396,7 @@ func _draw() -> void:
 		var fv := (Vector2(focus.x, focus.z) - origin) / scale_m
 		draw_circle(c + fv, 4.0, Color(0.3, 1.0, 0.4))
 
+	_flush_labels(font)
 	if not round_view:
 		draw_rect(Rect2(Vector2.ONE, size - Vector2.ONE * 2.0), Color(0.85, 0.70, 0.35), false, 2.5)
 		draw_string(font, c + Vector2(-5, -rad + 16), tr("B"), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 0.9, 0.6))

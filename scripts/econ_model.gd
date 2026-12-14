@@ -425,6 +425,11 @@ static func one_time() -> Dictionary:
 			dv += float(p["gold"])
 	out["dive"] = dv
 	out["towers"] = towers * 100
+	# O3: công trình cổ (vàng rương + bán đồ cổ + thưởng khám phá hết).
+	var rg := float(Ruins.ALL_GOLD)
+	for rid: String in Ruins.SITES:
+		rg += float(Ruins.SITES[rid].get("gold", 0)) + float(Ruins.SITES[rid].get("relic_gold", 0))
+	out["ruins"] = rg
 	return out
 
 
@@ -498,7 +503,7 @@ static func report(w: Node) -> void:
 	print("ECON một lần: trùm (đánh chìm) ", _fmt(float(BEFORE.get("legends_sink", 0))), " -> ", _fmt(float(ot.legends_sink)),  # no-tr
 		" / (chiếm) ", _fmt(float(BEFORE.get("legends_capture", 0))), " -> ", _fmt(float(ot.legends_capture)),  # no-tr
 		" · chai thư ", _fmt(float(ot.bottles)), " (", _fmt(float(ot.bottles_h)), "/giờ lúc nhặt) + mảnh Hải Nguyệt ", BEFORE.get("bottle_shards", "-"), " -> ", ot.bottle_shards,  # no-tr
-		" (cần ", Mates.UNLOCK_SHARDS, ") · rương đảo ", _fmt(float(ot.island_chests)), " · đáy biển ", _fmt(float(ot.dive)), " · tháp ", _fmt(float(ot.towers)))  # no-tr
+		" (cần ", Mates.UNLOCK_SHARDS, ") · rương đảo ", _fmt(float(ot.island_chests)), " · đáy biển ", _fmt(float(ot.dive)), " · tháp ", _fmt(float(ot.towers)), " · công trình cổ ", _fmt(float(ot.ruins)))  # no-tr
 	# Kiểm mục tiêu nhịp I2.
 	var ok_dom := true
 	var ok_pas := true
