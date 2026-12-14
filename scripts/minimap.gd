@@ -271,6 +271,9 @@ func _draw() -> void:
 	var bt: Variant = world.get("bottles")
 	if bt != null:
 		(bt as Node).call("draw_map", self, c, origin, scale_m, rad, big, font)
+	var rn: Variant = world.get("ruins")
+	if rn != null:
+		(rn as Node).call("draw_map", self, c, origin, scale_m, rad, big, font)
 
 	for l: Dictionary in world.get("loot"):
 		var n: Node3D = l["node"]

@@ -187,6 +187,7 @@ func setup(d: Dictionary) -> void:
 	_place_chests()
 	# Công trình thêm chạy SAU trại / rương / tháp nên không làm xê dịch chúng.
 	Settlement.build(self)
+	Ruins.reserve(self)   # công trình cổ (scripts/ruins.gd): chừa chỗ trước khi rải cây
 	_scatter_props()
 	_flush_multimeshes()
 	Seabed.build(self)

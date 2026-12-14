@@ -74,6 +74,7 @@ const NATURE := "res://assets/kenney_nature/"
 
 var world: Node
 var site_defs: Array = []        # def đầy đủ (x, z, port_angle...) cho world dựng Island
+var clear_zones: Array = []      # [Vector2 tâm, bán kính]: chỗ không rải cây (công trình cổ, scripts/ruins.gd)
 var proxy: Island                # "đảo" đại diện cho đất liền khi thả neo ở bãi biển ngoài các điểm  # no-tr
 var _bay_v := PackedFloat32Array()
 var _bay_d := PackedFloat32Array()
@@ -364,6 +365,9 @@ func _in_site(x: float, z: float, margin: float) -> bool:
 		var p: Vector2 = c[0]
 		var r: float = c[1] * 0.95 + margin
 		if (x - p.x) * (x - p.x) + (z - p.y) * (z - p.y) < r * r:
+			return true
+	for cz: Array in clear_zones:
+		if Vector2(x, z).distance_to(cz[0]) < float(cz[1]) + margin:
 			return true
 	return false
 
