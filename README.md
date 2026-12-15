@@ -211,6 +211,7 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 
 ## Lịch sử bản
 
+- **0.39** — đảo biển có rừng mọc thành cụm, bụi dưới tán và cọ mọc nhóm dọc bờ (nhìn từ biển bớt cảnh cây lẻ).
 - **0.38** — robot chơi thử dài (GM_SCENE=playtest) tìm và sửa 7 lỗi: tàu lớn kẹt đầu cầu tàu khi rời bến, thang mạn thả trúng chân dây buồm, "Cầm lái" bị che, kẹt cứng cạnh luống chè, thú húc người đang leo cao, dân đi lọt vào nhà, trùm tự nổ thùng thuốc thì không tính công.
 - **0.37** — quần áo rộng như vải thật (áo rủ thẳng, quần ống rộng, áo bà ba cho nữ), nón lá có nan tre và quai, giày mũi tròn.
 - **0.36** — đường đất / sân làng lục địa dùng ảnh đất thật; bọt sát mạn tàu mảnh, loang tự nhiên.

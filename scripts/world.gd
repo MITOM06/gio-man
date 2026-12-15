@@ -8958,6 +8958,13 @@ func _run_scenario() -> void:
 			cam_g.look_at(spot + Vector3(0, 0.0, -70.0))
 			await _wait(1.0)
 			await _shot("bo")
+			# Đảo hoang nhìn từ ngoài biển ~300 m (O4g: cây cối dày / thưa).
+			var od := Vector3(cos(0.7), 0, sin(0.7))
+			cam_g.global_position = isl_w.position + od * (isl_w.radius + 140.0) + Vector3(0, 14.0, 0)
+			cam_g.look_at(isl_w.position + Vector3(0, 14.0, 0))
+			await _wait(1.5)
+			print("GFX dao_xa ", await _measure())
+			await _shot("dao_xa")
 			print("GFX window ", get_window().size, " quality=", Settings.quality)
 			get_tree().quit()
 		"handling":

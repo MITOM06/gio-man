@@ -1533,6 +1533,66 @@ func _scatter_props() -> void:
 		else:
 			if h > 3.5 and slope < 0.4 and wood > -0.2:
 				_mm_add(NATURE + extras[_rng.randi() % extras.size()] + ".glb", Vector3(x, h - 0.03, z), yaw, _rng.randf_range(2.6, 3.8))
+	_scatter_clumps(trees, shrubs, palms, k_tree, k_palm)
+
+
+## Lượt rải thêm (O4g, 15/12): cây rừng mọc thành cụm kèm bụi dưới tán, cọ mọc nhóm 2–3 cây dọc bờ, cho đảo
+## nhìn từ biển bớt cảnh "từng cây lẻ". Dùng bộ số ngẫu nhiên riêng và chạy sau lượt chính nên không xê dịch
+## rương, trại, đồ vật đã rải. Cây xa vẽ bằng model thô sẵn có (TREE_NEAR), nên chủ yếu tốn ở tầm gần.
+func _scatter_clumps(trees: Array, shrubs: Array, palms: Array, k_tree: float, k_palm: float) -> void:
+	if _main:
+		return   # lục địa có lớp cây riêng (mainland.gd); điểm thị trấn / ruộng muối / đồi chè không rải thêm
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(str(def.get("id", name)) + "_clumps")
+	var placed: Array[Vector2] = []
+	var tries := int(radius * 8.0)
+	var want_forest := int(radius * 0.28 * k_tree)
+	var want_palm := int(radius * 0.14 * k_palm)
+	var n_forest := 0
+	var n_palm := 0
+	for t in tries:
+		if n_forest >= want_forest and n_palm >= want_palm:
+			break
+		var a := rng.randf() * TAU
+		var r := sqrt(rng.randf()) * radius * 0.92
+		var c := Vector2(cos(a) * r, sin(a) * r)
+		var h := height_local(c.x, c.y)
+		var wood := _forest.get_noise_2d(c.x, c.y)
+		var forest := n_forest < want_forest and h > 5.0 and wood > -0.05
+		var shore := not forest and n_palm < want_palm and h > 1.4 and h < 6.0
+		if not (forest or shore) or _slope_at(c.x, c.y) > 0.45:
+			continue
+		var count := rng.randi_range(4, 7) if forest else rng.randi_range(2, 3)
+		var spread := 9.0 if forest else 4.5
+		for i in count:
+			var q := c + Vector2.from_angle(rng.randf() * TAU) * (0.0 if i == 0 else rng.randf_range(2.6, spread))
+			var qh := height_local(q.x, q.y)
+			if _is_blocked(q, 1.0) or _slope_at(q.x, q.y) > 0.5:
+				continue
+			var crowded := false
+			for o: Vector2 in placed:
+				if o.distance_squared_to(q) < 6.0:
+					crowded = true
+					break
+			if crowded:
+				continue
+			if forest and qh > 4.6:
+				var s := rng.randf_range(4.4, 7.2) * (1.0 + maxf(wood, 0.0) * 0.5)
+				_mm_add(NATURE + trees[rng.randi() % trees.size()] + ".glb", Vector3(q.x, qh - 0.1, q.y), rng.randf() * TAU, s)
+				_collide_cyl(Vector3(q.x, qh, q.y), 0.4, 3.0)
+				placed.append(q)
+				# Bụi thấp dưới tán, không va chạm.
+				if rng.randf() < 0.6:
+					var b := q + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(1.6, 3.2)
+					_mm_add(NATURE + shrubs[rng.randi() % shrubs.size()] + ".glb", Vector3(b.x, height_local(b.x, b.y) - 0.05, b.y), rng.randf() * TAU, rng.randf_range(2.8, 4.4))
+			elif shore and qh > 1.3 and qh < 9.0:
+				_mm_add(NATURE + palms[rng.randi() % palms.size()] + ".glb", Vector3(q.x, qh - 0.15, q.y), rng.randf() * TAU, rng.randf_range(4.8, 7.6))
+				_collide_cyl(Vector3(q.x, qh, q.y), 0.3, 3.0)
+				placed.append(q)
+		if forest:
+			n_forest += 1
+		else:
+			n_palm += 1
 
 
 ## Một bụi rậm ẩn nấp: cụm bụi cao ngang ngực, không collision; ghi vào `bushes`.
