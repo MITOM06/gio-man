@@ -1499,6 +1499,11 @@ func _leg_legend() -> void:
 	w._enter_sail()
 	var b: Ship = w.spawn_boss("lua_do")
 	b.global_position = s.global_position + s.right() * 260.0
+	b.sunk.connect(func(sh: Ship, k: Node) -> void: print("PT boss sunk killer=", k, " is_self=", k == sh, " is_me=", k == w.player_ship))  # no-tr
+	if OS.get_environment("GM_PT_SELFHIT") != "":
+		# Gỡ lỗi: người chơi bắn còn 5% rồi trùm tự trúng thùng thuốc nổ của mình -> vẫn phải tính cho người chơi.
+		b.take_damage(b.max_hp * 0.95, b.global_position, s)
+		b.take_damage(b.max_hp * 0.1, b.global_position, b)
 	w.toggle_combat()
 	var t := 0.0
 	while t < 60.0 and is_instance_valid(b) and not b.sinking and _ok_ship():
@@ -1509,6 +1514,7 @@ func _leg_legend() -> void:
 			s.repair_full()
 		await _wait(1.0)
 		t += 1.0
+	print("PT legend loop t=", int(t), " boss_valid=", is_instance_valid(b), " sinking=", is_instance_valid(b) and b.sinking, " last_attacker=", (b.last_attacker if is_instance_valid(b) else null), " me=", s)  # no-tr
 	if is_instance_valid(b) and not b.sinking:
 		b.take_damage(999999.0, b.global_position, s)
 	await _wait(6.0)
