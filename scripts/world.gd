@@ -3035,7 +3035,8 @@ func _sleep() -> void:
 			Game.say(tr("Có tàu địch quanh đây, chưa ngủ được."))
 			return
 	hud.fade(1.0, 0.3)
-	await get_tree().create_timer(0.4).timeout
+	# Bỏ qua time_scale: mở bảng tạm dừng đúng lúc màn tối thì giấc ngủ vẫn xong (S2, 15/12).
+	await get_tree().create_timer(0.4, true, false, true).timeout
 	if daynight != null:
 		daynight.call("set_hour", fmod(Game.day_time + 8.0, 24.0))
 	character.hp = character.max_hp

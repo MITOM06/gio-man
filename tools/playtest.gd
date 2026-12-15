@@ -595,13 +595,29 @@ func talk_to(n: Node3D, label: String) -> bool:
 	await walk_to(n.global_position, 50.0, false, 1.8, label)
 	# Người đi lại (dân, lái buôn): bám theo tới khi có lời nhắc nói chuyện.
 	var t := 0.0
-	while t < 12.0:
+	var best_d := INF
+	var stall := 0.0
+	var detour := 0.0          # S4: vướng vật (đống muối, quầy) thì đi chéo sang một bên một lúc rồi nhắm lại
+	var side := 1.0
+	while t < 16.0:
 		var fo: Dictionary = w._foot_opt
 		if str(fo.get("type", "")) == "npc" and fo.get("npc") == n:
 			break
 		var d: Vector3 = n.global_position - w.character.global_position
-		w.character.cam_yaw = atan2(-d.x, -d.z)
-		if Vector2(d.x, d.z).length() > 1.4:
+		var dl := Vector2(d.x, d.z).length()
+		if dl < best_d - 0.3:
+			best_d = dl
+			stall = 0.0
+		else:
+			stall += 0.2
+		if stall > 1.0 and detour <= 0.0:
+			detour = 1.2
+			side = -side
+			stall = 0.0
+			best_d = dl
+		w.character.cam_yaw = atan2(-d.x, -d.z) + (side * 1.3 if detour > 0.0 else 0.0)
+		detour -= 0.2
+		if dl > 1.4:
 			Input.action_press("move_fwd")
 		await _wait(0.2)
 		Input.action_release("move_fwd")
