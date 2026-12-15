@@ -683,7 +683,10 @@ func take_damage(amount: float, pos: Vector3, attacker: Node) -> void:
 	if bracing:
 		amount *= BRACE_TAKE
 	hp = maxf(0.0, hp - amount)
-	last_attacker = attacker if is_instance_valid(attacker) else null
+	# Tự trúng thùng thuốc nổ mình rải (Hỏa Long Đỏ) thì giữ người bắn trước đó: không thì nó chìm vì lửa / thủng
+	# do người chơi gây ra mà không ai được tính (R2, 15/12: hạ Hỏa Long Đỏ mà không ghi đã hạ, không thưởng).
+	if attacker != self:
+		last_attacker = attacker if is_instance_valid(attacker) else null
 	_last_hit = visual.to_local(pos)
 	hit_people(pos, amount)
 	_maybe_hazard(pos, amount)

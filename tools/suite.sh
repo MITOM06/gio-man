@@ -2,7 +2,8 @@
 # Chạy toàn bộ kịch bản GM_SCENE (headless, tắt tiếng) + decks cho đủ 9 tàu + layout_check.
 # Dùng: tools/suite.sh <thư mục log> [số chạy song song, mặc định 2]
 # Xem kết quả: grep -l "SCRIPT ERROR" <dir>/*.log ; grep -h -E "FAIL|ok=false" <dir>/*.log
-# course / duel / nations / soak chạy lâu hơn 420 s là bình thường (TIMEOUT không phải lỗi).
+# course / duel / nations / soak / playtest chạy lâu hơn 420 s là bình thường (TIMEOUT không phải lỗi; playtest
+# chạy đủ thì dùng --fixed-fps 30, xem README).
 # Chạy 3 cái song song trở lên thì sailtear / charge đôi khi hỏng vì máy bận: chạy lại riêng để chắc.
 out=${1:?thư mục log}; par=${2:-2}; mkdir -p $out
 cd "${0:A:h}/.."

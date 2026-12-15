@@ -75,6 +75,7 @@ var _hop_to := Vector3.ZERO
 var _world_parent: Node
 var _wall_n := Vector3.ZERO      # pháp tuyến tường đang bám
 var _wall_cd := 0.0              # chống bám lại tường ngay sau khi vừa nhảy ra
+var _jam_t := 0.0                # move_and_slide không nhích được tí nào mà vận tốc vẫn còn (kẹt trong địa hình)
 var _climb_phase := 0.0
 var _mantle: Dictionary = {}
 var _hull_side := 1.0
@@ -711,8 +712,10 @@ func _move_land(delta: float, move: Vector3, spd: float, blocked: bool) -> void:
 	else:
 		velocity.y -= GRAV * delta
 		_fall_top = maxf(_fall_top, global_position.y)
+	var before := global_position
 	move_and_slide()
 	_on_floor = is_on_floor()
+	_unjam(delta, before)
 	if not _on_floor:
 		# Đang bay: đáp xuống boong tàu, bám lan can / mạn tàu, hoặc chụp lấy tường trước mặt.
 		if _try_ship_catch():
@@ -738,6 +741,45 @@ func _move_land(delta: float, move: Vector3, spd: float, blocked: bool) -> void:
 		human.set_weapon("none")
 		Sfx.play("splash", p, -4.0)
 		world.call("on_enter_water")
+
+
+## Kẹt cứng (R2, 15/12): ở Làng Đồi Chè, chạy / nhảy sát luống chè (hộp va chạm 1 x 0,75 m) thì thân nhân vật
+## lấn vào luống, move_and_slide báo 6 lần chạm mặt đất (pháp tuyến hướng lên) mà không nhích được tí nào; vận tốc
+## giữ nguyên (cả vy = JUMP vì "đang trên đất" thì không trừ trọng lực) nên đứng im mãi mãi. Bị tường thật chặn thì
+## vận tốc đã bị triệt về 0 hoặc is_on_wall(), nên chỉ khi còn vận tốc, không chạm tường mà không nhích được mới coi
+## là kẹt: sau 0,4 giây nhấc người tới chỗ trống gần nhất.
+func _unjam(delta: float, before: Vector3) -> void:
+	if global_position.distance_to(before) > 0.0005 or velocity.length() < 1.0 or is_on_wall():
+		_jam_t = 0.0
+		return
+	_jam_t += delta
+	if _jam_t < 0.4:
+		return
+	_jam_t = 0.0
+	var cs: CollisionShape3D = null
+	for c in get_children():
+		if c is CollisionShape3D:
+			cs = c
+			break
+	if cs == null:
+		return
+	var ss := get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = cs.shape
+	q.collision_mask = collision_mask
+	q.exclude = [get_rid()]
+	var fwd := Vector3(velocity.x, 0, velocity.z)
+	fwd = fwd.normalized() if fwd.length() > 0.1 else facing_dir()
+	for off: Vector3 in [Vector3(0, 0.12, 0), Vector3(0, 0.35, 0), fwd * 0.4 + Vector3(0, 0.35, 0), -fwd * 0.5 + Vector3(0, 0.2, 0),
+			fwd.cross(Vector3.UP) * 0.5 + Vector3(0, 0.2, 0), -fwd.cross(Vector3.UP) * 0.5 + Vector3(0, 0.2, 0), Vector3(0, 0.8, 0)]:
+		q.transform = cs.global_transform.translated(off)
+		if ss.intersect_shape(q, 1).is_empty():
+			global_position += off
+			velocity = Vector3(velocity.x, 0.0, velocity.z)
+			_on_floor = false
+			_fall_top = global_position.y
+			return
+	velocity = Vector3.ZERO
 
 
 func _move_ship(delta: float, move: Vector3, spd: float, blocked: bool) -> void:
