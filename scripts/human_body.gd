@@ -9,6 +9,8 @@ extends RefCounted
 ## - Mesh UBC buộc lại vào xương UAL1, bind pose = nghịch đảo rest lai → lúc đứng nghỉ mesh y như bản gốc.
 ## - Mắt, lông mày, tóc, râu chỉ bám xương đầu → chép ra mesh tĩnh để Human gộp với mũ thành một mesh.
 ## - Toạ độ lúc đứng nghỉ (tư thế chữ T) của từng đỉnh ghi vào CUSTOM0 để shader tô quần áo theo vùng.
+## - Quần áo rộng (O5b): đỉnh chỗ có vải được dời ra dáng áo / quần rộng lúc đứng nghỉ (HumanCloth); mỗi kiểu
+##   (tay dài / ngắn, ủng / giày, cổ chữ V, thắt lưng) một mesh dùng chung theo giới, xem body_mesh().
 
 const DIR := "res://assets/ubc/"
 const BODY_FILE := {"m": "Superhero_Male_FullBody.gltf", "f": "Superhero_Female_FullBody.gltf"}
@@ -18,16 +20,18 @@ const HAIR_FILE := {
 }
 ## Kiểu tóc theo giới (tóc UBC dựng sẵn cho đầu nam hoặc nữ, không dùng chéo được).
 const HAIR_STYLES := {"m": ["parted", "buzzed", "parted", "none"], "f": ["long", "buns", "long"]}
-## Loại vân trong shader đầu: 0 màu trơn (mũ), 1 tóc kiểu 1, 2 tóc kiểu 2, 3 mắt.
+## Loại vân trong shader đầu: 0 màu trơn (mũ), 1 tóc kiểu 1, 2 tóc kiểu 2, 3 mắt, 4 nón lá.
 const K_FLAT := 0
 const K_HAIR1 := 1
 const K_HAIR2 := 2
 const K_EYE := 3
+const K_STRAW := 4      # nón lá (UV.x vành → chóp, UV.y góc)
 
+const HumanCloth := preload("res://scripts/human_cloth.gd")
 const BODY_SHADER := "res://shaders/human_body.gdshader"
 ## Số vòng làm mượt thân dưới quần áo (càng nhiều càng bớt cơ bắp, thân gầy đi một chút).
 const SMOOTH_ITER := 20
-const HEAD_SHADER := "res://shaders/human_head.gdshader"
+const HEAD_SHADER := "res://shaders/human_body_head.gdshader"
 
 static var _ual_global: Array = []     # rest toàn cục của bộ xương UAL1 gốc (chưa dời khớp)
 static var _ual_names: Array = []
@@ -127,8 +131,12 @@ static func data(g: String, sk: Skeleton3D) -> Dictionary:
 		var mat := mi.mesh.surface_get_material(0)
 		var mname := mat.resource_name if mat != null else ""
 		if mname.begins_with("MI_Superhero"):
-			d["mesh"] = _body_mesh(a, remap, land)
-			d["top"] = (d["mesh"] as ArrayMesh).get_aabb().end.y
+			d["base"] = _body_base(a, remap, land)
+			HumanCloth.add_landmarks(land, d["base"]["wpos"], g == "f")
+			var top := 0.0
+			for p: Vector3 in (d["base"]["v"] as PackedVector3Array):
+				top = maxf(top, p.y)
+			d["top"] = top
 		elif mname == "MI_Eyes":
 			d["parts"]["eyes"] = _part(a, K_EYE)
 		else:
@@ -156,8 +164,22 @@ static func data(g: String, sk: Skeleton3D) -> Dictionary:
 			sm.set_shader_parameter(k, land[k])
 		mats.append(sm)
 	d["mats"] = mats
+	d["variants"] = {}
+	d["female"] = g == "f"
 	_data[g] = d
 	return d
+
+
+## Mesh thân đã mặc đồ theo kiểu (dùng chung cho mọi người cùng giới, cùng kiểu).
+## flags: sleeves (tay dài), boots (ủng cao), neck (cổ chữ V), sash (thắt lưng).
+static func body_mesh(d: Dictionary, flags: Dictionary) -> ArrayMesh:
+	var f := flags.duplicate()
+	f["female"] = d["female"]
+	var key := "%d%d%d%d" % [int(f.get("sleeves", true)), int(f.get("boots", false)), int(f.get("neck", false)), int(f.get("sash", true))]
+	var vs: Dictionary = d["variants"]
+	if not vs.has(key):
+		vs[key] = HumanCloth.build(d["base"], d["land"], f)
+	return vs[key]
 
 
 ## Áp rest lai lên bộ xương UAL1 của một người.
@@ -169,40 +191,22 @@ static func apply(sk: Skeleton3D, d: Dictionary) -> void:
 	sk.motion_scale = d["motion"]
 
 
-static func _body_mesh(a: Array, remap: PackedInt32Array, land: Dictionary) -> ArrayMesh:
-	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-	var nrm: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
-	var tan: PackedFloat32Array = a[Mesh.ARRAY_TANGENT]
+## Thân đã làm mượt (chưa mặc đồ): mảng theo đỉnh + đỉnh hàn (trùng vị trí ở đường nối UV) + láng giềng.
+static func _body_base(a: Array, remap: PackedInt32Array, land: Dictionary) -> Dictionary:
 	var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]
 	for k in bones.size():
 		bones[k] = maxi(0, remap[bones[k]])
-	var sm := _smooth_body(v, nrm, tan, a[Mesh.ARRAY_INDEX], land)
-	# Toạ độ đứng nghỉ SAU khi làm mượt (lấy toạ độ gốc thì đường viền áo bị răng cưa theo tam giác).
-	var sv: PackedVector3Array = sm[0]
-	var rest := PackedFloat32Array()
-	rest.resize(sv.size() * 4)
-	for k in sv.size():
-		rest[k * 4] = sv[k].x
-		rest[k * 4 + 1] = sv[k].y
-		rest[k * 4 + 2] = sv[k].z
-	var out: Array = []
-	out.resize(Mesh.ARRAY_MAX)
-	out[Mesh.ARRAY_VERTEX] = sv
-	out[Mesh.ARRAY_NORMAL] = sm[1]
-	out[Mesh.ARRAY_TANGENT] = sm[2]
-	out[Mesh.ARRAY_TEX_UV] = a[Mesh.ARRAY_TEX_UV]
-	out[Mesh.ARRAY_BONES] = bones
-	out[Mesh.ARRAY_WEIGHTS] = a[Mesh.ARRAY_WEIGHTS]
-	out[Mesh.ARRAY_INDEX] = a[Mesh.ARRAY_INDEX]
-	out[Mesh.ARRAY_CUSTOM0] = rest
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
-	return m
+	var sm := _smooth_body(a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_NORMAL], a[Mesh.ARRAY_TANGENT], a[Mesh.ARRAY_INDEX], land)
+	sm["uv"] = a[Mesh.ARRAY_TEX_UV]
+	sm["bones"] = bones
+	sm["weights"] = a[Mesh.ARRAY_WEIGHTS]
+	sm["idx"] = a[Mesh.ARRAY_INDEX]
+	return sm
 
 
 ## Bớt cơ bắp "siêu anh hùng" ở chỗ có quần áo che: làm mượt vị trí + pháp tuyến (Laplace, hàn đỉnh trùng
 ## vị trí ở đường nối UV để không nứt). Mặt, cổ, bàn tay, bàn chân giữ nguyên.
-static func _smooth_body(v: PackedVector3Array, nrm: PackedVector3Array, tan: PackedFloat32Array, idx: PackedInt32Array, land: Dictionary) -> Array:
+static func _smooth_body(v: PackedVector3Array, nrm: PackedVector3Array, tan: PackedFloat32Array, idx: PackedInt32Array, land: Dictionary) -> Dictionary:
 	var weld := {}
 	var wid := PackedInt32Array()
 	wid.resize(v.size())
@@ -309,7 +313,7 @@ static func _smooth_body(v: PackedVector3Array, nrm: PackedVector3Array, tan: Pa
 		ot[k * 4] = tt.x
 		ot[k * 4 + 1] = tt.y
 		ot[k * 4 + 2] = tt.z
-	return [ov, on, ot]
+	return {"v": ov, "n": on, "t": ot, "wid": wid, "wpos": wpos, "off": off, "flat": flat}
 
 
 ## Phần đầu tĩnh (toạ độ model lúc đứng nghỉ).
@@ -371,14 +375,14 @@ class HeadBuilder:
 		for i2 in (p["i"] as PackedInt32Array):
 			idx.append(base + i2)
 
-	## Mesh tự dựng (mũ): màu trơn.
-	func add_mesh(mesh: Mesh, col: Color, rough: float, xf: Transform3D) -> void:
+	## Mesh tự dựng (mũ): màu trơn, hoặc kind khác kèm UV của mesh (nón lá).
+	func add_mesh(mesh: Mesh, col: Color, rough: float, xf: Transform3D, kind := K_FLAT) -> void:
 		for si in mesh.get_surface_count():
 			var a := mesh.surface_get_arrays(si)
 			var vv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 			var ii: Variant = a[Mesh.ARRAY_INDEX]
-			add_part({"v": vv, "n": a[Mesh.ARRAY_NORMAL], "t": null, "uv": null,
-				"i": ii if ii != null and (ii as PackedInt32Array).size() > 0 else PackedInt32Array(range(vv.size())), "kind": K_FLAT},
+			add_part({"v": vv, "n": a[Mesh.ARRAY_NORMAL], "t": null, "uv": a[Mesh.ARRAY_TEX_UV] if kind != K_FLAT else null,
+				"i": ii if ii != null and (ii as PackedInt32Array).size() > 0 else PackedInt32Array(range(vv.size())), "kind": kind},
 				col, rough, xf)
 
 	func commit() -> ArrayMesh:

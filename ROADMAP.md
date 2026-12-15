@@ -127,7 +127,7 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 
 ## Giai đoạn Q — cốt truyện hồi 2 (Claude tự đề 14/12: cốt truyện mới 6 bước, chưa đi qua thế giới mới)
 - [x] Q1 (0.33, hồi 2 "Người Sóng Đá", bước 7–14) 6–8 bước nối tiếp "Tấm hải đồ rách": qua lục địa, 2–3 công trình cổ, cảng mới, trùm cuối; nội dung gốc, có bản tiếng Anh
-- [ ] O5b Quần áo người còn bó sát như đồ legging (shader trên da): thêm lớp vải rộng (áo dài tay phồng, quần ống rộng, váy / áo dài cho nữ) bằng mesh riêng hoặc phồng đỉnh theo xương; nón lá cần vân lá; giày mũi nhọn.
+- [x] O5b (0.37: scripts/human_cloth.gd dời đỉnh thân ra dáng vải rộng ở tư thế nghỉ; nón lá có nan + quai. Còn: nam cơ bắp mặc áo rộng hơi như thùng phuy, miệng tay áo như chun; shaders/human_head.gdshader không còn dùng — chờ Khang cho xoá) Quần áo người còn bó sát như đồ legging (shader trên da): thêm lớp vải rộng (áo dài tay phồng, quần ống rộng, váy / áo dài cho nữ) bằng mesh riêng hoặc phồng đỉnh theo xương; nón lá cần vân lá; giày mũi nhọn.
 - [ ] Q2 Khang chốt: Sương Ma đã bị hạ trước hồi 2 thì bước 13 cho hiện lại để đánh (đang làm vậy, không thưởng trùm lần hai) hay tính xong ngay?
 
 ## Giai đoạn R — robot chơi thử dài và sửa lỗi

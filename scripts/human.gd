@@ -1,8 +1,9 @@
 class_name Human
 extends Node3D
 ## Người có tỉ lệ thật: bộ xương + animation của Quaternius Universal Animation Library (CC0), thân có da / mặt /
-## mắt / tóc của Quaternius Universal Base Characters (CC0, xem HumanBody). Quần áo phủ lên da bằng shader theo vùng
-## cơ thể (shaders/human_body.gdshader); mắt, lông mày, tóc, râu, mũ gộp thành một mesh gắn xương đầu.
+## mắt / tóc của Quaternius Universal Base Characters (CC0, xem HumanBody). Quần áo rộng: đỉnh thân dời ra dáng vải
+## lúc đứng nghỉ (HumanCloth), màu / vùng vải tô bằng shader (shaders/human_body.gdshader); mắt, lông mày, tóc, râu,
+## mũ gộp thành một mesh gắn xương đầu.
 ## Model nhìn về +Z cục bộ.
 
 const SCENE_PATH := "res://assets/ual/AnimationLibrary_Godot_Standard.gltf"
@@ -208,7 +209,14 @@ func _dress() -> void:
 	var d := HumanBody.data(g, skeleton)
 	HumanBody.apply(skeleton, d)
 	anim.clear_caches()
-	body.mesh = d["mesh"]
+	var vest_v: Variant = outfit.get("vest")
+	# Cổ áo hở chữ V cho nam không mặc ghi-lê; nữ (áo cánh / áo bà ba) cổ tròn.
+	var open_neck: bool = outfit.get("open_neck", vest_v == null and outfit.get("hat") != "tricorn" and not female())
+	# Nữ mặc áo cánh / áo bà ba buông thẳng, không thắt lưng.
+	var sash: bool = outfit.get("sash_on", not female())
+	var sleeves: bool = outfit.get("sleeves", true)
+	var tall: bool = outfit.get("tall_boots", false)
+	body.mesh = HumanBody.body_mesh(d, {"sleeves": sleeves, "boots": tall, "neck": open_neck, "sash": sash})
 	body.skin = d["skin"]
 	var tone: Array = SKIN_TONES[int(outfit["skin"]) % SKIN_TONES.size()]
 	body.material_override = (d["mats"] as Array)[1 if tone[0] else 0]
@@ -228,10 +236,8 @@ func _dress() -> void:
 	body.set_instance_shader_parameter("c_boots", lin.call(outfit["boots"]))
 	var m: Color = tone[1]
 	body.set_instance_shader_parameter("skin_mul", Vector3(m.r, m.g, m.b))
-	# Cổ áo hở chữ V cho nam không mặc ghi-lê; nữ (áo cánh / áo bà ba) cổ tròn.
-	var open_neck: bool = outfit.get("open_neck", vest == null and outfit.get("hat") != "tricorn" and not female())
-	body.set_instance_shader_parameter("cut", Vector4(1.0 if bool(outfit.get("sleeves", true)) else 0.0,
-		1.0 if bool(outfit.get("tall_boots", false)) else 0.0, 1.0 if open_neck else 0.0, 0.0))
+	body.set_instance_shader_parameter("cut", Vector4(1.0 if sleeves else 0.0, 1.0 if tall else 0.0,
+		1.0 if open_neck else 0.0, 1.0 if sash else 0.0))
 
 
 ## Nút gắn vào xương nhưng dùng toạ độ model lúc đứng nghỉ (T-pose) cho dễ đặt đồ.
@@ -318,7 +324,9 @@ func _build_head() -> void:
 				hb.add_mesh(_tricorn_crown(), hc, 0.85, xf)
 				hb.add_mesh(_tricorn_trim(), outfit.get("trim", hc.lightened(0.22)), 0.5, xf)
 			"straw":
-				hb.add_mesh(_non_la(), hc, 0.9, Transform3D(Basis(), Vector3(0, top - 0.055, head_z + 0.004)))
+				hb.add_mesh(_non_la(), hc, 0.9, Transform3D(Basis(), Vector3(0, top - 0.055, head_z + 0.004)), HumanBody.K_STRAW)
+				var strap_c := Color(0.55, 0.16, 0.14) if g == "f" else Color(0.34, 0.27, 0.20)
+				hb.add_mesh(_non_la_strap(top, head_z, g == "f"), strap_c, 0.8, Transform3D.IDENTITY)
 		merged = hb.commit()
 		_head_cache[key] = merged
 	var h := _holder("DEF-head", true)
@@ -330,7 +338,8 @@ func _build_head() -> void:
 	h.add_child(one)
 
 
-## Nón lá: chóp nón đáy rộng, mép vành cuộn; gốc toạ độ ở tâm vành.
+## Nón lá: chóp nón đáy rộng, mép vành cuộn; gốc toạ độ ở tâm vành. UV.x = 0 ở vành → 1 ở chóp, UV.y = góc / 2π
+## (shader đầu vẽ vòng nan tre + gân lá theo UV, xem shaders/human_body_head.gdshader).
 static var _non_la_mesh: ArrayMesh
 
 
@@ -339,13 +348,16 @@ static func _non_la() -> ArrayMesh:
 		return _non_la_mesh
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	const SEG := 28
+	const SEG := 32
 	const RINGS := 7
 	const R := 0.235
 	const H := 0.155
+	var p := func(ang: float, r: float, y: float) -> Vector3: return Vector3(sin(ang) * r, y, cos(ang) * r)
 	for i in SEG:
 		var a := TAU * i / SEG
 		var b := TAU * (i + 1) / SEG
+		var ua := float(i) / SEG
+		var ub := float(i + 1) / SEG
 		for k in RINGS:
 			var t0 := float(k) / RINGS
 			var t1 := float(k + 1) / RINGS
@@ -353,17 +365,68 @@ static func _non_la() -> ArrayMesh:
 			var r1 := R * (1.0 - t1)
 			var y0 := H * t0
 			var y1 := H * t1
-			var p := func(ang: float, r: float, y: float) -> Vector3: return Vector3(sin(ang) * r, y, cos(ang) * r)
 			if k < RINGS - 1:   # vòng chóp: hai đỉnh trên trùng nhau, chỉ còn một tam giác
-				_two_sided(st, [p.call(a, r0, y0), p.call(b, r1, y1), p.call(a, r1, y1)])
-			_two_sided(st, [p.call(a, r0, y0), p.call(b, r0, y0), p.call(b, r1, y1)])
-		# Mép vành cuộn: dải hẹp gần như đứng.
-		var e := func(ang: float, dy: float) -> Vector3: return Vector3(sin(ang) * (R + 0.004), dy, cos(ang) * (R + 0.004))
-		_two_sided(st, [e.call(a, -0.008), e.call(b, -0.008), e.call(b, 0.003)])
-		_two_sided(st, [e.call(a, -0.008), e.call(b, 0.003), e.call(a, 0.003)])
+				_two_sided_uv(st, [p.call(a, r0, y0), p.call(b, r1, y1), p.call(a, r1, y1)],
+					[Vector2(t0, ua), Vector2(t1, ub), Vector2(t1, ua)])
+			_two_sided_uv(st, [p.call(a, r0, y0), p.call(b, r0, y0), p.call(b, r1, y1)],
+				[Vector2(t0, ua), Vector2(t0, ub), Vector2(t1, ub)])
+		# Mép vành cuộn: dải hẹp gần như đứng (UV.x = 0: shader tô sẫm như viền cuộn).
+		var e := func(ang: float, dy: float) -> Vector3: return Vector3(sin(ang) * (R + 0.0015), dy, cos(ang) * (R + 0.0015))
+		_two_sided_uv(st, [e.call(a, -0.007), e.call(b, -0.007), e.call(b, 0.004)], [Vector2(0, ua), Vector2(0, ub), Vector2(0, ub)])
+		_two_sided_uv(st, [e.call(a, -0.007), e.call(b, 0.004), e.call(a, 0.004)], [Vector2(0, ua), Vector2(0, ub), Vector2(0, ua)])
 	st.generate_normals()
 	_non_la_mesh = st.commit()
 	return _non_la_mesh
+
+
+static func _two_sided_uv(st: SurfaceTool, tri: Array, uvs: Array) -> void:
+	st.set_smooth_group(0)
+	for k in 3:
+		st.set_uv(uvs[k])
+		st.add_vertex(tri[k])
+	st.set_smooth_group(1)
+	for k in [0, 2, 1]:
+		st.set_uv(uvs[k])
+		st.add_vertex(tri[k])
+
+
+## Quai nón: dải vải mảnh từ trong lòng nón qua má xuống dưới cằm. top = đỉnh đầu, hz = z của xương đầu.
+static func _non_la_strap(top: float, hz: float, female: bool) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var wx := 0.012 if female else 0.0       # tóc nữ phủ hai bên má: quai đi ngoài tóc
+	for s: float in [1.0, -1.0]:
+		var pts: Array = [
+			Vector3(s * (0.080 + wx), top - 0.03, hz + 0.000),
+			Vector3(s * (0.080 + wx), top - 0.12, hz + 0.010),
+			Vector3(s * (0.068 + wx * 0.6), top - 0.185, hz + 0.045),
+			Vector3(s * 0.034, top - 0.226, hz + 0.074),
+			Vector3(0.0, top - 0.235, hz + 0.082),
+		]
+		var n := 10
+		var prev_l := Vector3.ZERO
+		var prev_r := Vector3.ZERO
+		for k in n + 1:
+			var u := float(k) / n * (pts.size() - 1)
+			var j := mini(int(u), pts.size() - 2)
+			var f := u - j
+			var p0: Vector3 = pts[maxi(j - 1, 0)]
+			var p1: Vector3 = pts[j]
+			var p2: Vector3 = pts[j + 1]
+			var p3: Vector3 = pts[mini(j + 2, pts.size() - 1)]
+			var c := 0.5 * ((2.0 * p1) + (-p0 + p2) * f + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * f * f + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * f * f * f)
+			var tan := (p2 - p1).normalized()
+			var out := Vector3(c.x, 0.0, c.z - hz).normalized() if Vector2(c.x, c.z - hz).length() > 0.01 else Vector3(0, -1, 0)
+			var side := tan.cross(out).normalized() * 0.0045
+			var l := c - side
+			var r := c + side
+			if k > 0:
+				_two_sided(st, [prev_l, prev_r, r])
+				_two_sided(st, [prev_l, r, l])
+			prev_l = l
+			prev_r = r
+	st.generate_normals()
+	return st.commit()
 
 
 # ---------- Mũ ba góc ----------

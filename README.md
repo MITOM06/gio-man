@@ -172,7 +172,8 @@ GM_NOSAVE=1 GM_SCENE=battle GM_SHOT=/tmp/b.png tools/run.sh 45 /tmp/b.log -w --r
 | `scripts/ship_builder.gd` | dựng hình tàu (thân, boong, khoang, cột, dây, buồm) từ bảng thông số |
 | `scripts/ship_layout.gd` | bố trí tàu dùng chung cho dựng hình và di chuyển: mặt boong, các tầng, cầu thang, khoang, vách, đường leo, giới hạn camera |
 | `scripts/ship.gd`, `cannonball.gd`, `enemy_ai.gd` | tàu, đạn pháo, AI tàu địch |
-| `scripts/human.gd` | người: model + animation, sơn quần áo theo khớp xương, mũ, kiếm, súng |
+| `scripts/human.gd` | người: model + animation, sơn quần áo theo khớp xương, mũ, nón lá, kiếm, súng |
+| `scripts/human_body.gd`, `human_cloth.gd` | thân người UBC trên bộ xương UAL; quần áo rộng (dời đỉnh thân ra dáng vải lúc đứng nghỉ, mỗi kiểu đồ một mesh dùng chung) |
 | `scripts/character.gd` | người chơi: đi trên bờ (vật lý), trên boong / khoang / chòi (công thức), leo, đánh, bắn |
 | `scripts/fighter.gd` | lính gác và thuỷ thủ do máy điều khiển: tuần tra, phát hiện, đấu kiếm, bắn súng |
 | `scripts/island.gd` | địa hình đảo, thị trấn, trại hải tặc, tháp, bụi rậm, rương |
@@ -198,7 +199,7 @@ Lưu ý khi build: tên file bên trong `.app` phải không dấu. Tên có d�
 ## Asset bên ngoài (đều CC0, file giấy phép trong `licenses/`)
 
 - Người và animation: **Quaternius Universal Animation Library** và **Universal Animation Library 2** (bản Standard).
-- Thân người có da, mặt, mắt, tóc, râu, lông mày: **Quaternius Universal Base Characters** (bản Standard miễn phí, chỉ có dáng "Superhero" nam / nữ; `assets/ubc/`, texture thu về 1K, glTF bỏ ảnh nhúng). Thân được làm mượt chỗ có quần áo cho bớt cơ bắp, quần áo phủ lên da bằng shader (`shaders/human_body.gdshader`); tóc / mắt / mũ gộp một mesh. Khoảng một nửa dân thị trấn (dân thường, quán rượu) và ~30% lái buôn là nữ, NPC tên "Bà / Cô…" là nữ; thuỷ thủ, hải tặc, lính giữ nam. Xem cả hàng: `tools/people_view.tscn`.
+- Thân người có da, mặt, mắt, tóc, râu, lông mày: **Quaternius Universal Base Characters** (bản Standard miễn phí, chỉ có dáng "Superhero" nam / nữ; `assets/ubc/`, texture thu về 1K, glTF bỏ ảnh nhúng). Thân được làm mượt chỗ có quần áo cho bớt cơ bắp. Quần áo rộng như vải thật (O5b, `scripts/human_cloth.gd`): đỉnh thân chỗ có vải được dời ra dáng áo / quần rộng ngay lúc đứng nghỉ rồi để skinning kéo theo xương — thân áo rủ thẳng từ ngực / bả vai (nữ không lộ dáng ngực), tay áo và ống quần ống tròn nở dần, đáy quần thấp, vạt áo buông dưới thắt lưng, gấu / miệng tay lượn vào trong tô tối như lòng vải, giày mũi tròn; không thêm tam giác hay draw call (mỗi kiểu tay dài / ngắn, ủng / giày, cổ chữ V, thắt lưng một mesh dùng chung theo giới). Màu và vùng vải tô bằng shader (`shaders/human_body.gdshader`); tóc / mắt / mũ / nón lá (vòng nan tre, gân lá, quai) gộp một mesh (`shaders/human_body_head.gdshader`). Khoảng một nửa dân thị trấn (dân thường, quán rượu) và ~30% lái buôn là nữ, NPC tên "Bà / Cô…" là nữ; thuỷ thủ, hải tặc, lính giữ nam. Xem cả hàng: `tools/people_view.tscn` (góc `front|back|side|quarter|head|feet|shoe`, nhóm `mix|crew|town|skins|few|duo`, thêm tên animation + thời điểm để xem dáng chạy / đánh / leo, vd `-- out.png quarter few Sprint 0.3`).
 - Nhà trong thị trấn: **Quaternius Medieval Village MegaKit**.
 - Cây, đá, lều, rào, sạp chợ: **Kenney Nature Kit**, **Kenney Survival Kit**.
 - Thùng, rương, tháp, xuồng, cờ: **Kenney Pirate Kit**.
@@ -210,6 +211,7 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 
 ## Lịch sử bản
 
+- **0.37** — quần áo rộng như vải thật (áo rủ thẳng, quần ống rộng, áo bà ba cho nữ), nón lá có nan tre và quai, giày mũi tròn.
 - **0.36** — đường đất / sân làng lục địa dùng ảnh đất thật; bọt sát mạn tàu mảnh, loang tự nhiên.
 - **0.35** — đêm thấy được mặt biển dưới trăng (có vệt trăng), hoàng hôn hết lốm đốm; đống củi ra màu gỗ.
 - **0.34** — nhanh hơn ~25% ở thị trấn: Cài đặt có "Khử răng cưa" — MetalFX (mặc định: dựng 85% rồi phóng lên, khử răng cưa theo thời gian) hoặc MSAA (nét nhất, nặng như cũ); kịch bản fps đo trung bình mọi khung.
