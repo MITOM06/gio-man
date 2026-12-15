@@ -139,7 +139,7 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
   - Chưa tái hiện lại được (mỗi thứ gặp 1 lần trong 4 lần chạy đủ, robot đã in thêm chi tiết): hải trình từ Bãi săn Khói Xa tới Xác tàu Ngọc Trai tự huỷ liên tục ở (-2207, 3477); ngủ trên tàu (`_sleep`) không nhảy giờ, không có thông báo nào.
 
 ## Giai đoạn S — Claude tự đề 15/12 (hết mục tự làm được; Q2, R3, nhà nguyện chờ Khang)
-- [ ] S1 Chạy lại cả bộ kịch bản (`tools/suite.sh`) trên 0.39 — lần đủ gần nhất là 0.33, từ đó đã gộp O5b quần áo, R2 sửa 7 lỗi, O4g cây
+- [x] S1 (15/12: 90 kịch bản, 0 SCRIPT/SHADER ERROR, 0 FAIL, LAYOUT OK; course / duel / nations / playtest / soak hết giờ như thường) Chạy lại cả bộ kịch bản (`tools/suite.sh`) trên 0.39 — lần đủ gần nhất là 0.33, từ đó đã gộp O5b quần áo, R2 sửa 7 lỗi, O4g cây
 - [x] S2 (15/12: chạy riêng 3 lần đều đúng; mọi nhánh đều có thông báo, chỉ nhánh game đang dừng lúc màn tối thì bộ đếm đứng theo time_scale = 0 → nay bỏ qua time_scale) Ngủ trên tàu (`_sleep`) có lúc không nhảy giờ, không thông báo (R2 gặp 1/4 lần): tìm nguyên nhân trong code
 - [x] S3 (15/12: không tái hiện được — chạy từ đầu robot chọn bãi săn khác. Khả năng cao là `_threats_near(300)` quanh vùng hang Bạch Cốt: người lái bỏ hải trình kèm thông báo "Có địch gần!", đúng thiết kế; robot in mọi thông báo nên lần sau sẽ rõ) Hải trình tự huỷ liên tục ở (-2207, 3477) (Bãi săn Khói Xa → Xác tàu Ngọc Trai, R2 gặp 1/4 lần): tìm nguyên nhân
 - [x] S4 (15/12: talk_to không nhích lại gần trong 1 giây thì đi chéo 75° sang một bên 1,2 giây, đổi bên mỗi lần) Robot playtest: tới nói chuyện mà vướng vật (đống muối) thì đi vòng thay vì báo BAD
