@@ -16,7 +16,7 @@ var display_name := "Hải tặc"
 var human: Human
 var ship: Ship = null
 var has_pistol := false
-var state := "idle"          # idle | combat | search | dead
+var state := "idle"          # idle | lure (đi xem chỗ có tiếng / xác) | combat | search | dead
 var meter := 0.0             # mức phát hiện người chơi 0..1
 var home := Vector3.ZERO
 var points: Array = []       # điểm tuần tra (cùng hệ toạ độ với position)
@@ -28,6 +28,10 @@ var _pt := 0
 var _wait := 0.0
 var _target: Node = null
 var _last_seen := Vector3.ZERO
+var _lure_at := Vector3.ZERO
+var _lure_t := 0.0             # đã đứng ngó ở chỗ đó bao lâu
+var _lure_run := false
+var _scan_t := randf() * 0.4   # lúc ngó tìm xác đồng bọn lần tới
 var _atk_cd := 1.0
 var _atk_t := -1.0
 var _atk_hit := false
@@ -608,36 +612,48 @@ func _physics_process(delta: float) -> void:
 			human.play(Human.A_CROUCH_IDLE, 0.3)
 		"idle":
 			_idle(delta)
+		"lure":
+			_lure(delta)
 		"combat":
 			_combat(delta)
 		"search":
 			_search(delta)
 
 
+## Lính địch canh chừng: thấy người chơi (đầy thanh thì báo động), thấy đồng minh của người chơi, thấy xác.
+## Trả về true khi đang bận vì chuyện đó, khỏi làm việc khác.
+func _watch(delta: float) -> bool:
+	var pl: Node = world.get("character")
+	if pl != null and bool(pl.get("alive")) and bool(pl.get("active")) and int(pl.call("space_key")) == space_key():
+		var rate := _sense_player(pl)
+		if rate > 0.0:
+			meter = minf(1.0, meter + rate * delta)
+			_last_seen = pl.call("space_pos")
+			if meter > 0.25:
+				_face(_last_seen - position, delta)
+				human.play(Human.A_IDLE)
+				if meter >= 1.0:
+					alert(pl)
+				return true
+		else:
+			meter = maxf(0.0, meter - 0.25 * delta)
+	# Có đồng minh của người chơi trên cùng boong (áp mạn) thì vào trận luôn.
+	for c_v in _foes():
+		if not is_instance_valid(c_v):
+			continue
+		var c: Node = c_v
+		if str(c.get("team")) == "crew":
+			alert(c, false)
+			return true
+	if ship == null:
+		_scan_bodies(delta)
+	return state != "idle" and state != "lure"
+
+
 func _idle(delta: float) -> void:
 	if team == "enemy":
-		var pl: Node = world.get("character")
-		if pl != null and bool(pl.get("alive")) and bool(pl.get("active")) and int(pl.call("space_key")) == space_key():
-			var rate := _sense_player(pl)
-			if rate > 0.0:
-				meter = minf(1.0, meter + rate * delta)
-				_last_seen = pl.call("space_pos")
-				if meter > 0.25:
-					_face(_last_seen - position, delta)
-					human.play(Human.A_IDLE)
-					if meter >= 1.0:
-						alert(pl)
-					return
-			else:
-				meter = maxf(0.0, meter - 0.25 * delta)
-		# Có đồng minh của người chơi trên cùng boong (áp mạn) thì vào trận luôn.
-		for c_v in _foes():
-			if not is_instance_valid(c_v):
-				continue
-			var c: Node = c_v
-			if str(c.get("team")) == "crew":
-				alert(c, false)
-				return
+		if _watch(delta) or state == "lure":
+			return
 	elif bool(world.call("battle_on", ship)):
 		var foes := _foes()
 		if not foes.is_empty():
@@ -770,6 +786,61 @@ func _combat(delta: float) -> void:
 			human.restart(Human.A_SWORD_ATTACK, 0.08, 1.3)
 		else:
 			human.play(Human.A_SWORD_IDLE)
+
+
+## Đi tới xem chỗ có tiếng huýt sáo hay xác đồng bọn (T2); vẫn canh chừng như thường, xem xong thì về chỗ.
+func lure(at: Vector3, run := false) -> void:
+	if not alive or team != "enemy" or ship != null or state == "combat":
+		return
+	state = "lure"
+	_lure_at = at
+	_lure_t = 0.0
+	_lure_run = run
+
+
+func _lure(delta: float) -> void:
+	if _watch(delta):
+		return
+	var back := _lure_t >= 4.0
+	var goal := home if back else _lure_at
+	var to := goal - position
+	to.y = 0.0
+	if to.length() > 1.1:
+		var run := _lure_run and not back
+		_step(to.normalized(), RUN if run else WALK, delta)
+		human.play(Human.A_JOG if run else Human.A_WALK)
+		return
+	if back:
+		state = "idle"
+		return
+	_lure_t += delta
+	human.play(Human.A_IDLE)
+
+
+## Thấy xác đồng bọn chưa ai soát: chạy tới xem, gọi mấy tên gần đó.
+func _scan_bodies(delta: float) -> void:
+	_scan_t -= delta
+	if _scan_t > 0.0:
+		return
+	_scan_t = 0.4
+	for c_v in (world.get("combatants") as Array):
+		if not is_instance_valid(c_v) or not (c_v is Fighter):
+			continue
+		var c := c_v as Fighter
+		if c.alive or c.team != "enemy" or c.ship != null or c.has_meta("found"):
+			continue
+		var to := c.position - position
+		to.y = 0.0
+		var d := to.length()
+		if d > 12.0 * float(world.get("vision_scale")) or (d > 1.5 and facing_dir().dot(to / d) < 0.35):
+			continue
+		if not bool(world.call("line_clear", global_position + EYE, c.global_position + Vector3(0, 0.6, 0))):
+			continue
+		c.set_meta("found", true)
+		meter = maxf(meter, 0.6)
+		lure(c.position, true)
+		world.call("on_body_found", self, c)
+		return
 
 
 func _search(delta: float) -> void:

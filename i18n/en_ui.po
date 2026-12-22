@@ -50,6 +50,15 @@ msgstr "— On foot (ashore, on deck) —"
 msgid "W A S D: chạy  ·  Shift: nước rút  ·  Space: nhảy (Shift + Space: nhảy xa)"
 msgstr "W A S D: run  ·  Shift: sprint  ·  Space: jump (Shift + Space: long jump)"
 
+msgid "[F] hoặc chuột trái: Lao xuống hạ gục"
+msgstr "[F] or left click: Drop takedown"
+
+msgid "Lính phát hiện xác đồng bọn!"
+msgstr "A guard found a body!"
+
+msgid "Đứng cao hơn lính (mái, tháp, vách) + F: lao xuống hạ gục  ·  T: huýt sáo dụ lính"
+msgstr "Higher than a guard (roof, tower, cliff) + F: drop takedown  ·  T: whistle to lure"
+
 msgid "C: cúi lén (cúi trong bụi rậm thì lính gần như không thấy)"
 msgstr "C: sneak (crouched in bushes, guards can barely see you)"
 

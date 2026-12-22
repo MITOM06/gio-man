@@ -121,6 +121,8 @@ var _testing := false
 ## Kịch bản thử tua nhanh (robot chơi thử): _process đặt Engine.time_scale bằng số này; bảng tạm dừng / cài đặt vẫn đứng hình.
 var test_speed := 1.0
 var _stealth_target: Fighter = null
+var _drop_target: Fighter = null   # lính ở dưới, lao xuống hạ được (T1)
+var _whistle_cd := 0.0
 var _coin_buf := 0
 var _coin_t := 0.0
 var dive_sites: Array = []      # các DiveSite
@@ -298,6 +300,7 @@ func _setup_input() -> void:
 	_add_key("board", KEY_G)
 	_add_key("plant", KEY_G)       # cùng phím G: cầm lái thì áp mạn, đi bộ trên tàu địch thì gài thuốc nổ
 	_add_key("mortar", KEY_T)
+	_add_key("whistle", KEY_T)     # cùng phím T: cầm lái thì pháo cối, đi bộ thì huýt sáo
 	_add_key("map", KEY_M)
 	_add_key("combat", KEY_V)
 	_add_key("mates", KEY_P)
@@ -3469,6 +3472,7 @@ func _process(delta: float) -> void:
 	if not _testing:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if hud.modal != "" else Input.MOUSE_MODE_CAPTURED
 	Sfx.listener = focus_position()
+	_whistle_cd = maxf(0.0, _whistle_cd - delta)
 	combatants = combatants.filter(func(c: Variant) -> bool: return is_instance_valid(c))
 
 	if _dead:
@@ -3740,6 +3744,83 @@ func _compute_land_option() -> Dictionary:
 	return {}
 
 
+## Lính ở dưới thấp mà từ chỗ đang đứng (mái, tháp, vách) lao xuống hạ được: chưa vào trận, thấp hơn 2–12 m,
+## trên đầu nó và giữa đường không có mái hay tường che.
+func _find_drop_target() -> Fighter:
+	var ch := character
+	if ch.ship != null or not (ch.level == "land" or ch.level == "wall"):
+		return null
+	var best: Fighter = null
+	var bd := 1e9
+	for c_v in foes_of(ch):
+		if not is_instance_valid(c_v) or not (c_v is Fighter):
+			continue
+		var f := c_v as Fighter
+		if f.state == "combat" or f.ship != null:
+			continue
+		var to := f.global_position - ch.global_position
+		var h := -to.y
+		var d := Vector2(to.x, to.z).length()
+		if h < 2.0 or h > 12.0 or d > minf(5.0, 2.0 + h * 0.35) or d >= bd:
+			continue
+		var over := Vector3(f.global_position.x, ch.global_position.y + 1.2, f.global_position.z)
+		if _solid_between(ch.global_position + Vector3(0, 1.2, 0), over) or _solid_between(over, f.global_position + Vector3(0, 1.9, 0)):
+			continue
+		bd = d
+		best = f
+	return best
+
+
+func _solid_between(a: Vector3, b: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(a, b, 1)
+	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## Lao xuống: hạ mục tiêu, tên đứng sát nó (chưa vào trận) cũng bị hạ.
+func _do_drop() -> void:
+	var list: Array = [_drop_target]
+	for c_v in foes_of(character):
+		if is_instance_valid(c_v) and c_v is Fighter and c_v != _drop_target and (c_v as Fighter).state != "combat" \
+				and (c_v as Fighter).global_position.distance_to(_drop_target.global_position) < 1.8:
+			list.append(c_v)
+			break
+	_drop_target = null
+	_stealth_target = null
+	character.drop_kill(list)
+
+
+## Huýt sáo (T2): chỉ tên gần nhất trong 18 m, chưa vào trận, đi tới xem.
+func _whistle() -> void:
+	var ch := character
+	if _whistle_cd > 0.0 or mode != Mode.FOOT or ch.ship != null or ch.level != "land" or not ch.alive or ui_blocked():
+		return
+	_whistle_cd = 2.0
+	Sfx.play("whistle", ch.global_position, 0.0)
+	var best: Fighter = null
+	var bd := 18.0
+	for c_v in foes_of(ch):
+		if not is_instance_valid(c_v) or not (c_v is Fighter):
+			continue
+		var f := c_v as Fighter
+		if f.state != "combat" and f.ship == null and f.global_position.distance_to(ch.global_position) < bd:
+			bd = f.global_position.distance_to(ch.global_position)
+			best = f
+	if best != null:
+		best.lure(ch.global_position)
+
+
+func on_body_found(seer: Fighter, body: Fighter) -> void:
+	for c_v in combatants:
+		if not is_instance_valid(c_v) or not (c_v is Fighter):
+			continue
+		var f := c_v as Fighter
+		if f != seer and f.alive and f.team == "enemy" and f.state == "idle" and f.position.distance_to(seer.position) < 14.0:
+			f.lure(body.position, true)
+	Sfx.play("alert", seer.global_position, -10.0)
+	if seer.global_position.distance_to(character.global_position) < 45.0:
+		Game.say(tr("Lính phát hiện xác đồng bọn!"))
+
+
 ## Tìm kẻ địch có thể hạ gục lén: chưa vào trận, ở sát và mình đứng phía sau (hoặc nó chưa nghi ngờ).
 func _find_stealth_target() -> Fighter:
 	var best: Fighter = null
@@ -3774,6 +3855,7 @@ func _add_opt(best: Array, d: float, radius: float, opt: Dictionary) -> void:
 func _update_foot() -> void:
 	_foot_opt = {}
 	_stealth_target = null
+	_drop_target = null
 	var ch := character
 	if not ch.alive:
 		hud.set_prompt("")
@@ -3888,8 +3970,11 @@ func _update_foot() -> void:
 			if s == player_ship and ShipLayout.in_cabin(pr, lp) and lp.distance_to(s.built.get("cabin_bed", Vector3.ZERO)) < 1.9:
 				_add_opt(best, 0.0, 2.2, {"type": "sleep", "text": tr("[F] Ngủ 8 tiếng và lưu hành trình")})
 	_foot_opt = best[1]
+	_drop_target = _find_drop_target()
 	if ui_blocked():
 		hud.set_prompt("")
+	elif _drop_target != null:
+		hud.set_prompt(tr("[F] hoặc chuột trái: Lao xuống hạ gục"))
 	elif _stealth_target != null:
 		hud.set_prompt(tr("[F] hoặc chuột trái: Hạ gục"))
 	elif ch.level == "climb":
@@ -3929,6 +4014,9 @@ func _interact() -> void:
 			var hz: Dictionary = hunt.call("can_start")
 			if not hz.is_empty():
 				hunt.call("start", hz)
+		return
+	if _drop_target != null and is_instance_valid(_drop_target):
+		_do_drop()
 		return
 	if _stealth_target != null and is_instance_valid(_stealth_target):
 		character.stealth_kill(_stealth_target)
@@ -4451,6 +4539,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle_combat()
 	elif hud.modal == "" and not _dead and mode == Mode.FOOT and (event.is_action_pressed("weapon_melee") or event.is_action_pressed("weapon_gun")):
 		cycle_weapon(event.is_action_pressed("weapon_gun"))
+	elif hud.modal == "" and not _dead and mode == Mode.FOOT and event.is_action_pressed("whistle"):
+		_whistle()
 	elif hud.modal == "" and not _dead and mode == Mode.FOOT and event.is_action_pressed("plant"):
 		plant_keg()
 	elif hud.modal == "" and not _dead and mode == Mode.FOOT and event.is_action_pressed("eat") and wildlife != null:
@@ -4477,6 +4567,8 @@ func _foot_attack() -> void:
 	var ch := character
 	if ch.aiming:
 		ch.shoot()
+	elif _drop_target != null and is_instance_valid(_drop_target):
+		_do_drop()
 	elif _stealth_target != null and is_instance_valid(_stealth_target):
 		ch.stealth_kill(_stealth_target)
 	else:
@@ -5067,6 +5159,30 @@ func _test_ship() -> void:
 	if id != "":
 		Game.add_gold(99999)
 		shop_buy(id)
+
+
+func _test_box(at: Vector3, size: Vector3) -> StaticBody3D:
+	var b := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = size
+	cs.shape = bx
+	b.add_child(cs)
+	var mi := MeshInstance3D.new()
+	var m := BoxMesh.new()
+	m.size = size
+	mi.mesh = m
+	b.add_child(mi)
+	add_child(b)
+	b.global_position = at
+	return b
+
+
+func _test_guard(at: Vector3) -> Fighter:
+	var f := Fighter.spawn(self, self, Vector3(at.x, terrain_height(at), at.z), "enemy", "pirate")
+	f.rotation.y = 0.0
+	_island_fighters.append(f)
+	return f
 
 
 func _test_land_wild() -> Island:
@@ -10793,6 +10909,73 @@ func _run_scenario() -> void:
 			else:
 				print("STORY2 FAIL ", fails2)
 			get_tree().quit()
+		"stealth":
+			# T1/T2: lao từ trên cao xuống hạ gục, huýt sáo dụ lính, lính phát hiện xác. In "STEALTH OK".
+			await _test_land_wild()
+			_clear_island_fighters()
+			var sbad: Array = []
+			var sok := func(c: bool, what: String) -> void:
+				print("STEALTH ", what, " = ", c)
+				if not c:
+					sbad.append(what)
+			var base := character.global_position
+			base.y = terrain_height(base) + 0.1
+			# Bục cao 3,5 m đóng vai mái nhà.
+			var roof := _test_box(base + Vector3(0, 3.3, 0), Vector3(3.0, 0.4, 3.0))
+			var g1 := _test_guard(base + Vector3(2.8, 0, 0))
+			var g2 := _test_guard(base + Vector3(3.6, 0, 0.6))
+			character.place(base + Vector3(0.9, 3.7, 0), PI * 0.5)
+			await _wait(0.8)
+			_update_foot()
+			sok.call(_drop_target == g1 or _drop_target == g2, "thay_muc_tieu_duoi_mai")
+			await _shot("roof")
+			var hp0 := character.hp
+			_interact()
+			await _wait(1.2)
+			await _shot("drop")
+			sok.call(not g1.alive and not g2.alive, "ha_ca_hai")
+			sok.call(character.hp >= hp0 and character.level == "land" and character.global_position.y < base.y + 1.0, "tiep_dat_khong_mat_mau")
+			roof.queue_free()
+			_clear_island_fighters()
+			# Lính đứng dưới mái che thì không lao xuống được.
+			var roof2 := _test_box(base + Vector3(0, 3.3, 0), Vector3(8.0, 0.4, 8.0))
+			var g3 := _test_guard(base + Vector3(2.0, 0, 0))
+			character.place(base + Vector3(0, 3.7, 0), PI * 0.5)
+			await _wait(0.8)
+			_update_foot()
+			sok.call(_drop_target == null, "co_mai_che_thi_khong")
+			roof2.queue_free()
+			_clear_island_fighters()
+			# Huýt sáo: chỉ tên gần nhất đi tới xem rồi về chỗ cũ.
+			character.place(base, 0.0)
+			character.crouching = true
+			var w1 := _test_guard(base + Vector3(0, 0, -10))
+			var w2 := _test_guard(base + Vector3(0, 0, -15))
+			w1.rotation.y = PI
+			w2.rotation.y = PI
+			await _wait(0.5)
+			var z1 := w1.position.distance_to(base)
+			var z2 := w2.position.distance_to(base)
+			_whistle()
+			character.place(base + Vector3(25, 1, 0), 0.0)   # huýt xong lẩn đi chỗ khác
+			await _wait(1.0)
+			await _wait(3.0)
+			sok.call(w1.state == "lure" and w1.position.distance_to(base) < z1 - 2.0, "ten_gan_di_toi")
+			sok.call(w2.state == "idle" and absf(w2.position.distance_to(base) - z2) < 0.5, "ten_xa_dung_yen")
+			character.place(base + Vector3(40, 1, 0), 0.0)
+			await _wait(22.0)
+			sok.call(w1.state == "idle" and w1.position.distance_to(w1.home) < 1.5, "ve_cho_cu")
+			_clear_island_fighters()
+			# Thấy xác đồng bọn thì tới soát.
+			character.place(base + Vector3(60, 1, 0), 0.0)
+			var dead := _test_guard(base + Vector3(0, 0, -6))
+			var seer := _test_guard(base)
+			seer.rotation.y = PI
+			dead.hurt(9999.0, null, "stealth")
+			await _wait(1.0)
+			await _wait(1.5)
+			sok.call(seer.state == "lure" and seer.position.distance_to(dead.position) < 3.5, "phat_hien_xac")
+			print("STEALTH ", "OK" if sbad.is_empty() else "FAIL " + str(sbad))
 		"auto":
 			# Chạy lướt qua mọi luồng chính để bắt lỗi script.
 			player_ship.anchored = false

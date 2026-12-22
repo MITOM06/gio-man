@@ -392,6 +392,7 @@ const HELP_ROWS := {
 		"W A S D: chạy  ·  Shift: nước rút  ·  Space: nhảy (Shift + Space: nhảy xa)",
 		"C: cúi lén (cúi trong bụi rậm thì lính gần như không thấy)",
 		"Chuột trái: chém (sau lưng lính chưa phát hiện: hạ gục lén)",
+		"Đứng cao hơn lính (mái, tháp, vách) + F: lao xuống hạ gục  ·  T: huýt sáo dụ lính",
 		"Q giữ: đỡ  ·  Space khi cầm kiếm và di chuyển: lăn né",
 		"Giữ chuột phải: ngắm súng, chuột trái: bắn  ·  1: đổi món cận chiến  ·  2: đổi súng",
 		"F: nói chuyện, mở rương, cầm lái, xuống khoang, leo dây / thang",

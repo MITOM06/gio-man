@@ -11,7 +11,7 @@ const NAMES := [
 	"sword_swing", "sword_clash", "sword_hit", "pistol", "reload",
 	"hurt", "death", "stealth_kill", "alert", "footstep", "jump_land",
 	"chest_open", "climb", "sail", "board", "thunder",
-	"gull", "creak", "frog", "bell", "combat_bell",
+	"gull", "creak", "frog", "bell", "combat_bell", "whistle",
 ]
 const MUSIC := ["music_sea", "music_combat", "music_town", "music_island", "music_dive", "music_shanty", "music_sea2"]
 const EXTS := ["wav", "ogg"]

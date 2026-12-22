@@ -87,10 +87,21 @@ def ocean():
         out[i] = out[i] * k + out[n + i] * (1 - k)
     return out[:n]
 
+def whistle():
+    """Hai nốt huýt sáo: trầm rồi vút lên."""
+    out, ph = [], 0.0
+    for i in range(int(SR * 0.62)):
+        t = i / SR
+        f, a = (1500 + 250 * t / 0.2, min(1, t * 30, (0.2 - t) * 30)) if t < 0.2 else \
+               (1700 + 900 * min(1, (t - 0.27) / 0.2), min(1, (t - 0.27) * 30, (0.62 - t) * 9))
+        ph += 2 * math.pi * f / SR
+        out.append(math.sin(ph) * max(0.0, a) + random.uniform(-0.03, 0.03) * max(0.0, a))
+    return out
+
 if __name__ == "__main__":
     d = sys.argv[1]
     force = "--force" in sys.argv[2:]
-    for name, fn in [("cannon", cannon), ("splash", splash), ("hit", hit), ("coin", coin), ("ui", ui), ("sink", sink), ("ocean", ocean)]:
+    for name, fn in [("cannon", cannon), ("splash", splash), ("hit", hit), ("coin", coin), ("ui", ui), ("sink", sink), ("ocean", ocean), ("whistle", whistle)]:
         samples = fn()  # luôn sinh để chuỗi ngẫu nhiên (seed 7) không đổi dù bỏ qua file
         if not force and (os.path.exists(f"{d}/{name}.wav") or os.path.exists(f"{d}/{name}.ogg")):
             print("bỏ qua (đã có)", name)

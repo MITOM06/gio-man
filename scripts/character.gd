@@ -64,6 +64,7 @@ var _sprinting := false
 var _atk_t := -1.0
 var _atk_hit := false
 var _act_t := 0.0             # thời gian còn lại của động tác một lần (bắn, hạ gục)
+var _plunge: Dictionary = {}   # đang lao từ trên cao xuống: a, b, t 0..1, dur, targets
 var _roll_t := -1.0
 var _roll_dir := Vector3.ZERO
 var _regen_cd := 0.0
@@ -488,6 +489,54 @@ func _gun() -> Dictionary:
 	return Weapons.GUNS[Game.gun]
 
 
+## Lao từ trên cao xuống hạ gục (T1): bay theo cung tới sau lưng mục tiêu, không mất máu vì rơi.
+func drop_kill(targets: Array) -> void:
+	if not alive or level == "plunge" or targets.is_empty():
+		return
+	var to: Vector3 = (targets[0] as Node3D).global_position - global_position
+	var flat := Vector3(to.x, 0, to.z).normalized()
+	yaw = atan2(flat.x, flat.z)
+	_plunge = {"a": global_position, "b": (targets[0] as Node3D).global_position - flat * 0.5, "t": 0.0,
+		"dur": clampf(0.3 + absf(to.y) * 0.035, 0.35, 0.7), "targets": targets}
+	level = "plunge"
+	climb = {}
+	velocity = Vector3.ZERO
+	collision_layer = 4
+	collision_mask = 1
+	armed = false
+	aiming = false
+	blocking = false
+	crouching = false
+	rolling = false
+	_atk_t = -1.0
+	human.set_weapon("sword")
+	human.rotation = Vector3(0, yaw, 0)
+	human.position = Vector3.ZERO
+	human.restart(Human.A_SWORD_ATTACK, 0.1, 0.9)
+
+
+func _do_plunge(delta: float) -> void:
+	_plunge["t"] = float(_plunge["t"]) + delta / float(_plunge["dur"])
+	var k := clampf(float(_plunge["t"]), 0.0, 1.0)
+	var a: Vector3 = _plunge["a"]
+	var b: Vector3 = _plunge["b"]
+	# Ngang đi đều, dọc rơi nhanh dần sau một nhịp bật lên.
+	var p := a.lerp(b, k)
+	p.y = lerpf(a.y, b.y, k * k) + sin(k * PI) * 0.7
+	global_position = p
+	if k < 1.0:
+		return
+	level = "land"
+	_on_floor = true
+	_fall_top = p.y
+	_act_t = 0.5
+	Sfx.play("jump_land", p, -4.0)
+	for t_v in _plunge["targets"]:
+		if is_instance_valid(t_v):
+			(t_v as Node).call("hurt", 9999.0, self, "stealth")
+	_plunge = {}
+
+
 ## Hạ gục lén một kẻ địch chưa phát hiện mình.
 func stealth_kill(target: Node) -> void:
 	if not alive or _act_t > 0.0:
@@ -552,6 +601,10 @@ func _physics_process(delta: float) -> void:
 	if move.length() > 1.0:
 		move = move.normalized()
 
+	if level == "plunge":
+		_do_plunge(delta)
+		_apply_cam(delta)
+		return
 	if level == "climb":
 		_do_climb(delta, iy)
 		_apply_cam(delta)

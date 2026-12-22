@@ -2,7 +2,7 @@
 
 Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Silicon). Dựng bằng **Godot 4.7** + GDScript, code 100% do AI viết.
 
-Bản hiện tại: **0.30.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
+Bản hiện tại: **0.41.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
 
 | | |
 |---|---|
@@ -46,6 +46,8 @@ Mở `/Applications/Gió Mặn.app` → màn hình bắt đầu (Tiếp tục / 
 | W A S D, Shift, Space | chạy, nước rút, nhảy |
 | C (bấm) | cúi lén / đứng dậy; cúi trong bụi rậm thì lính gần như không thấy |
 | Chuột trái | chém; đứng sau lưng lính chưa phát hiện thì thành hạ gục lén |
+| F / chuột trái khi đứng cao hơn lính 2–12 m (mái, tháp, đang bám vách) | lao xuống hạ gục, không mất máu vì rơi; hai tên đứng sát nhau thì hạ cả hai |
+| T | huýt sáo: tên gần nhất trong 18 m đi tới chỗ vừa huýt (nhớ lẩn đi trước khi nó tới) |
 | Q (giữ) | đỡ đòn kiếm từ phía trước |
 | Space khi đang cầm kiếm và di chuyển | lăn né |
 | Chuột phải (giữ) + chuột trái | ngắm và bắn súng đang mang |
@@ -138,7 +140,7 @@ Chung: `M` hải đồ (bấm vào cảng đã ghé để đi nhanh khi đang c�
 - **Leo trèo tự do:** tường nhà, mái ngói, vách đá, đá lớn, cột; tới mép thì đu qua. Dáng leo tay chân dựng bằng code (IK) trên khung xương sẵn có, động tác đu qua mép lấy từ Quaternius UAL2 (CC0).
 - **Trên bờ:** thị trấn cảng có nhà, chợ, dân; đảo hoang có trại hải tặc canh rương, tháp quan sát (leo lên thì bản đồ nhỏ hiện rương và lính), bụi rậm ẩn nấp.
 - **Dưới nước:** bơi và lặn ở bất cứ đâu, hơi thở 45 giây. 5 điểm lặn giữa biển (xác tàu đắm, rương, ngọc trai, đàn cá, cá mập) hiện trên hải đồ khi tàu đi ngang qua; cá bơi quanh bờ các đảo.
-- **Lính gác:** có tầm nhìn hình nón và nghe tiếng chân; dấu `?` đầy dần thành `!` là bị phát hiện, cả trại sẽ kéo tới. Cùng lúc tối đa 2 tên ra đòn. Vài tên có súng.
+- **Lính gác:** có tầm nhìn hình nón và nghe tiếng chân; dấu `?` đầy dần thành `!` là bị phát hiện, cả trại sẽ kéo tới. Trên đất liền, thấy xác đồng bọn (12 m, trong tầm mắt) thì chạy tới soát và gọi tên đứng gần. Cùng lúc tối đa 2 tên ra đòn. Vài tên có súng.
 - **Áp mạn:** hai tàu khoá vào nhau, bạn và thuỷ thủ nhảy sang đánh; hạ hết thuỷ thủ địch thì được vàng gấp 2,5 lần so với đánh chìm và vá được 25% thân tàu.
 - **Chết:** tàu chìm thì dạt về cảng đã ghé gần nhất, mất 20% vàng; gục trên bờ hoặc khi áp mạn thì về lại tàu, mất 10% vàng.
 
@@ -192,7 +194,7 @@ Robot chơi thử ngẫu nhiên (đánh, áp mạn, cập bến, mua bán, săn 
 
 Robot chơi dài theo cốt truyện (~40 phút game, ~4 phút máy): `GM_SCENE=playtest` (`tools/playtest.gd`; chạy `--headless --fixed-fps 30`). Ra khơi, đánh và áp mạn, dò Đảo Rùa, cập Kim Sa / Vọng Hải / Lam Hải, đi bộ đường đất lục địa, Tháp Mỏm Đá, Vòng Đá Ba Gió, trùm, săn, lặn, ngủ, và lưu / nạp lại thật (thoát ra menu, nạp file) khi không có `GM_NOSAVE` (đặt `HOME` là thư mục tạm). Mỗi giây soát: người rơi xuyên đất / bay / kẹt nước, tàu mắc cạn / kẹt, vàng và hàng âm, chết ngoài trận; đếm node (nghi rò rỉ), lỗi SCRIPT ERROR / "previously freed", FPS. Cuối log có `PT BAD` (lỗi) và `PT note` (chỗ robot phải lách). Chạy một phần: `GM_PT_LEGS=start,scout`; gỡ lỗi đường đi bộ: `GM_PT_PROBE="x,z,tx,tz"`.
 
-Kịch bản thử: `mainland`, `shore`, `seabed`, `charge`, `paint`, `bottles`, `wildlife`, `econ` (vàng / giờ từng nguồn), `swimhull`, `sinkstraight`, `cabin`, `hatchdoor`, `gundeck`, `fxshow` (`GM_FXPART=muzzle|hits|boom|big|ball`), `fxbench`, `nations`, `duel` (robot đấu trùm, `GM_DUEL`), `swivel`, `storm`, `home`, `treasure`, `legends`, `fleet`, `h2`, `h1`, `mates`, `combat` (chế độ chiến đấu + khẩu lệnh), `rowback`, `hire`, `arms` (mọi vũ khí), `handling` (đo cảm giác lái), `ai_sail` (tàu địch tự chạy), `helm_cam`, `gfx` (6 góc máy cố định + FPS để so đồ hoạ; `GM_WX=storm` để xem giông), `course` (người lái đi vòng mọi cảng; chạy `--headless --fixed-fps 20` cho nhanh), `morale`, `surrender`, `fire`, `repair` (vá thân tới 40%), `sailtear` (buồm rách / vá buồm), `gunbreak` (pháo hỏng / sửa pháo), `muskets`, `life`, `guns`, `crew`, `decks`, `gangway`, `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `parkour`, `hunt`, `fort`, `crowd`, `ambience`, `weapons`, `economy`, `quest`, `story2` (đi hết hồi 2 cốt truyện, in `STORY2 OK`), `weather`, `perf`, `fps` (đo FPS bốn cảnh nặng), `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
+Kịch bản thử: `stealth`, `mainland`, `shore`, `seabed`, `charge`, `paint`, `bottles`, `wildlife`, `econ` (vàng / giờ từng nguồn), `swimhull`, `sinkstraight`, `cabin`, `hatchdoor`, `gundeck`, `fxshow` (`GM_FXPART=muzzle|hits|boom|big|ball`), `fxbench`, `nations`, `duel` (robot đấu trùm, `GM_DUEL`), `swivel`, `storm`, `home`, `treasure`, `legends`, `fleet`, `h2`, `h1`, `mates`, `combat` (chế độ chiến đấu + khẩu lệnh), `rowback`, `hire`, `arms` (mọi vũ khí), `handling` (đo cảm giác lái), `ai_sail` (tàu địch tự chạy), `helm_cam`, `gfx` (6 góc máy cố định + FPS để so đồ hoạ; `GM_WX=storm` để xem giông), `course` (người lái đi vòng mọi cảng; chạy `--headless --fixed-fps 20` cho nhanh), `morale`, `surrender`, `fire`, `repair` (vá thân tới 40%), `sailtear` (buồm rách / vá buồm), `gunbreak` (pháo hỏng / sửa pháo), `muskets`, `life`, `guns`, `crew`, `decks`, `gangway`, `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `parkour`, `hunt`, `fort`, `crowd`, `ambience`, `weapons`, `economy`, `quest`, `story2` (đi hết hồi 2 cốt truyện, in `STORY2 OK`), `weather`, `perf`, `fps` (đo FPS bốn cảnh nặng), `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
 
 Lưu ý khi build: tên file bên trong `.app` phải không dấu. Tên có dấu làm chữ ký báo `sealed resource is missing or invalid`; `tools/build_app.sh` đã xử lý bằng cách ghi tên hiển thị vào `Info.plist` rồi ký lại.
 
@@ -211,6 +213,7 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 
 ## Lịch sử bản
 
+- **0.41** — lao từ trên cao xuống hạ gục; huýt sáo dụ lính (T); lính phát hiện xác đồng bọn.
 - **0.40** — giấc ngủ trên tàu không đứng lại khi mở bảng tạm dừng đúng lúc màn tối; robot chơi thử đi vòng vật cản; cả bộ 90 kịch bản sạch.
 - **0.39** — đảo biển có rừng mọc thành cụm, bụi dưới tán và cọ mọc nhóm dọc bờ (nhìn từ biển bớt cảnh cây lẻ).
 - **0.38** — robot chơi thử dài (GM_SCENE=playtest) tìm và sửa 7 lỗi: tàu lớn kẹt đầu cầu tàu khi rời bến, thang mạn thả trúng chân dây buồm, "Cầm lái" bị che, kẹt cứng cạnh luống chè, thú húc người đang leo cao, dân đi lọt vào nhà, trùm tự nổ thùng thuốc thì không tính công.
