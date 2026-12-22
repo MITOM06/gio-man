@@ -118,6 +118,7 @@ var _dead_kind := ""
 var _edge_warn := 0.0
 var _spawn_t := 3.0
 var _testing := false
+var cutscene: Cutscene            # scripts/cutscene.gd: cảnh địch đầu hàng + cảnh sau khi chọn chiến lợi phẩm
 ## Kịch bản thử tua nhanh (robot chơi thử): _process đặt Engine.time_scale bằng số này; bảng tạm dừng / cài đặt vẫn đứng hình.
 var test_speed := 1.0
 var _stealth_target: Fighter = null
@@ -234,6 +235,10 @@ func _ready() -> void:
 	hud = HUD.new()
 	hud.world = self
 	add_child(hud)
+	cutscene = Cutscene.new()
+	cutscene.world = self
+	cutscene.enabled = not _testing
+	add_child(cutscene)
 	if ResourceLoader.exists("res://scripts/quests.gd"):
 		quests = (load("res://scripts/quests.gd") as Script).new()
 		quests.set("world", self)
@@ -2138,12 +2143,14 @@ func plunder_choose(kind: String) -> void:
 		hud.close_modal()
 	match kind:
 		"fleet":
-			if Fleet.add(int(info.tier)):
+			info["sent"] = Fleet.add(int(info.tier))
+			if info.sent:
 				Game.say(tr("Gửi %s về hạm đội (%d/%d). Cử đi chuyến ở bảng cảng, mục Hạm đội.") % [tr(str(Game.SHIPS[clampi(int(info.tier), 0, Game.SHIPS.size() - 1)]["name"])), Game.fleet.size(), Fleet.cap()])
 			else:
 				Game.say(tr("Hạm đội đã đủ tàu, đành bỏ lại."))
 		"loot":
 			var extra := int(int(info.reward) * Economy.PLUNDER_EXTRA)
+			info["extra"] = extra
 			Game.add_gold(extra)
 			var got := Economy.loot_cargo(str(info.faction), int(info.tier), Economy.PLUNDER_CARGO)
 			Game.say(tr("Vét sạch tàu địch: thêm %s vàng%s.") % [HUD.fmt(extra), (", " + got) if got != "" else ""])
@@ -2155,6 +2162,7 @@ func plunder_choose(kind: String) -> void:
 				player_ship.hp = minf(player_ship.max_hp, player_ship.hp + player_ship.max_hp * 0.45)
 			Game.say(tr("Lấy gỗ tàu địch vá thân tàu mình."))
 	Game.save_game()
+	cutscene.chose(kind, info)
 
 
 # ---------- Chế độ chiến đấu ----------
@@ -3361,7 +3369,7 @@ func _check_boarding() -> void:
 		Game.charges += 1
 		Game.say(tr("Lấy được một thùng thuốc nổ gài tàu từ kho địch (%d/%d, phím G).") % [Game.charges, PowderKeg.MAX])
 	_plunder = {"reward": reward, "faction": e.faction, "tier": int(e.get_meta("tier", 0))}
-	hud.open_plunder()
+	cutscene.after_surrender()
 
 
 func _end_boarding(victory: bool) -> void:
@@ -3369,6 +3377,7 @@ func _end_boarding(victory: bool) -> void:
 		return
 	var e: Ship = _boarding["enemy"]
 	var foes: Array = _boarding["foes"]
+	var to_fleet := bool(_boarding.get("to_fleet", false))
 	_boarding = {}
 	for c_v in foes:
 		if not is_instance_valid(c_v):
@@ -3407,7 +3416,12 @@ func _end_boarding(victory: bool) -> void:
 		e.boarded = false
 		if victory and not e.sinking:
 			e.loot_gold = 0
-			e.take_damage(99999.0, e.global_position, null)
+			if to_fleet:
+				# Đã giao thuyền trưởng mới đưa về hạm đội: rời khỏi mặt biển, không chìm.
+				enemies.erase(e)
+				e.queue_free()
+			else:
+				e.take_damage(99999.0, e.global_position, null)
 	_music("music_sea")
 
 
@@ -3500,7 +3514,7 @@ func _process(delta: float) -> void:
 	if mode != Mode.SAIL:
 		_set_brace(false)
 	# Đóng bảng mà không chọn (Esc): coi như vá tàu.
-	if not _plunder.is_empty() and hud.modal != "plunder":
+	if not _plunder.is_empty() and hud.modal != "plunder" and not cutscene.holding():
 		plunder_choose("repair")
 	_update_enemies(delta)
 	_update_camera()
@@ -5594,6 +5608,8 @@ func _run_scenario() -> void:
 	print("SCENARIO ", scene)
 	hud.set_help(scene == "help")
 	match scene:
+		"cutscene":
+			await cutscene.run_test()
 		"swimhull":
 			# L1: bơi / lặn không xuyên thân tàu (tàu đứng yên và tàu đang chạy), vẫn lặn qua dưới sống tàu, vẫn bám mạn trèo lên.
 			_test_ship()
