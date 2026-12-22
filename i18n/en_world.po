@@ -885,3 +885,21 @@ msgstr "Bắc Hải Trench"
 
 msgid "Xác tàu Hồng Hà"
 msgstr "Wreck of the Hồng Hà"
+
+msgid "[Space / Esc] bỏ qua"
+msgstr "[Space / Esc] skip"
+
+msgid "Địch buông vũ khí đầu hàng!"
+msgstr "The enemy throws down their weapons!"
+
+msgid "Anh em khiêng gỗ tàu địch về vá thân tàu."
+msgstr "Your crew hauls timber from the prize to patch the hull."
+
+msgid "Khiêng hàng về tàu: thêm %s vàng."
+msgstr "Carrying the goods aboard: %s more gold."
+
+msgid "Châm lửa, xoá dấu vết. Chiến lợi phẩm %s vàng đã nằm trong rương."
+msgstr "Set her alight and leave no trace. The %s gold of plunder is safe in your chest."
+
+msgid "Bạn đội mũ, trao quyền cho một thuỷ thủ: thuyền trưởng mới đưa %s về hạm đội."
+msgstr "You crown one of your crew with a captain's hat: the new captain takes %s to your fleet."

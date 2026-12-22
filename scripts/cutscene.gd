@@ -1,0 +1,791 @@
+class_name Cutscene
+extends Node
+## U10 / U11: cảnh phim ngắn sau khi thắng áp mạn (địch đầu hàng) và sau mỗi lựa chọn chiến lợi phẩm.
+## Trong lúc diễn (và lúc bảng chọn đang mở) cả cây cảnh tạm dừng: không gì làm hại được người chơi.
+## Diễn viên là các Human dựng riêng; người thật trên hai tàu tạm ẩn.
+
+var world: Node
+var enabled := true
+var state := ""          # "" | "surrender" | "menu" | tên lựa chọn đang diễn
+
+
+const ARM_DELAY := 0.9      # bảng chọn hiện được chừng này mới nhận bấm
+const SKIP_AFTER := 0.6      # cảnh chạy được chừng này mới bỏ qua được (khỏi lỡ tay lúc đang đánh)
+const BAR := 0.11            # bề cao mỗi dải đen (phần màn hình)
+const LENGTH := {"surrender": 5.0, "repair": 5.2, "loot": 5.2, "quiet": 5.2, "fleet": 5.8}
+
+var last_info: Dictionary = {}   # phần thưởng của lần chọn gần nhất (kịch bản thử đọc)
+var _busy := false           # từ lúc thắng trận tới hết cảnh lựa chọn
+var _t := 0.0
+var _ship: Ship              # tàu mình
+var _foe: Ship               # tàu vừa chiếm
+var _side := 1.0             # tàu địch nằm phía nào (+x / -x cục bộ)
+var _stage: Node3D           # diễn viên và đạo cụ, dọn sau mỗi cảnh
+var _cam: Camera3D
+var _old_cam: Camera3D
+var _cam_from := Vector3.ZERO
+var _cam_to := Vector3.ZERO
+var _look := Vector3.ZERO
+var _hidden: Array = []      # người thật đang tạm ẩn
+var _ui: CanvasLayer
+var _bars: Control
+var _caption: Label
+var _hint: Label
+var _fade: ColorRect
+var _coins: Control
+var _coin_t := -1.0
+var _tick: Callable = Callable()
+var _sfx_mode := Node.PROCESS_MODE_INHERIT
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+func _exit_tree() -> void:
+	if _busy:
+		get_tree().paused = false
+		Sfx.process_mode = _sfx_mode
+
+
+## Đang giữ trận (world._process không được tự chọn hộ "vá tàu").
+func holding() -> bool:
+	return _busy
+
+
+## Vừa thắng áp mạn (phần thưởng đã cộng): diễn cảnh đầu hàng rồi mới mở bảng chọn.
+func after_surrender() -> void:
+	if not enabled:
+		world.hud.open_plunder()
+		return
+	_busy = true
+	_start.call_deferred()
+
+
+func _start() -> void:
+	var boarding: Dictionary = world.get("_boarding")
+	var e: Ship = boarding.get("enemy")
+	_ship = world.player_ship
+	if bool(world.get("_dead")) or not is_instance_valid(e) or e.sinking or not is_instance_valid(_ship) or _ship.sinking:
+		_busy = false
+		world.hud.open_plunder()
+		return
+	_foe = e
+	_side = float(boarding["side"])
+	for a: StringName in InputMap.get_actions():
+		Input.action_release(a)
+	world.hud.close_modal()
+	Engine.time_scale = world.test_speed
+	_sfx_mode = Sfx.process_mode
+	Sfx.process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().paused = true
+	_old_cam = get_viewport().get_camera_3d()
+	_cam = Camera3D.new()
+	_cam.fov = 55.0
+	_cam.far = 20000.0
+	add_child(_cam)
+	_build_ui()
+	_hide_people()
+	_play("surrender")
+
+
+func _play(kind: String) -> void:
+	_clear_stage()
+	_stage = Node3D.new()
+	add_child(_stage)
+	state = kind
+	_t = 0.0
+	_coin_t = -1.0
+	_tick = Callable()
+	_cam.current = true
+	world.hud.visible = false
+	_bars.visible = true
+	_hint.visible = true
+	_fade.color.a = 1.0
+	if not bool(world.get("_testing")):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	match kind:
+		"surrender":
+			_scene_surrender()
+		"repair", "loot":
+			_scene_carry(kind)
+		"quiet":
+			_scene_burn()
+		"fleet":
+			_scene_fleet()
+	_place_camera(0.0)
+
+
+## Hết cảnh (hoặc bị bỏ qua).
+func _finish() -> void:
+	if state == "surrender":
+		_open_menu()
+	else:
+		_end()
+
+
+func _open_menu() -> void:
+	state = "menu"
+	_t = 0.0
+	_bars.visible = false
+	_hint.visible = false
+	_fade.color.a = 0.0
+	if _tick.is_valid():
+		_tick.call(LENGTH["surrender"])
+	world.hud.visible = true
+	var overlay: Control = world.hud.get("_overlay")
+	overlay.visible = false
+	world.hud.open_plunder()
+	var prompt: Control = world.hud.get("_prompt")
+	prompt.visible = false
+	var panel: Control = world.hud.get("_plunder")
+	panel.process_mode = Node.PROCESS_MODE_ALWAYS
+	_arm(false)
+	if not bool(world.get("_testing")):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## Khoá / mở các nút; nút hạm đội đã đầy thì vẫn khoá (hud.open_plunder đặt).
+func _arm(on: bool) -> void:
+	var panel: Control = world.hud.get("_plunder")
+	var fleet_btn: Button = world.hud.get("_plunder_fleet")
+	for b: Button in panel.find_children("*", "Button", true, false):
+		b.disabled = not on or (b == fleet_btn and not Fleet.has_room())
+
+
+## world.plunder_choose gọi sau khi đã cộng phần thưởng (đúng một lần).
+func chose(kind: String, info: Dictionary) -> void:
+	if state != "menu":
+		return
+	last_info = info
+	_arm(true)
+	var overlay: Control = world.hud.get("_overlay")
+	overlay.visible = true
+	if not is_instance_valid(_foe) or not is_instance_valid(_ship):
+		_end()
+		return
+	_play(kind if LENGTH.has(kind) else "repair")
+
+
+func _end() -> void:
+	var sent := state == "fleet" and bool(last_info.get("sent", false))
+	state = ""
+	_busy = false
+	_clear_stage()
+	for n: Variant in _hidden:
+		if is_instance_valid(n):
+			(n as Node3D).visible = true
+	_hidden.clear()
+	_cam.queue_free()
+	_cam = null
+	_ui.queue_free()
+	_ui = null
+	if is_instance_valid(_old_cam):
+		_old_cam.current = true
+	world.hud.visible = true
+	var overlay: Control = world.hud.get("_overlay")
+	overlay.visible = true
+	var prompt: Control = world.hud.get("_prompt")
+	prompt.visible = true
+	get_tree().paused = false
+	Sfx.process_mode = _sfx_mode
+	for a: StringName in InputMap.get_actions():
+		Input.action_release(a)
+	var boarding: Dictionary = world.get("_boarding")
+	if not boarding.is_empty():
+		boarding["to_fleet"] = sent
+		world.call("_enter_sail")
+		world.call("_end_boarding", true)
+
+
+func _process(delta: float) -> void:
+	if not _busy or state == "":
+		return
+	_t += delta
+	if state == "menu":
+		var panel: Control = world.hud.get("_plunder")
+		if _t >= ARM_DELAY and _t - delta < ARM_DELAY:
+			_arm(true)
+		panel.modulate.a = clampf(_t / 0.3, 0.0, 1.0)
+		if world.hud.modal != "plunder":
+			# Bảng bị đóng mà chưa chọn: coi như vá tàu (như cũ).
+			world.call("plunder_choose", "repair")
+			return
+	Waves.time += delta
+	if _tick.is_valid() and state != "menu":
+		_tick.call(_t)
+	_place_camera(_t)
+	var ships: Array = [_ship]
+	if is_instance_valid(_foe):
+		ships.append(_foe)
+	world.ocean.follow(_cam.global_position, ships, false)
+	if state == "menu":
+		return
+	var dur: float = LENGTH[state]
+	_fade.color.a = maxf(1.0 - _t / 0.35, clampf((_t - dur + 0.35) / 0.35, 0.0, 1.0))
+	if _coins != null:
+		_coins.queue_redraw()
+	if _t >= dur:
+		_finish()
+
+
+func _input(event: InputEvent) -> void:
+	if not _busy:
+		return
+	var key := event as InputEventKey
+	var skip := event.is_action_pressed("jump") or event.is_action_pressed("pause") \
+		or (key != null and key.pressed and not key.echo and key.physical_keycode in [KEY_SPACE, KEY_ESCAPE])
+	if not skip:
+		return
+	get_viewport().set_input_as_handled()
+	if state != "" and state != "menu" and _t >= SKIP_AFTER:
+		_finish()
+
+
+# ---------- Khung hình ----------
+
+func _build_ui() -> void:
+	_ui = CanvasLayer.new()
+	_ui.layer = 20
+	add_child(_ui)
+	_fade = ColorRect.new()
+	_fade.color = Color(0, 0, 0, 1)
+	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui.add_child(_fade)
+	_coins = Control.new()
+	_coins.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_coins.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_coins.draw.connect(_draw_coins)
+	_ui.add_child(_coins)
+	_bars = Control.new()
+	_bars.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui.add_child(_bars)
+	for top: bool in [true, false]:
+		var bar := ColorRect.new()
+		bar.color = Color.BLACK
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar.anchor_right = 1.0
+		bar.anchor_top = 0.0 if top else 1.0 - BAR
+		bar.anchor_bottom = BAR if top else 1.0
+		_bars.add_child(bar)
+	_caption = _text(24, Color(1.0, 0.93, 0.72))
+	_caption.anchor_top = 1.0 - BAR
+	_caption.anchor_bottom = 1.0
+	_caption.anchor_right = 1.0
+	_bars.add_child(_caption)
+	_hint = _text(15, Color(0.75, 0.73, 0.68))
+	_hint.anchor_right = 0.98
+	_hint.anchor_bottom = BAR
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_hint.text = tr("[Space / Esc] bỏ qua")
+	_bars.add_child(_hint)
+
+
+func _text(size: int, color: Color) -> Label:
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+## Đồng vàng bay lên khi đốt / vét tàu.
+func _draw_coins() -> void:
+	if _coin_t < 0.0 or _t < _coin_t or state == "menu":
+		return
+	var size := _coins.size
+	for i in 26:
+		var k := _t - _coin_t - i * 0.07
+		if k < 0.0 or k > 1.6:
+			continue
+		var x := size.x * 0.5 + sin(i * 12.9) * size.x * 0.13 * (0.3 + k)
+		var y := size.y * 0.72 - k * size.y * 0.42 + k * k * size.y * 0.17
+		var w := 11.0 * maxf(0.2, absf(cos(k * 7.0 + i)))
+		var a := clampf((1.6 - k) * 2.0, 0.0, 1.0)
+		_coins.draw_set_transform(Vector2(x, y), 0.0, Vector2(w / 11.0, 1.0))
+		_coins.draw_circle(Vector2.ZERO, 11.0, Color(0.62, 0.45, 0.08, a))
+		_coins.draw_circle(Vector2.ZERO, 8.0, Color(1.0, 0.82, 0.25, a))
+		_coins.draw_set_transform(Vector2.ZERO)
+
+
+func _place_camera(t: float) -> void:
+	var dur: float = LENGTH.get(state, LENGTH["surrender"])
+	var k := 1.0 if state == "menu" else smoothstep(0.0, 1.0, t / dur)
+	var pos := _cam_from.lerp(_cam_to, k)
+	if state == "menu":
+		pos += _ship.visual.global_transform.basis * Vector3(0, 0, sin(t * 0.25) * 0.8)
+	_cam.global_position = pos
+	_cam.look_at(_look)
+
+
+## Đặt máy quay: nhìn vào điểm at (toàn cục), lệch off_a -> off_b theo trục tàu mình.
+func _aim_camera(at: Vector3, off_a: Vector3, off_b: Vector3) -> void:
+	var b := _ship.visual.global_transform.basis
+	_look = at
+	_cam_from = at + b * off_a
+	_cam_to = at + b * off_b
+
+
+func _hide_people() -> void:
+	var list: Array = (world.combatants as Array).duplicate()
+	list.append(world.character)
+	for c: Variant in list:
+		if not is_instance_valid(c) or not (c as Node3D).visible:
+			continue
+		var s: Variant = (c as Node).get("ship")
+		if c == world.character or s == _ship or s == _foe:
+			(c as Node3D).visible = false
+			_hidden.append(c)
+
+
+func _clear_stage() -> void:
+	if _stage != null:
+		_stage.queue_free()
+		_stage = null
+
+
+# ---------- Diễn viên ----------
+
+## Chỗ đứng trên boong tàu s (toạ độ cục bộ, đã né cột / đồ đạc), trả về toạ độ toàn cục.
+func _deck(s: Ship, x: float, z: float) -> Vector3:
+	var hw := ShipLayout.deck_half_width(s.prof, z)
+	var at := Vector3(clampf(x, -hw + 0.3, hw - 0.3), 0, z)
+	for o: Dictionary in s.obstacles:
+		var off := Vector2(at.x - float(o.get("x", 0.0)), at.z - float(o.z))
+		var need := float(o.r) + 0.4
+		if off.length() < need:
+			off = (off.normalized() if off.length() > 0.05 else Vector2(1, 0)) * need
+			at.x = float(o.get("x", 0.0)) + off.x
+			at.z = float(o.z) + off.y
+	hw = ShipLayout.deck_half_width(s.prof, at.z)
+	at.x = clampf(at.x, -hw + 0.3, hw - 0.3)
+	at.y = ShipLayout.floor_y(s.prof, at.x, at.z)
+	return s.visual.to_global(at)
+
+
+## z trên boong chính (gần giữa tàu) có khoảng trống rộng nhất quanh tim tàu: chỗ tụ người, không vướng cột.
+func _clear_z(s: Ship) -> float:
+	var best := ShipLayout.z_of(s.prof, 0.5)
+	var bd := -1.0
+	for i in 13:
+		var tz := 0.34 + i * 0.025
+		var z := ShipLayout.z_of(s.prof, tz)
+		var d := 2.6
+		for o: Dictionary in s.obstacles:
+			d = minf(d, Vector2(float(o.get("x", 0.0)), float(o.z) - z).length() - float(o.r))
+		d -= absf(tz - 0.5)
+		if d > bd:
+			bd = d
+			best = z
+	return best
+
+
+func _actor(outfit: Variant, at: Vector3, face: Vector3, weapon := "none") -> Human:
+	var h := Human.create(outfit, _stage.get_child_count())
+	_stage.add_child(h)
+	h.global_position = at
+	_turn(h, face - at)
+	h.set_weapon(weapon)
+	h.play(Human.A_SWORD_IDLE if weapon == "sword" else Human.A_IDLE, 0.0)
+	h.anim.seek(randf())
+	return h
+
+
+func _turn(h: Node3D, dir: Vector3) -> void:
+	if Vector2(dir.x, dir.z).length() > 0.01:
+		h.global_rotation = Vector3(0, atan2(dir.x, dir.z), 0)
+
+
+## Vị trí trên đường gấp khúc path sau khi đi được d mét; hết đường thì ở điểm cuối.
+func _along(path: Array, d: float) -> Array:
+	for i in path.size() - 1:
+		var a: Vector3 = path[i]
+		var b: Vector3 = path[i + 1]
+		var l := a.distance_to(b)
+		if d <= l:
+			return [a.lerp(b, d / maxf(l, 0.001)), b - a, false]
+		d -= l
+	return [path[path.size() - 1], (path[path.size() - 1] as Vector3) - (path[path.size() - 2] as Vector3), true]
+
+
+func _walk(h: Human, path: Array, d: float, anim := Human.A_WALK, idle := Human.A_IDLE) -> bool:
+	if d <= 0.0:
+		return false
+	var at := _along(path, d)
+	h.global_position = at[0]
+	if bool(at[2]):
+		h.play(idle, 0.25)
+		return true
+	_turn(h, at[1])
+	h.play(anim, 0.2)
+	return false
+
+
+func _crew_outfit(i: int) -> Variant:
+	var list: Array = _ship.crew.filter(func(c: Variant) -> bool: return is_instance_valid(c) and c.crew_id >= 0)
+	return "sailor" if list.is_empty() else (list[i % list.size()] as Fighter).human.outfit
+
+
+func _foe_outfit(i: int) -> Variant:
+	var list: Array = _foe.crew.filter(func(c: Variant) -> bool: return is_instance_valid(c))
+	return Crew.outfit(_foe.faction, i * 31 + 5) if list.is_empty() else (list[i % list.size()] as Fighter).human.outfit
+
+
+# ---------- Các cảnh ----------
+
+## Địch buông vũ khí, quỳ xuống; anh em mình vây quanh.
+func _scene_surrender() -> void:
+	_caption.text = tr("Địch buông vũ khí đầu hàng!")
+	Sfx.shout("surrender", 0.0)
+	var z0 := _clear_z(_foe)
+	var hw := ShipLayout.deck_half_width(_foe.prof, z0)
+	var mid := _deck(_foe, _side * hw * 0.1, z0)
+	var foes: Array = []
+	var blades: Array = []
+	for i in 4:
+		var at := _deck(_foe, _side * hw * (0.28 if i % 2 == 0 else 0.5), z0 + (i - 1.5) * 1.15)
+		var h := _actor(_foe_outfit(i), at, at - _ship.right() * _side, "sword")
+		foes.append(h)
+		var blade := Weapons.build_melee(Weapons.random_melee(i))
+		_stage.add_child(blade)
+		blade.visible = false
+		blades.append(blade)
+	var crew: Array = []
+	for i in 6:
+		var z := z0 + (i - 1.5) * 1.15
+		var from := _deck(_foe, -_side * (hw - 0.4), z0 + (i - 2.5) * 0.5)
+		var to := _deck(_foe, -_side * hw * (0.3 if i % 2 == 0 else 0.48), z)
+		if i >= 4:
+			to = _deck(_foe, _side * hw * 0.2, z0 + (2.9 if i == 4 else -2.9))
+		var h := _actor("player" if i == 2 else _crew_outfit(i), from, mid, "sword")
+		crew.append([h, [from, to], 0.1 * i, mid])
+	_tick = func(t: float) -> void:
+		for c: Array in crew:
+			var h: Human = c[0]
+			if _walk(h, c[1], (t - float(c[2])) * 1.9, Human.A_WALK, Human.A_SWORD_IDLE):
+				_turn(h, (c[3] as Vector3) - h.global_position)
+		for i in foes.size():
+			var f: Human = foes[i]
+			var drop := t - 1.3 - 0.25 * i
+			if drop < 0.0:
+				continue
+			var blade: Node3D = blades[i]
+			if not blade.visible:
+				f.set_weapon("none")
+				blade.visible = true
+				Sfx.play("hit", f.global_position, -12.0)
+			var fwd := f.global_basis.z
+			var k := clampf(drop / 0.45, 0.0, 1.0)
+			blade.global_position = f.global_position + fwd * (0.35 + 0.35 * k) + Vector3(0, lerpf(1.0, 0.05, k * k), 0)
+			blade.rotation = Vector3(k * PI * 0.5, f.rotation.y + i, 0)
+			if drop > 0.4 and f.current() != "Fixing_Kneeling":
+				# Quỳ gối (dáng quỳ sửa đồ, chạy thật chậm), cúi đầu chịu trói.
+				f.play("Fixing_Kneeling", 0.3, 0.12)
+				f.anim.seek(2.2)
+	_aim_camera(mid + Vector3(0, 0.7, 0), Vector3(-_side * 5.0, 7.2, -4.5), Vector3(-_side * 3.6, 4.6, -3.4))
+
+
+## Khiêng hàng (hoặc ván vá tàu) từ tàu địch về tàu mình.
+func _scene_carry(kind: String) -> void:
+	var zf := ShipLayout.z_of(_foe.prof, 0.55)
+	var zs := ShipLayout.z_of(_ship.prof, 0.55)
+	var hwf := ShipLayout.deck_half_width(_foe.prof, zf)
+	var hws := ShipLayout.deck_half_width(_ship.prof, zs)
+	var rail_f := _foe.visual.to_global(ShipLayout.gangway(_foe.prof, -_side))
+	var rail_s := _ship.visual.to_global(ShipLayout.gangway(_ship.prof, _side))
+	var up := Vector3(0, 0.95, 0)
+	var out := _ship.right() * _side      # hướng sang tàu địch
+	var span := rail_s - rail_f
+	_box(_stage, (rail_f + rail_s) * 0.5 + up - Vector3(0, 0.06, 0), Vector3(span.length() + 0.9, 0.1, 1.3), Color(0.42, 0.29, 0.16),
+		Basis(Vector3.UP, atan2(-span.z, span.x)))
+	var porters: Array = []
+	for i in 7:
+		var start := _deck(_foe, _side * hwf * 0.35, zf + (i % 3 - 1) * 1.6)
+		var goal := _deck(_ship, -_side * hws * (0.35 - 0.12 * (i % 4)), zs + (i - 3) * 1.1)
+		var path := [start, rail_f + out * 0.6, rail_f + up, rail_s + up, rail_s - out * 0.7, goal]
+		var h := _actor(_crew_outfit(i), start, rail_f)
+		var load := Node3D.new()
+		h.add_child(load)
+		if kind == "repair":
+			for k in 3:
+				_box(load, Vector3((k - 1) * 0.17, 1.12 + 0.03 * (k % 2), 0.38), Vector3(0.14, 0.09, 1.5), Color(0.55, 0.38, 0.20), Basis(Vector3.UP, PI * 0.5))
+		else:
+			var item := Island.kit("crate" if i % 2 == 0 else "barrel")
+			item.scale = Vector3.ONE * 0.55
+			load.add_child(item)
+			item.position = Vector3(0, 0.95, 0.42)
+		# Người đầu tiên đã ở gần ván, những người sau nối đuôi.
+		porters.append([h, path, i * 0.55 - 1.3])
+	_tick = func(t: float) -> void:
+		for c: Array in porters:
+			_walk(c[0], c[1], (t - float(c[2])) * 1.8, "u2/Walk_Carry", "u2/Walk_Carry")
+	if kind == "repair":
+		_caption.text = tr("Anh em khiêng gỗ tàu địch về vá thân tàu.")
+	else:
+		_caption.text = tr("Khiêng hàng về tàu: thêm %s vàng.") % HUD.fmt(int(last_info.get("extra", 0)))
+		_coin_t = 2.0
+		Sfx.play("coin")
+	var mid := (rail_f + rail_s) * 0.5 + Vector3(0, 0.7, 0)
+	_aim_camera(mid, Vector3(-_side * 3.5, 6.0, 10.5), Vector3(-_side * 6.0, 4.5, 8.0))
+
+
+## Rời tàu địch rồi châm lửa.
+func _scene_burn() -> void:
+	_caption.text = tr("Châm lửa, xoá dấu vết. Chiến lợi phẩm %s vàng đã nằm trong rương.") % HUD.fmt(int(last_info.get("reward", 0)))
+	var zf := ShipLayout.z_of(_foe.prof, 0.55)
+	var zs := ShipLayout.z_of(_ship.prof, 0.55)
+	var rail_f := _foe.visual.to_global(ShipLayout.gangway(_foe.prof, -_side))
+	var rail_s := _ship.visual.to_global(ShipLayout.gangway(_ship.prof, _side))
+	var up := Vector3(0, 0.95, 0)
+	var out := _ship.right() * _side
+	var men: Array = []
+	for i in 5:
+		var start := _deck(_foe, -_side * 0.3 * i, zf + (i - 2) * 0.9)
+		var goal := _deck(_ship, -_side * 0.4 * (i % 3), zs + (i - 2) * 1.2)
+		var h := _actor("player" if i == 4 else _crew_outfit(i), start, rail_f)
+		men.append([h, [start, rail_f + out * 0.6, rail_f + up, rail_s + up, rail_s - out * 0.7, goal], 0.35 * i])
+	var fires: Array = []
+	var hwf := ShipLayout.deck_half_width(_foe.prof, zf)
+	for i in 7:
+		var z := ShipLayout.z_of(_foe.prof, 0.18 + 0.11 * i)
+		var at := _deck(_foe, sin(i * 2.3) * hwf * 0.6, z)
+		fires.append([at, 1.3 + absf(i - 3) * 0.3, 0.0, null])
+	_tick = func(t: float) -> void:
+		for c: Array in men:
+			var h: Human = c[0]
+			if _walk(h, c[1], (t - float(c[2])) * 3.0, Human.A_JOG):
+				_turn(h, out)
+		for f: Array in fires:
+			if t < float(f[1]):
+				continue
+			var at: Vector3 = f[0]
+			if f[3] == null:
+				var l := OmniLight3D.new()
+				l.light_color = Color(1.0, 0.5, 0.15)
+				l.omni_range = 9.0
+				_stage.add_child(l)
+				l.global_position = at + Vector3(0, 1.0, 0)
+				f[3] = l
+				Sfx.play("fire", at, -6.0)
+			(f[3] as OmniLight3D).light_energy = 3.0 + randf()
+			if t >= float(f[2]):
+				f[2] = t + 0.16
+				FX.burst(_stage, at + Vector3(0, 0.3, 0), Color(1.0, 0.35, 0.05, 0.95), 18, Vector3.UP, 24.0, 1.0, 3.2, 0.7, 1.4, 0.7, Vector3(0, 1.8, 0))
+				FX.burst(_stage, at + Vector3(0, 0.6, 0), Color(1.0, 0.75, 0.2, 0.9), 8, Vector3.UP, 14.0, 1.2, 3.0, 0.5, 0.8, 0.6, Vector3(0, 1.6, 0))
+				FX.burst(_stage, at + Vector3(0, 2.6, 0), Color(0.10, 0.09, 0.08, 0.7), 2, Vector3.UP, 30.0, 1.4, 3.0, 2.6, 2.6, 2.4, Vector3(0, 1.4, 0))
+	_coin_t = 2.6
+	var mid := _foe.visual.to_global(Vector3(0, ShipLayout.floor_y(_foe.prof, 0.0, zf) + 1.5, zf))
+	var d := maxf(_foe.half_len, _ship.half_len)
+	_aim_camera(mid, Vector3(-_side * (d * 1.1 + 6.0), d * 0.45 + 4.0, d * 0.75), Vector3(-_side * (d * 1.4 + 8.0), d * 0.6 + 5.0, d * 0.95))
+
+
+## Trao mũ thuyền trưởng cho một thuỷ thủ: người đó cầm tàu vừa chiếm về hạm đội.
+func _scene_fleet() -> void:
+	var sent := bool(last_info.get("sent", false))
+	var z0 := _clear_z(_foe)
+	var ship_name := tr(str(Game.SHIPS[clampi(int(last_info.get("tier", 0)), 0, Game.SHIPS.size() - 1)]["name"]))
+	_caption.text = tr("Bạn đội mũ, trao quyền cho một thuỷ thủ: thuyền trưởng mới đưa %s về hạm đội.") % ship_name if sent else tr("Hạm đội đã đủ tàu, đành bỏ lại.")
+	var at := _deck(_foe, 0.0, z0)
+	var fwd := _ship.forward()
+	var lead_at := at + fwd * 0.95
+	var outfit: Dictionary = Human.resolve_outfit(_crew_outfit(0), 3)
+	outfit["hat"] = "none"
+	var chosen := _actor(outfit, at, lead_at)
+	var lead := _actor(Human.resolve_outfit("player", -1), lead_at, at)
+	var others: Array = []
+	for i in 6:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var p := _deck(_foe, side * (1.5 + 0.2 * (i / 2)), z0 + (i / 2 - 1) * 1.3)
+		others.append(_actor(_crew_outfit(i + 1), p, at))
+	var hat := Node3D.new()
+	_stage.add_child(hat)
+	for part: Array in [[Human._tricorn_crown(), Color(0.07, 0.06, 0.06)], [Human._tricorn_trim(), Color(0.85, 0.66, 0.24)]]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = part[0]
+		mi.material_override = Human.flat(part[1], 0.6)
+		mi.position = -Human.HAT_CENTRE
+		hat.add_child(mi)
+	var head := func() -> Vector3:
+		var sk := chosen.skeleton
+		return sk.global_transform * sk.get_bone_global_pose(sk.find_bone("DEF-head")).origin
+	chosen.play(Human.A_CROUCH_IDLE, 0.0)
+	lead.set_upper("u2/Walk_Carry")
+	_tick = func(t: float) -> void:
+		var on := smoothstep(1.2, 2.6, t)
+		var held: Vector3 = lead.global_position + lead.global_basis.z * 0.42 + Vector3(0, 1.22, 0)
+		var worn: Vector3 = head.call() + Vector3(0, 0.15, 0) + chosen.global_basis.z * 0.02
+		hat.global_position = held.lerp(worn, on) + Vector3(0, sin(on * PI) * 0.35, 0)
+		hat.global_rotation = Vector3(0, lerp_angle(lead.global_rotation.y, chosen.global_rotation.y, on), 0)
+		if on < 1.0:
+			lead.set_upper("u2/Walk_Carry")
+		else:
+			lead.set_upper("")
+			lead.play(Human.A_IDLE, 0.3)
+		if t > 3.0:
+			chosen.play(Human.A_IDLE, 0.6)
+		if t > 3.5:
+			for i in others.size():
+				var h: Human = others[i]
+				if fmod(t + i * 0.23, 1.3) < 0.8:
+					h.play(Human.A_JUMP_START, 0.2)
+				else:
+					h.play(Human.A_IDLE, 0.2)
+	if sent:
+		Sfx.play("coin")
+	_aim_camera(at + fwd * 0.45 + Vector3(0, 1.15, 0), Vector3(-_side * 3.8, 1.5, -0.6), Vector3(-_side * 2.9, 0.9, -0.3))
+
+
+func _box(parent: Node3D, at: Vector3, size: Vector3, color: Color, basis_: Basis) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var m := BoxMesh.new()
+	m.size = size
+	mi.mesh = m
+	mi.material_override = Human.flat(color, 0.85)
+	parent.add_child(mi)
+	if parent == _stage:
+		mi.global_transform = Transform3D(basis_, at)
+	else:
+		mi.transform = Transform3D(basis_, at)
+	return mi
+
+
+# ---------- Kịch bản thử: GM_SCENE=cutscene (chụp: -w --resolution 1600x900 + GM_SHOT) ----------
+
+func _wait(sec: float) -> void:
+	await get_tree().create_timer(sec).timeout
+
+
+func _press(key: Key) -> void:
+	for down: bool in [true, false]:
+		var ev := InputEventKey.new()
+		ev.keycode = key
+		ev.physical_keycode = key
+		ev.pressed = down
+		Input.parse_input_event(ev)
+		await get_tree().process_frame
+
+
+func _buttons() -> Array:
+	var panel: Variant = world.hud.get("_plunder")
+	return [] if panel == null else (panel as Node).find_children("*", "Button", true, false)
+
+
+var _fails: Array = []
+
+
+func _check(ok: bool, what: String) -> void:
+	print("CUTSCENE ", "ok " if ok else "FAIL ", what)
+	if not ok:
+		_fails.append(what)
+
+
+func run_test() -> void:
+	enabled = true
+	world.call("_test_ship")
+	await _wait(0.5)
+	var w := world
+	var kinds := ["repair", "loot", "quiet", "fleet"]
+	if OS.get_environment("GM_KINDS") != "":
+		kinds = Array(OS.get_environment("GM_KINDS").split(","))
+	for i in kinds.size():
+		var kind: String = kinds[i]
+		var full := OS.get_environment("GM_SHOT") != "" or i == 0      # diễn trọn (không bỏ qua)
+		var s: Ship = w.player_ship
+		s.global_position = Vector3(600, 0, -300)
+		s.rotation.y = 0.0
+		Crew.hire(999, s.crew_max)
+		w.call("_spawn_player_crew", s)
+		for o: Variant in (w.enemies as Array).duplicate():
+			(o as Node).queue_free()
+		w.enemies.clear()
+		w.set("_general_t", 1e9)
+		var e: Ship = w.call("_spawn_enemy", true, "pirate")
+		e.global_position = s.global_position + Vector3(s.half_beam + e.half_beam + 20.0, 0, 0)
+		await _wait(0.5)
+		e.hp = e.max_hp * 0.3
+		w.call("_start_boarding", e)
+		w.character.hp = 99999.0
+		w.character.max_hp = 99999.0
+		await _wait(1.0)
+		Input.action_press("jump")
+		Input.action_press("move_fwd")
+		var n := 0
+		while not (w.get("_boarding") as Dictionary).is_empty() and not bool((w.get("_boarding") as Dictionary)["done"]) and n < 200:
+			n += 1
+			for f_v: Variant in (w.get("_boarding") as Dictionary)["foes"]:
+				if is_instance_valid(f_v) and (f_v as Fighter).alive:
+					(f_v as Fighter).hurt(999.0, w.character, "sword")
+					break
+			await _wait(0.1)
+		await _wait(0.3)
+		_check(state == "surrender", kind + " cảnh đầu hàng đang diễn (state=%s)" % state)  # no-tr
+		_check(w.hud.modal != "plunder", kind + " bảng chọn chưa mở trong lúc diễn")  # no-tr
+		_check(get_tree().paused, kind + " thế giới đứng yên")  # no-tr
+		_check(not Input.is_action_pressed("jump") and not Input.is_action_pressed("move_fwd"), kind + " phím giữ đã nhả")  # no-tr
+		var hp0: float = s.hp
+		var chp: float = w.character.hp
+		if full:
+			await _wait(3.6)
+			await w.call("_shot", "dauhang")
+			while state == "surrender":
+				await get_tree().process_frame
+		else:
+			await _wait(1.0)
+			await _press(KEY_ESCAPE)
+			await _wait(0.2)
+		_check(state == "menu" and w.hud.modal == "plunder", kind + " diễn xong thì mở bảng chọn (state=%s modal=%s)" % [state, w.hud.modal])  # no-tr
+		var bs := _buttons()
+		_check(bs.size() == 4 and bs.all(func(b: Button) -> bool: return b.disabled), kind + " nút khoá lúc vừa hiện (chống bấm nhầm)")  # no-tr
+		await _press(KEY_SPACE)
+		await _press(KEY_ESCAPE)
+		_check(state == "menu" and w.hud.modal == "plunder", kind + " Space / Esc không chọn hộ")  # no-tr
+		await _wait(1.2)
+		_check(bs.size() == 4 and not (bs[0] as Button).disabled, kind + " nút mở sau một nhịp")  # no-tr
+		if i == 0 and full:
+			await w.call("_shot", "bangchon")
+		s.hp = s.max_hp * 0.3
+		hp0 = s.hp
+		Game.notoriety = 2.0
+		w.set("_coin_buf", 0)   # vàng nhặt từ xác địch (trả khi chơi tiếp) không tính vào phần thưởng lựa chọn
+		var g0 := Game.gold
+		var fl0 := Game.fleet.size()
+		var crew0 := Game.crew.size()
+		(bs[["repair", "loot", "quiet", "fleet"].find(kind)] as Button).pressed.emit()
+		await _wait(0.2)
+		_check(state == kind and w.hud.modal == "", kind + " diễn cảnh lựa chọn (state=%s)" % state)  # no-tr
+		w.call("plunder_choose", kind)   # bấm thêm lần nữa: không được cộng hai lần
+		if full:
+			await _wait(2.2)
+			await w.call("_shot", kind)
+			await _wait(1.0)
+			await w.call("_shot", kind + "2")
+			await _wait(3.0)
+		else:
+			await _wait(1.0)
+			await _press(KEY_SPACE)
+			await _wait(0.3)
+		_check(state == "" and not get_tree().paused, kind + " hết cảnh, chơi tiếp (state=%s paused=%s)" % [state, get_tree().paused])  # no-tr
+		_check((w.get("_boarding") as Dictionary).is_empty() and int(w.mode) == 0 and w.hud.visible, kind + " trận áp mạn đã đóng, về cầm lái")  # no-tr
+		var gain := Game.gold - g0
+		var hpk: float = s.hp / s.max_hp
+		if gain != 0 and kind != "loot":
+			print("  gold+", gain, " coin_buf=", w.get("_coin_buf"))
+		match kind:
+			"repair":
+				_check(absf(hpk - 0.75) < 0.02 and gain == 0, "repair +45%% đúng một lần (hp=%.2f gold+%d)" % [hpk, gain])  # no-tr
+			"loot":
+				_check(gain > 0 and absf(hpk - 0.3) < 0.02, "loot cộng vàng (gold+%d)" % gain)  # no-tr
+				_check(gain == int(int(last_info.get("reward", 0)) * Economy.PLUNDER_EXTRA), "loot đúng một lần")  # no-tr
+			"quiet":
+				_check(absf(Game.notoriety - 1.0) < 0.05 and gain == 0, "quiet giảm một sao đúng một lần (%.3f, gold+%d)" % [Game.notoriety, gain])  # no-tr
+			"fleet":
+				_check(Game.fleet.size() == fl0 + 1, "fleet thêm đúng một tàu (%d->%d)" % [fl0, Game.fleet.size()])  # no-tr
+				_check(not is_instance_valid(e) or (not e.sinking and not w.enemies.has(e)), "tàu gửi về hạm đội không bị chìm")  # no-tr
+		_check(Game.crew.size() == crew0, kind + " quân số không đổi vì cảnh phim")  # no-tr
+		await _wait(0.5)
+	print("CUTSCENE ", "OK" if _fails.is_empty() else "FAIL %d: %s" % [_fails.size(), str(_fails)])
+	get_tree().quit()
