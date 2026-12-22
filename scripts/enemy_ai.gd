@@ -47,7 +47,7 @@ func _scan() -> void:
 	var p := ship.global_position
 	var player: Ship = world.get("player_ship")
 	var merchant := ship.faction == "merchant"
-	if is_instance_valid(player) and not player.sinking and bool(world.call("player_at_sea")):
+	if is_instance_valid(player) and not player.sinking and bool(world.call("player_ship_engaged")):
 		var want := (aggro > 0.0) if merchant else _hates_player()
 		var dp := p.distance_to(player.global_position)
 		if want and dp < best:
@@ -123,7 +123,7 @@ func _physics_process(delta: float) -> void:
 		_scan_t = 0.7
 		_scan()
 	var target_ok := is_instance_valid(target) and not target.sinking
-	if target_ok and target == world.get("player_ship") and not bool(world.call("player_at_sea")):
+	if target_ok and target == world.get("player_ship") and not bool(world.call("player_ship_engaged")):
 		target_ok = false
 	var dist := 99999.0
 	var to_p := Vector3.ZERO

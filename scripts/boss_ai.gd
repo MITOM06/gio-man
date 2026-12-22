@@ -9,7 +9,7 @@ func _physics_process(delta: float) -> void:
 	if ship.sinking or ship.boarded:
 		return
 	var player: Ship = world.get("player_ship")
-	if not is_instance_valid(player) or player.sinking or not bool(world.call("player_at_sea")):
+	if not is_instance_valid(player) or player.sinking or not bool(world.call("player_ship_engaged")):
 		ship.sail_level = 1
 		return
 	var p := ship.global_position

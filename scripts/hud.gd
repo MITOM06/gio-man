@@ -385,6 +385,7 @@ const HELP_ROWS := {
 		"Q / E: pháo mạn trái / phải  ·  T: pháo cối (cần nâng cấp)",
 		"Giữ chuột phải: ngắm tay, hạ / nâng camera để chỉnh tầm",
 		"F: cập bến / thả neo / hạ xuồng săn  ·  R: rời bánh lái",
+		"Rời bánh lái lúc có địch: thuyền phó lái, pháo thủ vẫn bắn",
 		"G: áp mạn tàu địch đã hỏng nặng  ·  lao thẳng vào tàu địch: húc",
 	],
 	"foot": [
@@ -396,6 +397,7 @@ const HELP_ROWS := {
 		"Q giữ: đỡ  ·  Space khi cầm kiếm và di chuyển: lăn né",
 		"Giữ chuột phải: ngắm súng, chuột trái: bắn  ·  1: đổi món cận chiến  ·  2: đổi súng",
 		"F: nói chuyện, mở rương, cầm lái, xuống khoang, leo dây / thang",
+		"F cạnh pháo mạn tàu mình: nạp đạn phụ, chuột ngắm (lên / xuống: xa / gần), chuột trái bắn, F rời",
 		"F cạnh xác thú: lột da, xẻ thịt  ·  X: ăn thịt hồi máu (ở bếp tàu: nấu cho anh em)",
 		"— Leo trèo —",
 		"Giữ Shift + W lao vào tường / vách đá: leo  ·  Space + W: bật lên",

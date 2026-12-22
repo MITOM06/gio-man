@@ -157,10 +157,11 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 - [x] U4 Địch thấy người chơi phải đuổi theo người chơi (đang chạy thẳng một hướng)
 - [x] U5 Đứng trên cao / bám thân tàu lúc tàu áp vào tàu hay công trình khác thì không mất máu oan
 - [x] U6 Lái tàu tới sát tàu địch mà chưa leo sang thì không bị phát hiện
-- [ ] U7 Rời bánh lái khi đang đánh: địch vẫn bắn, thuyền phó lái và bắn trả
-- [ ] U8 Người chơi tự nạp đạn và bắn phụ ở khẩu pháo
+- [x] U7 Rời bánh lái khi đang đánh: địch vẫn bắn, thuyền phó lái và bắn trả
+- [x] U8 Người chơi tự nạp đạn và bắn phụ ở khẩu pháo
 - [ ] U9 Pháo cối nâng cấp xong phải thấy được trên tàu
 - [x] U10 Nhuệ khí địch tụt khi mình đang trên tàu nó: có cảnh quay địch đầu hàng rồi mới hiện bảng chọn (tránh bấm nhầm lúc đang đánh)
 - [x] U11 Cảnh quay cho từng lựa chọn sau khi chiếm: lấy hàng (khuân đồ về tàu mình), đốt lấy vàng, nhập hạm đội (đội mũ trao quyền cho một người)
 - [x] U12 Lính bắn tỉa trên cột buồm
 - [x] U13 Bỏ thanh máu trên đầu người (địch và thuỷ thủ)
+- [ ] U14 Thuỷ thủ tầng dưới kẹt đường lúc tổ pháo đổi mạn (log `SNAP lv1`, z ≈ -11 → -8 trên Bão Táp): người "giật" tới chỗ

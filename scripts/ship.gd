@@ -55,6 +55,8 @@ var gun_loaded: Array = [[], []]   # [mạn][khẩu]
 var gun_broken: Array = [[], []]
 var gun_side: Array = []           # mạn mà tổ khẩu đang lo (0 trái, 1 phải)
 var gun_prog: Array = []           # tiến độ nạp 0..1
+var held_gun := Vector2i(-1, -1)    # (mạn, khẩu) thuyền trưởng đang đứng: không theo loạt, được nạp phụ
+const CAPTAIN_LOAD := 1.0          # thuyền trưởng nạp bằng thêm một tổ đủ người
 var crew_count := 0                # số người trên tàu khi chưa dựng người (tàu ở xa)
 var crew_spawned := false          # đang có Fighter hiện hình cho từng người
 var alarm := false                 # báo động: mọi người về trạm (không báo động thì sinh hoạt)
@@ -428,7 +430,7 @@ func can_fire(side: int) -> bool:
 	if sinking:
 		return false
 	for i in gun_side.size():
-		if gun_loaded[side][i] and not gun_broken[side][i]:
+		if gun_loaded[side][i] and not gun_broken[side][i] and held_gun != Vector2i(side, i):
 			return true
 	return false
 
@@ -464,15 +466,24 @@ func gun_hands(g: int) -> int:
 func _update_guns(delta: float) -> void:
 	for g in gun_side.size():
 		var side: int = gun_side[g]
+		# Khẩu thuyền trưởng đang đứng còn trống: tổ chạy sang nạp cùng.
+		var helped := g == held_gun.y and _needs(held_gun.x, g)
+		if helped and side != held_gun.x:
+			side = held_gun.x
+			gun_side[g] = side
+			gun_prog[g] = 0.0
 		if not _needs(side, g):
 			if _needs(1 - side, g):
 				gun_side[g] = 1 - side
 				gun_prog[g] = 0.0
 			continue
 		var h := gun_hands(g)
-		if h <= 0:
+		var rate := (1.0 if h >= 2 else (0.5 if h == 1 else 0.0)) * work_rate
+		if helped:
+			rate += CAPTAIN_LOAD
+		if rate <= 0.0:
 			continue
-		gun_prog[g] = float(gun_prog[g]) + delta * (1.0 if h >= 2 else 0.5) * work_rate / reload_time
+		gun_prog[g] = float(gun_prog[g]) + delta * rate / reload_time
 		if float(gun_prog[g]) >= 1.0:
 			gun_loaded[side][g] = true
 			gun_prog[g] = 0.0
@@ -556,11 +567,22 @@ func fire(side: int, aim_point: Variant = null, err_deg := 1.2) -> bool:
 	var ms := _muzzles(side)
 	var k := 0
 	for i in ms.size():
-		if not gun_loaded[side][i] or gun_broken[side][i]:
+		if not gun_loaded[side][i] or gun_broken[side][i] or held_gun == Vector2i(side, i):
 			continue
 		gun_loaded[side][i] = false
 		_pending.append({"t": k * 0.07 + randf() * 0.05, "m": ms[i], "dir": side_dir, "yaw": yaw_off, "elev": elev, "err": err_deg, "ammo": ammo})
 		k += 1
+	return true
+
+
+## Một khẩu riêng (thuyền trưởng tự bắn): yaw_off lệch so với hướng vuông mạn, elev góc ngóc nòng.
+func fire_gun(side: int, i: int, yaw_off: float, elev: float) -> bool:
+	if sinking or not gun_loaded[side][i] or gun_broken[side][i]:
+		return false
+	gun_loaded[side][i] = false
+	var side_dir := right() * (-1.0 if side == 0 else 1.0)
+	side_dir.y = 0.0
+	_pending.append({"t": 0.0, "m": _muzzles(side)[i], "dir": side_dir.normalized(), "yaw": yaw_off, "elev": elev, "err": 0.3, "ammo": ammo})
 	return true
 
 

@@ -39,6 +39,7 @@ var cam_yaw := 0.0
 var cam_pitch := -0.25
 var crouching := false
 var in_bush := false
+var work_anim := ""            # việc đang làm tại chỗ (vd nhồi đạn pháo): World đặt
 var armed := false
 var aiming := false
 var blocking := false
@@ -1675,6 +1676,10 @@ func _update_anim() -> void:
 			human.restart(Human.A_JUMP_LAND, 0.06, 1.8)
 		_air_t = 0.0
 	_land_t = maxf(0.0, _land_t - dt)
+	if work_anim != "":
+		human.set_weapon("none")
+		human.play(work_anim, 0.2)
+		return
 	var aim_pitch := clampf(cam_pitch, -0.7, 0.7)
 	var legs_speed := 1.3 if crouching else 1.15
 	# Đòn chém đang ra mà vẫn di chuyển: chân bước, thân trên chém.
@@ -1797,7 +1802,8 @@ func _apply_cam(delta: float) -> void:
 	arm.spring_length = lerpf(arm.spring_length, want_len, k)
 	# Camera sát sau gáy quá thì giấu người cho khỏi che kín màn hình.
 	var at_gun: Variant = world.get("swivel_at")          # đứng súng quay: góc nhìn thứ nhất
-	human.visible = (not indoors or arm.spring_length > 0.55) and (at_gun == null or int(at_gun) < 0)
+	human.visible = (not indoors or arm.spring_length > 0.55) and (at_gun == null or int(at_gun) < 0) \
+		and world.get("gun_aim_view") != true
 	pivot.position = pivot.position.lerp(Vector3(0, want_y, 0), k)
 	arm.position.x = lerpf(arm.position.x, want_x, k)
 	camera.fov = lerpf(camera.fov, want_fov, k)
