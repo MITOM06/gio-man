@@ -219,6 +219,7 @@ func _ready() -> void:
 	character.world = self
 	add_child(character)
 	combatants.append(character)
+	add_child(Bodies.new(self))   # người không đi xuyên qua nhau (U2)
 	apply_gear()
 	for isl: Island in islands:
 		for n: Node in isl.npcs:
@@ -10911,6 +10912,10 @@ func _run_scenario() -> void:
 				print("STORY2 OK")
 			else:
 				print("STORY2 FAIL ", fails2)
+			get_tree().quit()
+		"crowding":
+			# U2: người không đi xuyên qua nhau (scripts/crowding_test.gd).
+			await (load("res://scripts/crowding_test.gd") as Script).call("run", self)
 			get_tree().quit()
 		"stealth":
 			# T1/T2: lao từ trên cao xuống hạ gục, huýt sáo dụ lính, lính phát hiện xác. In "STEALTH OK".
