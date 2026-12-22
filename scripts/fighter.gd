@@ -6,6 +6,7 @@ extends Node3D
 const WALK := 1.5
 const RUN := 4.3
 const EYE := Vector3(0, 1.6, 0)
+const REACH_Y := 1.5        # chênh cao hơn chừng này thì kiếm không tới
 
 var world: Node
 var team := "enemy"
@@ -32,6 +33,9 @@ var _lure_at := Vector3.ZERO
 var _lure_t := 0.0             # đã đứng ngó ở chỗ đó bao lâu
 var _lure_run := false
 var _scan_t := randf() * 0.4   # lúc ngó tìm xác đồng bọn lần tới
+var _chase: Array = []         # lộ trình đuổi trên tàu (qua cầu thang)
+var _chase_t := 0.0
+var _chase_stuck := 0.0
 var _atk_cd := 1.0
 var _atk_t := -1.0
 var _atk_hit := false
@@ -734,6 +738,7 @@ func _combat(delta: float) -> void:
 	to.y = 0.0
 	var dist := to.length()
 	var dir := to.normalized() if dist > 0.01 else facing_dir()
+	var dy := absf(tp.y - position.y)
 
 	if _atk_t >= 0.0:
 		_atk_t += delta
@@ -741,7 +746,7 @@ func _combat(delta: float) -> void:
 		if not _atk_hit and _atk_t >= 0.5:
 			_atk_hit = true
 			Sfx.play("sword_swing", global_position, -6.0)
-			if dist < 2.4 and facing_dir().dot(dir) > 0.3:
+			if dist < 2.4 and dy <= REACH_Y and facing_dir().dot(dir) > 0.3:
 				_target.call("hurt", damage, self, "sword")
 		if _atk_t >= 1.15:
 			_atk_t = -1.0
@@ -773,10 +778,17 @@ func _combat(delta: float) -> void:
 		_aim_t = 0.0
 		human.set_weapon("pistol")
 		return
-	if dist > 1.75:
+	if dist > 1.75 or dy > REACH_Y:
 		human.set_weapon("sword")
-		_step(dir, RUN, delta)
-		human.play(Human.A_JOG, 0.15, 1.1)
+		if ship != null:
+			_chase_on_ship(tp, delta)
+		elif dist > 1.2:
+			_step(dir, RUN, delta)
+			human.play(Human.A_JOG, 0.15, 1.1)
+		else:
+			# Ngay dưới chân mà người ta ở trên cao: đứng ngửa mặt chờ.
+			_face(dir, delta)
+			human.play(Human.A_SWORD_IDLE)
 	else:
 		_face(dir, delta)
 		if _atk_cd <= 0.0 and bool(world.call("take_attack_slot", self, _target)):
@@ -841,6 +853,32 @@ func _scan_bodies(delta: float) -> void:
 		lure(c.position, true)
 		world.call("on_body_found", self, c)
 		return
+
+
+## Đuổi trên tàu: đi thẳng khi cùng mặt sàn và còn nhích được, không thì theo lộ trình qua cầu thang.
+func _chase_on_ship(tp: Vector3, delta: float) -> void:
+	_chase_t -= delta
+	if _chase_t <= 0.0:
+		_chase_t = 0.6
+		# Đang theo lộ trình mà đích chưa dời và không kẹt thì giữ nguyên: tính lại giữa thang là bị chỉ quay về chân thang.
+		var stale := _chase.is_empty() or (_chase.back() as Vector3).distance_to(tp) > 1.5 or _chase_stuck > 0.6
+		if stale:
+			var need := absf(tp.y - position.y) > 0.6 or _chase_stuck > 0.3
+			_chase = Crew.route(ship.prof, position, tp) if need else []
+			_chase_stuck = 0.0
+	while not _chase.is_empty() and Vector2((_chase[0] as Vector3).x - position.x, (_chase[0] as Vector3).z - position.z).length() < 0.35:
+		_chase.pop_front()
+	var goal: Vector3 = _chase[0] if not _chase.is_empty() else tp
+	var to := goal - position
+	var climbs := absf(to.y) > 0.6
+	to.y = 0.0
+	if to.length() < 0.2:
+		human.play(Human.A_SWORD_IDLE)
+		return
+	var before := position
+	_step(to.normalized(), RUN, delta, climbs or not _chase.is_empty())
+	_chase_stuck = _chase_stuck + delta if position.distance_to(before) < RUN * delta * 0.3 else 0.0
+	human.play(Human.A_JOG, 0.15, 1.1)
 
 
 func _search(delta: float) -> void:

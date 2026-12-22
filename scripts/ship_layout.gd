@@ -332,6 +332,14 @@ static func _door_blocks(p: Dictionary, from: Vector3, to: Vector3, crew: bool) 
 	return false
 
 
+## Đang đứng trên thang / ngay chân thang, dưới nắp hầm (tính cả chỗ bị nắp đóng chặn lại).
+static func under_hatch(p: Dictionary, at: Vector3) -> bool:
+	var s: Dictionary = stairs(p)[0]
+	var d := (at.z - float(s.z_top)) * signf(float(s.z_bot) - float(s.z_top))
+	return at.x > float(s.x0) - 0.2 and at.x < float(s.x1) + 0.2 and d > -0.1 and d < HATCH_HEAD + 0.8 \
+		and at.y < ShipBuilder.deck_y(p, t_of(p, float(s.z_top))) - 0.15 and at.y > level_y(p, 1) - 0.5
+
+
 ## Gờ chắn nước quanh miệng hầm: từ boong chính chỉ bước vào thang ở đầu trên (ngưỡng thấp), không trèo qua gờ hai bên.
 static func _coaming_blocks(p: Dictionary, from: Vector3, to: Vector3, from_stair: bool, to_stair: bool) -> bool:
 	if from_stair == to_stair:

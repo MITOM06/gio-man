@@ -133,7 +133,7 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 ## Giai đoạn R — robot chơi thử dài và sửa lỗi
 - [x] R1 Sửa kịch bản `swivel` — 14/12: lỗi game thật — `swivel_near()` lấy súng ĐẦU TIÊN trong 1,6 m chứ không phải gần nhất, trên tàu nhỏ bấm F vào nhầm súng mạn bên kia. `sailtear` / `charge` chập chờn khi máy bận: sailtear tắt sinh địch, charge kiểm ngay sau vụ nổ.
 - [x] R2 Robot chơi dài trên thế giới 0.31 (đi qua thành phố mới, phế tích, đường đất), sửa lỗi tìm được — 15/12: `GM_SCENE=playtest` (`tools/playtest.gd`, ~40 phút game, có lưu / nạp thật). Lỗi game đã sửa: tàu lớn rời cầu tàu bẻ lái sớm, đuôi quét vào đầu cầu đứng ì ~40 giây; thang mạn thả ngay chân dây cột buồm nên đứng đầu thang không xuống được; lời nhắc "Nói chuyện với phó" che "Cầm lái"; nhân vật kẹt cứng mãi khi chạy / nhảy sát luống chè Đồi Chè; lợn rừng húc chết người đang leo thang tháp cao 5-9 m; dân đi dạo lọt vào trong nhà / chân tháp chuông nên không tới gần nói chuyện được; trùm (Hỏa Long Đỏ) tự trúng thùng thuốc nổ của mình rồi chìm thì không ai được tính công (không ghi đã hạ, không thưởng).
-- [ ] R3 (22/12 Khang giao tự quyết: thu hẹp vòng xuất hiện của Bạch Cốt; chừa lối giữa các luống chè; nhà nguyện Vọng Hải giữ nguyên):
+- [x] R3 (0.41, 22/12 Khang giao tự quyết: thu hẹp vòng xuất hiện của Bạch Cốt; chừa lối giữa các luống chè; nhà nguyện Vọng Hải giữ nguyên):
   - Tháp Mỏm Đá (đích bước 9 cốt truyện, ~(-4516, 2057)) nằm trong vòng 1500 m quanh hang Bạch Cốt (-3900, 3200) và gần súng đồn Ghềnh Đá: 2 trên 3 lần chạy đủ, tàu Bão Táp chìm trên đường tới tháp (robot không đánh trả nên nặng hơn người chơi thật). Thử: `GM_PT_LEGS=start,scout,act2,to_kim_sa,kim_sa,road_salt,reload,to_vong_hai,road_pottery,tower_ruin`. Dời hang / thu hẹp vòng / để vậy cho khó?
   - Luống chè Đồi Chè (hộp cao 0,75 m, ~25 luống quanh làng từ 50 tới 100 m) không bước qua được và cũng không đu qua được (tia tìm mép đu bắt đầu ở 0,9 m), chỉ qua được bằng cách vừa chạy vừa nhảy; ra khỏi làng ngoài đường đất (vd tới Vòng Đá Ba Gió) rất khó. Thử: `GM_PT_PROBE="-2553,5106,-2531,4852" GM_PT_LEGS=none` (thêm `GM_PT_PROBE_SPRINT=1` để giữ Shift). Hạ luống / cho đu qua vật thấp / chừa lối?
   - Chưa tái hiện lại được (mỗi thứ gặp 1 lần trong 4 lần chạy đủ, robot đã in thêm chi tiết): hải trình từ Bãi săn Khói Xa tới Xác tàu Ngọc Trai tự huỷ liên tục ở (-2207, 3477); ngủ trên tàu (`_sleep`) không nhảy giờ, không có thông báo nào.
@@ -149,3 +149,14 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 - [x] T2 (0.41) Phím T huýt sáo dụ tên gần nhất (18 m); lính thấy xác đồng bọn thì chạy tới soát và gọi tên gần đó. Kịch bản `GM_SCENE=stealth` in `STEALTH OK`
 - [ ] T3 Ống thổi tiêu: tiêu ngủ và tiêu phát cuồng (đánh đồng bọn); mua ở mục Vũ khí, có số lượng
 - [ ] T4 Khói mù (ném xuống đất để thoát vòng vây), dao ném
+
+## Giai đoạn U — lỗi và yêu cầu Khang báo khi chơi thử (22/12, ưu tiên trên T3)
+- [x] U1 Nắp hầm mở kiểu lật lên (đang thấy mở ngang); đứng ở dưới mở được nắp để leo lên
+- [ ] U2 Người không đi xuyên qua nhau
+- [x] U3 Nâng cấp tính riêng từng tàu (đang: nâng một chiếc thì mua chiếc khác cũng full)
+- [x] U4 Địch thấy người chơi phải đuổi theo người chơi (đang chạy thẳng một hướng)
+- [x] U5 Đứng trên cao / bám thân tàu lúc tàu áp vào tàu hay công trình khác thì không mất máu oan
+- [x] U6 Lái tàu tới sát tàu địch mà chưa leo sang thì không bị phát hiện
+- [ ] U7 Rời bánh lái khi đang đánh: địch vẫn bắn, thuyền phó lái và bắn trả
+- [ ] U8 Người chơi tự nạp đạn và bắn phụ ở khẩu pháo
+- [ ] U9 Pháo cối nâng cấp xong phải thấy được trên tàu

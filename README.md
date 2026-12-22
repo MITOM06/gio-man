@@ -213,7 +213,7 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 
 ## Lịch sử bản
 
-- **0.41** — lao từ trên cao xuống hạ gục; huýt sáo dụ lính (T); lính phát hiện xác đồng bọn.
+- **0.41** — Đồi Chè có lối đi giữa các luống; Bạch Cốt chỉ ra khi lại gần hang 1100 m (đường tới Tháp Mỏm Đá đỡ bị chặn); lao từ trên cao xuống hạ gục; huýt sáo dụ lính (T); lính phát hiện xác đồng bọn.
 - **0.40** — giấc ngủ trên tàu không đứng lại khi mở bảng tạm dừng đúng lúc màn tối; robot chơi thử đi vòng vật cản; cả bộ 90 kịch bản sạch.
 - **0.39** — đảo biển có rừng mọc thành cụm, bụi dưới tán và cọ mọc nhóm dọc bờ (nhìn từ biển bớt cảnh cây lẻ).
 - **0.38** — robot chơi thử dài (GM_SCENE=playtest) tìm và sửa 7 lỗi: tàu lớn kẹt đầu cầu tàu khi rời bến, thang mạn thả trúng chân dây buồm, "Cầm lái" bị che, kẹt cứng cạnh luống chè, thú húc người đang leo cao, dân đi lọt vào nhà, trùm tự nổ thùng thuốc thì không tính công.

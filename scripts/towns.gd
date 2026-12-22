@@ -973,6 +973,11 @@ class TownBuild:
 		var org := Vector2(I.position.x, I.position.z)
 		var skip := func(p: Vector2) -> bool:
 			var rel := p - c
+			# Tám lối đi toả từ xóm ra hết đồi, cách nhau 45° (R3: luống cao 0,75 m không bước qua được).
+			for k in 8:
+				var ray := out.rotated(PI * 0.25 * k + PI * 0.125)
+				if rel.dot(ray) > 0.0 and absf(rel.cross(ray)) < 2.4:
+					return true
 			var ao := rel.dot(-out)
 			if ao > 14.0 and ao < 52.0 and absf(rel.dot(side)) < 17.0:
 				return true

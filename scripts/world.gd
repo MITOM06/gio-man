@@ -1445,7 +1445,7 @@ func _update_legends() -> void:
 		if s == null:
 			bosses.erase(id)
 			# Q1: bước cốt truyện "Mắt Bão mở" gọi Sương Ma ra lần nữa dù đã hạ (không thưởng lần hai).
-			if (not Legends.beaten(id) or quest_event("wants_legend", [id]) == true) and d < Legends.APPEAR and player_at_sea():
+			if (not Legends.beaten(id) or quest_event("wants_legend", [id]) == true) and d < Legends.appear_r(id) and player_at_sea():
 				spawn_boss(id)
 		elif not s.sinking and not s.boarded and d > Legends.LEAVE and at.distance_to(s.global_position) > Legends.LEAVE:
 			enemies.erase(s)
@@ -3965,6 +3965,9 @@ func _update_foot() -> void:
 				var dc := ShipLayout.door_center(pr, id)
 				var dd2 := lp.distance_to(dc - Vector3(0, 1.0, 0))
 				var opened := s.door_wanted(id)
+				# Đứng dưới thang bị nắp chặn ở cách bản lề 2 m, xa hơn tầm bấm quanh tâm cửa: tính riêng.
+				if id == "hatch" and ShipLayout.under_hatch(pr, lp):
+					dd2 = 0.0
 				var what := tr("cửa hầm") if id == "hatch" else tr("cửa khoang thuyền trưởng")
 				_add_opt(best, dd2 - 0.3, 1.7, {"type": "door", "id": id, "text": "[F] %s %s" % [tr("Đóng") if opened else tr("Mở"), what]})
 			if s == player_ship and ShipLayout.in_cabin(pr, lp) and lp.distance_to(s.built.get("cabin_bed", Vector3.ZERO)) < 1.9:
@@ -8014,7 +8017,7 @@ func _run_scenario() -> void:
 						if Vector2(p.x - (hz["pos"] as Vector3).x, p.z - (hz["pos"] as Vector3).z).length() < float(hz["r"]) + 100.0:
 							why.append("bãi săn " + str(hz["id"]))  # no-tr
 					for lid: String in Legends.LIST:
-						if Vector2(p.x - Legends.lair(lid).x, p.z - Legends.lair(lid).z).length() < Legends.APPEAR + 100.0:
+						if Vector2(p.x - Legends.lair(lid).x, p.z - Legends.lair(lid).z).length() < Legends.appear_r(lid) + 100.0:
 							why.append("hang " + lid)
 					for fo: Node3D in forts:
 						if Vector2(p.x - fo.global_position.x, p.z - fo.global_position.z).length() < 800.0:
@@ -10976,6 +10979,116 @@ func _run_scenario() -> void:
 			await _wait(1.5)
 			sok.call(seer.state == "lure" and seer.position.distance_to(dead.position) < 3.5, "phat_hien_xac")
 			print("STEALTH ", "OK" if sbad.is_empty() else "FAIL " + str(sbad))
+		"playfix":
+			# Giai đoạn U: các lỗi Khang báo khi chơi thử. In "PLAYFIX OK".
+			var ubad: Array = []
+			var uok := func(c: bool, what: String) -> void:
+				print("PLAYFIX ", what, " = ", c)
+				if not c:
+					ubad.append(what)
+			_test_ship()
+			player_ship.global_position = Vector3(600, 0, -300)
+			await _wait(0.8)
+			# U1: nắp hầm lật lên (trục ngang), và đứng dưới thang bấm F mở được rồi leo lên.
+			var ph := player_ship.prof
+			var st0: Dictionary = ShipLayout.stairs(ph)[0]
+			var dh := signf(float(st0.z_bot) - float(st0.z_top))
+			var hx: float = (float(st0.x0) + float(st0.x1)) * 0.5
+			player_ship.set_door("hatch", true, true)
+			var lid: Node3D = (player_ship.built.door_nodes.hatch[0] as Array)[0]
+			uok.call(absf(lid.rotation.x) > 1.0 and absf(lid.rotation.y) < 0.01, "U1_nap_lat_len")
+			player_ship.set_door("hatch", false, true)
+			var below := Vector3(hx, 0.0, float(st0.z_top) + 2.7 * dh)
+			below.y = ShipLayout._ramp_y(ph, st0, below.x, below.z)
+			_enter_deck(below, atan2(0.0, -dh))
+			character.cam_yaw = atan2(0.0, dh)
+			await _wait(0.3)
+			Input.action_press("move_fwd")
+			await _wait(1.5)
+			Input.action_release("move_fwd")
+			_update_foot()
+			uok.call(str(_foot_opt.get("type", "")) == "door", "U1_duoi_thay_nut_mo")
+			_interact()
+			await _wait(1.0)
+			Input.action_press("move_fwd")
+			await _wait(3.0)
+			Input.action_release("move_fwd")
+			uok.call(ShipLayout.deck_of(ph, character.local) == 0 and (character.local.z - float(st0.z_top)) * dh < 0.3, "U1_leo_len_duoc")
+			# U3: nâng cấp tính riêng từng tàu.
+			var keep_cur := Game.current
+			Game.upgrades["coi"] = 2
+			Game.current = "bao_tap" if keep_cur != "bao_tap" else "en_bien"
+			uok.call(Economy.level("ship", "coi") == 0, "U3_tau_khac_khong_co")
+			Game.current = keep_cur
+			uok.call(Economy.level("ship", "coi") == 2, "U3_tau_cu_van_con")
+			Game.upgrades.erase("coi")
+			# U4: trên boong địch, người chơi đứng đâu lính cũng tìm đường tới được.
+			_spawn_enemy(true)
+			var e: Ship = enemies[enemies.size() - 1]
+			e.global_position = player_ship.global_position + Vector3(e.half_beam + player_ship.half_beam + 40.0, 0, 0)
+			e.set_physics_process(false)
+			await _wait(1.5)
+			var ep := e.prof
+			character.ship = e
+			character.reparent(e.visual, false)
+			for z_t: float in [0.9, 0.12]:
+				var z := ShipLayout.z_of(ep, z_t)
+				var at := Vector3(0.9, ShipLayout.floor_y(ep, 0.9, z), z)
+				character.local = at
+				character.position = at
+				character.level = "deck"
+				for c_v in e.crew:
+					if is_instance_valid(c_v) and c_v.alive:
+						c_v.alert(character, false)
+				var got := 0
+				for k in 24:
+					await _wait(0.5)
+					character.hp = 9999.0
+					character.alive = true
+					got = 0
+					for c_v in e.crew:
+						if is_instance_valid(c_v) and c_v.alive and (c_v as Node3D).position.distance_to(character.local) < 2.6:
+							got += 1
+					if got >= 4:
+						break
+				await _wait(4.0)
+				var was := {}
+				for c_v in e.crew:
+					if is_instance_valid(c_v) and c_v.alive:
+						was[c_v] = (c_v as Node3D).position
+				await _wait(2.0)
+				var stuck := 0
+				for c_v: Fighter in was:
+					if c_v.state == "combat" and str(c_v.human.anim.current_animation).begins_with("Jog") \
+							and c_v.position.distance_to(character.local) > 4.0 and c_v.position.distance_to(was[c_v]) < 0.6:
+						stuck += 1
+						print("PLAYFIX stuck ", c_v.position.snapped(Vector3.ONE * 0.1))
+				uok.call(got >= 4 and stuck == 0, "U4_khong_ai_chay_tai_cho_zt_%.2f" % z_t)
+			# U5: đứng cao hơn hẳn thì kiếm không với tới.
+			var one: Fighter = null
+			for c_v in e.crew:
+				if is_instance_valid(c_v) and c_v.alive and ShipLayout.deck_of(ep, c_v.position) == 0:
+					one = c_v
+					break
+			for c_v in e.crew:
+				if is_instance_valid(c_v) and c_v != one:
+					c_v.set_physics_process(false)
+			one.has_pistol = false
+			var zm := ShipLayout.z_of(ep, 0.5)
+			one.position = Vector3(0.9, ShipLayout.floor_y(ep, 0.9, zm), zm)
+			character.local = one.position + Vector3(0.6, 3.0, 0)
+			character.position = character.local
+			character.hp = 100.0
+			character.set_physics_process(false)
+			one.alert(character, false)
+			await _wait(4.0)
+			uok.call(character.hp >= 100.0, "U5_tren_cao_khong_mat_mau")
+			# U6: còn bám ngoài mạn tàu địch thì trên boong không thấy.
+			character.level = "hull"
+			uok.call(character.space_key() != e.get_instance_id() and character.space_key() != -e.get_instance_id(), "U6_bam_man_khong_bi_thay")
+			character.level = "deck"
+			character.set_physics_process(true)
+			print("PLAYFIX ", "OK" if ubad.is_empty() else "FAIL " + str(ubad))
 		"auto":
 			# Chạy lướt qua mọi luồng chính để bắt lỗi script.
 			player_ship.anchored = false

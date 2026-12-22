@@ -2686,7 +2686,10 @@ static func build(spec: Dictionary, faction: String) -> Dictionary:
 	for id: String in tpl["door_defs"]:
 		var leaves: Array = []
 		for d: Array in tpl["door_defs"][id]:
-			leaves.append([root.get_node(NodePath(str(d[0]))), float(d[1])])
+			var leaf: Array = [root.get_node(NodePath(str(d[0]))), float(d[1])]
+			if d.size() > 2:
+				leaf.append(d[2])   # trục xoay ("x" = nắp hầm lật lên); trước đây rơi mất nên nắp quay ngang
+			leaves.append(leaf)
 		doors[id] = leaves
 	out["door_nodes"] = doors
 	return out

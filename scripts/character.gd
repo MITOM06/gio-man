@@ -128,6 +128,9 @@ func _ready() -> void:
 func space_key() -> int:
 	if ship == null:
 		return 0
+	# Còn bám ngoài mạn thì chưa ở "trong" tàu: lính trên boong không thấy, không chém tới.
+	if level == "hull":
+		return ship.get_instance_id() | (1 << 61)
 	return -ship.get_instance_id() if level == "hold" else ship.get_instance_id()
 
 
@@ -677,6 +680,8 @@ func _physics_process(delta: float) -> void:
 					continue
 				var c: Node = c_v
 				var to: Vector3 = (c.call("space_pos") as Vector3) - space_pos()
+				if absf(to.y) > Fighter.REACH_Y:
+					continue
 				to.y = 0.0
 				if to.length() < float(_blade().reach) and (to.length() < 0.8 or facing_dir().dot(to.normalized()) > 0.25):
 					c.call("hurt", float(_blade().dmg) * Economy.melee_mult(), self, "sword")

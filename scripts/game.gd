@@ -147,7 +147,12 @@ var sunk_count := 0
 var notoriety := 0.0            # mức truy nã 0..4 (sao)
 var forts: Array = []            # id các pháo đài đã chiếm (scripts/fort.gd)
 var res: Dictionary = {}         # tài nguyên trong kho tàu: go, sat, vai, duong, rum (xem scripts/economy.gd)
-var upgrades: Dictionary = {}    # cấp nâng cấp tàu
+var ship_upgrades: Dictionary = {}   # id tàu -> {nâng cấp: cấp}; mỗi chiếc nâng riêng
+var upgrades: Dictionary:             # cấp nâng cấp của tàu đang lái
+	get:
+		return ship_upgrades.get_or_add(current, {})
+	set(v):
+		ship_upgrades[current] = v
 var gear: Dictionary = {}        # cấp trang bị nhân vật
 var hints: Array = []            # các gợi ý lần đầu đã hiện (id)
 var day_count := 0               # số ngày đã trôi qua trong game (giá chợ đổi theo ngày)
@@ -254,6 +259,14 @@ func buy_or_switch(id: String) -> String:
 	return ""
 
 
+func _int_dict(v: Variant) -> Dictionary:
+	var out := {}
+	if v is Dictionary:
+		for k: Variant in (v as Dictionary):
+			out[str(k)] = int((v as Dictionary)[k])
+	return out
+
+
 func repair_cost(max_hp: float) -> int:
 	return int(ceil((1.0 - hp_frac) * max_hp * 1.5))
 
@@ -263,7 +276,7 @@ func save_game() -> void:
 		return
 	var data := {
 		"gold": gold, "owned": owned, "current": current, "hp_frac": hp_frac,
-		"chests": chests_opened, "last_port": last_port, "sunk": sunk_count, "notoriety": notoriety, "forts": forts, "res": res, "upgrades": upgrades, "gear": gear, "day_count": day_count, "hints": hints,
+		"chests": chests_opened, "last_port": last_port, "sunk": sunk_count, "notoriety": notoriety, "forts": forts, "res": res, "ship_upgrades": ship_upgrades, "gear": gear, "day_count": day_count, "hints": hints,
 		"discovered": discovered, "viewpoints": viewpoints, "wrecks": wrecks, "day_time": day_time, "quests": quests, "weather": weather,
 		"crew": crew, "crew_seq": crew_seq, "prisoners": prisoners, "morale": morale, "crew_boost": crew_boost, "arms": arms_owned, "melee": melee, "gun": gun, "mates": mates, "shards": shards, "mate": mate, "fleet": fleet, "legends": legends, "map_pieces": map_pieces, "map_spot": map_spot, "maps_dug": maps_dug, "home": home,
 		"paint": paint, "paint_owned": paint_owned,
@@ -305,13 +318,22 @@ func load_game() -> void:
 	notoriety = float(d.get("notoriety", 0.0))
 	var fv: Variant = d.get("forts", [])
 	forts = fv if fv is Array else []
-	for key: String in ["res", "upgrades", "gear"]:
+	for key: String in ["res", "gear"]:
 		var v: Variant = d.get(key, {})
 		var dd := {}
 		if v is Dictionary:
 			for k: Variant in (v as Dictionary):
 				dd[str(k)] = int((v as Dictionary)[k])
 		set(key, dd)
+	ship_upgrades = {}
+	var su: Variant = d.get("ship_upgrades", null)
+	if su is Dictionary:
+		for sid: Variant in (su as Dictionary):
+			ship_upgrades[str(sid)] = _int_dict((su as Dictionary)[sid])
+	else:
+		# Save cũ dùng chung một bảng cho mọi tàu: tàu đang có giữ nguyên cấp, tàu mua sau bắt đầu từ 0.
+		for sid: Variant in owned:
+			ship_upgrades[str(sid)] = _int_dict(d.get("upgrades", {}))
 	day_count = int(d.get("day_count", 0))
 	var hv: Variant = d.get("hints", [])
 	hints = hv if hv is Array else []
