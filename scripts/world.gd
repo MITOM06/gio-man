@@ -701,6 +701,12 @@ func foes_of(c: Node) -> Array:
 		var t := str(o.get("team"))
 		if (team == "enemy") != (t == "enemy"):
 			out.append(o)
+	# Người chơi leo lên chòi: đánh được xạ thủ đứng trên đó (họ không chung "không gian" với người trên boong).
+	if c == character and character.level == "top":
+		for o2_v in combatants:
+			if is_instance_valid(o2_v) and o2_v is Sniper and o2_v.alive and o2_v.team == "enemy" and o2_v.ship == character.ship \
+					and o2_v.position.distance_to(character.space_pos()) < 3.0:
+				out.append(o2_v)
 	return out
 
 
@@ -1583,7 +1589,8 @@ func _award_shards(e: Ship, captured: bool) -> void:
 
 
 func _spawn_crew_member(s: Ship, rec: Dictionary, st: Dictionary, at: Vector3) -> Fighter:
-	var f := Fighter.spawn(self, s.visual, at, "crew", Crew.outfit("player", int(rec.get("id", 0))), s)
+	var top := str(st.kind) == "top"
+	var f := Fighter.spawn(self, s.visual, at, "crew", Crew.outfit("player", int(rec.get("id", 0))), s, Sniper.new() if top else null)
 	f.display_name = tr("Thuỷ thủ")
 	f.human.set_arms(Weapons.random_melee(int(rec.get("id", 0))), "sung_ngan")
 	f.crew_id = int(rec.get("id", -1))
@@ -1594,6 +1601,9 @@ func _spawn_crew_member(s: Ship, rec: Dictionary, st: Dictionary, at: Vector3) -
 	f.job = "station"
 	f.rotation.y = float(st.yaw)
 	f.assign(st)
+	if top:
+		f.display_name = tr("Lính bắn tỉa")
+		(f as Sniper).setup()
 	s.crew.append(f)
 	return f
 
@@ -1707,7 +1717,7 @@ func _update_muskets(delta: float) -> void:
 	_volley(_musket_with, player_ship, delta)
 
 
-## Xạ thủ của tàu a (ở lan can hoặc trên chòi) bắn vào người đang lộ trên tàu b.
+## Xạ thủ của tàu a ở lan can (người trên chòi tự lo, xem scripts/sniper.gd) bắn vào người đang lộ trên tàu b.
 func _volley(a: Ship, b: Ship, delta: float) -> void:
 	var targets: Array = []
 	var ready: Array = []
@@ -1715,7 +1725,7 @@ func _volley(a: Ship, b: Ship, delta: float) -> void:
 		if not is_instance_valid(c_v):
 			continue
 		var c: Fighter = c_v
-		if not c.alive or c.ship != a or not c.route.is_empty() or not (c.shooter or str(c.station.get("kind", "")) == "top"):
+		if not c.alive or c.ship != a or not c.route.is_empty() or not c.shooter:
 			continue
 		c.musket_t -= delta
 		if c.musket_t <= 0.0:
@@ -2207,7 +2217,13 @@ func _spawn_ship_crew(e: Ship) -> void:
 		var st: Dictionary = sts[i]
 		var captain := str(st.kind) == "helm"
 		var outfit: Variant = ("pirate_captain" if pirate else "merchant") if captain else Crew.outfit(e.faction, rng.randi())
-		var f := Fighter.spawn(self, e.visual, st.pos, "enemy", outfit, e)
+		var top := str(st.kind) == "top"
+		if top and outfit is Dictionary:
+			# Xạ thủ địch mặc áo đỏ, khăn đỏ cho dễ nhận từ xa.
+			outfit["shirt"] = Color(0.78, 0.12, 0.08)
+			outfit["hat"] = "bandana"
+			outfit["hat_color"] = Color(0.75, 0.08, 0.06)
+		var f := Fighter.spawn(self, e.visual, st.pos, "enemy", outfit, e, Sniper.new() if top else null)
 		f.display_name = tr("Thuyền trưởng địch") if captain else (tr("Hải tặc") if pirate else (tr("Lính tuần tra") if navy else tr("Thuỷ thủ tàu buôn")))
 		var weak := not pirate
 		f.hp = (55.0 if weak else 85.0) * (1.7 if captain else 1.0)
@@ -2218,6 +2234,9 @@ func _spawn_ship_crew(e: Ship) -> void:
 		f.job = "station"
 		f.rotation.y = float(st.yaw)
 		f.assign(st)
+		if top:
+			f.display_name = tr("Lính bắn tỉa địch")
+			(f as Sniper).setup()
 		f.set_meta("home", e)
 		e.crew.append(f)
 	e.crew_spawned = true
@@ -5060,6 +5079,210 @@ func _fx_barrage(ships: Array, secs: float) -> void:
 		k += 1
 		await _wait(1.5)
 		t += 1.5
+
+
+func _tops(s: Ship) -> Array:
+	return s.crew.filter(func(c: Variant) -> bool: return is_instance_valid(c) and c.alive and str(c.station.get("kind", "")) == "top")
+
+
+func _new_sniper_if_none(s: Ship) -> void:
+	if not _tops(s).is_empty():
+		return
+	var st: Dictionary = (s.get_meta("stations") as Array).filter(func(q: Dictionary) -> bool: return str(q.kind) == "top")[0]
+	var nf := Fighter.spawn(self, s.visual, st.pos, "enemy", "guard", s, Sniper.new()) as Sniper
+	nf.job = "station"
+	nf.assign(st)
+	nf.setup()
+	nf.set_meta("home", s)
+	s.crew.append(nf)
+
+
+## Lính bắn tỉa trên cột buồm. Chạy với GM_SHIP=thuyen_chai (tàu nhỏ) và GM_SHIP=than_phong (tàu lớn).
+func _test_snipers() -> void:
+	_test_ship()
+	await _wait(0.5)
+	var sm := player_ship
+	sm.global_position = Vector3(600, 0, -300)
+	sm.rotation.y = 0.0
+	Crew.hire(999, sm.crew_max)
+	_spawn_player_crew(sm)
+	for e_v in enemies.duplicate():
+		(e_v as Node).queue_free()
+	enemies.clear()
+	var em := _spawn_enemy(true, "pirate")
+	em.rotation.y = 0.0
+	em.global_position = sm.global_position + Vector3(sm.half_beam + em.half_beam + 18.0, 0, 0)
+	(em.get_meta("ai") as Node).process_mode = Node.PROCESS_MODE_DISABLED
+	em.sail_level = 0
+	em.speed = 0.0
+	_force_alarm = true
+	await _wait(1.0)
+	var bad: Array = []
+	for sh: Ship in [sm, em]:
+		var want := sh.mast_list.size() + (2 if int(sh.prof.n) >= 3 else 0)
+		var tops := _tops(sh)
+		var armed := tops.filter(func(c: Fighter) -> bool: return c.human.gun_id == "sung_truong" and c.human.weapon == "pistol" and c.position.y > ShipLayout.floor_y(sh.prof, c.position.x, c.position.z) + 4.0).size()
+		print("SNIPERS ship=", sh.spec["id"], " n=", sh.prof.n, " masts=", sh.mast_list.size(), " tops=", tops.size(), " want=", want, " armed=", armed)
+		if tops.size() != want or armed != want:
+			bad.append("count " + str(sh.spec["id"]))
+	var eye: Array = [sm, em]
+	# Đứng xa 30 m: hai bên đều bắn.
+	character.hp = 99999.0
+	character.max_hp = 99999.0
+	Sniper.shots_enemy = 0
+	Sniper.shots_crew = 0
+	Sniper.warnings = 0
+	var foes0 := em.crew.filter(func(c: Fighter) -> bool: return c.alive).size()
+	var mine0 := Game.crew.size()
+	var deck_z := ShipLayout.z_of(sm.prof, 0.34)
+	var deck_at := Vector3(0.9, ShipLayout.floor_y(sm.prof, 0.9, deck_z), deck_z)
+	_enter_deck(deck_at, -PI * 0.5)
+	# Phần này chỉ đo việc bắn: không cho xạ thủ chết.
+	for sh0: Ship in eye:
+		for c0: Fighter in _tops(sh0):
+			c0.hp = 99999.0
+	await _wait(20.0)
+	print("SNIPERS volley enemy_shots=", Sniper.shots_enemy, " crew_shots=", Sniper.shots_crew, " warnings=", Sniper.warnings,
+		" foes ", foes0, "->", em.crew.filter(func(c: Fighter) -> bool: return c.alive).size(), " mine ", mine0, "->", Game.crew.size())
+	if Sniper.shots_enemy < 1 or Sniper.shots_crew < 1 or Sniper.warnings < 1:
+		bad.append("volley")
+	if OS.get_environment("GM_SHOT") != "":
+		var at_top: Fighter = _tops(em)[0]
+		var cam := Camera3D.new()
+		add_child(cam)
+		# Nhìn từ trên tàu mình sang: các chòi bên địch.
+		cam.fov = 55.0
+		cam.global_position = sm.global_position + Vector3(-4.0, at_top.global_position.y * 0.6, 10.0)
+		cam.look_at(Vector3(em.global_position.x, at_top.global_position.y * 0.8, em.global_position.z))
+		cam.current = true
+		await _wait(0.5)
+		await _shot("xa")
+		cam.fov = 40.0
+		for view: Array in [["dich", em, -1.0], ["minh", sm, 1.0]]:
+			var who: Fighter = _tops(view[1])[0]
+			cam.global_position = who.global_position + Vector3(float(view[2]) * 7.0, 1.6, 3.0)
+			cam.look_at(who.global_position + Vector3(0, 1.0, 0))
+			cam.current = true
+			await _wait(0.3)
+			await _shot(str(view[0]))
+		# Đang ngắm người chơi (ánh chớp cảnh báo), nhìn từ chỗ người chơi.
+		for c: Fighter in em.crew:
+			if c != at_top and c.station.get("kind", "") != "top":
+				c.process_mode = Node.PROCESS_MODE_DISABLED
+		(at_top as Sniper).aim_at(character)
+		cam.global_position = character.global_position + Vector3(-2.5, 2.2, 1.2)
+		cam.fov = 45.0
+		cam.look_at(at_top.global_position + Vector3(0, 0.8, 0))
+		await _wait(1.0)
+		await _shot("ngam")
+		cam.queue_free()
+		character.camera.current = true
+	# Tắt xạ thủ, thử từng tình huống né một.
+	var all_tops: Array = []
+	for sh2: Ship in eye:
+		all_tops.append_array(_tops(sh2))
+	for c2: Fighter in all_tops:
+		(c2 as Sniper)._drop_aim()
+		(c2 as Sniper).reload_t = 999.0
+		c2.hp = c2.max_hp
+	var sn: Sniper = _tops(em)[0]
+	Sniper.sure_hit = true
+	em.alarm = true
+	# Lính bắn ở lan can không được chen vào phép đo né đạn.
+	for sh3: Ship in eye:
+		for c4: Fighter in sh3.crew:
+			c4.musket_t = 9999.0
+	var results: Array = []
+	for how: String in ["dung", "lan", "nap", "chay"]:
+		character.hp = 100.0
+		character.max_hp = 100.0
+		character.crouching = false
+		var hw := ShipLayout.deck_half_width(sm.prof, deck_z)
+		var x := hw - 0.4 if how == "nap" else 0.9
+		character.local = Vector3(x, ShipLayout.floor_y(sm.prof, x, deck_z), deck_z)
+		character.position = character.local
+		await _wait(0.3)
+		sn.reload_t = 999.0
+		sn.aim_at(character)
+		await _wait(Sniper.AIM_PLAYER - 0.25)
+		if how == "nap":
+			character.crouching = true
+		if how == "chay":
+			character.local += Vector3(0, 0, 2.0)
+			character.position = character.local
+		if how == "lan":
+			character.rolling = true
+			character.set("_roll_t", 0.0)
+		await _wait(0.45)
+		results.append(100.0 - character.hp)
+		character.rolling = false
+		await _wait(0.8)
+	character.crouching = false
+	print("SNIPERS dodge stand/roll/cover/run dmg=", results)
+	if results != [Sniper.DMG_PLAYER, 0.0, 0.0, 0.0]:
+		bad.append("dodge " + str(results))
+	# Người chơi bắn hạ xạ thủ địch: xác rơi xuống boong.
+	character.hp = 99999.0
+	var vic: Sniper = sn
+	var y0 := vic.position.y
+	var from := vic.global_position + Vector3(-3.0, -1.0, 0.0)
+	player_shot(from, (vic.global_position + Vector3(0, 1.05, 0) - from).normalized(), float(Weapons.GUNS["sung_ngan"].dmg), 140.0)
+	await _wait(3.0)
+	var floor_at := ShipLayout.floor_y(em.prof, vic.position.x, vic.position.z)
+	print("SNIPERS shot alive=", vic.alive, " y ", snappedf(y0, 0.1), "->", snappedf(vic.position.y, 0.1), " floor=", snappedf(floor_at, 0.1))
+	if vic.alive or vic.position.y > y0 - 4.0:
+		bad.append("fall")
+	# Leo lên chòi đánh tay đôi (tàu nhỏ: xạ thủ duy nhất vừa bị bắn nên dựng người khác).
+	_new_sniper_if_none(em)
+	var alive_tops := _tops(em)
+	var duel: Sniper = alive_tops[0]
+	var mast: Dictionary = em.mast_list[int(duel.station.mast)]
+	mode = Mode.FOOT
+	character.set_active(true)
+	character.enter_ship(em, ShipLayout.shroud_foot(em.prof, mast, -1.0), "deck", 0.0)
+	var path := ShipLayout.shroud_path(em.prof, mast, -1.0)
+	character.start_climb(path[0], path[1], "mast", false, mast)
+	character._finish_climb(true)
+	character.hp = 100.0
+	duel.reload_t = 999.0
+	await _wait(3.0)
+	var seen := foes_of(character).has(duel)
+	var stabbed := 100.0 - character.hp
+	var swings := 0
+	while duel.alive and swings < 6:
+		character.attack()
+		swings += 1
+		await _wait(0.8)
+	print("SNIPERS duel level=", character.level, " in_foes=", seen, " stabbed=", stabbed, " swings=", swings, " dead=", not duel.alive)
+	if not seen or stabbed <= 0.0 or duel.alive:
+		bad.append("duel")
+	# Áp mạn: xạ thủ bắn thuỷ thủ đánh sang.
+	_enter_sail()
+	_new_sniper_if_none(em)
+	all_tops = _tops(sm) + _tops(em)
+	em.hp = em.max_hp * 0.3
+	_start_boarding(em)
+	for c3: Fighter in all_tops:
+		if c3.alive:
+			(c3 as Sniper).reload_t = 1.0
+	em.morale = 100.0
+	Sniper.shots_enemy = 0
+	Sniper.shots_crew = 0
+	await _wait(12.0)
+	print("SNIPERS boarding enemy_shots=", Sniper.shots_enemy, " crew_shots=", Sniper.shots_crew, " enemy_tops=", _tops(em).size())
+	if Sniper.shots_crew < 1 or (not _tops(em).is_empty() and Sniper.shots_enemy < 1):
+		bad.append("boarding")
+	# Địch đầu hàng thì xạ thủ buông súng.
+	if not _boarding.is_empty():
+		_boarding["done"] = true
+		_boarding["t"] = -30.0
+		await _wait(0.5)
+		var armed_left := _tops(em).filter(func(c: Fighter) -> bool: return c.team == "enemy").size()
+		print("SNIPERS surrender enemy_tops_armed=", armed_left)
+		if armed_left > 0:
+			bad.append("surrender")
+	Sniper.sure_hit = false
+	print("SNIPERS ", "OK" if bad.is_empty() else "FAIL " + str(bad))
 
 
 func _test_ship() -> void:
@@ -8581,6 +8804,9 @@ func _run_scenario() -> void:
 				if manned == need:
 					break
 			print("ALARM gunners ", manned, "/", need, " after ", ta, "s")
+			get_tree().quit()
+		"snipers":
+			await _test_snipers()
 			get_tree().quit()
 		"muskets":
 			_test_ship()

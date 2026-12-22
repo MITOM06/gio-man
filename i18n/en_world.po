@@ -885,3 +885,12 @@ msgstr "Bắc Hải Trench"
 
 msgid "Xác tàu Hồng Hà"
 msgstr "Wreck of the Hồng Hà"
+
+msgid "Xạ thủ địch trên cột buồm đang ngắm bạn! Lăn (Space) hoặc ngồi nấp sát lan can!"
+msgstr "An enemy marksman aloft has you in their sights! Roll (Space) or crouch by the rail!"
+
+msgid "Lính bắn tỉa"
+msgstr "Marksman"
+
+msgid "Lính bắn tỉa địch"
+msgstr "Enemy marksman"
