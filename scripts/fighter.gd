@@ -36,6 +36,10 @@ var _scan_t := randf() * 0.4   # lúc ngó tìm xác đồng bọn lần tới
 var _chase: Array = []         # lộ trình đuổi trên tàu (qua cầu thang)
 var _chase_t := 0.0
 var _chase_stuck := 0.0
+var _chase_goal := Vector3.INF # điểm đang nhắm, khoảng gần nhất đã đạt, và đã bao lâu không gần thêm
+var _chase_best := INF
+var _chase_noprog := 0.0
+var _chase_tries := 0
 var _atk_cd := 1.0
 var _atk_t := -1.0
 var _atk_hit := false
@@ -869,6 +873,30 @@ func _chase_on_ship(tp: Vector3, delta: float) -> void:
 	while not _chase.is_empty() and Vector2((_chase[0] as Vector3).x - position.x, (_chase[0] as Vector3).z - position.z).length() < 0.35:
 		_chase.pop_front()
 	var goal: Vector3 = _chase[0] if not _chase.is_empty() else tp
+	# Đi chéo bị chắn hẳn (vd từ boong mũi xuống đầu thang bên mạn): thử đi hai cạnh vuông góc, vẫn bí thì bước thẳng.
+	var left := Vector2(goal.x - position.x, goal.z - position.z).length()
+	if goal.distance_to(_chase_goal) > 0.5:
+		_chase_goal = goal
+		_chase_best = left
+		_chase_noprog = 0.0
+	elif left < _chase_best - 0.1:
+		_chase_best = left
+		_chase_noprog = 0.0
+		_chase_tries = 0
+	else:
+		_chase_noprog += delta
+	if _chase_noprog > 0.8 and not _chase.is_empty():
+		_chase_noprog = 0.0
+		_chase_tries += 1
+		if _chase_tries == 1:
+			_chase.push_front(Vector3(goal.x, position.y, position.z))
+		elif _chase_tries == 2:
+			_chase.push_front(Vector3(position.x, position.y, goal.z))
+		else:
+			position = goal
+			_chase_tries = 0
+		_chase_t = 1.0
+		return
 	var to := goal - position
 	var climbs := absf(to.y) > 0.6
 	to.y = 0.0

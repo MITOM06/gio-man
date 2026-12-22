@@ -152,7 +152,7 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 
 ## Giai đoạn U — lỗi và yêu cầu Khang báo khi chơi thử (22/12, ưu tiên trên T3)
 - [x] U1 Nắp hầm mở kiểu lật lên (đang thấy mở ngang); đứng ở dưới mở được nắp để leo lên
-- [ ] U2 Người không đi xuyên qua nhau
+- [x] U2 Người không đi xuyên qua nhau
 - [x] U3 Nâng cấp tính riêng từng tàu (đang: nâng một chiếc thì mua chiếc khác cũng full)
 - [x] U4 Địch thấy người chơi phải đuổi theo người chơi (đang chạy thẳng một hướng)
 - [x] U5 Đứng trên cao / bám thân tàu lúc tàu áp vào tàu hay công trình khác thì không mất máu oan

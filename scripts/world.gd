@@ -11067,7 +11067,7 @@ func _run_scenario() -> void:
 					if c_v.state == "combat" and str(c_v.human.anim.current_animation).begins_with("Jog") \
 							and c_v.position.distance_to(character.local) > 4.0 and c_v.position.distance_to(was[c_v]) < 0.6:
 						stuck += 1
-						print("PLAYFIX stuck ", c_v.position.snapped(Vector3.ONE * 0.1))
+						print("PLAYFIX stuck ", c_v.position.snapped(Vector3.ONE * 0.1), " goal=", c_v._chase.slice(0, 3), " pl=", character.local.snapped(Vector3.ONE * 0.1), " st=", c_v._chase_stuck, " mus=", c_v.muster, " sh=", c_v.shooter, " job=", c_v.job)
 				uok.call(got >= 4 and stuck == 0, "U4_khong_ai_chay_tai_cho_zt_%.2f" % z_t)
 			# U5: đứng cao hơn hẳn thì kiếm không với tới.
 			var one: Fighter = null
