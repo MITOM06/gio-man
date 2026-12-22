@@ -12001,6 +12001,9 @@ func _run_scenario() -> void:
 			var st0: Dictionary = ShipLayout.stairs(ph)[0]
 			var dh := signf(float(st0.z_bot) - float(st0.z_top))
 			var hx: float = (float(st0.x0) + float(st0.x1)) * 0.5
+			# Thuỷ thủ đứng gần là nắp tự mở; tắt tự mở trong lúc thử, không thì bài thử thành may rủi.
+			player_ship.crew_spawned = false
+			player_ship.doors.hatch.auto = 0.0
 			player_ship.set_door("hatch", true, true)
 			var lid: Node3D = (player_ship.built.door_nodes.hatch[0] as Array)[0]
 			uok.call(absf(lid.rotation.x) > 1.0 and absf(lid.rotation.y) < 0.01, "U1_nap_lat_len")
@@ -12021,6 +12024,7 @@ func _run_scenario() -> void:
 			await _wait(3.0)
 			Input.action_release("move_fwd")
 			uok.call(ShipLayout.deck_of(ph, character.local) == 0 and (character.local.z - float(st0.z_top)) * dh < 0.3, "U1_leo_len_duoc")
+			player_ship.crew_spawned = true
 			# U3: nâng cấp tính riêng từng tàu.
 			var keep_cur := Game.current
 			Game.upgrades["coi"] = 2

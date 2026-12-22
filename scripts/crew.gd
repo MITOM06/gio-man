@@ -301,6 +301,10 @@ static func _detour(p: Dictionary, a: Vector3, b: Vector3, i: int) -> Array:
 		var inner: float = float(st.x0) - 0.65 if xm > 0.0 else float(st.x1) + 0.65
 		var z0 := minf(st.z_top, st.z_bot) - 0.55
 		var z1 := maxf(st.z_top, st.z_bot) + 0.55
+		# Cả hai đầu cùng một bên, ngoài ô thang: đi thẳng được. Không bỏ qua thì điểm vòng ở mép ô (còn trong lề)
+		# bị đẩy vòng tiếp sang mép bên kia, thành đường đi tới rồi đi lui.
+		if minf(a.x, b.x) > float(st.x1) + 0.25 or maxf(a.x, b.x) < float(st.x0) - 0.25:
+			continue
 		# Điểm đến nằm hẳn bên kia ô thang (vd chỗ tựa lan can cạnh miệng hầm): vòng qua đầu thang gần hơn.
 		var bx0: float = st.x0
 		var bx1: float = st.x1

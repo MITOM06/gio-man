@@ -2,7 +2,7 @@
 
 Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Silicon). Dựng bằng **Godot 4.7** + GDScript, code 100% do AI viết.
 
-Bản hiện tại: **0.41.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
+Bản hiện tại: **0.42.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
 
 | | |
 |---|---|
@@ -199,7 +199,7 @@ Kịch bản thử: `stealth`, `mainland`, `shore`, `seabed`, `charge`, `paint`,
 
 Lưu ý khi build: tên file bên trong `.app` phải không dấu. Tên có dấu làm chữ ký báo `sealed resource is missing or invalid`; `tools/build_app.sh` đã xử lý bằng cách ghi tên hiển thị vào `Info.plist` rồi ký lại.
 
-## Asset bên ngoài (đều CC0, file giấy phép trong `licenses/`)
+## Asset bên ngoài (CC0, riêng phông chữ Alegreya Sans / Alegreya SC theo OFL; giấy phép trong `licenses/`)
 
 - Người và animation: **Quaternius Universal Animation Library** và **Universal Animation Library 2** (bản Standard).
 - Thân người có da, mặt, mắt, tóc, râu, lông mày: **Quaternius Universal Base Characters** (bản Standard miễn phí, chỉ có dáng "Superhero" nam / nữ; `assets/ubc/`, texture thu về 1K, glTF bỏ ảnh nhúng). Thân được làm mượt chỗ có quần áo cho bớt cơ bắp. Quần áo rộng như vải thật (O5b, `scripts/human_cloth.gd`): đỉnh thân chỗ có vải được dời ra dáng áo / quần rộng ngay lúc đứng nghỉ rồi để skinning kéo theo xương — thân áo rủ thẳng từ ngực / bả vai (nữ không lộ dáng ngực), tay áo và ống quần ống tròn nở dần, đáy quần thấp, vạt áo buông dưới thắt lưng, gấu / miệng tay lượn vào trong tô tối như lòng vải, giày mũi tròn; không thêm tam giác hay draw call (mỗi kiểu tay dài / ngắn, ủng / giày, cổ chữ V, thắt lưng một mesh dùng chung theo giới). Màu và vùng vải tô bằng shader (`shaders/human_body.gdshader`); tóc / mắt / mũ / nón lá (vòng nan tre, gân lá, quai) gộp một mesh (`shaders/human_body_head.gdshader`). Khoảng một nửa dân thị trấn (dân thường, quán rượu) và ~30% lái buôn là nữ, NPC tên "Bà / Cô…" là nữ; thuỷ thủ, hải tặc, lính giữ nam. Xem cả hàng: `tools/people_view.tscn` (góc `front|back|side|quarter|head|feet|shoe`, nhóm `mix|crew|town|skins|few|duo`, thêm tên animation + thời điểm để xem dáng chạy / đánh / leo, vd `-- out.png quarter few Sprint 0.3`).
@@ -214,6 +214,7 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 
 ## Lịch sử bản
 
+- **0.42** — Sửa lỗi chơi thử (đi xuyên người, rời lái vẫn đánh và tự bắn pháo); cảnh quay đầu hàng và xử lý tàu địch; xạ thủ trên cột buồm; pháo cối hiện trên boong; hiệu ứng trúng đòn, đạn rơi nước, khói lửa; làm lại toàn bộ giao diện (`H` mở bảng điều khiển, bỏ thanh máu nổi); thuỷ thủ câu cá sát mạn; bớt đường đi vòng tới lui quanh miệng hầm.
 - **0.41** — Đồi Chè có lối đi giữa các luống; Bạch Cốt chỉ ra khi lại gần hang 1100 m (đường tới Tháp Mỏm Đá đỡ bị chặn); lao từ trên cao xuống hạ gục; huýt sáo dụ lính (T); lính phát hiện xác đồng bọn.
 - **0.40** — giấc ngủ trên tàu không đứng lại khi mở bảng tạm dừng đúng lúc màn tối; robot chơi thử đi vòng vật cản; cả bộ 90 kịch bản sạch.
 - **0.39** — đảo biển có rừng mọc thành cụm, bụi dưới tán và cọ mọc nhóm dọc bờ (nhìn từ biển bớt cảnh cây lẻ).
