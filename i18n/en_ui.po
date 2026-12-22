@@ -746,3 +746,156 @@ msgstr "Base"
 
 msgid "Kho báu"
 msgstr "Treasure"
+
+msgid "Vàng"
+msgstr "Gold"
+
+msgid "Điều khiển"
+msgstr "Controls"
+
+msgid "H hoặc Esc để đóng"
+msgstr "H or Esc to close"
+
+msgid "HẢI ĐỒ"
+msgstr "SEA CHART"
+
+msgid "Chú giải"
+msgstr "Legend"
+
+msgid "Hải quân"
+msgstr "Navy"
+
+msgid "Tàu buôn"
+msgstr "Merchant"
+
+msgid "Đảo chưa đặt chân tới"
+msgstr "Unvisited island"
+
+msgid "Lãnh hải Đông Lam"
+msgstr "Đông Lam waters"
+
+msgid "Lãnh hải Xích Thạch"
+msgstr "Xích Thạch waters"
+
+msgid "Lãnh hải Bạch Hải"
+msgstr "Bạch Hải waters"
+
+msgid "Thư đã nhặt / xác tàu"
+msgstr "Found letter / wreck"
+
+msgid "Bãi săn"
+msgstr "Hunting ground"
+
+msgid "Mục tiêu nhiệm vụ"
+msgstr "Quest objective"
+
+msgid "Chuột trái vào cảng đã ghé: đi nhanh (khi đang cầm lái)"
+msgstr "Left-click a visited port: fast travel (while at the helm)"
+
+msgid "Chuột phải vào chỗ bất kỳ: đặt điểm đến cho người lái (bấm lại vào dấu để huỷ)"
+msgstr "Right-click anywhere: set a course for the helmsman (click the mark again to clear)"
+
+msgid "Trái"
+msgstr "Port"
+
+msgid "Phải"
+msgstr "Starboard"
+
+msgid "Súng mũi"
+msgstr "Bow gun"
+
+msgid "Buồm"
+msgstr "Sails"
+
+msgid "hải lý"
+msgstr "knots"
+
+msgid "đang nạp"
+msgstr "reloading"
+
+msgid "Vá thân tàu mình"
+msgstr "Patch your own hull"
+
+msgid "Hồi 45% độ bền thân tàu."
+msgstr "Restores 45% of your hull."
+
+msgid "Vét thêm hàng và vàng"
+msgstr "Strip more cargo and gold"
+
+msgid "Thêm %d%% vàng cướp được."
+msgstr "%d%% more plundered gold."
+
+msgid "Phao tin tàu kia đắm"
+msgstr "Spread word that she sank"
+
+msgid "Đốt tàu: truy nã giảm một sao."
+msgstr "Burn her: wanted level drops one star."
+
+msgid "Gửi tàu về hạm đội"
+msgstr "Send the ship to your fleet"
+
+msgid "Thêm một tàu vào hạm đội (đang có %d/%d)."
+msgstr "Adds a ship to your fleet (now %d/%d)."
+
+msgid "Hạm đội đã đầy (%d/%d)."
+msgstr "Your fleet is full (%d/%d)."
+
+msgid "Còn thiếu %s vàng"
+msgstr "%s gold short"
+
+msgid "Nguyên vẹn"
+msgstr "Intact"
+
+msgid "Hư hại"
+msgstr "Damaged"
+
+msgid "Hư hại nặng"
+msgstr "Badly damaged"
+
+msgid "Sắp đắm"
+msgstr "Sinking soon"
+
+msgid "Hòm đang trống"
+msgstr "The chest is empty"
+
+msgid "Kho đầy"
+msgstr "Hold is full"
+
+msgid "Tàu đã đủ người"
+msgstr "Crew is full"
+
+msgid "Đã mang tối đa"
+msgstr "Carrying the maximum"
+
+msgid "Còn thiếu: %s"
+msgstr "Missing: %s"
+
+msgid "Điều khiển & âm thanh"
+msgstr "Controls & sound"
+
+msgid "Hình ảnh & ngôn ngữ"
+msgstr "Graphics & language"
+
+msgid "ĐB"
+msgstr "NE"
+
+msgid "ĐN"
+msgstr "SE"
+
+msgid "TN"
+msgstr "SW"
+
+msgid "TB"
+msgstr "NW"
+
+msgid "Kho: %d/%d"
+msgstr "Hold: %d/%d"
+
+msgid "Buồm hạ"
+msgstr "Sails furled"
+
+msgid "Nửa buồm"
+msgstr "Half sail"
+
+msgid "Buồm căng hết"
+msgstr "Full sail"

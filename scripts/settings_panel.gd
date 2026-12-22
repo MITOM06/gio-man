@@ -4,56 +4,41 @@ extends PanelContainer
 
 signal closed
 
-const GOLD := Color(1.0, 0.84, 0.35)
-const CREAM := Color(1.0, 0.96, 0.86)
+const GOLD := UIStyle.BRASS
+const CREAM := UIStyle.BONE
 
 
-static func style(bg := Color(0.10, 0.07, 0.05, 0.92), border := Color(0.78, 0.62, 0.30, 0.9)) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = border
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(8)
-	sb.set_content_margin_all(14)
-	return sb
+static func style(bg := UIStyle.INK, border := UIStyle.LINE) -> StyleBoxFlat:
+	return UIStyle.frame(bg, border)
 
 
-static func label(text: String, size := 18, color := CREAM) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", color)
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
-	l.add_theme_constant_override("outline_size", 4)
-	return l
+static func label(text: String, size := 17, color := CREAM, role := "body") -> Label:
+	return UIStyle.label(text, maxi(size, UIStyle.T_SMALL), color, role)
 
 
-static func button(text: String, size := 20) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.add_theme_font_size_override("font_size", size)
-	b.add_theme_stylebox_override("normal", style(Color(0.30, 0.20, 0.10, 0.95)))
-	b.add_theme_stylebox_override("hover", style(Color(0.45, 0.30, 0.14, 0.98)))
-	b.add_theme_stylebox_override("pressed", style(Color(0.22, 0.14, 0.07, 1.0)))
-	b.add_theme_stylebox_override("disabled", style(Color(0.16, 0.15, 0.14, 0.9), Color(0.4, 0.4, 0.4, 0.6)))
-	b.focus_mode = Control.FOCUS_NONE
-	return b
+static func button(text: String, size := 18, primary := false) -> Button:
+	return UIStyle.button(text, size, primary)
 
 
 func _ready() -> void:
+	UIStyle.install()
 	add_theme_stylebox_override("panel", style())
-	custom_minimum_size = Vector2(560, 0)
+	custom_minimum_size = Vector2(600, 0)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	add_child(v)
-	v.add_child(label("CÀI ĐẶT", 26, GOLD))
+	v.add_child(UIStyle.title(tr("CÀI ĐẶT"), 28))
+	v.add_child(UIStyle.rule())
+	v.add_child(label(tr("Điều khiển & âm thanh"), 17, GOLD, "bold"))
 	_slider(v, "Độ nhạy chuột", 0.3, 2.5, Settings.mouse_sens, func(x: float) -> void: Settings.mouse_sens = x)
 	_check(v, "Đảo trục dọc chuột", Settings.invert_y, func(x: bool) -> void: Settings.invert_y = x)
 	_slider(v, "Âm lượng chung", 0.0, 1.0, Settings.vol_master, func(x: float) -> void: Settings.vol_master = x)
 	_slider(v, "Nhạc", 0.0, 1.0, Settings.vol_music, func(x: float) -> void: Settings.vol_music = x)
 	_slider(v, "Hiệu ứng", 0.0, 1.0, Settings.vol_sfx, func(x: float) -> void: Settings.vol_sfx = x)
+	v.add_child(UIStyle.rule())
+	v.add_child(label(tr("Hình ảnh & ngôn ngữ"), 17, GOLD, "bold"))
 	var h := HBoxContainer.new()
-	var ql := label("Chất lượng đồ hoạ", 18)
+	var ql := label(tr("Chất lượng đồ hoạ"), 17)
 	ql.custom_minimum_size = Vector2(220, 0)
 	h.add_child(ql)
 	var ob := OptionButton.new()
@@ -81,7 +66,8 @@ func _ready() -> void:
 	_option(v, "Giọng hô khẩu lệnh", vnames, maxi(0, vkeys.find(Settings.voice_lang)), func(i: int) -> void:
 		Settings.voice_lang = vkeys[i]
 		Sfx.clear_voice_cache())
-	var back := button("Xong")
+	v.add_child(UIStyle.rule())
+	var back := button(tr("Xong"), 19, true)
 	back.pressed.connect(func() -> void:
 		Settings.save_settings()
 		closed.emit())
@@ -90,7 +76,7 @@ func _ready() -> void:
 
 func _option(parent: Control, text: String, items: Array, sel: int, setter: Callable) -> void:
 	var h := HBoxContainer.new()
-	var l := label(text, 18)
+	var l := label(tr(text), 17)
 	l.custom_minimum_size = Vector2(220, 0)
 	h.add_child(l)
 	var ob := OptionButton.new()
@@ -108,7 +94,7 @@ func _option(parent: Control, text: String, items: Array, sel: int, setter: Call
 
 func _slider(parent: Control, text: String, lo: float, hi: float, val: float, setter: Callable) -> void:
 	var h := HBoxContainer.new()
-	var l := label(text, 18)
+	var l := label(tr(text), 17)
 	l.custom_minimum_size = Vector2(220, 0)
 	h.add_child(l)
 	var s := HSlider.new()
@@ -132,7 +118,7 @@ func _slider(parent: Control, text: String, lo: float, hi: float, val: float, se
 
 func _check(parent: Control, text: String, val: bool, setter: Callable) -> void:
 	var c := CheckBox.new()
-	c.text = text
+	c.text = tr(text)
 	c.button_pressed = val
 	c.add_theme_font_size_override("font_size", 18)
 	c.add_theme_color_override("font_color", CREAM)

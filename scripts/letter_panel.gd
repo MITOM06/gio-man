@@ -4,8 +4,8 @@ extends PanelContainer
 
 signal closed
 
-const GOLD := Color(1.0, 0.84, 0.35)
-const CREAM := Color(1.0, 0.96, 0.86)
+const GOLD := UIStyle.BRASS
+const CREAM := UIStyle.BONE
 const INK := Color(0.22, 0.14, 0.07)
 
 var world: Node
@@ -58,7 +58,9 @@ func show_letter(id: String, lines: Array) -> void:
 		if str(Bottles.arc_letters(arc)[i]["id"]) == id:
 			idx = i + 1
 	_box.add_child(_ink(tr("THƯ TRONG CHAI  ·  %s %d/%d") % [tr(str(Bottles.ARCS[arc]["name"])).to_upper(), idx, Bottles.arc_letters(arc).size()], 15, Color(0.45, 0.30, 0.14)))
-	_box.add_child(_ink(tr(str(l.get("title", ""))), 28))
+	var head := _ink(tr(str(l.get("title", ""))), 30)
+	head.add_theme_font_override("font", UIStyle.font("title"))
+	_box.add_child(head)
 	var body := _ink(tr(str(l.get("text", ""))), 21)
 	_box.add_child(body)
 	var sign := _ink("— " + tr(str(l.get("sign", ""))), 18, Color(0.35, 0.22, 0.10))
@@ -87,7 +89,7 @@ func show_list() -> void:
 	add_theme_stylebox_override("panel", SettingsPanel.style())
 	custom_minimum_size = Vector2(900, 0)
 	var top := HBoxContainer.new()
-	var t := SettingsPanel.label(tr("THƯ TRONG CHAI  ·  %d/%d") % [Game.bottles.size(), Bottles.LETTERS.size()], 26, GOLD)
+	var t := UIStyle.title(tr("THƯ TRONG CHAI  ·  %d/%d") % [Game.bottles.size(), Bottles.LETTERS.size()], 28)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(t)
 	var close := SettingsPanel.button(tr("Đóng [L]"), 18)

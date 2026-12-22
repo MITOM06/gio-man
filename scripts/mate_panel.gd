@@ -5,7 +5,7 @@ extends PanelContainer
 
 signal closed
 
-const GOLD := Color(1.0, 0.84, 0.35)
+const GOLD := UIStyle.BRASS
 
 var world: Node
 var ashore := false           # đang ở cảng: được chiêu mộ ở quán và đổi người
@@ -18,15 +18,17 @@ var _tab_buttons := {}
 
 func _ready() -> void:
 	add_theme_stylebox_override("panel", SettingsPanel.style())
-	custom_minimum_size = Vector2(1080, 0)
+	custom_minimum_size = Vector2(1120, 0)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	add_child(v)
 	var top := HBoxContainer.new()
 	v.add_child(top)
-	_head = SettingsPanel.label("", 24, GOLD)
+	_head = UIStyle.title("", 30)
 	_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_head)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 2)
 	for t: Array in [["mine", "Của bạn"], ["shards", "Ghép mảnh"], ["tavern", "Quán rượu"]]:
 		var b := SettingsPanel.button(tr(str(t[1])), 18)
 		var id: String = t[0]
@@ -34,12 +36,14 @@ func _ready() -> void:
 			_tab = id
 			refresh())
 		_tab_buttons[id] = b
-		top.add_child(b)
+		tabs.add_child(b)
 	var close := SettingsPanel.button(tr("Đóng [Esc]"), 18)
 	close.pressed.connect(func() -> void: closed.emit())
 	top.add_child(close)
+	v.add_child(tabs)
+	v.add_child(UIStyle.rule())
 	var sc := ScrollContainer.new()
-	sc.custom_minimum_size = Vector2(1040, 500)
+	sc.custom_minimum_size = Vector2(1072, 500)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(sc)
 	_body = VBoxContainer.new()
@@ -58,19 +62,20 @@ func open(ashore_: bool, port_index_: int, tab := "mine") -> void:
 
 func _row(id: String, title: String, sub: String, buttons: Array) -> void:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", SettingsPanel.style(Color(0.20, 0.14, 0.08, 0.9)))
+	p.add_theme_stylebox_override("panel", UIStyle.card(Mates.RARITY[int(Mates.info(id).r)].color))
 	var h := HBoxContainer.new()
 	p.add_child(h)
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(v)
-	v.add_child(SettingsPanel.label(title, 20, Mates.RARITY[int(Mates.info(id).r)].color))
-	var s := SettingsPanel.label(sub, 15)
+	v.add_child(SettingsPanel.label(title, 20, Mates.RARITY[int(Mates.info(id).r)].color, "bold"))
+	var s := SettingsPanel.label(sub, 15, UIStyle.MUTED)
 	s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	s.custom_minimum_size = Vector2(640, 0)
 	v.add_child(s)
 	for b: Button in buttons:
 		b.custom_minimum_size = Vector2(170, 0)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(b)
 	_body.add_child(p)
 
@@ -97,6 +102,8 @@ func refresh() -> void:
 	(_tab_buttons["tavern"] as Button).visible = ashore
 	if _tab == "tavern" and not ashore:
 		_tab = "mine"
+	for t_id: String in _tab_buttons:
+		UIStyle.style_tab(_tab_buttons[t_id], t_id == _tab)
 	for c in _body.get_children():
 		_body.remove_child(c)
 		c.queue_free()
@@ -115,6 +122,7 @@ func refresh() -> void:
 				var up := _act(tr("Cấp tối đa") if lv >= Mates.MAX_LEVEL else tr("Lên cấp · %s") % HUD.fmt(Mates.level_cost(id)),
 					lv < Mates.MAX_LEVEL and Game.gold >= Mates.level_cost(id), func() -> void: Mates.level_up(wid))
 				var need := Mates.star_cost(id)
+				up.tooltip_text = tr("Còn thiếu %s vàng") % HUD.fmt(Mates.level_cost(id) - Game.gold) if up.disabled and lv < Mates.MAX_LEVEL else ""
 				var star := _act(tr("Sao tối đa") if need == 0 else tr("Lên sao · %d/%d mảnh") % [Mates.shards(id), need],
 					need > 0 and Mates.shards(id) >= need, func() -> void: Mates.star_up(wid))
 				_row(id, tr("%s  ·  cấp %d  ·  %s") % [_title(id), lv, "★".repeat(st) + "☆".repeat(Mates.MAX_STAR - st)],
@@ -139,4 +147,5 @@ func refresh() -> void:
 				var b3 := _act(tr("Chiêu mộ · %s") % HUD.fmt(price), Game.gold >= price and not Mates.owned(id3), func() -> void:
 					Game.add_gold(-price)
 					Mates.recruit(wid3))
-				_row(id3, _title(id3), "%s\n%s" % [tr(Mates.skill_text(id3, 1, 1)), tr(str(Mates.info(id3).bio))], [b3])
+				var lack := "\n" + tr("Còn thiếu %s vàng") % HUD.fmt(price - Game.gold) if Game.gold < price else ""
+				_row(id3, _title(id3), "%s\n%s%s" % [tr(Mates.skill_text(id3, 1, 1)), tr(str(Mates.info(id3).bio)), lack], [b3])

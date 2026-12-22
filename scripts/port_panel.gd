@@ -4,8 +4,8 @@ extends PanelContainer
 
 signal closed
 
-const GOLD := Color(1.0, 0.84, 0.35)
-const CREAM := Color(1.0, 0.96, 0.86)
+const GOLD := UIStyle.BRASS
+const CREAM := UIStyle.BONE
 
 var world: Node
 var port_index := 0
@@ -13,6 +13,8 @@ var port_name := ""
 var ashore := true            # mở từ trên bờ (đủ tab) hay từ buồng giam giữa biển (chỉ tù binh)
 var _body: VBoxContainer
 var _head: Label
+var _purse: Label
+var _cargo: Label
 var _tab := "market"
 var _tab_buttons := {}
 var _pick := {}                # tab Trang trí: bộ sơn / buồm / cờ đang xem thử (chưa mua)
@@ -23,15 +25,29 @@ static var _icons := {}
 
 func _ready() -> void:
 	add_theme_stylebox_override("panel", SettingsPanel.style())
-	custom_minimum_size = Vector2(1080, 0)
+	custom_minimum_size = Vector2(1120, 0)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	add_child(v)
 	var top := HBoxContainer.new()
 	v.add_child(top)
-	_head = SettingsPanel.label("", 24, GOLD)
+	top.add_theme_constant_override("separation", 18)
+	_head = UIStyle.title("", 30)
 	_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_head)
+	var coin := Control.new()
+	coin.custom_minimum_size = Vector2(20, 30)
+	coin.draw.connect(func() -> void: UIStyle.draw_coin(coin, Vector2(10, coin.size.y * 0.5), 9.0))
+	var ch := HBoxContainer.new()
+	ch.add_theme_constant_override("separation", 8)
+	ch.add_child(coin)
+	_purse = UIStyle.label("", 22, UIStyle.BONE, "bold")
+	ch.add_child(_purse)
+	top.add_child(ch)
+	_cargo = UIStyle.label("", 17, UIStyle.MUTED, "medium")
+	top.add_child(_cargo)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 2)
 	for t: Array in [["market", "Chợ"], ["crew", "Thuỷ thủ"], ["prisoners", "Tù binh"], ["ship", "Nâng cấp tàu"], ["arms", "Vũ khí"], ["gear", "Trang bị"], ["fleet", "Hạm đội"], ["paint", "Trang trí"]]:
 		var b := SettingsPanel.button(tr(str(t[1]), &"tab" if t[0] == "crew" else &""), 18)   # "Thuỷ thủ" tab = "Crew", khác người "Sailor"
 		var id: String = t[0]
@@ -41,12 +57,14 @@ func _ready() -> void:
 			_tab = id
 			refresh())
 		_tab_buttons[id] = b
-		top.add_child(b)
+		tabs.add_child(b)
 	var close := SettingsPanel.button(tr("Đóng [Esc]"), 18)
 	close.pressed.connect(func() -> void: closed.emit())
 	top.add_child(close)
+	v.add_child(tabs)
+	v.add_child(UIStyle.rule())
 	var sc := ScrollContainer.new()
-	sc.custom_minimum_size = Vector2(940, 480)
+	sc.custom_minimum_size = Vector2(1072, 500)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(sc)
 	_body = VBoxContainer.new()
@@ -79,17 +97,26 @@ func _process(delta: float) -> void:
 
 func _row(title: String, sub: String, buttons: Array) -> void:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", SettingsPanel.style(Color(0.20, 0.14, 0.08, 0.9)))
+	p.add_theme_stylebox_override("panel", UIStyle.card())
 	var h := HBoxContainer.new()
 	p.add_child(h)
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(v)
-	v.add_child(SettingsPanel.label(title, 20, GOLD))
+	v.add_child(SettingsPanel.label(title, 20, CREAM, "bold"))
 	if sub != "":
-		v.add_child(SettingsPanel.label(sub, 15))
+		v.add_child(SettingsPanel.label(sub, 15, UIStyle.MUTED))
+	# Nút bị khoá thì nói rõ vì sao.
+	var whys: Array = []
+	for bb: Button in buttons:
+		if bb.disabled and bb.has_meta("why") and str(bb.get_meta("why")) != "" and not whys.has(bb.get_meta("why")):
+			whys.append(bb.get_meta("why"))
+			bb.tooltip_text = bb.get_meta("why")
+	if not whys.is_empty():
+		v.add_child(SettingsPanel.label("  ·  ".join(whys), 15, UIStyle.RED, "medium"))
 	for b: Button in buttons:
 		b.custom_minimum_size = Vector2(150, 0)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(b)
 	_body.add_child(p)
 
@@ -128,7 +155,11 @@ func refresh() -> void:
 	for c in _body.get_children():
 		_body.remove_child(c)
 		c.queue_free()
-	_head.text = tr("%s  ·  Vàng: %s  ·  Kho: %d/%d") % [port_name if in_port else tr("Trên tàu"), HUD.fmt(Game.gold), Economy.cargo(), Economy.capacity()]
+	_head.text = port_name if in_port else tr("Trên tàu")
+	_purse.text = HUD.fmt(Game.gold)
+	_cargo.text = tr("Kho: %d/%d") % [Economy.cargo(), Economy.capacity()]
+	for id2: String in _tab_buttons:
+		UIStyle.style_tab(_tab_buttons[id2], id2 == _tab)
 	match _tab:
 		"paint":
 			_build_paint()
@@ -138,6 +169,7 @@ func refresh() -> void:
 			if Home.level("quan") > 0:
 				var take := SettingsPanel.button(tr("Thu %s vàng") % HUD.fmt(waiting), 16)
 				take.disabled = waiting <= 0
+				take.set_meta("why", tr("Hòm đang trống"))
 				take.pressed.connect(func() -> void:
 					Home.collect()
 					Sfx.play("coin")
@@ -149,6 +181,7 @@ func refresh() -> void:
 				var c := Home.cost(bid)
 				var b := SettingsPanel.button(tr("Đã tối đa") if c == 0 else "%s · %s" % [tr("Xây") if lv == 0 else tr("Nâng cấp"), HUD.fmt(c)], 16)
 				b.disabled = c == 0 or Game.gold < c
+				b.set_meta("why", _short(c) if c > 0 else "")
 				var which := bid
 				b.pressed.connect(func() -> void:
 					if Home.build(which):
@@ -166,6 +199,7 @@ func refresh() -> void:
 				var sell_p := Economy.price(id, port_index, true)
 				var b1 := SettingsPanel.button(tr("Mua 5 · %d") % (buy_p * 5), 16)
 				b1.disabled = Game.gold < buy_p * 5 or Economy.cargo() + 5 > Economy.capacity()
+				b1.set_meta("why", tr("Kho đầy") if Economy.cargo() + 5 > Economy.capacity() else _short(buy_p * 5))
 				b1.pressed.connect(func() -> void:
 					Game.add_gold(-buy_p * 5)
 					Economy.add_res(id, 5)
@@ -196,6 +230,7 @@ func refresh() -> void:
 			var room := maxi(0, mx - have)
 			var b1 := SettingsPanel.button(tr("Thuê 1 · %d") % Crew.HIRE_PRICE, 16)
 			b1.disabled = room < 1 or Game.gold < Crew.HIRE_PRICE
+			b1.set_meta("why", tr("Tàu đã đủ người") if room < 1 else _short(Crew.HIRE_PRICE))
 			b1.pressed.connect(func() -> void: _hire(1, mx))
 			var n_all := mini(room, Game.gold / Crew.HIRE_PRICE)
 			var b2 := SettingsPanel.button(tr("Thuê đủ · %d") % (n_all * Crew.HIRE_PRICE), 16)
@@ -259,6 +294,7 @@ func refresh() -> void:
 			var room_k := PowderKeg.MAX - kg
 			var kb1 := SettingsPanel.button(tr("Mua 1 · %d") % PowderKeg.PRICE, 16)
 			kb1.disabled = room_k < 1 or Game.gold < PowderKeg.PRICE
+			kb1.set_meta("why", tr("Đã mang tối đa") if room_k < 1 else _short(PowderKeg.PRICE))
 			kb1.pressed.connect(func() -> void: _buy_charges(1))
 			var n_k := mini(room_k, Game.gold / PowderKeg.PRICE)
 			var kb2 := SettingsPanel.button(tr("Mua đủ · %d") % (maxi(n_k, 0) * PowderKeg.PRICE), 16)
@@ -274,6 +310,7 @@ func refresh() -> void:
 				var price := int(info.price)
 				var btn := SettingsPanel.button(tr("Đang mang") if using else (tr("Mang theo") if owned else tr("Mua · %d") % price), 16)
 				btn.disabled = using or (not owned and Game.gold < price)
+				btn.set_meta("why", "" if using else _short(price))
 				var wid := id
 				btn.pressed.connect(func() -> void:
 					if not Game.arms_owned.has(wid):
@@ -299,6 +336,13 @@ func refresh() -> void:
 				var b := SettingsPanel.button(tr("Đã tối đa") if lv >= mx else tr("Nâng cấp"), 16)
 				var c := Economy.cost(_tab, id)
 				b.disabled = lv >= mx or not Economy.can_pay(c)
+				if lv < mx and b.disabled:
+					var lack := {}
+					for k: String in c:
+						var have_k := Game.gold if k == "gold" else int(Game.res.get(k, 0))
+						if have_k < int(c[k]):
+							lack[k] = int(c[k]) - have_k
+					b.set_meta("why", tr("Còn thiếu: %s") % Economy.cost_text(lack))
 				var kind: String = _tab
 				b.pressed.connect(func() -> void:
 					var err := Economy.buy_upgrade(kind, id)
@@ -316,6 +360,10 @@ func refresh() -> void:
 				if lv < mx:
 					sub += "  ·  " + tr("giá: %s") % tr(Economy.cost_text(c))
 				_row(tr(str(tbl[id]["name"])), sub, [b])
+
+
+func _short(price: int) -> String:
+	return tr("Còn thiếu %s vàng") % HUD.fmt(price - Game.gold) if Game.gold < price else ""
 
 
 # ---------- Trang trí tàu ----------
@@ -411,12 +459,10 @@ func _swatch(slot: String, id: String) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(104, 0)
 	var picked := str(_pick[slot]) == id
-	var bg := Color(0.46, 0.32, 0.12, 0.98) if picked else Color(0.26, 0.18, 0.09, 0.95)
-	var border := Color(1.0, 0.86, 0.40) if picked else (Color(0.55, 0.75, 0.45, 0.9) if using else Color(0.60, 0.48, 0.25, 0.8))
+	var bg := UIStyle.HOVER if picked else UIStyle.RAISED
+	var border := UIStyle.BRASS if picked else (Color(UIStyle.GREEN, 0.8) if using else Color(UIStyle.LINE, 0.25))
 	for st: String in ["normal", "hover", "pressed"]:
-		var sb := SettingsPanel.style(bg.lightened(0.08) if st == "hover" else bg, border)
-		sb.set_content_margin_all(4)
-		sb.set_border_width_all(3 if picked else 2)
+		var sb := UIStyle.box(bg.lightened(0.08) if st == "hover" else bg, border, 2 if picked else 1, 4.0)
 		b.add_theme_stylebox_override(st, sb)
 	b.add_theme_color_override("font_color", GOLD if picked else CREAM)
 	b.add_theme_color_override("font_hover_color", GOLD)

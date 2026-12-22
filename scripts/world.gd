@@ -4933,6 +4933,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
 		if hud.modal != "":
 			hud.close_modal()
+		elif hud.help_open():
+			hud.set_help(false)
 		else:
 			hud.open_pause()
 	elif event.is_action_pressed("interact") or (event.is_action_pressed("jump") and hud.modal == "dialogue"):
@@ -7011,6 +7013,8 @@ func _run_scenario() -> void:
 		"help":
 			await _wait(1.0)
 			await _shot()
+		"hudshow":
+			await preload("res://scripts/ui_test.gd").new().run(self)
 		"i18n":
 			# Soát bản dịch: GM_LANG=en GM_SCENE=i18n godot --headless --path .  → in "I18N-VI ..." cho chữ còn tiếng Việt.
 			await _i18n_tour()
