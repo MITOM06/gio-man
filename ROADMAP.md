@@ -165,3 +165,7 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 - [x] U12 Lính bắn tỉa trên cột buồm
 - [x] U13 Bỏ thanh máu trên đầu người (địch và thuỷ thủ)
 - [ ] U14 Thuỷ thủ tầng dưới kẹt đường lúc tổ pháo đổi mạn (log `SNAP lv1`, z ≈ -11 → -8 trên Bão Táp): người "giật" tới chỗ
+
+## Giai đoạn V — nâng trải nghiệm (Khang yêu cầu 22/12)
+- [ ] V1 Hiệu ứng: trúng đòn, súng, đạn pháo xuống nước / vào gỗ, khói lửa, vệt tàu, nhặt vàng
+- [ ] V2 Hiển thị thông tin: HUD gọn, thông báo không che giữa màn hình, theo ngữ cảnh, la bàn / hướng mục tiêu
