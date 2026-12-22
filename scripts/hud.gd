@@ -1213,9 +1213,6 @@ func _draw_overlay() -> void:
 			continue
 		var fp := _to_canvas(cam.unproject_position(hp3))
 		if f.team == "enemy":
-			if f.hp < f.max_hp or f.state == "combat":
-				_overlay.draw_rect(Rect2(fp + Vector2(-26, -4), Vector2(52, 6)), Color(0, 0, 0, 0.7))
-				_overlay.draw_rect(Rect2(fp + Vector2(-25, -3), Vector2(50.0 * f.hp / f.max_hp, 4)), Color(0.95, 0.25, 0.2))
 			if f.state == "combat":
 				_overlay.draw_string_outline(font, fp + Vector2(-20, -10), "!", HORIZONTAL_ALIGNMENT_CENTER, 40, 24, 5, Color(0, 0, 0))
 				_overlay.draw_string(font, fp + Vector2(-20, -10), "!", HORIZONTAL_ALIGNMENT_CENTER, 40, 24, Color(1.0, 0.25, 0.2))
@@ -1223,9 +1220,6 @@ func _draw_overlay() -> void:
 				_overlay.draw_arc(fp + Vector2(0, -18), 9.0, -PI * 0.5, -PI * 0.5 + TAU * f.meter, 20, Color(1.0, 0.85, 0.2), 4.0)
 				_overlay.draw_string_outline(font, fp + Vector2(-20, -11), "?", HORIZONTAL_ALIGNMENT_CENTER, 40, 16, 4, Color(0, 0, 0))
 				_overlay.draw_string(font, fp + Vector2(-20, -11), "?", HORIZONTAL_ALIGNMENT_CENTER, 40, 16, Color(1.0, 0.9, 0.3))
-		elif f.hp < f.max_hp:
-			_overlay.draw_rect(Rect2(fp + Vector2(-21, -4), Vector2(42, 5)), Color(0, 0, 0, 0.6))
-			_overlay.draw_rect(Rect2(fp + Vector2(-20, -3), Vector2(40.0 * f.hp / f.max_hp, 3)), Color(0.35, 0.8, 0.4))
 	var qs: Node = world.get("quests")
 	if qs != null and qs.has_method("markers"):
 		for mk: Dictionary in qs.call("markers"):
