@@ -477,6 +477,8 @@ func shoot_across(target: Node3D, hit: bool) -> void:
 	musket_shots += 1
 	var dir := (target.global_position - global_position).normalized()
 	FX.pistol_smoke(world, human.muzzle_position(), dir)
+	var miss := Vector3.ZERO if hit else Vector3(randf_range(-1.2, 1.2), randf_range(-0.5, 1.0), randf_range(-1.2, 1.2))
+	FX.tracer(world, human.muzzle_position(), target.global_position + Vector3(0, 1.1, 0) + miss)
 	Sfx.play("pistol", global_position, -5.0)
 	if hit:
 		musket_hits += 1
@@ -558,7 +560,7 @@ func hurt(dmg: float, attacker: Node, kind: String) -> void:
 	if not alive:
 		return
 	hp -= dmg
-	FX.blood(world, global_transform * Vector3(0, 1.2, 0))
+	_hit_fx(attacker, kind)
 	if hp <= 0.0:
 		_die(kind)
 		return
@@ -566,6 +568,19 @@ func hurt(dmg: float, attacker: Node, kind: String) -> void:
 		stagger(0.35)
 	if attacker != null and state != "combat":
 		alert(attacker)
+
+
+## Hình ảnh trúng đòn: máu văng theo hướng đòn, loé người, chớp chỗ lưỡi kiếm chạm.
+func _hit_fx(attacker: Node, kind: String) -> void:
+	var at := global_transform * Vector3(0, 1.2, 0)
+	var from := attacker as Node3D
+	var dir := (global_position - from.global_position) if from != null else Vector3.ZERO
+	dir.y = 0.0
+	FX.blood(world, at, dir)
+	if kind != "fire":
+		FX.flash_body(human)
+	if kind == "sword":
+		FX.impact(world, at - dir.normalized() * 0.3, -dir)
 
 
 func _die(kind: String) -> void:
@@ -782,11 +797,16 @@ func _combat(delta: float) -> void:
 			human.set_weapon("pistol")
 			human.kick()
 			FX.pistol_smoke(world, human.muzzle_position(), global_transform.basis * Vector3(0, 0, 1))
+			var aim_at: Vector3 = (_target as Node3D).global_position + Vector3(0, 1.1, 0)
 			Sfx.play("pistol", global_position, 2.0)
 			var chance := clampf(0.75 - dist * 0.028, 0.2, 0.7)
 			if _target.get("rolling") == true:
 				chance = 0.0
-			if randf() < chance:
+			var struck := randf() < chance
+			if not struck:
+				aim_at += Vector3(randf_range(-0.9, 0.9), randf_range(-0.4, 0.8), randf_range(-0.9, 0.9))
+			FX.tracer(world, human.muzzle_position(), aim_at)
+			if struck:
 				_target.call("hurt", 22.0, self, "pistol")
 			_stagger = 0.6
 		return

@@ -789,9 +789,16 @@ func add_hazard(kind: String, at: Vector3, level: int, powder := false) -> void:
 
 func _remove_hazard(h: Dictionary) -> void:
 	h["done"] = true
+	_stop_fire_fx(h)
 	if is_instance_valid(h.light):
 		(h.light as Node).queue_free()
 	hazards.erase(h)
+
+
+func _stop_fire_fx(h: Dictionary) -> void:
+	var n: Variant = h.get("fxn")
+	if is_instance_valid(n):
+		FX.fire_stop(n)
 
 
 func _hazard_workers(h: Dictionary) -> Array:
@@ -852,6 +859,11 @@ func _one_hazard_fx(h: Dictionary, delta: float) -> void:
 	if fire:
 		# Tàu đang chìm: chỗ cháy đã ngập thì tắt.
 		if sinking and g.y < Waves.height(g.x, g.z) + 0.1:
+			_stop_fire_fx(h)
+			return
+		if FX.juice:
+			if not h.has("fxn"):
+				h["fxn"] = FX.fire_emitter(visual, h.pos)
 			return
 		FX.burst(get_parent(), g + Vector3(0, 0.2, 0), Color(1.0, 0.35, 0.05, 0.95), 18, Vector3.UP, 24.0, 0.8, 2.6, 0.8, 1.9, 0.8, Vector3(0, 1.6, 0))
 		FX.burst(get_parent(), g + Vector3(0, 0.5, 0), Color(1.0, 0.75, 0.2, 0.9), 8, Vector3.UP, 14.0, 1.0, 2.4, 0.6, 1.1, 0.6, Vector3(0, 1.4, 0))

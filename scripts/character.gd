@@ -168,11 +168,14 @@ func hurt(dmg: float, attacker: Node, kind: String) -> void:
 		if facing_dir().dot(to.normalized()) > 0.1:
 			Sfx.play("sword_clash", global_position)
 			attacker.call("stagger", 1.0)
+			FX.clang(world, global_position + Vector3(0, 1.3, 0) + to.normalized() * 0.55)
+			FX.hit_stop(0.08)
+			FX.kick(0.012, 0.022)
 			return
 	hp -= dmg
 	_regen_cd = 7.0
 	Sfx.play("hurt", global_position)
-	world.call("on_player_hurt")
+	world.call("on_player_hurt", attacker, dmg, kind)
 	if hp <= 0.0:
 		hp = 0.0
 		alive = false
@@ -475,6 +478,7 @@ func shoot() -> void:
 	human.kick()
 	var dir := -camera.global_transform.basis.z
 	FX.pistol_smoke(world, human.muzzle_position(), dir)
+	FX.kick(0.03 if bool(gun.two) else 0.022, randf_range(-0.008, 0.008))
 	Sfx.play("pistol", global_position, 6.0 if bool(gun.two) else 2.0)
 	for i in int(gun.pellets):
 		var d := dir
@@ -482,7 +486,8 @@ func shoot() -> void:
 		if spread > 0.0:
 			d = d.rotated(camera.global_transform.basis.x, randf_range(-spread, spread)).rotated(Vector3.UP, randf_range(-spread, spread))
 		# Camera đứng sau lưng vài mét nên cộng thêm vào tầm.
-		world.call("player_shot", camera.global_position, d.normalized(), float(gun.dmg), float(gun.range) + 2.0)
+		var end: Vector3 = world.call("player_shot", camera.global_position, d.normalized(), float(gun.dmg), float(gun.range) + 2.0)
+		FX.tracer(world, human.muzzle_position(), end)
 
 
 func _blade() -> Dictionary:
@@ -689,6 +694,8 @@ func _physics_process(delta: float) -> void:
 					hit_any = true
 			if hit_any:
 				Sfx.play("sword_hit", global_position)
+				FX.hit_stop(0.065)
+				FX.kick(-0.018, 0.012)
 		if _atk_t >= 0.72:
 			_atk_t = -1.0
 

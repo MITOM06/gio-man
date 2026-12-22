@@ -124,6 +124,7 @@ var test_speed := 1.0
 var _stealth_target: Fighter = null
 var _drop_target: Fighter = null   # lính ở dưới, lao xuống hạ được (T1)
 var _whistle_cd := 0.0
+var screen_fx: CanvasLayer          # viền đỏ / mũi chỉ hướng khi trúng đòn (V1)
 var _coin_buf := 0
 var _coin_t := 0.0
 var dive_sites: Array = []      # các DiveSite
@@ -159,6 +160,13 @@ func _ready() -> void:
 	_setup_env()
 	FX.prewarm()
 	FX.warm_up(self)
+	screen_fx = preload("res://scripts/screen_fx.gd").new()
+	screen_fx.world = self
+	add_child(screen_fx)
+	var spray := preload("res://scripts/bow_spray.gd").new()
+	spray.name = "BowSpray"
+	spray.world = self
+	add_child(spray)
 	ocean = Ocean.new()
 	add_child(ocean)
 	var t0 := Time.get_ticks_msec()
@@ -784,8 +792,15 @@ func take_attack_slot(_attacker: Node, target: Node) -> bool:
 	return true
 
 
-func on_player_hurt() -> void:
-	hud.flash_damage()
+func on_player_hurt(attacker: Variant = null, dmg := 10.0, kind := "") -> void:
+	if not FX.juice:
+		hud.flash_damage()
+		return
+	var from := attacker as Node3D if is_instance_valid(attacker) else null
+	screen_fx.hurt(from.global_position if from != null else null, dmg)
+	if kind != "drown" and kind != "fire":
+		FX.kick(0.02, randf_range(-0.015, 0.015))
+		FX.shake(clampf(dmg / 90.0, 0.1, 0.45), 0.22)
 
 
 ## Gọi sang hệ nhiệm vụ nếu có. Trả về kết quả của hàm (hoặc null).
@@ -813,6 +828,8 @@ func on_fighter_died(f: Fighter, _kind: String) -> void:
 	if f.team == "enemy" and f.loot > 0:
 		_coin_buf += f.loot
 		_coin_t = 0.6
+		if character.active:
+			FX.loot_pickup(self, f.global_position, character, f.loot)
 	if not _boarding.is_empty():
 		_check_boarding()
 
@@ -846,7 +863,7 @@ func on_mast_top() -> void:
 
 
 ## Người chơi bắn súng: tìm kẻ địch trúng tia ngắm.
-func player_shot(origin: Vector3, dir: Vector3, dmg: float, max_range := 140.0) -> void:
+func player_shot(origin: Vector3, dir: Vector3, dmg: float, max_range := 140.0) -> Vector3:
 	var best: Fighter = null
 	var best_t := max_range
 	for c_v in combatants:
@@ -877,8 +894,11 @@ func player_shot(origin: Vector3, dir: Vector3, dmg: float, max_range := 140.0) 
 		wildlife.on_gunshot(origin)
 	var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * max_range, 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var end := origin + dir * (best_t if best != null or beast != null else max_range)
 	if not hit.is_empty():
 		var hp3: Vector3 = hit["position"]
+		if origin.distance_to(hp3) < origin.distance_to(end):
+			end = hp3
 		if origin.distance_to(hp3) < best_t:
 			best = null
 			beast = null
@@ -897,6 +917,7 @@ func player_shot(origin: Vector3, dir: Vector3, dmg: float, max_range := 140.0) 
 			var f2 := c as Fighter
 			if f2.alive and f2.team == "enemy" and f2.space_key() == character.space_key() and f2.position.distance_to(character.space_pos()) < 45.0:
 				f2.alert(character, false)
+	return end
 
 
 ## Dữ liệu cho bản đồ nhỏ khi ở trên bờ: lính gác gần và rương (nếu đã leo tháp quan sát).
@@ -1442,8 +1463,8 @@ func swivel_fire() -> bool:
 	var from := character.camera.global_position
 	var muzzle := sw.muzzle()
 	# Khói nhỏ, lệch xuống: không che mất mục tiêu.
-	FX.pistol_smoke(self, muzzle + dir * 0.2, dir)
-	FX.pistol_smoke(self, muzzle + dir * 1.1 + Vector3(0, -0.2, 0), dir)
+	FX.pistol_smoke(self, muzzle + dir * 0.2, dir, false)
+	FX.pistol_smoke(self, muzzle + dir * 1.1 + Vector3(0, -0.2, 0), dir, false)
 	FX.muzzle_blast(self, muzzle, dir, 0.35, true)
 	FX.shake(0.12, 0.18)
 	Sfx.play("cannon", muzzle, -3.0)
@@ -3858,7 +3879,7 @@ func _update_boarding(delta: float) -> void:
 # ---------- Vòng lặp ----------
 
 func _process(delta: float) -> void:
-	Engine.time_scale = 0.0 if (hud.modal == "pause" or hud.modal == "settings") else test_speed
+	Engine.time_scale = 0.0 if (hud.modal == "pause" or hud.modal == "settings") else test_speed * FX.time_factor()
 	if not _testing:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if hud.modal != "" else Input.MOUSE_MODE_CAPTURED
 	Sfx.listener = focus_position()
@@ -4547,6 +4568,7 @@ func _update_loot(delta: float) -> void:
 				got = true
 				Game.add_gold(int(l["gold"]))
 				Sfx.play("coin")
+				FX.loot_pickup(self, n.global_position, player_ship, int(l["gold"]), float(player_ship.spec["freeboard"]) + 1.0)
 				var cargo := Economy.loot_cargo(str(l.get("faction", "pirate")), int(l.get("tier", 0)), Economy.CRATE_CARGO)
 				Game.say(tr("Vớt được hàng: +%s vàng%s.") % [HUD.fmt(int(l["gold"])), (", " + cargo) if cargo != "" else ""])
 				Game.save_game()
@@ -6218,6 +6240,9 @@ func _run_scenario() -> void:
 	print("SCENARIO ", scene)
 	hud.set_help(scene == "help")
 	match scene:
+		"juice":
+			await load("res://scripts/juice_test.gd").run(self)
+			get_tree().quit()
 		"cutscene":
 			await cutscene.run_test()
 		"swimhull":

@@ -84,7 +84,7 @@ func hurt(dmg: float, _attacker: Node, kind: String) -> void:
 	if not alive:
 		return
 	hp -= dmg
-	FX.blood(world, global_transform * Vector3(0, 1.2, 0))
+	_hit_fx(_attacker, kind)
 	if hp <= 0.0:
 		_die(kind)
 	else:
@@ -372,8 +372,11 @@ func _fire() -> void:
 	human.restart(Human.A_PISTOL_SHOOT, 0.05)
 	var dir := (at - muzzle).normalized()
 	FX.pistol_smoke(world, muzzle, dir)
-	FX.pistol_smoke(world, muzzle + dir * 0.5, dir)
-	_tracer(muzzle, at)
+	FX.pistol_smoke(world, muzzle + dir * 0.5, dir, false)
+	if FX.juice:
+		FX.tracer(world, muzzle, at)
+	else:
+		_tracer(muzzle, at)
 	Sfx.play("pistol", global_position, 3.0)
 	if team == "enemy":
 		shots_enemy += 1
