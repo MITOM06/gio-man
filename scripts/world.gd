@@ -646,13 +646,21 @@ func player_at_sea() -> bool:
 	return mode == Mode.SAIL and not _dead
 
 
+## Địch có còn đánh tàu mình không: cầm lái, hoặc thuyền trưởng đang trên tàu mình (rời bánh lái địch không tha),
+## hoặc đang áp mạn.
+func player_ship_engaged() -> bool:
+	if _dead:
+		return false
+	return mode == Mode.SAIL or (character.active and character.ship == player_ship) or not _boarding.is_empty()
+
+
 ## Người chơi đang ở trên một con tàu (cầm lái hoặc đi trên boong)?
 func player_aboard() -> bool:
 	return mode == Mode.SAIL or character.ship != null
 
 
 func ui_blocked() -> bool:
-	return hud.modal != "" or _dead or swivel_at >= 0
+	return hud.modal != "" or _dead or swivel_at >= 0 or gun_at.x >= 0
 
 
 var _foe_cache := {}
@@ -967,6 +975,8 @@ func _spawn_player_ship(xf: Transform3D) -> void:
 	swivels = Swivel.mount_all(s)
 	if swivel_at >= 0:
 		leave_swivel()
+	if gun_at.x >= 0:
+		leave_gun()
 	s.global_transform = xf
 	s.hp = maxf(1.0, s.max_hp * Game.hp_frac)
 	s.anchored = true
@@ -1113,6 +1123,225 @@ func open_mates(tab := "mine") -> void:
 	hud.open_mates(ashore, maxi(islands.find(_land_island), 0), tab)
 
 
+# ---------- Thuyền trưởng tự đứng một khẩu pháo mạn ----------
+
+const GUN_YAW := 0.48            # xoay nòng được bao nhiêu về mỗi bên so với vuông mạn (Ship.fire kẹp 0,5)
+const GUN_PITCH := 0.25          # chuột lên / xuống trong khoảng này: tầm gần → xa
+const GUN_NEAR := 35.0
+const GUN_FAR := 300.0
+var gun_at := Vector2i(-1, -1)   # (mạn, khẩu) đang đứng; x = -1: không
+var gun_aim_view := false        # đang nhìn dọc nòng (giấu thân người)
+var _gun_watch := 0.0            # vừa bắn: nhìn theo đạn một nhịp rồi mới quay lại nạp
+var _gun_arc: MeshInstance3D
+
+
+func _gun_muzzle(side: int, i: int) -> Vector3:
+	return player_ship.built["muzzles_l" if side == 0 else "muzzles_r"][i]
+
+
+## Tầng đặt khẩu pháo (0 = boong chính).
+func _gun_level(side: int, i: int) -> int:
+	var m := _gun_muzzle(side, i)
+	return ShipLayout.deck_of(player_ship.prof, Vector3(m.x, m.y - 0.45, m.z))
+
+
+## Chỗ ở đuôi nòng (để tính khoảng cách) và chỗ đứng nạp.
+func _gun_spot(side: int, i: int, inset: float, dz := 0.0) -> Vector3:
+	var p := player_ship.prof
+	var m := _gun_muzzle(side, i)
+	var x := (absf(m.x) - inset) * signf(m.x)
+	var lv := _gun_level(side, i)
+	var z := m.z + dz
+	return Vector3(x, ShipLayout.floor_y(p, x, z) if lv == 0 else ShipLayout.level_y(p, lv), z)
+
+
+## Khẩu pháo trong tầm với của thuyền trưởng: (mạn, khẩu), x = -1 nếu không có.
+func gun_near() -> Vector2i:
+	var none := Vector2i(-1, -1)
+	var s := player_ship
+	if mode != Mode.FOOT or character.ship != s or not (character.level == "deck" or character.level == "hold") \
+			or s.sinking or s.boarded or not _boarding.is_empty():
+		return none
+	var lv := ShipLayout.deck_of(s.prof, character.local)
+	var best := none
+	var bd := 1.5
+	for side in 2:
+		for i in s.gun_side.size():
+			if s.gun_broken[side][i] or _gun_level(side, i) != lv:
+				continue
+			var d: Vector3 = character.local - _gun_spot(side, i, 2.1)
+			var dd := Vector2(d.x, d.z).length()
+			if dd < bd and absf(d.y) < 1.2:
+				bd = dd
+				best = Vector2i(side, i)
+	return best
+
+
+func man_gun(g: Vector2i) -> void:
+	var s := player_ship
+	if g.x < 0 or s.gun_broken[g.x][g.y]:
+		return
+	var lv := _gun_level(g.x, g.y)
+	# Chỗ đứng sau đuôi nòng; vướng đồ thì lệch sang bên.
+	var at := character.local
+	for c: Array in [[2.55, 0.0], [2.4, 0.5], [2.4, -0.5], [2.1, 0.65], [2.1, -0.65]]:
+		var q := _gun_spot(g.x, g.y, c[0], c[1])
+		if Crew._standable(s.prof, s.obstacles, s.built.get("obstacles_hold", []), q):
+			at = q
+			break
+	gun_at = g
+	s.held_gun = g
+	_gun_watch = 0.0
+	character.local = at
+	character.position = at
+	character.level = "deck" if lv == 0 else "hold"
+	character.crouching = false
+	character.armed = false
+	var out := s.right() * (-1.0 if g.x == 0 else 1.0)
+	character.cam_yaw = atan2(-out.x, -out.z)
+	character.yaw = atan2(-1.0 if g.x == 0 else 1.0, 0.0)
+	# Kê sẵn tầm theo địch gần nhất trong cung bắn.
+	var range_ := 130.0
+	var best := GUN_FAR + 40.0
+	for e_v in enemies:
+		if not is_instance_valid(e_v) or (e_v as Ship).sinking:
+			continue
+		var to := (e_v as Ship).global_position - s.global_position
+		to.y = 0.0
+		if to.length() < best and to.normalized().dot(out.normalized()) > cos(GUN_YAW):
+			best = to.length()
+			range_ = best
+			character.cam_yaw = atan2(-to.x, -to.z)
+	character.cam_pitch = lerpf(-GUN_PITCH, GUN_PITCH, clampf(inverse_lerp(GUN_NEAR, GUN_FAR, range_), 0.0, 1.0))
+	Sfx.play("chest_open", character.global_position, -8.0)
+
+
+func leave_gun() -> void:
+	gun_at = Vector2i(-1, -1)
+	gun_aim_view = false
+	if is_instance_valid(player_ship):
+		player_ship.held_gun = Vector2i(-1, -1)
+	if _gun_arc != null:
+		(_gun_arc.mesh as ImmediateMesh).clear_surfaces()
+	if is_instance_valid(character) and character.human != null:
+		character.work_anim = ""
+		character.human.visible = true
+		character.camera.transform.basis = Basis.IDENTITY   # trả camera về tay đòn
+
+
+func _gun_range() -> float:
+	return lerpf(GUN_NEAR, GUN_FAR, clampf(inverse_lerp(-GUN_PITCH, GUN_PITCH, character.cam_pitch), 0.0, 1.0))
+
+
+## Hướng nòng theo camera: lệch khỏi vuông mạn (yaw) và góc ngóc (elev).
+func _gun_solution() -> Vector2:
+	var out := player_ship.right() * (-1.0 if gun_at.x == 0 else 1.0)
+	out.y = 0.0
+	var look := Vector3(-sin(character.cam_yaw), 0, -cos(character.cam_yaw))
+	var yaw_off := clampf(out.normalized().signed_angle_to(look, Vector3.UP), -GUN_YAW, GUN_YAW)
+	return Vector2(yaw_off, Ship.ballistic_elev(_gun_range()))
+
+
+func _gun_loaded() -> bool:
+	return gun_at.x >= 0 and bool(player_ship.gun_loaded[gun_at.x][gun_at.y])
+
+
+func gun_fire() -> bool:
+	if gun_at.x < 0 or not _gun_loaded() or not _can_shoot():
+		return false
+	var sol := _gun_solution()
+	if not player_ship.fire_gun(gun_at.x, gun_at.y, sol.x, sol.y):
+		return false
+	_gun_watch = 1.6
+	_last_fire_ms = Time.get_ticks_msec()
+	return true
+
+
+func _update_gun(delta: float) -> void:
+	if gun_at.x < 0:
+		return
+	var s := player_ship
+	if not is_instance_valid(s) or mode != Mode.FOOT or character.ship != s or not character.alive or _dead \
+			or s.sinking or s.boarded or not _boarding.is_empty() or s.held_gun != gun_at \
+			or character.level != ("deck" if _gun_level(gun_at.x, gun_at.y) == 0 else "hold"):
+		leave_gun()
+		return
+	if s.gun_broken[gun_at.x][gun_at.y]:
+		Game.say(tr("Khẩu pháo đang đứng bị bắn hỏng!"))
+		leave_gun()
+		return
+	_gun_watch = maxf(0.0, _gun_watch - delta)
+	var out := s.right() * (-1.0 if gun_at.x == 0 else 1.0)
+	var base := atan2(-out.x, -out.z)
+	character.cam_yaw = base + clampf(wrapf(character.cam_yaw - base, -PI, PI), -GUN_YAW, GUN_YAW)
+	character.cam_pitch = clampf(character.cam_pitch, -GUN_PITCH, GUN_PITCH)
+	var loaded := _gun_loaded()
+	gun_aim_view = loaded or _gun_watch > 0.0
+	character.work_anim = "" if loaded else Human.A_INTERACT
+	character.human.visible = not gun_aim_view
+	var m := _gun_muzzle(gun_at.x, gun_at.y)
+	var sx := signf(m.x)
+	var cam := character.camera
+	var sol := _gun_solution()
+	var od := out.normalized().rotated(Vector3.UP, sol.x)
+	if gun_aim_view:
+		# Nhìn dọc nòng từ trên miệng pháo (cả pháo tầng dưới: lỗ pháo quá hẹp để ngắm từ trong).
+		var eye := s.visual.to_global(Vector3(m.x - sx * 0.35, m.y + 1.25, m.z))
+		cam.global_position = eye
+		cam.look_at(eye + od * 20.0 + Vector3.UP * (-3.0 + sol.y * 12.0))
+	else:
+		# Đang nạp: đứng sau nhìn mình nhồi đạn.
+		var st := character.local
+		var eye2 := s.visual.to_global(Vector3(st.x - sx * 0.55, st.y + 2.45, st.z + 0.75))
+		cam.global_position = eye2
+		cam.look_at(s.visual.to_global(Vector3(m.x - sx * 1.6, m.y - 0.1, m.z)))
+	cam.fov = 65.0
+	_draw_gun_arc(loaded, s.visual.to_global(m), od, sol.y)
+
+
+## Đường đạn dự tính từ đúng miệng khẩu đang đứng.
+func _draw_gun_arc(on: bool, from: Vector3, dir: Vector3, elev: float) -> void:
+	if _gun_arc == null:
+		_gun_arc = MeshInstance3D.new()
+		_gun_arc.mesh = ImmediateMesh.new()
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color(1.0, 0.85, 0.3, 0.8)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.no_depth_test = true
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_gun_arc.material_override = mat
+		_gun_arc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_gun_arc)
+	var im := _gun_arc.mesh as ImmediateMesh
+	im.clear_surfaces()
+	if not on:
+		return
+	var p := from + dir * 0.6
+	var vel := (dir * cos(elev) + Vector3.UP * sin(elev)) * Game.BALL_SPEED
+	var pts := PackedVector3Array([p])
+	for i in 120:
+		p += vel * 0.05
+		vel.y -= Game.BALL_GRAV * 0.05
+		pts.append(p)
+		if p.y < Waves.height(p.x, p.z):
+			break
+	var perp := Vector3(-dir.z, 0, dir.x) * 0.16
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(2, pts.size() - 1, 2):
+		var q0: Vector3 = pts[i]
+		var q1: Vector3 = pts[i + 1]
+		for v: Vector3 in [q0 - perp, q0 + perp, q1 + perp, q0 - perp, q1 + perp, q1 - perp]:
+			im.surface_add_vertex(v)
+	var land: Vector3 = pts[pts.size() - 1]
+	for i in 32:
+		var r0 := Vector3(cos(TAU * i / 32.0), 0, sin(TAU * i / 32.0))
+		var r1 := Vector3(cos(TAU * (i + 1) / 32.0), 0, sin(TAU * (i + 1) / 32.0))
+		for v: Vector3 in [land + r0 * 3.2, land + r0 * 4.0, land + r1 * 4.0, land + r0 * 3.2, land + r1 * 4.0, land + r1 * 3.2]:
+			im.surface_add_vertex(v)
+	im.surface_end()
+
+
 # ---------- Súng quay ở lan can ----------
 
 var swivels: Array = []
@@ -1156,6 +1385,7 @@ func leave_swivel() -> void:
 	swivel_at = -1
 	if is_instance_valid(character) and character.human != null:
 		character.human.visible = true
+		character.camera.transform.basis = Basis.IDENTITY
 
 
 func _swivel_dir() -> Vector3:
@@ -2298,20 +2528,139 @@ func on_crew_hired() -> void:
 
 
 var _auto_heading := 0.0
+const MATE_RANGE := 240.0        # trong tầm này mà ngang mạn thì cho bắn
+var _mate_foe: Ship = null       # địch người giữ lái đang bám đánh khi thuyền trưởng rời bánh lái
+var _mate_scan := 0.0
+var _mate_cd := [0.0, 0.0]       # nghỉ giữa hai loạt mỗi mạn
+var _mate_hold_fire := false     # kiểm thử: không cho bắn
+
+
+## Địch đáng đánh: hải tặc, tàu tuần tra khi đang bị truy nã, hoặc kẻ vừa bắn mình.
+func _is_foe(e: Ship) -> bool:
+	if e == null or not is_instance_valid(e) or e.sinking or e.boarded:
+		return false
+	if e.faction == "pirate" or (e.faction == "navy" and Game.notoriety >= 0.25):
+		return true
+	return e == player_ship.last_attacker and Time.get_ticks_msec() - _hit_ms < 30000
+
+
+func _mate_pick_foe(delta: float) -> Ship:
+	_mate_scan -= delta
+	if _mate_scan > 0.0 and _is_foe(_mate_foe):
+		return _mate_foe
+	_mate_scan = 1.0
+	var at := player_ship.global_position
+	var keep := _is_foe(_mate_foe) and at.distance_to(_mate_foe.global_position) < COMBAT_LEAVE_R
+	var best: Ship = _mate_foe if keep else null
+	# Chỉ đổi mục tiêu khi có kẻ gần hơn hẳn, khỏi xoay qua xoay lại.
+	var bd := at.distance_to(best.global_position) - 60.0 if keep else COMBAT_ENTER_R
+	for e_v in enemies:
+		if not is_instance_valid(e_v) or not _is_foe(e_v):
+			continue
+		var d := at.distance_to((e_v as Ship).global_position)
+		if d < bd:
+			bd = d
+			best = e_v
+	return best
+
+
+func _has_hands(s: Ship) -> bool:
+	for c_v in s.crew:
+		if is_instance_valid(c_v) and (c_v as Fighter).alive:
+			return true
+	return false
+
+
+## Pháo thủ tự bắn mạn nào đang chĩa trúng khi thuyền trưởng không cầm lái.
+func _mate_fire(s: Ship, foe: Ship, delta: float) -> void:
+	for side in 2:
+		_mate_cd[side] = maxf(0.0, float(_mate_cd[side]) - delta)
+	if _mate_hold_fire or not in_combat or s.bracing or not _has_hands(s):
+		return
+	for side in 2:
+		if float(_mate_cd[side]) > 0.0 or not s.can_fire(side):
+			continue
+		var sd := s.right() * (-1.0 if side == 0 else 1.0)
+		var aim: Variant = null
+		if foe != null:
+			var to := foe.global_position - s.global_position
+			to.y = 0.0
+			var d := to.length()
+			if d < MATE_RANGE:
+				var lead := foe.global_position + foe.velocity * (d / Game.BALL_SPEED)
+				var tl := lead - s.global_position
+				tl.y = 0.0
+				if tl.normalized().dot(sd) > 0.90:
+					aim = lead
+		if aim == null:
+			aim = _fort_target(sd, 280.0)
+		if aim == null:
+			continue
+		# Gom cho được nửa số khẩu rồi mới nổ một loạt.
+		var ready := s.guns_ready(side)
+		if ready.x * 2 < ready.y:
+			continue
+		s.fire(side, aim, 1.8)
+		_mate_cd[side] = 2.5
+		Sfx.shout("fire_right" if side == 1 else "fire_left", 3.0)
+
+
+## Đánh nhau khi thuyền trưởng rời bánh lái: tới gần rồi xoay ngang mạn. Đất liền vẫn ưu tiên tránh trước.
+func _mate_steer(s: Ship, foe: Ship) -> void:
+	var p := s.global_position
+	var fwd := s.forward()
+	var to := foe.global_position + foe.velocity * (p.distance_to(foe.global_position) / Game.BALL_SPEED) - p
+	to.y = 0.0
+	var d := to.length()
+	var dir := to / maxf(d, 0.01)
+	var want := dir
+	var sail := 2
+	if d < 190.0:
+		var a := dir.rotated(Vector3.UP, PI * 0.5)
+		var b := -a
+		want = a if fwd.dot(a) > fwd.dot(b) else b
+		if d < 80.0:
+			want = (want - dir * 0.6).normalized()
+		elif d > 140.0:
+			want = (want + dir * 0.3).normalized()
+		sail = 1
+	var look := maxf(1.0, s.heft)
+	if terrain_height(p + fwd * 70.0 * look) > -4.5 or terrain_height(p + fwd * 140.0 * look) > -4.5:
+		var l := terrain_height(p + fwd.rotated(Vector3.UP, 0.8) * 110.0)
+		var r := terrain_height(p + fwd.rotated(Vector3.UP, -0.8) * 110.0)
+		want = fwd.rotated(Vector3.UP, 0.8 if l < r else -0.8)
+		sail = 1
+	s.anchored = false
+	s.sail_target = sail
+	s.rudder = s.helm_for(fwd.signed_angle_to(want, Vector3.UP), 2.0)
 
 
 ## Bạn rời bánh lái: người giữ lái đi theo điểm đã đặt trên hải đồ; không có thì giữ hướng cũ và tránh đất.
 ## Không ai ở bánh lái thì tàu trôi thẳng.
 func _autopilot() -> void:
 	var s := player_ship
-	if mode != Mode.FOOT or not is_instance_valid(s) or s.sinking or s.boarded:
+	if mode != Mode.FOOT or not is_instance_valid(s) or s.sinking or s.boarded or _dead:
+		_mate_foe = null
 		return
+	var foe: Ship = null
+	if character.ship == s and _boarding.is_empty():
+		var dt := get_process_delta_time()
+		foe = _mate_pick_foe(dt)
+		_mate_fire(s, foe, dt)
+	if foe == null and _mate_foe != null:
+		# Hết địch: giữ hướng đang chạy, không quay về hướng cũ.
+		_auto_heading = s.rotation.y
+		s.sail_target = mini(s.sail_target, 1)
+		if character.ship == s:
+			Game.say(tr("Hết địch trong tầm, người lái giữ hướng."))
+		_mate_foe = null
 	if course_goal != null and character.ship != s:
 		clear_course()
 		s.sail_target = 0
 		Game.say(tr("Thuyền trưởng rời tàu: thuỷ thủ hạ buồm chờ."))
 		return
 	if s.anchored and course_goal == null:
+		_mate_foe = null        # đã thả neo thì đứng yên, chỉ bắn
 		return
 	var helm_ok := mate_ready() and mate_node.at_station()
 	for c_v in s.crew:
@@ -2320,6 +2669,13 @@ func _autopilot() -> void:
 			break
 	if not helm_ok:
 		s.rudder = 0.0
+		return
+	if foe != null:
+		if _mate_foe == null:
+			clear_course()
+			Game.say(tr("Thuyền phó cầm lái, đưa tàu vào đánh!") if mate_ready() else tr("Người lái đưa tàu vào đánh!"))
+		_mate_foe = foe
+		_mate_steer(s, foe)
 		return
 	if course_goal != null:
 		_follow_course(s)
@@ -3491,6 +3847,7 @@ func _process(delta: float) -> void:
 	_update_fleet(delta)
 	_update_sea_hazards(delta)
 	_update_swivel()
+	_update_gun(delta)
 	_update_flotsam(delta)
 	if mode != Mode.SAIL:
 		_set_brace(false)
@@ -3515,7 +3872,7 @@ func _process(delta: float) -> void:
 		for e_s: Variant in enemies:
 			if e_s != below_on:
 				ships.append(e_s)
-		ocean.follow(cam.global_position, ships, mode == Mode.FOOT and character.level == "hold")
+		ocean.follow(cam.global_position, ships, mode == Mode.FOOT and character.level == "hold" and not gun_aim_view)
 	_update_presence()
 	_update_room()
 	_update_enemy_crews(delta)
@@ -3783,10 +4140,25 @@ func _update_foot() -> void:
 		var state := tr("sẵn sàng") if sw.reload_t <= 0.0 else tr("đang nạp %.0f s") % ceilf(sw.reload_t)
 		hud.set_prompt(tr("[Chuột trái] Bắn đạn ghém (%s)  ·  [F] Rời súng%s") % [state, "" if in_combat else tr("  ·  [V] vào chiến đấu mới bắn được")])
 		return
+	if gun_at.x >= 0:
+		var gs := player_ship
+		var what: String
+		if _gun_loaded():
+			what = tr("[Chuột trái] Khai hoả (tầm %d m)") % int(_gun_range())
+		else:
+			var prog := float(gs.gun_prog[gun_at.y]) if int(gs.gun_side[gun_at.y]) == gun_at.x else 0.0
+			what = tr("Đang nhồi đạn %d%%") % int(prog * 100.0)
+		hud.set_prompt(what + tr("  ·  [F] Rời pháo") + ("" if in_combat else tr("  ·  [V] vào chiến đấu mới bắn được")))
+		return
 	var best: Array = [99.0, {}]
 	var si := swivel_near()
 	if si >= 0:
 		_add_opt(best, 0.4, 2.0, {"type": "swivel", "idx": si, "text": tr("[F] Đứng súng quay")})
+	var gn := gun_near()
+	if gn.x >= 0:
+		# Cộng 0,5 m: cửa, giường, bánh lái ở gần thì được ưu tiên hơn pháo.
+		var gd: Vector3 = ch.local - _gun_spot(gn.x, gn.y, 2.1)
+		_add_opt(best, Vector2(gd.x, gd.z).length() + 0.5, 2.1, {"type": "cannon", "gun": gn, "text": tr("[F] Đứng khẩu pháo (nạp đạn, tự bắn)")})
 	if ch.ship == null and ch.level == "land":
 		var p := ch.global_position
 		_stealth_target = _find_stealth_target()
@@ -3922,6 +4294,9 @@ func _interact() -> void:
 	if swivel_at >= 0:
 		leave_swivel()
 		return
+	if gun_at.x >= 0:
+		leave_gun()
+		return
 	if mode == Mode.SAIL:
 		if not _land_opt.is_empty():
 			_do_land(_land_opt)
@@ -3999,6 +4374,8 @@ func _interact() -> void:
 			open_home()
 		"swivel":
 			man_swivel(int(_foot_opt["idx"]))
+		"cannon":
+			man_gun(_foot_opt["gun"])
 		"plant_powder":
 			plant_keg()
 		"feast":
@@ -4459,7 +4836,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("leave_helm") and is_instance_valid(player_ship) and not player_ship.sinking:
 			_enter_deck(ShipLayout.helm_pos(player_ship.prof) + Vector3(0.9, 0, 0.3), 0.0)
 			if not hint("deck", tr("Trên boong: F ở bánh lái để cầm lái lại, F ở miệng hầm xuống khoang, ra lan can hướng ra ngoài + Space để nhảy xuống biển.")):
-				Game.say(tr("Rời bánh lái. Tàu giữ nguyên buồm."))
+				Game.say(tr("Rời bánh lái. Địch còn gần: thuyền phó lái và cho pháo bắn. F cạnh pháo để tự nạp, tự bắn.") if _threats_near(COMBAT_ENTER_R) else tr("Rời bánh lái. Tàu giữ nguyên buồm."))
 		elif event.is_action_pressed("mortar"):
 			_fire_mortar()
 		elif event.is_action_pressed("ammo"):
@@ -4473,6 +4850,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _foot_attack() -> void:
 	if swivel_at >= 0:
 		swivel_fire()
+		return
+	if gun_at.x >= 0:
+		gun_fire()
 		return
 	var ch := character
 	if ch.aiming:
@@ -9915,6 +10295,168 @@ func _run_scenario() -> void:
 			weather.call("set_state", "clear", true)
 			await _wait(80.0)
 			print("STORM clear leftover=", get_tree().get_nodes_in_group("sea_hazards").size())
+			get_tree().quit()
+		"gunner":
+			# U7 / U8: rời bánh lái thì phó lái quay mạn đánh trả, địch không tha; thuyền trưởng tự nạp và bắn một khẩu.
+			_test_ship()
+			await _wait(0.5)
+			var gsh := player_ship
+			for e_v in enemies.duplicate():
+				(e_v as Node).queue_free()
+			enemies.clear()
+			_general_t = 1e9
+			_sea_t = 1e9
+			_spawn_t = 1e9
+			gsh.global_position = Vector3(600, 0, -1200)
+			gsh.rotation.y = 0.0
+			gsh.anchored = false
+			gsh.max_hp = 20000.0
+			gsh.hp = 20000.0
+			_spawn_enemy(true, "pirate")
+			var foe: Ship = enemies.back()
+			foe.max_hp = 20000.0
+			foe.hp = 20000.0
+			foe.global_position = gsh.global_position + gsh.forward() * 210.0
+			_enter_sail()
+			await _wait(0.5)
+			_enter_deck(ShipLayout.helm_pos(gsh.prof) + Vector3(0.9, 0, 0.3), 0.0)
+			var fails: Array = []
+			var h0 := gsh.rotation.y
+			var turned := 0.0
+			var beam := 0.0
+			var volleys := 0
+			var last_ready := gsh.guns_ready(0).x + gsh.guns_ready(1).x
+			var t_a := 0.0
+			while t_a < 60.0:
+				await _wait(0.5)
+				t_a += 0.5
+				var rd := gsh.guns_ready(0).x + gsh.guns_ready(1).x
+				if rd < last_ready:
+					volleys += 1
+				last_ready = rd
+				var to_f := (foe.global_position - gsh.global_position).normalized()
+				beam = maxf(beam, absf(to_f.dot(gsh.right())))
+				turned = maxf(turned, absf(wrapf(gsh.rotation.y - h0, -PI, PI)))
+				if volleys >= 2 and foe.hp < 20000.0 and gsh.hp < 20000.0:
+					break
+			print("GUNNER mate t=", t_a, " turned=", snappedf(turned, 0.01), " beam=", snappedf(beam, 0.01), " volleys=", volleys, " foe -", int(20000.0 - foe.hp), " own -", int(20000.0 - gsh.hp), " combat=", in_combat)
+			if turned < 0.3 or beam < 0.9:
+				fails.append("tàu không quay mạn về phía địch")   # no-tr
+			if volleys < 1 or foe.hp >= 20000.0:
+				fails.append("pháo mình không bắn trúng địch")   # no-tr
+			if gsh.hp >= 20000.0:
+				fails.append("địch không bắn tiếp")   # no-tr
+			# --- U8: đứng pháo ---
+			_mate_hold_fire = true
+			(foe.get_meta("ai") as Node).set_physics_process(false)
+			foe.set_physics_process(false)
+			gsh.anchored = true
+			gsh.sail_level = 0
+			gsh.sail_target = 0
+			gsh.speed = 0.0
+			gsh.yaw_rate = 0.0
+			await _wait(3.0)
+			print("GUNNER after fight broken=", gsh.gun_broken[1].count(true), " alive=", character.alive, " boarded=", gsh.boarded)
+			gsh.repair_full()
+			character.hp = character.max_hp
+			var count := gsh.gun_side.size()
+			var levels := {}
+			for i in count:
+				levels[_gun_level(1, i)] = i
+			for lv: int in levels:
+				var gi: int = levels[lv]
+				var other := (gi + 1) % count
+				var side := 1
+				foe.global_position = gsh.global_position + gsh.right() * 110.0 + gsh.forward() * -_gun_muzzle(side, gi).z
+				foe.hp = 20000.0
+				var at := _gun_spot(side, gi, 2.45)
+				character.enter_ship(gsh, at, "deck" if lv == 0 else "hold", 0.0)
+				await _wait(0.6)
+				_update_foot()
+				var opt := str(_foot_opt.get("type", "none"))
+				var near := gun_near()
+				_interact()
+				await _wait(0.2)
+				print("GUNNER gun lv=", lv, " i=", gi, " opt=", opt, " near=", near, " at=", gun_at, " blocked=", ui_blocked(), " level=", character.level, " pos=", character.local)
+				if gun_at != Vector2i(side, gi):
+					fails.append("không đứng được khẩu tầng %d" % lv)   # no-tr
+					continue
+				# Nạp: so với một khẩu cùng mạn không có thuyền trưởng.
+				for j: int in [gi, other]:
+					gsh.gun_loaded[side][j] = false
+					gsh.gun_prog[j] = 0.0
+					gsh.gun_side[j] = side
+				var t_me := 0.0
+				var t_other := 0.0
+				var anim := ""
+				var tt := 0.0
+				while tt < 40.0 and (t_me == 0.0 or t_other == 0.0):
+					await _wait(0.1)
+					tt += 0.1
+					if anim == "":
+						anim = character.work_anim
+						if anim != "" and OS.get_environment("GM_SHOT") != "":
+							await _shot("nap%d" % lv)
+					if t_me == 0.0 and gsh.gun_loaded[side][gi]:
+						t_me = tt
+					if t_other == 0.0 and gsh.gun_loaded[side][other]:
+						t_other = tt
+				var hands := gsh.gun_hands(gi)
+				var full := gsh.reload_time / gsh.work_rate       # một tổ đủ hai người nạp mất chừng này
+				print("GUNNER load me=", snappedf(t_me, 0.1), " other=", snappedf(t_other, 0.1), " full_team=", snappedf(full, 0.1), " hands=", hands, " anim=", anim)
+				# Có tổ cùng nạp thì nhanh gấp đôi; chỉ một mình thì bằng cả một tổ.
+				if t_me == 0.0 or t_me > full * (0.75 if hands >= 2 else 1.15) or anim == "":
+					fails.append("nạp không nhanh hơn / không có động tác (tầng %d)" % lv)   # no-tr
+				# Ngắm và bắn: đạn phải ra đúng miệng khẩu này.
+				_force_alarm = true
+				_update_alarm()
+				var to := foe.global_position - gsh.global_position
+				to.y = 0.0
+				character.cam_yaw = atan2(-to.x, -to.z)
+				await _wait(0.3)
+				if OS.get_environment("GM_SHOT") != "":
+					await _shot("ngam%d" % lv)
+				var m_w := gsh.visual.to_global(_gun_muzzle(side, gi))
+				var before := get_children()
+				_foot_attack()
+				await get_tree().physics_frame
+				await get_tree().physics_frame
+				var shot_d := 999.0
+				var balls := 0
+				for n: Node in get_children():
+					if not before.has(n) and n.get_script() == Ship.Cannonball:
+						balls += 1
+						shot_d = minf(shot_d, (n as Node3D).global_position.distance_to(m_w))
+				await _wait(2.5)
+				print("GUNNER fire balls=", balls, " from_muzzle=", snappedf(shot_d, 0.1), " range=", int(_gun_range()), " foe -", int(20000.0 - foe.hp))
+				if balls != 1 or shot_d > 6.0:
+					fails.append("đạn không ra từ khẩu đang đứng (tầng %d)" % lv)   # no-tr
+				if foe.hp >= 20000.0:
+					fails.append("phát ngắm tay không trúng (tầng %d)" % lv)   # no-tr
+				# Rời pháo: điều khiển lại bình thường.
+				_interact()
+				await _wait(0.4)
+				var p0 := character.local
+				Input.action_press("move_back")
+				await _wait(0.5)
+				Input.action_release("move_back")
+				var moved := p0.distance_to(character.local)
+				print("GUNNER leave at=", gun_at, " blocked=", ui_blocked(), " visible=", character.human.visible, " anim='", character.work_anim, "' held=", gsh.held_gun, " moved=", snappedf(moved, 0.1), " cam=", character.camera.transform.basis.get_euler())
+				if gun_at.x >= 0 or ui_blocked() or not character.human.visible or gsh.held_gun.x >= 0 or moved < 0.2 or character.camera.transform.basis.get_euler().length() > 0.05:
+					fails.append("rời pháo chưa trả lại điều khiển (tầng %d)" % lv)   # no-tr
+			# Cầm lái trong lúc đang đứng pháo (kịch bản ép) thì tự rời; lái bình thường.
+			man_gun(Vector2i(1, levels.values()[0]))
+			await _wait(0.2)
+			_enter_sail()
+			await _wait(0.3)
+			Input.action_press("move_left")
+			await _wait(0.3)
+			var rud := gsh.rudder
+			Input.action_release("move_left")
+			print("GUNNER helm at=", gun_at, " held=", gsh.held_gun, " rudder=", rud, " blocked=", ui_blocked())
+			if gun_at.x >= 0 or gsh.held_gun.x >= 0 or rud == 0.0:
+				fails.append("cầm lái lại chưa bình thường")   # no-tr
+			print("GUNNER OK" if fails.is_empty() else "GUNNER FAIL %s" % [fails])
 			get_tree().quit()
 		"swivel":
 			_test_ship()

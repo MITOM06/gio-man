@@ -25,6 +25,7 @@ Mở `/Applications/Gió Mặn.app` → màn hình bắt đầu (Tiếp tục / 
 | W / S | thêm buồm / hạ buồm (3 mức); thuỷ thủ ở chân cột kéo, thiếu người thì buồm lên chậm. Đã căng hết mà bấm W nữa (hoặc đã hạ hết mà bấm S nữa): camera lùi ra một chút; bấm ngược lại thì về |
 | A / D | bẻ lái |
 | Chuột, lăn chuột | xoay góc nhìn, gần / xa |
+| F (cạnh một khẩu pháo mạn tàu mình) | tự đứng khẩu đó (cả tầng dưới): thuyền trưởng nhồi đạn cùng tổ (nhanh gấp đôi), nạp xong thì ngắm bằng chuột (trái / phải trong cung bắn, lên / xuống: tầm 35–300 m), chuột trái khai hoả khi đang chiến đấu, F rời pháo. Khẩu đang đứng không nằm trong loạt bắn chung |
 | F (gần súng quay trên boong) | đứng súng quay ở lan can: ngắm bằng chuột, chuột trái bắn đạn ghém, mỗi phát hạ tối đa 3 người gần đường ngắm (tầm 90 m, nạp 5 giây, chỉ khi đang chiến đấu) |
 | X | đổi đạn pháo mạn: tròn / xích (làm tàu địch chậm 12 giây, sát thương 40%) / nặng (tầm ngắn, gấp đôi). Mở sau khi nâng Pháo mạn nặng cấp 1 |
 | B | thả thùng thuốc nổ sau đuôi (tối đa 3, hồi 12 giây; nổ khi tàu khác chạm hoặc sau 8 giây) |
@@ -36,7 +37,7 @@ Mở `/Applications/Gió Mặn.app` → màn hình bắt đầu (Tiếp tục / 
 | Chuột phải (giữ) | ngắm pháo bằng tay: hiện đường bay của đạn, hạ / nâng camera để chỉnh tầm |
 | T | pháo cối (cần nâng cấp), nổ lan |
 | F | cập cầu tàu (ở cảng), thả neo (gần bãi biển) hoặc hạ xuồng săn (ở bãi săn); cập / neo xong bạn đứng trên boong rồi tự nhảy xuống (tàu mạn cao thì leo thang mạn) |
-| R | rời bánh lái, đi lại trên boong; người giữ lái đi theo điểm đến đã đặt, chưa đặt thì giữ hướng và tránh đất (không còn ai ở bánh lái thì tàu trôi thẳng) |
+| R | rời bánh lái, đi lại trên boong; người giữ lái đi theo điểm đến đã đặt, chưa đặt thì giữ hướng và tránh đất (không còn ai ở bánh lái thì tàu trôi thẳng). Có địch gần: địch vẫn đánh, thuyền phó (không có phó thì người lái) bỏ hải trình, quay mạn đánh trả và cho pháo bắn; tàu đang neo thì đứng yên mà bắn |
 | Chuột phải trên hải đồ (`M`) | đặt điểm đến cho người lái; bấm lại vào dấu để huỷ |
 | G | áp mạn tàu địch đã mất hơn nửa thân tàu và đang ở sát (khi đi bộ trên tàu địch: gài thuốc nổ) |
 | Lao thẳng vào tàu địch khi đang chạy nhanh | húc |
