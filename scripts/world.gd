@@ -1009,6 +1009,7 @@ func _spawn_player_ship(xf: Transform3D) -> void:
 	var spec := Economy.apply_ship(Game.current_spec())
 	s.setup(spec, "player")
 	swivels = Swivel.mount_all(s)
+	s.mortars = Mortar.mount_all(s, Economy.level("ship", "coi"))
 	if swivel_at >= 0:
 		leave_swivel()
 	if gun_at.x >= 0:
@@ -5070,6 +5071,184 @@ func _hugs_stair(p: Dictionary, v: Vector3) -> bool:
 				and v.y > ShipLayout.level_y(p, int(st.i)) - 0.5 and v.y < ShipLayout.level_y(p, int(st.i)) + ShipLayout.DECK_H + 0.5:
 			return true
 	return false
+
+
+## Kịch bản "mortarshow": nâng cấp pháo cối phải hiện ra trên boong, không chắn lối, đạn bay ra từ miệng cối.
+func _test_mortarshow() -> void:
+	var mbad: Array = []
+	var mok := func(c: bool, what: String) -> void:
+		print("MORTARSHOW ", what, " = ", c)
+		if not c:
+			mbad.append(what)
+	var count := func() -> int: return (player_ship.get("mortars") as Array).size() if player_ship.get("mortars") != null else 0
+	_test_ship()
+	player_ship.global_position = Vector3(600, 0, -300)
+	await _wait(0.5)
+	var id := Game.current
+	Game.upgrades.erase("coi")
+	refresh_player_ship()
+	await _wait(0.3)
+	mok.call(count.call() == 0, "chua_mua_khong_co")
+	# Đường đi trên boong trước khi có cối: chỗ nào tới được thì mua cối rồi vẫn phải tới được.
+	var before: Array = _mortar_routes()
+	Game.add_gold(99999)
+	for r: String in Economy.RES_ORDER:
+		Game.res[r] = 999
+	var err := Economy.buy_upgrade("ship", "coi")
+	refresh_player_ship()
+	await _wait(0.5)
+	mok.call(err == "" and count.call() == 1, "mua_cap1_hien_ngay")
+	# Tàu khác không có; đổi về (dựng lại như lúc nạp game) thì vẫn còn.
+	var other := "bao_tap" if id != "bao_tap" else "en_bien"
+	Game.current = other
+	_spawn_player_ship(player_ship.global_transform)
+	mok.call(count.call() == 0, "tau_khac_khong_co")
+	Game.current = id
+	_spawn_player_ship(player_ship.global_transform)
+	await _wait(0.3)
+	mok.call(count.call() == 1 and int((Game.ship_upgrades.get(id, {}) as Dictionary).get("coi", 0)) == 1, "dung_lai_van_con")
+	Economy.buy_upgrade("ship", "coi")
+	Economy.buy_upgrade("ship", "coi")
+	refresh_player_ship()
+	await _wait(0.5)
+	# Tàu nhỏ chật không đặt nổi hai khẩu mà vẫn chừa lối thì một khẩu cũng được (đạn vẫn đủ số).
+	mok.call(count.call() == 2 or (count.call() == 1 and float(player_ship.prof.L) < 30.0), "cap3_hai_khau")
+	if count.call() == 0:
+		print("MORTARSHOW FAIL ", mbad)
+		return
+	var s := player_ship
+	var p := s.prof
+	var mortars: Array = s.get("mortars")
+	var shown := true
+	var clear := true
+	for m: Node3D in mortars:
+		var at := m.position
+		print("MORTARSHOW cối ở ", at, " t=", snappedf(ShipLayout.t_of(p, at.z), 0.01), " half=", snappedf(ShipLayout.deck_half_width(p, at.z), 0.01))  # no-tr
+		shown = shown and m.is_visible_in_tree() and absf(at.y - ShipLayout.floor_y(p, at.x, at.z)) < 0.05 and not ShipLayout.in_hole(p, at.x, at.z)
+		shown = shown and not m.find_children("*", "MeshInstance3D", true, false).is_empty()
+		# Không đè trạm (pháo, buồm, lái) nào.
+		for st: Dictionary in s.get_meta("stations"):
+			for key: String in ["pos", "pos_r"]:
+				if st.has(key) and int(st.level) == 0 and str(st.kind) != "reserve":
+					var q: Vector3 = st[key]
+					if Vector2(q.x - at.x, q.z - at.z).length() < 0.85:
+						clear = false
+						print("MORTARSHOW đè trạm ", st.kind, " ", q)  # no-tr
+	mok.call(shown, "nam_tren_boong")
+	mok.call(clear, "khong_de_tram")
+	var bad_st := 0
+	for st2: Dictionary in s.get_meta("stations"):
+		if str(st2.kind) != "top" and not Crew._standable(p, s.obstacles, s.built.get("obstacles_hold", []), st2.pos):
+			bad_st += 1
+	mok.call(bad_st == 0, "tram_dung_duoc")
+	var after: Array = _mortar_routes()
+	var routes := true
+	var goals := _mortar_goals()
+	for i in before.size():
+		# Đích thử nằm đúng chỗ khẩu cối đang đứng thì dĩ nhiên không tới được.
+		var taken: bool = s.obstacles.any(func(o: Dictionary) -> bool: return Vector2((goals[i] as Vector3).x - float(o.get("x", 0.0)), (goals[i] as Vector3).z - float(o.z)).length() < float(o.r) + 0.4)
+		if before[i] and not after[i] and not taken:
+			routes = false
+			print("MORTARSHOW mất đường số ", i)  # no-tr
+	mok.call(routes and before.count(true) >= 3, "khong_chan_loi_%d" % before.count(true))
+	# Đi thẳng vào cối bằng phím: bị chặn, không xuyên qua.
+	var m0: Node3D = mortars[0]
+	var side := 1.0
+	var start := m0.position + Vector3(1.7, 0, 0)
+	if not Crew._standable(p, s.obstacles, s.built.get("obstacles_hold", []), start):
+		side = -1.0
+		start = m0.position + Vector3(-1.7, 0, 0)
+	_enter_deck(start, side * PI * 0.5)
+	character.cam_yaw = side * PI * 0.5
+	await _wait(0.3)
+	var near := 99.0
+	var into := 99.0      # khoảng cách ít nhất tới mép vòng cản của khẩu cối (âm = lọt vào trong)
+	var block: Dictionary = {}
+	for o: Dictionary in s.obstacles:
+		if absf(float(o.get("x", 0.0)) - m0.position.x) < 0.01 and absf(float(o.z) - m0.position.z) < 0.8:
+			block = o
+	Input.action_press("move_fwd")
+	for f in 70:
+		await get_tree().physics_frame
+		near = minf(near, Vector2(character.local.x - m0.position.x, character.local.z - m0.position.z).length())
+		into = minf(into, Vector2(character.local.x - float(block.get("x", 0.0)), character.local.z - float(block.z)).length() - float(block.r))
+	Input.action_release("move_fwd")
+	print("MORTARSHOW gần nhất ", snappedf(near, 0.01), " cách vòng cản ", snappedf(into, 0.01))  # no-tr
+	mok.call(into > 0.25 and near < 1.8, "khong_di_xuyen")
+	# Ảnh toàn boong + cận cảnh.
+	if OS.get_environment("GM_SHOT") != "":
+		var game_cam := get_viewport().get_camera_3d()
+		var cam := Camera3D.new()
+		add_child(cam)
+		var L: float = p.L
+		var mid := s.visual.global_transform * m0.position
+		for view: Array in [["boong", Vector3(L * 0.22, L * 0.42, L * 0.28)], ["can", Vector3(2.6, 2.4, 2.8)]]:
+			cam.look_at_from_position(mid + (view[1] as Vector3), mid + Vector3(0, 0.4, 0))
+			cam.make_current()
+			await _wait(0.6)
+			await _shot(str(view[0]))
+		cam.queue_free()
+		game_cam.make_current()
+		character.enter_ship(s, start, "deck", side * PI * 0.5)
+		character.cam_pitch = -0.3
+		await _wait(0.8)
+		await _shot("nguoi_choi")
+	# Bắn: đạn, lửa, khói ra từ miệng cối; nòng giật lùi rồi về chỗ.
+	s.mortar_reload = 0.0
+	var target := s.global_position + s.right() * 220.0
+	var cam2: Camera3D = null
+	if OS.get_environment("GM_SHOT") != "":
+		# Đặt camera trước khi bắn để bắt được lửa và khói đầu nòng.
+		cam2 = Camera3D.new()
+		add_child(cam2)
+		var mid2 := s.visual.global_transform * m0.position
+		cam2.look_at_from_position(mid2 + s.global_transform.basis * Vector3(-4.5, 4.0, 7.0), mid2 + Vector3(0, 1.4, 0))
+		cam2.make_current()
+		await _wait(0.6)
+	var old := get_children()
+	s.fire_mortar(target, 4)
+	var balls: Array = get_children().filter(func(c: Node) -> bool: return not old.has(c) and c.get("splash_radius") != null)
+	var from_muzzle := balls.size() == 4
+	var near_target := balls.size() == 4
+	for b: Node3D in balls:
+		var best := 99.0
+		for m3: Node3D in mortars:
+			best = minf(best, b.global_position.distance_to(m3.call("muzzle")))
+		from_muzzle = from_muzzle and best < 0.8
+		var vel: Vector3 = b.get("vel")
+		var land := b.global_position + Vector3(vel.x, 0, vel.z) * (2.0 * vel.y / Game.BALL_GRAV)
+		near_target = near_target and Vector2(land.x - target.x, land.z - target.z).length() < 30.0
+	mok.call(from_muzzle, "dan_ra_tu_mieng_coi")
+	mok.call(near_target, "dan_roi_dung_cho")
+	await _wait(0.06)
+	mok.call(float(m0.call("recoil")) > 0.05, "nong_giat_lui")
+	if cam2 != null:
+		await _shot("ban")
+		cam2.queue_free()
+	await _wait(1.6)
+	mok.call(float(m0.call("recoil")) < 0.01, "nong_ve_cho")
+	print("MORTARSHOW ", "OK" if mbad.is_empty() else "FAIL " + str(mbad))
+
+
+## Các đường đi trên boong từ chỗ lên tàu: lái, miệng hầm, mạn bên kia, mũi, giữa boong hai bên.
+func _mortar_routes() -> Array:
+	var p := player_ship.prof
+	var from := ShipLayout.gangway(p, 1.0) - Vector3(0.45, 0, 0)
+	var out: Array = []
+	for g: Vector3 in _mortar_goals():
+		out.append(not _ship_path(from, func(v: Vector3) -> bool: return Vector2(v.x - g.x, v.z - g.z).length() < 0.4 and absf(v.y - g.y) < 0.8).is_empty())
+	return out
+
+
+func _mortar_goals() -> Array:
+	var p := player_ship.prof
+	var goals: Array = [ShipLayout.helm_pos(p) + Vector3(0.9, 0, 0.3), ShipLayout.gangway(p, -1.0) + Vector3(0.45, 0, 0)]
+	for t: float in [0.14, 0.24, 0.35, 0.65]:
+		for x: float in [0.9, -0.9]:
+			var z := ShipLayout.z_of(p, t)
+			goals.append(Vector3(x, ShipLayout.floor_y(p, x, z), z))
+	goals.append(ShipLayout.hatch_pos(p) - Vector3(0, 0, 0.5 * signf(float(ShipLayout.stairs(p)[0].z_bot) - float(ShipLayout.stairs(p)[0].z_top))))
+	return goals
 
 
 ## Đi theo đường bằng phím tiến thật (đổi hướng camera), như người chơi.
@@ -11802,6 +11981,11 @@ func _run_scenario() -> void:
 			await _wait(1.5)
 			sok.call(seer.state == "lure" and seer.position.distance_to(dead.position) < 3.5, "phat_hien_xac")
 			print("STEALTH ", "OK" if sbad.is_empty() else "FAIL " + str(sbad))
+		"mortarshow":
+			# U9: mua pháo cối thì thấy khẩu cối trên boong, đạn bắn ra từ cối. In "MORTARSHOW OK".
+			# Ảnh: GM_SHOT=<ảnh.png> GM_SHIP=<id> chạy -w --resolution 1600x900.
+			await _test_mortarshow()
+			get_tree().quit()
 		"playfix":
 			# Giai đoạn U: các lỗi Khang báo khi chơi thử. In "PLAYFIX OK".
 			var ubad: Array = []

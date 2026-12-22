@@ -27,6 +27,7 @@ var slip := 0.0            # rad: hướng chạy lệch so với hướng mũi
 var _accel := 0.0
 var chase_reload := 0.0    # súng bắn đuổi ở mũi
 var mortar_reload := 0.0   # pháo cối
+var mortars: Array = []     # khẩu cối đã đặt trên boong (scripts/mortar.gd); trống thì đạn bay từ giữa boong
 var ram_level := -1        # -1 = không húc (tàu AI); >= 0 = tàu người chơi, cấp mũi húc
 var _ram_cd := 0.0
 const CHASE_TIME := 2.6
@@ -662,12 +663,26 @@ func fire_mortar(target: Vector3, shells: int, dmg_mult := 1.0) -> bool:
 	var dir := to.normalized() if to.length() > 1.0 else forward()
 	mortar_reload = MORTAR_TIME
 	var th := deg_to_rad(55.0)
-	var v := sqrt(Game.BALL_GRAV * dist / sin(2.0 * th))
 	var p: Dictionary = built["profile"]
-	var origin := visual.global_transform * Vector3(0, ShipBuilder.deck_y(p, 0.5) + 1.0, ShipLayout.z_of(p, 0.5))
+	var mid := visual.global_transform * Vector3(0, ShipBuilder.deck_y(p, 0.5) + 1.0, ShipLayout.z_of(p, 0.5))
+	for m: Mortar in mortars:
+		m.fire(dir)
+		FX.muzzle_blast(get_parent(), m.muzzle(), m.muzzle_dir(), 1.3)
 	for i in shells:
-		var spread := Vector3(randf_range(-6.0, 6.0), 0, randf_range(-6.0, 6.0)) / dist
-		var d2 := (dir + spread).normalized()
+		var origin := mid + Vector3(0, 0.5 * i, 0)
+		var aim := dir
+		var range_h := dist
+		if not mortars.is_empty():
+			# Đạn ra từ miệng cối (chia đều cho các khẩu), tính lại hướng và tầm từ đó.
+			var m2: Mortar = mortars[i % mortars.size()]
+			origin = m2.muzzle() + Vector3(0, 0.12 * floorf(i / float(mortars.size())), 0)
+			var to2 := target - origin
+			to2.y = 0.0
+			range_h = clampf(to2.length(), 60.0, 520.0)
+			aim = to2.normalized() if to2.length() > 1.0 else dir
+		var v := sqrt(Game.BALL_GRAV * range_h / sin(2.0 * th))
+		var spread := Vector3(randf_range(-6.0, 6.0), 0, randf_range(-6.0, 6.0)) / range_h
+		var d2 := (aim + spread).normalized()
 		var vel := d2 * cos(th) * v * randf_range(0.97, 1.03) + Vector3.UP * sin(th) * v
 		var ball := Node3D.new()
 		ball.set_script(Cannonball)
@@ -677,9 +692,10 @@ func fire_mortar(target: Vector3, shells: int, dmg_mult := 1.0) -> bool:
 		ball.set("splash_radius", 12.0)
 		ball.set("life", 20.0)
 		get_parent().add_child(ball)
-		ball.global_position = origin + Vector3(0, 0.5 * i, 0)
-	FX.muzzle_blast(get_parent(), origin + Vector3(0, 1.0, 0), Vector3.UP, 1.3)
-	Sfx.play("cannon", origin, 6.0)
+		ball.global_position = origin
+	if mortars.is_empty():
+		FX.muzzle_blast(get_parent(), mid + Vector3(0, 1.0, 0), Vector3.UP, 1.3)
+	Sfx.play("cannon", mid, 6.0)
 	if ram_level >= 0:
 		FX.shake(0.25, 0.3)
 	return true
