@@ -78,8 +78,8 @@ static var musket_shots := 0     # số phát súng bắn qua tàu bên (kiểm 
 static var musket_hits := 0
 
 
-static func spawn(w: Node, parent: Node3D, pos: Vector3, team_name: String, outfit: Variant, on_ship: Ship = null) -> Fighter:
-	var f := Fighter.new()
+static func spawn(w: Node, parent: Node3D, pos: Vector3, team_name: String, outfit: Variant, on_ship: Ship = null, made: Fighter = null) -> Fighter:
+	var f := made if made != null else Fighter.new()
 	f.world = w
 	f.team = team_name
 	f.ship = on_ship

@@ -112,10 +112,17 @@ static func stations(s: Ship) -> Array:
 			if _standable(p, deck_ob, hold_ob, at2):
 				out.append({"kind": "sail", "pos": at2, "level": 0, "yaw": PI, "gun": -1})
 				break
-	if int(p.n) >= 2:
-		for m2: Dictionary in s.mast_list:
-			var top := Vector3(float(m2.top_r) * 0.5, float(m2.top_y) + 0.12, float(m2.z))
-			out.append({"kind": "top", "pos": top, "level": -1, "yaw": 0.0, "gun": -1})
+	# Lính bắn tỉa (scripts/sniper.gd): mỗi cột một người, tàu ba tầng trở lên thì hai cột trước có hai người.
+	for mi in s.mast_list.size():
+		var m2: Dictionary = s.mast_list[mi]
+		var count := 2 if int(p.n) >= 3 and mi < 2 else 1
+		for j in count:
+			var side := 1.0 if (mi + j) % 2 == 0 else -1.0
+			var yaw := side * PI * 0.5
+			var r := maxf(float(m2.top_r) - 0.3, float(m2.r) + 0.3)
+			var top := Vector3(sin(yaw) * r, float(m2.top_y) + 0.01, float(m2.z))
+			out.append({"kind": "top", "pos": top, "level": -1, "yaw": yaw, "gun": -1, "mast": mi,
+				"off": 0.0 if count == 1 else 0.75 * side})
 	# Thêm 30% so với "đủ trạm + 20% dự bị": tàu đông hơn, người thêm vào là dự bị.
 	var n_res := roundi((out.size() + ceili(out.size() * 0.2)) * CREW_SCALE) - out.size()
 	# Dự bị như cũ ở phòng ngủ / bếp; phần đông thêm đứng trên boong chính (khoang tàu nhỏ không nhét nổi).

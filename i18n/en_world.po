@@ -903,3 +903,12 @@ msgstr "Set her alight and leave no trace. The %s gold of plunder is safe in you
 
 msgid "Bạn đội mũ, trao quyền cho một thuỷ thủ: thuyền trưởng mới đưa %s về hạm đội."
 msgstr "You crown one of your crew with a captain's hat: the new captain takes %s to your fleet."
+
+msgid "Xạ thủ địch trên cột buồm đang ngắm bạn! Lăn (Space) hoặc ngồi nấp sát lan can!"
+msgstr "An enemy marksman aloft has you in their sights! Roll (Space) or crouch by the rail!"
+
+msgid "Lính bắn tỉa"
+msgstr "Marksman"
+
+msgid "Lính bắn tỉa địch"
+msgstr "Enemy marksman"
