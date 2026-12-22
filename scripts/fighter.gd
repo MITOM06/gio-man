@@ -32,6 +32,7 @@ var _last_seen := Vector3.ZERO
 var _lure_at := Vector3.ZERO
 var _lure_t := 0.0             # đã đứng ngó ở chỗ đó bao lâu
 var _lure_run := false
+var _rod: FishingRod = null    # cần câu, chỉ có khi đang đứng câu
 var _scan_t := randf() * 0.4   # lúc ngó tìm xác đồng bọn lần tới
 var _chase: Array = []         # lộ trình đuổi trên tàu (qua cầu thang)
 var _chase_t := 0.0
@@ -581,7 +582,21 @@ func _die(kind: String) -> void:
 
 # ---------- Vòng lặp ----------
 
+## Đang đứng ở chỗ câu thì cầm cần, rời đi thì cất.
+func _update_rod() -> void:
+	var on := alive and state == "idle" and str(spot.get("act", "")) == "fish" and route.is_empty() \
+			and Vector2(position.x - (spot.pos as Vector3).x, position.z - (spot.pos as Vector3).z).length() < 0.6
+	if on and _rod == null:
+		_rod = FishingRod.new()
+		add_child(_rod)
+	if _rod != null:
+		_rod.visible = on
+		if on:
+			_rod.update_line()
+
+
 func _physics_process(delta: float) -> void:
+	_update_rod()
 	if not alive:
 		_dead_t += delta
 		if _dead_t > 30.0:

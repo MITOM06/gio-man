@@ -426,9 +426,11 @@ static func activity_spots(s: Ship) -> Array:
 			add.call("rail", on_deck.call(side * (ShipLayout.deck_half_width(p, z) - 0.45), z), side * PI * 0.5, "u2/Idle_Rail")
 		t += 4.5 / float(p.L)
 	# Câu cá / ngắm biển ở đuôi tàu.
-	var zs := ShipLayout.z_of(p, 0.955)
-	for x: float in [0.9, -0.9]:
-		add.call("fish", on_deck.call(x, zs), 0.0, "u2/Idle_Rail")
+	# Sát lan can hai mạn phía lái, mặt quay ra biển (trước đây đặt giữa boong nên câu xuống sàn tàu).
+	for tf: float in [0.76, 0.84, 0.91]:
+		var zs := ShipLayout.z_of(p, tf)
+		for side: float in [1.0, -1.0]:
+			add.call("fish", on_deck.call(side * (ShipLayout.deck_half_width(p, zs) - 0.45), zs), side * PI * 0.5, "u2/Idle_Rail")
 	# Lau boong, sửa chữa quanh chân cột.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(float(p.L) * 31.0)

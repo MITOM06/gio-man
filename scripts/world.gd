@@ -11883,6 +11883,65 @@ func _run_scenario() -> void:
 			character.level = "deck"
 			character.set_physics_process(true)
 			print("PLAYFIX ", "OK" if ubad.is_empty() else "FAIL " + str(ubad))
+		"fishing":
+			# Thuỷ thủ câu cá: đứng sát mạn, có cần, ngọn cần và dây ở ngoài thân tàu. In "FISHING OK".
+			_test_ship()
+			await _wait(1.5)
+			var fs := player_ship
+			fs.global_position = Vector3(600, 0, -300)
+			var fbad: Array = []
+			var spots: Array = fs.get_meta("spots", [])
+			var fish: Array = []
+			for k in spots.size():
+				if str(spots[k].act) == "fish":
+					fish.append(k)
+			if fish.is_empty():
+				fbad.append("khong_co_cho_cau")
+			var n := 0
+			var claims: Dictionary = fs.get_meta("spot_claims", {})
+			fs.set_meta("spot_claims", claims)
+			for c_v in fs.crew:
+				if n >= fish.size() or not is_instance_valid(c_v):
+					break
+				var f: Fighter = c_v
+				if not f._may_wander():
+					continue
+				var k: int = fish[n]
+				f._release_spot()
+				f.spot = (spots[k] as Dictionary).duplicate()
+				f.spot["idx"] = k
+				claims[k] = f
+				f.route = []
+				f.position = f.spot.pos
+				f.rotation.y = float(f.spot.yaw)
+				f._spot_t = 600.0
+				n += 1
+			await _wait(1.0)
+			var seen := 0
+			for k2: int in fish:
+				var f2: Variant = claims.get(k2)
+				if not is_instance_valid(f2) or (f2 as Fighter)._rod == null or not (f2 as Fighter)._rod.visible:
+					continue
+				seen += 1
+				var tip: Vector3 = fs.visual.to_local((f2 as Fighter)._rod.global_transform * FishingRod.TIP)
+				var hw := ShipLayout.deck_half_width(fs.prof, tip.z)
+				print("FISHING x=", snappedf((f2 as Fighter).position.x, 0.1), " tip_x=", snappedf(tip.x, 0.1), " nua_be_ngang=", snappedf(hw, 0.1))
+				if absf(tip.x) < hw + 0.3:
+					fbad.append("ngon_can_trong_tau")
+			if seen == 0:
+				fbad.append("khong_thay_can")
+			if OS.get_environment("GM_SHOT") != "" and seen > 0:
+				var who: Fighter = claims[fish[0]]
+				var cam := Camera3D.new()
+				add_child(cam)
+				var side := signf(who.position.x)
+				cam.global_position = fs.visual.to_global(who.position + Vector3(side * 4.5, 2.2, -5.0))
+				cam.look_at(fs.visual.to_global(who.position + Vector3(side * 0.8, 0.8, 0)))
+				cam.current = true
+				await _wait(0.5)
+				await _shot("cau")
+			print("FISHING ", "OK" if fbad.is_empty() else "FAIL " + str(fbad), " cho=", fish.size(), " can=", seen)
+
 		"auto":
 			# Chạy lướt qua mọi luồng chính để bắt lỗi script.
 			player_ship.anchored = false
