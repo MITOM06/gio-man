@@ -150,6 +150,12 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 - [x] T3 (0.43) Ống thổi tiêu: tiêu ngủ (40 giây, bị đánh là tỉnh) và tiêu phát cuồng (đánh đồng bọn 15 giây rồi gục); mua ở mục Vũ khí, có số lượng. Đầu lĩnh (máu ≥ 200) và xạ thủ trên chòi không trúng. Kịch bản `GM_SCENE=gadgets`
 - [x] T4 (0.43) Đạn khói (che tầm nhìn, địch mất dấu) và dao ném. Phím 3 đổi, E dùng. Hạn chế: chưa có động tác ném riêng
 
+## Giai đoạn W — động tác và logic chân thật (Khang đặt 23/12: chú ý động tác nhân vật, logic chân thật; khoan thêm nhiệm vụ / đồ)
+- [x] W1 (0.44) Nhịp chân khớp tốc độ đi / chạy (hết trượt chân, cả dân và thuỷ thủ); ngắm mà đi lùi thì chân bước lùi; khiêng đồ đi chậm
+- [x] W2 (0.44) Combo chém ba nhát, dáng đỡ kiếm riêng; lính đỡ được đòn (25%, đầu lĩnh 45%; nhát thứ ba không đỡ được), hai kiểu chém, sát thương rơi đúng lúc lưỡi tới
+- [x] W3 (0.44) Sức nổ hất ngã rồi bò dậy (cả người chơi khi nổ sát), ngủ dậy lồm cồm, ném đồ có động tác và đồ rời tay đúng lúc. Kịch bản `GM_SCENE=motion`. Hạn chế: chưa xoay chân khi đi ngang; đang ngã vẫn bấm được F
+- [x] W4 (0.44) Màn hình gọn: nhiệm vụ / vàng chỉ hiện vài giây khi đổi, bỏ giờ và chip điều khiển, bảng góc trái chỉ hiện thứ đang cần, tối đa 2 thông báo; menu Esc có Nhiệm vụ và Điều khiển; Cài đặt bật lại kiểu đầy đủ (Khang góp ý 23/12)
+
 ## Giai đoạn U — lỗi và yêu cầu Khang báo khi chơi thử (22/12, ưu tiên trên T3)
 - [x] U1 Nắp hầm mở kiểu lật lên (đang thấy mở ngang); đứng ở dưới mở được nắp để leo lên
 - [x] U2 Người không đi xuyên qua nhau

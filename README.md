@@ -2,7 +2,7 @@
 
 Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Silicon). Dựng bằng **Godot 4.7** + GDScript, code 100% do AI viết.
 
-Bản hiện tại: **0.43.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
+Bản hiện tại: **0.44.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
 
 | | |
 |---|---|
@@ -46,7 +46,7 @@ Mở `/Applications/Gió Mặn.app` → màn hình bắt đầu (Tiếp tục / 
 |---|---|
 | W A S D, Shift, Space | chạy, nước rút, nhảy |
 | C (bấm) | cúi lén / đứng dậy; cúi trong bụi rậm thì lính gần như không thấy |
-| Chuột trái | chém; đứng sau lưng lính chưa phát hiện thì thành hạ gục lén |
+| Chuột trái | chém, bấm liền ra combo ba nhát (lính đỡ được hai nhát đầu, nhát cuối thì không); đứng sau lưng lính chưa phát hiện thì thành hạ gục lén |
 | F / chuột trái khi đứng cao hơn lính 2–12 m (mái, tháp, đang bám vách) | lao xuống hạ gục, không mất máu vì rơi; hai tên đứng sát nhau thì hạ cả hai |
 | T | huýt sáo: tên gần nhất trong 18 m đi tới chỗ vừa huýt (nhớ lẩn đi trước khi nó tới) |
 | 3 / E (đi bộ) | đổi / dùng đồ ném: tiêu ngủ (40 giây), tiêu phát cuồng (15 giây), đạn khói (che 8 giây), dao ném. Mua ở cảng, mục Vũ khí |
@@ -215,6 +215,7 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 
 ## Lịch sử bản
 
+- **0.44** — động tác chân thật: nhịp chân khớp tốc độ (hết trượt chân), đi lùi khi ngắm, combo chém ba nhát, lính biết đỡ đòn và chém đúng nhịp, ngã vì sức nổ rồi bò dậy, ngủ dậy lồm cồm, động tác ném. Màn hình gọn hơn: điều khiển và nhiệm vụ nằm trong menu Esc.
 - **0.43** — đồ lén lút: ống thổi tiêu (tiêu ngủ, tiêu cuồng), đạn khói, dao ném; súng bắn đuổi và mũi húc hiện trên tàu; thuỷ thủ kẹt đồ đạc thì tự tìm đường vòng.
 - **0.42** — Sửa lỗi chơi thử (đi xuyên người, rời lái vẫn đánh và tự bắn pháo); cảnh quay đầu hàng và xử lý tàu địch; xạ thủ trên cột buồm; pháo cối hiện trên boong; hiệu ứng trúng đòn, đạn rơi nước, khói lửa; làm lại toàn bộ giao diện (`H` mở bảng điều khiển, bỏ thanh máu nổi); thuỷ thủ câu cá sát mạn; bớt đường đi vòng tới lui quanh miệng hầm.
 - **0.41** — Đồi Chè có lối đi giữa các luống; Bạch Cốt chỉ ra khi lại gần hang 1100 m (đường tới Tháp Mỏm Đá đỡ bị chặn); lao từ trên cao xuống hạ gục; huýt sáo dụ lính (T); lính phát hiện xác đồng bọn.

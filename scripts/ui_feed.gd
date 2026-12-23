@@ -5,6 +5,7 @@ const W := 360.0
 const MAX := 4
 const GAP := 6.0
 
+var limit := MAX               # HUD đặt ít hơn khi màn hình gọn
 var items: Array = []          # {key, text, n, t, life, node, count}
 
 
@@ -77,7 +78,7 @@ func push(text: String) -> void:
 	p.custom_minimum_size.x = W
 	add_child(p)
 	items.push_front({"key": key, "text": text, "n": 1, "t": 0.0, "at": now, "life": life, "node": p})
-	while items.size() > MAX:
+	while items.size() > limit:
 		_drop(items.back())
 	p.modulate.a = 0.0
 	p.position.x = 24.0

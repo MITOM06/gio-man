@@ -9,6 +9,9 @@ extends CharacterBody3D
 ##  - bơi ("swim"), lao xuống biển ("dive").
 ## Lên / xuống / sang tàu đều bằng động tác: nhảy qua lan can, rơi xuống boong, bám mạn tàu trèo lên.
 
+## Ba nhát nối nhau; nhát thứ ba địch không đỡ được.
+const COMBO: Array[String] = ["u2/Sword_Regular_A", "u2/Sword_Regular_B", "u2/Sword_Regular_C"]
+const SWING_HIT := 0.30       # thời điểm tính sát thương (theo _atk_t)
 const WALK := 1.9
 const JOG := 4.6
 const SPRINT := 7.4
@@ -63,6 +66,11 @@ var _speed := 0.0
 var _moving := false
 var _sprinting := false
 var _atk_t := -1.0
+var _combo := 0
+var _combo_t := 0.0
+var _block_t := 0.0
+var _down_t := 0.0
+var _move_dir := Vector3.ZERO
 var _atk_hit := false
 var _act_t := 0.0             # thời gian còn lại của động tác một lần (bắn, hạ gục)
 var _plunge: Dictionary = {}   # đang lao từ trên cao xuống: a, b, t 0..1, dur, targets
@@ -199,6 +207,17 @@ func blast_hit(from: Vector3, dmg: float, k: float) -> void:
 		hurt(dmg, null, "blast")
 	if not alive or k <= 0.05:
 		return
+	if k > 0.45 and level in ["deck", "hold", "land"]:
+		_down_t = Fighter.KNOCK_T + Fighter.GETUP_T
+		_act_t = _down_t
+		_atk_t = -1.0
+		rolling = false
+		human.set_weapon("none")
+		human.set_upper("", 0.0)
+		human.restart("u2/Hit_Knockback", 0.08)
+		get_tree().create_timer(Fighter.KNOCK_T, false).timeout.connect(func() -> void:
+			if alive and _down_t > 0.0:
+				human.restart("u2/LayToIdle", 0.15))
 	var away := global_position - from
 	away.y = 0.0
 	away = away.normalized() if away.length() > 0.05 else facing_dir()
@@ -453,8 +472,11 @@ func attack() -> void:
 	_calm_t = 0.0
 	_atk_t = 0.0
 	_atk_hit = false
+	_combo = (_combo + 1) % COMBO.size() if _combo_t > 0.0 else 0
+	_combo_t = 1.15
 	human.set_weapon("sword")
-	human.restart(Human.A_SWORD_ATTACK, 0.06, 1.7 * float(_blade().rate))
+	var swing := COMBO[_combo]
+	human.restart(swing, 0.08, float(Human.STRIKE[swing]) / SWING_HIT * float(_blade().rate))
 	# Tự xoay về phía kẻ địch gần nhất.
 	var foe := _nearest_foe(3.6)
 	if foe != null:
@@ -580,6 +602,9 @@ func _physics_process(delta: float) -> void:
 		return
 	reload_t = maxf(0.0, reload_t - delta)
 	_act_t = maxf(0.0, _act_t - delta)
+	_combo_t = maxf(0.0, _combo_t - delta)
+	_down_t = maxf(0.0, _down_t - delta)
+	_block_t = _block_t + delta if blocking else 0.0
 	if not alive:
 		_apply_cam(delta)
 		return
@@ -598,7 +623,8 @@ func _physics_process(delta: float) -> void:
 		_apply_cam(delta)
 		return
 
-	var blocked: bool = bool(world.call("ui_blocked"))
+	# Đang nằm vì sức nổ thì coi như không bấm được gì.
+	var blocked: bool = bool(world.call("ui_blocked")) or _down_t > 0.0
 	var ix := 0.0
 	var iy := 0.0
 	if not blocked:
@@ -677,10 +703,11 @@ func _physics_process(delta: float) -> void:
 	# Đòn chém đang ra.
 	if _atk_t >= 0.0:
 		_atk_t += delta * float(_blade().rate)
-		if not _atk_hit and _atk_t >= 0.30:
+		if not _atk_hit and _atk_t >= SWING_HIT:
 			_atk_hit = true
 			Sfx.play("sword_swing", global_position, -3.0)
 			var hit_any := false
+			var parried := false
 			for c_v in world.call("foes_of", self):
 				if not is_instance_valid(c_v):
 					continue
@@ -690,12 +717,23 @@ func _physics_process(delta: float) -> void:
 					continue
 				to.y = 0.0
 				if to.length() < float(_blade().reach) and (to.length() < 0.8 or facing_dir().dot(to.normalized()) > 0.25):
+					if c is Fighter and (c as Fighter).try_parry(self, _combo == COMBO.size() - 1):
+						parried = true
+						continue
 					c.call("hurt", float(_blade().dmg) * Economy.melee_mult(), self, "sword")
 					hit_any = true
 			if hit_any:
 				Sfx.play("sword_hit", global_position)
 				FX.hit_stop(0.065)
 				FX.kick(-0.018, 0.012)
+			if parried:
+				# Bị đỡ: dội tay, đứt combo.
+				_atk_t = -1.0
+				_act_t = 0.35
+				_combo_t = 0.0
+				human.set_upper("", 0.0)
+				human.restart(Human.A_SWORD_IDLE, 0.2)
+				FX.kick(0.012, 0.022)
 		if _atk_t >= 0.72:
 			_atk_t = -1.0
 
@@ -712,6 +750,7 @@ func _physics_process(delta: float) -> void:
 	if _atk_t >= 0.0 or _act_t > 0.0:
 		spd *= 0.25
 	_moving = move.length() > 0.1
+	_move_dir = move
 	_speed = spd if _moving else 0.0
 
 	if level == "land":
@@ -1688,16 +1727,19 @@ func _update_anim() -> void:
 		human.play(work_anim, 0.2)
 		return
 	var aim_pitch := clampf(cam_pitch, -0.7, 0.7)
-	var legs_speed := 1.3 if crouching else 1.15
 	# Đòn chém đang ra mà vẫn di chuyển: chân bước, thân trên chém.
 	if _atk_t >= 0.0:
 		if _moving or human.upper_active():
-			human.play(Human.A_WALK if _moving else Human.A_SWORD_IDLE, 0.12)
-			human.set_upper(Human.A_SWORD_ATTACK, 1.0, 0.0, _atk_t * 1.7)
+			if _moving:
+				human.gait(Human.A_WALK, _speed, 0.12)
+			else:
+				human.play(Human.A_SWORD_IDLE, 0.12)
+			var swing := COMBO[_combo]
+			human.set_upper(swing, 1.0, 0.0, _atk_t * float(Human.STRIKE[swing]) / SWING_HIT)
 		return
 	# Phát bắn: thân trên giật súng, chân vẫn theo di chuyển.
 	if _act_t > 0.0 and aiming:
-		human.play(_legs_anim(), 0.15, legs_speed)
+		_play_legs()
 		human.set_upper(Human.A_PISTOL_SHOOT, 1.0, aim_pitch, 0.45 - _act_t)
 		human.aim_pitch(aim_pitch)
 		return
@@ -1705,13 +1747,16 @@ func _update_anim() -> void:
 		return
 	human.set_weapon("pistol" if aiming else ("sword" if armed else "none"))
 	if aiming:
-		human.play(_legs_anim(), 0.15, legs_speed)
+		_play_legs()
 		human.set_upper(Human.A_PISTOL_AIM, 1.0, aim_pitch)
 		human.aim_pitch(aim_pitch)
 		return
 	if blocking:
-		human.play(_legs_anim() if _moving or crouching else Human.A_SWORD_IDLE, 0.15, legs_speed)
-		human.set_upper(Human.A_SWORD_IDLE, 1.0)
+		if _moving or crouching:
+			_play_legs()
+		else:
+			human.play(Human.A_SWORD_IDLE, 0.15)
+		human.set_upper("u2/Sword_Block", 1.0, 0.0, minf(_block_t * 1.6, 0.3))
 		return
 	if _land_t > 0.0 and _on_floor and not _moving:
 		return
@@ -1719,17 +1764,43 @@ func _update_anim() -> void:
 		human.play(Human.A_JUMP, 0.12)
 	elif _moving:
 		if crouching:
-			human.play(Human.A_CROUCH_WALK, 0.18, 1.3)
+			human.gait(Human.A_CROUCH_WALK, _speed, 0.18)
 		elif _sprinting:
-			human.play(Human.A_SPRINT, 0.15, 1.05)
+			human.gait(Human.A_SPRINT, _speed)
 		else:
-			human.play(Human.A_JOG, 0.15, 1.1)
+			human.gait(Human.A_JOG, _speed)
 	elif crouching:
 		human.play(Human.A_CROUCH_IDLE)
 	elif armed:
 		human.play(Human.A_SWORD_IDLE)
 	else:
 		human.play(Human.A_IDLE)
+
+
+## Chân khi thân trên đang bận (ngắm, đỡ): đi lùi thì bước lùi.
+func _play_legs() -> void:
+	if not _moving:
+		human.play(_legs_anim(), 0.15)
+		return
+	var back := _move_dir.length() > 0.1 and facing_dir().dot(_move_dir.normalized()) < -0.35
+	human.gait(_legs_anim(), -_speed if back else _speed)
+
+
+## Vung tay ném / đưa ống thổi lên miệng; trả về số giây tới lúc đồ rời tay.
+func throw_item(at: Vector3, blowpipe: bool) -> float:
+	var to := at - space_pos()        # at theo cùng hệ toạ độ với space_pos (trên tàu là toạ độ trên tàu)
+	if Vector2(to.x, to.z).length() > 0.3:
+		yaw = atan2(to.x, to.z)
+		human.rotation = Vector3(0, yaw, 0)
+	human.set_weapon("none")
+	human.set_upper("", 0.0)
+	if blowpipe:
+		_act_t = 0.5
+		human.restart(Human.A_PISTOL_AIM, 0.15)
+		return 0.25
+	_act_t = 0.75
+	human.restart("u2/OverhandThrow", 0.1, 1.2)
+	return float(Human.STRIKE["u2/OverhandThrow"]) / 1.2
 
 
 ## Dưới boong hoặc trên cầu thang: camera vẫn sau lưng, nhưng phải nằm trong lòng tàu.

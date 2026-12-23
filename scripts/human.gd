@@ -39,6 +39,10 @@ const A_PUSH := "Push"
 
 ## Bộ thứ hai: Quaternius Universal Animation Library 2 (CC0), cùng mannequin nhưng xương đặt tên kiểu Unreal.
 ## Được đổi tên xương rồi nạp vào AnimationPlayer dưới thư viện "u2".
+## Tốc độ mặt đất (m/s) mà bàn chân mỗi animation đi / chạy thật sự bước (đo bằng vận tốc bàn chân lúc chạm đất).
+const STRIDE := {A_WALK: 1.12, A_JOG: 5.6, A_SPRINT: 7.0, A_CROUCH_WALK: 0.74, "u2/Walk_Carry": 0.67}
+## Đòn chém / ném: thời điểm (giây trong animation) lưỡi kiếm vung tới / tay buông.
+const STRIKE := {A_SWORD_ATTACK: 0.39, "u2/Sword_Regular_A": 0.24, "u2/Sword_Regular_B": 0.27, "u2/Sword_Regular_C": 0.66, "u2/OverhandThrow": 0.37}
 const UAL2_PATH := "res://assets/ual2/UAL2_Standard.glb"
 const A_MANTLE := "u2/ClimbUp_1m"      # đu người qua mép cao ~1 m (tại chỗ, 0,67 s)
 const A_NINJA_JUMP := "u2/NinjaJump_Start"
@@ -605,6 +609,12 @@ func play(a: String, blend := 0.18, speed := 1.0) -> void:
 	_cur = a
 	anim.play(a, blend)
 	anim.speed_scale = speed
+
+
+## Đi / chạy với nhịp chân khớp tốc độ di chuyển thật (m/s; âm = bước lùi), khỏi trượt chân.
+func gait(a: String, ground_speed: float, blend := 0.15) -> void:
+	var k := clampf(absf(ground_speed) / float(STRIDE.get(a, absf(ground_speed))), 0.45, 2.6)
+	play(a, blend, -k if ground_speed < 0.0 else k)
 
 
 ## Phát lại từ đầu dù đang phát đúng animation đó (dùng cho đòn đánh, phát bắn).

@@ -91,7 +91,7 @@ func _process(delta: float) -> void:
 	position = np
 	position.y = float(_island.call("height_local", position.x, position.z))
 	rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), 1.0 - exp(-6.0 * delta))
-	human.play(Human.A_WALK)
+	human.gait(Human.A_WALK, 1.3)
 
 
 ## Bước từ a tới b (toạ độ cục bộ của đảo) có lún vào chướng ngại của đảo hơn chỗ đang đứng không.

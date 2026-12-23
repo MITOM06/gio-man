@@ -19,6 +19,7 @@ var quality := 2             # 0 thấp, 1 vừa, 2 cao
 var aa_mode := 1             # 0 MSAA, 1 MetalFX temporal (dựng 85% rồi phóng + khử răng cưa; đo 15/12: thị trấn 1080p 62 -> 78 FPS)
 var fullscreen := true
 var lang := "vi"             # ngôn ngữ chữ: "vi" | "en"
+var hud_full := false        # true: bày đủ mọi khung (nhiệm vụ, vàng, giờ, thông số); mặc định chỉ hiện thứ đang cần
 var voice_lang := ""         # giọng hô khẩu lệnh: "" = theo ngôn ngữ chữ, "vi", "en"
 
 
@@ -46,6 +47,7 @@ func load_settings() -> void:
 	aa_mode = int(cf.get_value("video", "aa_mode", aa_mode))
 	fullscreen = bool(cf.get_value("video", "fullscreen", fullscreen))
 	lang = str(cf.get_value("game", "lang", lang))
+	hud_full = bool(cf.get_value("game", "hud_full", hud_full))
 	voice_lang = str(cf.get_value("game", "voice_lang", voice_lang))
 	if OS.get_environment("GM_LANG") != "":      # kịch bản thử: GM_LANG=en
 		lang = OS.get_environment("GM_LANG")
@@ -65,6 +67,7 @@ func save_settings() -> void:
 	cf.set_value("video", "aa_mode", aa_mode)
 	cf.set_value("video", "fullscreen", fullscreen)
 	cf.set_value("game", "lang", lang)
+	cf.set_value("game", "hud_full", hud_full)
 	cf.set_value("game", "voice_lang", voice_lang)
 	cf.save(PATH)
 

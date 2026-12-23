@@ -58,6 +58,7 @@ func _ready() -> void:
 	_option(v, "Khử răng cưa", aa_names, Settings.aa_mode, func(i: int) -> void:
 		Settings.aa_mode = i
 		Settings.apply())
+	_check(v, "Hiện đầy đủ thông số trên màn hình", Settings.hud_full, func(x: bool) -> void: Settings.hud_full = x)
 	_check(v, "Toàn màn hình", Settings.fullscreen, func(x: bool) -> void: Settings.fullscreen = x)
 	_option(v, "Ngôn ngữ", Settings.LANG_NAMES, Settings.LANGS.find(Settings.lang), func(i: int) -> void:
 		Settings.lang = Settings.LANGS[i])

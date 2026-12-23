@@ -73,6 +73,12 @@ var _dlg_lines: Array = []
 var _dlg_i := 0
 var _dlg_done := Callable()
 var _modal_seen := ""
+const TRACKER_SHOW := 7.0          # màn hình gọn: nhiệm vụ đổi thì hiện vài giây rồi cất (xem lại: phím J)
+const PURSE_SHOW := 5.0
+var _tracker_t := 0.0
+var _purse_t := 0.0
+var _foot_quiet := false           # đi bộ, đầy máu, không cầm vũ khí: khỏi bày bảng góc trái
+var _pause_info: Label
 var _sea_on := false
 var _foot_on := false
 var _load := 1.0                  # mức nạp của thứ đang ngắm (0..1)
@@ -358,6 +364,7 @@ func _refresh_gold() -> void:
 	var diff := Game.gold - _gold_last
 	_gold_last = Game.gold
 	if diff != 0:
+		_purse_t = PURSE_SHOW
 		_gold_delta.text = ("+" if diff > 0 else "") + fmt(diff)
 		_gold_delta.add_theme_color_override("font_color", UIStyle.GREEN if diff > 0 else UIStyle.RED)
 		_gold_delta.modulate.a = 1.0
@@ -392,7 +399,7 @@ const HELP_ROWS := {
 		"— Đi bộ (trên bờ, trên boong) —",
 		"W A S D: chạy  ·  Shift: nước rút  ·  Space: nhảy (Shift + Space: nhảy xa)",
 		"C: cúi lén (cúi trong bụi rậm thì lính gần như không thấy)",
-		"Chuột trái: chém (sau lưng lính chưa phát hiện: hạ gục lén)",
+		"Chuột trái: chém, bấm liền ra ba nhát, nhát cuối không đỡ được (sau lưng lính chưa phát hiện: hạ gục lén)",
 		"Đứng cao hơn lính (mái, tháp, vách) + F: lao xuống hạ gục  ·  T: huýt sáo dụ lính",
 		"3: đổi đồ ném (tiêu ngủ, tiêu cuồng, khói, dao)  ·  E: dùng (mua ở cảng, mục Vũ khí)",
 		"Q giữ: đỡ  ·  Space khi cầm kiếm và di chuyển: lăn né",
@@ -597,6 +604,21 @@ func _build_pause() -> void:
 	var b1 := _button(tr("Tiếp tục"), true)
 	b1.pressed.connect(close_modal)
 	v.add_child(b1)
+	_pause_info = _label("", 16, UIStyle.MUTED)
+	_pause_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_pause_info)
+	var bj := _button(tr("Nhiệm vụ [J]"))
+	bj.pressed.connect(func() -> void:
+		close_modal()
+		var q: Node = world.get("quests")
+		if q != null:
+			open_journal((q.get("data") as Dictionary)["active"], Callable(q, "abandon")))
+	v.add_child(bj)
+	var bh := _button(tr("Điều khiển [H]"))
+	bh.pressed.connect(func() -> void:
+		close_modal()
+		set_help(true))
+	v.add_child(bh)
 	var b3 := _button(tr("Bị kẹt? Thuỷ thủ đón về tàu (50 vàng)"))
 	b3.pressed.connect(func() -> void: world.call("rescue_to_ship"))
 	v.add_child(b3)
@@ -787,6 +809,7 @@ func set_tracker(lines: Array) -> void:
 		return
 	_tracker_sig = sig
 	_tracker_obj = []
+	_tracker_t = TRACKER_SHOW
 	for c in _tracker_box.get_children():
 		_tracker_box.remove_child(c)
 		c.queue_free()
@@ -943,14 +966,18 @@ func update_sea(ship: Ship, at_sea: bool) -> void:
 	var lines: Array = []
 	var manual := bool(world.get("combat_manual"))
 	var fight := bool(world.get("in_combat"))
-	lines.append(["[V] " + (tr("nghỉ chiến đấu") if manual else (tr("đang chiến đấu") if fight else tr("vào chiến đấu mới bắn được pháo"))), UIStyle.RED if fight else UIStyle.MUTED])
+	var all := Settings.hud_full
+	if all:
+		lines.append(["[V] " + (tr("nghỉ chiến đấu") if manual else (tr("đang chiến đấu") if fight else tr("vào chiến đấu mới bắn được pháo"))), UIStyle.RED if fight else UIStyle.MUTED])
 	if ship.crew_managed:
-		lines.append([tr("Đạn: %s [X]  ·  Thùng thuốc nổ [B]: %d") % [tr(str(world.AMMO_NAMES[ship.ammo])), int(world.get("barrels"))], UIStyle.BONE])
+		if all or fight:
+			lines.append([tr("Đạn: %s [X]  ·  Thùng thuốc nổ [B]: %d") % [tr(str(world.AMMO_NAMES[ship.ammo])), int(world.get("barrels"))], UIStyle.BONE])
 		if ship.slow_t > 0.0:
 			lines.append([tr("Đang vướng đạn xích"), UIStyle.RED])
-		if Game.mate != "" and Mates.owned(Game.mate):
+		if all and Game.mate != "" and Mates.owned(Game.mate):
 			lines.append([tr("Phó: %s  ·  cấp %d  ·  %s  [P]") % [tr(str(Mates.info(Game.mate).name)), Mates.level(Game.mate), "★".repeat(Mates.star(Game.mate))], UIStyle.MUTED])
-		lines.append([tr("Thuỷ thủ: %d / %d  ·  Nhuệ khí: %d (%s)") % [Game.crew.size(), ship.crew_max, int(round(Game.morale)), tr(Crew.morale_word(Game.morale))], UIStyle.RED if Game.morale < 25.0 else UIStyle.MUTED])
+		if all or Game.morale < 25.0:
+			lines.append([tr("Thuỷ thủ: %d / %d  ·  Nhuệ khí: %d (%s)") % [Game.crew.size(), ship.crew_max, int(round(Game.morale)), tr(Crew.morale_word(Game.morale))], UIStyle.RED if Game.morale < 25.0 else UIStyle.MUTED])
 		var fires := ship.hazards.filter(func(h: Dictionary) -> bool: return h.type == "fire").size()
 		if not ship.hazards.is_empty():
 			lines.append([tr("Đang cháy: %d  ·  Lỗ thủng: %d") % [fires, ship.hazards.size() - fires], UIStyle.RED])
@@ -959,6 +986,12 @@ func update_sea(ship: Ship, at_sea: bool) -> void:
 		extra.remove_at(0)
 		if not extra.is_empty():
 			lines.append(["\n".join(extra), UIStyle.MUTED])
+	if not all:
+		# Gọn: ô pháo chỉ khi đánh nhau; dòng trạng thái buồm chỉ khi có chuyện khác thường.
+		if not fight:
+			guns = []
+		if not (ship.anchored or (ship.crew_managed and ship.sail_target != ship.sail_level)):
+			state = ""
 	_status.call("put", "sea", {
 		"name": tr(str(ship.spec["name"])), "hp_text": "%d / %d" % [int(round(ship.hp)), int(round(ship.max_hp))],
 		"hp": snappedf(ship.hp / ship.max_hp, 0.002), "sail_label": tr("Buồm"), "sail": ship.sail_level,
@@ -998,17 +1031,20 @@ func update_foot(ch: PlayerCharacter, on_foot: bool) -> void:
 	if poisoned:
 		st = (tr("Trúng nọc rắn  ·  %s") % st) if st != "" else tr("Trúng nọc rắn — máu tụt dần")
 	_foot_state.text = st
+	var all := Settings.hud_full
+	var weapons := all or ch.armed or ch.aiming or ch.reload_t > 0.0
+	_foot_quiet = not weapons and st == "" and not swimming and ch.hp >= ch.max_hp
 	var lines: Array = []
-	if Game.charges > 0:
+	if weapons and Game.charges > 0:
 		lines.append([tr("Thuốc nổ gài tàu [G]: %d") % Game.charges, UIStyle.MUTED])
 	var usable := Gadgets.usable()
-	if not usable.is_empty():
+	if (weapons or ch.crouching) and not usable.is_empty():
 		var tool: String = Game.kit_tool if usable.has(Game.kit_tool) else str(usable[0])
 		lines.append([tr("[E] %s × %d  ·  [3] đổi") % [tr(str(Gadgets.ITEMS[tool].name)), Gadgets.count(tool)], UIStyle.MUTED])
 	if st != "":
 		lines.append([st, UIStyle.RED if poisoned or (swimming and ch.breath <= 0.25) else UIStyle.BRASS])
 	_status.call("put", "foot", {
-		"title": tr("Thuyền trưởng"), "hp_text": "%d / %d" % [int(round(ch.hp)), int(round(ch.max_hp))], "hp": snappedf(ch.hp / ch.max_hp, 0.002),
+		"title": tr("Thuyền trưởng") if all else "", "weapons": weapons, "hp_text": "%d / %d" % [int(round(ch.hp)), int(round(ch.max_hp))], "hp": snappedf(ch.hp / ch.max_hp, 0.002),
 		"melee": tr(str(Weapons.MELEE[Game.melee].name)), "gun": tr(str(Weapons.GUNS[Game.gun].name)),
 		"reload": snappedf(clampf(1.0 - ch.reload_t / maxf(ch.reload_full, 0.01), 0.0, 1.0), 0.02),
 		"ready_text": tr("sẵn sàng"), "load_text": tr("đang nạp"), "lines": lines,
@@ -1259,6 +1295,7 @@ func open_letters() -> void:
 
 
 func open_pause() -> void:
+	_pause_info.text = tr("Vàng: %s") % fmt(Game.gold) + ("  ·  " + _clock.text if _clock.text != "" else "")
 	_pause.visible = true
 	modal = "pause"
 
@@ -1307,7 +1344,17 @@ func _process(_d: float) -> void:
 			UIStyle.pop.call_deferred(p)
 	if modal == "dialogue" or full:
 		_help.visible = false
-	_status.visible = (_sea_on or _foot_on) and modal != "dialogue" and not _hunt_panel.visible
+	var all := Settings.hud_full
+	if modal == "":
+		_tracker_t = maxf(0.0, _tracker_t - _d)
+		_purse_t = maxf(0.0, _purse_t - _d)
+	_tracker.visible = _tracker_box.get_child_count() > 0 and (all or _tracker_t > 0.0)
+	_purse.visible = all or _purse_t > 0.0 or _wanted.visible
+	_clock.visible = all
+	_help_chip.visible = all
+	_feed.set("limit", 4 if all else 2)
+	_status.visible = (_sea_on or _foot_on) and modal != "dialogue" and not _hunt_panel.visible \
+			and not (_foot_quiet and _foot_on and not _sea_on and not all)
 	_prompt.modulate.a = 0.0 if modal != "" else 1.0
 	_feed.position.y = (_tracker.position.y + _tracker.size.y + 10.0) if _tracker.visible else 16.0
 	_update_target()

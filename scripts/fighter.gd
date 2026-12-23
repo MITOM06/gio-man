@@ -5,6 +5,9 @@ extends Node3D
 
 const WALK := 1.5
 const RUN := 4.3
+const HIT_AT := 0.5           # giây từ lúc vung tay tới lúc lưỡi chạm
+const KNOCK_T := 0.85         # ngã do sức nổ
+const GETUP_T := 1.5          # lồm cồm bò dậy
 const EYE := Vector3(0, 1.6, 0)
 const REACH_Y := 1.5        # chênh cao hơn chừng này thì kiếm không tới
 
@@ -61,6 +64,10 @@ var route: Array = []
 var _route_stuck := 0.0
 var _route_goal := Vector3.INF
 var _route_best := INF
+static var parry_chance := 0.25
+static var parry_boss := 0.45
+var _parry_cd := 0.0
+var _getup := false
 var sleep_t := 0.0            # > 0: đang ngủ vì tiêu thuốc
 var berserk_t := 0.0          # > 0: phát cuồng, đánh chính đồng bọn
 var blind_t := 0.0            # > 0: sặc khói, không thấy gì
@@ -184,7 +191,7 @@ func _do_life(delta: float) -> void:
 	if spot.has("seat") and position.distance_to(spot.seat) > 0.03:
 		# Bước vào ghế rồi mới ngồi xuống.
 		position = position.move_toward(spot.seat, 1.3 * delta)
-		human.play(Human.A_WALK, 0.15)
+		human.gait(Human.A_WALK, 1.3)
 		return
 	human.play(str(spot.anim), 0.25)
 	_spot_t -= delta
@@ -241,12 +248,13 @@ func _follow_route(delta: float) -> void:
 		_route_stuck = 0.0
 	# Chạy khi đi thế chỗ trạm quan trọng.
 	var urgent: bool = spot.is_empty() and (ship.alarm or str(station.get("kind", "")) == "helm")
-	var spd := RUN if urgent else WALK * 1.3
+	var carrying := str(spot.get("act", "")) == "carry" or (dc != null and (dc as Dictionary).has("job") and _fetch == 1)
+	# Khiêng đồ nặng thì đi chậm hơn.
+	var spd := RUN if urgent else (WALK * 0.9 if carrying else WALK * 1.3)
 	# Chỉ bước lên cầu thang khi điểm kế ở tầng khác.
 	_step(to.normalized(), spd, delta, other_level)
-	var carrying := str(spot.get("act", "")) == "carry" or (dc != null and (dc as Dictionary).has("job") and _fetch == 1)
 	var walk_anim := "u2/Walk_Carry" if carrying else Human.A_WALK
-	human.play(Human.A_JOG if urgent else walk_anim, 0.15)
+	human.gait(Human.A_JOG if urgent else walk_anim, spd)
 	var left := Vector2(goal.x - position.x, goal.z - position.z).length()
 	if left < _route_best - 0.08:
 		_route_best = left
@@ -561,6 +569,7 @@ func fall_asleep(time: float) -> void:
 	if not alive:
 		return
 	sleep_t = time
+	_getup = false
 	state = "sleep"
 	meter = 0.0
 	_atk_t = -1.0
@@ -574,7 +583,9 @@ func wake() -> void:
 		return
 	sleep_t = 0.0
 	state = "idle"
-	human.play(Human.A_IDLE, 0.3)
+	# Tỉnh dậy còn phải lồm cồm bò dậy.
+	_stagger = GETUP_T
+	human.restart("u2/LayToIdle", 0.2)
 
 
 ## Trúng tiêu phát cuồng: quay sang chém đồng bọn, hết giờ thì gục.
@@ -618,6 +629,39 @@ func alert(target: Node, spread := true) -> void:
 		world.call("alert_near", self, 20.0, target)
 
 
+## Đỡ nhát chém của người chơi: chỉ khi đang đánh, quay mặt về phía đó và không bận tay. Nhát thứ ba của combo không đỡ được.
+func try_parry(attacker: Node, finisher: bool) -> bool:
+	if not alive or finisher or team != "enemy" or state != "combat" or _stagger > 0.0 or _atk_t >= 0.0 or blind_t > 0.0 \
+			or berserk_t > 0.0 or _parry_cd > 0.0 or ship != null and not human.anim.active:
+		return false
+	var to: Vector3 = (attacker.call("space_pos") as Vector3) - position
+	to.y = 0.0
+	if facing_dir().dot(to.normalized()) < 0.3:
+		return false
+	if randf() >= (parry_boss if max_hp >= Gadgets.BOSS_HP else parry_chance):
+		return false
+	_parry_cd = 1.6
+	_aim_t = -1.0
+	_stagger = 0.45
+	human.set_weapon("sword")
+	human.restart("u2/Sword_Block", 0.05, 1.6)
+	var at := global_transform * Vector3(0, 1.3, 0.55)
+	Sfx.play("sword_clash", at)
+	FX.clang(world, at)
+	return true
+
+
+## Sức nổ hất ngã: nằm vật ra rồi mới bò dậy, trong lúc đó không làm gì được.
+func knock_down() -> void:
+	if not alive or state == "surrender":
+		return
+	_atk_t = -1.0
+	_aim_t = -1.0
+	_stagger = KNOCK_T + GETUP_T
+	_getup = true
+	human.restart("u2/Hit_Knockback", 0.08)
+
+
 func stagger(time := 0.8) -> void:
 	_stagger = time
 	_atk_t = -1.0
@@ -628,13 +672,16 @@ func stagger(time := 0.8) -> void:
 func hurt(dmg: float, attacker: Node, kind: String) -> void:
 	if not alive:
 		return
+	var was_asleep := state == "sleep"
 	wake()
 	hp -= dmg
 	_hit_fx(attacker, kind)
 	if hp <= 0.0:
 		_die(kind)
 		return
-	if kind != "stealth":
+	if kind == "cannon" or kind == "blast":
+		knock_down()
+	elif kind != "stealth" and not was_asleep and _stagger <= 0.8:     # đang nằm / bò dậy thì trúng đòn không bật dậy
 		stagger(0.35)
 	if attacker != null and state != "combat":
 		alert(attacker)
@@ -725,9 +772,14 @@ func _physics_process(delta: float) -> void:
 		blind_t -= delta
 		human.play(Human.A_CROUCH_IDLE, 0.2)
 		return
+	_parry_cd = maxf(0.0, _parry_cd - delta)
 	if _stagger > 0.0:
 		_stagger -= delta
+		if _getup and _stagger <= GETUP_T:
+			_getup = false
+			human.restart("u2/LayToIdle", 0.15)
 		return
+	_getup = false
 	# Xạ thủ giữ lan can, trừ khi bị địch áp sát thì rút kiếm đánh.
 	if shooter:
 		var near_foe := _nearest(_foes())
@@ -805,7 +857,7 @@ func _idle(delta: float) -> void:
 					_pt += 1
 			else:
 				_step(to.normalized(), WALK, delta)
-				human.play(Human.A_WALK)
+				human.gait(Human.A_WALK, WALK)
 		"helm":
 			human.play(Human.A_IDLE)
 		"station":
@@ -866,7 +918,7 @@ func _combat(delta: float) -> void:
 	if _atk_t >= 0.0:
 		_atk_t += delta
 		_face(dir, delta)
-		if not _atk_hit and _atk_t >= 0.5:
+		if not _atk_hit and _atk_t >= HIT_AT:
 			_atk_hit = true
 			Sfx.play("sword_swing", global_position, -6.0)
 			if dist < 2.4 and dy <= REACH_Y and facing_dir().dot(dir) > 0.3:
@@ -912,7 +964,7 @@ func _combat(delta: float) -> void:
 			_chase_on_ship(tp, delta)
 		elif dist > 1.2:
 			_step(dir, RUN, delta)
-			human.play(Human.A_JOG, 0.15, 1.1)
+			human.gait(Human.A_JOG, RUN)
 		else:
 			# Ngay dưới chân mà người ta ở trên cao: đứng ngửa mặt chờ.
 			_face(dir, delta)
@@ -923,7 +975,9 @@ func _combat(delta: float) -> void:
 			_atk_t = 0.0
 			_atk_hit = false
 			human.set_weapon("sword")
-			human.restart(Human.A_SWORD_ATTACK, 0.08, 1.3)
+			var swing: String = ["Sword_Attack", "u2/Sword_Regular_C"][randi() % 2]
+			# Lưỡi tới đúng lúc tính sát thương (HIT_AT), khỏi "chém xong mới đau".
+			human.restart(swing, 0.12, float(Human.STRIKE[swing]) / HIT_AT)
 		else:
 			human.play(Human.A_SWORD_IDLE)
 
@@ -948,7 +1002,7 @@ func _lure(delta: float) -> void:
 	if to.length() > 1.1:
 		var run := _lure_run and not back
 		_step(to.normalized(), RUN if run else WALK, delta)
-		human.play(Human.A_JOG if run else Human.A_WALK)
+		human.gait(Human.A_JOG if run else Human.A_WALK, RUN if run else WALK)
 		return
 	if back:
 		state = "idle"
@@ -1030,7 +1084,7 @@ func _chase_on_ship(tp: Vector3, delta: float) -> void:
 	var before := position
 	_step(to.normalized(), RUN, delta, climbs or not _chase.is_empty())
 	_chase_stuck = _chase_stuck + delta if position.distance_to(before) < RUN * delta * 0.3 else 0.0
-	human.play(Human.A_JOG, 0.15, 1.1)
+	human.gait(Human.A_JOG, RUN)
 
 
 func _search(delta: float) -> void:
@@ -1046,7 +1100,7 @@ func _search(delta: float) -> void:
 	to.y = 0.0
 	if to.length() > 1.0:
 		_step(to.normalized(), RUN if _search_t < 12.0 else WALK, delta)
-		human.play(Human.A_JOG if _search_t < 12.0 else Human.A_WALK)
+		human.gait(Human.A_JOG if _search_t < 12.0 else Human.A_WALK, RUN if _search_t < 12.0 else WALK)
 	else:
 		human.play(Human.A_IDLE)
 		if _search_t >= 12.0:

@@ -79,11 +79,12 @@ func _sea(go: bool) -> float:
 	_txt(go, Vector2(PAD, y + 20), str(d.speed), 28, UIStyle.BONE, "bold", inner - 50.0, HORIZONTAL_ALIGNMENT_RIGHT)
 	_txt(go, Vector2(PAD, y + 20), str(d.unit), 14, UIStyle.MUTED, "body", inner, HORIZONTAL_ALIGNMENT_RIGHT)
 	y += 25.0
-	_txt(go, Vector2(PAD, y + 14), str(d.sail_state), UIStyle.T_SMALL, d.sail_col, "body", inner)
-	y += 22.0
+	if str(d.sail_state) != "":
+		_txt(go, Vector2(PAD, y + 14), str(d.sail_state), UIStyle.T_SMALL, d.sail_col, "body", inner)
+		y += 22.0
 	# Vũ khí: mỗi ổ một ô có phím, trạng thái và thanh sẵn sàng.
 	var guns: Array = d.guns       # [phím, tên, giá trị, tỉ lệ sẵn sàng]
-	var cw := (inner - 6.0 * (guns.size() - 1)) / guns.size()
+	var cw := (inner - 6.0 * (guns.size() - 1)) / maxf(1.0, guns.size())
 	for i in guns.size():
 		var g: Array = guns[i]
 		var x := PAD + i * (cw + 6.0)
@@ -94,7 +95,8 @@ func _sea(go: bool) -> float:
 			draw_rect(Rect2(x + 5, y + 39, (cw - 10.0) * clampf(ready, 0.0, 1.0), 3), UIStyle.GREEN if ready >= 1.0 else UIStyle.BRASS)
 		_txt(go, Vector2(x + 4, y + 19), str(g[2]), 16, UIStyle.BONE if ready >= 1.0 else UIStyle.BRASS, "bold", cw - 10.0, HORIZONTAL_ALIGNMENT_RIGHT)
 		_txt(go, Vector2(x + 6, y + 35), str(g[1]), 14, UIStyle.MUTED, "body", cw - 10.0)
-	y += 54.0
+	if not guns.is_empty():
+		y += 54.0
 	for line: Array in d.lines:    # [chữ, màu]
 		y = _para(go, y, str(line[0]), line[1])
 	return y + 8.0
@@ -103,14 +105,15 @@ func _sea(go: bool) -> float:
 func _foot(go: bool) -> float:
 	var inner := W - PAD * 2.0
 	var y := 10.0
-	_txt(go, Vector2(PAD, y + 18), str(d.title), 19, UIStyle.BONE, "title")
-	_txt(go, Vector2(PAD, y + 18), str(d.hp_text), 16, UIStyle.MUTED, "medium", inner, HORIZONTAL_ALIGNMENT_RIGHT)
-	y += 26.0
+	if str(d.title) != "":
+		_txt(go, Vector2(PAD, y + 18), str(d.title), 19, UIStyle.BONE, "title")
+		_txt(go, Vector2(PAD, y + 18), str(d.hp_text), 16, UIStyle.MUTED, "medium", inner, HORIZONTAL_ALIGNMENT_RIGHT)
+		y += 26.0
 	var frac: float = d.hp
 	if go:
 		UIStyle.draw_gauge(self, Rect2(PAD, y, inner, 10), frac, UIStyle.GREEN if frac > 0.5 else (UIStyle.BRASS if frac > 0.25 else UIStyle.RED))
 	y += 20.0
-	for s: Array in [["1", d.melee, 1.0], ["2", d.gun, d.reload]]:
+	for s: Array in ([["1", d.melee, 1.0], ["2", d.gun, d.reload]] if bool(d.weapons) else []):
 		var ready: float = s[2]
 		if go:
 			UIStyle.draw_key(self, Vector2(PAD, y), str(s[0]), 13)

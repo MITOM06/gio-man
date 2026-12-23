@@ -4267,7 +4267,8 @@ func _tool_target(dir: Vector3, reach: float, drugged: bool) -> Fighter:
 
 func use_tool(aim := Vector3.ZERO) -> void:
 	var ch := character
-	if not ch.alive or ch.ship == null and ch.level != "land" or swivel_at >= 0 or gun_at.x >= 0 or ui_blocked():
+	if not ch.alive or ch.ship == null and ch.level != "land" or swivel_at >= 0 or gun_at.x >= 0 or ui_blocked() \
+			or ch._act_t > 0.0 or ch._atk_t >= 0.0 or ch.rolling:
 		return
 	var id := _tool_now()
 	if id == "":
@@ -4286,6 +4287,13 @@ func use_tool(aim := Vector3.ZERO) -> void:
 			Game.say(tr("Không có mục tiêu trong tầm."))
 			return
 	Game.kit[id] = Gadgets.count(id) - 1
+	if Gadgets.count(id) <= 0:
+		Game.say(tr("Hết %s.") % tr(str(spec.name)))
+	# Vung tay xong đồ mới rời tay.
+	var delay := ch.throw_item(f.space_pos() if f != null else ch.space_pos(), bool(spec.pipe))
+	await get_tree().create_timer(delay, false).timeout
+	if not ch.alive or ch._down_t > 0.0 or not is_instance_valid(host) or id != "khoi" and (not is_instance_valid(f) or not f.alive):
+		return
 	var from := ch.global_position + Vector3(0, 1.45, 0)
 	if id == "khoi":
 		_smokes.append(Gadgets.smoke_cloud(host, ch.global_position))
@@ -4304,8 +4312,6 @@ func use_tool(aim := Vector3.ZERO) -> void:
 			_:
 				var unaware := f.state != "combat" and f.max_hp < Gadgets.BOSS_HP
 				f.hurt(9999.0 if unaware else Gadgets.KNIFE_DMG, ch, "stealth" if unaware else "sword")
-	if Gadgets.count(id) <= 0:
-		Game.say(tr("Hết %s.") % tr(str(spec.name)))
 
 
 ## Huýt sáo (T2): chỉ tên gần nhất trong 18 m, chưa vào trận, đi tới xem.
@@ -12091,6 +12097,91 @@ func _run_scenario() -> void:
 			await _wait(1.5)
 			sok.call(seer.state == "lure" and seer.position.distance_to(dead.position) < 3.5, "phat_hien_xac")
 			print("STEALTH ", "OK" if sbad.is_empty() else "FAIL " + str(sbad))
+		"motion":
+			# Động tác chân thật: nhịp chân, combo, lính đỡ đòn, ngã vì nổ, ngủ dậy. In "MOTION OK".
+			await _test_land_wild()
+			_clear_island_fighters()
+			var mbad: Array = []
+			var mok := func(c: bool, what: String) -> void:
+				print("MOTION ", what, " = ", c)
+				if not c:
+					mbad.append(what)
+			var mbase := character.global_position
+			mbase.y = terrain_height(mbase) + 0.1
+			# Nhịp chân: đang đi thì tốc độ hoạt cảnh tỉ lệ với tốc độ thật.
+			var walker := _test_guard(mbase + Vector3(0, 0, -12))
+			walker.rotation.y = PI
+			character.place(mbase + Vector3(30, 1, 0), 0.0)   # đứng xa để nó không thấy mình
+			walker.lure(mbase + Vector3(0, 0, -20))
+			await _wait(0.6)
+			mok.call(absf(walker.human.anim.speed_scale - Fighter.WALK / float(Human.STRIDE[Human.A_WALK])) < 0.05, "nhip_chan_linh")
+			_clear_island_fighters()
+			# Combo ba nhát, lính đỡ được hai nhát đầu, không đỡ được nhát thứ ba.
+			Fighter.parry_chance = 1.0
+			var duelist := _test_guard(mbase + Vector3(0, 0, -1.4))
+			duelist.max_hp = 150.0
+			duelist.hp = 150.0
+			duelist.damage = 0.0
+			character.place(mbase, PI)
+			duelist.alert(character, false)
+			await _wait(0.2)
+			duelist._atk_cd = 30.0
+			var seen: Array = []
+			var hp_after: Array = []
+			for i in 3:
+				duelist._parry_cd = 0.0
+				duelist._stagger = 0.0
+				duelist._atk_t = -1.0
+				duelist.position = mbase + Vector3(0, 0, -1.4)
+				duelist.rotation.y = 0.0
+				character._act_t = 0.0
+				character._atk_t = -1.0
+				if i == 2:
+					character._combo = 1
+					character._combo_t = 1.0
+				character.attack()
+				seen.append(character._combo)
+				await _wait(0.55)
+				hp_after.append(duelist.hp)
+				await _shot("swing%d" % i)
+				await _wait(0.4)
+			mok.call(hp_after[0] == 150.0 and hp_after[1] == 150.0, "do_duoc_don_thuong")
+			mok.call(seen[2] == 2 and hp_after[2] < 150.0, "nhat_thu_ba_khong_do_duoc")
+			Fighter.parry_chance = 0.25
+			_clear_island_fighters()
+			# Sức nổ: ngã vật ra, một lúc sau mới đứng dậy đánh tiếp.
+			var tough := _test_guard(mbase + Vector3(0, 0, -5))
+			tough.max_hp = 500.0
+			tough.hp = 500.0
+			tough.hurt(20.0, null, "cannon")
+			await _wait(0.6)
+			await _shot("down")
+			var down_pos := tough.position
+			mok.call(tough._stagger > 1.0 and tough.human.current() == "u2/Hit_Knockback", "linh_nga_vi_no")
+			await _wait(0.8)
+			tough.hurt(5.0, null, "sword")
+			mok.call(tough.human.current() == "u2/LayToIdle" and tough.position.distance_to(down_pos) < 0.05, "linh_bo_day")
+			await _wait(1.6)
+			mok.call(tough._stagger <= 0.0 and tough.human.current() != "u2/LayToIdle", "linh_dung_day_xong")
+			_clear_island_fighters()
+			# Ngủ dậy không bật thẳng lên đánh ngay.
+			var sleeper := _test_guard(mbase + Vector3(0, 0, -5))
+			sleeper.fall_asleep(0.5)
+			await _wait(0.9)
+			mok.call(sleeper.state == "idle" and sleeper._stagger > 0.0 and sleeper.human.current() == "u2/LayToIdle", "ngu_day_bo_day")
+			_clear_island_fighters()
+			# Người chơi bị nổ sát người cũng ngã, lúc nằm không chém được.
+			character.place(mbase, 0.0)
+			await _wait(0.5)
+			character.blast_hit(mbase + Vector3(0, 0, 2), 5.0, 0.8)
+			await _wait(0.5)
+			await _shot("player_down")
+			character.attack()
+			mok.call(character._down_t > 0.0 and character._atk_t < 0.0, "nga_thi_khong_chem")
+			await _wait(2.2)
+			character.attack()
+			mok.call(character._atk_t >= 0.0, "dung_day_chem_duoc")
+			print("MOTION ", "OK" if mbad.is_empty() else "FAIL " + str(mbad))
 		"gadgets":
 			# T3/T4: tiêu ngủ, tiêu cuồng, khói, dao ném. In "GADGETS OK".
 			await _test_land_wild()

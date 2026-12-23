@@ -62,8 +62,8 @@ msgstr "Higher than a guard (roof, tower, cliff) + F: drop takedown  ·  T: whis
 msgid "C: cúi lén (cúi trong bụi rậm thì lính gần như không thấy)"
 msgstr "C: sneak (crouched in bushes, guards can barely see you)"
 
-msgid "Chuột trái: chém (sau lưng lính chưa phát hiện: hạ gục lén)"
-msgstr "Left click: slash (behind an unaware guard: silent takedown)"
+msgid "Chuột trái: chém, bấm liền ra ba nhát, nhát cuối không đỡ được (sau lưng lính chưa phát hiện: hạ gục lén)"
+msgstr "Left click: slash, chain three cuts, the third cannot be parried (behind an unaware guard: silent takedown)"
 
 msgid "Q giữ: đỡ  ·  Space khi cầm kiếm và di chuyển: lăn né"
 msgstr "Hold Q: block  ·  Space while moving with a blade: dodge roll"
@@ -953,3 +953,12 @@ msgstr "3: switch throwable (sleep, berserk, smoke, knife)  ·  E: use (buy at a
 
 msgid "[E] %s × %d  ·  [3] đổi"
 msgstr "[E] %s × %d  ·  [3] switch"
+
+msgid "Hiện đầy đủ thông số trên màn hình"
+msgstr "Show all readouts on screen"
+
+msgid "Nhiệm vụ [J]"
+msgstr "Quests [J]"
+
+msgid "Điều khiển [H]"
+msgstr "Controls [H]"

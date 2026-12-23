@@ -517,7 +517,7 @@ func _step(c: Citizen, delta: float, ch: Node3D, on_land: bool) -> void:
 		else:
 			c.flee_dir = c.flee_dir.rotated(Vector3.UP, 1.2)
 		_face_to(c, c.flee_dir, delta, 12.0)
-		c.human.play(Human.A_SPRINT, 0.15)
+		c.human.gait(Human.A_SPRINT, c.speed)
 		if c.carry != null:
 			c.carry.visible = false
 		if c.flee_t <= 0.0:
@@ -545,7 +545,7 @@ func _step(c: Citizen, delta: float, ch: Node3D, on_land: bool) -> void:
 				c.path.pop_front()
 				if c.path.is_empty():
 					c.wait = _rng.randf_range(1.5, 6.0) if c.kind == "walker" else _rng.randf_range(0.3, 1.5)
-			c.human.play(Human.A_WALK if c.kind == "walker" else Human.A_JOG, 0.2, 1.0 if c.kind == "walker" else 1.25)
+			c.human.gait(Human.A_WALK if c.kind == "walker" else Human.A_JOG, c.speed, 0.2)
 		"talker", "buyer":
 			c.global_position = c.spot
 			_face_to(c, c.face, delta, 4.0)
@@ -582,7 +582,7 @@ func _step(c: Citizen, delta: float, ch: Node3D, on_land: bool) -> void:
 				c.at = nx2
 				c.path.pop_front()
 			c.carry.visible = c.loaded
-			c.human.play("u2/Walk_Carry" if c.loaded else Human.A_WALK, 0.2)
+			c.human.gait("u2/Walk_Carry" if c.loaded else Human.A_WALK, c.speed, 0.2)
 		"guard":
 			if c.wait > 0.0:
 				c.wait -= delta
