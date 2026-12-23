@@ -13308,6 +13308,31 @@ func _run_scenario() -> void:
 			var ok3 := target != null and int(target.get_meta("tier")) == 3 and spawn_tier == -1
 			print("CONTRACT target_tier_ok=", ok3)
 			print("CONTRACT ", "OK" if cbad == 0 and ok3 else "FAIL %d" % cbad)
+		"nightstorm":
+			# Giông đêm: chụp boong để soát độ sáng. In độ sáng trung bình khung hình.
+			_test_ship()
+			await _wait(0.5)
+			for e_v in enemies.duplicate():
+				(e_v as Node).queue_free()
+			enemies.clear()
+			_general_t = 1e9
+			_sea_t = 1e9
+			player_ship.global_position = Vector3(600, 0, -1200)
+			_enter_sail()
+			player_ship.anchored = true
+			weather.call("set_state", "storm", true)
+			for hr: float in [23.0, 13.0]:
+				daynight.call("set_hour", hr)
+				await _wait(1.5)
+				await _shot("h%d" % int(hr))
+				var img := get_viewport().get_texture().get_image() if DisplayServer.get_name() != "headless" else null
+				if img != null:
+					img.resize(64, 36)
+					var lum := 0.0
+					for y in 36:
+						for x in 64:
+							lum += img.get_pixel(x, y).get_luminance()
+					print("NIGHTSTORM h=", int(hr), " lum=", snappedf(lum / 2304.0, 0.001))
 		"stamina":
 			# Thể lực + lịch. In "STAMINA OK".
 			await _test_land_wild()

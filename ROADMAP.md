@@ -163,7 +163,7 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 - [ ] Y4 Kinh tế khớp luật mới: tiền hợp đồng săn tàu theo cỡ tàu địch thật; econ_model theo vùng biển (hợp đồng xong; econ_model còn)
 - [ ] Y5 Đảo mới có sức sống: người đi lại ở phố mới; mép bến có va chạm; chữ trên hải đồ không đè nhau
 - [ ] Y6 Mở game nhanh lại (13 giây -> gần 9)
-- [ ] Y7 Giông ban đêm vẫn nhìn rõ boong
+- [x] Y7 Giông ban đêm vẫn nhìn rõ boong
 - [ ] Y8 Soát vật lý những gì đã có: rơi từ cao, bơi, lên xuống bến, đạn pháo, xuồng; sửa lỗi nhìn thấy được
 - [x] Y9 Lỗi "triangulation failed" trong HUD bản đồ
 

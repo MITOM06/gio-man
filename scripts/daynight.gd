@@ -207,7 +207,15 @@ func _apply(_delta: float) -> void:
 	var base: Dictionary = world.get("sky_base")
 	base["sun"] = sun_e * SUN_GAIN
 	base["sun_color"] = sun_c
-	base["ambient"] = amb * AMB_GAIN
+	# Giông đêm vẫn phải nhìn được boong: chân trời còn chút sáng lọt qua mây.
+	var murk := 0.0
+	if wx != null:
+		murk = night * float((wx as Node).get("cur").get("storm", 0.0))
+	moon.light_energy += 0.75 * murk
+	sky_e *= 1.0 + 1.3 * murk
+	if sky_mat != null:
+		sky_mat.set_shader_parameter("energy", sky_e)
+	base["ambient"] = maxf(amb * AMB_GAIN, 0.9 * murk)
 	base["fog_color"] = fog
 	base["fog_density"] = lerpf(0.00028, 0.00045, night) + fog_d
 	world.set("vision_scale", lerpf(1.0, NIGHT_VISION, night) * vision)
