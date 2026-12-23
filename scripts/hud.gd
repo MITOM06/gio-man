@@ -392,7 +392,7 @@ const HELP_ROWS := {
 		"Chuột trái: bắn pháo mạn đang nhìn (nhìn về mũi: súng mũi), chỉ khi chiến đấu",
 		"Q / E: pháo mạn trái / phải  ·  T: pháo cối (cần nâng cấp)",
 		"Giữ chuột phải: ngắm tay, hạ / nâng camera để chỉnh tầm",
-		"F: cập bến / thả neo / hạ xuồng săn  ·  R: rời bánh lái",
+		"F: cập bến / thả neo / xuống xuồng săn  ·  R: rời bánh lái",
 		"Rời bánh lái lúc có địch: thuyền phó lái, pháo thủ vẫn bắn",
 		"G: áp mạn tàu địch đã hỏng nặng  ·  lao thẳng vào tàu địch: húc",
 	],
@@ -424,8 +424,9 @@ const HELP_ROWS := {
 	],
 	"hunt": [
 		"— Xuồng săn —",
-		"W A S D: chèo  ·  giữ chuột phải: ngắm lao, chuột trái: ném",
-		"Camera càng thấp ném càng xa  ·  F: chèo về tàu",
+		"W A S D: chèo  ·  giữ chuột phải: ngắm lao",
+		"Giữ chuột trái: gồng (vòng càng nhỏ càng mạnh, chuẩn), thả: phóng",
+		"Camera càng thấp ném càng xa  ·  F: về tàu",
 	],
 }
 const HELP_COMMON := ["— Chung —", "M: hải đồ (bấm cảng đã ghé để đi nhanh)  ·  J: nhiệm vụ  ·  L: thư trong chai", "H: ẩn / hiện bảng này  ·  Esc: tạm dừng, cài đặt"]
@@ -684,7 +685,7 @@ func _build_map() -> void:
 	for row: Array in [["dot", Color(1.0, 0.85, 0.2), "Cảng"], ["dot", Color(0.95, 0.2, 0.15), "Hải tặc"], ["dot", Color.WHITE, "Hải quân"],
 			["dot", Color(0.35, 0.65, 1.0), "Tàu buôn"], ["box", Color(0.45, 0.47, 0.45), "Đảo chưa đặt chân tới"], ["ring", Color(0.45, 0.6, 1.0), "Lãnh hải Đông Lam"],
 			["ring", Color(0.95, 0.4, 0.35), "Lãnh hải Xích Thạch"], ["ring", Color(0.4, 0.9, 0.55), "Lãnh hải Bạch Hải"], ["cross", Color(0.45, 0.9, 1.0), "Thư đã nhặt / xác tàu"],
-			["ring", Color(1.0, 0.6, 0.2), "Bãi săn"], ["diamond", Color(1.0, 0.78, 0.15), "Mục tiêu nhiệm vụ"]]:
+			["ring", Color(1.0, 0.6, 0.2), "Bãi săn (cần tàu chở xuồng)"], ["diamond", Color(1.0, 0.78, 0.15), "Mục tiêu nhiệm vụ"]]:
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 10)
 		var ic := Control.new()
@@ -1265,6 +1266,7 @@ func refresh_shop() -> void:
 		h.add_child(v)
 		v.add_child(_label("%s   ·   %s" % [tr(str(s["name"])), tr(str(s["cls"]))], 21, GOLD if is_cur else UIStyle.BONE, "bold"))
 		v.add_child(_label(tr(str(s["desc"])), 16))
+		v.add_child(_label(tr("Chở được xuồng săn cá lớn") if Game.carries_boat(s) else tr("Quá nhỏ để chở xuồng săn cá lớn"), 15, UIStyle.MUTED))
 		v.add_child(_label(tr("Thân tàu: %d   ·   Pháo: %d khẩu   ·   Tốc độ: %.0f hải lý   ·   Bẻ lái: %d°/giây") % [
 			int(s["hp"]), int(s["guns"]) * 2, float(s["speed"]) * 0.6, int(s["turn"])], 15, UIStyle.MUTED))
 		if not is_cur and not Game.owned.has(str(s["id"])) and Game.gold < int(s["price"]):

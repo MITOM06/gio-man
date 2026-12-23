@@ -830,20 +830,24 @@ static func _build_stern(cx: Dictionary) -> void:
 	g.cyl(Vector3(0, 1.0, rz + 0.12), Vector3(0, dy1 - 0.2, z_at(p, 1.0, dy1 - 0.2) + 0.1), 0.10, 0.10, col.wale, 6)
 	for hy: float in [0.75, ky * 0.4]:
 		g.box(Vector3(0, hy, rz + 0.04 + rw * 0.35), Vector3(0.27, 0.09, rw * 0.7), C_IRON)
-	# Xuồng treo sau đuôi (tàu lớn) — model Kenney
-	if L >= 27.0:
-		var kit: Kit = cx.kit
+	# Xuồng săn treo sau đuôi (tàu đủ lớn, Game.carries_boat): cùng thân gỗ với xuồng săn (whaleboat.gd)
+	if L >= Game.BOAT_MIN_LENGTH:
 		var bz := tz + 1.15 * sc
 		var by := rail1 - 0.75
-		var bs: float = clampf(thw * 2.0 / 3.3, 1.0, 1.9)
-		kit.add("boat-row-small", Transform3D(Basis(Vector3.UP, PI * 0.5).scaled(Vector3.ONE * bs), Vector3(0, by, bz)))
+		var bs: float = clampf(thw * 2.0 / (Whaleboat.HL * 2.0), 0.6, 0.9)
+		var wb := MeshInstance3D.new()
+		wb.name = "SternBoat"
+		wb.mesh = Whaleboat.mesh()
+		wb.transform = Transform3D(Basis(Vector3.UP, PI * 0.5).scaled(Vector3.ONE * bs), Vector3(0, by + 0.1 * bs, bz))
+		wb.visibility_range_end = 450.0
+		(cx.root as Node3D).add_child(wb)
 		var lines: PackedVector3Array = cx.lines
 		for sx: float in [1.0, -1.0]:
 			var da := Vector3(thw * 0.62 * sx, rail1 + 0.1, tz)
 			var db := Vector3(thw * 0.62 * sx, rail1 + 0.55, bz)
 			g.cyl(da, db, 0.07, 0.055, col.mast, 5, true)
 			lines.append(db)
-			lines.append(Vector3(thw * 0.62 * sx, by + 0.45 * bs, bz))
+			lines.append(Vector3(thw * 0.62 * sx, by + 0.75 * bs, bz))
 
 
 # =====================================================================

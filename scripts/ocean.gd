@@ -90,6 +90,12 @@ func _match_scene_sky() -> void:
 			m.set_shader_parameter("sun_color", sun.light_color)
 
 
+## Bỏ mặt nước trong lòng xuồng săn: (x, z, hướng, bật).
+func set_boat_mask(v: Vector4) -> void:
+	for m: ShaderMaterial in [mat, far_mat]:
+		m.set_shader_parameter("boat_mask", v)
+
+
 ## Gọi mỗi frame: đặt lưới theo camera và cập nhật vệt nước của các tàu.
 func follow(cam_pos: Vector3, ships: Array, mask_hull := false) -> void:
 	var cx: float = snappedf(cam_pos.x, CELL)
@@ -117,7 +123,17 @@ func follow(cam_pos: Vector3, ships: Array, mask_hull := false) -> void:
 		data.append(Vector4.ZERO)
 		dims.append(Vector4.ZERO)
 
+	var beasts := PackedVector4Array()
+	for b: Node in near.get_tree().get_nodes_in_group("sea_beast"):
+		var bp := (b as Node3D).global_position
+		if beasts.size() < 8 and bp.y > -7.0 and Vector2(bp.x - cam_pos.x, bp.z - cam_pos.z).length() < 400.0:
+			beasts.append(Vector4(bp.x, bp.z, float(b.get("length")) * 0.75, 0.0))
+	var beast_n := beasts.size()
+	beasts.resize(8)
+
 	for m: ShaderMaterial in [mat, far_mat]:
+		m.set_shader_parameter("beast_data", beasts)
+		m.set_shader_parameter("beast_count", beast_n)
 		m.set_shader_parameter("wave_time", Waves.time)
 		m.set_shader_parameter("center", c)
 		m.set_shader_parameter("ship_data", data)

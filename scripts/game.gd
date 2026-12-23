@@ -135,6 +135,14 @@ const SHIPS := [
 	},
 ]
 
+## Tàu dài từ chừng này (m) mới chở được xuồng săn cá (treo sau đuôi). Thuyền Chài (18 m) không chở nổi.
+const BOAT_MIN_LENGTH := 25.0
+
+
+static func carries_boat(spec: Dictionary) -> bool:
+	return float(spec.get("length", 0.0)) >= BOAT_MIN_LENGTH
+
+
 var gold := 600
 var owned: Array = ["thuyen_chai"]
 var current := "thuyen_chai"

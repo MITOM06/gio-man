@@ -51,6 +51,9 @@ uniform vec3 absorb = vec3(0.45, 0.10, 0.075);
 uniform vec4 ship_data[8];
 uniform vec4 ship_dims[8];
 uniform int ship_count = 0;
+uniform vec4 boat_mask = vec4(0.0);   // xuồng săn: xy = vị trí xz, z = hướng, w = 1 khi đang nổi
+uniform vec4 beast_data[8];          // cá lớn sát mặt: xy = vị trí xz, z = bán kính vùng ảnh hưởng
+uniform int beast_count = 0;
 uniform float hull_mask = 0.0;   // 1 = bỏ mặt nước nằm trong thân tàu số 0 (khi người chơi ở khoang dưới)
 
 varying vec3 wpos;
@@ -152,6 +155,16 @@ void fragment() {
 	if (is_far > 0.5 && distance(wpos.xz, center.xz) < hole_radius) {
 		discard;
 	}
+	if (boat_mask.w > 0.5) {
+		// Khớp dáng Whaleboat.half() ở mực nước.
+		vec2 brel = wpos.xz - boat_mask.xy;
+		float blx = dot(brel, vec2(cos(boat_mask.z), -sin(boat_mask.z)));
+		float blz = dot(brel, vec2(sin(boat_mask.z), cos(boat_mask.z)));
+		float bt = abs(blz) / 3.9;
+		if (bt < 0.9 && abs(blx) < 1.18 * pow(1.0 - pow(bt, 2.3), 0.75) * 0.80) {
+			discard;
+		}
+	}
 	if (hull_mask > 0.5 && ship_count > 0) {
 		vec2 mrel = wpos.xz - ship_data[0].xy;
 		float mhd = ship_data[0].z;
@@ -237,6 +250,23 @@ void fragment() {
 		hull_foam = max(hull_foam, (1.0 - smoothstep(0.0, hw, d0)) * (0.55 + 0.45 * sp0));
 	}
 	water_depth = mix(water_depth, 100.0, hull_near);
+	// Xuồng săn: thân chìm sát mặt nước không được coi là bãi cạn (không nổi viền bọt trắng).
+	if (boat_mask.w > 0.5) {
+		vec2 nrel = wpos.xz - boat_mask.xy;
+		float nx = dot(nrel, vec2(cos(boat_mask.z), -sin(boat_mask.z)));
+		float nz = dot(nrel, vec2(sin(boat_mask.z), cos(boat_mask.z)));
+		water_depth = mix(100.0, water_depth, smoothstep(1.0, 1.5, length(vec2(nx / 1.35, nz / 4.3))));
+	}
+
+	// Cá lớn bơi sát mặt không phải đáy cát nông: không nổi viền bọt, không ngả ngọc; thân vẫn thấy mờ qua nước.
+	float beast_near = 0.0;
+	for (int i = 0; i < 8; i++) {
+		if (i >= beast_count) {
+			break;
+		}
+		beast_near = max(beast_near, 1.0 - smoothstep(beast_data[i].z, beast_data[i].z * 1.3, distance(wpos.xz, beast_data[i].xy)));
+	}
+	water_depth = mix(water_depth, 100.0, step(0.01, beast_near));
 
 	// Khúc xạ: lệch ảnh đáy theo gợn sóng, mạnh hơn khi nước sâu hơn; nếu chỗ lệch tới là vật nổi
 	// TRƯỚC mặt nước (chân người, mạn tàu) thì thôi không lệch, kẻo vật đó lem xuống nước.
@@ -250,7 +280,9 @@ void fragment() {
 		rdiff = water_depth;
 	}
 	float path = mix(max(rdiff, 0.0), 100.0, hull_near);
+	path = path * (1.0 + 1.2 * beast_near) + 0.35 * beast_near;
 	vec3 trans = exp(-absorb * path);
+	trans *= 1.0 - 0.3 * beast_near;
 	// Đáy sâu quá vài mét thì coi như không thấy (đáy đảo có mép lưới bậc thang ở ~10 m sâu).
 	float vd_bottom = path * clamp(abs(to_cam.y) / max(dist, 0.001) + 0.08, 0.0, 1.0);
 	trans *= 1.0 - smoothstep(3.5, 8.0, vd_bottom);
