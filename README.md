@@ -2,7 +2,7 @@
 
 Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Silicon). Dựng bằng **Godot 4.7** + GDScript, code 100% do AI viết.
 
-Bản hiện tại: **0.44.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
+Bản hiện tại: **0.45.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
 
 | | |
 |---|---|
@@ -215,6 +215,14 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 
 ## Lịch sử bản
 
+- **0.45** — chơi thật hơn:
+  - **Người:** máu chỉ tự hồi tới 40%, còn lại dùng băng / thuốc (phím 4), ăn hoặc ngủ; vết thương hiện trên người; thể lực (chạy, chém, lăn, nhảy tốn sức); lịch giả định từ 1/3/1716.
+  - **Săn cá:** xuồng săn gỗ, cá mập và cá voi dựng lại, mở đầu bằng cảnh đứng mũi xuồng cầm lao, giữ chuột gồng lao; chỉ tàu từ Én Biển trở lên mang được xuồng.
+  - **Tàu:** hai tay cầm vành bánh lái; đi tới sát mũi và đuôi; bấm F xuống / lên hầm bằng cảnh phim bước từng bậc.
+  - **Biển:** giông làm tàu lắc cả bốn chiều, tàu nhỏ lắc mạnh hơn; sóng đập mạn; giông đêm vẫn thấy boong.
+  - **Áp mạn:** tàu địch mạnh theo vùng biển, không theo tàu mình; trèo lên hoặc đu xuống theo độ cao boong; lính hai bên đánh qua lại theo đợt; tàu địch cháy rồi mới nổ, nổ lan sát thương.
+  - **Bản đồ:** đảo hình chữ nhật, rộng hơn, thêm 6 đảo; hợp đồng ghi cỡ tàu mục tiêu.
+  - Soát đồ vật / người / xác xuyên nhau; bỏ hiệu ứng tiền bay.
 - **0.44** — động tác chân thật: nhịp chân khớp tốc độ (hết trượt chân), đi lùi khi ngắm, combo chém ba nhát, lính biết đỡ đòn và chém đúng nhịp, ngã vì sức nổ rồi bò dậy, ngủ dậy lồm cồm, động tác ném. Màn hình gọn hơn: điều khiển và nhiệm vụ nằm trong menu Esc.
 - **0.43** — đồ lén lút: ống thổi tiêu (tiêu ngủ, tiêu cuồng), đạn khói, dao ném; súng bắn đuổi và mũi húc hiện trên tàu; thuỷ thủ kẹt đồ đạc thì tự tìm đường vòng.
 - **0.42** — Sửa lỗi chơi thử (đi xuyên người, rời lái vẫn đánh và tự bắn pháo); cảnh quay đầu hàng và xử lý tàu địch; xạ thủ trên cột buồm; pháo cối hiện trên boong; hiệu ứng trúng đòn, đạn rơi nước, khói lửa; làm lại toàn bộ giao diện (`H` mở bảng điều khiển, bỏ thanh máu nổi); thuỷ thủ câu cá sát mạn; bớt đường đi vòng tới lui quanh miệng hầm.

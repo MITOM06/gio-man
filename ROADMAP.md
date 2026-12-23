@@ -168,18 +168,18 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 - [x] Y9 Lỗi "triangulation failed" trong HUD bản đồ
 
 ## Giai đoạn X — Khang đặt tối 23/12 (chia subagent, mỗi mảng một nhánh)
-- [ ] X1 Máu tự hồi tối đa 40%, còn lại phải băng / uống thuốc / ăn / ngủ (xong code, chờ phát hành)
-- [ ] X2 Vết thương trên người, mất máu càng nhiều càng nặng (xong code)
-- [ ] X3 Nắp hầm luôn đóng; bấm F chuyển cảnh đi xuống / lên, bước chậm từng bậc, trong video không có nắp; góc máy đoạn phim gần, có bố cục
-- [ ] X4 Động tác cầm lái, bánh lái quay nhẹ / mạnh
-- [ ] X5 Đi được tới sát mũi và đuôi tàu
-- [ ] X6 Xuồng săn thật hơn; cá mập, cá voi; mở đầu săn bằng cảnh đứng mũi xuồng cầm lao (không thả xuồng); chỉ tàu đủ lớn mới săn; giữ chuột gồng lao, vòng ngắm thu nhỏ (xong code, đã gộp)
-- [ ] X7 Thể lực (chạy, chém tốn sức); ngày tháng năm giả định từ 1716 (xong code)
-- [ ] X8 Đảo hình chữ nhật, bản đồ rộng thêm
-- [ ] X9 Áp mạn: địch không mạnh theo tàu mình; nhỏ sang lớn thì trèo, lớn sang nhỏ thì đu / nhảy; lính hai bên qua lại; trận >= 3 phút; tàu địch cháy rồi mới nổ; vụ nổ lan sát thương
-- [ ] X10 LUẬT CỨNG, soát sau khi gộp hết: không người / vật / xác nào xuyên qua nhau (đang đứng, đang đi, đang nằm, chết nằm xuống); đồ vật đặt trên tàu / đảo cũng không được đặt xuyên vào nhau (nhà, cây, đá, thùng, pháo, xuồng, thang, cột)
-- [ ] X11 Biển động: sóng đánh tàu lắc cả bốn chiều (chúi mũi, nghiêng mạn, nhấc hạ, giật ngang), tàu nhỏ lắc mạnh hơn tàu lớn
-- [ ] X12 Bỏ hiệu ứng tiền bay khi chiếm tàu / nhặt vàng (đang thử)
+- [x] X1 Máu tự hồi tối đa 40%, còn lại phải băng / uống thuốc / ăn / ngủ
+- [x] X2 Vết thương trên người, mất máu càng nhiều càng nặng
+- [x] X3 Nắp hầm luôn đóng; bấm F chuyển cảnh đi xuống / lên, bước chậm từng bậc, trong video không có nắp; góc máy đoạn phim gần, có bố cục
+- [x] X4 Động tác cầm lái, bánh lái quay nhẹ / mạnh
+- [x] X5 Đi được tới sát mũi và đuôi tàu
+- [x] X6 Xuồng săn thật hơn; cá mập, cá voi; mở đầu săn bằng cảnh đứng mũi xuồng cầm lao (không thả xuồng); chỉ tàu đủ lớn mới săn; giữ chuột gồng lao, vòng ngắm thu nhỏ
+- [x] X7 Thể lực (chạy, chém tốn sức); ngày tháng năm giả định từ 1716
+- [x] X8 Đảo hình chữ nhật, bản đồ rộng thêm
+- [x] X9 Áp mạn: địch không mạnh theo tàu mình; nhỏ sang lớn thì trèo, lớn sang nhỏ thì đu / nhảy; lính hai bên qua lại; trận >= 3 phút; tàu địch cháy rồi mới nổ; vụ nổ lan sát thương
+- [ ] X10 LUẬT CỨNG, soát sau khi gộp hết: không người / vật / xác nào xuyên qua nhau (đang đứng, đang đi, đang nằm, chết nằm xuống); đồ vật đặt trên tàu / đảo cũng không được đặt xuyên vào nhau (nhà, cây, đá, thùng, pháo, xuồng, thang, cột). Còn: người đôi lúc lấn nhau / giẫm qua xác ở chỗ chật; cột, xà hai tàu áp mạn có thể cắt nhau
+- [x] X11 Biển động: sóng đánh tàu lắc cả bốn chiều (chúi mũi, nghiêng mạn, nhấc hạ, giật ngang), tàu nhỏ lắc mạnh hơn tàu lớn
+- [x] X12 Bỏ hiệu ứng tiền bay khi chiếm tàu / nhặt vàng
 
 ## Giai đoạn U — lỗi và yêu cầu Khang báo khi chơi thử (22/12, ưu tiên trên T3)
 - [x] U1 Nắp hầm mở kiểu lật lên (đang thấy mở ngang); đứng ở dưới mở được nắp để leo lên
