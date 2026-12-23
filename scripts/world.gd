@@ -11240,6 +11240,146 @@ func _run_scenario() -> void:
 				Game.load_game()
 				print("HOME save roundtrip=", Home.level("quan") == 3 and Home.level("ben") == 3)
 			get_tree().quit()
+		"storm2":
+			# X11: giông làm tàu chúi ngửa, lắc, nhấp nhô theo sóng; tàu nhỏ mạnh hơn tàu lớn; có sóng đập.
+			await _wait(0.5)
+			for e_v in enemies.duplicate():
+				(e_v as Node).queue_free()
+			enemies.clear()
+			_general_t = 1e9
+			_sea_t = 1e9
+			var at := Vector3(600, 0, -1200)
+			var res := {}
+			var ok := true
+			var wd: Vector2 = Waves.main_dir()
+			var head := atan2(-wd.x, -wd.y)
+			for wx: String in ["clear", "storm"]:
+				weather.call("set_state", wx, true)
+				for size: Array in [["nho", 0], ["lon", 8]]:
+					for dir: Array in [["mui", 0.0], ["ngang", PI * 0.5]]:
+						var t_sh := Ship.new()
+						add_child(t_sh)
+						t_sh.setup((Game.SHIPS[size[1]] as Dictionary).duplicate(), "player")
+						t_sh.global_position = at + Vector3(300, 0, 0)
+						t_sh.rotation.y = head + float(dir[1])
+						await _wait(3.0)
+						var mn := Vector3(9, 9, 9)
+						var mx := Vector3(-9, -9, -9)
+						var clear_min := 99.0
+						for i in 400:
+							t_sh.motion._next = 99.0     # đo riêng phần sóng thường, không tính cú đập
+							await _wait(0.1)
+							var v := Vector3(t_sh.visual.rotation.x, t_sh.visual.rotation.z, t_sh.visual.position.y)
+							mn = mn.min(v)
+							mx = mx.max(v)
+							for lz: float in [-0.9, -0.45, 0.0, 0.45, 0.9]:
+								for sx: float in [-1.0, 1.0]:
+									var lp := Vector3(sx * t_sh.half_beam * (0.3 if absf(lz) > 0.8 else 1.0), float(t_sh.spec["freeboard"]), lz * t_sh.half_len)
+									var wp := t_sh.visual.global_transform * lp
+									clear_min = minf(clear_min, wp.y - Waves.height(wp.x, wp.z))
+						var d := mx - mn
+						var key := "%s_%s_%s" % [wx, size[0], dir[0]]
+						res[key] = d
+						print("STORM2 ", key, " pitch=", snappedf(rad_to_deg(d.x), 0.1), " roll=", snappedf(rad_to_deg(d.y), 0.1), " heave=", snappedf(d.z, 0.01), " deck_min=", snappedf(clear_min, 0.01))
+						ok = ok and clear_min > 0.3
+						# Một cú đập mỗi phía: đo cú chao lớn nhất.
+						if wx == "storm":
+							for side: Vector2 in [Vector2(1, 0), Vector2(0, 1)]:
+								var r0 := t_sh.visual.rotation
+								var peak := 0.0
+								t_sh.motion._next = 99.0
+								t_sh.motion.strike(t_sh, side, 1.0)
+								for i in 30:
+									t_sh.motion._next = 99.0
+									await _wait(0.05)
+									peak = maxf(peak, absf((t_sh.visual.rotation.z - r0.z) if side.x != 0.0 else (t_sh.visual.rotation.x - r0.x)))
+								print("STORM2 ", key, " dap ", "man" if side.x != 0.0 else "mui", " chao=", snappedf(rad_to_deg(peak), 0.1))
+						t_sh.queue_free()
+						await _wait(0.2)
+			# Bão lắc hơn trời quang, tàu nhỏ hơn tàu lớn, đầu sóng chúi ngửa hơn, ngang sóng lắc hơn.
+			var sm: Vector3 = res["storm_nho_mui"]
+			var sb: Vector3 = res["storm_nho_ngang"]
+			var lm: Vector3 = res["storm_lon_mui"]
+			var lb: Vector3 = res["storm_lon_ngang"]
+			var checks := {
+				"bao_hon_quang": sm.x > (res["clear_nho_mui"] as Vector3).x * 2.0 and sb.y > (res["clear_nho_ngang"] as Vector3).y * 2.0,
+				"nho_hon_lon": sm.x > lm.x * 1.3 and sb.y > lb.y * 1.3,
+				"mui_chui_ngang_lac": sm.x / sm.y > sb.x / sb.y and lm.x / lm.y > lb.x / lb.y,
+			}
+			print("STORM2 checks ", checks)
+			for c: bool in checks.values():
+				ok = ok and c
+			# Đi trên boong giữa giông, ăn sóng đập: không lún, không lơ lửng, không văng khỏi lan can.
+			Game.add_gold(999999)
+			weather.call("set_state", "storm", true)
+			for id: String in ["thuyen_chai", "long_vuong"]:
+				shop_buy(id)
+				var sh := player_ship
+				sh.global_position = at
+				sh.rotation.y = head
+				sh.anchored = false
+				_enter_deck(Vector3(0, ShipLayout.floor_y(sh.prof, 0.0, 1.0), 1.0))
+				await _wait(3.0)
+				var bad := 0
+				var shook := 0.0
+				var cam_roll := 0.0
+				var hull_roll := 0.0
+				var k0: int = sh.motion.knocked
+				for i in 12:
+					var side: Vector2 = [Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0), Vector2(0, -1)][i % 4]
+					sh.motion._next = 99.0
+					sh.motion.strike(sh, side, 1.2 if i % 3 == 0 else 0.9)
+					shook = maxf(shook, FX.shake_amount())
+					Input.action_press(["move_fwd", "move_left", "move_back", "move_right"][i % 4])
+					await _wait(0.5)
+					Input.action_release(["move_fwd", "move_left", "move_back", "move_right"][i % 4])
+					for j in 25:
+						await _wait(0.1)
+						sh.motion._next = 99.0
+						cam_roll = maxf(cam_roll, absf(character.camera.global_basis.x.y))
+						hull_roll = maxf(hull_roll, absf(sh.visual.global_basis.x.y))
+					var lp := character.local
+					var off := lp.y - ShipLayout.floor_y(sh.prof, lp.x, lp.z)
+					if character._on_floor and (absf(off) > 0.12 or absf(lp.x) > ShipLayout.deck_half_width(sh.prof, lp.z) + 0.05):
+						bad += 1
+						print("STORM2 lech ", id, " local=", lp, " off=", off)
+				print("STORM2 boong ", id, " lech=", bad, " level=", character.level, " nga=", sh.motion.knocked - k0, " rung=", snappedf(shook, 0.01),
+					" cam_roll=", snappedf(rad_to_deg(asin(cam_roll)), 0.1), " than_roll=", snappedf(rad_to_deg(asin(hull_roll)), 0.1), " dap=", sh.motion.strikes, " nguoi=", sh.crew.size())
+				ok = ok and bad == 0 and character.level == "deck" and cam_roll < hull_roll * 0.6 + 0.02
+				# Sóng đập tự đến theo nhịp.
+				var s0: int = sh.motion.strikes
+				sh.motion._next = 0.0
+				await _wait(30.0)
+				print("STORM2 tu_dap ", id, " ", sh.motion.strikes - s0, " lan/30s")
+				ok = ok and sh.motion.strikes - s0 >= 1
+				if OS.get_environment("GM_SHOT") != "":
+					_enter_sail()
+					sh.global_position = at
+					sh.rotation.y = head + PI * 0.5
+					cam_yaw = sh.rotation.y
+					cam_pitch = 0.12
+					await _wait(3.0)
+					for i in 3:
+						sh.motion._next = 99.0
+						if i == 1:
+							sh.motion.strike(sh, Vector2(1, 0), 1.2)
+							await _wait(0.35)
+						else:
+							await _wait(1.7)
+						await _shot("%s_tau%d" % [id, i])
+					_enter_deck(Vector3(0, ShipLayout.floor_y(sh.prof, 0.0, 3.0), 3.0))
+					await _wait(1.0)
+					for i in 3:
+						sh.motion._next = 99.0
+						if i == 1:
+							sh.motion.strike(sh, Vector2(-1, 0), 1.0)
+							await _wait(0.35)
+						else:
+							await _wait(1.5)
+						await _shot("%s_boong%d" % [id, i])
+			weather.call("set_state", "clear", true)
+			print("STORM2 ", "OK" if ok else "FAIL")
+			get_tree().quit()
 		"storm":
 			_test_ship()
 			await _wait(0.5)

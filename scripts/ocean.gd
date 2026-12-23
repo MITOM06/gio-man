@@ -112,11 +112,11 @@ func follow(cam_pos: Vector3, ships: Array, mask_hull := false) -> void:
 			break
 		if not is_instance_valid(s) or s.sinking:
 			continue
-		var p: Vector3 = s.global_position
+		var p: Vector3 = s.visual.global_position      # theo thân hình (giông xô lệch khỏi tâm vật lý)
 		# Vệt nước ở xa camera nhỏ hơn một điểm ảnh: bỏ, để shader khỏi lặp thừa cho mọi điểm ảnh.
 		if count > 0 and Vector2(p.x - cam_pos.x, p.z - cam_pos.z).length() > 650.0:
 			continue
-		data.append(Vector4(p.x, p.z, s.rotation.y, absf(s.speed)))
+		data.append(Vector4(p.x, p.z, s.rotation.y + s.visual.rotation.y, absf(s.speed)))
 		dims.append(Vector4(s.half_len, s.half_beam, 0.0, 0.0))
 		count += 1
 	while data.size() < 8:

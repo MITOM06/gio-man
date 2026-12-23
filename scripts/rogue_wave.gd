@@ -105,10 +105,12 @@ func _physics_process(delta: float) -> void:
 		if head_on:
 			s.weather_damage(s.max_hp * DAMAGE_HEAD, s.global_position - dir * s.half_len)
 			s.kick(0.05, -0.14)
+			s.motion.react(s, Vector2(0, 1), 0.9)
 		else:
 			var from_right := 1.0 if s.right().dot(dir) < 0.0 else -1.0
 			s.weather_damage(s.max_hp * DAMAGE_BROAD, s.global_position - dir * s.half_beam)
 			s.kick(0.42 * from_right, 0.0)
+			s.motion.react(s, Vector2(from_right, 0), 1.2)
 			if randf() < 0.5:
 				s.add_leak()
 		hit.emit(s, head_on)

@@ -363,7 +363,9 @@ func _float_boat(p: Vector3, roll: float) -> void:
 	p.y = (hb + hs + Waves.height(p.x, p.z) * 2.0) * 0.25 - 0.02
 	boat.global_position = p
 	var hx := Waves.height(p.x + r.x, p.z + r.z) - Waves.height(p.x - r.x, p.z - r.z)
-	boat.rotation = Vector3(atan2(hb - hs, 5.8), _yaw, atan2(hx, 2.4) * 0.8 + roll)
+	# Giông: xuồng nhỏ chồm và lắc mạnh hơn dốc sóng.
+	var rough: float = 1.0 + 0.4 * Waves.storm
+	boat.rotation = Vector3(atan2(hb - hs, 5.8) * rough, _yaw, atan2(hx, 2.4) * 0.8 * rough + roll)
 
 
 ## Cảnh mở đầu: cận cảnh người phóng lao ở mũi xuồng ngoái trái, ngoái phải, rồi máy lùi cao ra thấy con mồi.
