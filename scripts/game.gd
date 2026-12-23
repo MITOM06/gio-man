@@ -169,6 +169,8 @@ var crew_boost := false          # đã tặng phần 30% thuỷ thủ tăng th�
 var prisoners: Array = []        # tù binh trong buồng giam, mỗi người {id, name}
 var morale := 75.0               # nhuệ khí thuỷ thủ mình 0..100
 var arms_owned: Array = ["kiem_cong", "dao", "sung_ngan"]   # vũ khí đã có (id trong Weapons)
+var kit := {}          # đồ lén lút đang mang: id -> số lượng (scripts/gadgets.gd)
+var kit_tool := ""     # món đang chọn (phím 3)
 var melee := "kiem_cong"         # đang mang
 var gun := "sung_ngan"
 var mates: Dictionary = {}       # thuyền phó đã chiêu mộ: id -> {lv, star} (scripts/mates.gd)
@@ -281,7 +283,7 @@ func save_game() -> void:
 		"crew": crew, "crew_seq": crew_seq, "prisoners": prisoners, "morale": morale, "crew_boost": crew_boost, "arms": arms_owned, "melee": melee, "gun": gun, "mates": mates, "shards": shards, "mate": mate, "fleet": fleet, "legends": legends, "map_pieces": map_pieces, "map_spot": map_spot, "maps_dug": maps_dug, "home": home,
 		"paint": paint, "paint_owned": paint_owned,
 		"bottles": bottles, "bottle_arcs": bottle_arcs, "bottle_hints": bottle_hints,
-		"charges": charges, "ruins": ruins,
+		"charges": charges, "ruins": ruins, "kit": kit, "kit_tool": kit_tool,
 		"sail_tear": sail_tear, "guns_broken": guns_broken,
 	}
 	var f := FileAccess.open(save_path(), FileAccess.WRITE)
@@ -403,6 +405,13 @@ func load_game() -> void:
 		set(bk, arr)
 	charges = clampi(int(d.get("charges", 1)), 0, PowderKeg.MAX)
 	ruins = Ruins.clean(d.get("ruins", {}))
+	kit = {}
+	var kv: Variant = d.get("kit", {})
+	if kv is Dictionary:
+		for k: Variant in (kv as Dictionary):
+			if str(k) == Gadgets.PIPE or Gadgets.ITEMS.has(str(k)):
+				kit[str(k)] = clampi(int(kv[k]), 0, 1 if str(k) == Gadgets.PIPE else int(Gadgets.ITEMS[str(k)].max))
+	kit_tool = str(d.get("kit_tool", ""))
 	var lg: Variant = d.get("legends", [])
 	legends = lg if lg is Array else []
 	mate = str(d.get("mate", ""))

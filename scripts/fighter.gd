@@ -61,6 +61,9 @@ var route: Array = []
 var _route_stuck := 0.0
 var _route_goal := Vector3.INF
 var _route_best := INF
+var sleep_t := 0.0            # > 0: đang ngủ vì tiêu thuốc
+var berserk_t := 0.0          # > 0: phát cuồng, đánh chính đồng bọn
+var blind_t := 0.0            # > 0: sặc khói, không thấy gì
 var _around_goal := Vector3.INF   # điểm đã thử tìm đường vòng (khỏi tìm lại mãi)
 var side_now := 0              # pháo thủ: đang đứng ở mạn nào của cặp khẩu (0 trái, 1 phải)
 var muster := false            # đã rời trạm lên boong đánh giáp lá cà
@@ -512,6 +515,11 @@ func _shooter_step(delta: float) -> void:
 # ---------- Nhận biết ----------
 
 func _foes() -> Array:
+	if berserk_t > 0.0:
+		var key := space_key()
+		return (world.get("combatants") as Array).filter(func(o: Variant) -> bool:
+			return is_instance_valid(o) and o is Fighter and o != self and (o as Fighter).alive \
+					and (o as Fighter).team == team and (o as Fighter).space_key() == key)
 	return world.call("foes_cached", space_key(), team == "enemy", self)
 
 
@@ -528,6 +536,8 @@ func _nearest(list: Array) -> Node:
 
 ## Tốc độ đầy thanh phát hiện (mỗi giây) với người chơi; 0 = không thấy, không nghe.
 func _sense_player(pl: Node) -> float:
+	if blind_t > 0.0 or bool(world.call("in_smoke", global_position, (pl as Node3D).global_position)):
+		return 0.0
 	var to: Vector3 = (pl.call("space_pos") as Vector3) - position
 	var dist := to.length()
 	var vis: float = pl.call("visibility")
@@ -546,8 +556,56 @@ func _sense_player(pl: Node) -> float:
 	return 0.0
 
 
+## Trúng tiêu ngủ: nằm xuống tới khi hết thuốc hoặc bị đánh.
+func fall_asleep(time: float) -> void:
+	if not alive:
+		return
+	sleep_t = time
+	state = "sleep"
+	meter = 0.0
+	_atk_t = -1.0
+	_aim_t = -1.0
+	human.set_weapon("none")
+	human.restart(Human.A_DEATH, 0.2, 0.8)
+
+
+func wake() -> void:
+	if state != "sleep":
+		return
+	sleep_t = 0.0
+	state = "idle"
+	human.play(Human.A_IDLE, 0.3)
+
+
+## Trúng tiêu phát cuồng: quay sang chém đồng bọn, hết giờ thì gục.
+func go_berserk(time: float) -> void:
+	if not alive:
+		return
+	wake()
+	berserk_t = time
+	state = "combat"
+	meter = 1.0
+	_target = null
+	human.set_weapon("sword")
+
+
+## Khói: đứng ho, mất dấu mục tiêu.
+func blind(time: float) -> void:
+	if not alive or state == "sleep" or state == "surrender":
+		return
+	blind_t = time
+	meter = 0.0
+	_atk_t = -1.0
+	_aim_t = -1.0
+	if ship == null and state != "idle":
+		state = "search"
+		_search_t = 0.0
+		_last_seen = position
+		_target = null
+
+
 func alert(target: Node, spread := true) -> void:
-	if not alive or state == "combat":
+	if not alive or state == "combat" or state == "sleep" or blind_t > 0.0:
 		return
 	state = "combat"
 	meter = 1.0
@@ -570,6 +628,7 @@ func stagger(time := 0.8) -> void:
 func hurt(dmg: float, attacker: Node, kind: String) -> void:
 	if not alive:
 		return
+	wake()
 	hp -= dmg
 	_hit_fx(attacker, kind)
 	if hp <= 0.0:
@@ -647,6 +706,25 @@ func _physics_process(delta: float) -> void:
 		return
 	_atk_cd = maxf(0.0, _atk_cd - delta)
 	_shoot_cd = maxf(0.0, _shoot_cd - delta)
+	# Trạng thái bị đổi từ ngoài (vd cả tàu đầu hàng) thì thuốc coi như hết.
+	if sleep_t > 0.0 and state != "sleep":
+		sleep_t = 0.0
+	if sleep_t > 0.0:
+		sleep_t -= delta
+		if sleep_t <= 0.0:
+			wake()
+		return
+	if state == "surrender":
+		berserk_t = 0.0
+	if berserk_t > 0.0:
+		berserk_t -= delta
+		if berserk_t <= 0.0:
+			hurt(9999.0, null, "stealth")
+			return
+	if blind_t > 0.0:
+		blind_t -= delta
+		human.play(Human.A_CROUCH_IDLE, 0.2)
+		return
 	if _stagger > 0.0:
 		_stagger -= delta
 		return
@@ -852,7 +930,7 @@ func _combat(delta: float) -> void:
 
 ## Đi tới xem chỗ có tiếng huýt sáo hay xác đồng bọn (T2); vẫn canh chừng như thường, xem xong thì về chỗ.
 func lure(at: Vector3, run := false) -> void:
-	if not alive or team != "enemy" or ship != null or state == "combat":
+	if not alive or team != "enemy" or ship != null or state == "combat" or state == "sleep":
 		return
 	state = "lure"
 	_lure_at = at

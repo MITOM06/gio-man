@@ -302,6 +302,7 @@ func refresh() -> void:
 			kb2.pressed.connect(func() -> void: _buy_charges(n_k))
 			_row(tr("Thùng thuốc nổ gài tàu  ·  có %d/%d") % [kg, PowderKeg.MAX],
 				tr("Đứng trên tàu địch bấm G: châm ngòi %d giây rồi nổ dây chuyền trên boong. Gài trong kho thuốc súng của nó (F) thì cả tàu nổ tung.\nChiếm được tàu địch cũng lấy thêm một thùng.") % int(PowderKeg.FUSE), [kb1, kb2])
+			_gadget_rows()
 			for id: String in Weapons.MELEE_ORDER + Weapons.GUN_ORDER:
 				var info := Weapons.info(id)
 				var is_gun := Weapons.GUNS.has(id)
@@ -566,3 +567,30 @@ func _paint_preview(parent: Control) -> void:
 	cam.transform = Transform3D(Basis.looking_at(target - pos), pos)
 	vp.add_child(cam)
 	cam.current = true
+
+
+## Ống thổi tiêu và đồ ném (T3, T4).
+func _gadget_rows() -> void:
+	var pipe := SettingsPanel.button(tr("Đã có") if Gadgets.has_pipe() else tr("Mua · %d") % Gadgets.PIPE_PRICE, 16)
+	pipe.disabled = Gadgets.has_pipe() or Game.gold < Gadgets.PIPE_PRICE
+	pipe.set_meta("why", "" if Gadgets.has_pipe() else _short(Gadgets.PIPE_PRICE))
+	pipe.pressed.connect(func() -> void: _buy_gadget(Gadgets.PIPE))
+	_row(tr("Ống thổi tiêu"), tr("Bắn tiêu không gây tiếng động. Đi bộ: [3] đổi món, [E] dùng."), [pipe])
+	for id: String in Gadgets.ORDER:
+		var it: Dictionary = Gadgets.ITEMS[id]
+		var price := int(it.price)
+		var btn := SettingsPanel.button(tr("Mua 1 · %d") % price, 16)
+		var full := Gadgets.count(id) >= int(it.max)
+		var no_pipe := bool(it.pipe) and not Gadgets.has_pipe()
+		btn.disabled = full or no_pipe or Game.gold < price
+		btn.set_meta("why", tr("Đã mang tối đa") if full else (tr("Cần ống thổi tiêu") if no_pipe else _short(price)))
+		var gid := id
+		btn.pressed.connect(func() -> void: _buy_gadget(gid))
+		_row(tr("%s  ·  có %d/%d") % [tr(str(it.name)), Gadgets.count(id), int(it.max)], tr(str(it.desc)), [btn])
+
+
+func _buy_gadget(id: String) -> void:
+	if Gadgets.buy(id):
+		Sfx.play("coin")
+		Game.save_game()
+	refresh()

@@ -147,8 +147,8 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 ## Giai đoạn T — lén lút sâu hơn (Claude tự đề 22/12: tham chiếu lén lút kiểu AC4 của Khang mà mới chỉ có cúi bụi + đâm lưng)
 - [x] T1 (0.41) Lao từ trên cao (mái, tháp, vách; thấp hơn 2–12 m) xuống hạ lính chưa vào trận, hai tên đứng sát thì hạ cả hai, không mất máu vì rơi; có mái / tường che thì không được
 - [x] T2 (0.41) Phím T huýt sáo dụ tên gần nhất (18 m); lính thấy xác đồng bọn thì chạy tới soát và gọi tên gần đó. Kịch bản `GM_SCENE=stealth` in `STEALTH OK`
-- [ ] T3 Ống thổi tiêu: tiêu ngủ và tiêu phát cuồng (đánh đồng bọn); mua ở mục Vũ khí, có số lượng
-- [ ] T4 Khói mù (ném xuống đất để thoát vòng vây), dao ném
+- [x] T3 (0.43) Ống thổi tiêu: tiêu ngủ (40 giây, bị đánh là tỉnh) và tiêu phát cuồng (đánh đồng bọn 15 giây rồi gục); mua ở mục Vũ khí, có số lượng. Đầu lĩnh (máu ≥ 200) và xạ thủ trên chòi không trúng. Kịch bản `GM_SCENE=gadgets`
+- [x] T4 (0.43) Đạn khói (che tầm nhìn, địch mất dấu) và dao ném. Phím 3 đổi, E dùng. Hạn chế: chưa có động tác ném riêng
 
 ## Giai đoạn U — lỗi và yêu cầu Khang báo khi chơi thử (22/12, ưu tiên trên T3)
 - [x] U1 Nắp hầm mở kiểu lật lên (đang thấy mở ngang); đứng ở dưới mở được nắp để leo lên

@@ -323,6 +323,8 @@ func _setup_input() -> void:
 	_add_key("barrel", KEY_B)
 	_add_key("weapon_melee", KEY_1)
 	_add_key("weapon_gun", KEY_2)
+	_add_key("tool_next", KEY_3)
+	_add_key("tool_use", KEY_E)     # đi bộ: dùng đồ lén lút (cầm lái thì E vẫn là bắn mạn phải)
 	_add_key("help", KEY_H)
 	_add_key("eat", KEY_X)          # trên bờ / boong: ăn thịt; ở bếp tàu: nấu thịt cho anh em (X lúc cầm lái vẫn là đổi đạn)
 	_add_key("pause", KEY_ESCAPE)
@@ -752,6 +754,8 @@ func in_bush(p: Vector3) -> bool:
 
 ## Đường nhìn có bị đồi che không (lấy mẫu độ cao địa hình dọc đường).
 func line_clear(a: Vector3, b: Vector3) -> bool:
+	if in_smoke(a, b):
+		return false
 	for i in range(1, 7):
 		var q := a.lerp(b, i / 7.0)
 		if terrain_height(q) > q.y:
@@ -4203,6 +4207,107 @@ func _do_drop() -> void:
 	character.drop_kill(list)
 
 
+# ---------- Đồ lén lút (T3, T4) ----------
+
+var _smokes: Array = []      # các đám khói còn đang che
+
+
+## Đoạn nhìn a → b có đi qua đám khói nào không.
+func in_smoke(a: Vector3, b: Vector3) -> bool:
+	_smokes = _smokes.filter(func(n: Variant) -> bool: return is_instance_valid(n))
+	for n: Node3D in _smokes:
+		var c := n.global_position + Vector3(0, 1.0, 0)
+		var ab := b - a
+		var k := clampf((c - a).dot(ab) / maxf(0.01, ab.length_squared()), 0.0, 1.0)
+		if c.distance_to(a + ab * k) < Gadgets.SMOKE_R * 0.7:
+			return true
+	return false
+
+
+func _tool_now() -> String:
+	var mine := Gadgets.usable()
+	if not mine.has(Game.kit_tool):
+		Game.kit_tool = "" if mine.is_empty() else str(mine[0])
+	return Game.kit_tool
+
+
+func cycle_tool() -> void:
+	var mine := Gadgets.usable()
+	if mine.is_empty():
+		Game.say(tr("Chưa có đồ ném. Mua ở cảng, mục Vũ khí."))
+		return
+	Game.kit_tool = str(mine[(mine.find(_tool_now()) + 1) % mine.size()])
+	Game.say(tr("Chọn %s (còn %d).  E: dùng.") % [tr(str(Gadgets.ITEMS[Game.kit_tool].name)), Gadgets.count(Game.kit_tool)])
+
+
+## Kẻ địch gần tâm ngắm nhất trong tầm, hướng nhìn dir.
+func _tool_target(dir: Vector3, reach: float, drugged: bool) -> Fighter:
+	var ch := character
+	var eye := ch.global_position + Vector3(0, 1.4, 0)
+	var best: Fighter = null
+	var best_score := 0.90
+	for c_v in foes_of(ch):
+		if not is_instance_valid(c_v) or not (c_v is Fighter) or c_v is Sniper:
+			continue
+		var f := c_v as Fighter
+		if drugged and (f.max_hp >= Gadgets.BOSS_HP or f.sleep_t > 0.0 or f.berserk_t > 0.0):
+			continue
+		var to := f.global_position - ch.global_position
+		var rise := to.y
+		to.y = 0.0
+		var d := to.length()
+		if d > reach or d < 0.3 or absf(rise) > 6.0:
+			continue
+		var score := dir.dot(to / d) - d * 0.001
+		if score > best_score and line_clear(eye, f.global_position + Vector3(0, 1.2, 0)):
+			best_score = score
+			best = f
+	return best
+
+
+func use_tool(aim := Vector3.ZERO) -> void:
+	var ch := character
+	if not ch.alive or ch.ship == null and ch.level != "land" or swivel_at >= 0 or gun_at.x >= 0 or ui_blocked():
+		return
+	var id := _tool_now()
+	if id == "":
+		Game.say(tr("Chưa có đồ ném. Mua ở cảng, mục Vũ khí."))
+		return
+	var spec: Dictionary = Gadgets.ITEMS[id]
+	var host: Node3D = ch.ship.visual if ch.ship != null else self
+	var f: Fighter = null
+	if id != "khoi":
+		var dir := aim
+		if dir == Vector3.ZERO:
+			dir = -get_viewport().get_camera_3d().global_transform.basis.z
+		dir.y = 0.0
+		f = _tool_target(dir.normalized(), float(spec.range), bool(spec.pipe))
+		if f == null:
+			Game.say(tr("Không có mục tiêu trong tầm."))
+			return
+	Game.kit[id] = Gadgets.count(id) - 1
+	var from := ch.global_position + Vector3(0, 1.45, 0)
+	if id == "khoi":
+		_smokes.append(Gadgets.smoke_cloud(host, ch.global_position))
+		Sfx.play("pistol", ch.global_position, -8.0)
+		for c_v in foes_of(ch):
+			if is_instance_valid(c_v) and c_v is Fighter and (c_v as Fighter).global_position.distance_to(ch.global_position) < Gadgets.SMOKE_R + 3.0:
+				(c_v as Fighter).blind(4.0)
+	else:
+		Gadgets.fly(host, from, f.global_position + Vector3(0, 1.2, 0), id == "dao_nem")
+		Sfx.play("sword_swing", ch.global_position, -12.0)
+		match id:
+			"tieu_ngu":
+				f.fall_asleep(Gadgets.SLEEP_TIME)
+			"tieu_cuong":
+				f.go_berserk(Gadgets.BERSERK_TIME)
+			_:
+				var unaware := f.state != "combat" and f.max_hp < Gadgets.BOSS_HP
+				f.hurt(9999.0 if unaware else Gadgets.KNIFE_DMG, ch, "stealth" if unaware else "sword")
+	if Gadgets.count(id) <= 0:
+		Game.say(tr("Hết %s.") % tr(str(spec.name)))
+
+
 ## Huýt sáo (T2): chỉ tên gần nhất trong 18 m, chưa vào trận, đi tới xem.
 func _whistle() -> void:
 	var ch := character
@@ -4216,7 +4321,7 @@ func _whistle() -> void:
 		if not is_instance_valid(c_v) or not (c_v is Fighter):
 			continue
 		var f := c_v as Fighter
-		if f.state != "combat" and f.ship == null and f.global_position.distance_to(ch.global_position) < bd:
+		if f.state != "combat" and f.state != "sleep" and f.ship == null and f.global_position.distance_to(ch.global_position) < bd:
 			bd = f.global_position.distance_to(ch.global_position)
 			best = f
 	if best != null:
@@ -4979,6 +5084,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle_combat()
 	elif hud.modal == "" and not _dead and mode == Mode.FOOT and (event.is_action_pressed("weapon_melee") or event.is_action_pressed("weapon_gun")):
 		cycle_weapon(event.is_action_pressed("weapon_gun"))
+	elif hud.modal == "" and not _dead and mode == Mode.FOOT and event.is_action_pressed("tool_next"):
+		cycle_tool()
+	elif hud.modal == "" and not _dead and mode == Mode.FOOT and event.is_action_pressed("tool_use"):
+		use_tool()
 	elif hud.modal == "" and not _dead and mode == Mode.FOOT and event.is_action_pressed("whistle"):
 		_whistle()
 	elif hud.modal == "" and not _dead and mode == Mode.FOOT and event.is_action_pressed("plant"):
@@ -11982,6 +12091,83 @@ func _run_scenario() -> void:
 			await _wait(1.5)
 			sok.call(seer.state == "lure" and seer.position.distance_to(dead.position) < 3.5, "phat_hien_xac")
 			print("STEALTH ", "OK" if sbad.is_empty() else "FAIL " + str(sbad))
+		"gadgets":
+			# T3/T4: tiêu ngủ, tiêu cuồng, khói, dao ném. In "GADGETS OK".
+			await _test_land_wild()
+			_clear_island_fighters()
+			var gbad: Array = []
+			var gok := func(c: bool, what: String) -> void:
+				print("GADGETS ", what, " = ", c)
+				if not c:
+					gbad.append(what)
+			Game.gold = 100000
+			gok.call(not Gadgets.buy("tieu_ngu"), "mua_tieu_khi_chua_co_ong")
+			Gadgets.buy(Gadgets.PIPE)
+			for gid: String in Gadgets.ORDER:
+				Gadgets.buy(gid, 3)
+			gok.call(Gadgets.usable().size() == 4, "du_bon_mon")
+			var gbase := character.global_position
+			gbase.y = terrain_height(gbase) + 0.1
+			var fwd := Vector3(0, 0, -1)
+			character.place(gbase, 0.0)
+			character.crouching = true
+			var s1 := _test_guard(gbase + Vector3(0, 0, -9))
+			s1.rotation.y = PI
+			Game.kit_tool = "tieu_ngu"
+			use_tool(fwd)
+			await _wait(1.5)
+			print("  s1 state=", s1.state, " sleep_t=", s1.sleep_t, " alive=", s1.alive, " n=", Gadgets.count("tieu_ngu"), " hp=", s1.hp, "/", s1.max_hp, " d=", s1.global_position.distance_to(character.global_position), " tool=", Game.kit_tool)
+			gok.call(s1.alive and s1.state == "sleep" and Gadgets.count("tieu_ngu") == 2, "ngu")
+			await _shot("sleep")
+			s1.lure(gbase)
+			_whistle()
+			gok.call(s1.state == "sleep", "huyt_sao_khong_dung_ten_ngu")
+			s1.sleep_t = 0.3
+			await _wait(0.8)
+			gok.call(s1.state == "idle", "het_thuoc_thi_day")
+			s1.fall_asleep(20.0)
+			s1.hurt(5.0, null, "sword")
+			gok.call(s1.state != "sleep", "bi_danh_thi_tinh")
+			_clear_island_fighters()
+			var b1 := _test_guard(gbase + Vector3(0, 0, -9))
+			var b2 := _test_guard(gbase + Vector3(1.2, 0, -11))
+			b1.rotation.y = PI
+			b2.rotation.y = PI
+			character.place(gbase, 0.0)
+			Game.kit_tool = "tieu_cuong"
+			use_tool(fwd)
+			var mad := b1 if b1.berserk_t > 0.0 else b2
+			var other := b2 if mad == b1 else b1
+			character.place(gbase + Vector3(30, 1, 0), 0.0)
+			await _wait(8.0)
+			gok.call(other.hp < other.max_hp, "chem_dong_bon")
+			await _wait(Gadgets.BERSERK_TIME - 6.0)
+			gok.call(not mad.alive, "het_thuoc_thi_guc")
+			_clear_island_fighters()
+			character.place(gbase, 0.0)
+			character.crouching = false
+			var k1 := _test_guard(gbase + Vector3(0, 0, -6))
+			k1.alert(character)
+			await _wait(0.3)
+			Game.kit_tool = "khoi"
+			use_tool()
+			await _wait(1.0)
+			await _shot("smoke")
+			gok.call(k1.state != "combat" and k1.blind_t > 0.0, "mat_dau_vi_khoi")
+			gok.call(in_smoke(gbase + Vector3(0, 1.4, 0), gbase + Vector3(0, 1.4, -15)), "khoi_che_tam_nhin")
+			await _wait(Gadgets.SMOKE_TIME + 1.0)
+			gok.call(not in_smoke(gbase + Vector3(0, 1.4, 0), gbase + Vector3(0, 1.4, -15)), "khoi_tan")
+			_clear_island_fighters()
+			character.place(gbase, 0.0)
+			character.crouching = true
+			var n1 := _test_guard(gbase + Vector3(0, 0, -8))
+			n1.rotation.y = PI
+			await _wait(0.2)
+			Game.kit_tool = "dao_nem"
+			use_tool(fwd)
+			await _wait(0.5)
+			gok.call(not n1.alive and Gadgets.count("dao_nem") == 2, "dao_ha_ten_chua_biet")
+			print("GADGETS ", "OK" if gbad.is_empty() else "FAIL " + str(gbad))
 		"mortarshow":
 			# U9: mua pháo cối thì thấy khẩu cối trên boong, đạn bắn ra từ cối. In "MORTARSHOW OK".
 			# Ảnh: GM_SHOT=<ảnh.png> GM_SHIP=<id> chạy -w --resolution 1600x900.

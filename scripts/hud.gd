@@ -394,6 +394,7 @@ const HELP_ROWS := {
 		"C: cúi lén (cúi trong bụi rậm thì lính gần như không thấy)",
 		"Chuột trái: chém (sau lưng lính chưa phát hiện: hạ gục lén)",
 		"Đứng cao hơn lính (mái, tháp, vách) + F: lao xuống hạ gục  ·  T: huýt sáo dụ lính",
+		"3: đổi đồ ném (tiêu ngủ, tiêu cuồng, khói, dao)  ·  E: dùng (mua ở cảng, mục Vũ khí)",
 		"Q giữ: đỡ  ·  Space khi cầm kiếm và di chuyển: lăn né",
 		"Giữ chuột phải: ngắm súng, chuột trái: bắn  ·  1: đổi món cận chiến  ·  2: đổi súng",
 		"F: nói chuyện, mở rương, cầm lái, xuống khoang, leo dây / thang",
@@ -1000,6 +1001,10 @@ func update_foot(ch: PlayerCharacter, on_foot: bool) -> void:
 	var lines: Array = []
 	if Game.charges > 0:
 		lines.append([tr("Thuốc nổ gài tàu [G]: %d") % Game.charges, UIStyle.MUTED])
+	var usable := Gadgets.usable()
+	if not usable.is_empty():
+		var tool: String = Game.kit_tool if usable.has(Game.kit_tool) else str(usable[0])
+		lines.append([tr("[E] %s × %d  ·  [3] đổi") % [tr(str(Gadgets.ITEMS[tool].name)), Gadgets.count(tool)], UIStyle.MUTED])
 	if st != "":
 		lines.append([st, UIStyle.RED if poisoned or (swimming and ch.breath <= 0.25) else UIStyle.BRASS])
 	_status.call("put", "foot", {

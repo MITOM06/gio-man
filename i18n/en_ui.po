@@ -899,3 +899,57 @@ msgstr "Half sail"
 
 msgid "Buồm căng hết"
 msgstr "Full sail"
+
+msgid "Tiêu ngủ"
+msgstr "Sleep dart"
+
+msgid "Trúng thì ngủ 40 giây; bị đánh là tỉnh. Đầu lĩnh không trúng thuốc."
+msgstr "The target sleeps for 40 seconds; hitting them wakes them. Leaders shrug it off."
+
+msgid "Tiêu phát cuồng"
+msgstr "Berserk dart"
+
+msgid "Quay sang chém đồng bọn 15 giây rồi gục. Đầu lĩnh không trúng thuốc."
+msgstr "The target attacks their own side for 15 seconds, then drops. Leaders shrug it off."
+
+msgid "Đạn khói"
+msgstr "Smoke bomb"
+
+msgid "Ném xuống chân: địch quanh đó sặc khói, mất dấu bạn để thoát vòng vây."
+msgstr "Thrown at your feet: nearby foes choke and lose track of you."
+
+msgid "Dao ném"
+msgstr "Throwing knife"
+
+msgid "Địch chưa phát hiện thì hạ ngay; đang đánh thì bị thương."
+msgstr "Kills an unaware foe outright; wounds one who is fighting."
+
+msgid "Chưa có đồ ném. Mua ở cảng, mục Vũ khí."
+msgstr "Nothing to throw. Buy at a port, under Weapons."
+
+msgid "Chọn %s (còn %d).  E: dùng."
+msgstr "%s selected (%d left).  E: use."
+
+msgid "Không có mục tiêu trong tầm."
+msgstr "No target in range."
+
+msgid "Hết %s."
+msgstr "Out of %s."
+
+msgid "Ống thổi tiêu"
+msgstr "Blowpipe"
+
+msgid "Bắn tiêu không gây tiếng động. Đi bộ: [3] đổi món, [E] dùng."
+msgstr "Fires darts silently. On foot: [3] switch item, [E] use."
+
+msgid "Cần ống thổi tiêu"
+msgstr "Needs a blowpipe"
+
+msgid "%s  ·  có %d/%d"
+msgstr "%s  ·  %d/%d"
+
+msgid "3: đổi đồ ném (tiêu ngủ, tiêu cuồng, khói, dao)  ·  E: dùng (mua ở cảng, mục Vũ khí)"
+msgstr "3: switch throwable (sleep, berserk, smoke, knife)  ·  E: use (buy at a port, under Weapons)"
+
+msgid "[E] %s × %d  ·  [3] đổi"
+msgstr "[E] %s × %d  ·  [3] switch"
