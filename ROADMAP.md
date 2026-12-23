@@ -166,7 +166,7 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 - [ ] X7 Thể lực (chạy, chém tốn sức); ngày tháng năm giả định từ 1716 (xong code)
 - [ ] X8 Đảo hình chữ nhật, bản đồ rộng thêm
 - [ ] X9 Áp mạn: địch không mạnh theo tàu mình; nhỏ sang lớn thì trèo, lớn sang nhỏ thì đu / nhảy; lính hai bên qua lại; trận >= 3 phút; tàu địch cháy rồi mới nổ; vụ nổ lan sát thương
-- [ ] X10 LUẬT CỨNG, soát sau khi gộp hết: không người / vật / xác nào xuyên qua nhau (đang đứng, đang đi, đang nằm, chết nằm xuống)
+- [ ] X10 LUẬT CỨNG, soát sau khi gộp hết: không người / vật / xác nào xuyên qua nhau (đang đứng, đang đi, đang nằm, chết nằm xuống); đồ vật đặt trên tàu / đảo cũng không được đặt xuyên vào nhau (nhà, cây, đá, thùng, pháo, xuồng, thang, cột)
 
 ## Giai đoạn U — lỗi và yêu cầu Khang báo khi chơi thử (22/12, ưu tiên trên T3)
 - [x] U1 Nắp hầm mở kiểu lật lên (đang thấy mở ngang); đứng ở dưới mở được nắp để leo lên
