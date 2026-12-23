@@ -106,6 +106,7 @@ var _back: Node3D              # súng dài đeo sau lưng khi không cầm
 var _hand_r: BoneAttachment3D
 var _aim: AimPose
 var _cur := ""
+var _wound := 0.0
 var manual := false      # true = world._tick_humans đẩy hoạt cảnh (thưa dần theo khoảng cách)
 var tick_every := 1
 var phase := randi() % 4
@@ -609,6 +610,18 @@ func play(a: String, blend := 0.18, speed := 1.0) -> void:
 	_cur = a
 	anim.play(a, blend)
 	anim.speed_scale = speed
+
+
+## Vết thương trên người theo phần máu đã mất (0 = lành, 1 = sắp chết).
+func set_wounds(missing: float) -> void:
+	var k := snappedf(clampf(missing / 0.9, 0.0, 1.0), 0.05)
+	if k != _wound and body != null:
+		_wound = k
+		body.set_instance_shader_parameter("wound", k)
+
+
+func wounds() -> float:
+	return _wound
 
 
 ## Đi / chạy với nhịp chân khớp tốc độ di chuyển thật (m/s; âm = bước lùi), khỏi trượt chân.

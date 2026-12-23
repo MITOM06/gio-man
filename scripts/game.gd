@@ -169,7 +169,7 @@ var crew_boost := false          # đã tặng phần 30% thuỷ thủ tăng th�
 var prisoners: Array = []        # tù binh trong buồng giam, mỗi người {id, name}
 var morale := 75.0               # nhuệ khí thuỷ thủ mình 0..100
 var arms_owned: Array = ["kiem_cong", "dao", "sung_ngan"]   # vũ khí đã có (id trong Weapons)
-var kit := {}          # đồ lén lút đang mang: id -> số lượng (scripts/gadgets.gd)
+var kit := {"bang": 3}  # đồ hồi máu + đồ lén lút đang mang: id -> số lượng (scripts/gadgets.gd)
 var kit_tool := ""     # món đang chọn (phím 3)
 var melee := "kiem_cong"         # đang mang
 var gun := "sung_ngan"
@@ -409,8 +409,10 @@ func load_game() -> void:
 	var kv: Variant = d.get("kit", {})
 	if kv is Dictionary:
 		for k: Variant in (kv as Dictionary):
-			if str(k) == Gadgets.PIPE or Gadgets.ITEMS.has(str(k)):
-				kit[str(k)] = clampi(int(kv[k]), 0, 1 if str(k) == Gadgets.PIPE else int(Gadgets.ITEMS[str(k)].max))
+			if str(k) == Gadgets.PIPE or Gadgets.ITEMS.has(str(k)) or Gadgets.HEALS.has(str(k)):
+				kit[str(k)] = clampi(int(kv[k]), 0, 1 if str(k) == Gadgets.PIPE else int(Gadgets.spec(str(k)).max))
+	if not kit.has("bang"):
+		kit["bang"] = 3     # hành trình cũ chưa có băng: tặng một lần
 	kit_tool = str(d.get("kit_tool", ""))
 	var lg: Variant = d.get("legends", [])
 	legends = lg if lg is Array else []

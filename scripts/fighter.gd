@@ -676,6 +676,7 @@ func hurt(dmg: float, attacker: Node, kind: String) -> void:
 	wake()
 	hp -= dmg
 	_hit_fx(attacker, kind)
+	human.set_wounds(1.0 - hp / max_hp)
 	if hp <= 0.0:
 		_die(kind)
 		return

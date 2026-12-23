@@ -13,6 +13,11 @@ const ITEMS := {
 	"khoi": {"name": "Đạn khói", "desc": "Ném xuống chân: địch quanh đó sặc khói, mất dấu bạn để thoát vòng vây.", "price": 60, "max": 5, "range": 0.0, "pipe": false},
 	"dao_nem": {"name": "Dao ném", "desc": "Địch chưa phát hiện thì hạ ngay; đang đánh thì bị thương.", "price": 30, "max": 10, "range": 16.0, "pipe": false},
 }
+## Đồ hồi máu (X1), phím 4. part: hồi bao nhiêu phần máu tối đa; time: thời gian băng / uống, bị đánh giữa chừng thì thôi.
+const HEALS := {
+	"bang": {"name": "Băng vải", "desc": "Quỳ xuống băng vết thương: hồi 30% máu.", "price": 25, "max": 8, "part": 0.3, "time": 1.6},
+	"thuoc": {"name": "Thuốc bổ", "desc": "Uống cạn lọ: hồi đầy máu.", "price": 80, "max": 4, "part": 1.0, "time": 3.0},
+}
 const SLEEP_TIME := 40.0
 const BERSERK_TIME := 15.0
 const SMOKE_TIME := 8.0
@@ -25,15 +30,28 @@ static func count(id: String) -> int:
 	return int(Game.kit.get(id, 0))
 
 
+static func spec(id: String) -> Dictionary:
+	return ITEMS[id] if ITEMS.has(id) else HEALS[id]
+
+
+## Món hồi máu hợp nhất khi đang thiếu `missing` phần máu: thiếu ít thì băng, thiếu nhiều thì thuốc.
+static func best_heal(missing: float) -> String:
+	var order := ["bang", "thuoc"] if missing <= 0.35 else ["thuoc", "bang"]
+	for id: String in order:
+		if count(id) > 0:
+			return id
+	return ""
+
+
 static func has_pipe() -> bool:
 	return count(PIPE) > 0
 
 
 ## Mua thêm n món (hoặc ống thổi). Trả về false nếu không đủ tiền / đã đầy.
 static func buy(id: String, n := 1) -> bool:
-	var price := PIPE_PRICE if id == PIPE else int(ITEMS[id].price)
-	var cap := 1 if id == PIPE else int(ITEMS[id].max)
-	if n < 1 or count(id) + n > cap or Game.gold < price * n or (id != PIPE and bool(ITEMS[id].pipe) and not has_pipe()):
+	var price := PIPE_PRICE if id == PIPE else int(spec(id).price)
+	var cap := 1 if id == PIPE else int(spec(id).max)
+	if n < 1 or count(id) + n > cap or Game.gold < price * n or (id != PIPE and bool(spec(id).get("pipe", false)) and not has_pipe()):
 		return false
 	Game.add_gold(-price * n)
 	Game.kit[id] = count(id) + n

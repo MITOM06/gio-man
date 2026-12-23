@@ -325,6 +325,9 @@ func refresh() -> void:
 					else tr("Sát thương %d  ·  tầm %.1f m  ·  nhịp %d%%") % [int(info.dmg), float(info.reach), int(float(info.rate) * 100.0)]
 				_row("%s%s" % [tr(str(info.name)), tr("  (súng)") if is_gun else ""], "%s\n%s" % [tr(str(info.desc)), stats], [btn])
 		"ship", "gear":
+			if _tab == "gear":
+				for hid: String in Gadgets.HEALS:
+					_item_row(hid)
 			var tbl: Dictionary = Economy.SHIP_UPGRADES if _tab == "ship" else Economy.GEAR
 			var order: Array = Economy.SHIP_UPG_ORDER if _tab == "ship" else Economy.GEAR_ORDER
 			var res_line: Array = []
@@ -587,6 +590,17 @@ func _gadget_rows() -> void:
 		var gid := id
 		btn.pressed.connect(func() -> void: _buy_gadget(gid))
 		_row(tr("%s  ·  có %d/%d") % [tr(str(it.name)), Gadgets.count(id), int(it.max)], tr(str(it.desc)), [btn])
+
+
+func _item_row(id: String) -> void:
+	var it: Dictionary = Gadgets.spec(id)
+	var price := int(it.price)
+	var btn := SettingsPanel.button(tr("Mua 1 · %d") % price, 16)
+	var full := Gadgets.count(id) >= int(it.max)
+	btn.disabled = full or Game.gold < price
+	btn.set_meta("why", tr("Đã mang tối đa") if full else _short(price))
+	btn.pressed.connect(func() -> void: _buy_gadget(id))
+	_row(tr("%s  ·  có %d/%d") % [tr(str(it.name)), Gadgets.count(id), int(it.max)], tr(str(it.desc)), [btn])
 
 
 func _buy_gadget(id: String) -> void:

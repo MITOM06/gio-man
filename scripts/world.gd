@@ -324,6 +324,7 @@ func _setup_input() -> void:
 	_add_key("weapon_melee", KEY_1)
 	_add_key("weapon_gun", KEY_2)
 	_add_key("tool_next", KEY_3)
+	_add_key("heal", KEY_4)
 	_add_key("tool_use", KEY_E)     # đi bộ: dùng đồ lén lút (cầm lái thì E vẫn là bắn mạn phải)
 	_add_key("help", KEY_H)
 	_add_key("eat", KEY_X)          # trên bờ / boong: ăn thịt; ở bếp tàu: nấu thịt cho anh em (X lúc cầm lái vẫn là đổi đạn)
@@ -829,6 +830,10 @@ func on_fighter_died(f: Fighter, _kind: String) -> void:
 		Game.say(tr("Một thuỷ thủ tử trận."))
 		if is_instance_valid(player_ship):
 			_reassign_crew(player_ship)
+	# Lục được cuộn băng trong người lính.
+	if f.team == "enemy" and randf() < 0.2 and Gadgets.count("bang") < int(Gadgets.HEALS.bang.max) and character.active:
+		Game.kit["bang"] = Gadgets.count("bang") + 1
+		Game.say(tr("Nhặt được một cuộn băng vải."))
 	if f.team == "enemy" and f.loot > 0:
 		_coin_buf += f.loot
 		_coin_t = 0.6
@@ -5090,6 +5095,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle_combat()
 	elif hud.modal == "" and not _dead and mode == Mode.FOOT and (event.is_action_pressed("weapon_melee") or event.is_action_pressed("weapon_gun")):
 		cycle_weapon(event.is_action_pressed("weapon_gun"))
+	elif hud.modal == "" and not _dead and mode == Mode.FOOT and event.is_action_pressed("heal"):
+		var why := character.use_heal()
+		if why.strip_edges() != "":
+			Game.say(tr(why))
 	elif hud.modal == "" and not _dead and mode == Mode.FOOT and event.is_action_pressed("tool_next"):
 		cycle_tool()
 	elif hud.modal == "" and not _dead and mode == Mode.FOOT and event.is_action_pressed("tool_use"):
@@ -12097,6 +12106,68 @@ func _run_scenario() -> void:
 			await _wait(1.5)
 			sok.call(seer.state == "lure" and seer.position.distance_to(dead.position) < 3.5, "phat_hien_xac")
 			print("STEALTH ", "OK" if sbad.is_empty() else "FAIL " + str(sbad))
+		"wounds":
+			# X2: ảnh vết thương ở bốn mức máu (trước, sau).
+			var we := WorldEnvironment.new()
+			var env := Environment.new()
+			env.background_mode = Environment.BG_COLOR
+			env.background_color = Color(0.45, 0.55, 0.65)
+			env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+			env.ambient_light_color = Color(0.55, 0.55, 0.55)
+			var stage := Node3D.new()
+			add_child(stage)
+			stage.position = Vector3(0, 400, 0)
+			for i in 8:
+				var hm := Human.create("player" if i % 2 == 0 else "pirate", 3, 0)
+				stage.add_child(hm)
+				hm.position = Vector3(i * 1.25, 0, 0)
+				hm.rotation.y = 0.0 if i < 6 else PI
+				hm.set_wounds([0.0, 0.25, 0.5, 0.75, 0.9, 0.9, 0.5, 0.9][i])
+			var cam := Camera3D.new()
+			cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+			cam.size = 5.6
+			cam.environment = env
+			stage.add_child(cam)
+			cam.position = Vector3(4.4, 1.1, 8)
+			cam.current = true
+			hud.visible = false
+			await _wait(1.0)
+			await _shot("row")
+			print("WOUNDS OK")
+		"heal":
+			# X1: máu tự hồi dừng ở 40%, băng / thuốc, bị đánh thì bỏ dở. In "HEAL OK".
+			await _test_land_wild()
+			_clear_island_fighters()
+			var hbad: Array = []
+			var hok := func(c: bool, what: String) -> void:
+				print("HEAL ", what, " = ", c)
+				if not c:
+					hbad.append(what)
+			Game.kit = {"bang": 2, "thuoc": 1}
+			Game.gold = 1000
+			character.max_hp = 100.0
+			character.hp = 20.0
+			character._regen_cd = 0.0
+			await _wait(4.0)
+			hok.call(absf(character.hp - 40.0) < 0.5, "tu_hoi_toi_40")
+			character.hp = 75.0
+			hok.call(character.use_heal() == "", "bat_dau_bang")
+			await _wait(0.8)
+			await _shot("bandage")
+			await _wait(1.3)
+			hok.call(absf(character.hp - 100.0) < 0.5 and Gadgets.count("bang") == 1, "bang_xong_hoi_mau")
+			character.hp = 30.0
+			character.use_heal()
+			await _wait(1.0)
+			await _shot("drink")
+			character.hurt(5.0, null, "fire")
+			await _wait(2.5)
+			hok.call(Gadgets.count("thuoc") == 1 and character.hp < 45.0, "bi_danh_thi_bo_do")
+			character.use_heal()
+			await _wait(3.4)
+			hok.call(absf(character.hp - 100.0) < 0.5 and Gadgets.count("thuoc") == 0, "thuoc_hoi_day")
+			hok.call(Gadgets.buy("bang") and Gadgets.count("bang") == 2, "mua_bang")
+			print("HEAL ", "OK" if hbad.is_empty() else "FAIL " + str(hbad))
 		"motion":
 			# Động tác chân thật: nhịp chân, combo, lính đỡ đòn, ngã vì nổ, ngủ dậy. In "MOTION OK".
 			await _test_land_wild()

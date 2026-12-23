@@ -962,3 +962,30 @@ msgstr "Quests [J]"
 
 msgid "Điều khiển [H]"
 msgstr "Controls [H]"
+
+msgid "Băng vải"
+msgstr "Bandage"
+
+msgid "Quỳ xuống băng vết thương: hồi 30% máu."
+msgstr "Kneel and dress the wound: restores 30% health."
+
+msgid "Thuốc bổ"
+msgstr "Tonic"
+
+msgid "Uống cạn lọ: hồi đầy máu."
+msgstr "Drink the bottle: restores all health."
+
+msgid "Máu đang đầy."
+msgstr "Health is already full."
+
+msgid "Hết băng và thuốc. Mua ở cảng (mục Trang bị), ăn thịt, hoặc về giường ngủ."
+msgstr "Out of bandages and tonic. Buy at a port (Gear tab), eat meat, or go to bed."
+
+msgid "Nhặt được một cuộn băng vải."
+msgstr "Picked up a bandage."
+
+msgid "[4] Băng %d  ·  Thuốc %d"
+msgstr "[4] Bandages %d  ·  Tonics %d"
+
+msgid "4: băng vết thương / uống thuốc (máu chỉ tự hồi tới 40%)"
+msgstr "4: bandage / drink tonic (health only recovers to 40% on its own)"

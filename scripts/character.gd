@@ -11,6 +11,7 @@ extends CharacterBody3D
 
 ## Ba nhát nối nhau; nhát thứ ba địch không đỡ được.
 const COMBO: Array[String] = ["u2/Sword_Regular_A", "u2/Sword_Regular_B", "u2/Sword_Regular_C"]
+const REGEN_CAP := 0.4         # máu chỉ tự hồi tới chừng này; hơn nữa phải băng, uống thuốc, ăn hoặc ngủ
 const SWING_HIT := 0.30       # thời điểm tính sát thương (theo _atk_t)
 const WALK := 1.9
 const JOG := 4.6
@@ -67,6 +68,8 @@ var _moving := false
 var _sprinting := false
 var _atk_t := -1.0
 var _combo := 0
+var _heal_id := ""
+var _heal_t := 0.0
 var _combo_t := 0.0
 var _block_t := 0.0
 var _down_t := 0.0
@@ -182,6 +185,10 @@ func hurt(dmg: float, attacker: Node, kind: String) -> void:
 			return
 	hp -= dmg
 	_regen_cd = 7.0
+	if _heal_t > 0.0:
+		# Bị đánh giữa chừng: bỏ dở, món đồ còn nguyên.
+		_heal_t = 0.0
+		_act_t = 0.0
 	Sfx.play("hurt", global_position)
 	world.call("on_player_hurt", attacker, dmg, kind)
 	if hp <= 0.0:
@@ -609,8 +616,13 @@ func _physics_process(delta: float) -> void:
 		_apply_cam(delta)
 		return
 	_regen_cd = maxf(0.0, _regen_cd - delta)
-	if _regen_cd <= 0.0 and hp < max_hp:
-		hp = minf(max_hp, hp + 9.0 * delta)
+	if _regen_cd <= 0.0 and hp < max_hp * REGEN_CAP:
+		hp = minf(max_hp * REGEN_CAP, hp + 9.0 * delta)
+	human.set_wounds(1.0 - hp / max_hp)
+	if _heal_t > 0.0:
+		_heal_t -= delta
+		if _heal_t <= 0.0:
+			_finish_heal()
 
 	if _hop_t >= 0.0:
 		_hop_t += delta / 0.6
@@ -1784,6 +1796,34 @@ func _play_legs() -> void:
 		return
 	var back := _move_dir.length() > 0.1 and facing_dir().dot(_move_dir.normalized()) < -0.35
 	human.gait(_legs_anim(), -_speed if back else _speed)
+
+
+## Phím 4: quỳ băng vết thương hoặc uống thuốc. Trả về "" nếu bắt đầu được, không thì lý do.
+func use_heal() -> String:
+	if not alive or _act_t > 0.0 or _atk_t >= 0.0 or rolling or _down_t > 0.0 or not level in ["deck", "hold", "land", "top"]:
+		return " "
+	if hp >= max_hp - 0.5:
+		return "Máu đang đầy."
+	var id := Gadgets.best_heal(1.0 - hp / max_hp)
+	if id == "":
+		return "Hết băng và thuốc. Mua ở cảng (mục Trang bị), ăn thịt, hoặc về giường ngủ."
+	_heal_id = id
+	_heal_t = float(Gadgets.HEALS[id].time)
+	_act_t = _heal_t
+	aiming = false
+	blocking = false
+	human.set_weapon("none")
+	human.set_upper("", 0.0)
+	human.restart("Fixing_Kneeling" if id == "bang" else "u2/Consume", 0.2, 1.0)
+	return ""
+
+
+func _finish_heal() -> void:
+	if not alive or Gadgets.count(_heal_id) <= 0:
+		return
+	Game.kit[_heal_id] = Gadgets.count(_heal_id) - 1
+	hp = minf(max_hp, hp + max_hp * float(Gadgets.HEALS[_heal_id].part))
+	Sfx.play("coin", null, -10.0)
 
 
 ## Vung tay ném / đưa ống thổi lên miệng; trả về số giây tới lúc đồ rời tay.
