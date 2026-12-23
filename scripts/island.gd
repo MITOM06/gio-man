@@ -3216,23 +3216,39 @@ static func _soup_flatten(acc: Dictionary) -> Array:
 
 ## Dựng ArrayMesh từ bộ gom: mỗi vật liệu một bề mặt, gộp đỉnh trùng, tính tangent cho normal map.
 static func _soup_commit(acc: Dictionary) -> ArrayMesh:
-	var mesh := ArrayMesh.new()
-	for sf: Array in _soup_flatten(acc):
-		var v: PackedVector3Array = sf[2]
-		if v.is_empty():
-			continue
-		var arr: Array = []
-		arr.resize(Mesh.ARRAY_MAX)
-		arr[Mesh.ARRAY_VERTEX] = v
-		arr[Mesh.ARRAY_NORMAL] = sf[3]
-		arr[Mesh.ARRAY_TEX_UV] = sf[4]
+	return _soup_commit_many([acc])[0]
+
+
+## Như _soup_commit cho nhiều bộ một lúc. Gộp đỉnh và tính tangent chiếm gần hết thời gian dựng phố lúc mở game,
+## lại chỉ là tính toán trên mảng, nên chia cho các luồng phụ; tạo mesh vẫn ở luồng chính.
+static func _soup_commit_many(accs: Array) -> Array:
+	var meshes: Array = []
+	var jobs: Array = []   # [thứ tự mesh, vật liệu, mảng đầu vào; luồng phụ thay bằng mảng đã gộp + tangent]
+	for i in accs.size():
+		meshes.append(ArrayMesh.new())
+		for sf: Array in _soup_flatten(accs[i]):
+			if (sf[2] as PackedVector3Array).is_empty():
+				continue
+			var arr: Array = []
+			arr.resize(Mesh.ARRAY_MAX)
+			arr[Mesh.ARRAY_VERTEX] = sf[2]
+			arr[Mesh.ARRAY_NORMAL] = sf[3]
+			arr[Mesh.ARRAY_TEX_UV] = sf[4]
+			jobs.append([i, sf[1], arr])
+	if jobs.is_empty():
+		return meshes
+	var task := WorkerThreadPool.add_group_task(func(j: int) -> void:
 		var st := SurfaceTool.new()
-		st.create_from_arrays(arr)
+		st.create_from_arrays(jobs[j][2])
 		st.index()
 		st.generate_tangents()
-		st.commit(mesh)
-		mesh.surface_set_material(mesh.get_surface_count() - 1, sf[1])
-	return mesh
+		jobs[j][2] = st.commit_to_arrays(), jobs.size())
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	for job: Array in jobs:
+		var mesh: ArrayMesh = meshes[int(job[0])]
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, job[2])
+		mesh.surface_set_material(mesh.get_surface_count() - 1, job[1])
+	return meshes
 
 
 const CITY_CELL := 56.0     # nhà thủ phủ gộp theo ô vuông cạnh này
@@ -3249,6 +3265,8 @@ func _flush_city(lots: Array) -> void:
 		if not cells.has(k):
 			cells[k] = []
 		(cells[k] as Array).append(lot)
+	var mids: Array = []
+	var accs: Array = []
 	for k2: Vector2i in cells:
 		var mid := Vector3((k2.x + 0.5) * CITY_CELL, 0.0, (k2.y + 0.5) * CITY_CELL)
 		var near_acc := {}
@@ -3257,17 +3275,22 @@ func _flush_city(lots: Array) -> void:
 			var xf := Transform3D(Basis(Vector3.UP, float(lot2[1])), (lot2[0] as Vector3) - mid)
 			_soup_add(near_acc, city_house_soup(int(lot2[2]), int(lot2[3]), int(lot2[4]), bool(lot2[5]), int(lot2[6])), xf)
 			_soup_add(far_acc, house_proxy_soup(int(lot2[2]), int(lot2[3]), int(lot2[4]), bool(lot2[5])), xf)
+		mids.append(mid)
+		accs.append(near_acc)
+		accs.append(far_acc)
+	var meshes := _soup_commit_many(accs)
+	for c in mids.size():
 		var near := MeshInstance3D.new()
 		near.name = "CityNear"
-		near.mesh = _soup_commit(near_acc)
-		near.position = mid
+		near.mesh = meshes[c * 2]
+		near.position = mids[c]
 		near.visibility_range_end = CITY_NEAR
 		near.visibility_range_end_margin = 10.0
 		add_child(near)
 		var far := MeshInstance3D.new()
 		far.name = "CityFar"
-		far.mesh = _soup_commit(far_acc)
-		far.position = mid
+		far.mesh = meshes[c * 2 + 1]
+		far.position = mids[c]
 		far.visibility_range_begin = CITY_NEAR
 		far.visibility_range_begin_margin = 10.0
 		far.visibility_range_end = 2600.0
