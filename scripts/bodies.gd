@@ -180,7 +180,7 @@ func _gather() -> Array:
 				var sits := z.flee_t <= 0.0 and (z.kind == "talker" or z.kind == "buyer" or z.kind == "sitter")
 				_add(list, z, null, z.global_position, FIXED if sits else FREE)
 	for isl: Island in world.get("islands"):
-		if isl.position.distance_to(focus) > isl.radius * 1.3 + NEAR_R:
+		if isl.position.distance_to(focus) > isl.bound * 1.1 + NEAR_R:
 			continue
 		for n: Node3D in isl.npcs:
 			# Lính tuần / dân nói chuyện được của Crowd đã tính ở trên.

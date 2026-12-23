@@ -14,56 +14,65 @@ const ISLANDS := [
 	{"id": "binh_minh", "name": "Đảo Bình Minh", "x": -150.0, "z": 350.0, "r": 300.0, "h": 42.0, "seed": 11,  # no-tr
 		"port": "Cảng Bình Minh", "port_angle": -67.0, "chests": 0,  # no-tr
 		"rumor": "Đảo Đầu Lâu ở phía bắc có rương chôn trong trại hải tặc. Đi thẳng hướng Bắc là tới."},
-	{"id": "san_ho", "name": "Đảo San Hô", "x": 1500.0, "z": -900.0, "r": 260.0, "h": 58.0, "seed": 23,  # no-tr
+	{"id": "san_ho", "name": "Đảo San Hô", "x": 1800.0, "z": -1100.0, "r": 260.0, "h": 58.0, "seed": 23,  # no-tr
 		"port": "Bến San Hô", "port_angle": 149.0, "chests": 1,  # no-tr
 		"rumor": "Đảo Núi Lửa phía đông giấu nhiều vàng nhất, nhưng lính canh đông và có súng."},
-	{"id": "ca_voi", "name": "Đảo Cá Voi", "x": -1700.0, "z": -1200.0, "r": 340.0, "h": 78.0, "seed": 37,  # no-tr
+	{"id": "ca_voi", "name": "Đảo Cá Voi", "x": -2100.0, "z": -1500.0, "r": 340.0, "h": 78.0, "seed": 37,  # no-tr
 		"port": "Vịnh Cá Voi", "port_angle": 35.0, "chests": 1,  # no-tr
 		"rumor": "Leo lên tháp quan sát trước khi vào trại: từ trên cao thấy hết lính gác và rương."},
-	{"id": "rua", "name": "Đảo Rùa", "x": 950.0, "z": 1500.0, "r": 180.0, "h": 30.0, "seed": 41, "chests": 2},  # no-tr
-	{"id": "suong_mu", "name": "Đảo Sương Mù", "x": -1350.0, "z": 1550.0, "r": 230.0, "h": 55.0, "seed": 53, "chests": 2},  # no-tr
-	{"id": "dau_lau", "name": "Đảo Đầu Lâu", "x": 250.0, "z": -1900.0, "r": 170.0, "h": 36.0, "seed": 67, "chests": 2, "chest_mult": 1.3},  # no-tr
-	{"id": "nui_lua", "name": "Đảo Núi Lửa", "x": 2350.0, "z": 700.0, "r": 210.0, "h": 72.0, "seed": 79, "chests": 3, "chest_mult": 1.8},  # no-tr
-	{"id": "cat_trang", "name": "Bãi Cát Trắng", "x": -2450.0, "z": 250.0, "r": 150.0, "h": 22.0, "seed": 83, "chests": 2},  # no-tr
+	{"id": "rua", "name": "Đảo Rùa", "x": 1150.0, "z": 1800.0, "r": 180.0, "h": 30.0, "seed": 41, "chests": 2},  # no-tr
+	{"id": "suong_mu", "name": "Đảo Sương Mù", "x": -1650.0, "z": 1900.0, "r": 230.0, "h": 55.0, "seed": 53, "chests": 2},  # no-tr
+	{"id": "dau_lau", "name": "Đảo Đầu Lâu", "x": 300.0, "z": -2350.0, "r": 170.0, "h": 36.0, "seed": 67, "chests": 2, "chest_mult": 1.3},  # no-tr
+	{"id": "nui_lua", "name": "Đảo Núi Lửa", "x": 2900.0, "z": 850.0, "r": 210.0, "h": 72.0, "seed": 79, "chests": 3, "chest_mult": 1.8},  # no-tr
+	{"id": "cat_trang", "name": "Bãi Cát Trắng", "x": -3000.0, "z": 300.0, "r": 150.0, "h": 22.0, "seed": 83, "chests": 2},  # no-tr
 	# --- Vành ngoài (bản đồ mở rộng, bán kính 5000 m). kind: kiểu đảo đặc biệt, xem island.gd _plan_biome. ---
-	{"id": "gio_bac", "name": "Đảo Gió Bấc", "x": -3000.0, "z": -2700.0, "r": 280.0, "h": 52.0, "seed": 131,  # no-tr
+	{"id": "gio_bac", "name": "Đảo Gió Bấc", "x": -3850.0, "z": -3450.0, "r": 280.0, "h": 52.0, "seed": 131,  # no-tr
 		"port": "Cảng Gió Bấc", "port_angle": 42.0, "chests": 1,  # no-tr
 		"rumor": "Đồn Đá Xám ở phía tây có pháo canh biển. Đừng neo tàu trong tầm bắn của nó."},
-	{"id": "hoang_hon", "name": "Đảo Hoàng Hôn", "x": 3200.0, "z": 2900.0, "r": 270.0, "h": 46.0, "seed": 149,  # no-tr
+	{"id": "hoang_hon", "name": "Đảo Hoàng Hôn", "x": 4100.0, "z": 3700.0, "r": 270.0, "h": 46.0, "seed": 149,  # no-tr
 		"port": "Bến Hoàng Hôn", "port_angle": -138.0, "chests": 1,  # no-tr
 		"rumor": "Rạn Răng Cưa phía tây nông lắm: tàu lớn vào là mắc cạn, nhưng dưới nước có rương."},
-	{"id": "rung_thieng", "name": "Đảo Rừng Thiêng", "x": 3600.0, "z": -1800.0, "r": 260.0, "h": 48.0, "seed": 163,  # no-tr
+	{"id": "rung_thieng", "name": "Đảo Rừng Thiêng", "x": 4600.0, "z": -2300.0, "r": 260.0, "h": 48.0, "seed": 163,  # no-tr
 		"kind": "ruins", "chests": 0, "chest_mult": 1.5},
-	{"id": "hoa_son", "name": "Đảo Hoả Sơn", "x": -700.0, "z": 4000.0, "r": 380.0, "h": 160.0, "seed": 179,  # no-tr
+	{"id": "hoa_son", "name": "Đảo Hoả Sơn", "x": -200.0, "z": 4500.0, "r": 380.0, "h": 160.0, "seed": 179,  # no-tr
 		"kind": "volcano", "chests": 2, "chest_mult": 2.0},
-	{"id": "rang_cua", "name": "Rạn Răng Cưa", "x": 1900.0, "z": 3900.0, "r": 220.0, "h": 0.0, "seed": 191,  # no-tr
+	{"id": "rang_cua", "name": "Rạn Răng Cưa", "x": 2450.0, "z": 5050.0, "r": 220.0, "h": 0.0, "seed": 191,  # no-tr
 		"kind": "reef", "chests": 0},
-	{"id": "hang_doi", "name": "Đảo Hang Dơi", "x": -4000.0, "z": 1700.0, "r": 150.0, "h": 30.0, "seed": 211,  # no-tr
+	{"id": "hang_doi", "name": "Đảo Hang Dơi", "x": -4600.0, "z": 1000.0, "r": 150.0, "h": 30.0, "seed": 211,  # no-tr
 		"kind": "cave", "cave_angle": 20.0, "chests": 0, "chest_mult": 1.6},
-	{"id": "mui_kiem", "name": "Đảo Mũi Kiếm", "x": 1000.0, "z": -3900.0, "r": 230.0, "h": 34.0, "seed": 223,  # no-tr
+	{"id": "mui_kiem", "name": "Đảo Mũi Kiếm", "x": 1300.0, "z": -5000.0, "r": 230.0, "h": 34.0, "seed": 223,  # no-tr
 		"kind": "fort", "fort_angle": 90.0, "chests": 0},
-	{"id": "da_xam", "name": "Đảo Đá Xám", "x": -3900.0, "z": -800.0, "r": 240.0, "h": 40.0, "seed": 239,  # no-tr
+	{"id": "da_xam", "name": "Đảo Đá Xám", "x": -5000.0, "z": -1000.0, "r": 240.0, "h": 40.0, "seed": 239,  # no-tr
 		"kind": "fort", "fort_angle": 10.0, "chests": 0},
 	# Căn cứ của người chơi (thêm cuối danh sách để không xê dịch đảo cũ).
-	{"id": "can_cu", "name": "Đảo Mỏ Neo", "x": -750.0, "z": 750.0, "r": 150.0, "h": 20.0, "seed": 251,  # no-tr
+	{"id": "can_cu", "name": "Đảo Mỏ Neo", "x": -1000.0, "z": 950.0, "r": 150.0, "h": 20.0, "seed": 251,  # no-tr
 		"kind": "home", "home_angle": -45.0, "chests": 0},
 ]
 ## O1 (30/11): đảo ở vùng biển mới (hải đồ nới bán kính 6100 -> 9500 m). Dựng SAU các điểm trên lục địa
 ## (world.islands = ISLANDS + mainland.site_defs + ISLANDS_FAR) để chỉ số đảo cũ trong save (last_port) không đổi.
 const ISLANDS_FAR := [
-	{"id": "may_trang", "name": "Đảo Mây Trắng", "x": -1200.0, "z": -6800.0, "r": 300.0, "h": 64.0, "seed": 401, "chests": 2, "chest_mult": 1.6},  # no-tr
-	{"id": "chim_en", "name": "Hòn Chim Én", "x": 3800.0, "z": -5600.0, "r": 190.0, "h": 40.0, "seed": 409, "chests": 2, "chest_mult": 1.5},  # no-tr
-	{"id": "thach_ban", "name": "Đảo Thạch Bàn", "x": 6400.0, "z": -3200.0, "r": 300.0, "h": 50.0, "seed": 419,  # no-tr
+	{"id": "may_trang", "name": "Đảo Mây Trắng", "x": -1500.0, "z": -8900.0, "r": 300.0, "h": 64.0, "seed": 401, "chests": 2, "chest_mult": 1.6},  # no-tr
+	{"id": "chim_en", "name": "Hòn Chim Én", "x": 4900.0, "z": -7200.0, "r": 190.0, "h": 40.0, "seed": 409, "chests": 2, "chest_mult": 1.5},  # no-tr
+	{"id": "thach_ban", "name": "Đảo Thạch Bàn", "x": 8300.0, "z": -4150.0, "r": 300.0, "h": 50.0, "seed": 419,  # no-tr
 		"port": "Bến Thạch Bàn", "port_angle": 200.0, "chests": 1,  # no-tr
 		"rumor": "Ngoài khơi phía bắc có Rạn Vỏ Ốc, cạn tới mức sóng vỡ trắng giữa biển. Đi vòng thì hơn."},
-	{"id": "rung_duoc", "name": "Đảo Rừng Đước", "x": 7600.0, "z": 1800.0, "r": 260.0, "h": 26.0, "seed": 421, "kind": "ruins", "chests": 0, "chest_mult": 1.8},  # no-tr
-	{"id": "sao_hom", "name": "Đảo Sao Hôm", "x": 5600.0, "z": 5200.0, "r": 240.0, "h": 44.0, "seed": 431, "chests": 2, "chest_mult": 1.7},  # no-tr
-	{"id": "ganh_hen", "name": "Đảo Gành Hến", "x": -6200.0, "z": -4600.0, "r": 280.0, "h": 46.0, "seed": 433,  # no-tr
+	{"id": "rung_duoc", "name": "Đảo Rừng Đước", "x": 9800.0, "z": 2300.0, "r": 260.0, "h": 26.0, "seed": 421, "kind": "ruins", "chests": 0, "chest_mult": 1.8},  # no-tr
+	{"id": "sao_hom", "name": "Đảo Sao Hôm", "x": 7200.0, "z": 6700.0, "r": 240.0, "h": 44.0, "seed": 431, "chests": 2, "chest_mult": 1.7},  # no-tr
+	{"id": "ganh_hen", "name": "Đảo Gành Hến", "x": -8000.0, "z": -5950.0, "r": 280.0, "h": 46.0, "seed": 433,  # no-tr
 		"port": "Cảng Gành Hến", "port_angle": 40.0, "chests": 1,  # no-tr
 		"rumor": "Tàu buôn Bạch Hải ghé Gành Hến lấy nước rồi mới vượt sang vùng biển phía đông. Hải tặc biết thế."},
-	{"id": "vo_oc", "name": "Rạn Vỏ Ốc", "x": 1800.0, "z": -6600.0, "r": 220.0, "h": 0.0, "seed": 439, "kind": "reef", "chests": 0},  # no-tr
-	{"id": "mat_bao", "name": "Đảo Mắt Bão", "x": 7400.0, "z": -1400.0, "r": 160.0, "h": 34.0, "seed": 443,  # no-tr
+	{"id": "vo_oc", "name": "Rạn Vỏ Ốc", "x": 2300.0, "z": -8600.0, "r": 220.0, "h": 0.0, "seed": 439, "kind": "reef", "chests": 0},  # no-tr
+	{"id": "mat_bao", "name": "Đảo Mắt Bão", "x": 9500.0, "z": -1800.0, "r": 160.0, "h": 34.0, "seed": 443,  # no-tr
 		"kind": "cave", "cave_angle": 160.0, "chests": 0, "chest_mult": 1.9},
+	# 23/12: hải đồ nới 9500 -> 13500 m, thêm đảo cho vùng biển mới (nối vào CUỐI, chỉ số đảo cũ không đổi).
+	{"id": "dua_xiem", "name": "Cồn Dừa Xiêm", "x": 6300.0, "z": 1000.0, "r": 200.0, "h": 26.0, "seed": 449, "aspect": 2.4, "chests": 2, "chest_mult": 1.5},  # no-tr
+	{"id": "ngoc_bich", "name": "Đảo Ngọc Bích", "x": 3200.0, "z": 8300.0, "r": 280.0, "h": 48.0, "seed": 457,  # no-tr
+		"port": "Bến Ngọc Bích", "port_angle": -100.0, "chests": 1,  # no-tr
+		"rumor": "Phía đông nam Bến Ngọc Bích còn Đảo Chân Trời. Đi hết buồm cũng phải một lúc lâu mới tới."},
+	{"id": "chan_troi", "name": "Đảo Chân Trời", "x": 6800.0, "z": 9800.0, "r": 260.0, "h": 70.0, "seed": 461, "aspect": 2.2, "chests": 3, "chest_mult": 2.0},  # no-tr
+	{"id": "cot_buom", "name": "Đảo Cột Buồm", "x": 9600.0, "z": -6300.0, "r": 230.0, "h": 58.0, "seed": 463, "chests": 2, "chest_mult": 1.9},  # no-tr
+	{"id": "ba_mom", "name": "Hòn Ba Mỏm", "x": -5000.0, "z": -7400.0, "r": 220.0, "h": 44.0, "seed": 467, "aspect": 2.3, "chests": 2, "chest_mult": 1.8},  # no-tr
+	{"id": "hai_yen", "name": "Hòn Hải Yến", "x": -7600.0, "z": -2300.0, "r": 190.0, "h": 36.0, "seed": 479, "chests": 2, "chest_mult": 1.6},  # no-tr
 ]
 
 ## Điểm lặn giữa biển: xác tàu đắm, rương, cá, cá mập. depth = độ sâu đáy (mét).
@@ -73,7 +82,7 @@ const DIVE_SITES := [
 	{"id": "wreck_kim_long", "name": "Xác tàu Kim Long", "x": 1200.0, "z": 300.0, "depth": 20.0, "seed": 103, "chests": 2, "sharks": 1, "radius": 70.0},
 	{"id": "wreck_bao_to", "name": "Xác tàu Bão Tố", "x": 1900.0, "z": 1700.0, "depth": 22.0, "seed": 104, "chests": 2, "sharks": 2, "radius": 70.0},
 	{"id": "wreck_ca_map", "name": "Vực Cá Mập", "x": -500.0, "z": 2300.0, "depth": 24.0, "seed": 105, "chests": 3, "sharks": 3, "radius": 70.0},
-	{"id": "reef_rang_cua", "name": "Vườn San Hô Răng Cưa", "x": 2230.0, "z": 3700.0, "depth": 8.0, "seed": 106, "chests": 1, "sharks": 0, "radius": 70.0},
+	{"id": "reef_rang_cua", "name": "Vườn San Hô Răng Cưa", "x": 2900.0, "z": 4600.0, "depth": 8.0, "seed": 106, "chests": 1, "sharks": 0, "radius": 70.0},
 	{"id": "wreck_hac_ma", "name": "Xác tàu Hắc Mã", "x": 2600.0, "z": -3000.0, "depth": 22.0, "seed": 107, "chests": 2, "sharks": 1, "radius": 70.0},
 	{"id": "wreck_ngoc_trai", "name": "Xác tàu Ngọc Trai", "x": -2600.0, "z": 3200.0, "depth": 18.0, "seed": 108, "chests": 2, "sharks": 1, "radius": 70.0},
 	{"id": "wreck_rong_bien", "name": "Vực Rồng Biển", "x": 4300.0, "z": 400.0, "depth": 28.0, "seed": 109, "chests": 3, "sharks": 3, "radius": 70.0},
@@ -81,6 +90,10 @@ const DIVE_SITES := [
 	{"id": "wreck_thuong_thuyen", "name": "Xác thương thuyền Ngọc Lan", "x": 4900.0, "z": -4300.0, "depth": 24.0, "seed": 110, "chests": 3, "sharks": 2, "radius": 70.0},
 	{"id": "vuc_bac", "name": "Vực Bắc Hải", "x": 200.0, "z": -7600.0, "depth": 30.0, "seed": 111, "chests": 3, "sharks": 3, "radius": 70.0},
 	{"id": "wreck_hong_ha", "name": "Xác tàu Hồng Hà", "x": 6800.0, "z": 3700.0, "depth": 20.0, "seed": 112, "chests": 2, "sharks": 1, "radius": 70.0},
+	# 23/12: vành ngoài cùng.
+	{"id": "wreck_bach_duong", "name": "Xác tàu Bạch Dương", "x": -3200.0, "z": -10400.0, "depth": 24.0, "seed": 113, "chests": 3, "sharks": 2, "radius": 70.0},
+	{"id": "vuc_dong", "name": "Vực Đông Hải", "x": 11800.0, "z": -200.0, "depth": 30.0, "seed": 114, "chests": 3, "sharks": 3, "radius": 70.0},
+	{"id": "wreck_hoang_yen", "name": "Xác tàu Hoàng Yến", "x": 5200.0, "z": 9600.0, "depth": 20.0, "seed": 115, "chests": 2, "sharks": 2, "radius": 70.0},
 ]
 
 enum Mode { SAIL, FOOT }
@@ -198,6 +211,7 @@ func _ready() -> void:
 			cr.setup(self, isl_c)
 			crowds.append(cr)
 
+	Treasure.repair(islands)
 	_build_sea_life()
 	_build_forts()
 	_build_port_flags()
@@ -464,7 +478,7 @@ func _nearest_site(p: Vector3, extra := 0.0) -> Node3D:
 
 func _island_at(p: Vector3) -> Island:
 	for isl: Island in islands:
-		if Vector2(p.x - isl.position.x, p.z - isl.position.z).length() < isl.radius * 1.2:
+		if isl.near(p, isl.radius * 0.2):
 			return isl
 	return null
 
@@ -555,7 +569,7 @@ func _update_presence() -> void:
 	if isl == null:
 		# Đi xa đảo (lên tàu và tàu đã rời đi) thì dọn lính gác.
 		if _here_island != null and is_instance_valid(player_ship):
-			var far := Vector2(player_ship.global_position.x - _here_island.position.x, player_ship.global_position.z - _here_island.position.z).length() > _here_island.radius + 300.0
+			var far := not _here_island.near(player_ship.global_position, 300.0)
 			if far and (ch.ship != null or not ch.active):
 				_clear_island_fighters()
 				_here_island = null
@@ -611,7 +625,7 @@ func terrain_height(p: Vector3) -> float:
 	for isl: Island in islands:
 		var dx := p.x - isl.position.x
 		var dz := p.z - isl.position.z
-		var lim := isl.radius * 1.2
+		var lim := isl.bound * 1.35
 		if dx * dx + dz * dz < lim * lim:
 			best = maxf(best, isl.height_at(p.x, p.z))
 	if mainland != null:
@@ -621,7 +635,7 @@ func terrain_height(p: Vector3) -> float:
 
 func is_open_sea(p: Vector3, margin: float) -> bool:
 	for isl: Island in islands:
-		if Vector2(p.x - isl.position.x, p.z - isl.position.z).length() < isl.radius + margin:
+		if isl.near(p, margin):
 			return false
 	if mainland != null and mainland.sdist(p.x, p.z) > -margin - 60.0:
 		return false
@@ -2818,7 +2832,7 @@ func _plan_course() -> Array:
 		_nav = Navigator.new()
 		var lands: Array = []
 		for isl0: Island in islands:
-			lands.append({"pos": isl0.position, "r": isl0.radius * 1.2 + Navigator.CELL})
+			lands.append({"pos": isl0.position, "r": isl0.bound * 1.15 + Navigator.CELL})
 		_nav.setup(terrain_height, Game.WORLD_RADIUS, lands, Game.WORLD_CENTER, mainland)
 	var avoid: Array = []
 	for fo: Node3D in forts:
@@ -4070,7 +4084,7 @@ func _update_sail(delta: float) -> void:
 			Game.say(tr("Hải đồ kết thúc ở đây. Dòng chảy đang đẩy tàu quay lại."))
 
 	for isl: Island in islands:
-		if Vector2(p.x - isl.position.x, p.z - isl.position.z).length() < isl.radius + 260.0:
+		if isl.near(p, 260.0):
 			_discover(isl)
 	if mainland.sdist(p.x, p.z) > -900.0:
 		_discover(mainland.proxy)
@@ -4126,8 +4140,7 @@ func _compute_land_option() -> Dictionary:
 		return {}
 	var p := s.global_position
 	for isl: Island in islands:
-		var d := Vector2(p.x - isl.position.x, p.z - isl.position.z).length()
-		if d > isl.radius * 1.25 + 70.0:
+		if not isl.near(p, isl.radius * 0.25 + 70.0):
 			continue
 		if isl.has_port and p.distance_to(isl.mooring.origin) < 90.0:
 			return {"type": "port", "island": isl}
@@ -4135,7 +4148,7 @@ func _compute_land_option() -> Dictionary:
 		dir.y = 0.0
 		dir = dir.normalized()
 		var t := 6.0
-		while t < 115.0:
+		while t < 150.0:
 			var q := p + dir * t
 			var h := isl.height_at(q.x, q.z)
 			if h > 0.7:
@@ -6082,6 +6095,168 @@ func _measure() -> String:
 		tp / f * 1000.0, tph / f * 1000.0, gpu / f, rcpu / f]
 
 
+## Đảo chữ nhật + hải đồ mở rộng: cảng nào cũng đi tàu tới được, điểm sinh nằm trên đất, không đảo nào đè nhau,
+## điểm ngoài khơi vẫn là biển. GM_SHOT=<png> (chạy -w): chụp hải đồ và GM_ISLS="binh_minh,dua_xiem" nhìn từ trên.
+func _bigmap_test() -> void:
+	_general_t = 1e9
+	_sea_t = 1e9
+	await _wait(2.0)
+	var bad: Array = []
+	var t0 := Time.get_ticks_msec()
+	course_goal = Vector3(600, 0, -300)
+	_plan_course()
+	course_goal = null
+	var home_port: Island = islands[0]
+	var from := home_port.mooring.origin + Vector3(home_port.port_dir.x, 0, home_port.port_dir.y) * 40.0
+	var draft := 0.0
+	for sd: Dictionary in Game.SHIPS:
+		draft = maxf(draft, float(sd["draft"]))
+	for isl: Island in islands:
+		var id := str(isl.def["id"])
+		var main := bool(isl.def.get("main", false))
+		# Đường biển: cảng -> cửa cảng; đảo khác -> một điểm ngoài khơi cách bờ 120 m.
+		var goals: Array = []
+		if isl.has_port:
+			goals.append(isl.mooring.origin + Vector3(isl.port_dir.x, 0, isl.port_dir.y) * 30.0)
+		elif not main:
+			var d := Vector2(-isl.axis.y, isl.axis.x)
+			goals.append(isl.position + Vector3(d.x, 0, d.y) * (isl.extent(d) + 120.0))
+		for g_v: Variant in goals:
+			var goal: Vector3 = g_v
+			goal.y = 0.0
+			var path: Array = _nav.path(from, goal, draft) if id != str(home_port.def["id"]) else [goal]
+			var last: Vector3 = path.back() if not path.is_empty() else from
+			if path.is_empty() or last.distance_to(goal) > 160.0:
+				bad.append("%s: không có đường biển (%d điểm, hụt %d m)" % [id, path.size(), int(last.distance_to(goal))])  # no-tr
+		if isl.has_port and terrain_height(isl.mooring.origin) > -draft:
+			bad.append("%s: chỗ neo cạn %.1f" % [id, terrain_height(isl.mooring.origin)])  # no-tr
+		# Điểm sinh trên đất.
+		var land_pts: Array = []
+		for cp: Dictionary in isl.camps:
+			for gp: Vector3 in cp["guards"]:
+				land_pts.append(["lính trại", gp])  # no-tr
+		for ch: Dictionary in isl.chests:
+			land_pts.append(["rương", (ch["node"] as Node3D).global_position])  # no-tr
+		for tw: Dictionary in isl.towers:
+			land_pts.append(["tháp", tw["base"]])  # no-tr
+		for n: Node in isl.npcs:
+			land_pts.append(["dân", (n as Node3D).global_position])  # no-tr
+		for lp: Array in land_pts:
+			var q: Vector3 = lp[1]
+			var on_pier := isl.has_port and absf(q.y - Island.PIER_Y) < 0.3     # người đứng trên cầu tàu / kè
+			if not on_pier and terrain_height(q) < 0.3 and isl.biome != "reef" and not (main and mainland.surface_height(q.x, q.z) > 0.3):
+				bad.append("%s: %s dưới nước (%.1f)" % [id, lp[0], terrain_height(q)])  # no-tr
+		var want_chests := int(isl.def.get("chests", 0))
+		if want_chests > 0 and isl.chests.size() < want_chests:
+			bad.append("%s: thiếu rương %d/%d" % [id, isl.chests.size(), want_chests])  # no-tr
+		if isl.biome == "" and not isl.has_port and not main and isl.camps.is_empty():
+			bad.append("%s: không dựng được trại" % id)  # no-tr
+		if main:
+			continue
+		if Game.edge_dist(isl.position) + isl.bound > Game.WORLD_RADIUS - 300.0:
+			bad.append("%s: ra mép hải đồ" % id)  # no-tr
+		# Không đè đảo khác / lục địa; đo đất thật.
+		var lo := Vector2(1e9, 1e9)
+		var hi := Vector2(-1e9, -1e9)
+		var side := Vector2(-isl.axis.y, isl.axis.x)
+		for q2: Vector2 in isl.outline:
+			var l := q2 - Vector2(isl.position.x, isl.position.z)
+			var uv := Vector2(l.dot(isl.axis), l.dot(side))
+			lo = lo.min(uv)
+			hi = hi.max(uv)
+			if mainland.sdist(q2.x, q2.y) > -200.0:
+				bad.append("%s: chạm lục địa" % id)  # no-tr
+				break
+		for o: Island in islands:
+			if o == isl:
+				continue
+			for q3: Vector2 in isl.outline:
+				if o.near(Vector3(q3.x, 0, q3.y), 120.0):
+					bad.append("%s đè %s" % [id, o.def["id"]])  # no-tr
+					break
+		var sz := hi - lo
+		print("BIGMAP đảo ", id, " dài=", int(sz.x), " rộng=", int(sz.y), " tỉ lệ=", snappedf(sz.x / maxf(sz.y, 1.0), 0.01), " nhà=", isl.houses_built, " trại=", isl.camps.size(), " rương=", isl.chests.size())  # no-tr
+	var sea_pts: Array = [["mốc thử 1", Vector3(600, 0, -300)], ["mốc thử 2", Vector3(600, 0, -1200)]]  # no-tr
+	for sd2: Dictionary in DIVE_SITES:
+		sea_pts.append([sd2["id"], Vector3(float(sd2["x"]), 0, float(sd2["z"]))])
+	for hz: Dictionary in Hunt.ZONES:
+		sea_pts.append([hz["id"], hz["pos"]])
+	for l2: Dictionary in Bottles.LETTERS:
+		if l2.has("sea"):
+			sea_pts.append([l2["id"], Vector3((l2["sea"] as Vector2).x, 0, (l2["sea"] as Vector2).y)])
+	for lid: String in ["bach_cot", "lua_do", "suong_ma"]:
+		sea_pts.append([lid, Legends.lair(lid)])
+	for sp: Array in sea_pts:
+		var p: Vector3 = sp[1]
+		if not is_open_sea(p, 100.0) or terrain_height(p) > -8.0 or Game.edge_dist(p) > Game.WORLD_RADIUS - 300.0:
+			bad.append("%s: không phải biển trống (đáy %.1f)" % [sp[0], terrain_height(p)])  # no-tr
+	for rid: String in Ruins.ORDER:
+		if not Ruins.spots.has(rid):
+			bad.append("công trình cổ %s không có chỗ" % rid)  # no-tr
+	# Save cũ: chỗ đào phải nằm trên đất.
+	var digs: Array = []
+	if not Game.map_spot.is_empty():
+		digs.append(["bản đồ " + str(Game.map_spot.get("isl", "")), Vector3(float(Game.map_spot.x), 0, float(Game.map_spot.z))])  # no-tr
+	for q: Dictionary in Game.quests.get("active", []):
+		if str(q.get("kind", "")) == "treasure" and q.has("pos"):
+			var a3: Array = q["pos"]
+			digs.append(["nhiệm vụ " + str(q.get("island", "")), Vector3(float(a3[0]), 0, float(a3[2]))])  # no-tr
+	for dg: Array in digs:
+		print("BIGMAP chỗ đào ", dg[0], " cao=", snappedf(terrain_height(dg[1]), 0.1))  # no-tr
+		if terrain_height(dg[1]) < 1.5:
+			bad.append("chỗ đào %s dưới nước" % dg[0])  # no-tr
+	print("BIGMAP đảo=", islands.size(), " điểm biển=", sea_pts.size(), " cảng tới đích, tìm đường ", Time.get_ticks_msec() - t0, " ms, bán kính ", Game.WORLD_RADIUS)  # no-tr
+	for b: String in bad:
+		print("BIGMAP LỖI ", b)  # no-tr
+	print("BIGMAP OK" if bad.is_empty() else "BIGMAP FAIL %d" % bad.size())
+	if OS.get_environment("GM_SHOT") != "":
+		for isl_k: Island in islands:
+			Game.discovered.append(str(isl_k.def["id"]))
+		hud.toggle_map()
+		await _wait(0.6)
+		await _shot("map")
+		hud.toggle_map()
+		hud.visible = false
+		var cam := Camera3D.new()
+		add_child(cam)
+		cam.far = 7000.0
+		cam.fov = 50.0
+		var names := OS.get_environment("GM_ISLS") if OS.has_environment("GM_ISLS") else "binh_minh,dua_xiem"
+		for nm: String in names.split(","):
+			for isl_s: Island in islands:
+				if str(isl_s.def["id"]) != nm:
+					continue
+				if daynight != null:
+					daynight.call("set_hour", 11.0)
+				weather.call("set_state", "clear", true)
+				var up := Vector3(-isl_s.axis.y, 0, isl_s.axis.x)
+				if isl_s.has_port:
+					up = -Vector3(isl_s.port_dir.x, 0, isl_s.port_dir.y)
+				var h := isl_s.bound * 2.0
+				cam.look_at_from_position(isl_s.position + Vector3(0, h, 0), isl_s.position, up)
+				cam.make_current()
+				for v in isl_s.find_children("*", "GeometryInstance3D", true, false):
+					(v as GeometryInstance3D).visibility_range_end = 0.0
+					if v.name == "TerrainFar":
+						(v as GeometryInstance3D).visible = false
+					if v is MultiMeshInstance3D and (v as GeometryInstance3D).visibility_range_begin > 0.0:
+						(v as GeometryInstance3D).visible = false
+					else:
+						(v as GeometryInstance3D).visibility_range_begin = 0.0
+				_env.fog_enabled = false
+				await _wait(1.5)
+				await _shot(nm)
+				if isl_s.has_port:
+					# Nhìn bến và phố từ ngoài nước, tầm thấp.
+					var o3 := Vector3(isl_s.port_dir.x, 0, isl_s.port_dir.y)
+					var s3 := Vector3(-isl_s.port_dir.y, 0, isl_s.port_dir.x)
+					var tc3 := isl_s.position + Vector3(isl_s.town_center.x, 3.0, isl_s.town_center.y)
+					cam.look_at_from_position(tc3 + o3 * 105.0 + s3 * 40.0 + Vector3(0, 32.0, 0), tc3 + s3 * 110.0, Vector3.UP)
+					await _wait(1.0)
+					await _shot(nm + "_ben")
+	get_tree().quit()
+
+
 ## FPS trung bình và khung hình tệ nhất (ms) trong secs giây.
 func _frame_stats(secs: float) -> String:
 	var t0 := Time.get_ticks_usec()
@@ -6585,7 +6760,7 @@ func _test_guard(at: Vector3) -> Fighter:
 
 func _test_land_wild() -> Island:
 	var isl: Island = islands[5]
-	player_ship.global_position = isl.position + Vector3(isl.radius + 40.0, 0, 0)
+	player_ship.global_position = isl.position + Vector3(isl.extent(Vector2.RIGHT) + 40.0, 0, 0)
 	player_ship.anchored = false
 	await _wait(0.5)
 	_land_opt = _compute_land_option()
@@ -6618,7 +6793,7 @@ func _test_stand_on(isl: Island) -> Vector3:
 	for k in 72:
 		var a := TAU * k / 72.0
 		for f: float in [0.35, 0.5, 0.25, 0.6]:
-			var q := isl.position + Vector3(cos(a), 0, sin(a)) * isl.radius * f
+			var q := isl.position + Vector3(cos(a), 0, sin(a)) * isl.rim(a) * f
 			var h := isl.ground_y(q.x, q.z)
 			if h > 5.0 and h < 14.0 and wildlife.ground_ok(isl, q, "nai") and isl.grass_at(q.x, q.z).size() > 0:
 				best = Vector3(q.x, h, q.z)
@@ -8061,7 +8236,7 @@ func _run_scenario() -> void:
 			for isl_c: Island in islands:
 				if not isl_c.chests.is_empty() and is_instance_valid(isl_c.chests[0]["node"]):
 					var cn: Node3D = isl_c.chests[0]["node"]
-					player_ship.global_position = Vector3(cn.global_position.x, 0, cn.global_position.z) + Vector3(isl_c.radius + 60.0, 0, 0)
+					player_ship.global_position = Vector3(cn.global_position.x, 0, cn.global_position.z) + Vector3(isl_c.extent(Vector2.RIGHT) + 60.0, 0, 0)
 					var fw := cn.global_transform.basis.z
 					await view.call(cn.global_position + fw * 2.4 + Vector3(0.8, 1.4, 0), cn.global_position + Vector3(0, 0.5, 0), "chest", 2.0)
 					break
@@ -8145,6 +8320,8 @@ func _run_scenario() -> void:
 			await _wait(0.6)
 			await _shot("a")
 			hud.close_modal()
+		"bigmap":
+			await _bigmap_test()
 		"map":
 			await _wait(1.0)
 			hud.toggle_map()
@@ -8487,7 +8664,7 @@ func _run_scenario() -> void:
 					if str(isl_v.def["id"]) != sid:
 						continue
 					var sdir := mland.inland_at(isl_v.position.x, isl_v.position.z)
-					var eye := isl_v.position - Vector3(sdir.x, 0.0, sdir.y) * (isl_v.radius + 110.0) + Vector3(-sdir.y, 0.0, sdir.x) * 60.0 + Vector3(0, 45, 0)
+					var eye := isl_v.position - Vector3(sdir.x, 0.0, sdir.y) * (isl_v.extent(-sdir) + 110.0) + Vector3(-sdir.y, 0.0, sdir.x) * 60.0 + Vector3(0, 45, 0)
 					_cam_pin = Transform3D.IDENTITY.translated(eye).looking_at(isl_v.position + Vector3(0, 4, 0), Vector3.UP)
 					sh.global_position = eye + Vector3(0, -45, 0) - Vector3(sdir.x, 0.0, sdir.y) * 40.0
 					await _wait(2.5)
@@ -9227,7 +9404,7 @@ func _run_scenario() -> void:
 			var bh := -99.0
 			for k8 in 40:
 				var a8 := TAU * k8 / 40.0
-				var q8 := wild.position + Vector3(cos(a8), 0, sin(a8)) * wild.radius * 0.35
+				var q8 := wild.position + Vector3(cos(a8), 0, sin(a8)) * wild.rim(a8) * 0.35
 				var h8 := terrain_height(q8)
 				if h8 > bh:
 					bh = h8
@@ -9453,7 +9630,7 @@ func _run_scenario() -> void:
 			for k8 in 72:
 				var a8 := TAU * k8 / 72.0
 				var dir8 := Vector3(cos(a8), 0, sin(a8))
-				var r8 := wi.radius * 1.1
+				var r8 := wi.bound
 				while r8 > 20.0 and wi.ground_y(wi.position.x + dir8.x * r8, wi.position.z + dir8.z * r8) < 0.9:
 					r8 -= 1.0
 				var q8 := wi.position + dir8 * r8
@@ -9588,7 +9765,7 @@ func _run_scenario() -> void:
 			for k8 in 36:
 				var a8 := TAU * k8 / 36.0
 				var dir8 := Vector2(cos(a8), sin(a8))
-				var r8 := isl8.radius * 0.9
+				var r8 := isl8.radius * 1.0
 				while r8 > 20.0 and isl8.height_local(dir8.x * r8, dir8.y * r8) < 2.5:
 					r8 -= 2.0
 				var c8 := dir8 * (r8 - 22.0)
@@ -9833,7 +10010,7 @@ func _run_scenario() -> void:
 				var bp: Vector3 = bspots[str(l2["id"])]
 				var bisl := _island_at(bp)
 				var out := Vector3(bp.x - bisl.position.x, 0, bp.z - bisl.position.z).normalized()
-				player_ship.global_position = bisl.position + out * (bisl.radius + 60.0)
+				player_ship.global_position = bisl.position + out * (bisl.extent(Vector2(out.x, out.z)) + 60.0)
 				_enter_sail()
 				await _wait(0.2)
 				_do_land({"type": "beach", "island": bisl, "point": bp})
@@ -9898,7 +10075,7 @@ func _run_scenario() -> void:
 			var bp2: Vector3 = bspots[beach_id]
 			var bisl2 := _island_at(bp2)
 			var out2 := Vector3(bp2.x - bisl2.position.x, 0, bp2.z - bisl2.position.z).normalized()
-			sh.global_position = bisl2.position + out2 * (bisl2.radius + 60.0)
+			sh.global_position = bisl2.position + out2 * (bisl2.extent(Vector2(out2.x, out2.z)) + 60.0)
 			_enter_sail()
 			await _wait(0.3)
 			_do_land({"type": "beach", "island": bisl2, "point": bp2})
@@ -10870,7 +11047,7 @@ func _run_scenario() -> void:
 			var isl_w: Island = islands[4]
 			var spot := Vector3.ZERO
 			for i in 400:
-				var q := isl_w.position + Vector3(cos(i * 0.9), 0, sin(i * 0.9)) * (isl_w.radius * (0.75 - 0.6 * i / 400.0))
+				var q := isl_w.position + Vector3(cos(i * 0.9), 0, sin(i * 0.9)) * (isl_w.rim(i * 0.9) * (0.75 - 0.6 * i / 400.0))
 				var hq := terrain_height(q)
 				if hq > 6.0 and hq < 16.0 and absf(terrain_height(q + Vector3(6, 0, 0)) - hq) < 1.0 and absf(terrain_height(q + Vector3(0, 0, 6)) - hq) < 1.0:
 					spot = Vector3(q.x, hq, q.z)
@@ -10888,7 +11065,7 @@ func _run_scenario() -> void:
 			await _shot("bo")
 			# Đảo hoang nhìn từ ngoài biển ~300 m (O4g: cây cối dày / thưa).
 			var od := Vector3(cos(0.7), 0, sin(0.7))
-			cam_g.global_position = isl_w.position + od * (isl_w.radius + 140.0) + Vector3(0, 14.0, 0)
+			cam_g.global_position = isl_w.position + od * (isl_w.extent(Vector2(od.x, od.z)) + 140.0) + Vector3(0, 14.0, 0)
 			cam_g.look_at(isl_w.position + Vector3(0, 14.0, 0))
 			await _wait(1.5)
 			print("GFX dao_xa ", await _measure())
@@ -11666,11 +11843,11 @@ func _run_scenario() -> void:
 			for i9: Island in islands:
 				if str(i9.def["id"]) == str(Game.map_spot.isl):
 					isl = i9
-			player_ship.global_position = isl.position + Vector3(isl.radius + 40.0, 0, 0)
+			player_ship.global_position = isl.position + Vector3(isl.extent(Vector2.RIGHT) + 40.0, 0, 0)
 			player_ship.anchored = false
 			await _wait(0.5)
 			_land_opt = _compute_land_option()
-			_do_land(_land_opt if not _land_opt.is_empty() else {"type": "beach", "island": isl, "point": isl.position + Vector3(isl.radius, 0, 0)})
+			_do_land(_land_opt if not _land_opt.is_empty() else {"type": "beach", "island": isl, "point": isl.position + Vector3(isl.extent(Vector2.RIGHT), 0, 0)})
 			var at := Vector3(float(Game.map_spot.x), 0, float(Game.map_spot.z))
 			at.y = terrain_height(at) + 0.5
 			character.place(at + Vector3(8.0, 1.0, 0), 0.0)
@@ -11712,11 +11889,11 @@ func _run_scenario() -> void:
 			Game.add_gold(200000)
 			var hp0 := player_ship.max_hp
 			var dmg0 := float(player_ship.spec["dmg"])
-			player_ship.global_position = isl.position + Vector3(isl.home_out.x, 0, isl.home_out.y) * (isl.radius + 70.0)
+			player_ship.global_position = isl.position + Vector3(isl.home_out.x, 0, isl.home_out.y) * (isl.extent(isl.home_out) + 70.0)
 			_enter_sail()
 			player_ship.anchored = true
 			await _wait(1.0)
-			_do_land({"type": "beach", "island": isl, "point": isl.position + Vector3(isl.home_out.x, 0, isl.home_out.y) * (isl.radius - 20.0)})
+			_do_land({"type": "beach", "island": isl, "point": isl.position + Vector3(isl.home_out.x, 0, isl.home_out.y) * (isl.extent(isl.home_out) - 20.0)})
 			character.place(isl.home_desk + Vector3(isl.home_out.x, 0.6, isl.home_out.y) * 1.8, 0.0)
 			await _wait(1.0)
 			_update_foot()
@@ -11762,7 +11939,7 @@ func _run_scenario() -> void:
 				await _wait(1.0)
 				await _shot("nha")
 				_enter_sail()
-				player_ship.global_position = isl.position + Vector3(isl.home_out.x, 0, isl.home_out.y) * (isl.radius + 130.0)
+				player_ship.global_position = isl.position + Vector3(isl.home_out.x, 0, isl.home_out.y) * (isl.extent(isl.home_out) + 130.0)
 				cam_yaw = cam_look
 				await _wait(1.0)
 				await _shot("tubien")
@@ -12295,9 +12472,9 @@ func _run_scenario() -> void:
 			Game.home = {"quan": 3, "xuong": 3, "lo": 3, "ben": 3}
 			var base := home_island()
 			base.build_home()
-			sh.global_position = base.position + Vector3(base.home_out.x, 0, base.home_out.y) * (base.radius + 70.0)
+			sh.global_position = base.position + Vector3(base.home_out.x, 0, base.home_out.y) * (base.extent(base.home_out) + 70.0)
 			sh.anchored = true
-			_do_land({"type": "beach", "island": base, "point": base.position + Vector3(base.home_out.x, 0, base.home_out.y) * (base.radius - 20.0)})
+			_do_land({"type": "beach", "island": base, "point": base.position + Vector3(base.home_out.x, 0, base.home_out.y) * (base.extent(base.home_out) - 20.0)})
 			character.place(base.home_desk + Vector3(base.home_out.x * 14.0, 0.6, base.home_out.y * 14.0), atan2(base.home_out.x, base.home_out.y))
 			await _wait(4.0)
 			print("FPSCENE home ", await _measure())

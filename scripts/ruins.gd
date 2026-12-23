@@ -111,7 +111,7 @@ static func reserve(isl: Island) -> void:
 
 
 static func _shore(isl: Island, dir: Vector2) -> float:
-	var r := isl.radius * 1.25
+	var r := isl.extent(dir) * 1.3
 	while r > 0.0:
 		if isl.height_local(dir.x * r, dir.y * r) > 0.25:
 			var hi := r + 4.0

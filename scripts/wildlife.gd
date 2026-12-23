@@ -59,7 +59,7 @@ static func eligible(isl: Island) -> bool:
 func ground_ok(isl: Island, p: Vector3, kind: String) -> bool:
 	var lx := p.x - isl.position.x
 	var lz := p.z - isl.position.z
-	if lx * lx + lz * lz > isl.radius * isl.radius * 1.3:
+	if isl.shape_q(lx, lz) > 1.14:
 		return false
 	var h := isl.ground_y(p.x, p.z)
 	if kind == "sau":

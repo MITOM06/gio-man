@@ -39,7 +39,7 @@ static func pick(islands: Array, rng: RandomNumberGenerator) -> Dictionary:
 	for attempt in 60:
 		var isl: Island = wild[rng.randi() % wild.size()]
 		var a := rng.randf() * TAU
-		var d := rng.randf_range(0.2, 0.75) * isl.radius
+		var d := rng.randf_range(0.2, 0.75) * isl.rim(a)
 		var x := isl.position.x + cos(a) * d
 		var z := isl.position.z + sin(a) * d
 		var h := isl.height_at(x, z)
@@ -53,11 +53,35 @@ static func pick(islands: Array, rng: RandomNumberGenerator) -> Dictionary:
 	return {}
 
 
+## Save cũ: dáng đảo / vị trí đã đổi, chỗ chôn có thể nằm dưới nước -> chọn lại trên đúng đảo đó.
+static func repair(islands: Array) -> void:
+	if Game.map_spot.is_empty():
+		return
+	for i: Island in islands:
+		if str(i.def["id"]) != str(Game.map_spot.get("isl", "")):
+			continue
+		var x := float(Game.map_spot.get("x", 0.0))
+		var z := float(Game.map_spot.get("z", 0.0))
+		if i.height_at(x, z) >= 2.0 and not i.is_built(x, z, 2.0):
+			return
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(str(i.def["id"]) + "_repair")
+		for attempt in 200:
+			var a := rng.randf() * TAU
+			var d := rng.randf_range(0.2, 0.6) * i.rim(a)
+			x = i.position.x + cos(a) * d
+			z = i.position.z + sin(a) * d
+			var h := i.height_at(x, z)
+			if h >= 3.0 and h <= 22.0 and not i.is_built(x, z, 4.0):
+				Game.map_spot = {"isl": str(i.def["id"]), "x": snappedf(x, 0.1), "z": snappedf(z, 0.1)}
+				return
+
+
 static func clue(islands: Array) -> String:
 	for i: Island in islands:
 		if str(i.def["id"]) == str(Game.map_spot.get("isl", "")):
 			var dx := float(Game.map_spot.x) - i.position.x
 			var dz := float(Game.map_spot.z) - i.position.z
-			var far := Vector2(dx, dz).length() / i.radius
+			var far := Vector2(dx, dz).length() / i.extent(Vector2(dx, dz).normalized())
 			return Loc.t("%s, phía %s, %s") % [Loc.t(str(i.def["name"])), direction(dx, dz), Loc.t("gần giữa đảo") if far < 0.38 else (Loc.t("lưng chừng") if far < 0.58 else Loc.t("ra gần bờ"))]
 	return ""

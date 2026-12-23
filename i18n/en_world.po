@@ -963,3 +963,36 @@ msgstr "Alongside! The enemy ship is taller: run to the rail next to it, face it
 
 msgid "Hướng ra ngoài + Space: bám mạn tàu bên kia rồi trèo lên"
 msgstr "Face outward + Space: grab the other ship's side and climb"
+
+msgid "Cồn Dừa Xiêm"
+msgstr "Coconut Cay"
+
+msgid "Đảo Ngọc Bích"
+msgstr "Jade Island"
+
+msgid "Bến Ngọc Bích"
+msgstr "Jade Harbour"
+
+msgid "Phía đông nam Bến Ngọc Bích còn Đảo Chân Trời. Đi hết buồm cũng phải một lúc lâu mới tới."
+msgstr "Southeast of Jade Harbour lies Horizon Island. Even under full sail it takes a good while to get there."
+
+msgid "Đảo Chân Trời"
+msgstr "Horizon Island"
+
+msgid "Đảo Cột Buồm"
+msgstr "Mast Island"
+
+msgid "Hòn Ba Mỏm"
+msgstr "Three Points Isle"
+
+msgid "Hòn Hải Yến"
+msgstr "Swallow Rock"
+
+msgid "Xác tàu Bạch Dương"
+msgstr "Wreck of the Bạch Dương"
+
+msgid "Vực Đông Hải"
+msgstr "Eastern Deep"
+
+msgid "Xác tàu Hoàng Yến"
+msgstr "Wreck of the Hoàng Yến"

@@ -60,8 +60,19 @@ static var spawn_npcs := true
 ## Lục địa (mainland.gd): các điểm trên bờ (def "main") lấy độ cao gốc từ đây.
 static var mainland: Mainland = null
 
+## Dáng đảo (23/12): hình chữ nhật bo góc, dài gấp 1,5–2,5 lần rộng, bờ lồi lõm thành vịnh và mũi đất.
+const SHAPE_CORNER := 0.6   # bán kính bo góc, tính theo nửa cạnh ngắn
+const SHAPE_S := 1.15       # nửa dài x nửa rộng = (SHAPE_S * radius)^2
+const QUAY_K := 0.5         # nửa chiều dài bến cảng, tính theo nửa cạnh dài
+
 var def: Dictionary = {}
-var radius := 200.0
+var radius := 200.0          # cỡ gốc (khoá "r"): dùng cho mật độ, tần số nhiễu; KHÔNG phải mép đảo
+var bound := 200.0           # bán kính vòng tròn bao hết đảo
+var axis := Vector2.RIGHT    # hướng cạnh dài
+var half_a := 1.0            # nửa cạnh dài / radius
+var half_b := 1.0            # nửa cạnh ngắn / radius
+var quay_half := 0.0         # đảo cảng: nửa chiều dài bến dọc cạnh dài (m)
+var _bay := FastNoiseLite.new()
 var has_port := false
 var home_center := Vector2.ZERO   # căn cứ (biome "home"), toạ độ cục bộ
 var home_out := Vector2(1, 0)     # hướng ra biển của căn cứ
@@ -85,8 +96,8 @@ var fort_site: Dictionary = {}
 var _flats: Array = []   # [Vector2 tâm cục bộ, bán kính, độ cao]: san phẳng nền
 var _special := {}
 var _hgrid := PackedFloat32Array()   # độ cao các đỉnh lưới địa hình
-var _hn := 0
-var _hext := 0.0
+var _hn := Vector2i.ZERO
+var _hext := Vector2.ZERO
 
 var _noise := FastNoiseLite.new()
 var _coast := FastNoiseLite.new()
@@ -148,6 +159,8 @@ func setup(d: Dictionary) -> void:
 	collision_layer = 1
 	collision_mask = 0
 	_rng.seed = int(d["seed"])
+	_main = bool(d.get("main", false)) and mainland != null
+	_plan_shape()
 	_noise.seed = int(d["seed"])
 	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_noise.frequency = 1.0 / (radius * 0.42)
@@ -159,7 +172,6 @@ func setup(d: Dictionary) -> void:
 	_forest.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_forest.frequency = 1.0 / 55.0
 	biome = str(d.get("kind", ""))
-	_main = bool(d.get("main", false)) and mainland != null
 	if d.has("port"):
 		has_port = true
 		port_dir = Vector2.from_angle(deg_to_rad(float(d["port_angle"])))
@@ -168,6 +180,14 @@ func setup(d: Dictionary) -> void:
 		shore_r = _find_shore(port_dir, false)
 		_blocked.append([town_center, TOWN_R * 0.8])
 		_roads.append([port_dir * (shore_r - 14.0), town_center - port_dir * 30.0])
+		if not _main:
+			# Chừa sẵn dải phố dọc bến để trại, tháp, rương, cây không mọc vào.
+			var side := Vector2(-port_dir.y, port_dir.x)
+			for sg: float in [-1.0, 1.0]:
+				var b := 56.0
+				while b <= quay_half:
+					_blocked.append([town_center - port_dir * 6.0 + side * (b * sg), 30.0])
+					b += 26.0
 	_plan_biome()
 	if bool(d.get("city", false)):
 		_plan_city()
@@ -196,6 +216,8 @@ func setup(d: Dictionary) -> void:
 	# Công trình thêm chạy SAU trại / rương / tháp nên không làm xê dịch chúng.
 	Settlement.build(self)
 	Ruins.reserve(self)   # công trình cổ (scripts/ruins.gd): chừa chỗ trước khi rải cây
+	if has_port and not _main:
+		_build_streets()     # sau Settlement: phố né triền đóng tàu, hải đăng, kho
 	_scatter_props()
 	_flush_multimeshes()
 	Seabed.build(self)
@@ -203,13 +225,94 @@ func setup(d: Dictionary) -> void:
 		build_home()
 
 
+# ---------- Dáng đảo ----------
+
+## Chọn hướng cạnh dài và tỉ lệ dài/rộng. Đảo cảng / pháo đài / hang / căn cứ: cạnh dài vuông góc hướng
+## chính, nên bến, cổng, cửa hang nằm trên cạnh dài. Điểm trên lục địa giữ hình tròn (chỉ dựng nhà).
+func _plan_shape() -> void:
+	bound = radius
+	if _main:
+		return
+	var sd := int(def.get("seed", 1))
+	var aspect := clampf(float(def.get("aspect", 1.7 + float((sd * 37) % 8) * 0.09)), 1.5, 2.5)
+	half_a = SHAPE_S * sqrt(aspect)
+	half_b = SHAPE_S / sqrt(aspect)
+	var ang := float((sd * 47) % 180)
+	for k: String in ["port_angle", "fort_angle", "cave_angle", "home_angle"]:
+		if def.has(k):
+			ang = float(def[k]) + 90.0
+			break
+	axis = Vector2.from_angle(deg_to_rad(ang))
+	bound = 0.0
+	for i in 64:
+		bound = maxf(bound, extent(Vector2.from_angle(TAU * i / 64.0)))
+	quay_half = minf(radius * half_a * QUAY_K, 220.0) if def.has("port") else 0.0
+	_bay.seed = sd + 313
+	_bay.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_bay.frequency = 1.0 / (radius * 0.45)
+
+
+## Độ xa (m) của mép danh nghĩa theo hướng dir (đơn vị). Lấy mẫu trên đảo: điểm = dir * extent(dir) * tỉ lệ.
+func extent(dir: Vector2) -> float:
+	if _main:
+		return radius
+	# Tia từ tâm cắt hình chữ nhật bo góc: trúng cạnh dài, cạnh ngắn, hoặc cung tròn ở góc.
+	var a := half_a * radius
+	var b := half_b * radius
+	var c := b * SHAPE_CORNER
+	var u := absf(dir.x * axis.x + dir.y * axis.y)
+	var v := absf(dir.y * axis.x - dir.x * axis.y)
+	if v * a <= u * (b - c):
+		return a / u
+	if u * b <= v * (a - c):
+		return b / v
+	var k := Vector2(a - c, b - c)
+	var p := u * k.x + v * k.y
+	return p + sqrt(maxf(p * p - k.length_squared() + c * c, 0.0))
+
+
+func rim(angle: float) -> float:
+	return extent(Vector2(cos(angle), sin(angle)))
+
+
+## "Bán kính chuẩn hoá" của điểm cục bộ: 1 = trên mép hình chữ nhật bo góc, 0 = trên trục giữa. Tính theo
+## khoảng cách thật tới mép (chia nửa cạnh ngắn) nên bãi cát rộng đều, hai đầu đảo không thành cả sa mạc.
+func shape_q(x: float, z: float) -> float:
+	if _main:
+		return sqrt(x * x + z * z) / radius
+	var b := half_b * radius
+	var c := b * SHAPE_CORNER
+	var dx := absf(x * axis.x + z * axis.y) - (half_a * radius - c)
+	var dz := absf(z * axis.x - x * axis.y) - (b - c)
+	var sd := Vector2(maxf(dx, 0.0), maxf(dz, 0.0)).length() + minf(maxf(dx, dz), 0.0) - c
+	return 1.0 + sd / b
+
+
+## Điểm toàn cục p có nằm trong đảo (nới thêm margin mét) không.
+func near(p: Vector3, margin := 0.0) -> bool:
+	var l := Vector2(p.x - position.x, p.z - position.z)
+	var d := l.length()
+	if d > bound + margin:
+		return false
+	return d < 1.0 or d - extent(l / d) < margin
+
+
 # ---------- Độ cao ----------
 
 func _raw_height(x: float, z: float) -> float:
 	if _main:
 		return mainland.base_height(position.x + x, position.z + z)
-	var r := sqrt(x * x + z * z) / radius
-	var rr := r + _coast.get_noise_2d(x, z) * 0.16
+	var q := shape_q(x, z)
+	if q > 1.45:
+		return -10.0
+	var wob := _coast.get_noise_2d(x, z) * 0.16 + _bay.get_noise_2d(x, z) * 0.17
+	if has_port:
+		# Trước thị trấn bờ gần như thẳng để làm bến; vịnh và mũi đất nằm hai đầu, mặt sau.
+		if x * port_dir.x + z * port_dir.y > 0.0:
+			var across := absf(z * port_dir.x - x * port_dir.y)
+			wob *= lerpf(0.15, 1.0, smoothstep(quay_half * 0.75, quay_half * 1.25, across))
+	var rr := q + wob
+	var r := sqrt(x * x + z * z) / radius     # tròn: chỉ cho miệng núi lửa
 	if biome == "volcano":
 		return _volcano_h(r, rr, x, z)
 	if biome == "reef":
@@ -226,6 +329,15 @@ func height_local(x: float, z: float) -> float:
 		var d := Vector2(x, z).distance_to(town_center)
 		if d < TOWN_R:
 			h = lerpf(h, TOWN_H, smoothstep(TOWN_R, TOWN_R * 0.55, d))
+		if quay_half > 0.0:
+			# Dải bằng dọc bến cho phố song song cạnh dài (phía biển giữ bãi tự nhiên).
+			var lx := x - town_center.x
+			var lz := z - town_center.y
+			var a := lx * port_dir.x + lz * port_dir.y       # + = ra biển
+			var b := absf(lz * port_dir.x - lx * port_dir.y)
+			var out_d := Vector2(maxf(b - quay_half, 0.0), maxf(maxf(-36.0 - a, a - 22.0), 0.0)).length()
+			if out_d < 24.0 and h > 0.6:
+				h = lerpf(h, TOWN_H, smoothstep(24.0, 0.0, out_d) * smoothstep(0.6, 2.0, h))
 	if not _flats.is_empty():
 		h = _apply_flats(x, z, h)
 	return h
@@ -235,19 +347,20 @@ func height_local(x: float, z: float) -> float:
 func height_at(gx: float, gz: float) -> float:
 	var x := gx - position.x
 	var z := gz - position.z
-	if x * x + z * z > radius * radius * 1.4:
+	if x * x + z * z > bound * bound * 1.8 or shape_q(x, z) > (1.18 if _main else 1.45):
 		return -30.0
 	return height_local(x, z)
 
 
 func _find_shore(dir: Vector2, raw: bool) -> float:
-	var r := radius * 1.25
+	var e := extent(dir)
+	var r := e * 1.3
 	while r > 0.0:
 		var h := _raw_height(dir.x * r, dir.y * r) if raw else height_local(dir.x * r, dir.y * r)
 		if h > 0.25:
 			return r
 		r -= 1.0
-	return radius * 0.5
+	return e * 0.5
 
 
 func surface_point(lx: float, lz: float) -> Vector3:
@@ -308,19 +421,19 @@ func _ground_color(x: float, z: float, h: float, slope: float) -> Color:
 
 ## Chiều cao đúng trên mặt lưới đã dựng (cùng cách chia tam giác), để cỏ không lơ lửng hay chìm.
 func _mesh_height(x: float, z: float) -> float:
-	var step := _hext * 2.0 / float(_hn)
-	var fx := clampf((x + _hext) / step, 0.0, _hn - 0.001)
-	var fz := clampf((z + _hext) / step, 0.0, _hn - 0.001)
+	var fx := clampf((x + _hext.x) / (_hext.x * 2.0 / _hn.x), 0.0, _hn.x - 0.001)
+	var fz := clampf((z + _hext.y) / (_hext.y * 2.0 / _hn.y), 0.0, _hn.y - 0.001)
 	var i := int(fx)
 	var j := int(fz)
 	var u := fx - i
 	var v := fz - j
-	var h00 := _hgrid[j * (_hn + 1) + i]
-	var h11 := _hgrid[(j + 1) * (_hn + 1) + i + 1]
+	var w := _hn.x + 1
+	var h00 := _hgrid[j * w + i]
+	var h11 := _hgrid[(j + 1) * w + i + 1]
 	if u >= v:
-		var h10 := _hgrid[j * (_hn + 1) + i + 1]
+		var h10 := _hgrid[j * w + i + 1]
 		return h00 + (h10 - h00) * u + (h11 - h10) * v
-	var h01 := _hgrid[(j + 1) * (_hn + 1) + i]
+	var h01 := _hgrid[(j + 1) * w + i]
 	return h00 + (h11 - h01) * u + (h01 - h00) * v
 
 
@@ -430,7 +543,7 @@ static func _ob_push(ob: Array, p: Vector2, r: float) -> Vector2:
 func ground_y(gx: float, gz: float) -> float:
 	var x := gx - position.x
 	var z := gz - position.z
-	if _hgrid.is_empty() or absf(x) >= _hext or absf(z) >= _hext:
+	if _hgrid.is_empty() or absf(x) >= _hext.x or absf(z) >= _hext.y:
 		return height_at(gx, gz)
 	return _mesh_height(x, z)
 
@@ -444,7 +557,7 @@ func wood_at(gx: float, gz: float) -> float:
 func grass_at(gx: float, gz: float) -> Dictionary:
 	var x := gx - position.x
 	var z := gz - position.z
-	if _hgrid.is_empty() or absf(x) >= _hext or absf(z) >= _hext:
+	if _hgrid.is_empty() or absf(x) >= _hext.x or absf(z) >= _hext.y:
 		return {}
 	var h := _mesh_height(x, z)
 	if h < 2.9 or _is_blocked(Vector2(x, z), -0.3):
@@ -452,7 +565,7 @@ func grass_at(gx: float, gz: float) -> Dictionary:
 	var c := _ground_color(x, z, h, 0.0)
 	if c.g - maxf(c.r, c.b) < 0.07:
 		return {}
-	var step := _hext * 2.0 / float(_hn)
+	var step := _hext.x * 2.0 / _hn.x
 	var slope := maxf(absf(_mesh_height(x + step, z) - h), absf(_mesh_height(x, z + step) - h)) / step
 	if slope > 0.55:
 		return {}
@@ -460,45 +573,48 @@ func grass_at(gx: float, gz: float) -> Dictionary:
 
 
 func _build_terrain() -> void:
-	var ext := radius * 1.18
-	var n := clampi(int(ext * 2.0 / 4.5), 60, 170)
-	var step := ext * 2.0 / float(n)
+	# Lưới theo khung bao của hình chữ nhật xoay; bước ~5,5 m.
+	var ex := radius * (half_a * absf(axis.x) + half_b * absf(axis.y)) * 1.16
+	var ez := radius * (half_a * absf(axis.y) + half_b * absf(axis.x)) * 1.16
+	var nx := clampi(int(ex * 2.0 / 5.5), 60, 170)
+	var nz := clampi(int(ez * 2.0 / 5.5), 60, 170)
+	var w := nx + 1
+	var sx := ex * 2.0 / float(nx)
+	var sz := ez * 2.0 / float(nz)
 	var verts := PackedVector3Array()
 	var cols := PackedColorArray()
 	var norms := PackedVector3Array()
 	var idx := PackedInt32Array()
-	verts.resize((n + 1) * (n + 1))
+	verts.resize(w * (nz + 1))
 	cols.resize(verts.size())
 	norms.resize(verts.size())
 	var heights := PackedFloat32Array()
 	heights.resize(verts.size())
-	for j in n + 1:
-		for i in n + 1:
-			var x := -ext + i * step
-			var z := -ext + j * step
-			heights[j * (n + 1) + i] = height_local(x, z)
-	for j in n + 1:
-		for i in n + 1:
-			var k := j * (n + 1) + i
+	for j in nz + 1:
+		for i in w:
+			heights[j * w + i] = height_local(-ex + i * sx, -ez + j * sz)
+	for j in nz + 1:
+		for i in w:
+			var k := j * w + i
 			var h := heights[k]
-			var x := -ext + i * step
-			var z := -ext + j * step
+			var x := -ex + i * sx
+			var z := -ez + j * sz
 			verts[k] = Vector3(x, h, z)
 			var hl := heights[k - 1] if i > 0 else h
-			var hr := heights[k + 1] if i < n else h
-			var hd := heights[k - (n + 1)] if j > 0 else h
-			var hu := heights[k + (n + 1)] if j < n else h
-			var nrm := Vector3(hl - hr, 2.0 * step, hd - hu).normalized()
+			var hr := heights[k + 1] if i < nx else h
+			var hd := heights[k - w] if j > 0 else h
+			var hu := heights[k + w] if j < nz else h
+			var nrm := Vector3((hl - hr) / sx, 2.0, (hd - hu) / sz).normalized()
 			norms[k] = nrm
 			cols[k] = _ground_color(x, z, h, 1.0 - nrm.y)
 	_hgrid = heights
-	_hn = n
-	_hext = ext
-	for j in n:
-		for i in n:
-			var a := j * (n + 1) + i
+	_hn = Vector2i(nx, nz)
+	_hext = Vector2(ex, ez)
+	for j in nz:
+		for i in nx:
+			var a := j * w + i
 			var b := a + 1
-			var c2 := a + (n + 1)
+			var c2 := a + w
 			var d2 := c2 + 1
 			# Bỏ ô nằm hẳn dưới đáy sâu để nhẹ hơn.
 			if heights[a] < -9.5 and heights[b] < -9.5 and heights[c2] < -9.5 and heights[d2] < -9.5:
@@ -517,16 +633,16 @@ func _build_terrain() -> void:
 	mi.mesh = mesh
 	mi.material_override = _terrain_mat()
 	# Ở xa chỉ vẽ lưới thô (1/16 số tam giác, dùng chung đỉnh) — bản đồ 16 đảo nên đảo xa rất nhiều.
-	var lod_d := radius + 1100.0
+	var lod_d := bound + 1100.0
 	mi.visibility_range_end = lod_d
 	add_child(mi)
 	var cidx := PackedInt32Array()
 	var st4 := 4
-	for j in range(0, n - st4 + 1, st4):
-		for i in range(0, n - st4 + 1, st4):
-			var a4 := j * (n + 1) + i
+	for j in range(0, nz - st4 + 1, st4):
+		for i in range(0, nx - st4 + 1, st4):
+			var a4 := j * w + i
 			var b4 := a4 + st4
-			var c4 := a4 + st4 * (n + 1)
+			var c4 := a4 + st4 * w
 			var d4 := c4 + st4
 			if heights[a4] < -9.5 and heights[b4] < -9.5 and heights[c4] < -9.5 and heights[d4] < -9.5:
 				continue
@@ -563,10 +679,17 @@ static func _terrain_mat() -> ShaderMaterial:
 
 
 func _build_outline() -> void:
-	for i in 40:
-		var a := TAU * i / 40.0
+	for i in 96:
+		var a := TAU * i / 96.0
 		var dir := Vector2(cos(a), sin(a))
-		var r := _find_shore(dir, false)
+		# Dò thô 4 m rồi tinh 1 m (96 hướng x đảo dài: dò từng mét tốn lúc nạp).
+		var r := extent(dir) * 1.3
+		while r > 8.0 and height_local(dir.x * r, dir.y * r) <= 0.25:
+			r -= 4.0
+		for k in [3.0, 2.0, 1.0]:
+			if height_local(dir.x * (r + k), dir.y * (r + k)) > 0.25:
+				r += k
+				break
 		outline.append(Vector2(position.x + dir.x * r, position.z + dir.y * r))
 
 
@@ -1469,16 +1592,16 @@ func _scatter_props() -> void:
 		"ruins":
 			k_tree = 1.8
 			k_try = 1.35
-	var cap_palm := int(radius * 0.7 * k_palm)
-	var cap_tree := int(radius * 1.6 * k_tree)
-	var cap_rock := int(radius * 0.22)
+	var cap_palm := int(radius * 0.85 * k_palm)     # đảo chữ nhật đất rộng hơn ~1,4 lần
+	var cap_tree := int(radius * 1.9 * k_tree)
+	var cap_rock := int(radius * 0.27)
 	var n_palm := 0
 	var n_tree := 0
 	var n_rock := 0
-	var tries := int(radius * 22.0 * k_try)
+	var tries := int(radius * 26.0 * k_try)
 	for t in tries:
 		var a := _rng.randf() * TAU
-		var r := sqrt(_rng.randf()) * radius * 0.95
+		var r := sqrt(_rng.randf()) * rim(a) * 0.95
 		var x := cos(a) * r
 		var z := sin(a) * r
 		var h := height_local(x, z)
@@ -1554,7 +1677,7 @@ func _scatter_clumps(trees: Array, shrubs: Array, palms: Array, k_tree: float, k
 		if n_forest >= want_forest and n_palm >= want_palm:
 			break
 		var a := rng.randf() * TAU
-		var r := sqrt(rng.randf()) * radius * 0.92
+		var r := sqrt(rng.randf()) * rim(a) * 0.92
 		var c := Vector2(cos(a) * r, sin(a) * r)
 		var h := height_local(c.x, c.y)
 		var wood := _forest.get_noise_2d(c.x, c.y)
@@ -1835,6 +1958,117 @@ func _build_port() -> void:
 		_add_npc(fk[0], "villager", str(fk[1]), "villager", fk[2])
 
 
+## Bến cảng dọc cạnh dài (23/12): hai phố song song bờ nối dài từ thị trấn cũ ra hai đầu, nhà quay mặt vào
+## phố, đường lát đá chạy ven nước có kè đá, cọc buộc tàu và đèn. Chạy sau Settlement nên né công trình đã có.
+const STREET_FRONT := 8.0       # phố trước, tính từ tâm thị trấn ra biển (m)
+const STREET_BACK := -24.0      # phố sau
+
+func _build_streets() -> void:
+	var out := port_dir
+	var side := Vector2(-out.y, out.x)
+	var tc := town_center
+	var tca := tc.dot(out)
+	var P := func(a: float, b: float) -> Vector2: return tc + out * a + side * b
+	var lots: Array = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(def["seed"]) * 13 + 7
+	var rows := [[STREET_FRONT, -1.0], [STREET_BACK, -1.0], [STREET_BACK, 1.0]]   # [phố, phía nhà]
+	for sg: float in [-1.0, 1.0]:
+		var b := 58.0
+		while b <= quay_half - 4.0:
+			for row: Array in rows:
+				var street: float = row[0]
+				var s: float = row[1]
+				var W: int = [4, 4, 6][rng.randi() % 3]
+				var D: int = [6, 6, 8][rng.randi() % 3]
+				# Lô lệch nhau, thỉnh thoảng bỏ trống làm sân / vườn cho phố khỏi đều tăm tắp.
+				var gap := rng.randf() < 0.16
+				var hp: Vector2 = P.call(street + s * (D * 0.5 + rng.randf_range(2.6, 4.4)), b * sg + rng.randf_range(-2.2, 2.2))
+				if not is_free(hp, maxf(W, D) * 0.55):
+					continue
+				if gap:
+					if rng.randf() < 0.6:
+						_add_prop(["barrel", "crate", "crate-bottles"][rng.randi() % 3], _lp(hp), rng.randf() * TAU, 0.9, 0.6, 1.2)
+					else:
+						_mm_add(NATURE + "tree_oak.glb", _lp(hp, -0.1), rng.randf() * TAU, rng.randf_range(4.0, 5.5))
+						_collide_cyl(_lp(hp), 0.4, 3.0)
+					built_spots.append([hp, 2.0])
+					continue
+				var face := -out * s
+				if _merge_house(lots, hp, atan2(face.x, face.y) + rng.randf_range(-0.07, 0.07), W, D, 1 + rng.randi() % 2, rng.randf() < 0.4, rng.randi() % 2):     # ít biến thể: dựng mesh mẫu tốn lúc nạp
+					built_spots.append([hp, maxf(W, D) * 0.6])
+					_blocked.append([hp, maxf(W, D) * 0.75 + 1.0])
+			b += 13.0
+		for street2: float in [STREET_FRONT, STREET_BACK]:
+			_road_strip([P.call(street2, 34.0 * sg), P.call(street2, quay_half * sg)], 3.6)
+		_road_strip([P.call(STREET_BACK, quay_half * sg), P.call(STREET_FRONT, quay_half * sg)], 3.0)
+		var lb := 66.0
+		while lb < quay_half:
+			var lp: Vector2 = P.call(STREET_FRONT + 2.6, lb * sg)
+			if is_free(lp - out * 0.2, 0.2) or height_local(lp.x, lp.y) > 1.3:
+				_lamp(lp)
+			lb += 39.0
+	_flush_city(lots)
+
+	# Đường ven bến + kè đá theo đúng mép nước.
+	var line: Array = []
+	var bq := -quay_half
+	while bq <= quay_half + 0.1:
+		var a := 48.0 + 20.0
+		while a > -10.0:
+			var p: Vector2 = P.call(a, bq)
+			if height_local(p.x, p.y) > 1.25:
+				break
+			a -= 1.0
+		line.append([bq, a])
+		bq += 9.0
+	var stone := Settlement.m_stone()
+	var gb := GeoKit.Batch.new(Vector3(tc.x, 0.0, tc.y))
+	var road: Array = []
+	var yaw := atan2(out.x, out.y)
+	for i in line.size() - 1:
+		var b0: float = line[i][0]
+		var b1: float = line[i + 1][0]
+		var p0: Vector2 = P.call(float(line[i][1]), b0)
+		var p1: Vector2 = P.call(float(line[i + 1][1]), b1)
+		# Chừa cầu tàu chính và chỗ triền đóng tàu / công trình đã dựng.
+		var mid := (p0 + p1) * 0.5
+		if absf((b0 + b1) * 0.5) < 42.0 or not _quay_clear(mid, 3.0):
+			if road.size() >= 2:
+				_road_strip(road, 3.2)
+			road.clear()
+			continue
+		var d := p1 - p0
+		var wy := atan2(d.x, d.y)
+		var top := minf(height_local(p0.x, p0.y), height_local(p1.x, p1.y)) + 0.15
+		var m := mid + out * 1.4
+		gb.box(stone, Vector3(1.1, top + 1.6, d.length() + 0.4), Transform3D(Basis(Vector3.UP, wy), Vector3(m.x, (top - 1.6) * 0.5, m.y)), 0.06)
+		if road.is_empty():
+			road.append(p0 - out * 1.6)
+		road.append(p1 - out * 1.6)
+		if i % 2 == 0:
+			var bp := p0 + out * 0.2
+			gb.cyl(Settlement.m_iron(), Vector3(bp.x, top - 0.3, bp.y), Vector3(bp.x, top + 0.5, bp.y), 0.22, 0.16, 8)
+		if i % 4 == 1 and height_local(mid.x - out.x * 3.6, mid.y - out.y * 3.6) > 1.3:
+			var cp := mid - out * 3.6
+			_add_prop(["barrel", "crate", "crate-bottles"][rng.randi() % 3], _lp(cp), yaw + rng.randf(), 0.9, 0.6, 1.2)
+	if road.size() >= 2:
+		_road_strip(road, 3.2)
+	gb.flush(self, "Quay", 900.0, false)
+
+
+## Chỗ đặt kè: không đè collision / công trình đã có (không tính đường và vùng chừa cây).
+func _quay_clear(p: Vector2, r: float) -> bool:
+	for o: Array in _occ:
+		var d: Vector2 = p - (o[0] as Vector2)
+		var ax: Vector2 = o[1]
+		var lx := maxf(absf(d.dot(ax)) - float(o[2]), 0.0)
+		var lz := maxf(absf(d.dot(Vector2(-ax.y, ax.x))) - float(o[3]), 0.0)
+		if lx * lx + lz * lz < r * r:
+			return false
+	return true
+
+
 ## Dải đường lát đá bám theo địa hình.
 func _road_strip(pts: Array, width: float) -> void:
 	var st := SurfaceTool.new()
@@ -1885,7 +2119,7 @@ func _pick_tower_spot() -> Vector2:
 	var best_score := -999.0
 	for i in 500:
 		var a := _rng.randf() * TAU
-		var r := sqrt(_rng.randf()) * radius * 0.55
+		var r := sqrt(_rng.randf()) * rim(a) * 0.55
 		var p := Vector2(cos(a), sin(a)) * r
 		if _is_blocked(p, 12.0):
 			continue
@@ -1996,7 +2230,7 @@ func _pick_camp_spots(tower_spot: Vector2) -> Array:
 		if out.size() >= want:
 			break
 		var a := _rng.randf() * TAU
-		var r := _rng.randf_range(0.18, 0.55) * radius
+		var r := _rng.randf_range(0.18, 0.55) * rim(a)
 		var p := Vector2(cos(a), sin(a)) * r
 		var h := height_local(p.x, p.y)
 		if h < 3.2 or h > 20.0:
@@ -2136,7 +2370,7 @@ func _place_chests() -> void:
 	while placed < count and guard < 400:
 		guard += 1
 		var a := _rng.randf() * TAU
-		var r := _rng.randf_range(0.15, 0.6) * radius
+		var r := _rng.randf_range(0.15, 0.6) * rim(a)
 		var p := Vector2(cos(a), sin(a)) * r
 		if height_local(p.x, p.y) < 3.0 or _slope_at(p.x, p.y) > 0.4 or _is_blocked(p, 4.0):
 			continue
@@ -2405,7 +2639,7 @@ func _plan_biome() -> void:
 			var best_s := -1e9
 			for i in 300:
 				var a := _rng.randf() * TAU
-				var p := Vector2(cos(a), sin(a)) * _rng.randf_range(0.15, 0.4) * radius
+				var p := Vector2(cos(a), sin(a)) * _rng.randf_range(0.15, 0.4) * rim(a)
 				var h := _raw_height(p.x, p.y)
 				if h < 5.0 or h > 28.0:
 					continue
@@ -2575,7 +2809,7 @@ func _build_reef() -> void:
 		if placed > int(radius * 0.45):
 			break
 		var a := _rng.randf() * TAU
-		var p := Vector2(cos(a), sin(a)) * sqrt(_rng.randf()) * radius * 0.95
+		var p := Vector2(cos(a), sin(a)) * sqrt(_rng.randf()) * rim(a) * 0.95
 		var h := height_local(p.x, p.y)
 		# Mỏm đá nhô lên quanh rìa nông và trên đảo nhỏ
 		if h < -3.6 or h > 6.0:
