@@ -243,8 +243,14 @@ static func rates(tier: int, fleet_n: int, cash: float) -> Dictionary:
 	var q: Node = _w.get("quests")
 	if q != null:
 		var rew := 0.0
-		for i in 100:
-			rew += float((q.call("make_contract") as Dictionary).get("reward", 0))
+		var taken := 0
+		while taken < 100:
+			var job: Dictionary = q.call("make_contract")
+			# Bảng ghi rõ cỡ tàu mục tiêu: người chơi không nhận việc đánh tàu to hơn mình quá một bậc.
+			if str(job.get("kind", "")) == "ship" and int(job.get("tier", 0)) > tier + 1:
+				continue
+			rew += float(job.get("reward", 0))
+			taken += 1
 		out["contract"] = rew / 100.0 * 3600.0 / (CONTRACT_M / v + CONTRACT_S)
 	# --- Săn cá lớn (Hunt / BigFish). ---
 	var fish_g := 0.0

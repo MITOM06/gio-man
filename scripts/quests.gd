@@ -756,7 +756,10 @@ func desc_of(q: Dictionary) -> String:
 			"assassinate":
 				return tr("%s cầm đầu một trại hải tặc trên %s. Hạ hắn. Không để ai phát hiện thì được thưởng thêm.") % [str(q.get("name", "")), isl]
 			"ship":
-				return tr("Tàu %s đang chở hàng quý quanh vùng đánh dấu trên hải đồ. Đánh chìm hoặc áp mạn chiếm lấy.") % str(q.get("name", ""))
+				var sd := tr("Tàu %s đang chở hàng quý quanh vùng đánh dấu trên hải đồ. Đánh chìm hoặc áp mạn chiếm lấy.") % str(q.get("name", ""))
+				if q.has("tier"):
+					sd += " " + tr("Tàu cỡ %s.") % tr(str(Game.SHIPS[clampi(int(q["tier"]), 0, Game.SHIPS.size() - 1)]["name"]))
+				return sd
 			"treasure":
 				return tr("Tấm bản đồ chỉ một chỗ chôn rương trên %s. Tới gần dấu X rồi đào lên.") % isl
 			"scout":

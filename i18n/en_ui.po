@@ -1013,3 +1013,6 @@ msgstr "F at a hunting ground: take to the whaleboat (needs an Én Biển or big
 
 msgid "Chạy, chém, lăn né, nhảy đều tốn thể lực: cạn thì đứng thở một lúc mới chạy lại được"
 msgstr "Sprinting, slashing, rolling and jumping cost stamina: run out and you must catch your breath before sprinting again"
+
+msgid "Tàu cỡ %s."
+msgstr "Its ship is %s-sized."
