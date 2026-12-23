@@ -67,6 +67,7 @@ var crew_id := -1
 var station: Dictionary = {}
 var route: Array = []
 var _route_stuck := 0.0
+var _fine_goal := Vector3.INF
 var _route_goal := Vector3.INF
 var _route_best := INF
 static var parry_chance := 0.25
@@ -290,6 +291,16 @@ func _follow_route(delta: float) -> void:
 				_route_stuck = 0.0
 				return
 		# Vẫn kẹt (không có lối) thì bước thẳng tới điểm kế, không để người đứng chết một chỗ.
+		if _route_stuck > 2.5 and _fine_goal != goal:
+			_fine_goal = goal      # mỗi điểm chỉ dò mịn một lần, kẻo đi vòng mãi
+			# Khe hẹp mà lưới thô bỏ sót: dò lại bằng lưới mịn, nhắm lần lượt vài điểm kế (điểm sát vật có thể không đứng được).
+			for k in mini(route.size(), 3):
+				var via2 := Crew.path_around(ship.prof, ship.obstacles, ship.built.get("obstacles_hold", []), position,
+						route[k], ship == world.get("player_ship"), 0.15, 6000)
+				if not via2.is_empty():
+					route = via2 + route.slice(k)
+					_route_stuck = 0.0
+					return
 		if _route_stuck > 2.5:
 			route_snaps += 1
 			if OS.has_environment("GM_SCENE"):
@@ -964,6 +975,20 @@ func _die(kind: String) -> void:
 		_release_spot()
 	alive = false
 	_lay_to = {}
+	# Chết lúc đang sang tàu mà chân đã ở trên boong bên kia thì ngã xuống boong đó, không rơi xuyên ván.
+	if not trav.is_empty() and ship != null:
+		var p: Dictionary = ship.prof
+		var rng := ShipLayout.deck_range(p)
+		var t := ShipLayout.t_of(p, position.z)
+		if t > rng.x and t < rng.y and absf(position.x) < ShipLayout.deck_half_width(p, position.z) - 0.15:
+			var fy := ShipLayout.floor_y(p, position.x, position.z)
+			if position.y > fy - 0.4:
+				position.y = fy
+				trav = {}
+				human.set_climb("", 0.0)
+				if _rope != null:
+					_rope.queue_free()
+					_rope = null
 	if has_meta("lay"):
 		remove_meta("lay")
 	state = "dead"

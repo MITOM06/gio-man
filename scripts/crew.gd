@@ -385,7 +385,8 @@ static func _level_route_raw(p: Dictionary, a: Vector3, b: Vector3, i: int) -> A
 const AROUND_STEP := 0.3
 const AROUND_MAX := 2500
 
-static func path_around(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vector3, to: Vector3, below_ok: bool) -> Array:
+static func path_around(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vector3, to: Vector3, below_ok: bool,
+		grid := AROUND_STEP, max_nodes := AROUND_MAX) -> Array:
 	var goal := Vector2(to.x, to.z)
 	var nodes: Array = [from]
 	var parent: Array = [-1]
@@ -396,7 +397,7 @@ static func path_around(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vec
 	var best := 0
 	var best_d := goal.distance_to(Vector2(from.x, from.z))
 	var start_d := best_d
-	while not open.is_empty() and nodes.size() < AROUND_MAX and best_d > 0.3:
+	while not open.is_empty() and nodes.size() < max_nodes and best_d > 0.3:
 		var pick := 0
 		var pick_f := INF
 		for k in open.size():
@@ -412,11 +413,11 @@ static func path_around(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vec
 			var cell: Vector2i = cells[cur] + d
 			if seen.has(cell):
 				continue
-			var want := Vector2(from.x, from.z) + Vector2(cell) * AROUND_STEP
+			var want := Vector2(from.x, from.z) + Vector2(cell) * grid
 			var step := want - Vector2(at.x, at.z)
 			var q := ShipLayout.walk(p, deck_ob, hold_ob, at, step, below_ok, false, true)
 			# Bị chặn hoặc bị đẩy lệch xa khỏi ô muốn tới thì coi như ô đó không đi được từ đây.
-			if Vector2(q.x, q.z).distance_to(want) > 0.12:
+			if Vector2(q.x, q.z).distance_to(want) > grid * 0.4:
 				continue
 			seen[cell] = nodes.size()
 			open.append(nodes.size())
@@ -429,7 +430,7 @@ static func path_around(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vec
 			if dd < best_d and absf(q.y - to.y) < 0.6:
 				best_d = dd
 				best = nodes.size() - 1
-	if best == 0 or best_d > start_d - 0.3:
+	if best == 0 or (best_d > start_d - 0.3 and best_d > 0.3):
 		return []
 	var out: Array = []
 	var i := best

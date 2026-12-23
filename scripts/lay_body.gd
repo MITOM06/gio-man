@@ -51,6 +51,7 @@ static func find(world: Node, who: Node3D, ship: Ship, pos: Vector3, yaw: float,
 	if ship != null:
 		y = ShipLayout.floor_y(ship.prof, pos.x, pos.z) if lv == 0 and not ShipLayout.in_cabin(ship.prof, pos) else pos.y
 	var best := {}
+	var tries := 0      # boong chật đầy người: thử đủ nhiều thì lấy chỗ đỡ nhất, không để khựng khung hình
 	for k in 9:       # xê dịch 0 -> 2,8 m (xa dần; chỗ gần quá chật mới được xuống / lên bậc boong)
 		var step_ok := 0.4 if k < 5 else 1.6
 		for i in (1 if k == 0 else 8):
@@ -72,14 +73,15 @@ static func find(world: Node, who: Node3D, ship: Ship, pos: Vector3, yaw: float,
 			for j in 16:
 				var turn := (j + 1) / 2 * (1 if j % 2 == 1 else -1)
 				var w := yaw + PI * 0.125 * turn
+				tries += 1
 				var s := _score(world, who, ship, lv, at, w, pose, near, bodies, float(best.get("score", INF)))
 				if best.is_empty() or s < float(best.score):
 					best = {"pos": at, "yaw": w, "score": s}
 					if s <= OK:
 						break
-			if not best.is_empty() and float(best.score) <= OK:
+			if _enough(best, tries):
 				break
-		if not best.is_empty() and float(best.score) <= OK:
+		if _enough(best, tries):
 			break
 	var pts: Array = []
 	var b := Basis(Vector3.UP, float(best.yaw))
@@ -90,6 +92,13 @@ static func find(world: Node, who: Node3D, ship: Ship, pos: Vector3, yaw: float,
 		pts.append([((pts[i][0] as Vector3) + (pts[i + 1][0] as Vector3)) * 0.5, 0.13])
 	best["pts"] = pts
 	return best
+
+
+static func _enough(best: Dictionary, tries: int) -> bool:
+	if best.is_empty():
+		return false
+	var s := float(best.score)
+	return s <= OK or (tries >= 160 and s < 0.2) or tries >= 320
 
 
 static func _ray(who: Node3D, a: Vector3, b: Vector3) -> bool:

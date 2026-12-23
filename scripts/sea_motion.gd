@@ -219,7 +219,7 @@ func react(s: Ship, side: Vector2, power: float) -> void:
 		if not is_instance_valid(c_v):
 			continue
 		var c := c_v as Fighter
-		if not c.alive or c.state in ["surrender", "sleep", "combat"] or c._hop_t >= 0.0 or c._stagger > 0.0:
+		if not c.alive or c.state in ["surrender", "sleep", "combat"] or not c.trav.is_empty() or c._stagger > 0.0:
 			continue
 		if heavy and randf() < 0.2:
 			c.knock_down()

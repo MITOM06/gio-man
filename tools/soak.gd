@@ -524,7 +524,8 @@ func _job_hunt() -> void:
 		Input.action_press(keys[rng.randi() % keys.size()])
 		await _wait(rng.randf_range(0.5, 2.0))
 		if rng.randf() < 0.5:
-			w.hunt.throw()
+			w.hunt.charge_start()
+			w.hunt.charge_release()
 		_release_all()
 		if w._dead:
 			break

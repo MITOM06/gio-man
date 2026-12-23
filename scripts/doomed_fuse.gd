@@ -82,6 +82,10 @@ func _blow() -> void:
 	Sfx.play("cannon", at, 14.0)
 	Sfx.play("sink", at, 6.0)
 	Blast.splash(world, ship, at, BLAST_POWER)
+	# Còn đứng trên chính con tàu nổ thì lãnh đủ (Blast.splash bỏ qua người ở tàu nguồn).
+	var ch: Node = world.get("character")
+	if is_instance_valid(ch) and bool(ch.get("active")) and bool(ch.get("alive")) and ch.get("ship") == ship:
+		ch.call("blast_hit", at, Blast.PLAYER_DMG * BLAST_POWER, 1.0)
 	ship.set_meta("no_splash", true)
 	ship.sink_speed = 2.2
 	ship.take_damage(ship.max_hp * 10.0, ship.global_position, null)

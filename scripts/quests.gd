@@ -103,6 +103,10 @@ func _ready() -> void:
 func _repair_positions() -> void:
 	for key: String in ["active", "board"]:
 		for q: Dictionary in data[key]:
+			# Đảo đổi hình / dời chỗ: vùng tàu mục tiêu lọt vào đất thì chọn lại.
+			if q.has("zone") and not bool(world.call("is_open_sea", _v3(q["zone"]), 200.0)):
+				var np := _open_sea_point(hash(str(q.get("id", ""))))
+				q["zone"] = [snappedf(np.x, 1.0), snappedf(np.z, 1.0)]
 			if not q.has("pos"):
 				continue
 			var p := _v3(q["pos"])
@@ -605,16 +609,14 @@ func _check_ships(focus: Vector3) -> void:
 		var z := _v3(q.get("zone", []))
 		if Vector2(focus.x - z.x, focus.z - z.z).length() > 1600.0:
 			continue
-		var enemies: Array = world.get("enemies")
-		var before := enemies.size()
 		var prev: int = world.get("spawn_tier")
 		if q.has("tier"):
 			world.set("spawn_tier", clampi(int(q["tier"]), 0, Game.SHIPS.size() - 1))
-		world.call("_spawn_enemy", true, "", z)
+		# Lấy đúng tàu vừa sinh: tàu buôn lớn kéo theo tàu hộ tống đứng cuối danh sách.
+		var e: Ship = world.call("_spawn_enemy", true, "", z)
 		world.set("spawn_tier", prev)
-		if enemies.size() <= before:
+		if e == null:
 			continue
-		var e: Ship = enemies[enemies.size() - 1]
 		var p := z + Vector3(_rng.randf_range(-150, 150), 0, _rng.randf_range(-150, 150))
 		if bool(world.call("is_open_sea", p, 200.0)):
 			e.global_position = Vector3(p.x, 0, p.z)

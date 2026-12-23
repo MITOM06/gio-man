@@ -215,6 +215,10 @@ static func box_obstacles(footprints: Array) -> Array:
 			continue      # cuộn dây thấp, bước qua được (chắn thì bịt lối ra mũi tàu nhỏ)
 		if str(f.n) == "mieng_ham":
 			continue      # phủ cả lỗ hầm: in_hole đã lo, thêm vào đây thì người leo thang từ dưới lên bị chặn
+		# Gờ miệng hầm đã có hàng vật cản tròn chặn từ ngoài (ShipBuilder._hatch); thêm hộp thì chìa quá đầu
+		# thang, người lên tới bậc trên cùng bị nhốt, đi vòng mãi hoặc phải dịch chuyển.
+		if str(f.n).begins_with("go_ham"):
+			continue
 		out.append({"level": int(f.l), "x": (lo.x + hi.x) * 0.5, "z": (lo.z + hi.z) * 0.5, "hx": (hi.x - lo.x) * 0.5,
 			"hz": (hi.z - lo.z) * 0.5, "y0": lo.y, "y1": hi.y, "r": 0.0, "n": f.n,
 			"sill": str(f.n).begins_with("go_ham")})     # gờ miệng hầm: chỉ chặn người đang đứng trên boong

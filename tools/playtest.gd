@@ -1577,7 +1577,8 @@ func _leg_hunt_dive() -> void:
 			Input.action_press(["move_fwd", "move_left", "move_right"][i % 3])
 			await _wait(1.0)
 			_release_all()
-			w.hunt.throw()
+			w.hunt.charge_start()
+			w.hunt.charge_release()
 		if w.hunting():
 			w.hunt.return_to_ship()
 		var t2 := 0.0
