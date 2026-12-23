@@ -264,6 +264,7 @@ func _powder_blast(s: Ship, at: Vector3, lp: Vector3, by: Node, paint: Color) ->
 	for k in 3:
 		_fire_at(s, Vector3(0, 0, ShipLayout.z_of(p, 0.25 + 0.22 * k)), true)
 	s.sink_speed = 2.6
+	s.set_meta("no_splash", true)   # sóng nổ của kho thuốc đã tính riêng ở _shock
 	_damage_ship(s, s.max_hp * 3.0 + 100.0, at, by)
 	_shock(deck_at, POWDER_RADIUS, POWDER_SHIP_RADIUS, 2.0, s)
 	# Ai ở dưới hầm cũng không sống nổi.

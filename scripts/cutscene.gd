@@ -714,6 +714,7 @@ func run_test() -> void:
 		Input.action_press("jump")
 		Input.action_press("move_fwd")
 		var n := 0
+		((w.get("_boarding") as Dictionary)["battle"] as BoardBattle).release_all()
 		while not (w.get("_boarding") as Dictionary).is_empty() and not bool((w.get("_boarding") as Dictionary)["done"]) and n < 200:
 			n += 1
 			for f_v: Variant in (w.get("_boarding") as Dictionary)["foes"]:

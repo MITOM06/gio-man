@@ -587,7 +587,7 @@ func _check_ships(focus: Vector3) -> void:
 			continue
 		var enemies: Array = world.get("enemies")
 		var before := enemies.size()
-		world.call("_spawn_enemy", true)
+		world.call("_spawn_enemy", true, "", z)
 		if enemies.size() <= before:
 			continue
 		var e: Ship = enemies[enemies.size() - 1]

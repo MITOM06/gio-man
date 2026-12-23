@@ -10,6 +10,10 @@ const KNOCK_T := 0.85         # ngã do sức nổ
 const GETUP_T := 1.5          # lồm cồm bò dậy
 const EYE := Vector3(0, 1.6, 0)
 const REACH_Y := 1.5        # chênh cao hơn chừng này thì kiếm không tới
+const CLIMB_DH := 1.2       # áp mạn: boong đích cao hơn chừng này thì bám mạn trèo, thấp hơn thì đu dây / nhảy xuống
+const MELEE_GUARD := 0.66   # trận đổ bộ: xác suất người máy đỡ được nhát của người máy (đánh nhau lâu, không trâu máu)
+const MELEE_GUARD_CREW := 0.76   # thuỷ thủ mình đỡ giỏi hơn: họ chết là mất hẳn
+const BATTLE_PISTOL := 0.4       # trận đổ bộ: người máy bắn súng ngắn vào nhau khó trúng (chen lấn)
 
 var world: Node
 var team := "enemy"
@@ -52,9 +56,10 @@ var _aim_t := -1.0
 var _stagger := 0.0
 var _search_t := 0.0
 var _dead_t := 0.0
-var _hop_t := -1.0
-var _hop_from := Vector3.ZERO
-var _hop_to := Vector3.ZERO
+var trav: Dictionary = {}     # đang sang tàu khác: {kind: climb|swing|jump|hop, from, to, t, ...} (toạ độ cục bộ tàu đích)
+var _cross: Dictionary = {}   # được lệnh sang tàu địch: {ship, rail, dest, tries} (đi ra lan can rồi mới sang)
+var _rope: MeshInstance3D = null
+var _fall_v := 0.0
 var _alerted_sound := false
 var _think_t := randf() * 0.3   # lúc chọn lại mục tiêu gần nhất (nhẹ máy khi đông người)
 # Thuỷ thủ của người chơi (job "station"): bản ghi trong Game.crew, trạm đang giữ, lộ trình tới trạm.
@@ -110,6 +115,8 @@ static func spawn(w: Node, parent: Node3D, pos: Vector3, team_name: String, outf
 func space_key() -> int:
 	if ship == null:
 		return 0
+	if not trav.is_empty() or (muster and not route.is_empty() and ShipLayout.deck_of(ship.prof, position) > 0):
+		return -get_instance_id()
 	# Thuỷ thủ dưới boong hoặc trên chòi: không cùng chỗ với trận đánh trên boong.
 	if job == "station" and (str(station.get("kind", "")) == "top" and route.is_empty() or ShipLayout.deck_of(ship.prof, position) > 0):
 		return -ship.get_instance_id()
@@ -379,21 +386,230 @@ func _face(dir: Vector3, delta: float) -> void:
 	rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), 1.0 - exp(-10.0 * delta))
 
 
-## Nhảy sang boong tàu khác (khi áp mạn).
+func _exit_tree() -> void:
+	if _rope != null and is_instance_valid(_rope):
+		_rope.queue_free()
+		_rope = null
+
+
+## Lệnh sang tàu to_ship: đi ra lan can (rail, toạ độ tàu đang đứng) rồi trèo / đu / nhảy sang chỗ dest.
+func order_cross(to_ship: Ship, rail: Vector3, dest: Vector3) -> void:
+	_release_spot()
+	_cross = {"ship": to_ship, "rail": rail, "dest": dest, "tries": 0, "hp": hp}
+	muster = true
+	shooter = false
+	human.set_arms(human.melee_id, "sung_ngan")
+	route = _route_from_here(rail)
+	_route_stuck = 0.0
+
+
+func crossing() -> bool:
+	return not _cross.is_empty() or not trav.is_empty()
+
+
+## Trả true khi khung này đã dùng để đi ra lan can (đã trúng đòn mà địch còn áp sát thì quay lại đánh trước).
+func _step_cross(delta: float) -> bool:
+	var to_ship: Ship = _cross.ship if is_instance_valid(_cross.ship) else null
+	if to_ship == null or to_ship.sinking or to_ship == ship:
+		_cross = {}
+		return false
+	var near := _nearest(_foes())
+	if near != null and hp < float(_cross.hp) and position.distance_to(near.call("space_pos")) < 1.8:
+		return false
+	_atk_t = -1.0
+	_aim_t = -1.0
+	state = "idle"
+	if not route.is_empty():
+		_follow_route(delta)
+		return true
+	var rail: Vector3 = _cross.rail
+	if Vector2(position.x - rail.x, position.z - rail.z).length() > 1.2 and int(_cross.tries) < 3:
+		_cross.tries = int(_cross.tries) + 1
+		route = _route_from_here(rail)
+		return true
+	var dest: Vector3 = _cross.dest
+	_cross = {}
+	job = "boarder"
+	hop_to(to_ship, dest)
+	return true
+
+
+## Sang boong tàu khác. Cách sang theo độ chênh boong: thấp sang cao thì bám mạn trèo tay rồi vắt qua lan can,
+## cao sang thấp thì đu dây hoặc nhảy xuống, ngang nhau thì nhảy qua.
 func hop_to(new_ship: Ship, dest: Vector3) -> void:
 	var g := global_position
 	ship = new_ship
 	reparent(new_ship.visual, true)
-	_hop_from = new_ship.visual.to_local(g)
-	_hop_to = dest
-	_hop_t = 0.0
+	var from := new_ship.visual.to_local(g)
 	rotation = Vector3(0, rotation.y, 0)
 	home = dest
 	_release_spot()
 	route = []
 	shooter = false
 	_stand_to = null
-	human.play(Human.A_JUMP, 0.1)
+	state = "idle"
+	_target = null
+	_atk_t = -1.0
+	_aim_t = -1.0
+	var dh := dest.y - from.y
+	var flat := Vector2(dest.x - from.x, dest.z - from.z)
+	rotation.y = atan2(flat.x, flat.y)
+	trav = {"kind": "hop", "from": from, "to": dest, "t": 0.0, "dur": 0.85}
+	var p: Dictionary = new_ship.prof
+	var side := signf(from.x) if absf(from.x) > 0.05 else 1.0
+	var rng := ShipLayout.deck_range(p)
+	var t := clampf(ShipLayout.t_of(p, from.z), rng.x + 0.02, rng.y - 0.02)
+	var top: float = ShipBuilder.deck_y(p, t) + float(p.bul)
+	if dh > CLIMB_DH:
+		var y := clampf(from.y, ShipBuilder.keel_y(p, t) + 0.6, top - 1.75)
+		var hp: Array = PlayerCharacter._hull_point(p, t, y + 1.2, side)
+		var n: Vector3 = hp[1]
+		# Vắt qua lan can thì đặt chân ngay trong mạn, thẳng trên chỗ đang trèo (không bay ngang boong).
+		var z := ShipLayout.z_of(p, t)
+		dest = ShipLayout.move_on_deck(p, new_ship.obstacles, Vector3(side * maxf(ShipLayout.deck_half_width(p, z) - 0.55, 0.0), 0.0, z), Vector2.ZERO)
+		home = dest
+		trav = {"kind": "climb", "from": from, "to": dest, "t": 0.0, "tz": t, "side": side, "y": y, "top": top, "phase": 0.0,
+			"grab": Vector3((hp[0] as Vector3).x, y, (hp[0] as Vector3).z), "stage": 0}
+		rotation.y = atan2(-n.x, -n.z)
+		human.play(Human.A_JUMP, 0.1)
+		Sfx.play("climb", global_position, -8.0)
+	elif dh < -CLIMB_DH:
+		if get_instance_id() % 2 == 0:
+			trav["kind"] = "swing"
+			trav["dur"] = 0.9 + flat.length() * 0.06
+			trav["anchor"] = Vector3((from.x + dest.x) * 0.5, maxf(from.y, dest.y) + 6.0, (from.z + dest.z) * 0.5)
+			_rope = MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.025
+			cm.bottom_radius = 0.025
+			cm.height = 1.0
+			cm.radial_segments = 5
+			cm.rings = 1
+			_rope.mesh = cm
+			_rope.material_override = Human.flat(Color(0.35, 0.27, 0.17), 1.0)
+			new_ship.visual.add_child(_rope)
+			Sfx.play("sail", global_position, -8.0)
+		else:
+			# Bật lên qua lan can rồi rơi theo trọng lực xuống boong thấp.
+			trav["kind"] = "jump"
+			trav["dur"] = (5.0 + sqrt(25.0 - 19.6 * dh)) / 9.8
+			human.play(Human.A_JUMP, 0.1)
+	else:
+		human.play(Human.A_JUMP, 0.1)
+
+
+func _do_trav(delta: float) -> void:
+	var from: Vector3 = trav["from"]
+	var to: Vector3 = trav["to"]
+	if str(trav.kind) == "climb":
+		_do_trav_climb(delta, from, to)
+		return
+	trav.t = float(trav.t) + delta / float(trav.dur)
+	var k := clampf(float(trav.t), 0.0, 1.0)
+	var pos := from.lerp(to, k)
+	match str(trav.kind):
+		"hop":
+			pos.y += sin(k * PI) * 1.6
+		"jump":
+			var s := k * float(trav.dur)
+			pos.y = from.y + 5.0 * s - 4.9 * s * s
+		"swing":
+			pos.y += -sin(k * PI) * 1.2 + smoothstep(0.75, 1.0, k) * 0.4
+			human.set_climb("hang", 0.0)
+			var hand := pos + Vector3(0, 2.05, 0)
+			var d: Vector3 = (trav.anchor as Vector3) - hand
+			var up := d.normalized()
+			var x := up.cross(Vector3.FORWARD)
+			if x.length() < 0.01:
+				x = up.cross(Vector3.RIGHT)
+			x = x.normalized()
+			_rope.transform = Transform3D(Basis(x, up * d.length(), x.cross(up).normalized()), hand + d * 0.5)
+	position = pos
+	if k >= 1.0:
+		var kind := str(trav.kind)
+		_end_trav()
+		if kind != "hop":
+			Sfx.play("jump_land", global_position, -8.0)
+			_stagger = 0.4
+			human.restart(Human.A_JUMP_LAND, 0.1)
+
+
+## Nhảy bám mạn (0,55 s), trèo hai tay xen kẽ lên tới lan can, rồi chống tay vắt qua.
+func _do_trav_climb(delta: float, from: Vector3, to: Vector3) -> void:
+	var p: Dictionary = ship.prof
+	var grab: Vector3 = trav.grab
+	var top: float = trav.top
+	if int(trav.stage) == 0:
+		trav.t = float(trav.t) + delta / 0.55
+		var k := clampf(float(trav.t), 0.0, 1.0)
+		position = from.lerp(grab, k) + Vector3(0, sin(k * PI) * 0.8, 0)
+		if k >= 1.0:
+			trav.stage = 1
+	elif int(trav.stage) == 1:
+		trav.y = float(trav.y) + 1.5 * delta
+		trav.phase = float(trav.phase) + 1.5 * delta * 2.2
+		var hp: Array = PlayerCharacter._hull_point(p, float(trav.tz), float(trav.y) + 1.2, float(trav.side))
+		var at: Vector3 = hp[0]
+		position = Vector3(at.x, float(trav.y), at.z)
+		human.set_climb("wall", float(trav.phase))
+		if float(trav.y) >= top - 1.75:
+			trav.stage = 2
+			trav.t = 0.0
+			trav.over = position
+			var inward := to - position
+			rotation.y = atan2(inward.x, inward.z)
+	else:
+		trav.t = float(trav.t) + delta / 0.8
+		var k2 := clampf(float(trav.t), 0.0, 1.0)
+		var a: Vector3 = trav.over
+		var up_k := smoothstep(0.0, 0.55, k2)
+		var fw_k := smoothstep(0.35, 0.85, k2)
+		var y := lerpf(a.y, top - 0.15, up_k) if k2 < 0.7 else lerpf(top - 0.15, to.y, (k2 - 0.7) / 0.3)
+		position = Vector3(lerpf(a.x, to.x, fw_k), y, lerpf(a.z, to.z, fw_k))
+		human.set_climb("mantle", 0.0, k2)
+		if k2 >= 1.0:
+			_end_trav()
+
+
+## Đặt chân lên boong bên kia: thấy địch thì vào đánh luôn.
+func _end_trav() -> void:
+	position = trav.to
+	if human.has_method("set_climb"):
+		human.set_climb("", 0.0)
+	if _rope != null:
+		_rope.queue_free()
+		_rope = null
+	trav = {}
+	var f := _nearest(_foes())
+	if f != null:
+		alert(f, false)
+
+
+## Chết giữa chừng lúc đang trèo / đu: rơi thẳng xuống biển chứ không treo lơ lửng.
+func _fall_dead(delta: float) -> void:
+	if _rope != null:
+		_rope.queue_free()
+		_rope = null
+		human.set_climb("", 0.0)
+	_fall_v += 9.8 * delta
+	var g := global_position
+	if g.y > Waves.height(g.x, g.z) - 1.6:
+		global_position.y -= _fall_v * delta
+		if global_position.y <= Waves.height(g.x, g.z) - 0.3 and not trav.has("splash"):
+			trav["splash"] = true
+			FX.splash(world, Vector3(g.x, Waves.height(g.x, g.z), g.z), 0.8)
+
+
+## Người máy đỡ được nhát của người máy trong trận đổ bộ.
+func guard_against(from: Node) -> void:
+	if _atk_t >= 0.0 or _stagger > 0.0 or not trav.is_empty():
+		return
+	human.restart("u2/Sword_Block", 0.05, 1.6)
+	var to: Vector3 = (from.call("space_pos") as Vector3) - position
+	rotation.y = atan2(to.x, to.z)
+	var at := global_transform * Vector3(0, 1.3, 0.55)
+	Sfx.play("sword_clash", at, -8.0)
+	FX.clang(world, at)
 
 
 ## Chạy tới dập lửa / bịt lỗ thủng, đứng cách tâm một bước.
@@ -462,6 +678,7 @@ func surrender() -> void:
 	human.set_arms(human.melee_id, "sung_ngan")
 	dc = null
 	route = []
+	_cross = {}
 	_atk_t = -1.0
 	_aim_t = -1.0
 	meter = 0.0
@@ -731,17 +948,18 @@ func _update_rod() -> void:
 func _physics_process(delta: float) -> void:
 	_update_rod()
 	if not alive:
+		if not trav.is_empty():
+			_fall_dead(delta)
 		_dead_t += delta
 		if _dead_t > 30.0:
 			(world.get("combatants") as Array).erase(self)
 			queue_free()
 		return
-	if _hop_t >= 0.0:
-		_hop_t += delta / 0.65
-		var k := clampf(_hop_t, 0.0, 1.0)
-		position = _hop_from.lerp(_hop_to, k) + Vector3(0, sin(k * PI) * 1.6, 0)
-		if k >= 1.0:
-			_hop_t = -1.0
+	if not trav.is_empty():
+		var at: Vector3 = world.call("focus_position")
+		human.anim.active = global_position.distance_to(at) <= 90.0
+		visible = global_position.distance_to(at) < 170.0
+		_do_trav(delta)
 		return
 	# Ở xa người chơi thì đứng yên cho nhẹ máy.
 	var focus: Vector3 = world.call("focus_position")
@@ -787,6 +1005,8 @@ func _physics_process(delta: float) -> void:
 		if near_foe == null or position.distance_to(near_foe.call("space_pos")) > 5.0:
 			_shooter_step(delta)
 			return
+	if not _cross.is_empty() and state != "surrender" and _step_cross(delta):
+		return
 	match state:
 		"surrender":
 			human.play(Human.A_CROUCH_IDLE, 0.3)
@@ -923,7 +1143,10 @@ func _combat(delta: float) -> void:
 			_atk_hit = true
 			Sfx.play("sword_swing", global_position, -6.0)
 			if dist < 2.4 and dy <= REACH_Y and facing_dir().dot(dir) > 0.3:
-				_target.call("hurt", damage, self, "sword")
+				if _target is Fighter and ship != null and bool(world.call("battle_on", ship)) and randf() < (MELEE_GUARD_CREW if (_target as Fighter).team == "crew" else MELEE_GUARD):
+					(_target as Fighter).guard_against(self)
+				else:
+					_target.call("hurt", damage, self, "sword")
 		if _atk_t >= 1.15:
 			_atk_t = -1.0
 			_atk_cd = randf_range(0.5, 1.3)
@@ -942,6 +1165,8 @@ func _combat(delta: float) -> void:
 			var aim_at: Vector3 = (_target as Node3D).global_position + Vector3(0, 1.1, 0)
 			Sfx.play("pistol", global_position, 2.0)
 			var chance := clampf(0.75 - dist * 0.028, 0.2, 0.7)
+			if _target is Fighter and ship != null and bool(world.call("battle_on", ship)):
+				chance *= BATTLE_PISTOL
 			if _target.get("rolling") == true:
 				chance = 0.0
 			var struck := randf() < chance

@@ -161,7 +161,7 @@ func _gather() -> Array:
 			continue
 		if c_v is Fighter:
 			var f := c_v as Fighter
-			if f.alive and f._hop_t < 0.0 and f.visible and f.global_position.distance_to(focus) < NEAR_R:
+			if f.alive and f.trav.is_empty() and f.visible and f.global_position.distance_to(focus) < NEAR_R:
 				_add(list, f, f.ship, f.position, FIXED if _holding(f) else FREE)
 		elif c_v is PlayerCharacter:
 			var p := c_v as PlayerCharacter

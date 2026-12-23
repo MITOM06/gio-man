@@ -943,7 +943,7 @@ func _move_ship(delta: float, move: Vector3, spd: float, blocked: bool) -> void:
 						return
 				var partner: Variant = world.call("boarding_partner", ship, side)
 				if partner != null:
-					_start_swing(partner as Ship, side)
+					_cross_to(partner as Ship, side)
 				else:
 					_vault(side, move)
 				return
@@ -1396,6 +1396,9 @@ func _do_mantle(delta: float) -> void:
 			_fall_top = global_position.y
 		else:
 			_fall_top = local.y
+			# Vừa vắt qua lan can tàu địch giữa trận thì rút kiếm luôn.
+			if ship != null and world != null and bool(world.call("battle_on", ship)):
+				armed = true
 
 
 # ---------- Tàu: bám mạn, trèo lên, nhảy qua lan can, đáp xuống boong ----------
@@ -1599,6 +1602,38 @@ func _do_hull(delta: float, ix: float, iy: float, blocked: bool) -> void:
 		_set_pose("")
 
 
+## Sang tàu đang áp mạn: tàu kia cao hơn hẳn thì nhảy bám mạn rồi trèo, không thì đu dây sang (xuống).
+func _cross_to(other: Ship, side: float) -> void:
+	if BoardBattle.rise(ship, other) <= Fighter.CLIMB_DH:
+		_start_swing(other, side)
+		return
+	var p: Dictionary = ship.prof
+	var t := ShipLayout.t_of(p, local.z)
+	var rail := ShipBuilder.deck_y(p, t) + float(p.bul)
+	var start := ship.visual.to_global(Vector3(side * (ShipBuilder.half_breadth(p, t, rail) + 0.1), rail, local.z))
+	var lo := other.visual.to_local(start)
+	var op: Dictionary = other.prof
+	var rng := ShipLayout.deck_range(op)
+	var ot := clampf(ShipLayout.t_of(op, lo.z), rng.x + 0.05, rng.y - 0.05)
+	var oside := signf(lo.x) if absf(lo.x) > 0.05 else -side
+	var y := clampf(lo.y - 0.3, ShipBuilder.keel_y(op, ot) + 0.6, ShipBuilder.deck_y(op, ot) + float(op.bul) - 1.9)
+	var hp: Array = _hull_point(op, ot, y + 1.2, oside)
+	var grab_l := Vector3((hp[0] as Vector3).x, y, (hp[0] as Vector3).z)
+	var wc := pivot.global_rotation.y
+	_to_world()
+	global_position = start
+	cam_yaw = wc
+	collision_layer = 0
+	collision_mask = 0
+	level = "swing"
+	armed = false
+	human.set_weapon("none")
+	var flat := other.visual.to_global(grab_l) - start
+	yaw = atan2(flat.x, flat.z)
+	_swing = {"from": start, "to_l": grab_l, "ship": other, "t": 0.0, "dur": 0.6, "grab": true, "oside": oside, "gt": ot}
+	Sfx.play("board", global_position, -6.0)
+
+
 ## Đu dây sang tàu đang áp mạn: đường cong con lắc từ lan can tàu mình tới boong tàu kia.
 func _start_swing(other: Ship, side: float) -> void:
 	var p: Dictionary = ship.prof
@@ -1656,6 +1691,18 @@ func _do_swing(delta: float) -> void:
 	# Đích di chuyển theo tàu kia (sóng, trôi).
 	var b := other.visual.to_global(_swing["to_l"])
 	var pos := a.lerp(b, k)
+	if _swing.has("grab"):
+		# Nhảy chồm tới bám mạn tàu cao hơn.
+		global_position = pos + Vector3(0, sin(k * PI) * 0.8, 0)
+		human.rotation = Vector3(0, yaw, 0)
+		human.position = Vector3.ZERO
+		_set_pose("hang")
+		if k >= 1.0:
+			var g: Dictionary = _swing
+			_swing = {}
+			_set_pose("")
+			_start_hull(other, float(g.gt), (g.to_l as Vector3).y, float(g.oside))
+		return
 	pos.y -= sin(k * PI) * 1.6          # võng xuống giữa đường như con lắc
 	pos.y += smoothstep(0.75, 1.0, k) * 0.4
 	global_position = pos

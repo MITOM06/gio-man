@@ -5,7 +5,8 @@ extends Node3D
 const BossAI := preload("res://scripts/boss_ai.gd")
 const EnemyAI := preload("res://scripts/enemy_ai.gd")
 const MAX_ENEMIES := 9
-const ENEMY_TIER_STEPS := [-1, -1, 0, 0, 0, 1]   # tàu thường ngoài khơi: cỡ tàu mình + một trong các bước này
+const ENEMY_TIER_STEPS := [-1, -1, 0, 0, 0, 1]   # chỉ econ_model.gd dùng: giả định người chơi chọn mồi cỡ quanh tàu mình
+var spawn_tier := -1                              # kiểm thử: ép cỡ tàu địch (-1 = theo vùng biển)
 const SPAWN_EVERY := 6.0                          # giây giữa hai lần thả tàu thường (khi chưa đủ MAX_ENEMIES)
 
 ## Các đảo. x, z, r tính bằng mét; port_angle = hướng cảng nhìn ra biển (độ, 0 = +X, 90 = +Z).
@@ -819,8 +820,13 @@ func on_fighter_died(f: Fighter, _kind: String) -> void:
 	quest_event("on_fighter_died", [f, _kind])
 	if f.has_meta("home") and is_instance_valid(f.get_meta("home")):
 		var home: Ship = f.get_meta("home")
-		home.morale = maxf(0.0, home.morale - 140.0 / maxf(1.0, float(home.crew.size())))
-		if str(f.station.get("kind", "")) == "helm":
+		var share := 140.0 / maxf(1.0, float(home.crew.size()))
+		var fighting: bool = not _boarding.is_empty() and _boarding.get("enemy") == home and _boarding.has("battle")
+		if fighting:
+			# Trận đổ bộ kéo dài: nhuệ khí tụt theo cả quân số gồm viện binh.
+			share = 90.0 / maxf(1.0, float((_boarding["battle"] as BoardBattle).total))
+		home.morale = maxf(0.0, home.morale - share)
+		if str(f.station.get("kind", "")) == "helm" and not fighting:
 			home.morale = maxf(0.0, home.morale - 25.0)
 	if f.team == "enemy" and f.job == "station" and is_instance_valid(f.ship) and f.ship != player_ship and not f.ship.sinking:
 		_reassign_crew(f.ship)
@@ -1938,7 +1944,7 @@ func _musket_target() -> Ship:
 		if not is_instance_valid(e_v):
 			continue
 		var e: Ship = e_v
-		var hostile := e.alarm and (e.faction != "merchant" or Time.get_ticks_msec() - _last_fire_ms < 30000)
+		var hostile := e.alarm and not e.has_meta("doomed") and (e.faction != "merchant" or Time.get_ticks_msec() - _last_fire_ms < 30000)
 		var d := e.global_position.distance_to(player_ship.global_position) - e.half_beam - player_ship.half_beam
 		if hostile and not e.sinking and e.crew_spawned and d < bd:
 			bd = d
@@ -2014,7 +2020,7 @@ func _volley(a: Ship, b: Ship, delta: float) -> void:
 		and character.level != "hold"
 	for c_v in ready:
 		var f: Fighter = c_v
-		f.musket_t = randf_range(4.5, 7.5)
+		f.musket_t = randf_range(4.5, 7.5) * (1.0 if _boarding.is_empty() else 3.0)
 		var tgt: Node3D = null
 		if captain_exposed and (targets.is_empty() or randf() < 0.08):
 			tgt = character
@@ -2029,43 +2035,11 @@ func _volley(a: Ship, b: Ship, delta: float) -> void:
 		f.shoot_across(tgt, randf() < chance)
 
 
-var _wave_t := 0.0
-
-
 ## Chỗ đáp xuống boong tàu s ở phía side (rải ra, không dồn một điểm).
 func _land_spot(s: Ship, side: float, near_z: float) -> Vector3:
 	var z := clampf(near_z + randf_range(-3.5, 3.5), ShipLayout.z_of(s.prof, 0.22), ShipLayout.z_of(s.prof, 0.7))
 	var x := ShipLayout.deck_half_width(s.prof, z) * side * randf_range(0.15, 0.8)
 	return ShipLayout.move_on_deck(s.prof, s.mast_list, Vector3(x, 0, z), Vector2.ZERO)
-
-
-## Người từ tầng dưới vừa lên tới mạn thì nhảy sang (cả hai phe).
-func _second_wave(delta: float) -> void:
-	_wave_t -= delta
-	if _wave_t > 0.0:
-		return
-	_wave_t = 1.0
-	var s := player_ship
-	var e: Ship = _boarding["enemy"]
-	var side: float = _boarding["side"]
-	for c_v in s.crew:
-		if not is_instance_valid(c_v):
-			continue
-		var c: Fighter = c_v
-		if c.alive and c.ship == s and c.has_meta("wave2") and c.route.is_empty() and ShipLayout.deck_of(s.prof, c.position) == 0:
-			c.remove_meta("wave2")
-			c.hop_to(e, _land_spot(e, -side, c.position.z))
-			c.job = "boarder"
-	for f_v in _boarding["foes"]:
-		if not is_instance_valid(f_v):
-			continue
-		var f: Fighter = f_v
-		if f.alive and f.ship == e and f.has_meta("cross") and ShipLayout.deck_of(e.prof, f.position) == 0:
-			f.remove_meta("cross")
-			f.hop_to(s, _land_spot(s, side, f.position.z))
-			f.job = "boarder"
-			f.alert(character, false)
-			_invaded += 1
 
 
 func _on_hazard(kind: String) -> void:
@@ -2532,6 +2506,9 @@ func _despawn_ship_crew(e: Ship) -> void:
 
 ## Có người chết / mới thuê: lấp trạm trống quan trọng nhất bằng người ở trạm kém quan trọng nhất (họ đi bộ sang).
 func _reassign_crew(s: Ship) -> void:
+	# Đang đổ bộ thì không ai bỏ trận đi thế trạm.
+	if battle_on(s):
+		return
 	var sts: Array = s.get_meta("stations", [])
 	var held := {}
 	var people: Array = []
@@ -2989,12 +2966,8 @@ func open_crew_hire() -> void:
 
 
 ## Tạo tàu địch. faction "" = ngẫu nhiên hải tặc / tàu buôn; "navy" = tàu tuần tra săn người bị truy nã.
-func _spawn_enemy(near_player: bool, faction := "", at: Variant = null, nat_override := "") -> Ship:
-	var pt := Game.tier(Game.current)
-	var t := clampi(pt + (ENEMY_TIER_STEPS[randi() % ENEMY_TIER_STEPS.size()] as int), 0, Game.SHIPS.size() - 1)
-	if faction == "navy":
-		t = clampi(pt + (1 if Game.notoriety >= 3.0 else 0), 0, Game.SHIPS.size() - 1)
-	var base: Dictionary = Game.SHIPS[t]
+## Cỡ tàu theo vùng biển chỗ nó sinh ra (Nations.tier_at), không theo tàu người chơi. min_tier: cỡ tối thiểu (tàu săn).
+func _spawn_enemy(near_player: bool, faction := "", at: Variant = null, nat_override := "", min_tier := -1) -> Ship:
 	var origin := focus_position()
 	var pos := Vector3.ZERO
 	var found := false
@@ -3024,6 +2997,8 @@ func _spawn_enemy(near_player: bool, faction := "", at: Variant = null, nat_over
 	var nat: String = nat_override if nat_override != "" else str(who[1])
 	var pirate := fac == "pirate"
 	var navy := fac == "navy"
+	var t := spawn_tier if spawn_tier >= 0 else maxi(Nations.tier_at(pos, islands[0].position, fac), min_tier)
+	var base: Dictionary = Game.SHIPS[t]
 	var s: Dictionary = base.duplicate()
 	s["hp"] = float(base["hp"]) * (1.0 if navy else (0.8 if pirate else 0.65))
 	s["reload"] = float(base["reload"]) * (1.25 if navy else (1.35 if pirate else 1.8))
@@ -3060,7 +3035,7 @@ func _spawn_enemy(near_player: bool, faction := "", at: Variant = null, nat_over
 	e.crew_max = sts.size()
 	e.crew_count = int(round(sts.size() * randf_range(0.75, 1.0)))
 	# Tàu buôn lớn thường đi thành đoàn có tàu tuần tra hộ tống.
-	if fac == "merchant" and t >= 2 and randf() < 0.4 and enemies.size() < MAX_ENEMIES + 2:
+	if fac == "merchant" and t >= 3 and randf() < 0.4 and enemies.size() < MAX_ENEMIES + 2:
 		var esc := _spawn_enemy(false, "navy", e.global_position, nat if nat != "" and Nations.LIST[nat]["kind"] == "nation" else "")
 		if esc != null:
 			esc.set_meta("escort_of", e)
@@ -3176,7 +3151,7 @@ func _update_wanted(delta: float) -> void:
 	if _hunt_t <= 0.0:
 		_hunt_t = 45.0
 		if hunters < mini(want, 3) and mode == Mode.SAIL:
-			var h := _spawn_enemy(true, "navy")
+			var h := _spawn_enemy(true, "navy", null, "", Nations.HUNTER_TIER[clampi(want, 1, 4) - 1])
 			if h != null:
 				Game.say(tr("Một tàu tuần tra đang tiến về phía bạn."))
 	hud.call("set_wanted", Game.notoriety) if hud.has_method("set_wanted") else null
@@ -3330,6 +3305,8 @@ func _on_enemy_sunk(ship: Ship, killer: Node) -> void:
 		combatants.erase(c0)
 	if not _boarding.is_empty() and _boarding.get("enemy") == ship:
 		_end_boarding(false)
+	if ship.has_meta("doomed"):
+		return   # đã chiếm rồi: thưởng tính lúc chiếm, không tính chìm lần nữa
 	if killer != player_ship:
 		return
 	if ship.faction == "merchant":
@@ -3691,55 +3668,25 @@ func _start_boarding(e: Ship) -> void:
 	e.sail_level = 0
 	e.rotation.y = s.rotation.y
 	e.global_position = s.global_position + s.right() * side * (s.half_beam + e.half_beam + 0.9)
-	_boarding = {"enemy": e, "side": side, "t": 0.0, "crossed": false, "done": false, "foes": []}
+	_boarding = {"enemy": e, "side": side, "t": 0.0, "done": false, "foes": []}
 	if not e.crew_spawned:
 		_spawn_ship_crew(e)
-	var foes: Array = []
-	var k := 0
-	for c_v in e.crew:
-		if not is_instance_valid(c_v) or not (c_v as Fighter).alive:
-			continue
-		var c: Fighter = c_v
-		if str(c.station.get("kind", "")) == "top":
-			continue
-		foes.append(c)
-		# Nửa giữ tàu, một phần tư nhảy sang tàu mình, một phần tư bắn từ lan can.
-		var role := foes.size() % 4
-		if role == 2:
-			c.set_meta("cross", true)
-		if role == 3:
-			c.muster = true
-			c.take_rail(_rail_spot(e, -side, foes.size()), -side * PI * 0.5)
-			continue
-		if ShipLayout.deck_of(e.prof, c.position) > 0:
-			# Từ dưới boong chạy lên mạn đang áp.
-			var gz := ShipLayout.z_of(e.prof, lerpf(0.3, 0.65, fmod(k * 0.37, 1.0)))
-			var hw := ShipLayout.deck_half_width(e.prof, gz) * 0.5
-			c.muster_to(Vector3(-side * hw, ShipLayout.floor_y(e.prof, -side * hw, gz), gz))
-			k += 1
-		else:
-			c.muster = true
-			c.alert(character, false)
-	_boarding["foes"] = foes
-	# Người dưới boong của mình chạy lên mạn rồi nhảy sang thành đợt sau.
-	var up := 0
-	for c_v in player_ship.crew:
-		if not is_instance_valid(c_v) or not (c_v as Fighter).alive:
-			continue
-		var pc: Fighter = c_v
-		if ShipLayout.deck_of(player_ship.prof, pc.position) > 0 and str(pc.station.get("kind", "")) in ["gun", "reserve"]:
-			up += 1
-			pc.muster = true
-			pc.shooter = false
-			pc.set_meta("wave2", true)
-			pc.muster_to(_rail_spot(player_ship, side, up))
+	# Quân hai bên sang tàu nhau theo đợt (scripts/board_battle.gd).
+	var battle := BoardBattle.new()
+	battle.setup(self, e, side)
+	_boarding["battle"] = battle
+	_boarding["foes"] = battle.foes
 	var g := ShipLayout.gangway(s.prof, side)
 	_enter_deck(g - Vector3(side * 0.8, 0, 0), -side * PI * 0.5)
 	character.armed = true
 	Sfx.play("board")
 	Sfx.shout("boarding")
 	_music("music_combat")
-	Game.say(tr("Áp mạn! Chạy ra mạn sát tàu địch, hướng sang đó rồi nhấn Space để đu dây qua."))
+	var rise := BoardBattle.rise(s, e)
+	if rise > Fighter.CLIMB_DH:
+		Game.say(tr("Áp mạn! Tàu địch cao hơn: chạy ra mạn sát nó, hướng sang đó, nhấn Space để bám rồi giữ W trèo lên."))
+	else:
+		Game.say(tr("Áp mạn! Chạy ra mạn sát tàu địch, hướng sang đó rồi nhấn Space để đu dây qua."))
 
 
 func _check_boarding() -> void:
@@ -3753,10 +3700,13 @@ func _check_boarding() -> void:
 	for c_v in _boarding["foes"]:
 		if is_instance_valid(c_v) and (c_v as Fighter).alive:
 			left.append(c_v)
+	var battle: BoardBattle = _boarding["battle"]
 	if not left.is_empty():
-		if e.morale >= SURRENDER_MORALE:
+		if e.morale >= SURRENDER_MORALE or not battle.can_surrender(left.size()):
 			return
 		_surrender(left)
+	elif battle.pending() > 0:
+		return   # còn viện binh dưới hầm chưa lên
 	_boarding["done"] = true
 	_boarding["t"] = -2.5
 	quest_event("on_boarding_won", [e])
@@ -3833,7 +3783,8 @@ func _end_boarding(victory: bool) -> void:
 				enemies.erase(e)
 				e.queue_free()
 			else:
-				e.take_damage(99999.0, e.global_position, null)
+				# Không nổ ngay: lửa lan dần, cho tàu mình kịp ra xa (scripts/doomed_fuse.gd).
+				DoomedFuse.arm(self, e)
 	_music("music_sea")
 
 
@@ -3855,41 +3806,9 @@ func _update_boarding(delta: float) -> void:
 			_enter_sail()
 			_end_boarding(true)
 		return
-	if bool(_boarding["crossed"]):
-		_second_wave(delta)
-	if not bool(_boarding["crossed"]) and float(_boarding["t"]) > 2.5:
-		_boarding["crossed"] = true
-		var n := 0
-		# Địch nhảy sang tàu mình.
-		for f_v in _boarding["foes"]:
-			if not is_instance_valid(f_v) or not (f_v as Fighter).alive or not (f_v as Fighter).has_meta("cross"):
-				continue
-			var ef: Fighter = f_v
-			if ShipLayout.deck_of(e.prof, ef.position) > 0:
-				continue
-			var edest := _land_spot(s, side, ef.position.z)
-			ef.remove_meta("cross")
-			ef.hop_to(s, edest)
-			ef.job = "boarder"
-			ef.alert(character, false)
-			_invaded += 1
-		var crew_k := 0
-		for c_v in s.crew:
-			if not is_instance_valid(c_v):
-				continue
-			var c: Fighter = c_v
-			# Người giữ lái, người trên chòi và người dưới boong ở lại tàu mình.
-			if not is_instance_valid(c) or not c.alive or str(c.station.get("kind", "")) in ["helm", "top"] \
-					or ShipLayout.deck_of(s.prof, c.position) > 0 or c.shooter:
-				continue
-			# Ba người thì hai nhảy sang, một ở lại bắn yểm trợ.
-			crew_k += 1
-			if crew_k % 3 == 0:
-				c.take_rail(_rail_spot(s, side, crew_k), side * PI * 0.5)
-				continue
-			c.hop_to(e, _land_spot(e, -side, c.position.z))
-			c.job = "boarder"
-			n += 1
+	var battle: BoardBattle = _boarding["battle"]
+	battle.update(delta)
+	_invaded = battle.invaded
 
 
 # ---------- Vòng lặp ----------
@@ -4543,7 +4462,10 @@ func _update_foot() -> void:
 			and ShipLayout.deck_half_width(ch.ship.prof, ch.local.z) - absf(ch.local.x) < 0.55:
 		var rside := signf(ch.local.x) if absf(ch.local.x) > 0.05 else 1.0
 		if boarding_partner(ch.ship, rside) != null:
-			hud.set_prompt(tr("Hướng ra ngoài + Space: đu dây sang tàu bên kia"))
+			if BoardBattle.rise(ch.ship, boarding_partner(ch.ship, rside)) > Fighter.CLIMB_DH:
+				hud.set_prompt(tr("Hướng ra ngoài + Space: bám mạn tàu bên kia rồi trèo lên"))
+			else:
+				hud.set_prompt(tr("Hướng ra ngoài + Space: đu dây sang tàu bên kia"))
 		else:
 			hud.set_prompt(tr("Hướng ra ngoài + Space: nhảy qua lan can"))
 	elif _foot_opt.is_empty() and ch.wall_ahead():
@@ -6077,7 +5999,9 @@ func _econ_broadside(ship_id: String, upg: int, home: int, fac: String, arena: V
 	Crew.hire(999, me.crew_max)
 	on_crew_hired()
 	Game.morale = 100.0
+	spawn_tier = Game.tier(ship_id)      # đo cân bằng: địch ngang cỡ
 	var foe := _spawn_enemy(true, fac)
+	spawn_tier = -1
 	if foe == null:
 		return {"result": "no_spawn"}
 	foe.global_position = me.global_position + me.right() * dist
@@ -6688,12 +6612,329 @@ func _test_vault(side: float) -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	Input.action_release("jump")
-	for i in 16:
+	for i in 90:
+		if i >= 16 and character.level not in ["swing", "hull", "mantle"]:
+			break
 		await _wait(0.1)
 		if OS.get_environment("GM_DEBUG") != "":
 			var who := "own" if character.ship == player_ship else ("none" if character.ship == null else "other")
 			print("  vault t=", i, " level=", character.level, " ship=", who, " y=", snappedf(character.global_position.y, 0.01), " local=", character.local.snapped(Vector3.ONE * 0.01))
 	Input.action_release("move_fwd")
+
+
+# ---------- Thử trận đổ bộ (GM_SCENE=boarding2). GM_PART=tier,climb,swing,long,blast; GM_TRIALS = số trận AI đo giờ ----------
+
+func _b2_reset(ship_id: String) -> void:
+	if not _boarding.is_empty():
+		_end_boarding(false)
+	for e_v in enemies.duplicate():
+		if is_instance_valid(e_v):
+			for c_v in (e_v as Ship).crew:
+				combatants.erase(c_v)
+			(e_v as Node).queue_free()
+	enemies.clear()
+	for c_v in combatants.duplicate():
+		if is_instance_valid(c_v) and c_v is Fighter and (c_v as Fighter).ship != null:
+			combatants.erase(c_v)
+			(c_v as Node).queue_free()
+	if character.active:
+		character.set_active(false)
+	Game.current = ship_id
+	Game.hp_frac = 1.0
+	Game.morale = 100.0
+	Game.crew = []
+	_spawn_player_ship(Transform3D(Basis.IDENTITY, Vector3(600, 0, -300)))
+	_enter_sail()
+	player_ship.anchored = true
+	Crew.hire(999, player_ship.crew_max)
+	on_crew_hired()
+	_spawn_t = 1e9
+	_general_t = 1e9
+	await _wait(0.6)
+
+
+func _b2_foe(tier: int, gap := 14.0) -> Ship:
+	spawn_tier = tier
+	var e := _spawn_enemy(true, "pirate")
+	spawn_tier = -1
+	e.global_position = player_ship.global_position + Vector3(player_ship.half_beam + e.half_beam + gap, 0, 0)
+	e.rotation.y = player_ship.rotation.y
+	e.speed = 0.0
+	e.sail_level = 0
+	e.anchored = true
+	(e.get_meta("ai") as Node).process_mode = Node.PROCESS_MODE_DISABLED
+	await _wait(0.8)
+	e.hp = e.max_hp * 0.4
+	return e
+
+
+## Máy quay đứng ngoài mũi tàu nhìn dọc khe giữa hai thân.
+func _b2_cam(e: Ship, dist: float, up: float) -> Camera3D:
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.fov = 55.0
+	var mid := (player_ship.global_position + e.global_position) * 0.5 + Vector3.UP * 4.0
+	mid = mid.lerp(character.global_position, 0.5) if character.active else mid
+	cam.look_at_from_position(mid + player_ship.forward() * dist + Vector3.UP * up, mid, Vector3.UP)
+	cam.current = true
+	return cam
+
+
+func _b2_shot(cam: Camera3D, suffix: String) -> void:
+	get_tree().paused = true
+	cam.make_current()
+	await get_tree().process_frame
+	await _shot(suffix)
+	get_tree().paused = false
+
+
+## Đu / trèo qua: người chơi bám theo tới khi đứng trên boong địch, và quân hai bên sang tàu nhau bằng cách nào.
+func _b2_cross(mine_id: String, foe_tier: int, tag: String) -> Dictionary:
+	await _b2_reset(mine_id)
+	var e: Ship = await _b2_foe(foe_tier)
+	_start_boarding(e)
+	character.hp = 99999.0
+	character.max_hp = 99999.0
+	var rise := BoardBattle.rise(player_ship, e)
+	var side := float(_boarding["side"])
+	await _wait(0.5)
+	var seen := {}           # "mine climb" / "foe swing"...
+	var levels := {}
+	var landed_mine := 0
+	var landed_foe := 0
+	var last := {}
+	var jumps := 0.0
+	var worst := ""
+	var shot_me := false
+	var shot_ai := {}
+	# Người chơi: ra mạn, hướng ra ngoài, Space (và giữ W để trèo).
+	var z := character.local.z
+	character.local = ShipLayout.move_on_deck(player_ship.prof, player_ship.obstacles, Vector3(side * (ShipLayout.deck_half_width(player_ship.prof, z) - 0.3), 0, z), Vector2.ZERO)
+	character.position = character.local
+	character.cam_yaw = -side * PI * 0.5
+	Input.action_press("move_fwd")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	var t := 0.0
+	while t < 22.0:
+		await _wait(0.05)
+		t += 0.05
+		levels[character.level] = true
+		if character.ship == e and character.level == "deck":
+			Input.action_release("move_fwd")
+		for f_v in combatants:
+			if not is_instance_valid(f_v) or not (f_v is Fighter) or not (f_v as Fighter).alive:
+				continue
+			var f: Fighter = f_v
+			f.hp = f.max_hp     # phần này chỉ xem cách sang tàu
+			var who := "mine" if f.team == "crew" else "foe"
+			if not f.trav.is_empty():
+				seen[who + " " + str(f.trav.kind)] = true
+				# Đo bước nhảy xa nhất trong một nhịp (không ai được dịch chuyển tức thời).
+				var id := f.get_instance_id()
+				# Bước xa nhất trong một khung vật lý (không ai được dịch chuyển tức thời).
+				var at := f.ship.to_local(f.global_position)
+				var frame := Engine.get_physics_frames()
+				if last.has(id) and frame > int(last[id][1]):
+					var step := (at - (last[id][0] as Vector3)).length() / float(frame - int(last[id][1]))
+					if step > jumps:
+						jumps = step
+						worst = "%s %s" % [f.trav.kind, f.trav.get("stage", "")]
+				last[id] = [at, frame]
+				var key := who + "_" + str(f.trav.kind)
+				if OS.get_environment("GM_SHOT") != "" and not shot_ai.has(key) and str(f.trav.kind) != "hop" and float(f.trav.get("t", 0.0)) > 0.3 and int(f.trav.get("stage", 1)) == 1:
+					shot_ai[key] = true
+					var cam := _b2_cam(e, 16.0, 3.0)
+					cam.look_at_from_position(f.global_position + player_ship.forward() * 11.0 + Vector3.UP * 2.0, f.global_position + Vector3.UP, Vector3.UP)
+					await _b2_shot(cam, tag + "_" + key)
+					cam.queue_free()
+					character.camera.current = true
+		if OS.get_environment("GM_SHOT") != "" and not shot_me and ((character.level == "hull" and t > 1.2) or (character.level == "swing" and t > 0.5)):
+			shot_me = true
+			var cam2 := _b2_cam(e, 13.0, 3.0)
+			cam2.look_at_from_position(character.global_position + player_ship.forward() * 10.0 + Vector3.UP * 2.0, character.global_position + Vector3.UP, Vector3.UP)
+			await _b2_shot(cam2, tag + "_me")
+			cam2.queue_free()
+			character.camera.current = true
+	Input.action_release("move_fwd")
+	for f_v in combatants:
+		if not is_instance_valid(f_v) or not (f_v is Fighter):
+			continue
+		var f2: Fighter = f_v
+		if f2.team == "crew" and f2.ship == e:
+			landed_mine += 1
+		if f2.team == "enemy" and f2.ship == player_ship:
+			landed_foe += 1
+	if OS.get_environment("GM_SHOT") != "":
+		var cam3 := _b2_cam(e, 30.0, 16.0)
+		await _b2_shot(cam3, tag + "_tran")
+		cam3.queue_free()
+		character.camera.current = true
+	var out := {"rise": snappedf(rise, 0.1), "me": levels.keys(), "me_on_enemy": character.ship == e and character.level == "deck",
+		"kinds": seen.keys(), "mine_over": landed_mine, "foe_over": landed_foe, "max_step": snappedf(jumps, 0.01), "worst": worst}
+	print("BOARD2 ", tag, " ", out)
+	return out
+
+
+## Trận AI đánh nhau không người chơi trên tàu ngang cỡ: tính giờ tới khi một bên hết người / đầu hàng.
+func _b2_long(ship_id: String) -> Dictionary:
+	await _b2_reset(ship_id)
+	var e: Ship = await _b2_foe(Game.tier(ship_id))
+	_start_boarding(e)
+	# Người chơi đứng ngoài cuộc.
+	character.set_active(false)
+	var battle: BoardBattle = _boarding["battle"]
+	var total := battle.total
+	var mine0 := Game.crew.size()
+	test_speed = 4.0
+	var who := "het gio"
+	var alive_foe := 0
+	while battle.t < 600.0:
+		await _wait(1.0)
+		if _boarding.is_empty() or bool(_boarding.get("done", false)):
+			who = "dia thua"
+			break
+		alive_foe = battle.foes.filter(func(f: Variant) -> bool: return is_instance_valid(f) and (f as Fighter).alive).size()
+		if Game.crew.filter(func(_r: Variant) -> bool: return true).size() <= player_ship.crew.filter(func(c: Variant) -> bool: return is_instance_valid(c) and (c as Fighter).alive and str((c as Fighter).station.get("kind", "")) in ["top", "helm"]).size():
+			who = "ta thua"
+			break
+		if int(battle.t) % 30 < 4:
+			print("  t=", int(battle.t), " wave=", battle.wave, " foes=", alive_foe, "+", battle.pending(), " crew=", Game.crew.size(), " morale=", int(e.morale))
+	var out := {"t": int(battle.t), "end": who, "enemy_total": total, "enemy_left": alive_foe + battle.pending(), "crew": "%d->%d" % [mine0, Game.crew.size()], "invaded": battle.invaded}
+	test_speed = 1.0
+	print("BOARD2 long ", out)
+	return out
+
+
+func _test_boarding2() -> void:
+	var bad: Array = []
+	var ok := func(c: bool, what: String) -> void:
+		print("BOARD2 ", what, " = ", c)
+		if not c:
+			bad.append(what)
+	var parts := OS.get_environment("GM_PART")
+	var run := func(n: String) -> bool: return parts == "" or parts.split(",").has(n)
+	_general_t = 1e9
+	_spawn_t = 1e9
+	await _wait(0.5)
+
+	if run.call("tier"):
+		var home := (islands[0] as Island).position
+		var lists := {}
+		for id: String in ["thuyen_chai", "long_vuong"]:
+			Game.current = id
+			seed(4242)
+			var got: Array = []
+			for dist: float in [900.0, 4500.0, 7500.0]:
+				var tiers: Array = []
+				for i in 40:
+					var e := _spawn_enemy(false, "pirate", home + Vector3(0, 0, -dist))
+					if e != null:
+						tiers.append(int(e.get_meta("tier")))
+						enemies.erase(e)
+						e.free()
+				got.append(tiers)
+			lists[id] = got
+		Game.current = "thuyen_chai"
+		print("BOARD2 tiers near/mid/far = ", lists["thuyen_chai"])
+		ok.call(lists["thuyen_chai"] == lists["long_vuong"], "tier_khong_theo_tau_minh")
+		var near: Array = lists["thuyen_chai"][0]
+		var far: Array = lists["thuyen_chai"][2]
+		ok.call(not near.is_empty() and int(near.max()) <= 2, "gan_cang_toan_tau_nho")
+		ok.call(not far.is_empty() and int(far.min()) >= 3 and int(far.max()) >= 6, "xa_cang_co_tau_lon")
+		var h := _spawn_enemy(false, "navy", home + Vector3(0, 0, -900), "", Nations.HUNTER_TIER[2])
+		ok.call(h != null and int(h.get_meta("tier")) >= Nations.HUNTER_TIER[2], "truy_na_cao_goi_tau_manh")
+
+	if run.call("climb"):
+		var up: Dictionary = await _b2_cross("thuyen_chai", 7, "leo")
+		ok.call(up.me.has("hull") and up.me_on_enemy, "nguoi_choi_bam_man_treo_len")
+		ok.call(up.kinds.has("mine climb") and (up.kinds.has("foe swing") or up.kinds.has("foe jump")), "len_cao_thi_treo_xuong_thap_thi_du_nhay")
+		ok.call(up.mine_over > 0 and up.foe_over > 0, "hai_ben_sang_tau_nhau_1")
+		ok.call(up.max_step < 0.6, "khong_ai_dich_chuyen_1")
+	if run.call("swing"):
+		var down: Dictionary = await _b2_cross("than_phong", 0, "du")
+		ok.call(down.me.has("swing") and not down.me.has("hull") and down.me_on_enemy, "nguoi_choi_du_xuong")
+		ok.call(down.kinds.has("foe climb") and (down.kinds.has("mine swing") or down.kinds.has("mine jump")), "dich_treo_len_ta_du_nhay_xuong")
+		ok.call(down.mine_over > 0 and down.foe_over > 0, "hai_ben_sang_tau_nhau_2")
+		ok.call(down.max_step < 0.6, "khong_ai_dich_chuyen_2")
+
+	if run.call("long"):
+		var trials := int(OS.get_environment("GM_TRIALS")) if OS.has_environment("GM_TRIALS") else 1
+		var ship_id := OS.get_environment("GM_SHIP") if OS.has_environment("GM_SHIP") else "thuyen_chai"
+		var sum := 0.0
+		var least := 1e9
+		for i in trials:
+			var r: Dictionary = await _b2_long(ship_id)
+			sum += float(r.t)
+			least = minf(least, float(r.t))
+		print("BOARD2 long average=", sum / trials, " min=", least, " trials=", trials, " ship=", ship_id)
+		ok.call(sum / trials >= 180.0, "tran_dai_it_nhat_3_phut")
+
+	if run.call("blast"):
+		await _b2_reset("thuyen_chai")
+		var e: Ship = await _b2_foe(1)
+		_start_boarding(e)
+		(_boarding["battle"] as BoardBattle).release_all()
+		await _wait(1.0)
+		var near_s: Ship = await _b2_foe(1, 24.0)
+		near_s.global_position = e.global_position + Vector3(e.half_beam + near_s.half_beam + 9.0, 0, 0)
+		var far_s: Ship = await _b2_foe(1)
+		far_s.global_position = e.global_position + Vector3(150.0, 0, 0)
+		var g0 := Game.gold
+		var sunk0 := Game.sunk_count
+		_enter_sail()
+		_end_boarding(true)
+		_coin_buf = 0       # vàng nhặt từ xác địch lúc đánh, không tính vào phần thưởng của vụ nổ
+		g0 = Game.gold
+		var near0 := near_s.hp
+		var far0 := far_s.hp
+		var mine0 := player_ship.hp
+		await _wait(12.0)
+		ok.call(is_instance_valid(e) and not e.sinking and e.has_meta("doomed") and e.boarded, "chua_no_ngay")
+		ok.call(player_ship.hp == mine0, "chua_no_thi_chua_mat_mau")
+		if OS.get_environment("GM_SHOT") != "":
+			var cam := _b2_cam(e, 34.0, 14.0)
+			cam.look_at_from_position(e.global_position + Vector3(-36, 16, 30), e.global_position + Vector3.UP * 6.0, Vector3.UP)
+			await _wait(0.3)
+			await _shot("chay")
+		var waited := 12.0
+		while is_instance_valid(e) and not e.sinking and waited < 35.0:
+			await _wait(0.1)
+			waited += 0.1
+		if OS.get_environment("GM_SHOT") != "":
+			await _wait(0.12)
+			await _shot("no")
+		await _wait(0.5)
+		print("BOARD2 blast after=", snappedf(waited, 0.1), "s mine ", int(mine0), "->", int(player_ship.hp), " near ", int(near0), "->", int(near_s.hp), " far ", int(far0), "->", int(far_s.hp))
+		ok.call(waited >= 20.0 and waited <= 30.0, "no_sau_20_30_giay")
+		ok.call(player_ship.hp < mine0, "tau_minh_o_gan_bi_tat")
+		ok.call(near_s.hp < near0 and far_s.hp == far0, "gan_mat_mau_xa_khong_sao")
+		# Vẫn có thể nhặt lẻ vài chục vàng từ lính chết vì sóng nổ; phần thưởng đánh chìm thì hàng trăm trở lên.
+		ok.call(Game.gold - g0 < 100 and Game.sunk_count == sunk0, "no_khong_tinh_thuong_lan_hai")
+		# Tàu máy đánh nhau: một chiếc chìm nổ cũng tạt chiếc bên cạnh.
+		await _b2_reset("thuyen_chai")
+		var a: Ship = await _b2_foe(4, 120.0)
+		var b: Ship = await _b2_foe(1, 120.0)
+		b.global_position = a.global_position + Vector3(a.half_beam + b.half_beam + 5.0, 0, 0)
+		await _wait(0.3)
+		var b0 := b.hp
+		a.take_damage(99999.0, a.global_position, b)
+		await _wait(1.5)
+		ok.call(b.hp < b0, "tau_may_chim_no_tat_tau_ben")
+		# Tàu đưa về hạm đội thì không nổ.
+		await _b2_reset("thuyen_chai")
+		var f: Ship = await _b2_foe(1)
+		_start_boarding(f)
+		_boarding["to_fleet"] = true
+		_end_boarding(true)
+		await _wait(0.3)
+		ok.call(not is_instance_valid(f), "ve_ham_doi_khong_no")
+
+	print("BOARD2 OK" if bad.is_empty() else "BOARD2 FAIL " + str(bad))
 
 
 ## Thử L3: tàu địch áp sát mạn phải tàu mình, vào áp mạn rồi đu dây sang boong nó. hp_k: phần máu còn lại của địch.
@@ -8015,6 +8256,7 @@ func _run_scenario() -> void:
 			# A) gài trên boong rồi đu dây về tàu mình; B) gài trong kho thuốc súng (tàu đầy máu vẫn chìm nhanh);
 			# C) ở lại trên tàu khi nó chìm (phải rơi xuống nước, còn sống); D) chiếm tàu được thêm thùng; E) mua ở cảng.
 			_test_ship()
+			spawn_tier = Game.tier(Game.current)   # kịch bản này cần địch ngang cỡ tàu mình
 			await _wait(0.5)
 			for e_v in enemies.duplicate():
 				(e_v as Node).queue_free()
@@ -8074,11 +8316,10 @@ func _run_scenario() -> void:
 			await _wait(3.0)
 			# --- B: kho thuốc súng ---
 			Game.charges = PowderKeg.MAX
-			var cur := Game.current
-			if int(Game.current_spec().get("decks", 1)) < 3:
-				Game.current = "manh_ho"      # chỉ để chọn cỡ tàu địch có kho thuốc súng
+			var keep_tier := spawn_tier
+			spawn_tier = maxi(spawn_tier, Game.tier("manh_ho"))      # tàu địch cỡ có kho thuốc súng
 			var eb := await _charge_stage(1.0, "")
-			Game.current = cur
+			spawn_tier = keep_tier
 			var room_b := {}
 			for r: Dictionary in ShipLayout.rooms(eb.prof):
 				if str(r.kind) == "thuoc_sung":
@@ -8188,6 +8429,7 @@ func _run_scenario() -> void:
 			# --- D: chiếm tàu thì được thêm một thùng ---
 			Game.charges = 1
 			var ed := await _charge_stage(0.3, "")
+			(_boarding["battle"] as BoardBattle).release_all()
 			for i in 60:
 				if _boarding.is_empty() or bool(_boarding.get("done", false)):
 					break
@@ -8274,6 +8516,9 @@ func _run_scenario() -> void:
 				await _wait(1.0)
 				print("TOWER LEVEL ", character.level, " Y ", character.global_position.y, " VIEW ", Game.viewpoints)
 				await _shot("tower_top")
+		"boarding2":
+			await _test_boarding2()
+			get_tree().quit()
 		"board":
 			_test_ship()
 			player_ship.global_position = Vector3(600, 0, -300)
@@ -8294,6 +8539,8 @@ func _run_scenario() -> void:
 				await _test_vault(float(_boarding["side"]))
 				print("ON ENEMY SHIP ", character.ship == e2, " level=", character.level)
 				await _shot("fight")
+				if not _boarding.is_empty():
+					(_boarding["battle"] as BoardBattle).release_all()   # kiểm thử dọn trận nhanh
 				for i in 40:
 					if _boarding.is_empty():
 						break
@@ -10039,6 +10286,8 @@ func _run_scenario() -> void:
 				if OS.get_environment("GM_SHOT") != "":
 					print("FPS apman2 ", await _measure())
 				await _shot("apman2")
+				if not _boarding.is_empty():
+					(_boarding["battle"] as BoardBattle).release_all()   # kiểm thử dọn trận nhanh
 				for i in 200:
 					if _boarding.is_empty():
 						break
@@ -10829,6 +11078,8 @@ func _run_scenario() -> void:
 			_start_boarding(g2)
 			character.hp = 9999.0
 			character.max_hp = 9999.0
+			if not _boarding.is_empty():
+				(_boarding["battle"] as BoardBattle).release_all()   # kiểm thử dọn trận nhanh
 			var t5 := 0.0
 			while not _boarding.is_empty() and t5 < 60.0:
 				for f_v in _boarding.get("foes", []):
@@ -11789,6 +12040,8 @@ func _run_scenario() -> void:
 			var total: int = (_boarding.foes as Array).size()
 			var before := Game.crew.size()
 			var killed := 0
+			if not _boarding.is_empty():
+				(_boarding["battle"] as BoardBattle).release_all()   # kiểm thử dọn trận nhanh
 			while not _boarding.is_empty() and not bool(_boarding["done"]):
 				for f_v in _boarding["foes"]:
 					if is_instance_valid(f_v) and (f_v as Fighter).alive:
@@ -12995,6 +13248,7 @@ func _run_scenario() -> void:
 			if _board_opt != null:
 				_start_boarding(_board_opt)
 				await _wait(4.0)
+				(_boarding["battle"] as BoardBattle).release_all()
 				for c2: Variant in (_boarding["foes"] as Array).duplicate():
 					if is_instance_valid(c2) and (c2 as Fighter).alive:
 						(c2 as Fighter).hurt(999.0, character, "sword")
