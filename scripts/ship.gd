@@ -943,6 +943,10 @@ func _sink_blast() -> void:
 		return
 	FX.explosion(get_parent(), visual.global_transform * Vector3(0, ShipBuilder.deck_y(prof, 0.5) - 0.5, ShipLayout.z_of(prof, 0.45)), clampf(half_len / 16.0, 0.9, 1.6))
 	Sfx.play("cannon", global_position, 6.0)
+	# Tàu nào nổ cũng tạt sang tàu và người đứng gần (tàu máy đánh nhau cũng vậy).
+	var w := get_parent()
+	if w != null and w.has_method("focus_position") and not has_meta("no_splash"):
+		Blast.splash(w, self, global_position + Vector3.UP * 3.0, 1.0)
 
 
 ## Khoảng chừa giữa thân tàu đang chìm và tàu khác.

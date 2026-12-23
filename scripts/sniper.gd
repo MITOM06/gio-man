@@ -368,6 +368,9 @@ func _fire() -> void:
 		at += Vector3(randf_range(-1.0, 1.0), randf_range(-0.5, 0.8), randf_range(-1.0, 1.0))
 	_drop_aim()
 	reload_t = randf_range(RELOAD_MIN, RELOAD_MAX)
+	# Trận đổ bộ kéo vài phút: bắn thưa hơn, không thì xạ thủ trên chòi một mình quét hết quân.
+	if not (world.get("_boarding") as Dictionary).is_empty():
+		reload_t *= 2.5
 	human.kick()
 	human.restart(Human.A_PISTOL_SHOOT, 0.05)
 	var dir := (at - muzzle).normalized()

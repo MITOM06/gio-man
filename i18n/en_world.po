@@ -945,3 +945,21 @@ msgstr "Leave the helm in battle: the first mate steers, gunners keep firing"
 
 msgid "F cạnh pháo mạn tàu mình: nạp đạn phụ, chuột ngắm (lên / xuống: xa / gần), chuột trái bắn, F rời"
 msgstr "F by your own cannon: help load, mouse to aim (up / down: far / near), left click fires, F leaves"
+
+msgid "Sóng nổ tạt trúng tàu mình! Thân tàu mất %d máu."
+msgstr "The blast wave hits your ship! The hull loses %d health."
+
+msgid "Viện binh địch từ dưới hầm trồi lên!"
+msgstr "Enemy reinforcements are pouring up from below!"
+
+msgid "Tàu địch đang cháy xuống kho thuốc súng! Cho tàu ra xa ngay, còn khoảng %d giây."
+msgstr "The enemy ship is burning down to its powder store! Get your ship clear now, about %d seconds left."
+
+msgid "Sắp nổ!"
+msgstr "It's about to blow!"
+
+msgid "Áp mạn! Tàu địch cao hơn: chạy ra mạn sát nó, hướng sang đó, nhấn Space để bám rồi giữ W trèo lên."
+msgstr "Alongside! The enemy ship is taller: run to the rail next to it, face it, press Space to grab on, then hold W to climb."
+
+msgid "Hướng ra ngoài + Space: bám mạn tàu bên kia rồi trèo lên"
+msgstr "Face outward + Space: grab the other ship's side and climb"

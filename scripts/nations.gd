@@ -59,6 +59,40 @@ static func zone(pos: Vector3, islands: Array) -> String:
 	return best
 
 
+## Cỡ tàu theo vùng biển, không theo tàu người chơi: [xa cảng xuất phát tối đa (m), trọng số từng cỡ 0..8].
+## Quanh cảng đầu tiên chỉ toàn tàu nhỏ; càng ra xa càng hay gặp tàu lớn.
+const TIER_BANDS := [
+	[1800.0, [60, 28, 12]],
+	[3500.0, [22, 28, 24, 17, 9]],
+	[5500.0, [0, 8, 15, 24, 22, 18, 11, 2]],
+	[1.0e9, [0, 0, 0, 10, 18, 20, 24, 18, 10]],
+]
+const HUNTER_TIER := [1, 3, 4, 6]      # tàu săn người bị truy nã: cỡ tối thiểu theo số sao
+const NEAR_NAVY_MAX := 3               # hải quân quanh cảng nhà to nhất cỡ này
+
+
+## Cỡ một con tàu sinh ra ở pos. home: cảng xuất phát. Hải quân hay đi tàu to hơn một cỡ.
+static func tier_at(pos: Vector3, home: Vector3, fac: String) -> int:
+	var d := Vector2(pos.x - home.x, pos.z - home.z).length()
+	var band := 0
+	while d > float(TIER_BANDS[band][0]):
+		band += 1
+	var w: Array = TIER_BANDS[band][1]
+	var total := 0
+	for v: int in w:
+		total += v
+	var r := randi() % total
+	var t := 0
+	while r >= int(w[t]):
+		r -= int(w[t])
+		t += 1
+	if fac == "navy" and randf() < 0.6:
+		t += 1
+		if band == 0:
+			t = mini(t, NEAR_NAVY_MAX)
+	return mini(t, Game.SHIPS.size() - 1)
+
+
 ## Chọn loại tàu + phe cho tàu sinh ra ở pos. kind: "" = tuỳ vùng, hoặc ép loại.
 static func pick(pos: Vector3, islands: Array, kind: String) -> Array:
 	var z := zone(pos, islands)
