@@ -13388,6 +13388,32 @@ func _run_scenario() -> void:
 			var before := character.stamina
 			character.attack()
 			tok.call(character.stamina < before, "chem_ton_suc")
+			# Rơi từ cao: 4 m thì đứng vững, 10 m thì ngã sóng soài.
+			await _wait(1.0)
+			var ground := character.global_position
+			character.hp = character.max_hp
+			character.global_position = ground + Vector3(0, 4.0, 0)
+			character._fall_top = character.global_position.y
+			character._on_floor = false
+			await _wait(2.0)
+			tok.call(character._down_t <= 0.0 and character.hp >= character.max_hp - 0.5, "roi_4m_khong_sao")
+			character.global_position = ground + Vector3(0, 10.0, 0)
+			character._fall_top = character.global_position.y
+			character._on_floor = false
+			await _wait(1.8)
+			tok.call(character._down_t > 0.0 and character.hp < character.max_hp - 1.0, "roi_10m_nga")
+			await _wait(3.0)
+			# Bơi gấp cũng tốn sức.
+			var sea := Vector3(3000, 0, -3000)
+			character.enter_water(sea + Vector3(0, -1.2, 0), 0.0, true)
+			await _wait(1.0)
+			character.stamina = 1.0
+			Input.action_press("move_fwd")
+			Input.action_press("sprint")
+			await _wait(3.0)
+			Input.action_release("move_fwd")
+			Input.action_release("sprint")
+			tok.call(character.level == "swim" and character.stamina < 0.85, "boi_gap_ton_suc")
 			print("STAMINA ", "OK" if tbad.is_empty() else "FAIL " + str(tbad))
 		"wounds":
 			# X2: ảnh vết thương ở bốn mức máu (trước, sau).

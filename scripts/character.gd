@@ -249,6 +249,21 @@ func sea_lurch(away: Vector3, k: float, heavy: bool) -> void:
 		_act_t = 0.3
 
 
+## Ngã sóng soài rồi lồm cồm bò dậy (sức nổ, sóng đánh, rơi quá cao).
+func _knock_down() -> void:
+	_down_t = Fighter.KNOCK_T + Fighter.GETUP_T
+	_act_t = _down_t
+	_atk_t = -1.0
+	rolling = false
+	human.set_weapon("none")
+	human.set_upper("", 0.0)
+	human.restart("u2/Hit_Knockback", 0.08)
+	_lay(LayBody.DOWN)
+	get_tree().create_timer(Fighter.KNOCK_T, false).timeout.connect(func() -> void:
+		if alive and _down_t > 0.0:
+			human.restart("u2/LayToIdle", 0.15))
+
+
 ## Sóng xung kích vụ nổ đánh tới (from: tâm nổ, toàn cục; k: 0..1, 1 = sát tâm nổ): bị thương và bị hất ra xa.
 func blast_hit(from: Vector3, dmg: float, k: float) -> void:
 	if not active or not alive:
@@ -258,17 +273,7 @@ func blast_hit(from: Vector3, dmg: float, k: float) -> void:
 	if not alive or k <= 0.05:
 		return
 	if k > 0.45 and level in ["deck", "hold", "land"]:
-		_down_t = Fighter.KNOCK_T + Fighter.GETUP_T
-		_act_t = _down_t
-		_atk_t = -1.0
-		rolling = false
-		human.set_weapon("none")
-		human.set_upper("", 0.0)
-		human.restart("u2/Hit_Knockback", 0.08)
-		_lay(LayBody.DOWN)
-		get_tree().create_timer(Fighter.KNOCK_T, false).timeout.connect(func() -> void:
-			if alive and _down_t > 0.0:
-				human.restart("u2/LayToIdle", 0.15))
+		_knock_down()
 	var away := global_position - from
 	away.y = 0.0
 	away = away.normalized() if away.length() > 0.05 else facing_dir()
@@ -760,6 +765,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if level == "swim":
 		_do_swim(delta, ix, iy, move, blocked)
+		_do_stamina(delta)
 		_apply_cam(delta)
 		return
 	underwater = false
@@ -940,7 +946,11 @@ func _move_land(delta: float, move: Vector3, spd: float, blocked: bool) -> void:
 		armed = false
 		crouching = false
 		human.set_weapon("none")
-		Sfx.play("splash", p, -4.0)
+		# Lao từ trên cao xuống thì nước bắn tung, càng cao càng mạnh.
+		var drop_w := _fall_top - p.y
+		Sfx.play("splash", p, -4.0 + clampf(drop_w * 0.8, 0.0, 8.0))
+		if drop_w > 2.0:
+			FX.splash(world, Vector3(p.x, Waves.height(p.x, p.z), p.z), clampf(drop_w / 10.0, 0.3, 1.0))
 		world.call("on_enter_water")
 
 
@@ -1068,6 +1078,9 @@ func _land_from(drop: float) -> void:
 		Sfx.play("jump_land", global_position, -6.0)
 	if drop > 6.0:
 		hurt((drop - 6.0) * 11.0, null, "fall")
+	# Rơi từ rất cao mà còn sống thì không đứng phắt dậy được.
+	if drop > 8.0 and alive:
+		_knock_down()
 
 
 func _do_climb(delta: float, iy: float) -> void:
@@ -1179,7 +1192,7 @@ func _do_swim(delta: float, ix: float, iy: float, move: Vector3, blocked: bool) 
 	var fast := false
 	if not blocked:
 		vert = (1.0 if Input.is_action_pressed("jump") else 0.0) - (1.0 if Input.is_action_pressed("crouch") else 0.0)
-		fast = Input.is_action_pressed("sprint")
+		fast = Input.is_action_pressed("sprint") and not winded
 	var want := move
 	if depth > 0.5:
 		var cf := -camera.global_transform.basis.z
@@ -1207,7 +1220,7 @@ func _do_swim(delta: float, ix: float, iy: float, move: Vector3, blocked: bool) 
 	_push_out_of_hulls(false)
 	p = global_position
 	_moving = velocity.length() > 0.5
-	_sprinting = false
+	_sprinting = fast and _moving      # bơi gấp cũng tốn sức như chạy
 	in_bush = false
 
 	if underwater:
