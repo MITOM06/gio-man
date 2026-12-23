@@ -63,6 +63,12 @@ func _ready() -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("GM_SHOT"))
 		print("SHOT menu")
+		if OS.get_environment("GM_MENU") == "loading":
+			_main.visible = false
+			_show_loading()
+			await get_tree().create_timer(0.5).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(OS.get_environment("GM_SHOT").replace(".png", "_loading.png"))
 		if OS.get_environment("GM_MENU") == "slots":
 			_main.visible = false
 			_refresh_slots()
@@ -248,9 +254,36 @@ func _refresh_slots() -> void:
 	_slot_box.add_child(back)
 
 
+var _loading := false
+
+
+## Dựng thế giới mất chừng mười giây và chiếm luôn luồng chính: vẽ màn chờ ra trước rồi mới nạp, không thì menu
+## đứng cứng, tưởng game treo.
 func _start() -> void:
+	if _loading:
+		return
+	_loading = true
 	Sfx.play("ui")
+	_show_loading()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
 	get_tree().change_scene_to_file("res://main.tscn")
+
+
+func _show_loading() -> void:
+	var cover := ColorRect.new()
+	cover.color = Color(0.03, 0.07, 0.11)
+	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cover.mouse_filter = Control.MOUSE_FILTER_STOP
+	_ui.add_child(cover)
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 14)
+	cover.add_child(box)
+	for l: Label in [UIStyle.title("GIÓ MẶN", 46), SettingsPanel.label(tr("Đang dựng biển đảo…"), 22, UIStyle.BONE)]:   # no-tr
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(l)
 
 
 func _process(delta: float) -> void:

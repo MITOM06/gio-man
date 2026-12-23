@@ -162,7 +162,7 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 - [ ] Y3 Vật lý trên boong khi giông: người nghiêng mình giữ thăng bằng thay vì nghiêng cứng theo sàn; đồ lỏng và cột buồm hai tàu sát nhau không xuyên nhau
 - [x] Y4 Kinh tế khớp luật mới: tiền hợp đồng săn tàu theo cỡ tàu địch thật; econ_model theo vùng biển (ECON OK)
 - [x] Y5 (24/12: mỗi đảo cảng thêm tối đa 4 người trên hai cánh phố; bến đã có va chạm từ X10; chữ hải đồ né biểu tượng; lính tuần không lún vào cột — noclip đảo tổng 0, AUTO OK) Đảo mới có sức sống: người đi lại ở phố mới; mép bến có va chạm; chữ trên hải đồ không đè nhau
-- [ ] Y6 Mở game nhanh lại (13 giây -> gần 9)
+- [x] Y6 (24/12: dựng đảo 10,7 -> 8,9 giây nhờ gộp mesh phố trên nhiều luồng; thêm màn "Đang dựng biển đảo…" khi bấm Chơi; bỏ logo Godot lúc mở) Mở game nhanh lại (13 giây -> gần 9)
 - [x] Y7 Giông ban đêm vẫn nhìn rõ boong
 - [ ] Y8 Soát vật lý những gì đã có: rơi từ cao, bơi, lên xuống bến, đạn pháo, xuồng; sửa lỗi nhìn thấy được
 - [x] Y9 Lỗi "triangulation failed" trong HUD bản đồ

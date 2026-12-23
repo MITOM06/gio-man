@@ -1016,3 +1016,6 @@ msgstr "Sprinting, slashing, rolling and jumping cost stamina: run out and you m
 
 msgid "Tàu cỡ %s."
 msgstr "Its ship is %s-sized."
+
+msgid "Đang dựng biển đảo…"
+msgstr "Building the seas and islands…"
