@@ -41,8 +41,10 @@ static func _chasers(ship: Ship, level: int) -> void:
 			g.cyl(c + Vector3(-0.05, 0, 0), c + Vector3(0.05, 0, 0), 0.17 * sc, 0.17 * sc, IRON, 10, true)
 		ship.chase_muzzles.append(muzzle)
 	ship.visual.add_child(g.node("Chasers", ShipBuilder._detail_mat()))
-	# Một vòng cản ôm cả hai bệ: người đi vòng chứ không xuyên qua súng.
-	ship.obstacles.append({"x": 0.0, "z": muzzle_z + 1.9 * sc - 0.45 * sc, "r": 0.55 + 0.2 * sc})
+	# Mỗi khẩu một vật cản dài dọc nòng ("half" = nửa chiều dài): không xuyên qua súng, vẫn lách giữa hai khẩu
+	# ra tới đầu mũi được. Hai vật không chồng nhau nên không kẹt người.
+	for sx2: float in [-0.55, 0.55]:
+		ship.obstacles.append({"x": sx2, "z": muzzle_z + 1.05 * sc, "half": 0.7 * sc, "r": 0.1})
 
 
 ## Cấp 1: đai sắt ôm mũi trên mặt nước và thanh sắt chạy dọc sống mũi. Cấp 2: thêm mỏ sắt nhọn chìa ra, đinh tán.

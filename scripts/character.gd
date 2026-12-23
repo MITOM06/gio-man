@@ -1499,7 +1499,7 @@ func _try_ship_catch() -> bool:
 	for s: Ship in world.call("nearby_ships", global_position, 70.0):
 		var p: Dictionary = s.prof
 		var l := s.visual.to_local(global_position)
-		var t := ShipLayout.t_of(p, l.z)
+		var t := l.z / float(p.L) + 0.5
 		var rng := ShipLayout.deck_range(p)
 		if t >= rng.x and t <= rng.y:
 			var fy := ShipLayout.floor_y(p, l.x, l.z)
