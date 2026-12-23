@@ -4107,7 +4107,9 @@ func _update_sail(delta: float) -> void:
 	else:
 		lines.append(tr("[F] Thả neo gần %s (rồi nhảy xuống bơi vào bờ)") % tr(str((_land_opt["island"] as Island).def["name"])))
 	if hunt != null and _land_opt.is_empty() and not (hunt.call("can_start") as Dictionary).is_empty():
-		lines.append(tr("[F] Hạ xuồng săn ở %s") % tr(str((hunt.call("can_start") as Dictionary)["name"])))
+		lines.append(tr("[F] Xuống xuồng săn ở %s") % tr(str((hunt.call("can_start") as Dictionary)["name"])))
+	if hunt != null and _land_opt.is_empty() and not (hunt.call("blocked_zone") as Dictionary).is_empty():
+		lines.append(tr("Bãi săn %s: tàu nhỏ quá, không chở được xuồng săn") % tr(str((hunt.call("blocked_zone") as Dictionary)["name"])))
 	if in_combat:
 		lines.append(tr("[Space] giữ để nấp tránh đạn  ·  [Z] ống nhòm  ·  [B] thùng thuốc nổ"))
 	if course_goal != null:
@@ -4120,10 +4122,10 @@ func _update_sail(delta: float) -> void:
 			if isl2.has_port and p.distance_to(isl2.mooring.origin) < 220.0:
 				lines.append(tr("Sắp tới %s: hạ buồm (S) cho tàu chậm lại để cập bến") % str(isl2.def["port"]))
 				break
-	if hunt != null and not hunting() and absf(s.speed) > 4.0:
+	if hunt != null and not hunting() and absf(s.speed) > 4.0 and Game.carries_boat(s.spec):
 		var zone: Dictionary = hunt.call("zone_at", p, 60.0)
 		if not zone.is_empty():
-			lines.append(tr("Bãi săn %s: hạ buồm (S) cho tàu chậm lại để hạ xuồng") % tr(str(zone.get("name", ""))))
+			lines.append(tr("Bãi săn %s: hạ buồm (S) cho tàu chậm lại để xuống xuồng") % tr(str(zone.get("name", ""))))
 	_update_cannon_aim()
 	if _aim_point != null:
 		lines = [tr("Chuột trái: bắn pháo mạn phải theo đường ngắm") if _aim_side == 1 else tr("Chuột trái: bắn pháo mạn trái theo đường ngắm"), tr("Hạ / nâng camera để chỉnh tầm")]
@@ -4565,6 +4567,8 @@ func _interact() -> void:
 			var hz: Dictionary = hunt.call("can_start")
 			if not hz.is_empty():
 				hunt.call("start", hz)
+			elif not (hunt.call("blocked_zone") as Dictionary).is_empty():
+				Game.say("Tàu nhỏ quá, không chở được xuồng săn.")
 		return
 	if _drop_target != null and is_instance_valid(_drop_target):
 		_do_drop()
@@ -5040,6 +5044,10 @@ func quit_game() -> void:
 # ---------- Phím, chuột ----------
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Cảnh mở đầu chuyến săn nuốt mọi phím (Esc chỉ bỏ qua cảnh, không mở bảng tạm dừng).
+	if hunting() and str(hunt.get("state")) == "intro" and hud.modal == "" and not _dead:
+		hunt.call("handle_input", event)
+		return
 	if hunting() and hud.modal == "" and not _dead and not event.is_action_pressed("pause") and not event.is_action_pressed("map"):
 		if bool(hunt.call("handle_input", event)):
 			return
@@ -5532,6 +5540,286 @@ func _i18n_tour() -> void:
 	await _wait(1.0)
 	scan.call("sail")
 	print("I18N TOUR done, missing ", dump.get("count") if dump != null else -1)
+
+
+## Tàu thử chở được xuồng săn.
+func _test_hunt_ship() -> void:
+	if not Game.carries_boat(player_ship.spec):
+		Game.add_gold(99999)
+		shop_buy("en_bien")
+
+
+## Phóng lao gồng lực: thả ngay thì yếu, giữ đầy thì mạnh; ảnh lúc gồng, lúc vung, vòng ngắm.
+func _test_charge(cam: Camera3D) -> void:
+	var boat: Node3D = hunt.boat
+	hunt.state = "hunting"
+	hunt.boat_hp = 3
+	hunt._drop_harpoon()
+	hunt._done_t = -1.0
+	hunt._throw_t = 0.0
+	hunt._cam.current = true
+	hunt._cam_yaw = hunt._yaw
+	hunt._cam_pitch = 0.3
+	var target: BigFish = hunt.call("spawn_test_fish", "sperm", boat.global_position - boat.global_transform.basis.z * 15.0)
+	target.set_process(false)
+	target.global_position = boat.global_position - boat.global_transform.basis.z * 14.0 + Vector3(0, -0.6, 0)
+	target.global_transform.basis = Basis(Vector3.UP, boat.rotation.y + PI * 0.5)
+	await _wait(0.3)
+	var res := {}
+	for mode_q: Array in [["tap", 0.04], ["full", 1.3], ["tired", 3.6]]:
+		hunt._throw_t = 0.0
+		hunt._drop_harpoon()
+		hunt.hooked = null
+		target.hp = target.max_hp
+		hud.visible = true
+		hunt.charge_start()
+		await _wait(float(mode_q[1]))
+		var q: float = hunt.charge()
+		var speed: float = hunt._speed_for(q)
+		if mode_q[0] != "tap":
+			await _shot("ring_" + str(mode_q[0]))
+			if mode_q[0] == "full":
+				hunt._aiming = false
+				cam.current = true
+				cam.fov = 45.0
+				cam.global_position = boat.global_transform * Vector3(-4.0, 2.1, -1.0)
+				cam.look_at(boat.global_transform * Vector3(0, 1.5, -2.55))
+				await _wait(0.1)
+				await _shot("windup")
+				cam.global_position = boat.global_transform * Vector3(3.0, 2.3, 1.2)
+				cam.look_at(boat.global_transform * Vector3(0, 1.4, -2.55))
+				await _wait(0.1)
+				await _shot("windup_b")
+		hunt.charge_release()
+		var v0: float = (hunt._harpoon.get("vel", Vector3.ZERO) as Vector3).length()
+		if mode_q[0] == "full":
+			await _wait(0.1)
+			await _shot("release")
+			cam.global_position = boat.global_transform * Vector3(-4.0, 2.1, -1.0)
+			cam.look_at(boat.global_transform * Vector3(0, 1.3, -2.8))
+			await _wait(0.2)
+			await _shot("follow")
+		hunt._cam.current = true
+		# Đo sát thương của đúng mức lực này (trúng thẳng).
+		hunt._harpoon["q"] = q
+		var hp0: float = target.hp
+		var n: Node3D = hunt._harpoon["node"]
+		hunt._hit(target, n)
+		res[mode_q[0]] = [q, v0, hp0 - target.hp, speed]
+		target.state = "roam"
+		print("WHALE charge ", mode_q[0], " q=", snappedf(q, 0.01), " speed=", snappedf(v0, 0.1), " dmg=", snappedf(hp0 - target.hp, 0.1))
+		await _wait(1.3)
+	var good: bool = float(res.tap[0]) < 0.15 and float(res.full[0]) > 0.95 and float(res.tired[0]) < float(res.full[0]) - 0.2 \
+		and float(res.full[1]) > float(res.tap[1]) * 1.8 and float(res.full[2]) > float(res.tap[2]) * 1.8
+	print("WHALE charge ok=", good)
+	if not good:
+		print("WHALE FAIL charge")
+	hunt._drop_harpoon()
+	hunt.hooked = null
+	target.queue_free()
+	hunt.fish.clear()
+	hud.visible = false
+	await _wait(0.3)
+
+
+## Săn cá voi và cá lớn: ảnh cận xuồng + từng loài, phóng lao tới chết, nhận hàng, ăn đòn quật đuôi.
+func _test_whale() -> void:
+	var z: Dictionary = Hunt.ZONES[1]
+	_general_t = 1e9
+	_sea_t = 1e9
+	daynight.call("set_hour", 10.0)
+	weather.call("set_state", "clear", true)
+	player_ship.global_position = z["pos"]
+	player_ship.rotation.y = 0.0
+	player_ship.anchored = true
+	player_ship.speed = 0.0
+	_prev_heading = 0.0
+	await _wait(0.6)
+	var ok := true
+	_test_hunt_ship()
+	await _wait(0.8)
+	_enter_sail()
+	player_ship.global_position = z["pos"]
+	player_ship.speed = 0.0
+	player_ship.anchored = true
+	await _wait(0.3)
+	var cam := Camera3D.new()
+	cam.far = 7000.0
+	add_child(cam)
+	# Đuôi tàu lớn có xuồng treo.
+	for e_v in enemies.duplicate():
+		(e_v as Node).queue_free()
+	enemies.clear()
+	hunt.call("start", z)
+	await _wait(0.6)
+	hunt._end_intro()
+	await _wait(0.4)
+	for f_v in hunt.fish:
+		if is_instance_valid(f_v):
+			(f_v as Node).queue_free()
+	for zz: Dictionary in Hunt.ZONES:
+		hunt._cool[str(zz["id"])] = 1e9
+		hunt._zone_fish[str(zz["id"])] = []
+	hunt.fish.clear()
+	var boat: Node3D = hunt.boat
+	boat.global_position = player_ship.global_position + Vector3(60, 0, 0)
+	hunt._yaw = 0.0
+	hud.visible = false
+	await _wait(1.0)
+	for view: Array in [["side", Vector3(7.5, 2.4, 0.5)], ["bow", Vector3(4.0, 3.2, -6.5)], ["top", Vector3(1.6, 7.5, 2.8)], ["close", Vector3(-3.4, 2.3, 3.6)]]:
+		cam.current = true
+		cam.fov = 55.0
+		cam.global_position = boat.global_position + (view[1] as Vector3)
+		cam.look_at(boat.global_position + Vector3(0, 0.5, 0))
+		await _wait(0.15)
+		await _shot("boat_" + str(view[0]))
+	Input.action_press("move_fwd")
+	for i in 3:
+		await _wait(0.45)
+		cam.global_position = boat.global_position + Vector3(6.0, 2.6, -2.5)
+		cam.look_at(boat.global_position + Vector3(0, 0.4, 0))
+		await _wait(0.05)
+		await _shot("row_%d" % i)
+	print("WHALE rowing speed=", snappedf(hunt._speed, 0.1))
+	Input.action_release("move_fwd")
+	await _wait(1.6)
+	for kind: String in ["sperm", "humpback", "white", "orca", "ray"]:
+		var len0 := float(BigFish.KINDS[kind]["len"])
+		# Ảnh "phòng mẫu": nhấc cá lên khỏi nước để soi dáng.
+		var model: BigFish = BigFish.create(kind, boat.global_position, 40.0, 7)
+		add_child(model)
+		model.set_process(false)
+		model.global_position = boat.global_position + Vector3(0, 30, -40)
+		model.global_transform.basis = Basis.IDENTITY
+		model._mat.set_shader_parameter("amp", float(BigFish.KINDS[kind]["amp"]) * 0.7)
+		model._mat.set_shader_parameter("phase", 1.0)
+		var mid := model.global_position + Vector3(0, 0, -len0 * 0.03)
+		for view2: Array in [["side", Vector3(1.0, 0.12, 0.02)], ["quarter", Vector3(0.62, 0.30, 0.62)], ["under", Vector3(0.6, -0.55, 0.25)], ["topf", Vector3(0.25, 0.95, 0.12)]]:
+			cam.current = true
+			cam.fov = 40.0
+			cam.global_position = mid + (view2[1] as Vector3).normalized() * len0 * (1.55 if view2[0] == "side" else 1.5)
+			cam.look_at(mid)
+			await _wait(0.12)
+			await _shot(kind + "_" + str(view2[0]))
+		model.queue_free()
+		# Ngoài biển, sát mặt nước.
+		var sw: BigFish = hunt.call("spawn_test_fish", kind, boat.global_position + Vector3(-len0 * 0.5 - 6.0, 0, -len0 * 0.5 - 7.0))
+		sw.boat = null
+		sw.home = sw.global_position
+		sw.radius = 60.0
+		sw._spout_t = 1.4
+		await _wait(2.3)
+		cam.fov = 55.0
+		cam.global_position = sw.global_position + Vector3(len0 * 0.75 + 4.0, 3.0 + len0 * 0.3, len0 * 0.4)
+		cam.look_at(sw.global_position + Vector3(0, 1.0, 0))
+		await _wait(0.1)
+		await _shot(kind + "_sea")
+		# Phóng lao tới chết.
+		sw.set_process(false)
+		var fwd := -boat.global_transform.basis.z
+		sw.global_position = boat.global_position + Vector3(fwd.x, 0, fwd.z).normalized() * (len0 * 0.3 + 9.0) + Vector3(0, -0.5, 0)
+		sw.global_transform.basis = Basis(Vector3.UP, boat.rotation.y + PI * 0.5)
+		sw.boat = boat
+		Game.res.clear()
+		var gold0: int = Game.gold
+		hunt.boat_hp = 3
+		hunt.state = "hunting"
+		hunt._cam.current = true
+		hunt._cam_yaw = hunt._yaw
+		hunt._cam_pitch = 0.3
+		var throws := 0
+		hud.visible = true
+		while sw.alive and throws < 40:
+			hunt._throw_t = 0.0
+			hunt._drop_harpoon()
+			hunt.call("throw_dir", hunt.call("aim_at", sw.global_position))
+			throws += 1
+			await _wait(0.7)
+			if throws == 2:
+				await _shot(kind + "_hunt")
+		var got: Dictionary = Game.res.duplicate()
+		var pay: bool = Game.gold - gold0 == int(sw.max_hp * Hunt.GOLD_PER_HP) and not got.is_empty()
+		print("WHALE ", kind, " throws=", throws, " dead=", not sw.alive, " gold+", Game.gold - gold0, " loot=", got)
+		ok = ok and not sw.alive and pay
+		hud.visible = false
+		hunt._done_t = -1.0
+		hunt._drop_harpoon()
+		sw.queue_free()
+		hunt.fish.clear()
+		await _wait(0.3)
+	await _test_charge(cam)
+	# Cá voi quật đuôi vào xuồng (để AI tự xoay, giơ, đập).
+	for kind2: String in ["humpback", "sperm"]:
+		hunt.boat_hp = 3
+		hunt.state = "hunting"
+		var wh: BigFish = hunt.call("spawn_test_fish", kind2, boat.global_position + Vector3(-16.0, -1.2, -12.0))
+		wh.home = boat.global_position
+		wh.radius = 100.0
+		wh.state = "slap"
+		wh._state_t = 0.0
+		var shot_up := false
+		var t := 0.0
+		while t < 9.0 and hunt.boat_hp == 3:
+			await _wait(0.1)
+			t += 0.1
+			if not shot_up and wh._lift > 0.85:
+				shot_up = true
+				cam.current = true
+				cam.global_position = boat.global_position + Vector3(9.0, 4.0, 7.0)
+				cam.look_at(boat.global_position.lerp(wh.tail_tip(), 0.6) + Vector3(0, 1.0, 0))
+				await _wait(0.05)
+				await _shot(kind2 + "_slap")
+		print("WHALE slap ", kind2, " hit=", hunt.boat_hp == 2, " attack=", wh.last_attack, " t=", snappedf(t, 0.1))
+		ok = ok and hunt.boat_hp == 2 and wh.last_attack == "slap"
+		# Đau thì lặn.
+		var dived := false
+		for i2 in 8:
+			wh._dive_cd = 0.0
+			wh.hurt(1.0)
+			if wh.state == "dive":
+				dived = true
+				break
+		await _wait(2.5)
+		print("WHALE dive ", kind2, " state=", wh.state, " y=", snappedf(wh.global_position.y, 0.1))
+		ok = ok and dived and wh.global_position.y < -3.0
+		wh.queue_free()
+		hunt.fish.clear()
+		await _wait(0.3)
+	# Tàu lớn: xuồng treo đuôi.
+	hunt.call("abort")
+	Game.add_gold(999999)
+	shop_buy("long_vuong")
+	await _wait(1.0)
+	var sh := player_ship
+	cam.current = true
+	cam.fov = 50.0
+	var stern := sh.global_transform.basis.z
+	var sb := sh.find_child("SternBoat", true, false) as Node3D
+	var at := sb.global_position if sb != null else sh.global_position
+	cam.global_position = at + stern * 9.0 + sh.right() * 6.0 + Vector3(0, 2.0, 0)
+	cam.look_at(at)
+	await _wait(0.5)
+	await _shot("stern")
+	print("WHALE stern boat=", sh.find_child("SternBoat", true, false) != null)
+	# Tàu nhỏ nhất chở được xuồng (Én Biển): xuồng không được che boong / bánh lái.
+	shop_buy("en_bien")
+	await _wait(1.0)
+	sh = player_ship
+	sb = sh.find_child("SternBoat", true, false) as Node3D
+	ok = ok and sb != null
+	if sb != null:
+		at = sb.global_position
+		stern = sh.global_transform.basis.z
+		cam.global_position = at + stern * 8.0 + sh.right() * 7.0 + Vector3(0, 2.5, 0)
+		cam.look_at(at)
+		await _wait(0.3)
+		await _shot("stern_small")
+		cam.global_position = at - stern * 9.0 + sh.right() * 4.0 + Vector3(0, 9.0, 0)
+		cam.look_at(at - stern * 1.5)
+		await _wait(0.3)
+		await _shot("stern_small_deck")
+	print("WHALE ", "OK" if ok else "FAIL")
+	get_tree().quit()
 
 
 func _wait(sec: float) -> void:
@@ -9184,6 +9472,18 @@ func _run_scenario() -> void:
 			get_tree().quit()
 		"hunt":
 			var hz0: Dictionary = Hunt.ZONES[0]
+			# Thuyền Chài không chở được xuồng: bấm F chỉ báo lý do.
+			player_ship.global_position = hz0["pos"]
+			player_ship.anchored = true
+			player_ship.speed = 0.0
+			await _wait(0.6)
+			_update_sail(0.016)
+			var small := not Game.carries_boat(player_ship.spec)
+			_interact()
+			print("HUNT small ship refused=", small and not hunting() and not (hunt.call("blocked_zone") as Dictionary).is_empty() and (hunt.call("can_start") as Dictionary).is_empty())
+			_test_hunt_ship()
+			await _wait(0.8)
+			_enter_sail()
 			player_ship.global_position = hz0["pos"]
 			player_ship.rotation.y = 0.0
 			player_ship.anchored = true
@@ -9193,10 +9493,17 @@ func _run_scenario() -> void:
 			_update_sail(0.016)
 			print("HUNT can_start ", not (hunt.call("can_start") as Dictionary).is_empty())
 			_interact()
-			await _wait(0.7)
-			await _shot("lower")
-			await _wait(1.5)
-			print("HUNT state ", hunt.get("state"), " active ", hunting())
+			print("HUNT intro ", hunt.get("state") == "intro", " hud hidden ", not hud.visible)
+			await _wait(1.0)
+			await _shot("intro_a")
+			await _wait(0.9)
+			await _shot("intro_b")
+			await _wait(1.4)
+			await _shot("intro_c")
+			await _wait(1.2)
+			await _shot("intro_d")
+			await _wait(0.8)
+			print("HUNT state ", hunt.get("state"), " active ", hunting(), " hud ", hud.visible)
 			var hb: Node3D = hunt.get("boat")
 			var bf := -hb.global_transform.basis.z
 			var ray: BigFish = hunt.call("spawn_test_fish", "ray", hb.global_position + Vector3(bf.x, 0, bf.z).normalized() * 13.0 + Vector3(0, -0.9, 0))
@@ -9236,7 +9543,14 @@ func _run_scenario() -> void:
 			player_ship.speed = 0.0
 			await _wait(0.3)
 			hunt.call("start", hz0)
-			await _wait(2.2)
+			await _wait(0.6)
+			# Bỏ qua cảnh mở đầu bằng phím F.
+			var skip := InputEventAction.new()
+			skip.action = "interact"
+			skip.pressed = true
+			hunt.call("handle_input", skip)
+			print("HUNT intro skipped ", hunt.get("state") == "hunting")
+			await _wait(0.5)
 			hb = hunt.get("boat")
 			var sh: BigFish = hunt.call("spawn_test_fish", "white", hb.global_position + Vector3(22, -1.0, 0))
 			sh.state = "charge"
@@ -9253,6 +9567,8 @@ func _run_scenario() -> void:
 			await _shot("capsize")
 			await _wait(1.2)
 			print("HUNT capsized swim ", character.level == "swim", " active ", hunting())
+		"whale":
+			await _test_whale()
 		"perf3":
 			player_ship.anchored = true
 			player_ship.sail_level = 0
@@ -10293,7 +10609,8 @@ func _run_scenario() -> void:
 		"rowback":
 			# Xuồng săn ở nhiều chỗ quanh tàu rồi gọi về: lần nào cũng phải về được.
 			_test_ship()
-			await _wait(0.5)
+			_test_hunt_ship()
+			await _wait(0.8)
 			var z9: Dictionary = Hunt.ZONES[0]
 			var times: Array = []
 			var fails := 0
@@ -10305,7 +10622,8 @@ func _run_scenario() -> void:
 				player_ship.sail_target = 0
 				await _wait(0.3)
 				hunt.start(z9)
-				await _wait(2.0)
+				await _wait(0.5)
+				hunt._end_intro()
 				var ang := TAU * i / 16.0
 				var far := 8.0 if i % 2 == 0 else 45.0
 				hunt.boat.global_position = player_ship.global_position + Vector3(cos(ang), 0, sin(ang)) * (player_ship.half_len + far)

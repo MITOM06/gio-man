@@ -248,13 +248,16 @@ static func rates(tier: int, fleet_n: int, cash: float) -> Dictionary:
 		out["contract"] = rew / 100.0 * 3600.0 / (CONTRACT_M / v + CONTRACT_S)
 	# --- Săn cá lớn (Hunt / BigFish). ---
 	var fish_g := 0.0
+	var fish_s := 0.0       # cá voi máu dày thì săn lâu hơn
 	for k: String in BigFish.KINDS:
 		var kd: Dictionary = BigFish.KINDS[k]
 		var mats := {}
 		for m: String in kd["loot"]:
 			mats[m] = (float(kd["loot"][m][0]) + float(kd["loot"][m][1])) * 0.5
 		fish_g += float(kd["hp"]) * Hunt.GOLD_PER_HP + _res_value(mats)
+		fish_s += FISH_S * maxf(1.0, float(kd["hp"]) / 200.0)
 	fish_g /= BigFish.KINDS.size()
+	fish_s /= BigFish.KINDS.size()
 	var zone_d := 0.0
 	for z: Dictionary in Hunt.ZONES:
 		var near := 1e9
@@ -262,7 +265,8 @@ static func rates(tier: int, fleet_n: int, cash: float) -> Dictionary:
 			near = minf(near, ((_w.get("islands") as Array)[a2] as Island).position.distance_to(z["pos"]))
 		zone_d += near
 	zone_d /= Hunt.ZONES.size()
-	out["hunt"] = fish_g * 3600.0 / (FISH_S + 2.0 * zone_d / v / FISH_PER_TRIP)
+	if Game.carries_boat(Game.SHIPS[tier]):
+		out["hunt"] = fish_g * 3600.0 / (fish_s + 2.0 * zone_d / v / FISH_PER_TRIP)
 	# --- Tàu tướng: hiện lại sau GENERAL_RESPAWN giây, máu / vàng nhân theo độ hiếm. Tính lúc đang đánh nó. ---
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7

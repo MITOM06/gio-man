@@ -695,3 +695,57 @@ msgstr "Read the stele · %s"
 
 msgid "Giải câu đố · %s"
 msgstr "Solve the puzzle · %s"
+
+msgid "Cá nhà táng"
+msgstr "Sperm whale"
+
+msgid "Cá voi lưng gù"
+msgstr "Humpback whale"
+
+msgid "F: cập bến / thả neo / xuống xuồng săn  ·  R: rời bánh lái"
+msgstr "F: dock / anchor / board the whaleboat  ·  R: leave the helm"
+
+msgid "W A S D: chèo  ·  giữ chuột phải: ngắm lao"
+msgstr "W A S D: row  ·  hold right mouse: aim the harpoon"
+
+msgid "Giữ chuột trái: gồng (vòng càng nhỏ càng mạnh, chuẩn), thả: phóng"
+msgstr "Hold left mouse: wind up (smaller ring = stronger, truer), release: throw"
+
+msgid "Camera càng thấp ném càng xa  ·  F: về tàu"
+msgstr "Lower camera throws farther  ·  F: back to the ship"
+
+msgid "Bãi săn (cần tàu chở xuồng)"
+msgstr "Hunting ground (needs a ship with a whaleboat)"
+
+msgid "Chở được xuồng săn cá lớn"
+msgstr "Carries a whaleboat for big-game hunting"
+
+msgid "Quá nhỏ để chở xuồng săn cá lớn"
+msgstr "Too small to carry a whaleboat"
+
+msgid "[F / Space / Esc] bỏ qua"
+msgstr "[F / Space / Esc] skip"
+
+msgid "%s quật đuôi trúng xuồng! Xuồng còn chịu được %d lần."
+msgstr "The %s slaps the boat with its tail! She can take %d more hits."
+
+msgid "Tàu nhỏ quá, không chở được xuồng săn."
+msgstr "This ship is too small to carry a whaleboat."
+
+msgid "%s: giữ chuột trái gồng lao, thả để phóng."
+msgstr "%s: hold left mouse to wind up, release to throw."
+
+msgid "đang gồng"
+msgstr "winding up"
+
+msgid "W A S D: chèo  ·  chuột phải: ngắm  ·  giữ chuột trái: gồng, thả: phóng  ·  [F] về tàu"
+msgstr "W A S D: row  ·  right mouse: aim  ·  hold left mouse: wind up, release: throw  ·  [F] back to ship"
+
+msgid "[F] Xuống xuồng săn ở %s"
+msgstr "[F] Board the whaleboat at %s"
+
+msgid "Bãi săn %s: tàu nhỏ quá, không chở được xuồng săn"
+msgstr "%s hunting ground: ship too small to carry a whaleboat"
+
+msgid "Bãi săn %s: hạ buồm (S) cho tàu chậm lại để xuống xuồng"
+msgstr "%s hunting ground: lower sail (S) and slow down to board the whaleboat"

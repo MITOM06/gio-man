@@ -32,6 +32,7 @@ var _dead_t := 0.0
 var _roll := 0.0
 var _mesh: MeshInstance3D
 var _mat: ShaderMaterial
+var _phase := 0.0
 var _away := Vector3.ZERO
 var _world: Node = null
 var _detour := Vector3.ZERO       # hướng vòng tránh đang dùng
@@ -47,12 +48,8 @@ static func create(home_pos: Vector3, orbit_r: float, leash_r: float, seed_v: in
 	s.leash = leash_r
 	s._ang = rng.randf() * TAU
 	s._mesh = MeshInstance3D.new()
-	s._mesh.mesh = SeaLife.fish_mesh("shark")
-	s._mat = ShaderMaterial.new()
-	s._mat.shader = load("res://shaders/fish_single.gdshader")
-	s._mat.set_shader_parameter("tint", Color(0.42, 0.50, 0.58))
-	s._mat.set_shader_parameter("wiggle", 0.09)
-	s._mat.set_shader_parameter("beat", 3.2)
+	s._mesh.mesh = SeaBeast.mesh("shark")
+	s._mat = SeaBeast.material("shark", Color(0.34, 0.40, 0.45), Color(0.88, 0.89, 0.86))
 	s._mesh.material_override = s._mat
 	s._mesh.scale = Vector3.ONE * LENGTH
 	s.add_child(s._mesh)
@@ -88,7 +85,7 @@ func hurt(dmg: float, attacker: Node, _kind: String) -> void:
 		hp = 0.0
 		alive = false
 		state = "dead"
-		_mat.set_shader_parameter("alive", 0.0)
+		_mat.set_shader_parameter("amp", 0.0)
 		return
 	# Bị đau thì lảng ra vài giây.
 	state = "flee"
@@ -181,7 +178,10 @@ func _process(delta: float) -> void:
 		if fy > -150.0:
 			p.y = maxf(p.y, fy + 1.4)
 	global_position = p
-	_mat.set_shader_parameter("beat", 3.2 * speed / CRUISE)
+	# Nhịp đuôi theo tốc độ bơi.
+	_phase = fposmod(_phase + TAU * (0.3 + speed / (LENGTH * 0.8)) * delta, TAU)
+	_mat.set_shader_parameter("phase", _phase)
+	_mat.set_shader_parameter("amp", 0.075 * clampf(speed / CRUISE, 0.8, 1.3))
 	_apply_facing(delta, 0.0)
 
 
