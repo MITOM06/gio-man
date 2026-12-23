@@ -16,7 +16,7 @@ const NATIONS := ["dong_lam", "xich_thach", "bach_hai"]
 const GANGS := ["dau_lau", "ran_luc", "ca_nham"]
 ## Cảng (id đảo) thuộc nước nào.
 const PORT_NATION := {"binh_minh": "bach_hai", "san_ho": "dong_lam", "ca_voi": "xich_thach", "gio_bac": "xich_thach", "hoang_hon": "dong_lam",
-	"lam_hai": "dong_lam", "kim_sa": "dong_lam", "vong_hai": "dong_lam", "thach_ban": "xich_thach", "ganh_hen": "bach_hai"}
+	"lam_hai": "dong_lam", "kim_sa": "dong_lam", "vong_hai": "dong_lam", "thach_ban": "xich_thach", "ganh_hen": "bach_hai", "ngoc_bich": "dong_lam"}
 const AT_WAR := [["dong_lam", "xich_thach"]]
 const ZONE_R := 1800.0       # vùng biển quanh cảng tính là của nước đó
 

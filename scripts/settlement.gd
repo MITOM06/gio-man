@@ -128,7 +128,8 @@ func _max_h(c: Vector2, r: float) -> float:
 
 ## Bán kính bờ theo một hướng (như Island._find_shore nhưng dò thô 4 m rồi tinh 0,5 m — nhanh hơn ~6 lần).
 func _shore(dir: Vector2, _raw := false) -> float:
-	var r := isl.radius * 1.25
+	var e := isl.extent(dir)
+	var r := e * 1.3
 	while r > 0.0:
 		if isl.height_local(dir.x * r, dir.y * r) > 0.25:
 			var hi := r + 4.0
@@ -138,7 +139,7 @@ func _shore(dir: Vector2, _raw := false) -> float:
 				hi -= 0.5
 			return r
 		r -= 4.0
-	return isl.radius * 0.5
+	return e * 0.5
 
 
 func _mark(c: Vector2, r: float) -> void:

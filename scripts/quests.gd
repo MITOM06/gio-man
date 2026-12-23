@@ -83,6 +83,7 @@ func _ready() -> void:
 		if not data.has(k2):
 			data[k2] = 0
 	Game.quests = data
+	_repair_positions()
 	if not InputMap.has_action("journal"):
 		InputMap.add_action("journal")
 		var ev := InputEventKey.new()
@@ -95,6 +96,22 @@ func _ready() -> void:
 		if s == ACT2:
 			_say(tr("Hồi 2 · Người Sóng Đá: trong Kho vàng Mắt Bão còn sót một cái ấn đồng khắc sóng."))
 		_start_story_step(s, s == ACT2)
+
+
+## Save cũ (đảo tròn, hải đồ nhỏ): điểm đào lưu toạ độ toàn cục có thể rơi xuống biển -> chọn lại trên đảo đó;
+## điểm ngoài khơi nay trúng đất -> chọn lại chỗ biển trống.
+func _repair_positions() -> void:
+	for key: String in ["active", "board"]:
+		for q: Dictionary in data[key]:
+			if not q.has("pos"):
+				continue
+			var p := _v3(q["pos"])
+			var isl := _island(str(q.get("island", "")))
+			if str(q.get("kind", "")) == "treasure" and isl != null:
+				if isl.height_at(p.x, p.z) < 2.0 or isl.is_built(p.x, p.z, 2.0):
+					q["pos"] = _arr(_treasure_spot(isl, hash(str(q.get("id", "")))))
+			elif isl == null and not bool(world.call("is_open_sea", p, 120.0)):
+				q["pos"] = _arr(_open_sea_point(hash(str(q.get("id", "")))))
 
 
 # ---------- Tiện ích ----------
@@ -172,7 +189,7 @@ func _treasure_spot(isl: Island, seed_v: int) -> Vector3:
 	r.seed = seed_v
 	for attempt in 120:
 		var a := r.randf() * TAU
-		var d := r.randf_range(0.2, 0.55) * isl.radius
+		var d := r.randf_range(0.2, 0.55) * isl.rim(a)
 		var x := cos(a) * d
 		var z := sin(a) * d
 		var h := isl.height_local(x, z)
@@ -197,7 +214,7 @@ func _open_sea_point(seed_v: int) -> Vector3:
 	r.seed = seed_v
 	for attempt in 80:
 		var a := r.randf() * TAU
-		var d := sqrt(r.randf()) * (Game.WORLD_RADIUS - 700.0)
+		var d := sqrt(r.randf()) * 8800.0     # không trải tới tận mép hải đồ cho khỏi đi quá lâu
 		var p := Game.WORLD_CENTER + Vector3(cos(a) * d, 0, sin(a) * d)
 		if bool(world.call("is_open_sea", p, 350.0)):
 			return p

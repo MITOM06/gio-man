@@ -91,7 +91,7 @@ func _build(k: Vector2i, reach: float) -> MultiMeshInstance3D:
 		if bool(i.def.get("main", false)):
 			continue      # điểm trên lục địa: cỏ theo lưới lục địa
 		var d := Vector2(origin.x + CELL * 0.5 - i.position.x, origin.z + CELL * 0.5 - i.position.z).length()
-		if d < i.radius * 1.1 + CELL:
+		if d < i.bound * 1.1 + CELL:
 			isl = i
 			break
 	if isl == null:

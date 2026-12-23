@@ -172,7 +172,7 @@ func _draw() -> void:
 		for q: Vector2 in isl.outline:
 			pts.append(c + (q - origin) / scale_m)
 		var cv := (Vector2(isl.position.x, isl.position.z) - origin) / scale_m
-		if absf(cv.x) > rad + isl.radius * 1.3 / scale_m or absf(cv.y) > rad + isl.radius * 1.3 / scale_m:
+		if absf(cv.x) > rad + isl.bound * 1.1 / scale_m or absf(cv.y) > rad + isl.bound * 1.1 / scale_m:
 			continue
 		var known: bool = Game.discovered.has(str(isl.def["id"]))
 		var col := Color(0.80, 0.74, 0.52) if known else Color(0.45, 0.47, 0.45, 0.8)

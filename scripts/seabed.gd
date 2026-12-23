@@ -60,7 +60,7 @@ func _build() -> void:
 	var cand: Array = []
 	for i in int(R * 7.0):
 		var a := _rng.randf() * TAU
-		var r := R * _rng.randf_range(0.6, 1.3)
+		var r := isl.rim(a) * _rng.randf_range(0.6, 1.3)
 		var p := Vector2(cos(a), sin(a)) * r
 		var h := _h(p.x, p.y)
 		if h < -9.2 or h > -1.3 or _excluded(p):
@@ -467,8 +467,8 @@ func _process(delta: float) -> void:
 	if cam != null:
 		var cp := cam.global_position
 		var d := Vector2(cp.x - isl.position.x, cp.z - isl.position.z).length()
-		near = d < isl.radius * 1.35 + 160.0 and cp.y < 45.0
-		show = cp.y < SHOW_Y and d < isl.radius * 1.35 + 90.0
+		near = d < isl.bound * 1.2 + 160.0 and cp.y < 45.0
+		show = cp.y < SHOW_Y and d < isl.bound * 1.2 + 90.0
 	if (near or show) and not _made:
 		# Dựng dần khi tới gần (2 ô mỗi khung hình), trước khi người chơi kịp xuống nước.
 		if not materialize(1000000 if show else 2):

@@ -197,11 +197,12 @@ static func shore_schools(isl: Island, count: int) -> Array:
 		var a := rng.randf() * TAU
 		var dir := Vector3(cos(a), 0, sin(a))
 		# Đi từ ngoài khơi vào tới khi gặp chỗ sâu 2–6 m.
-		var r := isl.radius * 1.2
+		var e := isl.rim(a)
+		var r := e * 1.3
 		var found := false
 		var q := Vector3.ZERO
 		var h := 0.0
-		while r > isl.radius * 0.3:
+		while r > e * 0.3:
 			q = isl.position + dir * r
 			h = isl.height_at(q.x, q.z)
 			if h > -6.0 and h < -2.2:
