@@ -989,3 +989,12 @@ msgstr "[4] Bandages %d  ·  Tonics %d"
 
 msgid "4: băng vết thương / uống thuốc (máu chỉ tự hồi tới 40%)"
 msgstr "4: bandage / drink tonic (health only recovers to 40% on its own)"
+
+msgid "[F] Xuống hầm"
+msgstr "[F] Go below"
+
+msgid "[F] Lên boong"
+msgstr "[F] Go on deck"
+
+msgid "[F / Space / Esc] bỏ qua"
+msgstr "[F / Space / Esc] skip"

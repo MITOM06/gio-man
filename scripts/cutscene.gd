@@ -1,6 +1,7 @@
 class_name Cutscene
 extends Node
-## U10 / U11: cảnh phim ngắn sau khi thắng áp mạn (địch đầu hàng) và sau mỗi lựa chọn chiến lợi phẩm.
+## U10 / U11: cảnh phim ngắn sau khi thắng áp mạn (địch đầu hàng) và sau mỗi lựa chọn chiến lợi phẩm;
+## thêm cảnh bước xuống / lên thang hầm (hatch).
 ## Trong lúc diễn (và lúc bảng chọn đang mở) cả cây cảnh tạm dừng: không gì làm hại được người chơi.
 ## Diễn viên là các Human dựng riêng; người thật trên hai tàu tạm ẩn.
 
@@ -98,6 +99,7 @@ func _play(kind: String) -> void:
 	_coin_t = -1.0
 	_tick = Callable()
 	_cam.current = true
+	get_tree().call_group("goldtext", "hide")
 	world.hud.visible = false
 	_bars.visible = true
 	_hint.visible = true
@@ -171,6 +173,16 @@ func _end() -> void:
 	var sent := state == "fleet" and bool(last_info.get("sent", false))
 	state = ""
 	_busy = false
+	_close_scene()
+	var boarding: Dictionary = world.get("_boarding")
+	if not boarding.is_empty():
+		boarding["to_fleet"] = sent
+		world.call("_enter_sail")
+		world.call("_end_boarding", true)
+
+
+## Dọn diễn viên / máy quay / dải đen, trả lại điều khiển.
+func _close_scene() -> void:
 	_clear_stage()
 	for n: Variant in _hidden:
 		if is_instance_valid(n):
@@ -191,17 +203,13 @@ func _end() -> void:
 	Sfx.process_mode = _sfx_mode
 	for a: StringName in InputMap.get_actions():
 		Input.action_release(a)
-	var boarding: Dictionary = world.get("_boarding")
-	if not boarding.is_empty():
-		boarding["to_fleet"] = sent
-		world.call("_enter_sail")
-		world.call("_end_boarding", true)
 
 
 func _process(delta: float) -> void:
 	if not _busy or state == "":
 		return
-	_t += delta
+	# Cảnh lên / xuống hầm ngắn: một khung bị khựng không được nuốt mất cả đoạn.
+	_t += minf(delta, 0.1) if state == "hatch" else delta
 	if state == "menu":
 		var panel: Control = world.hud.get("_plunder")
 		if _t >= ARM_DELAY and _t - delta < ARM_DELAY:
@@ -212,6 +220,19 @@ func _process(delta: float) -> void:
 			world.call("plunder_choose", "repair")
 			return
 	Waves.time += delta
+	if state == "hatch":
+		_tick.call(_t)
+		_cam.global_position = _cam_from
+		_cam.look_at(_look)
+		var under := _cam.global_position.y < _hatch_ship.global_position.y + float(_hatch_ship.prof.F) - 0.3
+		world.ocean.follow(_cam.global_position, [_hatch_ship], under)
+		# Mờ ngắn lúc chuyển cảnh và lúc hết.
+		var dim := maxf(1.0 - _t / 0.3, 1.0 - absf(_t - _cut) / 0.14)
+		dim = maxf(dim, clampf((_t - _hatch_len + 0.3) / 0.3, 0.0, 1.0))
+		_fade.color.a = clampf(dim, 0.0, 1.0)
+		if _t >= _hatch_len:
+			_end_hatch()
+		return
 	if _tick.is_valid() and state != "menu":
 		_tick.call(_t)
 	_place_camera(_t)
@@ -234,10 +255,15 @@ func _input(event: InputEvent) -> void:
 		return
 	var key := event as InputEventKey
 	var skip := event.is_action_pressed("jump") or event.is_action_pressed("pause") \
-		or (key != null and key.pressed and not key.echo and key.physical_keycode in [KEY_SPACE, KEY_ESCAPE])
+		or (key != null and key.pressed and not key.echo and key.physical_keycode in [KEY_SPACE, KEY_ESCAPE]) \
+		or (state == "hatch" and event.is_action_pressed("interact"))
 	if not skip:
 		return
 	get_viewport().set_input_as_handled()
+	if state == "hatch":
+		if _t >= 0.25:
+			_end_hatch()
+		return
 	if state != "" and state != "menu" and _t >= SKIP_AFTER:
 		_finish()
 
@@ -322,12 +348,35 @@ func _place_camera(t: float) -> void:
 	_cam.look_at(_look)
 
 
-## Đặt máy quay: nhìn vào điểm at (toàn cục), lệch off_a -> off_b theo trục tàu mình.
+## Đặt máy quay: nhìn vào điểm at (toàn cục), lệch off_a -> off_b theo trục tàu mình; vướng cột thì xoay né.
 func _aim_camera(at: Vector3, off_a: Vector3, off_b: Vector3) -> void:
 	var b := _ship.visual.global_transform.basis
 	_look = at
-	_cam_from = at + b * off_a
-	_cam_to = at + b * off_b
+	var turn := 0.0
+	for deg: float in [0.0, 18.0, -18.0, 36.0, -36.0, 54.0, -54.0, 75.0, -75.0]:
+		var a := deg_to_rad(deg)
+		if _sight_clear(at, at + b * off_a.rotated(Vector3.UP, a)) and _sight_clear(at, at + b * off_b.rotated(Vector3.UP, a)):
+			turn = a
+			break
+	_cam_from = at + b * off_a.rotated(Vector3.UP, turn)
+	_cam_to = at + b * off_b.rotated(Vector3.UP, turn)
+
+
+## Đường ngắm từ máy quay tới điểm nhìn không cắt cột buồm của hai tàu (và máy không chui vào cột).
+func _sight_clear(look: Vector3, cam: Vector3) -> bool:
+	var ships: Array = [_ship]
+	if is_instance_valid(_foe):
+		ships.append(_foe)
+	for s: Ship in ships:
+		var a := s.visual.to_local(look)
+		var b := s.visual.to_local(cam)
+		for m: Dictionary in s.mast_list:
+			var c := Vector2(float(m.get("x", 0.0)), float(m.z))
+			# Chỉ tính đoạn gần máy quay: cột đứng sau điểm nhìn là hậu cảnh.
+			var near := Geometry2D.get_closest_point_to_segment(c, Vector2(a.x, a.z).lerp(Vector2(b.x, b.z), 0.1), Vector2(b.x, b.z))
+			if near.distance_to(c) < float(m.r) + 0.4:
+				return false
+	return true
 
 
 func _hide_people() -> void:
@@ -486,7 +535,7 @@ func _scene_surrender() -> void:
 				# Quỳ gối (dáng quỳ sửa đồ, chạy thật chậm), cúi đầu chịu trói.
 				f.play("Fixing_Kneeling", 0.3, 0.12)
 				f.anim.seek(2.2)
-	_aim_camera(mid + Vector3(0, 0.7, 0), Vector3(-_side * 5.0, 7.2, -4.5), Vector3(-_side * 3.6, 4.6, -3.4))
+	_aim_camera(mid + Vector3(0, 0.85, 0), Vector3(-_side * 3.7, 2.7, -3.3), Vector3(-_side * 2.7, 1.9, -2.4))
 
 
 ## Khiêng hàng (hoặc ván vá tàu) từ tàu địch về tàu mình.
@@ -529,8 +578,8 @@ func _scene_carry(kind: String) -> void:
 		_caption.text = tr("Khiêng hàng về tàu: thêm %s vàng.") % HUD.fmt(int(last_info.get("extra", 0)))
 		_coin_t = 2.0
 		Sfx.play("coin")
-	var mid := (rail_f + rail_s) * 0.5 + Vector3(0, 0.7, 0)
-	_aim_camera(mid, Vector3(-_side * 3.5, 6.0, 10.5), Vector3(-_side * 6.0, 4.5, 8.0))
+	# Cỡ trung ở đầu ván bên tàu mình: người khiêng đi thẳng về phía ống kính.
+	_aim_camera(rail_s + up, Vector3(-_side * 3.6, 1.7, 3.3), Vector3(-_side * 4.0, 1.2, 2.5))
 
 
 ## Rời tàu địch rồi châm lửa.
@@ -578,9 +627,8 @@ func _scene_burn() -> void:
 				FX.burst(_stage, at + Vector3(0, 0.6, 0), Color(1.0, 0.75, 0.2, 0.9), 8, Vector3.UP, 14.0, 1.2, 3.0, 0.5, 0.8, 0.6, Vector3(0, 1.6, 0))
 				FX.burst(_stage, at + Vector3(0, 2.6, 0), Color(0.10, 0.09, 0.08, 0.7), 2, Vector3.UP, 30.0, 1.4, 3.0, 2.6, 2.6, 2.4, Vector3(0, 1.4, 0))
 	_coin_t = 2.6
-	var mid := _foe.visual.to_global(Vector3(0, ShipLayout.floor_y(_foe.prof, 0.0, zf) + 1.5, zf))
-	var d := maxf(_foe.half_len, _ship.half_len)
-	_aim_camera(mid, Vector3(-_side * (d * 1.1 + 6.0), d * 0.45 + 4.0, d * 0.75), Vector3(-_side * (d * 1.4 + 8.0), d * 0.6 + 5.0, d * 0.95))
+	# Cỡ trung trên tàu mình: anh em nhảy về, lửa bùng sau lưng họ.
+	_aim_camera(rail_s - out * 0.4 + up, Vector3(-_side * 4.6, 1.5, -3.0), Vector3(-_side * 5.6, 2.3, -3.6))
 
 
 ## Trao mũ thuyền trưởng cho một thuỷ thủ: người đó cầm tàu vừa chiếm về hạm đội.
@@ -598,8 +646,10 @@ func _scene_fleet() -> void:
 	var lead := _actor(Human.resolve_outfit("player", -1), lead_at, at)
 	var others: Array = []
 	for i in 6:
-		var side := -1.0 if i % 2 == 0 else 1.0
-		var p := _deck(_foe, side * (1.5 + 0.2 * (i / 2)), z0 + (i / 2 - 1) * 1.3)
+		# Đứng vòng phía sau (bên kia so với máy quay), không chắn cảnh trao mũ.
+		var w := at + _ship.right() * _side * (1.35 + 0.35 * (i % 2)) + fwd * ((i - 2.5) * 0.7 + 0.4)
+		var l := _foe.visual.to_local(w)
+		var p := _deck(_foe, l.x, l.z)
 		others.append(_actor(_crew_outfit(i + 1), p, at))
 	var hat := Node3D.new()
 	_stage.add_child(hat)
@@ -653,6 +703,295 @@ func _box(parent: Node3D, at: Vector3, size: Vector3, color: Color, basis_: Basi
 	return mi
 
 
+# ---------- Lên / xuống hầm ----------
+
+const STEP_T := 0.31           # một bước chân (chậm rãi)
+const STEP_MOVE := 0.82        # phần của bước để đưa chân, còn lại trụ lại một nhịp
+const LOOK_T := 0.6            # tới nơi đứng lại nhìn quanh
+
+var _hatch_ship: Ship
+var _hatch_down := true
+var _hatch_len := 5.0
+var _cut := 2.0                # lúc chuyển từ góc máy đầu sang góc sau
+var _covers: Array = []        # nắp + lưới miệng hầm đang tạm ẩn
+var stair_hero: Human          # diễn viên trên thang (kịch bản thử đọc)
+var stair_pose: StairPose
+var stair_plants: Array = []   # chỗ đặt chân (toạ độ cục bộ tàu), theo thứ tự bước
+
+
+## [F] ở miệng hầm: người chơi bước từng bậc xuống / lên (miệng hầm để trống, không có nắp trong cảnh), xong
+## đứng ở đầu bên kia. F / Space / Esc bỏ qua.
+func hatch(s: Ship, down: bool) -> void:
+	if _busy or not is_instance_valid(s):
+		return
+	_hatch_ship = s
+	_hatch_down = down
+	if not enabled:
+		_hatch_arrive()
+		return
+	_busy = true
+	for a: StringName in InputMap.get_actions():
+		Input.action_release(a)
+	Engine.time_scale = world.test_speed
+	_sfx_mode = Sfx.process_mode
+	Sfx.process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().paused = true
+	_old_cam = get_viewport().get_camera_3d()
+	_cam = Camera3D.new()
+	_cam.fov = 50.0
+	_cam.near = 0.1
+	_cam.far = 20000.0
+	add_child(_cam)
+	_build_ui()
+	_clear_stage()
+	_stage = Node3D.new()
+	add_child(_stage)
+	state = "hatch"
+	_t = 0.0
+	_coin_t = -1.0
+	world.hud.visible = false
+	_fade.color.a = 1.0
+	_hint.text = tr("[F / Space / Esc] bỏ qua")
+	_scene_hatch()
+	_tick.call(0.0)
+	_cam.current = true
+
+
+## Chỗ đặt chân lần lượt từ boong xuống hầm: hai điểm trên boong, từng mặt bậc, hai điểm trên sàn hầm.
+## (Số bậc và cao độ khớp ShipBuilder._hold_stair.)
+static func stair_steps(p: Dictionary) -> Array:
+	var st: Dictionary = ShipLayout.stairs(p)[0]
+	var dir := signf(float(st.z_bot) - float(st.z_top))
+	var zt: float = st.z_top
+	var zb: float = st.z_bot
+	var xm := (float(st.x0) + float(st.x1)) * 0.5
+	var upper := ShipBuilder.deck_y(p, ShipLayout.t_of(p, zt))
+	var lower := ShipLayout.level_y(p, 1)
+	var out: Array = []
+	for off: float in [0.55, 0.15]:
+		out.append(Vector3(xm, ShipLayout.floor_y(p, xm, zt - off * dir), zt - off * dir))
+	for k in 13:
+		var f := (k + 0.5) / 13.0
+		out.append(Vector3(xm, lerpf(upper, lower, f) + 0.005, lerpf(zt, zb, f)))
+	out.append(Vector3(xm, lower, zb + 0.22 * dir))
+	out.append(Vector3(xm, lower, zb + 0.62 * dir))
+	return out
+
+
+## Người đứng quanh miệng hầm tạm ẩn (khỏi che ống kính), rồi dựng diễn viên bước trên thang.
+func _scene_hatch() -> void:
+	var s := _hatch_ship
+	var p: Dictionary = s.prof
+	var st: Dictionary = ShipLayout.stairs(p)[0]
+	var dir := signf(float(st.z_bot) - float(st.z_top))
+	var zt: float = st.z_top
+	var zb: float = st.z_bot
+	var xm := (float(st.x0) + float(st.x1)) * 0.5
+	var yd := ShipLayout.floor_y(p, xm, zt)
+	var yl := ShipLayout.level_y(p, 1)
+	stair_plants = stair_steps(p)
+	if not _hatch_down:
+		stair_plants.reverse()
+	var plants := stair_plants
+	var last := plants.size() - 1
+	var steps := last + 1              # thêm một bước thu chân cuối
+	var face := dir if _hatch_down else -dir
+	var list: Array = (world.combatants as Array).duplicate()
+	list.append(world.character)
+	var mid := Vector3(xm, yd, zt + dir * 1.0)
+	for c: Variant in list:
+		if not is_instance_valid(c) or not (c as Node3D).visible:
+			continue
+		if c == world.character or ((c as Node).get("ship") == s \
+				and Vector2((c as Node3D).position.x - mid.x, (c as Node3D).position.z - mid.z).length() < 3.6):
+			(c as Node3D).visible = false
+			_hidden.append(c)
+	# Miệng hầm để trống suốt cảnh.
+	_covers = []
+	for n: String in ["HatchLid", "HatchGrating"]:
+		var node: Node3D = (s.built.root as Node3D).get_node_or_null(n)
+		if node != null and node.visible:
+			node.visible = false
+			_covers.append(node)
+	var me: PlayerCharacter = world.character
+	var h := _actor(me.human.outfit, s.visual.to_global(plants[0]), s.visual.to_global(plants[0] + Vector3(0, 0, face)))
+	h.set_wounds(me.human.wounds())
+	h.play(Human.A_IDLE, 0.0)
+	var pose := StairPose.new()
+	h.skeleton.add_child(pose)
+	stair_hero = h
+	stair_pose = pose
+	var hold: Node3D = s.built.get("hold")
+	if hold != null:
+		hold.visible = true
+	# Đi lệch tâm thang một chút về phía tay vịn (phía giữa tàu) cho tay với tới.
+	var in_x := -signf(xm) if absf(xm) > 0.05 else -1.0
+	var walk_x := xm + in_x * 0.14
+	var rail_x: float = float(st.x0) + 0.03 if xm > 0.0 else float(st.x1) - 0.03
+	var at := func(i: int) -> Vector3:
+		var v: Vector3 = plants[clampi(i, 0, last)]
+		return Vector3(walk_x, v.y, v.z)
+	# Góc máy đổi khi người đã xuống / còn ở sâu chừng này dưới mặt boong.
+	var cut_step := 0
+	for i in steps:
+		var deep: bool = yd - (at.call(i) as Vector3).y > 1.35
+		if deep == _hatch_down:
+			cut_step = i
+			break
+	_cut = cut_step * STEP_T
+	_hatch_len = steps * STEP_T + LOOK_T
+	var deck_cam := _hatch_deck_cam(s, Vector3(xm, yd + 0.45, zt + dir * 0.8), dir)
+	# Góc dưới hầm: máy đứng yên (chỉ ngả theo người), chọn chỗ không bị cột chống / đồ đạc che.
+	var seen: Array = []
+	for i in steps + 1:
+		var q: Vector3 = at.call(i)
+		if (yd - q.y > 1.35) and i % 3 == 0 or i == (steps if _hatch_down else cut_step):
+			seen.append(q)
+	var hold_cam := _hatch_hold_cam(s, seen, xm, zb, dir, in_x)
+	var sounded := [0]
+	_tick = func(t: float) -> void:
+		var i := clampi(int(t / STEP_T), 0, steps - 1)
+		var u := clampf((t - i * STEP_T) / (STEP_T * STEP_MOVE), 0.0, 1.0)
+		var e := smoothstep(0.0, 1.0, u)
+		# Bước thứ i: chân i%2 rời chỗ cũ (plants[i-1]) tới plants[i+1]; chân kia trụ ở plants[i].
+		var a: Vector3 = at.call(i - 1)
+		var stay: Vector3 = at.call(i)
+		var b: Vector3 = at.call(i + 1)
+		var swing := a.lerp(b, e)
+		if _hatch_down:
+			swing.y = lerpf(a.y, b.y, e * e) + sin(u * PI) * 0.13
+		else:
+			swing.y = lerpf(a.y, b.y, 1.0 - (1.0 - e) * (1.0 - e)) + sin(u * PI) * 0.12
+		if a.is_equal_approx(b):
+			swing = b
+		# Gốc người: đi giữa hai bàn chân; cao độ theo chân thấp (khỏi duỗi quá tầm).
+		var root := a.lerp(stay, 0.5).lerp(stay.lerp(b, 0.5), e)
+		root.y = lerpf(stay.y, b.y, e) if _hatch_down else lerpf(a.y, stay.y, e)
+		if t >= steps * STEP_T:
+			root = b
+		h.global_position = s.visual.to_global(root)
+		_turn(h, s.visual.global_basis.z * face)
+		var arrived := clampf((t - steps * STEP_T) / LOOK_T, 0.0, 1.0)
+		var sk := h.skeleton
+		var leg := i % 2
+		var side := Vector3(0.11, 0, 0)
+		for k in 2:
+			var plant: Vector3 = swing if k == leg else stay
+			var off := s.visual.global_basis.x * face * (side.x if k == 0 else -side.x)
+			pose.foot[k] = sk.to_local(s.visual.to_global(plant) + off)
+		# Tay lần theo tay vịn khi đang ở trên thang.
+		var hz := root.z + face * 0.22
+		var f := (hz - zt) / (zb - zt)
+		var on_rail := f > 0.22 and f < 0.98
+		pose.hand_w = move_toward(pose.hand_w, 0.9 if on_rail else 0.0, 0.08)
+		if on_rail:
+			pose.hand = sk.to_local(s.visual.to_global(Vector3(rail_x, lerpf(ShipBuilder.deck_y(p, ShipLayout.t_of(p, zt)), yl, f) + 0.93, hz)))
+		pose.lean = (0.07 if _hatch_down else 0.2) * (1.0 - arrived)
+		pose.drop = lerpf(0.07 + 0.025 * sin(u * PI), 0.01, arrived)
+		pose.head_pitch = lerpf(0.3 if _hatch_down else 0.02, 0.0, arrived)
+		# Tới nơi thì ngoái nhìn quanh một cái.
+		pose.head_yaw = sin(arrived * PI) * 0.75 * in_x * face
+		# Tiếng chân mỗi lần đặt xuống.
+		var landed := i + (1 if u >= 1.0 else 0)
+		if landed > int(sounded[0]) and not a.is_equal_approx(b):
+			sounded[0] = landed
+			Sfx.play("footstep", s.visual.to_global(b), -7.0)
+		# Máy quay: cảnh trên boong nhìn vào miệng hầm, cảnh dưới hầm ngang chếch; cả hai bám theo người.
+		var on_deck := (t < _cut) == _hatch_down
+		var body := root + Vector3(0, 1.1, 0)
+		var from: Vector3
+		var look: Vector3
+		if on_deck:
+			look = Vector3(xm, yd + 0.45, zt + dir * 0.8).lerp(body, 0.65)
+			from = deck_cam.lerp(look, 0.08 * clampf(t / _hatch_len, 0.0, 1.0))
+			_cam.fov = 50.0
+		else:
+			from = hold_cam
+			look = body + Vector3(0, -0.02, 0)
+			_cam.fov = 60.0
+		_cam_from = s.visual.to_global(from)
+		_cam_to = _cam_from
+		_look = s.visual.to_global(look)
+
+
+## Chỗ đặt máy dưới hầm: thử vài chỗ quanh chân thang, lấy chỗ nhìn thông nhất tới mọi điểm người sẽ đi qua.
+func _hatch_hold_cam(s: Ship, seen: Array, xm: float, zb: float, dir: float, in_x: float) -> Vector3:
+	var p: Dictionary = s.prof
+	var yl := ShipLayout.level_y(p, 1)
+	var solids: Array = []
+	for o: Dictionary in (s.built.get("obstacles_hold", []) as Array):
+		if int(o.get("level", 1)) == 1:
+			solids.append(o)
+	solids.append_array(s.mast_list)
+	var best := Vector3(xm + in_x * 1.4, yl + 1.4, zb + dir * 1.1)
+	var bd := -INF
+	for ox: float in [2.4, 2.0, 1.7, 1.4, 1.1, 0.8, -1.1, -1.5]:
+		for oz: float in [1.2, 0.8, 0.3, -0.4, -1.1]:
+			var at := Vector3(xm + in_x * ox, yl + 1.45, zb + dir * oz)
+			if absf(at.x) > ShipLayout.hold_half_width(p, at.z) - 0.05:
+				continue
+			var clear := 1.0
+			var near := INF
+			for q: Vector3 in seen:
+				near = minf(near, Vector2(at.x - q.x, at.z - q.z).length())
+				for o: Dictionary in solids:
+					var c := Vector2(float(o.get("x", 0.0)), float(o.z))
+					var on := Geometry2D.get_closest_point_to_segment(c, Vector2(at.x, at.z), Vector2(q.x, q.z))
+					clear = minf(clear, on.distance_to(c) - float(o.r))
+			# Thoáng trước, rồi tới cỡ cảnh: người gần nhất cách máy chừng 2 m, nhìn chếch chứ không chính diện.
+			var score := minf(clear, 0.25) * 8.0 - absf(minf(near, 3.0) - 2.0) - absf(absf(ox) - 1.7) * 0.3
+			if score > bd:
+				bd = score
+				best = at
+	return best
+
+
+## Chỗ đặt máy trên boong: phía đầu lối xuống, chếch sang bên nào không vướng cột / đồ đạc.
+func _hatch_deck_cam(s: Ship, look: Vector3, dir: float) -> Vector3:
+	var best := Vector3.ZERO
+	var bd := -INF
+	var inward := -signf(look.x) if absf(look.x) > 0.05 else -1.0
+	for side: float in [inward, -inward]:
+		for off: float in [1.7, 1.2, 0.7]:
+			var at := look + Vector3(side * off, 1.8, -dir * (4.0 - off * 0.55))
+			var clear := 3.0
+			for m: Dictionary in s.mast_list:
+				var c := Vector2(float(m.get("x", 0.0)), float(m.z))
+				var near := Geometry2D.get_closest_point_to_segment(c, Vector2(at.x, at.z), Vector2(look.x, look.z))
+				clear = minf(clear, near.distance_to(c) - float(m.r))
+			var score := minf(clear, 0.6) + off * 0.05 + (0.02 if side == inward else 0.0)
+			if score > bd:
+				bd = score
+				best = at
+	return best
+
+
+func _hatch_arrive() -> void:
+	var p: Dictionary = _hatch_ship.prof
+	var st: Dictionary = ShipLayout.stairs(p)[0]
+	var dir := signf(float(st.z_bot) - float(st.z_top))
+	var xm := (float(st.x0) + float(st.x1)) * 0.5
+	var at := ShipLayout.hold_entry(p)
+	if not _hatch_down:
+		var z := float(st.z_top) - 0.65 * dir
+		at = Vector3(xm, ShipLayout.floor_y(p, xm, z), z)
+	var face := dir if _hatch_down else -dir
+	var me: PlayerCharacter = world.character
+	me.enter_ship(_hatch_ship, at, "hold" if _hatch_down else "deck", PI if face > 0.0 else 0.0)
+
+
+func _end_hatch() -> void:
+	state = ""
+	_busy = false
+	_tick = Callable()
+	for n: Variant in _covers:
+		if is_instance_valid(n):
+			(n as Node3D).visible = true
+	_covers = []
+	_close_scene()
+	_hatch_arrive()
+
+
 # ---------- Kịch bản thử: GM_SCENE=cutscene (chụp: -w --resolution 1600x900 + GM_SHOT) ----------
 
 func _wait(sec: float) -> void:
@@ -675,6 +1014,19 @@ func _buttons() -> Array:
 
 
 var _fails: Array = []
+
+
+## Đứng hình cảnh trong lúc chụp (cửa sổ bị che vẽ chậm, không thì ảnh chụp nhầm lúc cảnh đã hết).
+func _snap(suffix: String) -> void:
+	var path := OS.get_environment("GM_SHOT")
+	if path == "":
+		return
+	set_process(false)
+	await get_tree().process_frame
+	RenderingServer.force_draw()      # màn hình tắt thì frame_post_draw không tới
+	get_viewport().get_texture().get_image().save_png(path.replace(".png", "_" + suffix + ".png"))
+	print("SHOT ", suffix)
+	set_process(true)
 
 
 func _check(ok: bool, what: String) -> void:
@@ -730,7 +1082,7 @@ func run_test() -> void:
 		var chp: float = w.character.hp
 		if full:
 			await _wait(3.6)
-			await w.call("_shot", "dauhang")
+			await _snap("dauhang")
 			while state == "surrender":
 				await get_tree().process_frame
 		else:
@@ -760,9 +1112,9 @@ func run_test() -> void:
 		w.call("plunder_choose", kind)   # bấm thêm lần nữa: không được cộng hai lần
 		if full:
 			await _wait(2.2)
-			await w.call("_shot", kind)
+			await _snap(kind)
 			await _wait(1.0)
-			await w.call("_shot", kind + "2")
+			await _snap(kind + "2")
 			await _wait(3.0)
 		else:
 			await _wait(1.0)

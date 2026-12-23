@@ -964,17 +964,20 @@ static func _hatch(cx: Dictionary, st: Dictionary) -> void:
 	g.box(Vector3(xm, (yl + yt + 0.08) * 0.5, zt - dir * ct * 0.5), Vector3(x1 - x0, yt + 0.08 - yl, ct), wood.darkened(0.1))
 	# Xà ngang (head-ledge) mang bản lề nắp; đầu người xuống thang lọt dưới xà.
 	var zh := zt + dir * ShipLayout.LID_LEN
-	g.box(Vector3(xm, top - 0.05, zh + dir * 0.05), Vector3(x1 - x0, 0.10, 0.10), wood)
+	var gg := Geo.new()                              # nút riêng: cảnh lên / xuống hầm tạm ẩn cùng nắp
+	gg.box(Vector3(xm, top - 0.05, zh + dir * 0.05), Vector3(x1 - x0, 0.10, 0.10), wood)
 	# Lưới gỗ cố định phủ phần cuối miệng hầm: nẹp dọc thấp hơn nẹp ngang một chút (khỏi trùng mặt).
 	var gz0 := zh + dir * 0.10
 	var glen := absf(zbt - gz0)
 	var gzc := (gz0 + zbt) * 0.5
 	var nx := maxi(3, int((x1 - x0) / 0.15))
 	for k in range(1, nx):
-		g.box(Vector3(lerpf(x0, x1, k / float(nx)), top - 0.04, gzc), Vector3(0.035, 0.06, glen), wood.darkened(0.15))
+		gg.box(Vector3(lerpf(x0, x1, k / float(nx)), top - 0.04, gzc), Vector3(0.035, 0.06, glen), wood.darkened(0.15))
 	var nz := maxi(3, int(glen / 0.15))
 	for k2 in range(1, nz):
-		g.box(Vector3(xm, top - 0.03, lerpf(gz0, zbt, k2 / float(nz))), Vector3(x1 - x0, 0.06, 0.035), wood.darkened(0.05))
+		gg.box(Vector3(xm, top - 0.03, lerpf(gz0, zbt, k2 / float(nz))), Vector3(x1 - x0, 0.06, 0.035), wood.darkened(0.05))
+	var grating := gg.node("HatchGrating", _detail_mat())
+	(cx.root as Node3D).add_child(grating)
 	# Nắp sập: nút xoay đặt ở bản lề (mép xà ngang), nắp nằm về phía đầu lối xuống khi đóng.
 	var lw := x1 - x0 + ct * 2.0 - 0.02
 	var ll := ShipLayout.LID_LEN + ct - 0.01

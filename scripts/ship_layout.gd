@@ -14,7 +14,8 @@ const CABIN_MIN_H := 2.0        # khoang dưới lầu lái phải cao ít nhấ
 const DOOR_OPEN := 0.85         # cửa mở quá chừng này mới đi qua được
 const LID_LEN := 2.1            # nắp sập phủ đầu trên miệng hầm dài chừng này dọc cầu thang (phần còn lại là lưới cố định)
 const COAMING_H := 0.4          # gờ chắn nước quanh miệng hầm cao chừng này (đầu lối xuống chỉ là ngưỡng thấp)
-const HATCH_HEAD := 2.0         # trên thang, gần miệng hầm hơn chừng này (dọc thang) thì đầu chạm nắp sập
+const HATCH_HEAD := 2.0         # trên thang, gần miệng hầm hơn chừng này (dọc thang) thì đầu nằm dưới nắp sập
+const HATCH_SHY := 3.5          # người chơi ở gần miệng hầm hơn chừng này thì nắp luôn đóng
 
 
 static func t_of(p: Dictionary, z: float) -> float:
@@ -320,24 +321,7 @@ static func _door_blocks(p: Dictionary, from: Vector3, to: Vector3, crew: bool) 
 			continue
 		if not door_open(p, id):
 			return true
-	# Nắp hầm đóng: đi ngược thang lên tới chỗ đầu chạm nắp thì dừng (đứng sẵn trong đó thì vẫn đi xuống được).
-	if all.has("hatch") and not crew and not door_open(p, "hatch"):
-		var h: Dictionary = all.hatch
-		var df := (from.z - float(h.z)) * float(h.dir)
-		var dt := (to.z - float(h.z)) * float(h.dir)
-		var x2 := (from.x + to.x) * 0.5
-		if df >= HATCH_HEAD - 0.01 and dt < HATCH_HEAD and x2 > float(h.x0) - 0.05 and x2 < float(h.x1) + 0.05 \
-				and from.y < float(h.y0) + 1.0 and from.y > level_y(p, 1) - 0.5:
-			return true
 	return false
-
-
-## Đang đứng trên thang / ngay chân thang, dưới nắp hầm (tính cả chỗ bị nắp đóng chặn lại).
-static func under_hatch(p: Dictionary, at: Vector3) -> bool:
-	var s: Dictionary = stairs(p)[0]
-	var d := (at.z - float(s.z_top)) * signf(float(s.z_bot) - float(s.z_top))
-	return at.x > float(s.x0) - 0.2 and at.x < float(s.x1) + 0.2 and d > -0.1 and d < HATCH_HEAD + 0.8 \
-		and at.y < ShipBuilder.deck_y(p, t_of(p, float(s.z_top))) - 0.15 and at.y > level_y(p, 1) - 0.5
 
 
 ## Gờ chắn nước quanh miệng hầm: từ boong chính chỉ bước vào thang ở đầu trên (ngưỡng thấp), không trèo qua gờ hai bên.
@@ -354,18 +338,13 @@ static func _coaming_blocks(p: Dictionary, from: Vector3, to: Vector3, from_stai
 	return deck_pt.x < float(s.x0) - 0.05 or deck_pt.x > float(s.x1) + 0.05
 
 
-## Ai đó đứng trên thang ngay dưới nắp hầm (đầu cao hơn mép nắp đóng): Ship chống nắp hé lên cho khỏi đè qua đầu.
-static func _mark_under_lid(p: Dictionary, at: Vector3) -> void:
-	var st: Dictionary = p.get("doors", {})
-	if not st.has("hatch"):
-		return
+## Đang ở trên thang, đoạn nằm dưới nắp sập (đầu cao hơn mép nắp đóng).
+static func under_lid(p: Dictionary, at: Vector3) -> bool:
 	var s: Dictionary = stairs(p)[0]
-	if at.x < float(s.x0) or at.x > float(s.x1):
-		return
-	var dir := signf(float(s.z_bot) - float(s.z_top))
-	var d := (at.z - float(s.z_top)) * dir
-	if d > 0.0 and d < HATCH_HEAD and at.y < ShipBuilder.deck_y(p, t_of(p, float(s.z_top))) - 0.15 and at.y > level_y(p, 1) - 0.5:
-		(st.hatch as Dictionary)["under"] = 0.25
+	if at.x < float(s.x0) - 0.1 or at.x > float(s.x1) + 0.1:
+		return false
+	var d := (at.z - float(s.z_top)) * signf(float(s.z_bot) - float(s.z_top))
+	return d > 0.05 and d < HATCH_HEAD and at.y < ShipBuilder.deck_y(p, t_of(p, float(s.z_top))) - 0.15 and at.y > level_y(p, 1) - 0.5
 
 
 ## Vách trước khoang thuyền trưởng: ngang tầm boong chính chỉ qua được ở khung cửa.
@@ -485,11 +464,10 @@ static func _surface(p: Dictionary, x: float, z: float, cur_y: float, below_ok: 
 ## below_ok = false: miệng cầu thang bị chặn (tàu không phải của mình).
 ## stairs_ok = false: không bước vào cầu thang (người máy đang đi trong một tầng); đang ở trên thang thì vẫn đi tiếp.
 ## crew = thuỷ thủ: cửa hầm tự mở khi họ đi qua nên không chặn (cửa khoang thuyền trưởng thì vẫn chặn).
+## Người chơi (crew = false) không tự bước vào thang miệng hầm: lên / xuống hầm bằng F (cảnh phim, Cutscene.hatch).
 ## Vật cản trong khoang thuyền trưởng nằm ở hold_ob với level = 0.
 static func walk(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vector3, d: Vector2, below_ok: bool, stairs_ok := true, crew := false) -> Vector3:
-	var q := _walk(p, deck_ob, hold_ob, from, d, below_ok, stairs_ok, crew)
-	_mark_under_lid(p, q)
-	return q
+	return _walk(p, deck_ob, hold_ob, from, d, below_ok, stairs_ok, crew)
 
 
 static func _walk(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vector3, d: Vector2, below_ok: bool, stairs_ok := true, crew := false) -> Vector3:
@@ -509,6 +487,8 @@ static func _walk(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vector3, 
 		if _door_blocks(p, from, to, crew) or _cabin_wall_blocks(p, from, to):
 			continue
 		var to_st := stair_at(p, to)
+		if not crew and int(to_st.get("i", 0)) == 1 and int(stair_at(p, from).get("i", 0)) != 1:
+			continue
 		if _coaming_blocks(p, from, to, on_stair and int(stair_at(p, from).get("i", 0)) == 1, int(to_st.get("i", 0)) == 1):
 			continue
 		var i := deck_of(p, to)

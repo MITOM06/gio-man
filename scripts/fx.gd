@@ -1195,6 +1195,7 @@ static func loot_pickup(parent: Node, from: Vector3, to: Node3D, gold: int, to_u
 	lb.modulate = Color(1.0, 0.82, 0.32)
 	lb.outline_modulate = Color(0.16, 0.09, 0.02)
 	parent.add_child(lb)
+	lb.add_to_group("goldtext")      # cảnh phim ẩn đi cho sạch khung hình
 	lb.global_position = from + Vector3.UP * 1.6
 	_track(lb, "goldtext")
 	var lw := lb.create_tween().set_parallel(true)

@@ -619,6 +619,7 @@ func _physics_process(delta: float) -> void:
 	if _regen_cd <= 0.0 and hp < max_hp * REGEN_CAP:
 		hp = minf(max_hp * REGEN_CAP, hp + 9.0 * delta)
 	human.set_wounds(1.0 - hp / max_hp)
+	_shy_hatch()
 	if _heal_t > 0.0:
 		_heal_t -= delta
 		if _heal_t <= 0.0:
@@ -899,6 +900,16 @@ func _unjam(delta: float, before: Vector3) -> void:
 	velocity = Vector3.ZERO
 
 
+## Đứng gần miệng hầm thì nắp luôn đóng (thuỷ thủ không bật nắp trước mặt người chơi).
+func _shy_hatch() -> void:
+	if ship == null or not (level == "deck" or level == "hold") or not ship.doors.has("hatch"):
+		return
+	var h := ShipLayout.door_center(ship.prof, "hatch")
+	var mid := h.z + float(ShipLayout.doors(ship.prof).hatch.dir) * ShipLayout.LID_LEN * 0.5
+	if Vector2(local.x - h.x, local.z - mid).length() < ShipLayout.HATCH_SHY:
+		ship.doors.hatch.shy = 0.3
+
+
 func _move_ship(delta: float, move: Vector3, spd: float, blocked: bool) -> void:
 	var p: Dictionary = ship.prof
 	var d := Vector2(move.x, move.z) * spd * delta
@@ -906,7 +917,7 @@ func _move_ship(delta: float, move: Vector3, spd: float, blocked: bool) -> void:
 	match level:
 		"deck", "hold":
 			var base_y: float = local.y if _on_floor else ShipLayout.floor_y(p, local.x, local.z)
-			# Xuống hầm được cả trên tàu địch (mở cửa hầm bằng F), vd để gài thuốc nổ vào kho thuốc súng.
+			# Xuống hầm được cả trên tàu địch (F ở miệng hầm), vd để gài thuốc nổ vào kho thuốc súng.
 			var np := ShipLayout.walk(p, ship.obstacles, ship.built.get("obstacles_hold", []), Vector3(local.x, base_y, local.z), d, true)
 			local.x = np.x
 			local.z = np.z

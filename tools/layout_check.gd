@@ -35,7 +35,7 @@ func _flood(p: Dictionary, deck_ob: Array, hold_ob: Array, start: Vector3) -> Di
 		var at: Vector3 = queue[head]
 		head += 1
 		for d: Vector2 in [Vector2(STEP, 0), Vector2(-STEP, 0), Vector2(0, STEP), Vector2(0, -STEP)]:
-			var to: Vector3 = ShipLayout.walk(p, deck_ob, hold_ob, at, d, true)
+			var to: Vector3 = ShipLayout.walk(p, deck_ob, hold_ob, at, d, true, true, true)      # crew = true: thang miệng hầm (người chơi đi bằng F)
 			# Bước hụt từ bậc boong lái xuống boong chính là hành vi sẵn có.
 			var ledge := to.y < at.y and ShipLayout.deck_of(p, at) == 0 and ShipLayout.deck_of(p, to) == 0 \
 				and ShipLayout.stair_at(p, at).is_empty()
