@@ -159,12 +159,12 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 ## Giai đoạn Y — đêm 23→24/12: làm tốt cái đã có, đúng vật lý, không thêm nhiệm vụ / đồ mới
 - [x] Y1 (0.45, 24/12: cả bộ 113 kịch bản, LAYOUT OK; sửa 2 lỗi bộ bắt được: không đứng được pháo cạnh miệng hầm, lính bị chắn chạy tại chỗ) Soát X10, gộp, review một lượt, chạy cả bộ, phát hành 0.45.0
 - [x] Y2 Menu và hướng dẫn khớp tính năng mới (phím 4 băng bó, F xuống hầm, gồng lao, thể lực, tàu nào săn được); mục nào nằm sai chỗ thì xếp lại
-- [ ] Y3 Vật lý trên boong khi giông: người nghiêng mình giữ thăng bằng thay vì nghiêng cứng theo sàn; đồ lỏng và cột buồm hai tàu sát nhau không xuyên nhau
+- [x] Y3 (24/12, 0.46: người ngả bù tối đa 7°. Hạn chế: xà buồm hai tàu áp mạn vẫn có thể cắt nhau) Vật lý trên boong khi giông: người nghiêng mình giữ thăng bằng thay vì nghiêng cứng theo sàn; đồ lỏng và cột buồm hai tàu sát nhau không xuyên nhau
 - [x] Y4 Kinh tế khớp luật mới: tiền hợp đồng săn tàu theo cỡ tàu địch thật; econ_model theo vùng biển (ECON OK)
 - [x] Y5 (24/12: mỗi đảo cảng thêm tối đa 4 người trên hai cánh phố; bến đã có va chạm từ X10; chữ hải đồ né biểu tượng; lính tuần không lún vào cột — noclip đảo tổng 0, AUTO OK) Đảo mới có sức sống: người đi lại ở phố mới; mép bến có va chạm; chữ trên hải đồ không đè nhau
 - [x] Y6 (24/12: dựng đảo 10,7 -> 8,9 giây nhờ gộp mesh phố trên nhiều luồng; thêm màn "Đang dựng biển đảo…" khi bấm Chơi; bỏ logo Godot lúc mở) Mở game nhanh lại (13 giây -> gần 9)
 - [x] Y7 Giông ban đêm vẫn nhìn rõ boong
-- [ ] Y8 Soát vật lý những gì đã có: rơi từ cao, bơi, lên xuống bến, đạn pháo, xuồng; sửa lỗi nhìn thấy được
+- [x] Y8 (24/12, 0.46: rơi, bơi, lao xuống biển; bến / xuồng / đạn do kịch bản sẵn có kiểm. Hạn chế cố ý: đạn pháo không cộng vận tốc tàu bắn (cộng thì lệch ngắm)) Soát vật lý những gì đã có: rơi từ cao, bơi, lên xuống bến, đạn pháo, xuồng; sửa lỗi nhìn thấy được
 - [x] Y9 Lỗi "triangulation failed" trong HUD bản đồ
 
 ## Giai đoạn X — Khang đặt tối 23/12 (chia subagent, mỗi mảng một nhánh)
