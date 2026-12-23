@@ -70,6 +70,7 @@ static func remove(id: int) -> void:
 static func _standable(p: Dictionary, deck_ob: Array, hold_ob: Array, at: Vector3) -> bool:
 	var probe := ShipLayout.walk(p, deck_ob, hold_ob, at + Vector3(0.05, 0, 0), Vector2(-0.05, 0), true)
 	return Vector2(probe.x - at.x, probe.z - at.z).length() < 0.15 and absf(probe.y - at.y) < 0.3 \
+		and ShipLayout.is_clear(p, deck_ob if ShipLayout.deck_of(p, at) == 0 and not ShipLayout.in_cabin(p, at) else hold_ob, at) \
 		and ShipLayout.stair_at(p, at).is_empty() and not ShipLayout.in_hole(p, at.x, at.z)
 
 
@@ -97,12 +98,12 @@ static func stations(s: Ship) -> Array:
 			z = _out_of_pocket(p, lv, x, z)
 			var at := Vector3(x, _floor(p, lv, x, z), z)
 			if not _standable(p, deck_ob, hold_ob, at):
-				at = Vector3(x * 0.7, _floor(p, lv, x * 0.7, z), z)
+				at = ShipLayout.free_near(p, deck_ob if lv == 0 else hold_ob, Vector3(x * 0.85, _floor(p, lv, x * 0.85, z), z))
 			# Cùng chỗ ở mạn phải (cầu thang hai tầng nằm hai mạn khác nhau nên tính riêng).
 			var zr := _out_of_pocket(p, lv, -x, m.z + (0.45 if k == 0 else -0.45))
 			var at_r := Vector3(-at.x, _floor(p, lv, -at.x, zr), zr)
 			if not _standable(p, deck_ob, hold_ob, at_r):
-				at_r = Vector3(-at.x * 0.7, _floor(p, lv, -at.x * 0.7, zr), zr)
+				at_r = ShipLayout.free_near(p, deck_ob if lv == 0 else hold_ob, Vector3(x * -0.85, _floor(p, lv, x * -0.85, zr), zr))
 			out.append({"kind": "gun", "pos": at, "pos_r": at_r, "level": lv, "yaw": -PI * 0.5, "gun": g})
 	for m: Dictionary in s.mast_list:
 		var z: float = float(m.z) + float(m.r) + 0.9

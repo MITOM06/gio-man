@@ -1110,7 +1110,7 @@ var _helm_man: Human            # bạn đứng ở bánh lái lúc đang lái (
 
 
 func _helm_aside(s: Ship) -> Vector3:
-	return ShipLayout.helm_pos(s.prof) + Vector3(-1.1, 0, 0.45)
+	return ShipLayout.free_near(s.prof, s.obstacles, ShipLayout.helm_pos(s.prof) + Vector3(-1.1, 0, 0.45))
 
 
 ## Người lái phụ đứng ở bánh chỉ khi không có phó và bạn ở xa bánh lái; còn lại đứng nép sang bên.
@@ -1172,7 +1172,7 @@ var _mate_down_t := 0.0
 
 func _mate_post(s: Ship, at_wheel: bool) -> Vector3:
 	var helm := ShipLayout.helm_pos(s.prof)
-	return ShipLayout.wheel_stand(s.prof) if at_wheel else helm + Vector3(1.25, 0, 0.25)
+	return ShipLayout.wheel_stand(s.prof) if at_wheel else ShipLayout.free_near(s.prof, s.obstacles, helm + Vector3(1.25, 0, 0.25))
 
 
 func _spawn_mate(s: Ship) -> void:
@@ -2005,7 +2005,7 @@ var _invaded := 0                # số địch đã nhảy sang tàu mình ở 
 func _rail_spot(s: Ship, side: float, k: int) -> Vector3:
 	var z := ShipLayout.z_of(s.prof, 0.24 + fmod(k * 0.137, 0.46))
 	var x := side * (ShipLayout.deck_half_width(s.prof, z) - 0.4)
-	return Vector3(x, ShipLayout.floor_y(s.prof, x, z), z)
+	return ShipLayout.free_near(s.prof, s.obstacles, Vector3(x, ShipLayout.floor_y(s.prof, x, z), z))
 
 
 ## Tàu đang trong tầm súng: tàu đang áp mạn, hoặc tàu địch thù địch gần nhất dưới 60 m.
@@ -2113,7 +2113,7 @@ func _volley(a: Ship, b: Ship, delta: float) -> void:
 func _land_spot(s: Ship, side: float, near_z: float) -> Vector3:
 	var z := clampf(near_z + randf_range(-3.5, 3.5), ShipLayout.z_of(s.prof, 0.22), ShipLayout.z_of(s.prof, 0.7))
 	var x := ShipLayout.deck_half_width(s.prof, z) * side * randf_range(0.15, 0.8)
-	return ShipLayout.move_on_deck(s.prof, s.mast_list, Vector3(x, 0, z), Vector2.ZERO)
+	return ShipLayout.move_on_deck(s.prof, s.obstacles, Vector3(x, 0, z), Vector2.ZERO)
 
 
 func _on_hazard(kind: String) -> void:
@@ -7960,6 +7960,7 @@ func _run_scenario() -> void:
 				var marks: Array = [0.1, 0.24, 0.37, 0.5, 0.63, 0.76, 0.93]
 				var t := 0.0
 				var mi := 0
+				var rail_cut := {}
 				var covered := false
 				var worst := 0.0
 				var samples := 0
@@ -7969,6 +7970,20 @@ func _run_scenario() -> void:
 						break
 					t = float(cutscene.get("_t"))
 					covered = covered or lid.visible or grate.visible
+					# Tay vịn (đoạn thẳng cao 0,9 m trên bậc) không cắt qua thân người.
+					var hsk: Skeleton3D = cutscene.stair_hero.skeleton
+					var rx: float = float(s0.x0) + 0.04 if xm2 > 0.0 else float(s0.x1) - 0.04
+					var up0 := ShipBuilder.deck_y(ph, ShipLayout.t_of(ph, zt))
+					var lo0 := ShipLayout.level_y(ph, 1)
+					var f0 := clampf((0.9 - ShipLayout.COAMING_H + 0.1) / maxf(up0 - lo0, 0.1), 0.0, 0.4)
+					var ra := Vector3(rx, lerpf(up0, lo0, f0) + 0.9, lerpf(zt, float(s0.z_bot), f0))
+					var rb := Vector3(rx, lo0 + 0.9, float(s0.z_bot))
+					for bone: String in ["hips", "spine.001", "spine.003", "thigh.L", "thigh.R", "upper_arm.L", "upper_arm.R", "head"]:
+						var bp := player_ship.visual.to_local(hsk.global_transform * hsk.get_bone_global_pose(hsk.find_bone("DEF-" + bone)).origin)
+						var br: float = {"hips": 0.14, "spine.001": 0.13, "spine.003": 0.14, "head": 0.11}.get(bone, 0.07)
+						var cut := br + 0.045 - bp.distance_to(Geometry3D.get_closest_point_to_segment(bp, ra, rb))
+						if cut > float(rail_cut.get("d", 0.0)):
+							rail_cut = {"d": cut, "bone": bone, "t": t}
 					# Chân trụ (bàn chân gần một chỗ đặt nhất) phải nằm đúng mặt bậc.
 					var sk: Skeleton3D = cutscene.stair_hero.skeleton
 					var best := 99.0
@@ -7988,6 +8003,7 @@ func _run_scenario() -> void:
 						print("DBGE ", cutscene.state, " ", cutscene.get("_t"))
 						mi += 1
 				hok.call(not covered, tag + "_mieng_ham_trong")
+				hok.call(float(rail_cut.get("d", 0.0)) < 0.03, tag + "_tay_vin_khong_cat_nguoi %s" % rail_cut)
 				hok.call(samples > 8 and worst < 0.07, tag + "_chan_dat_dung_bac (lech %.3f, %d khung)" % [worst, samples])
 				await _wait(0.6)
 				var want := "hold" if down else "deck"
@@ -8969,6 +8985,10 @@ func _run_scenario() -> void:
 				await _wait(1.0)
 				print("TOWER LEVEL ", character.level, " Y ", character.global_position.y, " VIEW ", Game.viewpoints)
 				await _shot("tower_top")
+		"noclip":
+			# 23/12: người, vật, xác chết không xuyên qua nhau (scripts/noclip_test.gd). In "NOCLIP OK".
+			await (load("res://scripts/noclip_test.gd") as Script).call("run", self)
+			get_tree().quit()
 		"boarding2":
 			await _test_boarding2()
 			get_tree().quit()

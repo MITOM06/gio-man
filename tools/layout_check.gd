@@ -59,6 +59,10 @@ func _check(spec: Dictionary) -> String:
 	for ob: Dictionary in built["obstacles_deck"]:
 		deck_ob.append({"x": float(ob.get("x", 0.0)), "z": float(ob["z"]), "r": maxf(0.1, float(ob["r"]) - 0.25)})
 	var hold_ob: Array = built["obstacles_hold"]
+	for box: Dictionary in ShipLayout.box_obstacles(built["footprints"]):
+		if int(box.level) == 0:
+			deck_ob.append(box)
+		hold_ob.append(box)
 	(built["root"] as Node).free()
 
 	var st: Array = ShipLayout.stairs(p)

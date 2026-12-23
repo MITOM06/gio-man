@@ -133,6 +133,7 @@ class Kit extends RefCounted:
 	var n := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var idx := PackedInt32Array()
+	var foot: Array = []      # hộp bao từng đạo cụ đã đặt: {n, lo, hi} (kiểm xuyên vật thể)
 
 	func add(model: String, xf: Transform3D) -> void:
 		for part: Dictionary in ShipBuilder._kit_parts(model):
@@ -150,7 +151,15 @@ class Kit extends RefCounted:
 				idx.append(base + i)
 
 	func put(model: String, pos: Vector3, yaw := 0.0, s := 1.0) -> void:
+		var from := v.size()
 		add(model, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), pos))
+		if v.size() > from:
+			var lo := v[from]
+			var hi := v[from]
+			for i in range(from + 1, v.size()):
+				lo = lo.min(v[i])
+				hi = hi.max(v[i])
+			foot.append({"n": model, "lo": lo, "hi": hi})
 
 	func node(nm: String, shadows := true) -> MeshInstance3D:
 		var mi := MeshInstance3D.new()
@@ -889,6 +898,7 @@ static func _stairs(cx: Dictionary, t_lo: float, t_hi: float, y_high: float, ris
 		var b := Vector3(ShipLayout.stair_inner(p, tb) * sx, y_high + 0.9, ShipLayout.z_of(p, tb))
 		g.cyl(a, b, 0.045, 0.045, col.wale, 5)
 		g.box(a + Vector3(0, -0.45, 0), Vector3(0.10, 0.9, 0.10), col.wale)
+		_foot(cx, "tay_vin", 0, Vector3(a.x - 0.05, a.y - 0.9, a.z), Vector3(a.x + 0.05, maxf(a.y, b.y), b.z))
 
 
 static func _balustrade(g: Geo, z: float, y: float, half_w: float, col: Color, gold: Color) -> void:
@@ -1009,6 +1019,10 @@ static func _hatch(cx: Dictionary, st: Dictionary) -> void:
 	pv.add_child(lg.node("Leaf", _detail_mat()))
 	(cx.root as Node3D).add_child(pv)
 	cx.out.door_defs["hatch"] = [["HatchLid", dir, "x"]]
+	for x4: float in [x0 - ct, x1]:
+		_foot(cx, "go_ham_ben", 0, Vector3(x4, yl, za - ct), Vector3(x4 + ct, top, zb + ct))
+	_foot(cx, "go_ham_cuoi", 0, Vector3(x0, yl, zbt), Vector3(x1, top, zbt + dir * ct))
+	_foot(cx, "mieng_ham", 0, Vector3(x0, yl, zt + dir * 0.3), Vector3(x1, top, zbt))
 	# Người không đi xuyên gờ: vật cản tròn (Ship giữ cách tâm r - 0.25 + 0.3 = 0,4 m) đặt lùi vào trong miệng hầm
 	# 15 cm, nên chân người dừng cách mặt ngoài gờ (cao tới ngang gối) ~0,13 m mà lối đi giữa gờ và cột buồm
 	# không bị bóp hẹp; đầu lối xuống để trống.
@@ -1071,6 +1085,7 @@ static func _build_deck(cx: Dictionary) -> void:
 			gl.box(Vector3(inner * 0.62 * sx, low_q + qh * 0.62, zq - 0.08), Vector3(0.5, 0.45, 0.04), C_GLASS)
 			g.box(Vector3(inner * 0.62 * sx, low_q + qh * 0.62, zq - 0.10), Vector3(0.04, 0.45, 0.03), col.wale)
 	_balustrade(g, zq + 0.10, y_q, inner, col.wale.lightened(0.15), C_GOLD)
+	_foot(cx, "lan_can_lai", 0, Vector3(-inner, y_q, zq + 0.04), Vector3(inner, y_q + 0.9, zq + 0.16))
 
 	# --- Boong mũi ---
 	var fe: float = p.fe
@@ -1083,6 +1098,7 @@ static func _build_deck(cx: Dictionary) -> void:
 		var inner_f := ShipLayout.stair_inner(p, fe)
 		g.box(Vector3(0, (low_f + y_f) * 0.5, zf + 0.035), Vector3(inner_f * 2.0, y_f - low_f, 0.07), col.stern)
 		_balustrade(g, zf - 0.10, y_f, inner_f, col.wale.lightened(0.15), C_GOLD)
+		_foot(cx, "lan_can_mui", 0, Vector3(-inner_f, y_f, zf - 0.16), Vector3(inner_f, y_f + 0.9, zf - 0.04))
 		# Chuông tàu trên lan can boong mũi
 		g.box(Vector3(0, y_f + 1.25, zf - 0.10), Vector3(0.5, 0.07, 0.12), col.wale)
 		for sx: float in [1.0, -1.0]:
@@ -1123,6 +1139,8 @@ static func _build_deck(cx: Dictionary) -> void:
 	g.cyl(bc + Vector3(0, 0.96, 0), bc + Vector3(0, 1.06, 0), 0.13, 0.04, C_BRASS, 8, true)
 	obst.append({"x": 0.0, "z": hz, "r": 0.45})
 	obst.append({"x": bx, "z": hz - 0.35, "r": 0.4})
+	_foot(cx, "banh_lai", 0, Vector3(-wr, hy, hz - 0.2), Vector3(wr, hy + 1.6, hz + 0.33))
+	_foot(cx, "la_ban", 0, bc + Vector3(-0.24, 0, -0.24), bc + Vector3(0.24, 1.06, 0.24))
 
 	# --- Tời neo sau cột chính ---
 	var masts: Array = cx.masts
@@ -1140,6 +1158,7 @@ static func _build_deck(cx: Dictionary) -> void:
 			g.box(cb + Vector3(0, 0.89, 0) + dd * 0.40 * sc, Vector3(0.09, 0.09, 0.09), C_DARK)
 			g.box(cb + Vector3(0, 0.45, 0) + dd * 0.29 * sc, Vector3(0.05, 0.6, 0.05), col.wale, Basis(Vector3.UP, -a2))
 		obst.append({"x": 0.0, "z": cz, "r": 0.5 * sc + 0.15})
+		_foot(cx, "toi_neo", 0, cb + Vector3(-0.46 * sc, 0, -0.46 * sc), cb + Vector3(0.46 * sc, 1.0, 0.46 * sc))
 
 	# --- Giá buộc dây quanh chân cột (tàu lớn) ---
 	if L >= 27.0:
@@ -1151,6 +1170,9 @@ static func _build_deck(cx: Dictionary) -> void:
 				g.box(Vector3(rr * sx, my + 0.42, mz - rr), Vector3(0.09, 0.84, 0.09), col.wale)
 				g.box(Vector3(rr * sx, my + 0.80, mz - rr * 0.5), Vector3(0.08, 0.07, rr), col.wale)
 			g.box(Vector3(0, my + 0.80, mz - rr), Vector3(rr * 2.0 + 0.1, 0.08, 0.10), col.wale)
+			_foot(cx, "gia_day_sau", 0, Vector3(-rr - 0.05, my, mz - rr - 0.05), Vector3(rr + 0.05, my + 1.0, mz - rr + 0.05))
+			for sx4: float in [1.0, -1.0]:
+				_foot(cx, "gia_day_ben", 0, Vector3((rr - 0.05) * sx4, my, mz - rr), Vector3((rr + 0.05) * sx4, my + 0.84, mz - rr * 0.5))
 			for k in 5:
 				g.box(Vector3(lerpf(-rr * 0.8, rr * 0.8, k / 4.0), my + 0.90, mz - rr), Vector3(0.035, 0.22, 0.035), col.mast)
 
@@ -1161,6 +1183,7 @@ static func _build_deck(cx: Dictionary) -> void:
 	kit.put("barrel", Vector3((hb_b - 0.7) , yb, ShipLayout.z_of(p, tb)), 0.3, 0.62)
 	kit.put("crate", Vector3(-(hb_b - 0.75), yb, ShipLayout.z_of(p, tb)), 0.2, 0.62)
 	_coil(g, Vector3(-(hb_b - 0.8), yb, ShipLayout.z_of(p, tb - 0.045)))
+	_foot(cx, "cuon_day_duoi", 0, Vector3(-(hb_b - 0.8) - 0.34, yb, ShipLayout.z_of(p, tb - 0.045) - 0.34), Vector3(-(hb_b - 0.8) + 0.34, yb + 0.22, ShipLayout.z_of(p, tb - 0.045) + 0.34))
 	obst.append({"x": hb_b - 0.7, "z": ShipLayout.z_of(p, tb), "r": 0.5})
 	obst.append({"x": -(hb_b - 0.75), "z": ShipLayout.z_of(p, tb), "r": 0.5})
 	var tf := 0.105 if fe > 0.0 else 0.17
@@ -1172,6 +1195,13 @@ static func _build_deck(cx: Dictionary) -> void:
 		obst.append({"x": hb_f - 0.75, "z": ShipLayout.z_of(p, tf), "r": 0.5})
 		obst.append({"x": -(hb_f - 0.8), "z": ShipLayout.z_of(p, tf), "r": 0.5})
 	_coil(g, Vector3(0.0, deck_y(p, 0.09), ShipLayout.z_of(p, 0.09)), 0.36)
+	_foot(cx, "cuon_day_mui", 0, Vector3(-0.38, deck_y(p, 0.09), ShipLayout.z_of(p, 0.09) - 0.38), Vector3(0.38, deck_y(p, 0.09) + 0.22, ShipLayout.z_of(p, 0.09) + 0.38))
+
+
+## Ghi chỗ một vật đặc đứng trên sàn: hộp [lo, hi] cục bộ tàu, l = tầng (0 boong chính). Dùng để không đặt đồ
+## xuyên nhau, không cho người / xác chết nằm lấn vào (scripts/lay_body.gd, scripts/noclip_test.gd).
+static func _foot(cx: Dictionary, nm: String, l: int, lo: Vector3, hi: Vector3) -> void:
+	cx.out.footprints.append({"n": nm, "l": l, "lo": lo.min(hi), "hi": lo.max(hi)})
 
 
 # =====================================================================
@@ -1234,13 +1264,15 @@ static func _gun_gear(cx: Dictionary, lv: int, hx: float, floor_y: float, y: flo
 	var rz := z + 0.78
 	g.box(Vector3(rx, floor_y + 0.06, rz), Vector3(0.24, 0.12, 0.62), wood)
 	for k in 3:
-		kit.put("cannon-ball", Vector3(rx, floor_y + 0.12, rz + (k - 1) * 0.2), 0.0, 0.3)
+		kit.put("cannon-ball", Vector3(rx, floor_y + 0.2, rz + (k - 1) * 0.2), 0.0, 0.3)   # nằm trên mặt giá, không lún vào gỗ
 	var bp := Vector3((lx - 0.40) * sx, floor_y, z - 0.68)
 	g.cyl(bp, bp + Vector3(0, 0.30, 0), 0.13, 0.15, Color(0.30, 0.20, 0.12), 8, true)
 	g.cyl(bp + Vector3(0, 0.08, 0), bp + Vector3(0, 0.11, 0), 0.142, 0.142, C_IRON, 8)
 	g.cyl(bp + Vector3(0, 0.24, 0), bp + Vector3(0, 0.27, 0), 0.152, 0.152, C_IRON, 8)
 	_obst(cx, lv, rx, rz, 0.2)
 	_obst(cx, lv, bp.x, bp.z, 0.18)
+	_foot(cx, "gia_dan", lv, Vector3(rx - 0.12, floor_y, rz - 0.31), Vector3(rx + 0.12, floor_y + 0.12, rz + 0.31))
+	_foot(cx, "xo_thuoc", lv, bp + Vector3(-0.15, 0, -0.15), bp + Vector3(0.15, 0.3, 0.15))
 	# Gậy thông nòng và cây nhồi đạn gác trên hai móc vách, phía trên khẩu pháo.
 	var ry := y + 0.75
 	var rl := _lining_x(p, t, ry) - 0.08
@@ -1292,19 +1324,35 @@ static func _build_guns(cx: Dictionary) -> void:
 	var barrels: Array = []
 	out["barrels_l"] = []
 	out["barrels_r"] = []
+	var zs: Array = []
 	for i in upper:
 		var t: float = lerpf(t0, t1, (i + 0.5) / float(upper))
 		var z: float = ShipLayout.z_of(p, t)
 		for az: float in avoid:
 			if absf(z - az) < 0.85:
 				z = az + (0.85 if z >= az else -0.85)
-		t = ShipLayout.t_of(p, z)
+		# Tàu nhỏ: bệ pháo (dài 1,54 m vào trong) không được lấn vào gờ miệng hầm.
+		var s0: Dictionary = ShipLayout.stairs(p)[0]
+		var za := minf(s0.z_top, s0.z_bot) - 0.52
+		var zb := maxf(s0.z_top, s0.z_bot) + 0.52
+		var hx0 := half_breadth(p, ShipLayout.t_of(p, z), deck_y(p, ShipLayout.t_of(p, z)) + 0.5)
+		if float(s0.x1) + 0.12 > hx0 - 1.6 and float(s0.x0) - 0.12 < hx0 and z > za and z < zb:
+			# Phía sau không còn chỗ cho người lách vào chân thang lầu lái thì dời khẩu pháo lên trước miệng hầm.
+			var foot_z := ShipLayout.z_of(p, float(p.qs)) - ShipLayout.stair_len(p)
+			z = za if z - za < zb - z or zb > foot_z - 0.95 else zb
+		zs.append(z)
+	for i in range(zs.size() - 2, -1, -1):
+		zs[i] = minf(float(zs[i]), float(zs[i + 1]) - 0.85)     # hai bệ pháo không chồng lên nhau
+	for i in upper:
+		var z: float = zs[i]
+		var t: float = ShipLayout.t_of(p, z)
 		var yd := deck_y(p, t)
 		var y: float = yd + 0.5
 		var hx: float = half_breadth(p, t, y)
 		for sx: float in [-1.0, 1.0]:
 			(out["barrels_l" if sx < 0.0 else "barrels_r"] as Array).append(barrels.size())
 			_deck_gun(g, hx, yd, y, z, sx, wood, null, barrels)
+			_foot(cx, "phao%d%s" % [i, "l" if sx < 0.0 else "r"], 0, Vector3((hx - 1.54) * sx, yd, z - 0.37), Vector3(hx * sx, y + 0.2, z + 0.37))
 			_port(cx, hx, y, z, sx, true)
 			var mz := Vector3((hx + 0.75) * sx, y, z)
 			if sx < 0.0:
@@ -1335,6 +1383,7 @@ static func _build_guns(cx: Dictionary) -> void:
 			for sx: float in [-1.0, 1.0]:
 				(out["barrels_l" if sx < 0.0 else "barrels_r"] as Array).append(barrels.size())
 				_deck_gun(hg, hx, floor_y, y, z, sx, wood, g, barrels)
+				_foot(cx, "phao%d_%d%s" % [gl, i, "l" if sx < 0.0 else "r"], gl, Vector3((hx - 1.54) * sx, floor_y, z - 0.37), Vector3(hx * sx, y + 0.2, z + 0.37))
 				_gun_gear(cx, gl, hx, floor_y, y, z, sx)
 				_port(cx, hx, y, z, sx, false)
 				var mz := Vector3((hx + 0.75) * sx, y, z)
@@ -1998,7 +2047,8 @@ static func _room_kho(cx: Dictionary, i: int, r: Dictionary, rng: RandomNumberGe
 			var sc := rng.randf_range(0.55, 0.68)
 			kit.put(m, Vector3(x, lo, z), rng.randf() * TAU, sc)
 			_obst(cx, i, x, z, 0.45)
-			if m != "barrel" and rng.randf() < 0.5:
+			# Chỉ chồng lên hòm nắp phẳng: hòm chai có cổ chai nhô lên, chồng là xuyên nhau.
+			if m != "barrel" and rng.randf() < 0.5 and m == "crate":
 				kit.put("crate", Vector3(x, lo + 0.77 * sc, z), rng.randf() * TAU, sc * 0.85)
 		z += 1.25
 
@@ -2599,7 +2649,7 @@ static func _build_template(spec: Dictionary, faction: String) -> Dictionary:
 	var out := {
 		"root": root, "muzzles_l": [], "muzzles_r": [], "sails": [], "profile": p,
 		"hold": hold, "obstacles_deck": [], "obstacles_hold": [], "bed": Vector3.ZERO, "seats": [], "cells": [],
-		"door_defs": {}, "cabin_bed": Vector3.ZERO,
+		"door_defs": {}, "cabin_bed": Vector3.ZERO, "footprints": [],
 	}
 	var cx := {
 		"p": p, "col": col, "spec": spec, "faction": faction, "root": root, "out": out, "hold": hold,
@@ -2621,6 +2671,12 @@ static func _build_template(spec: Dictionary, faction: String) -> Dictionary:
 	_build_deck(cx)
 	_build_hold(cx)
 	_build_cabin(cx)
+	for k: Array in [[cx.kit, 0], [cx.hold_kit, 1]]:
+		for f: Dictionary in (k[0] as Kit).foot:
+			var lv: int = k[1]
+			if lv > 0:
+				lv = ShipLayout.deck_of(p, (f.lo as Vector3) + Vector3(0, 0.05, 0))
+			_foot(cx, str(f.n), lv, f.lo, f.hi)
 
 	root.add_child((cx.det as Geo).node("Detail", _detail_mat()))
 	root.add_child((cx.glass as Geo).node("Glass", _shader_mat("emissive", "res://shaders/emissive.gdshader"), false))

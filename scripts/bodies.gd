@@ -161,6 +161,10 @@ func _gather() -> Array:
 			continue
 		if c_v is Fighter:
 			var f := c_v as Fighter
+			# Người đang nằm (chết hoặc ngã): người khác đi vòng, không giẫm xuyên qua.
+			if f.has_meta("lay") and f.visible and f.global_position.distance_to(focus) < NEAR_R:
+				_add_lying(list, f)
+				continue
 			if f.alive and f.trav.is_empty() and f.visible and f.global_position.distance_to(focus) < NEAR_R:
 				_add(list, f, f.ship, f.position, FIXED if _holding(f) else FREE)
 		elif c_v is PlayerCharacter:
@@ -188,6 +192,21 @@ func _gather() -> Array:
 				continue
 			_add(list, n, null, n.global_position, FREE if str(n.get("role")) == "villager" else FIXED)
 	return list
+
+
+## Đầu, ngực, hông, chân người đang nằm: các điểm đứng yên mà người đi phải vòng qua.
+func _add_lying(list: Array, f: Fighter) -> void:
+	var pts: Array = f.get_meta("lay")
+	var at: Array = [pts[0][0], pts[1][0], pts[2][0], ((pts[3][0] as Vector3) + (pts[4][0] as Vector3)) * 0.5]   # đầu, ngực, hông, chân
+	for k in at.size():
+		var b := Body.new()
+		b.node = f
+		b.id = f.get_instance_id() * 8 + k
+		b.space = 0 if f.ship == null else f.ship.get_instance_id()
+		b.pos = at[k]
+		b.pos.y = f.position.y if f.ship != null else f.global_position.y
+		b.rank = FIXED
+		list.append(b)
 
 
 ## Ngồi, giữ trạm, cầm lái, đầu hàng: không được xô khỏi chỗ.

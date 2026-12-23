@@ -67,6 +67,10 @@ var camera: Camera3D
 
 var _vy := 0.0
 var _on_floor := true
+var _lay_to: Dictionary = {}     # đang đổ người vào chỗ trống (LayBody)
+var _lay_from := Vector3.ZERO
+var _lay_yaw := 0.0
+var _lay_k := 0.0
 var _fall_top := 0.0
 var _speed := 0.0
 var _moving := false
@@ -204,6 +208,7 @@ func hurt(dmg: float, attacker: Node, kind: String) -> void:
 		alive = false
 		human.set_weapon("none")
 		human.restart(Human.A_DEATH, 0.1, 1.2)
+		_lay(LayBody.DEAD)
 		world.call("on_player_died")
 	elif _atk_t < 0.0 and _act_t <= 0.0:
 		human.restart(Human.A_HIT, 0.05)
@@ -260,6 +265,7 @@ func blast_hit(from: Vector3, dmg: float, k: float) -> void:
 		human.set_weapon("none")
 		human.set_upper("", 0.0)
 		human.restart("u2/Hit_Knockback", 0.08)
+		_lay(LayBody.DOWN)
 		get_tree().create_timer(Fighter.KNOCK_T, false).timeout.connect(func() -> void:
 			if alive and _down_t > 0.0:
 				human.restart("u2/LayToIdle", 0.15))
@@ -313,7 +319,38 @@ func _to_world() -> void:
 	global_position = g
 
 
+## Sắp nằm xuống: chọn hướng và chỗ không lấn đồ, tường, xác khác.
+func _lay(pose: Array) -> void:
+	if not (level in ["deck", "hold", "land"]):
+		return
+	var at := local if ship != null else global_position
+	var r := LayBody.find(world, self, ship if level != "land" else null, at, human.rotation.y, pose)
+	set_meta("lay", r.pts)
+	_lay_to = r
+	_lay_from = at
+	_lay_yaw = human.rotation.y
+	_lay_k = 0.0
+
+
+func _lay_step(delta: float) -> void:
+	if _lay_to.is_empty():
+		return
+	_lay_k = minf(1.0, _lay_k + delta / Fighter.LAY_T)
+	var at := _lay_from.lerp(_lay_to.pos, _lay_k)
+	if level == "land":
+		global_position = at
+	else:
+		local = at
+		position = at
+	human.rotation.y = lerp_angle(_lay_yaw, float(_lay_to.yaw), _lay_k)
+	if _lay_k >= 1.0:
+		_lay_to = {}
+
+
 func revive() -> void:
+	_lay_to = {}
+	if has_meta("lay"):
+		remove_meta("lay")
 	alive = true
 	hp = max_hp
 	armed = false
@@ -651,6 +688,10 @@ func _physics_process(delta: float) -> void:
 	_combo_t = maxf(0.0, _combo_t - delta)
 	_down_t = maxf(0.0, _down_t - delta)
 	_block_t = _block_t + delta if blocking else 0.0
+	_lay_step(delta)
+	if alive and _down_t <= 0.0 and has_meta("lay"):
+		remove_meta("lay")
+		_lay_to = {}
 	if not alive:
 		_apply_cam(delta)
 		return
@@ -1081,7 +1122,7 @@ func _finish_climb(at_top: bool) -> void:
 		climb = {}
 		if at_top:
 			level = "deck"
-			local = ShipLayout.move_on_deck(ship.prof, ship.mast_list, Vector3(side * (ShipLayout.deck_half_width(ship.prof, local.z) - 0.2), 0, local.z), Vector2.ZERO)
+			local = ShipLayout.move_on_deck(ship.prof, ship.obstacles, Vector3(side * (ShipLayout.deck_half_width(ship.prof, local.z) - 0.2), 0, local.z), Vector2.ZERO)
 			position = local
 			_vy = 0.0
 			_on_floor = true
@@ -1102,7 +1143,7 @@ func _finish_climb(at_top: bool) -> void:
 		else:
 			level = "deck"
 			local = climb["a"]
-			local = ShipLayout.move_on_deck(ship.prof, ship.mast_list, Vector3(local.x * 0.8, 0, local.z), Vector2.ZERO)
+			local = ShipLayout.move_on_deck(ship.prof, ship.obstacles, Vector3(local.x * 0.8, 0, local.z), Vector2.ZERO)
 			_fall_top = local.y
 			climb = {}
 		position = local

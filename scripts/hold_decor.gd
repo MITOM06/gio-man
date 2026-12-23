@@ -449,6 +449,7 @@ static func _chimney(cx: Dictionary, i: int, x: float, zs: float, lo: float, hi:
 	d.cyl(b3 + Vector3(0, 1.32, -0.05), b3 + Vector3(0, 1.32, 0.3), 0.17, 0.2, iron, 8, true)
 	d.cyl(b3 + Vector3(0, 1.2, 0), b3 + Vector3(0, 1.45, 0), 0.14, 0.14, iron, 8, true)
 	cx.out.obstacles_deck.append({"x": best.x, "z": best.y, "r": 0.5})
+	cx.out.footprints.append({"n": "ong_khoi", "l": 0, "lo": b3 + Vector3(-0.21, 0, -0.21), "hi": b3 + Vector3(0.21, 1.45, 0.3)})
 	cx.out["galley_funnel"] = b3
 
 

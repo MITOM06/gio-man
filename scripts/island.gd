@@ -223,6 +223,19 @@ func setup(d: Dictionary) -> void:
 	Seabed.build(self)
 	if biome == "home":
 		build_home()
+	_settle_npcs()
+
+
+## Đồ dựng sau người (đèn, hàng, cây) có thể trùm lên chỗ đứng: dời người sang chỗ trống gần nhất.
+func _settle_npcs() -> void:
+	for n: Node3D in npcs:
+		var at := Vector2(n.position.x, n.position.z)
+		if clear_at(at, 0.3):
+			continue
+		var to := free_spot(at, 0.35)
+		n.position = Vector3(to.x, height_local(to.x, to.y), to.y)
+		n.set("_home", n.position)
+		n.set("_goal", n.position)
 
 
 # ---------- Dáng đảo ----------
@@ -444,7 +457,9 @@ func _mesh_height(x: float, z: float) -> float:
 const OBS_CELL := 8.0
 const OBS_MARGIN := 1.0          # nới mỗi khối khi xếp vào ô (lớn hơn bán kính vòng thân thú lớn nhất)
 var _obs_grid := {}              # Vector2i -> Array các khối
-var obstacles: Array = []        # toàn bộ khối (kịch bản thử đo độ lún)
+var obstacles: Array = []        # toàn bộ khối (kịch bản thử đo độ lún); phần tử cuối = tên vật
+var _tag := ""                   # vật đang dựng, để kiểm hai vật khác nhau có chồng nhau không
+var _tag_n := 0
 var _obs_near := {}              # Vector2i -> true: ô có khối trong vòng 3 m
 
 
@@ -468,6 +483,7 @@ func _note_obstacle(shape: Shape3D, xf: Transform3D) -> void:
 		reach = Vector2(bx.size.x, bx.size.z).length() * 0.5
 	else:
 		return
+	ob.append(_tag)
 	obstacles.append(ob)
 	# Ô "có khối trong tầm 3 m": thú cả con (cá sấu dài 4 m) hỏi một lần, ô trống thì khỏi xét từng vòng.
 	var rr := reach + 3.0
@@ -498,6 +514,38 @@ func obstacle_push(gx: float, gz: float, r: float) -> Vector2:
 	for ob: Array in list:
 		push += _ob_push(ob, p + push, r)
 	return push
+
+
+func _lamp_within(p: Vector2, r: float) -> bool:
+	for ob: Array in obstacles:
+		if str(ob[ob.size() - 1]).begins_with("lamp") and Vector2(float(ob[1]), float(ob[2])).distance_to(p) < r:
+			return true
+	return false
+
+
+## Vòng tròn (tâm cục bộ, bán kính r) có trống không: không khối va chạm nào lấn vào.
+func clear_at(p: Vector2, r: float) -> bool:
+	var seen := {}
+	for cx in range(int(floor((p.x - r) / OBS_CELL)), int(floor((p.x + r) / OBS_CELL)) + 1):
+		for cz in range(int(floor((p.y - r) / OBS_CELL)), int(floor((p.y + r) / OBS_CELL)) + 1):
+			for ob: Array in _obs_grid.get(Vector2i(cx, cz), []):
+				if not seen.has(ob):
+					seen[ob] = true
+					if _ob_push(ob, p, r) != Vector2.ZERO:
+						return false
+	return true
+
+
+## Chỗ trống gần p nhất cho vật bán kính r (xoáy dần ra ngoài); không tìm được thì trả p.
+func free_spot(p: Vector2, r: float) -> Vector2:
+	if clear_at(p, r):
+		return p
+	for k in range(1, 14):
+		for i in 12:
+			var q := p + Vector2.from_angle(TAU * i / 12.0 + k * 0.3) * (0.45 * k)
+			if clear_at(q, r) and height_local(q.x, q.y) > 0.6:
+				return q
+	return p
 
 
 ## Độ lún sâu nhất của vòng tròn (gx, gz, r) vào các khối, duyệt toàn bộ danh sách (chỉ dùng để kiểm thử).
@@ -1164,6 +1212,12 @@ func _exit_tree() -> void:
 		_prop_body = RID()
 
 
+## Bắt đầu một vật mới: mọi khối va chạm thêm sau đây thuộc về nó (chỉ để kiểm xuyên nhau).
+func tag(nm: String) -> void:
+	_tag_n += 1
+	_tag = "%s#%d" % [nm, _tag_n]
+
+
 func _collide_cyl(lpos: Vector3, r: float, h: float) -> void:
 	var key := "%.2f_%.2f" % [r, h]
 	if not _cyl_cache.has(key):
@@ -1182,6 +1236,7 @@ func _collide_box(lpos: Vector3, size: Vector3, yaw: float) -> void:
 
 ## Đặt một model riêng lẻ (đạo cụ lớn, ít). path = res:// đầy đủ.
 func _place(path: String, lpos: Vector3, yaw: float, s: float, collide_r := 0.0, collide_h := 0.0) -> Node3D:
+	tag(path.get_file().get_basename())
 	if path.begins_with(NATURE):
 		var mi := MeshInstance3D.new()
 		mi.mesh = _merged(path)
@@ -1424,6 +1479,7 @@ static func fort_tower_mesh() -> ArrayMesh:
 
 ## Đặt nhà tại vị trí cục bộ l2, mặt tiền quay về hướng yaw. Trả về false nếu đất quá dốc / quá sát nước.
 func _house(l2: Vector2, yaw: float, W: int, D: int, floors: int, brick_ground: bool, variant: int) -> bool:
+	tag("house")
 	var fz := Vector2(sin(yaw), cos(yaw))
 	var fx := Vector2(cos(yaw), -sin(yaw))
 	var lo := 999.0
@@ -1622,24 +1678,32 @@ func _scatter_props() -> void:
 			# Cọ ở dải bờ biển
 			if h > 1.3 and h < 9.0 and slope < 0.45 and n_palm < cap_palm:
 				var s := _rng.randf_range(5.0, 7.5)
-				_mm_add(NATURE + palms[_rng.randi() % palms.size()] + ".glb", Vector3(x, h - 0.15, z), yaw, s)
-				_collide_cyl(Vector3(x, h, z), 0.3, 3.0)
-				n_palm += 1
+				var pm: String = palms[_rng.randi() % palms.size()]
+				if clear_at(p2, 0.35):
+					_mm_add(NATURE + pm + ".glb", Vector3(x, h - 0.15, z), yaw, s)
+					tag("cay")
+					_collide_cyl(Vector3(x, h, z), 0.3, 3.0)
+					n_palm += 1
 		elif roll < 0.42:
 			# Cây rừng mọc thành mảng phía trong
 			if h > 4.6 and slope < 0.5 and wood > -0.1 and n_tree < cap_tree:
 				var s2 := _rng.randf_range(4.2, 6.8) * (1.0 + maxf(wood, 0.0) * 0.5)
-				_mm_add(NATURE + trees[_rng.randi() % trees.size()] + ".glb", Vector3(x, h - 0.1, z), yaw, s2)
-				_collide_cyl(Vector3(x, h, z), 0.4, 3.0)
-				n_tree += 1
+				var tm: String = trees[_rng.randi() % trees.size()]
+				if clear_at(p2, 0.45):
+					_mm_add(NATURE + tm + ".glb", Vector3(x, h - 0.1, z), yaw, s2)
+					tag("cay")
+					_collide_cyl(Vector3(x, h, z), 0.4, 3.0)
+					n_tree += 1
 		elif roll < 0.47:
 			if n_rock < cap_rock and (h < 2.2 or slope > 0.12 or h > 12.0):
 				var s3 := _rng.randf_range(2.6, 6.5)
 				var m: String = rocks[_rng.randi() % rocks.size()]
-				_mm_add(NATURE + m + ".glb", Vector3(x, h - 0.2, z), yaw, s3)
 				var rr := (0.33 if m.begins_with("rock_tall") else 0.42) * s3
-				_collide_cyl(Vector3(x, h - 0.3, z), snappedf(rr, 0.25), snappedf((0.75 if m.begins_with("rock_tall") else 0.3) * s3 + 0.3, 0.5))
-				n_rock += 1
+				if clear_at(p2, snappedf(rr, 0.25)):
+					_mm_add(NATURE + m + ".glb", Vector3(x, h - 0.2, z), yaw, s3)
+					tag("da")
+					_collide_cyl(Vector3(x, h - 0.3, z), snappedf(rr, 0.25), snappedf((0.75 if m.begins_with("rock_tall") else 0.3) * s3 + 0.3, 0.5))
+					n_rock += 1
 		elif roll < 0.60:
 			if h > 3.2 and slope < 0.6:
 				_mm_add(NATURE + shrubs[_rng.randi() % shrubs.size()] + ".glb", Vector3(x, h - 0.05, z), yaw, _rng.randf_range(2.6, 4.2))
@@ -1690,7 +1754,7 @@ func _scatter_clumps(trees: Array, shrubs: Array, palms: Array, k_tree: float, k
 		for i in count:
 			var q := c + Vector2.from_angle(rng.randf() * TAU) * (0.0 if i == 0 else rng.randf_range(2.6, spread))
 			var qh := height_local(q.x, q.y)
-			if _is_blocked(q, 1.0) or _slope_at(q.x, q.y) > 0.5:
+			if _is_blocked(q, 1.0) or _slope_at(q.x, q.y) > 0.5 or not clear_at(q, 0.45):
 				continue
 			var crowded := false
 			for o: Vector2 in placed:
@@ -1702,6 +1766,7 @@ func _scatter_clumps(trees: Array, shrubs: Array, palms: Array, k_tree: float, k
 			if forest and qh > 4.6:
 				var s := rng.randf_range(4.4, 7.2) * (1.0 + maxf(wood, 0.0) * 0.5)
 				_mm_add(NATURE + trees[rng.randi() % trees.size()] + ".glb", Vector3(q.x, qh - 0.1, q.y), rng.randf() * TAU, s)
+				tag("cay")
 				_collide_cyl(Vector3(q.x, qh, q.y), 0.4, 3.0)
 				placed.append(q)
 				# Bụi thấp dưới tán, không va chạm.
@@ -1710,6 +1775,7 @@ func _scatter_clumps(trees: Array, shrubs: Array, palms: Array, k_tree: float, k
 					_mm_add(NATURE + shrubs[rng.randi() % shrubs.size()] + ".glb", Vector3(b.x, height_local(b.x, b.y) - 0.05, b.y), rng.randf() * TAU, rng.randf_range(2.8, 4.4))
 			elif shore and qh > 1.3 and qh < 9.0:
 				_mm_add(NATURE + palms[rng.randi() % palms.size()] + ".glb", Vector3(q.x, qh - 0.15, q.y), rng.randf() * TAU, rng.randf_range(4.8, 7.6))
+				tag("cay")
 				_collide_cyl(Vector3(q.x, qh, q.y), 0.3, 3.0)
 				placed.append(q)
 		if forest:
@@ -1720,6 +1786,7 @@ func _scatter_clumps(trees: Array, shrubs: Array, palms: Array, k_tree: float, k
 
 ## Một bụi rậm ẩn nấp: cụm bụi cao ngang ngực, không collision; ghi vào `bushes`.
 func _hide_bush(l2: Vector2, r: float) -> void:
+	tag("hide_bush")
 	var h := height_local(l2.x, l2.y)
 	if h < 1.0:
 		return
@@ -1751,6 +1818,8 @@ func _add_npc(l2: Vector2, outfit: String, display: String, role: String, lines:
 
 
 func _lamp(l2: Vector2) -> void:
+	l2 = free_spot(l2, 0.25)      # không cắm cột đèn vào vách nhà / đồ vật
+	tag("lamp")
 	if _town_batch != null:
 		var sb := Settlement.new()
 		sb.isl = self
@@ -1782,6 +1851,7 @@ func _rng_free_yaw(l2: Vector2) -> float:
 
 
 func _stall(l2: Vector2, yaw: float, goods: String) -> void:
+	tag("stall")
 	var g := _lp(l2)
 	_place(SURVIVAL + "structure-canvas.glb", g, yaw, 5.0)
 	_collide_box(g + Vector3(0, 0.6, 0), Vector3(2.4, 1.2, 1.2), yaw)
@@ -1792,6 +1862,7 @@ func _stall(l2: Vector2, yaw: float, goods: String) -> void:
 
 
 func _fence_line(a: Vector2, b: Vector2) -> void:
+	tag("fence_line")
 	var d := b - a
 	var n := int(d.length() / 2.06)
 	var dir := d.normalized()
@@ -1814,6 +1885,7 @@ func _build_port() -> void:
 	var p0 := shore_r - 16.0
 	var p1 := shore_r + 42.0
 	var mid := out * ((p0 + p1) * 0.5)
+	tag("cau_tau")
 	_collide_box(Vector3(mid.x, PIER_Y - 0.2, mid.y), Vector3(5.0, 0.4, p1 - p0), yaw_out)
 	var sb := Settlement.new()
 	sb.isl = self
@@ -1888,10 +1960,11 @@ func _build_port() -> void:
 	_stall(tc + out * 6.0 - side * 6.5, yaw_out + PI * 0.5, "crops_cornStageD")
 	var wg := tc - out * 12.0 + side * 6.0
 	_place(VILLAGE + "Prop_Wagon.gltf", _lp(wg), yaw_out + 0.5, 1.0)
+	tag("xe")
 	_collide_box(_lp(wg, 0.7), Vector3(2.0, 1.4, 3.6), yaw_out + 0.5)
 	for i in 8:
 		var a := _rng.randf() * TAU
-		var q2 := tc + Vector2(cos(a), sin(a)) * _rng.randf_range(5.5, 9.0)
+		var q2 := free_spot(tc + Vector2(cos(a), sin(a)) * _rng.randf_range(5.5, 9.0), 0.65)
 		var m2 := ["barrel", "crate", "crate-bottles", "barrel", "crate", "chest", "barrel", "crate"][i] as String
 		if m2 == "crate" and i % 2 == 0:
 			_place(VILLAGE + "Prop_Crate.gltf", _lp(q2), _rng.randf() * TAU, 0.9, 0.6, 1.0)
@@ -1900,6 +1973,7 @@ func _build_port() -> void:
 			cn.position = _lp(q2)
 			cn.rotation.y = _rng.randf() * TAU
 			add_child(cn)
+			tag("ruong")
 			_collide_cyl(_lp(q2), 0.6, 1.2)
 		else:
 			_add_prop(m2, _lp(q2), _rng.randf() * TAU, 0.95, 0.6, 1.2)
@@ -1910,7 +1984,7 @@ func _build_port() -> void:
 	# Xưởng đóng tàu: xuồng đang đóng dở + gỗ + pháo cạnh chân cầu tàu.
 	var yard := out * (shore_r - 20.0) + side * 9.0
 	_add_prop("boat-row-large", _lp(yard, 0.3), yaw_out + 0.4, 1.8)
-	_place(NATURE + "log_stackLarge.glb", _lp(yard + side * 4.0 - out * 2.0), yaw_out, 4.0, 1.2, 1.2)
+	_place(NATURE + "log_stackLarge.glb", _lp(free_spot(yard + side * 4.0 - out * 2.0, 1.6)), yaw_out, 4.0, 1.2, 1.2)
 	_add_prop("cannon-mobile", _lp(out * (shore_r - 17.0) - side * 7.0), yaw_out, 1.0, 0.8, 1.2)
 	_add_prop("cannon-mobile", _lp(out * (shore_r - 17.0) - side * 11.0), yaw_out, 1.0, 0.8, 1.2)
 
@@ -1923,6 +1997,7 @@ func _build_port() -> void:
 	fort.rotation.y = atan2(-side.x, -side.y)
 	fort.visibility_range_end = 2500.0
 	add_child(fort)
+	tag("thap_cang")
 	_collide_box(_lp(tw, 6.0), Vector3(4.4, 14.0, 4.4), fort.rotation.y)
 
 	# Bụi rậm ở rìa thị trấn (chỗ ẩn nấp).
@@ -1991,10 +2066,13 @@ func _build_streets() -> void:
 						_add_prop(["barrel", "crate", "crate-bottles"][rng.randi() % 3], _lp(hp), rng.randf() * TAU, 0.9, 0.6, 1.2)
 					else:
 						_mm_add(NATURE + "tree_oak.glb", _lp(hp, -0.1), rng.randf() * TAU, rng.randf_range(4.0, 5.5))
+						tag("cay")
 						_collide_cyl(_lp(hp), 0.4, 3.0)
 					built_spots.append([hp, 2.0])
 					continue
 				var face := -out * s
+				if _lamp_within(hp, Vector2(W, D).length() * 0.5):      # không xây nhà trùm lên cột đèn đã cắm
+					continue
 				if _merge_house(lots, hp, atan2(face.x, face.y) + rng.randf_range(-0.07, 0.07), W, D, 1 + rng.randi() % 2, rng.randf() < 0.4, rng.randi() % 2):     # ít biến thể: dựng mesh mẫu tốn lúc nạp
 					built_spots.append([hp, maxf(W, D) * 0.6])
 					_blocked.append([hp, maxf(W, D) * 0.75 + 1.0])
@@ -2005,7 +2083,7 @@ func _build_streets() -> void:
 		var lb := 66.0
 		while lb < quay_half:
 			var lp: Vector2 = P.call(STREET_FRONT + 2.6, lb * sg)
-			if is_free(lp - out * 0.2, 0.2) or height_local(lp.x, lp.y) > 1.3:
+			if (is_free(lp - out * 0.2, 0.2) or height_local(lp.x, lp.y) > 1.3) and clear_at(lp, 0.2):
 				_lamp(lp)
 			lb += 39.0
 	_flush_city(lots)
@@ -2043,12 +2121,16 @@ func _build_streets() -> void:
 		var top := minf(height_local(p0.x, p0.y), height_local(p1.x, p1.y)) + 0.15
 		var m := mid + out * 1.4
 		gb.box(stone, Vector3(1.1, top + 1.6, d.length() + 0.4), Transform3D(Basis(Vector3.UP, wy), Vector3(m.x, (top - 1.6) * 0.5, m.y)), 0.06)
+		tag("quay")
+		_collide_box(Vector3(m.x, (top - 1.6) * 0.5, m.y), Vector3(1.1, top + 1.6, d.length() + 0.4), wy)
 		if road.is_empty():
 			road.append(p0 - out * 1.6)
 		road.append(p1 - out * 1.6)
 		if i % 2 == 0:
 			var bp := p0 + out * 0.2
 			gb.cyl(Settlement.m_iron(), Vector3(bp.x, top - 0.3, bp.y), Vector3(bp.x, top + 0.5, bp.y), 0.22, 0.16, 8)
+			tag("quay")
+			_collide_cyl(_lp(bp, top - height_local(bp.x, bp.y) - 0.3), 0.22, 0.8)
 		if i % 4 == 1 and height_local(mid.x - out.x * 3.6, mid.y - out.y * 3.6) > 1.3:
 			var cp := mid - out * 3.6
 			_add_prop(["barrel", "crate", "crate-bottles"][rng.randi() % 3], _lp(cp), yaw + rng.randf(), 0.9, 0.6, 1.2)
@@ -2136,6 +2218,7 @@ func _pick_tower_spot() -> Vector2:
 
 
 func _build_tower(c: Vector2) -> void:
+	tag("build_tower")
 	var wood := _wood_mat()
 	var g := height_local(c.x, c.y)
 	# Thang quay về phía dốc xuống (để chỗ đứng dưới chân thang không bị vùi vào sườn đồi).
@@ -2258,6 +2341,7 @@ func _pick_camp_spots(tower_spot: Vector2) -> Array:
 
 
 func _build_camp(c: Vector2, index: int, total: int) -> void:
+	tag("build_camp")
 	var names := ["Trại Cá Mập", "Trại Đầu Lâu", "Trại Dao Găm", "Trại Quạ Đen"]
 	var cname: String = names[(int(def["seed"]) + index) % names.size()]
 	# Cổng chính quay về phía bờ biển gần nhất (hướng ra xa tâm đảo), cổng phụ đối diện.
@@ -2333,6 +2417,7 @@ func _build_camp(c: Vector2, index: int, total: int) -> void:
 # ---------- Rương kho báu ----------
 
 func _add_chest(l2: Vector2, cid: String, yaw: float, y_at := -1000.0) -> void:
+	tag("add_chest")
 	if Game.chests_opened.has(cid):
 		return
 	var h := height_local(l2.x, l2.y) if y_at < -999.0 else y_at
@@ -2448,6 +2533,7 @@ static func _curve(a: float, b: float) -> CurveTexture:
 
 ## Lửa trại thật: ngọn lửa (hạt cộng sáng), tàn lửa bay, khói, đèn chập chờn.
 func _campfire(at: Vector3) -> void:
+	tag("campfire")
 	var root := Node3D.new()
 	root.name = "Campfire"
 	root.position = at
@@ -2736,6 +2822,7 @@ func _build_biome() -> void:
 
 
 func _build_volcano() -> void:
+	tag("build_volcano")
 	var floor_y := height_local(0.0, 0.0)
 	var lava_r := radius * 0.13 * 0.78
 	var mi := MeshInstance3D.new()
@@ -2797,11 +2884,16 @@ func _build_volcano() -> void:
 			continue
 		var s := _rng.randf_range(2.5, 6.0)
 		var m: String = ["rock_largeA", "rock_largeC", "rock_largeE", "rock_tallA", "rock_tallC"][_rng.randi() % 5]
-		_mm_add(NATURE + m + ".glb", Vector3(p.x, h - 0.4, p.y), _rng.randf() * TAU, s)
+		var yaw := _rng.randf() * TAU
+		if not clear_at(p, snappedf(0.4 * s, 0.25)):
+			continue
+		_mm_add(NATURE + m + ".glb", Vector3(p.x, h - 0.4, p.y), yaw, s)
+		tag("da")
 		_collide_cyl(Vector3(p.x, h - 0.3, p.y), snappedf(0.4 * s, 0.25), snappedf(0.5 * s + 0.3, 0.5))
 
 
 func _build_reef() -> void:
+	tag("build_reef")
 	var tall := ["rock_tallA", "rock_tallB", "rock_tallC", "rock_tallD"]
 	var big := ["rock_largeA", "rock_largeB", "rock_largeD", "rock_largeF"]
 	var placed := 0
@@ -2820,8 +2912,12 @@ func _build_reef() -> void:
 		var is_tall := _rng.randf() < 0.5
 		var m: String = (tall if is_tall else big)[_rng.randi() % 4]
 		var y := minf(h, 0.0) - 0.6
-		_mm_add(NATURE + m + ".glb", Vector3(p.x, y, p.y), _rng.randf() * TAU, s)
+		var yaw := _rng.randf() * TAU
+		if not clear_at(p, snappedf((0.33 if is_tall else 0.42) * s, 0.25)):
+			continue
+		_mm_add(NATURE + m + ".glb", Vector3(p.x, y, p.y), yaw, s)
 		var hh := (0.75 if is_tall else 0.3) * s + 1.2
+		tag("da")
 		_collide_cyl(Vector3(p.x, y, p.y), snappedf((0.33 if is_tall else 0.42) * s, 0.25), snappedf(hh, 0.5))
 		placed += 1
 
@@ -2835,6 +2931,7 @@ func _cave_mat() -> StandardMaterial3D:
 
 
 func _build_ruins(c: Vector2) -> void:
+	tag("build_ruins")
 	var st := _stone_mat()
 	var g := height_local(c.x, c.y)
 	var o := Vector3(c.x, g, c.y)
@@ -2901,6 +2998,7 @@ func _build_ruins(c: Vector2) -> void:
 
 
 func _build_cave(c: Vector2, dir: Vector2) -> void:
+	tag("build_cave")
 	var rk := _cave_mat()
 	var g := height_local(c.x, c.y)
 	var o := Vector3(c.x, g, c.y)
@@ -2979,6 +3077,7 @@ func _plan_city() -> void:
 
 ## Nhà trong thủ phủ: kiểm đất như _house, thêm va chạm, ghi lại để _flush_city gộp theo cụm.
 func _merge_house(lots: Array, l2: Vector2, yaw: float, W: int, D: int, floors: int, brick: bool, variant: int) -> bool:
+	tag("merge_house")
 	var fz := Vector2(sin(yaw), cos(yaw))
 	var fx := Vector2(cos(yaw), -sin(yaw))
 	var lo := 999.0
@@ -3305,6 +3404,7 @@ static func house_proxy_soup(W: int, D: int, floors: int, brick: bool) -> Array:
 
 ## Một đoạn tường thành đá từ a tới b (toạ độ cục bộ), bám địa hình theo từng khúc ~10 m, có lỗ châu mai.
 func _city_wall(acc: Dictionary, a: Vector2, b: Vector2) -> void:
+	tag("city_wall")
 	var stone := Fort._stone_mat()
 	var d := b - a
 	var n := maxi(1, int(ceil(d.length() / 10.0)))
@@ -3335,6 +3435,7 @@ func _city_wall(acc: Dictionary, a: Vector2, b: Vector2) -> void:
 
 
 func _city_tower(l2: Vector2, face: Vector2) -> void:
+	tag("city_tower")
 	var tw := MeshInstance3D.new()
 	tw.mesh = fort_tower_mesh()
 	tw.position = _lp(l2, 0.1)

@@ -67,5 +67,8 @@ static func mount_all(ship: Ship) -> Array:
 			s.side = sx
 			s.position = Vector3(x, ShipLayout.floor_y(ship.prof, x, z), z)
 			ship.visual.add_child(s)
+			# Mũi tàu hẹp (giữa hai nòng đuổi) thì không chặn thêm, kẻo bịt mất lối ra mũi.
+			if ShipLayout.deck_half_width(ship.prof, z) > 1.8:
+				ship.obstacles.append({"x": x, "z": z, "r": 0.1})     # trụ súng: người không đứng xuyên qua
 			out.append(s)
 	return out

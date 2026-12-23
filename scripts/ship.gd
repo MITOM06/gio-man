@@ -139,6 +139,11 @@ func setup(s: Dictionary, fac: String, nat := "") -> void:
 	for ob: Dictionary in built.get("obstacles_deck", []):
 		if float(ob.get("r", 0.0)) > 0.05:
 			obstacles.append({"x": float(ob.get("x", 0.0)), "z": float(ob.get("z", 0.0)), "r": maxf(0.1, float(ob["r"]) - 0.25)})
+	# Vật đặc đúng theo hình: hộp trên boong chính; khoang dưới (và cabin, tầng 0) ghi vào obstacles_hold.
+	for box: Dictionary in ShipLayout.box_obstacles(built.get("footprints", [])):
+		if int(box.level) == 0:
+			obstacles.append(box)
+		(built.obstacles_hold as Array).append(box)
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	var fb: float = s["freeboard"]
@@ -226,8 +231,8 @@ func _update_doors(delta: float, near_cam: bool) -> void:
 	if doors.has("hatch") and crew_spawned and near_cam:
 		var hc := ShipLayout.door_center(prof, "hatch")
 		var dz: float = ShipLayout.doors(prof).hatch.z
-		for c_v in crew:
-			if not is_instance_valid(c_v) or not (c_v as Node3D).visible or not bool(c_v.get("alive")):
+		for c_v: Variant in _aboard():
+			if not (c_v as Node3D).visible or not bool(c_v.get("alive")):
 				continue
 			var cp: Vector3 = (c_v as Node3D).position
 			if Vector2(cp.x - hc.x, cp.z - hc.z).length() > 2.3 or absf(cp.y - hc.y) > 2.6:
@@ -258,13 +263,21 @@ func _update_doors(delta: float, near_cam: bool) -> void:
 		_hide_under_lid()
 
 
+## Mọi người (không tính người chơi) đang ở trên tàu này, kể cả quân địch đổ bộ sang.
+func _aboard() -> Array:
+	var all: Variant = get_parent().get("combatants") if get_parent() != null else null
+	var out: Array = []
+	for c_v: Variant in (all if all != null else crew):
+		if is_instance_valid(c_v) and c_v is Fighter and (c_v as Fighter).ship == self:
+			out.append(c_v)
+	return out
+
+
 ## Thuỷ thủ đi qua đoạn thang dưới nắp đang đóng (người chơi đứng gần): ẩn người thay vì đi xuyên ván.
 func _hide_under_lid() -> void:
 	var lid: Dictionary = doors.hatch
 	var closed := float(lid.shy) > 0.0 and float(lid.vis) < 0.5
-	for c_v in crew:
-		if not is_instance_valid(c_v):
-			continue
+	for c_v: Variant in _aboard():
 		var f := c_v as Fighter
 		var hide := closed and f.alive and ShipLayout.under_lid(prof, f.position)
 		if hide != f.has_meta("lid_hidden"):

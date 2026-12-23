@@ -179,7 +179,7 @@ func _send(f_v: Variant, to_ship: Ship, to_side: float) -> void:
 	var half := minf(from.half_len, to_ship.half_len) * 0.55
 	z = clampf(z, -half, half)
 	var x := to_side * (ShipLayout.deck_half_width(from.prof, z) - 0.4)
-	var rail := Vector3(x, ShipLayout.floor_y(from.prof, x, z), z)
+	var rail := ShipLayout.free_near(from.prof, from.obstacles, Vector3(x, ShipLayout.floor_y(from.prof, x, z), z))
 	f.order_cross(to_ship, rail, world.call("_land_spot", to_ship, -to_side, z))
 
 
@@ -187,7 +187,7 @@ func _send(f_v: Variant, to_ship: Ship, to_side: float) -> void:
 func _hold_spot(s: Ship, face: float) -> Vector3:
 	var z := ShipLayout.z_of(s.prof, randf_range(0.3, 0.66))
 	var x := face * ShipLayout.deck_half_width(s.prof, z) * randf_range(0.0, 0.5)
-	return ShipLayout.move_on_deck(s.prof, s.mast_list, Vector3(x, 0, z), Vector2.ZERO)
+	return ShipLayout.move_on_deck(s.prof, s.obstacles, Vector3(x, 0, z), Vector2.ZERO)
 
 
 ## Chỗ viện binh đứng chờ dưới hầm (lấy chỗ của người dự bị).

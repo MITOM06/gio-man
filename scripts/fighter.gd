@@ -93,6 +93,11 @@ var _shoot_anim := 0.0
 static var route_snaps := 0     # số lần phải bước thẳng vì kẹt (kiểm thử đọc)
 static var musket_shots := 0     # số phát súng bắn qua tàu bên (kiểm thử đọc)
 static var musket_hits := 0
+const LAY_T := 0.4            # đổ người vào chỗ trống trong chừng này giây
+var _lay_from := Vector3.ZERO
+var _lay_yaw := 0.0
+var _lay_to: Dictionary = {}
+var _lay_k := 0.0
 
 
 static func spawn(w: Node, parent: Node3D, pos: Vector3, team_name: String, outfit: Variant, on_ship: Ship = null, made: Fighter = null) -> Fighter:
@@ -234,6 +239,13 @@ func muster_to(to: Vector3) -> void:
 
 func _follow_route(delta: float) -> void:
 	var goal: Vector3 = route[0]
+	# Điểm trung gian rơi vào chỗ có đồ (vòng cầu thang sát bệ pháo): dời ra chỗ trống sát đó.
+	if route.size() > 1 and absf(goal.y - position.y) < 0.5 and absf((route[1] as Vector3).y - goal.y) < 0.5 and ShipLayout.stair_at(ship.prof, goal).is_empty():
+		var lv := ShipLayout.deck_of(ship.prof, goal)
+		var list: Array = ship.obstacles if lv == 0 and not ShipLayout.in_cabin(ship.prof, goal) else ship.built.get("obstacles_hold", [])
+		if not ShipLayout.is_clear(ship.prof, list, goal):
+			goal = ShipLayout.free_near(ship.prof, list, goal)
+			route[0] = goal
 	var to := goal - position
 	to.y = 0.0
 	var other_level := absf(goal.y - position.y) > 1.2
@@ -269,7 +281,7 @@ func _follow_route(delta: float) -> void:
 	else:
 		_route_stuck += delta
 		# Đồ đạc chắn lối: tìm đường vòng một lần cho mỗi điểm đến.
-		if _route_stuck > 0.6 and absf(goal.y - position.y) < 0.5 and _around_goal != goal:
+		if _route_stuck > 0.6 and absf(goal.y - position.y) < 1.2 and _around_goal != goal:
 			_around_goal = goal
 			var via := Crew.path_around(ship.prof, ship.obstacles, ship.built.get("obstacles_hold", []), position, goal,
 					ship == world.get("player_ship"))
@@ -882,6 +894,30 @@ func knock_down() -> void:
 	_stagger = KNOCK_T + GETUP_T
 	_getup = true
 	human.restart("u2/Hit_Knockback", 0.08)
+	_lay(LayBody.DOWN)
+
+
+## Sắp nằm xuống: chọn hướng và chỗ không lấn đồ, tường, xác khác, rồi đổ người vào đó trong lúc ngã.
+func _lay(pose: Array) -> void:
+	if not trav.is_empty():
+		return
+	var r := LayBody.find(world, self, ship, position, rotation.y, pose)
+	set_meta("lay", r.pts)
+	set_meta("lay_score", r.score)
+	_lay_to = r
+	_lay_from = position
+	_lay_yaw = rotation.y
+	_lay_k = 0.0
+
+
+func _lay_step(delta: float) -> void:
+	if _lay_to.is_empty():
+		return
+	_lay_k = minf(1.0, _lay_k + delta / LAY_T)
+	position = _lay_from.lerp(_lay_to.pos, _lay_k)
+	rotation.y = lerp_angle(_lay_yaw, float(_lay_to.yaw), _lay_k)
+	if _lay_k >= 1.0:
+		_lay_to = {}
 
 
 func stagger(time := 0.8) -> void:
@@ -927,6 +963,9 @@ func _die(kind: String) -> void:
 	if ship != null:
 		_release_spot()
 	alive = false
+	_lay_to = {}
+	if has_meta("lay"):
+		remove_meta("lay")
 	state = "dead"
 	meter = 0.0
 	human.set_weapon("none")
@@ -955,6 +994,11 @@ func _physics_process(delta: float) -> void:
 	if not alive:
 		if not trav.is_empty():
 			_fall_dead(delta)
+		else:
+			# Xạ thủ rơi khỏi chòi chạm boong rồi mới tới đây, nên chỗ nằm tính từ chỗ tiếp đất.
+			if not has_meta("lay"):
+				_lay(LayBody.DEAD)
+			_lay_step(delta)
 		_dead_t += delta
 		if _dead_t > 30.0:
 			(world.get("combatants") as Array).erase(self)
@@ -999,11 +1043,16 @@ func _physics_process(delta: float) -> void:
 	_parry_cd = maxf(0.0, _parry_cd - delta)
 	if _stagger > 0.0:
 		_stagger -= delta
+		_lay_step(delta)
 		if _getup and _stagger <= GETUP_T:
 			_getup = false
 			human.restart("u2/LayToIdle", 0.15)
+			remove_meta("lay")
 		return
 	_getup = false
+	if has_meta("lay"):
+		remove_meta("lay")
+		_lay_to = {}
 	# Xạ thủ giữ lan can, trừ khi bị địch áp sát thì rút kiếm đánh.
 	if shooter:
 		var near_foe := _nearest(_foes())
