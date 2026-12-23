@@ -161,7 +161,7 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 - [x] Y2 Menu và hướng dẫn khớp tính năng mới (phím 4 băng bó, F xuống hầm, gồng lao, thể lực, tàu nào săn được); mục nào nằm sai chỗ thì xếp lại
 - [ ] Y3 Vật lý trên boong khi giông: người nghiêng mình giữ thăng bằng thay vì nghiêng cứng theo sàn; đồ lỏng và cột buồm hai tàu sát nhau không xuyên nhau
 - [x] Y4 Kinh tế khớp luật mới: tiền hợp đồng săn tàu theo cỡ tàu địch thật; econ_model theo vùng biển (ECON OK)
-- [ ] Y5 Đảo mới có sức sống: người đi lại ở phố mới; mép bến có va chạm; chữ trên hải đồ không đè nhau
+- [x] Y5 (24/12: mỗi đảo cảng thêm tối đa 4 người trên hai cánh phố; bến đã có va chạm từ X10; chữ hải đồ né biểu tượng; lính tuần không lún vào cột — noclip đảo tổng 0, AUTO OK) Đảo mới có sức sống: người đi lại ở phố mới; mép bến có va chạm; chữ trên hải đồ không đè nhau
 - [ ] Y6 Mở game nhanh lại (13 giây -> gần 9)
 - [x] Y7 Giông ban đêm vẫn nhìn rõ boong
 - [ ] Y8 Soát vật lý những gì đã có: rơi từ cao, bơi, lên xuống bến, đạn pháo, xuồng; sửa lỗi nhìn thấy được

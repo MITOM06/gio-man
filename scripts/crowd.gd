@@ -362,7 +362,10 @@ func _spawn_people() -> void:
 			route.append(ni)
 	for i in 3:
 		var start: int = route[(i * 2) % route.size()]
-		var gd := _new_citizen("guard", "guard", nodes[start])
+		# Nút đường có khi sát cột đèn: đứng lệch ra một chút, không thì vai lún vào cột.
+		var stand: Vector3 = nodes[start]
+		var off := isl.obstacle_push(stand.x, stand.z, 0.25)
+		var gd := _new_citizen("guard", "guard", stand + Vector3(off.x, 0.0, off.y))
 		gd.at = start
 		gd.role = "guard"
 		gd.display_name = "Lính tuần"
@@ -498,6 +501,12 @@ func _walk_to(c: Citizen, target: Vector3, spd: float, delta: float, ch: Node3D,
 				side = -side
 			dir = (dir * 0.4 + side).normalized()
 	var np := c.global_position + dir * minf(spd * delta, dist)
+	# Lính tuần đi đường dài qua phố: chạm cột, thùng thì lách ra, không để vai lún vào. (Dân thường có đích là
+	# ghế ngồi nằm trong khối, đẩy ra là đi mãi không tới.)
+	if c.role == "guard":
+		var push := isl.obstacle_push(np.x, np.z, 0.25)
+		np.x += push.x
+		np.z += push.y
 	np.y = ground_y(np.x, np.z) + c.ground_off
 	c.global_position = np
 	_face_to(c, dir, delta)

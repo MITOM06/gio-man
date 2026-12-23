@@ -2088,6 +2088,23 @@ func _build_streets() -> void:
 			lb += 39.0
 	_flush_city(lots)
 
+	# Người đi lại trên hai cánh phố mới, không thì dãy nhà dài mà vắng tanh. Tối đa 4 người một đảo cho nhẹ máy.
+	var strollers := [
+		["sailor", "Phu khuân vác", ["Bến dài ra, hàng nhiều hơn, lưng cũng mỏi hơn."]],
+		["villager", "Ngư dân", ["Phố mới này hồi trước toàn bãi phơi lưới."]],
+		["villager", "Bà bán rau", ["Đi bộ từ đầu bến tới cuối bến là hết buổi sáng rồi đó."]],
+		["sailor", "Thuỷ thủ già", ["Đứng ở bến mà ngửi gió là biết mai có giông hay không."]],
+	]
+	var who := 0
+	for off: float in [72.0, 116.0]:
+		for sg2: float in [-1.0, 1.0]:
+			if off > quay_half - 6.0 or who >= strollers.size():
+				continue
+			var at: Vector2 = free_spot(P.call(STREET_FRONT + rng.randf_range(-1.0, 1.0), off * sg2), 0.35)
+			var st: Array = strollers[who]
+			_add_npc(at, str(st[0]), str(st[1]), "villager", st[2])
+			who += 1
+
 	# Đường ven bến + kè đá theo đúng mép nước.
 	var line: Array = []
 	var bq := -quay_half

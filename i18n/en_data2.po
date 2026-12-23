@@ -749,3 +749,15 @@ msgstr "%s hunting ground: ship too small to carry a whaleboat"
 
 msgid "Bãi săn %s: hạ buồm (S) cho tàu chậm lại để xuống xuồng"
 msgstr "%s hunting ground: lower sail (S) and slow down to board the whaleboat"
+
+msgid "Bến dài ra, hàng nhiều hơn, lưng cũng mỏi hơn."
+msgstr "Longer quay, more cargo, sorer back."
+
+msgid "Phố mới này hồi trước toàn bãi phơi lưới."
+msgstr "This new street used to be nothing but net-drying ground."
+
+msgid "Đi bộ từ đầu bến tới cuối bến là hết buổi sáng rồi đó."
+msgstr "Walk from one end of the quay to the other and your morning's gone."
+
+msgid "Đứng ở bến mà ngửi gió là biết mai có giông hay không."
+msgstr "Stand on the quay and sniff the wind, you'll know if a storm's due tomorrow."

@@ -65,16 +65,22 @@ func _gui_input(event: InputEvent) -> void:
 
 
 var _labels: Array = []
+var _marks: Array[Rect2] = []   # chỗ đã có biểu tượng trên hải đồ, chữ phải né
 
 
 ## Nhãn chữ trên hải đồ: gom lại, cuối _draw mới xếp chỗ (tránh đè nhau) rồi vẽ. pos = góc trái
 ## đường chân chữ của ô rộng w (giống draw_string căn giữa). Nhãn gọi trước được ưu tiên giữ chỗ.
+## Ghi chỗ một biểu tượng tâm at, nửa cạnh half.
+func _mark(at: Vector2, half: float) -> void:
+	_marks.append(Rect2(at - Vector2(half, half), Vector2(half, half) * 2.0))
+
+
 func _lbl(pos: Vector2, text: String, w: float, fsize: int, col: Color, outline: int = 4) -> void:
 	_labels.append([pos, text, w, fsize, col, outline])
 
 
 func _flush_labels(font: Font) -> void:
-	var placed: Array[Rect2] = []
+	var placed: Array[Rect2] = _marks.duplicate()
 	# Chữ to (cảng, lục địa) giữ chỗ trước, chữ nhỏ (làng, bãi săn…) né ra.
 	var idx := range(_labels.size())
 	idx.sort_custom(func(a: int, b: int) -> bool: return _labels[a][3] > _labels[b][3] or (_labels[a][3] == _labels[b][3] and a < b))
@@ -86,29 +92,29 @@ func _flush_labels(font: Font) -> void:
 		var fs: int = l[3]
 		var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var base := Rect2(pos.x + (w - tw) * 0.5 - 2.0, pos.y - fs * 0.85, tw + 4.0, fs * 1.1)
-		# Thử dịch lên / xuống trước, chật quá thì sang trái / phải nửa bề rộng chữ.
+		# Thử chỗ gần biểu tượng nhất trước (lên / xuống / sang bên), để chữ không trôi xa khỏi thứ nó gọi tên.
+		var tries: Array[Vector2] = []
+		for dx: float in [0.0, -0.6, 0.6, -0.95, 0.95]:
+			for off: float in [0.0, 1.0, -1.0, -2.0, 2.0, -3.0, 3.0]:
+				tries.append(Vector2(dx * tw, off * fs * 1.1))
+		tries.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.length_squared() < b.length_squared())
 		var mv := Vector2.ZERO
-		var found := false
-		for dx: float in [0.0, -0.6, 0.6]:
-			for off: float in [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0]:
-				var d := Vector2(dx * tw, off * fs * 1.1)
-				var r := Rect2(base.position + d, base.size)
-				var hit := false
-				for q: Rect2 in placed:
-					if q.intersects(r):
-						hit = true
-						break
-				if not hit:
-					mv = d
-					found = true
+		for d: Vector2 in tries:
+			var r := Rect2(base.position + d, base.size)
+			var hit := false
+			for q: Rect2 in placed:
+				if q.intersects(r):
+					hit = true
 					break
-			if found:
+			if not hit:
+				mv = d
 				break
 		var p2 := pos + mv
 		placed.append(Rect2(base.position + mv, base.size))
 		draw_string_outline(font, p2, text, HORIZONTAL_ALIGNMENT_CENTER, w, fs, int(l[5]), Color(0, 0, 0, 0.9))
 		draw_string(font, p2, text, HORIZONTAL_ALIGNMENT_CENTER, w, fs, l[4])
 	_labels.clear()
+	_marks.clear()
 
 
 func font_or_default() -> Font:
@@ -119,6 +125,7 @@ func _draw() -> void:
 	if world == null:
 		return
 	_labels.clear()
+	_marks.clear()
 	var c := size * 0.5
 	var rad := minf(size.x, size.y) * 0.5
 	var focus: Vector3 = world.call("focus_position")
@@ -181,6 +188,7 @@ func _draw() -> void:
 		if isl.has_port:
 			var pv := (Vector2(isl.pier_end.x, isl.pier_end.z) - origin) / scale_m
 			if big or (absf(pv.x) < rad - 4.0 and absf(pv.y) < rad - 4.0):
+				_mark(c + pv, 5.0)
 				draw_circle(c + pv, 4.5, Color(1.0, 0.85, 0.2))
 				draw_arc(c + pv, 4.5, 0, TAU, 12, Color(0.2, 0.1, 0.0), 1.2)
 		if big and known:
@@ -212,6 +220,7 @@ func _draw() -> void:
 			if absf(hv.x) > rad + hr or absf(hv.y) > rad + hr:
 				continue
 			var hc := Color(1.0, 0.6, 0.2)
+			_mark(c + hv, maxf(hr, 6.0))
 			draw_arc(c + hv, maxf(hr, 6.0), 0, TAU, 32, hc, 2.0)
 			draw_line(c + hv + Vector2(-4, 0), c + hv + Vector2(4, 0), hc, 2.0)
 			draw_line(c + hv + Vector2(0, -4), c + hv + Vector2(0, 4), hc, 2.0)
@@ -227,6 +236,7 @@ func _draw() -> void:
 			if absf(fv.x) > rad - 6.0 or absf(fv.y) > rad - 6.0:
 				continue
 			var fc := Color(0.95, 0.3, 0.2) if bool(fo.call("is_hostile")) else Color(0.4, 0.95, 0.45)
+			_mark(c + fv, 6.0)
 			draw_rect(Rect2(c + fv - Vector2(6, 6), Vector2(12, 12)), Color(0, 0, 0, 0.8))
 			draw_rect(Rect2(c + fv - Vector2(5, 5), Vector2(10, 10)), fc)
 			if big:
@@ -296,6 +306,7 @@ func _draw() -> void:
 		if not big and (absf(lv2.x) > rad - 8.0 or absf(lv2.y) > rad - 8.0):
 			continue
 		var at2 := c + lv2
+		_mark(at2, 7.0)
 		draw_circle(at2 + Vector2(0, -1), 6.0, Color(0.86, 0.22, 0.18))
 		draw_rect(Rect2(at2 + Vector2(-3, 3), Vector2(6, 4)), Color(0.86, 0.22, 0.18))
 		draw_circle(at2 + Vector2(-2.2, -1), 1.6, Color(0.08, 0.04, 0.04))
