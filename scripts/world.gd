@@ -3165,7 +3165,11 @@ func _tick_humans(delta: float) -> void:
 	_tick_frame += 1
 	for h_v in get_tree().get_nodes_in_group("humans"):
 		var h := h_v as Human
-		if h == null or not h.manual:
+		if h == null:
+			continue
+		if h.anim.active and h.is_visible_in_tree():
+			h.keep_balance()
+		if not h.manual:
 			continue
 		h.acc += delta
 		if (_tick_frame + h.phase) % h.tick_every == 0:
@@ -12042,6 +12046,22 @@ func _run_scenario() -> void:
 			print("STORM2 checks ", checks)
 			for c: bool in checks.values():
 				ok = ok and c
+			# Y3: boong nghiêng 14° thì người đứng chỉ ngả chừng 7°, người đang chết nằm thì nằm theo sàn.
+			var deck := Node3D.new()
+			add_child(deck)
+			deck.position = Vector3(0, 300, 0)
+			deck.rotation.z = deg_to_rad(14.0)
+			var lean: Array = []
+			for an: String in [Human.A_IDLE, Human.A_DEATH]:
+				var hm := Human.create("sailor", 3, 0)
+				deck.add_child(hm)
+				hm.play(an, 0.0)
+				hm.keep_balance()
+				lean.append(rad_to_deg((hm._model.global_basis.y.normalized()).angle_to(Vector3.UP)))
+			var bal: bool = absf(lean[0] - 7.0) < 0.5 and absf(lean[1] - 14.0) < 0.5
+			print("STORM2 thang_bang dung=", snappedf(lean[0], 0.1), " nam=", snappedf(lean[1], 0.1), " ", bal)   # no-tr
+			ok = ok and bal
+			deck.queue_free()
 			# Đi trên boong giữa giông, ăn sóng đập: không lún, không lơ lửng, không văng khỏi lan can.
 			Game.add_gold(999999)
 			weather.call("set_state", "storm", true)

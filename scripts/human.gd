@@ -107,6 +107,8 @@ var _hand_r: BoneAttachment3D
 var _aim: AimPose
 var _cur := ""
 var _wound := 0.0
+var _model: Node3D          # gốc model (xương, da, đầu, đồ cầm): nghiêng để giữ thăng bằng
+var _leaning := false
 var manual := false      # true = world._tick_humans đẩy hoạt cảnh (thưa dần theo khoảng cách)
 var tick_every := 1
 var phase := randi() % 4
@@ -189,6 +191,7 @@ func _build(o: Dictionary) -> void:
 		_scene = load(SCENE_PATH)
 	var inst := _scene.instantiate()
 	add_child(inst)
+	_model = inst as Node3D
 	skeleton = inst.find_child("Skeleton3D", true, false) as Skeleton3D
 	anim = inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	body = inst.find_child("Mannequin", true, false) as MeshInstance3D
@@ -799,6 +802,34 @@ func _process(delta: float) -> void:
 		busy = busy or _upper.weight > 0.0 or _upper_target > 0.0
 	if not busy:
 		set_process(false)
+
+
+const BALANCE_K := 0.5                 # bù lại chừng này độ nghiêng của sàn
+const BALANCE_MAX := deg_to_rad(7.0)   # không hơn: ngả thẳng hẳn thì đầu lệch nửa mét, chui vào cột buồm
+const BALANCE_ANIMS := ["Idle", "Walk", "Jog", "Sprint", "Sword", "Pistol", "Punch", "u2/Walk", "u2/Sword"]
+
+
+## Đứng trên boong đang nghiêng, người giữ thân gần thẳng đứng, chân chịu độ dốc, chứ không nghiêng cứng theo
+## sàn như tượng. Chỉ xoay phần model quanh bàn chân; hướng quay của node Human giữ nguyên cho nơi khác đọc.
+## Ngồi, nằm, leo, bơi thì theo vật đang tựa vào. Trên đất bằng phép tính tự ra 0.
+func keep_balance() -> void:
+	var upright := false
+	for a: String in BALANCE_ANIMS:
+		if _cur.begins_with(a):
+			upright = true
+			break
+	var up := Vector3.UP
+	if upright:
+		up = (global_basis.orthonormalized().inverse() * Vector3.UP).normalized()
+	var tilt := Vector3.UP.angle_to(up)
+	if tilt < 0.01 or not upright:
+		if _leaning:
+			_model.basis = Basis.from_scale(_model.scale)
+			_leaning = false
+		return
+	var axis := Vector3.UP.cross(up).normalized()
+	_model.basis = Basis(axis, minf(tilt * BALANCE_K, BALANCE_MAX)) * Basis.from_scale(_model.scale)
+	_leaning = true
 
 
 func length(a: String) -> float:
