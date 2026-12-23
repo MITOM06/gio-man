@@ -156,6 +156,18 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 - [x] W3 (0.44) Sức nổ hất ngã rồi bò dậy (cả người chơi khi nổ sát), ngủ dậy lồm cồm, ném đồ có động tác và đồ rời tay đúng lúc. Kịch bản `GM_SCENE=motion`. Hạn chế: chưa xoay chân khi đi ngang; đang ngã vẫn bấm được F
 - [x] W4 (0.44) Màn hình gọn: nhiệm vụ / vàng chỉ hiện vài giây khi đổi, bỏ giờ và chip điều khiển, bảng góc trái chỉ hiện thứ đang cần, tối đa 2 thông báo; menu Esc có Nhiệm vụ và Điều khiển; Cài đặt bật lại kiểu đầy đủ (Khang góp ý 23/12)
 
+## Giai đoạn X — Khang đặt tối 23/12 (chia subagent, mỗi mảng một nhánh)
+- [ ] X1 Máu tự hồi tối đa 40%, còn lại phải băng / uống thuốc / ăn / ngủ (xong code, chờ phát hành)
+- [ ] X2 Vết thương trên người, mất máu càng nhiều càng nặng (xong code)
+- [ ] X3 Nắp hầm luôn đóng; bấm F chuyển cảnh đi xuống / lên, bước chậm từng bậc, trong video không có nắp; góc máy đoạn phim gần, có bố cục
+- [ ] X4 Động tác cầm lái, bánh lái quay nhẹ / mạnh
+- [ ] X5 Đi được tới sát mũi và đuôi tàu
+- [ ] X6 Xuồng săn thật hơn; cá mập, cá voi; mở đầu săn bằng cảnh đứng mũi xuồng cầm lao (không thả xuồng); chỉ tàu đủ lớn mới săn; giữ chuột gồng lao, vòng ngắm thu nhỏ (xong code, đã gộp)
+- [ ] X7 Thể lực (chạy, chém tốn sức); ngày tháng năm giả định từ 1716 (xong code)
+- [ ] X8 Đảo hình chữ nhật, bản đồ rộng thêm
+- [ ] X9 Áp mạn: địch không mạnh theo tàu mình; nhỏ sang lớn thì trèo, lớn sang nhỏ thì đu / nhảy; lính hai bên qua lại; trận >= 3 phút; tàu địch cháy rồi mới nổ; vụ nổ lan sát thương
+- [ ] X10 LUẬT CỨNG, soát sau khi gộp hết: không người / vật / xác nào xuyên qua nhau (đang đứng, đang đi, đang nằm, chết nằm xuống)
+
 ## Giai đoạn U — lỗi và yêu cầu Khang báo khi chơi thử (22/12, ưu tiên trên T3)
 - [x] U1 Nắp hầm mở kiểu lật lên (đang thấy mở ngang); đứng ở dưới mở được nắp để leo lên
 - [x] U2 Người không đi xuyên qua nhau
