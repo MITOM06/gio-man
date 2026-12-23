@@ -38,6 +38,11 @@ func _process(delta: float) -> void:
 	time += delta
 
 
+## Hướng con sóng lớn nhất đang chạy (xz).
+func main_dir() -> Vector2:
+	return Vector2(_dx[0], _dz[0])
+
+
 func height(x: float, z: float) -> float:
 	var h := 0.0
 	for i in 4:

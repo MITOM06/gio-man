@@ -14,7 +14,7 @@ const PROFILE := {
 	"clear": {"cloud": 0.0, "rain": 0.0, "storm": 0.0, "fog": 0.0, "wave": 1.0, "wind": 0.2},
 	"cloudy": {"cloud": 0.65, "rain": 0.0, "storm": 0.0, "fog": 0.05, "wave": 1.2, "wind": 0.45},
 	"rain": {"cloud": 0.85, "rain": 0.7, "storm": 0.0, "fog": 0.2, "wave": 1.4, "wind": 0.6},
-	"storm": {"cloud": 1.0, "rain": 1.0, "storm": 1.0, "fog": 0.35, "wave": 2.3, "wind": 1.0},
+	"storm": {"cloud": 1.0, "rain": 1.0, "storm": 1.0, "fog": 0.35, "wave": 2.6, "wind": 1.0},
 	"fog": {"cloud": 0.35, "rain": 0.0, "storm": 0.0, "fog": 1.0, "wave": 0.85, "wind": 0.1},
 }
 

@@ -101,9 +101,7 @@ var _rud := 0.0
 var _sink_t := 0.0
 var sink_speed := 1.0              # > 1: chìm nhanh hơn (vd kho thuốc súng nổ tung, scripts/powder_keg.gd)
 var _pending: Array = []
-var _bob := 0.0
-var _pitch := 0.0
-var _roll := 0.0
+var motion := SeaMotion.new()
 var _kick_roll := 0.0             # chao sau cú sóng độc, tắt dần
 var _kick_pitch := 0.0
 var _smoke_t := 0.0
@@ -399,43 +397,15 @@ func _process(delta: float) -> void:
 		hold.visible = cam.global_position.distance_to(global_position) < half_len + 25.0
 	_update_doors(delta, hold != null and hold.visible)
 	var p := global_position
-	var f := forward()
-	var r := right()
-	var hb := Waves.height(p.x + f.x * half_len * 0.8, p.z + f.z * half_len * 0.8)
-	var hs := Waves.height(p.x - f.x * half_len * 0.8, p.z - f.z * half_len * 0.8)
-	var hl := Waves.height(p.x - r.x * half_beam, p.z - r.z * half_beam)
-	var hr := Waves.height(p.x + r.x * half_beam, p.z + r.z * half_beam)
-	var ty := (hb + hs + hl + hr) * 0.25 * 0.8
-	var tp := atan2(hb - hs, half_len * 1.6)
-	# Vào cua thân tàu nghiêng ra ngoài; tăng tốc thì ngóc mũi, hãm thì chúi mũi.
-	var heel := -yaw_rate / maxf(deg_to_rad(float(spec["turn"])), 0.01) * 0.11 * clampf(speed / max_speed(), 0.0, 1.0)
-	tp += clampf(_accel, -2.0, 2.0) * 0.012
-	var tr := atan2(hr - hl, half_beam * 2.0) * 0.7 + heel
-	# Gió bão quật ngang: tàu nhỏ lắc mạnh hơn tàu lớn.
-	if Waves.storm > 0.0:
-		var size_k := clampf(30.0 / (half_len * 2.0), 0.6, 1.6)
-		tr += Waves.storm * size_k * (sin(Waves.time * 0.9 + half_len) * 0.05 + sin(Waves.time * 2.3) * 0.015)
-		tp += Waves.storm * size_k * sin(Waves.time * 0.7 + half_beam) * 0.02
 	if sinking:
-		# Chìm thẳng xuống: không lật nghiêng (cột buồm đổ ngang sẽ quật vào tàu bên cạnh), chỉ chúi mũi
-		# một chút và lắc nhẹ theo sóng cho đỡ cứng.
 		_sink_t += delta * sqrt(sink_speed)
-		ty -= _sink_t * _sink_t * 0.12 * sqrt(sink_speed)
-		tr = tr * 0.4 + sin(_sink_t * 1.3) * 0.025
-		tp -= _sink_t * 0.02
 		if _sink_t > 11.0:
 			queue_free()
 			return
-	tr += _kick_roll
-	tp += _kick_pitch
 	_kick_roll = move_toward(_kick_roll, 0.0, delta * 0.22)
 	_kick_pitch = move_toward(_kick_pitch, 0.0, delta * 0.12)
-	var k := 1.0 - exp(-3.5 / sqrt(heft) * delta)
-	_bob = lerpf(_bob, ty, k)
-	_pitch = lerpf(_pitch, tp, k)
-	_roll = lerpf(_roll, tr, k)
-	visual.position.y = _bob
-	visual.rotation = Vector3(_pitch, 0.0, _roll)
+	# Nhấp nhô, chúi ngửa, lắc, sóng đập (scripts/sea_motion.gd).
+	motion.update(self, delta)
 	# Khói khi tàu sắp chìm.
 	if not sinking and hp < max_hp * 0.3:
 		_smoke_t -= delta

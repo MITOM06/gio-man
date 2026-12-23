@@ -214,6 +214,36 @@ func stagger(_t := 0.0) -> void:
 	pass
 
 
+## Camera không lắc theo cả thân tàu: khử gần hết độ nghiêng và một phần độ chúi. Chỉ xoay tại chỗ
+## (không dời camera) nên không làm camera chui qua vách hay boong.
+func _level_cam() -> void:
+	if ship == null or level == "swim" or level == "land":
+		return
+	var tilt := ship.visual.global_basis
+	var right_now := camera.global_basis.x
+	camera.rotate_object_local(Vector3.BACK, -asin(clampf(right_now.y, -0.5, 0.5)) * 0.85)
+	var look := Basis(Vector3.UP, cam_yaw) * Basis(Vector3.RIGHT, cam_pitch) * Vector3.FORWARD
+	var up_err := asin(clampf((tilt * look).y, -1.0, 1.0)) - asin(clampf(look.y, -1.0, 1.0))
+	camera.rotate_object_local(Vector3.RIGHT, -clampf(up_err, -0.3, 0.3) * 0.6)
+
+
+## Sóng lớn đập: chao người lùi vài bước theo hướng nước xô (away: toạ độ thân tàu); heavy = ngã hẳn.
+func sea_lurch(away: Vector3, k: float, heavy: bool) -> void:
+	if not active or not alive or ship == null or not (level in ["deck", "hold"]) or not climb.is_empty() \
+			or not _on_floor or rolling or _down_t > 0.0 or work_anim != "" or ship.bracing or bool(world.get("gun_aim_view")):
+		return
+	if heavy and level == "deck":
+		blast_hit(ship.visual.to_global(local - away * 2.0), 0.0, 0.5)
+		return
+	var np := ShipLayout.walk(ship.prof, ship.obstacles, ship.built.get("obstacles_hold", []), local,
+		Vector2(away.x, away.z) * 0.7 * clampf(k, 0.0, 1.0), true, false)
+	local = Vector3(np.x, np.y, np.z)
+	position = local
+	if _atk_t < 0.0 and _act_t <= 0.0 and k > 0.35:
+		human.restart(Human.A_HIT, 0.1)
+		_act_t = 0.3
+
+
 ## Sóng xung kích vụ nổ đánh tới (from: tâm nổ, toàn cục; k: 0..1, 1 = sát tâm nổ): bị thương và bị hất ra xa.
 func blast_hit(from: Vector3, dmg: float, k: float) -> void:
 	if not active or not alive:
@@ -1974,3 +2004,4 @@ func _apply_cam(delta: float) -> void:
 	pivot.rotation.y = cam_yaw
 	arm.rotation.x = cam_pitch
 	FX.apply_shake(camera, true)
+	_level_cam()
