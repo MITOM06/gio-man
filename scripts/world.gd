@@ -13281,6 +13281,33 @@ func _run_scenario() -> void:
 			await _wait(1.5)
 			sok.call(seer.state == "lure" and seer.position.distance_to(dead.position) < 3.5, "phat_hien_xac")
 			print("STEALTH ", "OK" if sbad.is_empty() else "FAIL " + str(sbad))
+		"contract":
+			# Hợp đồng cướp tàu: cỡ mục tiêu và thưởng không đổi theo tàu mình. In "CONTRACT OK".
+			var cbad := 0
+			var home: Vector3 = islands[0].position
+			for k in 12:
+				seed(100 + k)
+				(quests.get("_rng") as RandomNumberGenerator).seed = 100 + k
+				Game.current = str(Game.SHIPS[0]["id"])
+				var a: Dictionary = quests.call("make_contract", "ship")
+				seed(100 + k)
+				(quests.get("_rng") as RandomNumberGenerator).seed = 100 + k
+				Game.current = str(Game.SHIPS[Game.SHIPS.size() - 1]["id"])
+				var b: Dictionary = quests.call("make_contract", "ship")
+				var zx := Vector3(float(a["zone"][0]), 0, float(a["zone"][1]))
+				if a["tier"] != b["tier"] or a["reward"] != b["reward"] or (zx.distance_to(home) < 1800.0 and int(a["tier"]) > 2):
+					cbad += 1
+				print("CONTRACT d=", int(zx.distance_to(home)), " tier=", a["tier"], " reward=", a["reward"], "/", b["reward"])
+			Game.current = str(Game.SHIPS[0]["id"])
+			var q: Dictionary = quests.call("make_contract", "ship")
+			q["tier"] = 3
+			quests.call("accept", q)
+			var z := Vector3(float(q["zone"][0]), 0, float(q["zone"][1]))
+			quests.call("_check_ships", z)
+			var target: Ship = (quests.get("_spawned") as Dictionary).get(str(q["id"]))
+			var ok3 := target != null and int(target.get_meta("tier")) == 3 and spawn_tier == -1
+			print("CONTRACT target_tier_ok=", ok3)
+			print("CONTRACT ", "OK" if cbad == 0 and ok3 else "FAIL %d" % cbad)
 		"stamina":
 			# Thể lực + lịch. In "STAMINA OK".
 			await _test_land_wild()

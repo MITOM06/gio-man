@@ -251,7 +251,10 @@ func make_contract(kind := "", island_id := "") -> Dictionary:
 			q["zone"] = [snappedf(p.x, 1.0), snappedf(p.z, 1.0)]
 			q["title"] = "Cướp tàu: %s" % nm2
 			q["desc"] = "Tàu %s đang chở hàng quý quanh vùng đánh dấu trên hải đồ. Đánh chìm hoặc áp mạn chiếm lấy." % nm2
-			q["reward"] = 800 + tier * 700 + _rng.randi_range(0, 250)
+			# Cỡ mục tiêu theo vùng biển chỗ nó đang chạy (không theo tàu mình); thưởng theo đúng cỡ đó.
+			var home: Vector3 = (world.get("islands")[0] as Island).position
+			q["tier"] = Nations.tier_at(p, home, "merchant")
+			q["reward"] = 800 + int(q["tier"]) * 700 + _rng.randi_range(0, 250)
 		"treasure":
 			var wild := _wild_islands()
 			var isl2: Island = _island(island_id) if island_id != "" else wild[_rng.randi() % wild.size()]
@@ -604,7 +607,11 @@ func _check_ships(focus: Vector3) -> void:
 			continue
 		var enemies: Array = world.get("enemies")
 		var before := enemies.size()
+		var prev: int = world.get("spawn_tier")
+		if q.has("tier"):
+			world.set("spawn_tier", clampi(int(q["tier"]), 0, Game.SHIPS.size() - 1))
 		world.call("_spawn_enemy", true, "", z)
+		world.set("spawn_tier", prev)
 		if enemies.size() <= before:
 			continue
 		var e: Ship = enemies[enemies.size() - 1]
