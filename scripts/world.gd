@@ -3167,7 +3167,7 @@ func _tick_humans(delta: float) -> void:
 		var h := h_v as Human
 		if h == null:
 			continue
-		if h.anim.active and h.is_visible_in_tree():
+		if (h.anim.active or h._leaning) and h.is_visible_in_tree():   # tắt hoạt cảnh mà còn nghiêng thì vẫn phải trả thẳng
 			h.keep_balance()
 		if not h.manual:
 			continue
