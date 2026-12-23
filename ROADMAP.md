@@ -156,6 +156,17 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 - [x] W3 (0.44) Sức nổ hất ngã rồi bò dậy (cả người chơi khi nổ sát), ngủ dậy lồm cồm, ném đồ có động tác và đồ rời tay đúng lúc. Kịch bản `GM_SCENE=motion`. Hạn chế: chưa xoay chân khi đi ngang; đang ngã vẫn bấm được F
 - [x] W4 (0.44) Màn hình gọn: nhiệm vụ / vàng chỉ hiện vài giây khi đổi, bỏ giờ và chip điều khiển, bảng góc trái chỉ hiện thứ đang cần, tối đa 2 thông báo; menu Esc có Nhiệm vụ và Điều khiển; Cài đặt bật lại kiểu đầy đủ (Khang góp ý 23/12)
 
+## Giai đoạn Y — đêm 23→24/12: làm tốt cái đã có, đúng vật lý, không thêm nhiệm vụ / đồ mới
+- [ ] Y1 Soát X10, gộp, review một lượt, chạy cả bộ, phát hành 0.45.0
+- [ ] Y2 Menu và hướng dẫn khớp tính năng mới (phím 4 băng bó, F xuống hầm, gồng lao, thể lực, tàu nào săn được); mục nào nằm sai chỗ thì xếp lại
+- [ ] Y3 Vật lý trên boong khi giông: người nghiêng mình giữ thăng bằng thay vì nghiêng cứng theo sàn; đồ lỏng và cột buồm hai tàu sát nhau không xuyên nhau
+- [ ] Y4 Kinh tế khớp luật mới: tiền hợp đồng săn tàu theo cỡ tàu địch thật; econ_model theo vùng biển
+- [ ] Y5 Đảo mới có sức sống: người đi lại ở phố mới; mép bến có va chạm; chữ trên hải đồ không đè nhau
+- [ ] Y6 Mở game nhanh lại (13 giây -> gần 9)
+- [ ] Y7 Giông ban đêm vẫn nhìn rõ boong
+- [ ] Y8 Soát vật lý những gì đã có: rơi từ cao, bơi, lên xuống bến, đạn pháo, xuồng; sửa lỗi nhìn thấy được
+- [ ] Y9 Lỗi "triangulation failed" trong HUD bản đồ
+
 ## Giai đoạn X — Khang đặt tối 23/12 (chia subagent, mỗi mảng một nhánh)
 - [ ] X1 Máu tự hồi tối đa 40%, còn lại phải băng / uống thuốc / ăn / ngủ (xong code, chờ phát hành)
 - [ ] X2 Vết thương trên người, mất máu càng nhiều càng nặng (xong code)
