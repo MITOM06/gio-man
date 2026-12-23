@@ -159,6 +159,27 @@ var day_count := 0               # số ngày đã trôi qua trong game (giá ch
 var discovered: Array = []
 var viewpoints: Array = []
 var wrecks: Array = []
+## Lịch giả định: hành trình bắt đầu 1/3/1716, lúc hải tặc và hải quân hoàng gia đều đang thịnh.
+const START_DATE := [1, 3, 1716]
+
+
+func date_text(days := -1) -> String:
+	var d: int = START_DATE[0] + (day_count if days < 0 else days)
+	var m: int = START_DATE[1]
+	var y: int = START_DATE[2]
+	while true:
+		var leap := y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)
+		var len: int = [31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]
+		if d <= len:
+			break
+		d -= len
+		m += 1
+		if m > 12:
+			m = 1
+			y += 1
+	return tr("Ngày %d tháng %d năm %d") % [d, m, y]
+
+
 var day_time := 9.0              # giờ trong ngày (0..24), do scripts/daynight.gd cập nhật
 var quests: Dictionary = {}      # tiến độ nhiệm vụ, do scripts/quests.gd quản lý
 var weather: Dictionary = {}     # trạng thái thời tiết {state, t}, do scripts/weather.gd quản lý

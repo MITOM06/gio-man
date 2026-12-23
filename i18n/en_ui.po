@@ -989,3 +989,9 @@ msgstr "[4] Bandages %d  ·  Tonics %d"
 
 msgid "4: băng vết thương / uống thuốc (máu chỉ tự hồi tới 40%)"
 msgstr "4: bandage / drink tonic (health only recovers to 40% on its own)"
+
+msgid "Ngày %d tháng %d năm %d"
+msgstr "Day %d, month %d, %d"
+
+msgid "Hết hơi: đứng lại thở một lúc mới chạy và lăn né được."
+msgstr "Out of breath: stand and recover before you can sprint or roll."

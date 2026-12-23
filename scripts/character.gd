@@ -11,6 +11,11 @@ extends CharacterBody3D
 
 ## Ba nhát nối nhau; nhát thứ ba địch không đỡ được.
 const COMBO: Array[String] = ["u2/Sword_Regular_A", "u2/Sword_Regular_B", "u2/Sword_Regular_C"]
+const SPRINT_TIME := 12.0      # chạy nước rút liền được chừng này giây
+const SWING_COST := 0.10
+const ROLL_COST := 0.15
+const JUMP_COST := 0.06
+const WINDED_UNTIL := 0.35     # cạn hơi thì phải hồi tới chừng này mới chạy / lăn lại được
 const REGEN_CAP := 0.4         # máu chỉ tự hồi tới chừng này; hơn nữa phải băng, uống thuốc, ăn hoặc ngủ
 const SWING_HIT := 0.30       # thời điểm tính sát thương (theo _atk_t)
 const WALK := 1.9
@@ -68,6 +73,9 @@ var _moving := false
 var _sprinting := false
 var _atk_t := -1.0
 var _combo := 0
+var stamina := 1.0             # thể lực 0..1
+var winded := false            # cạn thể lực
+var _rest_t := 0.0             # đã ngừng gắng sức bao lâu
 var _heal_id := ""
 var _heal_t := 0.0
 var _combo_t := 0.0
@@ -481,6 +489,7 @@ func attack() -> void:
 	_atk_hit = false
 	_combo = (_combo + 1) % COMBO.size() if _combo_t > 0.0 else 0
 	_combo_t = 1.15
+	spend(SWING_COST)
 	human.set_weapon("sword")
 	var swing := COMBO[_combo]
 	human.restart(swing, 0.08, float(Human.STRIKE[swing]) / SWING_HIT * float(_blade().rate))
@@ -698,11 +707,13 @@ func _physics_process(delta: float) -> void:
 		crouching = not crouching
 		if crouching:
 			armed = false
-	_sprinting = not blocked and Input.is_action_pressed("sprint") and move.length() > 0.2 and not crouching and not aiming and not blocking and level != "hold"
+	_sprinting = not blocked and Input.is_action_pressed("sprint") and move.length() > 0.2 and not crouching and not aiming and not blocking and level != "hold" and not winded
+	_do_stamina(delta)
 
 	# Lăn né: Space khi đang cầm kiếm và di chuyển.
-	if not blocked and Input.is_action_just_pressed("jump") and armed and move.length() > 0.2 and not rolling and _atk_t < 0.0 and _on_floor and not _rail_outward(move):
+	if not blocked and Input.is_action_just_pressed("jump") and armed and move.length() > 0.2 and not rolling and _atk_t < 0.0 and _on_floor and not winded and not _rail_outward(move):
 		rolling = true
+		spend(ROLL_COST)
 		_roll_t = 0.0
 		_roll_dir = move.normalized()
 		yaw = atan2(_roll_dir.x, _roll_dir.z)
@@ -714,7 +725,7 @@ func _physics_process(delta: float) -> void:
 
 	# Đòn chém đang ra.
 	if _atk_t >= 0.0:
-		_atk_t += delta * float(_blade().rate)
+		_atk_t += delta * float(_blade().rate) * (0.7 if winded else 1.0)     # đuối sức thì chém chậm
 		if not _atk_hit and _atk_t >= SWING_HIT:
 			_atk_hit = true
 			Sfx.play("sword_swing", global_position, -3.0)
@@ -732,7 +743,7 @@ func _physics_process(delta: float) -> void:
 					if c is Fighter and (c as Fighter).try_parry(self, _combo == COMBO.size() - 1):
 						parried = true
 						continue
-					c.call("hurt", float(_blade().dmg) * Economy.melee_mult(), self, "sword")
+					c.call("hurt", float(_blade().dmg) * Economy.melee_mult() * (0.7 if winded else 1.0), self, "sword")
 					hit_any = true
 			if hit_any:
 				Sfx.play("sword_hit", global_position)
@@ -817,6 +828,7 @@ func _move_land(delta: float, move: Vector3, spd: float, blocked: bool) -> void:
 		velocity.z = move_toward(velocity.z, move.z * spd, 6.0 * delta)
 	if was_floor:
 		if jump_now and not rolling and not armed:
+			spend(JUMP_COST)
 			velocity.y = JUMP
 			if _sprinting and move.length() > 0.3:
 				# Nhảy xa khi đang chạy nhanh: đủ qua khe giữa hai mái nhà.
@@ -1787,6 +1799,9 @@ func _update_anim() -> void:
 		human.play(Human.A_SWORD_IDLE)
 	else:
 		human.play(Human.A_IDLE)
+	# Cạn hơi mà đứng lại: gập người thở dốc.
+	if winded and _on_floor and not _moving and not crouching:
+		human.set_upper(Human.A_CROUCH_IDLE, 0.4 + 0.08 * sin(Time.get_ticks_msec() * 0.008))
 
 
 ## Chân khi thân trên đang bận (ngắm, đỡ): đi lùi thì bước lùi.
@@ -1796,6 +1811,26 @@ func _play_legs() -> void:
 		return
 	var back := _move_dir.length() > 0.1 and facing_dir().dot(_move_dir.normalized()) < -0.35
 	human.gait(_legs_anim(), -_speed if back else _speed)
+
+
+func spend(cost: float) -> void:
+	stamina = maxf(0.0, stamina - cost)
+	_rest_t = 0.0
+	if stamina <= 0.0 and not winded:
+		winded = true
+		world.call("on_winded")
+
+
+## Chạy nước rút thì hao; ngừng gắng sức một nhịp thì hồi, đứng yên hồi nhanh hơn.
+func _do_stamina(delta: float) -> void:
+	if _sprinting:
+		spend(delta / SPRINT_TIME)
+		return
+	_rest_t += delta
+	if _rest_t > 0.8:
+		stamina = minf(1.0, stamina + delta * (0.14 if _moving else 0.24))
+	if winded and stamina >= WINDED_UNTIL:
+		winded = false
 
 
 ## Phím 4: quỳ băng vết thương hoặc uống thuốc. Trả về "" nếu bắt đầu được, không thì lý do.

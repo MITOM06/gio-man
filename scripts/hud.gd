@@ -79,6 +79,7 @@ var _tracker_t := 0.0
 var _purse_t := 0.0
 var _foot_quiet := false           # đi bộ, đầy máu, không cầm vũ khí: khỏi bày bảng góc trái
 var _pause_info: Label
+var _map_title: Label
 var _sea_on := false
 var _foot_on := false
 var _load := 1.0                  # mức nạp của thứ đang ngắm (0..1)
@@ -659,6 +660,7 @@ func _build_map() -> void:
 	_map.add_child(v)
 	var top := HBoxContainer.new()
 	var t := UIStyle.title(tr("HẢI ĐỒ"), 28)
+	_map_title = t
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(t)
 	var close := _button(tr("Đóng [Esc]"))
@@ -1034,7 +1036,7 @@ func update_foot(ch: PlayerCharacter, on_foot: bool) -> void:
 	_foot_state.text = st
 	var all := Settings.hud_full
 	var weapons := all or ch.armed or ch.aiming or ch.reload_t > 0.0
-	_foot_quiet = not weapons and st == "" and not swimming and ch.hp >= ch.max_hp
+	_foot_quiet = not weapons and st == "" and not swimming and ch.hp >= ch.max_hp and ch.stamina >= 0.999
 	var lines: Array = []
 	if ch.hp < ch.max_hp - 0.5 and not swimming:
 		lines.append([tr("[4] Băng %d  ·  Thuốc %d") % [Gadgets.count("bang"), Gadgets.count("thuoc")], UIStyle.RED if ch.hp < ch.max_hp * 0.4 else UIStyle.MUTED])
@@ -1047,7 +1049,7 @@ func update_foot(ch: PlayerCharacter, on_foot: bool) -> void:
 	if st != "":
 		lines.append([st, UIStyle.RED if poisoned or (swimming and ch.breath <= 0.25) else UIStyle.BRASS])
 	_status.call("put", "foot", {
-		"title": tr("Thuyền trưởng") if all else "", "weapons": weapons, "hp_text": "%d / %d" % [int(round(ch.hp)), int(round(ch.max_hp))], "hp": snappedf(ch.hp / ch.max_hp, 0.002),
+		"title": tr("Thuyền trưởng") if all else "", "weapons": weapons, "stamina": snappedf(ch.stamina, 0.02), "winded": ch.winded, "hp_text": "%d / %d" % [int(round(ch.hp)), int(round(ch.max_hp))], "hp": snappedf(ch.hp / ch.max_hp, 0.002),
 		"melee": tr(str(Weapons.MELEE[Game.melee].name)), "gun": tr(str(Weapons.GUNS[Game.gun].name)),
 		"reload": snappedf(clampf(1.0 - ch.reload_t / maxf(ch.reload_full, 0.01), 0.0, 1.0), 0.02),
 		"ready_text": tr("sẵn sàng"), "load_text": tr("đang nạp"), "lines": lines,
@@ -1298,7 +1300,7 @@ func open_letters() -> void:
 
 
 func open_pause() -> void:
-	_pause_info.text = tr("Vàng: %s") % fmt(Game.gold) + ("  ·  " + _clock.text if _clock.text != "" else "")
+	_pause_info.text = Game.date_text() + "  ·  " + tr("Vàng: %s") % fmt(Game.gold) + ("  ·  " + _clock.text if _clock.text != "" else "")
 	_pause.visible = true
 	modal = "pause"
 
@@ -1307,6 +1309,7 @@ func toggle_map() -> void:
 	if modal == "map":
 		close_modal()
 	elif modal == "":
+		_map_title.text = tr("HẢI ĐỒ") + "  ·  " + Game.date_text()
 		_map.visible = true
 		modal = "map"
 

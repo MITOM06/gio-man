@@ -2965,6 +2965,11 @@ func feast() -> void:
 	Game.save_game()
 
 
+func on_winded() -> void:
+	Sfx.play("hurt", character.global_position, -14.0)
+	hint("stamina", tr("Hết hơi: đứng lại thở một lúc mới chạy và lăn né được."))
+
+
 ## Phím X khi đi bộ: ở bếp tàu thì nấu thịt cho anh em, chỗ khác thì ăn một miếng hồi máu.
 func use_meat() -> void:
 	var ch := character
@@ -3954,6 +3959,7 @@ func _process(delta: float) -> void:
 	_update_wanted(delta)
 	if Game.day_time < _last_hour - 12.0:
 		Game.day_count += 1
+		Game.say(Game.date_text())
 	_last_hour = Game.day_time
 	_update_underwater(delta, cam)
 	_update_sites(delta)
@@ -12106,6 +12112,37 @@ func _run_scenario() -> void:
 			await _wait(1.5)
 			sok.call(seer.state == "lure" and seer.position.distance_to(dead.position) < 3.5, "phat_hien_xac")
 			print("STEALTH ", "OK" if sbad.is_empty() else "FAIL " + str(sbad))
+		"stamina":
+			# Thể lực + lịch. In "STAMINA OK".
+			await _test_land_wild()
+			_clear_island_fighters()
+			var tbad: Array = []
+			var tok := func(c: bool, what: String) -> void:
+				print("STAMINA ", what, " = ", c)
+				if not c:
+					tbad.append(what)
+			var d0: bool = Game.date_text(0) == "Ngày 1 tháng 3 năm 1716"      # no-tr
+			var d1: bool = Game.date_text(31) == "Ngày 1 tháng 4 năm 1716"     # no-tr
+			var d2: bool = Game.date_text(306) == "Ngày 1 tháng 1 năm 1717"    # no-tr
+			tok.call(d0 and d1 and d2, "lich")
+			character.stamina = 1.0
+			Input.action_press("move_fwd")
+			Input.action_press("sprint")
+			await _wait(3.0)
+			tok.call(character.stamina < 0.85 and character.stamina > 0.6, "chay_hao_the_luc")
+			character.stamina = 0.02
+			await _wait(0.6)
+			tok.call(character.winded and not character._sprinting, "can_hoi_het_nuoc_rut")
+			Input.action_release("move_fwd")
+			Input.action_release("sprint")
+			await _wait(1.0)
+			await _shot("winded")
+			await _wait(1.6)
+			tok.call(not character.winded and character.stamina >= PlayerCharacter.WINDED_UNTIL, "nghi_thi_hoi")
+			var before := character.stamina
+			character.attack()
+			tok.call(character.stamina < before, "chem_ton_suc")
+			print("STAMINA ", "OK" if tbad.is_empty() else "FAIL " + str(tbad))
 		"wounds":
 			# X2: ảnh vết thương ở bốn mức máu (trước, sau).
 			var we := WorldEnvironment.new()

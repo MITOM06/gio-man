@@ -112,7 +112,12 @@ func _foot(go: bool) -> float:
 	var frac: float = d.hp
 	if go:
 		UIStyle.draw_gauge(self, Rect2(PAD, y, inner, 10), frac, UIStyle.GREEN if frac > 0.5 else (UIStyle.BRASS if frac > 0.25 else UIStyle.RED))
-	y += 20.0
+	y += 16.0
+	if float(d.stamina) < 0.999:
+		if go:
+			UIStyle.draw_gauge(self, Rect2(PAD, y, inner, 5), float(d.stamina), UIStyle.RED if bool(d.winded) else UIStyle.BLUE)
+		y += 10.0
+	y += 4.0
 	for s: Array in ([["1", d.melee, 1.0], ["2", d.gun, d.reload]] if bool(d.weapons) else []):
 		var ready: float = s[2]
 		if go:
