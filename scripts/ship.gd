@@ -354,8 +354,25 @@ func helm_for(angle_error: float, gain := 2.2) -> float:
 	return clampf(-(angle_error - coast) * gain, -1.0, 1.0)
 
 
+const WHEEL_MAX := HelmPose.FULL   # bẻ hết lái thì bánh quay chừng này (rad)
+var wheel_angle := 0.0           # dương = bẻ phải
+
+
+## Bánh lái quay theo tay: nhích nhẹ thì quay chậm và ít, giữ mạnh thì quay nhanh, quay sâu; buông thì tự trả về.
+func _update_wheel(delta: float) -> void:
+	var want := 0.0 if sinking else rudder * WHEEL_MAX
+	var rate := 1.2 + 2.6 * absf(rudder)
+	if absf(want) < absf(wheel_angle) or want * wheel_angle < 0.0:
+		rate = maxf(rate, 2.4)
+	wheel_angle = move_toward(wheel_angle, want, rate * delta)
+	var w: Node3D = built.get("wheel")
+	if w != null:
+		w.rotation.z = -wheel_angle
+
+
 func _process(delta: float) -> void:
 	_update_sails(delta)
+	_update_wheel(delta)
 	# Đồ đạc và đèn dưới boong chỉ cần khi camera ở gần.
 	var cam := get_viewport().get_camera_3d()
 	var hold: Node3D = built.get("hold")

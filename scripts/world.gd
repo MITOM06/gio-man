@@ -1084,6 +1084,66 @@ func _spawn_player_crew(s: Ship) -> void:
 	_spawn_prisoners(s)
 
 
+# ---------- Người đứng lái ----------
+
+var _helm_man: Human            # bạn đứng ở bánh lái lúc đang lái (nhân vật thật bị ẩn trong chế độ lái)
+
+
+func _helm_aside(s: Ship) -> Vector3:
+	return ShipLayout.helm_pos(s.prof) + Vector3(-1.1, 0, 0.45)
+
+
+## Người lái phụ đứng ở bánh chỉ khi không có phó và bạn ở xa bánh lái; còn lại đứng nép sang bên.
+func _update_helmsman(s: Ship) -> void:
+	var away := mode == Mode.FOOT and (character.ship != s or character.local.distance_to(ShipLayout.helm_pos(s.prof)) > 3.0)
+	var want := ShipLayout.wheel_stand(s.prof) if away and Game.mate == "" else _helm_aside(s)
+	for c_v in combatants:
+		if not is_instance_valid(c_v) or not (c_v is Fighter):
+			continue
+		var f := c_v as Fighter
+		if f.team != "crew" or f.ship != s or str(f.station.get("kind", "")) != "helm":
+			continue
+		if (f.station.pos as Vector3).distance_to(want) > 0.1:
+			var st: Dictionary = f.station.duplicate()
+			st["pos"] = want
+			f.assign(st)
+
+
+## Đang lái thì thấy chính mình đứng giữ bánh.
+func _update_helm_view() -> void:
+	var s := player_ship
+	var on := mode == Mode.SAIL and not _dead and is_instance_valid(s) and not s.sinking and not hunting() \
+		and not cutscene.holding()
+	if _helm_man != null and not is_instance_valid(_helm_man):
+		_helm_man = null
+	if not on:
+		if _helm_man != null:
+			_helm_man.visible = false
+		return
+	if _helm_man == null or _helm_man.get_parent() != s.visual:
+		if _helm_man != null:
+			_helm_man.queue_free()
+		_helm_man = Human.create(character.human.outfit)
+		s.visual.add_child(_helm_man)
+		_helm_man.rotation.y = PI
+		_helm_man.visible = false
+	if not _helm_man.visible:
+		_helm_man.visible = true
+		_helm_man.position = ShipLayout.wheel_stand(s.prof)
+		_helm_man.set_arms(character.human.melee_id, character.human.gun_id)
+		_update_helmsman(s)
+		# Ai đang đứng ở bánh thì dạt ra ngay, khỏi chồng lên nhau.
+		for c_v in combatants:
+			if not is_instance_valid(c_v) or not (c_v is Fighter):
+				continue
+			var f := c_v as Fighter
+			if f.team == "crew" and f.ship == s and f.position.distance_to(_helm_man.position) < 0.7:
+				f.position = _helm_aside(s) if str(f.station.get("kind", "")) == "helm" else _mate_post(s, false)
+	_helm_man.set_wounds(character.human.wounds() * 0.9)
+	_helm_man.play(Human.A_IDLE)
+	_helm_man.set_helm(s.built.get("wheel"), s.wheel_angle)
+
+
 # ---------- Thuyền phó ----------
 
 var mate_node: Fighter           # thuyền phó đang đứng trên tàu mình
@@ -1092,7 +1152,7 @@ var _mate_down_t := 0.0
 
 func _mate_post(s: Ship, at_wheel: bool) -> Vector3:
 	var helm := ShipLayout.helm_pos(s.prof)
-	return helm + (Vector3(0, 0, 0.1) if at_wheel else Vector3(1.25, 0, 0.25))
+	return ShipLayout.wheel_stand(s.prof) if at_wheel else helm + Vector3(1.25, 0, 0.25)
 
 
 func _spawn_mate(s: Ship) -> void:
@@ -1892,6 +1952,8 @@ func _update_enemy_crews(delta: float) -> void:
 	_update_alarm()
 	_update_morale(0.5)
 	_update_mate(0.5)
+	if is_instance_valid(player_ship) and not player_ship.sinking and not player_ship.boarded:
+		_update_helmsman(player_ship)
 	_update_general(0.5)
 	_update_legends()
 	for e_v in enemies:
@@ -3959,6 +4021,7 @@ func _process(delta: float) -> void:
 		Game.day_count += 1
 		Game.say(Game.date_text())
 	_last_hour = Game.day_time
+	_update_helm_view()
 	_update_underwater(delta, cam)
 	_update_sites(delta)
 	_keep_on_map(delta)
@@ -5410,6 +5473,147 @@ func _walk_path(path: Array) -> void:
 	elif path.is_empty():
 		print("KHÔNG CÓ ĐƯỜNG từ ", character.local)  # no-tr
 	await _wait(0.2)
+
+
+## Kịch bản "helm": bánh lái quay theo tay (nhích nhẹ / giữ mạnh), người cầm lái bám được vành,
+## và đi bộ ra tới tận mũi, tận lan can đuôi.
+func _test_helm() -> void:
+	var s := player_ship
+	var p := s.prof
+	var bad: Array = []
+	var ok := func(c: bool, what: String) -> void:
+		print("HELM ", what, " = ", c)
+		if not c:
+			bad.append(what)
+	s.global_position = Vector3(600, 0, -300)
+	daynight.call("set_hour", 14.0)
+	weather.call("set_state", "clear", true)
+	_enter_sail()
+	await _wait(1.5)
+	ok.call(_helm_man != null and _helm_man.visible and _helm_man.helm_pose() != null, "co_nguoi_cam_lai")
+	ok.call(_helm_man.helm_pose().weight > 0.95 and _helm_man.helm_pose().gap < 0.03, "tay_cham_vanh_luc_thang (hụt %.3f)" % _helm_man.helm_pose().gap)  # no-tr
+	var cam := Camera3D.new()
+	s.visual.add_child(cam)
+	cam.fov = 45.0
+	var at := ShipLayout.wheel_stand(p)
+	var shots := func(tag: String) -> void:
+		if not OS.has_environment("GM_SHOT"):
+			return
+		for v: Array in [["sau", Vector3(0.7, 2.1, 2.3)], ["ben", Vector3(-2.3, 1.6, -0.15)], ["truoc", Vector3(0.9, 2.0, -2.4)]]:
+			cam.position = at + (v[1] as Vector3)
+			cam.look_at(s.visual.to_global(at + Vector3(0, 1.1, -0.2)), s.visual.global_basis.y)
+			cam.current = true
+			await _wait(0.1)
+			await _shot(tag + "_" + str(v[0]))
+		ship_cam.current = true
+	await shots.call("thang")
+	# Nhích nhẹ.
+	Input.action_press("move_right")
+	await _wait(0.22)
+	var light_peak := s.wheel_angle
+	Input.action_release("move_right")
+	await _wait(1.5)
+	ok.call(light_peak > 0.3 and light_peak < 1.6, "nhich_nhe (%.2f rad)" % light_peak)  # no-tr
+	ok.call(absf(s.wheel_angle) < 0.05, "buong_thi_tra_ve (%.2f)" % s.wheel_angle)  # no-tr
+	# Giữ mạnh.
+	Input.action_press("move_right")
+	var worst := 0.0
+	for i in 20:
+		await _wait(0.1)
+		worst = maxf(worst, _helm_man.helm_pose().gap)
+	var hard_peak := s.wheel_angle
+	await shots.call("gat_phai")
+	Input.action_release("move_right")
+	await _wait(0.5)
+	var easing := s.wheel_angle
+	Input.action_press("move_left")
+	for i in 30:
+		await _wait(0.1)
+		worst = maxf(worst, _helm_man.helm_pose().gap)
+	await shots.call("gat_trai")
+	var left_peak := s.wheel_angle
+	Input.action_release("move_left")
+	ok.call(hard_peak > 3.8 and hard_peak > light_peak * 2.5, "giu_manh (%.2f rad)" % hard_peak)  # no-tr
+	ok.call(easing < hard_peak and easing > 0.5, "tra_ve_tu_tu (%.2f)" % easing)  # no-tr
+	ok.call(left_peak < -3.8, "be_trai (%.2f)" % left_peak)  # no-tr
+	ok.call(worst < 0.04, "tay_bam_vanh_khi_quay (hụt nhiều nhất %.3f)" % worst)  # no-tr
+	await _wait(2.0)
+	# Rời lái ra xa: người lái phụ (rồi tới thuyền phó) ra giữ bánh.
+	Game.mate = ""
+	on_mate_changed()
+	_enter_deck(ShipLayout.helm_pos(p) + Vector3(0, 0, -7.0), 0.0)
+	ok.call(not _helm_man.visible or mode != Mode.SAIL, "roi_lai_thi_an")
+	await _wait(4.0)
+	ok.call(_wheel_holder(s) == "helm", "lai_phu_cam_banh (%s)" % _wheel_holder(s))  # no-tr
+	s.rudder = 0.5
+	await _wait(1.0)
+	await shots.call("lai_phu")
+	Game.mates[Mates.STARTER] = {"lv": 1, "star": 1}
+	Game.mate = Mates.STARTER
+	on_mate_changed()
+	await _wait(6.0)
+	ok.call(_wheel_holder(s) == "mate", "pho_cam_banh (%s)" % _wheel_holder(s))  # no-tr
+	await shots.call("pho")
+	_enter_sail()
+	await _wait(1.0)
+	ok.call(_wheel_holder(s) == "", "dang_lai_thi_nguoi_khac_dat_ra (%s)" % _wheel_holder(s))  # no-tr
+	# Đi bộ ra tận hai đầu, có cả hai khẩu súng bắn đuổi gắn ở mũi.
+	Game.add_gold(99999)
+	for r: String in Economy.RES_ORDER:
+		Game.res[r] = 999
+	ok.call(Economy.buy_upgrade("ship", "duoi") == "", "mua_sung_duoi")
+	refresh_player_ship()
+	await _wait(0.5)
+	s = player_ship
+	p = s.prof
+	cam = Camera3D.new()
+	s.visual.add_child(cam)
+	cam.fov = 45.0
+	var rng := ShipLayout.deck_range(p)
+	var front := ShipLayout.z_of(p, rng.x)
+	var back := ShipLayout.z_of(p, rng.y)
+	_enter_deck(ShipLayout.gangway(p, -1.0) + Vector3(0.45, 0, 0), 0.0)
+	await _wait(0.3)
+	for e: Array in [["mui", front], ["duoi", back]]:
+		var z: float = e[1]
+		if str(e[0]) == "duoi":
+			# Lên lầu lái đi giữa cầu thang mạn trái (đường loang hay men mép thang).
+			var tq := float(p.qs)
+			var sx := -(ShipLayout.stair_inner(p, tq) + ShipLayout.deck_half_width(p, ShipLayout.z_of(p, tq))) * 0.5
+			var foot_z := ShipLayout.z_of(p, tq) - ShipLayout.stair_len(p) - 0.4
+			await _walk_path(_ship_path(character.local, func(v: Vector3) -> bool:
+				return ShipLayout.deck_of(p, v) == 0 and Vector2(v.x - sx, v.z - foot_z).length() < 0.3))
+			var climb: Array = [character.local]
+			var cz := character.local.z
+			while cz < ShipLayout.z_of(p, tq) + 0.5:
+				cz += 0.25
+				climb.append(Vector3(sx, ShipLayout.floor_y(p, sx, cz), cz))
+			await _walk_path(climb)
+		await _walk_path(_ship_path(character.local, func(v: Vector3) -> bool:
+			return ShipLayout.deck_of(p, v) == 0 and absf(v.z - z) < 0.3 and not ShipLayout.in_cabin(p, v)))
+		var here := character.local
+		var edge := ShipBuilder.z_at(p, 0.0 if str(e[0]) == "mui" else 1.0, ShipBuilder.deck_y(p, 0.0 if str(e[0]) == "mui" else 1.0))
+		ok.call(absf(here.z - z) < 0.55 and character.level == "deck" and absf(here.y - ShipLayout.floor_y(p, here.x, here.z)) < 0.1,
+			"toi_%s (cách mép boong %.2f m)" % [e[0], absf(here.z - edge)])  # no-tr
+		if OS.has_environment("GM_SHOT"):
+			# Nhìn từ bên hông, hơi cao, thấy chân người đứng ở đầu tàu.
+			var toward := -1.0 if str(e[0]) == "mui" else 1.0
+			cam.position = here + Vector3(3.6, 3.0, -toward * 2.4)
+			cam.look_at(s.visual.to_global(here + Vector3(0, 0.7, 0)), s.visual.global_basis.y)
+			cam.current = true
+			await _wait(0.2)
+			await _shot("toi_" + str(e[0]))
+			character.camera.current = true
+	print("HELM OK" if bad.is_empty() else "HELM FAIL %s" % [bad])
+
+
+## Ai đang đứng ở bánh lái ("helm" = lái phụ, "mate" = thuyền phó, "" = không ai).
+func _wheel_holder(s: Ship) -> String:
+	for c_v in combatants:
+		if is_instance_valid(c_v) and c_v is Fighter and (c_v as Fighter).ship == s and (c_v as Fighter).team == "crew" \
+				and (c_v as Fighter).position.distance_to(ShipLayout.wheel_stand(s.prof)) < 0.3:
+			return str((c_v as Fighter).station.get("kind", ""))
+	return ""
 
 
 ## Đi bộ từ boong xuống tầng sâu nhất (chụp mỗi khoang nếu có GM_SHOT) rồi quay lên.
@@ -10459,6 +10663,11 @@ func _run_scenario() -> void:
 					if absf(e.rudder) > 0.6:
 						last_r[id] = e.rudder
 			print("AI stuck_over_8s=", stuck_n, " hard_rudder_flips_per_ship_min=", snappedf(flips / maxf(1.0, samples / 600.0), 0.01), " player_hit_damage=", int(1e9 - player_ship.hp))
+			get_tree().quit()
+		"helm":
+			_test_ship()
+			await _wait(0.5)
+			await _test_helm()
 			get_tree().quit()
 		"helm_cam":
 			_test_ship()

@@ -42,9 +42,38 @@ static func stair_inner(p: Dictionary, t: float) -> float:
 	return float(p.B) * 0.5 * ShipBuilder.plan(t) * 0.45
 
 
+## Trạm vỏ tàu (t) có mép boong nằm đúng tại z. Mũi và đuôi vát ra ngoài (ShipBuilder.z_at) nên ở hai đầu
+## boong dài hơn L và t_of(z) không còn khớp với hình vẽ; khúc giữa thì hai cái như nhau.
+static func deck_t(p: Dictionary, z: float) -> float:
+	var L: float = p.L
+	var t := z / L + 0.5
+	if t >= 0.25 and t <= 0.85:
+		return t
+	var s := clampf(t, 0.0, 1.0)
+	for i in 8:
+		s = clampf(s - (ShipBuilder.z_at(p, s, ShipBuilder.deck_y(p, s)) - z) / L, 0.0, 1.0)
+	return s
+
+
 ## Độ cao mặt boong tại (x, z), có tính dốc cầu thang.
 static func floor_y(p: Dictionary, x: float, z: float) -> float:
 	var t := t_of(p, z)
+	if t < 0.25 or t > 0.85:
+		# Hai đầu: cao độ lấy theo trạm vỏ thật tại z, bậc boong (mũi / lầu lái) vẫn cắt đúng chỗ vách.
+		var s := deck_t(p, z)
+		var y := ShipBuilder.deck_y(p, s)
+		if s >= float(p.qs):
+			y -= float(p.qh)
+		elif s <= float(p.fe):
+			y -= float(p.fh)
+		if t >= float(p.qs):
+			y += float(p.qh)
+		elif t <= float(p.fe):
+			y += float(p.fh)
+		var sl0 := fore_stair_len(p) / float(p.L)
+		if not (float(p.fe) > 0.0 and t > float(p.fe) and t < float(p.fe) + sl0 and absf(x) >= stair_inner(p, t)):
+			if not (t < float(p.qs) and t > float(p.qs) - stair_len(p) / float(p.L) and absf(x) >= stair_inner(p, t)):
+				return y
 	var L: float = p.L
 	var qs: float = p.qs
 	var sl := stair_len(p) / L
@@ -64,19 +93,31 @@ static func floor_y(p: Dictionary, x: float, z: float) -> float:
 
 ## Giới hạn ngang cho nhân vật đứng trên boong tại z (đã trừ lan can).
 static func deck_half_width(p: Dictionary, z: float) -> float:
-	var t := t_of(p, z)
+	var t := deck_t(p, z)
 	return maxf(0.0, ShipBuilder.half_breadth(p, t, ShipBuilder.deck_y(p, t)) - 0.35)
 
 
-## Khoảng t mà nhân vật đi được trên boong.
-static func deck_range(_p: Dictionary) -> Vector2:
-	return Vector2(0.07, 0.975)
+## Khoảng đi được trên boong, tính theo z / L + 0.5 (mũi vát ra trước nên đầu mũi âm, đuôi quá 1):
+## tới sát chỗ hai mạn chụm lại ở mũi và sát lan can đuôi.
+static func deck_range(p: Dictionary) -> Vector2:
+	var L: float = p.L
+	# Trạm mũi nơi nửa bề ngang boong còn 0,55 m (đứng vừa một người); ngược công thức ShipBuilder.plan.
+	var k := clampf(0.55 / (float(p.B) * 0.5), 0.0, 1.0)
+	var tb := 0.38 * asin(pow(k, 1.0 / 0.75)) / (PI * 0.5)
+	var front := ShipBuilder.z_at(p, tb, ShipBuilder.deck_y(p, tb))
+	var back := ShipBuilder.z_at(p, 1.0, ShipBuilder.deck_y(p, 1.0)) - 0.35
+	return Vector2(front / L + 0.5, back / L + 0.5)
 
 
 ## Chỗ đứng cầm lái.
 static func helm_pos(p: Dictionary) -> Vector3:
 	var t := 0.84
 	return Vector3(0.0, ShipBuilder.deck_y(p, 0.86), z_of(p, t) + 0.9)
+
+
+## Chỗ đặt chân của người đang giữ bánh lái: đủ gần để hai tay tới vành.
+static func wheel_stand(p: Dictionary) -> Vector3:
+	return helm_pos(p) + Vector3(0, 0, -0.27)
 
 
 ## Danh sách cột buồm: { z, r, deck, top_y, top_r, height }.
@@ -515,6 +556,14 @@ static func _walk(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vector3, 
 		if not to_st.is_empty():
 			return to
 		var cab := i == 0 and in_cabin(p, to)
+		if i == 0 and not cab:
+			# Mạn chụm dần ở mũi: men theo lan can thay vì khựng lại. Kẹp trước khi xét vật cản.
+			var hw := deck_half_width(p, to.z)
+			if absf(to.x) > hw and absf(to.x) - hw <= d.length() * 1.5:
+				to.x = signf(to.x) * hw
+				to.y = floor_y(p, to.x, to.z)
+				if in_hole(p, to.x, to.z) or to.y - from.y > STEP_MAX:
+					continue
 		var slid: Variant = _slide(hold_ob if cab else (deck_ob if i == 0 else hold_ob), 0 if cab else (-1 if i == 0 else i), from, to)
 		if slid == null:
 			continue
@@ -533,9 +582,9 @@ static func _walk(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vector3, 
 			if q.z < float(cb.z0) + 0.3 and absf(q.x) > float(cb.door) - 0.22:
 				continue
 		elif i == 0:
-			var t := t_of(p, q.z)
+			var t := q.z / float(p.L) + 0.5
 			var rng := deck_range(p)
-			if t < rng.x or t > rng.y or absf(q.x) > deck_half_width(p, q.z):
+			if t < rng.x or t > rng.y or absf(q.x) > deck_half_width(p, q.z) + 0.001:
 				continue
 		else:
 			var r := level_range(p, i)
@@ -557,7 +606,9 @@ static func _slide(list: Array, level: int, from: Vector3, to: Vector3) -> Varia
 	for m: Dictionary in list:
 		if level >= 0 and int(m.get("level", 1)) != level:
 			continue
-		var c := Vector2(float(m.get("x", 0.0)), float(m.z))
+		# "half": vật dài dọc tàu (nòng súng), tính từ điểm gần nhất trên trục của nó.
+		var half := float(m.get("half", 0.0))
+		var c := Vector2(float(m.get("x", 0.0)), clampf(out.y, float(m.z) - half, float(m.z) + half))
 		var radius := float(m.r) + 0.3
 		if c.distance_to(out) > radius + 0.5:
 			continue

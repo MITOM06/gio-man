@@ -309,6 +309,11 @@ func _station_idle(delta: float) -> void:
 	if not route.is_empty():
 		_follow_route(delta)
 		return
+	if str(station.get("kind", "")) in ["helm", "mate"] and position.distance_to(ShipLayout.wheel_stand(ship.prof)) < 0.3:
+		rotation.y = PI
+		human.play(Human.A_IDLE)
+		human.set_helm(ship.built.get("wheel"), ship.wheel_angle)
+		return
 	if _may_wander():
 		_do_life(delta)
 		return

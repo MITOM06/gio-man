@@ -115,6 +115,7 @@ var _climb: ClimbPose
 var _climb_mode := ""
 var _climb_target := 0.0
 var _upper: UpperBody
+var _helm: HelmPose
 var _upper_name := ""
 var _upper_target := 0.0
 var _upper_auto := true       # tự chạy thời gian (lặp) hay nơi gọi đặt thời điểm
@@ -732,6 +733,20 @@ func set_climb(mode: String, phase: float, progress := 0.0) -> void:
 
 func climbing() -> bool:
 	return _climb_mode != ""
+
+
+## Cầm bánh lái (gọi mỗi khung hình; ngừng gọi thì tay tự buông). Người phải đứng ở ShipLayout.wheel_stand.
+func set_helm(wheel: Node3D, angle: float) -> void:
+	if wheel == null:
+		return
+	if _helm == null:
+		_helm = HelmPose.new()
+		skeleton.add_child(_helm)
+	_helm.hold(wheel, angle)
+
+
+func helm_pose() -> HelmPose:
+	return _helm
 
 
 ## Thân trên theo animation khác, chân giữ animation đang phát (ngắm súng / đỡ / chém khi đang đi).

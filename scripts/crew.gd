@@ -85,8 +85,7 @@ static func stations(s: Ship) -> Array:
 	var deck_ob: Array = s.obstacles
 	var hold_ob: Array = s.built.get("obstacles_hold", [])
 	var out: Array = []
-	var helm := ShipLayout.helm_pos(p)
-	out.append({"kind": "helm", "pos": helm + Vector3(0, 0, 0.1), "level": 0, "yaw": PI, "gun": -1})
+	out.append({"kind": "helm", "pos": ShipLayout.wheel_stand(p), "level": 0, "yaw": PI, "gun": -1})
 	var ml: Array = s.built["muzzles_l"]
 	for g in ml.size():
 		var m: Vector3 = ml[g]

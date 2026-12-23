@@ -705,7 +705,10 @@ static func _build_bow(cx: Dictionary) -> void:
 	var bs_a := Vector3(0.0, bow_y - 0.3, bow_z + L * 0.10)
 	var bs_dir := Vector3(0.0, sin(0.33), -cos(0.33))
 	var bs_b: Vector3 = bs_a + bs_dir * (L * 0.30)
-	g.cyl(bs_a, bs_b, mast_r * 0.8, mast_r * 0.42, col.mast, 8, true, true)
+	# Khúc gốc không vẽ lấn vào boong: người đứng được tới sát mũi, xà chỉ nhô ra từ đầu sống mũi.
+	var head_z: float = z_at(p, 0.0, deck_y(p, 0.0) + p.bul) + 0.2
+	var bs_root: Vector3 = bs_a + bs_dir * maxf(0.0, (bs_a.z - head_z) / -bs_dir.z)
+	g.cyl(bs_root, bs_b, mast_r * 0.8, mast_r * 0.42, col.mast, 8, true, true)
 	var gam := bs_a + bs_dir * (L * 0.105)
 	g.cyl(gam - bs_dir * 0.12, gam + bs_dir * 0.12, mast_r * 0.86, mast_r * 0.84, C_IRON, 8)
 	cx["bs_a"] = bs_a
@@ -734,7 +737,7 @@ static func _build_bow(cx: Dictionary) -> void:
 		var ry: float = deck_y(p, t) + p.bul
 		var hb := half_breadth(p, t, ry)
 		var z := z_at(p, t, ry)
-		var c_in := Vector3((hb - 0.5) * sx, ry + 0.05, z + 0.2)
+		var c_in := Vector3((hb - 0.2) * sx, ry + 0.05, z + 0.2)
 		var c_out := Vector3((hb + 0.75 * sc) * sx, ry + 0.22, z - 0.25)
 		g.cyl(c_in, c_out, 0.11 * sc, 0.10 * sc, col.mast, 6, true)
 		var top := c_out + Vector3(0, -0.35, 0)
@@ -1093,13 +1096,20 @@ static func _build_deck(cx: Dictionary) -> void:
 	for sx: float in [1.0, -1.0]:
 		g.box(Vector3(0.0, hy + 0.5, hz + 0.16 * sx), Vector3(0.14, 1.0, 0.07), col.wale)
 	g.cyl(wc + Vector3(0, 0, -0.2), wc + Vector3(0, 0, 0.2), 0.11, 0.11, col.mast, 8, true)
-	var wr := 0.50
-	g.ring(wc + Vector3(0, 0, 0.26), Vector3.RIGHT, Vector3.UP, wr, 0.035, col.mast, 14)
-	g.ring(wc + Vector3(0, 0, 0.26), Vector3.RIGHT, Vector3.UP, wr * 0.35, 0.03, C_BRASS, 8)
+	# Bánh xe là nút riêng để quay theo bánh lái (Ship._update_wheel); tâm nút = tâm bánh.
+	var wg := Geo.new()
+	var wr := HelmPose.WHEEL_R
+	wg.ring(Vector3.ZERO, Vector3.RIGHT, Vector3.UP, wr, 0.035, col.mast, 14)
+	wg.ring(Vector3.ZERO, Vector3.RIGHT, Vector3.UP, wr * 0.35, 0.03, C_BRASS, 8)
 	for i in 8:
 		var a := TAU * i / 8.0
 		var dir := Vector3(cos(a), sin(a), 0)
-		g.cyl(wc + Vector3(0, 0, 0.26), wc + Vector3(0, 0, 0.26) + dir * (wr + 0.16), 0.025, 0.02, col.mast, 4)
+		# Nan trên cùng bọc đồng để thấy bánh đang quay.
+		wg.cyl(Vector3.ZERO, dir * (wr + 0.16), 0.025, 0.02, C_BRASS if i == 2 else col.mast, 4)
+	wg.cyl(Vector3(0, 0, -0.07), Vector3(0, 0, 0.05), 0.07, 0.07, C_BRASS, 8, true)
+	var wheel := wg.node("Wheel", _detail_mat())
+	wheel.position = wc + Vector3(0, 0, 0.26)
+	(cx.root as Node3D).add_child(wheel)
 	cx.out["helm"] = Vector3(0.0, hy, hz + 0.9)
 	cx.out["wheel_pos"] = wc
 	var bx := minf(0.85, half_breadth(p, 0.82, hy) * 0.4)
@@ -2681,6 +2691,7 @@ static func build(spec: Dictionary, faction: String) -> Dictionary:
 	out["root"] = root
 	out["hold"] = root.get_node("Hold")
 	out["flag"] = root.get_node_or_null("Flag")
+	out["wheel"] = root.get_node_or_null("Wheel")
 	var sails: Array = []
 	for s: Dictionary in tpl["sails"]:
 		sails.append({"node": root.get_node(NodePath(str(s["name"]))), "level": s["level"], "kind": s["kind"], "f": 1.0})
