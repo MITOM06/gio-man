@@ -1004,3 +1004,12 @@ msgstr "[F] Go on deck"
 
 msgid "[F / Space / Esc] bỏ qua"
 msgstr "[F / Space / Esc] skip"
+
+msgid "F: cập bến / thả neo  ·  R: rời bánh lái"
+msgstr "F: dock / drop anchor  ·  R: leave the wheel"
+
+msgid "F ở bãi săn: xuống xuồng săn cá (cần tàu từ Én Biển trở lên)"
+msgstr "F at a hunting ground: take to the whaleboat (needs an Én Biển or bigger ship)"
+
+msgid "Chạy, chém, lăn né, nhảy đều tốn thể lực: cạn thì đứng thở một lúc mới chạy lại được"
+msgstr "Sprinting, slashing, rolling and jumping cost stamina: run out and you must catch your breath before sprinting again"

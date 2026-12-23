@@ -392,7 +392,8 @@ const HELP_ROWS := {
 		"Chuột trái: bắn pháo mạn đang nhìn (nhìn về mũi: súng mũi), chỉ khi chiến đấu",
 		"Q / E: pháo mạn trái / phải  ·  T: pháo cối (cần nâng cấp)",
 		"Giữ chuột phải: ngắm tay, hạ / nâng camera để chỉnh tầm",
-		"F: cập bến / thả neo / xuống xuồng săn  ·  R: rời bánh lái",
+		"F: cập bến / thả neo  ·  R: rời bánh lái",
+		"F ở bãi săn: xuống xuồng săn cá (cần tàu từ Én Biển trở lên)",
 		"Rời bánh lái lúc có địch: thuyền phó lái, pháo thủ vẫn bắn",
 		"G: áp mạn tàu địch đã hỏng nặng  ·  lao thẳng vào tàu địch: húc",
 	],
@@ -400,6 +401,7 @@ const HELP_ROWS := {
 		"— Đi bộ (trên bờ, trên boong) —",
 		"W A S D: chạy  ·  Shift: nước rút  ·  Space: nhảy (Shift + Space: nhảy xa)",
 		"C: cúi lén (cúi trong bụi rậm thì lính gần như không thấy)",
+		"Chạy, chém, lăn né, nhảy đều tốn thể lực: cạn thì đứng thở một lúc mới chạy lại được",
 		"Chuột trái: chém, bấm liền ra ba nhát, nhát cuối không đỡ được (sau lưng lính chưa phát hiện: hạ gục lén)",
 		"Đứng cao hơn lính (mái, tháp, vách) + F: lao xuống hạ gục  ·  T: huýt sáo dụ lính",
 		"4: băng vết thương / uống thuốc (máu chỉ tự hồi tới 40%)",
@@ -1548,6 +1550,9 @@ func _draw_overlay() -> void:
 					if cam.is_position_behind(tp) or tp.distance_to(focus) > 450.0:
 						continue
 					var t2d := _to_canvas(cam.unproject_position(tp))
+					# Sát mặt phẳng camera thì toạ độ vọt ra rất xa, hình thoi mất chính xác không vẽ được.
+					if not Rect2(Vector2.ZERO, _overlay.size).grow(40.0).has_point(t2d):
+						continue
 					var frac := float(tw.get("hp")) / float(tw.get("max_hp"))
 					var dm := PackedVector2Array([t2d + Vector2(0, -7), t2d + Vector2(6, 0), t2d + Vector2(0, 7), t2d + Vector2(-6, 0)])
 					_overlay.draw_colored_polygon(dm, UIStyle.BONE.lerp(UIStyle.RED, 1.0 - frac))
