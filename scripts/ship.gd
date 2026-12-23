@@ -27,6 +27,7 @@ var slip := 0.0            # rad: hướng chạy lệch so với hướng mũi
 var _accel := 0.0
 var chase_reload := 0.0    # súng bắn đuổi ở mũi
 var mortar_reload := 0.0   # pháo cối
+var chase_muzzles: Array = []   # miệng súng bắn đuổi đã đặt ở mũi (scripts/upgrade_props.gd)
 var mortars: Array = []     # khẩu cối đã đặt trên boong (scripts/mortar.gd); trống thì đạn bay từ giữa boong
 var ram_level := -1        # -1 = không húc (tàu AI); >= 0 = tàu người chơi, cấp mũi húc
 var _ram_cd := 0.0
@@ -648,8 +649,9 @@ func fire_chase(aim_point: Variant, dmg_mult := 1.0) -> bool:
 	var p: Dictionary = built["profile"]
 	var y: float = ShipBuilder.deck_y(p, 0.06) + 0.6
 	var z: float = ShipBuilder.z_at(p, 0.06, y) - 0.3
-	for sx: float in [-0.45, 0.45]:
-		_pending.append({"t": 0.0 if sx < 0.0 else 0.12, "m": Vector3(sx, y, z), "dir": f, "yaw": yaw_off, "elev": elev, "err": 0.8, "dmg_mult": 0.8 * dmg_mult})
+	var from: Array = chase_muzzles if not chase_muzzles.is_empty() else [Vector3(-0.45, y, z), Vector3(0.45, y, z)]
+	for i in from.size():
+		_pending.append({"t": 0.12 * i, "m": from[i], "dir": f, "yaw": yaw_off, "elev": elev, "err": 0.8, "dmg_mult": 0.8 * dmg_mult})
 	return true
 
 

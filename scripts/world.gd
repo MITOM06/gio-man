@@ -1018,6 +1018,7 @@ func _spawn_player_ship(xf: Transform3D) -> void:
 	s.hp = maxf(1.0, s.max_hp * Game.hp_frac)
 	s.anchored = true
 	s.ram_level = Economy.level("ship", "hup")
+	UpgradeProps.mount(s, Economy.level("ship", "duoi"), s.ram_level)
 	s.display_name = tr(str(spec["name"]))
 	s.sunk.connect(_on_player_sunk)
 	s.hazard_started.connect(_on_hazard)
