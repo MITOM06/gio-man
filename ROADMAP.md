@@ -164,7 +164,7 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 - [x] U11 Cảnh quay cho từng lựa chọn sau khi chiếm: lấy hàng (khuân đồ về tàu mình), đốt lấy vàng, nhập hạm đội (đội mũ trao quyền cho một người)
 - [x] U12 Lính bắn tỉa trên cột buồm
 - [x] U13 Bỏ thanh máu trên đầu người (địch và thuỷ thủ)
-- [ ] U14 Thuỷ thủ tầng dưới kẹt đường lúc tổ pháo đổi mạn (log `SNAP lv1`, z ≈ -11 → -8 trên Bão Táp): người "giật" tới chỗ
+- [x] U14 Thuỷ thủ tầng dưới kẹt đồ đạc lúc đổi mạn: kẹt thì tìm đường vòng (A* tại chỗ, `Crew.path_around`). Hạn chế: trên boong chính vẫn còn vài cú dời ở bậc boong lái (có từ trước)
 
 ## Giai đoạn V — nâng trải nghiệm (Khang yêu cầu 22/12)
 - [x] V1 Hiệu ứng: trúng đòn, súng, đạn pháo xuống nước / vào gỗ, khói lửa, vệt tàu, nhặt vàng

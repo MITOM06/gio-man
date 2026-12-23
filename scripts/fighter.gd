@@ -61,6 +61,7 @@ var route: Array = []
 var _route_stuck := 0.0
 var _route_goal := Vector3.INF
 var _route_best := INF
+var _around_goal := Vector3.INF   # điểm đã thử tìm đường vòng (khỏi tìm lại mãi)
 var side_now := 0              # pháo thủ: đang đứng ở mạn nào của cặp khẩu (0 trái, 1 phải)
 var muster := false            # đã rời trạm lên boong đánh giáp lá cà
 var spot: Dictionary = {}      # chỗ sinh hoạt đang tới / đang làm (lúc biển yên)
@@ -228,6 +229,7 @@ func _follow_route(delta: float) -> void:
 		_route_stuck = 0.0
 		if route.is_empty():
 			position = Vector3(goal.x, position.y, goal.z)
+			_around_goal = Vector3.INF
 		return
 	# Kẹt là 2,5 giây không tiến gần điểm kế (trượt dọc vách vẫn "đang đi" nên không xét quãng bước).
 	if goal != _route_goal:
@@ -248,7 +250,16 @@ func _follow_route(delta: float) -> void:
 		_route_stuck = 0.0
 	else:
 		_route_stuck += delta
-		# Lỡ kẹt (vật cản bất ngờ) thì bước thẳng tới điểm kế, không để người đứng chết một chỗ.
+		# Đồ đạc chắn lối: tìm đường vòng một lần cho mỗi điểm đến.
+		if _route_stuck > 0.6 and absf(goal.y - position.y) < 0.5 and _around_goal != goal:
+			_around_goal = goal
+			var via := Crew.path_around(ship.prof, ship.obstacles, ship.built.get("obstacles_hold", []), position, goal,
+					ship == world.get("player_ship"))
+			if not via.is_empty():
+				route = via + route
+				_route_stuck = 0.0
+				return
+		# Vẫn kẹt (không có lối) thì bước thẳng tới điểm kế, không để người đứng chết một chỗ.
 		if _route_stuck > 2.5:
 			route_snaps += 1
 			if OS.has_environment("GM_SCENE"):

@@ -380,6 +380,65 @@ static func _level_route_raw(p: Dictionary, a: Vector3, b: Vector3, i: int) -> A
 	return out
 
 
+## Tìm đường vòng quanh đồ đạc trong cùng một tầng (A* trên lưới, đi thử bằng đúng ShipLayout.walk). Chỉ gọi khi
+## đã kẹt nên không tốn gì lúc đi bình thường. Trả về các điểm trung gian; [] nếu không tìm ra chỗ nào gần đích hơn.
+const AROUND_STEP := 0.3
+const AROUND_MAX := 2500
+
+static func path_around(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vector3, to: Vector3, below_ok: bool) -> Array:
+	var goal := Vector2(to.x, to.z)
+	var nodes: Array = [from]
+	var parent: Array = [-1]
+	var cost: Array = [0.0]
+	var seen := {Vector2i.ZERO: 0}
+	var cells: Array = [Vector2i.ZERO]
+	var open: Array = [0]
+	var best := 0
+	var best_d := goal.distance_to(Vector2(from.x, from.z))
+	var start_d := best_d
+	while not open.is_empty() and nodes.size() < AROUND_MAX and best_d > 0.3:
+		var pick := 0
+		var pick_f := INF
+		for k in open.size():
+			var n: Vector3 = nodes[open[k]]
+			var f: float = float(cost[open[k]]) + goal.distance_to(Vector2(n.x, n.z))
+			if f < pick_f:
+				pick_f = f
+				pick = k
+		var cur: int = open[pick]
+		open.remove_at(pick)
+		var at: Vector3 = nodes[cur]
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
+			var cell: Vector2i = cells[cur] + d
+			if seen.has(cell):
+				continue
+			var want := Vector2(from.x, from.z) + Vector2(cell) * AROUND_STEP
+			var step := want - Vector2(at.x, at.z)
+			var q := ShipLayout.walk(p, deck_ob, hold_ob, at, step, below_ok, false, true)
+			# Bị chặn hoặc bị đẩy lệch xa khỏi ô muốn tới thì coi như ô đó không đi được từ đây.
+			if Vector2(q.x, q.z).distance_to(want) > 0.12:
+				continue
+			seen[cell] = nodes.size()
+			open.append(nodes.size())
+			cells.append(cell)
+			nodes.append(q)
+			parent.append(cur)
+			cost.append(float(cost[cur]) + step.length())
+			var dd := goal.distance_to(Vector2(q.x, q.z))
+			# Đứng ngay dưới chân đích nhưng khác bậc boong thì chưa phải là tới.
+			if dd < best_d and absf(q.y - to.y) < 0.6:
+				best_d = dd
+				best = nodes.size() - 1
+	if best == 0 or best_d > start_d - 0.3:
+		return []
+	var out: Array = []
+	var i := best
+	while i > 0:
+		out.push_front(nodes[i])
+		i = parent[i]
+	return out
+
+
 ## Chuỗi điểm từ a tới b (cục bộ, mọi tầng). Điểm cuối là b.
 static func route(p: Dictionary, a: Vector3, b: Vector3) -> Array:
 	var out: Array = []
