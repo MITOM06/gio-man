@@ -4414,7 +4414,11 @@ func _update_foot() -> void:
 	if gn.x >= 0:
 		# Cộng 0,5 m: cửa, giường, bánh lái ở gần thì được ưu tiên hơn pháo.
 		var gd: Vector3 = ch.local - _gun_spot(gn.x, gn.y, 2.1)
-		_add_opt(best, Vector2(gd.x, gd.z).length() + 0.5, 2.1, {"type": "cannon", "gun": gn, "text": tr("[F] Đứng khẩu pháo (nạp đạn, tự bắn)")})
+		# Tàu nhỏ có khẩu đặt đúng chỗ bước lên khỏi cầu thang hầm, khoảng cách không phân biệt được: đứng sát pháo
+		# và quay mặt ra mạn (nhìn khẩu pháo) thì F là đứng pháo, còn lại là xuống hầm.
+		var gun_d := Vector2(gd.x, gd.z).length()
+		var at_gun := gun_d <= 0.6 and ch.facing_dir().x * signf(_gun_muzzle(gn.x, gn.y).x) > 0.6   # hướng nhìn theo trục tàu
+		_add_opt(best, -1.0 if at_gun else gun_d + 0.5, 2.1, {"type": "cannon", "gun": gn, "text": tr("[F] Đứng khẩu pháo (nạp đạn, tự bắn)")})
 	if ch.ship == null and ch.level == "land":
 		var p := ch.global_position
 		_stealth_target = _find_stealth_target()
@@ -12263,7 +12267,8 @@ func _run_scenario() -> void:
 				foe.global_position = gsh.global_position + gsh.right() * 110.0 + gsh.forward() * -_gun_muzzle(side, gi).z
 				foe.hp = 20000.0
 				var at := _gun_spot(side, gi, 2.45)
-				character.enter_ship(gsh, at, "deck" if lv == 0 else "hold", 0.0)
+				# Quay mặt ra mạn như người thật đi tới khẩu pháo (facing_dir lấy theo hướng thân người).
+				character.enter_ship(gsh, at, "deck" if lv == 0 else "hold", -PI * 0.5 * signf(_gun_muzzle(side, gi).x))
 				await _wait(0.6)
 				_update_foot()
 				var opt := str(_foot_opt.get("type", "none"))
@@ -13675,17 +13680,30 @@ func _run_scenario() -> void:
 					if got >= 4:
 						break
 				await _wait(4.0)
+				# Chạy tại chỗ = đang phát animation chạy mà không nhích. Cộng thời gian đó trong 2 giây; chụp một khung
+				# cuối thì người vừa cất bước cũng bị tính oan.
 				var was := {}
+				var bad := {}
 				for c_v in e.crew:
 					if is_instance_valid(c_v) and c_v.alive:
 						was[c_v] = (c_v as Node3D).position
-				await _wait(2.0)
+				var t4 := 0.0
+				while t4 < 2.0:
+					await get_tree().physics_frame
+					var dt := get_physics_process_delta_time()
+					t4 += dt
+					character.hp = 9999.0
+					for c_v: Fighter in was:
+						if is_instance_valid(c_v) and c_v.state == "combat" and str(c_v.human.anim.current_animation).begins_with("Jog") \
+								and c_v.position.distance_to(character.local) > 4.0 and c_v.position.distance_to(was[c_v]) < dt:
+							bad[c_v] = float(bad.get(c_v, 0.0)) + dt
+						if is_instance_valid(c_v):
+							was[c_v] = c_v.position
 				var stuck := 0
-				for c_v: Fighter in was:
-					if c_v.state == "combat" and str(c_v.human.anim.current_animation).begins_with("Jog") \
-							and c_v.position.distance_to(character.local) > 4.0 and c_v.position.distance_to(was[c_v]) < 0.6:
+				for c_v: Fighter in bad:
+					if is_instance_valid(c_v) and float(bad[c_v]) > 0.8:
 						stuck += 1
-						print("PLAYFIX stuck ", c_v.position.snapped(Vector3.ONE * 0.1), " goal=", c_v._chase.slice(0, 3), " pl=", character.local.snapped(Vector3.ONE * 0.1), " st=", c_v._chase_stuck, " mus=", c_v.muster, " sh=", c_v.shooter, " job=", c_v.job)
+						print("PLAYFIX stuck ", c_v.position.snapped(Vector3.ONE * 0.1), " t=", snappedf(bad[c_v], 0.1), " goal=", c_v._chase.slice(0, 3), " pl=", character.local.snapped(Vector3.ONE * 0.1), " sh=", c_v.shooter, " job=", c_v.job)
 				uok.call(got >= 4 and stuck == 0, "U4_khong_ai_chay_tai_cho_zt_%.2f" % z_t)
 			# U5: đứng cao hơn hẳn thì kiếm không với tới.
 			var one: Fighter = null

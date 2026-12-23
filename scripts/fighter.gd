@@ -44,6 +44,7 @@ var _scan_t := randf() * 0.4   # lúc ngó tìm xác đồng bọn lần tới
 var _chase: Array = []         # lộ trình đuổi trên tàu (qua cầu thang)
 var _chase_t := 0.0
 var _chase_stuck := 0.0
+var _still_t := 0.0             # đuổi mà không nhích được bao lâu (để không chạy tại chỗ)
 var _chase_goal := Vector3.INF # điểm đang nhắm, khoảng gần nhất đã đạt, và đã bao lâu không gần thêm
 var _chase_best := INF
 var _chase_noprog := 0.0
@@ -1441,8 +1442,14 @@ func _chase_on_ship(tp: Vector3, delta: float) -> void:
 		return
 	var before := position
 	_step(to.normalized(), RUN, delta, climbs or not _chase.is_empty())
-	_chase_stuck = _chase_stuck + delta if position.distance_to(before) < RUN * delta * 0.3 else 0.0
-	human.gait(Human.A_JOG, RUN)
+	var still := position.distance_to(before) < RUN * delta * 0.3
+	_chase_stuck = _chase_stuck + delta if still else 0.0
+	_still_t = _still_t + delta if still else 0.0
+	# Bị chắn (đồng đội, góc đồ) thì đứng thủ thế, không chạy tại chỗ.
+	if _still_t > 0.25:
+		human.play(Human.A_SWORD_IDLE)
+	else:
+		human.gait(Human.A_JOG, RUN)
 
 
 func _search(delta: float) -> void:
