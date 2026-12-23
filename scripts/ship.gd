@@ -113,7 +113,6 @@ var doors := {}
 const DOOR_SPEED := 3.2
 const DOOR_SWING := 1.48
 const LID_SWING := 1.83           # nắp hầm lật lên ~105°, ngả tựa vào thanh chống trên lưới hầm
-const LID_PROP := 0.62            # có người đứng ngay dưới nắp đang đóng: nắp chỉ hạ tới chừng này (gác lên đầu)
 
 
 func setup(s: Dictionary, fac: String, nat := "") -> void:
@@ -136,7 +135,7 @@ func setup(s: Dictionary, fac: String, nat := "") -> void:
 	prof = built["profile"]
 	mast_list = ShipLayout.masts(prof, int(s["masts"]))
 	for id: String in ShipLayout.doors(prof):
-		doors[id] = {"open": 0.0, "want": false, "auto": 0.0, "vis": 0.0, "under": 0.0}
+		doors[id] = {"open": 0.0, "want": false, "auto": 0.0, "vis": 0.0, "shy": 0.0}
 	prof["doors"] = doors
 	obstacles = mast_list.duplicate()
 	for ob: Dictionary in built.get("obstacles_deck", []):
@@ -207,7 +206,7 @@ func door_wanted(id: String) -> bool:
 
 
 ## Cánh cửa đứng quay quanh trục Y; nắp hầm (leaf[2] == "x") lật quanh bản lề nằm ngang (trục X).
-## Hình theo "vis" (có thể hé hơn "open" khi nắp gác lên đầu người đứng dưới), còn chặn đi theo "open".
+## Hình theo "vis" (cảnh phim lên / xuống hầm tự đặt), còn chặn đi theo "open".
 func _pose_door(id: String) -> void:
 	var k: float = doors[id].vis
 	var e := k * k * (3.0 - 2.0 * k)
@@ -222,6 +221,7 @@ func _pose_door(id: String) -> void:
 
 
 ## Cửa quay dần về trạng thái muốn; thuỷ thủ đi tới gần cửa hầm thì cửa tự mở cho họ qua rồi đóng lại.
+## Người chơi ở gần miệng hầm ("shy") thì nắp luôn đóng: thuỷ thủ đang đi qua đoạn dưới nắp tạm ẩn hình.
 func _update_doors(delta: float, near_cam: bool) -> void:
 	if doors.is_empty():
 		return
@@ -248,14 +248,33 @@ func _update_doors(delta: float, near_cam: bool) -> void:
 	for id: String in doors:
 		var d: Dictionary = doors[id]
 		d.auto = maxf(0.0, float(d.auto) - delta)
-		d.under = maxf(0.0, float(d.under) - delta)
-		var target := 1.0 if (bool(d.want) or float(d.auto) > 0.0) else 0.0
+		d.shy = maxf(0.0, float(d.shy) - delta)
+		var target := 1.0 if (bool(d.want) or (float(d.auto) > 0.0 and float(d.shy) <= 0.0)) else 0.0
 		if float(d.open) != target:
 			d.open = move_toward(float(d.open), target, DOOR_SPEED * delta)
-		var vt := maxf(float(d.open), LID_PROP if float(d.under) > 0.0 else 0.0)
+		var vt := float(d.open)
 		if float(d.vis) != vt:
 			d.vis = move_toward(float(d.vis), vt, DOOR_SPEED * delta)
 			_pose_door(id)
+	if doors.has("hatch") and crew_spawned:
+		_hide_under_lid()
+
+
+## Thuỷ thủ đi qua đoạn thang dưới nắp đang đóng (người chơi đứng gần): ẩn người thay vì đi xuyên ván.
+func _hide_under_lid() -> void:
+	var lid: Dictionary = doors.hatch
+	var closed := float(lid.shy) > 0.0 and float(lid.vis) < 0.5
+	for c_v in crew:
+		if not is_instance_valid(c_v):
+			continue
+		var f := c_v as Fighter
+		var hide := closed and f.alive and ShipLayout.under_lid(prof, f.position)
+		if hide != f.has_meta("lid_hidden"):
+			f.human.visible = not hide
+			if hide:
+				f.set_meta("lid_hidden", true)
+			else:
+				f.remove_meta("lid_hidden")
 
 
 func forward() -> Vector3:

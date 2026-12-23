@@ -995,3 +995,12 @@ msgstr "Day %d, month %d, %d"
 
 msgid "Hết hơi: đứng lại thở một lúc mới chạy và lăn né được."
 msgstr "Out of breath: stand and recover before you can sprint or roll."
+
+msgid "[F] Xuống hầm"
+msgstr "[F] Go below"
+
+msgid "[F] Lên boong"
+msgstr "[F] Go on deck"
+
+msgid "[F / Space / Esc] bỏ qua"
+msgstr "[F / Space / Esc] skip"
