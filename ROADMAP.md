@@ -157,7 +157,7 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 - [x] W4 (0.44) Màn hình gọn: nhiệm vụ / vàng chỉ hiện vài giây khi đổi, bỏ giờ và chip điều khiển, bảng góc trái chỉ hiện thứ đang cần, tối đa 2 thông báo; menu Esc có Nhiệm vụ và Điều khiển; Cài đặt bật lại kiểu đầy đủ (Khang góp ý 23/12)
 
 ## Giai đoạn Y — đêm 23→24/12: làm tốt cái đã có, đúng vật lý, không thêm nhiệm vụ / đồ mới
-- [ ] Y1 Soát X10, gộp, review một lượt, chạy cả bộ, phát hành 0.45.0
+- [x] Y1 (0.45, 24/12: cả bộ 113 kịch bản, LAYOUT OK; sửa 2 lỗi bộ bắt được: không đứng được pháo cạnh miệng hầm, lính bị chắn chạy tại chỗ) Soát X10, gộp, review một lượt, chạy cả bộ, phát hành 0.45.0
 - [x] Y2 Menu và hướng dẫn khớp tính năng mới (phím 4 băng bó, F xuống hầm, gồng lao, thể lực, tàu nào săn được); mục nào nằm sai chỗ thì xếp lại
 - [ ] Y3 Vật lý trên boong khi giông: người nghiêng mình giữ thăng bằng thay vì nghiêng cứng theo sàn; đồ lỏng và cột buồm hai tàu sát nhau không xuyên nhau
 - [x] Y4 Kinh tế khớp luật mới: tiền hợp đồng săn tàu theo cỡ tàu địch thật; econ_model theo vùng biển (ECON OK)
