@@ -355,7 +355,12 @@ func _sample(ships: Array, solid: Array) -> void:
 				var b: Vector3 = pos[j]
 				var d := Vector2(a.x - b.x, a.z - b.z).length()
 				if d < SAME and absf(a.y - b.y) < 1.2:
-					_hit("người sống lấn nhau", SAME - d, "%s %s" % [s.spec.id, a.snappedf(0.01)])   # no-tr
+					var tag := func(n: int) -> String:
+						if n >= live.size():
+							return "người chơi"   # no-tr
+						var f3: Fighter = live[n]
+						return "%s/%s/%s spot=%s route=%d" % [f3.team, f3.job, f3.station.get("kind", ""), f3.spot.get("act", ""), f3.route.size()]   # no-tr
+					_hit("người sống lấn nhau", SAME - d, "%s %s [%s] [%s]" % [s.spec.id, a.snappedf(0.01), tag.call(i), tag.call(j)])   # no-tr
 		var pts: Array = dead.map(func(f: Fighter) -> Array: return body_points(s, f.human))
 		for i in dead.size():
 			_lying(s, solid[k], dead[i])

@@ -68,6 +68,7 @@ var station: Dictionary = {}
 var route: Array = []
 var _route_stuck := 0.0
 var _fine_goal := Vector3.INF
+var _queue_t := 0.0            # đã đứng chờ người phía trước bao lâu
 var _route_goal := Vector3.INF
 var _route_best := INF
 static var parry_chance := 0.25
@@ -271,6 +272,12 @@ func _follow_route(delta: float) -> void:
 	var carrying := str(spot.get("act", "")) == "carry" or (dc != null and (dc as Dictionary).has("job") and _fetch == 1)
 	# Khiêng đồ nặng thì đi chậm hơn.
 	var spd := RUN if urgent else (WALK * 0.9 if carrying else WALK * 1.3)
+	# Người phía trước đang chiếm lối (đầu thang, lối hẹp): chờ một nhịp rồi đi, không chồng lên nhau.
+	if _must_queue(to.normalized()):
+		_queue_t += delta
+		human.play(Human.A_IDLE)
+		return
+	_queue_t = maxf(0.0, _queue_t - delta * 0.5)
 	# Chỉ bước lên cầu thang khi điểm kế ở tầng khác.
 	_step(to.normalized(), spd, delta, other_level)
 	var walk_anim := "u2/Walk_Carry" if carrying else Human.A_WALK
@@ -393,6 +400,50 @@ func _ground(p: Vector3) -> float:
 	if ship != null:
 		return ShipLayout.floor_y(ship.prof, p.x, p.z)
 	return float(world.call("terrain_height", p))
+
+
+const APART := 0.42      # hai người cùng tàu không đứng gần hơn chừng này
+
+
+## Đứng / đi lấn vào đồng đội thì dịch ra, qua đúng luật đi trên boong nên không bị đẩy vào đồ. Chỉ một người
+## trong cặp nhường (người đang đi, hoặc người vào sau) để không đẩy qua đẩy lại.
+func _keep_apart(delta: float) -> void:
+	if not spot.is_empty() and route.is_empty():
+		return      # đang ngồi / nằm đúng chỗ
+	if not visible:
+		return
+	for o_v: Variant in ship.crew:
+		if not is_instance_valid(o_v) or o_v == self:
+			continue
+		var o := o_v as Fighter
+		if not o.alive or not o.trav.is_empty() or absf(o.position.y - position.y) > 0.8:
+			continue
+		var d := Vector2(position.x - o.position.x, position.z - o.position.z)
+		var l := d.length()
+		if l >= APART:
+			continue
+		if route.is_empty() and not o.route.is_empty():
+			continue
+		if route.is_empty() == o.route.is_empty() and get_instance_id() < o.get_instance_id():
+			continue
+		var push := (d / l if l > 0.01 else Vector2.from_angle(float(get_instance_id() % 360))) * minf(APART - l, 1.2 * delta)
+		var mine: bool = team == "crew" and ship == world.get("player_ship")
+		position = ShipLayout.walk(ship.prof, ship.obstacles, ship.built.get("obstacles_hold", []), position, push, mine, false, true)
+
+
+func _must_queue(dir: Vector3) -> bool:
+	if ship == null or not visible or _queue_t > 1.2:
+		return false      # chờ lâu quá (kẹt đối đầu) thì cứ đi
+	for o_v: Variant in ship.crew:
+		if not is_instance_valid(o_v) or o_v == self:
+			continue
+		var o := o_v as Fighter
+		if not o.alive or o.route.is_empty() or not o.trav.is_empty() or absf(o.position.y - position.y) > 0.8:
+			continue
+		var d := Vector2(o.position.x - position.x, o.position.z - position.z)
+		if d.length() < APART and get_instance_id() > o.get_instance_id() and (d.length() < 0.05 or d.normalized().dot(Vector2(dir.x, dir.z)) > -0.2):
+			return true
+	return false
 
 
 func _step(dir: Vector3, speed: float, delta: float, stairs_ok := true) -> void:
@@ -1035,6 +1086,8 @@ func _physics_process(delta: float) -> void:
 		visible = global_position.distance_to(at) < 170.0
 		_do_trav(delta)
 		return
+	if ship != null and state == "idle":
+		_keep_apart(delta)
 	# Ở xa người chơi thì đứng yên cho nhẹ máy.
 	var focus: Vector3 = world.call("focus_position")
 	var far := global_position.distance_to(focus) > 90.0
