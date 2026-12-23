@@ -1154,56 +1154,6 @@ static func _curve(pts: Array) -> Curve:
 # ---------- Juice: nhặt đồ ----------
 
 ## Đồng vàng bay vòng cung từ chỗ nhặt về người / tàu, lấp lánh, và số vàng nổi lên.
-static func loot_pickup(parent: Node, from: Vector3, to: Node3D, gold: int, to_up := 1.2) -> void:
-	if not juice or to == null:
-		return
-	prewarm()
-	if _cam_dist(parent, from) > 200.0 or not _room():
-		return
-	_part(parent, from + Vector3.UP * 0.5, _spark_quad, Color(1.0, 0.85, 0.35), _ramp_spark, 16, Vector3.UP, 70.0, 1.5, 5.0, 0.7,
-		0.16, Vector3(0, -6.0, 0), "sparkle")
-	_flare(parent, from + Vector3.UP * 0.6, 1.4, 0.25, Color(1.0, 0.82, 0.35))
-	var dest: WeakRef = weakref(to)
-	for i in clampi(4 + gold / 40, 4, 12):
-		if not _room():
-			break
-		var c := _mesh_at(parent, _coin_mesh, from + Vector3.UP * 0.5, "coin")
-		c.rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
-		var a := c.global_position
-		var big := clampf(_cam_dist(parent, from) / 16.0, 1.0, 2.6)
-		c.scale = Vector3.ONE * big
-		var side := Vector3(randf_range(-1.5, 1.5), randf_range(2.0, 4.2), randf_range(-1.5, 1.5))
-		var tw := c.create_tween()
-		tw.tween_interval(i * 0.035)
-		tw.tween_method(func(k: float) -> void:
-			var t3 := dest.get_ref() as Node3D
-			if t3 == null:
-				return
-			var b := t3.global_position + Vector3.UP * to_up
-			c.global_position = a.lerp(b, k * k) + side * sin(k * PI)
-			c.rotate_x(0.35)
-			c.scale = Vector3.ONE * big * (1.0 - 0.5 * k), 0.0, 1.0, randf_range(0.6, 0.8))
-		tw.tween_callback(c.queue_free)
-	var lb := Label3D.new()
-	lb.text = "+%d" % gold
-	lb.font_size = 96
-	lb.outline_size = 22
-	lb.pixel_size = 0.00065
-	lb.fixed_size = true
-	lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	lb.no_depth_test = true
-	lb.modulate = Color(1.0, 0.82, 0.32)
-	lb.outline_modulate = Color(0.16, 0.09, 0.02)
-	parent.add_child(lb)
-	lb.global_position = from + Vector3.UP * 1.6
-	_track(lb, "goldtext")
-	var lw := lb.create_tween().set_parallel(true)
-	lw.tween_property(lb, "global_position", from + Vector3.UP * 4.0, 1.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	lw.tween_property(lb, "modulate:a", 0.0, 0.45).set_delay(0.95)
-	lw.tween_property(lb, "outline_modulate:a", 0.0, 0.45).set_delay(0.95)
-	lw.chain().tween_callback(lb.queue_free)
-
-
 # ---------- Rung màn hình ----------
 
 ## Rung camera đang dùng. at: điểm phát (Vector3) thì yếu dần theo khoảng cách tới camera, hết hẳn ở radius m;

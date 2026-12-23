@@ -837,8 +837,6 @@ func on_fighter_died(f: Fighter, _kind: String) -> void:
 	if f.team == "enemy" and f.loot > 0:
 		_coin_buf += f.loot
 		_coin_t = 0.6
-		if character.active:
-			FX.loot_pickup(self, f.global_position, character, f.loot)
 	if not _boarding.is_empty():
 		_check_boarding()
 
@@ -4696,7 +4694,6 @@ func _update_loot(delta: float) -> void:
 				got = true
 				Game.add_gold(int(l["gold"]))
 				Sfx.play("coin")
-				FX.loot_pickup(self, n.global_position, player_ship, int(l["gold"]), float(player_ship.spec["freeboard"]) + 1.0)
 				var cargo := Economy.loot_cargo(str(l.get("faction", "pirate")), int(l.get("tier", 0)), Economy.CRATE_CARGO)
 				Game.say(tr("Vớt được hàng: +%s vàng%s.") % [HUD.fmt(int(l["gold"])), (", " + cargo) if cargo != "" else ""])
 				Game.save_game()

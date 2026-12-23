@@ -232,7 +232,7 @@ static func run(w: Node) -> void:
 		w.loot.append({"node": n, "gold": 240, "ttl": 60.0, "spin": 0.2, "faction": "pirate", "tier": 0})
 		await w._wait(0.35)
 		await w._shot("nhat")
-		_check(_n("coin") >= 4 and _n("goldtext") >= 1, "nhặt đồ: đồng vàng bay + số vàng")   # no-tr
+		_check(_n("coin") == 0, "nhặt đồ: không còn đồng vàng bay")   # no-tr
 
 	# Mọi thứ tự dọn: không còn nút hiệu ứng nào sống.
 	await w._wait(8.0)

@@ -32,8 +32,6 @@ var _bars: Control
 var _caption: Label
 var _hint: Label
 var _fade: ColorRect
-var _coins: Control
-var _coin_t := -1.0
 var _tick: Callable = Callable()
 var _sfx_mode := Node.PROCESS_MODE_INHERIT
 
@@ -95,7 +93,6 @@ func _play(kind: String) -> void:
 	add_child(_stage)
 	state = kind
 	_t = 0.0
-	_coin_t = -1.0
 	_tick = Callable()
 	_cam.current = true
 	world.hud.visible = false
@@ -223,8 +220,6 @@ func _process(delta: float) -> void:
 		return
 	var dur: float = LENGTH[state]
 	_fade.color.a = maxf(1.0 - _t / 0.35, clampf((_t - dur + 0.35) / 0.35, 0.0, 1.0))
-	if _coins != null:
-		_coins.queue_redraw()
 	if _t >= dur:
 		_finish()
 
@@ -253,11 +248,6 @@ func _build_ui() -> void:
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(_fade)
-	_coins = Control.new()
-	_coins.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_coins.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_coins.draw.connect(_draw_coins)
-	_ui.add_child(_coins)
 	_bars = Control.new()
 	_bars.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -294,24 +284,6 @@ func _text(size: int, color: Color) -> Label:
 
 
 ## Đồng vàng bay lên khi đốt / vét tàu.
-func _draw_coins() -> void:
-	if _coin_t < 0.0 or _t < _coin_t or state == "menu":
-		return
-	var size := _coins.size
-	for i in 26:
-		var k := _t - _coin_t - i * 0.07
-		if k < 0.0 or k > 1.6:
-			continue
-		var x := size.x * 0.5 + sin(i * 12.9) * size.x * 0.13 * (0.3 + k)
-		var y := size.y * 0.72 - k * size.y * 0.42 + k * k * size.y * 0.17
-		var w := 11.0 * maxf(0.2, absf(cos(k * 7.0 + i)))
-		var a := clampf((1.6 - k) * 2.0, 0.0, 1.0)
-		_coins.draw_set_transform(Vector2(x, y), 0.0, Vector2(w / 11.0, 1.0))
-		_coins.draw_circle(Vector2.ZERO, 11.0, Color(0.62, 0.45, 0.08, a))
-		_coins.draw_circle(Vector2.ZERO, 8.0, Color(1.0, 0.82, 0.25, a))
-		_coins.draw_set_transform(Vector2.ZERO)
-
-
 func _place_camera(t: float) -> void:
 	var dur: float = LENGTH.get(state, LENGTH["surrender"])
 	var k := 1.0 if state == "menu" else smoothstep(0.0, 1.0, t / dur)
@@ -527,7 +499,6 @@ func _scene_carry(kind: String) -> void:
 		_caption.text = tr("Anh em khiêng gỗ tàu địch về vá thân tàu.")
 	else:
 		_caption.text = tr("Khiêng hàng về tàu: thêm %s vàng.") % HUD.fmt(int(last_info.get("extra", 0)))
-		_coin_t = 2.0
 		Sfx.play("coin")
 	var mid := (rail_f + rail_s) * 0.5 + Vector3(0, 0.7, 0)
 	_aim_camera(mid, Vector3(-_side * 3.5, 6.0, 10.5), Vector3(-_side * 6.0, 4.5, 8.0))
@@ -577,7 +548,6 @@ func _scene_burn() -> void:
 				FX.burst(_stage, at + Vector3(0, 0.3, 0), Color(1.0, 0.35, 0.05, 0.95), 18, Vector3.UP, 24.0, 1.0, 3.2, 0.7, 1.4, 0.7, Vector3(0, 1.8, 0))
 				FX.burst(_stage, at + Vector3(0, 0.6, 0), Color(1.0, 0.75, 0.2, 0.9), 8, Vector3.UP, 14.0, 1.2, 3.0, 0.5, 0.8, 0.6, Vector3(0, 1.6, 0))
 				FX.burst(_stage, at + Vector3(0, 2.6, 0), Color(0.10, 0.09, 0.08, 0.7), 2, Vector3.UP, 30.0, 1.4, 3.0, 2.6, 2.6, 2.4, Vector3(0, 1.4, 0))
-	_coin_t = 2.6
 	var mid := _foe.visual.to_global(Vector3(0, ShipLayout.floor_y(_foe.prof, 0.0, zf) + 1.5, zf))
 	var d := maxf(_foe.half_len, _ship.half_len)
 	_aim_camera(mid, Vector3(-_side * (d * 1.1 + 6.0), d * 0.45 + 4.0, d * 0.75), Vector3(-_side * (d * 1.4 + 8.0), d * 0.6 + 5.0, d * 0.95))
