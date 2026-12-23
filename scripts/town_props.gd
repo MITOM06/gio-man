@@ -614,6 +614,7 @@ static func log_arrays() -> Array:
 
 ## Đống củi chẻ xếp thành khối giữa hai cặp cọc: dài L (theo hướng yaw), cao layers lớp.
 static func woodpile(I: Island, bt: GeoKit.Batch, at: Vector2, yaw: float, L: float, depth: float, layers: int, rng: RandomNumberGenerator) -> void:
+	I.tag("woodpile")
 	var bs := Basis(Vector3.UP, yaw)
 	var y := ground_min(I, at, yaw, depth, L)
 	var base := Vector3(at.x, y, at.y)
@@ -642,6 +643,7 @@ static func woodpile(I: Island, bt: GeoKit.Batch, at: Vector2, yaw: float, L: fl
 ## Lò rồng: thân vòm gạch dài nằm theo dốc (lên dần về phía dir), lỗ tiếp củi dọc hai bên, cửa lò đầu dưới,
 ## ống khói đầu trên, mái tranh từng bậc trên cột gỗ, nền đắp đất chỗ đất trũng. Trả về [điểm đầu, điểm cuối].
 static func dragon_kiln(I: Island, bt: GeoKit.Batch, small: GeoKit.Batch, start: Vector2, dir: Vector2, nseg: int, rng: RandomNumberGenerator) -> Dictionary:
+	I.tag("dragon_kiln")
 	var Ls := 2.4
 	var yaw := atan2(dir.x, dir.y)
 	var bs := Basis(Vector3.UP, yaw)
@@ -745,6 +747,7 @@ static func dragon_kiln(I: Island, bt: GeoKit.Batch, small: GeoKit.Batch, start:
 
 ## Lò bầu (lò tròn): thân gạch hình củ, vòm thu lên ống khói, cửa lò vòm, nền đá.
 static func round_kiln(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2) -> void:
+	I.tag("round_kiln")
 	var yaw := atan2(face.x, face.y)
 	var bs := Basis(Vector3.UP, yaw)
 	var y := ground_min(I, at, yaw, 6.0, 6.0)
@@ -776,6 +779,7 @@ static func round_kiln(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2) 
 
 ## Giá phơi gốm hai tầng (cọc + hai tấm ván), bày chum / bình / ang.
 static func drying_rack(I: Island, bt: GeoKit.Batch, small: GeoKit.Batch, at: Vector2, yaw: float, L: float, rng: RandomNumberGenerator) -> void:
+	I.tag("drying_rack")
 	var bs := Basis(Vector3.UP, yaw)
 	var y := ground_max(I, at, yaw, 1.2, L)
 	var base := Vector3(at.x, y, at.y)
@@ -807,6 +811,7 @@ static func drying_rack(I: Island, bt: GeoKit.Batch, small: GeoKit.Batch, at: Ve
 
 ## Hố đất sét: bờ đất đắp vòng quanh, lòng hố đất sét ướt, vũng nước, các bánh đất xếp chồng.
 static func clay_pit(I: Island, bt: GeoKit.Batch, small: GeoKit.Batch, at: Vector2, r: float, rng: RandomNumberGenerator) -> void:
+	I.tag("clay_pit")
 	var y := ground_min(I, at, 0.0, r * 2.0, r * 2.0)
 	var base := Vector3(at.x, y, at.y)
 	put(bt, mat("earth"), lathe("pit_rim_%.1f" % r, [Vector2(r - 0.3, 0.06), Vector2(r + 0.2, 0.5), Vector2(r + 0.9, 0.42), Vector2(r + 1.7, -0.3)], 18), Transform3D(Basis(), base))
@@ -830,6 +835,7 @@ static func clay_pit(I: Island, bt: GeoKit.Batch, small: GeoKit.Batch, at: Vecto
 ## Đình làng: nền đá cao có bậc thềm, ba hàng cột lim lớn, hiên trước để trống, vách ván hậu + hai hồi, cửa bức
 ## bàn, mái ngói bốn mái rất lớn đầu đao vểnh, bờ nóc lưỡng long chầu nguyệt. W = mặt tiền (dọc fx), D = sâu.
 static func dinh(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, W: float, D: float, col_h: float, bays := 5) -> float:
+	I.tag("dinh")
 	var yaw := atan2(face.x, face.y)
 	var bs := Basis(Vector3.UP, yaw)
 	var y := ground_max(I, at, yaw, W + 3.0, D + 3.0)
@@ -876,6 +882,7 @@ static func dinh(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, W: flo
 ## Chùa hai tầng mái tám mái: tầng dưới cột đỏ quanh, tường vàng có cửa, mái cong bốn góc; tầng trên nhỏ hơn mọc
 ## lên từ giữa mái dưới, mái chóp vuông đầu đao, hồ lô trên chóp. Trả về cao độ nền.
 static func pagoda(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, W := 9.0) -> float:
+	I.tag("pagoda")
 	var yaw := atan2(face.x, face.y)
 	var bs := Basis(Vector3.UP, yaw)
 	var y := ground_max(I, at, yaw, W + 3.0, W + 3.0)
@@ -937,6 +944,7 @@ static func pagoda(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, W :=
 
 ## Cổng tam quan: bốn trụ gạch trát vàng có đầu trụ, gian giữa cao mái cong, hai gian bên thấp; tường bao hai bên.
 static func tam_quan(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, wing := 6.0) -> float:
+	I.tag("tam_quan")
 	var yaw := atan2(face.x, face.y)
 	var bs := Basis(Vector3.UP, yaw)
 	var y := ground_max(I, at, yaw, 11.0, 2.0)
@@ -971,6 +979,7 @@ static func tam_quan(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, wi
 
 ## Tường thấp bám đất từng khúc, có mũ ngói (cap) nếu muốn.
 static func low_wall(I: Island, bt: GeoKit.Batch, a: Vector2, b: Vector2, ht: float, m: Material, cap := false) -> void:
+	I.tag("low_wall")
 	var d := b - a
 	var n := maxi(1, int(ceil(d.length() / 5.0)))
 	var dir := d.normalized()
@@ -991,6 +1000,7 @@ static func low_wall(I: Island, bt: GeoKit.Batch, a: Vector2, b: Vector2, ht: fl
 
 ## Cây đa: thân chùm nhiều gốc, rễ phụ thả xuống đất, tán lớn (model tán cây có sẵn), rễ nổi quanh gốc.
 static func banyan(I: Island, bt: GeoKit.Batch, at: Vector2, s: float, rng: RandomNumberGenerator) -> void:
+	I.tag("banyan")
 	var y := ground_min(I, at, 0.0, 3.0, 3.0)
 	var base := Vector3(at.x, y, at.y)
 	var bark := mat("bark")
@@ -1038,6 +1048,7 @@ static func _leaf_tree(I: Island, model: String, pos: Vector3, yaw: float, sc: f
 
 ## Chậu cây cảnh trên bệ đá.
 static func bonsai(I: Island, bt: GeoKit.Batch, small: GeoKit.Batch, at: Vector2, rng: RandomNumberGenerator) -> void:
+	I.tag("bonsai")
 	var y := I.height_local(at.x, at.y)
 	var base := Vector3(at.x, y, at.y)
 	bt.box(mat("stone"), Vector3(1.1, 0.55, 1.1), Transform3D(Basis(), base + Vector3(0, 0.22, 0)), 0.05)
@@ -1056,6 +1067,7 @@ static func bell_arrays() -> Array:
 
 ## Gác chuông: thân đá vuông có gờ, khe cửa vòm, tầng chuông bốn vòm cuốn, chuông đồng treo xà, mái chóp ngói cong.
 static func bell_tower(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, H := 12.5) -> void:
+	I.tag("bell_tower")
 	var yaw := atan2(face.x, face.y)
 	var bs := Basis(Vector3.UP, yaw)
 	var y := ground_max(I, at, yaw, 7.0, 7.0)
@@ -1109,6 +1121,7 @@ static func _arch_slot(bt: GeoKit.Batch, rb: Basis, c: Vector3, w: float, h: flo
 ## Nhà nguyện: thân tường vôi dày, trụ áp tường bằng đá, cửa sổ vòm cao, mặt tiền đầu hồi có cửa vòm và cửa sổ
 ## tròn, hậu cung bán nguyệt, mái ngói dốc. W ngang, L dài (dọc face). Trả về cao độ nền.
 static func chapel(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, W := 9.0, L := 16.0) -> float:
+	I.tag("chapel")
 	var yaw := atan2(face.x, face.y)
 	var bs := Basis(Vector3.UP, yaw)
 	var y := ground_max(I, at, yaw, W + 2.0, L + 2.0)
@@ -1170,6 +1183,7 @@ static func chapel(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, W :=
 
 ## Đài phun: bể đá bát giác, trụ giữa, bát nước trên, nước trong bể.
 static func fountain(I: Island, bt: GeoKit.Batch, at: Vector2, r := 3.0) -> void:
+	I.tag("fountain")
 	var y := ground_min(I, at, 0.0, r * 2.0, r * 2.0)
 	var base := Vector3(at.x, y, at.y)
 	var st := mat("stone")
@@ -1187,6 +1201,7 @@ static func fountain(I: Island, bt: GeoKit.Batch, at: Vector2, r := 3.0) -> void
 
 ## Đài tưởng niệm: bệ ba bậc đá, trụ vuông thuôn có mỏ neo đồng.
 static func monument(I: Island, bt: GeoKit.Batch, at: Vector2, yaw: float, ht := 5.5) -> void:
+	I.tag("monument")
 	var y := ground_max(I, at, yaw, 3.0, 3.0)
 	var base := Vector3(at.x, y, at.y)
 	var bs := Basis(Vector3.UP, yaw)
@@ -1211,6 +1226,7 @@ static func monument(I: Island, bt: GeoKit.Batch, at: Vector2, yaw: float, ht :=
 ## Cổng thành giữa hai tháp a, b (cục bộ): khối cổng đá cao có lối vòm, viên đá cuốn hai mặt, răng cưa lỗ châu mai,
 ## hai cánh cửa gỗ mở; tường nối từ tháp tới khối cổng. Lối qua rộng 2*pw, cao 4 m (tới chân vòm).
 static func gatehouse(I: Island, bt: GeoKit.Batch, a: Vector2, b: Vector2, pw := 2.6) -> Vector3:
+	I.tag("gatehouse")
 	var d := b - a
 	var Lc := d.length()
 	var dir := d / Lc
@@ -1300,6 +1316,7 @@ static func _arch_block(I: Island, bt: GeoKit.Batch, base: Vector3, bs: Basis, p
 
 ## Cổng đá vòm đứng riêng (lối vào phố): hai trụ, vòm cuốn, gờ mái, hai quả cầu đá trên đỉnh trụ.
 static func stone_arch(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, pw := 2.3) -> void:
+	I.tag("stone_arch")
 	var yaw := atan2(face.x, face.y)
 	var bs := Basis(Vector3.UP, yaw)
 	var Gw := pw * 2.0 + 3.0

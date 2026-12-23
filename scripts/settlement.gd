@@ -193,6 +193,7 @@ func _clear_of_features(c: Vector2, margin: float) -> bool:
 ## Cầu gỗ: ván ngang, dầm dọc, cọc tròn có giằng chéo. a = đầu trên bờ, dir = hướng ra biển.
 ## Trả về điểm cuối (cục bộ). solid: thêm collision mặt cầu.
 func pier(b: GeoKit.Batch, a: Vector2, dir: Vector2, length: float, width: float, top_y: float, step := 4.0, solid := true, bollards := true) -> Vector2:
+	isl.tag("pier")
 	var side := Vector2(-dir.y, dir.x)
 	var yaw := atan2(dir.x, dir.y)
 	var bs := Basis(Vector3.UP, yaw)
@@ -245,6 +246,9 @@ func pier(b: GeoKit.Batch, a: Vector2, dir: Vector2, length: float, width: float
 
 ## Đèn đường gộp: đế đá, cột gỗ vát cạnh, tay đỡ, lồng đèn sắt có kính phát sáng.
 func lamp(b: GeoKit.Batch, p: Vector2, y := -999.0, yaw := 0.0) -> void:
+	if y < -900.0:
+		p = isl.free_spot(p, 0.25)      # không cắm cột đèn vào vách nhà / đồ vật
+	isl.tag("lamp")
 	var g := _h(p) if y < -900.0 else y
 	var bs := Basis(Vector3.UP, yaw)
 	var base := Vector3(p.x, g, p.y)
@@ -266,6 +270,7 @@ func lamp(b: GeoKit.Batch, p: Vector2, y := -999.0, yaw := 0.0) -> void:
 
 ## Sạp chợ: 4 cột, quầy, mái vải dốc, hàng bày trên quầy. Mặt trước (+Z cục bộ) quay ra đường.
 func stall(b: GeoKit.Batch, s: GeoKit.Batch, c: Vector2, yaw: float, canvas: int, goods: String) -> void:
+	isl.tag("stall")
 	var f := Frame.new(Vector3(c.x, _h(c), c.y), yaw)
 	var dark := m_dark()
 	for sx: float in [-1.2, 1.2]:
@@ -300,8 +305,9 @@ func stall(b: GeoKit.Batch, s: GeoKit.Batch, c: Vector2, yaw: float, canvas: int
 
 
 ## Một đống hàng: thùng, thùng tô-nô, bao (gộp vào lô vật nhỏ).
-func cargo(s: GeoKit.Batch, c: Vector2, yaw: float, n: int) -> void:
-	var g := _h(c)
+func cargo(s: GeoKit.Batch, c: Vector2, yaw: float, n: int, on_y := -INF) -> void:
+	isl.tag("cargo")
+	var g := maxf(_h(c), on_y)      # trên mặt kè thì đứng trên kè, không chìm vào thân đá
 	var f := Frame.new(Vector3(c.x, g, c.y), yaw)
 	var models := ["crate", "barrel", "crate-bottles", "crate", "barrel"]
 	for i in n:
@@ -476,6 +482,7 @@ func _lighthouse_site(tc: Vector2, out: Vector2) -> void:
 
 ## Hải đăng: bệ đá bát giác, thân thon sơn trắng – đỏ, ban công lan can sắt, phòng đèn kính, mái vòm đồng.
 func _lighthouse(c: Vector2, dir: Vector2) -> void:
+	isl.tag("lighthouse")
 	var g := _min_h(c, 3.6)
 	var b := GeoKit.Batch.new(Vector3(c.x, g, c.y))
 	var base := Vector3(c.x, g, c.y)
@@ -554,6 +561,7 @@ func _lighthouse(c: Vector2, dir: Vector2) -> void:
 
 ## Triền đóng tàu: dốc gỗ ra nước, trên có sườn tàu đóng dở (sống, sườn cong, vài đường ván), giàn giáo.
 func _slipway(P: Callable, sh: float, lat: float, out: Vector2, side: Vector2) -> bool:
+	isl.tag("slipway")
 	var a_s := -1.0
 	var a := 0.0
 	while a < sh + 40.0:
@@ -692,6 +700,7 @@ func _slipway(P: Callable, sh: float, lat: float, out: Vector2, side: Vector2) -
 
 ## Kè đá dọc mép nước (một đường thẳng bám theo bờ) + kho hàng lớn + cần cẩu gỗ + hàng hoá.
 func _quay(P: Callable, sh: float, q: float, out: Vector2, side: Vector2, face_out: float) -> void:
+	isl.tag("quay")
 	var b := isl._town_batch
 	var top := Island.PIER_Y + 0.05
 	# Mép nước tại từng vị trí ngang; khớp một đường thẳng a = k0 + k1 * lat.
@@ -793,7 +802,7 @@ func _quay(P: Callable, sh: float, q: float, out: Vector2, side: Vector2, face_o
 			_mark(hp, maxf(W, D) * 0.75)
 			var cg := hp + nrm * (D * 0.5 + 2.6) + dir_l * (W * 0.5 - 1.2)
 			if isl.is_free(cg, 1.6):
-				cargo(small, cg, face + PI * 0.5, 4 + houses_done)
+				cargo(small, cg, face + PI * 0.5, 4 + houses_done, top)
 	isl.houses_built += houses_done
 	# Cần cẩu gỗ trên kè: cột, giằng, cần vươn ra nước, dây + kiện hàng treo.
 	var cp2 := e0.lerp(e1, 0.72) - nrm * 1.6
@@ -812,7 +821,7 @@ func _quay(P: Callable, sh: float, q: float, out: Vector2, side: Vector2, face_o
 	small.model(Island.KIT + "crate.glb", Transform3D(Basis(Vector3.UP, 0.3).scaled(Vector3.ONE * 0.8), hang - Vector3(0, 0.15, 0)))
 	isl._collide_cyl(cb, 0.3, 6.2)
 	# Hàng chờ bốc dỡ trên kè
-	cargo(small, e0.lerp(e1, 0.32) - nrm * 2.6, yaw, 5)
+	cargo(small, e0.lerp(e1, 0.32) - nrm * 2.6, yaw, 5, top + 0.02)
 	sites.append({"kind": "quay", "pos": isl.position + cb, "dir": o3})
 
 
@@ -955,6 +964,7 @@ func _hamlet() -> void:
 ## Nhà sàn chài: cọc tròn, sàn ván, vách ván có cửa / cửa sổ, hiên trước có lan can, mái tranh dốc, thang.
 ## Mặt trước (+Z cục bộ) nhìn ra biển.
 func _stilt_hut(b: GeoKit.Batch, c: Vector2, yaw: float) -> void:
+	isl.tag("stilt_hut")
 	var hi := -99.0
 	var f0 := Frame.new(Vector3(c.x, 0, c.y), yaw)
 	for x: float in [-2.2, 0.0, 2.2]:
@@ -1067,6 +1077,7 @@ func _stilt_hut(b: GeoKit.Batch, c: Vector2, yaw: float) -> void:
 
 ## Giàn phơi cá: hai chân chữ A, sào ngang, cá treo đầu chúc xuống.
 func _rack(b: GeoKit.Batch, c: Vector2, yaw: float) -> void:
+	isl.tag("rack")
 	var f := Frame.new(Vector3(c.x, 0, c.y), yaw)
 	var dark := m_old()
 	var tops: Array = []
@@ -1096,6 +1107,7 @@ func _rack(b: GeoKit.Batch, c: Vector2, yaw: float) -> void:
 
 ## Lưới đánh cá phơi giữa hai cọc.
 func _net(b: GeoKit.Batch, c: Vector2, yaw: float) -> void:
+	isl.tag("net")
 	var f := Frame.new(Vector3(c.x, isl.height_local(c.x, c.y), c.y), yaw)
 	var dark := m_old()
 	for sx: float in [-1.6, 1.6]:
@@ -1159,6 +1171,7 @@ func _ruin() -> void:
 
 ## Tháp canh đá đổ nát: vòng tường đá cao thấp lởm chởm, một phía sập, lỗ châu mai, gờ đá, gạch vụn.
 func _ruin_tower(b: GeoKit.Batch, c: Vector2, dir: Vector2) -> void:
+	isl.tag("ruin_tower")
 	var g := _min_h(c, 3.4) - 0.3
 	var R := 3.1
 	var n := 18
@@ -1222,6 +1235,7 @@ func _ruin_tower(b: GeoKit.Batch, c: Vector2, dir: Vector2) -> void:
 
 ## Tường đá cũ chạy theo địa hình, cao thấp, có chỗ đổ.
 func _old_wall(b: GeoKit.Batch, a: Vector2, z: Vector2) -> void:
+	isl.tag("old_wall")
 	var L := a.distance_to(z)
 	var d := (z - a) / L
 	var yaw := atan2(d.x, d.y)

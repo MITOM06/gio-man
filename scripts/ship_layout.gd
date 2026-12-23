@@ -178,13 +178,108 @@ static func move_on_deck(p: Dictionary, mast_list: Array, from: Vector3, d: Vect
 			continue
 		var blocked := false
 		for m: Dictionary in mast_list:
+			if m.has("hx"):
+				if _box_level(m, fy) and _box_dist(m, c)[0] < _gap(m, fy):
+					blocked = true
+					break
+				continue
 			if Vector2(c.x - float(m.get("x", 0.0)), c.y - float(m.z)).length() < float(m.r) + 0.3:
 				blocked = true
 				break
 		if blocked:
 			continue
 		return Vector3(c.x, fy, c.y)
+	# Đặt người vào một chỗ đang có đồ (d = 0): tìm chỗ trống sát đó thay vì để đứng lấn vào đồ.
+	if d == Vector2.ZERO:
+		return free_near(p, mast_list, Vector3(from.x, floor_y(p, from.x, from.z), from.z))      # hàm này chỉ cho boong chính
 	return Vector3(from.x, floor_y(p, from.x, from.z), from.z)
+
+
+# ---------- Vật đặc hình hộp (chân đế pháo, gờ miệng hầm, lan can, tời...) ----------
+
+const BOX_GAP := 0.15      # tâm người cách mép vật ít nhất chừng này
+const LOW_GAP := 0.06      # vật thấp ngang ống chân (gờ miệng hầm): chỉ cần chừa cho chân
+
+
+static func _gap(m: Dictionary, y: float) -> float:
+	return BOX_GAP if float(m.y1) > y + 0.55 else LOW_GAP
+
+
+## Hộp bao các vật đặt trên tàu (ShipBuilder._foot) -> vật cản cho walk. Vật chỉ cao tới mắt cá thì bước qua được.
+static func box_obstacles(footprints: Array) -> Array:
+	var out: Array = []
+	for f: Dictionary in footprints:
+		var lo: Vector3 = f.lo
+		var hi: Vector3 = f.hi
+		if str(f.n).begins_with("cuon_day"):
+			continue      # cuộn dây thấp, bước qua được (chắn thì bịt lối ra mũi tàu nhỏ)
+		if str(f.n) == "mieng_ham":
+			continue      # phủ cả lỗ hầm: in_hole đã lo, thêm vào đây thì người leo thang từ dưới lên bị chặn
+		out.append({"level": int(f.l), "x": (lo.x + hi.x) * 0.5, "z": (lo.z + hi.z) * 0.5, "hx": (hi.x - lo.x) * 0.5,
+			"hz": (hi.z - lo.z) * 0.5, "y0": lo.y, "y1": hi.y, "r": 0.0, "n": f.n,
+			"sill": str(f.n).begins_with("go_ham")})     # gờ miệng hầm: chỉ chặn người đang đứng trên boong
+	return out
+
+
+static func _box_level(m: Dictionary, y: float) -> bool:
+	if bool(m.get("sill", false)) and y < float(m.y0) - 0.1:
+		return false      # đang ở trên thang, dưới mặt boong
+	return float(m.y1) > y + 0.25 and float(m.y0) < y + 1.5
+
+
+## [khoảng cách có dấu từ pt tới mép hộp (âm = đang ở trong), hướng ra ngoài].
+static func _box_dist(m: Dictionary, pt: Vector2) -> Array:
+	var rel := pt - Vector2(float(m.x), float(m.z))
+	var q := Vector2(clampf(rel.x, -float(m.hx), float(m.hx)), clampf(rel.y, -float(m.hz), float(m.hz)))
+	var off := rel - q
+	if off.length() > 0.0001:
+		return [off.length(), off.normalized()]
+	var ex := float(m.hx) - absf(rel.x)
+	var ez := float(m.hz) - absf(rel.y)
+	if ex < ez:
+		return [-ex, Vector2(1.0 if rel.x >= 0.0 else -1.0, 0.0)]
+	return [-ez, Vector2(0.0, 1.0 if rel.y >= 0.0 else -1.0)]
+
+
+## Chỗ at trên boong / tầng hiện tại có đủ trống cho một người đứng không.
+static func is_clear(p: Dictionary, list: Array, at: Vector3) -> bool:
+	var lv := deck_of(p, at)
+	var pt := Vector2(at.x, at.z)
+	for m: Dictionary in list:
+		if int(m.get("level", lv)) != lv:
+			continue
+		if m.has("hx"):
+			if _box_level(m, at.y) and _box_dist(m, pt)[0] < _gap(m, at.y) - 0.03:
+				return false
+		else:
+			var half := float(m.get("half", 0.0))
+			var c := Vector2(float(m.get("x", 0.0)), clampf(pt.y, float(m.z) - half, float(m.z) + half))
+			if c.distance_to(pt) < float(m.r) + 0.27:
+				return false
+	return true
+
+
+## Chỗ trống gần at nhất trên cùng mặt sàn (xoáy dần ra); không có thì trả at.
+static func free_near(p: Dictionary, list: Array, at: Vector3) -> Vector3:
+	var lv := deck_of(p, at)
+	var y := floor_y(p, at.x, at.z) if lv == 0 else level_y(p, lv)
+	if is_clear(p, list, Vector3(at.x, y, at.z)):
+		return Vector3(at.x, y, at.z)
+	for k in range(1, 11):
+		for i in 16:
+			var a := TAU * i / 16.0
+			var x := at.x + cos(a) * 0.15 * k
+			var z := at.z + sin(a) * 0.15 * k
+			var t := z / float(p.L) + 0.5
+			var rng := deck_range(p)
+			if lv == 0 and (t < rng.x or t > rng.y or absf(x) > deck_half_width(p, z) or in_hole(p, x, z)):
+				continue
+			if lv > 0 and absf(x) > hold_half_width(p, z, lv):
+				continue
+			var q := Vector3(x, floor_y(p, x, z) if lv == 0 else level_y(p, lv), z)
+			if absf(q.y - y) < 0.3 and is_clear(p, list, q):
+				return q
+	return Vector3(at.x, y, at.z)
 
 
 # =====================================================================
@@ -586,6 +681,15 @@ static func _slide(list: Array, level: int, from: Vector3, to: Vector3) -> Varia
 	for m: Dictionary in list:
 		if level >= 0 and int(m.get("level", 1)) != level:
 			continue
+		if m.has("hx"):
+			if not _box_level(m, from.y):
+				continue
+			var bd := _box_dist(m, out)
+			var gap := _gap(m, from.y)
+			if float(bd[0]) < gap and float(bd[0]) < float(_box_dist(m, at)[0]) - 0.0001:
+				out += (bd[1] as Vector2) * (gap - float(bd[0]) + 0.001)
+				near.append([m, -1.0])
+			continue
 		# "half": vật dài dọc tàu (nòng súng), tính từ điểm gần nhất trên trục của nó.
 		var half := float(m.get("half", 0.0))
 		var c := Vector2(float(m.get("x", 0.0)), clampf(out.y, float(m.z) - half, float(m.z) + half))
@@ -598,6 +702,11 @@ static func _slide(list: Array, level: int, from: Vector3, to: Vector3) -> Varia
 			var dir := (out - c) / d if d > 0.001 else (at - c).normalized()
 			out = c + dir * (radius + 0.001)
 	for n: Array in near:
+		if float(n[1]) < 0.0:
+			var bd2 := _box_dist(n[0], out)
+			if float(bd2[0]) < _gap(n[0], from.y) and float(bd2[0]) < float(_box_dist(n[0], at)[0]) - 0.001:
+				return null
+			continue
 		var d2 := out.distance_to(n[0])
 		if d2 < float(n[1]) and d2 < at.distance_to(n[0]) - 0.001:
 			return null

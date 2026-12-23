@@ -60,7 +60,9 @@ func _process(delta: float) -> void:
 			r = r.normalized()
 			for i in 4:
 				var side := -1.0 if i % 2 == 0 else 1.0
-				var at: Vector3 = sh.global_position + f * sh.half_len * 0.78 + r * side * sh.half_beam * 0.62
+				# Sinh ra ngoài vỏ tàu (bán kính cụm hạt 0,7 m) để bọt không xuyên qua ván mũi.
+				var out := maxf(sh.half_beam * 0.62, ShipLayout.deck_half_width(sh.prof, -sh.half_len * 0.72) + 0.75)
+				var at: Vector3 = sh.global_position + f * sh.half_len * 0.78 + r * side * out
 				at.y = Waves.height(at.x, at.z) + 0.1
 				var p: CPUParticles3D = parts[i]
 				p.global_position = at
