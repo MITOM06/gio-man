@@ -115,6 +115,8 @@ func _land() -> void:
 	_ok(ch.global_position.x > wall.position.x + 0.5, "choi_lach_qua", snappedf(ch.global_position.x - y0.x, 0.1))
 	_clear()
 	# Người đi tới người chơi đang đứng yên: người đi phải tránh, người chơi không bị xô.
+	# Bước trước có thể đã đi quá mép nước (nổi thì bị sóng đẩy): về lại chỗ khô rồi mới đứng yên.
+	ch.place(base + Vector3(0, 0.1, 0), PI * 0.5)
 	await _wait(0.5)
 	var here := ch.global_position
 	var w := _guard(_ground(here + Vector3(-3, 0, 0)), _ground(here + Vector3(3, 0, 0)))

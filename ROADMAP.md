@@ -212,3 +212,7 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 - [x] Z7 (0.47.1) Cảnh đổ bộ đông nhẹ hơn: bước đi chỉ xét vật cản gần, đứng yên thì không ghi lại vị trí (~46 → ~51 FPS, ~110 người, M4)
 - [x] Z8 (0.47.2) Đổ bộ đất liền (làng, đồn) đã thử; cảnh báo khi pháo đồn bắn tới tàu neo; người đi theo không cắt góc qua đá; hết sọc nước ở mép màn hình
 - [x] Z9 (0.47.3) Tàu lớn chèo hai xuồng: xuồng thứ hai không còn đầy nước, mái chèo không đâm nhau, khung hình thấy cả hai. Hạn chế: lúc sinh hoạt đôi khi người lấn gờ hầm / chân cột 9–17 cm
+- [x] Z10 (0.48) Vùng bản đồ hình chữ nhật (không phải đảo hình chữ nhật): đảo trở lại dáng tự nhiên, bến vẫn thẳng
+- [x] Z11 (0.48) Băng Hải ở cực bắc: tuyết phủ trắng, mặt biển đóng băng đi bộ được (tính là đất liền)
+- [x] Z12 (0.48) Hải đồ bớt rối: ẩn / hiện 9 lớp, mặc định ẩn đường bộ và lãnh hải
+- [x] Z13 (0.48) Leo trèo đúng logic: chỉ chỗ có chỗ bám (thang mạn tàu, thang nhà, vách đá); bỏ đu lên đồ thấp. Hạn chế: thuỷ thủ máy sang tàu cao hơn chưa đi đúng thang; thang nhà chỉ có ở một phần số nhà
