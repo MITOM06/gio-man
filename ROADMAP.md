@@ -201,3 +201,11 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 - [x] V1 Hiệu ứng: trúng đòn, súng, đạn pháo xuống nước / vào gỗ, khói lửa, vệt tàu, nhặt vàng
 - [x] V2 Hiển thị thông tin: HUD gọn, thông báo không che giữa màn hình, theo ngữ cảnh, la bàn / hướng mục tiêu
 - [x] U15 Súng bắn đuổi (hai nòng ở mũi, đạn bay ra từ miệng nòng) và mũi húc (đai sắt, cấp 2 thêm mỏ sắt) có hình trên tàu (`scripts/upgrade_props.gd`)
+
+## Giai đoạn Z — Khang góp ý sau khi chơi 0.46 (24/12)
+- [x] Z1 (0.46.2) Đổ bộ bị giật: tìm đường vòng làm đứng hình vài giây (~11 → ~53 FPS, ~110 người, M4). Người sống đi xuyên qua xác được lúc đổ bộ (Khang chốt)
+- [x] Z2 (0.47) Lính hai bên dai hơn, khó chết hơn; quân áp đảo làm địch tụt nhuệ khí và đầu hàng, không phải chờ đủ 3 phút / đủ các đợt
+- [x] Z3 (0.47) Tàu địch đã chiếm không đếm giờ: lái ra xa một đoạn là nổ. Hạn chế: không lái đi thì nó cháy mãi
+- [x] Z4 (0.47) Xuồng nằm trên giá giữa boong: thuyền chài không có, tàu nhỏ 4 chỗ, vừa 6, lớn 8, tàu rất lớn 2 chiếc. Hạn chế: chỗ chật người / xác đôi khi còn lấn mũi xuồng
+- [x] Z5 (0.47) Đổ bộ lên bờ: hạ hết buồm, đứng yên gần bờ thì chèo xuồng vào (một mình / mang quân), thuỷ thủ đi theo, đánh cùng, có thể chết; chèo về; thuyền chài thì bơi. Hạn chế: người theo đi theo vết chân, mới thử kỹ ở Đảo Hoàng Hôn; thoát game lúc đang trên bờ thì về lại tàu
+- [x] Z6 (0.47) Cảnh lấy hàng sau khi thắng: xếp đồ trên boong tàu mình, không khiêng từ tàu bên kia sang

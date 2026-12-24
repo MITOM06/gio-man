@@ -2,7 +2,7 @@
 
 Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Silicon). Dựng bằng **Godot 4.7** + GDScript, code 100% do AI viết.
 
-Bản hiện tại: **0.46.2**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
+Bản hiện tại: **0.47.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
 
 | | |
 |---|---|
@@ -215,7 +215,7 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 
 ## Lịch sử bản
 
-- **0.46** — làm mượt cái đã có: người trên boong giữ thăng bằng khi tàu lắc; bơi gấp tốn sức, rơi trên 8 m thì ngã, lao xuống biển nước bắn tung; phố bến đảo cảng có người; chữ hải đồ không đè biểu tượng; mở game có màn chờ và dựng đảo nhanh hơn ~1,8 giây; đứng sát pháo quay ra mạn thì F đứng pháo; lính bị chắn không chạy tại chỗ. 0.46.2: hết đứng hình khi đổ bộ (dò đường có trần thời gian, trận ~110 người từ ~11 lên ~53 FPS); người sống đi qua xác được.
+- **0.46** — làm mượt cái đã có: người trên boong giữ thăng bằng khi tàu lắc; bơi gấp tốn sức, rơi trên 8 m thì ngã, lao xuống biển nước bắn tung; phố bến đảo cảng có người; chữ hải đồ không đè biểu tượng; mở game có màn chờ và dựng đảo nhanh hơn ~1,8 giây; đứng sát pháo quay ra mạn thì F đứng pháo; lính bị chắn không chạy tại chỗ. 0.47.0: hết đứng hình khi đổ bộ (dò đường có trần thời gian, trận ~110 người từ ~11 lên ~53 FPS); người sống đi qua xác được.
 - **0.45** — chơi thật hơn:
   - **Người:** máu chỉ tự hồi tới 40%, còn lại dùng băng / thuốc (phím 4), ăn hoặc ngủ; vết thương hiện trên người; thể lực (chạy, chém, lăn, nhảy tốn sức); lịch giả định từ 1/3/1716.
   - **Săn cá:** xuồng săn gỗ, cá mập và cá voi dựng lại, mở đầu bằng cảnh đứng mũi xuồng cầm lao, giữ chuột gồng lao; chỉ tàu từ Én Biển trở lên mang được xuồng.
@@ -268,3 +268,4 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 - **0.3** — bơi lặn, điểm lặn xác tàu đắm, cá, cá mập.
 - **0.2** — nhân vật người thật, tàu chi tiết, đi trên boong, leo cột buồm, khoang dưới, lén lút, đấu kiếm, súng kíp, trại hải tặc, tháp quan sát, áp mạn.
 - **0.1** — biển, hải chiến, cảng, 6 thuyền mua được, lên đảo đi bộ.
+- **0.47** — đổ bộ lính hai bên dai hơn, quân mình áp đảo thì địch mất nhuệ khí và đầu hàng sớm; xuồng nằm giữa boong (tàu lớn hai chiếc); neo sát bờ thì chèo xuồng lên, mang thuỷ thủ theo đánh trên bộ; tàu địch đã chiếm chỉ nổ khi mình lái ra xa.

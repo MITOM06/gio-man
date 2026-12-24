@@ -6009,7 +6009,7 @@ func _test_whale() -> void:
 		wh.queue_free()
 		hunt.fish.clear()
 		await _wait(0.3)
-	# Tàu lớn: xuồng treo đuôi.
+	# Tàu lớn: xuồng nằm trên giá giữa boong.
 	hunt.call("abort")
 	Game.add_gold(999999)
 	shop_buy("long_vuong")
@@ -6018,18 +6018,19 @@ func _test_whale() -> void:
 	cam.current = true
 	cam.fov = 50.0
 	var stern := sh.global_transform.basis.z
-	var sb := sh.find_child("SternBoat", true, false) as Node3D
+	var sb := sh.find_child("DeckBoat0", true, false) as Node3D
 	var at := sb.global_position if sb != null else sh.global_position
 	cam.global_position = at + stern * 9.0 + sh.right() * 6.0 + Vector3(0, 2.0, 0)
 	cam.look_at(at)
 	await _wait(0.5)
 	await _shot("stern")
-	print("WHALE stern boat=", sh.find_child("SternBoat", true, false) != null)
+	print("WHALE deck boat=", sb != null)
+	ok = ok and sb != null
 	# Tàu nhỏ nhất chở được xuồng (Én Biển): xuồng không được che boong / bánh lái.
 	shop_buy("en_bien")
 	await _wait(1.0)
 	sh = player_ship
-	sb = sh.find_child("SternBoat", true, false) as Node3D
+	sb = sh.find_child("DeckBoat0", true, false) as Node3D
 	ok = ok and sb != null
 	if sb != null:
 		at = sb.global_position
