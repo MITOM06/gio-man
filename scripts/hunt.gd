@@ -295,7 +295,7 @@ func start(z: Dictionary) -> void:
 	s.speed = 0.0
 	s.anchored = true
 	# Xuồng đã ở dưới nước cạnh tàu (chuyển cảnh, không diễn đoạn hạ xuồng), mũi quay ra biển.
-	_show_stern_boat(false)
+	_show_deck_boat(false)
 	_build_boat()
 	var d := s.right()
 	var p := s.global_position + d * (s.half_beam + 16.0)
@@ -318,11 +318,12 @@ func start(z: Dictionary) -> void:
 	_do_intro(0.0)
 
 
-func _show_stern_boat(on: bool) -> void:
+## Xuồng săn lấy từ giá giữa boong (chiếc đầu): đang đi săn thì giá trống.
+func _show_deck_boat(on: bool) -> void:
 	var s: Ship = world.get("player_ship")
 	if not is_instance_valid(s):
 		return
-	var sb := s.find_child("SternBoat", true, false) as Node3D
+	var sb := s.visual.get_node_or_null("DeckBoat0") as Node3D
 	if sb != null:
 		sb.visible = on
 
@@ -678,7 +679,7 @@ func _ocean_mask(on: bool) -> void:
 
 func _end_hunt() -> void:
 	_ocean_mask(false)
-	_show_stern_boat(true)
+	_show_deck_boat(true)
 	_charge_t = -1.0
 	_throw_anim = -1.0
 	_bars.visible = false

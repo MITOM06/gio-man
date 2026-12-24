@@ -16,6 +16,7 @@ const OAR_OUT := 2.55
 const STRAKES := 8
 
 static var _mesh: ArrayMesh
+static var _bare: ArrayMesh      # xuồng chở người (không lao, không thùng dây, không chèo lái): đặt trên boong, đổ bộ
 static var _oar: ArrayMesh
 static var _harpoon: ArrayMesh
 
@@ -144,8 +145,11 @@ static func _ring(batch: GeoKit.Batch, mat: Material, c: Vector3, r: float, tube
 
 
 ## Cả thân xuồng (chưa có mái chèo). Dựng một lần rồi dùng chung.
-static func mesh() -> ArrayMesh:
-	if _mesh != null:
+## bare = xuồng chở người của tàu (ShipBuilder, Landing): bỏ đồ săn cá voi.
+static func mesh(bare := false) -> ArrayMesh:
+	if bare and _bare != null:
+		return _bare
+	if not bare and _mesh != null:
 		return _mesh
 	var m := mats()
 	var out := ArrayMesh.new()
@@ -217,24 +221,25 @@ static func mesh() -> ArrayMesh:
 	_ring(b, m.rope, Vector3(0, 0.86, 3.05), 0.095, 0.018)
 	_ring(b, m.rope, Vector3(0, 0.90, 3.05), 0.095, 0.018)
 	b.cyl(m.iron, Vector3(-0.07, sheer(HL) + 0.04, -HL - 0.02), Vector3(0.07, sheer(HL) + 0.04, -HL - 0.02), 0.04, 0.04, 8)
-	# Thùng dây câu: thùng gỗ đai sắt, dây cuộn từng vòng bên trong.
-	var tub := Vector3(0.0, FLOOR_Y, 1.95)
-	for i4 in 14:
-		var a := TAU * i4 / 14.0
-		var dir := Vector3(cos(a), 0, sin(a))
-		b.box(m.oak2, Vector3(0.028, 0.30, 0.135), Transform3D(Basis(Vector3.UP, -a), tub + dir * 0.30 + Vector3(0, 0.15, 0)), 0.006)
-	_ring(b, m.iron, tub + Vector3(0, 0.07, 0), 0.312, 0.012)
-	_ring(b, m.iron, tub + Vector3(0, 0.25, 0), 0.312, 0.012)
-	for layer in 3:
-		for r: float in [0.25, 0.185, 0.12]:
-			_ring(b, m.rope, tub + Vector3(0, 0.13 + layer * 0.045, 0), r + layer * 0.008, 0.026)
-	for r2: float in [0.20, 0.14]:
-		_ring(b, m.rope, Vector3(0.28, BOW_Y + 0.03, -2.25), r2, 0.022)
-	# Dây chạy từ thùng vòng qua cọc buộc rồi ra mũi.
-	var line := [tub + Vector3(0, 0.3, 0.1), Vector3(0.03, 0.86, 2.96), Vector3(0.05, 0.56, 1.15), Vector3(0.05, 0.52, -1.7),
-		Vector3(0.04, 0.72, -2.95), Vector3(0.0, sheer(HL) + 0.09, -HL - 0.02)]
-	for i5 in line.size() - 1:
-		b.cyl(m.rope, line[i5], line[i5 + 1], 0.014, 0.014, 6, false)
+	if not bare:
+		# Thùng dây câu: thùng gỗ đai sắt, dây cuộn từng vòng bên trong.
+		var tub := Vector3(0.0, FLOOR_Y, 1.95)
+		for i4 in 14:
+			var a := TAU * i4 / 14.0
+			var dir := Vector3(cos(a), 0, sin(a))
+			b.box(m.oak2, Vector3(0.028, 0.30, 0.135), Transform3D(Basis(Vector3.UP, -a), tub + dir * 0.30 + Vector3(0, 0.15, 0)), 0.006)
+		_ring(b, m.iron, tub + Vector3(0, 0.07, 0), 0.312, 0.012)
+		_ring(b, m.iron, tub + Vector3(0, 0.25, 0), 0.312, 0.012)
+		for layer in 3:
+			for r: float in [0.25, 0.185, 0.12]:
+				_ring(b, m.rope, tub + Vector3(0, 0.13 + layer * 0.045, 0), r + layer * 0.008, 0.026)
+		for r2: float in [0.20, 0.14]:
+			_ring(b, m.rope, Vector3(0.28, BOW_Y + 0.03, -2.25), r2, 0.022)
+		# Dây chạy từ thùng vòng qua cọc buộc rồi ra mũi.
+		var line := [tub + Vector3(0, 0.3, 0.1), Vector3(0.03, 0.86, 2.96), Vector3(0.05, 0.56, 1.15), Vector3(0.05, 0.52, -1.7),
+			Vector3(0.04, 0.72, -2.95), Vector3(0.0, sheer(HL) + 0.09, -HL - 0.02)]
+		for i5 in line.size() - 1:
+			b.cyl(m.rope, line[i5], line[i5 + 1], 0.014, 0.014, 6, false)
 	# Cọc chèo (hai chốt sắt trên be).
 	for tz2: float in ROW_Z:
 		var zr := tz2 + LOCK_DZ
@@ -243,21 +248,25 @@ static func mesh() -> ArrayMesh:
 			b.box(m.trim, Vector3(0.13, 0.05, 0.22), Transform3D(Basis.IDENTITY, base), 0.012)
 			for dz: float in [-0.055, 0.055]:
 				b.cyl(m.iron, base + Vector3(0, 0.0, dz), base + Vector3(0, 0.14, dz), 0.014, 0.012, 6)
-	# Giá lao mạn phải: hai cái chạc đỡ ba cây lao dự phòng.
-	var hp := harpoon_mesh()
-	for zr2: float in [-2.05, -0.95]:
-		var x0 := half(zr2) - 0.05
-		b.box(m.trim, Vector3(0.26, 0.05, 0.07), Transform3D(Basis.IDENTITY, Vector3(x0 - 0.02, sheer(zr2) + 0.09, zr2)), 0.01)
-		b.cyl(m.trim, Vector3(x0, sheer(zr2), zr2), Vector3(x0, sheer(zr2) + 0.09, zr2), 0.025, 0.025, 6)
-	for i6 in 3:
-		var xo := -0.085 * i6 + 0.06
-		var from := Vector3(half(-0.95) + xo - 0.05, sheer(-0.95) + 0.145, -0.55)
-		var to := Vector3(half(-2.05) + xo - 0.05, sheer(-2.05) + 0.145, -2.65)
-		b.mesh(hp, Transform3D(Basis.looking_at((to - from).normalized(), Vector3.UP), (from + to) * 0.5))
-	# Chèo lái dài gác qua đuôi.
-	b.cyl(m.oak, Vector3(-0.30, 0.86, 2.3), Vector3(-0.62, 0.72, 4.3), 0.032, 0.028, 8)
-	b.box(m.oak2, Vector3(0.025, 0.22, 0.85), Transform3D(Basis.looking_at(Vector3(-0.32, -0.14, 2.0).normalized(), Vector3.UP), Vector3(-0.66, 0.70, 4.55)), 0.008)
+	if not bare:
+		# Giá lao mạn phải: hai cái chạc đỡ ba cây lao dự phòng.
+		var hp := harpoon_mesh()
+		for zr2: float in [-2.05, -0.95]:
+			var x0 := half(zr2) - 0.05
+			b.box(m.trim, Vector3(0.26, 0.05, 0.07), Transform3D(Basis.IDENTITY, Vector3(x0 - 0.02, sheer(zr2) + 0.09, zr2)), 0.01)
+			b.cyl(m.trim, Vector3(x0, sheer(zr2), zr2), Vector3(x0, sheer(zr2) + 0.09, zr2), 0.025, 0.025, 6)
+		for i6 in 3:
+			var xo := -0.085 * i6 + 0.06
+			var from := Vector3(half(-0.95) + xo - 0.05, sheer(-0.95) + 0.145, -0.55)
+			var to := Vector3(half(-2.05) + xo - 0.05, sheer(-2.05) + 0.145, -2.65)
+			b.mesh(hp, Transform3D(Basis.looking_at((to - from).normalized(), Vector3.UP), (from + to) * 0.5))
+		# Chèo lái dài gác qua đuôi.
+		b.cyl(m.oak, Vector3(-0.30, 0.86, 2.3), Vector3(-0.62, 0.72, 4.3), 0.032, 0.028, 8)
+		b.box(m.oak2, Vector3(0.025, 0.22, 0.85), Transform3D(Basis.looking_at(Vector3(-0.32, -0.14, 2.0).normalized(), Vector3.UP), Vector3(-0.66, 0.70, 4.55)), 0.008)
 	b.commit(out)
+	if bare:
+		_bare = out
+		return _bare
 	_mesh = out
 	return _mesh
 

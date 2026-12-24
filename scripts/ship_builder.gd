@@ -842,24 +842,6 @@ static func _build_stern(cx: Dictionary) -> void:
 	g.cyl(Vector3(0, 1.0, rz + 0.12), Vector3(0, dy1 - 0.2, z_at(p, 1.0, dy1 - 0.2) + 0.1), 0.10, 0.10, col.wale, 6)
 	for hy: float in [0.75, ky * 0.4]:
 		g.box(Vector3(0, hy, rz + 0.04 + rw * 0.35), Vector3(0.27, 0.09, rw * 0.7), C_IRON)
-	# Xuồng săn treo sau đuôi (tàu đủ lớn, Game.carries_boat): cùng thân gỗ với xuồng săn (whaleboat.gd)
-	if L >= Game.BOAT_MIN_LENGTH:
-		var bz := tz + 1.15 * sc
-		var by := rail1 - 0.75
-		var bs: float = clampf(thw * 2.0 / (Whaleboat.HL * 2.0), 0.6, 0.9)
-		var wb := MeshInstance3D.new()
-		wb.name = "SternBoat"
-		wb.mesh = Whaleboat.mesh()
-		wb.transform = Transform3D(Basis(Vector3.UP, PI * 0.5).scaled(Vector3.ONE * bs), Vector3(0, by + 0.1 * bs, bz))
-		wb.visibility_range_end = 450.0
-		(cx.root as Node3D).add_child(wb)
-		var lines: PackedVector3Array = cx.lines
-		for sx: float in [1.0, -1.0]:
-			var da := Vector3(thw * 0.62 * sx, rail1 + 0.1, tz)
-			var db := Vector3(thw * 0.62 * sx, rail1 + 0.55, bz)
-			g.cyl(da, db, 0.07, 0.055, col.mast, 5, true)
-			lines.append(db)
-			lines.append(Vector3(thw * 0.62 * sx, by + 0.75 * bs, bz))
 
 
 # =====================================================================
@@ -1196,6 +1178,56 @@ static func _build_deck(cx: Dictionary) -> void:
 		obst.append({"x": -(hb_f - 0.8), "z": ShipLayout.z_of(p, tf), "r": 0.5})
 	_coil(g, Vector3(0.0, deck_y(p, 0.09), ShipLayout.z_of(p, 0.09)), 0.36)
 	_foot(cx, "cuon_day_mui", 0, Vector3(-0.38, deck_y(p, 0.09), ShipLayout.z_of(p, 0.09) - 0.38), Vector3(0.38, deck_y(p, 0.09) + 0.22, ShipLayout.z_of(p, 0.09) + 0.38))
+
+
+## Chỗ đặt xuồng trên boong chính (tim xuồng: x, z), đo theo bố trí từng tàu: lọt giữa cột buồm, miệng hầm,
+## bệ pháo, tời và cầu thang lầu lái, chừa lối đi hai bên. Số chiếc và cỡ theo Game.boats.
+const BOAT_SPOTS := {
+	"en_bien": [Vector2(-0.62, -2.5)], "hai_yen": [Vector2(-0.7, -2.7)], "song_bac": [Vector2(-0.8, -3.6)],
+	"manh_ho": [Vector2(0.0, 3.3)], "bao_tap": [Vector2(0.0, 3.6)], "than_phong": [Vector2(0.0, 4.2)],
+	"hoang_long": [Vector2(-1.45, 5.0), Vector2(1.45, 5.0)], "long_vuong": [Vector2(-1.7, 6.0), Vector2(1.7, 6.0)],
+}
+
+
+## Xuồng nằm trên giá giữa boong (cùng thân gỗ với xuồng săn, whaleboat.gd). Nút "DeckBoat<i>" để ẩn khi
+## xuồng đã hạ xuống nước; giá gỗ thì ở lại.
+static func _build_boats(cx: Dictionary) -> void:
+	var b := Game.boats(cx.spec)
+	var spots: Array = BOAT_SPOTS.get(str((cx.spec as Dictionary).get("id", "")), [])
+	var p: Dictionary = cx.p
+	var g: Geo = cx.det
+	var col: Dictionary = cx.col
+	var sc: Vector3 = b.scale
+	for i in mini(int(b.count), spots.size()):
+		var at: Vector2 = spots[i]
+		var half_len := 4.05 * sc.z
+		var y_lo := INF
+		var y_hi := -INF
+		for k in 9:
+			var y := deck_y(p, ShipLayout.t_of(p, at.y + lerpf(-half_len, half_len, k / 8.0)))
+			y_lo = minf(y_lo, y)
+			y_hi = maxf(y_hi, y)
+		var keel := y_hi + 0.10
+		var wb := MeshInstance3D.new()
+		wb.name = "DeckBoat%d" % i
+		wb.mesh = Whaleboat.mesh(true)
+		wb.transform = Transform3D(Basis.from_scale(sc), Vector3(at.x, keel + 0.34 * sc.y, at.y))
+		wb.visibility_range_end = 450.0
+		(cx.root as Node3D).add_child(wb)
+		# Giá đỡ: hai đà ngang dưới sống và hai nêm chèn mỗi đà.
+		for dz: float in [-1.9 * sc.z, 1.9 * sc.z]:
+			var z := at.y + dz
+			var fy := deck_y(p, ShipLayout.t_of(p, z))
+			g.box(Vector3(at.x, (fy + keel) * 0.5, z), Vector3(1.5 * sc.x, keel - fy, 0.18), col.wale)
+			for sx: float in [-1.0, 1.0]:
+				g.box(Vector3(at.x + 0.62 * sc.x * sx, keel + 0.09 * sc.y, z), Vector3(0.22 * sc.x, 0.30 * sc.y, 0.16), col.wale.darkened(0.15))
+		# Vật cản theo dáng xuồng: khúc giữa đủ bề ngang, hai đầu thon.
+		var top := keel + 1.55 * sc.y
+		var mid := 2.4 * sc.z
+		for part: Array in [["xuong%d" % i, -mid, mid, 1.22], ["xuong%d_mui" % i, -half_len, -mid, 0.9],
+				["xuong%d_lai" % i, mid, half_len, 0.9]]:
+			var hw: float = float(part[3]) * sc.x
+			_foot(cx, str(part[0]), 0, Vector3(at.x - hw, y_lo, at.y + float(part[1])), Vector3(at.x + hw, top, at.y + float(part[2])))
 
 
 ## Ghi chỗ một vật đặc đứng trên sàn: hộp [lo, hi] cục bộ tàu, l = tầng (0 boong chính). Dùng để không đặt đồ
@@ -2669,6 +2701,7 @@ static func _build_template(spec: Dictionary, faction: String) -> Dictionary:
 	_build_rig(cx)
 	_build_guns(cx)
 	_build_deck(cx)
+	_build_boats(cx)
 	_build_hold(cx)
 	_build_cabin(cx)
 	for k: Array in [[cx.kit, 0], [cx.hold_kit, 1]]:

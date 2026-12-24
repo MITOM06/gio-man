@@ -143,6 +143,7 @@ var _coin_buf := 0
 var _coin_t := 0.0
 var dive_sites: Array = []      # các DiveSite
 var hunt: Node = null           # scripts/hunt.gd: săn cá lớn bằng xuồng
+var landing: Landing             # scripts/landing.gd: đổ bộ lên bờ bằng xuồng / bơi, anh em đi theo
 var wildlife: Wildlife = null   # scripts/wildlife.gd: thú hoang trên đảo
 var forts: Array = []           # các Fort (scripts/fort.gd), dựng từ Island.fort_site
 var _env: Environment
@@ -262,6 +263,10 @@ func _ready() -> void:
 	cutscene.world = self
 	cutscene.enabled = not _testing
 	add_child(cutscene)
+	landing = Landing.new()
+	landing.world = self
+	landing.enabled = not _testing
+	add_child(landing)
 	if ResourceLoader.exists("res://scripts/quests.gd"):
 		quests = (load("res://scripts/quests.gd") as Script).new()
 		quests.set("world", self)
@@ -1066,6 +1071,7 @@ func _spawn_player_ship(xf: Transform3D) -> void:
 
 
 func _spawn_player_crew(s: Ship) -> void:
+	landing.disband()
 	for c_v in s.crew:
 		if is_instance_valid(c_v):
 			combatants.erase(c_v)
@@ -2620,6 +2626,8 @@ func on_crew_hired() -> void:
 			known[(c_v as Fighter).crew_id] = true
 			if not (c_v as Fighter).station.is_empty():
 				held[int((c_v as Fighter).station.idx)] = true
+	for id: int in landing.ids_ashore():
+		known[id] = true      # đang ở trên bờ, không dựng thêm một người nữa trên tàu
 	var gate := ShipLayout.gangway(s.prof, 1.0) - Vector3(0.6, 0, 0)
 	for rec: Dictionary in Game.crew:
 		if known.has(int(rec.get("id", -1))):
@@ -4093,6 +4101,7 @@ func _update_sail(delta: float) -> void:
 	if mainland.sdist(p.x, p.z) > -900.0:
 		_discover(mainland.proxy)
 
+	_aground_hint(s)
 	_land_opt = _compute_land_option()
 	_board_opt = _find_board_target()
 	if not Game.hints.has("enemy"):
@@ -4101,9 +4110,14 @@ func _update_sail(delta: float) -> void:
 				hint("enemy", tr("Tàu địch! Xoay ngang mạn về phía nó rồi bấm chuột trái (hoặc Q / E) để bắn. Giữ chuột phải để ngắm tay."))
 				break
 	var lines: Array = []
+	var dobo := landing.option() if _land_opt.get("type", "") != "port" else {}
 	if _board_opt != null:
 		lines.append(tr("[G] Áp mạn %s") % _board_opt.display_name)
-	if _land_opt.is_empty():
+	if not dobo.is_empty():
+		lines.append(tr("[F] Đổ bộ lên %s") % str(dobo.name))
+		if s.anchored:
+			lines.append(tr("[W] Nhổ neo, kéo buồm  ·  [R] Rời bánh lái"))
+	elif _land_opt.is_empty():
 		if s.anchored:
 			lines.append(tr("[W] Nhổ neo, kéo buồm  ·  [R] Rời bánh lái"))
 	elif _land_opt["type"] == "port":
@@ -4136,6 +4150,22 @@ func _update_sail(delta: float) -> void:
 		if not in_combat:
 			lines = [tr("[V] rung chuông vào chiến đấu rồi mới bắn được")]
 	hud.set_prompt("\n".join(lines))
+
+
+var _aground_t := 0.0
+
+
+## Đang căng buồm mà sống tàu chạm đáy: nói cho biết vì sao tàu đứng lại (tàu mớn sâu mắc cạn xa bờ hơn).
+func _aground_hint(s: Ship) -> void:
+	_aground_t -= get_process_delta_time()
+	if _aground_t > 0.0 or s.sail_level == 0 or s.anchored or absf(s.speed) > 2.0:
+		return
+	for i in s.get_slide_collision_count():
+		var hit := s.get_slide_collision(i).get_collider()
+		if hit != null and not (hit is Ship):
+			_aground_t = 30.0
+			Game.say(tr("Đáy nông, tàu mắc cạn: không vào sâu hơn được. Hạ buồm (S) rồi đổ bộ."))
+			return
 
 
 func _compute_land_option() -> Dictionary:
@@ -4457,11 +4487,17 @@ func _update_foot() -> void:
 		var qo: Variant = quest_event("foot_option", [p])
 		if qo is Dictionary and not (qo as Dictionary).is_empty():
 			_add_opt(best, float(qo["dist"]), float(qo["radius"]), qo)
+		var lo: Dictionary = landing.foot_option(p)
+		if not lo.is_empty():
+			_add_opt(best, float(lo.dist), float(lo.radius), lo)
 		if not _gangway.is_empty():
 			var foot_g: Vector3 = player_ship.visual.to_global(_gangway.foot)
 			_add_opt(best, p.distance_to(foot_g), 2.2, {"type": "gang_up", "text": tr("[F] Leo thang lên tàu")})
 	elif ch.ship == null and ch.level == "swim":
 		var p2 := ch.global_position
+		var lo2: Dictionary = landing.foot_option(p2 + Vector3(0, 1.0, 0))
+		if not lo2.is_empty():
+			_add_opt(best, float(lo2.dist), float(lo2.radius), lo2)
 		var site := _nearest_site(p2, 20.0)
 		if site != null:
 			for c: Dictionary in site.get("chests"):
@@ -4490,6 +4526,9 @@ func _update_foot() -> void:
 					# Phó đang đứng bánh lái (cách tâm bánh lái 0,1 m) thì lùi sang bên khi mình lại gần, nhưng lúc đi
 					# tới thì lời nhắc "Nói chuyện với phó" che mất "Cầm lái" (R2, 15/12). Cộng 0,6 m để bánh lái được ưu tiên.
 					_add_opt(best, lp.distance_to(mate_node.position) + 0.6, 2.5, {"type": "mate", "text": tr("[F] Nói chuyện với phó %s") % tr(mate_node.display_name)})
+				var ld: Dictionary = landing.deck_option(lp)
+				if not ld.is_empty():
+					_add_opt(best, float(ld.dist), float(ld.radius), ld)
 				if not _gangway.is_empty():
 					var gt: Vector3 = _gangway.top
 					_add_opt(best, Vector2(lp.x - gt.x, lp.z - gt.z).length(), 2.0, {"type": "gang_down", "text": tr("[F] Xuống thang mạn")})
@@ -4590,7 +4629,9 @@ func _interact() -> void:
 		leave_gun()
 		return
 	if mode == Mode.SAIL:
-		if not _land_opt.is_empty():
+		if _land_opt.get("type", "") != "port" and not landing.option().is_empty():
+			landing.open_menu()
+		elif not _land_opt.is_empty():
 			_do_land(_land_opt)
 		elif hunt != null and not hunting():
 			var hz: Dictionary = hunt.call("can_start")
@@ -4609,6 +4650,10 @@ func _interact() -> void:
 		return
 	var ch := character
 	match str(_foot_opt["type"]):
+		"dobo":
+			landing.open_menu()
+		"dobo_back":
+			landing.row_back()
 		"npc":
 			var n: Node = _foot_opt["npc"]
 			var role := str(n.get("role"))
@@ -7493,6 +7538,8 @@ func _run_scenario() -> void:
 			get_tree().quit()
 		"cutscene":
 			await cutscene.run_test()
+		"doboboat":
+			await load("res://scripts/landing_test.gd").run(self)
 		"swimhull":
 			# L1: bơi / lặn không xuyên thân tàu (tàu đứng yên và tàu đang chạy), vẫn lặn qua dưới sống tàu, vẫn bám mạn trèo lên.
 			_test_ship()
