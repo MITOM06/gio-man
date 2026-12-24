@@ -892,11 +892,11 @@ msgstr "[Space / Esc] skip"
 msgid "Địch buông vũ khí đầu hàng!"
 msgstr "The enemy throws down their weapons!"
 
-msgid "Anh em khiêng gỗ tàu địch về vá thân tàu."
-msgstr "Your crew hauls timber from the prize to patch the hull."
+msgid "Gỗ lấy được đã ở trên tàu mình: anh em chất gỗ vá thân tàu."
+msgstr "The salvaged timber is aboard: your crew stacks it and patches the hull."
 
-msgid "Khiêng hàng về tàu: thêm %s vàng."
-msgstr "Carrying the goods aboard: %s more gold."
+msgid "Chất hàng xuống: thêm %s vàng."
+msgstr "Stowing the cargo: %s more gold."
 
 msgid "Châm lửa, xoá dấu vết. Chiến lợi phẩm %s vàng đã nằm trong rương."
 msgstr "Set her alight and leave no trace. The %s gold of plunder is safe in your chest."
@@ -952,11 +952,8 @@ msgstr "The blast wave hits your ship! The hull loses %d health."
 msgid "Viện binh địch từ dưới hầm trồi lên!"
 msgstr "Enemy reinforcements are pouring up from below!"
 
-msgid "Tàu địch đang cháy xuống kho thuốc súng! Cho tàu ra xa ngay, còn khoảng %d giây."
-msgstr "The enemy ship is burning down to its powder store! Get your ship clear now, about %d seconds left."
-
-msgid "Sắp nổ!"
-msgstr "It's about to blow!"
+msgid "Tàu địch đang cháy xuống kho thuốc súng! Cho tàu ra xa một quãng là nó nổ."
+msgstr "The enemy ship is burning down to its powder store! It blows once you pull some distance away."
 
 msgid "Áp mạn! Tàu địch cao hơn: chạy ra mạn sát nó, hướng sang đó, nhấn Space để bám rồi giữ W trèo lên."
 msgstr "Alongside! The enemy ship is taller: run to the rail next to it, face it, press Space to grab on, then hold W to climb."

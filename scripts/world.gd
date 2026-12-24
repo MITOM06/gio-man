@@ -3779,11 +3779,12 @@ func _check_boarding() -> void:
 		if is_instance_valid(c_v) and (c_v as Fighter).alive:
 			left.append(c_v)
 	var battle: BoardBattle = _boarding["battle"]
+	var give_up := e.morale < SURRENDER_MORALE and battle.can_surrender(left.size())
 	if not left.is_empty():
-		if e.morale >= SURRENDER_MORALE or not battle.can_surrender(left.size()):
+		if not give_up:
 			return
 		_surrender(left)
-	elif battle.pending() > 0:
+	elif battle.pending() > 0 and not give_up:
 		return   # còn viện binh dưới hầm chưa lên
 	_boarding["done"] = true
 	_boarding["t"] = -2.5
@@ -3887,6 +3888,9 @@ func _update_boarding(delta: float) -> void:
 	var battle: BoardBattle = _boarding["battle"]
 	battle.update(delta)
 	_invaded = battle.invaded
+	# Nhuệ khí tụt vì bị áp đảo thì không cần đợi thêm người chết mới xin hàng.
+	if not _dead:
+		_check_boarding()
 
 
 # ---------- Vòng lặp ----------
@@ -7281,7 +7285,7 @@ func _test_boarding2() -> void:
 			sum += float(r.t)
 			least = minf(least, float(r.t))
 		print("BOARD2 long average=", sum / trials, " min=", least, " trials=", trials, " ship=", ship_id)
-		ok.call(sum / trials >= 180.0, "tran_dai_it_nhat_3_phut")
+		ok.call(sum / trials < 180.0, "tran_khong_phai_dung_doi")
 
 	if run.call("blast"):
 		await _b2_reset("thuyen_chai")
@@ -7302,25 +7306,32 @@ func _test_boarding2() -> void:
 		var near0 := near_s.hp
 		var far0 := far_s.hp
 		var mine0 := player_ship.hp
-		await _wait(12.0)
-		ok.call(is_instance_valid(e) and not e.sinking and e.has_meta("doomed") and e.boarded, "chua_no_ngay")
+		# Đứng sát bên: lâu mấy cũng không nổ.
+		await _wait(40.0)
+		ok.call(is_instance_valid(e) and not e.sinking and e.has_meta("doomed") and e.boarded, "dung_gan_lau_khong_no")
 		ok.call(player_ship.hp == mine0, "chua_no_thi_chua_mat_mau")
 		if OS.get_environment("GM_SHOT") != "":
 			var cam := _b2_cam(e, 34.0, 14.0)
 			cam.look_at_from_position(e.global_position + Vector3(-36, 16, 30), e.global_position + Vector3.UP * 6.0, Vector3.UP)
 			await _wait(0.3)
 			await _shot("chay")
-		var waited := 12.0
-		while is_instance_valid(e) and not e.sinking and waited < 35.0:
+		# Lùi dần ra: còn trong tầm thì chưa nổ, qua khỏi tầm thì nổ.
+		var r := Blast.radius(e, DoomedFuse.BLAST_POWER)
+		player_ship.global_position.x = e.global_position.x - (r - 3.0 + player_ship.half_beam)
+		await _wait(1.0)
+		ok.call(is_instance_valid(e) and not e.sinking, "con_trong_tam_chua_no")
+		player_ship.global_position.x = e.global_position.x - (r + 2.0 + player_ship.half_beam)
+		var waited := 0.0
+		while is_instance_valid(e) and not e.sinking and waited < 3.0:
 			await _wait(0.1)
 			waited += 0.1
 		if OS.get_environment("GM_SHOT") != "":
 			await _wait(0.12)
 			await _shot("no")
 		await _wait(0.5)
-		print("BOARD2 blast after=", snappedf(waited, 0.1), "s mine ", int(mine0), "->", int(player_ship.hp), " near ", int(near0), "->", int(near_s.hp), " far ", int(far0), "->", int(far_s.hp))
-		ok.call(waited >= 20.0 and waited <= 30.0, "no_sau_20_30_giay")
-		ok.call(player_ship.hp < mine0, "tau_minh_o_gan_bi_tat")
+		print("BOARD2 blast r=", snappedf(r, 0.1), " after=", snappedf(waited, 0.1), "s mine ", int(mine0), "->", int(player_ship.hp), " near ", int(near0), "->", int(near_s.hp), " far ", int(far0), "->", int(far_s.hp))
+		ok.call(waited < 1.0, "ra_xa_thi_no")
+		ok.call(player_ship.hp == mine0, "tau_minh_o_xa_khong_sao")
 		ok.call(near_s.hp < near0 and far_s.hp == far0, "gan_mat_mau_xa_khong_sao")
 		# Vẫn có thể nhặt lẻ vài chục vàng từ lính chết vì sóng nổ; phần thưởng đánh chìm thì hàng trăm trở lên.
 		ok.call(Game.gold - g0 < 100 and Game.sunk_count == sunk0, "no_khong_tinh_thuong_lan_hai")
