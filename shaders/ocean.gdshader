@@ -51,6 +51,7 @@ uniform vec3 absorb = vec3(0.45, 0.10, 0.075);
 uniform vec4 ship_data[8];
 uniform vec4 ship_dims[8];
 uniform int ship_count = 0;
+uniform vec2 boat_size = vec2(1.0);   // cỡ xuồng so với xuồng săn: (bề ngang, chiều dài)
 uniform vec4 boat_mask = vec4(0.0);   // xuồng săn: xy = vị trí xz, z = hướng, w = 1 khi đang nổi
 uniform vec4 beast_data[8];          // cá lớn sát mặt: xy = vị trí xz, z = bán kính vùng ảnh hưởng
 uniform int beast_count = 0;
@@ -160,6 +161,8 @@ void fragment() {
 		vec2 brel = wpos.xz - boat_mask.xy;
 		float blx = dot(brel, vec2(cos(boat_mask.z), -sin(boat_mask.z)));
 		float blz = dot(brel, vec2(sin(boat_mask.z), cos(boat_mask.z)));
+		blx /= boat_size.x;
+		blz /= boat_size.y;
 		float bt = abs(blz) / 3.9;
 		if (bt < 0.9 && abs(blx) < 1.18 * pow(1.0 - pow(bt, 2.3), 0.75) * 0.80) {
 			discard;
@@ -255,7 +258,7 @@ void fragment() {
 		vec2 nrel = wpos.xz - boat_mask.xy;
 		float nx = dot(nrel, vec2(cos(boat_mask.z), -sin(boat_mask.z)));
 		float nz = dot(nrel, vec2(sin(boat_mask.z), cos(boat_mask.z)));
-		water_depth = mix(100.0, water_depth, smoothstep(1.0, 1.5, length(vec2(nx / 1.35, nz / 4.3))));
+		water_depth = mix(100.0, water_depth, smoothstep(1.0, 1.5, length(vec2(nx / (1.35 * boat_size.x), nz / (4.3 * boat_size.y)))));
 	}
 
 	// Cá lớn bơi sát mặt không phải đáy cát nông: không nổi viền bọt, không ngả ngọc; thân vẫn thấy mờ qua nước.

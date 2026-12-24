@@ -826,7 +826,7 @@ func _row_step(delta: float) -> void:
 	_cam.look_at(lead.global_position + fwd * 3.0 + Vector3(0, 0.7, 0))
 	world.ocean.follow(cam, [_ship], false)
 	var ocean: Ocean = world.ocean
-	ocean.set_boat_mask(Vector4(lead.global_position.x, lead.global_position.z, lead.rotation.y, 1.0))
+	ocean.set_boat_mask(Vector4(lead.global_position.x, lead.global_position.z, lead.rotation.y, 1.0), Vector2(_rows[0].scale.x, _rows[0].scale.z) * 0.9)   # hẹp hơn thân: không lộ đáy cát quanh mạn
 	_fade.color.a = maxf(1.0 - _t / 0.5, clampf((_t - ROW_T + 0.45) / 0.45, 0.0, 1.0))
 	if _t >= ROW_T:
 		_finish()
