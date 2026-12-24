@@ -12475,13 +12475,18 @@ func _run_scenario() -> void:
 				# Rời pháo: điều khiển lại bình thường.
 				_interact()
 				await _wait(0.4)
-				var p0 := character.local
-				Input.action_press("move_back")
-				await _wait(0.5)
-				Input.action_release("move_back")
-				var moved := p0.distance_to(character.local)
+				# Thuỷ thủ đứng ngay sau lưng thì không lùi được (không đi xuyên người): thử cả hướng khác.
+				var moved := 0.0
+				for dir_i: String in ["move_back", "move_left", "move_right", "move_fwd"]:
+					var p0 := character.local
+					Input.action_press(dir_i)
+					await _wait(0.5)
+					Input.action_release(dir_i)
+					moved = p0.distance_to(character.local)
+					if moved >= 0.2:
+						break
 				print("GUNNER leave at=", gun_at, " blocked=", ui_blocked(), " visible=", character.human.visible, " anim='", character.work_anim, "' held=", gsh.held_gun, " moved=", snappedf(moved, 0.1), " cam=", character.camera.transform.basis.get_euler())
-				if gun_at.x >= 0 or ui_blocked() or not character.human.visible or gsh.held_gun.x >= 0 or moved < 0.2 or character.camera.transform.basis.get_euler().length() > 0.05:
+				if gun_at.x >= 0 or ui_blocked() or not character.human.visible or gsh.held_gun.x >= 0 or moved < 0.2 or character.camera.transform.basis.get_euler().length() > 0.1:   # tàu lắc thì camera nghiêng theo chút ít
 					fails.append("rời pháo chưa trả lại điều khiển (tầng %d)" % lv)   # no-tr
 			# Cầm lái trong lúc đang đứng pháo (kịch bản ép) thì tự rời; lái bình thường.
 			man_gun(Vector2i(1, levels.values()[0]))
