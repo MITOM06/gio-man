@@ -384,6 +384,9 @@ func _deck(s: Ship, x: float, z: float) -> Vector3:
 	hw = ShipLayout.deck_half_width(s.prof, at.z)
 	at.x = clampf(at.x, -hw + 0.3, hw - 0.3)
 	at.y = ShipLayout.floor_y(s.prof, at.x, at.z)
+	# Vật hình hộp (xuồng giữa boong, bệ pháo...) không nằm trong phép đẩy tròn ở trên.
+	if not ShipLayout.is_clear(s.prof, s.obstacles, at):
+		at = ShipLayout.free_near(s.prof, s.obstacles, at)
 	return s.visual.to_global(at)
 
 
