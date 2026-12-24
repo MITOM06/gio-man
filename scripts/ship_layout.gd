@@ -299,7 +299,7 @@ static func level_y(p: Dictionary, i: int) -> float:
 
 ## Mọi thứ tính một lần cho mỗi cỡ tàu: { stairs, ranges, rooms, walls }.
 static func _plan(p: Dictionary) -> Dictionary:
-	var key := "%s|%s|%s|%d" % [p.L, p.B, p.F, int(p.n)]
+	var key := Vector4(p.L, p.B, p.F, p.n)   # không dựng chuỗi: hàm này chạy mỗi bước chân của mỗi người
 	if _cache.has(key):
 		return _cache[key]
 	var n: int = p.n

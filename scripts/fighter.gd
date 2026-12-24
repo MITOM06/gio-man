@@ -432,39 +432,6 @@ func _keep_apart(delta: float) -> void:
 		position = ShipLayout.walk(ship.prof, ship.obstacles, ship.built.get("obstacles_hold", []), position, push, mine, false, true)
 
 
-const BODY_GAP := 0.27   # chân không đặt gần thân người nằm hơn chừng này
-const BODY_PUSH := 1.4   # yếu hơn tốc độ chạy: lối hẹp bị xác chắn thì vẫn bước qua được, không kẹt giữa trận
-
-
-## Đứng / đi đè lên xác thì dịch ra, vòng qua chứ không đi xuyên (24/12). Đẩy qua luật đi trên boong nên
-## không bị đẩy vào đồ.
-func _avoid_bodies(delta: float) -> void:
-	if not visible or (not spot.is_empty() and route.is_empty()):
-		return
-	var push := Vector2.ZERO
-	for o_v: Variant in world.get("combatants"):
-		if not is_instance_valid(o_v) or not (o_v is Fighter):
-			continue
-		var o := o_v as Fighter
-		if o.alive or o.ship != ship or not o.has_meta("lay") or Vector2(position.x - o.position.x, position.z - o.position.z).length() > 2.2:
-			continue
-		var near := BODY_GAP
-		var away := Vector2.ZERO
-		for q: Array in o.get_meta("lay"):
-			var at: Vector3 = q[0]
-			if at.y < position.y - 0.3 or at.y > position.y + 0.6:
-				continue
-			var d := Vector2(position.x - at.x, position.z - at.z)
-			if d.length() < near:
-				near = d.length()
-				away = d / near if near > 0.01 else Vector2.from_angle(float(get_instance_id() % 360))
-		push += away * (BODY_GAP - near)
-	if push == Vector2.ZERO:
-		return
-	var mine: bool = team == "crew" and ship == world.get("player_ship")
-	position = ShipLayout.walk(ship.prof, ship.obstacles, ship.built.get("obstacles_hold", []), position, push.normalized() * BODY_PUSH * delta, mine, false, true)
-
-
 func _must_queue(dir: Vector3) -> bool:
 	if ship == null or not visible or _queue_t > 1.2:
 		return false      # chờ lâu quá (kẹt đối đầu) thì cứ đi
@@ -1184,8 +1151,6 @@ func _physics_process(delta: float) -> void:
 			_combat(delta)
 		"search":
 			_search(delta)
-	if ship != null:
-		_avoid_bodies(delta)
 
 
 ## Lính địch canh chừng: thấy người chơi (đầy thanh thì báo động), thấy đồng minh của người chơi, thấy xác.

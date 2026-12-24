@@ -384,6 +384,9 @@ static func _level_route_raw(p: Dictionary, a: Vector3, b: Vector3, i: int) -> A
 ## đã kẹt nên không tốn gì lúc đi bình thường. Trả về các điểm trung gian; [] nếu không tìm ra chỗ nào gần đích hơn.
 const AROUND_STEP := 0.3
 const AROUND_MAX := 2500
+## Trần thời gian mỗi lần dò (µs). Đích không tới được thì thuật toán quét hết lưới, từng làm đứng hình 4–6 giây
+## giữa trận đổ bộ (24/12). Hết giờ thì lấy đường tới chỗ gần nhất đã dò được, hoặc người gọi tự xoay cách khác.
+const AROUND_USEC := 5000
 
 static func path_around(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vector3, to: Vector3, below_ok: bool,
 		grid := AROUND_STEP, max_nodes := AROUND_MAX) -> Array:
@@ -393,21 +396,15 @@ static func path_around(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vec
 	var cost: Array = [0.0]
 	var seen := {Vector2i.ZERO: 0}
 	var cells: Array = [Vector2i.ZERO]
-	var open: Array = [0]
+	var open: Array = [0]      # sắp theo điểm, rẻ nhất nằm cuối (keys giữ -điểm để bsearch)
+	var keys: Array = [0.0]
+	var t0 := Time.get_ticks_usec()
 	var best := 0
 	var best_d := goal.distance_to(Vector2(from.x, from.z))
 	var start_d := best_d
-	while not open.is_empty() and nodes.size() < max_nodes and best_d > 0.3:
-		var pick := 0
-		var pick_f := INF
-		for k in open.size():
-			var n: Vector3 = nodes[open[k]]
-			var f: float = float(cost[open[k]]) + goal.distance_to(Vector2(n.x, n.z))
-			if f < pick_f:
-				pick_f = f
-				pick = k
-		var cur: int = open[pick]
-		open.remove_at(pick)
+	while not open.is_empty() and nodes.size() < max_nodes and best_d > 0.3 and Time.get_ticks_usec() - t0 < AROUND_USEC:
+		var cur: int = open.pop_back()
+		keys.pop_back()
 		var at: Vector3 = nodes[cur]
 		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
 			var cell: Vector2i = cells[cur] + d
@@ -420,7 +417,10 @@ static func path_around(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vec
 			if Vector2(q.x, q.z).distance_to(want) > grid * 0.4:
 				continue
 			seen[cell] = nodes.size()
-			open.append(nodes.size())
+			var key := -(float(cost[cur]) + step.length() + goal.distance_to(Vector2(q.x, q.z)))
+			var slot := keys.bsearch(key)
+			keys.insert(slot, key)
+			open.insert(slot, nodes.size())
 			cells.append(cell)
 			nodes.append(q)
 			parent.append(cur)
