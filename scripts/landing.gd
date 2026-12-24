@@ -11,6 +11,7 @@ const REACH := 260.0          # bờ xa hơn chừng này thì chưa đổ bộ 
 const RUN := 6.2
 const GAP := 0.95             # khoảng cách giữa hai người nối đuôi nhau trên vệt
 const ROW_T := 6.0            # cảnh chèo dài chừng này giây
+const ROW_APART := 7.3        # hai xuồng chèo song song cách nhau (nhân cỡ xuồng): mái chèo vươn ~3,5 mỗi bên
 const BODY := 0.3             # bán kính người khi né vật
 const SPOT_R := 2.4           # đứng cách xuồng chừng này thì bấm được
 
@@ -758,11 +759,11 @@ func _start_row(kind: String, from: Vector3, dir: Vector3, used: int, looks: Arr
 	_rows = []
 	var run := 18.0
 	for b in used:
-		var start := from + right * (b * (2.5 * sc.x + 1.4))
+		var start := from + right * (b * ROW_APART * sc.x)
 		var end := start + dir * run
 		if kind == "row_in":
 			# Cảnh dừng lúc xuồng vừa chạm bãi; sau đó anh em kéo lên cát (chỗ đậu thật).
-			end = (opt.shore as Vector3) - dir * (4.05 * sc.z - 0.9) + right * (b * (2.5 * sc.x + 1.4))
+			end = (opt.shore as Vector3) - dir * (4.05 * sc.z - 0.9) + right * (b * ROW_APART * sc.x)
 			start = end - dir * run
 		_rows.append(_crewed_boat(sc, people.slice(b * seats, (b + 1) * seats), b == 0, start, end, dir))
 	_row_step(0.0)
@@ -846,11 +847,20 @@ func _row_step(delta: float) -> void:
 	var fwd := -lead.global_basis.z
 	var right := lead.global_basis.x
 	var cam := lead.global_position - fwd * (7.5 - 1.5 * k) + right * (4.2 - 1.2 * k) + Vector3(0, 2.9, 0)
+	var aim := lead.global_position
+	if _rows.size() > 1:
+		# Hai xuồng: nhắm giữa hai chiếc, lùi và nâng lên cho cả hai lọt khung.
+		aim = aim.lerp((_rows[1].node as Node3D).global_position, 0.5)
+		cam = aim - fwd * (13.0 - 2.0 * k) + right * (3.0 - k) + Vector3(0, 5.2, 0)
 	_cam.global_position = cam
-	_cam.look_at(lead.global_position + fwd * 3.0 + Vector3(0, 0.7, 0))
+	_cam.look_at(aim + fwd * 3.0 + Vector3(0, 0.7, 0))
 	world.ocean.follow(cam, [_ship], false)
 	var ocean: Ocean = world.ocean
-	ocean.set_boat_mask(Vector4(lead.global_position.x, lead.global_position.z, lead.rotation.y, 1.0), Vector2(_rows[0].scale.x, _rows[0].scale.z) * 0.9)   # hẹp hơn thân: không lộ đáy cát quanh mạn
+	var masks: Array = [Vector4.ZERO, Vector4.ZERO]
+	for i in mini(_rows.size(), 2):
+		var n: Node3D = _rows[i].node
+		masks[i] = Vector4(n.global_position.x, n.global_position.z, n.rotation.y, 1.0)
+	ocean.set_boat_mask(masks[0], Vector2(_rows[0].scale.x, _rows[0].scale.z) * 0.9, masks[1])   # hẹp hơn thân: không lộ đáy cát quanh mạn
 	_fade.color.a = maxf(1.0 - _t / 0.5, clampf((_t - ROW_T + 0.45) / 0.45, 0.0, 1.0))
 	if _t >= ROW_T:
 		_finish()

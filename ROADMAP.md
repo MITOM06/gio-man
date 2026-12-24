@@ -211,3 +211,4 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 - [x] Z6 (0.47) Cảnh lấy hàng sau khi thắng: xếp đồ trên boong tàu mình, không khiêng từ tàu bên kia sang
 - [x] Z7 (0.47.1) Cảnh đổ bộ đông nhẹ hơn: bước đi chỉ xét vật cản gần, đứng yên thì không ghi lại vị trí (~46 → ~51 FPS, ~110 người, M4)
 - [x] Z8 (0.47.2) Đổ bộ đất liền (làng, đồn) đã thử; cảnh báo khi pháo đồn bắn tới tàu neo; người đi theo không cắt góc qua đá; hết sọc nước ở mép màn hình
+- [x] Z9 (0.47.3) Tàu lớn chèo hai xuồng: xuồng thứ hai không còn đầy nước, mái chèo không đâm nhau, khung hình thấy cả hai. Hạn chế: lúc sinh hoạt đôi khi người lấn gờ hầm / chân cột 9–17 cm

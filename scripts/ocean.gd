@@ -91,10 +91,11 @@ func _match_scene_sky() -> void:
 
 
 ## Bỏ mặt nước trong lòng xuồng săn: (x, z, hướng, bật).
-func set_boat_mask(v: Vector4, size := Vector2.ONE) -> void:
+func set_boat_mask(v: Vector4, size := Vector2.ONE, second := Vector4.ZERO) -> void:
 	for m: ShaderMaterial in [mat, far_mat]:
 		m.set_shader_parameter("boat_size", size)
 		m.set_shader_parameter("boat_mask", v)
+		m.set_shader_parameter("boat_mask2", second)
 
 
 ## Gọi mỗi frame: đặt lưới theo camera và cập nhật vệt nước của các tàu.

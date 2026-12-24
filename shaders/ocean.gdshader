@@ -53,6 +53,7 @@ uniform vec4 ship_dims[8];
 uniform int ship_count = 0;
 uniform vec2 boat_size = vec2(1.0);   // cỡ xuồng so với xuồng săn: (bề ngang, chiều dài)
 uniform vec4 boat_mask = vec4(0.0);   // xuồng săn: xy = vị trí xz, z = hướng, w = 1 khi đang nổi
+uniform vec4 boat_mask2 = vec4(0.0);  // chiếc xuồng thứ hai, cùng cỡ
 uniform vec4 beast_data[8];          // cá lớn sát mặt: xy = vị trí xz, z = bán kính vùng ảnh hưởng
 uniform int beast_count = 0;
 uniform float hull_mask = 0.0;   // 1 = bỏ mặt nước nằm trong thân tàu số 0 (khi người chơi ở khoang dưới)
@@ -152,21 +153,25 @@ void vertex() {
 	NORMAL = normalize(vec3(-g.x * fade, 1.0, -g.y * fade));
 }
 
+bool in_boat(vec4 m, vec2 at) {
+	if (m.w < 0.5) {
+		return false;
+	}
+	// Khớp dáng Whaleboat.half() ở mực nước.
+	vec2 rel = at - m.xy;
+	float x = dot(rel, vec2(cos(m.z), -sin(m.z))) / boat_size.x;
+	float z = dot(rel, vec2(sin(m.z), cos(m.z))) / boat_size.y;
+	float t = abs(z) / 3.9;
+	return t < 0.9 && abs(x) < 1.18 * pow(1.0 - pow(t, 2.3), 0.75) * 0.80;
+}
+
 void fragment() {
 	if (is_far > 0.5 && distance(wpos.xz, center.xz) < hole_radius) {
 		discard;
 	}
-	if (boat_mask.w > 0.5) {
-		// Khớp dáng Whaleboat.half() ở mực nước.
-		vec2 brel = wpos.xz - boat_mask.xy;
-		float blx = dot(brel, vec2(cos(boat_mask.z), -sin(boat_mask.z)));
-		float blz = dot(brel, vec2(sin(boat_mask.z), cos(boat_mask.z)));
-		blx /= boat_size.x;
-		blz /= boat_size.y;
-		float bt = abs(blz) / 3.9;
-		if (bt < 0.9 && abs(blx) < 1.18 * pow(1.0 - pow(bt, 2.3), 0.75) * 0.80) {
-			discard;
-		}
+	// Khoét nước trong lòng xuồng (tàu lớn đổ bộ chèo hai chiếc).
+	if (in_boat(boat_mask, wpos.xz) || in_boat(boat_mask2, wpos.xz)) {
+		discard;
 	}
 	if (hull_mask > 0.5 && ship_count > 0) {
 		vec2 mrel = wpos.xz - ship_data[0].xy;
