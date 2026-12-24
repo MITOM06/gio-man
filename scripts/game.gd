@@ -135,12 +135,25 @@ const SHIPS := [
 	},
 ]
 
-## Tàu dài từ chừng này (m) mới chở được xuồng săn cá (treo sau đuôi). Thuyền Chài (18 m) không chở nổi.
+## Tàu dài từ chừng này (m) mới chở được xuồng (đặt trên giá giữa boong). Thuyền Chài (18 m) không chở nổi.
 const BOAT_MIN_LENGTH := 25.0
 
 
 static func carries_boat(spec: Dictionary) -> bool:
 	return float(spec.get("length", 0.0)) >= BOAT_MIN_LENGTH
+
+
+## Xuồng của một con tàu: {count: số chiếc, seats: chỗ mỗi chiếc (tính cả người chơi), scale: cỡ so với
+## Whaleboat (bề ngang, cao, dài)}. count = 0: tàu nhỏ quá, muốn lên bờ phải bơi.
+static func boats(spec: Dictionary) -> Dictionary:
+	var L := float(spec.get("length", 0.0))
+	if L < BOAT_MIN_LENGTH:
+		return {"count": 0, "seats": 0, "scale": Vector3.ZERO}
+	if L < 29.0:
+		return {"count": 1, "seats": 4, "scale": Vector3(0.527, 0.62, 0.62)}
+	if L < 40.0:
+		return {"count": 1, "seats": 6, "scale": Vector3(0.65, 0.72, 0.72)}
+	return {"count": 2 if L >= 50.0 else 1, "seats": 8, "scale": Vector3(0.85, 0.85, 0.85)}
 
 
 var gold := 600

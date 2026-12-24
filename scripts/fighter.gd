@@ -455,6 +455,12 @@ func _step(dir: Vector3, speed: float, delta: float, stairs_ok := true) -> void:
 		position = ShipLayout.walk(ship.prof, ship.obstacles, ship.built.get("obstacles_hold", []), position, Vector2(dir.x, dir.z) * speed * delta, mine, stairs_ok, true)
 	else:
 		var np := position + dir * speed * delta
+		if job == "follow":
+			var land := world.get("landing") as Landing
+			np = land.unblock(np)
+			if land.blocked(position, np):
+				_face(dir, delta)
+				return
 		var gy := _ground(np)
 		if gy < -0.5:
 			return   # không lội xuống biển
@@ -1096,7 +1102,7 @@ func _physics_process(delta: float) -> void:
 	# Người ở xa không vẽ: mỗi người hơn chục mảnh (mũ, mặt, vũ khí) nên rất tốn khi cả đội tàu cùng hiện.
 	visible = global_position.distance_to(focus) < 170.0
 	# Người giữ trạm trên tàu vẫn làm việc khi ở xa (nạp pháo, kéo buồm), chỉ không chạy hoạt cảnh.
-	if far and state == "idle" and job != "station":
+	if far and state == "idle" and job != "station" and job != "follow":
 		return
 	_atk_cd = maxf(0.0, _atk_cd - delta)
 	_shoot_cd = maxf(0.0, _shoot_cd - delta)
@@ -1175,7 +1181,9 @@ func _watch(delta: float) -> bool:
 		if not is_instance_valid(c_v):
 			continue
 		var c: Node = c_v
-		if str(c.get("team")) == "crew":
+		# Trên đất: phải thấy được người đó ở gần (trên boong thì cùng boong là thấy).
+		if str(c.get("team")) == "crew" and (ship != null or position.distance_to(c.call("space_pos")) < (6.0 if pl != null and bool(pl.get("crouching")) else 12.0) \
+				and bool(world.call("line_clear", global_position + EYE, (c as Node3D).global_position + EYE))):
 			alert(c, false)
 			return true
 	if ship == null:
@@ -1216,6 +1224,8 @@ func _idle(delta: float) -> void:
 			human.play(Human.A_IDLE)
 		"station":
 			_station_idle(delta)
+		"follow":
+			(world.get("landing") as Landing).follow(self, delta)
 		"sit":
 			human.play(Human.A_SIT)
 		_:
@@ -1240,6 +1250,17 @@ func _separate(delta: float) -> void:
 
 
 func _combat(delta: float) -> void:
+	# Người đi theo lên bờ chỉ đánh kẻ đang đánh gần đó, hết thì quay lại theo, không chạy đi gây sự khắp đảo.
+	if job == "follow":
+		var th: Node = (world.get("landing") as Landing).threat(self)
+		if th == null and _atk_t < 0.0:
+			state = "idle"
+			_aim_t = -1.0
+			human.set_weapon("none")
+			remove_meta("trail_s")
+			return
+		if _target == null or not is_instance_valid(_target) or not bool(_target.get("alive")):
+			_target = th
 	_separate(delta)
 	var foes := _foes()
 	_think_t -= delta

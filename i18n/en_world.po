@@ -993,3 +993,39 @@ msgstr "Eastern Deep"
 
 msgid "Xác tàu Hoàng Yến"
 msgstr "Wreck of the Hoàng Yến"
+
+msgid "Đổ bộ lên %s"
+msgstr "Go ashore on %s"
+
+msgid "[1] Chèo xuồng vào một mình"
+msgstr "[1] Row ashore alone"
+
+msgid "[1] Nhảy xuống bơi vào một mình"
+msgstr "[1] Dive in and swim ashore alone"
+
+msgid "[2] Chèo xuồng vào, dẫn %d anh em"
+msgstr "[2] Row ashore with %d of the crew"
+
+msgid "[2] Bơi vào, %d anh em bơi theo"
+msgstr "[2] Swim ashore, %d of the crew follow"
+
+msgid "[Esc] Thôi"
+msgstr "[Esc] Never mind"
+
+msgid "%d anh em theo bạn lên bờ."
+msgstr "%d of the crew go ashore with you."
+
+msgid "%d anh em đã về tàu."
+msgstr "%d of the crew are back aboard."
+
+msgid "[F] Chèo xuồng về tàu"
+msgstr "[F] Row back to the ship"
+
+msgid "[F] Đổ bộ lên bờ"
+msgstr "[F] Go ashore"
+
+msgid "[F] Đổ bộ lên %s"
+msgstr "[F] Go ashore on %s"
+
+msgid "Đáy nông, tàu mắc cạn: không vào sâu hơn được. Hạ buồm (S) rồi đổ bộ."
+msgstr "Shallow water, she's aground: no closer than this. Lower the sails (S) and go ashore."
