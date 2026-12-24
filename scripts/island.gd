@@ -60,10 +60,9 @@ static var spawn_npcs := true
 ## Lục địa (mainland.gd): các điểm trên bờ (def "main") lấy độ cao gốc từ đây.
 static var mainland: Mainland = null
 
-## Dáng đảo (23/12): hình chữ nhật bo góc, dài gấp 1,5–2,5 lần rộng, bờ lồi lõm thành vịnh và mũi đất.
-const SHAPE_CORNER := 0.6   # bán kính bo góc, tính theo nửa cạnh ngắn
-const SHAPE_S := 1.15       # nửa dài x nửa rộng = (SHAPE_S * radius)^2
-const QUAY_K := 0.5         # nửa chiều dài bến cảng, tính theo nửa cạnh dài
+## Dáng đảo (24/12): tự nhiên, hơi thuôn dài, bờ uốn thành vịnh và mũi đất; riêng đoạn trước cảng gần thẳng để làm bến.
+const SHAPE_S := 1.25       # nửa dài x nửa rộng = (SHAPE_S * radius)^2
+const QUAY_K := 0.42        # nửa chiều dài bến cảng, tính theo nửa trục dài
 
 var def: Dictionary = {}
 var radius := 200.0          # cỡ gốc (khoá "r"): dùng cho mật độ, tần số nhiễu; KHÔNG phải mép đảo
@@ -73,6 +72,8 @@ var half_a := 1.0            # nửa cạnh dài / radius
 var half_b := 1.0            # nửa cạnh ngắn / radius
 var quay_half := 0.0         # đảo cảng: nửa chiều dài bến dọc cạnh dài (m)
 var _bay := FastNoiseLite.new()
+var _lobes := Vector3.ZERO      # pha ba nhịp uốn bờ
+var _quay_dir := Vector2.ZERO   # đảo cảng: hướng bến (bờ thẳng)
 var has_port := false
 var home_center := Vector2.ZERO   # căn cứ (biome "home"), toạ độ cục bộ
 var home_out := Vector2(1, 0)     # hướng ra biển của căn cứ
@@ -240,14 +241,14 @@ func _settle_npcs() -> void:
 
 # ---------- Dáng đảo ----------
 
-## Chọn hướng cạnh dài và tỉ lệ dài/rộng. Đảo cảng / pháo đài / hang / căn cứ: cạnh dài vuông góc hướng
-## chính, nên bến, cổng, cửa hang nằm trên cạnh dài. Điểm trên lục địa giữ hình tròn (chỉ dựng nhà).
+## Chọn hướng trục dài, tỉ lệ và ba nhịp uốn bờ. Đảo cảng / pháo đài / hang / căn cứ: trục dài vuông góc
+## hướng chính, nên bến, cổng, cửa hang nằm trên sườn dài. Điểm trên lục địa giữ hình tròn (chỉ dựng nhà).
 func _plan_shape() -> void:
 	bound = radius
 	if _main:
 		return
 	var sd := int(def.get("seed", 1))
-	var aspect := clampf(float(def.get("aspect", 1.7 + float((sd * 37) % 8) * 0.09)), 1.5, 2.5)
+	var aspect := clampf(float(def.get("aspect", 1.2 + float((sd * 37) % 8) * 0.05)), 1.1, 2.4)
 	half_a = SHAPE_S * sqrt(aspect)
 	half_b = SHAPE_S / sqrt(aspect)
 	var ang := float((sd * 47) % 180)
@@ -256,10 +257,15 @@ func _plan_shape() -> void:
 			ang = float(def[k]) + 90.0
 			break
 	axis = Vector2.from_angle(deg_to_rad(ang))
+	_lobes = Vector3(fmod(sd * 2.399, TAU), fmod(sd * 4.131, TAU), fmod(sd * 1.717, TAU))
+	_quay_dir = Vector2.ZERO
+	quay_half = 0.0
+	if def.has("port"):
+		_quay_dir = Vector2.from_angle(deg_to_rad(float(def.get("port_angle", 0.0))))
+		quay_half = minf(radius * half_a * QUAY_K, 200.0)
 	bound = 0.0
-	for i in 64:
-		bound = maxf(bound, extent(Vector2.from_angle(TAU * i / 64.0)))
-	quay_half = minf(radius * half_a * QUAY_K, 220.0) if def.has("port") else 0.0
+	for i in 96:
+		bound = maxf(bound, extent(Vector2.from_angle(TAU * i / 96.0)))
 	_bay.seed = sd + 313
 	_bay.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_bay.frequency = 1.0 / (radius * 0.45)
@@ -269,36 +275,41 @@ func _plan_shape() -> void:
 func extent(dir: Vector2) -> float:
 	if _main:
 		return radius
-	# Tia từ tâm cắt hình chữ nhật bo góc: trúng cạnh dài, cạnh ngắn, hoặc cung tròn ở góc.
 	var a := half_a * radius
 	var b := half_b * radius
-	var c := b * SHAPE_CORNER
-	var u := absf(dir.x * axis.x + dir.y * axis.y)
-	var v := absf(dir.y * axis.x - dir.x * axis.y)
-	if v * a <= u * (b - c):
-		return a / u
-	if u * b <= v * (a - c):
-		return b / v
-	var k := Vector2(a - c, b - c)
-	var p := u * k.x + v * k.y
-	return p + sqrt(maxf(p * p - k.length_squared() + c * c, 0.0))
+	var u := dir.x * axis.x + dir.y * axis.y
+	var v := dir.y * axis.x - dir.x * axis.y
+	var oval := 1.0 / sqrt(u * u / (a * a) + v * v / (b * b))
+	var t := atan2(v, u)
+	var r := oval * (1.0 + 0.13 * sin(2.0 * t + _lobes.x) + 0.11 * sin(3.0 * t + _lobes.y) + 0.06 * sin(5.0 * t + _lobes.z))
+	if _quay_dir != Vector2.ZERO:
+		# Trước cảng: mép đi theo đường thẳng vuông góc hướng bến, hai đầu chuyển dần về dáng tự nhiên.
+		var face := dir.dot(_quay_dir)
+		if face > 0.2:
+			var qu := _quay_dir.x * axis.x + _quay_dir.y * axis.y
+			var qv := _quay_dir.y * axis.x - _quay_dir.x * axis.y
+			var depth := 1.0 / sqrt(qu * qu / (a * a) + qv * qv / (b * b))
+			var line := depth / face
+			var lateral := absf(dir.cross(_quay_dir)) * line
+			r = lerpf(r, line, smoothstep(quay_half * 1.6, quay_half * 0.9, lateral))
+	return r
 
 
 func rim(angle: float) -> float:
 	return extent(Vector2(cos(angle), sin(angle)))
 
 
-## "Bán kính chuẩn hoá" của điểm cục bộ: 1 = trên mép hình chữ nhật bo góc, 0 = trên trục giữa. Tính theo
-## khoảng cách thật tới mép (chia nửa cạnh ngắn) nên bãi cát rộng đều, hai đầu đảo không thành cả sa mạc.
+## "Bán kính chuẩn hoá" của điểm cục bộ: 1 = trên mép đảo, 0 = giữa đảo. Ngoài mép đo theo khoảng cách thật
+## (chia nửa trục ngắn) nên bãi cát rộng đều, mũi đất dài không thành cả sa mạc.
 func shape_q(x: float, z: float) -> float:
+	var d := sqrt(x * x + z * z)
 	if _main:
-		return sqrt(x * x + z * z) / radius
-	var b := half_b * radius
-	var c := b * SHAPE_CORNER
-	var dx := absf(x * axis.x + z * axis.y) - (half_a * radius - c)
-	var dz := absf(z * axis.x - x * axis.y) - (b - c)
-	var sd := Vector2(maxf(dx, 0.0), maxf(dz, 0.0)).length() + minf(maxf(dx, dz), 0.0) - c
-	return 1.0 + sd / b
+		return d / radius
+	if d < 0.01:
+		return 0.0
+	var e := extent(Vector2(x, z) / d)
+	var t := d / e
+	return lerpf(t, 1.0 + (d - e) / (half_b * radius), clampf(t, 0.0, 1.0))
 
 
 ## Điểm toàn cục p có nằm trong đảo (nới thêm margin mét) không.
@@ -621,9 +632,16 @@ func grass_at(gx: float, gz: float) -> Dictionary:
 
 
 func _build_terrain() -> void:
-	# Lưới theo khung bao của hình chữ nhật xoay; bước ~5,5 m.
-	var ex := radius * (half_a * absf(axis.x) + half_b * absf(axis.y)) * 1.16
-	var ez := radius * (half_a * absf(axis.y) + half_b * absf(axis.x)) * 1.16
+	# Lưới theo khung bao của dáng đảo; bước ~5,5 m.
+	var ex := 0.0
+	var ez := 0.0
+	for i in 96:
+		var d := Vector2.from_angle(TAU * i / 96.0)
+		var e := extent(d)
+		ex = maxf(ex, absf(d.x) * e)
+		ez = maxf(ez, absf(d.y) * e)
+	ex *= 1.18
+	ez *= 1.18
 	var nx := clampi(int(ex * 2.0 / 5.5), 60, 170)
 	var nz := clampi(int(ez * 2.0 / 5.5), 60, 170)
 	var w := nx + 1
@@ -1648,7 +1666,7 @@ func _scatter_props() -> void:
 		"ruins":
 			k_tree = 1.8
 			k_try = 1.35
-	var cap_palm := int(radius * 0.85 * k_palm)     # đảo chữ nhật đất rộng hơn ~1,4 lần
+	var cap_palm := int(radius * 0.85 * k_palm)     # đảo thuôn, đất rộng hơn đảo tròn cũ
 	var cap_tree := int(radius * 1.9 * k_tree)
 	var cap_rock := int(radius * 0.27)
 	var n_palm := 0
@@ -2128,7 +2146,9 @@ func _build_streets() -> void:
 		var p1: Vector2 = P.call(float(line[i + 1][1]), b1)
 		# Chừa cầu tàu chính và chỗ triền đóng tàu / công trình đã dựng.
 		var mid := (p0 + p1) * 0.5
-		if absf((b0 + b1) * 0.5) < 42.0 or not _quay_clear(mid, 3.0):
+		# Đoạn bờ lui sâu vào trong thì không xây kè giữa nước.
+		var wet := minf(height_local(p0.x, p0.y), height_local(p1.x, p1.y)) < 0.3
+		if absf((b0 + b1) * 0.5) < 42.0 or wet or not _quay_clear(mid, 3.0):
 			if road.size() >= 2:
 				_road_strip(road, 3.2)
 			road.clear()

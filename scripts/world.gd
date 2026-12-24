@@ -7405,6 +7405,10 @@ func _test_boarding2() -> void:
 
 ## Thử L3: tàu địch áp sát mạn phải tàu mình, vào áp mạn rồi đu dây sang boong nó. hp_k: phần máu còn lại của địch.
 func _charge_stage(hp_k: float, faction: String) -> Ship:
+	# Mỗi phần thử bắt đầu với người chơi còn sống, đầy máu (phần trước để lại vết thương thì không tính).
+	if _dead:
+		_respawn()
+	character.revive()
 	var cs := player_ship
 	if not _boarding.is_empty():
 		_end_boarding(false)
