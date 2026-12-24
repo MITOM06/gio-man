@@ -3,8 +3,12 @@ extends RefCounted
 ## Trận đổ bộ giữa tàu mình và tàu địch đang áp mạn: quân hai bên sang tàu nhau theo đợt, mỗi bên để người
 ## ở lại giữ tàu, tàu địch còn viện binh dưới hầm trồi lên. world.gd tạo lúc áp mạn và gọi update() mỗi khung.
 
-const WAVES := [3.0, 65.0, 130.0, 195.0]   # giây (tính từ lúc áp mạn) tung từng đợt
-const EARLY_GAP := 62.0                    # đợt trước chết sạch thì đợt sau lên sớm, nhưng cách ít nhất chừng này
+const WAVES := [3.0, 35.0, 70.0, 105.0]    # giây (tính từ lúc áp mạn) tung từng đợt, muộn nhất
+const EARLY_GAP := 10.0                    # đợt trước chết sạch / hết đụng nhau thì đợt sau lên sớm, cách ít nhất chừng này
+const TOUGH := 1.5                         # lính hai bên trong trận đổ bộ trâu hơn: hệ số máu
+const OUTNUMBER := 2.0                     # quân mình gấp chừng này số địch còn lại (gồm viện binh) là áp đảo
+const PANIC_FROM := 0.25                   # ... và địch đã mất ít nhất phần này thì bắt đầu mất tinh thần
+const PANIC_RATE := 10.0                   # nhuệ khí địch tụt mỗi giây khi bị áp đảo
 const RESERVE_K := 0.5                     # viện binh địch = quân số lúc áp mạn x hệ số, kẹp trong [MIN, MAX]
 const RESERVE_MIN := 4
 const RESERVE_MAX := 24
@@ -41,6 +45,16 @@ func setup(w: Node, enemy: Ship, at_side: float) -> void:
 		_ours.append({"cross": [], "hold": [], "spawn": 0})
 	_plan_theirs()
 	_plan_ours()
+	for f_v in foes:
+		_toughen(f_v)
+	for f_v in world.get("combatants"):
+		if is_instance_valid(f_v) and f_v is Fighter and (f_v as Fighter).team == "crew" and (f_v as Fighter).ship == mine:
+			_toughen(f_v)
+
+
+func _toughen(f: Fighter) -> void:
+	f.max_hp *= TOUGH
+	f.hp *= TOUGH
 
 
 func _plan_theirs() -> void:
@@ -105,9 +119,25 @@ func pending() -> int:
 	return n
 
 
-## Chỉ xin hàng khi mọi đợt đã tung và quân còn lại chẳng bao nhiêu.
-func can_surrender(left: int) -> bool:
-	return wave >= WAVES.size() and left <= maxi(2, ceili(total * 0.25))
+## Quân mình còn đứng được (hai boong, kể cả người chơi nếu đang trong cuộc).
+func ours_alive() -> int:
+	var n := 0
+	for f_v in world.get("combatants"):
+		if is_instance_valid(f_v) and f_v is Fighter and (f_v as Fighter).alive and (f_v as Fighter).team == "crew" \
+				and (f_v as Fighter).ship in [mine, foe]:
+			n += 1
+	var ch: Node = world.get("character")
+	if bool(ch.get("active")) and bool(ch.get("alive")):
+		n += 1
+	return n
+
+
+## Xin hàng được chưa (nhuệ khí xét riêng ở world._check_boarding). alive: địch đã lên boong còn sống.
+## Không tính giờ, không chờ đủ đợt: còn ít hoặc bị áp đảo là được, viện binh dưới hầm tính vào số còn lại.
+func can_surrender(alive: int) -> bool:
+	var left := alive + pending()
+	var ours := ours_alive()
+	return left <= ours and (left <= maxi(2, ceili(total * 0.25)) or ours >= left * OUTNUMBER)
 
 
 ## Kiểm thử: tung hết các đợt ngay.
@@ -123,15 +153,14 @@ func update(delta: float) -> void:
 		return
 	_think = 0.5
 	invaded = maxi(invaded, _count_on(foes, mine))
+	_panic(0.5)
+	_quiet = 0.0 if _contact() else _quiet + 0.5
 	if wave < WAVES.size():
-		if t >= float(WAVES[wave]) or (wave > 0 and t - _last >= EARLY_GAP and _spent()):
+		if t >= float(WAVES[wave]) or (wave > 0 and t - _last >= EARLY_GAP and (_spent() or _quiet >= 6.0)):
+			_quiet = 0.0
 			_release()
 		return
 	# Hết đợt mà hai bên mỗi đằng một tàu, không ai chạm ai: bên đông hơn tràn sang nốt.
-	if _contact():
-		_quiet = 0.0
-		return
-	_quiet += 0.5
 	if _quiet >= 6.0:
 		_quiet = 0.0
 		var a := _alive_on(foes, foe)
@@ -142,6 +171,16 @@ func update(delta: float) -> void:
 		else:
 			for i in b.size():
 				_send(b[i], foe, -side)
+
+
+## Bị áp đảo thì nhuệ khí địch tụt nhanh, không đợi phải chết thêm người.
+func _panic(dt: float) -> void:
+	var left := pending()
+	for f_v in foes:
+		if is_instance_valid(f_v) and (f_v as Fighter).alive:
+			left += 1
+	if total - left >= total * PANIC_FROM and ours_alive() >= left * OUTNUMBER:
+		foe.morale = maxf(0.0, foe.morale - PANIC_RATE * dt)
 
 
 func _release() -> void:
@@ -207,6 +246,7 @@ func _spawn(at: Vector3) -> Fighter:
 	f.display_name = Loc.t("Hải tặc") if pirate else (Loc.t("Lính tuần tra") if foe.faction == "navy" else Loc.t("Thuỷ thủ tàu buôn"))
 	f.hp = 85.0 if pirate else 55.0
 	f.max_hp = f.hp
+	_toughen(f)
 	f.damage = 14.0 if pirate else 9.0
 	f.has_pistol = randf() < 0.3
 	f.loot = 0

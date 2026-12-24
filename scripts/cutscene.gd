@@ -509,47 +509,95 @@ func _scene_surrender() -> void:
 	_aim_camera(mid + Vector3(0, 0.85, 0), Vector3(-_side * 3.7, 2.7, -3.3), Vector3(-_side * 2.7, 1.9, -2.4))
 
 
-## Khiêng hàng (hoặc ván vá tàu) từ tàu địch về tàu mình.
+## Hàng (hoặc gỗ vá tàu) đã sang tàu mình: anh em khiêng từ đống đổ bộ ra chỗ xếp, ngay trên boong tàu mình.
+## Đi thành vòng (lượt đi vác hàng, lượt về tay không trên làn bên) nên không ai chen vào ai.
 func _scene_carry(kind: String) -> void:
-	var zf := ShipLayout.z_of(_foe.prof, 0.55)
-	var zs := ShipLayout.z_of(_ship.prof, 0.55)
-	var hwf := ShipLayout.deck_half_width(_foe.prof, zf)
-	var hws := ShipLayout.deck_half_width(_ship.prof, zs)
-	var rail_f := _foe.visual.to_global(ShipLayout.gangway(_foe.prof, -_side))
-	var rail_s := _ship.visual.to_global(ShipLayout.gangway(_ship.prof, _side))
+	var lane := _carry_lane(_ship)
+	var x: float = lane.x
+	var z0: float = lane.y
+	var z1: float = lane.z
+	var inward: float = -signf(x) * LANE_W
+	var spot := func(px: float, z: float) -> Vector3:
+		return _ship.visual.to_global(Vector3(px, ShipLayout.floor_y(_ship.prof, px, z), z))
 	var up := Vector3(0, 0.95, 0)
-	var out := _ship.right() * _side      # hướng sang tàu địch
-	var span := rail_s - rail_f
-	_box(_stage, (rail_f + rail_s) * 0.5 + up - Vector3(0, 0.06, 0), Vector3(span.length() + 0.9, 0.1, 1.3), Color(0.42, 0.29, 0.16),
-		Basis(Vector3.UP, atan2(-span.z, span.x)))
+	# Hai đống ở hai đầu làn: đống vừa đưa về và đống đang xếp.
+	for end: float in [z0, z1]:
+		for i in (5 if end == z0 else 3):
+			var off := Vector3((i % 2) * 0.5 - 0.25, 0.42 * (i / 4), 0.0)
+			_cargo(_stage, kind, i).global_position = spot.call(x, end) + _ship.visual.global_basis * off
+	var path: Array = [spot.call(x, z0 + 0.9), spot.call(x, z1 - 0.9), spot.call(x + inward, z1 - 0.9), spot.call(x + inward, z0 + 0.9)]
+	path.append(path[0])
+	var out_len: float = (path[0] as Vector3).distance_to(path[1])
+	var total := 0.0
+	for i in path.size() - 1:
+		total += (path[i] as Vector3).distance_to(path[i + 1])
 	var porters: Array = []
-	for i in 7:
-		var start := _deck(_foe, _side * hwf * 0.35, zf + (i % 3 - 1) * 1.6)
-		var goal := _deck(_ship, -_side * hws * (0.35 - 0.12 * (i % 4)), zs + (i - 3) * 1.1)
-		var path := [start, rail_f + out * 0.6, rail_f + up, rail_s + up, rail_s - out * 0.7, goal]
-		var h := _actor(_crew_outfit(i), start, rail_f)
-		var load := Node3D.new()
-		h.add_child(load)
-		if kind == "repair":
-			for k in 3:
-				_box(load, Vector3((k - 1) * 0.17, 1.12 + 0.03 * (k % 2), 0.38), Vector3(0.14, 0.09, 1.5), Color(0.55, 0.38, 0.20), Basis(Vector3.UP, PI * 0.5))
-		else:
-			var item := Island.kit("crate" if i % 2 == 0 else "barrel")
-			item.scale = Vector3.ONE * 0.55
-			load.add_child(item)
-			item.position = Vector3(0, 0.95, 0.42)
-		# Người đầu tiên đã ở gần ván, những người sau nối đuôi.
-		porters.append([h, path, i * 0.55 - 1.3])
+	var n := clampi(int(total / 1.6), 2, 5)
+	for i in n:
+		var h := _actor(_crew_outfit(i), path[0], path[1])
+		var load := _cargo(h, kind, i)
+		load.position = Vector3(0, 1.0, 0.42)
+		porters.append([h, load, total * i / n])
 	_tick = func(t: float) -> void:
 		for c: Array in porters:
-			_walk(c[0], c[1], (t - float(c[2])) * 1.8, "u2/Walk_Carry", "u2/Walk_Carry")
+			var d := fposmod(float(c[2]) + t * 1.1, total)
+			var carrying := d < out_len
+			(c[1] as Node3D).visible = carrying
+			_walk(c[0], path, maxf(d, 0.01), "u2/Walk_Carry" if carrying else Human.A_WALK)
+	_tick.call(0.0)
 	if kind == "repair":
-		_caption.text = tr("Anh em khiêng gỗ tàu địch về vá thân tàu.")
+		_caption.text = tr("Gỗ lấy được đã ở trên tàu mình: anh em chất gỗ vá thân tàu.")
 	else:
-		_caption.text = tr("Khiêng hàng về tàu: thêm %s vàng.") % HUD.fmt(int(last_info.get("extra", 0)))
+		_caption.text = tr("Chất hàng xuống: thêm %s vàng.") % HUD.fmt(int(last_info.get("extra", 0)))
 		Sfx.play("coin")
-	# Cỡ trung ở đầu ván bên tàu mình: người khiêng đi thẳng về phía ống kính.
-	_aim_camera(rail_s + up, Vector3(-_side * 3.6, 1.7, 3.3), Vector3(-_side * 4.0, 1.2, 2.5))
+	_aim_camera(spot.call(x + inward * 0.5, (z0 + z1) * 0.5) + up * 0.7,
+		Vector3(signf(inward) * 3.6, 2.9, 3.6), Vector3(signf(inward) * 3.2, 2.4, 2.6))
+
+
+const LANE_W := 0.8      # cách nhau giữa làn đi và làn về
+
+
+## Dải boong trống dọc tàu dài nhất (đủ hai làn) để khiêng hàng: (x làn đi, z đầu, z cuối).
+func _carry_lane(s: Ship) -> Vector3:
+	var p: Dictionary = s.prof
+	var best := Vector3(0.0, _clear_z(s) - 1.5, _clear_z(s) + 1.5)
+	var score := -1.0
+	var hw := ShipLayout.deck_half_width(p, ShipLayout.z_of(p, 0.5))
+	for k: float in [-0.75, -0.6, -0.45, 0.45, 0.6, 0.75]:
+		var x := hw * k * _side
+		var start := NAN
+		var z := ShipLayout.z_of(p, 0.32)
+		while z <= ShipLayout.z_of(p, 0.64):
+			var free := true
+			for px: float in [x, x - signf(x) * LANE_W]:
+				var at := Vector3(px, ShipLayout.floor_y(p, px, z), z)
+				free = free and absf(px) < ShipLayout.deck_half_width(p, z) - 0.35 and ShipLayout.is_clear(p, s.obstacles, at)
+			if not free:
+				start = NAN
+			else:
+				if is_nan(start):
+					start = z
+				# Ưu tiên làn phía xa tàu địch (k < 0), dài quá 6 m thì không cần hơn.
+				var sc := minf(z - start, 6.0) - (0.5 if k > 0.0 else 0.0)
+				if sc > score:
+					score = sc
+					best = Vector3(x, maxf(start, z - 6.0), z)
+			z += 0.25
+	return best
+
+
+## Một món hàng: bó ván (vá tàu) hoặc thùng / hòm.
+func _cargo(parent: Node3D, kind: String, i: int) -> Node3D:
+	var load := Node3D.new()
+	parent.add_child(load)
+	if kind == "repair":
+		for k in 3:
+			_box(load, Vector3((k - 1) * 0.17, 0.12 + 0.03 * (k % 2), 0.0), Vector3(0.14, 0.09, 1.5), Color(0.55, 0.38, 0.20), Basis(Vector3.UP, PI * 0.5))
+	else:
+		var item := Island.kit("crate" if i % 2 == 0 else "barrel")
+		item.scale = Vector3.ONE * 0.55
+		load.add_child(item)
+	return load
 
 
 ## Rời tàu địch rồi châm lửa.
