@@ -20,6 +20,7 @@ var aa_mode := 1             # 0 MSAA, 1 MetalFX temporal (dựng 85% rồi phó
 var fullscreen := true
 var lang := "vi"             # ngôn ngữ chữ: "vi" | "en"
 var hud_full := false        # true: bày đủ mọi khung (nhiệm vụ, vàng, giờ, thông số); mặc định chỉ hiện thứ đang cần
+var map_off: Array = ["lanh_hai", "duong"]   # lớp đang ẩn trên hải đồ lớn (cho đỡ rối)
 var voice_lang := ""         # giọng hô khẩu lệnh: "" = theo ngôn ngữ chữ, "vi", "en"
 
 
@@ -49,6 +50,7 @@ func load_settings() -> void:
 	lang = str(cf.get_value("game", "lang", lang))
 	hud_full = bool(cf.get_value("game", "hud_full", hud_full))
 	voice_lang = str(cf.get_value("game", "voice_lang", voice_lang))
+	map_off = Array(cf.get_value("game", "map_off", map_off))
 	if OS.get_environment("GM_LANG") != "":      # kịch bản thử: GM_LANG=en
 		lang = OS.get_environment("GM_LANG")
 	if OS.get_environment("GM_VOICE") != "":
@@ -69,6 +71,7 @@ func save_settings() -> void:
 	cf.set_value("game", "lang", lang)
 	cf.set_value("game", "hud_full", hud_full)
 	cf.set_value("game", "voice_lang", voice_lang)
+	cf.set_value("game", "map_off", map_off)
 	cf.save(PATH)
 
 

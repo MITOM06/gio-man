@@ -24,6 +24,16 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
+## Hải đồ lớn: số mét trên một điểm ảnh, đủ chứa trọn hải đồ chữ nhật.
+func _big_scale() -> float:
+	return maxf(Game.WORLD_HALF.x * 2.0 / size.x, Game.WORLD_HALF.y * 2.0 / size.y) * 1.03
+
+
+## Lớp này có đang được bật trên hải đồ lớn không (bản đồ nhỏ thì luôn bật).
+func _on(layer: String) -> bool:
+	return not big or not Settings.map_off.has(layer)
+
+
 ## Điểm nằm ngoài khung thì dồn ra mép (mép tròn hoặc vuông theo kiểu bản đồ).
 func _to_edge(v: Vector2, edge: float) -> Vector2:
 	if round_view:
@@ -39,7 +49,7 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
 		var mid := size * 0.5
-		var per_px: float = (Game.WORLD_RADIUS * 1.05) / (minf(size.x, size.y) * 0.5)
+		var per_px := _big_scale()
 		var at: Vector2 = ((event as InputEventMouseButton).position - mid) * per_px + Vector2(Game.WORLD_CENTER.x, Game.WORLD_CENTER.z)
 		world.call("map_set_course", Vector3(at.x, 0.0, at.y), 14.0 * per_px)
 		queue_redraw()
@@ -47,8 +57,7 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		var c := size * 0.5
-		var rad := minf(size.x, size.y) * 0.5
-		var scale_m: float = (Game.WORLD_RADIUS * 1.05) / rad
+		var scale_m := _big_scale()
 		var click: Vector2 = (event as InputEventMouseButton).position
 		var best: Island = null
 		var bd := 22.0
@@ -117,6 +126,12 @@ func _flush_labels(font: Font) -> void:
 	_marks.clear()
 
 
+func _world_rect(c: Vector2, origin: Vector2, scale_m: float) -> Rect2:
+	var half := Game.WORLD_HALF / scale_m
+	var mid := c + (Vector2(Game.WORLD_CENTER.x, Game.WORLD_CENTER.z) - origin) / scale_m
+	return Rect2(mid - half, half * 2.0)
+
+
 func font_or_default() -> Font:
 	return get_theme_default_font()
 
@@ -127,10 +142,10 @@ func _draw() -> void:
 	_labels.clear()
 	_marks.clear()
 	var c := size * 0.5
-	var rad := minf(size.x, size.y) * 0.5
+	var rad := (maxf(size.x, size.y) if big else minf(size.x, size.y)) * 0.5
 	var focus: Vector3 = world.call("focus_position")
 	var on_land: bool = not bool(world.call("player_aboard"))
-	var scale_m: float = (Game.WORLD_RADIUS * 1.05) / rad if big else ((170.0 if on_land else 1100.0) / rad)
+	var scale_m: float = _big_scale() if big else ((170.0 if on_land else 1100.0) / rad)
 	var origin := Vector2(Game.WORLD_CENTER.x, Game.WORLD_CENTER.z) if big else Vector2(focus.x, focus.z)
 
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.07, 0.20, 0.30, 0.85))
@@ -143,12 +158,9 @@ func _draw() -> void:
 		var mknown: bool = Game.discovered.has("dat_lien")
 		var mcol := Color(0.74, 0.70, 0.50) if mknown else Color(0.45, 0.47, 0.45, 0.8)
 		if big:
-			var ring := PackedVector2Array()
-			var wr := Game.WORLD_RADIUS / scale_m
-			var wc := c + (Vector2(Game.WORLD_CENTER.x, Game.WORLD_CENTER.z) - origin) / scale_m
-			for k in 96:
-				ring.append(wc + Vector2.from_angle(TAU * k / 96.0) * wr)
-			for part: PackedVector2Array in Geometry2D.intersect_polygons(mpts, ring):
+			var wr := _world_rect(c, origin, scale_m)
+			var box := PackedVector2Array([wr.position, Vector2(wr.end.x, wr.position.y), wr.end, Vector2(wr.position.x, wr.end.y)])
+			for part: PackedVector2Array in Geometry2D.intersect_polygons(mpts, box):
 				if not Geometry2D.is_polygon_clockwise(part):
 					draw_colored_polygon(part, mcol)
 		else:
@@ -156,13 +168,14 @@ func _draw() -> void:
 		if big:
 			var lbl := Mainland.SW * 9300.0 + Mainland.ALONG * -2500.0
 			_lbl(c + (lbl - origin) / scale_m + Vector2(-160, 0), tr("ĐẤT LIỀN ĐÔNG LAM"), 320, 18, Color(0.75, 0.85, 1.0), 5)
-		(ml as Mainland).draw_map(self, c, origin, scale_m, rad, big, font_or_default())   # O2: đường bộ, thành phố, làng
+		if _on("duong"):
+			(ml as Mainland).draw_map(self, c, origin, scale_m, rad, big, font_or_default())   # O2: đường bộ, thành phố, làng
 	if big:
-		draw_arc(c, Game.WORLD_RADIUS / scale_m, 0, TAU, 96, Color(1, 1, 1, 0.25), 1.5)
+		draw_rect(_world_rect(c, origin, scale_m), Color(1, 1, 1, 0.3), false, 1.5)
 	# Lãnh hải các nước: vòng màu nhạt quanh cảng.
 	for isl0: Island in world.get("islands"):
 		var nid: String = Nations.PORT_NATION.get(str(isl0.def["id"]), "")
-		if nid == "":
+		if nid == "" or not _on("lanh_hai"):
 			continue
 		var zc := (Vector2(isl0.position.x, isl0.position.z) - origin) / scale_m
 		var zr := Nations.ZONE_R / scale_m
@@ -191,14 +204,14 @@ func _draw() -> void:
 				_mark(c + pv, 5.0)
 				draw_circle(c + pv, 4.5, Color(1.0, 0.85, 0.2))
 				draw_arc(c + pv, 4.5, 0, TAU, 12, Color(0.2, 0.1, 0.0), 1.2)
-		if big and known:
+		if big and known and (isl.has_port or _on("ten")):
 			var lp := (Vector2(isl.position.x, isl.position.z) - origin) / scale_m
 			var label := tr(str(isl.def["port"]) if isl.has_port else str(isl.def["name"]))
 			if Nations.PORT_NATION.has(str(isl.def["id"])):
 				label += " (" + Nations.name_of(Nations.PORT_NATION[str(isl.def["id"])]) + ")"
 			_lbl(c + lp + Vector2(-140, 6), label, 280, 16, Color(1, 0.96, 0.85), 5)
 
-	for site: Node3D in world.get("dive_sites"):
+	for site: Node3D in (world.get("dive_sites") if _on("kho_bau") else []):
 		var sd: Dictionary = site.get("def")
 		if not Game.wrecks.has(str(sd["id"])):
 			continue
@@ -212,7 +225,7 @@ func _draw() -> void:
 			_lbl(c + sv + Vector2(-70, 20), tr(str(sd["name"])), 140, 14, wc, 4)
 
 	var hn: Variant = world.get("hunt")
-	if hn != null:
+	if hn != null and _on("bai_san"):
 		for hz: Dictionary in Hunt.ZONES:
 			var hp3: Vector3 = hz["pos"]
 			var hv := (Vector2(hp3.x, hp3.z) - origin) / scale_m
@@ -228,7 +241,7 @@ func _draw() -> void:
 				_lbl(c + hv + Vector2(-80, hr + 16), tr(str(hz["name"])), 160, 14, hc, 4)
 
 	var fts: Variant = world.get("forts")
-	if fts is Array:
+	if fts is Array and _on("phao"):
 		for fo: Node3D in fts:
 			if not is_instance_valid(fo):
 				continue
@@ -243,7 +256,7 @@ func _draw() -> void:
 				var fname := str(fo.call("title"))
 				_lbl(c + fv + Vector2(-80, 22), fname, 160, 14, fc, 4)
 
-	for e: Ship in world.get("enemies"):
+	for e: Ship in (world.get("enemies") if _on("tau") else []):
 		if not is_instance_valid(e) or e.sinking:
 			continue
 		var ev := (Vector2(e.global_position.x, e.global_position.z) - origin) / scale_m
@@ -282,7 +295,7 @@ func _draw() -> void:
 				_lbl(hat + Vector2(-60, 20), tr("Căn cứ"), 120, 14, Color(0.55, 0.95, 0.6), 4)
 
 	# Bản đồ kho báu: vùng khoanh trên hải đồ (tâm lệch chỗ thật), dấu X khi đã đứng gần.
-	if not Game.map_spot.is_empty():
+	if not Game.map_spot.is_empty() and _on("kho_bau"):
 		var spot := Vector2(float(Game.map_spot.x), float(Game.map_spot.z))
 		var off := Vector2.from_angle(fmod(spot.x * 0.013 + spot.y * 0.007, TAU)) * Treasure.CIRCLE * 0.55
 		var tv := (spot + off - origin) / scale_m
@@ -299,7 +312,7 @@ func _draw() -> void:
 
 	# Hang chiến hạm huyền thoại chưa hạ: dấu đầu lâu đỏ.
 	for lid: String in Legends.LIST:
-		if Legends.beaten(lid):
+		if Legends.beaten(lid) or not _on("chien_ham"):
 			continue
 		var lp3 := Legends.lair(lid)
 		var lv2 := (Vector2(lp3.x, lp3.z) - origin) / scale_m
@@ -331,10 +344,10 @@ func _draw() -> void:
 
 	# Chai thư (scripts/bottles.gd): chai đã nhặt, vòng khoanh tin đồn.
 	var bt: Variant = world.get("bottles")
-	if bt != null:
+	if bt != null and _on("kho_bau"):
 		(bt as Node).call("draw_map", self, c, origin, scale_m, rad, big, font)
 	var rn: Variant = world.get("ruins")
-	if rn != null:
+	if rn != null and _on("kho_bau"):
 		(rn as Node).call("draw_map", self, c, origin, scale_m, rad, big, font)
 
 	for l: Dictionary in world.get("loot"):
@@ -360,7 +373,7 @@ func _draw() -> void:
 
 	# Mục tiêu nhiệm vụ: hình thoi vàng; vùng tìm kiếm là vòng tròn.
 	var qs: Node = world.get("quests")
-	if qs != null and qs.has_method("markers"):
+	if qs != null and qs.has_method("markers") and _on("nhiem_vu"):
 		for mk: Dictionary in qs.call("markers"):
 			var mp: Vector3 = mk["pos"]
 			var mv := (Vector2(mp.x, mp.z) - origin) / scale_m
@@ -410,4 +423,4 @@ func _draw() -> void:
 	_flush_labels(font)
 	if not round_view:
 		draw_rect(Rect2(Vector2.ONE, size - Vector2.ONE * 2.0), Color(0.85, 0.70, 0.35), false, 2.5)
-		draw_string(font, c + Vector2(-5, -rad + 16), tr("B"), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 0.9, 0.6))
+		draw_string(font, c + Vector2(-5, -size.y * 0.5 + 16), tr("B"), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 0.9, 0.6))

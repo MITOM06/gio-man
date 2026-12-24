@@ -51,22 +51,29 @@ func delete_slot(n: int) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 const BALL_SPEED := 95.0
 const BALL_GRAV := 14.0
-## Hải đồ là một hình tròn. 23/12: nới 9500 -> 13500 m và dời tâm về đông bắc (lục địa tây nam giữ nguyên
-## chỗ); đảo giãn ra xa nhau, thêm đảo ở vành ngoài.
+## Hải đồ là một hình chữ nhật (24/12: trước là hình tròn bán kính 13,5 km; giữ tâm nên đảo và save cũ không xê dịch,
+## chỉ nới thêm hai phía đông, tây). WORLD_RADIUS = nửa cạnh ngắn.
+const WORLD_HALF := Vector2(17500.0, 13500.0)
 const WORLD_RADIUS := 13500.0
 const WORLD_CENTER := Vector3(400.0, 0.0, -400.0)
 
 
-## Khoảng cách (mặt phẳng XZ) từ tâm hải đồ tới p.
+## "Độ xa mép": > WORLD_RADIUS - m nghĩa là điểm p cách mép hải đồ chưa tới m mét (hoặc đã ra ngoài).
 func edge_dist(p: Vector3) -> float:
-	return Vector2(p.x - WORLD_CENTER.x, p.z - WORLD_CENTER.z).length()
+	return maxf(absf(p.x - WORLD_CENTER.x) - (WORLD_HALF.x - WORLD_HALF.y), absf(p.z - WORLD_CENTER.z))
+
+
+## Kéo điểm p vào trong hải đồ, cách mép ít nhất margin.
+func clamp_world(p: Vector3, margin := 0.0) -> Vector3:
+	return Vector3(clampf(p.x, WORLD_CENTER.x - WORLD_HALF.x + margin, WORLD_CENTER.x + WORLD_HALF.x - margin), p.y,
+		clampf(p.z, WORLD_CENTER.z - WORLD_HALF.y + margin, WORLD_CENTER.z + WORLD_HALF.y - margin))
 
 
 ## Điểm ngẫu nhiên đều trong hải đồ, cách mép ít nhất margin.
 func random_point(margin: float, rng: RandomNumberGenerator = null) -> Vector3:
-	var a := (rng.randf() if rng != null else randf()) * TAU
-	var d := sqrt(rng.randf() if rng != null else randf()) * (WORLD_RADIUS - margin)
-	return WORLD_CENTER + Vector3(cos(a) * d, 0.0, sin(a) * d)
+	var u := (rng.randf() if rng != null else randf()) * 2.0 - 1.0
+	var v := (rng.randf() if rng != null else randf()) * 2.0 - 1.0
+	return WORLD_CENTER + Vector3(u * (WORLD_HALF.x - margin), 0.0, v * (WORLD_HALF.y - margin))
 
 ## Danh mục thuyền. Kích thước tính bằng mét, tốc độ m/s, turn = độ/giây.
 const SHIPS := [

@@ -5,30 +5,30 @@ extends RefCounted
 
 const CELL := 50.0
 
-var _size := 0
+var _size := Vector2i.ZERO
 var _grids := {}             # mớn nước (làm tròn) -> AStarGrid2D chỉ có đất
 var _height: Callable        # terrain_height(Vector3) -> float
-var _radius := 5000.0
+var _half := Vector2(5000.0, 5000.0)
 var _lands: Array = []        # [{pos: Vector3, r: float}] vùng có đất; ngoài đó khỏi dò độ sâu
 var _origin := Vector3.ZERO   # tâm hải đồ (Game.WORLD_CENTER)
 var _main: Mainland = null    # lục địa: dò theo khoảng cách tới bờ thay cho danh sách vùng đất
 
 
-func setup(height_fn: Callable, world_radius: float, lands: Array, origin := Vector3.ZERO, main: Mainland = null) -> void:
+func setup(height_fn: Callable, world_half: Vector2, lands: Array, origin := Vector3.ZERO, main: Mainland = null) -> void:
 	_lands = lands
 	_height = height_fn
-	_radius = world_radius
+	_half = world_half
 	_origin = origin
 	_main = main
-	_size = int(ceil(world_radius * 2.0 / CELL))
+	_size = Vector2i((world_half * 2.0 / CELL).ceil())
 
 
 func _cell(p: Vector3) -> Vector2i:
-	return Vector2i(clampi(int(floor((p.x - _origin.x + _radius) / CELL)), 0, _size - 1), clampi(int(floor((p.z - _origin.z + _radius) / CELL)), 0, _size - 1))
+	return Vector2i(clampi(int(floor((p.x - _origin.x + _half.x) / CELL)), 0, _size.x - 1), clampi(int(floor((p.z - _origin.z + _half.y) / CELL)), 0, _size.y - 1))
 
 
 func _center(c: Vector2i) -> Vector3:
-	return Vector3((c.x + 0.5) * CELL - _radius + _origin.x, 0.0, (c.y + 0.5) * CELL - _radius + _origin.z)
+	return Vector3((c.x + 0.5) * CELL - _half.x + _origin.x, 0.0, (c.y + 0.5) * CELL - _half.y + _origin.z)
 
 
 ## Lưới đất cho tàu có mớn nước draft. Ô cạn, và ô sát ô cạn, đều chặn (chừa bề ngang thân tàu).
@@ -53,8 +53,8 @@ func _grid(draft: float) -> AStarGrid2D:
 						break
 	# Lục địa: ô sâu trong đất liền chặn luôn, ô ven bờ mới dò độ sâu.
 	if _main != null:
-		for y2 in _size:
-			for x2 in _size:
+		for y2 in _size.y:
+			for x2 in _size.x:
 				var c2 := _center(Vector2i(x2, y2))
 				var sd := _main.sdist(c2.x, c2.z)
 				if sd < -320.0:
@@ -67,7 +67,7 @@ func _grid(draft: float) -> AStarGrid2D:
 						shallow[Vector2i(x2, y2)] = true
 						break
 	var g := AStarGrid2D.new()
-	g.region = Rect2i(0, 0, _size, _size)
+	g.region = Rect2i(Vector2i.ZERO, _size)
 	g.cell_size = Vector2(CELL, CELL)
 	g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	g.update()

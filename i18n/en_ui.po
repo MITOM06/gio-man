@@ -1019,3 +1019,27 @@ msgstr "Its ship is %s-sized."
 
 msgid "Đang dựng biển đảo…"
 msgstr "Building the seas and islands…"
+
+msgid "Bấm để ẩn / hiện"
+msgstr "Click to show / hide"
+
+msgid "Tên đảo, làng"
+msgstr "Island and village names"
+
+msgid "Đường bộ, làng mạc"
+msgstr "Roads and villages"
+
+msgid "Lãnh hải các nước"
+msgstr "Territorial waters"
+
+msgid "Tàu trên biển"
+msgstr "Ships at sea"
+
+msgid "Pháo đài"
+msgstr "Forts"
+
+msgid "Kho báu, xác tàu, thư"
+msgstr "Treasure, wrecks, letters"
+
+msgid "Chiến hạm huyền thoại"
+msgstr "Legendary warships"

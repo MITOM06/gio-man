@@ -2841,7 +2841,7 @@ func _plan_course() -> Array:
 		var lands: Array = []
 		for isl0: Island in islands:
 			lands.append({"pos": isl0.position, "r": isl0.bound * 1.15 + Navigator.CELL})
-		_nav.setup(terrain_height, Game.WORLD_RADIUS, lands, Game.WORLD_CENTER, mainland)
+		_nav.setup(terrain_height, Game.WORLD_HALF, lands, Game.WORLD_CENTER, mainland)
 	var avoid: Array = []
 	for fo: Node3D in forts:
 		if is_instance_valid(fo) and bool(fo.call("is_hostile")):
@@ -2886,7 +2886,7 @@ func map_set_course(at: Vector3, snap_r: float) -> void:
 		Game.say(tr("Đã huỷ điểm đến."))
 		return
 	clear_course()
-	var goal := Game.WORLD_CENTER + (Vector3(at.x, 0.0, at.z) - Game.WORLD_CENTER).limit_length(Game.WORLD_RADIUS - 100.0)
+	var goal := Game.clamp_world(Vector3(at.x, 0.0, at.z), 100.0)
 	var name_ := tr("điểm đã đánh dấu")
 	_goal_port = false
 	for isl: Island in islands:
@@ -3992,11 +3992,10 @@ func _keep_on_map(delta: float) -> void:
 	if mode != Mode.FOOT or character.ship != null or not character.active:
 		return
 	var p := character.global_position
-	var rel := Vector3(p.x - Game.WORLD_CENTER.x, 0.0, p.z - Game.WORLD_CENTER.z)
-	if rel.length() <= Game.WORLD_RADIUS:
+	var kept := Game.clamp_world(p)
+	if kept.is_equal_approx(p):
 		return
-	rel = rel.limit_length(Game.WORLD_RADIUS)
-	character.global_position = Vector3(Game.WORLD_CENTER.x + rel.x, p.y, Game.WORLD_CENTER.z + rel.z)
+	character.global_position = kept
 	if _edge_foot_t <= 0.0:
 		_edge_foot_t = 8.0
 		Game.say(tr("Hải đồ kết thúc ở đây. Núi rừng phía trước chưa ai vẽ được, quay lại thôi."))

@@ -219,13 +219,14 @@ func setup(w: Node) -> void:
 			_shapes.append(null)
 	# Khối thô: mọi khối có đất hoặc bãi cạn, trong vòng thế giới + một dải chân trời.
 	var c := Vector2(Game.WORLD_CENTER.x, Game.WORLD_CENTER.z)
-	var reach := Game.WORLD_RADIUS + 2200.0
-	var lo := Vector2i(int(floor((c.x - reach) / SUPER)), int(floor((c.y - reach) / SUPER)))
-	var hi := Vector2i(int(floor((c.x + reach) / SUPER)), int(floor((c.y + reach) / SUPER)))
+	var reach := 2200.0
+	var world_rect := Rect2(c - Game.WORLD_HALF, Game.WORLD_HALF * 2.0).grow(reach)
+	var lo := Vector2i(int(floor(world_rect.position.x / SUPER)), int(floor(world_rect.position.y / SUPER)))
+	var hi := Vector2i(int(floor(world_rect.end.x / SUPER)), int(floor(world_rect.end.y / SUPER)))
 	for sy in range(lo.y, hi.y + 1):
 		for sx in range(lo.x, hi.x + 1):
 			var r := Rect2(sx * SUPER, sy * SUPER, SUPER, SUPER)
-			if _rect_dist(c, r) > reach:
+			if not world_rect.intersects(r):
 				continue
 			var any := false
 			for j in 9:
@@ -644,13 +645,13 @@ func grass_at(x: float, z: float) -> Dictionary:
 func map_outline() -> PackedVector2Array:
 	if not _outline.is_empty():
 		return _outline
-	var v := -11500.0
-	while v <= 11500.0:
+	var v := -19000.0
+	while v <= 19000.0:
 		var u := coast_u(v)
 		_outline.append(SW * u + ALONG * v)
 		v += 60.0
-	_outline.append(SW * 17000.0 + ALONG * 11500.0)
-	_outline.append(SW * 17000.0 + ALONG * -11500.0)
+	_outline.append(SW * 30000.0 + ALONG * 19000.0)
+	_outline.append(SW * 30000.0 + ALONG * -19000.0)
 	return _outline
 
 
