@@ -5,10 +5,11 @@ extends RefCounted
 
 const WAVES := [3.0, 35.0, 70.0, 105.0]    # giây (tính từ lúc áp mạn) tung từng đợt, muộn nhất
 const EARLY_GAP := 10.0                    # đợt trước chết sạch / hết đụng nhau thì đợt sau lên sớm, cách ít nhất chừng này
-const TOUGH := 1.5                         # lính hai bên trong trận đổ bộ trâu hơn: hệ số máu
+const TOUGH := 2.2                         # lính hai bên trong trận đổ bộ trâu hơn: hệ số máu
+const FOE_BITE := 1.8                       # đòn địch nặng hơn: lính trâu cả hai bên mà quân mình không mất ai thì quá dễ
 const OUTNUMBER := 2.0                     # quân mình gấp chừng này số địch còn lại (gồm viện binh) là áp đảo
-const PANIC_FROM := 0.25                   # ... và địch đã mất ít nhất phần này thì bắt đầu mất tinh thần
-const PANIC_RATE := 10.0                   # nhuệ khí địch tụt mỗi giây khi bị áp đảo
+const PANIC_FROM := 0.4                   # ... và địch đã mất ít nhất phần này thì bắt đầu mất tinh thần
+const PANIC_RATE := 4.0                   # nhuệ khí địch tụt mỗi giây khi bị áp đảo
 const RESERVE_K := 0.5                     # viện binh địch = quân số lúc áp mạn x hệ số, kẹp trong [MIN, MAX]
 const RESERVE_MIN := 4
 const RESERVE_MAX := 24
@@ -47,6 +48,7 @@ func setup(w: Node, enemy: Ship, at_side: float) -> void:
 	_plan_ours()
 	for f_v in foes:
 		_toughen(f_v)
+		(f_v as Fighter).damage *= FOE_BITE
 	for f_v in world.get("combatants"):
 		if is_instance_valid(f_v) and f_v is Fighter and (f_v as Fighter).team == "crew" and (f_v as Fighter).ship == mine:
 			_toughen(f_v)
@@ -247,7 +249,7 @@ func _spawn(at: Vector3) -> Fighter:
 	f.hp = 85.0 if pirate else 55.0
 	f.max_hp = f.hp
 	_toughen(f)
-	f.damage = 14.0 if pirate else 9.0
+	f.damage = (14.0 if pirate else 9.0) * FOE_BITE
 	f.has_pistol = randf() < 0.3
 	f.loot = 0
 	f.job = "boarder"
