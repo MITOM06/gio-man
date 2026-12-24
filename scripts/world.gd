@@ -4579,8 +4579,12 @@ func _update_foot() -> void:
 		hud.set_prompt(tr("[F] hoặc chuột trái: Hạ gục"))
 	elif ch.level == "climb":
 		hud.set_prompt(tr("W / S: leo lên / xuống"))
-	elif ch.level == "wall" or ch.level == "hull":
+	elif ch.level == "hull":
+		hud.set_prompt(tr("W / S: leo thang  ·  Space: nhảy ra  ·  C: buông tay"))
+	elif ch.level == "wall":
 		hud.set_prompt(tr("W A S D: leo  ·  Space + W: bật lên  ·  Space: nhảy ra  ·  C: buông tay"))
+	elif _foot_opt.is_empty() and ch.level == "swim" and not nearby_ships(ch.global_position, 8.0).is_empty():
+		hud.set_prompt(tr("Bơi tới thang gỗ bên mạn tàu để leo lên"))
 	elif ch.level == "mantle":
 		hud.set_prompt("")
 	elif _foot_opt.is_empty() and ch.level == "deck" and ch.ship != null and not ShipLayout.in_cabin(ch.ship.prof, ch.local) \
@@ -4595,7 +4599,7 @@ func _update_foot() -> void:
 			hud.set_prompt(tr("Hướng ra ngoài + Space: nhảy qua lan can"))
 	elif _foot_opt.is_empty() and ch.wall_ahead():
 		hud.set_prompt(tr("Giữ Shift + W (hoặc Space): leo lên"))
-		hint("wall", tr("Leo trèo: giữ Shift và chạy vào tường. Khi leo: W A S D di chuyển, Space + W bật lên, C buông tay."))
+		hint("wall", tr("Chỉ leo được chỗ có chỗ bám: thang, vách đá. Giữ Shift và chạy vào; W A S D di chuyển, C buông tay."))
 	elif ch.level == "top":
 		hud.set_prompt(tr("[F] Leo xuống  ·  [Space] Lao xuống biển"))
 	elif _foot_opt.is_empty():
@@ -7461,12 +7465,25 @@ func _bow_point(sh: Ship, t: float, y: float) -> Vector3:
 	return sh.visual.to_global((hp[0] as Vector3) + n * 1.6)
 
 
+## Chỗ bám ngoài vách đất (đá tảng, thang nhà) tại điểm at.
+func hold_at(at: Vector3) -> bool:
+	for isl: Island in islands:
+		if not isl.near(at, 5.0):
+			continue
+		for h: Array in isl.holds:
+			var c: Vector3 = h[0]
+			if Vector2(at.x - c.x, at.z - c.z).length() <= float(h[1]) and at.y >= c.y - 0.5 and at.y <= c.y + float(h[2]):
+				return true
+	return false
+
+
 ## Thử: bơi sát mạn tàu mình, bơi vào thân tàu để bám rồi giữ W leo lên boong.
 func _test_climb_aboard() -> void:
 	var sh := player_ship
 	sh.speed = 0.0
 	var side := 1.0
-	var p := sh.visual.to_global(Vector3(side * (sh.half_beam + 1.4), 0, 0))
+	var lz := ShipLayout.z_of(sh.prof, float(ShipLayout.ladders(sh.prof)[0]))
+	var p := sh.visual.to_global(Vector3(side * (sh.half_beam + 1.4), 0, lz))
 	character.set_active(true)
 	mode = Mode.FOOT
 	character.enter_water(Vector3(p.x, Waves.height(p.x, p.z) - 1.0, p.z), 0.0)
@@ -7487,34 +7504,26 @@ func _test_climb_aboard() -> void:
 
 ## Thử: tìm một bức tường nhà gần quảng trường, chạy vào giữ Shift + W để leo lên mái.
 func _test_climb_house(isl: Island) -> void:
-	var c := isl.surface_point(isl.town_center.x, isl.town_center.y) + Vector3(0, 1.2, 0)
+	# Thang nhà gần quảng trường nhất; chạy vào từ phía ngoài.
+	var c := isl.surface_point(isl.town_center.x, isl.town_center.y)
+	var lad: Vector3 = Vector3.INF
+	for h: Array in isl.holds:
+		if bool(h[3]) and (lad == Vector3.INF or c.distance_to(h[0]) < c.distance_to(lad)):
+			lad = h[0]
+	if lad == Vector3.INF:
+		print("HOUSE none")
+		return
 	var space := get_world_3d().direct_space_state
 	var best: Dictionary = {}
-	for i in 48:
-		var a := TAU * i / 48.0
-		var d := Vector3(cos(a), 0, sin(a))
-		var q := PhysicsRayQueryParameters3D.create(c, c + d * 45.0, 1)
-		var hit := space.intersect_ray(q)
-		if hit.is_empty():
-			continue
-		var n: Vector3 = hit["normal"]
-		if absf(n.y) > 0.2:
-			continue
-		# Phải là mặt tường rộng và cao (nhà), không phải cột cờ / thùng.
-		var hp0: Vector3 = hit["position"]
-		var side0 := Vector3(n.z, 0, -n.x)
-		var wide := true
-		for off: Vector3 in [side0 * 1.2, -side0 * 1.2, Vector3(0, 2.2, 0)]:
-			var a0 := hp0 + n * 0.5 + off
-			var h0 := space.intersect_ray(PhysicsRayQueryParameters3D.create(a0, a0 - n * 1.0, 1))
-			if h0.is_empty():
-				wide = false
-		if not wide:
-			continue
-		if best.is_empty() or c.distance_to(hit["position"]) < c.distance_to(best["position"]):
+	for i in 16:
+		var a := TAU * i / 16.0
+		var from := lad + Vector3(cos(a) * 2.0, 1.2, sin(a) * 2.0)
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, Vector3(lad.x, from.y, lad.z) - Vector3(cos(a), 0, sin(a)) * 0.6, 1))
+		if not hit.is_empty() and absf((hit["normal"] as Vector3).y) < 0.2 and Vector2(cos(a), sin(a)).dot(Vector2(hit["normal"].x, hit["normal"].z)) > 0.9:
 			best = hit
+			break
 	if best.is_empty():
-		print("HOUSE none")
+		print("HOUSE no wall at ladder")
 		return
 	var n2: Vector3 = best["normal"]
 	n2.y = 0.0

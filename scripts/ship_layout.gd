@@ -737,6 +737,30 @@ static func _through_wall(p: Dictionary, i: int, from: Vector3, to: Vector3) -> 
 # =====================================================================
 
 ## Tham số t (0 = mũi, 1 = đuôi) của điểm cục bộ l trên thân tàu, tính cả độ vát mũi / đuôi (z_at).
+## Thang gỗ đóng ngoài mạn (cả hai bên): chỗ DUY NHẤT bám trèo lên tàu được. Trả các vị trí t dọc thân.
+const LADDER_REACH := 1.1     # đứng / bơi lệch thang chừng này (m) vẫn với tới
+
+static func ladders(p: Dictionary) -> Array:
+	return [0.42, 0.66] if float(p.L) > 30.0 else [0.5]
+
+
+## Thang gần t nhất.
+static func ladder_near(p: Dictionary, t: float) -> float:
+	var best := 0.5
+	var bd := 9.0
+	for lt: float in ladders(p):
+		if absf(lt - t) < bd:
+			bd = absf(lt - t)
+			best = lt
+	return best
+
+
+## Ở t có với tới thang không: trả t của thang, không thì -1.
+static func ladder_at(p: Dictionary, t: float) -> float:
+	var lt := ladder_near(p, t)
+	return lt if absf(lt - t) * float(p.L) <= LADDER_REACH else -1.0
+
+
 static func hull_t(p: Dictionary, l: Vector3) -> float:
 	var t := t_of(p, l.z)
 	for i in 3:

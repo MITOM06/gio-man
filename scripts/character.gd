@@ -1307,7 +1307,15 @@ func wall_ahead() -> bool:
 		return false
 	var p := global_position + Vector3(0, 1.0, 0)
 	var hit := _ray(p, p + facing_dir() * 1.1)
-	return not hit.is_empty() and _climbable(hit["normal"])
+	return not hit.is_empty() and _climbable(hit["normal"]) and _holdable(hit["position"], hit["normal"])
+
+
+## Chỗ này có chỗ bám không: vách đất / đá tự nhiên, đá tảng, thang. Tường nhà trơn, thùng, rào thì không.
+func _holdable(at: Vector3, n: Vector3) -> bool:
+	var inside := at - Vector3(n.x, 0, n.z).normalized() * 0.25
+	if absf(float(world.call("terrain_height", inside)) - at.y) < 0.8:
+		return true
+	return bool(world.call("hold_at", at))
 
 
 ## Thử bám tường theo hướng dir. in_air = đang rơi / nhảy (bám ở tầm tay).
@@ -1320,20 +1328,12 @@ func _try_wall_start(dir: Vector3, in_air: bool) -> bool:
 		if hit.is_empty():
 			continue
 		var n: Vector3 = hit["normal"]
-		if not _climbable(n):
+		if not _climbable(n) or not _holdable(hit["position"], n):
 			continue
 		var nh := Vector3(n.x, 0, n.z).normalized()
 		if dir.dot(-nh) < 0.45:
 			continue
 		var hp: Vector3 = hit["position"]
-		# Vật thấp (thùng, rào, bậc): đu qua luôn thay vì leo.
-		if not in_air:
-			var chest := _ray(base + Vector3(0, 1.5, 0), base + Vector3(0, 1.5, 0) + dir * 1.0)
-			if chest.is_empty():
-				var step := _find_ledge(hp - nh * 0.05, nh, base.y + 1.6)
-				if not step.is_empty():
-					_start_mantle(global_position, step["pos"], "world", "land")
-					return true
 		_wall_n = nh
 		level = "wall"
 		collision_layer = 0
@@ -1385,7 +1385,9 @@ func _do_wall(delta: float, ix: float, iy: float, blocked: bool) -> void:
 	# Bám theo bề mặt ở tầm ngực.
 	var chest := want + Vector3(0, 1.1, 0)
 	var hit := _ray(chest + n * 0.6, chest - n * 0.9)
-	if not hit.is_empty() and _climbable(hit["normal"]):
+	if not hit.is_empty() and _climbable(hit["normal"]) and not _holdable(hit["position"], hit["normal"]):
+		moving = false      # hết chỗ bám về phía đó: đứng yên tại chỗ
+	elif not hit.is_empty() and _climbable(hit["normal"]):
 		var nn: Vector3 = hit["normal"]
 		nn = Vector3(nn.x, 0, nn.z).normalized()
 		_wall_n = n.lerp(nn, 0.35).normalized()
@@ -1584,7 +1586,10 @@ func _try_hull_start(dir: Vector3, reach := 0.6) -> bool:
 		var dl := s.visual.global_transform.basis.inverse() * dir
 		if Vector2(dl.x, dl.z).dot(-Vector2(n.x, n.z)) < 0.45:
 			continue
-		_start_hull(s, t, l.y - 0.9, side)
+		var lt := ShipLayout.ladder_at(p, t)
+		if lt < 0.0:
+			continue        # vỏ trơn: phải tới đúng chỗ có thang
+		_start_hull(s, lt, l.y - 0.9, side)
 		return true
 	return false
 
@@ -1635,8 +1640,9 @@ func _try_ship_catch() -> bool:
 		var surf: Vector3 = hp[0]
 		var n: Vector3 = hp[1]
 		var off := Vector2(l.x - surf.x, l.z - surf.z).dot(Vector2(n.x, n.z))
-		if off > -0.75 and off < 0.35:
-			_start_hull(s, th, minf(l.y, top - 1.75), side)
+		var lt := ShipLayout.ladder_at(p, th)
+		if off > -0.75 and off < 0.35 and lt >= 0.0:
+			_start_hull(s, lt, minf(l.y, top - 1.75), side)
 			return true
 	return false
 
@@ -1645,11 +1651,10 @@ func _do_hull(delta: float, ix: float, iy: float, blocked: bool) -> void:
 	var p: Dictionary = ship.prof
 	var side := _hull_side
 	var spd_up := 2.3 if Input.is_action_pressed("sprint") else 1.7
-	if iy != 0.0 or ix != 0.0:
-		_climb_phase += (absf(iy) * spd_up + absf(ix) * 1.6) * delta * 2.2
+	if iy != 0.0:
+		_climb_phase += absf(iy) * spd_up * delta * 2.2
 	local.y += iy * spd_up * delta
-	# Sang ngang: D là sang phải khi mặt quay vào thân tàu.
-	_hull_tt = clampf(_hull_tt - side * ix * 1.6 * delta / float(p.L), 0.03, 0.97)
+	# Đang bám thang: chỉ lên xuống, vỏ hai bên không có chỗ bám.
 	var t := _hull_tt
 	var top: float = ShipBuilder.deck_y(p, t) + float(p.bul)
 	var keel := ShipBuilder.keel_y(p, t)
@@ -1677,7 +1682,7 @@ func _do_hull(delta: float, ix: float, iy: float, blocked: bool) -> void:
 		else:
 			human.play(Human.A_CLIMB, 0.2, 0.2)
 	else:
-		_wall_pose(iy != 0.0 or ix != 0.0)
+		_wall_pose(iy != 0.0)
 	# Xuống tới mặt nước thì buông tay bơi.
 	var g := global_position
 	if iy < 0.0 and g.y < Waves.height(g.x, g.z) - 0.9:
@@ -1712,6 +1717,7 @@ func _cross_to(other: Ship, side: float) -> void:
 	var ot := clampf(ShipLayout.t_of(op, lo.z), rng.x + 0.05, rng.y - 0.05)
 	var oside := signf(lo.x) if absf(lo.x) > 0.05 else -side
 	var y := clampf(lo.y - 0.3, ShipBuilder.keel_y(op, ot) + 0.6, ShipBuilder.deck_y(op, ot) + float(op.bul) - 1.9)
+	ot = ShipLayout.ladder_near(op, ot)
 	var hp: Array = _hull_point(op, ot, y + 1.2, oside)
 	var grab_l := Vector3((hp[0] as Vector3).x, y, (hp[0] as Vector3).z)
 	var wc := pivot.global_rotation.y

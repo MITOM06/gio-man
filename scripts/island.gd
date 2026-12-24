@@ -90,6 +90,8 @@ var camps: Array = []
 var towers: Array = []
 var bushes: Array = []
 var houses_built := 0
+## Chỗ bám leo được ngoài vách đất: [Vector3 chân (toàn cục), bán kính, cao, là thang].
+var holds: Array = []
 ## Kiểu đảo (khoá "kind" trong ISLANDS): "" thường | volcano | reef | ruins | cave | fort.
 var biome := ""
 ## Chỗ dựng pháo đài (chỉ đảo kind = fort): {pos: Vector3 toàn cục, yaw, radius}; đảo khác để {}.
@@ -1496,6 +1498,42 @@ static func fort_tower_mesh() -> ArrayMesh:
 
 
 ## Đặt nhà tại vị trí cục bộ l2, mặt tiền quay về hướng yaw. Trả về false nếu đất quá dốc / quá sát nước.
+static var _ladder_meshes := {}
+
+
+## Thang gỗ dựa tường: hai thanh dọc + bậc, cao tới mép mái.
+func _house_ladder(at: Vector2, yaw: float, base_y: float, top: float) -> void:
+	var tall := top - 0.3
+	var foot := minf(height_local(at.x, at.y), base_y)
+	var h := base_y - foot + tall
+	var key := snappedf(h, 0.25)
+	if not _ladder_meshes.has(key):
+		var st := SurfaceTool.new()
+		var rail := BoxMesh.new()
+		rail.size = Vector3(0.07, key, 0.07)
+		var rung := BoxMesh.new()
+		rung.size = Vector3(0.06, 0.05, 0.62)
+		for z: float in [-0.3, 0.3]:
+			st.append_from(rail, 0, Transform3D(Basis(), Vector3(0, key * 0.5, z)))
+		var y := 0.3
+		while y < key - 0.1:
+			st.append_from(rung, 0, Transform3D(Basis(), Vector3(0, y, 0)))
+			y += 0.32
+		var m := st.commit()
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.50, 0.35, 0.20)
+		mat.roughness = 0.95
+		m.surface_set_material(0, mat)
+		_ladder_meshes[key] = m
+	var mi := MeshInstance3D.new()
+	mi.mesh = _ladder_meshes[key]
+	mi.position = Vector3(at.x, foot, at.y)
+	mi.rotation.y = yaw
+	mi.visibility_range_end = 260.0
+	add_child(mi)
+	holds.append([position + Vector3(at.x, foot, at.y), 0.75, h + 0.6, true])
+
+
 func _house(l2: Vector2, yaw: float, W: int, D: int, floors: int, brick_ground: bool, variant: int) -> bool:
 	tag("house")
 	var fz := Vector2(sin(yaw), cos(yaw))
@@ -1519,6 +1557,9 @@ func _house(l2: Vector2, yaw: float, W: int, D: int, floors: int, brick_ground: 
 	add_child(mi)
 	var top := floors * 3.0
 	_collide_box(Vector3(l2.x, hi + (top - 1.5) * 0.5, l2.y), Vector3(W + 0.3, top + 1.5, D + 0.3), yaw)
+	# Một phần số nhà dựng thang bên hông: muốn lên mái phải đi thang, tường trơn không leo được.
+	if variant % 3 == 0:
+		_house_ladder(l2 + fx * (W * 0.5 + 0.2), yaw, hi, top)
 	# Mái: lăng trụ tam giác dọc theo Z cục bộ (đầu hồi ở hai đầu Z), đứng / chạy được trên mái.
 	var rh := 0.57 * W + 1.45
 	var hw := W * 0.5 + 0.7
@@ -1721,6 +1762,7 @@ func _scatter_props() -> void:
 					_mm_add(NATURE + m + ".glb", Vector3(x, h - 0.2, z), yaw, s3)
 					tag("da")
 					_collide_cyl(Vector3(x, h - 0.3, z), snappedf(rr, 0.25), snappedf((0.75 if m.begins_with("rock_tall") else 0.3) * s3 + 0.3, 0.5))
+					holds.append([position + Vector3(x, h - 0.3, z), rr + 0.7, (0.75 if m.begins_with("rock_tall") else 0.3) * s3 + 0.8, false])
 					n_rock += 1
 		elif roll < 0.60:
 			if h > 3.2 and slope < 0.6:

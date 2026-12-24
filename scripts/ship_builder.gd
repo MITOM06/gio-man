@@ -2752,6 +2752,39 @@ static func _own(n: Node, owner: Node) -> void:
 ## Trả về { root, muzzles_l, muzzles_r, sails, helm, mast_top, mast_tops, profile } và thêm:
 ## hold (Node3D khoang dưới), tops (tâm sàn chòi quan sát), wheel_pos, flag,
 ## obstacles_deck ([{x, z, r}]), obstacles_hold ([{level, x, z, r}]) toạ độ cục bộ, bed (chỗ ngủ trong cabin).
+static var _ladder_cache := {}
+
+
+## Thang mạn: bậc gỗ đóng ngang theo đúng mặt vỏ, từ sát mặt nước lên tới lan can, mỗi bên mạn.
+static func _ladder_node(p: Dictionary, key: String) -> MeshInstance3D:
+	if not _ladder_cache.has(key):
+		var st := SurfaceTool.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.14, 0.09, 0.72)
+		for t: float in ShipLayout.ladders(p):
+			var top: float = deck_y(p, t) + float(p.bul)
+			var y := maxf(-0.35, keel_y(p, t) + 0.2)
+			while y < top - 0.05:
+				for side: float in [-1.0, 1.0]:
+					var a := Vector3(half_breadth(p, t - 0.01, y), y, z_at(p, t - 0.01, y))
+					var b := Vector3(half_breadth(p, t + 0.01, y), y, z_at(p, t + 0.01, y))
+					var tan := (b - a).normalized()
+					var at := Vector3(side * (half_breadth(p, t, y) + 0.06), y, z_at(p, t, y))
+					st.append_from(box, 0, Transform3D(Basis(Vector3.UP, side * atan2(tan.x, tan.z)), at))
+				y += 0.3
+		var m := st.commit()
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.66, 0.50, 0.30)
+		mat.roughness = 0.9
+		m.surface_set_material(0, mat)
+		_ladder_cache[key] = m
+	var mi := MeshInstance3D.new()
+	mi.name = "Ladders"
+	mi.mesh = _ladder_cache[key]
+	mi.visibility_range_end = 400.0
+	return mi
+
+
 static func build(spec: Dictionary, faction: String) -> Dictionary:
 	# Tàu người chơi: phe kèm kiểu sơn đang dùng, để khuôn dựng tách riêng theo từng kiểu sơn.
 	if faction == "player":
@@ -2783,6 +2816,8 @@ static func build(spec: Dictionary, faction: String) -> Dictionary:
 	out["root"] = root
 	out["hold"] = root.get_node("Hold")
 	out["flag"] = root.get_node_or_null("Flag")
+	if out.has("profile"):
+		root.add_child(_ladder_node(out["profile"], str(spec.get("id", "")) + str(spec.get("length", 0))))
 	out["wheel"] = root.get_node_or_null("Wheel")
 	var sails: Array = []
 	for s: Dictionary in tpl["sails"]:

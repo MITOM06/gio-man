@@ -1043,3 +1043,12 @@ msgstr "Treasure, wrecks, letters"
 
 msgid "Chiến hạm huyền thoại"
 msgstr "Legendary warships"
+
+msgid "W / S: leo thang  ·  Space: nhảy ra  ·  C: buông tay"
+msgstr "W / S: climb the ladder  ·  Space: jump off  ·  C: let go"
+
+msgid "Bơi tới thang gỗ bên mạn tàu để leo lên"
+msgstr "Swim to the wooden ladder on the hull to climb aboard"
+
+msgid "Chỉ leo được chỗ có chỗ bám: thang, vách đá. Giữ Shift và chạy vào; W A S D di chuyển, C buông tay."
+msgstr "You can only climb where there is a grip: ladders, rock faces. Hold Shift and run at it; W A S D to move, C to let go."
