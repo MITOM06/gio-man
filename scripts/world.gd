@@ -73,6 +73,13 @@ const ISLANDS_FAR := [
 	{"id": "cot_buom", "name": "Đảo Cột Buồm", "x": 9600.0, "z": -6300.0, "r": 230.0, "h": 58.0, "seed": 463, "chests": 2, "chest_mult": 1.9},  # no-tr
 	{"id": "ba_mom", "name": "Hòn Ba Mỏm", "x": -5000.0, "z": -7400.0, "r": 220.0, "h": 44.0, "seed": 467, "aspect": 2.3, "chests": 2, "chest_mult": 1.8},  # no-tr
 	{"id": "hai_yen", "name": "Hòn Hải Yến", "x": -7600.0, "z": -2300.0, "r": 190.0, "h": 36.0, "seed": 479, "chests": 2, "chest_mult": 1.6},  # no-tr
+	# 24/12: Băng Hải ở cực bắc — tuyết phủ trắng; Băng Nguyên có mặt biển đóng băng đi bộ được (nối CUỐI danh sách).
+	{"id": "bang_nguyen", "name": "Đảo Băng Nguyên", "x": 0.0, "z": -11850.0, "r": 520.0, "h": 62.0, "seed": 521,  # no-tr
+		"kind": "ice", "aspect": 1.5, "axis_angle": 270.0, "chests": 2, "chest_mult": 1.9},
+	{"id": "tuyet_son", "name": "Đảo Tuyết Sơn", "x": -2900.0, "z": -11300.0, "r": 300.0, "h": 84.0, "seed": 523,  # no-tr
+		"kind": "snow", "chests": 2, "chest_mult": 1.8},
+	{"id": "thong_trang", "name": "Hòn Thông Trắng", "x": 2900.0, "z": -11500.0, "r": 220.0, "h": 40.0, "seed": 541,  # no-tr
+		"kind": "snow", "chests": 2, "chest_mult": 1.6},
 ]
 
 ## Điểm lặn giữa biển: xác tàu đắm, rương, cá, cá mập. depth = độ sâu đáy (mét).
@@ -236,6 +243,10 @@ func _ready() -> void:
 		add_child(ambience)
 		ambience.call("setup", self)
 
+	var snow := preload("res://scripts/snowfall.gd").new()
+	snow.name = "Snow"
+	snow.world = self
+	add_child(snow)
 	var grass := GrassField.new()
 	add_child(grass)
 	grass.setup(self)
@@ -7564,6 +7575,45 @@ func _run_scenario() -> void:
 			await cutscene.run_test()
 		"doboboat":
 			await load("res://scripts/landing_test.gd").run(self)
+		"bang":
+			# Băng Hải: đứng và đi trên mặt biển đóng băng; tàu lao vào thì mắc ở mép băng.
+			var ice: Island = null
+			for isl_i: Island in islands:
+				if str(isl_i.def["id"]) == "bang_nguyen":
+					ice = isl_i
+			var south := Vector2(-ice.axis.x, -ice.axis.y)
+			var at := ice.position + Vector3(south.x, 0, south.y) * ice.extent(south) * 0.55
+			character.set_active(true)
+			mode = Mode.FOOT
+			character.place(Vector3(at.x, terrain_height(at) + 0.3, at.z), atan2(-south.x, -south.y))
+			character.cam_yaw = atan2(south.x, south.y)
+			await _wait(1.5)
+			await _shot("tren_bang")
+			var p0 := character.global_position
+			Input.action_press("move_fwd")
+			await _wait(3.0)
+			Input.action_release("move_fwd")
+			var walked := Vector2(character.global_position.x - p0.x, character.global_position.z - p0.z).length()
+			print("BANG level=", character.level, " y=", snappedf(character.global_position.y, 0.01), " ground=", snappedf(terrain_height(p0), 0.01), " walked=", snappedf(walked, 0.1))
+			var bad := character.level != "land" or walked < 5.0 or absf(character.global_position.y - Island.ICE_Y) > 0.6
+			# Tàu ở ngoài mép, mũi hướng vào băng, kéo hết buồm.
+			mode = Mode.SAIL
+			character.set_active(false)
+			var sh := player_ship
+			sh.anchored = false
+			var off := ice.position + Vector3(south.x, 0, south.y) * (ice.extent(south) + 90.0)
+			sh.global_position = Vector3(off.x, 0, off.z)
+			sh.rotation.y = atan2(south.x, south.y)
+			sh.sail_target = 2
+			ship_cam.current = true
+			await _wait(25.0)
+			await _shot("tau_vao_bang")
+			var d := Vector2(sh.global_position.x - ice.position.x, sh.global_position.z - ice.position.z).length()
+			print("BANG tàu cách tâm=", int(d), " mép=", int(ice.extent(south)), " đáy dưới tàu=", snappedf(terrain_height(sh.global_position), 0.1), " speed=", snappedf(sh.speed, 0.1))
+			if terrain_height(sh.global_position) > -0.5:
+				bad = true
+			print("BANG ", "FAIL" if bad else "OK")
+			get_tree().quit()
 		"swimhull":
 			# L1: bơi / lặn không xuyên thân tàu (tàu đứng yên và tàu đang chạy), vẫn lặn qua dưới sống tàu, vẫn bám mạn trèo lên.
 			_test_ship()

@@ -196,6 +196,8 @@ func _draw() -> void:
 			continue
 		var known: bool = Game.discovered.has(str(isl.def["id"]))
 		var col := Color(0.80, 0.74, 0.52) if known else Color(0.45, 0.47, 0.45, 0.8)
+		if known and isl.biome in ["snow", "ice"]:
+			col = Color(0.92, 0.95, 1.0)
 		if pts.size() >= 3:
 			draw_colored_polygon(pts, col)
 		if isl.has_port:
@@ -210,6 +212,10 @@ func _draw() -> void:
 			if Nations.PORT_NATION.has(str(isl.def["id"])):
 				label += " (" + Nations.name_of(Nations.PORT_NATION[str(isl.def["id"])]) + ")"
 			_lbl(c + lp + Vector2(-140, 6), label, 280, 16, Color(1, 0.96, 0.85), 5)
+
+	if big:
+		var ice_at := (Vector2(0.0, -12900.0) - origin) / scale_m
+		_lbl(c + ice_at + Vector2(-140, 0), tr("BĂNG HẢI"), 280, 18, Color(0.85, 0.93, 1.0), 5)
 
 	for site: Node3D in (world.get("dive_sites") if _on("kho_bau") else []):
 		var sd: Dictionary = site.get("def")

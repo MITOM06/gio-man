@@ -16,6 +16,7 @@ const SURVIVAL := "res://assets/kenney_survival/"
 const TOWN_H := 2.6
 const TOWN_R := 62.0
 const PIER_Y := 1.7
+const ICE_Y := 2.2          # mặt biển đóng băng (cao hơn đỉnh sóng)
 const TOWER_H := 9.0
 const CAMP_R := 13.0
 
@@ -199,7 +200,7 @@ func setup(d: Dictionary) -> void:
 	# Chọn vị trí trước khi dựng địa hình để tô màu đất và chừa chỗ không rải cây.
 	var want_tower := biome != "reef" and not _main
 	var tower_spot := _pick_tower_spot() if want_tower else Vector2.ZERO
-	var camp_spots: Array = _pick_camp_spots(tower_spot) if biome == "" and not _main else []
+	var camp_spots: Array = _pick_camp_spots(tower_spot) if biome in ["", "snow", "ice"] and not _main else []
 	# Điểm trên lục địa: mặt đất do mainland.gd dựng theo vùng, ở đây chỉ dựng nhà cửa.
 	if not _main:
 		_build_terrain()
@@ -254,9 +255,9 @@ func _plan_shape() -> void:
 	half_a = SHAPE_S * sqrt(aspect)
 	half_b = SHAPE_S / sqrt(aspect)
 	var ang := float((sd * 47) % 180)
-	for k: String in ["port_angle", "fort_angle", "cave_angle", "home_angle"]:
+	for k: String in ["port_angle", "fort_angle", "cave_angle", "home_angle", "axis_angle"]:
 		if def.has(k):
-			ang = float(def[k]) + 90.0
+			ang = float(def[k]) + (0.0 if k == "axis_angle" else 90.0)
 			break
 	axis = Vector2.from_angle(deg_to_rad(ang))
 	_lobes = Vector3(fmod(sd * 2.399, TAU), fmod(sd * 4.131, TAU), fmod(sd * 1.717, TAU))
@@ -343,10 +344,21 @@ func _raw_height(x: float, z: float) -> float:
 		return _volcano_h(r, rr, x, z)
 	if biome == "reef":
 		return _reef_h(rr, x, z)
+	if biome == "ice":
+		return _ice_h(rr, x, z)
 	var base := lerpf(-10.0, 3.0, smoothstep(1.0, 0.7, rr))
 	var inland := smoothstep(0.66, 0.2, rr)
 	var n := _noise.get_noise_2d(x, z) * 0.5 + 0.5
 	return base + pow(n, 1.6) * float(def["h"]) * inland
+
+
+## Đảo băng: cả đảo là một mặt băng phẳng; riêng phía đầu trục (bắc) nổi đồi tuyết.
+func _ice_h(rr: float, x: float, z: float) -> float:
+	var base := lerpf(-10.0, ICE_Y, smoothstep(1.07, 0.97, rr))
+	var along := (x * axis.x + z * axis.y) / (half_a * radius)
+	var hill := smoothstep(0.02, 0.5, along) * smoothstep(0.9, 0.45, rr)
+	var n := _noise.get_noise_2d(x, z) * 0.5 + 0.5
+	return base + pow(n, 1.4) * float(def["h"]) * hill
 
 
 func height_local(x: float, z: float) -> float:
@@ -440,6 +452,8 @@ func _ground_color(x: float, z: float, h: float, slope: float) -> Color:
 		c = c.lerp(earth, smoothstep(TOWN_R * 0.72, TOWN_R * 0.45, dt) * 0.92)
 	for rd: Array in _roads:
 		c = c.lerp(dirt, smoothstep(float(rd[2]) if rd.size() > 2 else 7.0, 2.0, _seg_dist(p2, rd[0], rd[1])) * 0.85)
+	if biome == "snow" or biome == "ice":
+		return _snow_color(h, slope, p2)
 	if biome != "":
 		c = _biome_color(c, h, slope, p2)
 	return c
@@ -616,6 +630,8 @@ func wood_at(gx: float, gz: float) -> float:
 
 ## Chỗ này có mọc cỏ không (toạ độ toàn cục): {h, color} hoặc {} — cho scripts/grass_field.gd.
 func grass_at(gx: float, gz: float) -> Dictionary:
+	if biome == "snow" or biome == "ice":
+		return {}
 	var x := gx - position.x
 	var z := gz - position.z
 	if _hgrid.is_empty() or absf(x) >= _hext.x or absf(z) >= _hext.y:
@@ -1499,6 +1515,84 @@ static func fort_tower_mesh() -> ArrayMesh:
 
 ## Đặt nhà tại vị trí cục bộ l2, mặt tiền quay về hướng yaw. Trả về false nếu đất quá dốc / quá sát nước.
 static var _ladder_meshes := {}
+static var _snow_pine: ArrayMesh = null
+
+
+## Cây thông phủ tuyết dựng bằng code: thân + ba tầng tán xanh sẫm, mỗi tầng đội một chóp trắng.
+static func _snow_pine_mesh() -> ArrayMesh:
+	if _snow_pine != null:
+		return _snow_pine
+	var cols := [Color(0.27, 0.18, 0.11), Color(0.11, 0.22, 0.17), Color(0.90, 0.93, 0.97)]
+	var sts: Array = []
+	for i in 3:
+		sts.append(SurfaceTool.new())
+	var cone := func(st: SurfaceTool, r: float, top_r: float, hh: float, y: float) -> void:
+		var cm := CylinderMesh.new()
+		cm.bottom_radius = r
+		cm.top_radius = top_r
+		cm.height = hh
+		cm.radial_segments = 8
+		cm.rings = 0
+		st.append_from(cm, 0, Transform3D(Basis(), Vector3(0, y + hh * 0.5, 0)))
+	cone.call(sts[0], 0.20, 0.14, 1.4, 0.0)
+	for tier: Array in [[1.55, 1.9, 1.0], [1.20, 1.7, 2.3], [0.85, 1.6, 3.5]]:
+		var r: float = tier[0]
+		var hh: float = tier[1]
+		var y: float = tier[2]
+		cone.call(sts[1], r, r * 0.42, hh * 0.58, y)
+		cone.call(sts[2], r * 0.50, 0.0, hh * 0.52, y + hh * 0.52)
+	var m := ArrayMesh.new()
+	for i in 3:
+		(sts[i] as SurfaceTool).commit(m)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = cols[i]
+		mat.roughness = 0.95
+		m.surface_set_material(i, mat)
+	_snow_pine = m
+	return m
+
+
+## Đảo tuyết: rừng thông và đá phủ tuyết. Mặt băng phẳng để trống.
+func _scatter_snow() -> void:
+	var pines: Array[Transform3D] = []
+	var stones: Array[Transform3D] = []
+	var min_h := ICE_Y + 0.8 if biome == "ice" else 2.0
+	for t in int(radius * 14.0):
+		var a := _rng.randf() * TAU
+		var r := sqrt(_rng.randf()) * rim(a) * 0.92
+		var x := cos(a) * r
+		var z := sin(a) * r
+		var h := height_local(x, z)
+		var p2 := Vector2(x, z)
+		if h < min_h or _is_blocked(p2) or _slope_at(x, z) > 0.45:
+			continue
+		var s := _rng.randf_range(0.8, 1.5)
+		var basis := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * s)
+		if pines.size() < int(radius * 1.5) and _forest.get_noise_2d(x, z) > -0.15 and clear_at(p2, 0.6):
+			tag("cay")
+			pines.append(Transform3D(basis, Vector3(x, h - 0.15, z)))
+			_collide_cyl(Vector3(x, h - 0.2, z), 0.3, 3.0)
+		elif stones.size() < int(radius * 0.2) and _rng.randf() < 0.08 and clear_at(p2, 1.0):
+			tag("da")
+			stones.append(Transform3D(basis, Vector3(x, h - 0.15, z)))
+			_collide_cyl(Vector3(x, h - 0.3, z), 0.75, 1.2)
+			holds.append([position + Vector3(x, h - 0.3, z), 1.4, 1.8, false])
+	var stone := GeoKit.rock_mesh(3).duplicate() as ArrayMesh
+	stone.surface_set_material(0, GeoKit.rock_mat("rock_snow", Color(0.80, 0.84, 0.90)))
+	for set_v: Array in [[_snow_pine_mesh(), pines], [stone, stones]]:
+		var list: Array[Transform3D] = set_v[1]
+		if list.is_empty():
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = set_v[0]
+		mm.instance_count = list.size()
+		for i in list.size():
+			mm.set_instance_transform(i, list[i])
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.visibility_range_end = bound + 1400.0
+		add_child(mi)
 
 
 ## Thang gỗ dựa tường: hai thanh dọc + bậc, cao tới mép mái.
@@ -1684,6 +1778,9 @@ func _home_prop(root: Node3D, model: String, l2: Vector2, yaw: float, s: float, 
 # ---------- Cây, đá, cỏ ----------
 
 func _scatter_props() -> void:
+	if biome == "snow" or biome == "ice":
+		_scatter_snow()
+		return
 	var palms := ["tree_palmDetailedTall", "tree_palmTall", "tree_palmBend", "tree_palmDetailedTall"]
 	var rocks := ["rock_largeA", "rock_largeB", "rock_largeC", "rock_largeD", "rock_largeE", "rock_largeF", "rock_tallA", "rock_tallB", "rock_tallC", "rock_tallD"]
 	var trees := ["tree_default", "tree_oak", "tree_detailed", "tree_fat", "tree_default_dark", "tree_oak_dark", "tree_detailed_dark", "tree_tall", "tree_thin", "tree_plateau"]
@@ -2856,6 +2953,18 @@ func _apply_flats(x: float, z: float, h: float) -> float:
 
 
 ## Màu đất theo kiểu đảo (gọi trong _build_terrain). Trả về màu đã chỉnh.
+## Tuyết phủ trắng, vách dốc lộ đá; mặt biển đóng băng xanh nhạt có vân nứt.
+func _snow_color(h: float, slope: float, p2: Vector2) -> Color:
+	var drift := _coast.get_noise_2d(p2.x * 4.0, p2.y * 4.0)
+	var c := Color(0.80, 0.83, 0.88).lerp(Color(0.68, 0.74, 0.85), smoothstep(-0.2, 0.5, drift))
+	c = c.lerp(Color(0.36, 0.39, 0.45), smoothstep(0.22, 0.42, slope))
+	if biome == "ice" and h < ICE_Y + 0.25:
+		c = Color(0.50, 0.70, 0.82).lerp(Color(0.68, 0.80, 0.89), smoothstep(-0.3, 0.4, drift))
+		if absf(_forest.get_noise_2d(p2.x * 2.5, p2.y * 2.5)) < 0.025:
+			c = Color(0.30, 0.50, 0.66)
+	return c.lerp(Color(0.36, 0.56, 0.70), smoothstep(0.6, -1.0, h))
+
+
 func _biome_color(c: Color, h: float, slope: float, p2: Vector2) -> Color:
 	match biome:
 		"volcano":

@@ -1035,3 +1035,15 @@ msgstr "The fort's guns can reach your ship: with no one at the helm she may wel
 
 msgid "Tàu neo ngoài kia đang bị đánh, thân còn dưới một nửa! Về tàu mau."
 msgstr "Your anchored ship is under fire, hull below half! Get back to her."
+
+msgid "Đảo Băng Nguyên"
+msgstr "Icefield Isle"
+
+msgid "Đảo Tuyết Sơn"
+msgstr "Snowpeak Isle"
+
+msgid "Hòn Thông Trắng"
+msgstr "White Pine Islet"
+
+msgid "BĂNG HẢI"
+msgstr "THE ICE SEA"
