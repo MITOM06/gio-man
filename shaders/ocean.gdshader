@@ -273,7 +273,10 @@ void fragment() {
 
 	// Khúc xạ: lệch ảnh đáy theo gợn sóng, mạnh hơn khi nước sâu hơn; nếu chỗ lệch tới là vật nổi
 	// TRƯỚC mặt nước (chân người, mạn tàu) thì thôi không lệch, kẻo vật đó lem xuống nước.
-	vec2 ruv = SCREEN_UV + (NORMAL.xy) * 0.035 * clamp(water_depth / 3.0, 0.0, 1.0) / (1.0 + dist * 0.03);
+	// Gần mép khung thì lệch ít dần: lệch ra ngoài ảnh là lặp pixel mép thành sọc.
+	vec2 edge = min(SCREEN_UV, 1.0 - SCREEN_UV);
+	float rfade = smoothstep(0.0, 0.08, min(edge.x, edge.y));
+	vec2 ruv = SCREEN_UV + (NORMAL.xy) * 0.035 * rfade * clamp(water_depth / 3.0, 0.0, 1.0) / (1.0 + dist * 0.03);
 	float rd = texture(depth_tex, ruv).x;
 	vec4 rview = INV_PROJECTION_MATRIX * vec4(ruv * 2.0 - 1.0, rd, 1.0);
 	rview.xyz /= rview.w;

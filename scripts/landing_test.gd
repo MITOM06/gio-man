@@ -92,17 +92,24 @@ func _check(ok: bool, what: String) -> void:
 	print("DOBO ", "OK   " if ok else "FAIL ", what)  # no-tr
 
 
-## Đặt tàu (đã dừng, buồm hạ) cách một bãi của đảo Hoàng Hôn chừng vài chục mét. false nếu không tìm được bãi.
+## Đặt tàu (đã dừng, buồm hạ) cách một bãi của đảo Hoàng Hôn (hoặc GM_ISLE, kể cả điểm trên lục địa) chừng
+## vài chục mét. false nếu không tìm được bãi.
 func _park() -> bool:
 	var isl: Island = null
+	var id := OS.get_environment("GM_ISLE") if OS.get_environment("GM_ISLE") != "" else "hoang_hon"
 	for i: Island in world.islands:
-		if str(i.def["id"]) == "hoang_hon":
+		if str(i.def["id"]) == id:
 			isl = i
 	var s: Ship = world.player_ship
 	var land: Landing = world.landing
 	for a in range(0, 360, 20):
 		var out := Vector3(cos(deg_to_rad(a)), 0, sin(deg_to_rad(a)))
 		var r := isl.radius * 1.6
+		if bool(isl.def.get("main", false)):
+			r = maxf(r, 600.0)
+			# Hướng này đi ra vẫn là đất liền thì bỏ.
+			if world.terrain_height(Vector3(isl.position.x, 0, isl.position.z) + out * r) > -2.0:
+				continue
 		while r > 10.0 and world.terrain_height(Vector3(isl.position.x, 0, isl.position.z) + out * r) < -0.35:
 			r -= 2.0
 		world._enter_sail()
@@ -175,6 +182,8 @@ func _flow() -> void:
 	await _wait(0.3)
 	_check(world.hud.modal == "dobo", "F ở bánh lái mở bảng chọn")  # no-tr
 	await world._shot("menu")
+	if OS.get_environment("GM_ISLE") == "ghenh_da":
+		_check(land.fort_in_range(), "bảng chọn cảnh báo pháo đồn")  # no-tr
 	land.enabled = world._testing == false or OS.get_environment("GM_SHOT") != ""
 	land.choose(n)
 	if land.state == "row_in":

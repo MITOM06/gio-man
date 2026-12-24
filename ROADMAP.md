@@ -210,3 +210,4 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 - [x] Z5 (0.47) Đổ bộ lên bờ: hạ hết buồm, đứng yên gần bờ thì chèo xuồng vào (một mình / mang quân), thuỷ thủ đi theo, đánh cùng, có thể chết; chèo về; thuyền chài thì bơi. Hạn chế: người theo đi theo vết chân, mới thử kỹ ở Đảo Hoàng Hôn; thoát game lúc đang trên bờ thì về lại tàu
 - [x] Z6 (0.47) Cảnh lấy hàng sau khi thắng: xếp đồ trên boong tàu mình, không khiêng từ tàu bên kia sang
 - [x] Z7 (0.47.1) Cảnh đổ bộ đông nhẹ hơn: bước đi chỉ xét vật cản gần, đứng yên thì không ghi lại vị trí (~46 → ~51 FPS, ~110 người, M4)
+- [x] Z8 (0.47.2) Đổ bộ đất liền (làng, đồn) đã thử; cảnh báo khi pháo đồn bắn tới tàu neo; người đi theo không cắt góc qua đá; hết sọc nước ở mép màn hình

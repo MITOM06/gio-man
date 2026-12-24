@@ -1029,3 +1029,9 @@ msgstr "[F] Go ashore on %s"
 
 msgid "Đáy nông, tàu mắc cạn: không vào sâu hơn được. Hạ buồm (S) rồi đổ bộ."
 msgstr "Shallow water, she's aground: no closer than this. Lower the sails (S) and go ashore."
+
+msgid "Pháo đồn bắn tới được tàu: không ai cầm lái, neo lâu dễ bị đánh chìm."
+msgstr "The fort's guns can reach your ship: with no one at the helm she may well be sunk at anchor."
+
+msgid "Tàu neo ngoài kia đang bị đánh, thân còn dưới một nửa! Về tàu mau."
+msgstr "Your anchored ship is under fire, hull below half! Get back to her."

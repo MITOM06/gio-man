@@ -24,6 +24,7 @@ var ashore := false           # đang đổ bộ (có người hoặc xuồng �
 var _trail: Array = []        # vệt chân người chơi: Vector3
 var _dist: Array = []         # quãng đường cộng dồn tới từng điểm
 var _ship: Ship
+var _hull_warned := false
 var _side := 1.0
 
 var _cache := {}
@@ -185,6 +186,12 @@ func open_menu() -> void:
 	var title := UIStyle.title(tr("Đổ bộ lên %s") % str(opt.name), 26)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(title)
+	if fort_in_range():
+		var warn := UIStyle.label(tr("Pháo đồn bắn tới được tàu: không ai cầm lái, neo lâu dễ bị đánh chìm."), UIStyle.T_BODY, Color(0.95, 0.62, 0.3))
+		warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		warn.custom_minimum_size.x = 440
+		warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(warn)
 	var alone := tr("[1] Chèo xuồng vào một mình") if boat else tr("[1] Nhảy xuống bơi vào một mình")
 	var with_crew := (tr("[2] Chèo xuồng vào, dẫn %d anh em") if boat else tr("[2] Bơi vào, %d anh em bơi theo")) % n
 	for row: Array in [[alone, 0], [with_crew, n], [tr("[Esc] Thôi"), -1]]:
@@ -200,6 +207,16 @@ func open_menu() -> void:
 	_menu.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_menu.grow_vertical = Control.GROW_DIRECTION_BOTH
 	world.hud.modal = "dobo"
+
+
+## Còn đồn pháo địch với tháp bắn tới được tàu mình: lên bờ là bỏ tàu neo cho nó bắn.
+func fort_in_range() -> bool:
+	var s: Ship = world.player_ship
+	for f_v: Variant in world.forts:
+		var f := f_v as Fort
+		if f.is_hostile() and f.alive_towers() > 0 and f.global_position.distance_to(s.global_position) < Fort.GUN_RANGE:
+			return true
+	return false
 
 
 func _close_menu() -> void:
@@ -258,6 +275,7 @@ func go(opt: Dictionary, count: int) -> void:
 		world.combatants.erase(f)
 		f.queue_free()
 	ashore = true
+	_hull_warned = s.hp < s.max_hp * 0.5     # hỏng sẵn từ trước thì khỏi báo
 	world._discover(opt.island)
 	Game.hp_frac = s.hp / s.max_hp
 	Game.save_game()
@@ -568,6 +586,10 @@ func _process(delta: float) -> void:
 		_close_menu()
 	if not ashore or get_tree().paused:
 		return
+	var s: Ship = world.player_ship
+	if not _hull_warned and is_instance_valid(s) and not s.sinking and s.hp < s.max_hp * 0.5:
+		_hull_warned = true
+		Game.say(tr("Tàu neo ngoài kia đang bị đánh, thân còn dưới một nửa! Về tàu mau."))
 	var ch: PlayerCharacter = world.character
 	# Về tàu bằng đường nào cũng tính (chèo, bơi rồi trèo mạn, được đón, chết được kéo về).
 	if world.mode == world.Mode.SAIL or (ch.active and ch.ship == world.player_ship and ch.level != "dive"):
@@ -670,6 +692,8 @@ func follow(f: Fighter, delta: float) -> void:
 		if not blocked(next, side):
 			next = side
 			speed = maxf(speed, 0.6)
+	if next != pos:
+		next = unblock(next)     # đi thẳng tới điểm trên vệt có thể cắt góc qua đá / tường
 	var th := float(world.terrain_height(next))
 	var wave := Waves.height(next.x, next.z)
 	var swim := th < wave - 1.15 and goal.y < wave + 0.3
