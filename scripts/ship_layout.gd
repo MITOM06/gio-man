@@ -686,6 +686,9 @@ static func _slide(list: Array, level: int, from: Vector3, to: Vector3) -> Varia
 		if level >= 0 and int(m.get("level", 1)) != level:
 			continue
 		if m.has("hx"):
+			# Loại sớm vật ở xa (tàu lớn hơn trăm vật cản, hàm này chạy mỗi bước chân của mỗi người).
+			if absf(out.y - float(m.z)) > float(m.hz) + BOX_GAP or absf(out.x - float(m.x)) > float(m.hx) + BOX_GAP:
+				continue
 			if not _box_level(m, from.y):
 				continue
 			var bd := _box_dist(m, out)
@@ -696,8 +699,10 @@ static func _slide(list: Array, level: int, from: Vector3, to: Vector3) -> Varia
 			continue
 		# "half": vật dài dọc tàu (nòng súng), tính từ điểm gần nhất trên trục của nó.
 		var half := float(m.get("half", 0.0))
-		var c := Vector2(float(m.get("x", 0.0)), clampf(out.y, float(m.z) - half, float(m.z) + half))
 		var radius := float(m.r) + 0.3
+		if absf(out.y - float(m.z)) > half + radius + 0.5:
+			continue
+		var c := Vector2(float(m.get("x", 0.0)), clampf(out.y, float(m.z) - half, float(m.z) + half))
 		if c.distance_to(out) > radius + 0.5:
 			continue
 		near.append([c, radius])

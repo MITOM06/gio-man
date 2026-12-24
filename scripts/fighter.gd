@@ -202,10 +202,10 @@ func _do_life(delta: float) -> void:
 		if spot.is_empty():
 			human.play(Human.A_IDLE)
 		return
-	rotation.y = lerp_angle(rotation.y, float(spot.yaw), 1.0 - exp(-5.0 * delta))
+	_turn(float(spot.yaw), -5.0, delta)
 	if spot.has("seat") and position.distance_to(spot.seat) > 0.03:
 		# Bước vào ghế rồi mới ngồi xuống.
-		position = position.move_toward(spot.seat, 1.3 * delta)
+		_put(position.move_toward(spot.seat, 1.3 * delta))
 		human.gait(Human.A_WALK, 1.3)
 		return
 	human.play(str(spot.anim), 0.25)
@@ -369,11 +369,11 @@ func _station_idle(delta: float) -> void:
 			return
 		if side_now == 1:
 			yaw = -yaw
-		rotation.y = lerp_angle(rotation.y, yaw, 1.0 - exp(-6.0 * delta))
+		_turn(yaw, -6.0, delta)
 		var loading: bool = ship._needs(side_now, g)
 		human.play(Human.A_INTERACT if loading else Human.A_IDLE, 0.2)
 		return
-	rotation.y = lerp_angle(rotation.y, yaw, 1.0 - exp(-6.0 * delta))
+	_turn(yaw, -6.0, delta)
 	match str(station.kind):
 		"sail":
 			human.play(Human.A_INTERACT if ship.sail_target != ship.sail_level else Human.A_IDLE, 0.2)
@@ -452,7 +452,7 @@ func _step(dir: Vector3, speed: float, delta: float, stairs_ok := true) -> void:
 		return
 	if ship != null:
 		var mine: bool = team == "crew" and ship == world.get("player_ship")
-		position = ShipLayout.walk(ship.prof, ship.obstacles, ship.built.get("obstacles_hold", []), position, Vector2(dir.x, dir.z) * speed * delta, mine, stairs_ok, true)
+		_put(ShipLayout.walk(ship.prof, ship.obstacles, ship.built.get("obstacles_hold", []), position, Vector2(dir.x, dir.z) * speed * delta, mine, stairs_ok, true))
 	else:
 		var np := position + dir * speed * delta
 		if job == "follow":
@@ -469,7 +469,20 @@ func _step(dir: Vector3, speed: float, delta: float, stairs_ok := true) -> void:
 
 
 func _face(dir: Vector3, delta: float) -> void:
-	rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), 1.0 - exp(-10.0 * delta))
+	_turn(atan2(dir.x, dir.z), -10.0, delta)
+
+
+## Gán position / rotation là engine cập nhật lại cả cây mảnh của người đó (kể cả gán đúng giá trị cũ). Trận
+## đông trăm người thì đó là phần tốn nhất, nên đứng yên / quay xong rồi thì không ghi.
+func _turn(yaw: float, rate: float, delta: float) -> void:
+	var r := rotation.y
+	if absf(angle_difference(r, yaw)) > 0.002:
+		rotation.y = lerp_angle(r, yaw, 1.0 - exp(rate * delta))
+
+
+func _put(to: Vector3) -> void:
+	if not to.is_equal_approx(position):
+		position = to
 
 
 func _exit_tree() -> void:
@@ -752,7 +765,7 @@ func _repair_step(delta: float) -> void:
 			_route_stuck = 0.0
 		return
 	var to: Vector3 = (_repair_spot()[1] as Vector3) - position
-	rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), 1.0 - exp(-6.0 * delta))
+	_turn(atan2(to.x, to.z), -6.0, delta)
 	human.play("Fixing_Kneeling" if str(dc.job) == "sail" else "u2/TreeChopping", 0.2)
 
 
@@ -818,7 +831,7 @@ func _shooter_step(delta: float) -> void:
 		return
 	if _shoot_anim > 0.0:
 		return
-	rotation.y = lerp_angle(rotation.y, rail_yaw, 1.0 - exp(-6.0 * delta))
+	_turn(rail_yaw, -6.0, delta)
 	human.set_weapon("pistol")
 	human.play(Human.A_PISTOL_AIM, 0.2)
 
