@@ -255,8 +255,8 @@ Bổ sung cùng ngày
 
 ## Giai đoạn AC — Khang yêu cầu 25/12 (tối)
 - [x] AC1 Lia camera qua vật thể không được nhìn xuyên (đang cheat được) — `scripts/cam_guard.gd`, kịch bản `camguard`
-- [ ] AC2 Tàu lớn chỉnh cho thật hơn (đang trông giả)
-- [ ] AC3 Buồm căng gió thì phồng cong
+- [x] AC2 Tàu lớn chỉnh cho thật hơn (ván vỏ chạy theo đường cong mạn, đai mạn, mã não + đai sắt, dây dưới xà, đuôi chạm vòm, sơn phai)
+- [x] AC3 Buồm căng gió thì phồng cong (theo sức gió, thở theo gió giật)
 - [x] AC4 (0.49) Lỗi leo xuống: bấm F leo xuống là bị đưa ngược lên đỉnh ngay khung đầu (tháp canh trên bờ cũng vậy)
 - [ ] AC5 Trên tàu ban đêm thiếu đèn, hơi tối
 - [ ] AC6 Ngủ khi thuyền phó đang lái: hành trình đi tiếp đúng theo thời gian đã ngủ

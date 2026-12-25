@@ -389,6 +389,7 @@ func _process(delta: float) -> void:
 
 
 func _update_sails(delta: float) -> void:
+	var fill := 0.85 + 0.4 * clampf(Waves.wind, 0.0, 1.0)
 	for sail: Dictionary in built["sails"]:
 		var want := 1.0 if (sail_level >= int(sail["level"]) and not sinking) else 0.0
 		var f: float = move_toward(float(sail["f"]), want, delta * 1.2)
@@ -398,6 +399,8 @@ func _update_sails(delta: float) -> void:
 			n.scale = Vector3(1.0, lerpf(0.05, 1.0, f), lerpf(0.3, 1.0, f))
 		else:
 			n.visible = f > 0.5
+		# Gió càng mạnh, neo đã nhổ thì buồm càng căng.
+		(n as GeometryInstance3D).set_instance_shader_parameter("fill", fill * (0.7 if anchored else 1.0))
 
 
 # ---------- Pháo ----------

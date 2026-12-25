@@ -552,11 +552,19 @@ static func _stations(p: Dictionary) -> Array:
 	return ts
 
 
-static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, uvs: float) -> void:
+static func _quad(st: SurfaceTool, p: Dictionary, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, uvs: float) -> void:
 	for v: Vector3 in [a, b, c, a, c, d]:
 		st.set_color(col)
 		st.set_uv(Vector2(v.z * uvs, v.y * uvs * 2.0))
+		st.set_uv2(_plank_uv(p, v.z, v.y))
 		st.add_vertex(v)
+
+
+## Toạ độ ván vỏ (shaders/hull.gdshader): trừ độ cong boong để mạch ván chạy song song mép mạn.
+static func _plank_uv(p: Dictionary, z: float, y: float) -> Vector2:
+	var t := z / float(p.L) + 0.5
+	var sheer: float = float(p.F) * 0.2 * pow(absf(2.0 * t - 1.0), 2.2)
+	return Vector2(z, y - sheer * clampf(y / float(p.F), 0.0, 1.0))
 
 
 static func _build_hull(root: Node3D, p: Dictionary, col: Dictionary) -> void:
@@ -586,8 +594,8 @@ static func _build_hull(root: Node3D, p: Dictionary, col: Dictionary) -> void:
 				var b: Vector3 = pts[r]
 				var c: Vector3 = pts[r + 1]
 				var d: Vector3 = prev[r + 1]
-				_quad(st, a, b, c, d, bands[r], 0.22)
-				_quad(st, Vector3(-b.x, b.y, b.z), Vector3(-a.x, a.y, a.z), Vector3(-d.x, d.y, d.z), Vector3(-c.x, c.y, c.z), bands[r], 0.22)
+				_quad(st, p, a, b, c, d, bands[r], 0.22)
+				_quad(st, p, Vector3(-b.x, b.y, b.z), Vector3(-a.x, a.y, a.z), Vector3(-d.x, d.y, d.z), Vector3(-c.x, c.y, c.z), bands[r], 0.22)
 			# Mặt boong
 			var dl: Vector3 = prev[nb - 1]
 			var dr: Vector3 = pts[nb - 1]
@@ -635,6 +643,7 @@ static func _build_hull(root: Node3D, p: Dictionary, col: Dictionary) -> void:
 		for v: Vector3 in [Vector3(-a2.x, a2.y, a2.z), a2, c2, Vector3(-a2.x, a2.y, a2.z), c2, Vector3(-c2.x, c2.y, c2.z)]:
 			st.set_color(tc)
 			st.set_uv(Vector2(v.x * 0.22, v.y * 0.44))
+			st.set_uv2(Vector2(v.x, v.y))
 			st.add_vertex(v)
 	st.generate_normals()
 	st.generate_tangents()
@@ -682,6 +691,19 @@ static func _build_hull_trim(cx: Dictionary) -> void:
 	_rail(g, p, func(t: float) -> float: return deck_y(p, t) + bul + 0.04, 0.07, 0.17, 0.05, col.wale.lightened(0.12))
 	_rail(g, p, func(t: float) -> float: return deck_y(p, t) - 0.13, 0.07, 0.02, 0.11, col.wale)
 	_rail(g, p, func(t: float) -> float: return deck_y(p, t) * 0.5, 0.05, 0.02, 0.07, col.wale, 0.03, 1.0)
+	# Hai đai gỗ dày (wales) ôm thân ngay trên mớn nước, sơn hắc ín: nét đặc trưng tàu thế kỷ 18.
+	var black: Color = (col.wale as Color).lerp(C_TAR, 0.6)
+	var F: float = p.F
+	_rail(g, p, func(t: float) -> float: return F * 0.30 + F * 0.12 * pow(absf(2.0 * t - 1.0), 2.2), 0.09, 0.03, F * 0.035, black)
+	if float(p.L) >= 29.0:
+		_rail(g, p, func(t: float) -> float: return F * 0.19 + F * 0.11 * pow(absf(2.0 * t - 1.0), 2.2), 0.08, 0.03, F * 0.028, black)
+		# Lỗ thoát nước sát mặt boong, vệt tối chảy xuống.
+		for k in range(1, 9):
+			var t := 0.2 + k * 0.08
+			var y := deck_y(p, t) + 0.05
+			var hb := half_breadth(p, t, y)
+			for sx: float in [1.0, -1.0]:
+				g.box(Vector3((hb + 0.015) * sx, y, z_at(p, t, y)), Vector3(0.04, 0.09, 0.26), C_DARK)
 	for gl: int in _gun_levels(cx):
 		var ry := ShipLayout.level_y(p, gl) - 0.05
 		_rail(g, p, func(_t: float) -> float: return ry, 0.04, 0.02, 0.05, col.wale, 0.05, 1.0)
@@ -829,6 +851,25 @@ static func _build_stern(cx: Dictionary) -> void:
 	var thw := half_breadth(p, 1.0, rail1)
 	g.box(Vector3(0, rail1 + 0.06, tz + 0.02), Vector3(thw * 2.0 + 0.14, 0.12, 0.22), col.wale.lightened(0.12))
 	g.box(Vector3(0, rail1 + 0.16, tz + 0.02), Vector3(thw * 1.2, 0.10, 0.16), C_GOLD)
+	# Đỉnh đuôi uốn vòm (taffrail) viền vàng, hai trụ góc và hoa văn chạm.
+	var arc_prev := Vector3.ZERO
+	for k in 11:
+		var u := k / 10.0 * 2.0 - 1.0
+		var at := Vector3(u * thw * 0.98, rail1 + 0.12 + 0.42 * sc * (1.0 - u * u), tz + 0.03)
+		if k > 0:
+			g.cyl(arc_prev, at, 0.075 * sc, 0.075 * sc, C_GOLD, 6)
+			g.quad(Vector3(arc_prev.x, rail1 + 0.1, arc_prev.z), Vector3(at.x, rail1 + 0.1, at.z), at, arc_prev, col.stern)
+		arc_prev = at
+	for u2: float in [-0.55, -0.25, 0.25, 0.55]:
+		g.ring(Vector3(u2 * thw, rail1 + 0.24, tz + 0.09), Vector3.RIGHT, Vector3.UP, 0.11 * sc, 0.022 * sc, C_GOLD, 8)
+	for sx: float in [1.0, -1.0]:
+		var prev_c := Vector3.ZERO
+		for k in 6:
+			var y := lerpf(dy1 - 1.7, rail1, k / 5.0)
+			var at := Vector3((half_breadth(p, 1.0, y) - 0.04) * sx, y, z_at(p, 1.0, y) + 0.05)
+			if k > 0:
+				g.cyl(prev_c, at, 0.09 * sc, 0.09 * sc, C_GOLD.darkened(0.15), 6)
+			prev_c = at
 	# Đèn đuôi tàu
 	var lamps: Array = [0.0] if L < 30.0 else [0.0, thw * 0.75, -thw * 0.75]
 	for lx: float in lamps:
@@ -1011,6 +1052,8 @@ static func _build_deck(cx: Dictionary) -> void:
 	var qs: float = p.qs
 	var obst: Array = cx.out.obstacles_deck
 
+	# Ván mép sẫm chạy quanh chân lan can (waterway) cho mặt boong có khung.
+	_rail(g, p, func(t: float) -> float: return deck_y(p, t) + 0.015, -0.04, 0.34, 0.012, (col.deck as Color).darkened(0.45), 0.03, 0.999)
 	# --- Lầu lái: cầu thang, vách có cửa, lan can ---
 	var sl := ShipLayout.stair_len(p) / L
 	var y_q := deck_y(p, qs + 0.001)
@@ -1541,11 +1584,31 @@ static func _gun_levels(cx: Dictionary) -> Array:
 # Cột buồm, dây, buồm, cờ
 # =====================================================================
 
-## Buồm vuông: gốc toạ độ ở xà ngang phía trên, buồm rủ xuống -Y, phồng về phía mũi (-Z).
-static func _square_sail(wt: float, wb: float, h: float, mat: Material) -> MeshInstance3D:
+## Lưới buồm n×n. CUSTOM0 = độ phồng của đỉnh khi no gió (shaders/sail.gdshader co vào / phồng thêm theo gió),
+## COLOR.r = mức rung, COLOR.g = độ sâu túi gió (tô khối).
+static func _sail_mesh(grid: Array, n: int, mat: Material) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := 7
+	st.set_custom_format(0, SurfaceTool.CUSTOM_RGB_FLOAT)
+	for j in n:
+		for i in n:
+			for q: Array in [grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j][i], grid[j + 1][i + 1], grid[j + 1][i]]:
+				var belly: Vector3 = q[3]
+				st.set_color(q[2])
+				st.set_uv(q[1])
+				st.set_custom(0, Color(belly.x, belly.y, belly.z))
+				st.add_vertex(q[0])
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	return mi
+
+
+## Buồm vuông: gốc toạ độ ở xà ngang phía trên, buồm rủ xuống -Y, căng gió phồng về phía mũi (-Z):
+## túi gió sâu nhất quãng 6/10 từ xà xuống, hai góc dưới bị dây lèo giữ lại, chân buồm cong vồng lên.
+static func _square_sail(wt: float, wb: float, h: float, mat: Material) -> MeshInstance3D:
+	var n := 12
 	var grid: Array = []
 	for j in n + 1:
 		var v := j / float(n)
@@ -1553,49 +1616,33 @@ static func _square_sail(wt: float, wb: float, h: float, mat: Material) -> MeshI
 		for i in n + 1:
 			var u := i / float(n)
 			var w := lerpf(wt, wb, v)
-			var bulge := -0.13 * wt * sin(PI * u) * (0.3 + 0.7 * sin(PI * v))
+			var across := pow(sin(PI * u), 0.75)
+			var down := sin(PI * (0.04 + 0.80 * pow(v, 0.85)))
+			# Múi vải giữa các dây bốc buồm (buntline).
+			var puff := 1.0 + 0.07 * pow(sin(PI * u * 4.0), 2.0) * v
+			var depth := across * down * puff
+			var belly := Vector3(0.0, 0.0, -minf(0.17 * wt, 0.34 * h) * depth)
+			var roach := 0.09 * h * sin(PI * u) * v * v * v
 			var mask := pow(v, 0.8) * (0.35 + 0.65 * sin(PI * u))
-			row.append([Vector3((u - 0.5) * w, -v * h, bulge), Vector2(u, v), Color(mask, 0, 0)])
+			row.append([Vector3((u - 0.5) * w, -v * h + roach, 0.0) + belly, Vector2(u, v), Color(mask, depth, 0), belly])
 		grid.append(row)
-	for j in n:
-		for i in n:
-			for q: Array in [grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j][i], grid[j + 1][i + 1], grid[j + 1][i]]:
-				st.set_color(q[2])
-				st.set_uv(q[1])
-				st.add_vertex(q[0])
-	st.generate_normals()
-	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	mi.material_override = mat
-	return mi
+	return _sail_mesh(grid, n, mat)
 
 
 ## Buồm dọc (buồm lái, buồm mũi): mặt song tuyến a-b (mép buộc) → d-c, phồng theo belly.
 static func _patch_sail(a: Vector3, b: Vector3, c: Vector3, d: Vector3, belly: Vector3, mat: Material) -> MeshInstance3D:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := 6
+	var n := 10
 	var grid: Array = []
 	for j in n + 1:
 		var v := j / float(n)
 		var row: Array = []
 		for i in n + 1:
 			var u := i / float(n)
-			var m := sin(PI * u) * sin(PI * v)
-			var pt := a.lerp(d, u).lerp(b.lerp(c, u), v) + belly * m
-			row.append([pt, Vector2(v, u), Color(m, 0, 0)])
+			var m := pow(sin(PI * u), 0.8) * pow(sin(PI * v), 0.8)
+			var off := belly * 1.9 * m
+			row.append([a.lerp(d, u).lerp(b.lerp(c, u), v) + off, Vector2(v, u), Color(m, m, 0), off])
 		grid.append(row)
-	for j in n:
-		for i in n:
-			for q: Array in [grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j][i], grid[j + 1][i + 1], grid[j + 1][i]]:
-				st.set_color(q[2])
-				st.set_uv(q[1])
-				st.add_vertex(q[0])
-	st.generate_normals()
-	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	mi.material_override = mat
-	return mi
+	return _sail_mesh(grid, n, mat)
 
 
 static func _flag_mesh(w: float, h: float, mat: Material) -> MeshInstance3D:
@@ -1669,8 +1716,16 @@ static func _shrouds(cx: Dictionary, mast: Dictionary) -> void:
 			lines.append(bp)
 			lines.append(tp)
 			# Ròng rọc gỗ + dây néo xuống bệ
-			wood.box(bp + Vector3(0, 0.10, 0), Vector3(0.09, 0.16, 0.14), C_DARK)
-			g.cyl(bp, bp + Vector3(0.14 * side, -0.38, 0), 0.02, 0.02, C_TAR, 4)
+			# Cặp mã não (deadeye) tròn căng bằng dây, đai sắt đóng xuống mạn.
+			var up := (tp - bp).normalized()
+			for h: float in [0.04, 0.42]:
+				var c := bp + up * h
+				wood.cyl(c - Vector3(0.06 * side, 0, 0), c + Vector3(0.06 * side, 0, 0), 0.095 * sc, 0.095 * sc, Color(0.24, 0.15, 0.08), 8, true)
+			for dz: float in [-0.035, 0.035]:
+				g.cyl(bp + up * 0.04 + Vector3(0, 0, dz), bp + up * 0.42 + Vector3(0, 0, dz), 0.012, 0.012, C_ROPE.darkened(0.3), 3)
+			var low_y := bp.y - 0.95
+			var low := Vector3((half_breadth(p, ShipLayout.t_of(p, bz), low_y) + 0.05) * side, low_y, bz)
+			wood.cyl(bp + Vector3(0.05 * side, 0, 0), low, 0.022, 0.022, C_IRON, 4)
 		# Bệ dây chằng ngoài mạn
 		var ch_y: float = base.y - 0.40
 		wood.box(Vector3((half_breadth(p, ShipLayout.t_of(p, base.z), ch_y) + 0.20) * side, ch_y, base.z), Vector3(0.44, 0.07, spread + 0.5), col.wale)
@@ -1784,6 +1839,16 @@ static func _build_rig(cx: Dictionary) -> void:
 			out.sails.append({"node": sail, "level": level, "kind": "square", "f": 1.0})
 			var yc := Vector3(0, hd + top_h, yz)
 			_yard(g, yc, wt, yard_r, col.mast)
+			# Dây đặt chân võng dưới xà và ròng rọc ở hai đầu xà.
+			for sx: float in [1.0, -1.0]:
+				var prev_f := yc + Vector3(wt * 0.47 * sx, 0, 0.12)
+				for k in range(1, 7):
+					var u := k / 6.0
+					var nxt := yc + Vector3(wt * 0.47 * sx * (1.0 - u), -0.34 * sc * sin(PI * (u * 3.0 - floorf(u * 3.0 - 0.001))) - 0.12, 0.12)
+					lines.append(prev_f)
+					lines.append(nxt)
+					prev_f = nxt
+				g.box(yc + Vector3(wt * 0.49 * sx, -0.22 * sc, 0), Vector3(0.14, 0.22, 0.16) * sc, C_DARK.lightened(0.06))
 			# Dây treo xà, dây lèo xà, dây kéo góc buồm
 			for sx: float in [1.0, -1.0]:
 				var tip := yc + Vector3(wt * 0.5 * sx, 0, 0)
@@ -2750,7 +2815,7 @@ static func colors(spec: Dictionary, faction: String) -> Dictionary:
 		"stern": hull.lightened(0.08),
 		"bottom": Color(0.70, 0.67, 0.60),
 		"boot": stripe.darkened(0.25) if hull.v < 0.22 else Color(0.07, 0.06, 0.06),
-		"deck": Color(0.74, 0.62, 0.44),
+		"deck": Color(0.64, 0.54, 0.39),
 		"mast": Color(0.47, 0.33, 0.20),
 	}
 
