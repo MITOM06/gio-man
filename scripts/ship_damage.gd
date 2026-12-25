@@ -22,6 +22,7 @@ const SAIL_HANDS := 2
 const TEAR_SLOW := 0.45          # rách 100% còn 45% tốc độ tối đa
 const GUN_WORK := 60.0           # người·giây sửa một khẩu
 const GUN_SAT := 4
+const UNDER_FIRE_T := 15.0       # trúng đạn rồi chừng này giây mới sửa pháo tiếp được
 const GUN_FIX_GOLD := 60         # xưởng cảng: vàng mỗi khẩu
 const SAIL_FIX_GOLD := 150       # xưởng cảng: vàng mỗi cột buồm khi rách 100%
 const SMOKE_TIME := 20.0         # khẩu vừa hỏng bốc khói bao lâu
@@ -193,6 +194,7 @@ static func update(s: Ship, delta: float) -> void:
 		for kind: String in s.repairs.keys():
 			end_job(s, kind)
 		return
+	s.fire_t = maxf(0.0, s.fire_t - delta)
 	s._rep_t -= delta
 	var tick := s._rep_t <= 0.0
 	if tick:
@@ -241,8 +243,9 @@ static func _plan(s: Ship) -> void:
 			_open(s, "sail", _sail_job(s))
 		else:
 			_warn(s, "sail", "Hết vải trong kho: không vá được buồm.")
-	# Sửa pháo: chỉ khi không báo động.
-	if s.alarm:
+	# Sửa pháo: chỉ ngừng khi đang bị bắn. Chuông còn đổ (địch ở gần, chưa bấm V thôi) thì người dự bị và tổ pháo
+	# hết việc vẫn sửa, chậm một nửa (trước đây chặn hẳn theo báo động nên gần như không bao giờ sửa được).
+	if s.fire_t > 0.0:
 		if s.repairs.has("gun"):
 			end_job(s, "gun")
 	elif not s.repairs.has("gun"):
@@ -547,6 +550,39 @@ static func port_cost(s: Ship) -> int:
 	return int(ceil((s.max_hp - s.hp) * Economy.REPAIR_PER_HP)) + broken * GUN_FIX_GOLD + int(ceil(s.sail_tear * SAIL_FIX_GOLD * masts))
 
 
+## Pháo hỏng đang tới đâu, hoặc vì sao chưa ai sửa ("" nếu không khẩu nào hỏng).
+static func gun_note(s: Ship) -> String:
+	var broken := 0
+	for side in 2:
+		for i in s.gun_side.size():
+			if s.gun_broken[side][i]:
+				broken += 1
+	if broken == 0:
+		return ""
+	var head := Loc.t("Pháo hỏng %d") % broken
+	if s.boarded:
+		return head + ": " + Loc.t("chưa sửa, đang đánh giáp lá cà")
+	var job: Dictionary = s.repairs.get("gun", {})
+	if s.fire_t > 0.0:
+		return head + ": " + Loc.t("chưa sửa, tàu đang bị bắn")
+	if not job.is_empty():
+		var fx: Dictionary = s.gun_fix.get("%d:%d" % [int(job.side), int(job.gun)], {})
+		var pct := int(float(fx.get("prog", 0.0)) / GUN_WORK * 100.0)
+		var side_name := Loc.t("trái" if int(job.side) == 0 else "phải")
+		if _working(s, job) > 0:
+			return head + ": " + Loc.t("đang sửa khẩu mạn %s %d%%%s") % [side_name, pct, Loc.t(" (chậm, đang báo động)") if s.alarm else ""]
+		if not workers(s, job).is_empty():
+			return head + ": " + Loc.t("thuỷ thủ đang mang sắt tới, mạn %s %d%%") % [side_name, pct]
+		return head + ": " + Loc.t("chưa sửa, không còn ai rảnh")
+	for side2 in 2:
+		for i2 in s.gun_side.size():
+			if s.gun_broken[side2][i2] and bool((s.gun_fix.get("%d:%d" % [side2, i2], {}) as Dictionary).get("paid", false)):
+				return head + ": " + Loc.t("chưa sửa, không còn ai rảnh")
+	if not _has(0, GUN_SAT, 0):
+		return head + ": " + Loc.t("chưa sửa, thiếu sắt (cần %d, kho có %d)") % [GUN_SAT, int(Game.res.get("sat", 0))]
+	return head + ": " + Loc.t("chưa sửa, không còn ai rảnh")
+
+
 ## Một dòng trạng thái cho bảng cầm lái: pháo còn dùng được mỗi mạn, buồm rách, đang vá gì.
 static func status_text(s: Ship) -> String:
 	var n := s.gun_side.size()
@@ -558,16 +594,19 @@ static func status_text(s: Ship) -> String:
 		doing.append(Loc.t("vá thân"))
 	if s.repairs.has("sail"):
 		doing.append(Loc.t("vá buồm"))
-	if s.repairs.has("gun"):
-		doing.append(Loc.t("sửa pháo"))
 	if not doing.is_empty():
 		t += "\n" + Loc.t("Thuỷ thủ đang: %s") % ", ".join(doing)
+	var guns := gun_note(s)
+	if guns != "":
+		t += "\n" + guns
 	return t
 
 
 ## Tàu người chơi vừa dựng: lấy lại buồm rách, pháo hỏng từ save.
 static func load_from_game(s: Ship) -> void:
 	set_tear(s, Game.sail_tear)
+	# Sắt đã trả và công đã làm dở cho từng khẩu cũng vào save (dùng chung một từ điển).
+	s.gun_fix = Game.gun_fix
 	for key: Variant in Game.guns_broken:
 		var parts := str(key).split(":")
 		if parts.size() != 2:

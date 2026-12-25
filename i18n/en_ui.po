@@ -1145,3 +1145,51 @@ msgstr "[Left click] Fire stern chasers (%s, range %d m)  ·  [F] Leave guns"
 
 msgid "[F] Đứng pháo đuôi (bắn về sau)"
 msgstr "[F] Man the stern chasers"
+
+msgid "%d giây"
+msgstr "%d s"
+
+msgid "%d phút %02d giây"
+msgstr "%d min %02d s"
+
+msgid "Trạm xá: %d / %d giường"
+msgstr "Sick bay: %d / %d cots"
+
+msgid "Thuỷ thủ số %d: máu %d%%, còn %s"
+msgstr "Sailor #%d: health %d%%, %s left"
+
+msgid "và %d người nữa"
+msgstr "and %d more"
+
+msgid "Thuỷ thủ số %d bị thương nặng, xuống trạm xá (còn %s)."
+msgstr "Sailor #%d is badly hurt and goes to the sick bay (%s)."
+
+msgid "Thuỷ thủ số %d đã khỏi, về vị trí."
+msgstr "Sailor #%d has recovered and returns to duty."
+
+msgid "Pháo hỏng %d"
+msgstr "Damaged guns: %d"
+
+msgid "chưa sửa, đang đánh giáp lá cà"
+msgstr "not repairing: boarding fight"
+
+msgid "chưa sửa, tàu đang bị bắn"
+msgstr "not repairing: we are under fire"
+
+msgid "đang sửa khẩu mạn %s %d%%%s"
+msgstr "repairing a %s gun %d%%%s"
+
+msgid " (chậm, đang báo động)"
+msgstr " (slow, at battle stations)"
+
+msgid "thuỷ thủ đang mang sắt tới, mạn %s %d%%"
+msgstr "crew fetching iron, %s side %d%%"
+
+msgid "chưa sửa, không còn ai rảnh"
+msgstr "not repairing: no free hands"
+
+msgid "chưa sửa, thiếu sắt (cần %d, kho có %d)"
+msgstr "not repairing: out of iron (need %d, have %d)"
+
+msgid "Trạm xá: %d giường trống"
+msgstr "Sick bay: %d cots free"

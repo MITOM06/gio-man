@@ -1339,6 +1339,11 @@ func open_letters() -> void:
 
 func open_pause() -> void:
 	_pause_info.text = Game.date_text() + "  ·  " + tr("Vàng: %s") % fmt(Game.gold) + ("  ·  " + _clock.text if _clock.text != "" else "")
+	var ps: Ship = world.get("player_ship")
+	if is_instance_valid(ps):
+		for note: String in [Infirmary.report(ps), ShipDamage.gun_note(ps)]:
+			if note != "":
+				_pause_info.text += "\n" + note
 	_pause.visible = true
 	modal = "pause"
 

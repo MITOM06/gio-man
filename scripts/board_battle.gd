@@ -99,7 +99,7 @@ func _plan_ours() -> void:
 			continue
 		var c: Fighter = c_v
 		# Người giữ lái, người trên chòi ở lại tàu mình.
-		if str(c.station.get("kind", "")) in ["helm", "top"]:
+		if str(c.station.get("kind", "")) in ["helm", "top", "sick"]:
 			continue
 		if ShipLayout.deck_of(mine.prof, c.position) > 0:
 			_ours[1 + down % 2].cross.append(c)
@@ -126,7 +126,7 @@ func ours_alive() -> int:
 	var n := 0
 	for f_v in world.get("combatants"):
 		if is_instance_valid(f_v) and f_v is Fighter and (f_v as Fighter).alive and (f_v as Fighter).team == "crew" \
-				and (f_v as Fighter).ship in [mine, foe]:
+				and (f_v as Fighter).ship in [mine, foe] and not (f_v as Fighter).is_sick():
 			n += 1
 	var ch: Node = world.get("character")
 	if bool(ch.get("active")) and bool(ch.get("alive")):
@@ -272,7 +272,7 @@ func _alive_on(list: Array, s: Ship) -> Array:
 		if not is_instance_valid(f_v):
 			continue
 		var f: Fighter = f_v
-		if f.alive and f.ship == s and f.state != "surrender" and str(f.station.get("kind", "")) not in ["top", "helm"]:
+		if f.alive and f.ship == s and f.state != "surrender" and str(f.station.get("kind", "")) not in ["top", "helm", "sick"]:
 			out.append(f)
 	return out
 
@@ -308,7 +308,7 @@ func _contact() -> bool:
 			if is_instance_valid(c_v) and (c_v as Fighter).alive:
 				if (c_v as Fighter).crossing():
 					return true
-				here_mine = here_mine or ((c_v as Fighter).ship == s and str((c_v as Fighter).station.get("kind", "")) not in ["top", "helm"])
+				here_mine = here_mine or ((c_v as Fighter).ship == s and str((c_v as Fighter).station.get("kind", "")) not in ["top", "helm", "sick"])
 		var ch: Node = world.get("character")
 		here_mine = here_mine or (bool(ch.get("alive")) and ch.get("ship") == s and str(ch.get("level")) == "deck")
 		if here_foe and here_mine:

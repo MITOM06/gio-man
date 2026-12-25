@@ -65,6 +65,8 @@ var held_gun := Vector2i(-1, -1)    # (mạn, khẩu) thuyền trưởng đang �
 const CAPTAIN_LOAD := 1.0          # thuyền trưởng nạp bằng thêm một tổ đủ người
 var crew_count := 0                # số người trên tàu khi chưa dựng người (tàu ở xa)
 var crew_spawned := false          # đang có Fighter hiện hình cho từng người
+var fire_t := 0.0                  # còn đang bị bắn (mới trúng đạn): chưa sửa được pháo
+var _infirm_t := 0.0
 var alarm := false                 # báo động: mọi người về trạm (không báo động thì sinh hoạt)
 var work_rate := 1.0               # tốc độ làm việc theo nhuệ khí (World đặt cho tàu người chơi)
 # Sức thuyền phó cộng thêm (World đặt cho tàu người chơi).
@@ -267,6 +269,7 @@ func _physics_process(delta: float) -> void:
 	if crew_managed:
 		_haul_sails(delta)
 	ShipDamage.update(self, delta)
+	Infirmary.update(self, delta)
 	if sinking:
 		speed = move_toward(speed, 0.0, 3.0 * delta)
 		velocity = forward() * speed
@@ -731,6 +734,7 @@ func take_damage(amount: float, pos: Vector3, attacker: Node) -> void:
 	# do người chơi gây ra mà không ai được tính (R2, 15/12: hạ Hỏa Long Đỏ mà không ghi đã hạ, không thưởng).
 	if attacker != self:
 		last_attacker = attacker if is_instance_valid(attacker) else null
+		fire_t = ShipDamage.UNDER_FIRE_T
 	_last_hit = visual.to_local(pos)
 	hit_people(pos, amount)
 	_maybe_hazard(pos, amount)
