@@ -257,7 +257,7 @@ Bổ sung cùng ngày
 - [ ] AC1 Lia camera qua vật thể không được nhìn xuyên (đang cheat được)
 - [ ] AC2 Tàu lớn chỉnh cho thật hơn (đang trông giả)
 - [ ] AC3 Buồm căng gió thì phồng cong
-- [ ] AC4 Lỗi: leo lên đài quan sát trên cột rồi không leo xuống được, phải nhảy xuống biển
+- [x] AC4 (0.49) Lỗi leo xuống: bấm F leo xuống là bị đưa ngược lên đỉnh ngay khung đầu (tháp canh trên bờ cũng vậy)
 - [ ] AC5 Trên tàu ban đêm thiếu đèn, hơi tối
 - [ ] AC6 Ngủ khi thuyền phó đang lái: hành trình đi tiếp đúng theo thời gian đã ngủ
 - [ ] AC7 Không ngủ liên tục: 12 giờ (giờ trong game) mới ngủ được một lần; bỏ chữ "lưu hành trình" ở chỗ ngủ (vẫn lưu ngầm)
