@@ -98,6 +98,8 @@ static func show_gun(s: Ship, side: int, i: int, broken: bool) -> void:
 		mmi.multimesh.set_instance_transform(bi, _barrel_broken(s, side, i, base) if broken else base)
 	if broken:
 		s.visual.add_child(_wreck_node(s, side, i, key))
+	if s.ports != null:
+		s.ports.apply()      # khẩu tầng dưới đang thu thì nằm lùi vào
 
 
 static func _barrel_base(s: Ship, side: int, i: int) -> Transform3D:

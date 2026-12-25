@@ -12,10 +12,10 @@ const STEP_MAX := 0.5           # chênh cao tối đa một bước chân
 const TOP_FRAC := 0.62          # chòi quan sát nằm ở 62% chiều cao cột buồm
 const CABIN_MIN_H := 2.0        # khoang dưới lầu lái phải cao ít nhất chừng này (sàn tới mặt lầu lái) mới vào được
 const DOOR_OPEN := 0.85         # cửa mở quá chừng này mới đi qua được
-const LID_LEN := 2.1            # nắp sập phủ đầu trên miệng hầm dài chừng này dọc cầu thang (phần còn lại là lưới cố định)
+const HATCH_TOP := 2.1          # [F] Xuống hầm: đứng quanh đoạn đầu miệng hầm dài chừng này (m)
 const COAMING_H := 0.4          # gờ chắn nước quanh miệng hầm cao chừng này (đầu lối xuống chỉ là ngưỡng thấp)
-const HATCH_HEAD := 2.0         # trên thang, gần miệng hầm hơn chừng này (dọc thang) thì đầu nằm dưới nắp sập
-const HATCH_SHY := 3.5          # người chơi ở gần miệng hầm hơn chừng này thì nắp luôn đóng
+const BOW_HEAD := 2.2           # mặt dưới xà mũi cao hơn sàn boong chừng này ở chỗ thấp nhất (đi lọt đầu)
+const STERN_L := 32.0           # tàu dài từ cỡ này có hai pháo đuôi (scripts/ship_builder.gd)
 
 
 static func t_of(p: Dictionary, z: float) -> float:
@@ -371,14 +371,9 @@ static func _plan(p: Dictionary) -> Dictionary:
 			"y": fl, "z0": z_of(p, qs), "z1": ShipBuilder.z_at(p, 1.0, fl) - 0.12, "door": 0.48,
 			"sill": sill, "top": sill + minf(1.95, y_q - sill - 0.14),
 		}
-	# Cửa: nắp sập ở đầu trên cầu thang xuống hầm, một cánh ở vách trước khoang thuyền trưởng.
+	# Cửa: một cánh ở vách trước khoang thuyền trưởng (miệng hầm để mở, không có nắp).
 	# z = mặt phẳng cửa, x0..x1 = khoảng đi qua được, y0..y1 = độ cao người đi qua, dir = phía trong cửa.
-	var s0: Dictionary = stair_list[0]
-	var yd := ShipBuilder.deck_y(p, t_of(p, float(s0.z_top)))
-	var door_list := {
-		"hatch": {"z": float(s0.z_top), "x0": float(s0.x0), "x1": float(s0.x1), "y0": yd - 1.2, "y1": yd + 2.2,
-			"dir": signf(float(s0.z_bot) - float(s0.z_top))},
-	}
+	var door_list := {}
 	if not cab.is_empty():
 		door_list["cabin"] = {"z": float(cab.z0), "x0": -float(cab.door), "x1": float(cab.door), "y0": fl - 1.0, "y1": fl + 1.0, "dir": 1.0}
 	var out := {"stairs": stair_list, "ranges": ranges, "rooms": room_list, "walls": wall_list, "cabin": cab, "doors": door_list}
@@ -418,7 +413,7 @@ static func cabin_half(p: Dictionary, z: float) -> float:
 	return maxf(0.3, ShipBuilder.half_breadth(p, t_of(p, z), float(p.F) + 0.6) - 0.45)
 
 
-## Các cửa: id -> { z, x0, x1, y0, y1, dir }. "hatch" = miệng hầm trên boong chính, "cabin" = cửa khoang thuyền trưởng.
+## Các cửa: id -> { z, x0, x1, y0, y1, dir }. Hiện chỉ có "cabin" = cửa khoang thuyền trưởng.
 static func doors(p: Dictionary) -> Dictionary:
 	return _plan(p).doors
 
@@ -434,7 +429,7 @@ static func door_open(p: Dictionary, id: String) -> bool:
 ## Tâm cửa (ngang ngực người đứng ở ngưỡng cửa), để đo khoảng cách bấm F.
 static func door_center(p: Dictionary, id: String) -> Vector3:
 	var d: Dictionary = doors(p)[id]
-	var y: float = ShipBuilder.deck_y(p, t_of(p, float(d.z) - 0.3)) if id == "hatch" else float(cabin(p).sill)
+	var y := float(cabin(p).sill)
 	return Vector3((float(d.x0) + float(d.x1)) * 0.5, y + 1.0, float(d.z))
 
 
@@ -442,8 +437,8 @@ static func _crosses(a: float, b: float, z: float) -> bool:
 	return (a < z and b >= z) or (a > z and b <= z)
 
 
-## Bước from -> to đi xuyên cửa đang đóng. crew = thuỷ thủ (tự mở cửa hầm khi đi qua nên không bị chặn ở đó).
-static func _door_blocks(p: Dictionary, from: Vector3, to: Vector3, crew: bool) -> bool:
+## Bước from -> to đi xuyên cửa đang đóng.
+static func _door_blocks(p: Dictionary, from: Vector3, to: Vector3) -> bool:
 	if not p.has("doors"):
 		return false
 	var all: Dictionary = doors(p)
@@ -456,8 +451,6 @@ static func _door_blocks(p: Dictionary, from: Vector3, to: Vector3, crew: bool) 
 			continue
 		var x := (from.x + to.x) * 0.5
 		if x < float(d.x0) - 0.05 or x > float(d.x1) + 0.05 or from.y < float(d.y0) or from.y > float(d.y1):
-			continue
-		if id == "hatch" and crew:
 			continue
 		if not door_open(p, id):
 			return true
@@ -476,15 +469,6 @@ static func _coaming_blocks(p: Dictionary, from: Vector3, to: Vector3, from_stai
 	if (deck_pt.z - float(s.z_top)) * dir > 0.02:
 		return true
 	return deck_pt.x < float(s.x0) - 0.05 or deck_pt.x > float(s.x1) + 0.05
-
-
-## Đang ở trên thang, đoạn nằm dưới nắp sập (đầu cao hơn mép nắp đóng).
-static func under_lid(p: Dictionary, at: Vector3) -> bool:
-	var s: Dictionary = stairs(p)[0]
-	if at.x < float(s.x0) - 0.1 or at.x > float(s.x1) + 0.1:
-		return false
-	var d := (at.z - float(s.z_top)) * signf(float(s.z_bot) - float(s.z_top))
-	return d > 0.05 and d < HATCH_HEAD and at.y < ShipBuilder.deck_y(p, t_of(p, float(s.z_top))) - 0.15 and at.y > level_y(p, 1) - 0.5
 
 
 ## Vách trước khoang thuyền trưởng: ngang tầm boong chính chỉ qua được ở khung cửa.
@@ -546,6 +530,42 @@ static func hold_entry(p: Dictionary) -> Vector3:
 	return Vector3((float(s.x0) + float(s.x1)) * 0.5, level_y(p, 1), float(s.z_bot) + 0.7)
 
 
+# ---------- Xà mũi (bowsprit) và pháo đuôi ----------
+
+## Xà mũi: gốc kê trên cột bitt sau hai khẩu súng đuổi, chạy qua đầu người ra quá sống mũi.
+## { heel, dir, r, front (z sống mũi), cap (đầu xà chính), tip (đầu xà nối) }.
+static func bowsprit(p: Dictionary) -> Dictionary:
+	var L: float = p.L
+	var r: float = (0.12 + L * 0.006) * 0.8
+	var front := ShipBuilder.z_at(p, 0.0, ShipBuilder.deck_y(p, 0.0) + float(p.bul))
+	var muzzle := ShipBuilder.z_at(p, 0.06, ShipBuilder.deck_y(p, 0.06) + float(p.bul) + 0.16) - 0.55
+	var hz := minf(muzzle + 2.7, z_of(p, 0.15))
+	var heel := Vector3(0.0, floor_y(p, 0.0, hz) + BOW_HEAD + r, hz)
+	var dir := Vector3(0.0, sin(0.19), -cos(0.19))
+	var to_front := (hz - front) / -dir.z
+	return {"heel": heel, "dir": dir, "r": r, "front": front,
+		"cap": heel + dir * (to_front + L * 0.23), "tip": heel + dir * (to_front + L * 0.36)}
+
+
+## Trần thấp nhất phía trên đầu tại pos (mặt dưới xà mũi); INF nếu trống.
+static func head_room(p: Dictionary, pos: Vector3) -> float:
+	var b := bowsprit(p)
+	var heel: Vector3 = b.heel
+	if absf(pos.x) > float(b.r) + 0.25 or pos.z > heel.z + 0.3 or pos.z < float(b.front) - 0.5:
+		return INF
+	return heel.y + (heel.z - pos.z) * tan(0.19) - float(b.r)
+
+
+## Miệng hai khẩu pháo đuôi (cục bộ tàu), bắn về phía sau qua lỗ pháo ở vách đuôi. [] nếu tàu nhỏ.
+static func stern_guns(p: Dictionary) -> Array:
+	if float(p.L) < STERN_L:
+		return []
+	var y := ShipBuilder.deck_y(p, 1.0) + 0.5
+	var x := ShipBuilder.half_breadth(p, 1.0, ShipBuilder.deck_y(p, 1.0)) * 0.38
+	var z := ShipBuilder.z_at(p, 1.0, y) + 0.75
+	return [Vector3(-x, y, z), Vector3(x, y, z)]
+
+
 ## Miệng cầu thang trên boong chính (người và vật không được đứng vào).
 static func in_hole(p: Dictionary, x: float, z: float) -> bool:
 	var s: Dictionary = stairs(p)[0]
@@ -603,7 +623,7 @@ static func _surface(p: Dictionary, x: float, z: float, cur_y: float, below_ok: 
 ## deck_ob: vật cản boong chính [{x, z, r}]; hold_ob: vật cản các tầng [{level, x, z, r}].
 ## below_ok = false: miệng cầu thang bị chặn (tàu không phải của mình).
 ## stairs_ok = false: không bước vào cầu thang (người máy đang đi trong một tầng); đang ở trên thang thì vẫn đi tiếp.
-## crew = thuỷ thủ: cửa hầm tự mở khi họ đi qua nên không chặn (cửa khoang thuyền trưởng thì vẫn chặn).
+## crew = thuỷ thủ: đi thẳng xuống thang miệng hầm.
 ## Người chơi (crew = false) không tự bước vào thang miệng hầm: lên / xuống hầm bằng F (cảnh phim, Cutscene.hatch).
 ## Vật cản trong khoang thuyền trưởng nằm ở hold_ob với level = 0.
 static func walk(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vector3, d: Vector2, below_ok: bool, stairs_ok := true, crew := false) -> Vector3:
@@ -624,7 +644,7 @@ static func _walk(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vector3, 
 		# Rơi khỏi bậc boong thì được, còn trong thang và dưới khoang thì không có chỗ hụt.
 		if (on_stair or cur_deck > 0) and from.y - y > STEP_MAX:
 			continue
-		if _door_blocks(p, from, to, crew) or _cabin_wall_blocks(p, from, to):
+		if _door_blocks(p, from, to) or _cabin_wall_blocks(p, from, to):
 			continue
 		var to_st := stair_at(p, to)
 		if not crew and int(to_st.get("i", 0)) == 1 and int(stair_at(p, from).get("i", 0)) != 1:

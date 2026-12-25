@@ -219,6 +219,12 @@ func _send(f_v: Variant, to_ship: Ship, to_side: float) -> void:
 	var z := clampf(f.position.z + randf_range(-3.0, 3.0), ShipLayout.z_of(from.prof, maxf(0.28, rng.x + 0.05)), ShipLayout.z_of(from.prof, minf(0.68, rng.y - 0.05)))
 	var half := minf(from.half_len, to_ship.half_len) * 0.55
 	z = clampf(z, -half, half)
+	# Boong bên kia cao hơn thì chỉ trèo được theo thang mạn: ra lan can ngang chỗ thang của tàu kia.
+	if rise(from, to_ship) > Fighter.CLIMB_DH:
+		var lt := ShipLayout.ladder_near(to_ship.prof, ShipLayout.t_of(to_ship.prof, to_ship.visual.to_local(from.visual.to_global(Vector3(0, 0, z))).z))
+		var at := to_ship.visual.to_global(Vector3(-to_side * ShipLayout.deck_half_width(to_ship.prof, ShipLayout.z_of(to_ship.prof, lt)), float(to_ship.prof.F), ShipLayout.z_of(to_ship.prof, lt)))
+		z = from.visual.to_local(at).z + randf_range(-1.6, 1.6)
+		z = clampf(z, ShipLayout.z_of(from.prof, rng.x + 0.05), ShipLayout.z_of(from.prof, rng.y - 0.05))
 	var x := to_side * (ShipLayout.deck_half_width(from.prof, z) - 0.4)
 	var rail := ShipLayout.free_near(from.prof, from.obstacles, Vector3(x, ShipLayout.floor_y(from.prof, x, z), z))
 	f.order_cross(to_ship, rail, world.call("_land_spot", to_ship, -to_side, z))

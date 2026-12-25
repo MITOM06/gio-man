@@ -733,13 +733,12 @@ var _hatch_ship: Ship
 var _hatch_down := true
 var _hatch_len := 5.0
 var _cut := 2.0                # lúc chuyển từ góc máy đầu sang góc sau
-var _covers: Array = []        # nắp + lưới miệng hầm đang tạm ẩn
 var stair_hero: Human          # diễn viên trên thang (kịch bản thử đọc)
 var stair_pose: StairPose
 var stair_plants: Array = []   # chỗ đặt chân (toạ độ cục bộ tàu), theo thứ tự bước
 
 
-## [F] ở miệng hầm: người chơi bước từng bậc xuống / lên (miệng hầm để trống, không có nắp trong cảnh), xong
+## [F] ở miệng hầm: người chơi bước từng bậc xuống / lên, xong
 ## đứng ở đầu bên kia. F / Space / Esc bỏ qua.
 func hatch(s: Ship, down: bool) -> void:
 	if _busy or not is_instance_valid(s):
@@ -825,13 +824,6 @@ func _scene_hatch() -> void:
 				and Vector2((c as Node3D).position.x - mid.x, (c as Node3D).position.z - mid.z).length() < 3.6):
 			(c as Node3D).visible = false
 			_hidden.append(c)
-	# Miệng hầm để trống suốt cảnh.
-	_covers = []
-	for n: String in ["HatchLid", "HatchGrating"]:
-		var node: Node3D = (s.built.root as Node3D).get_node_or_null(n)
-		if node != null and node.visible:
-			node.visible = false
-			_covers.append(node)
 	var me: PlayerCharacter = world.character
 	var h := _actor(me.human.outfit, s.visual.to_global(plants[0]), s.visual.to_global(plants[0] + Vector3(0, 0, face)))
 	h.set_wounds(me.human.wounds())
@@ -1003,10 +995,6 @@ func _end_hatch() -> void:
 	state = ""
 	_busy = false
 	_tick = Callable()
-	for n: Variant in _covers:
-		if is_instance_valid(n):
-			(n as Node3D).visible = true
-	_covers = []
 	_close_scene()
 	_hatch_arrive()
 

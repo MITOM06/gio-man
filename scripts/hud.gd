@@ -391,6 +391,8 @@ const HELP_ROWS := {
 		"X: đổi loại đạn  ·  B: thả thùng thuốc nổ sau đuôi",
 		"Chuột trái: bắn pháo mạn đang nhìn (nhìn về mũi: súng mũi), chỉ khi chiến đấu",
 		"Q / E: pháo mạn trái / phải  ·  T: pháo cối (cần nâng cấp)",
+		"Tàu từ Sóng Bạc: nhìn về đuôi + chuột trái bắn hai pháo đuôi; rời lái thì pháo thủ tự bắn kẻ đuổi theo",
+		"Pháo tầng dưới thu vào khi biển yên; vào chiến đấu mới mở nắp và đẩy ra",
 		"Giữ chuột phải: ngắm tay, hạ / nâng camera để chỉnh tầm",
 		"F: cập bến / thả neo  ·  R: rời bánh lái",
 		"F ở bãi săn: xuống xuồng săn cá (cần tàu từ Én Biển trở lên)",
@@ -401,6 +403,7 @@ const HELP_ROWS := {
 		"— Đi bộ (trên bờ, trên boong) —",
 		"W A S D: chạy  ·  Shift: nước rút  ·  Space: nhảy (Shift + Space: nhảy xa)",
 		"C: cúi lén (cúi trong bụi rậm thì lính gần như không thấy)",
+		"F sau hai pháo đuôi (tàu từ Sóng Bạc): tự ngắm bắn về phía sau",
 		"Chạy, chém, lăn né, nhảy đều tốn thể lực: cạn thì đứng thở một lúc mới chạy lại được",
 		"Chuột trái: chém, bấm liền ra ba nhát, nhát cuối không đỡ được (sau lưng lính chưa phát hiện: hạ gục lén)",
 		"Đứng cao hơn lính (mái, tháp, vách) + F: lao xuống hạ gục  ·  T: huýt sáo dụ lính",
@@ -993,6 +996,8 @@ func update_sea(ship: Ship, at_sea: bool) -> void:
 		var g := ship.guns_ready(side)
 		guns.append(["Q" if side == 0 else "E", tr("Trái") if side == 0 else tr("Phải"), "%d/%d" % [g.x, g.y], float(g.x) / maxi(g.y, 1)])
 	guns.append(["LMB", tr("Súng mũi"), "✓" if ship.chase_reload <= 0.0 else "%.0fs" % ship.chase_reload, 1.0 if ship.chase_reload <= 0.0 else clampf(1.0 - ship.chase_reload / 8.0, 0.0, 0.95)])
+	if not (ship.built.get("stern_muzzles", []) as Array).is_empty():
+		guns.append(["LMB", tr("Súng đuôi"), "✓" if ship.stern_reload <= 0.0 else "%.0fs" % ship.stern_reload, 1.0 if ship.stern_reload <= 0.0 else clampf(1.0 - ship.stern_reload / Ship.STERN_TIME, 0.0, 0.95)])
 	if Economy.level("ship", "coi") >= 1:
 		guns.append(["T", tr("Pháo cối"), "✓" if ship.mortar_reload <= 0.0 else "%.0fs" % ship.mortar_reload, 1.0 if ship.mortar_reload <= 0.0 else clampf(1.0 - ship.mortar_reload / 12.0, 0.0, 0.95)])
 	var lines: Array = []
@@ -1035,10 +1040,13 @@ func update_foot(ch: PlayerCharacter, on_foot: bool) -> void:
 	_foot_on = on_foot
 	var sw := int(world.get("swivel_at"))
 	var gun: Vector2i = world.get("gun_at")
-	_cross.visible = on_foot and (ch.aiming or sw >= 0 or gun.x >= 0)
+	var stern: bool = world.get("stern_at") == true
+	_cross.visible = on_foot and (ch.aiming or sw >= 0 or gun.x >= 0 or stern)
 	if _cross.visible:
 		var k := clampf(1.0 - ch.reload_t / maxf(ch.reload_full, 0.01), 0.0, 1.0)
-		if sw >= 0:
+		if stern:
+			k = clampf(1.0 - (world.get("player_ship") as Ship).stern_reload / Ship.STERN_TIME, 0.0, 1.0)
+		elif sw >= 0:
 			k = clampf(1.0 - (world.get("swivels")[sw] as Swivel).reload_t / Swivel.RELOAD, 0.0, 1.0)
 		elif gun.x >= 0:
 			var ps: Ship = world.get("player_ship")

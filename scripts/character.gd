@@ -704,7 +704,6 @@ func _physics_process(delta: float) -> void:
 	if _regen_cd <= 0.0 and hp < max_hp * REGEN_CAP:
 		hp = minf(max_hp * REGEN_CAP, hp + 9.0 * delta)
 	human.set_wounds(1.0 - hp / max_hp)
-	_shy_hatch()
 	if _heal_t > 0.0:
 		_heal_t -= delta
 		if _heal_t <= 0.0:
@@ -993,16 +992,6 @@ func _unjam(delta: float, before: Vector3) -> void:
 	velocity = Vector3.ZERO
 
 
-## Đứng gần miệng hầm thì nắp luôn đóng (thuỷ thủ không bật nắp trước mặt người chơi).
-func _shy_hatch() -> void:
-	if ship == null or not (level == "deck" or level == "hold") or not ship.doors.has("hatch"):
-		return
-	var h := ShipLayout.door_center(ship.prof, "hatch")
-	var mid := h.z + float(ShipLayout.doors(ship.prof).hatch.dir) * ShipLayout.LID_LEN * 0.5
-	if Vector2(local.x - h.x, local.z - mid).length() < ShipLayout.HATCH_SHY:
-		ship.doors.hatch.shy = 0.3
-
-
 func _move_ship(delta: float, move: Vector3, spd: float, blocked: bool) -> void:
 	var p: Dictionary = ship.prof
 	var d := Vector2(move.x, move.z) * spd * delta
@@ -1048,6 +1037,11 @@ func _move_ship(delta: float, move: Vector3, spd: float, blocked: bool) -> void:
 				local.y = np.y
 			_vy -= GRAV * delta
 			local.y += _vy * delta
+			# Nhảy dưới xà mũi thì cụng đầu chứ không xuyên qua.
+			var head := ShipLayout.head_room(p, local) - 1.85
+			if local.y > head:
+				local.y = maxf(head, np.y)
+				_vy = minf(_vy, 0.0)
 			_fall_top = maxf(_fall_top, local.y)
 			if local.y <= np.y:
 				if not _on_floor:
@@ -2104,7 +2098,7 @@ func _apply_cam(delta: float) -> void:
 	# Camera sát sau gáy quá thì giấu người cho khỏi che kín màn hình.
 	var at_gun: Variant = world.get("swivel_at")          # đứng súng quay: góc nhìn thứ nhất
 	human.visible = (not indoors or arm.spring_length > 0.55) and (at_gun == null or int(at_gun) < 0) \
-		and world.get("gun_aim_view") != true
+		and world.get("gun_aim_view") != true and world.get("stern_at") != true
 	pivot.position = pivot.position.lerp(Vector3(0, want_y, 0), k)
 	arm.position.x = lerpf(arm.position.x, want_x, k)
 	camera.fov = lerpf(camera.fov, want_fov, k)

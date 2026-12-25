@@ -1127,3 +1127,21 @@ msgstr "Ashore: press Y to give your crew orders (hold, attack a spot, scatter, 
 
 msgid "Y: hô lệnh anh em trên bờ (1 đi theo, 2 đứng yên, 3 tấn công chỗ nhìn, 4 tản ra, 5 về xuồng, 6 bảo vệ)"
 msgstr "Y: order your crew ashore (1 follow, 2 hold, 3 attack where you look, 4 scatter, 5 to the boats, 6 guard)"
+
+msgid "Tàu từ Sóng Bạc: nhìn về đuôi + chuột trái bắn hai pháo đuôi; rời lái thì pháo thủ tự bắn kẻ đuổi theo"
+msgstr "Sóng Bạc and larger: look astern + left click fires the two stern chasers; away from the helm your gunners shoot pursuers"
+
+msgid "Pháo tầng dưới thu vào khi biển yên; vào chiến đấu mới mở nắp và đẩy ra"
+msgstr "Lower-deck guns are run in when calm; ports open and guns run out at battle stations"
+
+msgid "F sau hai pháo đuôi (tàu từ Sóng Bạc): tự ngắm bắn về phía sau"
+msgstr "F behind the stern chasers (Sóng Bạc and larger): aim and fire astern yourself"
+
+msgid "Súng đuôi"
+msgstr "Stern guns"
+
+msgid "[Chuột trái] Bắn pháo đuôi (%s, tầm %d m)  ·  [F] Rời pháo"
+msgstr "[Left click] Fire stern chasers (%s, range %d m)  ·  [F] Leave guns"
+
+msgid "[F] Đứng pháo đuôi (bắn về sau)"
+msgstr "[F] Man the stern chasers"
