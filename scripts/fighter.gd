@@ -41,6 +41,7 @@ var _lure_t := 0.0             # đã đứng ngó ở chỗ đó bao lâu
 var _lure_run := false
 var _rod: FishingRod = null    # cần câu, chỉ có khi đang đứng câu
 var _scan_t := randf() * 0.4   # lúc ngó tìm xác đồng bọn lần tới
+var _slide_side := 1.0          # đang men chướng ngại bên nào
 var _chase: Array = []         # lộ trình đuổi trên tàu (qua cầu thang)
 var _chase_t := 0.0
 var _chase_stuck := 0.0
@@ -455,17 +456,34 @@ func _step(dir: Vector3, speed: float, delta: float, stairs_ok := true) -> void:
 		_put(ShipLayout.walk(ship.prof, ship.obstacles, ship.built.get("obstacles_hold", []), position, Vector2(dir.x, dir.z) * speed * delta, mine, stairs_ok, true))
 	else:
 		var np := position + dir * speed * delta
+		var land := world.get("landing") as Landing
 		if job == "follow":
-			var land := world.get("landing") as Landing
 			np = land.unblock(np)
 			if land.blocked(position, np):
 				_face(dir, delta)
 				return
+		elif land != null:
+			np = _slide(land, dir * speed * delta)
 		var gy := _ground(np)
 		if gy < -0.5:
 			return   # không lội xuống biển
 		position = Vector3(np.x, gy, np.z)
 	_face(dir, delta)
+
+
+## Đi trên bờ không xuyên rào, lều, thùng (AA16): bị chặn thì men theo một bên, vẫn kẹt thì đổi bên.
+func _slide(land: Landing, step: Vector3) -> Vector3:
+	var np := land.unblock(position + step)
+	var ln := step.length()
+	if (np - position).dot(step) >= ln * ln * 0.35:
+		return np
+	for a: float in [0.9, 1.6, -0.9, -1.6]:
+		var q := land.unblock(position + step.rotated(Vector3.UP, a * _slide_side))
+		if q.distance_to(position) > ln * 0.6:
+			if a < 0.0:
+				_slide_side = -_slide_side
+			return q
+	return np
 
 
 func _face(dir: Vector3, delta: float) -> void:

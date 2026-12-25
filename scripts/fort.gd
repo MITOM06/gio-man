@@ -9,7 +9,6 @@ const Cannonball := preload("res://scripts/cannonball.gd")
 const VILLAGE := "res://assets/village/"
 const WALL_H := 7.5
 const WALL_T := 2.4
-const TOWER_SCALE := 1.6
 const GUN_RANGE := 450.0
 const GUN_TIME := 5.0
 const MORTAR_TIME := 9.0
@@ -29,7 +28,7 @@ class Tower extends StaticBody3D:
 		fort.call("_tower_hit", self, amount, pos, attacker)
 
 	func top() -> Vector3:
-		return global_position + Vector3(0, 10.225 * TOWER_SCALE * 0.62, 0)
+		return global_position + Vector3(0, 10.6, 0)
 
 
 ## Khối tường / sân: đạn trúng tường làm rung chuyển tháp gần nhất (60% sát thương).
@@ -54,7 +53,6 @@ var towers: Array = []
 var fighters: Array = []
 var commander: Fighter = null
 var _flag: MeshInstance3D
-var _flag_mat: StandardMaterial3D
 var _mortar_t := 5.0
 var _repaired := false
 var _ever_spawned := false
@@ -120,135 +118,369 @@ func floor_height(p: Vector3) -> float:
 
 
 # ---------- Dựng hình ----------
+## AA16: đồn lính thế kỷ 18. Tường đá chân thoải, gờ, châu mai; bốn pháo đài tròn mang pháo; cổng vòm hai cánh;
+## trong sân có trại lính, nhà chỉ huy, kho thuốc súng, bãi pháo, bếp, giá súng; ngoài cổng có chông và gabion.
+## Đồ vặt dựng bằng OutpostKit, sát tường để giữa sân (chỗ lính gác và thuỷ thủ đi theo) thông thoáng.
 
-func _box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material, solid := true) -> void:
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
-	mi.material_override = mat
-	mi.position = pos
-	parent.add_child(mi)
-	if solid:
-		var body := WallBody.new()
-		body.fort = self
-		body.collision_layer = 1
-		body.collision_mask = 0
-		body.position = pos
-		var cs := CollisionShape3D.new()
-		var bs := BoxShape3D.new()
-		bs.size = size
-		cs.shape = bs
-		body.add_child(cs)
-		parent.add_child(body)
+var _to_isl := Transform3D.IDENTITY     # toạ độ pháo đài -> toạ độ đảo (lưới chướng ngại cho người đi bộ)
 
 
-## Một đoạn tường từ a tới b (cục bộ, mặt sân y = 0), có lỗ châu mai phía ngoài.
-func _wall(a: Vector3, b: Vector3, outward: Vector3) -> void:
-	var mid := (a + b) * 0.5
+## Thân va chạm đặc (đạn trúng tính vào pháo đài). `grid` = ghi cả vào lưới chướng ngại để lính không đi xuyên.
+func _solid(pos: Vector3, size: Vector3, basis_ := Basis(), grid := true) -> void:
+	var body := WallBody.new()
+	body.fort = self
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.transform = Transform3D(basis_, pos)
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = size
+	cs.shape = bs
+	body.add_child(cs)
+	add_child(body)
+	if grid:
+		_grid_only(pos, size, basis_)
+
+
+func _grid_only(pos: Vector3, size: Vector3, basis_ := Basis()) -> void:
+	var bs := BoxShape3D.new()
+	bs.size = size
+	(island as Island).tag("fort")
+	(island as Island)._note_obstacle(bs, _to_isl * Transform3D(basis_, pos))
+
+
+func _ground_local(at: Vector2) -> float:
+	if absf(at.x) < half and absf(at.y) < half:
+		return 0.1
+	var g := to_global(Vector3(at.x, 0, at.y))
+	return float(world.call("terrain_height", g)) - global_position.y
+
+
+static func _m_wall() -> Material:
+	return GeoKit.mat("stone_old", Color(1.3, 1.2, 1.04), 1.5)
+
+
+static func _m_trim() -> Material:
+	return GeoKit.mat("stone_wall", Color(1.0, 0.95, 0.86))
+
+
+func _quad(b: GeoKit.Batch, m: Material, q: Array) -> void:
+	var g := TownProps.Geo.new()
+	var n: Vector3 = ((q[1] as Vector3) - (q[0] as Vector3)).cross((q[2] as Vector3) - (q[0] as Vector3)).normalized()
+	if n.y < 0.0:
+		n = -n
+	var ln := (q[0] as Vector3).distance_to(q[1])
+	var ht := (q[0] as Vector3).distance_to(q[3])
+	g.quad(q[0], q[1], q[2], q[3], n, n, n, n, Vector2(0, 0), Vector2(ln, 0), Vector2(ln, ht), Vector2(0, ht))
+	TownProps.put(b, m, [g.v, g.n, g.uv], Transform3D.IDENTITY)
+
+
+## Một đoạn tường từ a tới b (mặt sân y = 0): thân, chân thoải, gờ giữa, lỗ châu mai ở mép ngoài.
+func _wall(k: OutpostKit, a: Vector3, b: Vector3, outward: Vector3) -> void:
 	var len := a.distance_to(b)
 	if len < 0.5:
 		return
 	var along := (b - a).normalized()
-	var root := Node3D.new()
-	root.position = mid
-	root.rotation.y = atan2(along.x, along.z) + PI * 0.5
-	add_child(root)
-	var stone := _stone_mat()
-	_box(root, Vector3(0, WALL_H * 0.5 - 1.5, 0), Vector3(len, WALL_H + 3.0, WALL_T), stone)
-	# Châu mai ở mép ngoài.
-	var out_l := root.basis.inverse() * outward
-	var n := int(len / 2.0)
+	var mid := (a + b) * 0.5
+	var bs := Basis(Vector3.UP, atan2(along.x, along.z))     # z dọc tường
+	var up := Vector3.UP
+	_solid(mid + up * (WALL_H * 0.5 - 1.5), Vector3(WALL_T, WALL_H + 3.0, len), bs)
+	k.bt.box(_m_wall(), Vector3(WALL_T, WALL_H + 3.0, len), Transform3D(bs, mid + up * (WALL_H * 0.5 - 1.5)), 0.06)
+	var face := outward * (WALL_T * 0.5)
+	_quad(k.bt, _m_wall(), [a + face + outward * 0.9 - up * 0.6, b + face + outward * 0.9 - up * 0.6, b + face + up * 2.6, a + face + up * 2.6])
+	for y: float in [2.65, 6.5]:
+		k.bt.box(_m_trim(), Vector3(0.36, 0.28, len), Transform3D(bs, mid + face + up * y), 0.08)
+	# Lan can thấp + từng răng châu mai có mũ đá.
+	var edge := outward * (WALL_T * 0.5 - 0.35)
+	k.bt.box(_m_wall(), Vector3(0.7, 0.5, len), Transform3D(bs, mid + edge + up * (WALL_H + 0.25)), 0.05)
+	var n := maxi(1, int(len / 2.7))
 	for i in n:
-		var x := -len * 0.5 + (i + 0.5) * (len / n)
-		if i % 2 == 0:
-			_box(root, Vector3(x, WALL_H + 0.55, out_l.z * (WALL_T * 0.5 - 0.3)), Vector3(len / n * 0.9, 1.1, 0.6), stone, false)
+		var c := a + along * ((i + 0.5) * len / n) + edge
+		k.bt.box(_m_wall(), Vector3(0.7, 0.85, 1.7), Transform3D(bs, c + up * (WALL_H + 0.9)), 0.07)
+		k.bt.box(_m_trim(), Vector3(0.9, 0.18, 1.86), Transform3D(bs, c + up * (WALL_H + 1.4)), 0.06)
+	_solid(mid + edge + up * (WALL_H + 0.45), Vector3(0.7, 0.9, len), bs, false)
 
 
 func _build() -> void:
-	var stone := _stone_mat()
+	var isl := island as Island
+	_to_isl = Transform3D(Basis(Vector3.UP, rotation.y), global_position - isl.position)
 	var h := half
-	# Sân lát đá (đứng được), móng chìm xuống đất.
-	_box(self, Vector3(0, -1.4, 0), Vector3(h * 2.0, 3.0, h * 2.0), stone)
+	var k := OutpostKit.new().setup(isl, self, _ground_local, Vector3.ZERO, hash(fort_id))
+	k.to_isl = _to_isl
+	k.solid = func(c: Vector3, size: Vector3, yaw: float) -> void: _solid(c, size, Basis(Vector3.UP, yaw))
+	# Sân đất nện (móng chìm xuống đất), lối lát đá từ cổng vào cột cờ.
+	_solid(Vector3(0, -1.4, 0), Vector3(h * 2.0, 3.0, h * 2.0), Basis(), false)
+	k.bt.box(GeoKit.mat("dirt", Color(0.95, 0.87, 0.74)), Vector3(h * 2.0, 3.0, h * 2.0), Transform3D(Basis(), Vector3(0, -1.4, 0)), 0.05)
+	var pave := GeoKit.mat("stone_paving", Color(0.82, 0.76, 0.66))
+	k.bt.box(pave, Vector3(4.2, 0.04, h - 3.0), Transform3D(Basis(), Vector3(0, 0.095, -(h + 3.0) * 0.5)), 0.01)
+	TownProps.put(k.bt, pave, TownProps.lathe("fort_plaza", [Vector2(4.6, 0.0), Vector2(4.5, 0.03), Vector2(0.0, 0.03)], 28), Transform3D(Basis(), Vector3(0, 0.094, 0)))
 	# 4 tường; tường phía đất liền (-Z) chừa cổng 7 m.
 	var c := [Vector3(-h, 0, -h), Vector3(h, 0, -h), Vector3(h, 0, h), Vector3(-h, 0, h)]
-	_wall(c[1], c[2], Vector3(1, 0, 0))
-	_wall(c[2], c[3], Vector3(0, 0, 1))
-	_wall(c[3], c[0], Vector3(-1, 0, 0))
-	_wall(c[0], Vector3(-3.5, 0, -h), Vector3(0, 0, -1))
-	_wall(Vector3(3.5, 0, -h), c[1], Vector3(0, 0, -1))
-	for sx: float in [-1.0, 1.0]:
-		_box(self, Vector3(4.2 * sx, WALL_H * 0.5 + 0.5, -h), Vector3(1.6, WALL_H + 1.0, WALL_T + 0.6), stone)
-	# Bậc thang lên tường phía biển (bên trong sân).
-	for i in 10:
-		var y := (i + 1) * WALL_H / 10.0
-		_box(self, Vector3(-h * 0.45 + i * 1.0, y * 0.5, h - WALL_T * 0.5 - 1.2), Vector3(1.05, y, 1.8), stone)
-	# Tháp góc.
+	_wall(k, c[1], c[2], Vector3(1, 0, 0))
+	_wall(k, c[2], c[3], Vector3(0, 0, 1))
+	_wall(k, c[3], c[0], Vector3(-1, 0, 0))
+	_wall(k, c[0], Vector3(-3.5, 0, -h), Vector3(0, 0, -1))
+	_wall(k, Vector3(3.5, 0, -h), c[1], Vector3(0, 0, -1))
+	_build_gate(k)
+	_build_stairs(k)
 	for i in 4:
-		var t := Tower.new()
-		t.fort = self
-		t.collision_layer = 1
-		t.collision_mask = 0
-		t.position = c[i]
-		t.max_hp = 420.0
-		t.hp = t.max_hp
-		t.gun_t = _rng.randf_range(0.0, GUN_TIME)
-		add_child(t)
-		var vis := Island.kit("tower-complete-large")
-		vis.scale = Vector3.ONE * TOWER_SCALE
-		t.add_child(vis)
-		t.visual = vis
-		var cs := CollisionShape3D.new()
-		var cyl := CylinderShape3D.new()
-		cyl.radius = 1.8 * TOWER_SCALE
-		cyl.height = 10.2 * TOWER_SCALE
-		cs.shape = cyl
-		cs.position.y = cyl.height * 0.5
-		t.add_child(cs)
-		t.shape = cs
-		# Hai khẩu pháo chĩa ra ngoài ở tầm 60% chiều cao tháp.
-		var outdir := Vector3(c[i].x, 0, c[i].z).normalized()
-		for k in 2:
-			var gun := Island.kit("cannon")
-			gun.scale = Vector3.ONE * 1.4
-			var side := outdir.rotated(Vector3.UP, (k - 0.5) * 0.9)
-			gun.position = side * 2.6 + Vector3(0, 10.225 * TOWER_SCALE * 0.58, 0)
-			gun.rotation.y = atan2(side.x, side.z)
-			vis.add_child(gun)
-			gun.scale = Vector3.ONE * (1.4 / TOWER_SCALE)
-			gun.position /= TOWER_SCALE
-		towers.append(t)
-	# Cột cờ giữa sân.
-	_box(self, Vector3(0, 6.0, 0), Vector3(0.3, 12.0, 0.3), _dark, false)
-	_flag = MeshInstance3D.new()
-	var qm := QuadMesh.new()
-	qm.size = Vector2(3.2, 2.0)
-	_flag.mesh = qm
-	_flag_mat = StandardMaterial3D.new()
-	_flag_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_flag_mat.albedo_color = Color(0.92, 0.92, 0.88)
-	_flag.material_override = _flag_mat
-	_flag.position = Vector3(1.75, 10.8, 0)
+		_build_tower(c[i], i)
+	_build_quarters(k, Vector2(-h + 3.8, -h * 0.15), Vector2(1, 0), h * 0.56, false)
+	_build_quarters(k, Vector2(-h * 0.5, h - 3.8), Vector2(0, -1), h * 0.4, true)
+	_build_yard(k)
+	_build_flag(k)
+	k.flush("Fort")
+
+
+## Cổng: hai trụ cao, vòm đá, hai cánh gỗ đai sắt mở vào sân, song sắt đã kéo lên.
+func _build_gate(k: OutpostKit) -> void:
+	var z := -half
+	for sx: float in [-1.0, 1.0]:
+		var p := Vector3(4.3 * sx, WALL_H * 0.5 + 0.3, z)
+		_solid(p, Vector3(1.8, WALL_H + 3.4, WALL_T + 0.9))
+		k.bt.box(_m_wall(), Vector3(1.8, WALL_H + 3.4, WALL_T + 0.9), Transform3D(Basis(), p), 0.1)
+		k.bt.box(_m_trim(), Vector3(2.2, 0.4, WALL_T + 1.3), Transform3D(Basis(), p + Vector3(0, WALL_H * 0.5 + 1.9, 0)), 0.1)
+		k.bt.box(_m_trim(), Vector3(2.1, 0.7, WALL_T + 1.2), Transform3D(Basis(), Vector3(4.3 * sx, 0.3, z)), 0.1)
+		# Cánh cổng.
+		var hx := 3.3 * sx
+		var z0 := z + WALL_T * 0.5
+		for i in 10:
+			k.bt.box(OutpostKit.m_timber(), Vector3(0.18, 4.4, 0.31), Transform3D(Basis(), Vector3(hx, 2.3, z0 + 0.16 + i * 0.32)), 0.02)
+		for y: float in [0.6, 2.3, 4.0]:
+			k.bt.box(Settlement.m_iron(), Vector3(0.24, 0.16, 3.15), Transform3D(Basis(), Vector3(hx, y, z0 + 1.58)), 0.02)
+			for i in 6:
+				k.sm.box(Settlement.m_iron(), Vector3(0.3, 0.08, 0.08), Transform3D(Basis(), Vector3(hx, y, z0 + 0.35 + i * 0.5)), 0.03)
+		_solid(Vector3(hx, 2.3, z0 + 1.6), Vector3(0.24, 4.4, 3.2))
+		k.torch(Vector2(5.9 * sx, z - 2.6), 2.2)
+		k.chevaux(Vector2(9.5 * sx, z - 7.5), -0.3 * sx, 4.0)
+		for j in 3:
+			k.gabion(Vector2((6.6 + j * 1.05) * sx, z - 3.6 - j * 0.25))
+		var fp := Vector3(2.75 * sx, 5.0, z - WALL_T * 0.5 - 0.1)
+		k.sm.box(GeoKit.flat("fort_banner", Color(0.10, 0.18, 0.45), 0.9), Vector3(0.9, 1.9, 0.05), Transform3D(Basis(), fp + Vector3(1.55 * sx, 1.0, -0.45)), 0.0)
+	# Vòm cuốn.
+	var top := WALL_H + 0.3
+	k.bt.box(_m_wall(), Vector3(7.0, top - 5.0, WALL_T), Transform3D(Basis(), Vector3(0, (top + 5.0) * 0.5, z)), 0.05)
+	_solid(Vector3(0, (top + 5.0) * 0.5, z), Vector3(7.0, top - 5.0, WALL_T), Basis(), false)
+	for i in 13:
+		var a := PI * (i + 0.5) / 13.0
+		var p := Vector3(-cos(a) * 3.45, 3.55 + sin(a) * 1.6, z)
+		k.bt.box(_m_trim(), Vector3(0.62, 0.55, WALL_T + 0.3), Transform3D(Basis(Vector3.BACK, atan(-cos(a) / (sin(a) * 2.2 + 0.001)) * -1.0), p), 0.07)
+	for i in 4:
+		k.bt.box(_m_wall(), Vector3(1.3, 0.8, 0.7), Transform3D(Basis(), Vector3(-2.7 + i * 1.8, top + 0.4, z - WALL_T * 0.5 + 0.35)), 0.07)
+	for i in 11:
+		k.sm.cyl(Settlement.m_iron(), Vector3(-2.5 + i * 0.5, 4.35, z - 0.4), Vector3(-2.5 + i * 0.5, 5.3, z - 0.4), 0.02, 0.04, 6)
+	k.sm.box(Settlement.m_iron(), Vector3(5.6, 0.08, 0.1), Transform3D(Basis(), Vector3(0, 4.75, z - 0.4)), 0.01)
+	k.lantern(Vector3(0, 4.5, z + 0.6))
+
+
+## Cầu thang đá lên mặt tường phía biển (người chơi đi lên được: va chạm là một dốc phẳng).
+func _build_stairs(k: OutpostKit) -> void:
+	var x0 := half * 0.08
+	var run := 10.0
+	var z := half - WALL_T * 0.5 - 0.95
+	var n := 26
+	for i in n:
+		var y := (i + 1) * WALL_H / n
+		k.bt.box(_m_trim(), Vector3(run / n + 0.04, y, 1.8), Transform3D(Basis(), Vector3(x0 + (i + 0.5) * run / n, y * 0.5, z)), 0.03)
+	var ang := atan2(WALL_H, run)
+	var ln := Vector2(run, WALL_H).length()
+	var nrm := Vector3(-sin(ang), cos(ang), 0)
+	_solid(Vector3(x0 + run * 0.5, WALL_H * 0.5, z) - nrm * 0.15, Vector3(ln, 0.3, 1.8), Basis(Vector3.BACK, ang), false)
+	_grid_only(Vector3(x0 + run * 0.62, 1.0, z), Vector3(run * 0.78, 1.8, 1.8))
+	# Đầu thang nối bằng chiếu nghỉ.
+	k.bt.box(_m_trim(), Vector3(1.6, 0.3, 1.8), Transform3D(Basis(), Vector3(x0 + run + 0.8, WALL_H - 0.15, z)), 0.04)
+	_solid(Vector3(x0 + run + 0.8, WALL_H - 0.15, z), Vector3(1.6, 0.3, 1.8), Basis(), false)
+
+
+## Pháo đài tròn ở góc: thân đá thoải chân, vành gờ, sàn pháo có hai khẩu chĩa ra ngoài.
+func _build_tower(at: Vector3, i: int) -> void:
+	var t := Tower.new()
+	t.fort = self
+	t.collision_layer = 1
+	t.collision_mask = 0
+	t.position = at
+	t.max_hp = 420.0
+	t.hp = t.max_hp
+	t.gun_t = _rng.randf_range(0.0, GUN_TIME)
+	add_child(t)
+	var vis := Node3D.new()
+	t.add_child(vis)
+	t.visual = vis
+	var tk := OutpostKit.new().setup(island as Island, vis, func(_p: Vector2) -> float: return 0.0, Vector3.ZERO, hash(fort_id) + i)
+	TownProps.put(tk.bt, _m_wall(), TownProps.lathe("fort_drum", [Vector2(4.0, -3.0), Vector2(3.95, -0.3), Vector2(3.15, 2.6), Vector2(3.0, 9.2)], 20), Transform3D.IDENTITY)
+	TownProps.put(tk.bt, _m_trim(), TownProps.lathe("fort_cornice", [Vector2(3.0, 9.1), Vector2(3.35, 9.45), Vector2(3.35, 9.75), Vector2(3.1, 9.9), Vector2(3.1, 9.9), Vector2(0.0, 9.9)], 20), Transform3D.IDENTITY)
+	TownProps.put(tk.bt, _m_trim(), TownProps.lathe("fort_string", [Vector2(3.1, 2.5), Vector2(3.36, 2.7), Vector2(3.1, 2.9)], 20), Transform3D.IDENTITY)
+	var outdir := Vector3(at.x, 0, at.z).normalized()
+	var oa := atan2(outdir.x, outdir.z)
+	for j in 14:
+		var a := oa + TAU * j / 14.0 + TAU / 28.0
+		var d := Vector3(sin(a), 0, cos(a))
+		if absf(wrapf(a - oa - 0.45, -PI, PI)) < 0.25 or absf(wrapf(a - oa + 0.45, -PI, PI)) < 0.25:
+			continue
+		var mb := Basis(Vector3.UP, a)
+		tk.bt.box(_m_wall(), Vector3(0.95, 0.95, 0.5), Transform3D(mb, d * 2.95 + Vector3(0, 10.35, 0)), 0.07)
+		tk.bt.box(_m_trim(), Vector3(1.08, 0.16, 0.66), Transform3D(mb, d * 2.95 + Vector3(0, 10.9, 0)), 0.05)
+	for off: float in [-0.45, 0.45]:
+		var d := Vector3(sin(oa + off), 0, cos(oa + off))
+		tk.cannon_shape(d * 2.05 + Vector3(0, 9.9, 0), oa + off)
+		var mb := Basis(Vector3.UP, oa + off * 0.4)
+		tk.sm.box(Settlement.m_iron(), Vector3(0.14, 0.9, 0.2), Transform3D(mb, mb.z * 3.0 + Vector3(0, 6.2, 0)), 0.02)
+		tk.sm.box(_m_trim(), Vector3(0.34, 1.1, 0.12), Transform3D(mb, mb.z * 3.0 + Vector3(0, 6.2, 0)), 0.02)
+	tk.barrel_shape(tk.bt, -outdir * 1.6 + Vector3(0, 9.9, 0), 0.8)
+	tk.flush("Tower")
+	var cs := CollisionShape3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = 3.2
+	cyl.height = 11.0
+	cs.shape = cyl
+	cs.position.y = cyl.height * 0.5
+	t.add_child(cs)
+	t.shape = cs
+	(island as Island).tag("fort_tower")
+	(island as Island)._note_obstacle(cyl, _to_isl * Transform3D(Basis(), at + Vector3(0, 5.5, 0)))
+	towers.append(t)
+
+
+## Dãy nhà dựa lưng vào tường (`face` = hướng nhìn ra sân): trại lính có giường tầng, hoặc nhà chỉ huy.
+func _build_quarters(k: OutpostKit, at: Vector2, face: Vector2, ln: float, officer: bool) -> void:
+	var yaw := OutpostKit.yaw_of(face)
+	var bs := Basis(Vector3.UP, yaw)
+	var base := Vector3(at.x, 0.1, at.y)
+	var D := 5.2
+	var back := -(half - WALL_T * 0.5 - (at.x * -face.x + at.y * -face.y))   # z cục bộ của mặt trong tường
+	var front := back + D
+	var H := 3.0
+	var wall_m: Material = GeoKit.mat("plaster", Color(0.92, 0.86, 0.72)) if officer else OutpostKit.m_plank()
+	var frame := OutpostKit.m_timber()
+	# Mặt trước: chừa hai cửa (trại lính) hoặc một cửa (chỉ huy), cửa sổ giữa.
+	var doors: Array = [0.0] if officer else [-ln * 0.25, ln * 0.25]
+	var x := -ln * 0.5
+	var cuts: Array = []
+	for d: float in doors:
+		cuts.append([x, d - 0.8])
+		x = d + 0.8
+	cuts.append([x, ln * 0.5])
+	for e: Array in cuts:
+		var w := float(e[1]) - float(e[0])
+		var mx := (float(e[0]) + float(e[1])) * 0.5
+		k.bt.box(wall_m, Vector3(w, H, 0.22), Transform3D(bs, base + bs * Vector3(mx, H * 0.5, front)), 0.02)
+		_solid(base + bs * Vector3(mx, H * 0.5, front), Vector3(w, H, 0.22), bs)
+		if w > 2.0:
+			k.sm.box(GeoKit.flat("fort_window", Color(0.06, 0.05, 0.05), 0.6), Vector3(0.9, 0.8, 0.05), Transform3D(bs, base + bs * Vector3(mx, 1.7, front + 0.11)), 0.01)
+			for o: Array in [[0.0, 0.44, 1.1, 0.1], [0.0, -0.44, 1.1, 0.1], [0.5, 0.0, 0.1, 0.9], [-0.5, 0.0, 0.1, 0.9], [0.0, 0.0, 0.06, 0.85]]:
+				k.sm.box(frame, Vector3(o[2], o[3], 0.07), Transform3D(bs, base + bs * Vector3(mx + float(o[0]), 1.7 + float(o[1]), front + 0.14)), 0.01)
+		for px: float in [float(e[0]), float(e[1])]:
+			k.bt.box(frame, Vector3(0.2, H, 0.32), Transform3D(bs, base + bs * Vector3(px, H * 0.5, front)), 0.03)
+	for s: float in [-1.0, 1.0]:
+		var p := base + bs * Vector3(s * ln * 0.5, H * 0.5, (back + front) * 0.5)
+		k.bt.box(wall_m, Vector3(0.22, H, D), Transform3D(bs, p), 0.02)
+		_solid(p, Vector3(0.22, H, D), bs)
+		_quad(k.bt, wall_m, [base + bs * Vector3(s * ln * 0.5, H, back), base + bs * Vector3(s * ln * 0.5, H, front), base + bs * Vector3(s * ln * 0.5, H + 0.02, front), base + bs * Vector3(s * ln * 0.5, H + 1.3, back)])
+		var tri := TownProps.Geo.new()
+		var nx := Vector3(s, 0, 0)
+		tri.tri(Vector3(s * ln * 0.5, H, back), Vector3(s * ln * 0.5, H, front), Vector3(s * ln * 0.5, H + 1.3, back), nx, nx, nx, Vector2(0, 0), Vector2(D, 0), Vector2(0, 1.3))
+		TownProps.put(k.bt, wall_m, [tri.v, tri.n, tri.uv], Transform3D(bs, base))
+	k.bt.beam(frame, base + bs * Vector3(-ln * 0.5 - 0.2, H + 0.02, front), base + bs * Vector3(ln * 0.5 + 0.2, H + 0.02, front), 0.24, 0.2)
+	# Mái dốc một phía từ tường thành ra hiên.
+	var r0 := base + bs * Vector3(0, H + 1.45, back)
+	var r1 := base + bs * Vector3(0, H - 0.1, front + 0.55)
+	k.bt.beam(GeoKit.mat("roof_tile", Color(0.90, 0.72, 0.62)) if officer else Settlement.m_thatch(), r0, r1, ln + 0.7, 0.16)
+	var fy := 0.0
+	if officer:
+		var tb := base + bs * Vector3(ln * 0.18, fy, back + 2.0)
+		k.table(tb, bs, 1.8, 0.95)
+		k.stool(tb + bs * Vector3(0.3, 0, -0.85))
+		_solid(tb + Vector3(0, 0.4, 0), Vector3(1.8, 0.8, 0.95), bs)
+		var bed := base + bs * Vector3(-ln * 0.5 + 0.9, fy, back + 1.3)
+		k.bt.box(frame, Vector3(1.2, 0.4, 2.1), Transform3D(bs, bed + Vector3(0, 0.2, 0)), 0.04)
+		k.bedroll(bed + Vector3(0, 0.4, 0), bs, 2)
+		_solid(bed + Vector3(0, 0.3, 0), Vector3(1.2, 0.6, 2.1), bs)
+		k.crate_shape(base + bs * Vector3(ln * 0.5 - 0.6, fy, back + 0.6), yaw, 0.7)
+	else:
+		var n := int((ln - 0.6) / 1.5)
+		for i in n:
+			var bx := -ln * 0.5 + 0.3 + (i + 0.5) * (ln - 0.6) / n
+			var bp := base + bs * Vector3(bx, fy, back + 1.15)
+			for y: float in [0.35, 1.45]:
+				k.bt.box(frame, Vector3(0.95, 0.1, 2.0), Transform3D(bs, bp + Vector3(0, y, 0)), 0.02)
+				k.bedroll(bp + Vector3(0, y + 0.02, 0), bs, i)
+			for sx: float in [-0.47, 0.47]:
+				for sz: float in [-0.97, 0.97]:
+					k.sm.box(frame, Vector3(0.09, 1.8, 0.09), Transform3D(bs, bp + bs * Vector3(sx, 0.9, sz)), 0.01)
+		_solid(base + bs * Vector3(0, 0.9, back + 1.15), Vector3(ln - 0.6, 1.8, 2.0), bs)
+	for d: float in doors:
+		k.lantern(base + bs * Vector3(d, 2.35, front + 0.35))
+		k.barrel_shape(k.bt, base + bs * Vector3(d + 1.25, 0, front + 0.55), 0.85)
+		_solid(base + bs * Vector3(d + 1.25, 0.4, front + 0.55), Vector3(0.6, 0.8, 0.6), bs)
+
+
+## Sân: bãi pháo, kho thuốc súng, bếp ăn, giá súng, giếng, chồng hàng làm chỗ nấp.
+func _build_yard(k: OutpostKit) -> void:
+	var h := half
+	var inner := h - WALL_T * 0.5
+	for i in 3:
+		var z := -5.0 + i * 4.0
+		k.cannon(Vector2(inner - 3.0, z), Vector2(-1, 0))
+		if i < 2:
+			k.balls(Vector2(inner - 2.0, z + 2.0))
+	k.kegs(Vector2(inner - 1.0, 7.0), 3)
+	k.stack(Vector2(inner - 1.3, -10.5), PI * 0.5)
+	k.barrel(Vector2(inner - 0.7, -13.0))
+	k.barrel(Vector2(inner - 1.4, -13.4), 0.85)
+	# Kho thuốc súng: nhà đá nhỏ, cửa gỗ đai sắt.
+	var mg := Vector3(inner - 3.4, 0.1, inner - 3.4)
+	_solid(mg + Vector3(0, 1.2, 0), Vector3(3.6, 2.4, 3.6))
+	k.bt.box(_m_trim(), Vector3(3.6, 2.4, 3.6), Transform3D(Basis(), mg + Vector3(0, 1.2, 0)), 0.1)
+	TownProps.put(k.bt, _m_wall(), TownProps.lathe("fort_mag_roof", [Vector2(2.75, 0), Vector2(2.4, 0.55), Vector2(1.4, 1.15), Vector2(0.0, 1.4)], 4), Transform3D(Basis(Vector3.UP, PI * 0.25), mg + Vector3(0, 2.35, 0)))
+	k.bt.box(OutpostKit.m_timber(), Vector3(0.14, 1.85, 1.15), Transform3D(Basis(), mg + Vector3(-1.84, 0.95, 0)), 0.02)
+	for y: float in [0.45, 1.45]:
+		k.sm.box(Settlement.m_iron(), Vector3(0.18, 0.1, 1.05), Transform3D(Basis(), mg + Vector3(-1.85, y, 0)), 0.01)
+	k.kegs(Vector2(mg.x - 2.7, mg.z + 1.0), 4)
+	# Bếp ăn gần cổng.
+	var mess := Vector2(-inner * 0.62, -inner * 0.74)
+	k.campfire(mess)
+	for i in 3:
+		var a := 0.4 + i * 1.9
+		k.log_seat(mess + Vector2.from_angle(a) * 2.2, OutpostKit.yaw_of(Vector2.from_angle(a)))
+	var tb := Vector3(-inner + 2.0, 0.1, -inner * 0.66)
+	k.table(tb, Basis(Vector3.UP, PI * 0.5), 2.2, 0.95)
+	for s: float in [-0.7, 0.7]:
+		k.stool(tb + Vector3(0.85, 0, s))
+	_solid(tb + Vector3(0, 0.4, 0), Vector3(0.95, 0.8, 2.2))
+	k.sacks(Vector2(-inner + 1.0, -inner * 0.82))
+	for s: float in [-1.0, 1.0]:
+		k.musket_rack(Vector2(8.0 * s, -inner + 0.8), Vector2(0, 1))
+	# Giếng.
+	var wl := Vector2(-inner * 0.5, inner * 0.4)
+	var wb := k.p3(wl)
+	TownProps.put(k.bt, _m_trim(), TownProps.lathe("fort_well", [Vector2(1.0, 0), Vector2(1.0, 0.9), Vector2(0.75, 0.9), Vector2(0.75, 0.3), Vector2(0.0, 0.3)], 14), Transform3D(Basis(), wb))
+	for s: float in [-1.0, 1.0]:
+		k.bt.cyl(OutpostKit.m_timber(), wb + Vector3(0.9 * s, 0.8, 0), wb + Vector3(0.9 * s, 2.3, 0), 0.07, 0.06, 7)
+	k.bt.cyl(OutpostKit.m_timber(), wb + Vector3(-1.1, 2.15, 0), wb + Vector3(1.1, 2.15, 0), 0.08, 0.08, 8)
+	k.sm.cyl(Settlement.m_rope(), wb + Vector3(0.1, 2.15, 0), wb + Vector3(0.1, 1.25, 0), 0.012, 0.012, 4)
+	k.bucket(wb + Vector3(0.1, 0.95, 0))
+	k.col_post(wb, 1.0, 1.1)
+	# Chỗ nấp giữa sân.
+	for e: Array in [[7.2, -3.6], [8.2, -3.3], [-4.2, 4.4], [-5.1, 4.9]]:
+		k.gabion(Vector2(float(e[0]), float(e[1])))
+	k.cart(Vector2(-6.4, -7.0), 0.9)
+	k.stack(Vector2(4.6, -9.4), 0.5)
+	k.stack(Vector2(4.2, 8.2), -0.4)
+	for e2: Array in [[-13.2, 8.0], [12.5, 11.0], [-6.5, -12.5]]:
+		k.torch(Vector2(float(e2[0]), float(e2[1])))
+	k.clutter(Vector2.ZERO, 5.0, inner - 0.8, 170)
+
+
+func _build_flag(k: OutpostKit) -> void:
+	for i in 2:
+		var sz := 2.0 - i * 0.6
+		k.bt.box(_m_trim(), Vector3(sz, 0.35, sz), Transform3D(Basis(), Vector3(0, 0.25 + i * 0.35, 0)), 0.06)
+	_solid(Vector3(0, 0.45, 0), Vector3(2.0, 0.8, 2.0))
+	k.bt.cyl(OutpostKit.m_timber(), Vector3(0, 0.6, 0), Vector3(0, 13.0, 0), 0.19, 0.1, 10)
+	_flag = ShipBuilder._flag_mesh(3.4, 2.2, ShipBuilder._flag_mat("navy"))
+	_flag.position = Vector3(0, 12.9, 0)
+	_flag.rotation.y = PI * 0.5
 	add_child(_flag)
-	var stripe := MeshInstance3D.new()
-	var sq := QuadMesh.new()
-	sq.size = Vector2(3.2, 0.5)
-	stripe.mesh = sq
-	var smat := StandardMaterial3D.new()
-	smat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	smat.albedo_color = Color(0.10, 0.18, 0.45)
-	stripe.material_override = smat
-	stripe.position = Vector3(0, 0, 0.01)
-	_flag.add_child(stripe)
-	# Thùng thuốc súng, đạn pháo trong sân.
-	for i in 6:
-		var m := ["barrel", "crate", "cannon-ball", "barrel", "crate", "cannon-mobile"][i] as String
-		var n := Island.kit(m)
-		var a := TAU * i / 6.0 + 0.4
-		n.position = Vector3(cos(a), 0, sin(a)) * h * 0.55
-		n.rotation.y = a
-		n.scale = Vector3.ONE * (1.6 if m == "cannon-mobile" else 1.0)
-		add_child(n)
 
 
 # ---------- Chiến đấu ----------
@@ -282,16 +514,16 @@ func _collapse(t: Tower) -> void:
 	t.alive = false
 	Sfx.play("sink", t.global_position, 6.0)
 	Game.say(tr("%s: một tháp pháo đã sập (%d/%d còn lại).") % [title(), alive_towers(), towers.size()])
-	FX.explosion(world, t.global_position + Vector3(0, 10.0 * TOWER_SCALE, 0), 1.3)
+	FX.explosion(world, t.global_position + Vector3(0, 10.5, 0), 1.3)
 	for k in 3:
 		FX.burst(world, t.global_position + Vector3(0, 4.0 + k * 3.0, 0), Color(0.55, 0.50, 0.44, 0.85), 16, Vector3.UP, 80.0, 2.0, 7.0, 3.0, 5.0, 3.0, Vector3(0, -1.0, 0))
-	FX.stone_hit(world, t.global_position + Vector3(0, 6.0 * TOWER_SCALE, 0))
+	FX.stone_hit(world, t.global_position + Vector3(0, 9.0, 0))
 	var tw := create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(t.visual, "position:y", -10.225 * TOWER_SCALE * 0.55, 2.6).set_ease(Tween.EASE_IN)
-	tw.tween_property(t.visual, "rotation", Vector3(randf_range(-0.25, 0.25), randf(), randf_range(-0.25, 0.25)), 2.6)
+	tw.tween_property(t.visual, "position:y", -6.0, 2.6).set_ease(Tween.EASE_IN)
+	tw.tween_property(t.visual, "rotation", Vector3(randf_range(-0.14, 0.14), randf_range(-0.2, 0.2), randf_range(-0.14, 0.14)), 2.6)
 	var cyl := t.shape.shape as CylinderShape3D
-	cyl.height = 10.2 * TOWER_SCALE * 0.45
+	cyl.height = 5.0
 	t.shape.position.y = cyl.height * 0.5
 	if alive_towers() == 0 and state == "hostile":
 		state = "breached"
@@ -469,9 +701,7 @@ func _check_capture() -> void:
 
 func _set_captured(announce: bool) -> void:
 	state = "captured"
-	_flag_mat.albedo_color = Color(0.70, 0.07, 0.07)
-	var stripe := _flag.get_child(0) as MeshInstance3D
-	(stripe.material_override as StandardMaterial3D).albedo_color = Color(0.85, 0.68, 0.20)
+	_flag.material_override = ShipBuilder._flag_mat("player")
 	for t: Tower in towers:
 		t.alive = false
 	if not Game.forts.has(fort_id):
