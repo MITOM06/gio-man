@@ -252,3 +252,14 @@ Bổ sung cùng ngày
 - [ ] AB4 Đánh / bắn được người dân; có sao truy nã. Chém hụt, không trúng ai thì không lên sao; bắn súng thì dân hoảng loạn
 - [ ] AB5 Tháp pháo trên đất liền chi tiết hơn
 - [ ] AB6 Thêm hải đăng
+
+## Giai đoạn AC — Khang yêu cầu 25/12 (tối)
+- [ ] AC1 Lia camera qua vật thể không được nhìn xuyên (đang cheat được)
+- [ ] AC2 Tàu lớn chỉnh cho thật hơn (đang trông giả)
+- [ ] AC3 Buồm căng gió thì phồng cong
+- [ ] AC4 Lỗi: leo lên đài quan sát trên cột rồi không leo xuống được, phải nhảy xuống biển
+- [ ] AC5 Trên tàu ban đêm thiếu đèn, hơi tối
+- [ ] AC6 Ngủ khi thuyền phó đang lái: hành trình đi tiếp đúng theo thời gian đã ngủ
+- [ ] AC7 Không ngủ liên tục: 12 giờ (giờ trong game) mới ngủ được một lần; bỏ chữ "lưu hành trình" ở chỗ ngủ (vẫn lưu ngầm)
+- [ ] AC8 Bấm ngủ có chuyển cảnh leo lên giường
+- [ ] AC9 Phòng thuyền trưởng thêm chi tiết; bản đồ trong phòng xem được
