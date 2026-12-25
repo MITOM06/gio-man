@@ -371,7 +371,8 @@ func _job_rest() -> void:
 		await _wait(1.0)
 		return
 	if rng.randf() < 0.5:
-		w._sleep()
+		Game.sleep_ready = 0.0
+		await w._sleep()
 	else:
 		Economy.add_res("rum", 8)
 		w.feast()

@@ -141,6 +141,7 @@ var _edge_warn := 0.0
 var _spawn_t := 3.0
 var _testing := false
 var cutscene: Cutscene            # scripts/cutscene.gd: cảnh địch đầu hàng + cảnh sau khi chọn chiến lợi phẩm
+var rest: Rest                  # ngủ (AC6-AC8) và tự lưu ngầm
 ## Kịch bản thử tua nhanh (robot chơi thử): _process đặt Engine.time_scale bằng số này; bảng tạm dừng / cài đặt vẫn đứng hình.
 var test_speed := 1.0
 var _stealth_target: Fighter = null
@@ -275,6 +276,9 @@ func _ready() -> void:
 	cutscene.world = self
 	cutscene.enabled = not _testing
 	add_child(cutscene)
+	rest = Rest.new()
+	rest.world = self
+	add_child(rest)
 	landing = Landing.new()
 	landing.world = self
 	landing.enabled = not _testing
@@ -3668,7 +3672,11 @@ func _cargo_list() -> String:
 	return tr("Kho đang trống.") if parts.is_empty() else ", ".join(parts) + "."
 
 
-func _sleep() -> void:
+## bed = tâm giường (cục bộ tàu); bỏ trống thì lấy giường thuyền trưởng (kịch bản thử). Chờ được tới khi dậy.
+func _sleep(bed := Vector3.INF, in_cabin := false) -> void:
+	if bed == Vector3.INF:
+		in_cabin = not ShipLayout.cabin(player_ship.prof).is_empty()
+		bed = player_ship.built.get("cabin_bed" if in_cabin else "bed", Vector3.ZERO)
 	if not _boarding.is_empty():
 		Game.say(tr("Đang giáp lá cà, ngủ sao được."))
 		return
@@ -3676,16 +3684,9 @@ func _sleep() -> void:
 		if is_instance_valid(e_v) and (e_v as Ship).faction == "pirate" and (e_v as Ship).global_position.distance_to(player_ship.global_position) < 300.0:
 			Game.say(tr("Có tàu địch quanh đây, chưa ngủ được."))
 			return
-	hud.fade(1.0, 0.3)
-	# Bỏ qua time_scale: mở bảng tạm dừng đúng lúc màn tối thì giấc ngủ vẫn xong (S2, 15/12).
-	await get_tree().create_timer(0.4, true, false, true).timeout
-	if daynight != null:
-		daynight.call("set_hour", fmod(Game.day_time + 8.0, 24.0))
-	character.hp = character.max_hp
-	Game.morale = maxf(Game.morale, 70.0)
-	Game.save_game()
-	hud.fade(0.0, 1.8)
-	Game.say(tr("Bạn ngủ một giấc. Đã lưu hành trình."))
+	rest.sleep(bed, in_cabin)
+	while rest.busy:
+		await get_tree().process_frame
 
 
 ## Rời bánh lái, đi lại trên boong tàu mình.
@@ -4708,7 +4709,7 @@ func _update_foot() -> void:
 		elif ch.level == "hold" and s == player_ship:
 			var room := ShipLayout.room_at(pr, lp)
 			if lp.distance_to(s.built.get("bed", Vector3.ZERO)) < 1.9:
-				_add_opt(best, 0.0, 2.2, {"type": "sleep", "text": tr("[F] Ngủ 8 tiếng và lưu hành trình")})
+				_add_opt(best, 0.0, 2.2, rest.option(s.built.get("bed", Vector3.ZERO), false))
 			elif str(room.get("kind", "")) == "kho" and not (int(pr.n) == 1 and _near_cell(s, lp)):
 				_add_opt(best, 2.1, 2.2, {"type": "cargo", "text": tr("[F] Kiểm kho")})
 			if str(room.get("kind", "")) == "bep":
@@ -4735,7 +4736,13 @@ func _update_foot() -> void:
 				var what := tr("cửa khoang thuyền trưởng")
 				_add_opt(best, dd2 - 0.3, 1.7, {"type": "door", "id": id, "text": "[F] %s %s" % [tr("Đóng") if opened else tr("Mở"), what]})
 			if s == player_ship and ShipLayout.in_cabin(pr, lp) and lp.distance_to(s.built.get("cabin_bed", Vector3.ZERO)) < 1.9:
-				_add_opt(best, 0.0, 2.2, {"type": "sleep", "text": tr("[F] Ngủ 8 tiếng và lưu hành trình")})
+				_add_opt(best, 0.0, 2.2, rest.option(s.built.get("cabin_bed", Vector3.ZERO), true))
+			# Hải đồ trải trên bàn trong phòng thuyền trưởng: đứng sát bàn bấm F mở xem.
+			if s == player_ship:
+				for ct: Dictionary in s.built.get("chart_tables", []):
+					var tp: Vector3 = ct.pos
+					if absf(lp.y - tp.y) < 0.8 and (ShipLayout.in_cabin(pr, lp) if bool(ct.cabin) else ch.level == "hold"):
+						_add_opt(best, Vector2(lp.x - tp.x, lp.z - tp.z).length() - float(ct.r), 0.85, {"type": "chart", "text": tr("[F] Xem hải đồ")})
 	_foot_opt = best[1]
 	_drop_target = _find_drop_target()
 	if ui_blocked():
@@ -4895,7 +4902,9 @@ func _interact() -> void:
 			ch.call("_attach_ship", player_ship, _gangway.foot, "climb")
 			ch.start_climb(_gangway.foot, _gangway.top, "gangway")
 		"sleep":
-			_sleep()
+			_sleep(_foot_opt.bed, bool(_foot_opt.cabin))
+		"chart":
+			hud.toggle_map()
 		"hatch":
 			cutscene.hatch(ch.ship, bool(_foot_opt["down"]))
 		"door":
@@ -7791,6 +7800,11 @@ func _run_scenario() -> void:
 			get_tree().quit()
 		"cutscene":
 			await cutscene.run_test()
+		"ngu":
+			var rt: RestTest = RestTest.new()
+			rt.world = self
+			add_child(rt)
+			await rt.run()
 		"wreck":
 			await load("res://scripts/wreck_test.gd").run(self)
 		"chua":

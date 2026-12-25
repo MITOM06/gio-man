@@ -2341,6 +2341,7 @@ static func _room_cabin(cx: Dictionary, i: int, r: Dictionary) -> void:
 	gl.box(Vector3(tw * 0.34, lo + 1.0, zt - 0.2), Vector3(0.035, 0.07, 0.035), C_GLASS)
 	kit.put("bottle", Vector3(tw * 0.30, lo + 0.815, zt + 0.22), 0.0, 0.42)
 	_obst(cx, i, 0.0, zt, maxf(tw * 0.5, 0.5))
+	CabinDecor.hold_room(cx, i, lo, z0, zt, tw)
 	# Giường bên trái, rương bên phải, sát vách đuôi
 	var zk: float = z1 - 1.6
 	var hwk := minf(ShipLayout.hold_half_width(p, zk + 0.9, i), ShipLayout.hold_half_width(p, zk - 0.9, i))
@@ -2414,7 +2415,11 @@ static func _build_cabin(cx: Dictionary) -> void:
 				var wc: Color = panel.darkened(0.04 * (r % 3))
 				for sx: float in [1.0, -1.0]:
 					var m := Vector3(sx, 1, 1)
-					g.quad((prev[r] as Vector3) * m, (cur[r] as Vector3) * m, (cur[r + 1] as Vector3) * m, (prev[r + 1] as Vector3) * m, wc)
+					# Thứ tự đỉnh quyết định pháp tuyến: hai mạn đều phải quay vào trong, không thì một bên đen kịt.
+					if sx > 0.0:
+						g.quad((prev[r] as Vector3) * m, (prev[r + 1] as Vector3) * m, (cur[r + 1] as Vector3) * m, (cur[r] as Vector3) * m, wc)
+					else:
+						g.quad((prev[r] as Vector3) * m, (cur[r] as Vector3) * m, (cur[r + 1] as Vector3) * m, (prev[r + 1] as Vector3) * m, wc)
 			var zm := (z + float((prev[0] as Vector3).z)) * 0.5
 			var tm := ShipLayout.t_of(p, zm)
 			for sx2: float in [1.0, -1.0]:
@@ -2441,9 +2446,12 @@ static func _build_cabin(cx: Dictionary) -> void:
 		var xa := _lining_x(p, tf, ys[r3])
 		var xb := _lining_x(p, tf, ys[r3 + 1])
 		for sx4: float in [1.0, -1.0]:
-			g.quad(Vector3(dw * sx4, ys[r3], zf), Vector3(xa * sx4, ys[r3], zf), Vector3(xb * sx4, ys[r3 + 1], zf), Vector3(dw * sx4, ys[r3 + 1], zf), panel.darkened(0.08))
-	g.quad(Vector3(-dw, lo, zf), Vector3(dw, lo, zf), Vector3(dw, sill, zf), Vector3(-dw, sill, zf), panel.darkened(0.08))
-	g.quad(Vector3(-dw, top, zf), Vector3(dw, top, zf), Vector3(dw, hf, zf), Vector3(-dw, hf, zf), panel.darkened(0.08))
+			if sx4 > 0.0:
+				g.quad(Vector3(dw, ys[r3], zf), Vector3(dw, ys[r3 + 1], zf), Vector3(xb, ys[r3 + 1], zf), Vector3(xa, ys[r3], zf), panel.darkened(0.08))
+			else:
+				g.quad(Vector3(-dw, ys[r3], zf), Vector3(-xa, ys[r3], zf), Vector3(-xb, ys[r3 + 1], zf), Vector3(-dw, ys[r3 + 1], zf), panel.darkened(0.08))
+	g.quad(Vector3(-dw, lo, zf), Vector3(-dw, sill, zf), Vector3(dw, sill, zf), Vector3(dw, lo, zf), panel.darkened(0.08))
+	g.quad(Vector3(-dw, top, zf), Vector3(-dw, hf, zf), Vector3(dw, hf, zf), Vector3(dw, top, zf), panel.darkened(0.08))
 	for sx5: float in [1.0, -1.0]:
 		g.box(Vector3((dw + 0.05) * sx5, (lo + top) * 0.5, zf + 0.03), Vector3(0.10, top - lo, 0.06), trim)
 	g.box(Vector3(0, top + 0.05, zf + 0.03), Vector3(dw * 2.0 + 0.2, 0.10, 0.06), trim)
@@ -2536,7 +2544,9 @@ static func _build_cabin(cx: Dictionary) -> void:
 		for pz: float in [-0.96, 0.96]:
 			g.box(Vector3(bx + px, lo + 0.95, zk + pz), Vector3(0.07, 1.9, 0.07), fw.darkened(0.1))
 	g.box(Vector3(bx, lo + 1.92, zk), Vector3(1.04, 0.07, 2.04), fw.darkened(0.1))
-	g.box(Vector3(bx + 0.5, lo + 1.45, zk + 0.45), Vector3(0.02, 0.9, 1.0), Color(0.55, 0.14, 0.12))
+	# Màn buộc gọn vào cọc phía chân (buông cả tấm thì che mất người nằm, leo lên giường phải xuyên qua).
+	g.box(Vector3(bx + 0.47, lo + 1.45, zk + 0.84), Vector3(0.05, 0.9, 0.16), Color(0.55, 0.14, 0.12))
+	g.box(Vector3(bx + 0.47, lo + 1.30, zk + 0.84), Vector3(0.08, 0.06, 0.20), C_BRASS)
 	cx.out["cabin_bed"] = Vector3(bx, lo, zk)
 	for oz2: float in [-0.6, 0.0, 0.6]:
 		_obst(cx, 0, bx, zk + oz2, 0.5)
@@ -2584,6 +2594,7 @@ static func _build_cabin(cx: Dictionary) -> void:
 		var lz := z0 + lc * (k2 + 0.5) / lamps
 		var lch: float = ceil_at.call(lz)
 		_lantern(cx, Vector3(0.9 * (1.0 if k2 % 2 == 0 else -1.0), lch - 0.42, lz), lch, Color(1.0, 0.74, 0.45), 2.6)
+	CabinDecor.cabin(cx, lo, z0, z1, ceil_at)
 
 
 static func _build_hold(cx: Dictionary) -> void:
@@ -2766,7 +2777,7 @@ static func _build_template(spec: Dictionary, faction: String) -> Dictionary:
 	var out := {
 		"root": root, "muzzles_l": [], "muzzles_r": [], "sails": [], "profile": p,
 		"hold": hold, "obstacles_deck": [], "obstacles_hold": [], "bed": Vector3.ZERO, "seats": [], "cells": [],
-		"door_defs": {}, "cabin_bed": Vector3.ZERO, "footprints": [],
+		"door_defs": {}, "cabin_bed": Vector3.ZERO, "footprints": [], "chart_tables": [],
 	}
 	var cx := {
 		"p": p, "col": col, "spec": spec, "faction": faction, "root": root, "out": out, "hold": hold,
