@@ -404,6 +404,7 @@ const HELP_ROWS := {
 		"Chạy, chém, lăn né, nhảy đều tốn thể lực: cạn thì đứng thở một lúc mới chạy lại được",
 		"Chuột trái: chém, bấm liền ra ba nhát, nhát cuối không đỡ được (sau lưng lính chưa phát hiện: hạ gục lén)",
 		"Đứng cao hơn lính (mái, tháp, vách) + F: lao xuống hạ gục  ·  T: huýt sáo dụ lính",
+		"Y: hô lệnh anh em trên bờ (1 đi theo, 2 đứng yên, 3 tấn công chỗ nhìn, 4 tản ra, 5 về xuồng, 6 bảo vệ)",
 		"4: băng vết thương / uống thuốc (máu chỉ tự hồi tới 40%)",
 		"3: đổi đồ ném (tiêu ngủ, tiêu cuồng, khói, dao)  ·  E: dùng (mua ở cảng, mục Vũ khí)",
 		"Q giữ: đỡ  ·  Space khi cầm kiếm và di chuyển: lăn né",

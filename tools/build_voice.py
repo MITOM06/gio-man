@@ -44,6 +44,12 @@ LINES = {
     "barrel": "Thả thùng thuốc nổ!",
     "spout": "Vòi rồng! Tránh xa ra!",
     "rogue": "Sóng lớn! Quay mũi đón sóng!",
+    "order_follow": "Theo sau tôi!",
+    "order_hold": "Đứng yên tại chỗ!",
+    "order_attack": "Đánh chỗ kia!",
+    "order_scatter": "Tản ra, chạy đi!",
+    "order_boat": "Rút về xuồng!",
+    "order_guard": "Bảo vệ thuyền trưởng!",
 }
 
 
@@ -77,6 +83,12 @@ LINES_EN = {
     "barrel": "Drop the powder keg!",
     "spout": "Waterspout! Steer clear!",
     "rogue": "Rogue wave! Bow into the wave!",
+    "order_follow": "Fall in behind me!",
+    "order_hold": "Hold your ground!",
+    "order_attack": "Attack over there!",
+    "order_scatter": "Scatter! Run for it!",
+    "order_boat": "Back to the boats!",
+    "order_guard": "Guard your captain!",
 }
 
 

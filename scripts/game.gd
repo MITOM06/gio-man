@@ -160,7 +160,7 @@ static func boats(spec: Dictionary) -> Dictionary:
 		return {"count": 1, "seats": 4, "scale": Vector3(0.527, 0.62, 0.62)}
 	if L < 40.0:
 		return {"count": 1, "seats": 6, "scale": Vector3(0.65, 0.72, 0.72)}
-	return {"count": 2 if L >= 50.0 else 1, "seats": 8, "scale": Vector3(0.85, 0.85, 0.85)}
+	return {"count": 2 if L >= 50.0 else 1, "seats": 7, "scale": Vector3(0.85, 0.85, 0.85)}
 
 
 var gold := 600
