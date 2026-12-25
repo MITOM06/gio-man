@@ -711,7 +711,7 @@ func player_aboard() -> bool:
 
 
 func ui_blocked() -> bool:
-	return hud.modal != "" or _dead or swivel_at >= 0 or gun_at.x >= 0
+	return hud.modal != "" or _dead or swivel_at >= 0 or gun_at.x >= 0 or stern_at
 
 
 var _foe_cache := {}
@@ -1057,6 +1057,8 @@ func _spawn_player_ship(xf: Transform3D) -> void:
 		leave_swivel()
 	if gun_at.x >= 0:
 		leave_gun()
+	if stern_at:
+		leave_stern()
 	s.global_transform = xf
 	s.hp = maxf(1.0, s.max_hp * Game.hp_frac)
 	s.anchored = true
@@ -1326,7 +1328,10 @@ func man_gun(g: Vector2i) -> void:
 	var lv := _gun_level(g.x, g.y)
 	# Chỗ đứng sau đuôi nòng; vướng đồ thì lệch sang bên.
 	var at := character.local
-	for c: Array in [[2.55, 0.0], [2.4, 0.5], [2.4, -0.5], [2.1, 0.65], [2.1, -0.65]]:
+	var spots := [[2.55, 0.0], [2.4, 0.5], [2.4, -0.5], [2.1, 0.65], [2.1, -0.65]]
+	if lv > 0:   # pháo tầng dưới: đứng sau cả chỗ bệ lùi vào khi thu pháo (GunPorts)
+		spots = [[3.3, 0.0], [3.6, 0.0], [3.2, 0.5], [3.2, -0.5], [2.4, 0.75], [2.4, -0.75]]
+	for c: Array in spots:
 		var q := _gun_spot(g.x, g.y, c[0], c[1])
 		if Crew._standable(s.prof, s.obstacles, s.built.get("obstacles_hold", []), q):
 			at = q
@@ -1630,6 +1635,129 @@ func _ray_ship(s: Ship, from: Vector3, dir: Vector3) -> float:
 	var box := AABB(Vector3(-s.half_beam, -1.0, -s.half_len), Vector3(s.half_beam * 2.0, float(s.spec["freeboard"]) + 5.0, s.half_len * 2.0))
 	var hit: Variant = box.intersects_segment(a, b)
 	return -1.0 if hit == null else (hit as Vector3).distance_to(a)
+
+
+# ---------- Pháo đuôi (tàu dài từ ShipLayout.STERN_L) ----------
+
+var stern_at := false           # thuyền trưởng đang đứng ngắm hai pháo đuôi
+
+
+func _stern_muzzles() -> Array:
+	return player_ship.built.get("stern_muzzles", []) if is_instance_valid(player_ship) else []
+
+
+## Đứng trong tầm với của pháo đuôi (ngay sau hai bệ pháo).
+func stern_near() -> bool:
+	if mode != Mode.FOOT or character.ship != player_ship or character.level != "deck" or player_ship.sinking \
+			or player_ship.boarded or not _boarding.is_empty():
+		return false
+	for m: Vector3 in _stern_muzzles():
+		for x: float in [m.x, 0.0]:
+			if Vector2(character.local.x - x, character.local.z - (m.z - 2.6)).length() < 1.1:
+				return true
+	return false
+
+
+func man_stern() -> void:
+	var ms := _stern_muzzles()
+	if ms.is_empty():
+		return
+	stern_at = true
+	var m: Vector3 = ms[0]
+	var q := Vector3(0.0, 0.0, m.z - 2.6)
+	q.y = ShipLayout.floor_y(player_ship.prof, q.x, q.z)
+	character.local = ShipLayout.free_near(player_ship.prof, player_ship.obstacles, q)
+	character.position = character.local
+	character.crouching = false
+	character.armed = false
+	var aft := -player_ship.forward()
+	character.cam_yaw = atan2(-aft.x, -aft.z)
+	character.cam_pitch = 0.0
+	character.yaw = 0.0
+	character.human.visible = false
+	Sfx.play("chest_open", character.global_position, -8.0)
+
+
+func leave_stern() -> void:
+	stern_at = false
+	if _gun_arc != null:
+		(_gun_arc.mesh as ImmediateMesh).clear_surfaces()
+	if is_instance_valid(character) and character.human != null:
+		character.human.visible = true
+		character.camera.transform.basis = Basis.IDENTITY
+
+
+## [lệch so với hướng thẳng ra sau (rad), góc ngóc nòng] theo camera.
+func _stern_solution() -> Vector2:
+	var aft := -player_ship.forward()
+	aft.y = 0.0
+	var look := Vector3(-sin(character.cam_yaw), 0, -cos(character.cam_yaw))
+	return Vector2(clampf(aft.normalized().signed_angle_to(look, Vector3.UP), -Ship.STERN_ARC, Ship.STERN_ARC), Ship.ballistic_elev(_gun_range()))
+
+
+func _stern_dir() -> Vector3:
+	var aft := -player_ship.forward()
+	aft.y = 0.0
+	return aft.normalized()
+
+
+func stern_fire() -> bool:
+	if not stern_at or not _can_shoot() or player_ship.stern_reload > 0.0:
+		return false
+	var sol := _stern_solution()
+	player_ship.stern_volley(_stern_dir(), sol.x, sol.y, 0.3)
+	_last_fire_ms = Time.get_ticks_msec()
+	Sfx.shout("fire_chase", 3.0)
+	return true
+
+
+func _update_stern() -> void:
+	if not stern_at:
+		return
+	var s := player_ship
+	if not is_instance_valid(s) or mode != Mode.FOOT or character.ship != s or character.level != "deck" \
+			or not character.alive or _dead or s.sinking or s.boarded or not _boarding.is_empty():
+		leave_stern()
+		return
+	var aft := _stern_dir()
+	var base := atan2(-aft.x, -aft.z)
+	character.cam_yaw = base + clampf(wrapf(character.cam_yaw - base, -PI, PI), -Ship.STERN_ARC, Ship.STERN_ARC)
+	character.cam_pitch = clampf(character.cam_pitch, -GUN_PITCH, GUN_PITCH)
+	var ms := _stern_muzzles()
+	var mid: Vector3 = ((ms[0] as Vector3) + (ms[1] as Vector3)) * 0.5
+	var sol := _stern_solution()
+	var od := aft.rotated(Vector3.UP, sol.x)
+	var cam := character.camera
+	# Ngắm từ ngay ngoài vách đuôi, trên hai miệng nòng (đèn đuôi, xà buồm không che).
+	cam.global_position = s.visual.to_global(Vector3(0.0, mid.y + 1.7, mid.z + 1.4))
+	cam.look_at(cam.global_position + od * 20.0 + Vector3.UP * (-3.0 + sol.y * 12.0))
+	cam.fov = 65.0
+	_draw_gun_arc(s.stern_reload <= 0.0, s.visual.to_global(Vector3(0.0, mid.y, mid.z)), od, sol.y)
+
+
+## Thuyền trưởng không cầm lái, bị đuổi: hai người trực pháo đuôi tự bắn kẻ nằm trong cung sau.
+func _mate_stern(s: Ship) -> void:
+	if _mate_hold_fire or not in_combat or s.bracing or stern_at or s.stern_reload > 0.0 or _stern_muzzles().is_empty():
+		return
+	var manned := false
+	for c_v in s.crew:
+		manned = manned or (is_instance_valid(c_v) and (c_v as Fighter).at_station() and str(c_v.station.kind) == "chaser")
+	if not manned:
+		return
+	for e_v in enemies:
+		if not is_instance_valid(e_v) or (e_v as Ship).sinking or not _is_foe(e_v):
+			continue
+		var e: Ship = e_v
+		var d := s.global_position.distance_to(e.global_position)
+		if d < 20.0 or d > MATE_RANGE:
+			continue
+		var lead := e.global_position + e.velocity * (d / Game.BALL_SPEED)
+		var tl := lead - s.global_position
+		tl.y = 0.0
+		if tl.normalized().dot(_stern_dir()) > cos(Ship.STERN_ARC):
+			s.fire_stern(lead, 1.6)
+			Sfx.shout("fire_chase", 3.0)
+			return
 
 
 # ---------- Hiểm hoạ biển trong giông ----------
@@ -2780,6 +2908,7 @@ func _autopilot() -> void:
 		var dt := get_process_delta_time()
 		foe = _mate_pick_foe(dt)
 		_mate_fire(s, foe, dt)
+		_mate_stern(s)
 	if foe == null and _mate_foe != null:
 		# Hết địch: giữ hướng đang chạy, không quay về hướng cũ.
 		_auto_heading = s.rotation.y
@@ -3943,6 +4072,7 @@ func _process(delta: float) -> void:
 	_update_sea_hazards(delta)
 	_update_swivel()
 	_update_gun(delta)
+	_update_stern()
 	_update_flotsam(delta)
 	if mode != Mode.SAIL:
 		_set_brace(false)
@@ -4321,7 +4451,7 @@ func _tool_target(dir: Vector3, reach: float, drugged: bool) -> Fighter:
 
 func use_tool(aim := Vector3.ZERO) -> void:
 	var ch := character
-	if not ch.alive or ch.ship == null and ch.level != "land" or swivel_at >= 0 or gun_at.x >= 0 or ui_blocked() \
+	if not ch.alive or ch.ship == null and ch.level != "land" or swivel_at >= 0 or gun_at.x >= 0 or stern_at or ui_blocked() \
 			or ch._act_t > 0.0 or ch._atk_t >= 0.0 or ch.rolling:
 		return
 	var id := _tool_now()
@@ -4454,10 +4584,16 @@ func _update_foot() -> void:
 			what = tr("Đang nhồi đạn %d%%") % int(prog * 100.0)
 		hud.set_prompt(what + tr("  ·  [F] Rời pháo") + ("" if in_combat else tr("  ·  [V] vào chiến đấu mới bắn được")))
 		return
+	if stern_at:
+		var sstate := tr("sẵn sàng") if player_ship.stern_reload <= 0.0 else tr("đang nạp %.0f s") % ceilf(player_ship.stern_reload)
+		hud.set_prompt(tr("[Chuột trái] Bắn pháo đuôi (%s, tầm %d m)  ·  [F] Rời pháo") % [sstate, int(_gun_range())] + ("" if in_combat else tr("  ·  [V] vào chiến đấu mới bắn được")))
+		return
 	var best: Array = [99.0, {}]
 	var si := swivel_near()
 	if si >= 0:
 		_add_opt(best, 0.4, 2.0, {"type": "swivel", "idx": si, "text": tr("[F] Đứng súng quay")})
+	if stern_near():
+		_add_opt(best, 0.45, 2.0, {"type": "stern", "text": tr("[F] Đứng pháo đuôi (bắn về sau)")})
 	var gn := gun_near()
 	if gn.x >= 0:
 		# Cộng 0,5 m: cửa, giường, bánh lái ở gần thì được ưu tiên hơn pháo.
@@ -4627,7 +4763,7 @@ func _add_hatch_opt(best: Array, ch: PlayerCharacter, pr: Dictionary) -> void:
 	if ch.level == "deck":
 		if absf(lp.y - top.y) > 0.9 or ShipLayout.in_cabin(pr, lp):
 			return
-		var along := clampf((lp.z - top.z) * dir, 0.0, ShipLayout.LID_LEN)
+		var along := clampf((lp.z - top.z) * dir, 0.0, ShipLayout.HATCH_TOP)
 		var d := Vector2(lp.x - top.x, lp.z - top.z - along * dir).length()
 		_add_opt(best, d - 0.4, 1.0, {"type": "hatch", "down": true, "text": tr("[F] Xuống hầm")})
 	elif ShipLayout.deck_of(pr, lp) == 1:
@@ -4645,6 +4781,9 @@ func _interact() -> void:
 		return
 	if gun_at.x >= 0:
 		leave_gun()
+		return
+	if stern_at:
+		leave_stern()
 		return
 	if mode == Mode.SAIL:
 		if _land_opt.get("type", "") != "port" and not landing.option().is_empty():
@@ -4736,6 +4875,8 @@ func _interact() -> void:
 			open_home()
 		"swivel":
 			man_swivel(int(_foot_opt["idx"]))
+		"stern":
+			man_stern()
 		"cannon":
 			man_gun(_foot_opt["gun"])
 		"plant_powder":
@@ -4950,18 +5091,21 @@ func _update_cannon_aim() -> void:
 	if not on:
 		_aim_point = null
 		return
-	_aim_side = _camera_side()
+	_aim_side = 2 if _camera_looks_aft() else _camera_side()
 	var sd := s.right() * (-1.0 if _aim_side == 0 else 1.0)
+	if _aim_side == 2:
+		sd = -s.forward()
 	sd.y = 0.0
 	sd = sd.normalized()
 	var look := Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
-	var ang := clampf(sd.signed_angle_to(look, Vector3.UP), -0.5, 0.5)
+	var arc := Ship.STERN_ARC if _aim_side == 2 else 0.5
+	var ang := clampf(sd.signed_angle_to(look, Vector3.UP), -arc, arc)
 	var dir := sd.rotated(Vector3.UP, ang)
 	# Camera càng thấp thì nòng càng ngóc lên, bắn càng xa.
 	var elev := lerpf(0.40, 0.025, clampf(inverse_lerp(0.04, 0.95, cam_pitch), 0.0, 1.0))
 	var v := Game.BALL_SPEED
 	var g := Game.BALL_GRAV
-	var o := s.global_position + Vector3(0, float(s.spec["freeboard"]) + 0.5, 0) + sd * s.half_beam
+	var o := s.global_position + Vector3(0, float(s.spec["freeboard"]) + 0.5, 0) + sd * (s.half_len if _aim_side == 2 else s.half_beam)
 	var vel := dir * cos(elev) * v + Vector3.UP * sin(elev) * v
 	var pts := PackedVector3Array()
 	var p := o
@@ -5013,6 +5157,28 @@ func _player_fire(side: int) -> void:
 func _camera_looks_forward() -> bool:
 	var look := Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
 	return look.dot(player_ship.forward()) > 0.77
+
+
+## Nhìn thẳng về phía đuôi trên tàu có pháo đuôi (chuột trái bắn pháo đuôi).
+func _camera_looks_aft() -> bool:
+	if _stern_muzzles().is_empty():
+		return false
+	var look := Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
+	return look.dot(player_ship.forward()) < -0.77
+
+
+func _fire_stern() -> void:
+	var s := player_ship
+	if not is_instance_valid(s) or s.boarded or not _can_shoot():
+		return
+	_last_fire_ms = Time.get_ticks_msec()
+	var aim: Variant = _aim_point if _aim_side == 2 else null
+	if aim == null:
+		var t := _nearest_hostile(320.0)
+		if t != null and (t.global_position - s.global_position).normalized().dot(-s.forward()) > 0.85:
+			aim = t.global_position + t.velocity * (t.global_position.distance_to(s.global_position) / Game.BALL_SPEED)
+	if s.fire_stern(aim):
+		Sfx.shout("fire_chase", 3.0)
 
 
 ## Kẻ địch thù địch gần nhất trong góc nón trước mũi (hoặc mọi hướng nếu cone <= -1).
@@ -5162,6 +5328,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				if mb.button_index == MOUSE_BUTTON_LEFT:
 					if _camera_looks_forward():
 						_fire_chase()
+					elif _camera_looks_aft():
+						_fire_stern()
 					else:
 						_player_fire(_camera_side())
 				elif mb.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -5226,6 +5394,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _foot_attack() -> void:
+	if stern_at:
+		stern_fire()
+		return
 	if swivel_at >= 0:
 		swivel_fire()
 		return
@@ -7609,7 +7780,7 @@ func _run_scenario() -> void:
 			await _wait(25.0)
 			await _shot("tau_vao_bang")
 			var d := Vector2(sh.global_position.x - ice.position.x, sh.global_position.z - ice.position.z).length()
-			print("BANG tàu cách tâm=", int(d), " mép=", int(ice.extent(south)), " đáy dưới tàu=", snappedf(terrain_height(sh.global_position), 0.1), " speed=", snappedf(sh.speed, 0.1))
+			print("BANG tàu cách tâm=", int(d), " mép=", int(ice.extent(south)), " đáy dưới tàu=", snappedf(terrain_height(sh.global_position), 0.1), " speed=", snappedf(sh.speed, 0.1))  # no-tr
 			if terrain_height(sh.global_position) > -0.5:
 				bad = true
 			print("BANG ", "FAIL" if bad else "OK")
@@ -8043,8 +8214,8 @@ func _run_scenario() -> void:
 			print("RECLOSED blocked=", not ShipLayout.in_cabin(pc, character.local), " open=", ShipLayout.door_open(pc, "cabin"))
 			get_tree().quit()
 		"hatchdoor":
-			# Miệng hầm: nắp luôn đóng khi người chơi lại gần, đi bộ không xuống / lên được, F diễn cảnh rồi sang
-			# đầu bên kia; thuỷ thủ đi qua: xa thì nắp mở cho họ, gần thì nắp đóng và họ ẩn đoạn dưới nắp.
+			# Miệng hầm để mở: người chơi đi bộ không xuống / lên được, F diễn cảnh rồi sang đầu bên kia; thuỷ thủ đi
+			# thẳng qua cầu thang, không ai bị ẩn hay kẹt.
 			_test_ship()
 			await _wait(0.5)
 			player_ship.global_position = Vector3(600, 0, -300)
@@ -8076,9 +8247,6 @@ func _run_scenario() -> void:
 			hok.call(character.level == "deck" and (character.local.z - zt) * dh < 0.05, "di_bo_khong_xuong_duoc")
 			_update_foot()
 			hok.call(str(_foot_opt.get("text", "")) == tr("[F] Xuống hầm"), "nhac_xuong_ham (%s)" % _foot_opt.get("text", ""))
-			var lid: Node3D = (player_ship.built.door_nodes.hatch[0] as Array)[0]
-			hok.call(absf(lid.rotation.x) < 0.01, "nap_dong")
-			var grate: Node3D = (player_ship.built.root as Node3D).get_node("HatchGrating")
 			for down: bool in [true, false]:
 				_update_foot()
 				_interact()
@@ -8090,7 +8258,6 @@ func _run_scenario() -> void:
 				var t := 0.0
 				var mi := 0
 				var rail_cut := {}
-				var covered := false
 				var worst := 0.0
 				var samples := 0
 				while cutscene.state == "hatch" and t < 12.0:
@@ -8098,7 +8265,6 @@ func _run_scenario() -> void:
 					if cutscene.state != "hatch":
 						break
 					t = float(cutscene.get("_t"))
-					covered = covered or lid.visible or grate.visible
 					# Tay vịn (đoạn thẳng cao 0,9 m trên bậc) không cắt qua thân người.
 					var hsk: Skeleton3D = cutscene.stair_hero.skeleton
 					var rx: float = float(s0.x0) + 0.04 if xm2 > 0.0 else float(s0.x1) - 0.04
@@ -8131,14 +8297,12 @@ func _run_scenario() -> void:
 						await cutscene._snap("%s%d" % [tag, mi])
 						print("DBGE ", cutscene.state, " ", cutscene.get("_t"))
 						mi += 1
-				hok.call(not covered, tag + "_mieng_ham_trong")
 				hok.call(float(rail_cut.get("d", 0.0)) < 0.03, tag + "_tay_vin_khong_cat_nguoi %s" % rail_cut)
 				hok.call(samples > 8 and worst < 0.07, tag + "_chan_dat_dung_bac (lech %.3f, %d khung)" % [worst, samples])
 				await _wait(0.6)
 				var want := "hold" if down else "deck"
 				hok.call(cutscene.state == "" and not get_tree().paused and character.level == want and character.visible and hud.visible,
 					"%s_toi_noi (%s)" % [tag, character.level])
-				hok.call(lid.visible and grate.visible and absf(lid.rotation.x) < 0.01 and not ShipLayout.door_open(ph, "hatch"), tag + "_nap_hien_lai")
 				character.cam_pitch = -0.2
 				await _wait(0.5)
 				await cutscene._snap(tag + "_xong")
@@ -8166,46 +8330,29 @@ func _run_scenario() -> void:
 				await get_tree().process_frame
 			await _wait(0.2)
 			hok.call(cutscene.state == "" and character.level == "hold", "bo_qua_bang_F")
-			# Thuỷ thủ đi qua miệng hầm: người chơi đứng xa thì nắp mở cho họ, đứng gần thì luôn đóng.
+			# Thuỷ thủ đi qua miệng hầm (người chơi đứng ngay cạnh): tới nơi, không dịch chuyển.
 			_force_alarm = true
 			Crew.hire(999, player_ship.crew_max)
 			_spawn_player_crew(player_ship)
 			var people2: Array = player_ship.crew.filter(func(c: Fighter) -> bool: return c.alive and str(c.station.kind) != "top")
-			var sts2: Array = player_ship.get_meta("stations")
-			for near: bool in [false, true]:
-				var pz := ShipLayout.z_of(ph, 0.84)
-				var at := start2 if near else Vector3(xm2, ShipLayout.floor_y(ph, xm2, pz), pz)
-				character.enter_ship(player_ship, at, "deck", face + 0.35)
-				await _wait(1.0)
-				Fighter.route_snaps = 0
-				for k in people2.size():
-					(people2[k] as Fighter).assign((people2[(k + people2.size() / 2) % people2.size()] as Fighter).station)
-				var max_open := 0.0
-				var hid := 0
-				var shot_auto := false
-				var t5 := 0.0
-				var moving2 := 99
-				while moving2 > 0 and t5 < 60.0:
-					await get_tree().physics_frame
-					t5 += get_physics_process_delta_time()
-					var o: float = player_ship.doors.hatch.open
-					max_open = maxf(max_open, o)
-					hid = maxi(hid, people2.filter(func(c: Fighter) -> bool: return not c.human.visible).size())
-					if (o > 0.95 or (near and hid > 0)) and not shot_auto:
-						shot_auto = true
-						await cutscene._snap("crew_%s" % ("near" if near else "far"))
-					moving2 = people2.filter(func(c: Fighter) -> bool: return not c.route.is_empty()).size()
-				print("CREW_HATCH near=", near, " arrived_all=", moving2 == 0, " after ", snappedf(t5, 0.1), "s snaps=", Fighter.route_snaps, " max_open=", snappedf(max_open, 0.01), " hidden_max=", hid)
-				if near:
-					hok.call(max_open < 0.05 and hid > 0, "gan_thi_nap_dong")
-				else:
-					hok.call(max_open > 0.95 and hid == 0, "xa_thi_nap_mo_cho_thuy_thu")
-				await _wait(3.0)
-				hok.call(float(player_ship.doors.hatch.open) < 0.05, "thuy_thu_qua_xong_nap_dong")
-				hok.call(people2.filter(func(c: Fighter) -> bool: return c.alive and not c.human.visible).is_empty(), "khong_ai_con_an")
-				for k in people2.size():
-					(people2[k] as Fighter).assign(sts2[int((people2[k] as Fighter).station.idx)])
-				await _wait(12.0)
+			character.enter_ship(player_ship, start2, "deck", face + 0.35)
+			await _wait(1.0)
+			Fighter.route_snaps = 0
+			for k in people2.size():
+				(people2[k] as Fighter).assign((people2[(k + people2.size() / 2) % people2.size()] as Fighter).station)
+			var t5 := 0.0
+			var moving2 := 99
+			var shot5 := false
+			while moving2 > 0 and t5 < 60.0:
+				await get_tree().physics_frame
+				t5 += get_physics_process_delta_time()
+				if t5 > 2.5 and not shot5:
+					shot5 = true
+					await cutscene._snap("crew_stair")
+				moving2 = people2.filter(func(c: Fighter) -> bool: return not c.route.is_empty()).size()
+			print("CREW_HATCH arrived_all=", moving2 == 0, " after ", snappedf(t5, 0.1), "s snaps=", Fighter.route_snaps)
+			hok.call(people2.filter(func(c: Fighter) -> bool: return c.alive and not c.human.visible).is_empty(), "khong_ai_bi_an")
+			hok.call(moving2 == 0, "thuy_thu_qua_cau_thang_toi_noi")
 			print("HATCH_CUT ", "OK" if hbad.is_empty() else "FAIL " + str(hbad))
 			get_tree().quit()
 		"gundeck":
@@ -12970,6 +13117,155 @@ func _run_scenario() -> void:
 			if absf(v1 / v0 - ShipDamage.speed_factor(tear)) < 0.04 and st5.sail_tear == 0.0 and absf(v2 - v0) < 0.1 and vai_used == steps * masts5:
 				print("SAILTEAR OK")
 			get_tree().quit()
+		"aatau":
+			# Giai đoạn AA (cấu trúc tàu): nắp pháo tầng dưới, pháo đuôi, xà mũi, miệng hầm để mở.
+			_test_ship()
+			await _wait(0.5)
+			for e_v in enemies.duplicate():
+				(e_v as Node).queue_free()
+			enemies.clear()
+			_general_t = 1e9
+			_sea_t = 1e9
+			_spawn_t = 1e9
+			var ash := player_ship
+			UpgradeProps.mount(ash, 2, 0)
+			ash.global_position = Vector3(600, 0, -1200)
+			ash.rotation.y = 0.0
+			ash.anchored = true
+			daynight.call("set_hour", 13.0)
+			weather.call("set_state", "clear", true)
+			var afails: Array = []
+			var aok := func(c: bool, what: String) -> void:
+				print("AATAU ", "ok " if c else "FAIL ", what)
+				if not c:
+					afails.append(what)
+			var ap := ash.prof
+			var acam := Camera3D.new()
+			acam.far = 20000.0
+			add_child(acam)
+			var asnap := func(tag: String, from: Vector3, look: Vector3, fov := 60.0) -> void:
+				acam.fov = fov
+				acam.global_position = ash.visual.to_global(from)
+				acam.look_at(ash.visual.to_global(look))
+				acam.current = true
+				hud.visible = false
+				await _wait(0.4)
+				await cutscene._snap(tag)
+				hud.visible = true
+				character.camera.current = true
+			var F: float = ap.F
+			var L: float = ap.L
+			var B: float = ap.B
+			var bow := ShipBuilder.z_at(ap, 0.0, F + 1.0)
+			var aft := ShipBuilder.z_at(ap, 1.0, F + 1.0)
+			_enter_deck(ShipLayout.gangway(ap, -1.0) + Vector3(1.0, 0, 0), 0.0)
+			await _wait(2.5)
+			if ash.ports != null:
+				aok.call(ash.ports.run == 0.0, "yen_thi_dong_nap")
+				await asnap.call("port_dong", Vector3(B * 1.4, F * 0.8, -2.0), Vector3(0, F * 0.5, 0))
+				_force_alarm = true
+				await _wait(0.6)
+				aok.call(ash.ports.run > 0.2 and ash.ports.run < 0.8 and not ash.can_fire(1), "dang_day_ra_chua_ban_duoc (%.2f)" % ash.ports.run)
+				await _wait(1.4)
+				aok.call(ash.ports.run == 1.0 and ash.can_fire(1), "day_ra_xong_ban_duoc")
+				await asnap.call("port_mo", Vector3(B * 1.4, F * 0.8, -2.0), Vector3(0, F * 0.5, 0))
+				_force_alarm = false
+				await _wait(8.5)     # lần đòi bắn lúc đang đóng giữ nắp mở thêm GunPorts.WAKE giây
+				aok.call(ash.ports.run == 0.0, "het_chien_thi_thu_vao (%.2f, alarm %s)" % [ash.ports.run, ash.alarm])
+				_force_alarm = true
+			# Mũi: nhìn ngang, từ trên boong, từ đầu mũi nhìn lại.
+			ash.sail_level = 2
+			ash.sail_target = 2
+			ash._update_sails(100.0)
+			await asnap.call("mui_ngang", Vector3(L * 0.75, F + 4.0, bow + 2.0), Vector3(0, F + 2.0, bow), 55.0)
+			ash.sail_level = 0
+			ash.sail_target = 0
+			ash._update_sails(100.0)
+			var hz: float = (ShipLayout.bowsprit(ap).heel as Vector3).z
+			await asnap.call("mui_boong", Vector3(1.9, F + 4.2, hz + 5.5), Vector3(0, F + 2.0, bow), 70.0)
+			await asnap.call("mui_tren", Vector3(0.01, F + 14.0, bow + 5.0), Vector3(0, F, bow + 4.0), 60.0)
+			# Đi bộ thật ra tới mũi (đi bên cạnh cột bitt và súng đuổi).
+			var front_z := ShipLayout.z_of(ap, ShipLayout.deck_range(ap).x)
+			var sx0 := ShipLayout.z_of(ap, 0.13)
+			var queue: Array = [ShipLayout.free_near(ap, ash.obstacles, Vector3(1.0, ShipLayout.floor_y(ap, 1.0, sx0), sx0))]
+			var seen9 := {}
+			var best: float = (queue[0] as Vector3).z
+			var head9 := 0
+			while head9 < queue.size() and head9 < 4000:
+				var cur: Vector3 = queue[head9]
+				head9 += 1
+				best = minf(best, cur.z)
+				for d: Vector2 in [Vector2(0.12, 0), Vector2(-0.12, 0), Vector2(0, -0.12), Vector2(0, 0.12)]:
+					var to := ShipLayout.walk(ap, ash.obstacles, ash.built.get("obstacles_hold", []), cur, d, true)
+					var key := Vector2i(roundi(to.x / 0.12), roundi(to.z / 0.12))
+					if to.z < sx0 and not seen9.has(key):
+						seen9[key] = true
+						queue.append(to)
+			aok.call(best - front_z < 1.2, "di_toi_mui (con %.2f m)" % (best - front_z))
+			# Miệng hầm để mở.
+			var hp0 := ShipLayout.hatch_pos(ap)
+			var hdir := signf(float(ShipLayout.stairs(ap)[0].z_bot) - float(ShipLayout.stairs(ap)[0].z_top))
+			await asnap.call("ham", hp0 + Vector3(-signf(hp0.x) * 1.6, 3.2, -hdir * 2.0), hp0 + Vector3(0, -0.4, hdir * 1.7), 62.0)
+			# Đuôi.
+			var sm: Array = ash.built.get("stern_muzzles", [])
+			aok.call(sm.is_empty() == (L < ShipLayout.STERN_L), "co_phao_duoi_theo_co_tau (%d)" % sm.size())
+			await asnap.call("duoi_ngoai", Vector3(B * 0.7, F + 4.0, aft + 9.0), Vector3(0, F + 1.0, aft - 2.0), 55.0)
+			if not sm.is_empty():
+				var mz: Vector3 = sm[0]
+				await asnap.call("duoi_boong", Vector3(2.6, mz.y + 3.0, mz.z - 6.0), Vector3(-0.4, mz.y - 0.3, mz.z - 1.0), 65.0)
+				var q := Vector3(0.0, 0.0, mz.z - 2.6)
+				q.y = ShipLayout.floor_y(ap, 0.0, q.z)
+				_enter_deck(q, 0.0)
+				await _wait(0.5)
+				_force_alarm = true
+				await _wait(1.8)
+				_update_foot()
+				aok.call(str(_foot_opt.get("type", "")) == "stern", "nhac_dung_phao_duoi (%s)" % _foot_opt.get("text", ""))
+				_interact()
+				await _wait(0.6)
+				aok.call(stern_at, "dung_phao_duoi")
+				if OS.get_environment("GM_SHOT") != "":   # vẽ sau _update_stern, không để tay đòn camera ghi đè
+					_update_stern()
+					RenderingServer.force_draw()
+					get_viewport().get_texture().get_image().save_png(OS.get_environment("GM_SHOT").replace(".png", "_duoi_ngam.png"))
+				_foot_attack()
+				await _wait(0.12)
+				var balls := get_children().filter(func(n: Node) -> bool: return n.get_script() == preload("res://scripts/cannonball.gd"))
+				aok.call(not balls.is_empty() and ((balls[0] as Node3D).get("vel") as Vector3).dot(-ash.forward()) > 0.0, "dan_bay_ve_sau (%d)" % balls.size())
+				await cutscene._snap("duoi_ban")
+				_interact()
+				aok.call(not stern_at and character.human.visible, "roi_phao")
+				# Pháo thủ tự bắn kẻ đuổi theo khi thuyền trưởng không đứng pháo.
+				_mate_hold_fire = false
+				_spawn_enemy(true, "pirate")
+				var foe2: Ship = enemies.back()
+				foe2.max_hp = 20000.0
+				foe2.hp = 20000.0
+				(foe2.get_meta("ai") as Node).set_physics_process(false)
+				foe2.set_physics_process(false)
+				foe2.global_position = ash.global_position - ash.forward() * 130.0
+				Crew.hire(999, ash.crew_max)
+				_spawn_player_crew(ash)
+				await _wait(1.0)
+				ash.stern_reload = 0.0
+				var t9 := 0.0
+				while ash.stern_reload <= 0.0 and t9 < 20.0:
+					foe2.global_position = ash.global_position - ash.forward() * 130.0
+					await _wait(0.25)
+					t9 += 0.25
+				aok.call(ash.stern_reload > 0.0, "phao_thu_tu_ban_ke_duoi (%.1f s)" % t9)
+				# Cầm lái nhìn về đuôi.
+				_enter_sail()
+				cam_yaw = atan2(ash.forward().x, ash.forward().z)
+				cam_pitch = 0.25
+				await _wait(0.6)
+				aok.call(_camera_looks_aft(), "cam_lai_nhin_duoi")
+				await cutscene._snap("duoi_cam_lai")
+				ash.stern_reload = 0.0
+				_fire_stern()
+				aok.call(ash.stern_reload > 0.0, "cam_lai_ban_duoi")
+			print("AATAU ", "OK" if afails.is_empty() else "FAIL " + str(afails))
+			get_tree().quit()
 		"gunbreak":
 			# M6: pháo bị bắn hỏng thì không bắn, mạn đó ít phát hơn, có hình hỏng; thuỷ thủ sửa bằng sắt khi yên.
 			_test_ship()
@@ -12981,7 +13277,7 @@ func _run_scenario() -> void:
 			await _wait(1.0)
 			var n6: int = sgb.gun_side.size()
 			_force_alarm = true
-			await _wait(0.5)
+			await _wait(2.0)      # pháo tầng dưới phải đẩy ra xong mới bắn được
 			var shots_before := sgb.guns_ready(0).x
 			sgb.fire(0)
 			await _wait(0.6)
@@ -13800,12 +14096,8 @@ func _run_scenario() -> void:
 			_test_ship()
 			player_ship.global_position = Vector3(600, 0, -300)
 			await _wait(0.8)
-			# U1: nắp hầm lật lên (trục ngang), đứng ở chân thang bấm F là lên boong.
+			# U1: đứng ở chân thang bấm F là lên boong.
 			var ph := player_ship.prof
-			player_ship.set_door("hatch", true, true)
-			var lid: Node3D = (player_ship.built.door_nodes.hatch[0] as Array)[0]
-			uok.call(absf(lid.rotation.x) > 1.0 and absf(lid.rotation.y) < 0.01, "U1_nap_lat_len")
-			player_ship.set_door("hatch", false, true)
 			_enter_deck(ShipLayout.gangway(ph, -1.0), 0.0)
 			character.enter_ship(player_ship, ShipLayout.hold_entry(ph), "hold", 0.0)
 			await _wait(0.3)

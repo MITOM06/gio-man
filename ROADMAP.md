@@ -235,7 +235,8 @@ Trúng đạn và chìm (AA7–AA9)
 - [ ] AA9 Thùng nổ không tự nổ: chỉ nổ khi tàu địch cán vào hoặc mình bắn trúng
 
 Cấu trúc tàu (AA10–AA13)
-- [ ] AA10 Bỏ nắp hầm; lính đi lên xuống thẳng; người chơi vẫn chuyển cảnh như cũ
-- [ ] AA11 Tàu lớn: đi ra tới đầu mũi, KHÔNG cắt ngắn cột buồm mũi (bowsprit); hai pháo mũi không chắn cột
-- [ ] AA12 Tàu đủ lớn có hai pháo trên boong sau bắn về phía sau
-- [ ] AA13 Thuỷ thủ sang tàu cao hơn đi đúng thang
+- [x] AA10 Bỏ nắp hầm; lính đi lên xuống thẳng; người chơi vẫn chuyển cảnh như cũ
+- [x] AA11 Xà mũi (bowsprit) dài như tàu thật, chạy qua đầu người trên cột bitt, hai súng đuổi ở hai bên; vẫn đi tới đầu mũi
+- [x] AA12 Tàu từ Sóng Bạc (dài 32 m) có hai pháo đuôi: nhìn về đuôi + chuột trái khi cầm lái, F sau pháo để tự ngắm, pháo thủ tự bắn kẻ đuổi. Hạn chế: tàu địch chưa có; pháo đuôi không bị bắn hỏng
+- [x] AA13 Thuỷ thủ sang tàu cao hơn đi đúng thang (xếp hàng, không trèo chồng lên nhau)
+- [x] AA14 Pháo tầng dưới: biển yên thì thu nòng, đóng nắp cửa pháo; chiến đấu thì mở nắp rồi đẩy ra (~1,5 s), chưa ra xong chưa bắn

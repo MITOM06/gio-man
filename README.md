@@ -28,6 +28,7 @@ Mở `/Applications/Gió Mặn.app` → màn hình bắt đầu (Tiếp tục / 
 | F (cạnh một khẩu pháo mạn tàu mình) | tự đứng khẩu đó (cả tầng dưới): thuyền trưởng nhồi đạn cùng tổ (nhanh gấp đôi), nạp xong thì ngắm bằng chuột (trái / phải trong cung bắn, lên / xuống: tầm 35–300 m), chuột trái khai hoả khi đang chiến đấu, F rời pháo. Khẩu đang đứng không nằm trong loạt bắn chung |
 | F (gần súng quay trên boong) | đứng súng quay ở lan can: ngắm bằng chuột, chuột trái bắn đạn ghém, mỗi phát hạ tối đa 3 người gần đường ngắm (tầm 90 m, nạp 5 giây, chỉ khi đang chiến đấu) |
 | X | đổi đạn pháo mạn: tròn / xích (làm tàu địch chậm 12 giây, sát thương 40%) / nặng (tầm ngắn, gấp đôi). Mở sau khi nâng Pháo mạn nặng cấp 1 |
+| Nhìn về đuôi + chuột trái (tàu từ Sóng Bạc) | bắn hai pháo đuôi; đi bộ thì F ngay sau hai khẩu để tự ngắm; rời lái thì pháo thủ tự bắn kẻ đuổi theo. Pháo tầng dưới của tàu lớn thu vào khi biển yên, vào chiến đấu mới mở nắp và đẩy ra |
 | B | thả thùng thuốc nổ sau đuôi (tối đa 3, hồi 12 giây; nổ khi tàu khác chạm hoặc sau 8 giây) |
 | Space (giữ, lúc chiến đấu) | thuỷ thủ nấp: đạn đánh bớt 60%, không bắn được |
 | Z (giữ) | ống nhòm: soi tàu (hạng, máu, pháo, người, giá trị); dùng được cả khi đi trên boong / trên bờ. Trang bị Ống nhòm thì soi xa gấp đôi |
@@ -56,7 +57,7 @@ Mở `/Applications/Gió Mặn.app` → màn hình bắt đầu (Tiếp tục / 
 | 1 / 2 | đổi món cận chiến / đổi súng (trong số đã có) |
 | X | ăn thịt thú (hồi máu); đứng ở bếp tàu thì nấu thịt cho anh em |
 | L | xem thư trong chai đã nhặt |
-| F | nói chuyện, mở rương, hạ gục lén, cầm lái, leo dây / leo thang tháp / thang mạn, mở / đóng cửa hầm và cửa khoang thuyền trưởng, ngủ (giường thuyền trưởng), kiểm kho, phát rượu (bếp), tù binh (buồng giam) |
+| F | nói chuyện, mở rương, hạ gục lén, cầm lái, leo dây / leo thang tháp / thang mạn, xuống / lên hầm, mở / đóng cửa khoang thuyền trưởng, ngủ (giường thuyền trưởng), kiểm kho, phát rượu (bếp), tù binh (buồng giam) |
 
 | Leo trèo và lên xuống tàu (không dịch chuyển, đều là động tác) | |
 |---|---|

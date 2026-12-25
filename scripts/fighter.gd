@@ -375,6 +375,8 @@ func _station_idle(delta: float) -> void:
 		return
 	_turn(yaw, -6.0, delta)
 	match str(station.kind):
+		"chaser":
+			human.play(Human.A_INTERACT if ship.alarm and ship.stern_reload > 0.0 else Human.A_IDLE, 0.2)
 		"sail":
 			human.play(Human.A_INTERACT if ship.sail_target != ship.sail_level else Human.A_IDLE, 0.2)
 		"reserve":
@@ -527,10 +529,38 @@ func _step_cross(delta: float) -> bool:
 		route = _route_from_here(rail)
 		return true
 	var dest: Vector3 = _cross.dest
+	# Đang có người ở khúc dưới thang thì đợi ở lan can, khỏi trèo chồng lên nhau.
+	if _ladder_busy(to_ship):
+		state = "idle"
+		human.play(Human.A_IDLE, 0.2)
+		return true
 	_cross = {}
 	job = "boarder"
 	hop_to(to_ship, dest)
 	return true
+
+
+## Thang mạn của tàu to_ship mà người này sẽ trèo: [t dọc thân, mạn]; [] nếu không phải trèo lên.
+func _ladder_for(to_ship: Ship, from_local: Vector3) -> Array:
+	var p: Dictionary = to_ship.prof
+	var side := signf(from_local.x) if absf(from_local.x) > 0.05 else 1.0
+	return [ShipLayout.ladder_near(p, ShipLayout.t_of(p, from_local.z)), side]
+
+
+func _ladder_busy(to_ship: Ship) -> bool:
+	var from := to_ship.visual.to_local(global_position)
+	if BoardBattle.rise(ship, to_ship) <= CLIMB_DH:
+		return false
+	var lad := _ladder_for(to_ship, from)
+	var all: Variant = world.get("combatants")
+	for o_v: Variant in all:
+		if o_v == self or not is_instance_valid(o_v) or not (o_v is Fighter):
+			continue
+		var o: Fighter = o_v
+		if o.alive and o.ship == to_ship and str(o.trav.get("kind", "")) == "climb" and float(o.trav.side) == float(lad[1]) \
+				and is_equal_approx(float(o.trav.tz), float(lad[0])) and (int(o.trav.stage) == 0 or float(o.trav.y) - float(o.trav.y0) < 1.7):
+			return true
+	return false
 
 
 ## Sang boong tàu khác. Cách sang theo độ chênh boong: thấp sang cao thì bám mạn trèo tay rồi vắt qua lan can,
@@ -560,14 +590,17 @@ func hop_to(new_ship: Ship, dest: Vector3) -> void:
 	var t := clampf(ShipLayout.t_of(p, from.z), rng.x + 0.02, rng.y - 0.02)
 	var top: float = ShipBuilder.deck_y(p, t) + float(p.bul)
 	if dh > CLIMB_DH:
+		# Chỉ trèo theo thang gỗ mạn tàu (ShipLayout.ladders).
+		t = float(_ladder_for(new_ship, from)[0])
+		top = ShipBuilder.deck_y(p, t) + float(p.bul)
 		var y := clampf(from.y, ShipBuilder.keel_y(p, t) + 0.6, top - 1.75)
 		var hp: Array = PlayerCharacter._hull_point(p, t, y + 1.2, side)
 		var n: Vector3 = hp[1]
-		# Vắt qua lan can thì đặt chân ngay trong mạn, thẳng trên chỗ đang trèo (không bay ngang boong).
+		# Vắt qua lan can thì đặt chân ngay trong mạn, thẳng trên chỗ đang trèo (không bay ngang boong);
+		# home giữ chỗ được giao để người sau không đứng chồng lên người trước ở đầu thang.
 		var z := ShipLayout.z_of(p, t)
 		dest = ShipLayout.move_on_deck(p, new_ship.obstacles, Vector3(side * maxf(ShipLayout.deck_half_width(p, z) - 0.55, 0.0), 0.0, z), Vector2.ZERO)
-		home = dest
-		trav = {"kind": "climb", "from": from, "to": dest, "t": 0.0, "tz": t, "side": side, "y": y, "top": top, "phase": 0.0,
+		trav = {"kind": "climb", "from": from, "to": dest, "t": 0.0, "tz": t, "side": side, "y": y, "y0": y, "top": top, "phase": 0.0,
 			"grab": Vector3((hp[0] as Vector3).x, y, (hp[0] as Vector3).z), "stage": 0}
 		rotation.y = atan2(-n.x, -n.z)
 		human.play(Human.A_JUMP, 0.1)

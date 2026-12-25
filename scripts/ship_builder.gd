@@ -707,19 +707,35 @@ static func _build_bow(cx: Dictionary) -> void:
 		if i > 0:
 			g.cyl(prev, pt, 0.13 * sc, 0.13 * sc, col.wale, 6)
 		prev = pt
-	# Mũi nhọn (bowsprit) + đai sắt
+	# Xà mũi (bowsprit) dài như tàu thật: gốc trên cột bitt ngay trên boong, chạy qua đầu người, vươn xa quá mũi;
+	# đầu xà chính nối thêm một xà nhỏ (jib-boom).
 	var mast_r: float = cx.mast_r
-	var bow_y: float = deck_y(p, 0.02) + p.bul * 0.6
-	var bow_z: float = z_at(p, 0.0, bow_y)
-	var bs_a := Vector3(0.0, bow_y - 0.3, bow_z + L * 0.10)
-	var bs_dir := Vector3(0.0, sin(0.33), -cos(0.33))
-	var bs_b: Vector3 = bs_a + bs_dir * (L * 0.30)
-	# Khúc gốc không vẽ lấn vào boong: người đứng được tới sát mũi, xà chỉ nhô ra từ đầu sống mũi.
-	var head_z: float = z_at(p, 0.0, deck_y(p, 0.0) + p.bul) + 0.2
-	var bs_root: Vector3 = bs_a + bs_dir * maxf(0.0, (bs_a.z - head_z) / -bs_dir.z)
-	g.cyl(bs_root, bs_b, mast_r * 0.8, mast_r * 0.42, col.mast, 8, true, true)
-	var gam := bs_a + bs_dir * (L * 0.105)
-	g.cyl(gam - bs_dir * 0.12, gam + bs_dir * 0.12, mast_r * 0.86, mast_r * 0.84, C_IRON, 8)
+	var bsp := ShipLayout.bowsprit(p)
+	var bs_a: Vector3 = bsp.heel
+	var bs_dir: Vector3 = bsp.dir
+	var bs_r: float = bsp.r
+	var bs_cap: Vector3 = bsp.cap
+	var bs_b: Vector3 = bsp.tip
+	g.cyl(bs_a - bs_dir * 0.2, bs_cap, bs_r, mast_r * 0.5, col.mast, 8, true, true)
+	var boom_up := Vector3(0.0, bs_r * 0.75, 0.0)
+	g.cyl(bs_cap - bs_dir * (L * 0.07) + boom_up, bs_b + boom_up, mast_r * 0.4, mast_r * 0.22, col.mast, 7, true, true)
+	g.box(bs_cap + boom_up * 0.5, Vector3(mast_r * 1.2, bs_r + mast_r * 1.1, 0.22), C_IRON)
+	var front: float = bsp.front
+	var at_front: Vector3 = bs_a + bs_dir * ((bs_a.z - front) / -bs_dir.z)
+	g.cyl(at_front - bs_dir * 0.14, at_front + bs_dir * 0.14, bs_r * 1.07, bs_r * 1.05, C_IRON, 8)
+	# Hai trụ đầu sống mũi (knightheads) ôm xà, ngoài chỗ đứng.
+	var kz := front + 0.25
+	var ky := bs_a.y + (bs_a.z - kz) * tan(0.19)
+	for sx0: float in [1.0, -1.0]:
+		g.cyl(Vector3((bs_r + 0.07) * sx0, rail0 - 0.45, kz), Vector3((bs_r + 0.07) * sx0, ky + bs_r * 0.4, kz), 0.09 * sc, 0.08 * sc, col.wale, 6, true)
+	g.box(Vector3(0.0, ky - bs_r - 0.06, kz), Vector3(bs_r * 2.0 + 0.3, 0.12, 0.2), col.wale)
+	# Cột bitt đỡ gốc xà: một trụ giữa boong, người đi hai bên.
+	var fy := ShipLayout.floor_y(p, 0.0, bs_a.z)
+	g.box(Vector3(0.0, (fy + bs_a.y) * 0.5, bs_a.z), Vector3(0.24, bs_a.y - fy, 0.24), col.wale)
+	g.box(Vector3(0.0, fy + 0.06, bs_a.z), Vector3(0.38, 0.12, 0.38), col.wale.darkened(0.2))
+	g.box(Vector3(0.0, bs_a.y - bs_r - 0.05, bs_a.z), Vector3(0.36, 0.14, 0.3), col.wale.darkened(0.2))
+	g.cyl(bs_a - bs_dir * 0.02, bs_a + bs_dir * 0.18, bs_r * 1.1, bs_r * 1.1, C_IRON, 8)
+	_foot(cx, "tru_mui", 0, Vector3(-0.14, fy, bs_a.z - 0.14), Vector3(0.14, bs_a.y - bs_r, bs_a.z + 0.14))
 	cx["bs_a"] = bs_a
 	cx["bs_b"] = bs_b
 	# Tượng mũi: khối vàng vươn dưới bowsprit
@@ -736,9 +752,11 @@ static func _build_bow(cx: Dictionary) -> void:
 		g.cyl(rb, fig_a.lerp(fig_b, 0.6) + Vector3(0.08 * sx, -0.25, 0), 0.055 * sc, 0.045 * sc, col.wale, 5)
 	# Dây chằng dưới bowsprit
 	var lines: PackedVector3Array = cx.lines
-	lines.append(bs_a.lerp(bs_b, 0.72))
+	lines.append(bs_cap)
 	lines.append(Vector3(0.0, 0.4, z_at(p, 0.0, 0.4) - 0.1))
-	lines.append(bs_b)
+	lines.append(bs_b + boom_up)
+	lines.append(bs_cap + Vector3(0.0, -bs_r, 0.0))
+	lines.append(bs_cap + Vector3(0.0, -bs_r, 0.0))
 	lines.append(Vector3(0.0, 0.9, z_at(p, 0.0, 0.9) - 0.1))
 	# Xà treo neo + neo
 	for sx: float in [1.0, -1.0]:
@@ -933,9 +951,7 @@ static func _door_leaf(cx: Dictionary, nm: String, hinge: Vector3, w: float, h: 
 	(cx.root as Node3D).add_child(pv)
 
 
-## Miệng hầm kiểu tàu chiến buồm thế kỷ 17–18: gờ chắn nước (coaming) gỗ dày quanh miệng, đầu lối xuống chỉ là
-## ngưỡng thấp; nắp sập phẳng có nẹp phủ phần đầu trên (nút riêng, lật quanh bản lề nằm ngang trên xà ngang),
-## phần cuối miệng là tấm lưới gỗ (grating) cố định cho thoáng khí và lọt sáng. Cầu thang bên dưới giữ nguyên.
+## Miệng hầm để mở: gờ chắn nước (coaming) gỗ dày quanh miệng, đầu lối xuống chỉ là ngưỡng thấp.
 static func _hatch(cx: Dictionary, st: Dictionary) -> void:
 	var p: Dictionary = cx.p
 	var g: Geo = cx.det
@@ -953,7 +969,6 @@ static func _hatch(cx: Dictionary, st: Dictionary) -> void:
 	var yl := minf(yt, deck_y(p, ShipLayout.t_of(p, zbt))) - 0.12
 	var top := maxf(yt, deck_y(p, ShipLayout.t_of(p, zbt))) + ShipLayout.COAMING_H
 	var wood: Color = col.wale
-	var lid_c: Color = (col.stern as Color).lightened(0.04)
 	# Gờ hai bên (chạy trùm qua hai góc) + gờ đầu cuối; đầu lối xuống chỉ là ngưỡng thấp.
 	for x: float in [x0 - ct * 0.5, x1 + ct * 0.5]:
 		g.box(Vector3(x, (yl + top) * 0.5, (za + zb) * 0.5), Vector3(ct, top - yl, zb - za + ct * 2.0), wood)
@@ -961,46 +976,12 @@ static func _hatch(cx: Dictionary, st: Dictionary) -> void:
 	g.box(Vector3(xm, (yl + top) * 0.5, zbt + dir * ct * 0.5), Vector3(x1 - x0, top - yl, ct), wood)
 	g.box(Vector3(xm, top - 0.06, zbt + dir * (ct * 0.5 + 0.015)), Vector3(x1 - x0, 0.05, ct + 0.03), wood.darkened(0.25))
 	g.box(Vector3(xm, (yl + yt + 0.08) * 0.5, zt - dir * ct * 0.5), Vector3(x1 - x0, yt + 0.08 - yl, ct), wood.darkened(0.1))
-	# Xà ngang (head-ledge) mang bản lề nắp; đầu người xuống thang lọt dưới xà.
-	var zh := zt + dir * ShipLayout.LID_LEN
-	var gg := Geo.new()                              # nút riêng: cảnh lên / xuống hầm tạm ẩn cùng nắp
-	gg.box(Vector3(xm, top - 0.05, zh + dir * 0.05), Vector3(x1 - x0, 0.10, 0.10), wood)
-	# Lưới gỗ cố định phủ phần cuối miệng hầm: nẹp dọc thấp hơn nẹp ngang một chút (khỏi trùng mặt).
-	var gz0 := zh + dir * 0.10
-	var glen := absf(zbt - gz0)
-	var gzc := (gz0 + zbt) * 0.5
-	var nx := maxi(3, int((x1 - x0) / 0.15))
-	for k in range(1, nx):
-		gg.box(Vector3(lerpf(x0, x1, k / float(nx)), top - 0.04, gzc), Vector3(0.035, 0.06, glen), wood.darkened(0.15))
-	var nz := maxi(3, int(glen / 0.15))
-	for k2 in range(1, nz):
-		gg.box(Vector3(xm, top - 0.03, lerpf(gz0, zbt, k2 / float(nz))), Vector3(x1 - x0, 0.06, 0.035), wood.darkened(0.05))
-	var grating := gg.node("HatchGrating", _detail_mat())
-	(cx.root as Node3D).add_child(grating)
-	# Nắp sập: nút xoay đặt ở bản lề (mép xà ngang), nắp nằm về phía đầu lối xuống khi đóng.
-	var lw := x1 - x0 + ct * 2.0 - 0.02
-	var ll := ShipLayout.LID_LEN + ct - 0.01
-	var lg := Geo.new()
-	var mz := -dir * ll * 0.5
-	lg.box(Vector3(0, 0.04, mz), Vector3(lw, 0.07, ll), lid_c)
-	var nb := maxi(3, int(lw / 0.16))
-	for k3 in range(1, nb):
-		lg.box(Vector3(-lw * 0.5 + lw * k3 / float(nb), 0.04, mz), Vector3(0.014, 0.075, ll - 0.03), lid_c.darkened(0.35))
-	for f: float in [0.12, 0.5, 0.88]:
-		lg.box(Vector3(0, 0.095, -dir * ll * f), Vector3(lw - 0.08, 0.04, 0.11), lid_c.darkened(0.18))
-	# Nẹp viền mép trước thả xuống che khe trên ngưỡng (khi đóng).
-	var ap := top - (yt + 0.08) - 0.01
-	lg.box(Vector3(0, 0.075 - (ap + 0.075) * 0.5, -dir * (ll - 0.03)), Vector3(lw, ap + 0.075, 0.06), lid_c.darkened(0.1))
-	for hx: float in [-lw * 0.3, lw * 0.3]:
-		lg.box(Vector3(hx, 0.08, -dir * 0.22), Vector3(0.07, 0.02, 0.44), C_IRON)
-		lg.cyl(Vector3(hx - 0.1, 0.03, 0.0), Vector3(hx + 0.1, 0.03, 0.0), 0.03, 0.03, C_IRON, 6, true)
-	lg.ring(Vector3(0, 0.125, -dir * (ll - 0.25)), Vector3.RIGHT, Vector3.BACK, 0.07, 0.012, C_IRON, 8)
-	var pv := Node3D.new()
-	pv.name = "HatchLid"
-	pv.position = Vector3(xm, top + 0.005, zh)
-	pv.add_child(lg.node("Leaf", _detail_mat()))
-	(cx.root as Node3D).add_child(pv)
-	cx.out.door_defs["hatch"] = [["HatchLid", dir, "x"]]
+	# Nhìn từ xa khoang dưới bị giấu: một tấm tối lót đáy miệng hầm để không thấy xuyên ra biển (Ship bật / tắt).
+	var dark := Geo.new()
+	dark.box(Vector3(xm, yl - 0.02, (za + zb) * 0.5), Vector3(x1 - x0, 0.02, zb - za), C_DARK)
+	var pit := dark.node("HatchDark", _detail_mat())
+	pit.visible = false
+	(cx.root as Node3D).add_child(pit)
 	for x4: float in [x0 - ct, x1]:
 		_foot(cx, "go_ham_ben", 0, Vector3(x4, yl, za - ct), Vector3(x4 + ct, top, zb + ct))
 	_foot(cx, "go_ham_cuoi", 0, Vector3(x0, yl, zbt), Vector3(x1, top, zbt + dir * ct))
@@ -1087,7 +1068,7 @@ static func _build_deck(cx: Dictionary) -> void:
 			g.box(Vector3(0.22 * sx, y_f + 1.05, zf - 0.10), Vector3(0.06, 0.4, 0.06), col.wale)
 		g.cyl(Vector3(0, y_f + 0.98, zf - 0.10), Vector3(0, y_f + 1.2, zf - 0.10), 0.13, 0.06, C_BRASS, 8, true)
 
-	# --- Miệng cầu thang xuống tầng dưới: gờ chắn nước, nắp sập, lưới gỗ ---
+	# --- Miệng cầu thang xuống tầng dưới: gờ chắn nước, để mở ---
 	_hatch(cx, ShipLayout.stairs(p)[0])
 
 	# --- Bánh lái + la bàn ---
@@ -1176,8 +1157,10 @@ static func _build_deck(cx: Dictionary) -> void:
 		kit.put("crate-bottles", Vector3(-(hb_f - 0.8), yf2, ShipLayout.z_of(p, tf)), -0.4, 0.55)
 		obst.append({"x": hb_f - 0.75, "z": ShipLayout.z_of(p, tf), "r": 0.5})
 		obst.append({"x": -(hb_f - 0.8), "z": ShipLayout.z_of(p, tf), "r": 0.5})
-	_coil(g, Vector3(0.0, deck_y(p, 0.09), ShipLayout.z_of(p, 0.09)), 0.36)
-	_foot(cx, "cuon_day_mui", 0, Vector3(-0.38, deck_y(p, 0.09), ShipLayout.z_of(p, 0.09) - 0.38), Vector3(0.38, deck_y(p, 0.09) + 0.22, ShipLayout.z_of(p, 0.09) + 0.38))
+	var cz2: float = (ShipLayout.bowsprit(p).heel as Vector3).z + 0.75
+	var cy2 := ShipLayout.floor_y(p, 0.0, cz2)
+	_coil(g, Vector3(0.0, cy2, cz2), 0.36)
+	_foot(cx, "cuon_day_mui", 0, Vector3(-0.38, cy2, cz2 - 0.38), Vector3(0.38, cy2 + 0.22, cz2 + 0.38))
 
 
 ## Chỗ đặt xuồng trên boong chính (tim xuồng: x, z), đo theo bố trí từng tàu: lọt giữa cột buồm, miệng hầm,
@@ -1239,6 +1222,43 @@ static func _foot(cx: Dictionary, nm: String, l: int, lo: Vector3, hi: Vector3) 
 # =====================================================================
 # Pháo
 # =====================================================================
+
+## Hai khẩu pháo đuôi trên boong sau (tàu từ cỡ ShipLayout.STERN_L, tàu người chơi): bệ bốn bánh, nòng thò
+## qua lỗ pháo trên vách đuôi.
+static func _build_stern_guns(cx: Dictionary) -> void:
+	var p: Dictionary = cx.p
+	var muzzles := ShipLayout.stern_guns(p)
+	cx.out["stern_muzzles"] = muzzles
+	if muzzles.is_empty():
+		return
+	var g: Geo = cx.det
+	var col: Dictionary = cx.col
+	var wood: Color = (col.mast as Color).darkened(0.15)
+	var yd := deck_y(p, 0.96)
+	for k in muzzles.size():
+		var m: Vector3 = muzzles[k]
+		var x := m.x
+		var y := m.y
+		var hz := m.z - 0.75
+		var bed := yd + 0.24
+		g.box(Vector3(x, bed, hz - 0.95), Vector3(0.54, 0.12, 1.05), wood)
+		for sx: float in [1.0, -1.0]:
+			var ch := y - bed - 0.12
+			g.box(Vector3(x + 0.23 * sx, bed + ch * 0.5, hz - 1.05), Vector3(0.09, ch, 0.85), wood)
+			for wz: float in [0.55, 1.30]:
+				g.cyl(Vector3(x + 0.27 * sx, yd + 0.17, hz - wz), Vector3(x + 0.37 * sx, yd + 0.17, hz - wz), 0.17, 0.17, wood.darkened(0.3), 8, true)
+		g.cyl(Vector3(x, y, hz - 1.35), Vector3(x, y, m.z - 0.2), 0.175, 0.115, C_IRON, 8, true, true)
+		g.cyl(Vector3(x, y, m.z - 0.3), Vector3(x, y, m.z - 0.15), 0.15, 0.14, C_IRON, 8, true)
+		g.cyl(Vector3(x, y, hz - 1.25), Vector3(x, y, hz - 1.15), 0.195, 0.195, C_IRON, 8)
+		g.cyl(Vector3(x, y, hz - 1.48), Vector3(x, y, hz - 1.35), 0.06, 0.12, C_IRON, 6, true)
+		# Lỗ pháo trên vách đuôi (mặt ngoài).
+		g.box(Vector3(x, y, hz + 0.02), Vector3(0.62, 0.52, 0.03), C_DARK)
+		for e: float in [1.0, -1.0]:
+			g.box(Vector3(x + 0.34 * e, y, hz + 0.04), Vector3(0.06, 0.60, 0.05), col.wale)
+			g.box(Vector3(x, y + 0.29 * e, hz + 0.04), Vector3(0.74, 0.06, 0.05), col.wale)
+		g.box(Vector3(x, y + 0.02, hz - 0.05), Vector3(0.66, 0.56, 0.03), C_DARK)
+		_foot(cx, "phao_duoi%d" % k, 0, Vector3(x - 0.37, yd, hz - 1.5), Vector3(x + 0.37, y + 0.2, hz))
+
 
 ## Một khẩu pháo trên bệ gỗ bốn bánh, nòng thò ra lỗ pháo. out_g != null: đoạn nòng từ vách lót trở ra
 ## vẽ vào out_g (mesh ngoài thân, luôn hiện) để nhìn từ xa lỗ pháo tầng dưới vẫn có nòng.
@@ -1326,6 +1346,8 @@ static func _port(cx: Dictionary, hx: float, y: float, z: float, sx: float, uppe
 	for dz: float in [0.35, -0.35]:
 		g.box(Vector3((hx + 0.03) * sx, y, z + dz), Vector3(0.05, h + 0.08, 0.05), col.wale)
 	g.box(Vector3((hx + 0.03) * sx, y - h * 0.5 - 0.02, z), Vector3(0.05, 0.05, 0.75), col.wale)
+	if not upper:
+		return      # nắp tầng dưới đóng / mở được: MultiMesh "Lids" (_build_low_guns)
 	# Nắp lỗ pháo mở hất lên
 	var ang := 0.85
 	var hinge := Vector3((hx + 0.04) * sx, y + h * 0.5 + 0.03, z)
@@ -1396,6 +1418,7 @@ static func _build_guns(cx: Dictionary) -> void:
 	var hg: Geo = cx.hold_det
 	var levels := _gun_levels(cx)
 	var left := lower
+	var low: Array = []
 	for li in levels.size():
 		var gl: int = levels[li]
 		var count := ceili(left / float(levels.size() - li))
@@ -1413,9 +1436,15 @@ static func _build_guns(cx: Dictionary) -> void:
 			var y: float = floor_y + 0.55
 			var hx: float = half_breadth(p, t, y)
 			for sx: float in [-1.0, 1.0]:
+				var sd := 0 if sx < 0.0 else 1
+				var lid_x := maxf(half_breadth(p, t, y + 0.34), half_breadth(p, t, y)) + 0.035
+				low.append({"side": sd, "i": (out.muzzles_l if sd == 0 else out.muzzles_r).size(), "barrel": barrels.size(),
+					"cart": Vector3(hx * sx, floor_y, z), "hinge": Vector3(lid_x * sx, y + 0.35, z)})
 				(out["barrels_l" if sx < 0.0 else "barrels_r"] as Array).append(barrels.size())
-				_deck_gun(hg, hx, floor_y, y, z, sx, wood, g, barrels)
+				barrels.append(Transform3D(Basis.IDENTITY if sx > 0.0 else Basis(Vector3.UP, PI), Vector3(hx * sx, y, z)))
 				_foot(cx, "phao%d_%d%s" % [gl, i, "l" if sx < 0.0 else "r"], gl, Vector3((hx - 1.54) * sx, floor_y, z - 0.37), Vector3(hx * sx, y + 0.2, z + 0.37))
+				# Chỗ lùi của bệ khi thu pháo (GunPorts): hẹp hơn để tổ pháo vẫn đứng hai bên.
+				_foot(cx, "phao_lui%d_%d%s" % [gl, i, "l" if sx < 0.0 else "r"], gl, Vector3((hx - 2.18) * sx, floor_y, z - 0.28), Vector3((hx - 1.54) * sx, y + 0.2, z + 0.28))
 				_gun_gear(cx, gl, hx, floor_y, y, z, sx)
 				_port(cx, hx, y, z, sx, false)
 				var mz := Vector3((hx + 0.75) * sx, y, z)
@@ -1436,6 +1465,42 @@ static func _build_guns(cx: Dictionary) -> void:
 		mmi.multimesh = mm
 		mmi.material_override = _detail_mat()
 		(cx.root as Node3D).add_child(mmi)
+	_build_low_guns(cx, low, wood)
+
+
+## Phần động của pháo tầng dưới: bệ (MultiMesh "Carts", trong khoang) và nắp lỗ pháo (MultiMesh "Lids", mạn
+## ngoài). Khuôn dựng ở thế mở, pháo đẩy ra; scripts/gun_ports.gd thu vào / đẩy ra trên từng tàu.
+static func _build_low_guns(cx: Dictionary, low: Array, wood: Color) -> void:
+	cx.out["low_guns"] = low
+	if low.is_empty():
+		return
+	var cart := Geo.new()
+	_deck_gun(cart, 0.0, 0.0, 0.55, 0.0, 1.0, wood, null, [])
+	var lid := Geo.new()
+	var h := 0.64
+	lid.box(Vector3(h * 0.5, 0, 0), Vector3(h, 0.05, 0.66), cx.col.hull_b)
+	lid.box(Vector3(h * 0.5, -0.03, 0), Vector3(h * 0.9, 0.02, 0.56), Color(0.45, 0.09, 0.07))
+	for bz: float in [-0.2, 0.2]:
+		lid.box(Vector3(h * 0.45, 0.035, bz), Vector3(h * 0.8, 0.02, 0.05), C_IRON)
+	for part: Array in [["Carts", cart, cx.hold], ["Lids", lid, cx.root]]:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = (part[1] as Geo).node("m", _detail_mat()).mesh
+		mm.instance_count = low.size()
+		for k in low.size():
+			var e: Dictionary = low[k]
+			var sx := -1.0 if int(e.side) == 0 else 1.0
+			var turn := Basis.IDENTITY if sx > 0.0 else Basis(Vector3.UP, PI)
+			if str(part[0]) == "Carts":
+				mm.set_instance_transform(k, Transform3D(turn, e.cart))
+			else:
+				mm.set_instance_transform(k, Transform3D(turn * Basis(Vector3.BACK, GunPorts.LID_OPEN), e.hinge))
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = part[0]
+		mmi.multimesh = mm
+		mmi.material_override = _detail_mat()
+		mmi.visibility_range_end = 90.0 if str(part[0]) == "Carts" else 600.0
+		(part[2] as Node3D).add_child(mmi)
 
 
 ## Một nòng pháo (gốc ở chốt nòng, nòng chĩa theo +X) cho MultiMesh "Barrels". Hình như bản vẽ cũ trong _deck_gun.
@@ -1785,13 +1850,16 @@ static func _build_rig(cx: Dictionary) -> void:
 	var fore: Vector3 = tops[0]
 	var fore_hd := deck_y(p, defs[0].t)
 	var head_pt := Vector3(0.0, fore_hd + (fore.y - fore_hd) * 0.88, fore.z - mast_r)
+	var bsp := ShipLayout.bowsprit(p)
+	var bs_cap: Vector3 = bsp.cap
 	lines.append(head_pt)
 	lines.append(bs_b)
 	lines.append(Vector3(0, (plats[0] as Vector3).y, fore.z - mast_r))
-	lines.append(bs_a.lerp(bs_b, 0.55))
+	lines.append(bs_cap)
 	var jt := bs_b.lerp(head_pt, 0.06)
 	var jh := bs_b.lerp(head_pt, 0.86)
-	var jc := Vector3(0.0, fore_hd + 2.3, lerpf(bs_b.z, fore.z, 0.80))
+	var jz := lerpf(bs_b.z, fore.z, 0.78)
+	var jc := Vector3(0.0, maxf(fore_hd + 2.3, ShipLayout.floor_y(p, 0.0, jz) + 3.0), jz)
 	var jib := _patch_sail(jt, jh, jc, jc, Vector3(B * 0.06, 0, 0), sail_mat)
 	jib.name = "Sail%d" % sail_i
 	sail_i += 1
@@ -1800,9 +1868,9 @@ static func _build_rig(cx: Dictionary) -> void:
 	lines.append(jc)
 	lines.append(_hp(p, 0.3, deck_y(p, 0.3) + p.bul, 1.0))
 	if defs.size() >= 3:
-		var j2t := bs_a.lerp(bs_b, 0.45)
+		var j2t := bs_a.lerp(bs_cap, 0.62) + Vector3(0.0, float(bsp.r), 0.0)
 		var j2h := Vector3(0.0, fore_hd + (fore.y - fore_hd) * 0.60, fore.z - mast_r)
-		var j2c := Vector3(0.0, fore_hd + 2.3, fore.z - 2.0)
+		var j2c := Vector3(0.0, maxf(fore_hd + 2.3, ShipLayout.floor_y(p, 0.0, fore.z - 2.0) + 2.9), fore.z - 2.0)
 		var jib2 := _patch_sail(j2t, j2h, j2c, j2c, Vector3(B * 0.05, 0, 0), sail_mat)
 		jib2.name = "Sail%d" % sail_i
 		sail_i += 1
@@ -1941,7 +2009,7 @@ static func _hold_stair(cx: Dictionary, st: Dictionary) -> void:
 	var inner: float = float(st.x0) + 0.03 if xm > 0.0 else float(st.x1) - 0.03
 	for x: float in [float(st.x0) + 0.04, float(st.x1) - 0.04]:
 		g.cyl(Vector3(x, upper - 0.1, zt), Vector3(x, lower + 0.02, zb), 0.06, 0.06, col.wale, 5)
-	# Thang từ boong chính: tay vịn bắt đầu thấp hơn nắp sập (khỏi thò lên xuyên nắp khi đóng).
+	# Thang từ boong chính: tay vịn bắt đầu thấp hơn mặt gờ.
 	var f0 := 0.0
 	if i == 1:
 		f0 = clampf((0.9 - ShipLayout.COAMING_H + 0.1) / maxf(upper - lower, 0.1), 0.0, 0.4)
@@ -1950,7 +2018,7 @@ static func _hold_stair(cx: Dictionary, st: Dictionary) -> void:
 		var base := Vector3(inner, lerpf(upper, lower, f2), lerpf(zt, zb, f2))
 		g.cyl(base, base + Vector3(0, 0.9, 0), 0.035, 0.035, col.wale, 5)
 	if i == 1:
-		return  # miệng thang trên boong chính đã có gờ chắn nước + nắp sập trong _build_deck
+		return  # miệng thang trên boong chính đã có gờ chắn nước trong _build_deck
 	var dir := signf(zb - zt)
 	var start := zt + dir * 0.8
 	for x: float in [float(st.x0) - 0.05, float(st.x1) + 0.05]:
@@ -2701,6 +2769,10 @@ static func _build_template(spec: Dictionary, faction: String) -> Dictionary:
 	_build_rig(cx)
 	_build_guns(cx)
 	_build_deck(cx)
+	if faction.begins_with("player"):
+		_build_stern_guns(cx)
+	else:
+		out["stern_muzzles"] = []
 	_build_boats(cx)
 	_build_hold(cx)
 	_build_cabin(cx)

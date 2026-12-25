@@ -127,6 +127,17 @@ static func stations(s: Ship) -> Array:
 	var n_res := roundi((out.size() + ceili(out.size() * 0.2)) * CREW_SCALE) - out.size()
 	# Dự bị như cũ ở phòng ngủ / bếp; phần đông thêm đứng trên boong chính (khoang tàu nhỏ không nhét nổi).
 	var n_below := mini(n_res, ceili(out.size() * 0.2))
+	# Hai người lo pháo đuôi lấy từ suất dự bị (sức chứa tàu không đổi).
+	for mz: Vector3 in s.built.get("stern_muzzles", []):
+		var sx := signf(mz.x)
+		var sp := Vector3(mz.x + 0.75 * sx, 0.0, mz.z - 2.0)
+		sp.y = ShipLayout.floor_y(p, sp.x, sp.z)
+		if not _standable(p, deck_ob, hold_ob, sp):
+			sp = ShipLayout.free_near(p, deck_ob, sp)
+		out.append({"kind": "chaser", "pos": sp, "level": 0, "yaw": 0.0, "gun": -1})
+		n_res -= 1
+	n_res = maxi(0, n_res)
+	n_below = mini(n_below, n_res)
 	var spots := _reserve_spots(p, deck_ob, hold_ob, n_below)
 	spots.append_array(_deck_spots(p, deck_ob, hold_ob, n_res - spots.size(), out))
 	for at3: Vector3 in spots:
