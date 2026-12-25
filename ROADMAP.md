@@ -263,3 +263,8 @@ Bổ sung cùng ngày
 - [ ] AC7 Không ngủ liên tục: 12 giờ (giờ trong game) mới ngủ được một lần; bỏ chữ "lưu hành trình" ở chỗ ngủ (vẫn lưu ngầm)
 - [ ] AC8 Bấm ngủ có chuyển cảnh leo lên giường
 - [ ] AC9 Phòng thuyền trưởng thêm chi tiết; bản đồ trong phòng xem được
+
+## Giai đoạn AD — Khang yêu cầu 25/12 (tối): áp mạn bằng móc câu
+- [ ] AD1 Địch thấp máu, bấm đổ bộ thì tàu mình bắn móc sang, hai tàu kéo lại gần dần. Trong lúc đó: đang lái thì buông lái, không bắn pháo hàng loạt được (tự vào khẩu pháo bắn thì vẫn được), tàu địch không bắn pháo vào mình; hai bên bắn súng tay qua lại
+- [ ] AD2 Còn cách một khoảng (chưa sát) đã đu dây sang được; tàu mình thấp hơn thì đu rồi bám thành tàu địch, leo lên đánh
+- [ ] AD3 Chiều ngược lại: tàu mình yếu, sắp nổ mà địch ở gần thì địch cũng bắn móc, kéo hai tàu lại và đổ sang đánh cận chiến
