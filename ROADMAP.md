@@ -216,3 +216,26 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 - [x] Z11 (0.48) Băng Hải ở cực bắc: tuyết phủ trắng, mặt biển đóng băng đi bộ được (tính là đất liền)
 - [x] Z12 (0.48) Hải đồ bớt rối: ẩn / hiện 9 lớp, mặc định ẩn đường bộ và lãnh hải
 - [x] Z13 (0.48) Leo trèo đúng logic: chỉ chỗ có chỗ bám (thang mạn tàu, thang nhà, vách đá); bỏ đu lên đồ thấp. Hạn chế: thuỷ thủ máy sang tàu cao hơn chưa đi đúng thang; thang nhà chỉ có ở một phần số nhà
+
+## Giai đoạn AA — Khang yêu cầu 25/12 (chia 4 mảng)
+
+Đổ bộ (AA1–AA4)
+- [ ] AA1 Đổ bộ lên bờ được từ khoảng cách xa hơn (hiện phải áp rất sát bờ mới bấm được)
+- [ ] AA2 Chọn số người đổ bộ; một xuồng tối đa 7 người, từ người thứ 8 thì tàu lớn hạ 2 xuồng (tàu chỉ có 1 xuồng thì giới hạn theo sức chở)
+- [ ] AA3 Đi một mình: nhân vật tự chèo xuồng vào (và chèo về), không ngồi cho xuồng tự trôi
+- [ ] AA4 Ra lệnh cho thuỷ thủ trên bờ: đứng yên, tấn công khu vực chỉ định, tản ra chạy trốn, quay về xuồng, bảo vệ thuyền trưởng
+
+Người trên tàu (AA5–AA6)
+- [ ] AA5 Khu chữa bệnh: lính mất nhiều máu vào nằm, hồi dần theo thời gian
+- [ ] AA6 Pháo hỏng: Khang báo chưa sửa được — kiểm lại, sửa, và cho người chơi thấy vì sao chưa sửa
+
+Trúng đạn và chìm (AA7–AA9)
+- [ ] AA7 Trúng đạn thì mảnh gỗ văng ra, có hiệu ứng
+- [ ] AA8 Tàu nổ: vật thể bắn lên không; tàu gãy đôi hoặc thủng lỗ lớn rồi mới chìm
+- [ ] AA9 Thùng nổ không tự nổ: chỉ nổ khi tàu địch cán vào hoặc mình bắn trúng
+
+Cấu trúc tàu (AA10–AA13)
+- [ ] AA10 Bỏ nắp hầm; lính đi lên xuống thẳng; người chơi vẫn chuyển cảnh như cũ
+- [ ] AA11 Tàu lớn: đi ra tới đầu mũi, KHÔNG cắt ngắn cột buồm mũi (bowsprit); hai pháo mũi không chắn cột
+- [ ] AA12 Tàu đủ lớn có hai pháo trên boong sau bắn về phía sau
+- [ ] AA13 Thuỷ thủ sang tàu cao hơn đi đúng thang
