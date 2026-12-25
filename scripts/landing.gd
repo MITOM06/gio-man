@@ -4,10 +4,10 @@ extends Node
 ## Tàu có xuồng (Game.boats): cảnh chèo vào, xuồng đậu ở bãi, lại gần bấm F để chèo về. Tàu nhỏ không có
 ## xuồng: nhảy xuống bơi, anh em bơi theo.
 ## Người đi theo vẫn là thuỷ thủ trong Game.crew (chết thì world.on_fighter_died xoá bản ghi); chỉ tạm rời boong.
-## Họ đi lại đúng vệt chân người chơi vừa đi nên không đi xuyên tường / đồ.
+## Họ đi lại đúng vệt chân người chơi vừa đi nên không đi xuyên tường / đồ. Lệnh trên bờ: scripts/crew_orders.gd.
 
-const STILL := 0.8            # tàu chậm hơn chừng này (m/s) mới coi là đứng yên
-const REACH := 260.0          # bờ xa hơn chừng này thì chưa đổ bộ được
+const NEAR_SPEED := 6.0       # tàu chạy chậm hơn chừng này (m/s) là đổ bộ được: chọn xong thì tự hạ buồm, thả neo
+const REACH := 300.0          # bờ xa hơn chừng này thì chưa đổ bộ được
 const RUN := 6.2
 const GAP := 0.95             # khoảng cách giữa hai người nối đuôi nhau trên vệt
 const ROW_T := 6.0            # cảnh chèo dài chừng này giây
@@ -21,6 +21,9 @@ var state := ""               # "" | "row_in" | "row_out"
 var party: Array = []         # Fighter đang đi theo
 var boats: Array = []         # xuồng đậu ở bãi: {node, at, dir}
 var ashore := false           # đang đổ bộ (có người hoặc xuồng ở ngoài tàu)
+var orders: CrewOrders        # hô lệnh cho người đi theo
+var shore_at := Vector3.ZERO  # chỗ đặt chân lúc lên bờ (tàu không xuồng thì lệnh về xuồng là về đây)
+var pick := 0                 # số anh em đang chọn trong bảng đổ bộ
 
 var _trail: Array = []        # vệt chân người chơi: Vector3
 var _dist: Array = []         # quãng đường cộng dồn tới từng điểm
@@ -33,6 +36,8 @@ var _cache_at := Vector3.INF
 
 var _menu: PanelContainer
 var _menu_opt := {}
+var _count_label: Label
+var _go_button: Button
 
 var _t := 0.0
 var _cam: Camera3D
@@ -47,6 +52,10 @@ var _sfx_mode := Node.PROCESS_MODE_INHERIT
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	orders = CrewOrders.new()
+	orders.world = world
+	orders.land = self
+	add_child(orders)
 
 
 func _exit_tree() -> void:
@@ -63,7 +72,7 @@ func option() -> Dictionary:
 	if not is_instance_valid(s) or s.sinking or s.boarded or ashore or state != "" or world.hunting() \
 			or not (world.get("_boarding") as Dictionary).is_empty():
 		return {}
-	if s.sail_level != 0 or s.sail_target != 0 or absf(s.speed) > STILL:
+	if absf(s.speed) > NEAR_SPEED:
 		return {}
 	var p := s.global_position
 	if p.distance_to(_cache_at) > 2.0:
@@ -179,6 +188,7 @@ func open_menu() -> void:
 		_menu.queue_free()
 	var boat := int(Game.boats(world.player_ship.spec).count) > 0
 	var n := capacity()
+	pick = n
 	_menu = PanelContainer.new()
 	_menu.add_theme_stylebox_override("panel", UIStyle.frame())
 	var v := VBoxContainer.new()
@@ -193,21 +203,67 @@ func open_menu() -> void:
 		warn.custom_minimum_size.x = 440
 		warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(warn)
-	var alone := tr("[1] Chèo xuồng vào một mình") if boat else tr("[1] Nhảy xuống bơi vào một mình")
-	var with_crew := (tr("[2] Chèo xuồng vào, dẫn %d anh em") if boat else tr("[2] Bơi vào, %d anh em bơi theo")) % n
-	for row: Array in [[alone, 0], [with_crew, n], [tr("[Esc] Thôi"), -1]]:
-		var b := UIStyle.button(str(row[0]), UIStyle.T_BODY, int(row[1]) == 0)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var less := UIStyle.button("−", UIStyle.T_BODY)
+	less.custom_minimum_size = Vector2(56, 46)
+	less.pressed.connect(func() -> void: set_pick(pick - 1))
+	row.add_child(less)
+	_count_label = UIStyle.label("", UIStyle.T_BODY)
+	_count_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_count_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(_count_label)
+	var more := UIStyle.button("+", UIStyle.T_BODY)
+	more.custom_minimum_size = Vector2(56, 46)
+	more.pressed.connect(func() -> void: set_pick(pick + 1))
+	row.add_child(more)
+	less.disabled = n <= 0
+	more.disabled = n <= 0
+	v.add_child(row)
+	var rows: Array = [["", func() -> void: choose(pick)],
+		[tr("[1] Chèo xuồng vào một mình") if boat else tr("[1] Nhảy xuống bơi vào một mình"), func() -> void: choose(0)]]
+	if str((world.get("_land_opt") as Dictionary).get("type", "")) == "beach":
+		rows.append([tr("[2] Chỉ thả neo"), anchor_only])
+	rows.append([tr("[Esc] Thôi"), func() -> void: choose(-1)])
+	for i in rows.size():
+		var b := UIStyle.button(str(rows[i][0]), UIStyle.T_BODY, i == 0)
 		b.custom_minimum_size = Vector2(440, 46)
-		var count: int = row[1]
-		b.disabled = str(row[0]) == with_crew and n <= 0
-		b.pressed.connect(func() -> void: choose(count))
+		b.pressed.connect(rows[i][1])
 		v.add_child(b)
+		if i == 0:
+			_go_button = b
+	set_pick(pick)
 	_ensure_ui()
 	_ui.add_child(_menu)
 	_menu.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
 	_menu.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_menu.grow_vertical = Control.GROW_DIRECTION_BOTH
 	world.hud.modal = "dobo"
+
+
+## Số xuồng phải hạ khi đi count anh em (tính cả mình).
+func boats_for(count: int) -> int:
+	var b := Game.boats(world.player_ship.spec)
+	if int(b.count) == 0:
+		return 0
+	return clampi(ceili((count + 1) / float(int(b.seats))), 1, int(b.count))
+
+
+func set_pick(n: int) -> void:
+	pick = clampi(n, 0, capacity())
+	var used := boats_for(pick)
+	_count_label.text = tr("Anh em đi cùng: %d / %d") % [pick, capacity()] + ("  ·  " + tr("%d xuồng") % used if used > 0 else "")
+	_go_button.text = (tr("[Enter] Chèo xuồng vào") if used > 0 else tr("[Enter] Bơi vào"))
+	_go_button.text += "  ·  " + tr("phím ← → đổi số người")
+
+
+## Không đổ bộ, chỉ thả neo đứng đó (nhảy xuống bơi vào tuỳ ý).
+func anchor_only() -> void:
+	_close_menu()
+	var opt: Dictionary = world.get("_land_opt")
+	if str(opt.get("type", "")) == "beach":
+		world._do_land(opt)
 
 
 ## Còn đồn pháo địch với tháp bắn tới được tàu mình: lên bờ là bỏ tàu neo cho nó bắn.
@@ -240,12 +296,15 @@ func choose(count: int) -> void:
 func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if _menu != null and key != null and key.pressed and not key.echo and world.hud.modal == "dobo":
-		if key.physical_keycode == KEY_1:
+		var code := key.physical_keycode
+		if code in [KEY_LEFT, KEY_RIGHT, KEY_ENTER, KEY_KP_ENTER, KEY_1, KEY_2]:
 			get_viewport().set_input_as_handled()
-			choose(0)
-		elif key.physical_keycode == KEY_2 and capacity() > 0:
-			get_viewport().set_input_as_handled()
-			choose(capacity())
+			match code:
+				KEY_LEFT: set_pick(pick - 1)
+				KEY_RIGHT: set_pick(pick + 1)
+				KEY_1: choose(0)
+				KEY_2: anchor_only()
+				_: choose(pick)
 		return
 	if state != "" and key != null and key.pressed and not key.echo and _t > 0.6 \
 			and key.physical_keycode in [KEY_SPACE, KEY_ESCAPE, KEY_F]:
@@ -258,6 +317,10 @@ func _input(event: InputEvent) -> void:
 func go(opt: Dictionary, count: int) -> void:
 	var s: Ship = world.player_ship
 	_ship = s
+	if not s.anchored:
+		Sfx.shout("anchor_down", 3.0)
+	s.sail_level = 0
+	s.sail_target = 0
 	s.anchored = true
 	s.speed = 0.0
 	world.clear_course()
@@ -275,6 +338,8 @@ func go(opt: Dictionary, count: int) -> void:
 		s.crew.erase(f)
 		world.combatants.erase(f)
 		f.queue_free()
+	orders.reset()
+	shore_at = opt.land
 	ashore = true
 	_hull_warned = s.hp < s.max_hp * 0.5     # hỏng sẵn từ trước thì khỏi báo
 	world._discover(opt.island)
@@ -285,7 +350,7 @@ func go(opt: Dictionary, count: int) -> void:
 		_swim_in(opt, ids)
 		return
 	# Đủ xuồng cho số người đi (tính cả mình).
-	var used := clampi(ceili((ids.size() + 1) / float(int(b.seats))), 1, int(b.count))
+	var used := boats_for(ids.size())
 	_show_deck_boats(used, false)
 	var land := func() -> void: _arrive(opt, ids, used)
 	if not enabled:
@@ -415,6 +480,7 @@ func _swim_in(opt: Dictionary, ids: Array) -> void:
 func _message(n: int) -> void:
 	if n > 0:
 		Game.say(tr("%d anh em theo bạn lên bờ.") % n)
+		world.hint("order", tr("Trên bờ: bấm Y để hô lệnh cho anh em (đứng yên, tấn công chỗ chỉ định, tản ra, về xuồng, bảo vệ)."))
 
 
 func _spawn_man(id: int, at: Vector3, yaw: float) -> void:
@@ -442,6 +508,7 @@ func ids_ashore() -> Array:
 
 ## Cất hết người và xuồng ở bãi (không đụng Game.crew).
 func disband() -> void:
+	orders.reset()
 	for f_v: Variant in party:
 		if is_instance_valid(f_v) and (f_v as Fighter).alive:
 			world.combatants.erase(f_v)
@@ -603,7 +670,7 @@ func _process(delta: float) -> void:
 	if step > 30.0:
 		# Đi nhanh / dịch chuyển: anh em tới theo ngay sau lưng.
 		_reset_trail([p])
-		for f_v: Variant in party:
+		for f_v: Variant in (party if orders.order in ["follow", "guard"] else []):
 			if is_instance_valid(f_v):
 				(f_v as Fighter).position = _ground(unblock(p + Vector3(1.0, 0, 0.6)))
 				(f_v as Fighter).remove_meta("trail_s")
@@ -612,20 +679,9 @@ func _process(delta: float) -> void:
 		_push_trail(p)
 
 
-## Mối đe doạ đáng rút kiếm: địch đã báo động gần người này hoặc gần thuyền trưởng.
+## Mối đe doạ đáng rút kiếm (tuỳ lệnh đang có).
 func threat(f: Fighter) -> Node:
-	var best: Node = null
-	var bd := 1e9
-	var ch: PlayerCharacter = world.character
-	for o_v: Variant in world.foes_of(f):
-		var o := o_v as Node3D
-		if not (o is Fighter) or (o as Fighter).state != "combat":
-			continue
-		var d := f.global_position.distance_to(o.global_position)
-		if d < bd and minf(d, ch.global_position.distance_to(o.global_position)) < 16.0 and world.line_clear(f.global_position + Fighter.EYE, o.global_position + Fighter.EYE):
-			bd = d
-			best = o
-	return best
+	return orders.threat(f)
 
 
 ## Bước a → b; vướng vật (mạn xuồng, góc nhà) thì men sang một bên.
@@ -644,38 +700,73 @@ func follow(f: Fighter, delta: float) -> void:
 		f.state = "combat"
 		f._target = foe
 		f.human.set_weapon("sword")
+		# Được lệnh xông vào thì địch đang đứng yên cũng phải biết mà đánh lại.
+		if orders.order == "attack" and f.global_position.distance_to((foe as Node3D).global_position) < 9.0:
+			(foe as Fighter).alert(f)
 		return
 	if _trail.is_empty():
 		f.human.play(Human.A_IDLE)
 		return
 	var ch: PlayerCharacter = world.character
 	var i := maxi(0, party.find(f))
-	var want := float(_dist[-1]) - 1.3 - GAP * i
 	var pos := f.position
 	var goal := pos
 	var speed := 0.0
-	if not f.has_meta("trail_s"):
-		# Mới lên bờ, hay vừa đánh xong: đi thẳng về chỗ gần nhất trên vệt (né vật).
-		var near := 0
-		for k in _trail.size():
-			if pos.distance_squared_to(_trail[k]) < pos.distance_squared_to(_trail[near]):
-				near = k
-		goal = _trail[near]
-		if Vector2(goal.x - pos.x, goal.z - pos.z).length() < 0.5:
-			f.set_meta("trail_s", _dist[near])
-		elif float(_dist[-1]) - 1.3 > float(_dist[near]) or pos.distance_to(ch.global_position) > 2.5:
-			speed = RUN * 0.7
-	if f.has_meta("trail_s"):
-		var at: float = f.get_meta("trail_s")
-		if want > at + 0.05:
-			speed = clampf((want - at) * 2.5, 1.2, RUN)
-			at = minf(want, at + speed * delta)
-			f.set_meta("trail_s", at)
-			goal = _point_at(at)
+	var direct := false      # đi thẳng (né vật), không phải men theo vệt chân
+	match orders.order:
+		"follow":
+			var m := _on_trail(f, float(_dist[-1]) - 1.3 - GAP * i, delta, false)
+			goal = m.goal
+			speed = m.speed
+			direct = not f.has_meta("trail_s")
+		"guard":
+			var spot := orders.guard_spot(i, party.size())
+			if pos.distance_to(ch.global_position) > 14.0 or not orders.clear_path(pos, spot):
+				var m2 := _on_trail(f, float(_dist[-1]) - 1.0 - 0.15 * i, delta, false)
+				goal = m2.goal
+				speed = m2.speed
+				direct = not f.has_meta("trail_s")
+			else:
+				f.remove_meta("trail_s")
+				goal = spot
+				speed = _pace(pos, spot, 4.0)
+				direct = true
+		"boat":
+			var home := orders.boat_spot(i)
+			if orders.clear_path(pos, home):
+				f.remove_meta("trail_s")
+				goal = home
+				speed = _pace(pos, home, RUN)
+				direct = true
+			else:
+				# Lui đúng đường đã đi vào.
+				var m3 := _on_trail(f, _trail_near(home) + 0.7 * i, delta, true)
+				goal = m3.goal
+				speed = m3.speed
+				direct = not f.has_meta("trail_s")
+				if f.has_meta("trail_s") and speed == 0.0:
+					goal = home
+					speed = _pace(pos, home, 2.0)
+					direct = true
+		"hold", "scatter", "attack":
+			goal = f.get_meta("post", pos) if orders.order == "hold" else (f.get_meta("flee", pos) if orders.order == "scatter" else orders.attack_spot(i))
+			speed = _pace(pos, goal, 1.5 if orders.order == "hold" else RUN)
+			direct = true
 	var next := pos
 	if speed > 0.0:
-		next = pos.move_toward(goal, speed * delta)
-		if not f.has_meta("trail_s"):
+		next = pos.move_toward(Vector3(goal.x, pos.y, goal.z) if direct else goal, speed * delta)
+		if direct:
+			# Kẹt góc nhà / đá quá một giây thì vòng rộng sang một bên.
+			var left := Vector2(goal.x - pos.x, goal.z - pos.z).length()
+			var best: float = f.get_meta("best", INF)
+			var stuck: float = f.get_meta("stk", 0.0)
+			if left < best - 0.3 or absf(left - best) > 6.0:
+				f.set_meta("best", left)
+				stuck = 0.0
+			stuck += delta
+			if stuck > 1.0:
+				next = pos + (next - pos).rotated(Vector3.UP, 1.75 if (i + int(stuck / 3.0)) % 2 == 0 else -1.75)
+			f.set_meta("stk", stuck)
 			next = _around(pos, next)
 	# Nhường thuyền trưởng và nhau, không đứng chồng.
 	var push := Vector2.ZERO
@@ -702,11 +793,16 @@ func follow(f: Fighter, delta: float) -> void:
 		next.y = wave - (0.95 if speed > 0.0 else 1.42)
 	else:
 		# Trên cầu, bậc, mái thì theo độ cao của vệt chân; còn lại bám đất.
-		next.y = goal.y if goal.y > th + 0.35 and speed > 0.0 else (pos.y if pos.y > th + 0.35 and speed == 0.0 else th)
+		next.y = goal.y if not direct and goal.y > th + 0.35 and speed > 0.0 else (pos.y if pos.y > th + 0.35 and speed == 0.0 else th)
 	var move := next - pos
 	f.position = next
 	if Vector2(move.x, move.z).length() > 0.004:
 		f.rotation.y = lerp_angle(f.rotation.y, atan2(move.x, move.z), 1.0 - exp(-10.0 * delta))
+	elif speed == 0.0 and orders.order in ["guard", "attack"]:
+		# Đứng canh: quay mặt ra ngoài.
+		var out := next - (ch.global_position if orders.order == "guard" else orders.point)
+		if Vector2(out.x, out.z).length() > 0.4:
+			f.rotation.y = lerp_angle(f.rotation.y, atan2(out.x, out.z), 1.0 - exp(-6.0 * delta))
 	if swim:
 		f.human.play(Human.A_SWIM if speed > 0.0 else Human.A_CLIMB, 0.25)
 	elif speed > 3.0:
@@ -714,7 +810,50 @@ func follow(f: Fighter, delta: float) -> void:
 	elif speed > 0.0:
 		f.human.gait(Human.A_WALK, speed)
 	else:
-		f.human.play(Human.A_CROUCH_IDLE if ch.crouching else Human.A_IDLE, 0.25)
+		var low: bool = orders.order == "scatter" or (ch.crouching and orders.order in ["follow", "guard"])
+		f.human.play(Human.A_CROUCH_IDLE if low else Human.A_IDLE, 0.25)
+
+
+## Tốc độ đi tới một chỗ: tới nơi thì đứng, gần thì chậm lại.
+func _pace(pos: Vector3, goal: Vector3, top: float) -> float:
+	var d := Vector2(goal.x - pos.x, goal.z - pos.z).length()
+	return 0.0 if d < 0.35 else clampf(d * 2.0, 1.2, top)
+
+
+## Quãng đường trên vệt chân ở chỗ gần p nhất.
+func _trail_near(p: Vector3) -> float:
+	var near := 0
+	for k in _trail.size():
+		if p.distance_squared_to(_trail[k]) < p.distance_squared_to(_trail[near]):
+			near = k
+	return float(_dist[near])
+
+
+## Đi theo vệt chân tới quãng `want`; back = được đi lùi về đầu vệt. Trả {goal, speed}.
+func _on_trail(f: Fighter, want: float, delta: float, back: bool) -> Dictionary:
+	var pos := f.position
+	var goal := pos
+	var speed := 0.0
+	want = clampf(want, 0.0, float(_dist[-1])) if back else want
+	if not f.has_meta("trail_s"):
+		# Mới lên bờ, hay vừa đánh xong: đi thẳng về chỗ gần nhất trên vệt (né vật).
+		var near := 0
+		for k in _trail.size():
+			if pos.distance_squared_to(_trail[k]) < pos.distance_squared_to(_trail[near]):
+				near = k
+		goal = _trail[near]
+		if Vector2(goal.x - pos.x, goal.z - pos.z).length() < 0.5:
+			f.set_meta("trail_s", _dist[near])
+		elif back or float(_dist[-1]) - 1.3 > float(_dist[near]) or pos.distance_to(world.character.global_position) > 2.5:
+			speed = RUN * 0.7
+	if f.has_meta("trail_s"):
+		var at: float = f.get_meta("trail_s")
+		if want > at + 0.05 or (back and want < at - 0.05):
+			speed = clampf(absf(want - at) * 2.5, 1.2, RUN)
+			at = move_toward(at, want, speed * delta)
+			f.set_meta("trail_s", at)
+			goal = _point_at(maxf(at, 0.0))
+	return {"goal": goal, "speed": speed}
 
 
 # ---------- Cảnh chèo ----------
@@ -758,6 +897,7 @@ func _start_row(kind: String, from: Vector3, dir: Vector3, used: int, looks: Arr
 	people.append_array(looks)
 	_rows = []
 	var run := 18.0
+	var taken := 0
 	for b in used:
 		var start := from + right * (b * ROW_APART * sc.x)
 		var end := start + dir * run
@@ -765,35 +905,48 @@ func _start_row(kind: String, from: Vector3, dir: Vector3, used: int, looks: Arr
 			# Cảnh dừng lúc xuồng vừa chạm bãi; sau đó anh em kéo lên cát (chỗ đậu thật).
 			end = (opt.shore as Vector3) - dir * (4.05 * sc.z - 0.9) + right * (b * ROW_APART * sc.x)
 			start = end - dir * run
-		_rows.append(_crewed_boat(sc, people.slice(b * seats, (b + 1) * seats), b == 0, start, end, dir))
+		var aboard := mini(seats, ceili((people.size() - taken) / float(used - b)))
+		_rows.append(_crewed_boat(sc, people.slice(taken, taken + aboard), b == 0, start, end, dir))
+		taken += aboard
 	_row_step(0.0)
 	_cam.current = true
 
 
-## Một chiếc xuồng đầy người: hai người chèo ở hai ván giữa, còn lại ngồi mũi và lái (người chơi ngồi mũi).
+## Một chiếc xuồng đầy người: hai người chèo ở hai ván giữa, còn lại ngồi ván mũi và ván lái (người chơi ngồi
+## mũi). Đi một mình thì người chơi tự chèo.
 func _crewed_boat(sc: Vector3, people: Array, lead: bool, from: Vector3, to: Vector3, dir: Vector3) -> Dictionary:
 	var root := _boat_node(sc)
 	_stage.add_child(root)
 	root.rotation.y = atan2(-dir.x, -dir.z)
 	var sit_y := Whaleboat.SEAT_Y * sc.y - 0.46
-	var seats: Array = [Vector2(0, -1.7), Vector2(0, -2.75), Vector2(1, 2.45), Vector2(-1, 2.45), Vector2(1, -1.7), Vector2(0, 3.05)]
-	if people.size() > 4:
-		seats[0] = Vector2(-1, -1.7)
+	var alone := lead and people.size() == 1
+	var rowers_n := 1 if alone else mini(2, people.size() - (1 if lead else 0))
+	var sitting := people.size() - rowers_n
+	# Ván mũi ngồi trước hai người, rồi ván lái hai người, người thứ năm chen vào ván mũi.
+	var front := mini(sitting, 2) + (1 if sitting > 4 else 0)
+	var seats: Array = []
+	for row: Array in [[-1.7, front], [2.45, sitting - front]]:
+		var n: int = row[1]
+		for k in n:
+			var fx := 0.0 if n == 1 else lerpf(-1.0, 1.0, k / float(n - 1)) * (0.42 if n == 2 else 0.62)
+			seats.append(Vector2(fx, row[0]))
 	var poses: Array = []
+	var feet: Array = []
 	var oars: Array = []
 	var passenger := 0
 	var rowers := 0
 	for k in people.size():
 		var h := Human.create(people[k], k)
 		root.add_child(h)
-		var row := not (lead and k == 0) and rowers < 2
+		var legs := RowPose.new()
+		legs.weight = 1.0
+		feet.append([legs, h])
+		var row := (alone or not (lead and k == 0)) and rowers < 2
 		if row:
 			var z: float = Whaleboat.ROW_Z[rowers]
 			h.position = Vector3(0, sit_y, z * sc.z + 0.3)
-			var pose := RowPose.new()
-			pose.weight = 1.0
-			h.skeleton.add_child(pose)
-			poses.append(pose)
+			h.skeleton.add_child(legs)
+			poses.append(legs)
 			var zr := z + Whaleboat.LOCK_DZ
 			for sx: float in [-1.0, 1.0]:
 				var o := MeshInstance3D.new()
@@ -805,12 +958,15 @@ func _crewed_boat(sc: Vector3, people: Array, lead: bool, from: Vector3, to: Vec
 			rowers += 1
 		else:
 			var at: Vector2 = seats[mini(passenger, seats.size() - 1)]
-			h.position = Vector3(at.x * 0.42 * Whaleboat.inner_half(at.y, Whaleboat.SEAT_Y) * sc.x, sit_y, at.y * sc.z)
-			h.rotation.y = PI        # quay mặt về mũi, nhìn vào bờ
+			# Quay mặt về mũi, nhìn vào bờ: mông ở sau gốc người 0,3 m nên gốc đặt trước ván chừng đó.
+			h.position = Vector3(at.x * Whaleboat.inner_half(at.y, Whaleboat.SEAT_Y) * sc.x, sit_y, at.y * sc.z - 0.3)
+			h.rotation.y = PI
 			passenger += 1
+			legs.arms = false
+			h.skeleton.add_child(legs)
 		h.play(Human.A_SIT, 0.0)
 		h.anim.seek(fmod(k * 0.37, 1.5))
-	return {"node": root, "from": from, "to": to, "oars": oars, "poses": poses, "scale": sc}
+	return {"node": root, "from": from, "to": to, "oars": oars, "poses": poses, "feet": feet, "sole": Whaleboat.FLOOR_Y * sc.y - sit_y, "scale": sc}
 
 
 func _row_step(delta: float) -> void:
@@ -836,6 +992,8 @@ func _row_step(delta: float) -> void:
 			oar.basis = Basis.looking_at(u, Vector3.UP, true).scaled_local(Vector3.ONE * sc.x)
 			# Người chèo quay mặt về lái: tay trái ở mạn +X.
 			grips[int(o.rower)][0 if sx > 0.0 else 1] = node.global_transform * (oar.position - u * (Whaleboat.OAR_IN - 0.02) * sc.x)
+		for pair: Array in r.feet:
+			(pair[0] as RowPose).sole = (pair[1] as Node3D).global_transform * Vector3(0, float(r.sole), 0)
 		for i in (r.poses as Array).size():
 			var pose: RowPose = r.poses[i]
 			pose.hand_l = grips[i][0]

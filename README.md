@@ -56,6 +56,8 @@ Mở `/Applications/Gió Mặn.app` → màn hình bắt đầu (Tiếp tục / 
 | 1 / 2 | đổi món cận chiến / đổi súng (trong số đã có) |
 | X | ăn thịt thú (hồi máu); đứng ở bếp tàu thì nấu thịt cho anh em |
 | L | xem thư trong chai đã nhặt |
+| Y (trên bờ, có anh em đi theo) | hô lệnh: 1 đi theo, 2 đứng yên, 3 tấn công chỗ đang nhìn (chuột trái chốt, Esc / chuột phải thôi), 4 tản ra chạy trốn, 5 quay về xuồng, 6 bảo vệ thuyền trưởng |
+| F ở bánh lái, gần bờ | bảng **đổ bộ** (tàu chạy chậm, bờ trong 300 m): ← → chọn số người, Enter đổ bộ, 1 đi một mình (tự chèo), 2 chỉ thả neo. Xuồng lớn chở tối đa 7 người, từ người thứ 8 hạ xuồng thứ hai |
 | F | nói chuyện, mở rương, hạ gục lén, cầm lái, leo dây / leo thang tháp / thang mạn, mở / đóng cửa hầm và cửa khoang thuyền trưởng, ngủ (giường thuyền trưởng), kiểm kho, phát rượu (bếp), tù binh (buồng giam) |
 
 | Leo trèo và lên xuống tàu (không dịch chuyển, đều là động tác) | |

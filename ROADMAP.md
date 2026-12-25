@@ -220,10 +220,10 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 ## Giai đoạn AA — Khang yêu cầu 25/12 (chia 4 mảng)
 
 Đổ bộ (AA1–AA4)
-- [ ] AA1 Đổ bộ lên bờ được từ khoảng cách xa hơn (hiện phải áp rất sát bờ mới bấm được)
-- [ ] AA2 Chọn số người đổ bộ; một xuồng tối đa 7 người, từ người thứ 8 thì tàu lớn hạ 2 xuồng (tàu chỉ có 1 xuồng thì giới hạn theo sức chở)
-- [ ] AA3 Đi một mình: nhân vật tự chèo xuồng vào (và chèo về), không ngồi cho xuồng tự trôi
-- [ ] AA4 Ra lệnh cho thuỷ thủ trên bờ: đứng yên, tấn công khu vực chỉ định, tản ra chạy trốn, quay về xuồng, bảo vệ thuyền trưởng
+- [x] AA1 Đổ bộ lên bờ được từ khoảng cách xa hơn (hiện phải áp rất sát bờ mới bấm được)
+- [x] AA2 Chọn số người đổ bộ; một xuồng tối đa 7 người, từ người thứ 8 thì tàu lớn hạ 2 xuồng (tàu chỉ có 1 xuồng thì giới hạn theo sức chở)
+- [x] AA3 Đi một mình: nhân vật tự chèo xuồng vào (và chèo về), không ngồi cho xuồng tự trôi
+- [x] AA4 Ra lệnh cho thuỷ thủ trên bờ: đứng yên, tấn công khu vực chỉ định, tản ra chạy trốn, quay về xuồng, bảo vệ thuyền trưởng. Phím Y (scripts/crew_orders.gd). Hạn chế: đi thẳng tới chỗ chỉ định chỉ né vật tại chỗ, không tìm đường vòng quanh cả dãy nhà; khẩu lệnh mới chưa thu giọng
 
 Người trên tàu (AA5–AA6)
 - [ ] AA5 Khu chữa bệnh: lính mất nhiều máu vào nằm, hồi dần theo thời gian

@@ -1272,7 +1272,8 @@ func _combat(delta: float) -> void:
 			human.set_weapon("none")
 			remove_meta("trail_s")
 			return
-		if _target == null or not is_instance_valid(_target) or not bool(_target.get("alive")):
+		var obeying: bool = not (world.get("landing") as Landing).orders.order in ["follow", "guard"]
+		if _target == null or not is_instance_valid(_target) or not bool(_target.get("alive")) or (obeying and th != null):
 			_target = th
 	_separate(delta)
 	var foes := _foes()
