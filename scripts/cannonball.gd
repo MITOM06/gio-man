@@ -32,6 +32,10 @@ func _ready() -> void:
 func _explode(at: Vector3) -> void:
 	FX.explosion(get_parent(), at, 0.7)
 	Sfx.play("cannon", at, 4.0)
+	# Đạn nổ lan làm nổ luôn thùng thuốc trong tầm.
+	for n: Node in get_tree().get_nodes_in_group(FireBarrel.GROUP):
+		if (n as FireBarrel).centre().distance_to(at) < splash_radius:
+			(n as FireBarrel).shot()
 	for n: Node in get_tree().get_nodes_in_group("ships"):
 		var sh := n as Ship
 		if sh == null or sh == shooter or sh.sinking:
@@ -53,6 +57,15 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(shooter):
 		q.exclude = [(shooter as CollisionObject3D).get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	# Đạn trúng thùng thuốc nổ đang trôi (trước khi chạm vào thứ khác).
+	var keg := FireBarrel.on_segment(get_tree(), from, to if hit.is_empty() else hit["position"])
+	if keg != null:
+		if splash_radius > 0.0:
+			_explode(keg.centre())
+		else:
+			keg.shot()
+		queue_free()
+		return
 	if not hit.is_empty():
 		var c: Object = hit["collider"]
 		var hp: Vector3 = hit["position"]

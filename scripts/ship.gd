@@ -956,6 +956,8 @@ func _sink_blast() -> void:
 		return
 	FX.explosion(get_parent(), visual.global_transform * Vector3(0, ShipBuilder.deck_y(prof, 0.5) - 0.5, ShipLayout.z_of(prof, 0.45)), clampf(half_len / 16.0, 0.9, 1.6))
 	Sfx.play("cannon", global_position, 6.0)
+	# Vật thể văng lên trời, thân gãy đôi hoặc toác một lỗ lớn (scripts/ship_wreck.gd).
+	ShipWreck.blow(self)
 	# Tàu nào nổ cũng tạt sang tàu và người đứng gần (tàu máy đánh nhau cũng vậy).
 	var w := get_parent()
 	if w != null and w.has_method("focus_position") and not has_meta("no_splash"):
