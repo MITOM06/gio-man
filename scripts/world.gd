@@ -4305,7 +4305,12 @@ func _update_sail(delta: float) -> void:
 			lines.append(tr("Bãi săn %s: hạ buồm (S) cho tàu chậm lại để xuống xuồng") % tr(str(zone.get("name", ""))))
 	_update_cannon_aim()
 	if _aim_point != null:
-		lines = [tr("Chuột trái: bắn pháo mạn phải theo đường ngắm") if _aim_side == 1 else tr("Chuột trái: bắn pháo mạn trái theo đường ngắm"), tr("Hạ / nâng camera để chỉnh tầm")]
+		var aim_text := tr("Chuột trái: bắn pháo mạn trái theo đường ngắm")
+		if _aim_side == 1:
+			aim_text = tr("Chuột trái: bắn pháo mạn phải theo đường ngắm")
+		elif _aim_side == 2:
+			aim_text = tr("Chuột trái: bắn pháo đuôi theo đường ngắm")
+		lines = [aim_text, tr("Hạ / nâng camera để chỉnh tầm")]
 		if not in_combat:
 			lines = [tr("[V] rung chuông vào chiến đấu rồi mới bắn được")]
 	hud.set_prompt("\n".join(lines))

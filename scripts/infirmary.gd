@@ -164,6 +164,8 @@ static func update(s: Ship, delta: float) -> void:
 	var taken := {}
 	var waiting: Array = []
 	for c_v: Variant in s.crew:
+		if is_instance_valid(c_v) and not c_v.alive and c_v.ship == s and c_v.is_sick():
+			taken[int(c_v.station.cot)] = c_v      # xác còn nằm trên giường: chưa cho người khác vào
 		if not is_instance_valid(c_v) or not c_v.alive or c_v.ship != s or c_v.crew_id < 0:
 			continue
 		var f: Fighter = c_v
@@ -205,6 +207,9 @@ static func _admit(s: Ship, f: Fighter, k: int) -> bool:
 	var idx := int(st.get("idx", -1))
 	if str(st.kind) != "reserve":
 		var donor := _donor(s, f)
+		# Không ai thế được người lái thì họ ở lại cầm lái, không thì tàu trôi thẳng.
+		if donor == null and str(st.kind) == "helm":
+			return false
 		if donor != null:
 			idx = int(donor.station.idx)
 			donor.assign(st)

@@ -6,7 +6,8 @@ extends RefCounted
 
 const BODY_R := 0.22          # nửa bề ngang thân người
 const TOL := 0.08             # lấn chừng này thì bỏ qua
-const JOINED := ["quay", "city_wall", "city_tower", "gatehouse", "low_wall", "old_wall", "wall"]
+const JOINED := ["quay", "city_wall", "city_tower", "gatehouse", "low_wall", "old_wall", "wall",
+	"fort", "fort_tower", "gate", "palisade"]   # tường, tháp pháo, cổng, rào cọc của đồn ghép liền nhau
 const SAME := 0.35            # hai người sống: tâm gần hơn là lấn vào nhau
 
 var world: Node

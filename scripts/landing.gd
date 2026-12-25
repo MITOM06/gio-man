@@ -686,6 +686,9 @@ func threat(f: Fighter) -> Node:
 
 ## Bước a → b; vướng vật (mạn xuồng, góc nhà) thì men sang một bên.
 func _around(a: Vector3, b: Vector3) -> Vector3:
+	# Đang trên cầu thang / mặt tường đồn: lưới vật cản chỉ tính mặt đất, đừng đẩy người xuống.
+	if b.y > float(world.terrain_height(b)) + 0.35:
+		return b
 	for deg: float in [0.0, 45.0, -45.0, 90.0, -90.0]:
 		var q := unblock(a + (b - a).rotated(Vector3.UP, deg_to_rad(deg)))
 		if not blocked(a, q):

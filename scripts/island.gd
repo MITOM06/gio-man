@@ -2631,7 +2631,7 @@ func _camp_layout(k: OutpostKit, c: Vector2, g: Vector2, sd: Vector2) -> void:
 	var mr: Vector2 = at.call(3.5, 10.0)
 	k.musket_rack(mr, face.call(mr))
 	k.stack(at.call(2.0, -10.8), OutpostKit.yaw_of(sd))
-	k.sacks(at.call(-0.6, -11.0))
+	k.sacks(at.call(0.4, -9.5))
 	k.barrel(at.call(4.0, -10.4))
 	k.barrel(at.call(4.6, -9.8), 0.85)
 	# Đuốc ở cổng, chông ngoài cổng.

@@ -1102,7 +1102,8 @@ func _do_climb(delta: float, iy: float) -> void:
 	else:
 		local = pos
 		position = pos
-	if u >= 1.0:
+	# Chỉ rời thang khi đang đi về phía đó: bấm F leo xuống thì bắt đầu ở u = 1, không được coi là vừa lên tới.
+	if u >= 1.0 and iy > 0.0:
 		_finish_climb(true)
 	elif u <= 0.0 and iy < 0.0:
 		_finish_climb(false)

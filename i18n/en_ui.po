@@ -1193,3 +1193,6 @@ msgstr "not repairing: out of iron (need %d, have %d)"
 
 msgid "Trạm xá: %d giường trống"
 msgstr "Sick bay: %d cots free"
+
+msgid "Chuột trái: bắn pháo đuôi theo đường ngắm"
+msgstr "Left click: fire the stern guns along the aim line"

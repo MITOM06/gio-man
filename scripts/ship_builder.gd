@@ -2269,20 +2269,35 @@ static func _room_giam(cx: Dictionary, i: int, r: Dictionary) -> void:
 ## Lồng giam nhỏ trong kho của tàu một tầng (giam 2 người).
 static func _small_cage(cx: Dictionary, i: int, r: Dictionary) -> void:
 	var p: Dictionary = cx.p
+	# Giường bệnh đã xếp trước. Lượt đầu chừa rộng như mọi đồ khác; tàu tí hon không còn chỗ thì lượt hai chỉ
+	# cần mạn trái (mạn phải là cầu thang) không đè lên giường: cột giữa khoang không chạm xà lim sát vách.
+	for loose: bool in [false, true]:
+		for sx: float in ([-1.0] if loose else [-1.0, 1.0]):
+			var z: float = float(r.z1) - 2.0
+			while z > float(r.z0) + (0.15 if loose else 0.3):
+				var hw := minf(ShipLayout.hold_half_width(p, z, i), ShipLayout.hold_half_width(p, z + 1.3, i))
+				var x := (hw - 0.55) * sx
+				var free := false
+				if loose:
+					free = not Infirmary.covers(p, i, x, z + 0.4, 0.4) and not Infirmary.covers(p, i, x, z + 0.9, 0.4)
+				else:
+					free = _free_spot(p, i, x, z + 0.65, 0.7)
+				if hw - 1.1 > 0.8 and free:
+					_cage(cx, i, z, sx, hw)
+					return
+				z -= 0.2
+
+
+static func _cage(cx: Dictionary, i: int, z: float, sx: float, hw: float) -> void:
+	var p: Dictionary = cx.p
 	var lo := ShipLayout.level_y(p, i)
 	var h := minf(2.0, _ceil_y(p, i) - lo)
-	var z: float = float(r.z1) - 2.0
-	while z > float(r.z0) + 0.3:
-		var hw := minf(ShipLayout.hold_half_width(p, z, i), ShipLayout.hold_half_width(p, z + 1.3, i))
-		var inner := hw - 1.1
-		if inner > 0.8 and _free_spot(p, i, -(inner + 0.55), z + 0.65, 0.7):
-			_bars(cx, i, Vector3(-inner, lo, z), Vector3(-inner, lo, z + 1.3), h)
-			for zz: float in [z, z + 1.3]:
-				_bars(cx, i, Vector3(-inner, lo, zz), Vector3(-hw, lo, zz), h)
-			for k in 2:
-				cx.out.cells.append({"pos": Vector3(-(inner + 0.5), lo, z + 0.35 + 0.6 * k), "yaw": PI * 0.5, "level": i})
-			return
-		z -= 0.4
+	var inner := hw - 1.1
+	_bars(cx, i, Vector3(inner * sx, lo, z), Vector3(inner * sx, lo, z + 1.3), h)
+	for zz: float in [z, z + 1.3]:
+		_bars(cx, i, Vector3(inner * sx, lo, zz), Vector3(hw * sx, lo, zz), h)
+	for k in 2:
+		cx.out.cells.append({"pos": Vector3((inner + 0.5) * sx, lo, z + 0.35 + 0.6 * k), "yaw": -sx * PI * 0.5, "level": i})
 
 
 static func _room_phao(cx: Dictionary, i: int, r: Dictionary) -> void:
