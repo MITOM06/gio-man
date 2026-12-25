@@ -181,13 +181,15 @@ func _layout() -> void:
 		for i in 3:
 			hud.toast("Câu lặp lại để gộp")   # no-tr
 			await _wait(1.1)
+		# Xét gộp ngay: thông báo thật của trận đánh có thể đẩy dòng thử ra khỏi cột (gọn chỉ 2 dòng).
+		var merged: int = (feed.get("items") as Array).filter(func(it: Dictionary) -> bool: return it.text == "Câu lặp lại để gộp" and int(it.n) == 3).size()   # no-tr
 		hud.set_prompt("[F] Cập bến Cảng Bình Minh  ·  [R] Rời bánh lái")   # no-tr
 		await _frames(20)
 		var root: Control = hud.get("_root")
 		var vs := root.size
 		var items: Array = feed.get("items")
 		_check(items.size() <= 4, "%s thông báo quá số (%d)" % [res, items.size()])   # no-tr
-		_check(items.filter(func(it: Dictionary) -> bool: return it.text == "Câu lặp lại để gộp" and int(it.n) == 3).size() == 1, "%s không gộp câu trùng" % res)   # no-tr
+		_check(merged == 1, "%s không gộp câu trùng" % res)   # no-tr
 		var mid := Rect2(vs * Vector2(0.25, 0.18), vs * Vector2(0.5, 0.64))
 		var boxes: Array = []
 		for r: Rect2 in feed.call("rects"):

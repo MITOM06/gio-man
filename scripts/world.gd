@@ -3551,6 +3551,7 @@ func _on_enemy_sunk(ship: Ship, killer: Node) -> void:
 		var c0: Fighter = c0_v
 		combatants.erase(c0)
 	if not _boarding.is_empty() and _boarding.get("enemy") == ship:
+		ship.set_meta("spare_player", true)   # đang móc sát mạn: nổ không được kéo chìm tàu mình
 		_end_boarding(false)
 	if ship.has_meta("doomed"):
 		return   # đã chiếm rồi: thưởng tính lúc chiếm, không tính chìm lần nữa
@@ -3683,10 +3684,9 @@ func _sleep(bed := Vector3.INF, in_cabin := false) -> void:
 	if not _boarding.is_empty():
 		Game.say(tr("Đang giáp lá cà, ngủ sao được."))
 		return
-	for e_v in enemies:
-		if is_instance_valid(e_v) and (e_v as Ship).faction == "pirate" and (e_v as Ship).global_position.distance_to(player_ship.global_position) < 300.0:
-			Game.say(tr("Có tàu địch quanh đây, chưa ngủ được."))
-			return
+	if rest.enemy_near(player_ship.global_position):
+		Game.say(tr("Có tàu địch quanh đây, chưa ngủ được."))
+		return
 	rest.sleep(bed, in_cabin)
 	while rest.busy:
 		await get_tree().process_frame
@@ -7686,6 +7686,19 @@ func _gr_near(ok: Callable) -> void:
 	foe_grapple = false
 
 
+## Tàu đang bị móc ở sát bên bị bắn chìm: vụ nổ làm tàu mình bị thương nặng nhưng không chìm theo.
+func _gr_sink(ok: Callable) -> void:
+	await _b2_reset("thuyen_chai")
+	var e: Ship = await _b2_foe(3, 20.0)
+	_start_boarding(e)
+	await _wait(0.5)
+	var s := player_ship
+	s.hp = s.max_hp * 0.1
+	e.weather_damage(e.hp * 10.0, e.global_position)
+	await _wait(2.0)
+	ok.call(not s.sinking and s.hp > 0.0 and s.hp < s.max_hp * 0.1, "no_tau_bi_moc_khong_keo_chim_tau_minh (hp=%.0f)" % s.hp)
+
+
 func _test_grapple() -> void:
 	var bad: Array = []
 	var ok := func(c: bool, what: String) -> void:
@@ -7706,6 +7719,8 @@ func _test_grapple() -> void:
 		await _gr_raid(ok, "than_phong", 1, "bi_moc_cao")
 	if run.call("near"):
 		await _gr_near(ok)
+	if run.call("sink"):
+		await _gr_sink(ok)
 	print("GRAPPLE OK" if bad.is_empty() else "GRAPPLE FAIL " + str(bad))
 
 
@@ -13563,9 +13578,13 @@ func _run_scenario() -> void:
 			Game.res["vai"] = 40
 			Engine.time_scale = 3.0
 			var t5 := 0.0
-			while st5.sail_tear > 0.0 and t5 < 240.0:
+			while is_instance_valid(st5) and st5.sail_tear > 0.0 and t5 < 240.0:
 				await cruise.call(1.0)
 				t5 += 1.0
+			if not is_instance_valid(st5):
+				print("SAILTEAR FAIL tàu thử biến mất sau ", t5, "s")   # no-tr
+				get_tree().quit()
+				return
 			var vai_used := 40 - int(Game.res.vai)
 			await cruise.call(30.0)
 			var v2 := st5.speed

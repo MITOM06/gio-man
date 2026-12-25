@@ -210,6 +210,16 @@ func run() -> void:
 	_check(res.reason == "enemy" and gap > 300.0 and gap < 430.0 and float(res.hours) < 8.0 and s.sail_level == 1, "gặp địch thì đánh thức sớm (%s, cách %.0f m)" % [str(res), gap])  # no-tr
 	e.queue_free()
 	w.enemies.erase(e)
+	# Ngủ khi địch đã trong tầm đánh thức: không được nằm xuống (khỏi mất lượt ngủ).
+	_put_ship(sea, 0.0)
+	var foe2: Ship = w._spawn_enemy(true, "pirate", null, "", 1)
+	foe2.global_position = sea + Vector3(0, 0, -350)
+	foe2.process_mode = Node.PROCESS_MODE_DISABLED
+	_check(w.rest.enemy_near(sea), "địch 350 m thì chưa ngủ được")  # no-tr
+	foe2.set_meta("doomed", true)
+	_check(not w.rest.enemy_near(sea), "tàu đã chiếm không cản giấc ngủ")  # no-tr
+	foe2.queue_free()
+	w.enemies.erase(foe2)
 	var fort: Node3D = null
 	for fo: Node3D in w.forts:
 		if bool(fo.call("is_hostile")):

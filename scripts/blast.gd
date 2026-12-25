@@ -29,7 +29,10 @@ static func splash(world: Node, src: Ship, at: Vector3, power: float) -> void:
 		var side := at - o.global_position
 		side.y = 0.0
 		# weather_damage: không tính ai bắn (khỏi bị truy nã oan vì tàu khác nổ).
-		o.weather_damage(minf(base * k, o.max_hp * SHIP_CAP), o.global_position + side.limit_length(o.half_beam) + Vector3.UP * 2.0)
+		var dmg_s := minf(base * k, o.max_hp * SHIP_CAP)
+		if o == player and src.has_meta("spare_player"):
+			dmg_s = minf(dmg_s, maxf(o.hp - o.max_hp * 0.05, 0.0))
+		o.weather_damage(dmg_s, o.global_position + side.limit_length(o.half_beam) + Vector3.UP * 2.0)
 		o.kick(signf(local.x) * -0.09 * k * power, 0.03 * k)
 		if o == player and hp0 - o.hp > 1.0:
 			Game.say(Loc.t("Sóng nổ tạt trúng tàu mình! Thân tàu mất %d máu.") % int(hp0 - o.hp))

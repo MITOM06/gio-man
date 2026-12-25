@@ -372,14 +372,21 @@ func _afloat(s: Ship, at: Vector3, yaw: float) -> bool:
 	return true
 
 
-func _danger(at: Vector3, from: Vector3) -> String:
+## Có tàu thù trong tầm đánh thức quanh `at` (tàu đã chiếm / đang chìm thì thôi).
+func enemy_near(at: Vector3) -> bool:
 	for e_v: Variant in world.enemies:
 		if not is_instance_valid(e_v):
 			continue
 		var e := e_v as Ship
 		var hostile := e.faction == "pirate" or (e.faction == "navy" and Game.notoriety >= 0.25)
-		if hostile and not e.sinking and e.global_position.distance_to(at) < WAKE_ENEMY_R:
-			return "enemy"
+		if hostile and not e.sinking and not e.has_meta("doomed") and e.global_position.distance_to(at) < WAKE_ENEMY_R:
+			return true
+	return false
+
+
+func _danger(at: Vector3, from: Vector3) -> String:
+	if enemy_near(at):
+		return "enemy"
 	for fo: Node3D in world.forts:
 		if is_instance_valid(fo) and bool(fo.call("is_hostile")):
 			var d := Vector2(fo.global_position.x - at.x, fo.global_position.z - at.z).length()
