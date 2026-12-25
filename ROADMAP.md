@@ -254,7 +254,7 @@ Bổ sung cùng ngày
 - [ ] AB6 Thêm hải đăng
 
 ## Giai đoạn AC — Khang yêu cầu 25/12 (tối)
-- [ ] AC1 Lia camera qua vật thể không được nhìn xuyên (đang cheat được)
+- [x] AC1 Lia camera qua vật thể không được nhìn xuyên (đang cheat được) — `scripts/cam_guard.gd`, kịch bản `camguard`
 - [ ] AC2 Tàu lớn chỉnh cho thật hơn (đang trông giả)
 - [ ] AC3 Buồm căng gió thì phồng cong
 - [x] AC4 (0.49) Lỗi leo xuống: bấm F leo xuống là bị đưa ngược lên đỉnh ngay khung đầu (tháp canh trên bờ cũng vậy)

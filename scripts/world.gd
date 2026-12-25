@@ -121,6 +121,7 @@ var _cam_pin: Variant = null          # kịch bản thử: ghim camera lái t�
 var cam_yaw := 0.0
 var cam_pitch := 0.32
 var cam_dist := 60.0
+var _sail_clear := 1.0               # phần tay camera lái còn đi được (vướng địa hình thì < 1)
 var _sail_zoom := 0.84              # hệ số lùi camera theo nấc buồm
 var _prev_heading := 0.0
 # Góc nhìn rộng (kiểu AC4): bấm quá nấc buồm cuối thì camera lùi ra một chút; bấm ngược lại thì về.
@@ -5029,6 +5030,11 @@ func _update_camera() -> void:
 	var off := Vector3(sin(cam_yaw) * cos(cam_pitch), sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch)) * dist
 	var pos := target + off
 	pos.y = maxf(pos.y, Waves.height(pos.x, pos.z) + 1.5)
+	# Không chui qua đảo, công trình trên bờ: vướng thì kéo camera lại ngay, qua rồi giãn ra từ từ.
+	var reach := target.distance_to(pos)
+	var clear := CamGuard.clear_len(self, target, pos, 0.8, false) / reach
+	_sail_clear = minf(clear, lerpf(_sail_clear, clear, 1.0 - exp(-3.0 * dt)))
+	pos = target.lerp(pos, _sail_clear)
 	ship_cam.global_position = pos
 	ship_cam.look_at(target)
 	ship_cam.fov = 60.0 - 4.0 * e
@@ -7793,6 +7799,8 @@ func _run_scenario() -> void:
 			await cutscene.run_test()
 		"wreck":
 			await load("res://scripts/wreck_test.gd").run(self)
+		"camguard":
+			await (load("res://tools/camguard_test.gd") as Script).call("run", self)
 		"chua":
 			await (load("res://scripts/infirmary_test.gd") as Script).call("run", self)
 		"doboboat":
