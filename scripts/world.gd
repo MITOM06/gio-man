@@ -1731,7 +1731,8 @@ func at_home_desk() -> bool:
 
 func open_home() -> void:
 	# Ghé nhà: thợ xưởng vá tàu, quán đãi rượu.
-	if Home.level("xuong") > 0 and is_instance_valid(player_ship) and player_ship.hp < player_ship.max_hp:
+	# Pháo hỏng, buồm rách mà thân còn đầy máu cũng phải sửa (trước đây thợ xưởng chỉ nhìn máu thân).
+	if Home.level("xuong") > 0 and is_instance_valid(player_ship) and ShipDamage.port_cost(player_ship) > 0:
 		player_ship.repair_full()
 		Game.say(tr("Thợ xưởng đã vá xong tàu."))
 	if Home.level("quan") > 0 and Game.morale < 75.0:
@@ -2615,7 +2616,7 @@ func _reassign_crew(s: Ship) -> void:
 		for f_v in people:
 			var f: Fighter = f_v
 			var fi := int(f.station.idx)
-			if fi > i and str(f.station.kind) != "top" and (donor == null or fi > int(donor.station.idx)):
+			if fi > i and str(f.station.kind) not in ["top", "sick"] and (donor == null or fi > int(donor.station.idx)):
 				donor = f
 		if donor == null:
 			break
@@ -3456,6 +3457,7 @@ func _respawn() -> void:
 		Game.hp_frac = 1.0
 		Game.sail_tear = 0.0
 		Game.guns_broken = []
+		Game.gun_fix = {}
 		Game.morale = 50.0
 		var port: Island = _port_island(Game.last_port)
 		_spawn_player_ship(port.mooring)
@@ -4613,10 +4615,32 @@ func _update_foot() -> void:
 		hint("wall", tr("Chỉ leo được chỗ có chỗ bám: thang, vách đá. Giữ Shift và chạy vào; W A S D di chuyển, C buông tay."))
 	elif ch.level == "top":
 		hud.set_prompt(tr("[F] Leo xuống  ·  [Space] Lao xuống biển"))
-	elif _foot_opt.is_empty():
-		hud.set_prompt("")
 	else:
-		hud.set_prompt(str(_foot_opt["text"]))
+		var lines: Array = [] if _foot_opt.is_empty() else [str(_foot_opt["text"])]
+		var note := _ship_note(ch)
+		if note != "":
+			lines.append(note)
+		hud.set_prompt("\n".join(lines))
+
+
+## Đứng cạnh giường bệnh: ai đang chữa, còn bao lâu. Đứng cạnh khẩu pháo hỏng: sửa tới đâu / vì sao chưa sửa.
+func _ship_note(ch: PlayerCharacter) -> String:
+	var s := player_ship
+	if ch.ship != s or not is_instance_valid(s) or (ch.level != "deck" and ch.level != "hold"):
+		return ""
+	var lp := ch.local
+	var lv := ShipLayout.deck_of(s.prof, lp)
+	for cot: Dictionary in Infirmary.cots(s):
+		if int(cot.level) == lv and Vector2(lp.x - float(cot.x), lp.z - float(cot.z)).length() < 2.6:
+			var r := Infirmary.report(s)
+			return r if r != "" else tr("Trạm xá: %d giường trống") % Infirmary.cots(s).size()
+	for side in 2:
+		var ms := s._muzzles(side)
+		for i in ms.size():
+			var m: Vector3 = ms[i]
+			if s.gun_broken[side][i] and absf(lp.y - (m.y - 0.6)) < 1.3 and Vector2(lp.x - m.x, lp.z - m.z).length() < 3.8:
+				return ShipDamage.gun_note(s)
+	return ""
 
 
 ## [F] Xuống hầm (đứng quanh nắp trên boong) / [F] Lên boong (đứng ở chân thang tầng 1).
@@ -7573,6 +7597,8 @@ func _run_scenario() -> void:
 			get_tree().quit()
 		"cutscene":
 			await cutscene.run_test()
+		"chua":
+			await (load("res://scripts/infirmary_test.gd") as Script).call("run", self)
 		"doboboat":
 			await load("res://scripts/landing_test.gd").run(self)
 		"bang":
@@ -7609,7 +7635,7 @@ func _run_scenario() -> void:
 			await _wait(25.0)
 			await _shot("tau_vao_bang")
 			var d := Vector2(sh.global_position.x - ice.position.x, sh.global_position.z - ice.position.z).length()
-			print("BANG tàu cách tâm=", int(d), " mép=", int(ice.extent(south)), " đáy dưới tàu=", snappedf(terrain_height(sh.global_position), 0.1), " speed=", snappedf(sh.speed, 0.1))
+			print("BANG tàu cách tâm=", int(d), " mép=", int(ice.extent(south)), " đáy dưới tàu=", snappedf(terrain_height(sh.global_position), 0.1), " speed=", snappedf(sh.speed, 0.1))  # no-tr
 			if terrain_height(sh.global_position) > -0.5:
 				bad = true
 			print("BANG ", "FAIL" if bad else "OK")

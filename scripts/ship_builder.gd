@@ -1871,7 +1871,7 @@ static func _free_spot(p: Dictionary, i: int, x: float, z: float, r: float) -> b
 	for mz: float in p.get("mast_z", []):
 		if absf(z - mz) < r + 1.0 and absf(x) - r < 1.7:
 			return false
-	return true
+	return not Infirmary.covers(p, i, x, z, r)
 
 
 ## Nửa bề ngang của vách lót: bám đúng mặt vỏ đã dựng (vỏ thẳng giữa các hàng _rows), thụt vào một chút.
@@ -2025,7 +2025,8 @@ static func _room_ngu(cx: Dictionary, i: int, r: Dictionary) -> void:
 		for xa: float in xs:
 			for sx: float in [1.0, -1.0]:
 				var x := xa * sx
-				if not _free_spot(p, i, x, z + 1.0, 0.5):
+				# Võng dài 2 m: không mắc vắt ngang trên giường bệnh.
+				if not _free_spot(p, i, x, z + 1.0, 0.5) or Infirmary.covers(p, i, x, z + 0.4, 0.4) or Infirmary.covers(p, i, x, z + 1.6, 0.4):
 					continue
 				_hammock(g, Vector3(x, lo + 1.15, z), Vector3(x, lo + 1.15, z + 2.0), 0.75, 0.36, C_CLOTH)
 				for zz: float in [z, z + 2.0]:
@@ -2568,6 +2569,7 @@ static func _build_hold(cx: Dictionary) -> void:
 	for w: Dictionary in ShipLayout.walls(p):
 		_bulkhead(cx, w)
 
+	Infirmary.build(cx)
 	for r: Dictionary in ShipLayout.rooms(p):
 		var i: int = r.level
 		match str(r.kind):

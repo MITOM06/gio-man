@@ -644,6 +644,23 @@ func restart(a: String, blend := 0.1, speed := 1.0) -> void:
 	anim.speed_scale = speed
 
 
+## Nằm ngửa nghỉ (giường bệnh): chạy ngược động tác ngồi dậy trong dur giây rồi giữ tư thế nằm. dur = 0: nằm ngay.
+const A_LIE := "u2/LayToIdle"
+
+func lie_down(dur: float) -> void:
+	if not anim.has_animation(A_LIE):
+		return
+	_cur = A_LIE
+	anim.stop()
+	anim.speed_scale = 1.0
+	if dur <= 0.0:
+		anim.play(A_LIE, 0.0)
+		anim.seek(0.0, true)
+		anim.pause()
+	else:
+		anim.play(A_LIE, 0.15, -anim.get_animation(A_LIE).length / dur, true)
+
+
 func set_manual(on: bool) -> void:
 	manual = on
 	anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if on else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE

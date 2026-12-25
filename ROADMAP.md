@@ -226,8 +226,8 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 - [ ] AA4 Ra lệnh cho thuỷ thủ trên bờ: đứng yên, tấn công khu vực chỉ định, tản ra chạy trốn, quay về xuồng, bảo vệ thuyền trưởng
 
 Người trên tàu (AA5–AA6)
-- [ ] AA5 Khu chữa bệnh: lính mất nhiều máu vào nằm, hồi dần theo thời gian
-- [ ] AA6 Pháo hỏng: Khang báo chưa sửa được — kiểm lại, sửa, và cho người chơi thấy vì sao chưa sửa
+- [x] AA5 Khu chữa bệnh: lính mất nhiều máu vào nằm, hồi dần theo thời gian
+- [x] AA6 Pháo hỏng: Khang báo chưa sửa được — kiểm lại, sửa, và cho người chơi thấy vì sao chưa sửa
 
 Trúng đạn và chìm (AA7–AA9)
 - [ ] AA7 Trúng đạn thì mảnh gỗ văng ra, có hiệu ứng

@@ -169,6 +169,7 @@ var current := "thuyen_chai"
 var hp_frac := 1.0
 var sail_tear := 0.0             # buồm tàu đang dùng rách bao nhiêu 0..1 (scripts/ship_damage.gd)
 var guns_broken: Array = []      # pháo hỏng của tàu đang dùng, dạng mạn:khẩu (vd 0:3)
+var gun_fix: Dictionary = {}     # việc sửa dở từng khẩu, khoá mạn:khẩu -> {prog, paid}
 var chests_opened: Array = []
 var last_port := 0
 var sunk_count := 0
@@ -305,6 +306,7 @@ func buy_or_switch(id: String) -> String:
 	hp_frac = 1.0
 	sail_tear = 0.0
 	guns_broken = []
+	gun_fix = {}
 	save_game()
 	ship_changed.emit()
 	return ""
@@ -333,7 +335,7 @@ func save_game() -> void:
 		"paint": paint, "paint_owned": paint_owned,
 		"bottles": bottles, "bottle_arcs": bottle_arcs, "bottle_hints": bottle_hints,
 		"charges": charges, "ruins": ruins, "kit": kit, "kit_tool": kit_tool,
-		"sail_tear": sail_tear, "guns_broken": guns_broken,
+		"sail_tear": sail_tear, "guns_broken": guns_broken, "gun_fix": gun_fix,
 	}
 	var f := FileAccess.open(save_path(), FileAccess.WRITE)
 	if f:
@@ -358,6 +360,13 @@ func load_game() -> void:
 	hp_frac = float(d.get("hp_frac", 1.0))
 	sail_tear = clampf(float(d.get("sail_tear", 0.0)), 0.0, 1.0)
 	guns_broken = []
+	gun_fix = {}
+	var gfv: Variant = d.get("gun_fix", {})
+	if gfv is Dictionary:
+		for fk: Variant in (gfv as Dictionary):
+			var one_fix: Variant = (gfv as Dictionary)[fk]
+			if one_fix is Dictionary:
+				gun_fix[str(fk)] = {"prog": float((one_fix as Dictionary).get("prog", 0.0)), "paid": bool((one_fix as Dictionary).get("paid", false))}
 	var gbv: Variant = d.get("guns_broken", [])
 	if gbv is Array:
 		for gk: Variant in (gbv as Array):

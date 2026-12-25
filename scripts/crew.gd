@@ -59,6 +59,24 @@ static func hire(n: int, max_n: int) -> int:
 	return add
 
 
+## Máu còn lại của một người (phần 0..1) giữ trong bản ghi; đầy máu thì không ghi.
+static func hp_frac(id: int) -> float:
+	for rec: Dictionary in Game.crew:
+		if int(rec.get("id", -1)) == id:
+			return clampf(float(rec.get("hp", 1.0)), 0.05, 1.0)
+	return 1.0
+
+
+static func set_hp(id: int, v: float) -> void:
+	for rec: Dictionary in Game.crew:
+		if int(rec.get("id", -1)) == id:
+			if v >= 0.999:
+				rec.erase("hp")
+			else:
+				rec["hp"] = snappedf(clampf(v, 0.0, 1.0), 0.001)
+			return
+
+
 static func remove(id: int) -> void:
 	for i in Game.crew.size():
 		if int((Game.crew[i] as Dictionary).get("id", -1)) == id:

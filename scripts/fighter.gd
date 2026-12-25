@@ -80,6 +80,12 @@ var sleep_t := 0.0            # > 0: đang ngủ vì tiêu thuốc
 var berserk_t := 0.0          # > 0: phát cuồng, đánh chính đồng bọn
 var blind_t := 0.0            # > 0: sặc khói, không thấy gì
 var _around_goal := Vector3.INF   # điểm đã thử tìm đường vòng (khỏi tìm lại mãi)
+var _wounds_loaded := false    # thuỷ thủ mình: đã lấy lại máu từ bản ghi chưa
+var fresh := true              # vừa dựng (trạm xá đặt thẳng vào giường, khỏi đi bộ)
+var _bed_t := -1.0             # trạm xá: >= 0 = đang ngả người / đã nằm trên giường
+var _bed_from := Vector3.ZERO
+var _bed_yaw := 0.0
+const BED_LIE_T := 1.4
 var side_now := 0              # pháo thủ: đang đứng ở mạn nào của cặp khẩu (0 trái, 1 phải)
 var muster := false            # đã rời trạm lên boong đánh giáp lá cà
 var spot: Dictionary = {}      # chỗ sinh hoạt đang tới / đang làm (lúc biển yên)
@@ -216,7 +222,14 @@ func _do_life(delta: float) -> void:
 
 
 ## Nhận trạm mới và đi bộ tới đó (qua cầu thang, cửa vách).
+## Bị gọi đi việc khác thì bỏ hẳn việc sửa; không thì vẫn bị tính là đang làm mà người ở chỗ khác.
+func _forget_repair() -> void:
+	if dc != null and (dc as Dictionary).has("job"):
+		dc = null
+
+
 func assign(st: Dictionary) -> void:
+	_forget_repair()
 	station = st
 	route = []
 	if str(st.kind) == "top":
@@ -409,7 +422,7 @@ const APART := 0.42      # hai người cùng tàu không đứng gần hơn ch�
 ## Đứng / đi lấn vào đồng đội thì dịch ra, qua đúng luật đi trên boong nên không bị đẩy vào đồ. Chỉ một người
 ## trong cặp nhường (người đang đi, hoặc người vào sau) để không đẩy qua đẩy lại.
 func _keep_apart(delta: float) -> void:
-	if not spot.is_empty() and route.is_empty():
+	if (not spot.is_empty() and route.is_empty()) or _bed_t >= 0.0:
 		return      # đang ngồi / nằm đúng chỗ
 	if not visible:
 		return
@@ -787,6 +800,7 @@ func surrender() -> void:
 ## Ra lan can phía tàu kia mà bắn.
 func take_rail(at: Vector3, yaw_out: float) -> void:
 	_release_spot()
+	_forget_repair()
 	human.set_arms(human.melee_id, "sung_truong")
 	shooter = true
 	rail_yaw = yaw_out
@@ -1009,17 +1023,129 @@ func stagger(time := 0.8) -> void:
 	human.restart(Human.A_HIT, 0.05)
 
 
+# ---------- Vết thương, trạm xá (scripts/infirmary.gd) ----------
+
+func _is_mine() -> bool:
+	return team == "crew" and crew_id >= 0
+
+
+## Lấy lại máu đã mất từ bản ghi (một lần, sau khi người dựng đặt xong hp tối đa).
+func load_wounds() -> void:
+	if _wounds_loaded or not _is_mine():
+		return
+	_wounds_loaded = true
+	var k := Crew.hp_frac(crew_id)
+	if k < 0.999:
+		hp = max_hp * k
+		human.set_wounds(1.0 - k)
+
+
+## Đặt máu theo phần (0..1) và ghi vào bản ghi.
+func set_health(k: float) -> void:
+	k = clampf(k, 0.0, 1.0)
+	hp = max_hp * k
+	human.set_wounds(1.0 - k)
+	if _is_mine():
+		Crew.set_hp(crew_id, k)
+
+
+func is_sick() -> bool:
+	return str(station.get("kind", "")) == "sick"
+
+
+## Đã nằm hẳn trên giường (đang hồi máu).
+func in_bed() -> bool:
+	return is_sick() and _bed_t >= BED_LIE_T
+
+
+## Đi nằm: st là trạm "sick" (pos = chỗ đứng cạnh giường, lie = gốc người khi nằm). now = đặt thẳng vào giường.
+func lie_in(st: Dictionary, now: bool) -> void:
+	_release_spot()
+	_stand_to = null
+	dc = null
+	_bed_t = -1.0
+	station = st
+	route = []
+	_route_stuck = 0.0
+	if now:
+		position = st.pos
+		_start_lying()
+		_bed_t = BED_LIE_T
+		_bed_pose(1.0)
+		human.lie_down(0.0)
+	else:
+		route = Crew.route(ship.prof, position, st.pos)
+
+
+func _start_lying() -> void:
+	_bed_t = 0.0
+	_bed_from = position
+	_bed_yaw = rotation.y
+	human.set_weapon("none")
+	human.lie_down(BED_LIE_T)
+	# Người khác ngã gần đó tính chỗ này là có người nằm.
+	var pts: Array = []
+	var b := Basis(Vector3.UP, float(station.yaw))
+	for q: Array in LayBody.DOWN:
+		pts.append([(station.lie as Vector3) + b * (q[0] as Vector3), q[1]])
+	set_meta("lay", pts)
+
+
+func _bed_pose(k: float) -> void:
+	position = _bed_from.lerp(station.lie, k)
+	rotation.y = lerp_angle(_bed_yaw, float(station.yaw), k)
+
+
+func _sick_step(delta: float) -> void:
+	if _bed_t < 0.0:
+		if not route.is_empty():
+			_follow_route(delta)
+			return
+		_start_lying()
+		return
+	if _bed_t < BED_LIE_T:
+		_bed_t = minf(BED_LIE_T, _bed_t + delta)
+		_bed_pose(smoothstep(0.0, 1.0, _bed_t / BED_LIE_T))
+
+
+## Khỏi: ngồi dậy bước xuống cạnh giường rồi đi về trạm st.
+func get_up(st: Dictionary) -> void:
+	var stand: Vector3 = station.pos
+	var lying := _bed_t >= 0.0
+	_bed_t = -1.0
+	station = st
+	if has_meta("lay"):
+		remove_meta("lay")
+	route = []
+	if lying:
+		_lay_to = {"pos": stand, "yaw": rotation.y}
+		_lay_from = position
+		_lay_yaw = rotation.y
+		_lay_k = 0.0
+		_stagger = GETUP_T
+		human.restart("u2/LayToIdle", 0.2)
+	if str(st.kind) == "gun":
+		side_now = int(ship.gun_side[int(st.gun)])
+	route = Crew.route(ship.prof, stand if lying else position, station_pos())
+	_route_stuck = 0.0
+
+
 func hurt(dmg: float, attacker: Node, kind: String) -> void:
 	if not alive:
 		return
+	load_wounds()
 	var was_asleep := state == "sleep"
 	wake()
 	hp -= dmg
 	_hit_fx(attacker, kind)
 	human.set_wounds(1.0 - hp / max_hp)
+	if _is_mine() and hp > 0.0:
+		Crew.set_hp(crew_id, hp / max_hp)
 	if hp <= 0.0:
 		_die(kind)
 		return
+	if in_bed():
+		return      # đang nằm giường: chịu đòn, không bật dậy
 	if kind == "cannon" or kind == "blast":
 		knock_down()
 	elif kind != "stealth" and not was_asleep and _stagger <= 0.8:     # đang nằm / bò dậy thì trúng đòn không bật dậy
@@ -1044,6 +1170,7 @@ func _hit_fx(attacker: Node, kind: String) -> void:
 func _die(kind: String) -> void:
 	if ship != null:
 		_release_spot()
+	var abed := _bed_t >= 0.0 and is_sick()
 	alive = false
 	_lay_to = {}
 	# Chết lúc đang sang tàu mà chân đã ở trên boong bên kia thì ngã xuống boong đó, không rơi xuyên ván.
@@ -1060,12 +1187,14 @@ func _die(kind: String) -> void:
 				if _rope != null:
 					_rope.queue_free()
 					_rope = null
-	if has_meta("lay"):
+	# Chết trên giường thì nằm yên tại đó.
+	if has_meta("lay") and not abed:
 		remove_meta("lay")
 	state = "dead"
 	meter = 0.0
 	human.set_weapon("none")
-	human.restart(Human.A_DEATH, 0.1, 1.3)
+	if not abed:
+		human.restart(Human.A_DEATH, 0.1, 1.3)
 	Sfx.play("stealth_kill" if kind == "stealth" else "death", global_position, -3.0)
 	world.call("on_fighter_died", self, kind)
 
@@ -1087,6 +1216,7 @@ func _update_rod() -> void:
 
 func _physics_process(delta: float) -> void:
 	_update_rod()
+	load_wounds()
 	if not alive:
 		if not trav.is_empty():
 			_fall_dead(delta)
@@ -1148,6 +1278,12 @@ func _physics_process(delta: float) -> void:
 			remove_meta("lay")
 		return
 	_getup = false
+	if is_sick():
+		if _bed_t < 0.0 and has_meta("lay"):
+			remove_meta("lay")      # bị hất ngã trên đường xuống, đã dậy
+			_lay_to = {}
+		_sick_step(delta)
+		return
 	if has_meta("lay"):
 		remove_meta("lay")
 		_lay_to = {}
