@@ -2085,25 +2085,45 @@ func _apply_cam(delta: float) -> void:
 	if world != null and bool(world.get("spying")):
 		want_fov = 14.0
 	var k := 1.0 - exp(-10.0 * delta)
-	arm.collision_mask = 0 if indoors else 1
+	arm.collision_mask = 0          # va chạm camera tính ở _guard_cam (CamGuard)
 	if indoors:
 		want_y = 1.6 if aiming else 1.75
 		want_x = 0.45 if aiming else 0.0
 		want_len = _indoor_len(want_y, want_x, 1.6 if aiming else 3.2)
-		# Vướng vách thì thu ngay, thoáng thì giãn ra từ từ.
-		arm.spring_length = minf(arm.spring_length, maxf(want_len, 0.0))
 	elif ship != null and level in ["deck", "top", "climb"] and cam_pitch > 0.0:
 		want_len = minf(want_len, _deck_len(want_y, want_x, want_len))
-		arm.spring_length = minf(arm.spring_length, want_len)
-	arm.spring_length = lerpf(arm.spring_length, want_len, k)
-	# Camera sát sau gáy quá thì giấu người cho khỏi che kín màn hình.
-	var at_gun: Variant = world.get("swivel_at")          # đứng súng quay: góc nhìn thứ nhất
-	human.visible = (not indoors or arm.spring_length > 0.55) and (at_gun == null or int(at_gun) < 0) \
-		and world.get("gun_aim_view") != true and world.get("stern_at") != true
 	pivot.position = pivot.position.lerp(Vector3(0, want_y, 0), k)
 	arm.position.x = lerpf(arm.position.x, want_x, k)
 	camera.fov = lerpf(camera.fov, want_fov, k)
 	pivot.rotation.y = cam_yaw
 	arm.rotation.x = cam_pitch
+	_guard_cam(want_len, k)
+	# Camera sát sau gáy quá thì giấu người cho khỏi che kín màn hình.
+	var at_gun: Variant = world.get("swivel_at")          # đứng súng quay: góc nhìn thứ nhất
+	human.visible = arm.spring_length > 0.85 and (at_gun == null or int(at_gun) < 0) \
+		and world.get("gun_aim_view") != true and world.get("stern_at") != true
 	FX.apply_shake(camera, true)
 	_level_cam()
+
+
+## Đặt camera: từ ngực (chắc chắn ở ngoài vật) ra đầu, rồi ra sau lưng; gặp vật thì dừng trước nó.
+## Vướng thì thu ngay, thoáng thì giãn ra từ từ.
+func _guard_cam(want_len: float, k: float) -> void:
+	var up := Vector3.UP if ship == null else ship.visual.global_basis.y.normalized()
+	var chest := global_position + up * 1.0
+	if level in ["wall", "hull", "mantle"]:
+		# Đang áp mặt vào vách / mạn tàu: lấy điểm dò lùi ra phía sau lưng.
+		var face := facing_dir()
+		if ship != null:
+			face = ship.visual.global_basis * face
+		chest -= face * 0.4
+	var head := arm.global_position          # đầu (đã lệch vai khi ngắm)
+	var head_d := chest.distance_to(head)
+	var free := CamGuard.clear_len(self, chest, head, 0.15)
+	if free < head_d - 0.01:
+		head = chest.move_toward(head, free)
+	var back := arm.global_basis.z.normalized()
+	var len := lerpf(arm.spring_length, want_len, k)
+	len = minf(len, CamGuard.clear_len(self, head, head + back * maxf(len, 0.0)))
+	arm.spring_length = maxf(len, 0.0)
+	camera.global_transform = Transform3D(arm.global_basis, head + back * arm.spring_length)

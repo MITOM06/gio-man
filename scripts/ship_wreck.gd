@@ -274,6 +274,7 @@ class Cutter:
 	var n: PackedVector3Array
 	var col: PackedColorArray
 	var uv: PackedVector2Array
+	var uv2: PackedVector2Array   # toạ độ ván vỏ (shaders/hull.gdshader)
 	var tan: PackedFloat32Array
 	var src: PackedInt32Array
 	var idx: Array = [PackedInt32Array(), PackedInt32Array()]
@@ -291,6 +292,8 @@ class Cutter:
 			col = arr[Mesh.ARRAY_COLOR]
 		if arr[Mesh.ARRAY_TEX_UV] != null:
 			uv = arr[Mesh.ARRAY_TEX_UV]
+		if arr[Mesh.ARRAY_TEX_UV2] != null:
+			uv2 = arr[Mesh.ARRAY_TEX_UV2]
 		if arr[Mesh.ARRAY_TANGENT] != null:
 			tan = arr[Mesh.ARRAY_TANGENT]
 		if arr[Mesh.ARRAY_INDEX] != null:
@@ -306,6 +309,8 @@ class Cutter:
 			a[Mesh.ARRAY_COLOR] = col
 		if not uv.is_empty():
 			a[Mesh.ARRAY_TEX_UV] = uv
+		if not uv2.is_empty():
+			a[Mesh.ARRAY_TEX_UV2] = uv2
 		if not tan.is_empty():
 			a[Mesh.ARRAY_TANGENT] = tan
 		a[Mesh.ARRAY_INDEX] = idx[side]
@@ -319,6 +324,8 @@ class Cutter:
 			col.append(col[a].lerp(col[b], k))
 		if not uv.is_empty():
 			uv.append(uv[a].lerp(uv[b], k))
+		if not uv2.is_empty():
+			uv2.append(uv2[a].lerp(uv2[b], k))
 		if not tan.is_empty():
 			var from := a if k < 0.5 else b
 			for j in 4:

@@ -12,8 +12,8 @@ const AMB_GAIN := 0.75
 
 ## Mốc màu theo giờ: [giờ, trời đỉnh, chân trời, nắng (năng lượng), màu nắng, ánh sáng nền, sương, độ sáng bầu trời]
 const KEYS := [
-	[0.0, Color(0.015, 0.025, 0.07), Color(0.05, 0.08, 0.15), 0.0, Color(0.6, 0.7, 1.0), 0.32, Color(0.05, 0.08, 0.15), 0.35],
-	[4.6, Color(0.03, 0.05, 0.13), Color(0.12, 0.12, 0.22), 0.0, Color(0.9, 0.6, 0.5), 0.34, Color(0.10, 0.11, 0.20), 0.40],
+	[0.0, Color(0.015, 0.025, 0.07), Color(0.05, 0.08, 0.15), 0.0, Color(0.6, 0.7, 1.0), 0.44, Color(0.05, 0.08, 0.15), 0.35],
+	[4.6, Color(0.03, 0.05, 0.13), Color(0.12, 0.12, 0.22), 0.0, Color(0.9, 0.6, 0.5), 0.45, Color(0.10, 0.11, 0.20), 0.40],
 	[5.8, Color(0.13, 0.22, 0.44), Color(0.96, 0.60, 0.40), 0.35, Color(1.0, 0.60, 0.38), 0.52, Color(0.66, 0.54, 0.48), 0.75],
 	[7.2, Color(0.18, 0.36, 0.66), Color(0.86, 0.76, 0.66), 0.95, Color(1.0, 0.86, 0.70), 0.78, Color(0.72, 0.74, 0.78), 0.95],
 	[9.0, Color(0.16, 0.38, 0.72), Color(0.66, 0.80, 0.92), 1.25, Color(1.0, 0.96, 0.88), 0.90, Color(0.66, 0.80, 0.92), 1.0],
@@ -21,8 +21,8 @@ const KEYS := [
 	[17.6, Color(0.20, 0.38, 0.68), Color(1.0, 0.80, 0.56), 0.95, Color(1.0, 0.74, 0.46), 0.75, Color(0.86, 0.76, 0.64), 0.95],
 	[18.6, Color(0.14, 0.22, 0.44), Color(1.0, 0.54, 0.28), 0.45, Color(1.0, 0.50, 0.26), 0.55, Color(0.72, 0.50, 0.38), 0.75],
 	[19.6, Color(0.05, 0.06, 0.16), Color(0.30, 0.18, 0.26), 0.0, Color(0.9, 0.5, 0.4), 0.38, Color(0.16, 0.12, 0.20), 0.45],
-	[21.0, Color(0.015, 0.025, 0.07), Color(0.05, 0.08, 0.15), 0.0, Color(0.6, 0.7, 1.0), 0.32, Color(0.05, 0.08, 0.15), 0.35],
-	[24.0, Color(0.015, 0.025, 0.07), Color(0.05, 0.08, 0.15), 0.0, Color(0.6, 0.7, 1.0), 0.32, Color(0.05, 0.08, 0.15), 0.35],
+	[21.0, Color(0.015, 0.025, 0.07), Color(0.05, 0.08, 0.15), 0.0, Color(0.6, 0.7, 1.0), 0.44, Color(0.05, 0.08, 0.15), 0.35],
+	[24.0, Color(0.015, 0.025, 0.07), Color(0.05, 0.08, 0.15), 0.0, Color(0.6, 0.7, 1.0), 0.44, Color(0.05, 0.08, 0.15), 0.35],
 ]
 
 var world: Node
@@ -174,7 +174,7 @@ func _apply(_delta: float) -> void:
 	moon.rotation_degrees = Vector3(-maxf(melev, 8.0), 120.0 - mk * 150.0, 0.0)
 	var raw_sun: float = (_sample(hour)[3] as float)
 	night = clampf(1.0 - raw_sun / 0.45, 0.0, 1.0) if raw_sun < 0.45 else 0.0
-	moon.light_energy = 0.42 * night
+	moon.light_energy = 0.52 * night
 	moon.visible = night > 0.02
 	sun.shadow_enabled = Settings.quality >= 1 and (not moon.visible or sun_e > 0.2)
 	moon.shadow_enabled = Settings.quality >= 1
@@ -250,6 +250,11 @@ func _apply(_delta: float) -> void:
 		l.light_energy = 1.8 * dusk
 	if _lamp_mat != null:
 		_lamp_mat.emission_energy_multiplier = lerpf(0.4, 3.2, dusk)
+	# Đèn bão trên các tàu (ShipBuilder._build_lamps).
+	for n: Node in get_tree().get_nodes_in_group("ship_lamp"):
+		var sl := n as OmniLight3D
+		sl.visible = lamps_on
+		sl.light_energy = float(sl.get_meta("base")) * dusk
 	for f: Array in _fires:
 		if is_instance_valid(f[0]):
 			(f[0] as OmniLight3D).light_energy = float(f[1]) * lerpf(1.0, 1.8, dusk)

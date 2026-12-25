@@ -254,11 +254,11 @@ Bổ sung cùng ngày
 - [ ] AB6 Thêm hải đăng
 
 ## Giai đoạn AC — Khang yêu cầu 25/12 (tối)
-- [ ] AC1 Lia camera qua vật thể không được nhìn xuyên (đang cheat được)
-- [ ] AC2 Tàu lớn chỉnh cho thật hơn (đang trông giả)
-- [ ] AC3 Buồm căng gió thì phồng cong
+- [x] AC1 Lia camera qua vật thể không được nhìn xuyên (đang cheat được) — `scripts/cam_guard.gd`, kịch bản `camguard`
+- [x] AC2 Tàu lớn chỉnh cho thật hơn (ván vỏ chạy theo đường cong mạn, đai mạn, mã não + đai sắt, dây dưới xà, đuôi chạm vòm, sơn phai)
+- [x] AC3 Buồm căng gió thì phồng cong (theo sức gió, thở theo gió giật)
 - [x] AC4 (0.49) Lỗi leo xuống: bấm F leo xuống là bị đưa ngược lên đỉnh ngay khung đầu (tháp canh trên bờ cũng vậy)
-- [ ] AC5 Trên tàu ban đêm thiếu đèn, hơi tối
+- [x] AC5 Trên tàu ban đêm thiếu đèn, hơi tối (đèn bão trên boong, ánh đêm nhỉnh hơn)
 - [x] AC6 Ngủ khi thuyền phó đang lái: tàu đi đúng quãng 8 giờ theo đường tự lái, né đất, tới nơi thì neo; gặp tàu địch (400 m) hoặc pháo đài thì dậy sớm (scripts/rest.gd, GM_SCENE=ngu)
 - [x] AC7 12 giờ trong game (tính từ lúc nằm) mới ngủ được một lần, lưu trong save; bỏ chữ "lưu hành trình"; vẫn lưu ngầm khi ngủ, mỗi 90 giây và khi đóng cửa sổ
 - [x] AC8 Bấm ngủ có cảnh đi tới giường, ngồi mép, nằm xuống, đắp chăn

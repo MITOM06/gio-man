@@ -157,6 +157,7 @@ func apply_view_ranges() -> void:
 
 
 func setup(d: Dictionary) -> void:
+	add_to_group("cam_land")
 	def = d
 	name = str(d["id"])
 	radius = float(d["r"])

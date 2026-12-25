@@ -11,7 +11,10 @@ uniform vec3 tint2 : source_color = vec3(0.93, 0.90, 0.80);
 uniform float stripes = 0.0;
 // Buồm rách (scripts/ship_damage.gd đặt riêng từng tấm): x = mức rách 0..1, y = hạt giống để mỗi tấm thủng một kiểu.
 instance uniform vec2 tear = vec2(0.0, 0.0);
+// Gió trong buồm: 1 = no gió đúng hình dựng; nhỏ hơn thì xẹp bớt, lớn hơn thì căng phồng thêm (Ship._update_sails).
+instance uniform float fill = 1.0;
 varying float FURL;
+varying float BELLY;
 
 float tear_hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -24,11 +27,14 @@ void vertex() {
 	float w = sin(TIME * 2.6 + UV.x * 5.0 + UV.y * 3.5 + seed) * 0.6
 		+ sin(TIME * 0.8 + seed * 0.5) * 1.2;
 	VERTEX += NORMAL * w * flutter * COLOR.r * open;
+	// Gió giật: túi buồm thở ra thở vào.
+	VERTEX += CUSTOM0.xyz * (fill - 1.0 + 0.07 * sin(TIME * 0.9 + seed) + 0.03 * sin(TIME * 2.3 + seed * 3.0)) * open;
 	// Khi cuộn buồm (node bị ép dẹt theo Y): uốn thành bó tròn treo dưới xà thay vì một tấm phẳng.
 	float furl = 1.0 - smoothstep(0.08, 0.5, sy);
 	float sz = max(length(MODEL_MATRIX[2].xyz), 0.05);
 	VERTEX.z -= furl * sin(UV.y * 3.14159) * 0.48 / sz;
 	FURL = furl;
+	BELLY = COLOR.g;
 }
 
 void fragment() {
@@ -70,8 +76,15 @@ void fragment() {
 			}
 		}
 	}
+	// Vải bạt ngả vàng, loang nước mưa; đáy túi gió sáng, mép và góc tối dần cho thấy độ cong; dây viền mép.
+	vec2 e = min(UV, 1.0 - UV);
+	float edge = min(e.x, e.y);
+	float rope = 1.0 - smoothstep(0.008, 0.008 + fwidth(edge), edge);
+	float stain = sin(UV.x * 7.0 + sin(UV.y * 5.0) * 2.0) * sin(UV.y * 9.0 + UV.x * 3.0);
+	base *= vec3(0.97, 0.93, 0.84) * (1.0 + stain * 0.045) * mix(1.0, mix(0.72, 1.07, sqrt(clamp(BELLY, 0.0, 1.0))), 1.0 - FURL);
+	base = mix(base, vec3(0.33, 0.26, 0.17), rope * 0.8);
 	ALBEDO = base * texture(cloth, UV).rgb * mix(1.0, folds * 0.85, FURL) * mix(1.0, 0.3, burnt);
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.1;
-	BACKLIGHT = vec3(0.30, 0.28, 0.24);
+	BACKLIGHT = vec3(0.22, 0.19, 0.14);
 }
