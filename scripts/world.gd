@@ -947,6 +947,13 @@ func player_shot(origin: Vector3, dir: Vector3, dmg: float, max_range := 140.0) 
 			best = null
 			beast = null
 			FX.dust(self, hp3)
+	# Thùng thuốc nổ trôi trên biển: trúng là nổ.
+	var keg := FireBarrel.on_segment(get_tree(), origin, end)
+	if keg != null:
+		end = keg.centre()
+		best = null
+		beast = null
+		keg.shot()
 	if beast != null:
 		beast.hurt(dmg, character, "pistol")
 	if best != null:
@@ -1576,6 +1583,9 @@ func swivel_fire() -> bool:
 	FX.shake(0.12, 0.18)
 	Sfx.play("cannon", muzzle, -3.0)
 	_grapeshot(from, dir)
+	var keg := FireBarrel.on_segment(get_tree(), muzzle, muzzle + dir * Swivel.RANGE, 0.6)
+	if keg != null:
+		keg.shot()
 	# Tàu địch gần nhất nằm trên đường ngắm.
 	var best: Ship = null
 	var best_t := Swivel.RANGE
@@ -2398,6 +2408,8 @@ func _eject_from_sinking() -> void:
 	# Dưới hầm: nước tràn vào gần như ngay; trên boong: khi mặt boong chỗ đứng ngập (hoặc tàu đã chìm sâu).
 	var under := ch.global_position.y < Waves.height(ch.global_position.x, ch.global_position.z) + 0.2
 	var wait := 1.0 if ch.level == "hold" else 3.5
+	if s.has_meta("broken"):
+		wait = 0.6   # thân gãy đôi dưới chân: rơi xuống biển luôn
 	if not under and s._sink_t < wait:
 		return
 	var side := signf(ch.local.x) if absf(ch.local.x) > 0.05 else 1.0
@@ -7577,6 +7589,8 @@ func _run_scenario() -> void:
 			get_tree().quit()
 		"cutscene":
 			await cutscene.run_test()
+		"wreck":
+			await load("res://scripts/wreck_test.gd").run(self)
 		"doboboat":
 			await load("res://scripts/landing_test.gd").run(self)
 		"bang":
@@ -7613,7 +7627,7 @@ func _run_scenario() -> void:
 			await _wait(25.0)
 			await _shot("tau_vao_bang")
 			var d := Vector2(sh.global_position.x - ice.position.x, sh.global_position.z - ice.position.z).length()
-			print("BANG tàu cách tâm=", int(d), " mép=", int(ice.extent(south)), " đáy dưới tàu=", snappedf(terrain_height(sh.global_position), 0.1), " speed=", snappedf(sh.speed, 0.1))
+			print("BANG tàu cách tâm=", int(d), " mép=", int(ice.extent(south)), " đáy dưới tàu=", snappedf(terrain_height(sh.global_position), 0.1), " speed=", snappedf(sh.speed, 0.1))  # no-tr
 			if terrain_height(sh.global_position) > -0.5:
 				bad = true
 			print("BANG ", "FAIL" if bad else "OK")

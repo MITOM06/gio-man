@@ -28,7 +28,7 @@ Mở `/Applications/Gió Mặn.app` → màn hình bắt đầu (Tiếp tục / 
 | F (cạnh một khẩu pháo mạn tàu mình) | tự đứng khẩu đó (cả tầng dưới): thuyền trưởng nhồi đạn cùng tổ (nhanh gấp đôi), nạp xong thì ngắm bằng chuột (trái / phải trong cung bắn, lên / xuống: tầm 35–300 m), chuột trái khai hoả khi đang chiến đấu, F rời pháo. Khẩu đang đứng không nằm trong loạt bắn chung |
 | F (gần súng quay trên boong) | đứng súng quay ở lan can: ngắm bằng chuột, chuột trái bắn đạn ghém, mỗi phát hạ tối đa 3 người gần đường ngắm (tầm 90 m, nạp 5 giây, chỉ khi đang chiến đấu) |
 | X | đổi đạn pháo mạn: tròn / xích (làm tàu địch chậm 12 giây, sát thương 40%) / nặng (tầm ngắn, gấp đôi). Mở sau khi nâng Pháo mạn nặng cấp 1 |
-| B | thả thùng thuốc nổ sau đuôi (tối đa 3, hồi 12 giây; nổ khi tàu khác chạm hoặc sau 8 giây) |
+| B | thả thùng thuốc nổ sau đuôi (tối đa 3, hồi 12 giây; không tự nổ: chỉ nổ khi tàu địch cán vào hoặc bị bắn trúng) |
 | Space (giữ, lúc chiến đấu) | thuỷ thủ nấp: đạn đánh bớt 60%, không bắn được |
 | Z (giữ) | ống nhòm: soi tàu (hạng, máu, pháo, người, giá trị); dùng được cả khi đi trên boong / trên bờ. Trang bị Ống nhòm thì soi xa gấp đôi |
 | P | thuyền phó: đổi người, lên cấp, lên sao, ghép mảnh (chiêu mộ ở quán khi đang ở cảng) |

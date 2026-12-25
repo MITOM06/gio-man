@@ -230,9 +230,9 @@ Người trên tàu (AA5–AA6)
 - [ ] AA6 Pháo hỏng: Khang báo chưa sửa được — kiểm lại, sửa, và cho người chơi thấy vì sao chưa sửa
 
 Trúng đạn và chìm (AA7–AA9)
-- [ ] AA7 Trúng đạn thì mảnh gỗ văng ra, có hiệu ứng
-- [ ] AA8 Tàu nổ: vật thể bắn lên không; tàu gãy đôi hoặc thủng lỗ lớn rồi mới chìm
-- [ ] AA9 Thùng nổ không tự nổ: chỉ nổ khi tàu địch cán vào hoặc mình bắn trúng
+- [x] AA7 Trúng đạn thì mảnh gỗ văng ra, có hiệu ứng
+- [x] AA8 Tàu nổ: vật thể bắn lên không; tàu gãy đôi hoặc thủng lỗ lớn rồi mới chìm
+- [x] AA9 Thùng nổ không tự nổ: chỉ nổ khi tàu địch cán vào hoặc mình bắn trúng
 
 Cấu trúc tàu (AA10–AA13)
 - [ ] AA10 Bỏ nắp hầm; lính đi lên xuống thẳng; người chơi vẫn chuyển cảnh như cũ

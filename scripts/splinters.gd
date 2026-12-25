@@ -4,7 +4,7 @@ extends MultiMeshInstance3D
 ## Mảnh bay theo đường đạn và xoay; rơi xuống boong thì nằm theo tàu vài giây rồi teo dần;
 ## rơi xuống nước thì nổi dập dềnh, trôi một lúc rồi chìm. Không có thân vật lý, không đổ bóng.
 
-const CAP := 120
+const CAP := 260
 const WOOD := 0
 const STONE := 1
 
@@ -159,6 +159,29 @@ func spray(pos: Vector3, normal: Vector3, n: int, col_a: Color, col_b: Color, sp
 	peak = maxi(peak, _count_live())
 
 
+## Thanh ván dài bật ra khỏi thân (AA7): to, lộn chậm, bay vồng lên rồi rơi xuống biển / xuống boong.
+func planks(pos: Vector3, normal: Vector3, n: int, col_a: Color, col_b: Color, speed := 1.0, size := 1.0) -> void:
+	var nrm := normal.normalized() if normal.length() > 0.01 else Vector3.UP
+	for i in n:
+		var bit := _take()
+		bit.st = FLY
+		bit.kind = WOOD
+		bit.t = 0.0
+		bit.ship = null
+		bit.p = pos + Vector3(randf_range(-0.6, 0.6), randf_range(-0.3, 0.6), randf_range(-0.6, 0.6)) * size
+		var d := (nrm + Vector3(randf_range(-0.7, 0.7), randf_range(0.5, 1.4), randf_range(-0.7, 0.7))).normalized()
+		bit.v = d * randf_range(6.0, 13.0) * speed
+		bit.b = Basis(Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)).normalized(), randf() * TAU)
+		bit.ax = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)).normalized()
+		bit.w = randf_range(3.0, 10.0)
+		bit.s = Vector3(randf_range(0.2, 0.38), randf_range(0.07, 0.12), randf_range(1.3, 2.6)) * Vector3(1.0, 1.0, size)
+		bit.life = randf_range(6.0, 10.0)
+		bit.col = col_a.lerp(col_b, randf()) * randf_range(0.85, 1.12)
+		bit.col.a = 1.0
+	_fresh = true
+	peak = maxi(peak, _count_live())
+
+
 func _take() -> Bit:
 	for k in CAP:
 		var i := (_next + k) % CAP
@@ -207,6 +230,8 @@ func _process(delta: float) -> void:
 					if b.kind == STONE:
 						b.st = 0
 						continue
+					if b.s.z > 0.6:
+						FX.plunk(get_parent(), b.p, b.s.z * 0.5)
 					b.st = WATER
 					b.t = 0.0
 					b.life = randf_range(3.0, 6.0)

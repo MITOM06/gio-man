@@ -253,6 +253,8 @@ static func warm_up(parent: Node3D) -> void:
 	l.omni_range = 0.1
 	root.add_child(l)
 	Splinters.pool(parent).spray(at, Vector3.UP, 1, Color.WHITE, Color.WHITE, 0.0, 0.02)
+	for kind in 4:
+		WreckDebris.pool(parent).launch(kind, 1, at + Vector3.DOWN * 500.0, Basis.IDENTITY, 0.0, 0.0, 0.01)
 	for i in 6:
 		await tree.process_frame
 	if is_instance_valid(root):
@@ -292,6 +294,7 @@ static func release() -> void:
 	_hit_mat = null
 	_shakes.clear()
 	Splinters.release()
+	WreckDebris.release()
 
 
 # ---------- Texture vẽ bằng code ----------
@@ -662,6 +665,19 @@ static func splash(parent: Node, pos: Vector3, scale := 1.0) -> void:
 			6.0 * s, 2.2, 2.4 * s, wind_push() * 0.6 + Vector3(0, -2.0, 0), "mist", 3.0, 2.4, true)
 
 
+static var _plunk_ms := 0
+
+
+## Toé nước nhỏ khi một mảnh gỗ / đồ vỡ rơi xuống biển (giãn tối thiểu 45 ms giữa hai lần cho nhẹ máy).
+static func plunk(parent: Node, pos: Vector3, size := 1.0) -> void:
+	var now := Time.get_ticks_msec()
+	if now - _plunk_ms < 45 or _cam_dist(parent, pos) > 220.0:
+		return
+	_plunk_ms = now
+	var at := Vector3(pos.x, Waves.height(pos.x, pos.z) + 0.1, pos.z)
+	burst(parent, at, Color(0.95, 0.98, 1.0, 0.85), 10, Vector3.UP, 22.0, 3.0 * size, 7.0 * size, 0.8, 0.45 * size, 2.0, Vector3(0, -14, 0))
+
+
 # ---------- Trúng thân tàu ----------
 
 const RAW_WOOD := Color(0.70, 0.54, 0.34)
@@ -694,6 +710,9 @@ static func hull_hit(parent: Node, pos: Vector3, ship: Node = null, amount := 10
 	var normal := (sh.visual.global_basis * Vector3(side, 0.3, 0.0)).normalized()
 	var paint: Color = ShipBuilder.colors(sh.spec, sh.faction)["hull"]
 	Splinters.pool(parent).spray(surf, normal, n, paint.lerp(RAW_WOOD, 0.2), RAW_WOOD, 1.0, 1.0, 0.35)
+	if dist < 300.0 and amount >= 4.0:
+		# Vài thanh ván dài bật khỏi mạn (đạn càng nặng càng nhiều).
+		Splinters.pool(parent).planks(surf, normal, clampi(2 + int(amount / 7.0), 2, 7), paint.lerp(RAW_WOOD, 0.45), RAW_WOOD)
 	_emit(parent, surf + normal * 0.6, _smoke_quad, Color(0.30, 0.28, 0.26, 0.7), _ramp_smoke, 4, normal, 35.0, 3.0, 6.0, 1.7, 2.2, 2.8,
 		wind_push() + Vector3(0, 2.4, 0), 0.0, 0.9, true)
 	if dist < 150.0:
