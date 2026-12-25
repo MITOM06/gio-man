@@ -239,3 +239,8 @@ Cấu trúc tàu (AA10–AA13)
 - [ ] AA11 Tàu lớn: đi ra tới đầu mũi, KHÔNG cắt ngắn cột buồm mũi (bowsprit); hai pháo mũi không chắn cột
 - [ ] AA12 Tàu đủ lớn có hai pháo trên boong sau bắn về phía sau
 - [ ] AA13 Thuỷ thủ sang tàu cao hơn đi đúng thang
+
+Bổ sung cùng ngày
+- [ ] AA14 Pháo tầng dưới tàu lớn: không chiến đấu thì thu vào và đóng nắp cửa pháo; sang chế độ chiến đấu thì mở nắp, đẩy pháo ra
+- [ ] AA15 Góc nhìn khi lái tàu đang quá xa: chỉnh theo cơ chế kiểu AC4
+- [ ] AA16 Căn cứ địch đổ bộ lên đánh đang sơ sài như đồ chơi: làm chỉnh chu, thêm nhiều chi tiết trên bờ
