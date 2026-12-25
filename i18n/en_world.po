@@ -1047,3 +1047,18 @@ msgstr "White Pine Islet"
 
 msgid "BĂNG HẢI"
 msgstr "THE ICE SEA"
+
+msgid "Địch quăng móc sang tàu mình! Chúng đang kéo hai tàu lại để đánh giáp lá cà."
+msgstr "The enemy is throwing grapples at us! They're hauling the ships together to board."
+
+msgid "Quăng móc! Anh em đang kéo tàu địch lại. Tự đứng pháo vẫn bắn được."
+msgstr "Grapples away! The crew is hauling them in. You can still man a gun yourself."
+
+msgid "Đủ gần rồi: ra mạn, hướng sang tàu địch, nhấn Space để đu dây qua."
+msgstr "Close enough: go to the rail, face the enemy ship and press Space to swing across."
+
+msgid "[G] Quăng móc áp mạn %s"
+msgstr "[G] Grapple and board %s"
+
+msgid "Chờ dây kéo hai tàu gần thêm rồi mới đu sang được"
+msgstr "Wait for the lines to haul the ships closer before swinging across"

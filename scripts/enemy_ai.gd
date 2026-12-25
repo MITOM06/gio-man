@@ -147,7 +147,11 @@ func _physics_process(delta: float) -> void:
 		var to_lead := lead - p
 		to_lead.y = 0.0
 		var dir := to_lead.normalized()
-		if dist > 170.0:
+		if target == world.get("player_ship") and bool(world.call("wants_grapple", ship)):
+			# Tàu kia sắp nổ: áp thẳng vào cho vừa tầm quăng móc.
+			_steer_to(dir)
+			ship.sail_level = 2 if dist > ship.half_len + target.half_len + 25.0 else 1
+		elif dist > 170.0:
 			_steer_to(dir)
 			ship.sail_level = 2
 		else:
