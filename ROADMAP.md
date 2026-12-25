@@ -244,3 +244,11 @@ Bổ sung cùng ngày
 - [x] AA14 Pháo tầng dưới: biển yên thì thu nòng, đóng nắp cửa pháo; chiến đấu thì mở nắp rồi đẩy ra (~1,5 s), chưa ra xong chưa bắn
 - [x] AA15 Góc lái kiểu AC4: sát đuôi tàu, lùi dần theo nấc buồm (tàu lớn nhất 114 m -> 60-76 m). Hạn chế: căng hết buồm thì buồm che biển ngay trước mũi, xoay chuột để nhìn
 - [x] AA16 Căn cứ địch đổ bộ lên đánh đang sơ sài như đồ chơi: làm chỉnh chu, thêm nhiều chi tiết trên bờ
+
+## Giai đoạn AB — Khang yêu cầu 25/12 (tối; làm sau khi phát hành AA)
+- [ ] AB1 Mua đạn: nhiều loại đạn cho tàu, có số lượng; hết loại nào thì không bắn được loại đó (tự quyết: save cũ được cấp sẵn một kho đạn; đạn tròn rẻ và cảng luôn cho một ít tối thiểu để không kẹt cứng khi hết tiền)
+- [ ] AB2 Khu tuyết (Băng Hải): tàu lớn mắc kẹt trong băng, chi tiết ẩn để khám phá, có đền
+- [ ] AB3 Phát triển thêm trên đất liền
+- [ ] AB4 Đánh / bắn được người dân; có sao truy nã. Chém hụt, không trúng ai thì không lên sao; bắn súng thì dân hoảng loạn
+- [ ] AB5 Tháp pháo trên đất liền chi tiết hơn
+- [ ] AB6 Thêm hải đăng
