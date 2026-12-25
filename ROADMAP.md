@@ -258,7 +258,7 @@ Bổ sung cùng ngày
 - [x] AC2 Tàu lớn chỉnh cho thật hơn (ván vỏ chạy theo đường cong mạn, đai mạn, mã não + đai sắt, dây dưới xà, đuôi chạm vòm, sơn phai)
 - [x] AC3 Buồm căng gió thì phồng cong (theo sức gió, thở theo gió giật)
 - [x] AC4 (0.49) Lỗi leo xuống: bấm F leo xuống là bị đưa ngược lên đỉnh ngay khung đầu (tháp canh trên bờ cũng vậy)
-- [ ] AC5 Trên tàu ban đêm thiếu đèn, hơi tối
+- [x] AC5 Trên tàu ban đêm thiếu đèn, hơi tối (đèn bão trên boong, ánh đêm nhỉnh hơn)
 - [ ] AC6 Ngủ khi thuyền phó đang lái: hành trình đi tiếp đúng theo thời gian đã ngủ
 - [ ] AC7 Không ngủ liên tục: 12 giờ (giờ trong game) mới ngủ được một lần; bỏ chữ "lưu hành trình" ở chỗ ngủ (vẫn lưu ngầm)
 - [ ] AC8 Bấm ngủ có chuyển cảnh leo lên giường

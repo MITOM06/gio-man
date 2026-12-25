@@ -1962,6 +1962,61 @@ static func _build_rig(cx: Dictionary) -> void:
 	out["tops"] = plats
 
 
+## Đèn bão trên boong (tối mới thắp, scripts/daynight.gd chỉnh độ sáng): chân các cột, đầu lầu lái, đèn đuôi,
+## boong mũi. Đèn không đổ bóng và tắt khi ở xa nên nhẹ máy.
+static func _build_lamps(cx: Dictionary) -> void:
+	var p: Dictionary = cx.p
+	var g: Geo = cx.det
+	var gl: Geo = cx.glass
+	var L: float = p.L
+	var sc: float = cx.sc
+	var holder := Node3D.new()
+	holder.name = "Lamps"
+	(cx.root as Node3D).add_child(holder)
+	for m: Dictionary in cx.masts:
+		# Đèn treo mặt sau cột, cao quá đầu người.
+		var at := Vector3(0.0, float(m.deck) + 2.45, float(m.z) + float(m.r) + 0.2)
+		gl.box(at, Vector3(0.18, 0.26, 0.18), C_GLASS)
+		g.box(at + Vector3(0, 0.17, 0), Vector3(0.24, 0.06, 0.24), C_IRON)
+		g.box(at + Vector3(0, -0.16, 0), Vector3(0.22, 0.05, 0.22), C_IRON)
+		g.box(at + Vector3(0, 0.22, -0.13), Vector3(0.05, 0.05, 0.3), C_IRON)
+		_lamp(holder, at + Vector3(0, 0, 0.18), 10.0, 1.7 * sc)
+	# Đầu lầu lái (soi cầu thang, cửa cabin), bánh lái, hai đầu tàu.
+	var qs: float = p.qs
+	_lamp(holder, Vector3(0.0, deck_y(p, qs + 0.001) + 1.3, ShipLayout.z_of(p, qs) - 0.6), 8.0, 0.9)
+	var helm := ShipLayout.helm_pos(p)
+	_lamp(holder, helm + Vector3(0.0, 2.3, 0.4), 8.0, 1.1)
+	_lamp(holder, Vector3(0.0, deck_y(p, 1.0) + p.bul + 1.1, z_at(p, 1.0, deck_y(p, 1.0) + p.bul) - 0.6), 11.0 * sc, 1.6)
+	_lamp(holder, Vector3(0.0, deck_y(p, 0.12) + 2.4, ShipLayout.z_of(p, 0.12)), 9.0, 1.3)
+	if L >= 40.0:
+		# Tàu dài: khoảng giữa hai cột cũng có đèn để đoạn pháo không tối.
+		for t: float in [0.35, 0.62]:
+			for sx: float in [1.0, -1.0]:
+				var y: float = deck_y(p, t) + float(p.bul) + 0.45
+				var at2 := Vector3((half_breadth(p, t, y) - 0.25) * sx, y, z_at(p, t, y))
+				gl.box(at2, Vector3(0.14, 0.2, 0.14), C_GLASS)
+				g.box(at2 + Vector3(0, 0.13, 0), Vector3(0.19, 0.05, 0.19), C_IRON)
+				g.cyl(at2 + Vector3(0, -0.45, 0), at2 + Vector3(0, -0.1, 0), 0.025, 0.025, C_IRON, 4)
+				_lamp(holder, at2 + Vector3(-0.3 * sx, 0.25, 0), 7.0, 0.8)
+
+
+static func _lamp(holder: Node3D, at: Vector3, reach: float, energy: float) -> void:
+	var l := OmniLight3D.new()
+	l.position = at
+	l.light_color = Color(1.0, 0.72, 0.42)
+	l.light_energy = 0.0
+	l.visible = false
+	l.omni_range = reach
+	l.omni_attenuation = 0.8
+	l.shadow_enabled = false
+	l.distance_fade_enabled = true
+	l.distance_fade_begin = 110.0
+	l.distance_fade_length = 40.0
+	l.set_meta("base", energy)
+	l.add_to_group("ship_lamp", true)
+	holder.add_child(l)
+
+
 # =====================================================================
 # Khoang dưới
 # =====================================================================
@@ -2856,6 +2911,7 @@ static func _build_template(spec: Dictionary, faction: String) -> Dictionary:
 	else:
 		out["stern_muzzles"] = []
 	_build_boats(cx)
+	_build_lamps(cx)
 	_build_hold(cx)
 	_build_cabin(cx)
 	for k: Array in [[cx.kit, 0], [cx.hold_kit, 1]]:
