@@ -103,6 +103,8 @@ static func _views(w: Node, cam: Camera3D, name_: String, c: Vector3, views: Arr
 			await w._shot(name_ + "_" + str(v[0]) + ("" if hour == 10.0 else "_dem"))
 			if v[0] == "3_giua":
 				print("FPSCENE ", name_, " ", hour, " ", await w._measure())
+				if OS.get_environment("GM_PART") == "ab":
+					await _ab(w)
 
 
 ## GM_PART=walk (chạy --headless): mọi trại và pháo đài — đi từ ngoài cổng tới được rương, chỗ lính, giữa sân
@@ -264,3 +266,26 @@ static func _reach(isl: Island, from: Vector3, goals: Dictionary, center: Vector
 			bad += 1
 			print("WALK ", label, " đích ", k, " tới được=", ok, " trống=", free)
 	return bad
+
+
+## GM_PART=ab: tắt từng phần ở cùng một góc máy để biết phần nào tốn khung hình (máy bận thì số tuyệt đối vô nghĩa,
+## nên so xen kẽ trong cùng một lần chạy).
+static func _ab(w: Node) -> void:
+	var groups := {"mesh": [], "lua": [], "den": []}
+	for isl: Island in w.islands:
+		for n: Node in isl.find_children("*", "", true, false):
+			if n is MeshInstance3D and str(n.name).begins_with("Camp"):
+				groups["mesh"].append(n)
+			elif n is CPUParticles3D or n is GPUParticles3D:
+				groups["lua"].append(n)
+			elif n is OmniLight3D:
+				groups["den"].append(n)
+	for k in 2:
+		for g: String in groups:
+			var shown: Array = (groups[g] as Array).filter(func(n: Node) -> bool: return (n as Node3D).visible)
+			for n: Node in shown:
+				(n as Node3D).visible = false
+			print("AB tat_", g, " n=", shown.size(), " ", await w._measure())
+			for n: Node in shown:
+				(n as Node3D).visible = true
+			print("AB du ", await w._measure())
