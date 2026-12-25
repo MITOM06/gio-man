@@ -98,6 +98,7 @@ var biome := ""
 ## Chỗ dựng pháo đài (chỉ đảo kind = fort): {pos: Vector3 toàn cục, yaw, radius}; đảo khác để {}.
 var fort_site: Dictionary = {}
 var _flats: Array = []   # [Vector2 tâm cục bộ, bán kính, độ cao]: san phẳng nền
+var _camp_yards: Array = []   # [Vector2 tâm trại cục bộ, hướng cổng]: tô đất nện
 var _special := {}
 var _hgrid := PackedFloat32Array()   # độ cao các đỉnh lưới địa hình
 var _hn := Vector2i.ZERO
@@ -453,9 +454,25 @@ func _ground_color(x: float, z: float, h: float, slope: float) -> Color:
 	for rd: Array in _roads:
 		c = c.lerp(dirt, smoothstep(float(rd[2]) if rd.size() > 2 else 7.0, 2.0, _seg_dist(p2, rd[0], rd[1])) * 0.85)
 	if biome == "snow" or biome == "ice":
-		return _snow_color(h, slope, p2)
+		return _camp_ground(_snow_color(h, slope, p2), p2)
 	if biome != "":
 		c = _biome_color(c, h, slope, p2)
+	return _camp_ground(c, p2)
+
+
+## Đất nện trong trại và lối mòn ra cổng. Alpha < 1 = lớp đất (shaders/terrain_material.gdshader).
+func _camp_ground(c: Color, p2: Vector2) -> Color:
+	for y: Array in _camp_yards:
+		var o: Vector2 = y[0]
+		if p2.distance_squared_to(o) > 2500.0:
+			continue
+		var g: Vector2 = y[1]
+		var w := smoothstep(CAMP_R + 5.0, CAMP_R - 2.0, p2.distance_to(o))
+		w = maxf(w, smoothstep(5.5, 1.5, _seg_dist(p2, o + g * CAMP_R, o + g * (CAMP_R + 22.0))))
+		if w > 0.0:
+			var a := minf(c.a, 1.0 - w * 0.92)
+			c = c.lerp(Color(0.50, 0.40, 0.29), w * 0.9)
+			c.a = a
 	return c
 
 
@@ -2512,7 +2529,14 @@ func _pick_camp_spots(tower_spot: Vector2) -> Array:
 		if not ok or hi - lo > limit or lo < 2.0:
 			continue
 		out.append(p)
-		_blocked.append([p, CAMP_R + 2.0])
+		_blocked.append([p, CAMP_R + 3.5])
+		# San nền trại (độ cao trung bình) và tô đất nện từ sân ra cổng.
+		var sum := h
+		for i in 8:
+			var d2 := Vector2.from_angle(TAU * i / 8.0) * CAMP_R * 0.75
+			sum += height_local(p.x + d2.x, p.y + d2.y)
+		_flats.append([p, CAMP_R * 1.7, maxf(sum / 9.0, 2.8)])
+		_camp_yards.append([p, _camp_gate(p)])
 	return out
 
 
@@ -2521,55 +2545,14 @@ func _build_camp(c: Vector2, index: int, total: int) -> void:
 	var names := ["Trại Cá Mập", "Trại Đầu Lâu", "Trại Dao Găm", "Trại Quạ Đen"]
 	var cname: String = names[(int(def["seed"]) + index) % names.size()]
 	# Cổng chính quay về phía bờ biển gần nhất (hướng ra xa tâm đảo), cổng phụ đối diện.
-	var gate_dir := c.normalized() if c.length() > 1.0 else Vector2.RIGHT
-	var gate_a := atan2(gate_dir.y, gate_dir.x)
-	var seg_w := 2.0
-	var n := int(TAU * CAMP_R / seg_w)
-	var fence := SURVIVAL + "fence-fortified.glb"
-	for i in n:
-		var a := TAU * i / float(n)
-		var da := absf(wrapf(a - gate_a, -PI, PI))
-		if da < 0.2 or absf(da - PI) < 0.14:
-			continue
-		var dir := Vector2(cos(a), sin(a))
-		var q := c + dir * CAMP_R
-		var h := height_local(q.x, q.y)
-		# Tấm rào nằm ở mép z = -0.22 của model nên dời vào cho khớp vòng tròn.
-		var yaw := atan2(-dir.x, -dir.y)
-		var shift := Vector3(dir.x, 0, dir.y) * (-0.22 * 4.0)
-		var fp := Vector3(q.x, h, q.y) + shift
-		_mm_add_slope(fence, fp, yaw, 4.0, seg_w * 0.5, 0.3)
-		_collide_box(Vector3(q.x, h + 0.9, q.y), Vector3(seg_w + 0.1, 2.6, 0.3), yaw)
-	var ctr := _lp(c)
-	# Lửa trại + ghế gỗ
-	_place(SURVIVAL + "campfire-pit.glb", ctr, 0.0, 5.0, 0.7, 0.5)
-	_place(SURVIVAL + "campfire-stand.glb", ctr, gate_a, 5.0)
-	_campfire(ctr + Vector3(0, 0.25, 0))
-	for i in 3:
-		var a2 := gate_a + 1.1 + i * 1.9
-		var q2 := c + Vector2(cos(a2), sin(a2)) * 2.6
-		_place(NATURE + "log.glb", _lp(q2), -a2, 4.5)
-	# Lều: quay cửa về đống lửa
-	var tents := [SURVIVAL + "tent.glb", NATURE + "tent_detailedOpen.glb", SURVIVAL + "tent-canvas.glb"]
-	for i in 3:
-		var a3 := gate_a + PI + (i - 1) * 0.95
-		var dir3 := Vector2(cos(a3), sin(a3))
-		var q3 := c + dir3 * 8.0
-		var yaw3 := atan2(-dir3.x, -dir3.y)
-		_place(tents[i], _lp(q3), yaw3, 5.2)
-		_collide_box(_lp(q3, 1.0), Vector3(2.6, 2.0, 2.6), yaw3)
-		_place(SURVIVAL + "bedroll.glb", _lp(c + dir3 * 5.2), yaw3 + 0.4, 4.5)
-	# Đồ đạc
-	var props := [["barrel", 0.5, 6.5], ["crate", 0.9, 7.2], ["crate-bottles", -0.6, 6.0], ["barrel", -1.0, 7.6], ["cannon-mobile", 0.25, 10.0]]
-	for pr: Array in props:
-		var a4 := gate_a + float(pr[1])
-		var q4 := c + Vector2(cos(a4), sin(a4)) * float(pr[2])
-		_add_prop(str(pr[0]), _lp(q4), _rng.randf() * TAU, 0.95, 0.6, 1.2)
-	_place(SURVIVAL + "workbench.glb", _lp(c + Vector2(cos(gate_a - 1.5), sin(gate_a - 1.5)) * 7.5), gate_a, 4.5, 0.7, 1.2)
-	_add_prop("flag-pirate-high", _lp(c + gate_dir * (CAMP_R - 1.2) + Vector2(-gate_dir.y, gate_dir.x) * 2.6), atan2(gate_dir.x, gate_dir.y), 1.7, 0.2, 5.0)
+	var gate_dir := _camp_gate(c)
+	var side := Vector2(-gate_dir.y, gate_dir.x)
+	var kit_ := OutpostKit.new().setup(self, self, func(at: Vector2) -> float: return _mesh_height(at.x, at.y),
+			_lp(c), int(def["seed"]) * 31 + index)
+	_camp_layout(kit_, c, gate_dir, side)
+	kit_.flush("Camp%d" % index)
 
 	# Chỗ lính đứng / tuần
-	var side := Vector2(-gate_dir.y, gate_dir.x)
 	var guards: Array = [
 		_gp(c + gate_dir * 2.8 + side * 1.2),
 		_gp(c + gate_dir * (CAMP_R + 2.5)),
@@ -2588,6 +2571,89 @@ func _build_camp(c: Vector2, index: int, total: int) -> void:
 	for ang: float in [0.55, -0.55, PI - 0.5, PI + 0.5, PI * 0.5, -PI * 0.5]:
 		var d5 := gate_dir.rotated(ang)
 		_hide_bush(c + d5 * (CAMP_R + _rng.randf_range(4.5, 9.0)), _rng.randf_range(1.7, 2.8))
+
+
+static func _camp_gate(c: Vector2) -> Vector2:
+	return c.normalized() if c.length() > 1.0 else Vector2.RIGHT
+
+
+## Bố cục đồn cướp (AA16): rào cọc hai cổng, ụ pháo gabion, tháp canh, lều và chòi thủ lĩnh ở nửa sau,
+## bếp giữa sân. Lối giữa hai cổng, chỗ rương và chỗ lính đứng để trống.
+func _camp_layout(k: OutpostKit, c: Vector2, g: Vector2, sd: Vector2) -> void:
+	var at := func(f: float, s: float) -> Vector2: return c + g * f + sd * s
+	var face := func(p: Vector2) -> Vector2: return (c - p).normalized()
+	var ga := g.angle()
+	var gate_half := 0.233
+	var back_half := 0.2
+	# Rào: ba cung, chừa hai cổng và một quãng làm ụ pháo (0,33 - 0,62 rad bên +s).
+	for arc: Array in [[gate_half, 0.32], [0.63, PI - back_half], [-(PI - back_half), -gate_half]]:
+		var a0: float = arc[0]
+		var a1: float = arc[1]
+		var n := maxi(1, ceili((a1 - a0) * CAMP_R / 2.2))
+		for i in n:
+			var p := c + Vector2.from_angle(ga + lerpf(a0, a1, float(i) / n)) * CAMP_R
+			var q := c + Vector2.from_angle(ga + lerpf(a0, a1, float(i + 1) / n)) * CAMP_R
+			k.palisade(p, q, (c - (p + q) * 0.5).normalized())
+	k.gate(c + g * (CAMP_R * cos(gate_half)), -g, 2.0 * CAMP_R * sin(gate_half) - 0.4)
+	k.gate(c - g * (CAMP_R * cos(back_half)), g, 2.0 * CAMP_R * sin(back_half) - 0.4, false)
+	# Ụ pháo: gabion hai bên, pháo ló ra giữa.
+	for e: Array in [[0.35, CAMP_R], [0.6, CAMP_R], [0.3, CAMP_R - 0.85], [0.65, CAMP_R - 0.85]]:
+		k.gabion(c + Vector2.from_angle(ga + float(e[0])) * float(e[1]))
+	var gd := Vector2.from_angle(ga + 0.475)
+	k.cannon(c + gd * 11.6, gd)
+	k.balls(at.call(8.4, 5.8), OutpostKit.yaw_of(g))
+	k.kegs(at.call(7.4, 8.4), 3)
+	for p: Vector2 in [at.call(8.2, 3.7), at.call(7.3, 4.0)]:
+		k.gabion(p, 0.46, 1.2)
+	# Tháp canh, cờ.
+	var tw: Vector2 = at.call(6.8, -7.8)
+	k.watchtower(tw, face.call(tw))
+	k.flag(at.call(10.2, -4.6), "pirate", 7.5, OutpostKit.yaw_of(sd))
+	# Bếp giữa sân, khúc gỗ ngồi.
+	k.campfire(c)
+	for i in 3:
+		var a2 := ga + 1.1 + i * 1.9
+		k.log_seat(c + Vector2.from_angle(a2) * 2.35, OutpostKit.yaw_of(Vector2.from_angle(a2)))
+	# Lều ở nửa sau, chòi thủ lĩnh.
+	var ci := 0
+	for p: Vector2 in [at.call(-3.5, -9.3), at.call(-8.3, -6.0), at.call(-10.4, 3.9)]:
+		k.tent(p, face.call(p), ci)
+		ci += 1
+	var h: Vector2 = at.call(-6.6, 7.5)
+	k.hut(h, face.call(h))
+	# Bàn ăn, giá súng, kho hàng.
+	var tb: Vector2 = at.call(-1.2, 9.7)
+	var tbs := Basis(Vector3.UP, OutpostKit.yaw_of(face.call(tb)))
+	k.table(k.p3(tb), tbs, 1.5, 0.8)
+	k.stool(k.p3(tb) + tbs * Vector3(-0.35, 0, 0.7))
+	k.stool(k.p3(tb) + tbs * Vector3(0.45, 0, 0.66))
+	_collide_box(k.p3(tb, 0.4), Vector3(1.5, 0.8, 0.8), OutpostKit.yaw_of(face.call(tb)))
+	var mr: Vector2 = at.call(3.5, 10.0)
+	k.musket_rack(mr, face.call(mr))
+	k.stack(at.call(2.0, -10.8), OutpostKit.yaw_of(sd))
+	k.sacks(at.call(-0.6, -11.0))
+	k.barrel(at.call(4.0, -10.4))
+	k.barrel(at.call(4.6, -9.8), 0.85)
+	# Đuốc ở cổng, chông ngoài cổng.
+	for s: float in [-1.0, 1.0]:
+		k.torch(at.call(13.5, 3.9 * s))
+		k.chevaux(at.call(16.8, 5.8 * s), OutpostKit.yaw_of(g))
+	k.torch(at.call(-11.7, -3.3))
+	# Góc sinh hoạt: mái bạt che kho rượu, giá phơi cá, võng, đá mài, đống củi.
+	var aw: Vector2 = at.call(1.4, -9.6)
+	k.awning(aw, OutpostKit.yaw_of(face.call(aw)), 3.6, 2.4, 1)
+	var mt: Vector2 = at.call(-4.6, -4.9)
+	k.meat_rack(mt, OutpostKit.yaw_of(face.call(mt)))
+	var hm: Vector2 = at.call(1.6, 8.0)
+	k.hammock(hm, OutpostKit.yaw_of(g), 2)
+	k.grindstone(at.call(5.0, 6.9), OutpostKit.yaw_of(g))
+	TownProps.woodpile(self, k.bt, at.call(-9.0, -3.6), OutpostKit.yaw_of(g) + PI * 0.5, 2.0, 0.6, 4, k.rng)
+	for i in 14:
+		var a5 := ga + TAU * i / 14.0 + 0.11
+		if absf(wrapf(a5 - ga, -PI, PI)) > 0.45 and absf(wrapf(a5 - ga, -PI, PI)) < PI - 0.35:
+			k.tuft(c + Vector2.from_angle(a5) * (CAMP_R - 0.55))
+	k.clutter(c, 1.4, CAMP_R - 0.8, 130)
+	k.clutter(c + g * (CAMP_R + 4.0), 0.0, 5.0, 30)
 
 
 # ---------- Rương kho báu ----------

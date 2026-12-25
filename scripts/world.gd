@@ -7584,6 +7584,8 @@ func _run_scenario() -> void:
 	print("SCENARIO ", scene)
 	hud.set_help(scene == "help")
 	match scene:
+		"dondich":
+			await load("res://tools/dondich_test.gd").run(self)
 		"juice":
 			await load("res://scripts/juice_test.gd").run(self)
 			get_tree().quit()
