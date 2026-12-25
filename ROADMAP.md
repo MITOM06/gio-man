@@ -242,5 +242,5 @@ Cấu trúc tàu (AA10–AA13)
 
 Bổ sung cùng ngày
 - [ ] AA14 Pháo tầng dưới tàu lớn: không chiến đấu thì thu vào và đóng nắp cửa pháo; sang chế độ chiến đấu thì mở nắp, đẩy pháo ra
-- [ ] AA15 Góc nhìn khi lái tàu đang quá xa: chỉnh theo cơ chế kiểu AC4
+- [x] AA15 Góc lái kiểu AC4: sát đuôi tàu, lùi dần theo nấc buồm (tàu lớn nhất 114 m -> 60-76 m). Hạn chế: căng hết buồm thì buồm che biển ngay trước mũi, xoay chuột để nhìn
 - [ ] AA16 Căn cứ địch đổ bộ lên đánh đang sơ sài như đồ chơi: làm chỉnh chu, thêm nhiều chi tiết trên bờ

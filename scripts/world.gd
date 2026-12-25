@@ -121,6 +121,7 @@ var _cam_pin: Variant = null          # kịch bản thử: ghim camera lái t�
 var cam_yaw := 0.0
 var cam_pitch := 0.32
 var cam_dist := 60.0
+var _sail_zoom := 0.84              # hệ số lùi camera theo nấc buồm
 var _prev_heading := 0.0
 # Góc nhìn rộng (kiểu AC4): bấm quá nấc buồm cuối thì camera lùi ra một chút; bấm ngược lại thì về.
 var cam_wide := 0            # 0 thường; 1 kéo gần từ nấc căng hết; -1 kéo gần khi buồm đã hạ
@@ -1071,7 +1072,7 @@ func _spawn_player_ship(xf: Transform3D) -> void:
 	s.work_rate = Crew.work_rate(Game.morale)
 	clear_course()
 	player_ship = s
-	cam_dist = clampf(float(spec["length"]) * 1.7, 30.0, 115.0)   # Khang 30/11: góc lái gần tàu hơn
+	cam_dist = clampf(float(spec["length"]) * 1.05, 22.0, 72.0)   # Khang 25/12: kiểu AC4, sát đuôi tàu
 	_snap_cam_heading()
 	s.crew_managed = true
 	ShipDamage.load_from_game(s)
@@ -4839,7 +4840,10 @@ func _update_camera() -> void:
 	_wide_k = move_toward(_wide_k, 1.0 if cam_wide != 0 else 0.0, dt / 1.6)
 	var e := smoothstep(0.0, 1.0, _wide_k)
 	var target := ps.global_position + Vector3(0, float(ps.spec["freeboard"]) + 5.0 - e * 1.5, 0)
-	var dist := cam_dist * (1.0 - 0.35 * e)   # bấm quá nấc buồm: kéo góc nhìn lại gần
+	# Kiểu AC4: camera lùi dần theo nấc buồm (neo / hạ buồm sát tàu nhất, căng hết thì xa nhất).
+	var by_sail: float = 0.0 if ps.anchored else float(ps.sail_level)
+	_sail_zoom = move_toward(_sail_zoom, 0.84 + 0.12 * by_sail, dt * 0.12)
+	var dist := cam_dist * _sail_zoom * (1.0 - 0.25 * e)   # bấm quá nấc buồm: kéo góc nhìn lại gần
 	var off := Vector3(sin(cam_yaw) * cos(cam_pitch), sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch)) * dist
 	var pos := target + off
 	pos.y = maxf(pos.y, Waves.height(pos.x, pos.z) + 1.5)
