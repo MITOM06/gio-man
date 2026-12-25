@@ -65,9 +65,6 @@ msgstr "[F] Skin and butcher the %s"
 msgid "[F] Mở rương"
 msgstr "[F] Open chest"
 
-msgid "[F] Ngủ 8 tiếng và lưu hành trình"
-msgstr "[F] Sleep 8 hours and save the voyage"
-
 msgid "[F] Nói chuyện với %s"
 msgstr "[F] Talk to %s"
 
@@ -160,9 +157,6 @@ msgstr "You only have one gun. Buy more at port, under Weapons."
 
 msgid "Bạn mới có một món. Mua thêm ở cảng, mục Vũ khí."
 msgstr "You only have one. Buy more at port, under Weapons."
-
-msgid "Bạn ngủ một giấc. Đã lưu hành trình."
-msgstr "You sleep soundly. Voyage saved."
 
 msgid "bắn tàu buôn"
 msgstr "firing on merchants"
@@ -1047,3 +1041,51 @@ msgstr "White Pine Islet"
 
 msgid "BĂNG HẢI"
 msgstr "THE ICE SEA"
+
+msgid "[F] Ngủ 8 tiếng"
+msgstr "[F] Sleep 8 hours"
+
+msgid "Chưa buồn ngủ: còn %s nữa"
+msgstr "Not sleepy yet: %s to go"
+
+msgid "%d giờ %d phút"
+msgstr "%dh %dm"
+
+msgid "%d phút"
+msgstr "%d min"
+
+msgid "Mới ngủ dậy, %s nữa mới ngủ được."
+msgstr "You've only just slept — you can sleep again in %s."
+
+msgid "Ngủ được %d giờ."
+msgstr "Slept %d hours."
+
+msgid "Bạn ngủ dậy. Tàu đã tới %s, thả neo."
+msgstr "You wake up. The ship has reached %s and dropped anchor."
+
+msgid "Bị đánh thức: có tàu địch gần! Người lái hạ bớt buồm chờ lệnh."
+msgstr "Woken early: enemy ship close! The helmsman shortens sail and waits for orders."
+
+msgid "Bị đánh thức: phía trước là pháo đài địch. Người lái giảm buồm chờ lệnh."
+msgstr "Woken early: hostile fort ahead. The helmsman shortens sail and waits for orders."
+
+msgid "Bạn ngủ dậy. Phía trước nước cạn, người lái đã thả neo."
+msgstr "You wake up. Shoal water ahead, so the helmsman dropped anchor."
+
+msgid "Bạn ngủ dậy. Tới mép hải đồ, người lái đã thả neo."
+msgstr "You wake up. We reached the edge of the chart, so the helmsman dropped anchor."
+
+msgid "Bạn ngủ dậy. Không ai cầm lái nên thuỷ thủ đã thả neo chờ."
+msgstr "You wake up. No one was at the helm, so the crew dropped anchor to wait."
+
+msgid "Bạn ngủ dậy. Tàu đang trên đường tới %s."
+msgstr "You wake up. The ship is still on course for %s."
+
+msgid "Bạn ngủ dậy. Tàu vẫn giữ hướng."
+msgstr "You wake up. The ship is holding her heading."
+
+msgid "Bạn ngủ một giấc."
+msgstr "You had a good sleep."
+
+msgid "[F] Xem hải đồ"
+msgstr "[F] Study the chart"

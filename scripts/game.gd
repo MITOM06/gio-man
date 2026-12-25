@@ -210,6 +210,7 @@ func date_text(days := -1) -> String:
 
 
 var day_time := 9.0              # giờ trong ngày (0..24), do scripts/daynight.gd cập nhật
+var sleep_ready := 0.0           # giờ tuyệt đối (day_count * 24 + day_time) từ lúc đó mới ngủ được (scripts/rest.gd)
 var quests: Dictionary = {}      # tiến độ nhiệm vụ, do scripts/quests.gd quản lý
 var weather: Dictionary = {}     # trạng thái thời tiết {state, t}, do scripts/weather.gd quản lý
 var crew: Array = []             # thuỷ thủ của mình, mỗi người một bản ghi {id, name} (scripts/crew.gd)
@@ -335,7 +336,7 @@ func save_game() -> void:
 		"paint": paint, "paint_owned": paint_owned,
 		"bottles": bottles, "bottle_arcs": bottle_arcs, "bottle_hints": bottle_hints,
 		"charges": charges, "ruins": ruins, "kit": kit, "kit_tool": kit_tool,
-		"sail_tear": sail_tear, "guns_broken": guns_broken, "gun_fix": gun_fix,
+		"sail_tear": sail_tear, "guns_broken": guns_broken, "gun_fix": gun_fix, "sleep_ready": sleep_ready,
 	}
 	var f := FileAccess.open(save_path(), FileAccess.WRITE)
 	if f:
@@ -401,6 +402,7 @@ func load_game() -> void:
 	viewpoints = d.get("viewpoints", [])
 	wrecks = d.get("wrecks", [])
 	day_time = float(d.get("day_time", 9.0))
+	sleep_ready = float(d.get("sleep_ready", 0.0))   # save cũ không có: ngủ được ngay
 	var q: Variant = d.get("quests", {})
 	quests = q if q is Dictionary else {}
 	var wx: Variant = d.get("weather", {})

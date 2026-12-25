@@ -1632,6 +1632,7 @@ func _leg_sleep_end() -> void:
 	# Ngủ trên tàu (giường thuyền trưởng = _sleep), giờ nhảy 8 tiếng, máu đầy.
 	var h0: float = float(w.daynight.get("hour"))
 	w.character.hp = 20.0
+	Game.sleep_ready = 0.0
 	await w._sleep()
 	await _wait(2.5)
 	var h1: float = float(w.daynight.get("hour"))

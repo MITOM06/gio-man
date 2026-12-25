@@ -259,10 +259,10 @@ Bổ sung cùng ngày
 - [ ] AC3 Buồm căng gió thì phồng cong
 - [x] AC4 (0.49) Lỗi leo xuống: bấm F leo xuống là bị đưa ngược lên đỉnh ngay khung đầu (tháp canh trên bờ cũng vậy)
 - [ ] AC5 Trên tàu ban đêm thiếu đèn, hơi tối
-- [ ] AC6 Ngủ khi thuyền phó đang lái: hành trình đi tiếp đúng theo thời gian đã ngủ
-- [ ] AC7 Không ngủ liên tục: 12 giờ (giờ trong game) mới ngủ được một lần; bỏ chữ "lưu hành trình" ở chỗ ngủ (vẫn lưu ngầm)
-- [ ] AC8 Bấm ngủ có chuyển cảnh leo lên giường
-- [ ] AC9 Phòng thuyền trưởng thêm chi tiết; bản đồ trong phòng xem được
+- [x] AC6 Ngủ khi thuyền phó đang lái: tàu đi đúng quãng 8 giờ theo đường tự lái, né đất, tới nơi thì neo; gặp tàu địch (400 m) hoặc pháo đài thì dậy sớm (scripts/rest.gd, GM_SCENE=ngu)
+- [x] AC7 12 giờ trong game (tính từ lúc nằm) mới ngủ được một lần, lưu trong save; bỏ chữ "lưu hành trình"; vẫn lưu ngầm khi ngủ, mỗi 90 giây và khi đóng cửa sổ
+- [x] AC8 Bấm ngủ có cảnh đi tới giường, ngồi mép, nằm xuống, đắp chăn
+- [x] AC9 Phòng thuyền trưởng thêm đồ; hải đồ trên bàn đứng sát bấm F mở
 
 ## Giai đoạn AD — Khang yêu cầu 25/12 (tối): áp mạn bằng móc câu
 - [ ] AD1 Địch thấp máu, bấm đổ bộ thì tàu mình bắn móc sang, hai tàu kéo lại gần dần. Trong lúc đó: đang lái thì buông lái, không bắn pháo hàng loạt được (tự vào khẩu pháo bắn thì vẫn được), tàu địch không bắn pháo vào mình; hai bên bắn súng tay qua lại
