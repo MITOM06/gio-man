@@ -1464,6 +1464,16 @@ func _draw_target() -> void:
 
 # ---------- Thanh máu tàu địch + tên cảng, vẽ đè lên cảnh 3D ----------
 
+## Dấu "?" / "!" chỉ hiện khi từ camera thấy được đầu người đó (không lộ địch sau thân tàu, vách, nhà, đồi).
+## Dò tia tốn công nên mỗi người chỉ dò lại 5 lần một giây.
+func _mark_seen(cam: Camera3D, f: Fighter, head: Vector3, dist: float) -> bool:
+	var now := Time.get_ticks_msec()
+	if now >= int(f.get_meta("mark_t", 0)):
+		f.set_meta("mark_t", now + 200)
+		f.set_meta("mark_seen", CamGuard.clear_len(world, cam.global_position, head, 0.05) >= dist - 0.4)
+	return bool(f.get_meta("mark_seen", false))
+
+
 func _to_canvas(screen: Vector2) -> Vector2:
 	return get_viewport().get_stretch_transform().affine_inverse() * screen
 
@@ -1536,7 +1546,7 @@ func _draw_overlay() -> void:
 		if fd > 70.0 or cam.is_position_behind(hp3):
 			continue
 		var fp := _to_canvas(cam.unproject_position(hp3))
-		if f.team == "enemy":
+		if f.team == "enemy" and (f.state == "combat" or f.meter > 0.02) and _mark_seen(cam, f, hp3, fd):
 			if f.state == "combat":
 				_overlay.draw_string_outline(font, fp + Vector2(-20, -10), "!", HORIZONTAL_ALIGNMENT_CENTER, 40, 24, 5, Color(0, 0, 0))
 				_overlay.draw_string(font, fp + Vector2(-20, -10), "!", HORIZONTAL_ALIGNMENT_CENTER, 40, 24, Color(1.0, 0.25, 0.2))
