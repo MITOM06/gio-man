@@ -1715,6 +1715,7 @@ func _cross_to(other: Ship, side: float) -> void:
 	ot = ShipLayout.ladder_near(op, ot)
 	var hp: Array = _hull_point(op, ot, y + 1.2, oside)
 	var grab_l := Vector3((hp[0] as Vector3).x, y, (hp[0] as Vector3).z)
+	var home := ship
 	var wc := pivot.global_rotation.y
 	_to_world()
 	global_position = start
@@ -1724,10 +1725,47 @@ func _cross_to(other: Ship, side: float) -> void:
 	level = "swing"
 	armed = false
 	human.set_weapon("none")
-	var flat := other.visual.to_global(grab_l) - start
+	var grab := other.visual.to_global(grab_l)
+	var flat := grab - start
+	flat.y = 0.0
 	yaw = atan2(flat.x, flat.z)
-	_swing = {"from": start, "to_l": grab_l, "ship": other, "t": 0.0, "dur": 0.6, "grab": true, "oside": oside, "gt": ot}
+	# Đu dây rồi mới bám được thành: dây buộc cao hơn mép mạn tàu kia.
+	var lip: float = other.visual.to_global(Vector3(grab_l.x, ShipBuilder.deck_y(op, ot) + float(op.bul), grab_l.z)).y
+	var mid := (start + grab) * 0.5
+	_swing = {"from": start, "to_l": grab_l, "ship": other, "home": home, "anchor": Vector3(mid.x, maxf(lip, start.y) + 6.0, mid.z),
+		"t": 0.0, "dur": 0.75 + flat.length() * 0.06, "grab": true, "oside": oside, "gt": ot}
+	_show_swing_rope()
+	Sfx.play("sail", global_position, -2.0)
 	Sfx.play("board", global_position, -6.0)
+
+
+func _show_swing_rope() -> void:
+	if _rope == null:
+		_rope = MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.025
+		cm.bottom_radius = 0.025
+		cm.height = 1.0
+		cm.radial_segments = 5
+		cm.rings = 1
+		_rope.mesh = cm
+		_rope.material_override = Human.flat(Color(0.35, 0.27, 0.17), 1.0)
+		_world_parent.add_child(_rope)
+	_rope.visible = true
+
+
+## Độ cao tối thiểu để bàn chân không đi xuyên be tàu s khi bay ngang qua mép mạn.
+static func _over_rail(s: Ship, at: Vector3) -> float:
+	if not is_instance_valid(s):
+		return -INF
+	var p: Dictionary = s.prof
+	var l := s.visual.to_local(at)
+	var t := ShipLayout.t_of(p, l.z)
+	if t <= 0.0 or t >= 1.0:
+		return -INF
+	var rail := ShipBuilder.deck_y(p, t) + float(p.bul)
+	var out := absf(l.x) - ShipBuilder.half_breadth(p, t, rail)
+	return s.visual.to_global(Vector3(l.x, rail, l.z)).y + 0.15 - maxf(out, 0.0) * 1.3
 
 
 ## Đu dây sang tàu đang áp mạn: đường cong con lắc từ lan can tàu mình tới boong tàu kia.
@@ -1749,6 +1787,7 @@ func _start_swing(other: Ship, side: float) -> void:
 	# Điểm buộc dây: trên cao giữa hai tàu (ngang xà buồm).
 	var mid := (start + dest) * 0.5
 	var anchor := Vector3(mid.x, maxf(start.y, dest.y) + 7.0, mid.z)
+	var home := ship
 	var wc := pivot.global_rotation.y
 	_to_world()
 	global_position = start
@@ -1759,19 +1798,8 @@ func _start_swing(other: Ship, side: float) -> void:
 	var flat := dest - start
 	flat.y = 0.0
 	yaw = atan2(flat.x, flat.z)
-	_swing = {"from": start, "to": dest, "to_l": dest_l, "ship": other, "anchor": anchor, "t": 0.0, "dur": 0.75 + flat.length() * 0.06}
-	if _rope == null:
-		_rope = MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.025
-		cm.bottom_radius = 0.025
-		cm.height = 1.0
-		cm.radial_segments = 5
-		cm.rings = 1
-		_rope.mesh = cm
-		_rope.material_override = Human.flat(Color(0.35, 0.27, 0.17), 1.0)
-		_world_parent.add_child(_rope)
-	_rope.visible = true
+	_swing = {"from": start, "to": dest, "to_l": dest_l, "ship": other, "home": home, "anchor": anchor, "t": 0.0, "dur": 0.75 + flat.length() * 0.06}
+	_show_swing_rope()
 	Sfx.play("sail", global_position, -2.0)
 	Sfx.play("board", global_position, -6.0)
 
@@ -1787,32 +1815,29 @@ func _do_swing(delta: float) -> void:
 	# Đích di chuyển theo tàu kia (sóng, trôi).
 	var b := other.visual.to_global(_swing["to_l"])
 	var pos := a.lerp(b, k)
-	if _swing.has("grab"):
-		# Nhảy chồm tới bám mạn tàu cao hơn.
-		global_position = pos + Vector3(0, sin(k * PI) * 0.8, 0)
-		human.rotation = Vector3(0, yaw, 0)
-		human.position = Vector3.ZERO
-		_set_pose("hang")
-		if k >= 1.0:
-			var g: Dictionary = _swing
-			_swing = {}
-			_set_pose("")
-			_start_hull(other, float(g.gt), (g.to_l as Vector3).y, float(g.oside))
-		return
-	pos.y -= sin(k * PI) * 1.6          # võng xuống giữa đường như con lắc
-	pos.y += smoothstep(0.75, 1.0, k) * 0.4
+	var grab := _swing.has("grab")
+	pos.y -= sin(k * PI) * (1.2 if grab else 1.6)          # võng xuống giữa đường như con lắc
+	if not grab:
+		pos.y += smoothstep(0.75, 1.0, k) * 0.4
+	# Không quệt xuyên be: nhấc chân qua mép mạn hai tàu (đáp xuống boong thì cuối đường mới hạ vào trong).
+	var home: Variant = _swing.get("home")
+	if is_instance_valid(home):
+		pos.y = maxf(pos.y, _over_rail(home, pos))
+	if not grab:
+		var need := _over_rail(other, pos)
+		if need > pos.y:
+			pos.y = lerpf(need, pos.y, smoothstep(0.82, 1.0, k))
 	global_position = pos
 	var hand := pos + Vector3(0, 2.05, 0)
 	var anchor: Vector3 = _swing["anchor"]
 	var d := anchor - hand
 	_rope.global_position = (anchor + hand) * 0.5
-	_rope.scale = Vector3(1, d.length(), 1)
 	var up := d.normalized()
 	var x := up.cross(Vector3.FORWARD)
 	if x.length() < 0.01:
 		x = up.cross(Vector3.RIGHT)
 	x = x.normalized()
-	_rope.global_basis = Basis(x, up, x.cross(up).normalized())
+	_rope.global_basis = Basis(x, up, x.cross(up).normalized()).scaled_local(Vector3(1, d.length(), 1))
 	human.rotation = Vector3(0, yaw, 0)
 	human.position = Vector3.ZERO
 	if human.has_method("set_climb"):
@@ -1822,6 +1847,11 @@ func _do_swing(delta: float) -> void:
 	if k >= 1.0:
 		_rope.visible = false
 		_set_pose("")
+		if grab:
+			var g: Dictionary = _swing
+			_swing = {}
+			_start_hull(other, float(g.gt), (g.to_l as Vector3).y, float(g.oside))
+			return
 		var dest_l: Vector3 = _swing["to_l"]
 		_swing = {}
 		_attach_ship(other, dest_l, "deck")

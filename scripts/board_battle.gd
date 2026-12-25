@@ -19,6 +19,7 @@ var world: Node
 var mine: Ship
 var foe: Ship
 var side := 1.0                # tàu địch nằm mạn nào của tàu mình
+var raid := false              # địch quăng móc sang: chúng đổ quân trước, quân mình giữ tàu rồi mới phản công
 var foes: Array = []           # mọi lính địch của trận này (không kể xạ thủ trên chòi)
 var total := 0                 # tổng quân địch, gồm viện binh chưa lên
 var invaded := 0               # số địch đã đặt chân sang tàu mình
@@ -36,7 +37,8 @@ static func rise(a: Ship, b: Ship) -> float:
 	return ShipBuilder.deck_y(b.prof, 0.5) - ShipBuilder.deck_y(a.prof, 0.5)
 
 
-func setup(w: Node, enemy: Ship, at_side: float) -> void:
+func setup(w: Node, enemy: Ship, at_side: float, by_foe := false) -> void:
+	raid = by_foe
 	world = w
 	mine = w.get("player_ship")
 	foe = enemy
@@ -77,6 +79,8 @@ func _plan_theirs() -> void:
 		if i < shooters:
 			f.muster = true
 			f.take_rail(world.call("_rail_spot", foe, -side, i + 1), -side * PI * 0.5)
+		elif raid:
+			_theirs[i % 2].cross.append(f)
 		elif i % 3 == 0:
 			_theirs[0].cross.append(f)
 		elif i % 3 == 2:
@@ -102,12 +106,18 @@ func _plan_ours() -> void:
 		if str(c.station.get("kind", "")) in ["helm", "top", "sick"]:
 			continue
 		if ShipLayout.deck_of(mine.prof, c.position) > 0:
-			_ours[1 + down % 2].cross.append(c)
+			_ours[(2 if raid else 1) + down % 2].cross.append(c)
+			if raid:
+				c.muster_to(_hold_spot(mine, side))   # lên boong chờ đánh
 			down += 1
 		elif rail < RAIL_SHOOTERS:
 			# Giữ lan can bắn yểm trợ, không sang trừ lúc hai bên hết đụng nhau.
 			rail += 1
 			c.take_rail(world.call("_rail_spot", mine, side, rail + 2), side * PI * 0.5)
+		elif raid:
+			_ours[2 + up % 2].cross.append(c)
+			c.muster_to(_hold_spot(mine, side))
+			up += 1
 		else:
 			_ours[up % 3].cross.append(c)
 			up += 1

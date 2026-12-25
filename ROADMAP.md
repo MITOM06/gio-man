@@ -265,6 +265,6 @@ Bổ sung cùng ngày
 - [x] AC9 Phòng thuyền trưởng thêm đồ; hải đồ trên bàn đứng sát bấm F mở
 
 ## Giai đoạn AD — Khang yêu cầu 25/12 (tối): áp mạn bằng móc câu
-- [ ] AD1 Địch thấp máu, bấm đổ bộ thì tàu mình bắn móc sang, hai tàu kéo lại gần dần. Trong lúc đó: đang lái thì buông lái, không bắn pháo hàng loạt được (tự vào khẩu pháo bắn thì vẫn được), tàu địch không bắn pháo vào mình; hai bên bắn súng tay qua lại
-- [ ] AD2 Còn cách một khoảng (chưa sát) đã đu dây sang được; tàu mình thấp hơn thì đu rồi bám thành tàu địch, leo lên đánh
-- [ ] AD3 Chiều ngược lại: tàu mình yếu, sắp nổ mà địch ở gần thì địch cũng bắn móc, kéo hai tàu lại và đổ sang đánh cận chiến
+- [x] AD1 Địch thấp máu, bấm đổ bộ thì tàu mình bắn móc sang, hai tàu kéo lại gần dần. Trong lúc đó: đang lái thì buông lái, không bắn pháo hàng loạt được (tự vào khẩu pháo bắn thì vẫn được), tàu địch không bắn pháo vào mình; hai bên bắn súng tay qua lại
+- [x] AD2 Còn cách một khoảng (chưa sát) đã đu dây sang được; tàu mình thấp hơn thì đu rồi bám thành tàu địch, leo lên đánh
+- [x] AD3 Chiều ngược lại: tàu mình yếu, sắp nổ mà địch ở gần thì địch cũng bắn móc, kéo hai tàu lại và đổ sang đánh cận chiến

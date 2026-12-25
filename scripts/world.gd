@@ -178,6 +178,7 @@ var _edge_foot_t := 0.0
 
 func _ready() -> void:
 	_testing = OS.get_environment("GM_SCENE") != ""
+	foe_grapple = not _testing
 	if OS.get_environment("GM_I18N") != "" or OS.get_environment("GM_SCENE") == "i18n":
 		add_child((load("res://tools/i18n_dump.gd") as Script).new())   # soát chữ tiếng Việt còn sót (tools/i18n_dump.gd)
 	get_window().title = "Gió Mặn"  # no-tr
@@ -556,7 +557,8 @@ func boarding_partner(s: Ship, side: float) -> Variant:
 		return null
 	var e: Ship = _boarding["enemy"]
 	var bside: float = _boarding["side"]
-	if not is_instance_valid(e):
+	# Đang kéo móc mà còn xa hay còn lệch hàng thì chưa đu dây sang được.
+	if not is_instance_valid(e) or (hauling() and not (_boarding["grapple"] as Grapple).swingable()):
 		return null
 	if s == player_ship and side == bside:
 		return e
@@ -1317,7 +1319,7 @@ func gun_near() -> Vector2i:
 	var none := Vector2i(-1, -1)
 	var s := player_ship
 	if mode != Mode.FOOT or character.ship != s or not (character.level == "deck" or character.level == "hold") \
-			or s.sinking or s.boarded or not _boarding.is_empty():
+			or s.sinking or guns_locked():
 		return none
 	var lv := ShipLayout.deck_of(s.prof, character.local)
 	var best := none
@@ -1422,7 +1424,7 @@ func _update_gun(delta: float) -> void:
 		return
 	var s := player_ship
 	if not is_instance_valid(s) or mode != Mode.FOOT or character.ship != s or not character.alive or _dead \
-			or s.sinking or s.boarded or not _boarding.is_empty() or s.held_gun != gun_at \
+			or s.sinking or guns_locked() or s.held_gun != gun_at \
 			or character.level != ("deck" if _gun_level(gun_at.x, gun_at.y) == 0 else "hold"):
 		leave_gun()
 		return
@@ -1665,7 +1667,7 @@ func _stern_muzzles() -> Array:
 ## Đứng trong tầm với của pháo đuôi (ngay sau hai bệ pháo).
 func stern_near() -> bool:
 	if mode != Mode.FOOT or character.ship != player_ship or character.level != "deck" or player_ship.sinking \
-			or player_ship.boarded or not _boarding.is_empty():
+			or guns_locked():
 		return false
 	for m: Vector3 in _stern_muzzles():
 		for x: float in [m.x, 0.0]:
@@ -1732,7 +1734,7 @@ func _update_stern() -> void:
 		return
 	var s := player_ship
 	if not is_instance_valid(s) or mode != Mode.FOOT or character.ship != s or character.level != "deck" \
-			or not character.alive or _dead or s.sinking or s.boarded or not _boarding.is_empty():
+			or not character.alive or _dead or s.sinking or guns_locked():
 		leave_stern()
 		return
 	var aft := _stern_dir()
@@ -2256,7 +2258,7 @@ func _volley(a: Ship, b: Ship, delta: float) -> void:
 		and character.level != "hold"
 	for c_v in ready:
 		var f: Fighter = c_v
-		f.musket_t = randf_range(4.5, 7.5) * (1.0 if _boarding.is_empty() else 3.0)
+		f.musket_t = randf_range(4.5, 7.5) * (1.0 if _boarding.is_empty() or hauling() else 3.0)
 		var tgt: Node3D = null
 		if captain_exposed and (targets.is_empty() or randf() < 0.08):
 			tgt = character
@@ -3895,12 +3897,13 @@ func _find_board_target() -> Ship:
 			continue
 		if e.hp > e.max_hp * 0.5:
 			continue
-		if e.global_position.distance_to(s.global_position) < s.half_len + e.half_len + 22.0:
+		if e.global_position.distance_to(s.global_position) < s.half_len + e.half_len + GRAPPLE_REACH:
 			return e
 	return null
 
 
-func _start_boarding(e: Ship) -> void:
+## haul: quăng móc rồi kéo dần (phím G, và địch quăng sang mình: by_foe). Không thì áp sát ngay (kịch bản thử).
+func _start_boarding(e: Ship, haul := false, by_foe := false) -> void:
 	var s := player_ship
 	var side := 1.0 if (e.global_position - s.global_position).dot(s.right()) > 0.0 else -1.0
 	s.boarded = true
@@ -3909,22 +3912,26 @@ func _start_boarding(e: Ship) -> void:
 	e.boarded = true
 	e.speed = 0.0
 	e.sail_level = 0
-	e.rotation.y = s.rotation.y
-	e.global_position = s.global_position + s.right() * side * (s.half_beam + e.half_beam + 0.9)
-	_boarding = {"enemy": e, "side": side, "t": 0.0, "done": false, "foes": []}
+	_boarding = {"enemy": e, "side": side, "t": 0.0, "done": false, "foes": [], "haul": haul, "by_foe": by_foe}
+	if not haul:
+		e.rotation.y = s.rotation.y
+		e.global_position = s.global_position + s.right() * side * (s.half_beam + e.half_beam + Grapple.JOIN_GAP)
 	if not e.crew_spawned:
 		_spawn_ship_crew(e)
 	# Quân hai bên sang tàu nhau theo đợt (scripts/board_battle.gd).
 	var battle := BoardBattle.new()
-	battle.setup(self, e, side)
+	battle.setup(self, e, side, by_foe)
 	_boarding["battle"] = battle
 	_boarding["foes"] = battle.foes
-	var g := ShipLayout.gangway(s.prof, side)
-	_enter_deck(g - Vector3(side * 0.8, 0, 0), -side * PI * 0.5)
-	character.armed = true
 	Sfx.play("board")
 	Sfx.shout("boarding")
 	_music("music_combat")
+	if haul:
+		_start_haul(e, side, by_foe)
+		return
+	var g := ShipLayout.gangway(s.prof, side)
+	_enter_deck(g - Vector3(side * 0.8, 0, 0), -side * PI * 0.5)
+	character.armed = true
 	var rise := BoardBattle.rise(s, e)
 	if rise > Fighter.CLIMB_DH:
 		Game.say(tr("Áp mạn! Tàu địch cao hơn: chạy ra mạn sát nó, hướng sang đó, nhấn Space để bám rồi giữ W trèo lên."))
@@ -3932,8 +3939,119 @@ func _start_boarding(e: Ship) -> void:
 		Game.say(tr("Áp mạn! Chạy ra mạn sát tàu địch, hướng sang đó rồi nhấn Space để đu dây qua."))
 
 
+# ---------- Móc câu kéo hai tàu lại (scripts/grapple.gd) ----------
+
+const GRAPPLE_REACH := 35.0      # hai tâm cách nhau quá tổng nửa chiều dài chừng này thì móc không tới
+const GRAPPLE_WEAK := 0.3        # tàu mình còn dưới chừng này máu thì địch dám quăng móc
+const GRAPPLE_STRONG := 0.35     # ... và địch phải còn hơn chừng này (yếu thì nó lo chạy)
+const GRAPPLE_WAIT := 2.5        # địch ở trong tầm liên tục chừng này giây mới quăng
+const GRAPPLE_REST := 90.0       # sau một trận áp mạn, địch không quăng móc lại trong chừng này
+var foe_grapple := true          # kịch bản thử tắt đi (trừ grapple)
+var _grapple_cd := 0.0
+var _grapple_t := 0.0
+
+
+## Đang quăng móc kéo nhau, hai mạn chưa sát.
+func hauling() -> bool:
+	return not _boarding.is_empty() and bool(_boarding.get("haul", false))
+
+
+## Không tự đứng pháo được: đã giáp lá cà (đang kéo móc thì vẫn bắn được).
+func guns_locked() -> bool:
+	return not hauling() and (not _boarding.is_empty() or (is_instance_valid(player_ship) and player_ship.boarded))
+
+
+func _start_haul(e: Ship, side: float, by_foe: bool) -> void:
+	var s := player_ship
+	e._pending.clear()                   # loạt đạn địch đang châm dở: thôi
+	s.sail_target = 0
+	if mode == Mode.SAIL:
+		# Buông lái, đứng dậy ngay cạnh bánh lái.
+		_enter_deck(ShipLayout.helm_pos(s.prof) + Vector3(0.9, 0, 0.3), -side * PI * 0.5)
+	if gun_at.x < 0 and not stern_at and swivel_at < 0:
+		character.armed = true
+	var g := Grapple.new()
+	add_child(g)
+	g.setup(s, e, side, by_foe)
+	_boarding["grapple"] = g
+	_boarding["swing_told"] = false
+	# Thêm người ra lan can bắn súng trong lúc hai tàu đang vào.
+	var extra: Array = []
+	for pair: Array in [[s, e], [e, s]]:
+		var before: Array = (pair[0] as Ship).crew.filter(func(c: Variant) -> bool: return is_instance_valid(c) and (c as Fighter).shooter)
+		_man_rail(pair[0], pair[1])
+		for c_v in (pair[0] as Ship).crew:
+			if is_instance_valid(c_v) and (c_v as Fighter).shooter and not before.has(c_v):
+				extra.append(c_v)
+	_boarding["extra_rail"] = extra
+	if by_foe:
+		Game.say(tr("Địch quăng móc sang tàu mình! Chúng đang kéo hai tàu lại để đánh giáp lá cà."))
+	else:
+		Game.say(tr("Quăng móc! Anh em đang kéo tàu địch lại. Tự đứng pháo vẫn bắn được."))
+
+
+func _update_haul(e: Ship, delta: float) -> void:
+	var g: Grapple = _boarding["grapple"]
+	var joined := g.step(delta)
+	if not bool(_boarding["swing_told"]) and g.swingable():
+		_boarding["swing_told"] = true
+		if not joined:
+			Game.say(tr("Đủ gần rồi: ra mạn, hướng sang tàu địch, nhấn Space để đu dây qua."))
+	if not joined:
+		return
+	_boarding["haul"] = false
+	for f_v in _boarding["extra_rail"]:
+		if is_instance_valid(f_v) and (f_v as Fighter).alive and (f_v as Fighter).shooter:
+			(f_v as Fighter).leave_rail()
+	leave_gun()
+	leave_stern()
+	if character.active and character.alive and character.ship == player_ship:
+		character.armed = true
+	if BoardBattle.rise(player_ship, e) > Fighter.CLIMB_DH:
+		Game.say(tr("Áp mạn! Tàu địch cao hơn: chạy ra mạn sát nó, hướng sang đó, nhấn Space để bám rồi giữ W trèo lên."))
+	else:
+		Game.say(tr("Áp mạn! Chạy ra mạn sát tàu địch, hướng sang đó rồi nhấn Space để đu dây qua."))
+
+
+## Tàu e có đang muốn áp vào quăng móc mình không (enemy_ai.gd hỏi để lái áp sát).
+func wants_grapple(e: Ship) -> bool:
+	var s := player_ship
+	if not foe_grapple or _grapple_cd > 0.0 or not _boarding.is_empty() or _dead or hunting() \
+			or not is_instance_valid(s) or s.sinking or s.boarded or not player_ship_engaged() or s.hp >= s.max_hp * GRAPPLE_WEAK:
+		return false
+	if e.sinking or e.boarded or e.has_meta("doomed") or e.hp <= e.max_hp * GRAPPLE_STRONG:
+		return false
+	# Đang hạ xuồng đổ bộ, hay đang đỗ ở cầu tàu trong cảng: để yên.
+	if landing.state != "":
+		return false
+	for isl: Island in islands:
+		if isl.has_port and Vector2(isl.pier_end.x - s.global_position.x, isl.pier_end.z - s.global_position.z).length() < s.half_len + 30.0:
+			return false
+	return e.faction == "pirate" or (e.faction == "navy" and Game.notoriety >= 0.25)
+
+
+func _update_foe_grapple(delta: float) -> void:
+	_grapple_cd = maxf(0.0, _grapple_cd - delta)
+	var best: Ship = null
+	for e_v in enemies:
+		if not is_instance_valid(e_v):
+			continue
+		var e: Ship = e_v
+		if wants_grapple(e) and e.global_position.distance_to(player_ship.global_position) < player_ship.half_len + e.half_len + GRAPPLE_REACH:
+			best = e
+			break
+	if best == null:
+		_grapple_t = 0.0
+		return
+	_grapple_t += delta
+	if _grapple_t >= GRAPPLE_WAIT:
+		_grapple_t = 0.0
+		_start_boarding(best, true, true)
+
+
 func _check_boarding() -> void:
-	if _boarding.is_empty() or bool(_boarding["done"]):
+	# Đang kéo móc thì chưa tính thắng (cảnh đầu hàng cần hai tàu sát nhau).
+	if _boarding.is_empty() or bool(_boarding["done"]) or hauling():
 		return
 	var e: Ship = _boarding["enemy"]
 	# Tàu đang nổ / chìm (vd thuốc nổ gài): không tính là chiếm được, phần thưởng đánh chìm do _on_enemy_sunk lo.
@@ -3984,6 +4102,10 @@ func _end_boarding(victory: bool) -> void:
 	var e: Ship = _boarding["enemy"]
 	var foes: Array = _boarding["foes"]
 	var to_fleet := bool(_boarding.get("to_fleet", false))
+	var grap: Variant = _boarding.get("grapple")
+	if grap != null and is_instance_valid(grap):
+		(grap as Node).queue_free()
+	_grapple_cd = GRAPPLE_REST
 	_boarding = {}
 	for c_v in foes:
 		if not is_instance_valid(c_v):
@@ -4039,17 +4161,22 @@ func _update_boarding(delta: float) -> void:
 	if not is_instance_valid(e) or not is_instance_valid(player_ship):
 		_end_boarding(false)
 		return
-	# Giữ hai tàu áp sát nhau.
 	var s := player_ship
 	var side: float = _boarding["side"]
-	e.rotation.y = s.rotation.y
-	e.global_position = s.global_position + s.right() * side * (s.half_beam + e.half_beam + 0.9)
+	if hauling():
+		_update_haul(e, delta)
+	else:
+		# Giữ hai tàu áp sát nhau.
+		e.rotation.y = s.rotation.y
+		e.global_position = s.global_position + s.right() * side * (s.half_beam + e.half_beam + Grapple.JOIN_GAP)
 	_boarding["t"] = float(_boarding["t"]) + delta
 	if bool(_boarding["done"]):
 		if float(_boarding["t"]) >= 0.0:
 			_enter_sail()
 			_end_boarding(true)
 		return
+	if hauling():
+		return      # quân hai bên chỉ sang khi đã sát mạn
 	var battle: BoardBattle = _boarding["battle"]
 	battle.update(delta)
 	_invaded = battle.invaded
@@ -4081,6 +4208,7 @@ func _process(delta: float) -> void:
 		_update_foot()
 
 	_update_boarding(delta)
+	_update_foe_grapple(delta)
 	_update_loot(delta)
 	_update_spy()
 	_update_barrels(delta)
@@ -4273,7 +4401,7 @@ func _update_sail(delta: float) -> void:
 	var lines: Array = []
 	var dobo := landing.option() if _land_opt.get("type", "") != "port" else {}
 	if _board_opt != null:
-		lines.append(tr("[G] Áp mạn %s") % _board_opt.display_name)
+		lines.append(tr("[G] Quăng móc áp mạn %s") % _board_opt.display_name)
 	if not dobo.is_empty():
 		lines.append(tr("[F] Đổ bộ lên %s") % str(dobo.name))
 		if s.anchored:
@@ -4770,6 +4898,8 @@ func _update_foot() -> void:
 				hud.set_prompt(tr("Hướng ra ngoài + Space: bám mạn tàu bên kia rồi trèo lên"))
 			else:
 				hud.set_prompt(tr("Hướng ra ngoài + Space: đu dây sang tàu bên kia"))
+		elif hauling() and rside == (float(_boarding["side"]) if ch.ship == player_ship else -float(_boarding["side"])):
+			hud.set_prompt(tr("Chờ dây kéo hai tàu gần thêm rồi mới đu sang được"))
 		else:
 			hud.set_prompt(tr("Hướng ra ngoài + Space: nhảy qua lan can"))
 	elif _foot_opt.is_empty() and ch.wall_ahead():
@@ -5450,7 +5580,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.is_action_pressed("barrel"):
 			drop_barrel()
 		elif event.is_action_pressed("board") and _board_opt != null:
-			_start_boarding(_board_opt)
+			_start_boarding(_board_opt, true)
 
 
 func _foot_attack() -> void:
@@ -7324,6 +7454,259 @@ func _test_vault(side: float) -> void:
 			var who := "own" if character.ship == player_ship else ("none" if character.ship == null else "other")
 			print("  vault t=", i, " level=", character.level, " ship=", who, " y=", snappedf(character.global_position.y, 0.01), " local=", character.local.snapped(Vector3.ONE * 0.01))
 	Input.action_release("move_fwd")
+
+
+# ---------- Thử móc câu áp mạn (GM_SCENE=grapple). GM_PART=low,high,raid,near ----------
+
+## Máy quay nhìn hai tàu từ phía mũi, chếch trên.
+func _gr_shot(e: Ship, suffix: String, at: Variant = null) -> void:
+	if OS.get_environment("GM_SHOT") == "":
+		return
+	var cam := _b2_cam(e, 30.0, 14.0)
+	var mid := (player_ship.global_position + e.global_position) * 0.5 + Vector3.UP * 4.0
+	var span := player_ship.global_position.distance_to(e.global_position) + player_ship.half_len
+	if at == null:
+		cam.look_at_from_position(mid + player_ship.forward() * (span * 0.9 + 12.0) + Vector3.UP * (span * 0.35 + 8.0), mid, Vector3.UP)
+	else:
+		cam.look_at_from_position((at as Vector3) + player_ship.forward() * 11.0 + Vector3.UP * 4.0, (at as Vector3) + Vector3.UP, Vector3.UP)
+	await _b2_shot(cam, suffix)
+	cam.queue_free()
+	character.camera.current = true
+
+
+## Ta quăng móc sang địch đang chéo hướng: kéo vào không đè nhau, tự đứng pháo, đu / bám sang, đánh tới thắng.
+func _gr_attack(ok: Callable, mine_id: String, tier: int, th: float, tag: String) -> void:
+	await _b2_reset(mine_id)
+	if hud.modal == "plunder":
+		plunder_choose("repair")
+	var s := player_ship
+	var e: Ship = await _b2_foe(tier)
+	var far := s.half_beam + (e.half_len if absf(th) > 0.3 else e.half_beam) + 14.0
+	e.global_position = s.global_position + s.right() * far + s.forward() * 10.0
+	e.rotation.y = s.rotation.y + th
+	await _wait(0.3)
+	ok.call(_board_opt == e, tag + "_co_loi_moi_G")
+	var ev := InputEventAction.new()
+	ev.action = "board"
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await _wait(0.1)
+	ok.call(hauling() and mode == Mode.FOOT and character.ship == s and character.local.distance_to(ShipLayout.helm_pos(s.prof)) < 2.5, tag + "_buong_lai_dung_canh_banh_lai")
+	if not hauling():
+		return
+	character.hp = 99999.0
+	character.max_hp = 99999.0
+	var g: Grapple = _boarding["grapple"]
+	var side := float(_boarding["side"])
+	for k in 2:
+		_player_fire(k)
+	_fire_mortar()
+	ok.call(s._pending.is_empty(), tag + "_khong_ban_loat")
+	var shots0 := Fighter.musket_shots
+	# Tự đứng khẩu pháo mạn đang áp mà bắn.
+	var gi := Vector2i(1 if side > 0.0 else 0, 0)
+	man_gun(gi)
+	s.gun_loaded[gi.x][gi.y] = true
+	await _wait(0.3)
+	# Pháo tầng dưới mở nắp mất một lúc mới bắn được.
+	var shot_ok := false
+	for i in 25:
+		shot_ok = gun_at == gi and gun_fire()
+		if shot_ok:
+			break
+		await _wait(0.2)
+	ok.call(shot_ok, tag + "_tu_dung_phao_van_ban")
+	await _wait(0.5)
+	await _gr_shot(e, tag + "_1moc")
+	var worst := 0.0
+	var last := e.global_position
+	var last_f := Engine.get_physics_frames()
+	var overlapped := false
+	var enemy_fired := false
+	var t := 0.0
+	var mid_shot := false
+	while hauling() and not g.swingable() and t < 30.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		var f := Engine.get_physics_frames()
+		if f > last_f:
+			worst = maxf(worst, e.global_position.distance_to(last) / float(f - last_f))
+			last = e.global_position
+			last_f = f
+		overlapped = overlapped or g.overlap(g.pose(), 0.0)
+		enemy_fired = enemy_fired or not e._pending.is_empty()
+		if not mid_shot and t > 2.0:
+			mid_shot = true
+			await _gr_shot(e, tag + "_2keo")
+			await _wait(0.3)
+			last = e.global_position
+			last_f = Engine.get_physics_frames()
+	leave_gun()
+	ok.call(g.swingable() and hauling(), tag + "_du_duoc_khi_chua_sat (gap=%.1f)" % g.gap())
+	var gap_at := g.gap()
+	# Đu sang khi còn hở.
+	# Chỗ nhảy tránh chân dây chằng (nhấn Space ở đó là leo cột).
+	var z := 0.0
+	for k: float in [0.45, 0.4, 0.55, 0.35, 0.6]:
+		z = ShipLayout.z_of(s.prof, k)
+		var at := Vector3(side * (ShipLayout.deck_half_width(s.prof, z) - 0.3), 0, z)
+		at.y = ShipLayout.floor_y(s.prof, at.x, z)
+		if s.mast_list.all(func(m: Dictionary) -> bool: return at.distance_to(ShipLayout.shroud_foot(s.prof, m, side)) > 1.3):
+			break
+	_enter_deck(Vector3(side * (ShipLayout.deck_half_width(s.prof, z) - 0.8), ShipLayout.floor_y(s.prof, 0.0, z), z), -side * PI * 0.5)
+	var levels := {}
+	var swung := [false]
+	var probe := func() -> void:
+		var shot := false
+		while is_inside_tree() and not swung[0]:
+			await get_tree().physics_frame
+			if not is_instance_valid(e):
+				break
+			levels[character.level] = true
+			overlapped = overlapped or (hauling() and g.overlap(g.pose(), 0.0))
+			if not shot and OS.get_environment("GM_SHOT") != "" and ((character.level == "hull") or (character.level == "swing" and float(character._swing.get("t", 0.0)) > 0.5)):
+				shot = true
+				await _gr_shot(e, tag + "_3du", character.global_position)
+	probe.call()
+	await _test_vault(side)
+	swung[0] = true
+	print("GRAPPLE ", tag, " gap_luc_du=", snappedf(gap_at, 0.1), " levels=", levels.keys(), " rise=", snappedf(BoardBattle.rise(s, e), 0.1))
+	ok.call(character.ship == e and character.level == "deck", tag + "_sang_duoc_boong_dich")
+	ok.call(levels.has("swing") and (BoardBattle.rise(s, e) <= Fighter.CLIMB_DH or levels.has("hull")), tag + "_du_day_roi_bam_leo")
+	t = 0.0
+	while hauling() and t < 30.0:
+		await _wait(0.1)
+		t += 0.1
+		overlapped = overlapped or g.overlap(g.pose(), 0.0)
+		enemy_fired = enemy_fired or not e._pending.is_empty()
+	ok.call(not hauling() and absf(g.gap() - Grapple.JOIN_GAP) < 0.1, tag + "_keo_toi_sat")
+	ok.call(not overlapped and worst < 0.25, tag + "_khong_de_nhau_keo_muot (buoc=%.3f)" % worst)
+	ok.call(not enemy_fired, tag + "_dich_khong_ban_phao")
+	ok.call(Fighter.musket_shots > shots0, tag + "_ban_sung_qua_lai")
+	await _wait(4.0)
+	await _gr_shot(e, tag + "_4sat")
+	var battle: BoardBattle = _boarding["battle"]
+	ok.call(battle.wave >= 1, tag + "_quan_bat_dau_sang")
+	battle.release_all()
+	t = 0.0
+	while not _boarding.is_empty() and not bool(_boarding["done"]) and t < 60.0:
+		for f_v in _boarding["foes"]:
+			if is_instance_valid(f_v) and (f_v as Fighter).alive:
+				(f_v as Fighter).hurt(999.0, null, "sword")
+				break
+		await _wait(0.1)
+		t += 0.1
+	await _wait(3.5)
+	ok.call(_boarding.is_empty() and mode == Mode.SAIL and not player_ship.boarded and not is_instance_valid(g), tag + "_chiem_tau_thu_day")
+	ok.call(is_instance_valid(e) and (e.has_meta("doomed") or not enemies.has(e)), tag + "_luat_cu_tau_chiem_cho_no")
+
+
+## Địch quăng móc sang khi tàu mình sắp nổ.
+func _gr_raid(ok: Callable, mine_id: String, tier: int, tag: String) -> void:
+	await _b2_reset(mine_id)
+	if hud.modal == "plunder":
+		plunder_choose("repair")
+	var s := player_ship
+	var e: Ship = await _b2_foe(tier, 18.0)
+	e.hp = e.max_hp
+	foe_grapple = true
+	_grapple_cd = 0.0
+	await _wait(3.5)
+	ok.call(_boarding.is_empty(), tag + "_tau_khoe_thi_khong")
+	s.hp = s.max_hp * 0.2
+	var t := 0.0
+	while _boarding.is_empty() and t < 8.0:
+		await _wait(0.1)
+		t += 0.1
+	ok.call(not _boarding.is_empty() and bool(_boarding["by_foe"]) and hauling(), tag + "_dich_quang_moc")
+	if _boarding.is_empty():
+		return
+	foe_grapple = false
+	character.hp = 99999.0
+	character.max_hp = 99999.0
+	ok.call(mode == Mode.FOOT and character.ship == s, tag + "_buong_lai")
+	await _wait(0.6)
+	await _gr_shot(e, tag + "_1moc")
+	var g: Grapple = _boarding["grapple"]
+	await _wait(0.8)
+	ok.call(g.bites >= 2, tag + "_moc_can_vao_man (%d)" % g.bites)
+	if OS.get_environment("GM_SHOT") != "":
+		var at: Vector3 = s.visual.to_global(g._hooks[1].b)
+		var cam := _b2_cam(e, 6.0, 3.0)
+		cam.look_at_from_position(at - (e.global_position - s.global_position).normalized() * 3.5 + s.forward() * 3.0 + Vector3.UP * 2.2, at, Vector3.UP)
+		await _b2_shot(cam, tag + "_1can")
+		cam.queue_free()
+		character.camera.current = true
+	var overlapped := false
+	t = 0.0
+	while hauling() and t < 30.0:
+		await _wait(0.1)
+		t += 0.1
+		overlapped = overlapped or g.overlap(g.pose(), 0.0)
+	ok.call(not hauling() and not overlapped, tag + "_keo_sat_khong_de")
+	await _wait(9.0)
+	var over := 0
+	var mine_over := 0
+	for f_v in _boarding["foes"]:
+		if is_instance_valid(f_v) and (f_v as Fighter).alive and (f_v as Fighter).ship == s:
+			over += 1
+	for c_v in s.crew:
+		if is_instance_valid(c_v) and (c_v as Fighter).alive and (c_v as Fighter).ship == e:
+			mine_over += 1
+	var battle: BoardBattle = _boarding["battle"]
+	print("GRAPPLE ", tag, " invaded=", battle.invaded, " foes_on_mine=", over, " mine_on_foe=", mine_over, " wave=", battle.wave, " rise=", snappedf(BoardBattle.rise(s, e), 0.1))
+	ok.call(battle.invaded > 0 and mine_over == 0, tag + "_dich_do_sang_quan_minh_giu_tau")
+	await _gr_shot(e, tag + "_2do_bo")
+	_end_boarding(false)
+	_grapple_cd = GRAPPLE_REST
+	s.hp = s.max_hp * 0.2
+	foe_grapple = true
+	await _wait(4.0)
+	ok.call(_boarding.is_empty(), tag + "_nghi_roi_moi_quang_lai")
+	foe_grapple = false
+
+
+## Tàu địch máy tự lái áp vào khi tàu mình sắp nổ, rồi quăng móc.
+func _gr_near(ok: Callable) -> void:
+	await _b2_reset("thuyen_chai")
+	var s := player_ship
+	var e: Ship = await _b2_foe(3, 130.0)
+	e.hp = e.max_hp
+	e.anchored = false
+	(e.get_meta("ai") as Node).process_mode = Node.PROCESS_MODE_INHERIT
+	s.hp = s.max_hp * 0.25
+	foe_grapple = true
+	_grapple_cd = 0.0
+	var t := 0.0
+	while _boarding.is_empty() and t < 60.0 and not _dead:
+		s.hp = s.max_hp * 0.25
+		await _wait(0.2)
+		t += 0.2
+	ok.call(not _boarding.is_empty() and bool(_boarding.get("by_foe", false)), "may_tu_ap_vao_quang_moc (t=%.1f d=%.0f)" % [t, e.global_position.distance_to(s.global_position)])
+	foe_grapple = false
+
+
+func _test_grapple() -> void:
+	var bad: Array = []
+	var ok := func(c: bool, what: String) -> void:
+		print("GRAPPLE ", what, " = ", c)
+		if not c:
+			bad.append(what)
+	var parts := OS.get_environment("GM_PART")
+	var run := func(n: String) -> bool: return parts == "" or parts.split(",").has(n)
+	_general_t = 1e9
+	_spawn_t = 1e9
+	await _wait(0.5)
+	if run.call("low"):
+		await _gr_attack(ok, "thuyen_chai", 7, 1.75, "thap")
+	if run.call("high"):
+		await _gr_attack(ok, "than_phong", 0, -2.8, "cao")
+	if run.call("raid"):
+		await _gr_raid(ok, "thuyen_chai", 4, "bi_moc_thap")
+		await _gr_raid(ok, "than_phong", 1, "bi_moc_cao")
+	if run.call("near"):
+		await _gr_near(ok)
+	print("GRAPPLE OK" if bad.is_empty() else "GRAPPLE FAIL " + str(bad))
 
 
 # ---------- Thử trận đổ bộ (GM_SCENE=boarding2). GM_PART=tier,climb,swing,long,blast; GM_TRIALS = số trận AI đo giờ ----------
@@ -9337,6 +9720,9 @@ func _run_scenario() -> void:
 		"noclip":
 			# 23/12: người, vật, xác chết không xuyên qua nhau (scripts/noclip_test.gd). In "NOCLIP OK".
 			await (load("res://scripts/noclip_test.gd") as Script).call("run", self)
+			get_tree().quit()
+		"grapple":
+			await _test_grapple()
 			get_tree().quit()
 		"boarding2":
 			await _test_boarding2()
