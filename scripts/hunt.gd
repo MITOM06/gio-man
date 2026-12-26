@@ -279,6 +279,10 @@ func _clear_fish() -> void:
 	for f: Variant in fish:
 		if is_instance_valid(f):
 			(f as Node).queue_free()
+	# Con của lượt trước còn đang lặn đi (BigFish.leave) thì dọn luôn: mỗi lượt săn chỉ có đúng một con.
+	for n: Node in get_tree().get_nodes_in_group("sea_beast"):
+		if n is BigFish and (n as BigFish).state == "leave":
+			n.queue_free()
 	fish = []
 	quarry = null
 

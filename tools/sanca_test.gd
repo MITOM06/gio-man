@@ -413,7 +413,7 @@ static func _part_f(w: Node) -> void:
 	var h: Hunt = w.hunt
 	var s: Ship = w.player_ship
 	_park(w, Hunt.ZONES[1])
-	await w._wait(3.0)
+	await w._wait(7.0)      # con của phần thử trước (nếu có) lặn đi mất rồi
 	_ok(_fish_count(w) == 0, "bai_khong_co_ca_boi_san", _fish_count(w))
 	s.sail_level = 1
 	s.anchored = false
