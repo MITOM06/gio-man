@@ -892,6 +892,9 @@ func quest_event(fn: String, args: Array = []) -> Variant:
 	return null
 
 
+const LOOT_REACH := 40.0        # hạ lính xa hơn chừng này thì không nhặt được gì trong người hắn
+
+
 func on_fighter_died(f: Fighter, _kind: String) -> void:
 	quest_event("on_fighter_died", [f, _kind])
 	if f.has_meta("home") and is_instance_valid(f.get_meta("home")):
@@ -913,10 +916,13 @@ func on_fighter_died(f: Fighter, _kind: String) -> void:
 		if is_instance_valid(player_ship):
 			_reassign_crew(player_ship)
 	# Lục được cuộn băng trong người lính.
-	if f.team == "enemy" and randf() < 0.2 and Gadgets.count("bang") < int(Gadgets.HEALS.bang.max) and character.active:
+	# (AF6: chỉ khi ở gần đó hoặc đang áp mạn tàu ấy; loot = 0 là chết vì tàu nổ / chìm xuống biển, không ai lục được.)
+	var at_hand: bool = f.loot > 0 and ((not _boarding.is_empty() and f.ship != null and (f.ship == _boarding.get("enemy") or f.ship == player_ship)) \
+		or (f.ship == null and landing != null and landing.ashore) or f.global_position.distance_to(focus_position()) < LOOT_REACH)
+	if f.team == "enemy" and at_hand and randf() < 0.2 and Gadgets.count("bang") < int(Gadgets.HEALS.bang.max) and character.active:
 		Game.kit["bang"] = Gadgets.count("bang") + 1
 		Game.say(tr("Nhặt được một cuộn băng vải."))
-	if f.team == "enemy" and f.loot > 0:
+	if f.team == "enemy" and at_hand:
 		_coin_buf += f.loot
 		_coin_t = 0.6
 	if not _boarding.is_empty():
@@ -957,6 +963,17 @@ func on_mast_top() -> void:
 	Game.say(tr("Chòi quan sát: [F] leo xuống, [Space] lao xuống biển."))
 
 
+## AF6: đạn súng tay không xuyên sàn, vách khoang, vỏ tàu: người trong hầm / trong phòng chỉ trúng khi người bắn ở
+## cùng buồng (hoặc nhìn thẳng qua cửa), và ngược lại.
+func _bullet_reaches(f: Fighter) -> bool:
+	var ch := character
+	if ch.ship != null and ch.ship == f.ship:
+		return Fighter.open_line(f.ship.prof, ch.local, f.position)
+	if ch.ship != null and (ch.level == "hold" or ShipLayout.in_cabin(ch.ship.prof, ch.local)):
+		return false
+	return f.ship == null or (ShipLayout.deck_of(f.ship.prof, f.position) == 0 and not ShipLayout.in_cabin(f.ship.prof, f.position))
+
+
 ## Người chơi bắn súng: tìm kẻ địch trúng tia ngắm.
 func player_shot(origin: Vector3, dir: Vector3, dmg: float, max_range := 140.0) -> Vector3:
 	var best: Fighter = null
@@ -975,7 +992,7 @@ func player_shot(origin: Vector3, dir: Vector3, dmg: float, max_range := 140.0) 
 		if t < 0.5 or t > best_t:
 			continue
 		var miss := (origin + dir * t).distance_to(centre)
-		if miss < 0.55 + t * 0.004:
+		if miss < 0.55 + t * 0.004 and _bullet_reaches(f):
 			best = f
 			best_t = t
 	# Thú trên đảo: trúng con nào gần hơn lính thì tính con đó.
@@ -1017,8 +1034,7 @@ func player_shot(origin: Vector3, dir: Vector3, dmg: float, max_range := 140.0) 
 	if beast != null:
 		beast.hurt(dmg, character, "pistol")
 	if best != null:
-		best.hurt(dmg, character, "pistol")
-		FX.hull_hit(self, best.global_transform * Vector3(0, 1.2, 0))
+		best.hurt(dmg, character, "pistol")      # máu văng do Fighter._hit_fx lo (trước đây còn văng cả dăm gỗ)
 	# Tiếng súng báo động cả vùng.
 	for c_v in combatants:
 		if not is_instance_valid(c_v):
@@ -1687,6 +1703,8 @@ func _grapeshot(from: Vector3, dir: Vector3) -> int:
 		var f: Fighter = c_v
 		if not f.alive or f.team != "enemy":
 			continue
+		if f.ship != null and (ShipLayout.deck_of(f.ship.prof, f.position) > 0 or ShipLayout.in_cabin(f.ship.prof, f.position)):
+			continue      # dưới boong / trong phòng: vỏ tàu che
 		var centre := f.global_transform * Vector3(0, 1.05, 0)
 		var t := (centre - from).dot(dir)
 		if t < 1.0 or t > Swivel.RANGE:
@@ -2206,6 +2224,8 @@ func _update_enemy_crews(delta: float) -> void:
 		var hostile := e.faction == "pirate" or (e.faction == "navy" and Game.notoriety >= 0.25)
 		var near_player := is_instance_valid(player_ship) and e.global_position.distance_to(player_ship.global_position) < 500.0
 		e.alarm = e.boarded or (hostile and near_player) or (ai != null and float(ai.get("aggro")) > 0.0)
+		if e.has_meta("sab_alarm"):      # AF2: tàu đang neo của nhiệm vụ phá tàu, báo động do scripts/sabotage.gd quyết
+			e.alarm = e.boarded or bool(e.get_meta("sab_alarm"))
 		var d := e.global_position.distance_to(focus)
 		if not e.crew_spawned and d < CREW_SPAWN_R:
 			_spawn_ship_crew(e)
@@ -2307,11 +2327,12 @@ func _volley(a: Ship, b: Ship, delta: float) -> void:
 		if not is_instance_valid(o_v) or not bool(o_v.get("alive")) or o_v == character:
 			continue
 		var o: Fighter = o_v as Fighter
-		if o != null and o.ship == b and (o.team == "enemy") != (a.faction != "player") and ShipLayout.deck_of(b.prof, o.position) == 0:
+		if o != null and o.ship == b and (o.team == "enemy") != (a.faction != "player") and ShipLayout.deck_of(b.prof, o.position) == 0 \
+				and not ShipLayout.in_cabin(b.prof, o.position):
 			targets.append(o)
 	# Thuyền trưởng (người chơi) lộ trên boong cũng là mục tiêu của địch.
 	var captain_exposed := a != player_ship and character.active and character.alive and character.ship != null \
-		and character.level != "hold"
+		and character.level != "hold" and not ShipLayout.in_cabin(character.ship.prof, character.local)
 	for c_v in ready:
 		var f: Fighter = c_v
 		f.musket_t = randf_range(4.5, 7.5) * (1.0 if _boarding.is_empty() or hauling() else 3.0)
@@ -2437,7 +2458,7 @@ func _threats_near(r: float) -> bool:
 			continue
 		var e: Ship = e_v
 		var hostile := e.faction == "pirate" or (e.faction == "navy" and Game.notoriety >= 0.25)
-		if hostile and not e.sinking and not e.has_meta("doomed") and e.global_position.distance_to(player_ship.global_position) < r:
+		if hostile and not e.sinking and not e.has_meta("doomed") and not Sabotage.quiet(e) and e.global_position.distance_to(player_ship.global_position) < r:
 			return true
 	return false
 
@@ -2619,16 +2640,29 @@ func plant_keg() -> PowderKeg:
 	k.ship = s
 	k.world = self
 	k.powder = PowderKeg.near_powder(p, lp)
+	# AF2: tàu neo của nhiệm vụ phá tàu thì ngòi cháy chậm (scripts/sabotage.gd).
+	var slow: Variant = quest_event("keg_fuse", [s, k.powder])
+	if slow != null and float(slow) > 0.0:
+		k.fuse = float(slow)
 	s.visual.add_child(k)
 	k.position = lp
 	k.rotation.y = randf() * TAU
 	kegs.append(k)
 	Sfx.play("chest_open", k.global_position, -4.0)
 	if k.powder:
-		Game.say(tr("Gài thuốc nổ vào KHO THUỐC SÚNG! Ngòi %d giây: chạy khỏi tàu, nổ là cả tàu tung lên!") % int(PowderKeg.FUSE))
+		Game.say(tr("Gài thuốc nổ vào KHO THUỐC SÚNG! Ngòi %d giây: chạy khỏi tàu, nổ là cả tàu tung lên!") % int(k.fuse))
 	else:
-		Game.say(tr("Châm ngòi! %d giây nữa nổ: chạy khỏi tàu! (còn %d thùng)") % [int(PowderKeg.FUSE), Game.charges])
+		Game.say(tr("Châm ngòi! %d giây nữa nổ: chạy khỏi tàu! (còn %d thùng)") % [int(k.fuse), Game.charges])
 	return k
+
+
+## Châm lại ngòi của thùng bị lính dập.
+func relight_keg(k: Variant) -> void:
+	if not is_instance_valid(k) or not (k as PowderKeg).out:
+		return
+	var slow: Variant = quest_event("keg_fuse", [(k as PowderKeg).ship, (k as PowderKeg).powder])
+	(k as PowderKeg).relight(float(slow) if slow != null and float(slow) > 0.0 else PowderKeg.FUSE)
+	Game.say(tr("Châm lại ngòi! %d giây nữa nổ: chạy khỏi tàu!") % int((k as PowderKeg).fuse))
 
 
 ## Mỗi khung: đếm ngược ngòi trên HUD; tàu địch chìm dưới chân thì người chơi rơi xuống biển (không kẹt theo xác tàu).
@@ -2638,7 +2672,7 @@ func _update_kegs() -> void:
 	var aboard := false
 	for k_v: Variant in kegs:
 		var k: PowderKeg = k_v
-		if k.exploded:
+		if k.exploded or k.out:
 			continue
 		left = minf(left, k.time_left())
 		aboard = aboard or (is_instance_valid(k.ship) and character.ship == k.ship)
@@ -2935,7 +2969,7 @@ var _mate_hold_fire := false     # kiểm thử: không cho bắn
 
 ## Địch đáng đánh: hải tặc, tàu tuần tra khi đang bị truy nã, hoặc kẻ vừa bắn mình.
 func _is_foe(e: Ship) -> bool:
-	if e == null or not is_instance_valid(e) or e.sinking or e.boarded:
+	if e == null or not is_instance_valid(e) or e.sinking or e.boarded or Sabotage.quiet(e):
 		return false
 	if e.faction == "pirate" or (e.faction == "navy" and Game.notoriety >= 0.25):
 		return true
@@ -3558,7 +3592,10 @@ func _hostiles_near(r: float) -> bool:
 		if not is_instance_valid(e_v):
 			continue
 		var e: Ship = e_v
-		if (e.faction == "pirate" or e.faction == "navy") and not e.sinking and e.global_position.distance_to(player_ship.global_position) < r:
+		# AF6: tàu tuần tra không truy mình (cảng nào cũng có) và tàu neo chưa biết có mình thì không cản.
+		var ai: Node = e.get_meta("ai", null)
+		var hostile := e.faction == "pirate" or (e.faction == "navy" and (Game.notoriety >= 0.25 or (ai != null and float(ai.get("aggro")) > 0.0)))
+		if hostile and not e.sinking and not e.boarded and not e.has_meta("doomed") and not Sabotage.quiet(e) and e.global_position.distance_to(player_ship.global_position) < r:
 			return true
 	return false
 
@@ -3685,7 +3722,7 @@ func _on_enemy_sunk(ship: Ship, killer: Node) -> void:
 		return
 	if ship.faction == "merchant":
 		_add_notoriety(1.0, tr("đánh chìm tàu buôn"))
-	elif ship.faction == "navy":
+	elif ship.faction == "navy" and not ship.has_meta("sab_covert"):      # phá tàu neo mà không ai thấy mặt: không ai biết là mình
 		_add_notoriety(0.6, tr("đánh chìm tàu tuần tra"))
 	Game.sunk_count += 1
 	_award_shards(ship, false)
@@ -4539,7 +4576,7 @@ func _update_sail(delta: float) -> void:
 	_board_opt = _find_board_target()
 	if not Game.hints.has("enemy"):
 		for e_v in enemies:
-			if is_instance_valid(e_v) and (e_v as Ship).faction != "merchant" and (e_v as Ship).global_position.distance_to(s.global_position) < 450.0:
+			if is_instance_valid(e_v) and _is_foe(e_v) and (e_v as Ship).global_position.distance_to(s.global_position) < 450.0:
 				hint("enemy", tr("Tàu địch! Xoay ngang mạn về phía nó rồi bấm chuột trái (hoặc Q / E) để bắn. Giữ chuột phải để ngắm tay."))
 				break
 	var lines: Array = []
@@ -4562,7 +4599,7 @@ func _update_sail(delta: float) -> void:
 	if hunt != null and _land_opt.is_empty() and not (hunt.call("blocked_zone") as Dictionary).is_empty():
 		lines.append(tr("Bãi săn %s: tàu nhỏ quá, không chở được xuồng săn") % tr(str((hunt.call("blocked_zone") as Dictionary)["name"])))
 	if in_combat:
-		lines.append(tr("[Space] giữ để nấp tránh đạn  ·  [Z] ống nhòm  ·  [B] thùng thuốc nổ"))
+		hint("combat_keys", tr("[Space] giữ để nấp tránh đạn  ·  [Z] ống nhòm  ·  [B] thùng thuốc nổ"))      # AF6: nhắc một lần, khỏi nằm lì trên màn hình suốt trận
 	if course_goal != null:
 		if Vector2(p.x - (course_goal as Vector3).x, p.z - (course_goal as Vector3).z).length() < COURSE_ARRIVE:
 			clear_course()
@@ -4584,7 +4621,9 @@ func _update_sail(delta: float) -> void:
 			aim_text = tr("Chuột trái: bắn pháo mạn phải theo đường ngắm")
 		elif _aim_side == 2:
 			aim_text = tr("Chuột trái: bắn pháo đuôi theo đường ngắm")
-		lines = [aim_text, tr("Hạ / nâng camera để chỉnh tầm")]
+		lines = [aim_text]
+		if in_combat:
+			hint("aim_range", tr("Hạ / nâng camera để chỉnh tầm"))
 		if not in_combat:
 			lines = [tr("[V] rung chuông vào chiến đấu rồi mới bắn được")]
 	hud.set_prompt("\n".join(lines))
@@ -4952,6 +4991,9 @@ func _update_foot() -> void:
 		var lo2: Dictionary = landing.foot_option(p2 + Vector3(0, 1.0, 0))
 		if not lo2.is_empty():
 			_add_opt(best, float(lo2.dist), float(lo2.radius), lo2)
+		var po: Variant = quest_event("swim_option", [p2])      # AF6: kéo lính trên xuồng tuần tra xuống nước
+		if po is Dictionary and not (po as Dictionary).is_empty():
+			_add_opt(best, float(po["dist"]), float(po["radius"]), po)
 		var site := _nearest_site(p2, 20.0)
 		if site != null:
 			for c: Dictionary in site.get("chests"):
@@ -5009,6 +5051,11 @@ func _update_foot() -> void:
 			best = [0.0, {"type": "top_down", "text": tr("[F] Leo xuống")}]
 		if ch.level == "hold" and s != player_ship and Game.charges > 0 and not s.sinking and PowderKeg.near_powder(pr, lp):
 			_add_opt(best, 0.5, 2.0, {"type": "plant_powder", "text": tr("[F] Gài thuốc nổ vào kho thuốc súng (còn %d)") % Game.charges})
+		if s != player_ship and not s.sinking:
+			# AF6: thùng đã bị lính dập ngòi: châm lại, không tốn thùng mới.
+			for k_v: Variant in kegs:
+				if is_instance_valid(k_v) and (k_v as PowderKeg).out and (k_v as PowderKeg).ship == s and absf((k_v as PowderKeg).position.y - lp.y) < 1.0:
+					_add_opt(best, (k_v as PowderKeg).position.distance_to(lp) - 1.0, 0.8, {"type": "relight", "keg": k_v, "text": tr("[F] Châm lại ngòi")})
 		if ch.level == "deck" or ch.level == "hold":
 			# Miệng hầm (cả trên tàu địch): nắp luôn đóng, F diễn cảnh đi xuống / đi lên.
 			_add_hatch_opt(best, ch, pr)
@@ -5229,6 +5276,10 @@ func _interact() -> void:
 			man_gun(_foot_opt["gun"])
 		"plant_powder":
 			plant_keg()
+		"relight":
+			relight_keg(_foot_opt["keg"])
+		"boat_pull":
+			quest_event("pull_down", [_foot_opt])
 		"feast":
 			feast()
 		"skin":
@@ -5541,18 +5592,21 @@ func _fire_stern() -> void:
 	_last_fire_ms = Time.get_ticks_msec()
 	var aim: Variant = _aim_point if _aim_side == 2 else null
 	if aim == null:
-		var t := _nearest_hostile(320.0)
-		if t != null and (t.global_position - s.global_position).normalized().dot(-s.forward()) > 0.85:
+		var t := _nearest_hostile(320.0, -s.forward())
+		if t != null:
 			aim = t.global_position + t.velocity * (t.global_position.distance_to(s.global_position) / Game.BALL_SPEED)
 	if s.fire_stern(aim):
 		Sfx.shout("fire_chase", 3.0)
 
 
-## Kẻ địch thù địch gần nhất trong góc nón trước mũi (hoặc mọi hướng nếu cone <= -1).
-func _nearest_hostile(max_d: float, cone := -2.0) -> Ship:
+## Mục tiêu để pháo tự ngắm: kẻ địch (_is_foe) gần nhất. Có dir (mũi / đuôi) thì chỉ xét góc nón hẹp quanh hướng đó, và
+## không có địch thì lấy tàu đang bị chĩa vào. AF6: trước đây lấy tàu gần nhất bất kể là ai: pháo cối bắn không ngắm rơi
+## trúng tàu buôn, tàu tuần tra đi ngang.
+func _nearest_hostile(max_d: float, dir := Vector3.ZERO) -> Ship:
 	var s := player_ship
 	var best: Ship = null
 	var bd := max_d
+	var best_foe := false
 	for e_v in enemies:
 		if not is_instance_valid(e_v):
 			continue
@@ -5562,12 +5616,14 @@ func _nearest_hostile(max_d: float, cone := -2.0) -> Ship:
 		var to := e.global_position - s.global_position
 		to.y = 0.0
 		var d := to.length()
-		if d > bd or d < 1.0:
+		var foe := _is_foe(e)
+		if d > max_d or d < 1.0 or (best_foe and not foe) or (d > bd and foe == best_foe):
 			continue
-		if cone > -1.0 and (to / d).dot(s.forward()) < cone:
+		if dir == Vector3.ZERO and not foe or dir != Vector3.ZERO and (to / d).dot(dir) < 0.85:
 			continue
 		best = e
 		bd = d
+		best_foe = foe
 	return best
 
 
@@ -5582,7 +5638,7 @@ func _fire_chase() -> void:
 		return
 	var aim: Variant = _aim_point
 	if aim == null:
-		var t := _nearest_hostile(320.0, 0.85)
+		var t := _nearest_hostile(320.0, s.forward())
 		if t != null:
 			aim = t.global_position + t.velocity * (t.global_position.distance_to(s.global_position) / Game.BALL_SPEED)
 	if s.fire_chase(aim, 1.0 + 0.3 * Economy.level("ship", "duoi")):
@@ -8272,11 +8328,14 @@ func _test_boarding2() -> void:
 
 
 ## Thử L3: tàu địch áp sát mạn phải tàu mình, vào áp mạn rồi đu dây sang boong nó. hp_k: phần máu còn lại của địch.
-func _charge_stage(hp_k: float, faction: String) -> Ship:
+func _charge_stage(hp_k: float, faction: String, tough := false) -> Ship:
 	# Mỗi phần thử bắt đầu với người chơi còn sống, đầy máu (phần trước để lại vết thương thì không tính).
+	# tough: phần thử không đo máu người chơi thì cho máu thật dày, kẻo bị chém chết trong lúc đứng yên.
 	if _dead:
 		_respawn()
 	character.revive()
+	if tough:
+		character.hp = 1000.0
 	var cs := player_ship
 	if not _boarding.is_empty():
 		_end_boarding(false)
@@ -9880,9 +9939,15 @@ func _run_scenario() -> void:
 			print("CHARGE C ship_gone char_valid=", is_instance_valid(character), " level=", character.level)
 			# --- D: chiếm tàu thì được thêm một thùng ---
 			Game.charges = 1
-			var ed := await _charge_stage(0.3, "")
+			var ed := await _charge_stage(0.3, "", true)
 			(_boarding["battle"] as BoardBattle).release_all()
+			# Thử: người chơi đứng yên giữa boong địch, không đánh trả. Tàu địch cỡ lớn (GM_SHIP=manh_ho: gần 30 người)
+			# thì chém chết người chơi trước khi hạ xong cả tàu -> trận áp mạn bị huỷ, không ai chiếm tàu, không được
+			# cấp thùng (bước D hỏng giả). Giữ máu như bước B để đo đúng việc cấp thùng khi chiếm tàu.
+			var won_d := false
 			for i in 60:
+				character.hp = 1000.0
+				won_d = won_d or bool(_boarding.get("done", false))
 				if _boarding.is_empty() or bool(_boarding.get("done", false)):
 					break
 				for c_v in ed.crew:
@@ -9890,8 +9955,9 @@ func _run_scenario() -> void:
 						(c_v as Fighter).hurt(999.0, character, "sword")
 						break
 				await _wait(0.2)
-			print("CHARGE D boarding_won=", bool(_boarding.get("done", false)) or _boarding.is_empty(), " charges=", Game.charges, " (trước 1)")  # no-tr
-			if Game.charges != 2:
+			character.hp = minf(character.hp, character.max_hp)
+			print("CHARGE D boarding_won=", won_d, " alive=", character.alive, " charges=", Game.charges, " (trước 1)")  # no-tr
+			if Game.charges != 2 or not won_d:
 				cgood = false
 			await _wait(4.0)
 			hud.close_modal()
@@ -9982,6 +10048,14 @@ func _run_scenario() -> void:
 		"ab4":
 			# AB4: đánh / bắn dân thường, truy nã chỉ khi trúng người, nổ súng thì dân hoảng loạn (tools/ab4_test.gd). In "AB4 OK".
 			await (load("res://tools/ab4_test.gd") as Script).call("run", self)
+			get_tree().quit()
+		"phatau":
+			# AF2: nhiệm vụ lén phá ba tàu neo (tools/sabotage_test.gd, chia phần bằng GM_PART=a|b|c). In "PHATAU OK".
+			await (load("res://tools/sabotage_test.gd") as Script).call("run", self)
+			get_tree().quit()
+		"hoply":
+			# AF6: các chỗ chưa hợp lý đã sửa (tools/hoply_test.gd, chia phần bằng GM_PART). In "HOPLY OK".
+			await (load("res://tools/hoply_test.gd") as Script).call("run", self)
 			get_tree().quit()
 		"grapple":
 			await _test_grapple()

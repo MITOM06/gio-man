@@ -70,6 +70,7 @@ var data: Dictionary = {}
 var _spawned: Dictionary = {}      # id nhiệm vụ -> Node đã dựng (lính mục tiêu, tàu, rương)
 var _ship_check := 0.0
 var _rng := RandomNumberGenerator.new()
+var sab: Sabotage                  # AF2: nhiệm vụ lén phá ba tàu neo (kind "sabotage", scripts/sabotage.gd)
 
 
 func _ready() -> void:
@@ -90,6 +91,10 @@ func _ready() -> void:
 		ev.physical_keycode = KEY_J
 		InputMap.action_add_event("journal", ev)
 	_rng.seed = hash("gioman") + int(data["seq"])
+	sab = Sabotage.new()
+	sab.world = world
+	sab.quests = self
+	add_child(sab)
 	var s := int(data["story"])
 	if _find_story() == null and s < STORY.size():
 		# Save cũ đã xong hồi 1 (story = 6, chưa có bước nào đang làm): mở hồi 2 kèm thông báo.
@@ -233,9 +238,14 @@ func make_contract(kind := "", island_id := "") -> Dictionary:
 	var kinds := ["assassinate", "ship", "treasure", "scout"]
 	if kind == "":
 		kind = kinds[_rng.randi() % kinds.size()]
+		if int(data["seq"]) % 6 == 5:
+			kind = "sabotage"      # cứ sáu hợp đồng thì một cái là phá tàu neo
 	var q := {"id": _next_id(), "kind": kind, "story": false}
 	var tier := Game.tier(Game.current)
 	match kind:
+		"sabotage":
+			if not sab.fill(q, island_id):
+				return make_contract("scout")
 		"assassinate":
 			var camps := _camp_islands()
 			var isl: Island = _island(island_id) if island_id != "" else (camps[_rng.randi() % camps.size()] if not camps.is_empty() else null)
@@ -273,7 +283,8 @@ func make_contract(kind := "", island_id := "") -> Dictionary:
 				if not (isl3.get("towers") as Array).is_empty() and not Game.viewpoints.has(str(isl3.def["id"])):
 					list.append(isl3)
 			if list.is_empty():
-				list = world.get("islands")
+				# Đã leo hết: báo lại một tháp cũ (đảo không có tháp thì hợp đồng không bao giờ xong được).
+				list = (world.get("islands") as Array).filter(func(i: Island) -> bool: return not (i.get("towers") as Array).is_empty())
 			var isl4: Island = _island(island_id) if island_id != "" else list[_rng.randi() % list.size()]
 			q["kind"] = "scout"
 			q["island"] = str(isl4.def["id"])
@@ -366,6 +377,8 @@ func accept(q: Dictionary) -> void:
 func abandon(q: Dictionary) -> void:
 	if bool(q.get("story", false)) or bool(q.get("side", false)):
 		return
+	if str(q["kind"]) == "sabotage":
+		sab.drop(q)
 	(data["active"] as Array).erase(q)
 	_despawn(str(q["id"]))
 	_say(tr("Đã huỷ hợp đồng · %s") % title_of(q))
@@ -426,9 +439,15 @@ func on_npc_talk(n: Node) -> bool:
 		return true
 	if str(n.get("role")) != "tavern":
 		return false
-	_refill_board()
-	hud.call("open_contracts", _board_title(), data["board"], accept)
+	if sab.talk(n):
+		return true
+	_open_board()
 	return true
+
+
+func _open_board() -> void:
+	_refill_board()
+	(world.get("hud") as Node).call("open_contracts", _board_title(), data["board"], accept)
 
 
 ## Người cần nói chuyện ở bước "talk": người có tên q["npc"] trên đảo, không có thì chủ quán. null nếu đảo chưa có dân.
@@ -505,11 +524,27 @@ func on_tower_top(isl: Island, _extra: Dictionary) -> void:
 
 
 func on_enemy_sunk(ship: Ship, _killer: Node) -> void:
+	sab.on_sunk(ship)
 	_ship_done(ship)
 
 
 func on_boarding_won(ship: Ship) -> void:
+	sab.on_sunk(ship)
 	_ship_done(ship)
+
+
+## AF6: đang bơi sát xuồng tuần tra: kéo lính xuống nước.
+func swim_option(p: Vector3) -> Dictionary:
+	return sab.swim_option(p)
+
+
+func pull_down(opt: Dictionary) -> void:
+	sab.pull_down(opt)
+
+
+## world.plant_keg: ngòi của thùng gài trong kho thuốc súng tàu s (0 = ngòi thường).
+func keg_fuse(s: Ship, powder: bool) -> float:
+	return sab.keg_fuse(s, powder)
 
 
 func _ship_done(ship: Ship) -> void:
@@ -658,6 +693,8 @@ func target_of(q: Dictionary) -> Dictionary:
 			return {"pos": z + Vector3(0, 8, 0), "r": 450.0}
 		"treasure":
 			return {"pos": _v3(q.get("pos", [])) + Vector3(0, 1.5, 0), "r": 0.0}
+		"sabotage":
+			return sab.target(q)
 		"scout":
 			var isl3 := _island(str(q["island"]))
 			if isl3 != null:
@@ -738,6 +775,8 @@ func _objective(q: Dictionary) -> String:
 		"temple":
 			var inl: Variant = world.get("inland")
 			return str((inl as Node).call("quest_objective")) if inl != null else ""
+		"sabotage":
+			return sab.objective(q)
 	return ""
 
 
@@ -754,6 +793,8 @@ func title_of(q: Dictionary) -> String:
 				return tr("Bản đồ kho báu: %s") % _isl_name(str(q.get("island", "")))
 			"scout":
 				return tr("Do thám: %s") % _isl_name(str(q.get("island", "")))
+			"sabotage":
+				return sab.title(q)
 	return tr(str(q.get("title", "")))
 
 
@@ -773,6 +814,8 @@ func desc_of(q: Dictionary) -> String:
 				return tr("Tấm bản đồ chỉ một chỗ chôn rương trên %s. Tới gần dấu X rồi đào lên.") % isl
 			"scout":
 				return tr("Leo lên tháp quan sát trên %s và báo lại tình hình.") % isl
+			"sabotage":
+				return sab.desc(q)
 	var d := tr(str(q.get("desc", "")))
 	if d.contains("%s"):
 		d = d % _isl_name(str(q.get("island", "")))
