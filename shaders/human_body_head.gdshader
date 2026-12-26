@@ -2,9 +2,9 @@ shader_type spatial;
 render_mode cull_disabled;
 
 // Mesh gộp trên đầu người (scripts/human.gd): mắt, lông mày, tóc, râu (Quaternius UBC) và mũ, một draw call.
-// UV2.x = loại: 0 màu trơn (mũ, khăn), 1 tóc vân 1, 2 tóc vân 2, 3 mắt, 4 nón lá. UV2.y = độ nhám.
+// UV2.x = loại: 0 màu trơn (mũ, khăn), 1 tóc vân 1, 2 tóc vân 2, 3 mắt, 4 mũ rơm. UV2.y = độ nhám.
 // COLOR = màu (sRGB) — tóc thì nhân với vân xám của texture.
-// (O5b: thay shaders/human_head.gdshader, thêm vân nón lá: UV.x = 0 ở vành → 1 ở chóp, UV.y = góc / 2π.)
+// (O5b: thay shaders/human_head.gdshader, AH15: vân mũ rơm bện: UV.x = 0 ở mép vành → 1 ở đỉnh, UV.y = góc / 2π.)
 
 uniform sampler2D hair1 : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D hair1_n : hint_normal, filter_linear_mipmap_anisotropic;
@@ -24,30 +24,24 @@ float h1(float n) {
 	return fract(sin(n * 127.1) * 43758.5453);
 }
 
-// Nón lá: lá cọ xếp dọc từ chóp xuống vành (gân lá hướng tâm, mỗi tàu lá sáng tối khác nhau một chút),
-// 16 vòng nan tre đồng tâm in bóng qua lá; màu rơm cũ ấm.
+// Mũ rơm bện: dải rơm tết khâu xoáy thành 26 vòng đồng tâm, mỗi vòng có vân bện chéo so le, đường khâu tối mảnh.
 vec3 straw(vec3 tint, vec2 uv, bool inside) {
-	float t = uv.x;
-	float a = uv.y;
-	// Tàu lá: 44 dải quanh vòng, lệch nhau một chút; vân gân mảnh trong mỗi dải.
-	float sector = a * 44.0 + sin(t * 9.0 + a * 31.0) * 0.08;
-	float leaf = h1(floor(sector));
-	float vein = abs(fract(a * 220.0 + t * 0.7) - 0.5) * 2.0;
+	float ring = uv.x * 26.0;
+	float row = floor(ring);
+	float f = fract(ring);
+	float dir = mod(row, 2.0) * 2.0 - 1.0;
+	float st = uv.y * 130.0 + (f - 0.5) * 1.3 * dir;
+	float plait = abs(fract(st) - 0.5) * 2.0;
 	// Xa thì vạch mảnh nhỏ hơn điểm ảnh: mờ dần thay vì nhấp nháy.
-	float fv = 1.0 - smoothstep(0.25, 0.6, fwidth(a * 220.0));
-	float fr = 1.0 - smoothstep(0.2, 0.5, fwidth(t * 16.0));
-	float edge = smoothstep(0.0, 0.06, 1.0 - abs(fract(sector) - 0.5) * 2.0);   // mép chồng giữa hai tàu lá
-	// Vòng nan: vạch tối mảnh, cách đều theo bán kính (vành → chóp).
-	float rr = fract(t * 16.0);
-	float rline = 1.0 - smoothstep(0.035, 0.09, min(rr, 1.0 - rr));   // 1 ở đúng vòng nan
-	vec3 c = tint * vec3(0.86, 0.76, 0.58);                            // rơm cũ, ấm hơn
-	c *= 0.86 + 0.20 * leaf;
-	c *= 1.0 - 0.07 * fv * (1.0 - vein);
-	c *= mix(0.88, 1.0, edge);
-	c *= 1.0 - rline * fr * (inside ? 0.45 : 0.28);
-	// Gần chóp lá dày, sẫm hơn một chút; mép vành có viền cuộn sẫm.
-	c *= mix(1.0, 0.85, smoothstep(0.75, 1.0, t));
-	c *= mix(0.75, 1.0, smoothstep(0.0, 0.03, t));
+	float fv = 1.0 - smoothstep(0.25, 0.6, fwidth(uv.y * 130.0));
+	float fr = 1.0 - smoothstep(0.25, 0.6, fwidth(ring));
+	float seam = 1.0 - smoothstep(0.06, 0.2, min(f, 1.0 - f));
+	vec3 c = tint * vec3(1.02, 0.92, 0.72);
+	c *= 0.90 + 0.14 * h1(row);
+	c *= 1.0 - 0.20 * fv * (1.0 - smoothstep(0.1, 0.6, plait));
+	c *= 0.96 + 0.08 * h1(floor(st) + row * 7.0) * fv;
+	c *= 1.0 - seam * fr * 0.30;
+	c *= mix(0.72, 1.0, smoothstep(0.0, 0.025, uv.x));   // viền mép vành sẫm hơn
 	return inside ? c * 0.8 : c;
 }
 

@@ -1023,7 +1023,7 @@ func _move_land(delta: float, move: Vector3, spd: float, blocked: bool) -> void:
 		world.call("on_enter_water")
 
 
-## Kẹt cứng (R2, 15/12): ở Làng Đồi Chè, chạy / nhảy sát luống chè (hộp va chạm 1 x 0,75 m) thì thân nhân vật
+## Kẹt cứng (R2, 15/12): ở Làng Đồi Nho, chạy / nhảy sát luống nho (hộp va chạm 1 x 0,75 m) thì thân nhân vật
 ## lấn vào luống, move_and_slide báo 6 lần chạm mặt đất (pháp tuyến hướng lên) mà không nhích được tí nào. 26/12: đi
 ## ngang đường nối hai tam giác của sườn dốc cũng vậy (khoảng 1 trên 100 lượt), và ở đó vận tốc bị triệt về 0, nên
 ## phải xét theo hướng người chơi ĐANG BẤM (want) chứ không theo vận tốc còn lại. Bị tường thật chặn thì is_on_wall().

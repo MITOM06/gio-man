@@ -9565,7 +9565,7 @@ func _run_scenario() -> void:
 					character.cam_pitch = -0.18
 					await _wait(1.0)
 					await _shot(str(isl_c.def["id"]))
-				# O4c: đi thẳng vào công trình (lò, chùa, đình, cổng...) phải bị chặn lại (không đi xuyên vật thể).
+				# O4c: đi thẳng vào công trình (lò, nhà thờ, toà thị chính, cổng...) phải bị chặn lại (không đi xuyên vật thể).
 				for pr_v: Variant in isl_c.get_meta("o4c_probes", []):
 					var pr: Array = pr_v
 					var from_p: Vector3 = isl_c.position + (pr[1] as Vector3)

@@ -53,7 +53,7 @@ msgstr "Few merchants call these days. Scared of pirates, I reckon."
 msgid "Thợ gốm"
 msgstr "Potter"
 
-msgid "Chum này đựng nước ngọt đi biển cả tháng không hỏng."
+msgid "Vò này đựng nước ngọt đi biển cả tháng không hỏng."
 msgstr "This jar keeps fresh water sweet a whole month at sea."
 
 msgid "Phu khuân vác"
@@ -122,8 +122,8 @@ msgstr "Xích Thạch is making war out at sea. Sink a Xích Thạch ship and th
 msgid "Bà bán vải"
 msgstr "Cloth seller"
 
-msgid "Vải lụa Lam Hải đi khắp các đảo. Ở đây rẻ hơn ngoài khơi nhiều."
-msgstr "Lam Hải silk sails to every isle. It's far cheaper here than out there."
+msgid "Vải lanh Lam Hải đi khắp các đảo. Ở đây rẻ hơn ngoài khơi nhiều."
+msgstr "Lam Hải linen sails to every isle. It's far cheaper here than out there."
 
 msgid "Cậu bé đưa thư"
 msgstr "Messenger boy"
