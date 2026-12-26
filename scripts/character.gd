@@ -1295,7 +1295,9 @@ func _do_swim(delta: float, ix: float, iy: float, move: Vector3, blocked: bool) 
 	_sprinting = fast and _moving      # bơi gấp cũng tốn sức như chạy
 	in_bush = false
 
-	if underwater:
+	if underwater and bool(world.call("in_air_pocket", global_position + Vector3(0, 1.62, 0))):
+		breath = minf(1.0, breath + delta * 0.35)      # túi khí dưới tàu úp (AH12)
+	elif underwater:
 		breath -= delta / (BREATH_TIME * (1.0 + 0.5 * Economy.level("gear", "lan")))
 		if breath <= 0.0:
 			breath = 0.0

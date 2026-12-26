@@ -332,19 +332,32 @@ func near(p: Vector3, margin := 0.0) -> bool:
 
 # ---------- Độ cao ----------
 
-func _raw_height(x: float, z: float) -> float:
-	if _main:
-		return mainland.base_height(position.x + x, position.z + z)
-	var q := shape_q(x, z)
-	if q > 1.45:
-		return -10.0
+## Nhiễu uốn mép đảo (cộng vào shape_q).
+func _rim_wob(x: float, z: float) -> float:
 	var wob := _coast.get_noise_2d(x, z) * 0.16 + _bay.get_noise_2d(x, z) * 0.17
 	if has_port:
 		# Trước thị trấn bờ gần như thẳng để làm bến; vịnh và mũi đất nằm hai đầu, mặt sau.
 		if x * port_dir.x + z * port_dir.y > 0.0:
 			var across := absf(z * port_dir.x - x * port_dir.y)
 			wob *= lerpf(0.15, 1.0, smoothstep(quay_half * 0.75, quay_half * 1.25, across))
-	var rr := q + wob
+	return wob
+
+
+## Quãng (m) tính từ chân đảo (chỗ sườn chạm mức phẳng -10 m, lưới đất dừng ở đó) ra ngoài khơi; <= 0 là còn
+## trong phần đảo tự dựng. scripts/sea_floor.gd nối đáy biển từ đây.
+func past_lip(x: float, z: float) -> float:
+	var q := shape_q(x, z)
+	var lip := 1.05 if biome == "reef" else (1.07 if biome == "ice" else 1.0)
+	return ((q + _rim_wob(x, z)) - lip) * half_b * radius
+
+
+func _raw_height(x: float, z: float) -> float:
+	if _main:
+		return mainland.base_height(position.x + x, position.z + z)
+	var q := shape_q(x, z)
+	if q > 1.45:
+		return -10.0
+	var rr := q + _rim_wob(x, z)
 	var r := sqrt(x * x + z * z) / radius     # tròn: chỉ cho miệng núi lửa
 	if biome == "volcano":
 		return _volcano_h(r, rr, x, z)
@@ -799,6 +812,7 @@ static func _terrain_mat() -> ShaderMaterial:
 		m.set_shader_parameter(k + "_n", load("res://assets/polyhaven/%s_normal.jpg" % k))
 	m.set_shader_parameter("dirt_d", load("res://assets/polyhaven/dirt_albedo.jpg"))
 	m.set_shader_parameter("dirt_n", load("res://assets/polyhaven/dirt_normal.jpg"))
+	m.set_shader_parameter("caustic", DiveSite.caustic_tex())
 	_mats["terrain"] = m
 	return m
 
