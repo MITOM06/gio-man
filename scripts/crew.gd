@@ -394,6 +394,15 @@ static func _level_route_raw(p: Dictionary, a: Vector3, b: Vector3, i: int) -> A
 	if i == 0:
 		return _deck_route(p, a, b)
 	var out: Array = []
+	# Tàu lớn: ra / vào trạm xá và phòng thuyền phó phải qua đúng cửa.
+	var side_a := ShipLayout.bay_side(p, a)
+	var side_b := ShipLayout.bay_side(p, b)
+	var bay := ShipLayout.sick_bay(p)
+	if side_a != 0 and side_a != side_b:
+		var dx := side_a * ShipLayout.BAY_DOOR_X
+		out.append(Vector3(dx, ShipLayout.level_y(p, i), float(bay.z0) + 0.6))
+		a = Vector3(dx, ShipLayout.level_y(p, i), float(bay.z0) - 0.6)
+		out.append(a)
 	var dir := signf(b.z - a.z)
 	var ws: Array = []
 	for w: Dictionary in ShipLayout.walls(p):
@@ -405,6 +414,9 @@ static func _level_route_raw(p: Dictionary, a: Vector3, b: Vector3, i: int) -> A
 		var x := clampf(a.x, -float(w2.door) + 0.4, float(w2.door) - 0.4)
 		out.append(Vector3(x, ShipLayout.level_y(p, i), float(w2.z) - dir * 0.7))
 		out.append(Vector3(x, ShipLayout.level_y(p, i), float(w2.z) + dir * 0.7))
+	if side_b != 0 and side_a != side_b:
+		out.append(Vector3(side_b * ShipLayout.BAY_DOOR_X, ShipLayout.level_y(p, i), float(bay.z0) - 0.6))
+		out.append(Vector3(side_b * ShipLayout.BAY_DOOR_X, ShipLayout.level_y(p, i), float(bay.z0) + 0.6))
 	out.append(b)
 	return out
 

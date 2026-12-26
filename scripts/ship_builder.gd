@@ -2802,7 +2802,11 @@ static func _build_hold(cx: Dictionary) -> void:
 			"phao":
 				_room_phao(cx, i, r)
 			"cabin":
-				_room_cabin(cx, i, r)
+				if ShipLayout.sick_bay(p).is_empty():
+					_room_cabin(cx, i, r)
+				else:
+					SickBay.build(cx)
+					continue     # khu này tự treo đèn
 		# Đèn lồng: mỗi khoang ít nhất một ngọn, khoang dài thì cách nhau ~9 m.
 		var length: float = float(r.z1) - float(r.z0)
 		var lamps := maxi(1, int(round(length / 9.0)))

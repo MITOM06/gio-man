@@ -17,6 +17,43 @@ const COAMING_H := 0.4          # gờ chắn nước quanh miệng hầm cao ch
 const BOW_HEAD := 2.2           # mặt dưới xà mũi cao hơn sàn boong chừng này ở chỗ thấp nhất (đi lọt đầu)
 const STERN_L := 32.0           # tàu dài từ cỡ này có hai pháo đuôi (scripts/ship_builder.gd)
 
+# Tiện nghi theo cỡ tàu (AE2): tàu thật càng nhỏ càng ít chỗ. Một chỗ duy nhất, mọi nơi khác hỏi qua amenities().
+#                      nhỏ (< 29 m)         vừa (< 45 m)             lớn
+#   súng đuổi ở mũi    không                có                       có
+#   pháo đuôi          không                có (từ STERN_L)          có
+#   phòng ngủ lính     không                có                       có
+#   trạm xá            2 chiếu trong kho    giường kê trong khoang   khu riêng có vách (+ phòng thuyền phó)
+const MID_L := 29.0             # tàu dài từ cỡ này là cỡ vừa
+const BIG_L := 45.0             # tàu dài từ cỡ này là tàu lớn
+const BAY_HALL := 1.9           # khoảng đệm giữa vách khoang và vách trước khu trạm xá / thuyền phó
+const BAY_DOOR_X := 1.45        # tâm hai cửa (trạm xá bên phải x > 0, thuyền phó bên trái x < 0)
+const BAY_DOOR_HW := 0.6        # nửa bề rộng cửa
+
+
+static func size_of(p: Dictionary) -> int:
+	var L: float = p.L
+	return 0 if L < MID_L else (1 if L < BIG_L else 2)
+
+
+static func amenities(p: Dictionary) -> Dictionary:
+	var k := size_of(p)
+	return {"size": k, "bow_guns": k >= 1, "stern_guns": float(p.L) >= STERN_L, "bunks": k >= 1,
+		"cots": k >= 1, "sick_bay": k >= 2}
+
+
+## Khu trạm xá + phòng thuyền phó của tàu lớn: tầng 1, đuôi tàu, chia đôi bằng vách dọc ở x = 0.
+## { level, z0 (vách trước, có hai cửa), z1 (vách đuôi khoang) }. {} nếu tàu không đủ lớn.
+static func sick_bay(p: Dictionary) -> Dictionary:
+	return _plan(p).bay
+
+
+## Điểm ở khu nào: 1 = trạm xá, -1 = phòng thuyền phó, 0 = ngoài hai phòng.
+static func bay_side(p: Dictionary, pos: Vector3) -> int:
+	var b := sick_bay(p)
+	if b.is_empty() or deck_of(p, pos) != int(b.level) or pos.z <= float(b.z0):
+		return 0
+	return 1 if pos.x > 0.0 else -1
+
 
 static func t_of(p: Dictionary, z: float) -> float:
 	return clampf(z / float(p.L) + 0.5, 0.0, 1.0)
@@ -336,6 +373,8 @@ static func _plan(p: Dictionary) -> Dictionary:
 		[["phao", "", "cabin"], ["ngu", "bep", "giam"], ["thuoc_sung", "kho", ""]],
 		[["phao", "", "cabin"], ["phao", "", "bep"], ["ngu", "", "giam"], ["thuoc_sung", "kho", ""]],
 	]
+	if L < MID_L:
+		table[0] = [["kho", "", "cabin"]]     # tàu nhỏ không có phòng ngủ lính: khoang trước thành kho
 	var room_list: Array = []
 	var wall_list: Array = []
 	var mast_r: float = 0.12 + L * 0.006
@@ -376,7 +415,13 @@ static func _plan(p: Dictionary) -> Dictionary:
 	var door_list := {}
 	if not cab.is_empty():
 		door_list["cabin"] = {"z": float(cab.z0), "x0": -float(cab.door), "x1": float(cab.door), "y0": fl - 1.0, "y1": fl + 1.0, "dir": 1.0}
-	var out := {"stairs": stair_list, "ranges": ranges, "rooms": room_list, "walls": wall_list, "cabin": cab, "doors": door_list}
+	var bay := {}
+	if L >= BIG_L:
+		for rm: Dictionary in room_list:
+			if int(rm.level) == 1 and str(rm.kind) == "cabin":
+				bay = {"level": 1, "z0": float(rm.z0) + BAY_HALL, "z1": float(rm.z1)}
+	var out := {"stairs": stair_list, "ranges": ranges, "rooms": room_list, "walls": wall_list, "cabin": cab, "doors": door_list,
+		"bay": bay}
 	_cache[key] = out
 	return out
 
@@ -903,4 +948,11 @@ static func cam_ok(p: Dictionary, at: Vector3, prev: Vector3, q: Vector3) -> boo
 		if int(w.level) == i and (prev.z - float(w.z)) * (q.z - float(w.z)) <= 0.0:
 			if absf(q.x) > float(w.door) - 0.15 or q.y > lo + 2.25:
 				return false
+	var bay := sick_bay(p)
+	if not bay.is_empty() and int(bay.level) == i:
+		var bz: float = bay.z0
+		if (prev.z - bz) * (q.z - bz) <= 0.0 and (absf(absf(q.x) - BAY_DOOR_X) > BAY_DOOR_HW - 0.1 or q.y > lo + 2.15):
+			return false
+		if q.z > bz and prev.z > bz and prev.x * q.x <= 0.0:
+			return false
 	return true

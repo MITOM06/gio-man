@@ -389,7 +389,7 @@ const HELP_ROWS := {
 		"P: thuyền phó (đổi người, lên cấp, ghép mảnh)",
 		"Giữ Space lúc chiến đấu: nấp tránh đạn  ·  giữ Z: ống nhòm",
 		"X: đổi loại đạn  ·  B: thả thùng thuốc nổ sau đuôi",
-		"Chuột trái: bắn pháo mạn đang nhìn (nhìn về mũi: súng mũi), chỉ khi chiến đấu",
+		"Chuột trái: bắn pháo mạn đang nhìn (tàu từ Sóng Bạc, nhìn về mũi: súng mũi), chỉ khi chiến đấu",
 		"Q / E: pháo mạn trái / phải  ·  T: pháo cối (cần nâng cấp)",
 		"Tàu từ Sóng Bạc: nhìn về đuôi + chuột trái bắn hai pháo đuôi; rời lái thì pháo thủ tự bắn kẻ đuổi theo",
 		"Pháo tầng dưới thu vào khi biển yên; vào chiến đấu mới mở nắp và đẩy ra",
@@ -995,7 +995,8 @@ func update_sea(ship: Ship, at_sea: bool) -> void:
 	for side in 2:
 		var g := ship.guns_ready(side)
 		guns.append(["Q" if side == 0 else "E", tr("Trái") if side == 0 else tr("Phải"), "%d/%d" % [g.x, g.y], float(g.x) / maxi(g.y, 1)])
-	guns.append(["LMB", tr("Súng mũi"), "✓" if ship.chase_reload <= 0.0 else "%.0fs" % ship.chase_reload, 1.0 if ship.chase_reload <= 0.0 else clampf(1.0 - ship.chase_reload / 8.0, 0.0, 0.95)])
+	if bool(ShipLayout.amenities(ship.prof).bow_guns) or Economy.level("ship", "duoi") > 0:
+		guns.append(["LMB", tr("Súng mũi"), "✓" if ship.chase_reload <= 0.0 else "%.0fs" % ship.chase_reload, 1.0 if ship.chase_reload <= 0.0 else clampf(1.0 - ship.chase_reload / 8.0, 0.0, 0.95)])
 	if not (ship.built.get("stern_muzzles", []) as Array).is_empty():
 		guns.append(["LMB", tr("Súng đuôi"), "✓" if ship.stern_reload <= 0.0 else "%.0fs" % ship.stern_reload, 1.0 if ship.stern_reload <= 0.0 else clampf(1.0 - ship.stern_reload / Ship.STERN_TIME, 0.0, 0.95)])
 	if Economy.level("ship", "coi") >= 1:

@@ -3639,6 +3639,7 @@ func _enter_sail() -> void:
 const ROOM_NAMES := {
 	"ngu": "Phòng ngủ thuỷ thủ", "kho": "Kho hàng", "cabin": "Cabin thuyền trưởng", "bep": "Bếp",
 	"thuoc_sung": "Kho thuốc súng", "giam": "Buồng giam", "phao": "Tầng pháo",
+	"yte": "Trạm xá", "pho": "Phòng thuyền phó",
 }
 var _room_now := ""
 
@@ -3653,6 +3654,9 @@ func _update_room() -> void:
 			# Tàu có khoang thuyền trưởng dưới lầu lái thì phòng ở đuôi tầng 1 là phòng sĩ quan.
 			if str(r.kind) == "cabin" and not ShipLayout.cabin(character.ship.prof).is_empty():
 				rname = tr("Phòng sĩ quan")
+			var side := ShipLayout.bay_side(character.ship.prof, character.local)
+			if side != 0:
+				rname = tr(ROOM_NAMES["yte" if side > 0 else "pho"])
 			name_now = tr("%s · tầng %d") % [rname, int(r.level)]
 	elif mode == Mode.FOOT and character.ship != null and character.level == "deck" and ShipLayout.in_cabin(character.ship.prof, character.local):
 		name_now = tr("Cabin thuyền trưởng · dưới lầu lái")
@@ -4923,9 +4927,10 @@ func _ship_note(ch: PlayerCharacter) -> String:
 	var lp := ch.local
 	var lv := ShipLayout.deck_of(s.prof, lp)
 	for cot: Dictionary in Infirmary.cots(s):
-		if int(cot.level) == lv and Vector2(lp.x - float(cot.x), lp.z - float(cot.z)).length() < 2.6:
+		if int(cot.level) == lv and Vector2(lp.x - float(cot.x), lp.z - float(cot.z)).length() < 2.6 and ShipLayout.bay_side(s.prof, lp) >= 0:
 			var r := Infirmary.report(s)
-			return r if r != "" else tr("Trạm xá: %d giường trống") % Infirmary.cots(s).size()
+			var empty := tr("Trạm xá: %d giường trống") if ShipLayout.amenities(s.prof).cots else tr("Chỗ nằm dưỡng thương: %d chiếu trống")
+			return r if r != "" else empty % Infirmary.cots(s).size()
 	for side in 2:
 		var ms := s._muzzles(side)
 		for i in ms.size():
@@ -5394,9 +5399,14 @@ func _nearest_hostile(max_d: float, cone := -2.0) -> Ship:
 	return best
 
 
+## Tàu nhỏ không có súng đuổi ở mũi (AE2). Save cũ đã mua nâng cấp trên tàu nhỏ thì vẫn giữ súng đã trả tiền.
+func has_bow_guns() -> bool:
+	return is_instance_valid(player_ship) and (bool(ShipLayout.amenities(player_ship.prof).bow_guns) or Economy.level("ship", "duoi") > 0)
+
+
 func _fire_chase() -> void:
 	var s := player_ship
-	if not is_instance_valid(s) or s.boarded or not _can_shoot():
+	if not is_instance_valid(s) or s.boarded or not has_bow_guns() or not _can_shoot():
 		return
 	var aim: Variant = _aim_point
 	if aim == null:
@@ -5516,7 +5526,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif hud.modal == "" and not _dead:
 			if mode == Mode.SAIL:
 				if mb.button_index == MOUSE_BUTTON_LEFT:
-					if _camera_looks_forward():
+					if _camera_looks_forward() and has_bow_guns():
 						_fire_chase()
 					elif _camera_looks_aft():
 						_fire_stern()
@@ -5949,7 +5959,9 @@ func _test_helm() -> void:
 	Game.add_gold(99999)
 	for r: String in Economy.RES_ORDER:
 		Game.res[r] = 999
-	ok.call(Economy.buy_upgrade("ship", "duoi") == "", "mua_sung_duoi")
+	# Thuyền Chài không mua được súng đuổi (AE2): đặt thẳng như save cũ đã mua, vẫn kiểm đi lại quanh súng.
+	ok.call(Economy.buy_upgrade("ship", "duoi") != "", "tau_nho_khong_mua_duoc_sung_duoi")
+	Game.upgrades["duoi"] = 1
 	refresh_player_ship()
 	await _wait(0.5)
 	s = player_ship

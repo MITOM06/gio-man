@@ -347,6 +347,10 @@ func refresh() -> void:
 						if have_k < int(c[k]):
 							lack[k] = int(c[k]) - have_k
 					b.set_meta("why", tr("Còn thiếu: %s") % Economy.cost_text(lack))
+				var block := Economy.upgrade_block(_tab, id)
+				if block != "":
+					b.disabled = true
+					b.set_meta("why", block)
 				var kind: String = _tab
 				b.pressed.connect(func() -> void:
 					var err := Economy.buy_upgrade(kind, id)
