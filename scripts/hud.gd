@@ -397,7 +397,7 @@ const HELP_ROWS := {
 		"F: cập bến / thả neo  ·  R: rời bánh lái",
 		"F ở bãi săn: xuống xuồng săn cá (cần tàu từ Én Biển trở lên)",
 		"Rời bánh lái lúc có địch: thuyền phó lái, pháo thủ vẫn bắn",
-		"G: áp mạn tàu địch đã hỏng nặng  ·  lao thẳng vào tàu địch: húc",
+		"G: áp mạn tàu địch đã hỏng nặng  ·  lao mũi vào tàu địch: hai tàu cùng hỏng, có mũi húc thì địch đau hơn",
 	],
 	"foot": [
 		"— Đi bộ (trên bờ, trên boong) —",
@@ -414,6 +414,7 @@ const HELP_ROWS := {
 		"Giữ chuột phải: ngắm súng, chuột trái: bắn  ·  1: đổi món cận chiến  ·  2: đổi súng",
 		"F: nói chuyện, mở rương, cầm lái, xuống khoang, leo dây / thang",
 		"F cạnh pháo mạn tàu mình: nạp đạn phụ, chuột ngắm (lên / xuống: xa / gần), chuột trái bắn, F rời",
+		"F trên boong khi tàu chạy chậm gần bãi biển / bãi săn: đổ bộ, xuống xuồng săn (không cần cầm lái)",
 		"F cạnh xác thú: lột da, xẻ thịt  ·  X: ăn thịt hồi máu (ở bếp tàu: nấu cho anh em)",
 		"— Leo trèo —",
 		"Giữ Shift + W lao vào tường / vách đá: leo  ·  Space + W: bật lên",
@@ -1458,7 +1459,7 @@ func _update_target() -> void:
 	var best: Ship = null
 	var bs := 0.6
 	for e0: Variant in world.get("enemies"):
-		if not is_instance_valid(e0) or (e0 as Ship).sinking:
+		if not is_instance_valid(e0) or not (e0 as Ship).is_target():
 			continue
 		var e := e0 as Ship
 		var d := e.global_position.distance_to(focus)
@@ -1533,6 +1534,8 @@ func _draw_overlay() -> void:
 			continue
 		var sp := _to_canvas(cam.unproject_position(wp))
 		var col := Color(0.95, 0.25, 0.2) if e.faction == "pirate" else (Color(0.95, 0.95, 1.0) if e.faction == "navy" else Color(0.45, 0.72, 1.0))
+		if not e.is_target():
+			col = Color(0.5, 0.5, 0.5)        # đã chiếm, đang cháy bỏ trống: không còn là địch
 		var en_name := tr(e.display_name)
 		var tw := font.get_string_size(en_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 8.0
 		var ly := -6.0
