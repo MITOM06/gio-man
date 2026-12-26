@@ -91,16 +91,20 @@ func _amenities(s: Ship) -> void:
 	# Giường của phòng thuyền phó ngủ được (thay giường phòng sĩ quan cũ).
 	var bed: Vector3 = s.built.get("bed", Vector3.ZERO)
 	_check(ShipLayout.bay_side(p, bed + Vector3(0, 0.1, 0)) == -1, "có giường ngủ trong phòng thuyền phó " + id)  # no-tr
-	# Đẩy thẳng vào vách ngăn và vách trước (chỗ không có cửa) thì không lọt.
+	# Đẩy thẳng vào vách ngăn và vách trước (chỗ không có cửa) thì không lọt, kể cả bước dài (lag, chạy nhanh).
 	var lo := ShipLayout.level_y(p, 1)
 	var through := 0
-	for k: Array in [[Vector3(1.0, lo, float(bay.z0) + 2.0), Vector2(-0.1, 0)], [Vector3(-1.0, lo, float(bay.z0) + 4.0), Vector2(0.1, 0)],
-			[Vector3(0.3, lo, float(bay.z0) - 0.6), Vector2(0, 0.1)], [Vector3(3.0, lo, float(bay.z0) - 0.6), Vector2(0, 0.1)]]:
-		var v: Vector3 = k[0]
-		var side := ShipLayout.bay_side(p, v)
-		for n in 30:
-			v = ShipLayout.walk(p, s.obstacles, s.built.obstacles_hold + ShipLayout.box_obstacles(s.built.footprints), v, k[1], true)
-		through += 1 if ShipLayout.bay_side(p, v) != side else 0
+	var walls: Array = s.built.obstacles_hold
+	var far := ShipLayout.hold_half_width(p, float(bay.z0), 1) - 0.6
+	for step: float in [0.07, 0.25, 0.4]:
+		for k: Array in [[Vector3(1.0, lo, float(bay.z0) + 2.0), Vector2(-1, 0)], [Vector3(-1.0, lo, float(bay.z0) + 4.0), Vector2(1, 0)],
+				[Vector3(0.3, lo, float(bay.z0) - 0.6), Vector2(0, 1)], [Vector3(far, lo, float(bay.z0) - 0.6), Vector2(0, 1)],
+				[Vector3(-far, lo, float(bay.z0) - 0.6), Vector2(0, 1)], [Vector3(-far, lo, float(bay.z0) + 0.8), Vector2(0, -1)]]:
+			var v: Vector3 = k[0]
+			var side := ShipLayout.bay_side(p, v)
+			for n in 12:
+				v = ShipLayout.walk(p, s.obstacles, walls, v, (k[1] as Vector2) * step, true)
+				through += 1 if ShipLayout.bay_side(p, v) != side else 0
 	_check(through == 0, "không xuyên vách trạm xá " + id + " (%d)" % through)  # no-tr
 	# Đường của thuỷ thủ từ một phòng sang phòng kia đi qua cửa.
 	var from: Vector3 = Infirmary.cots(s)[0].stand
@@ -286,7 +290,9 @@ func _shots(s: Ship, f: Fighter) -> void:
 	world.hud.visible = false
 	var lo := ShipLayout.level_y(p, int(c.level))
 	var sx := signf(float(c.x))
-	for view: Array in [["giuong", Vector3(-sx * 0.9, lo + 2.0, float(c.z) + 2.4)], ["giuong_ben", Vector3(float(c.x) - sx * 1.7, lo + 1.6, float(c.z))],
+	# Tàu lớn: máy quay ở cùng phía vách ngăn với giường (đừng chụp nhầm phòng thuyền phó).
+	var near_x := 0.5 if not ShipLayout.sick_bay(p).is_empty() else -sx * 0.9
+	for view: Array in [["giuong", Vector3(near_x, lo + 2.0, float(c.z) + 2.4)], ["giuong_ben", Vector3(float(c.x) - sx * 1.7, lo + 1.6, float(c.z))],
 			["giuong_tren", Vector3(float(c.x) - sx * 0.25, lo + 2.55, float(c.z) + 0.1)]]:
 		cam.position = view[1]
 		cam.look_at(s.visual.to_global(Vector3(float(c.x), lo + 0.5, float(c.z))))

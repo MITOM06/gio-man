@@ -790,6 +790,14 @@ static func _through_wall(p: Dictionary, i: int, from: Vector3, to: Vector3) -> 
 		var wz: float = w.z
 		if ((from.z - wz) * (to.z - wz) <= 0.0 or absf(to.z - wz) < 0.25) and absf(to.x) > float(w.door) - 0.25:
 			return true
+	# Vách khu trạm xá mỏng hơn một bước dài: xét cả đoạn đi, không chỉ điểm đến (lag / chạy nhanh khỏi lọt qua).
+	var bay := sick_bay(p)
+	if not bay.is_empty() and int(bay.level) == i:
+		var bz: float = bay.z0
+		if (from.z - bz) * (to.z - bz) <= 0.0 and absf(absf(to.x) - BAY_DOOR_X) > BAY_DOOR_HW - 0.13:
+			return true
+		if from.x * to.x <= 0.0 and maxf(from.z, to.z) > bz:
+			return true
 	return false
 
 
