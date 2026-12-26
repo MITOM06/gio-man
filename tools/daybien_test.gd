@@ -170,6 +170,7 @@ static func _floor() -> void:
 	var miss := 0
 	var gap := 0.0
 	var raw := 0.0
+	var land := 0.0
 	var gap_at := ""
 	for q2: Array in check:
 		var p4: Vector3 = q2[1]
@@ -192,11 +193,14 @@ static func _floor() -> void:
 			if y < -900.0:
 				miss += 1
 				print("DAYBIEN   hở đáy ở ", q2[0], " ", p5, " muốn ", snappedf(want, 0.1), " tia gặp: ", _hits)
+			elif want > -9.5:
+				land = maxf(land, absf(y - want))        # trên chân đảo / bờ: lưới va chạm của đảo, có sẵn từ trước
 			elif absf(y - want) > gap:
 				gap = absf(y - want)
 				gap_at = "%s %s lưới %.2f chuẩn %.2f" % [q2[0], p5.snapped(Vector3.ONE), y, want]
 	ok(miss == 0, "đáy kín ở %d chỗ dựng thử" % check.size())
 	ok(gap < 0.6, "mặt va chạm của đáy khớp terrain_height (lệch lớn nhất %.2f m, %s)" % [gap, gap_at])
+	ok(land < 1.4, "chân đảo, bờ lục địa: lưới của đảo che kín trên đáy (lệch lớn nhất %.2f m)" % land)
 	ok(raw < 2.6, "chưa dựng hay đã dựng thì terrain_height vẫn gần như nhau (lệch lớn nhất %.2f m)" % raw)
 	# Cùng chỗ luôn ra cùng cảnh.
 	var here: Vector3 = pts[5][1]

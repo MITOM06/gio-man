@@ -6,7 +6,7 @@ extends RefCounted
 
 const KINDS := ["chest", "barrel", "bale", "planks", "sail"]  # no-tr
 ## Chìm bao nhiêu: khoảng (m) từ mặt nước tới gốc toạ độ của món đồ (dương = gốc nằm dưới mặt nước).
-const DRAFT := {"chest": 0.36, "barrel": 0.04, "bale": 0.15, "planks": 0.02, "sail": 0.03, "keg": 0.03, "board": 0.02}
+const DRAFT := {"chest": 0.36, "barrel": 0.04, "bale": 0.10, "planks": 0.04, "sail": 0.05, "keg": 0.03, "board": 0.02}
 ## Nửa cỡ để lấy độ dốc mặt sóng.
 const SPAN := {"chest": 0.5, "barrel": 0.5, "bale": 0.5, "planks": 1.1, "sail": 1.4, "keg": 0.3, "board": 0.8}
 const CHEST_W := 0.95
@@ -277,7 +277,7 @@ static func float_step(root: Node3D, delta: float) -> void:
 		var y := h - float(DRAFT[kind]) + sin(t * w * 1.1 + sd) * 0.02
 		var first := not n.has_meta("live")
 		n.set_meta("live", true)
-		n.global_position.y = y if first else lerpf(p.y, y, 1.0 - exp(-9.0 * delta))
+		n.global_position.y = y          # sóng dài hơn món hàng nhiều: đi sát mặt nước, làm trễ là lúc hở lúc chìm nghỉm
 		n.global_basis = b if first else n.global_basis.orthonormalized().slerp(b, 1.0 - exp(-5.0 * delta))
 
 
