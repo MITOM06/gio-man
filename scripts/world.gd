@@ -8194,11 +8194,14 @@ func _test_boarding2() -> void:
 
 
 ## Thử L3: tàu địch áp sát mạn phải tàu mình, vào áp mạn rồi đu dây sang boong nó. hp_k: phần máu còn lại của địch.
-func _charge_stage(hp_k: float, faction: String) -> Ship:
+func _charge_stage(hp_k: float, faction: String, tough := false) -> Ship:
 	# Mỗi phần thử bắt đầu với người chơi còn sống, đầy máu (phần trước để lại vết thương thì không tính).
+	# tough: phần thử không đo máu người chơi thì cho máu thật dày, kẻo bị chém chết trong lúc đứng yên.
 	if _dead:
 		_respawn()
 	character.revive()
+	if tough:
+		character.hp = 1000.0
 	var cs := player_ship
 	if not _boarding.is_empty():
 		_end_boarding(false)
@@ -9795,9 +9798,15 @@ func _run_scenario() -> void:
 			print("CHARGE C ship_gone char_valid=", is_instance_valid(character), " level=", character.level)
 			# --- D: chiếm tàu thì được thêm một thùng ---
 			Game.charges = 1
-			var ed := await _charge_stage(0.3, "")
+			var ed := await _charge_stage(0.3, "", true)
 			(_boarding["battle"] as BoardBattle).release_all()
+			# Thử: người chơi đứng yên giữa boong địch, không đánh trả. Tàu địch cỡ lớn (GM_SHIP=manh_ho: gần 30 người)
+			# thì chém chết người chơi trước khi hạ xong cả tàu -> trận áp mạn bị huỷ, không ai chiếm tàu, không được
+			# cấp thùng (bước D hỏng giả). Giữ máu như bước B để đo đúng việc cấp thùng khi chiếm tàu.
+			var won_d := false
 			for i in 60:
+				character.hp = 1000.0
+				won_d = won_d or bool(_boarding.get("done", false))
 				if _boarding.is_empty() or bool(_boarding.get("done", false)):
 					break
 				for c_v in ed.crew:
@@ -9805,8 +9814,9 @@ func _run_scenario() -> void:
 						(c_v as Fighter).hurt(999.0, character, "sword")
 						break
 				await _wait(0.2)
-			print("CHARGE D boarding_won=", bool(_boarding.get("done", false)) or _boarding.is_empty(), " charges=", Game.charges, " (trước 1)")  # no-tr
-			if Game.charges != 2:
+			character.hp = minf(character.hp, character.max_hp)
+			print("CHARGE D boarding_won=", won_d, " alive=", character.alive, " charges=", Game.charges, " (trước 1)")  # no-tr
+			if Game.charges != 2 or not won_d:
 				cgood = false
 			await _wait(4.0)
 			hud.close_modal()
