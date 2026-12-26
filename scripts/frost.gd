@@ -789,7 +789,7 @@ static func _m_rime() -> Material:
 
 ## Ván bám sương: ngả xám nhạt, không thành vạch sơn.
 static func _m_frosted() -> Material:
-	return GeoKit.mat("wood_old", Color(0.52, 0.49, 0.50))
+	return GeoKit.mat("wood_old", Color(0.47, 0.40, 0.37))
 
 
 static func _m_floe() -> Material:
@@ -914,7 +914,8 @@ func _hull(length: float, w: float, h: float, breach: Array, gaps: Array, hatch 
 		var ew := _hw(ez, length, w)
 		var th := h + 1.0 + _sheer(ez, length, sheer)
 		_box(_m_hull(), Vector3(ew * 2.0 + 0.36, th + 0.5, 0.36), Vector3(0, (th - 0.5) * 0.5, ez), 0.0, true, 0.05)
-		_b.box(_m_snow(), Vector3(ew * 2.0 + 0.3, 0.12, 0.42), Transform3D(Basis(), Vector3(0, th + 0.06, ez + signf(e) * 0.06)), 0.05)
+		if not (e < 0.0 and roofed > ez):      # đuôi có lầu lái: gờ tuyết sẽ thò vào trong khoang
+			_b.box(_m_snow(), Vector3(ew * 2.0 + 0.3, 0.12, 0.42), Transform3D(Basis(), Vector3(0, th + 0.06, ez + signf(e) * 0.06)), 0.05)
 	_bow(length, h, sheer)
 	# Bánh lái
 	var rz := -length * 0.5 - 0.42
