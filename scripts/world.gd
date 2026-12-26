@@ -11289,6 +11289,9 @@ func _run_scenario() -> void:
 			print("HUNT capsized swim ", character.level == "swim", " active ", hunting())
 		"whale":
 			await _test_whale()
+		"sanca":
+			# AH7 - AH11: săn cá lớn (tools/sanca_test.gd, chia phần bằng GM_PART). In "SANCA OK".
+			await (load("res://tools/sanca_test.gd") as Script).call("run", self)
 		"perf3":
 			player_ship.anchored = true
 			player_ship.sail_level = 0
