@@ -4565,7 +4565,7 @@ func _update_sail(delta: float) -> void:
 	_board_opt = _find_board_target()
 	if not Game.hints.has("enemy"):
 		for e_v in enemies:
-			if is_instance_valid(e_v) and (e_v as Ship).faction != "merchant" and (e_v as Ship).global_position.distance_to(s.global_position) < 450.0:
+			if is_instance_valid(e_v) and _is_foe(e_v) and (e_v as Ship).global_position.distance_to(s.global_position) < 450.0:
 				hint("enemy", tr("Tàu địch! Xoay ngang mạn về phía nó rồi bấm chuột trái (hoặc Q / E) để bắn. Giữ chuột phải để ngắm tay."))
 				break
 	var lines: Array = []
@@ -4588,7 +4588,7 @@ func _update_sail(delta: float) -> void:
 	if hunt != null and _land_opt.is_empty() and not (hunt.call("blocked_zone") as Dictionary).is_empty():
 		lines.append(tr("Bãi săn %s: tàu nhỏ quá, không chở được xuồng săn") % tr(str((hunt.call("blocked_zone") as Dictionary)["name"])))
 	if in_combat:
-		lines.append(tr("[Space] giữ để nấp tránh đạn  ·  [Z] ống nhòm  ·  [B] thùng thuốc nổ"))
+		hint("combat_keys", tr("[Space] giữ để nấp tránh đạn  ·  [Z] ống nhòm  ·  [B] thùng thuốc nổ"))      # AF6: nhắc một lần, khỏi nằm lì trên màn hình suốt trận
 	if course_goal != null:
 		if Vector2(p.x - (course_goal as Vector3).x, p.z - (course_goal as Vector3).z).length() < COURSE_ARRIVE:
 			clear_course()
@@ -4610,7 +4610,9 @@ func _update_sail(delta: float) -> void:
 			aim_text = tr("Chuột trái: bắn pháo mạn phải theo đường ngắm")
 		elif _aim_side == 2:
 			aim_text = tr("Chuột trái: bắn pháo đuôi theo đường ngắm")
-		lines = [aim_text, tr("Hạ / nâng camera để chỉnh tầm")]
+		lines = [aim_text]
+		if in_combat:
+			hint("aim_range", tr("Hạ / nâng camera để chỉnh tầm"))
 		if not in_combat:
 			lines = [tr("[V] rung chuông vào chiến đấu rồi mới bắn được")]
 	hud.set_prompt("\n".join(lines))
@@ -5572,18 +5574,21 @@ func _fire_stern() -> void:
 	_last_fire_ms = Time.get_ticks_msec()
 	var aim: Variant = _aim_point if _aim_side == 2 else null
 	if aim == null:
-		var t := _nearest_hostile(320.0)
-		if t != null and (t.global_position - s.global_position).normalized().dot(-s.forward()) > 0.85:
+		var t := _nearest_hostile(320.0, -s.forward())
+		if t != null:
 			aim = t.global_position + t.velocity * (t.global_position.distance_to(s.global_position) / Game.BALL_SPEED)
 	if s.fire_stern(aim):
 		Sfx.shout("fire_chase", 3.0)
 
 
-## Kẻ địch thù địch gần nhất trong góc nón trước mũi (hoặc mọi hướng nếu cone <= -1).
-func _nearest_hostile(max_d: float, cone := -2.0) -> Ship:
+## Mục tiêu để pháo tự ngắm: kẻ địch (_is_foe) gần nhất. Có dir (mũi / đuôi) thì chỉ xét góc nón hẹp quanh hướng đó, và
+## không có địch thì lấy tàu đang bị chĩa vào. AF6: trước đây lấy tàu gần nhất bất kể là ai: pháo cối bắn không ngắm rơi
+## trúng tàu buôn, tàu tuần tra đi ngang.
+func _nearest_hostile(max_d: float, dir := Vector3.ZERO) -> Ship:
 	var s := player_ship
 	var best: Ship = null
 	var bd := max_d
+	var best_foe := false
 	for e_v in enemies:
 		if not is_instance_valid(e_v):
 			continue
@@ -5593,12 +5598,14 @@ func _nearest_hostile(max_d: float, cone := -2.0) -> Ship:
 		var to := e.global_position - s.global_position
 		to.y = 0.0
 		var d := to.length()
-		if d > bd or d < 1.0:
+		var foe := _is_foe(e)
+		if d > max_d or d < 1.0 or (best_foe and not foe) or (d > bd and foe == best_foe):
 			continue
-		if cone > -1.0 and (to / d).dot(s.forward()) < cone:
+		if dir == Vector3.ZERO and not foe or dir != Vector3.ZERO and (to / d).dot(dir) < 0.85:
 			continue
 		best = e
 		bd = d
+		best_foe = foe
 	return best
 
 
@@ -5613,7 +5620,7 @@ func _fire_chase() -> void:
 		return
 	var aim: Variant = _aim_point
 	if aim == null:
-		var t := _nearest_hostile(320.0, 0.85)
+		var t := _nearest_hostile(320.0, s.forward())
 		if t != null:
 			aim = t.global_position + t.velocity * (t.global_position.distance_to(s.global_position) / Game.BALL_SPEED)
 	if s.fire_chase(aim, 1.0 + 0.3 * Economy.level("ship", "duoi")):

@@ -33,6 +33,7 @@ static func run(w: Node) -> void:
 				await _phetich(w)
 			"khac":
 				_khac(w)
+				_ngam(w)
 			"vach":
 				await _vach(w)
 			"xuong":
@@ -335,6 +336,31 @@ static func _khac(w: Node) -> void:
 	var hunted: bool = w._hostiles_near(1e6)
 	Game.notoriety = 0.0
 	_ok(e != null and not calm and hunted, "tau_tuan_tra_khong_truy_thi_van_di_nhanh_duoc", "%s %s" % [calm, hunted])
+
+
+## Pháo cối / pháo đuôi tự ngắm: chọn địch, không chọn tàu buôn đi ngang dù gần hơn.
+static func _ngam(w: Node) -> void:
+	for e_v: Variant in (w.enemies as Array).duplicate():
+		if is_instance_valid(e_v):
+			(e_v as Node).queue_free()
+	(w.enemies as Array).clear()
+	Game.notoriety = 0.0
+	var m := _new_ship(w, "merchant")
+	for e_v: Variant in (w.enemies as Array).duplicate():      # tàu hộ tống đi kèm tàu buôn
+		if e_v != m:
+			(w.enemies as Array).erase(e_v)
+			(e_v as Node).queue_free()
+	var me: Ship = w.player_ship
+	m.global_position = me.global_position + me.right() * 100.0
+	var alone: Ship = w._nearest_hostile(520.0)
+	var pi := _new_ship(w, "pirate")
+	pi.global_position = me.global_position + me.right() * -300.0
+	_ok(alone == null and w._nearest_hostile(520.0) == pi, "phao_tu_ngam_chi_chon_dich", "%s %s" % [alone, w._nearest_hostile(520.0)])
+	w.in_combat = true
+	w._update_sail(0.016)
+	var line: String = str(w.hud._prompt.get("text"))
+	_ok(not line.contains(w.tr("[Space] giữ để nấp tránh đạn  ·  [Z] ống nhòm  ·  [B] thùng thuốc nổ")), "trong_tran_khong_nam_li_dong_nhac_phim", line)
+	w.in_combat = false
 
 
 static func _new_ship(w: Node, fac: String) -> Ship:

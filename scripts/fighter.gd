@@ -71,6 +71,7 @@ var route: Array = []
 var _route_stuck := 0.0
 var _way: DeckSearch = null      # đang dò đường vòng (DeckSearch), điểm nhắm lúc bắt đầu dò, đã thử tới lưới mịn thứ mấy
 var _way_goal := Vector3.INF
+var _way_chase := false          # đang dò cho lúc đuổi đánh (_chase_on_ship), không phải cho lộ trình về trạm
 var _way_k := 0
 var _way_near: Array = []        # không tới được đích thì đây là đường tới chỗ gần đích nhất
 var _hold_t := 0.0               # không có lối: đứng chờ chừng này rồi mới dò lại
@@ -321,6 +322,7 @@ func _follow_route(delta: float) -> void:
 			_way_k = 0
 			_way = DeckSearch.new(ship, position, goal, _own_ship())
 			_way_goal = goal
+			_way_chase = false
 			_way_near = []
 			return
 		if _route_stuck > 2.5:
@@ -337,7 +339,7 @@ func _own_ship() -> bool:
 func _search_way(goal: Vector3) -> bool:
 	if _way == null:
 		return false
-	if _way_goal != goal:
+	if _way_goal != goal or _way_chase:
 		_way = null           # được giao đi chỗ khác giữa chừng
 		_way_goal = Vector3.INF
 		return false
@@ -1745,6 +1747,8 @@ func _chase_on_ship(tp: Vector3, delta: float) -> void:
 			_chase = Crew.route(ship.prof, position, tp) if need else []
 			_chase_stuck = 0.0
 	# Bị đồ chắn hẳn: đứng thủ thế vài khung dò đường vòng, không nhảy xuyên qua đồ.
+	if _way != null and not _way_chase:
+		_way = null
 	if _way != null:
 		human.play(Human.A_SWORD_IDLE)
 		if _way.step():
@@ -1783,6 +1787,7 @@ func _chase_on_ship(tp: Vector3, delta: float) -> void:
 			_chase_tries = 0
 			_way = DeckSearch.new(ship, position, goal, _own_ship())
 			_way_goal = goal
+			_way_chase = true
 		_chase_t = 1.0
 		return
 	var to := goal - position
