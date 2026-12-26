@@ -1279,11 +1279,11 @@ func _shade_tree(bt: GeoKit.Batch, at: Vector2, s: float, rng: RandomNumberGener
 		var a := TAU * k / 5.0 + rng.randf_range(-0.2, 0.2)
 		var d := Vector3(cos(a), 0, sin(a))
 		bt.beam(bark, base + Vector3(0, 4.4 * s, 0), base + d * (3.4 + rng.randf()) * s + Vector3(0, (6.0 + rng.randf()) * s, 0), 0.32 * s, 0.32 * s, 0.08)
-	TownProps._leaf_tree(self, "tree_fat", base + Vector3(0, 1.2 * s, 0), rng.randf() * TAU, 5.2 * s)
+	TownProps._leaf_tree(self, "tree_fat", base + Vector3(0, 1.2 * s, 0), rng.randf() * TAU, 5.2 * s, true)
 	for k3 in 5:
 		var a3 := TAU * k3 / 5.0 + 0.3 + rng.randf_range(-0.25, 0.25)
 		var off := Vector3(cos(a3), 0.0, sin(a3)) * (3.2 + rng.randf() * 1.2) * s
-		TownProps._leaf_tree(self, "tree_oak_dark" if k3 % 2 == 0 else "tree_default", base + off + Vector3(0, (2.2 + rng.randf()) * s, 0), rng.randf() * TAU, (3.6 + rng.randf() * 0.8) * s)
+		TownProps._leaf_tree(self, "tree_oak_dark" if k3 % 2 == 0 else "tree_default", base + off + Vector3(0, (2.2 + rng.randf()) * s, 0), rng.randf() * TAU, (3.6 + rng.randf() * 0.8) * s, true)     # chỉ lấy tán: thân của cây mẫu sẽ treo lơ lửng
 	_collide_cyl(base - Vector3(0, 0.3, 0), 0.95 * s, 5.0 * s)
 
 
