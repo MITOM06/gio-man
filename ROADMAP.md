@@ -278,3 +278,20 @@ Bổ sung cùng ngày
 - [x] AE6 Đang giáp lá cà trên tàu địch: tàu địch cháy không được tự nổ khi mình còn ở trên đó
 - [ ] AE7 Cảng có pháo phòng thủ; tàu địch bắn tàu mình đang đậu thì cảng bắn trả
 - [ ] AE8 Mình rời tàu mà tàu bị bắn thì tàu tự bắn trả; thắng thì quay lại gần đón mình, thua thì thôi
+
+## Giai đoạn AF — phát triển tiếp (Khang giao 26/12, treo máy cho AI làm; bắt đầu sau khi xong AB + AE)
+- [ ] AF1 Đền thờ bí ẩn lớn trên đất liền: nhiệm vụ khám phá nguyên ngôi đền, hải tặc hoặc hải quân đã vào trước (đánh hoặc lén qua)
+- [ ] AF2 Nhiệm vụ lén gài bom các tàu đang neo (tàu A, B, C)
+- [ ] AF3 Đất liền phong phú hơn, nhiều thứ tương tác được hơn
+- [ ] AF4 Đất liền đang bị dồn ra hướng biển quá: xem lại bố cục, sửa cho hợp lý
+- [ ] AF5 Mở rộng bản đồ, thêm các đảo lớn
+- [ ] AF6 Rà các chỗ chưa hợp lý trong game và chỉnh
+
+## Giai đoạn AG — tối ưu (Khang giao 26/12, chạy song song với AF)
+- [ ] AG1 Đo lại lúc máy rảnh: FPS 4 cảnh nặng, thời gian vào game / dựng đảo, khựng hình, bộ nhớ
+- [ ] AG2 Tối ưu theo số đo (xử lý mỗi khung, vật lý lúc đổ bộ, số node, số lần vẽ)
+- [ ] AG3 Thời gian nạp game và bộ nhớ (một lượt game đang ngốn ~1,6 GB không cửa sổ, ~3,5 GB có cửa sổ)
+- [ ] AG4 Chơi lâu vẫn mượt (rò bộ nhớ, kịch bản soak)
+
+Chạy thử nhiều phiên cùng lúc: `tools/run.sh` tự xếp hàng (tối đa 5 lượt Godot, CPU <= 90%, CPU dưới 92 độ, còn RAM); xem nhiệt độ bằng `macmon` (brew).
+
