@@ -135,9 +135,16 @@ static func deck_half_width(p: Dictionary, z: float) -> float:
 	return maxf(0.0, ShipBuilder.half_breadth(p, t, ShipBuilder.deck_y(p, t)) - 0.35)
 
 
+static var _range_cache := {}
+
+
 ## Khoảng đi được trên boong, tính theo z / L + 0.5 (mũi vát ra trước nên đầu mũi âm, đuôi quá 1):
 ## tới sát chỗ hai mạn chụm lại ở mũi và sát lan can đuôi.
 static func deck_range(p: Dictionary) -> Vector2:
+	var key := Vector4(p.L, p.B, p.F, p.D)      # mọi thông số khác của vỏ suy ra từ L (ShipBuilder.profile); hàm này chạy mỗi bước chân trên boong
+	var hit: Variant = _range_cache.get(key)
+	if hit != null:
+		return hit
 	var L: float = p.L
 	# Trạm mũi nơi một người còn đứng vừa bên cạnh xà mũi (xà chui lên giữa boong, AE1): nửa bề ngang boong
 	# = 0,55 m chỗ đứng + bán kính xà + khe hở. Ngược công thức ShipBuilder.plan.
@@ -146,7 +153,8 @@ static func deck_range(p: Dictionary) -> Vector2:
 	var tb := 0.38 * asin(pow(k, 1.0 / 0.75)) / (PI * 0.5)
 	var front := ShipBuilder.z_at(p, tb, ShipBuilder.deck_y(p, tb))
 	var back := ShipBuilder.z_at(p, 1.0, ShipBuilder.deck_y(p, 1.0)) - 0.35
-	return Vector2(front / L + 0.5, back / L + 0.5)
+	_range_cache[key] = Vector2(front / L + 0.5, back / L + 0.5)
+	return _range_cache[key]
 
 
 ## Chỗ đứng cầm lái.
@@ -284,11 +292,84 @@ static func _box_dist(m: Dictionary, pt: Vector2) -> Array:
 	return [-ez, Vector2(0.0, 1.0 if rel.y >= 0.0 else -1.0)]
 
 
+# ---------- Tra vật cản theo ô dọc tàu (AG2) ----------
+# Tàu lớn có vài trăm vật cản; _slide và is_clear chạy mỗi bước chân của mỗi người (trận áp mạn ~110 người) mà
+# trước đây duyệt hết danh sách. Mỗi danh sách được xếp một lần vào các ô OB_CELL mét dọc tàu (theo tầng), các
+# hàm trên chỉ duyệt vật trong ô đang đứng, vẫn theo thứ tự cũ nên kết quả y như duyệt hết.
+const OB_CELL := 1.5
+const OB_MARGIN := 1.0      # nới thêm khi xếp ô (điểm đang xét có thể bị đẩy lệch chút trong lúc duyệt)
+const OB_MIN := 12          # danh sách ngắn hơn chừng này thì duyệt thẳng
+static var _ob_ix: Array = []                  # [[danh sách, số phần tử lúc xếp, {khoá ô -> PackedInt32Array}], ...]
+static var _ob_none := PackedInt32Array()
+
+
+## Khoá ô. kind 0 = mọi tầng; 1 = đúng tầng (vật không ghi tầng coi là tầng 1, như _slide);
+## 2 = đúng tầng hoặc vật không ghi tầng (như is_clear).
+static func _ob_key(kind: int, level: int, z: float) -> int:
+	return (kind * 16 + level) * 4096 + clampi(int(floor(z / OB_CELL)) + 2048, 0, 4095)
+
+
+## Bảng ô của danh sách vật cản (xếp lần đầu gặp; danh sách thêm / bớt phần tử thì xếp lại). {} = duyệt thẳng.
+static func _ob_index(list: Array) -> Dictionary:
+	var n := list.size()
+	if n < OB_MIN:
+		return {}
+	for i in _ob_ix.size():
+		var e: Array = _ob_ix[i]
+		if is_same(e[0], list):
+			if int(e[1]) != n:
+				e[1] = n
+				e[2] = _ob_build(list)
+			if i > 0:      # danh sách hay dùng dồn dần lên đầu
+				_ob_ix[i] = _ob_ix[i - 1]
+				_ob_ix[i - 1] = e
+			return e[2]
+	if _ob_ix.size() >= 24:
+		_ob_ix = _ob_ix.slice(0, 12)
+	var ix := _ob_build(list)
+	_ob_ix.append([list, n, ix])
+	return ix
+
+
+static func _ob_build(list: Array) -> Dictionary:
+	var ix := {}
+	for k in list.size():
+		var m: Dictionary = list[k]
+		var lv := int(m.get("level", 1))
+		if lv < 0 or lv > 7:
+			return {}
+		# Tầm xa nhất mà _slide / is_clear còn xét tới vật này, tính dọc tàu.
+		var ext := float(m.hz) + BOX_GAP if m.has("hx") else float(m.get("half", 0.0)) + float(m.r) + 0.8
+		var c0 := clampi(int(floor((float(m.z) - ext - OB_MARGIN) / OB_CELL)) + 2048, 0, 4095)
+		var c1 := clampi(int(floor((float(m.z) + ext + OB_MARGIN) / OB_CELL)) + 2048, 0, 4095)
+		for c in range(c0, c1 + 1):
+			_ob_put(ix, c, k)
+			_ob_put(ix, (16 + lv) * 4096 + c, k)
+			if m.has("level"):
+				_ob_put(ix, (32 + lv) * 4096 + c, k)
+			else:
+				for l in 8:
+					_ob_put(ix, (32 + l) * 4096 + c, k)
+	for key: int in ix.keys():
+		ix[key] = PackedInt32Array(ix[key] as Array)
+	return ix
+
+
+static func _ob_put(ix: Dictionary, key: int, k: int) -> void:
+	if ix.has(key):
+		(ix[key] as Array).append(k)
+	else:
+		ix[key] = [k]
+
+
 ## Chỗ at trên boong / tầng hiện tại có đủ trống cho một người đứng không.
 static func is_clear(p: Dictionary, list: Array, at: Vector3) -> bool:
 	var lv := deck_of(p, at)
 	var pt := Vector2(at.x, at.z)
-	for m: Dictionary in list:
+	var ix := _ob_index(list) if lv < 8 else {}
+	var cand: PackedInt32Array = ix.get(_ob_key(2, lv, at.z), _ob_none)
+	for j in (list.size() if ix.is_empty() else cand.size()):
+		var m: Dictionary = list[j] if ix.is_empty() else list[cand[j]]
 		if int(m.get("level", lv)) != lv:
 			continue
 		if m.has("hx"):
@@ -741,11 +822,14 @@ static func _walk(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vector3, 
 
 ## Vật cản tròn: đụng thì đẩy ra mép để đi vòng qua; kẹt giữa hai vật thì trả null.
 ## Chỉ tính khi bước làm ta lại gần thêm (lỡ đứng trong thì vẫn bước ra được).
-static func _slide(list: Array, level: int, from: Vector3, to: Vector3) -> Variant:
+static func _slide(list: Array, level: int, from: Vector3, to: Vector3, all := false) -> Variant:
 	var at := Vector2(from.x, from.z)
 	var out := Vector2(to.x, to.z)
 	var near: Array = []
-	for m: Dictionary in list:
+	var ix := _ob_index(list) if level < 8 and not all else {}
+	var cand: PackedInt32Array = ix.get(_ob_key(0 if level < 0 else 1, maxi(level, 0), out.y), _ob_none)
+	for j in (list.size() if ix.is_empty() else cand.size()):
+		var m: Dictionary = list[j] if ix.is_empty() else list[cand[j]]
 		if level >= 0 and int(m.get("level", 1)) != level:
 			continue
 		if m.has("hx"):
@@ -773,6 +857,8 @@ static func _slide(list: Array, level: int, from: Vector3, to: Vector3) -> Varia
 		if d < radius and d < at.distance_to(c):
 			var dir := (out - c) / d if d > 0.001 else (at - c).normalized()
 			out = c + dir * (radius + 0.001)
+	if not ix.is_empty() and absf(out.y - to.z) > OB_MARGIN:
+		return _slide(list, level, from, to, true)      # bị đẩy ra ngoài tầm ô đã chọn (hiếm): duyệt hết cho chắc
 	for n: Array in near:
 		if float(n[1]) < 0.0:
 			var bd2 := _box_dist(n[0], out)
