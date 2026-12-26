@@ -253,6 +253,21 @@ func stele(pos: Vector3, yaw: float, i: int) -> void:
 	act(pos + bs * Vector3(0, 1.0, 1.2), 2.4, "[F] Đọc bia đá", T.read_stele.bind(i))
 
 
+## Đầu tượng đá đẽo khối, mặt nhìn theo +Z của bs: at là giữa đầu, w bề ngang (cổ thò xuống 0,85 w).
+func stone_head(b: GeoKit.Batch, m: Material, at: Vector3, bs: Basis, w: float) -> void:
+	var put := func(mat: Material, size: Vector3, off: Vector3, bevel: float) -> void:
+		b.box(mat, size * w, Transform3D(bs, at + bs * (off * w)), bevel * w)
+	put.call(m, Vector3(0.6, 0.45, 0.6), Vector3(0, -0.63, -0.02), 0.04)
+	put.call(m, Vector3(1.0, 1.05, 0.95), Vector3.ZERO, 0.12)
+	put.call(m, Vector3(0.78, 0.3, 0.2), Vector3(0, -0.38, 0.46), 0.05)       # cằm
+	put.call(m, Vector3(0.9, 0.14, 0.14), Vector3(0, 0.24, 0.5), 0.03)        # gờ mày
+	put.call(m, Vector3(0.2, 0.4, 0.22), Vector3(0, 0.0, 0.52), 0.04)         # mũi
+	put.call(dark, Vector3(0.42, 0.06, 0.04), Vector3(0, -0.33, 0.55), 0.0)   # miệng
+	for sx: float in [-1.0, 1.0]:
+		put.call(dark, Vector3(0.22, 0.1, 0.04), Vector3(sx * 0.26, 0.1, 0.468), 0.0)
+		put.call(m, Vector3(0.14, 0.4, 0.3), Vector3(sx * 0.55, -0.05, 0.0), 0.03)
+
+
 ## Tượng chiến binh đá đứng chống chày (cao ~4 m x s): mũ lông xoè, khuyên tai, tấm ngực tròn. Dựng vào batch b quanh base.
 func guardian(b: GeoKit.Batch, m: Material, base: Vector3, yaw: float, s := 1.0) -> void:
 	var bs := Basis(Vector3.UP, yaw)
@@ -267,7 +282,7 @@ func guardian(b: GeoKit.Batch, m: Material, base: Vector3, yaw: float, s := 1.0)
 	put.call(Vector3(1.05, 1.2, 0.62), Vector3(0, 2.1, 0))
 	put.call(Vector3(1.2, 0.3, 0.7), Vector3(0, 1.62, 0))
 	put.call(Vector3(0.5, 0.5, 0.1), Vector3(0, 2.32, 0.34))
-	b.mesh(GeoKit.rock_mesh(5), Transform3D(bs.scaled(Vector3(0.36, 0.42, 0.36) * s), base + bs * (Vector3(0, 3.02, 0) * s)), m)
+	stone_head(b, m, base + bs * (Vector3(0, 3.05, 0) * s), bs, 0.56 * s)
 	# Mũ: vành đá quanh trán, tấm lông xoè rộng dựng sau đầu.
 	put.call(Vector3(0.8, 0.2, 0.74), Vector3(0, 3.42, 0))
 	put.call(Vector3(1.5, 0.5, 0.16), Vector3(0, 3.72, -0.14))
@@ -911,8 +926,13 @@ func _sanctum() -> void:
 	box(st, Vector3(3.2, 4.6, 0.8), kb + Vector3(0, 3.1, 1.3))
 	bt.box(carved, Vector3(2.2, 1.2, 1.9), Transform3D(Basis(), kb + Vector3(0, 1.4, -0.1)), 0.1)
 	bt.box(carved, Vector3(1.9, 2.0, 1.1), Transform3D(Basis(), kb + Vector3(0, 2.9, 0.45)), 0.12)
-	bt.mesh(GeoKit.rock_mesh(5), Transform3D(Basis().scaled(Vector3(0.6, 0.7, 0.6)), kb + Vector3(0, 4.45, 0.4)), carved)
-	bt.box(bronze, Vector3(1.1, 0.4, 1.1), Transform3D(Basis(), kb + Vector3(0, 5.15, 0.4)), 0.06)
+	stone_head(bt, carved, kb + Vector3(0, 4.55, 0.4), Basis(Vector3.UP, PI), 1.0)
+	bt.box(carved, Vector3(0.9, 0.9, 0.14), Transform3D(Basis(), kb + Vector3(0, 3.15, -0.14)), 0.05)
+	# Mũ miện đồng: vành quanh trán, ba lá dựng phía trước (lá giữa cao nhất).
+	bt.box(bronze, Vector3(1.14, 0.26, 1.08), Transform3D(Basis(), kb + Vector3(0, 5.02, 0.4)), 0.04)
+	for cx: float in [-0.36, 0.0, 0.36]:
+		var ch := 0.72 if cx == 0.0 else 0.5
+		bt.box(bronze, Vector3(0.28, ch, 0.12), Transform3D(Basis(), kb + Vector3(cx, 5.12 + ch * 0.5, -0.06)), 0.04)
 	for sx: float in [-1.0, 1.0]:
 		bt.box(carved, Vector3(0.6, 0.55, 1.7), Transform3D(Basis(), kb + Vector3(sx * 1.3, 2.25, -0.2)), 0.08)
 		bt.box(carved, Vector3(0.62, 1.3, 0.7), Transform3D(Basis(), kb + Vector3(sx * 0.62, 1.05, -1.2)), 0.08)

@@ -41,8 +41,11 @@ msgstr "Hold right click: aim by hand, lower / raise camera to set range"
 msgid "F: cập bến / thả neo / hạ xuồng săn  ·  R: rời bánh lái"
 msgstr "F: dock / drop anchor / lower hunting boat  ·  R: leave the wheel"
 
-msgid "G: áp mạn tàu địch đã hỏng nặng  ·  lao thẳng vào tàu địch: húc"
-msgstr "G: board a badly damaged enemy  ·  sail straight into one: ram"
+msgid "G: áp mạn tàu địch đã hỏng nặng  ·  lao mũi vào tàu địch: hai tàu cùng hỏng, có mũi húc thì địch đau hơn"
+msgstr "G: board a badly damaged enemy  ·  sail bow-first into an enemy: both ships are damaged, a ram hurts them more"
+
+msgid "F trên boong khi tàu chạy chậm gần bãi biển / bãi săn: đổ bộ, xuống xuồng săn (không cần cầm lái)"
+msgstr "F on deck while the ship is slow near a beach / hunting ground: go ashore, launch the hunting boat (no need to hold the helm)"
 
 msgid "— Đi bộ (trên bờ, trên boong) —"
 msgstr "— On foot (ashore, on deck) —"

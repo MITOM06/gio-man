@@ -47,6 +47,8 @@ func _grid(draft: float) -> AStarGrid2D:
 		for y in range(lo.y, hi.y + 1):
 			for x in range(lo.x, hi.x + 1):
 				var c := _center(Vector2i(x, y))
+				if land.has("big") and (land["big"] as BigIsle).sea_dist(c.x, c.z) > 110.0:
+					continue      # đảo lớn (AF5): ô đã ở ngoài biển sâu, khỏi dò năm điểm
 				for o: Vector2 in [Vector2.ZERO, Vector2(h, h), Vector2(-h, h), Vector2(h, -h), Vector2(-h, -h)]:
 					if float(_height.call(c + Vector3(o.x, 0.0, o.y))) > limit:
 						shallow[Vector2i(x, y)] = true
@@ -54,10 +56,16 @@ func _grid(draft: float) -> AStarGrid2D:
 	# Lục địa: ô sâu trong đất liền chặn luôn, ô ven bờ mới dò độ sâu.
 	if _main != null:
 		for y2 in _size.y:
+			var skip := 0
 			for x2 in _size.x:
+				if skip > 0:
+					skip -= 1
+					continue
 				var c2 := _center(Vector2i(x2, y2))
 				var sd := _main.sdist(c2.x, c2.z)
 				if sd < -320.0:
+					# Còn cách bờ rất xa thì nhảy cóc (nửa quãng còn lại, vì bờ uốn).
+					skip = int((-sd - 320.0) * 0.5 / CELL)
 					continue
 				if sd > 40.0:
 					shallow[Vector2i(x2, y2)] = true

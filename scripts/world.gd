@@ -220,9 +220,21 @@ func _ready() -> void:
 		if bool(d.get("main", false)):
 			t_sites += Time.get_ticks_msec() - t1
 	mainland.register_sites(islands.filter(func(i: Island) -> bool: return bool(i.def.get("main", false))))
-	print("Dựng đảo: ", Time.get_ticks_msec() - t0, " ms (lục địa ", t_main, " ms, các điểm trên bờ ", t_sites, " ms)")  # no-tr
+	# AF5: đảo lớn phía đông (scripts/big_isle.gd) nối vào CUỐI danh sách. Lúc này chỉ lập kế hoạch (dáng đảo, vị trí
+	# cảng và các nơi); nhà cửa, người dựng dần khi tàu tới gần rồi báo lại qua big_isle_built().
+	var t_big := Time.get_ticks_msec()
+	for d_big: Dictionary in BigIsle.DEFS:
+		var big := BigIsle.new()
+		big.world = self
+		add_child(big)
+		big.setup(d_big.duplicate(true))
+		islands.append(big)
+	t_big = Time.get_ticks_msec() - t_big
+	print("Dựng đảo: ", Time.get_ticks_msec() - t0, " ms (lục địa ", t_main, " ms, các điểm trên bờ ", t_sites, " ms, đảo lớn ", t_big, " ms)")  # no-tr
 	# Đám đông + lính tuần ở mọi thị trấn cảng (crowd.gd tự lo hoảng loạn / truy nã).
 	for isl_c: Island in islands:
+		if isl_c.deferred:
+			continue          # đảo lớn chưa dựng nhà cửa: big_isle_built() lo
 		if isl_c.has_port or not isl_c.walk_pts.is_empty():
 			var cr := Crowd.new()
 			cr.name = "Crowd_" + str(isl_c.def.get("id", isl_c.name))
@@ -1357,9 +1369,10 @@ func open_mates(tab := "mine") -> void:
 # ---------- Thuyền trưởng tự đứng một khẩu pháo mạn ----------
 
 const GUN_YAW := 0.48            # xoay nòng được bao nhiêu về mỗi bên so với vuông mạn (Ship.fire kẹp 0,5)
-const GUN_PITCH := 0.25          # chuột lên / xuống trong khoảng này: tầm gần → xa
-const GUN_NEAR := 35.0
+const GUN_PITCH := 0.25          # chuột lên / xuống trong khoảng này: tầm GUN_NEAR → GUN_FAR; kéo xuống nữa thì gần hơn (GunLay.pull)
+const GUN_NEAR := GunLay.HAND_KNEE
 const GUN_FAR := 300.0
+var gun_land := Vector3.ZERO     # chỗ đạn rơi theo đường ngắm đang vẽ
 var gun_at := Vector2i(-1, -1)   # (mạn, khẩu) đang đứng; x = -1: không
 var gun_aim_view := false        # đang nhìn dọc nòng (giấu thân người)
 var _gun_watch := 0.0            # vừa bắn: nhìn theo đạn một nhịp rồi mới quay lại nạp
@@ -1437,16 +1450,18 @@ func man_gun(g: Vector2i) -> void:
 	# Kê sẵn tầm theo địch gần nhất trong cung bắn.
 	var range_ := 130.0
 	var best := GUN_FAR + 40.0
+	var from := s.visual.to_global(_gun_muzzle(g.x, g.y))
 	for e_v in enemies:
-		if not is_instance_valid(e_v) or (e_v as Ship).sinking:
+		if not is_instance_valid(e_v) or not (e_v as Ship).is_target():
 			continue
-		var to := (e_v as Ship).global_position - s.global_position
+		# Tính từ chính khẩu này: tàu dài, địch sát mạn thì nhìn từ giữa tàu lệch hẳn.
+		var to := (e_v as Ship).global_position - from
 		to.y = 0.0
 		if to.length() < best and to.normalized().dot(out.normalized()) > cos(GUN_YAW):
 			best = to.length()
-			range_ = best
+			range_ = GunLay.reach(from.y, GunLay.elev(best, GunLay.hull(e_v, Vector3.ZERO).y - from.y))
 			character.cam_yaw = atan2(-to.x, -to.z)
-	character.cam_pitch = lerpf(-GUN_PITCH, GUN_PITCH, clampf(inverse_lerp(GUN_NEAR, GUN_FAR, range_), 0.0, 1.0))
+	character.cam_pitch = _pitch_for(minf(range_, GUN_FAR), GunLay.near(from.y))
 	Sfx.play("chest_open", character.global_position, -8.0)
 
 
@@ -1463,8 +1478,29 @@ func leave_gun() -> void:
 		character.camera.transform.basis = Basis.IDENTITY   # trả camera về tay đòn
 
 
+## Miệng khẩu đang đứng (toàn cục); pháo đuôi: giữa hai khẩu.
+func _aim_muzzle() -> Vector3:
+	if stern_at:
+		return _stern_mid()
+	return player_ship.visual.to_global(_gun_muzzle(gun_at.x, gun_at.y))
+
+
+## Tầm gần nhất của khẩu đang đứng: miệng pháo càng cao thì chúc hết cỡ vẫn rơi xa hơn.
+func _gun_near() -> float:
+	return GunLay.near(_aim_muzzle().y, GunLay.END_DOWN if stern_at else GunLay.MAX_DOWN)
+
+
+func _pitch_for(range_: float, near: float) -> float:
+	return -GUN_PITCH - GunLay.push(range_, GUN_NEAR, GunLay.HAND_SLOPE, GunLay.HAND_SPAN, near)
+
+
+## Tầm (m, tính từ miệng nòng tới chỗ đạn chạm nước) theo độ ngước của chuột.
 func _gun_range() -> float:
-	return lerpf(GUN_NEAR, GUN_FAR, clampf(inverse_lerp(-GUN_PITCH, GUN_PITCH, character.cam_pitch), 0.0, 1.0))
+	return minf(GunLay.pull(-GUN_PITCH - character.cam_pitch, GUN_NEAR, GunLay.HAND_SLOPE, GunLay.HAND_SPAN, _gun_near()), GUN_FAR)
+
+
+func _gun_elev() -> float:
+	return GunLay.elev(_gun_range(), -_aim_muzzle().y, GunLay.END_DOWN if stern_at else GunLay.MAX_DOWN)
 
 
 ## Hướng nòng theo camera: lệch khỏi vuông mạn (yaw) và góc ngóc (elev).
@@ -1473,7 +1509,7 @@ func _gun_solution() -> Vector2:
 	out.y = 0.0
 	var look := Vector3(-sin(character.cam_yaw), 0, -cos(character.cam_yaw))
 	var yaw_off := clampf(out.normalized().signed_angle_to(look, Vector3.UP), -GUN_YAW, GUN_YAW)
-	return Vector2(yaw_off, Ship.ballistic_elev(_gun_range()))
+	return Vector2(yaw_off, _gun_elev())
 
 
 func _gun_loaded() -> bool:
@@ -1508,7 +1544,7 @@ func _update_gun(delta: float) -> void:
 	var out := s.right() * (-1.0 if gun_at.x == 0 else 1.0)
 	var base := atan2(-out.x, -out.z)
 	character.cam_yaw = base + clampf(wrapf(character.cam_yaw - base, -PI, PI), -GUN_YAW, GUN_YAW)
-	character.cam_pitch = clampf(character.cam_pitch, -GUN_PITCH, GUN_PITCH)
+	character.cam_pitch = clampf(character.cam_pitch, -GUN_PITCH - GunLay.HAND_SPAN, GUN_PITCH)
 	var loaded := _gun_loaded()
 	gun_aim_view = loaded or _gun_watch > 0.0
 	character.work_anim = "" if loaded else Human.A_INTERACT
@@ -1522,7 +1558,7 @@ func _update_gun(delta: float) -> void:
 		# Nhìn dọc nòng từ trên miệng pháo (cả pháo tầng dưới: lỗ pháo quá hẹp để ngắm từ trong).
 		var eye := s.visual.to_global(Vector3(m.x - sx * 0.35, m.y + 1.25, m.z))
 		cam.global_position = eye
-		cam.look_at(eye + od * 20.0 + Vector3.UP * (-3.0 + sol.y * 12.0))
+		cam.look_at(eye + od * 20.0 + Vector3.UP * _gun_look(sol.y))
 	else:
 		# Đang nạp: đứng sau nhìn mình nhồi đạn.
 		var st := character.local
@@ -1531,6 +1567,11 @@ func _update_gun(delta: float) -> void:
 		cam.look_at(s.visual.to_global(Vector3(m.x - sx * 1.6, m.y - 0.1, m.z)))
 	cam.fov = 65.0
 	_draw_gun_arc(loaded, s.visual.to_global(m), od, sol.y)
+
+
+## Độ cao điểm nhìn cách 20 m phía trước: nòng chúc xuống thì nhìn theo xuống chỗ đạn rơi.
+func _gun_look(elev: float) -> float:
+	return -3.0 + (elev * 12.0 if elev >= 0.0 else tan(elev) * 20.0)
 
 
 ## Đường đạn dự tính từ đúng miệng khẩu đang đứng.
@@ -1551,27 +1592,24 @@ func _draw_gun_arc(on: bool, from: Vector3, dir: Vector3, elev: float) -> void:
 	im.clear_surfaces()
 	if not on:
 		return
-	var p := from + dir * 0.6
-	var vel := (dir * cos(elev) + Vector3.UP * sin(elev)) * Game.BALL_SPEED
-	var pts := PackedVector3Array([p])
-	for i in 120:
-		p += vel * 0.05
-		vel.y -= Game.BALL_GRAV * 0.05
-		pts.append(p)
-		if p.y < Waves.height(p.x, p.z):
-			break
-	var perp := Vector3(-dir.z, 0, dir.x) * 0.16
+	# Bắn gần thì đường đạn ngắn: chia bước nhỏ hơn cho còn thấy nét đứt.
+	var near := _gun_range() < 90.0
+	var pts := GunLay.path(from, dir, elev, GunLay.life(player_ship), 0.012 if near else 0.05)
+	var perp := Vector3(-dir.z, 0, dir.x) * (0.08 if near else 0.16)
 	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in range(2, pts.size() - 1, 2):
+	for i in range(mini(2, pts.size() - 2), pts.size() - 1, 2):
 		var q0: Vector3 = pts[i]
 		var q1: Vector3 = pts[i + 1]
 		for v: Vector3 in [q0 - perp, q0 + perp, q1 + perp, q0 - perp, q1 + perp, q1 - perp]:
 			im.surface_add_vertex(v)
 	var land: Vector3 = pts[pts.size() - 1]
+	gun_land = land
+	var ro := clampf(from.distance_to(land) * 0.06, 1.3, 4.0)      # vòng rơi nhỏ lại khi bắn gần, khỏi che tàu địch
+	var ri := ro * 0.8
 	for i in 32:
 		var r0 := Vector3(cos(TAU * i / 32.0), 0, sin(TAU * i / 32.0))
 		var r1 := Vector3(cos(TAU * (i + 1) / 32.0), 0, sin(TAU * (i + 1) / 32.0))
-		for v: Vector3 in [land + r0 * 3.2, land + r0 * 4.0, land + r1 * 4.0, land + r0 * 3.2, land + r1 * 4.0, land + r1 * 3.2]:
+		for v: Vector3 in [land + r0 * ri, land + r0 * ro, land + r1 * ro, land + r0 * ri, land + r1 * ro, land + r1 * ri]:
 			im.surface_add_vertex(v)
 	im.surface_end()
 
@@ -1784,7 +1822,7 @@ func _stern_solution() -> Vector2:
 	var aft := -player_ship.forward()
 	aft.y = 0.0
 	var look := Vector3(-sin(character.cam_yaw), 0, -cos(character.cam_yaw))
-	return Vector2(clampf(aft.normalized().signed_angle_to(look, Vector3.UP), -Ship.STERN_ARC, Ship.STERN_ARC), Ship.ballistic_elev(_gun_range()))
+	return Vector2(clampf(aft.normalized().signed_angle_to(look, Vector3.UP), -Ship.STERN_ARC, Ship.STERN_ARC), _gun_elev())
 
 
 func _stern_dir() -> Vector3:
@@ -1814,7 +1852,7 @@ func _update_stern() -> void:
 	var aft := _stern_dir()
 	var base := atan2(-aft.x, -aft.z)
 	character.cam_yaw = base + clampf(wrapf(character.cam_yaw - base, -PI, PI), -Ship.STERN_ARC, Ship.STERN_ARC)
-	character.cam_pitch = clampf(character.cam_pitch, -GUN_PITCH, GUN_PITCH)
+	character.cam_pitch = clampf(character.cam_pitch, -GUN_PITCH - GunLay.HAND_SPAN, GUN_PITCH)
 	var ms := _stern_muzzles()
 	var mid: Vector3 = ((ms[0] as Vector3) + (ms[1] as Vector3)) * 0.5
 	var sol := _stern_solution()
@@ -1822,7 +1860,7 @@ func _update_stern() -> void:
 	var cam := character.camera
 	# Ngắm từ ngay ngoài vách đuôi, trên hai miệng nòng (đèn đuôi, xà buồm không che).
 	cam.global_position = s.visual.to_global(Vector3(0.0, mid.y + 1.7, mid.z + 1.4))
-	cam.look_at(cam.global_position + od * 20.0 + Vector3.UP * (-3.0 + sol.y * 12.0))
+	cam.look_at(cam.global_position + od * 20.0 + Vector3.UP * _gun_look(sol.y))
 	cam.fov = 65.0
 	_draw_gun_arc(s.stern_reload <= 0.0, s.visual.to_global(Vector3(0.0, mid.y, mid.z)), od, sol.y)
 
@@ -1847,7 +1885,7 @@ func _mate_stern(s: Ship) -> void:
 		var tl := lead - s.global_position
 		tl.y = 0.0
 		if tl.normalized().dot(_stern_dir()) > cos(Ship.STERN_ARC):
-			s.fire_stern(lead, 1.6)
+			s.fire_stern(GunLay.hull(e, lead), 1.6)
 			Sfx.shout("fire_chase", 3.0)
 			return
 
@@ -2064,6 +2102,7 @@ func spawn_boss(id: String) -> Ship:
 	e.display_name = tr("Chiến hạm huyền thoại  ·  %s") % tr(str(info.name))
 	e.loot_gold = int(info.gold / Economy.CAPTURE_MULT)
 	e.ram_level = 3 if str(info.style) == "ram" else 0
+	UpgradeProps.mount(e, 0, mini(e.ram_level, 2))      # mũi sắt nhìn thấy được
 	e.damaged.connect(_on_enemy_damaged)
 	e.sunk.connect(_on_enemy_sunk)
 	e.set_meta("tier", int(info.tier))
@@ -3022,10 +3061,8 @@ func _mate_fire(s: Ship, foe: Ship, delta: float) -> void:
 			var d := to.length()
 			if d < MATE_RANGE:
 				var lead := foe.global_position + foe.velocity * (d / Game.BALL_SPEED)
-				var tl := lead - s.global_position
-				tl.y = 0.0
-				if tl.normalized().dot(sd) > 0.90:
-					aim = lead
+				if GunLay.bears(s, sd, lead, 0.90):
+					aim = GunLay.hull(foe, lead)
 		if aim == null:
 			aim = _fort_target(sd, 280.0)
 		if aim == null:
@@ -3159,6 +3196,8 @@ func _plan_course() -> Array:
 		var lands: Array = []
 		for isl0: Island in islands:
 			lands.append({"pos": isl0.position, "r": isl0.bound * 1.15 + Navigator.CELL})
+			if isl0 is BigIsle:
+				lands[-1]["big"] = isl0
 		_nav.setup(terrain_height, Game.WORLD_HALF, lands, Game.WORLD_CENTER, mainland)
 	var avoid: Array = []
 	for fo: Node3D in forts:
@@ -3547,7 +3586,7 @@ func _update_wanted(delta: float) -> void:
 		if not is_instance_valid(e_v):
 			continue
 		var e: Ship = e_v
-		if e.faction == "navy" and not e.sinking:
+		if e.faction == "navy" and e.is_target():
 			hunters += 1
 			if e.global_position.distance_to(focus_position()) < 700.0:
 				hot = true
@@ -4011,7 +4050,9 @@ func _discover(isl: Island) -> void:
 
 func _spawn_island_fighters(isl: Island) -> void:
 	_clear_island_fighters()
-	if isl.has_port:
+	if isl.deferred:
+		return               # đảo lớn chưa dựng xong: big_isle_built() gọi lại
+	if isl.has_port and isl.camps.is_empty():
 		return
 	var camps := island_list(isl, "camps").duplicate()
 	if camps.is_empty():
@@ -5077,6 +5118,9 @@ func _update_foot() -> void:
 					if absf(lp.y - tp.y) < 0.8 and (ShipLayout.in_cabin(pr, lp) if bool(ct.cabin) else ch.level == "hold"):
 						_add_opt(best, Vector2(lp.x - tp.x, lp.z - tp.z).length() - float(ct.r), 0.85, {"type": "chart", "text": tr("[F] Xem hải đồ")})
 	_foot_opt = best[1]
+	# AH6: rời bánh lái, đứng đâu trên boong cũng bấm F đổ bộ / xuống xuồng săn được, miễn không sát việc nào khác.
+	if _foot_opt.is_empty() and ch.level == "deck" and ch.ship == player_ship and not ShipLayout.in_cabin(player_ship.prof, ch.local):
+		_foot_opt = deck_anywhere()
 	_drop_target = _find_drop_target()
 	if ui_blocked():
 		hud.set_prompt("")
@@ -5094,7 +5138,7 @@ func _update_foot() -> void:
 		hud.set_prompt(tr("Bơi tới thang gỗ bên mạn tàu để leo lên"))
 	elif ch.level == "mantle":
 		hud.set_prompt("")
-	elif _foot_opt.is_empty() and ch.level == "deck" and ch.ship != null and not ShipLayout.in_cabin(ch.ship.prof, ch.local) \
+	elif (_foot_opt.is_empty() or _foot_opt.has("any")) and ch.level == "deck" and ch.ship != null and not ShipLayout.in_cabin(ch.ship.prof, ch.local) \
 			and ShipLayout.deck_half_width(ch.ship.prof, ch.local.z) - absf(ch.local.x) < 0.55:
 		var rside := signf(ch.local.x) if absf(ch.local.x) > 0.05 else 1.0
 		if boarding_partner(ch.ship, rside) != null:
@@ -5105,7 +5149,7 @@ func _update_foot() -> void:
 		elif hauling() and rside == (float(_boarding["side"]) if ch.ship == player_ship else -float(_boarding["side"])):
 			hud.set_prompt(tr("Chờ dây kéo hai tàu gần thêm rồi mới đu sang được"))
 		else:
-			hud.set_prompt(tr("Hướng ra ngoài + Space: nhảy qua lan can"))
+			hud.set_prompt(tr("Hướng ra ngoài + Space: nhảy qua lan can") + ("" if _foot_opt.is_empty() else "\n" + str(_foot_opt["text"])))
 	elif _foot_opt.is_empty() and ch.wall_ahead():
 		hud.set_prompt(tr("Giữ Shift + W (hoặc Space): leo lên"))
 		hint("wall", tr("Chỉ leo được chỗ có chỗ bám: thang, vách đá. Giữ Shift và chạy vào; W A S D di chuyển, C buông tay."))
@@ -5117,6 +5161,19 @@ func _update_foot() -> void:
 		if note != "":
 			lines.append(note)
 		hud.set_prompt("\n".join(lines))
+
+
+## Việc F của cả con tàu, bấm được ở bất cứ đâu trên boong chính (AH6): đổ bộ lên bãi, xuống xuồng săn cá. {} nếu không có.
+func deck_anywhere() -> Dictionary:
+	if not _boarding.is_empty() or hunting():
+		return {}
+	var beach := landing.option()
+	if not beach.is_empty():
+		return {"type": "dobo", "any": true, "text": tr("[F] Đổ bộ lên %s") % str(beach.name)}
+	var zone: Dictionary = hunt.call("can_start") if hunt != null else {}
+	if not zone.is_empty():
+		return {"type": "hunt", "any": true, "text": tr("[F] Xuống xuồng săn ở %s") % tr(str(zone["name"]))}
+	return {}
 
 
 ## Đứng cạnh giường bệnh: ai đang chữa, còn bao lâu. Đứng cạnh khẩu pháo hỏng: sửa tới đâu / vì sao chưa sửa.
@@ -5193,7 +5250,14 @@ func _interact() -> void:
 	var ch := character
 	match str(_foot_opt["type"]):
 		"dobo":
+			if _foot_opt.has("any"):
+				_land_opt = _compute_land_option()      # trên boong không ai tính lại chỗ thả neo
 			landing.open_menu()
+		"hunt":
+			var hz2: Dictionary = hunt.call("can_start")
+			if not hz2.is_empty():
+				_enter_sail()
+				hunt.call("start", hz2)
 		"dobo_back":
 			landing.row_back()
 		"npc":
@@ -5366,6 +5430,25 @@ func _snap_cam_heading() -> void:
 	_follow_heading = cam_yaw
 
 
+var _aim_lean := 0.0             # 0..1: ngắm tay sát mạn thì camera chồm qua lan can phía đó
+var _aim_lean_dir := Vector3.ZERO
+
+
+## Ngắm tay vào chỗ gần (AH1): thân tàu lớn che mất tàu nhỏ áp sát, nên dời điểm nhìn ra ngoài mạn đang ngắm.
+func _aim_lean_offset(dt: float) -> Vector3:
+	var s := player_ship
+	var want := 0.0
+	if _aim_point != null and _aim_side != 2:
+		var sd := s.right() * (-1.0 if _aim_side == 0 else 1.0)
+		var out := ((_aim_point as Vector3) - s.global_position).dot(sd) - s.half_beam
+		want = 1.0 - smoothstep(14.0, 60.0, out)
+		_aim_lean_dir = _aim_lean_dir.slerp(sd, 1.0 - exp(-8.0 * dt)).normalized() if _aim_lean_dir.dot(sd) > 0.0 else sd
+	_aim_lean = lerpf(_aim_lean, want, 1.0 - exp(-4.0 * dt))
+	if _aim_lean < 0.002:
+		return Vector3.ZERO
+	return (_aim_lean_dir * (s.half_beam + 11.0) + Vector3.DOWN * float(s.spec["freeboard"]) * 0.6) * _aim_lean
+
+
 func _update_camera() -> void:
 	if mode != Mode.SAIL or not is_instance_valid(player_ship) or hunting():
 		return
@@ -5384,6 +5467,7 @@ func _update_camera() -> void:
 	# Kiểu AC4: camera lùi dần theo nấc buồm (neo / hạ buồm sát tàu nhất, căng hết thì xa nhất).
 	var by_sail: float = 0.0 if ps.anchored else float(ps.sail_level)
 	_sail_zoom = move_toward(_sail_zoom, 0.84 + 0.12 * by_sail, dt * 0.12)
+	target += _aim_lean_offset(dt)
 	var dist := cam_dist * _sail_zoom * (1.0 - 0.25 * e)   # bấm quá nấc buồm: kéo góc nhìn lại gần
 	var off := Vector3(sin(cam_yaw) * cos(cam_pitch), sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch)) * dist
 	var pos := target + off
@@ -5416,8 +5500,30 @@ var batteries: Array = []       # AE7: PortBattery ở mỗi cảng (scripts/por
 
 func _build_batteries() -> void:
 	for isl: Island in islands:
-		if isl.has_port:
+		if isl.has_port and not isl.deferred:
 			batteries.append(PortBattery.create(self, isl))
+
+
+## AF5: một đảo lớn (scripts/big_isle.gd) vừa dựng xong nhà cửa (tàu tới gần): nối nó vào các hệ vốn chỉ quét
+## đảo một lần lúc vào game (đám đông, pháo cảng, đèn đêm, đèn hải đăng, người nhìn theo nhân vật).
+func big_isle_built(isl: Island) -> void:
+	if isl.has_port or not isl.walk_pts.is_empty():
+		var cr := Crowd.new()
+		cr.name = "Crowd_" + str(isl.def.get("id", isl.name))
+		add_child(cr)
+		cr.setup(self, isl)
+		crowds.append(cr)
+	if isl.has_port:
+		batteries.append(PortBattery.create(self, isl))
+	if character != null:
+		for n: Node in isl.npcs:
+			n.set("look_target", character)
+	if daynight != null and daynight.has_method("collect_isle"):
+		daynight.call("collect_isle", isl)
+	if lighthouses != null:
+		lighthouses.light_up("hd_" + str(isl.def["id"]))
+	if _here_island == isl:
+		_spawn_island_fighters(isl)
 
 
 ## Dựng pháo đài cho mọi đảo có fort_site (do island.gd cung cấp; đảo khác trả {} hoặc không có).
@@ -5465,21 +5571,21 @@ func _find_target(side: int) -> Variant:
 	for e_v in enemies:
 		if not is_instance_valid(e_v):
 			continue
-		var e: Ship = e_v
-		if not is_instance_valid(e) or e.sinking:
+		if not is_instance_valid(e_v) or not (e_v as Ship).is_target():
 			continue
+		var e: Ship = e_v
 		var to := e.global_position - s.global_position
 		to.y = 0.0
 		var d := to.length()
 		if d > best_d or d < 1.0:
 			continue
-		if (to / d).dot(sd) < 0.70:
+		if not GunLay.bears(s, sd, e.global_position, 0.70):
 			continue
 		best = e
 		best_d = d
 	if best == null:
 		return _fort_target(sd, 420.0)
-	return best.global_position + best.velocity * (best_d / Game.BALL_SPEED)
+	return GunLay.hull(best, best.global_position + best.velocity * (best_d / Game.BALL_SPEED))
 
 
 ## Ngắm pháo bằng tay (giữ chuột phải khi cầm lái): hướng theo camera, tầm xa theo độ cao camera,
@@ -5487,6 +5593,13 @@ func _find_target(side: int) -> Variant:
 var _aim_point: Variant = null
 var _aim_side := 1
 var _aim_mesh: MeshInstance3D
+const HEAVY_FAR := 185.0         # đạn nặng bay ngắn (Ship.HEAVY_LIFE)
+
+
+## Giữa hai miệng pháo đuôi (toàn cục).
+func _stern_mid() -> Vector3:
+	var ms := _stern_muzzles()
+	return player_ship.visual.to_global(((ms[0] as Vector3) + (ms[1] as Vector3)) * 0.5)
 
 
 func _update_cannon_aim() -> void:
@@ -5519,42 +5632,34 @@ func _update_cannon_aim() -> void:
 	var arc := Ship.STERN_ARC if _aim_side == 2 else 0.5
 	var ang := clampf(sd.signed_angle_to(look, Vector3.UP), -arc, arc)
 	var dir := sd.rotated(Vector3.UP, ang)
-	# Camera càng thấp thì nòng càng ngóc lên, bắn càng xa.
-	var elev := lerpf(0.40, 0.025, clampf(inverse_lerp(0.04, 0.95, cam_pitch), 0.0, 1.0))
-	var v := Game.BALL_SPEED
-	var g := Game.BALL_GRAV
-	var o := s.global_position + Vector3(0, float(s.spec["freeboard"]) + 0.5, 0) + sd * (s.half_len if _aim_side == 2 else s.half_beam)
-	var vel := dir * cos(elev) * v + Vector3.UP * sin(elev) * v
-	var pts := PackedVector3Array()
-	var p := o
-	var land := o
-	for i in 120:
-		pts.append(p)
-		var dt := 0.06
-		p += vel * dt
-		vel.y -= g * dt
-		if p.y < Waves.height(p.x, p.z):
-			land = Vector3(p.x, Waves.height(p.x, p.z) + 0.2, p.z)
-			pts.append(land)
-			break
-		land = p
+	# Camera càng thấp thì bắn càng xa, càng cao thì càng gần, tới sát mạn (scripts/gun_lay.gd).
+	var down := GunLay.END_DOWN if _aim_side == 2 else GunLay.MAX_DOWN
+	var o := _stern_mid() if _aim_side == 2 else s.visual.to_global(GunLay.battery(s, _aim_side))
+	var range_ := GunLay.helm_range(cam_pitch, GunLay.near(o.y, down))
+	if s.ammo == "heavy" and _aim_side != 2:
+		range_ = minf(range_, HEAVY_FAR)
+	var elev := GunLay.elev(range_, -o.y, down)
+	var near := range_ < 90.0
+	var pts := GunLay.path(o, dir, elev, GunLay.life(s) if _aim_side != 2 else 7.0, 0.015 if near else 0.06)
+	var land: Vector3 = pts[pts.size() - 1] + Vector3.UP * 0.2
 	# Vẽ thành dải băng rộng (nhìn rõ từ xa), nét đứt.
-	var perp := Vector3(-dir.z, 0, dir.x) * 0.35
+	var perp := Vector3(-dir.z, 0, dir.x) * (0.2 if near else 0.35)
 	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in range(0, pts.size() - 1, 2):
 		var q0: Vector3 = pts[i]
 		var q1: Vector3 = pts[i + 1]
 		for vtx: Vector3 in [q0 - perp, q0 + perp, q1 + perp, q0 - perp, q1 + perp, q1 - perp]:
 			im.surface_add_vertex(vtx)
+	var ro := clampf(range_ * 0.08, 2.2, 6.4)
 	for i in 32:
 		var a0 := TAU * i / 32.0
 		var a1 := TAU * (i + 1) / 32.0
 		var r0 := Vector3(cos(a0), 0, sin(a0))
 		var r1 := Vector3(cos(a1), 0, sin(a1))
-		for vtx: Vector3 in [land + r0 * 5.4, land + r0 * 6.4, land + r1 * 6.4, land + r0 * 5.4, land + r1 * 6.4, land + r1 * 5.4]:
+		for vtx: Vector3 in [land + r0 * ro * 0.85, land + r0 * ro, land + r1 * ro, land + r0 * ro * 0.85, land + r1 * ro, land + r1 * ro * 0.85]:
 			im.surface_add_vertex(vtx)
 	im.surface_end()
-	_aim_point = Vector3(land.x, 0, land.z)
+	_aim_point = land - Vector3.UP * 0.2      # giữ độ cao mặt sóng chỗ đó: đạn đi đúng qua tâm vòng, không rơi hụt trước ngọn sóng
 
 
 func _player_fire(side: int) -> void:
@@ -5594,7 +5699,7 @@ func _fire_stern() -> void:
 	if aim == null:
 		var t := _nearest_hostile(320.0, -s.forward())
 		if t != null:
-			aim = t.global_position + t.velocity * (t.global_position.distance_to(s.global_position) / Game.BALL_SPEED)
+			aim = GunLay.hull(t, t.global_position + t.velocity * (t.global_position.distance_to(s.global_position) / Game.BALL_SPEED))
 	if s.fire_stern(aim):
 		Sfx.shout("fire_chase", 3.0)
 
@@ -5611,7 +5716,7 @@ func _nearest_hostile(max_d: float, dir := Vector3.ZERO) -> Ship:
 		if not is_instance_valid(e_v):
 			continue
 		var e: Ship = e_v
-		if e.sinking:
+		if not e.is_target() or e.boarded:
 			continue
 		var to := e.global_position - s.global_position
 		to.y = 0.0
@@ -5640,7 +5745,7 @@ func _fire_chase() -> void:
 	if aim == null:
 		var t := _nearest_hostile(320.0, s.forward())
 		if t != null:
-			aim = t.global_position + t.velocity * (t.global_position.distance_to(s.global_position) / Game.BALL_SPEED)
+			aim = GunLay.hull(t, t.global_position + t.velocity * (t.global_position.distance_to(s.global_position) / Game.BALL_SPEED))
 	if s.fire_chase(aim, 1.0 + 0.3 * Economy.level("ship", "duoi")):
 		Sfx.play("cannon", s.global_position, 2.0)
 		Sfx.shout("fire_chase", 3.0)
@@ -6811,6 +6916,9 @@ func _bigmap_test() -> void:
 	_general_t = 1e9
 	_sea_t = 1e9
 	await _wait(2.0)
+	for isl_d: Island in islands:
+		if isl_d.deferred:
+			isl_d.call("ensure_built")     # đảo lớn dựng muộn: dựng hết để đếm trại, rương
 	var bad: Array = []
 	var t0 := Time.get_ticks_msec()
 	course_goal = Vector3(600, 0, -300)
@@ -8510,6 +8618,8 @@ func _run_scenario() -> void:
 		"den":
 			# AF1 + AF4: đường Thung Mây, các nơi dừng chân, Đền Thuyền Đá (chia phần bằng GM_PART).
 			await (load("res://tools/temple_test.gd") as Script).call("run", self)
+		"daolon":
+			await (load("res://tools/big_isle_test.gd") as Script).call("run", self)
 		"bang":
 			# Băng Hải: đứng và đi trên mặt biển đóng băng; tàu lao vào thì mắc ở mép băng.
 			var ice: Island = null
@@ -10041,6 +10151,10 @@ func _run_scenario() -> void:
 		"ae46":
 			# AE4-AE6: bơi không chém; tàu đã chiếm / đang áp mạn không tự nổ (tools/ae46_test.gd). In "AE46 OK".
 			await (load("res://tools/ae46_test.gd") as Script).call("run", self)
+			get_tree().quit()
+		"ahtau":
+			# AH1-AH6: tầm bắn gần, đâm nhau, mảnh nổ, đạn lạc vào tàu đã chiếm, tự chọn mục tiêu, F trên boong (tools/ahtau_test.gd). In "AHTAU OK".
+			await (load("res://tools/ahtau_test.gd") as Script).call("run", self)
 			get_tree().quit()
 		"ammo":
 			# AB1: kho đạn của tàu mình, mua ở cảng, bắn trừ đạn, hết loại nào không bắn được loại đó (tools/ammo_test.gd). In "AMMO OK".
@@ -11884,6 +11998,8 @@ func _run_scenario() -> void:
 			var ports: Array = islands.filter(func(i: Island) -> bool: return i.has_port)
 			var order: Array = ports.slice(1)
 			order.append(ports[0])
+			if OS.get_environment("GM_PORTS") != "":      # chỉ vài cảng: GM_PORTS=chu_sa,vanh_ngoc
+				order = order.filter(func(i: Island) -> bool: return str(i.def["id"]) in OS.get_environment("GM_PORTS").split(","))
 			if OS.get_environment("GM_SHOT") != "":
 				order = [order[1]]
 			var reached := 0

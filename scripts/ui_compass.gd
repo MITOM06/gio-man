@@ -40,7 +40,7 @@ func _marks() -> Array:
 	if best != null:
 		out.append([bearing(focus, best.pier_end), Color(1.0, 0.85, 0.3), "anchor"])
 	for e: Variant in world.get("enemies"):
-		if is_instance_valid(e) and not (e as Ship).sinking and (e as Ship).faction != "merchant" and (e as Ship).global_position.distance_to(focus) < 700.0:
+		if is_instance_valid(e) and (e as Ship).is_target() and (e as Ship).faction != "merchant" and (e as Ship).global_position.distance_to(focus) < 700.0:
 			out.append([bearing(focus, (e as Ship).global_position), UIStyle.RED, "dot"])
 	return out
 

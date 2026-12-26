@@ -178,6 +178,10 @@ static func _reach(box: Array, n: Vector2) -> float:
 
 
 func _isles() -> void:
+	# AF5: đảo lớn (scripts/big_isle.gd) dựng nhà cửa và rừng muộn, khi tàu tới gần: dựng hết ngay để đo.
+	for isl0: Island in world.get("islands"):
+		if isl0.has_method("build_all_for_test"):
+			isl0.call("build_all_for_test")
 	for isl: Island in world.get("islands"):
 		var obs: Array = isl.obstacles
 		var grid := {}

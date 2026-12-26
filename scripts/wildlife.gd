@@ -70,6 +70,8 @@ func ground_ok(isl: Island, p: Vector3, kind: String) -> bool:
 	var l2 := Vector2(lx, lz)
 	if isl.has_port and l2.distance_to(isl.town_center) < Island.TOWN_R + 30.0:
 		return false
+	if isl is BigIsle and (isl as BigIsle).settled(lx, lz):      # AF5: chợ, xóm, làng trên đảo lớn nằm xa thị trấn cảng
+		return false
 	for c: Dictionary in isl.camps:
 		var cp: Vector3 = c["pos"]
 		if Vector2(p.x - cp.x, p.z - cp.z).length() < float(c.get("radius", 13.0)) + 8.0:
