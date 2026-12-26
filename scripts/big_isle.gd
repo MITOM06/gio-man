@@ -1479,7 +1479,7 @@ func _build_falls(c: Vector2, dir: Vector2) -> void:
 	wm.roughness = 0.06
 	wm.metallic = 0.2
 	pool.material_override = wm
-	pool.position = Vector3(pc.x, th(pc.x, pc.y) + 0.05, pc.y)
+	pool.position = Vector3(pc.x, th(pc.x, pc.y) - 0.09, pc.y)      # mặt nước chỉ nhô 6 cm khỏi nền, không thành cái đĩa nổi
 	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(pool)
 	# Đá tảng: hai bên mép vách và quanh vũng.
