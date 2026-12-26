@@ -61,6 +61,7 @@ var sprit_s := 0.0             # đang đi trên xà mũi: quãng tính từ ch�
 var sprit_lean := 0.0          # nghiêng người -1..1 (dương = đổ sang phải); quá 1 là rơi
 var _wob := 0.0
 var underwater := false       # đang lặn (đầu chìm dưới mặt nước)
+var _dived := false            # đang lặn có chủ ý (xem _do_swim)
 var breath := 1.0             # lượng hơi còn lại 0..1
 var _dive: Dictionary = {}    # cú nhảy từ tàu xuống biển đang diễn ra
 
@@ -1022,7 +1023,7 @@ func _move_land(delta: float, move: Vector3, spd: float, blocked: bool) -> void:
 		world.call("on_enter_water")
 
 
-## Kẹt cứng (R2, 15/12): ở Làng Đồi Chè, chạy / nhảy sát luống chè (hộp va chạm 1 x 0,75 m) thì thân nhân vật
+## Kẹt cứng (R2, 15/12): ở Làng Đồi Nho, chạy / nhảy sát luống nho (hộp va chạm 1 x 0,75 m) thì thân nhân vật
 ## lấn vào luống, move_and_slide báo 6 lần chạm mặt đất (pháp tuyến hướng lên) mà không nhích được tí nào. 26/12: đi
 ## ngang đường nối hai tam giác của sườn dốc cũng vậy (khoảng 1 trên 100 lượt), và ở đó vận tốc bị triệt về 0, nên
 ## phải xét theo hướng người chơi ĐANG BẤM (want) chứ không theo vận tốc còn lại. Bị tường thật chặn thì is_on_wall().
@@ -1266,18 +1267,25 @@ func _do_swim(delta: float, ix: float, iy: float, move: Vector3, blocked: bool) 
 		vert = (1.0 if Input.is_action_pressed("jump") else 0.0) - (1.0 if Input.is_action_pressed("crouch") else 0.0)
 		fast = Input.is_action_pressed("sprint") and not winded
 	var want := move
-	if depth > 0.5:
+	# Chỉ coi là đang lặn khi chủ động lặn (C) hoặc đã chìm sâu: sóng dềnh lên quá đầu thì vẫn là đang nổi, không thì bấm W
+	# là chúi theo hướng nhìn xuống đáy.
+	if vert < 0.0 or depth > 1.2:
+		_dived = true
+	elif depth < 0.3:
+		_dived = false
+	var sub := depth > 0.5 and _dived
+	if sub:
 		var cf := -camera.global_transform.basis.z
 		var cr := camera.global_transform.basis.x
 		want = cf * iy + cr * ix
 	want.y += vert
-	if depth > 0.5 and vert == 0.0 and absf(iy) < 0.1:
+	if sub and vert == 0.0 and absf(iy) < 0.1:
 		want.y += 0.12   # thả lỏng thì nổi dần lên
 	if want.length() > 1.0:
 		want = want.normalized()
 	var spd := SWIM_FAST if fast else SWIM
 	velocity = velocity.lerp(want * spd, 1.0 - exp(-4.0 * delta))
-	if depth < 0.5 and vert >= 0.0 and want.y >= -0.2:
+	if not sub and vert >= 0.0 and want.y >= -0.2:
 		# Nổi: bám mặt sóng.
 		velocity.y = (float_y - p.y) * 4.0
 	move_and_slide()

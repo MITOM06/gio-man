@@ -1786,14 +1786,9 @@ func _b_hall(wind: bool) -> void:
 	_box(st, Vector3(3.0, H - 3.2, 0.7), Vector3(0, T + 3.2 + (H - 3.2) * 0.5, -3.3))
 	_box(st, Vector3(12.4, H, 0.8), Vector3(0, T + H * 0.5, -7.0))
 	_door(blk, Vector3(3.0, 3.2, 0.4), Vector3(0, T + 1.6, -3.3), 0.0, Vector3(0, -3.25, 0))
-	# Mái ba tầng phủ tuyết
+	# Trần đá, trên là mái dốc hai bên lợp ván phủ tuyết (kiểu nhà dài Bắc Âu)
 	_box(blk, Vector3(13.4, 0.5, 12.6), Vector3(0, T + H + 0.25, -1.6))
-	_box(_m_snow(), Vector3(13.8, 0.3, 13.0), Vector3(0, T + H + 0.62, -1.6), 0.0, false, 0.14)
-	_box(st, Vector3(8.6, 1.2, 8.0), Vector3(0, T + H + 1.3, -1.6), 0.0, false, 0.08)
-	_box(_m_snow(), Vector3(9.6, 0.35, 9.0), Vector3(0, T + H + 2.05, -1.6), 0.0, false, 0.16)
-	_box(st, Vector3(4.4, 1.0, 4.0), Vector3(0, T + H + 2.7, -1.6), 0.0, false, 0.08)
-	_box(_m_snow(), Vector3(5.2, 0.3, 4.8), Vector3(0, T + H + 3.3, -1.6), 0.0, false, 0.14)
-	_b.cyl(_m_bronze(), Vector3(0, T + H + 3.4, -1.6), Vector3(0, T + H + 4.6, -1.6), 0.35, 0.03, 8)
+	_nordic_roof(T + H + 0.42)
 	for i in 22:
 		var x := -6.4 + i * 0.61
 		_sm.cyl(_m_ice(), Vector3(x, T + H, 4.75), Vector3(x, T + H - 0.2 - float((i * 5) % 4) * 0.16, 4.75), 0.06, 0.0, 5, false)
@@ -1823,8 +1818,8 @@ func _b_hall(wind: bool) -> void:
 		_rock(q - Vector3(0, 0.25, 0), rng.randf_range(0.7, 1.3), k2)
 
 
-## Trang trí đền: cột chạm, phù điêu quanh cửa, trụ áp tường, thú đá canh, bát lửa, lan can bậc thang,
-## lư hương, đèn đá, cờ phướn đóng băng, tuyết dồn chân tường.
+## Trang trí đền: cột chạm, bia chữ rune quanh cửa, khiên tròn, trụ áp tường, tượng đá canh, giỏ lửa sắt, lan can bậc
+## thang, giá giáo khiên, đá rune dựng, cột gỗ treo khiên, tuyết dồn chân tường.
 func _temple_dress(T: float, H: float, gz: float, gy: float) -> void:
 	var blk := _m_block()
 	var st := _m_stone()
@@ -1847,18 +1842,12 @@ func _temple_dress(T: float, H: float, gz: float, gy: float) -> void:
 	for sx2: float in [-1.0, 1.0]:
 		_box(blk, Vector3(0.34, 3.3, 0.24), Vector3(sx2 * 1.82, T + 1.65, 4.28))
 		_box(blk, Vector3(0.8, 2.6, 0.1), Vector3(sx2 * 2.75, T + 1.75, 4.24), 0.0, false, 0.03)
-		for k in 9:
-			var w := 0.5 if k % 3 != 1 else 0.32
-			_sm.box(ink, Vector3(w, 0.07, 0.02), Transform3D(Basis(), Vector3(sx2 * 2.75, T + 2.85 - k * 0.27, 4.3)), 0.0)
-			if k % 2 == 0:
-				_sm.box(ink, Vector3(0.07, 0.2, 0.02), Transform3D(Basis(), Vector3(sx2 * 2.75 + (w * 0.5 - 0.04), T + 2.8 - k * 0.27, 4.3)), 0.0)
+		_runes(Vector3(sx2 * 2.75, T + 1.75, 4.3), 2, 5, 0.4, ink, int(sx2) + 3)
 		_box(blk, Vector3(1.5, 1.7, 0.12), Vector3(sx2 * 4.55, T + 2.15, 4.24), 0.0, false, 0.03)
-		for r: float in [0.62, 0.38, 0.15]:
-			for j2 in 4:
-				var an2 := PI * 0.25 + j2 * PI * 0.5
-				var p0 := Vector3(sx2 * 4.55 + cos(an2) * r, T + 2.15 + sin(an2) * r, 4.32)
-				var p1 := Vector3(sx2 * 4.55 + cos(an2 + PI * 0.5) * r, T + 2.15 + sin(an2 + PI * 0.5) * r, 4.32)
-				_sm.beam(ink, p0, p1, 0.06, 0.02)
+		for s0: float in [-1.0, 1.0]:
+			_b.beam(Settlement.m_dark(), Vector3(sx2 * 4.55 - s0 * 0.62, T + 1.35, 4.34), Vector3(sx2 * 4.55 + s0 * 0.62, T + 2.98, 4.34), 0.06, 0.05)
+			_b.beam(Settlement.m_iron(), Vector3(sx2 * 4.55 + s0 * 0.6, T + 2.95, 4.34), Vector3(sx2 * 4.55 + s0 * 0.74, T + 3.3, 4.34), 0.1, 0.03)
+		_shield(Vector3(sx2 * 4.55, T + 2.15, 4.42), 0.0, 0.6, sx2 > 0.0)
 	_box(blk, Vector3(4.6, 0.4, 0.3), Vector3(0, T + 3.42, 4.3), 0.0, false, 0.05)
 	for i in 15:
 		_sm.box(st, Vector3(0.14, 0.16, 0.08), Transform3D(Basis(Vector3.BACK, PI * 0.25), Vector3(-1.96 + i * 0.28, T + 3.42, 4.47)), 0.0)
@@ -1880,14 +1869,12 @@ func _temple_dress(T: float, H: float, gz: float, gy: float) -> void:
 		_box(blk, Vector3(0.45, 0.3, 11.6), Vector3(sx3 * 6.28, T + H - 0.2, -1.7), 0.0, false)
 	for px: float in [-5.8, -2.0, 2.0, 5.8]:
 		_box(blk, Vector3(0.7, H, 0.34), Vector3(px, T + H * 0.5, -7.52))
-	# Góc mái cong, đầu thú trên mái
-	for tier: Array in [[6.7, 6.3, H + 0.5], [4.3, 4.0, H + 1.9], [2.2, 2.0, H + 3.2]]:
-		for sx4: float in [-1.0, 1.0]:
-			for sz: float in [-1.0, 1.0]:
-				var c0 := Vector3(sx4 * float(tier[0]), T + float(tier[2]), -1.6 + sz * float(tier[1]))
-				var tip := c0 + Vector3(sx4 * 0.75, 0.6, sz * 0.75)
-				_b.beam(blk, c0 - Vector3(sx4 * 0.5, 0.05, sz * 0.5), tip, 0.22, 0.2)
-				_b.cyl(st, tip, tip + Vector3(sx4 * 0.12, 0.45, sz * 0.12), 0.13, 0.0, 6)
+	# Xà đá nối hai cột trước với nhau và với tường: khung cổng đứng trước cửa
+	_box(blk, Vector3(10.6, 0.42, 0.62), Vector3(0, T + 4.29, 6.6))
+	for sx4: float in [-1.0, 1.0]:
+		_box(blk, Vector3(0.6, 0.4, 2.2), Vector3(sx4 * 4.6, T + 4.28, 5.2))
+	_b.box(snow, Vector3(10.5, 0.16, 0.6), Transform3D(Basis(), Vector3(0, T + 4.55, 6.6)), 0.07)
+	_runes(Vector3(0, T + 4.29, 6.92), 14, 1, 0.3, rune, 5)
 	# Lan can đá hai bên bậc thang, trụ đầu lan can; bậc mòn lẫn tuyết
 	var foot := Vector3(0, gy, gz)
 	var head := Vector3(0, T, 7.8)
@@ -1907,57 +1894,57 @@ func _temple_dress(T: float, H: float, gz: float, gy: float) -> void:
 		var at := foot.lerp(head, f) + Vector3(side * 1.75, 0.07, 0)
 		_sm.box(snow, Vector3(0.6 + float(k3 % 3) * 0.2, 0.08, 0.42), Transform3D(Basis(Vector3.UP, float(k3) * 0.4), at), 0.04)
 		_sm.box(ink, Vector3(0.5 + float(k3 % 4) * 0.2, 0.012, 0.04), Transform3D(Basis(Vector3.UP, 0.25 - float(k3 % 3) * 0.25), foot.lerp(head, f) + Vector3(-side * 0.8, 0.085, 0.05)), 0.0)
-	# Thú đá canh hai bên chân bậc (mặt quay ra lối vào), bát lửa trên trụ
+	# Tượng đá canh hai bên chân bậc (mặt quay ra lối vào), giỏ lửa sắt trên trụ
 	for sx6: float in [-1.0, 1.0]:
 		_guardian(Vector3(sx6 * 3.8, _gy(sx6 * 3.8, 13.6), 13.6), -sx6 * 0.18, rune)
 		var fy := _gy(sx6 * 3.3, 9.9)
 		var fp := Vector3(sx6 * 3.3, fy, 9.9)
 		_b.cyl(blk, fp - Vector3(0, 0.5, 0), fp + Vector3(0, 1.0, 0), 0.34, 0.24, 8)
-		_b.cyl(_m_bronze(), fp + Vector3(0, 1.0, 0), fp + Vector3(0, 1.3, 0), 0.26, 0.48, 10)
+		_fire_basket(fp + Vector3(0, 0.98, 0))
 		_cyl_col(fp, 0.46, 1.3)
 		_fire(fp + Vector3(0, 1.25, 0), 10 + int(sx6 + 1.0), true, 1.0)
-	# Lư hương ba chân trước hiên
+	# Giá dựng giáo và khiên trước hiên
 	var u := Vector3(3.05, T, 6.7)
-	var bronze := _m_bronze()
-	for j3 in 3:
-		var a5 := TAU * j3 / 3.0
-		_b.cyl(bronze, u + Vector3(cos(a5) * 0.42, 0, sin(a5) * 0.42), u + Vector3(cos(a5) * 0.26, 0.5, sin(a5) * 0.26), 0.07, 0.1, 6)
-	_b.cyl(bronze, u + Vector3(0, 0.42, 0), u + Vector3(0, 0.95, 0), 0.34, 0.54, 12)
-	_b.cyl(bronze, u + Vector3(0, 0.95, 0), u + Vector3(0, 1.04, 0), 0.6, 0.6, 12)
-	_b.cyl(snow, u + Vector3(0, 1.04, 0), u + Vector3(0, 1.16, 0), 0.5, 0.2, 10)
+	var oak := Settlement.m_dark()
+	var iron := Settlement.m_iron()
 	for s4: float in [-1.0, 1.0]:
-		_b.cyl(bronze, u + Vector3(s4 * 0.52, 0.75, 0), u + Vector3(s4 * 0.74, 1.0, 0), 0.05, 0.05, 5)
+		for z4: float in [-1.0, 1.0]:
+			_b.beam(oak, u + Vector3(s4 * 0.46, 0, z4 * 0.3), u + Vector3(s4 * 0.46, 1.2, 0), 0.08, 0.08)
+	_b.beam(oak, u + Vector3(-0.56, 1.14, 0), u + Vector3(0.56, 1.14, 0), 0.09, 0.09)
+	_b.beam(oak, u + Vector3(-0.5, 0.4, -0.2), u + Vector3(0.5, 0.4, -0.2), 0.07, 0.07)
 	for j4 in 3:
-		_sm.cyl(ink, u + Vector3((j4 - 1) * 0.12, 1.1, 0), u + Vector3((j4 - 1) * 0.18, 1.6, 0), 0.016, 0.016, 4)
+		var gx := (j4 - 1) * 0.3
+		_b.beam(oak, u + Vector3(gx, 0.02, -0.34), u + Vector3(gx * 1.1, 2.15, 0.05), 0.045, 0.045)
+		_b.cyl(iron, u + Vector3(gx * 1.1, 2.12, 0.045), u + Vector3(gx * 1.12, 2.5, 0.115), 0.06, 0.0, 4)
+	for s5: float in [-1.0, 1.0]:
+		_shield(u + Vector3(s5 * 0.27, 0.72, 0.3), 0.0, 0.3, s5 > 0.0)
+	_sm.beam(snow, u + Vector3(-0.5, 1.22, 0), u + Vector3(0.5, 1.22, 0), 0.1, 0.06)
 	_cyl_col(u, 0.6, 1.1)
-	# Đèn đá phủ tuyết cạnh cột
+	# Đá rune dựng cạnh cột, chữ khắc phát sáng
 	for sx7: float in [-1.0, 1.0]:
 		var lp := Vector3(sx7 * 5.55, T, 7.35)
-		_b.cyl(st, lp, lp + Vector3(0, 0.75, 0), 0.16, 0.13, 8)
-		_box(st, Vector3(0.55, 0.12, 0.55), lp + Vector3(0, 0.81, 0), 0.0, false)
-		_box(st, Vector3(0.38, 0.38, 0.38), lp + Vector3(0, 1.05, 0), 0.0, false)
-		_sm.box(rune, Vector3(0.2, 0.2, 0.4), Transform3D(Basis(), lp + Vector3(0, 1.05, 0)), 0.0)
-		_b.cyl(st, lp + Vector3(0, 1.24, 0), lp + Vector3(0, 1.55, 0), 0.45, 0.03, 4)
-		_b.cyl(snow, lp + Vector3(0, 1.4, 0), lp + Vector3(0, 1.62, 0), 0.24, 0.02, 6)
+		var tilt := Basis(Vector3.BACK, sx7 * -0.05)
+		_b.box(st, Vector3(0.56, 1.3, 0.26), Transform3D(tilt, lp + Vector3(0, 0.6, 0)), 0.08)
+		_b.cyl(st, lp + Vector3(sx7 * 0.06, 1.2, 0), lp + Vector3(sx7 * 0.1, 1.62, 0), 0.34, 0.05, 4)
+		_runes(lp + Vector3(sx7 * 0.03, 0.72, 0.135), 2, 4, 0.26, rune, 7 + int(sx7))
+		_b.box(snow, Vector3(0.7, 0.12, 0.5), Transform3D(Basis(), lp + Vector3(0, 0.03, 0)), 0.05)
 		_cyl_col(lp, 0.3, 1.5)
-	# Cờ phướn đóng băng ở bốn góc nền dưới
-	var cloth := [_m_red(), GeoKit.flat("frost_blue", Color(0.10, 0.18, 0.34), 0.9, 0.0, 0.0, true)]
+	# Cột gỗ chạm treo khiên ở bốn góc nền dưới
 	var bi := 0
 	for bx: float in [-7.45, 7.45]:
 		for bz: float in [8.4, -10.3]:
 			var base := Vector3(bx, T - 0.6, bz)
-			_b.cyl(Settlement.m_dark(), base, base + Vector3(0, 4.6, 0), 0.1, 0.07, 8)
-			_cyl_col(base, 0.12, 4.6)
-			var bar := base + Vector3(0, 4.35, 0)
-			var dx := -signf(bx)
-			_b.beam(Settlement.m_dark(), bar, bar + Vector3(dx * 1.05, 0, 0), 0.08, 0.08)
-			_sm.beam(snow, bar + Vector3(0, 0.08, 0), bar + Vector3(dx * 1.05, 0.08, 0), 0.1, 0.07)
+			var face := 0.0 if bz > 0.0 else PI
+			_b.cyl(oak, base, base + Vector3(0, 4.1, 0), 0.17, 0.13, 8)
+			_cyl_col(base, 0.17, 4.6)
+			for yy2: float in [0.5, 1.1, 3.05, 3.7]:
+				_b.cyl(iron, base + Vector3(0, yy2, 0), base + Vector3(0, yy2 + 0.09, 0), 0.18, 0.175, 8, false)
+			_b.box(oak, Vector3(0.52, 0.14, 0.52), Transform3D(Basis(), base + Vector3(0, 4.12, 0)), 0.03)
+			_b.cyl(oak, base + Vector3(0, 4.18, 0), base + Vector3(0, 4.62, 0), 0.3, 0.03, 4)
+			_b.cyl(snow, base + Vector3(0, 4.3, 0), base + Vector3(0, 4.7, 0), 0.25, 0.02, 4)
+			_shield(base + Basis(Vector3.UP, face) * Vector3(0, 2.1, 0.22), face, 0.52, bi % 2 == 0)
 			for j5 in 3:
-				var dl := 1.5 + float((bi + j5 * 2) % 3) * 0.35
-				var cx := bar.x + dx * (0.24 + j5 * 0.3)
-				_b.box(cloth[bi % 2], Vector3(0.29, dl, 0.03), Transform3D(Basis(Vector3.BACK, 0.04 * float(j5 - 1)), Vector3(cx, bar.y - 0.05 - dl * 0.5, bar.z)), 0.0)
-				_icicle(Vector3(cx, bar.y - 0.05 - dl, bar.z), 0.18 + float(j5) * 0.1, 0.04)
-			_sm.box(rune, Vector3(0.18, 0.18, 0.05), Transform3D(Basis(Vector3.BACK, PI * 0.25), Vector3(bar.x + dx * 0.54, bar.y - 0.75, bar.z)), 0.0)
+				_icicle(base + Vector3((j5 - 1) * 0.2, 4.06, 0.24 if bz > 0.0 else -0.24), 0.16 + float(j5) * 0.08, 0.03)
 			bi += 1
 	# Tuyết dồn chân tường và góc nền (mỏng, lội qua được)
 	var drifts := [Vector3(-6.45, T, -4.8), Vector3(-6.4, T, 1.6), Vector3(6.45, T, -1.8), Vector3(6.4, T, 4.6), Vector3(-6.0, T, 4.9),
@@ -1970,30 +1957,169 @@ func _temple_dress(T: float, H: float, gz: float, gy: float) -> void:
 		_heap(Vector3(cx2, T - 0.6, cz), 2.0, 0.42, 2.4, false, k4)
 
 
-## Thú đá ngồi chầu trên bệ: mặt quay về +Z (xoay thêm yaw).
+## Mái dốc hai bên (nóc dọc trục Z) trên trần đền: ván lợp, tuyết dày để hở chân mái, tường hồi ván đứng, ván diềm bắt
+## chéo nhô qua nóc, dầm nóc. y0 = cao độ chân mái.
+func _nordic_roof(y0: float) -> void:
+	var plank := Settlement.m_old()
+	var oak := Settlement.m_dark()
+	var snow := _m_snow()
+	var hw := 7.35
+	var rise := 5.5
+	var z0 := -8.4
+	var z1 := 5.25
+	var zm := (z0 + z1) * 0.5
+	var L := z1 - z0
+	var sl := Vector2(hw, rise).length()
+	var ang := atan2(rise, hw)
+	for s: float in [-1.0, 1.0]:
+		var bs := Basis(Vector3.BACK, -s * ang)
+		var mid := Vector3(s * hw * 0.5, y0 + rise * 0.5, zm)
+		_b.box(plank, Vector3(sl + 0.1, 0.24, L), Transform3D(bs, mid + bs * Vector3(0, 0.12, 0)), 0.03)
+		# Tuyết: tấm chính tới gần chân mái, mép dưới lở từng mảng dài ngắn khác nhau
+		_b.box(snow, Vector3(sl * 0.76, 0.3, L - 0.3), Transform3D(bs, mid + bs * Vector3(-s * sl * 0.115, 0.36, 0)), 0.12)
+		for i in 7:
+			var ln := 0.7 + float((i * 5 + int(s)) % 4) * 0.32
+			_b.box(snow, Vector3(ln, 0.26, L / 7.0 - 0.12), Transform3D(bs, mid + bs * Vector3(s * (sl * 0.245 + ln * 0.5), 0.35, -L * 0.5 + (i + 0.5) * L / 7.0)), 0.1)
+			_icicle(Vector3(s * (hw - 0.02), y0 + 0.06, z0 + 0.8 + i * 1.95), 0.3 + float((i * 3) % 4) * 0.16, 0.06)
+		# Ván diềm hai đầu hồi, bắt chéo nhau trên nóc
+		var dv := Vector3(-s * hw, rise, 0).normalized()
+		for z: float in [z0 - 0.06, z1 + 0.06]:
+			var a := Vector3(s * hw, y0 + 0.1, z + s * 0.04)
+			_b.beam(oak, a - dv * 0.3, a + dv * (sl + 1.15), 0.12, 0.44, 0.03)
+	_b.box(oak, Vector3(0.36, 0.36, L + 0.5), Transform3D(Basis(), Vector3(0, y0 + rise + 0.2, zm)), 0.05)
+	_b.box(snow, Vector3(0.7, 0.26, L - 0.2), Transform3D(Basis(), Vector3(0, y0 + rise + 0.46, zm)), 0.12)
+	# Tường hồi: ván đứng, xà ngang, khiên lớn giữa hồi trước
+	var g := TownProps.Geo.new()
+	var ww := 13.2
+	var wr := rise * (ww * 0.5) / hw - 0.05
+	for z: float in [4.55, -7.75]:
+		EuroProps.gable_end(g, ww, y0 + 0.02, wr, z)
+	TownProps.put(_b, plank, g.arr(), Transform3D.IDENTITY)
+	for e: Array in [[4.62, 1.0], [-7.82, -1.0]]:
+		var z: float = e[0]
+		_b.box(oak, Vector3(ww + 0.2, 0.3, 0.2), Transform3D(Basis(), Vector3(0, y0 + 0.2, z)), 0.03)
+		_b.box(oak, Vector3(ww * 0.52, 0.24, 0.16), Transform3D(Basis(), Vector3(0, y0 + wr * 0.46, z)), 0.03)
+		for x: float in [-3.2, 0.0, 3.2]:
+			var hh := wr * (1.0 - absf(x) / (ww * 0.5)) - 0.1
+			_b.box(oak, Vector3(0.26, hh, 0.16), Transform3D(Basis(), Vector3(x, y0 + hh * 0.5, z)), 0.03)
+	_shield(Vector3(0, y0 + 2.35, 4.82), 0.0, 0.95, true)
+	var cs := ConvexPolygonShape3D.new()
+	cs.points = PackedVector3Array([Vector3(-hw, y0 - 0.1, z0), Vector3(hw, y0 - 0.1, z0), Vector3(0, y0 + rise + 0.4, z0),
+		Vector3(-hw, y0 - 0.1, z1), Vector3(hw, y0 - 0.1, z1), Vector3(0, y0 + rise + 0.4, z1)])
+	_col(cs, Transform3D.IDENTITY)
+
+
+## Hàng chữ rune khắc: mỗi chữ một nét đứng và một hai nét xiên. c = giữa tấm, sz = cao một chữ, mặt quay +Z.
+func _runes(c: Vector3, cols: int, rows: int, sz: float, m: Material, v := 0) -> void:
+	for j in rows:
+		for i in cols:
+			var o := c + Vector3((i - (cols - 1) * 0.5) * sz * 0.8, ((rows - 1) * 0.5 - j) * sz * 1.18, 0)
+			var k := (i * 5 + j * 7 + v * 3) % 6
+			var hs := sz * 0.5
+			var w := sz * 0.28
+			_sm.beam(m, o - Vector3(w * 0.4, hs, 0), o + Vector3(-w * 0.4, hs, 0), 0.045, 0.02, 0.0, Vector3.BACK)
+			if k != 3:
+				_sm.beam(m, o + Vector3(-w * 0.4, hs * 0.9, 0), o + Vector3(w, hs * 0.35, 0), 0.04, 0.02, 0.0, Vector3.BACK)
+			if k in [0, 3, 5]:
+				_sm.beam(m, o + Vector3(-w * 0.4, hs * 0.1, 0), o + Vector3(w, -hs * 0.45 if k != 0 else hs * 0.35, 0), 0.04, 0.02, 0.0, Vector3.BACK)
+			if k in [1, 5]:
+				_sm.beam(m, o + Vector3(-w * 0.4, hs * 0.2, 0), o + Vector3(w, -hs * 0.95, 0), 0.04, 0.02, 0.0, Vector3.BACK)
+			if k == 4:
+				_sm.beam(m, o + Vector3(-w * 0.4, hs * 0.3, 0), o + Vector3(w, -hs * 0.2, 0), 0.04, 0.02, 0.0, Vector3.BACK)
+
+
+static var _shield_geo: Array = []   # [bốn góc sơn màu, bốn góc sơn kem], bán kính 1, dùng lại cho mọi khiên
+
+
+## Khiên gỗ tròn: mặt sơn hai màu chia bốn, vành và núm sắt. c = tâm mặt sau, quay +Z theo yaw.
+func _shield(c: Vector3, yaw: float, r: float, red := true) -> void:
+	var bs := Basis(Vector3.UP, yaw)
+	var cream := GeoKit.flat("frost_shield", Color(0.62, 0.56, 0.44), 0.85)
+	var paint := GeoKit.flat("frost_shield_red", Color(0.42, 0.10, 0.08), 0.85) if red else GeoKit.flat("frost_shield_blue", Color(0.10, 0.19, 0.34), 0.85)
+	if _shield_geo.is_empty():
+		var g := [TownProps.Geo.new(), TownProps.Geo.new()]
+		var n := Vector3(0, 0, 1)
+		for i in 16:
+			var a0 := TAU * i / 16.0
+			var a1 := TAU * (i + 1) / 16.0
+			(g[(i / 4) % 2] as TownProps.Geo).tri(Vector3(0, 0, 0.055), Vector3(cos(a0) * 0.96, sin(a0) * 0.96, 0.026), Vector3(cos(a1) * 0.96, sin(a1) * 0.96, 0.026), n, n, n)
+		_shield_geo = [(g[0] as TownProps.Geo).arr(), (g[1] as TownProps.Geo).arr()]
+	var iron := Settlement.m_iron()
+	var rim := TownProps.lathe("frost_rim", [Vector2(0.93, 0.0), Vector2(1.03, 0.0), Vector2(1.03, 0.0), Vector2(1.03, 0.05), Vector2(1.03, 0.05), Vector2(0.93, 0.05), Vector2(0.93, 0.05), Vector2(0.93, 0.0)], 16)
+	var xf := Transform3D(bs * Basis.from_scale(Vector3(r, r, 1.0)), c)
+	_b.cyl(Settlement.m_dark(), c - bs.z * 0.03, c + bs.z * 0.02, r * 0.98, r * 0.98, 16)
+	TownProps.put(_b, paint, _shield_geo[0], xf)
+	TownProps.put(_b, cream, _shield_geo[1], xf)
+	TownProps.put(_b, iron, rim, Transform3D(bs * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(r, 1.0, r)), c))
+	_b.cyl(iron, c + bs.z * 0.04, c + bs.z * 0.13, r * 0.24, r * 0.12, 8)
+
+
+## Giỏ lửa sắt: nan sắt loe quanh than, hai đai. p = đỉnh trụ.
+func _fire_basket(p: Vector3) -> void:
+	var iron := Settlement.m_iron()
+	_b.cyl(iron, p, p + Vector3(0, 0.08, 0), 0.28, 0.28, 8)
+	_b.cyl(_m_ink(), p + Vector3(0, 0.08, 0), p + Vector3(0, 0.26, 0), 0.25, 0.32, 8)
+	for i in 8:
+		var a := TAU * i / 8.0
+		var d := Vector3(cos(a), 0, sin(a))
+		_b.beam(iron, p + d * 0.26, p + d * 0.42 + Vector3(0, 0.42, 0), 0.035, 0.05)
+	_b.cyl(iron, p + Vector3(0, 0.2, 0), p + Vector3(0, 0.25, 0), 0.35, 0.365, 10, false)
+	_b.cyl(iron, p + Vector3(0, 0.36, 0), p + Vector3(0, 0.41, 0), 0.41, 0.425, 10, false)
+
+
+## Tượng đá canh trên bệ, mặt quay về +Z (xoay thêm yaw): đền Gió là gấu ngồi, đền kia là chiến binh chống kiếm.
 func _guardian(pos: Vector3, yaw: float, rune: Material) -> void:
 	var blk := _m_block()
 	var st := _m_stone()
+	var snow := _m_snow()
 	var bs := Basis(Vector3.UP, yaw)
 	var at := func(v: Vector3) -> Vector3: return pos + bs * v
 	_box(blk, Vector3(1.4, 1.5, 1.9), at.call(Vector3(0, 0.25, 0)), yaw)
 	_box(st, Vector3(1.6, 0.18, 2.1), at.call(Vector3(0, 1.05, 0)), yaw, false)
-	# mông + đùi, ngực dựng, đầu, bờm, sừng, hàm, chân trước, đuôi
-	_b.box(st, Vector3(0.95, 0.6, 0.85), Transform3D(bs, at.call(Vector3(0, 1.45, -0.45))), 0.2)
-	for s: float in [-1.0, 1.0]:
-		_b.box(st, Vector3(0.3, 0.5, 0.7), Transform3D(bs, at.call(Vector3(s * 0.52, 1.38, -0.35))), 0.14)
-		_b.box(st, Vector3(0.24, 0.9, 0.28), Transform3D(bs, at.call(Vector3(s * 0.28, 1.58, 0.5))), 0.08)
-		_b.box(st, Vector3(0.3, 0.16, 0.44), Transform3D(bs, at.call(Vector3(s * 0.28, 1.22, 0.62))), 0.06)
-		_b.cyl(st, at.call(Vector3(s * 0.22, 2.75, 0.3)), at.call(Vector3(s * 0.46, 3.2, 0.02)), 0.1, 0.0, 6)
-		_sm.box(rune, Vector3(0.13, 0.08, 0.04), Transform3D(bs, at.call(Vector3(s * 0.17, 2.55, 0.8))), 0.0)
-	_b.box(st, Vector3(0.78, 1.0, 0.6), Transform3D(bs * Basis(Vector3.RIGHT, -0.32), at.call(Vector3(0, 1.85, 0.14))), 0.18)
-	_b.box(st, Vector3(0.9, 0.82, 0.42), Transform3D(bs, at.call(Vector3(0, 2.4, 0.26))), 0.2)
-	_b.box(st, Vector3(0.56, 0.52, 0.5), Transform3D(bs, at.call(Vector3(0, 2.46, 0.54))), 0.1)
-	_b.box(st, Vector3(0.38, 0.2, 0.3), Transform3D(bs, at.call(Vector3(0, 2.3, 0.86))), 0.05)
-	_sm.box(_m_ink(), Vector3(0.28, 0.06, 0.04), Transform3D(bs, at.call(Vector3(0, 2.17, 0.84))), 0.0)
-	_b.cyl(st, at.call(Vector3(0.35, 1.3, -0.85)), at.call(Vector3(0.72, 2.05, -0.95)), 0.13, 0.07, 6)
-	_b.box(_m_snow(), Vector3(0.8, 0.12, 0.6), Transform3D(bs, at.call(Vector3(0, 1.8, -0.5))), 0.06)
-	_b.box(_m_snow(), Vector3(0.5, 0.1, 0.36), Transform3D(bs, at.call(Vector3(0, 2.83, 0.34))), 0.05)
+	var ball := func(m: Material, c: Vector3, sz: Vector3) -> void:
+		var prof: Array = []
+		for i in 8:
+			var t := -PI * 0.5 + PI * i / 7.0
+			prof.append(Vector2(maxf(cos(t), 0.0), sin(t)))
+		TownProps.put(_b, m, TownProps.lathe("frost_ball", prof, 11), Transform3D(bs * Basis.from_scale(sz), at.call(c)))
+	if _id == "den_gio":
+		# Gấu ngồi: mông, thân, ngực, đùi, bàn chân, chân trước, đầu, mõm, tai
+		ball.call(st, Vector3(0, 1.62, -0.28), Vector3(0.56, 0.56, 0.56))
+		ball.call(st, Vector3(0, 2.0, -0.06), Vector3(0.5, 0.74, 0.46))
+		for s: float in [-1.0, 1.0]:
+			ball.call(st, Vector3(s * 0.44, 1.44, 0.14), Vector3(0.24, 0.32, 0.46))
+			ball.call(st, Vector3(s * 0.46, 1.24, 0.6), Vector3(0.15, 0.13, 0.26))
+			_b.cyl(st, at.call(Vector3(s * 0.36, 2.25, 0.18)), at.call(Vector3(s * 0.24, 1.6, 0.5)), 0.2, 0.15, 8)
+			_b.cyl(st, at.call(Vector3(s * 0.24, 1.66, 0.48)), at.call(Vector3(s * 0.2, 1.14, 0.56)), 0.16, 0.15, 8)
+			ball.call(st, Vector3(s * 0.2, 1.22, 0.66), Vector3(0.15, 0.1, 0.2))
+			ball.call(st, Vector3(s * 0.25, 2.98, 0.16), Vector3(0.11, 0.13, 0.07))
+			_sm.box(rune, Vector3(0.07, 0.06, 0.04), Transform3D(bs, at.call(Vector3(s * 0.13, 2.76, 0.57))), 0.0)
+		ball.call(st, Vector3(0, 2.68, 0.24), Vector3(0.35, 0.34, 0.36))
+		_b.cyl(st, at.call(Vector3(0, 2.62, 0.44)), at.call(Vector3(0, 2.56, 0.84)), 0.2, 0.14, 8)
+		_b.box(_m_ink(), Vector3(0.14, 0.09, 0.05), Transform3D(bs, at.call(Vector3(0, 2.62, 0.84))), 0.02)
+		_sm.box(_m_ink(), Vector3(0.18, 0.025, 0.05), Transform3D(bs, at.call(Vector3(0, 2.5, 0.82))), 0.0)
+		ball.call(snow, Vector3(0, 2.96, 0.14), Vector3(0.24, 0.1, 0.24))
+		ball.call(snow, Vector3(0, 2.44, -0.3), Vector3(0.36, 0.16, 0.24))
+	else:
+		# Chiến binh: áo choàng dài, giáp ngực, vai, râu tết, mũ chóp có thanh che mũi, hai tay chống kiếm, khiên bên hông
+		TownProps.put(_b, st, TownProps.lathe("frost_robe", [Vector2(0.5, 0.0), Vector2(0.46, 0.12), Vector2(0.38, 0.6), Vector2(0.33, 1.0), Vector2(0.36, 1.02), Vector2(0.36, 1.1), Vector2(0.34, 1.12), Vector2(0.4, 1.5), Vector2(0.3, 1.66), Vector2(0.0, 1.7)], 12),
+			Transform3D(bs * Basis.from_scale(Vector3(1.0, 1.0, 0.78)), at.call(Vector3(0, 1.12, -0.05))))
+		_b.box(blk, Vector3(0.98, 1.6, 0.12), Transform3D(bs * Basis(Vector3.RIGHT, 0.06), at.call(Vector3(0, 1.95, -0.36))), 0.05)
+		for s: float in [-1.0, 1.0]:
+			ball.call(st, Vector3(s * 0.42, 2.66, -0.05), Vector3(0.2, 0.17, 0.2))
+			_b.cyl(st, at.call(Vector3(s * 0.46, 2.62, -0.03)), at.call(Vector3(s * 0.47, 2.22, 0.16)), 0.13, 0.11, 8)
+			_b.cyl(st, at.call(Vector3(s * 0.47, 2.24, 0.14)), at.call(Vector3(s * 0.07, 2.14, 0.46)), 0.11, 0.08, 8)
+			ball.call(st, Vector3(s * 0.06, 2.13, 0.47), Vector3(0.1, 0.08, 0.09))
+			_sm.box(rune, Vector3(0.05, 0.03, 0.03), Transform3D(bs, at.call(Vector3(s * 0.075, 2.99, 0.165))), 0.0)
+			ball.call(snow, Vector3(s * 0.42, 2.8, -0.06), Vector3(0.16, 0.07, 0.16))
+		ball.call(st, Vector3(0, 2.96, 0.0), Vector3(0.18, 0.22, 0.19))
+		TownProps.put(_b, blk, TownProps.lathe("frost_helm", [Vector2(0.215, 0.0), Vector2(0.225, 0.05), Vector2(0.2, 0.08), Vector2(0.17, 0.2), Vector2(0.09, 0.32), Vector2(0.02, 0.42), Vector2(0.0, 0.42)], 12), Transform3D(bs, at.call(Vector3(0, 3.02, 0.0))))
+		_b.box(blk, Vector3(0.05, 0.2, 0.05), Transform3D(bs, at.call(Vector3(0, 2.96, 0.2))), 0.01)
+		_b.cyl(st, at.call(Vector3(0, 2.86, 0.12)), at.call(Vector3(0, 2.5, 0.27)), 0.13, 0.05, 6)
+		_b.box(blk, Vector3(0.12, 0.92, 0.04), Transform3D(bs, at.call(Vector3(0, 1.6, 0.52))), 0.01)
+		_b.box(blk, Vector3(0.42, 0.07, 0.08), Transform3D(bs, at.call(Vector3(0, 2.04, 0.52))), 0.02)
+		_b.cyl(blk, at.call(Vector3(0, 2.05, 0.52)), at.call(Vector3(0, 2.3, 0.5)), 0.045, 0.06, 6)
+		_shield(at.call(Vector3(0.52, 1.58, 0.42)), yaw + 0.3, 0.42, true)
 	var cs := BoxShape3D.new()
 	cs.size = Vector3(1.0, 2.0, 1.5)
 	_col(cs, Transform3D(bs, at.call(Vector3(0, 2.1, -0.1))))

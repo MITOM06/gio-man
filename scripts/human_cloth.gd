@@ -35,7 +35,7 @@ static func add_landmarks(land: Dictionary, wpos: PackedVector3Array, female: bo
 		if absf(p.x) < 0.015 and p.y > 0.6 and p.y < float(land["waist"]) and absf(p.z) < 0.15:
 			crotch = minf(crotch, p.y)
 	land["crotch"] = crotch
-	# Vạt áo dài quá thắt lưng: nam (có thắt lưng) buông 6 cm dưới thắt lưng; nữ (áo cánh / bà ba, không thắt lưng)
+	# Vạt áo dài quá thắt lưng: nam (có thắt lưng) buông 6 cm dưới thắt lưng; nữ (sơ mi, không thắt lưng)
 	# dài tới ngay trên háng (dưới háng hai chân tách nhau, vạt áo không liền được).
 	land["hem"] = maxf(float(land["waist"]) - (0.12 if female else 0.06), crotch + 0.012)
 	land["sleeve_long"] = float(land["wrist_x"]) - 0.008

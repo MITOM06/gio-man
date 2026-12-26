@@ -475,14 +475,14 @@ func _tea_stall() -> void:
 	k.sacks(Vector2(3.4, -1.6))
 	var foe := temple.foe_people()
 	var ba := _npc(Vector2(-4.0, -5.6), Vector2(0, 1), "villager", "Bà chủ quán nước", [
-		"Trà Đồi Chè đấy, uống một cốc cho ấm bụng rồi hẵng leo dốc.",
+		"Vang Đồi Nho hâm nóng đấy, uống một cốc cho ấm bụng rồi hẵng leo dốc.",
 		"Đường này lên Thung Mây. Cuối thung có ngôi đền đá cổ lắm, hình như dựng từ trước cả thời có thành Lam Hải.",
 		tr("Mấy hôm trước có một toán %s kéo lên đó, mang cả cuốc xẻng. Chưa thấy đứa nào quay xuống.") % foe])
 	ba.set_meta("inland_rumor", true)
 	_npc(Vector2(2.2, -2.9), Vector2(-1, 0.3), "sailor", "Phu thồ hàng", [
 		"Tôi thồ gạo lên lò than rồi về trong ngày. Quá Trụ Đá Sóng Cả là không ai dám đi tiếp nữa.",
 		"Thợ săn trên lán bảo có người lạ vào đền một mình hồi năm ngoái, để lại cả tay nải, không thấy ra."])
-	_act(t + Vector3(0.9, 0.9, 0.3), 2.4, "[F] Uống cốc trà nóng (5 vàng)", func() -> void:
+	_act(t + Vector3(0.9, 0.9, 0.3), 2.4, "[F] Uống cốc vang nóng (5 vàng)", func() -> void:
 		var ch: Node = world.get("character")
 		if Game.gold < 5:
 			Game.say(tr("Không đủ 5 vàng."))
@@ -490,7 +490,7 @@ func _tea_stall() -> void:
 		Game.add_gold(-5)
 		ch.set("hp", minf(float(ch.get("max_hp")), float(ch.get("hp")) + 30.0))
 		Sfx.play("coin", null, -8.0)
-		Game.say(tr("Cốc trà nóng, chát rồi ngọt dần. Đỡ mỏi hẳn (+30 máu).")))
+		Game.say(tr("Cốc vang nóng pha mật ong, chát rồi ngọt dần. Đỡ mỏi hẳn (+30 máu).")))
 	_loot("dl_nga_ba_0", k.p3(Vector2(6.9, -4.3), 0.5), "[F] Nhặt túi rơi cạnh xe", 140, "Một túi tiền lẻ ai đánh rơi cạnh bánh xe: +%s vàng.")
 
 

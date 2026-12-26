@@ -1,14 +1,16 @@
 shader_type spatial;
-// O4f (14/12): luống chè. Lưới luống chỉ là ống tròn đầu chia đốt ~0,8 m; shader làm nó giống bụi lá:
+// Luống nho (O4f 14/12, AH15 26/12 đổi thành giàn nho). Lưới chỉ là tán lá hẹp đứng chia đốt ~0,8 m; shader làm nó giống
+// bụi lá leo:
 // - đỉnh xô lệch theo nhiễu tính bằng vị trí thế giới (đỉnh chung giữa hai đốt lệch y hệt nhau, không hở);
 // - màu lá loang, đọt non sáng trên ngọn, khe tối giữa các chùm lá, mặt gồ ghề (pháp tuyến theo nhiễu);
+// - đứng gần thì có thêm cụm lá thật và chùm nho phủ ngoài (vine_leaf.gdshader), ống này chỉ còn là lõi;
 // - xa thì bỏ chi tiết nhỏ (khỏi nhấp nháy), dưới gốc tối hơn, ánh xuyên lá khi ngược nắng.
 render_mode cull_back;
 
 uniform vec3 leaf_dark : source_color = vec3(0.075, 0.16, 0.05);
 uniform vec3 leaf_mid : source_color = vec3(0.17, 0.32, 0.08);
 uniform vec3 leaf_new : source_color = vec3(0.45, 0.60, 0.17);
-uniform float jitter = 0.26;
+uniform float jitter = 0.2;
 
 varying vec3 wp;
 
@@ -48,6 +50,8 @@ void fragment() {
 	col = mix(col, leaf_new, top * smoothstep(0.5, 0.85, n2 * 0.55 + n3 * 0.55) * mix(0.5, 1.0, near));
 	float gaps = smoothstep(0.28, 0.06, n2) * near;
 	col *= 1.0 - 0.6 * gaps;
+	// Đứng gần đã có cụm lá thật phủ ngoài: ống lùi về làm bóng tối trong tán; xa thì ngọn sáng lên cho cùng màu với lá.
+	col *= mix(mix(0.9, 1.7, top), 0.5, 1.0 - smoothstep(18.0, 38.0, dist));
 	ALBEDO = col;
 	// Mặt gồ ghề: nghiêng pháp tuyến theo đạo hàm nhiễu (sai phân).
 	float e = 0.03;

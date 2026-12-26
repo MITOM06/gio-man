@@ -36,7 +36,7 @@ const SITES := {
 		"text": ["Nước lên thì hang ngủ, nước xuống thì hang thức. Người Sóng Đá cất muối và thuyền ở đây, chờ mùa gió đổi.",
 			"Song sắt cuối hang nghe lời một cái cần đồng. Ai kéo nó là người nhà, người lạ thì xin để lại chút muối."]},
 	"lang_vua_bien": {"name": "Lăng Vua Biển", "kind": "tomb", "isl": "rung_thieng", "r": 16.0, "gold": 1300, "puzzle": true,
-		"relic": "Ấn ngọc Vua Thạch Hải", "relic_gold": 1800, "stele": "Bia trước lăng", "guard": ["ran", 2],
+		"relic": "Nhẫn ấn Vua Thạch Hải", "relic_gold": 1800, "stele": "Bia trước lăng", "guard": ["ran", 2],
 		"text": ["Đây là nơi Vua Thạch Hải nằm nghỉ, người đã dẫn dân Sóng Đá qua mùa Sóng Cả. Vua không mang vàng theo, chỉ mang theo tên của từng con thuyền.",
 			"Muốn vào chào vua, hãy làm như đêm vua đi: trăng gọi trước, sóng thưa sau, gió tiễn cuối cùng."]},
 	"xac_tau_can": {"name": "Xác tàu Cánh Diều", "kind": "wreck", "isl": "cat_trang", "r": 15.0, "gold": 800, "coast": true,

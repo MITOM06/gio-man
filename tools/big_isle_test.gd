@@ -38,6 +38,8 @@ static func run(world: Node) -> void:
 			await _t_isle(b)
 	if part == "" or "map" in part.split(","):
 		await _t_map()
+	if "boi_canh" in part.split(","):
+		await (load("res://tools/setting_view.gd") as Script).call("run", w)
 	print(tag, " OK" if bad == 0 else " FAIL bad=%d" % bad)  # no-tr
 	w.get_tree().quit()
 
