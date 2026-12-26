@@ -712,7 +712,7 @@ static func _walk(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vector3, 
 		var q: Vector3 = slid
 		if not q.is_equal_approx(to):
 			# Trượt quanh vật cản tròn: tính lại độ cao tại chỗ mới.
-			q.y = _surface(p, q.x, q.z, from.y, below_ok)
+			q.y = _surface(p, q.x, q.z, from.y, below_ok, stairs_ok)
 			if is_nan(q.y) or q.y - from.y > STEP_MAX or ((on_stair or cur_deck > 0) and from.y - q.y > STEP_MAX):
 				continue
 		if cab:

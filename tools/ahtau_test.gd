@@ -69,6 +69,10 @@ static func _reset(id: String) -> Ship:
 	_w._force_alarm = true
 	_w._update_alarm()
 	await _w._wait(0.3)
+	for k in 80:          # cửa pháo mở xong mới bắn được
+		if s.ports == null or s.ports.ready():
+			break
+		await _w._wait(0.1)
 	return s
 
 
@@ -356,9 +360,9 @@ static func _ram() -> void:
 	_hz(e)
 	# Tốc độ: chậm hơn thì nhẹ hơn; chạm rất nhẹ thì không sao.
 	r = await _crash(e, s, 6.0, Vector3.LEFT, start)
-	_ok(r[2] and r[1] > 0.0 and float(r[1]) < float(plain[1]), "dam_cham_hai_it_hon")
+	_ok(r[2] and r[1] > 0.0 and float(r[1]) < float(plain[1]), "dam_cham_hai_it_hon (%s)" % [r])
 	r = await _crash(e, s, 2.5, Vector3.LEFT, at + Vector3(s.half_beam + e.half_len + 2.0, 0, 0), 0.0, Vector3.ZERO, 5.0)
-	_ok(r[2] and r[0] < 1.0 and r[1] < 1.0, "cham_nhe_khong_hai")
+	_ok(r[2] and r[0] < 1.0 and r[1] < 1.0, "cham_nhe_khong_hai (%s)" % [r])
 	_hz(s)
 	# Quệt mạn (chéo rất ít) khi chạy nhanh: không hại.
 	r = await _crash(e, s, 11.0, Vector3(-0.12, 0, -1).normalized(), at + Vector3(s.half_beam + e.half_beam + 2.0, 0, 18.0))
@@ -393,7 +397,7 @@ static func _ram() -> void:
 	e.boarded = true
 	s.anchored = false
 	r = await _crash(s, e, 9.0, Vector3.RIGHT, e.global_position + Vector3(-e.half_beam - s.half_len - 12.0, 0, 0))
-	_ok(r[2] and r[1] < 1.0 and r[0] < 1.0, "dang_moc_ap_man_khong_tinh")
+	_ok(r[2] and r[1] < 1.0 and r[0] < 1.0, "dang_moc_ap_man_khong_tinh (%s)" % [r])
 	# Neo sát cạnh nhau: không tính.
 	e.boarded = false
 	s.anchored = true
@@ -550,6 +554,23 @@ static func _aim() -> void:
 	_w._aim_point = null
 	_w._fire_mortar()
 	_ok(s.mortar_reload <= 0.0, "bam_T_khong_khai_hoa_vao_tau_da_chiem")
+	# Mũi và đuôi: chĩa thẳng vào tàu đã chiếm, không có địch nào khác, cũng không được chọn nó.
+	var keep_at := e.global_position
+	for d: Array in [["mui", s.forward()], ["duoi", -s.forward()]]:
+		e.global_position = s.global_position + (d[1] as Vector3) * 150.0
+		_ok(_w._nearest_hostile(320.0, d[1]) == null, "phao_%s_khong_chon_tau_da_chiem" % d[0])
+		var nm: Ship = _foe(1, s.global_position + (d[1] as Vector3) * 260.0, 0.0, "merchant")
+		_ok(_w._nearest_hostile(320.0, d[1]) == nm, "phao_%s_bo_qua_tau_da_chiem_lay_tau_dang_chia_vao" % d[0])
+		_w.enemies.erase(nm)
+		nm.queue_free()
+	e.global_position = keep_at
+	# Tàu đang móc áp mạn (boarded, chưa chiếm xong) cũng không tự chọn.
+	var hk := _foe(1, s.global_position + s.right() * 150.0)
+	hk.boarded = true
+	_ok(_w._nearest_hostile(520.0) == null and _w._nearest_hostile(320.0, s.right()) == null, "khong_chon_tau_dang_moc")
+	_w.enemies.erase(hk)
+	hk.queue_free()
+	_ok(not _w._is_foe(e), "thuy_thu_va_pho_khong_ban_tau_da_chiem")
 	var hud: Node = _w.hud
 	_w.cam_yaw = -PI * 0.5
 	await _w._wait(0.3)

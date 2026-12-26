@@ -159,6 +159,8 @@ func _gather() -> Array:
 	for c_v: Variant in world.get("combatants"):
 		if not is_instance_valid(c_v):
 			continue
+		if c_v is BoatGuard:
+			continue      # ngồi yên trên xuồng, position là cục bộ theo xuồng: không ai xô được
 		if c_v is Fighter:
 			var f := c_v as Fighter
 			# Người đang nằm (chết hoặc ngã): người khác đi vòng, không giẫm xuyên qua.
