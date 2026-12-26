@@ -5283,8 +5283,7 @@ func _interact() -> void:
 		"hunt":
 			var hz2: Dictionary = hunt.call("can_start")
 			if not hz2.is_empty():
-				_enter_sail()
-				hunt.call("start", hz2)
+				hunt.call("start", hz2)      # tự ghi chỗ đang đứng để xong thì về lại đúng đó
 		"dobo_back":
 			landing.row_back()
 		"npc":

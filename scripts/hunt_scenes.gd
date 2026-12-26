@@ -11,7 +11,7 @@ extends Node3D
 const SWIM_NEAR := 34.0
 const SWIM_FAR := 46.0
 const HAUL_T := 7.0
-const MAN_OFF := 0.34          # người kéo đứng lệch dây chừng này (dây đi trước bụng, không xuyên người)
+const MAN_OFF := 0.27          # người kéo đứng lệch dây chừng này (dây đi trước bụng, không xuyên người)
 const MAN_TURN := 0.95         # rad: người xoay chéo khỏi hướng dây về phía dây
 const PULL := 1.5              # một nhịp kéo dây
 
@@ -500,11 +500,11 @@ func _build_rig() -> void:
 		b.cyl(m.oak, heel + Vector3(0, 0.05, 0), tip + (tip - heel).normalized() * 0.35, 0.13, 0.085, 12)
 		b.box(m.trim, Vector3(0.5, 0.12, 0.5), Transform3D(Basis.IDENTITY, heel + Vector3(0, 0.06, 0)), 0.02)
 		b.cyl(m.iron, tip + Vector3(0, -0.02, -0.12), tip + Vector3(0, -0.02, 0.12), 0.1, 0.1, 10)
-		var back := Vector3(-side * ShipLayout.deck_half_width(p, zz) * 0.96, rail - 0.05, zz - 0.5)
+		var back := Vector3(-side * ShipLayout.deck_half_width(p, zz) * 0.96, rail - 0.05, zz - 1.7)
 		b.cyl(m.rope, tip, back, 0.018, 0.018, 5)
 		var u := (zz - z - shift) / len        # vị trí đai dọc thân (đơn vị thân; đầu cá về phía mũi tàu)
 		_strap(-u, m)
-		var lead := heel + (tip - heel).normalized() * 1.15 + Vector3(-side * 0.12, 0, 0)     # ròng rọc chân cần
+		var lead := heel + (tip - heel).normalized() * 1.4 + Vector3(-side * 0.12, 0, 0)     # ròng rọc chân cần
 		b.cyl(m.iron, lead + Vector3(0, 0, -0.08), lead + Vector3(0, 0, 0.08), 0.09, 0.09, 10)
 		var men: Array = post.men
 		var line_end := Vector3(-side * 0.0, 0, 0)
@@ -519,7 +519,7 @@ func _build_rig() -> void:
 			_rope(func() -> Vector3: return _rig.to_global(lead), func() -> Vector3: return _rig.to_global(line_end))
 		else:
 			# Dây căng ngang ngực từ ròng rọc chân cần tới người cuối, đuôi dây buông xuống boong.
-			var last := (men[-1] as Vector3) + Vector3(-side * 0.22, 1.0, -MAN_OFF)
+			var last := (men[-1] as Vector3) + Vector3(-side * 0.22, 1.10, -MAN_OFF)
 			_rope(func() -> Vector3: return _rig.to_global(lead), func() -> Vector3: return _rig.to_global(last))
 			_rope(func() -> Vector3: return _rig.to_global(last), func() -> Vector3: return _rig.to_global(line_end))
 			g["last"] = last
@@ -532,6 +532,7 @@ func _build_rig() -> void:
 			var pose := HunterPose.new()
 			pose.weight = 1.0
 			pose.left = 1.0
+			pose.palm = Vector3(0, -1, 0.15)
 			n.skeleton.add_child(pose)
 			_pullers.append({"n": n, "pose": pose, "line": g, "lag": k * 0.06, "side": side})
 	var mi := MeshInstance3D.new()
@@ -667,8 +668,8 @@ func _pull_pose(e: Dictionary, hold: bool) -> void:
 	# Điểm trên dây cách chỗ đứng s mét về phía chân cần.
 	var at := func(d: float) -> Vector3:
 		return inv * last.lerp(lead, clampf((n.position.x + side * d - last.x) / (lead.x - last.x), 0.0, 1.0))
-	var far: Vector3 = at.call(lerpf(0.44, 0.24, pr))
-	var near: Vector3 = at.call(lerpf(0.20, 0.0, pl))
+	var far: Vector3 = at.call(lerpf(0.36, 0.17, pr))
+	var near: Vector3 = at.call(lerpf(0.13, -0.05, pl))
 	var ax := (inv.basis * (lead - last)).normalized()
 	# Dây ở bên trái người (kéo mạn phải) thì tay phải nắm trước, bên kia thì ngược lại.
 	pose.grip_r = far if side > 0.0 else near

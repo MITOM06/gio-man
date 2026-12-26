@@ -141,8 +141,8 @@ static func create(kind_name: String, home_pos: Vector3, zone_r: float, seed_v: 
 	f._wake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	f._wake.top_level = true
 	f.add_child(f._wake)
-	var wide := 0.60 if mk == "manta" else 0.20
-	f._shadow = SeaPatch.create(SeaPatch.SHADOW_RAY if mk == "manta" else SeaPatch.SHADOW, Vector2(wide, 0.52) * f.length, Color(0.0, 0.012, 0.025, 0.62))
+	var wide := 0.60 if mk == "manta" else 0.25
+	f._shadow = SeaPatch.create(SeaPatch.SHADOW_RAY if mk == "manta" else SeaPatch.SHADOW, Vector2(wide, 0.52) * f.length, Color(0.0, 0.010, 0.022, 0.76))
 	f._shadow.set_sway(0.0 if f.whale or mk == "manta" else 0.5)
 	f._shadow.alpha = 0.0
 	f.add_child(f._shadow)
@@ -151,8 +151,8 @@ static func create(kind_name: String, home_pos: Vector3, zone_r: float, seed_v: 
 	f._label.fixed_size = true
 	f._label.font = UIStyle.font()
 	f._label.font_size = 40
-	f._label.pixel_size = 0.0006
-	f._label.offset = Vector2(0, 34)
+	f._label.pixel_size = 0.00085
+	f._label.offset = Vector2(0, 30)
 	f._label.outline_size = 10
 	f._label.outline_modulate = Color(0, 0, 0, 0.75)
 	f._label.no_depth_test = true
@@ -160,7 +160,7 @@ static func create(kind_name: String, home_pos: Vector3, zone_r: float, seed_v: 
 	f.add_child(f._label)
 	f._bar = MeshInstance3D.new()
 	var bq := QuadMesh.new()
-	bq.size = Vector2(0.13, 0.0085)
+	bq.size = Vector2(0.15, 0.011)
 	f._bar.mesh = bq
 	f._bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	f._bar.custom_aabb = AABB(Vector3.ONE * -8.0, Vector3.ONE * 16.0)

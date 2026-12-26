@@ -422,6 +422,13 @@ static func _part_f(w: Node) -> void:
 	_park(w, Hunt.ZONES[1])
 	await w._wait(7.0)      # con của phần thử trước (nếu có) lặn đi mất rồi
 	_ok(_fish_count(w) == 0, "bai_khong_co_ca_boi_san", _fish_count(w))
+	# Bốn bãi săn vẫn là biển sâu (đảo mới không lấn vào).
+	for z: Dictionary in Hunt.ZONES:
+		var top := -1e9
+		for i in 24:
+			for r: float in [0.0, 120.0, 240.0]:
+				top = maxf(top, float(w.terrain_height((z["pos"] as Vector3) + Vector3(cos(TAU * i / 24.0), 0, sin(TAU * i / 24.0)) * r)))
+		_ok(top < -6.0, "bai_san_nuoc_sau_" + str(z["id"]), top)
 	s.sail_level = 1
 	s.anchored = false
 	h.start(h.can_start())
@@ -482,12 +489,23 @@ static func _part_f(w: Node) -> void:
 	_ok(_fish_count(w) == 0, "di_roi_khong_con_ca", _fish_count(w))
 	# Đi từ boong (AH6): về đúng chỗ đứng.
 	_park(w, Hunt.ZONES[1])
-	var at := ShipLayout.gangway(s.prof, 1.0) - Vector3(1.2, 0, 0)
-	w._enter_deck(at, 0.7)
-	await w._wait(0.4)
+	var at := Vector3.ZERO
+	# Chỗ giữa boong không sát việc nào khác (thang, cửa, súng) để F là xuống xuồng săn.
+	for i in 24:
+		var sx := 1.4 if i % 2 else -1.4
+		var sz := lerpf(-0.25, 0.25, i / 23.0) * float(s.prof.L)
+		at = ShipLayout.free_near(s.prof, s.obstacles, Vector3(sx, ShipLayout.floor_y(s.prof, sx, sz), sz))
+		w._enter_deck(at, 0.7)
+		await w._wait(0.1)
+		w._update_foot()
+		if str(w._foot_opt.get("type", "")) == "hunt":
+			break
+	await w._wait(0.3)
 	at = w.character.local
-	h.start(h.can_start())
+	w._update_foot()
+	w._interact()
 	await w._wait(0.6)
+	_ok(h.active, "bam_F_tren_boong_vao_san", "%s opt=%s can=%s level=%s cho=%s" % [h.state, w._foot_opt.get("type", "-"), not h.can_start().is_empty(), w.character.level, at])
 	h._end_intro()
 	h.return_to_ship()
 	await w._wait(1.2)
