@@ -5,7 +5,7 @@ render_mode cull_disabled, diffuse_burley;
 // COLOR.r = đậm nhạt, COLOR.a = 0 là quả nho (không dùng ảnh lá). Gộp một mặt để mỗi ô chỉ tốn một lệnh vẽ.
 
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
-uniform vec3 tint : source_color = vec3(0.80, 0.90, 0.62);
+uniform vec3 tint : source_color = vec3(0.70, 0.82, 0.54);
 uniform vec3 grape_a : source_color = vec3(0.10, 0.03, 0.13);
 uniform vec3 grape_b : source_color = vec3(0.36, 0.17, 0.42);
 
@@ -31,7 +31,7 @@ void fragment() {
 		float b = 1.0 - smoothstep(0.1, 0.56, d);
 		ALBEDO = mix(grape_a, grape_b, b);
 		ROUGHNESS = 0.4;
-		SPECULAR = 0.5;
+		SPECULAR = 0.3;
 	} else {
 		vec4 t = texture(tex, UV);
 		float lod = textureQueryLod(tex, UV).y;

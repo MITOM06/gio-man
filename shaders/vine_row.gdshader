@@ -50,6 +50,8 @@ void fragment() {
 	col = mix(col, leaf_new, top * smoothstep(0.5, 0.85, n2 * 0.55 + n3 * 0.55) * mix(0.5, 1.0, near));
 	float gaps = smoothstep(0.28, 0.06, n2) * near;
 	col *= 1.0 - 0.6 * gaps;
+	// Đứng gần đã có cụm lá thật phủ ngoài: ống lùi về làm bóng tối trong tán; xa thì ngọn sáng lên cho cùng màu với lá.
+	col *= mix(mix(0.9, 1.7, top), 0.5, 1.0 - smoothstep(18.0, 38.0, dist));
 	ALBEDO = col;
 	// Mặt gồ ghề: nghiêng pháp tuyến theo đạo hàm nhiễu (sai phân).
 	float e = 0.03;

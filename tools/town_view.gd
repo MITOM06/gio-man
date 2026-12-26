@@ -111,7 +111,7 @@ func _ready() -> void:
 ## Đường đi qua cổng, thềm, hiên phải thông: [thị trấn, tên, a0, b0, a1, b1] theo P(a, b). Đi bằng khối con nhộng, bước lên
 ## tối đa 0,45 m; in đi được bao nhiêu mét và lên cao bao nhiêu (đích là cửa thì dừng ở cánh cửa là đúng).
 const WALKS := [
-	["kim_sa", "cổng chợ", 18.0, 0.0, 34.0, 0.0], ["kim_sa", "xuyên nhà chợ", 145.0, 1.2, 175.0, 1.2],
+	["kim_sa", "cổng chợ", 18.0, 0.0, 31.0, 0.0], ["kim_sa", "xuyên nhà chợ", 145.0, 1.2, 175.0, 1.2],
 	["kim_sa", "cổng sân -> cửa toà thị chính (né đồng hồ mặt trời)", 182.3, -61.0, 181.3, -80.0],
 	["ruong_muoi", "thềm nhà nguyện", 15.0, 18.0, 24.0, 18.0],
 	["lo_gom", "thềm nhà phường hội", 4.0, 46.0, 14.0, 46.0],
@@ -154,8 +154,11 @@ func _walks(isl: Island) -> void:
 			var sq := PhysicsShapeQueryParameters3D.new()
 			sq.shape = cap
 			sq.transform = Transform3D(Basis(), isl.position + Vector3(p.x, y + 0.5 + 0.625, p.y))
-			if not space.intersect_shape(sq, 1).is_empty():
-				why = "vướng"
+			var hits := space.intersect_shape(sq, 1)
+			if not hits.is_empty():
+				var body := hits[0]["collider"] as Node
+				var at := "" if body == null else str(body.get_parent().name) + "/" + str(body.name)
+				why = "chạm %s tại (%.1f, %.1f)" % [at, float(w[2]) + (float(w[4]) - float(w[2])) * i / n, float(w[3]) + (float(w[5]) - float(w[3])) * i / n]   # no-tr
 				break
 			i += 1
 		print("WALK ", w[0], " ", w[1], ": ", snappedf(i * 0.1, 0.1), "/", snappedf(n * 0.1, 0.1), " m, lên ", snappedf(y - y0, 0.01), " m, ", why)   # no-tr

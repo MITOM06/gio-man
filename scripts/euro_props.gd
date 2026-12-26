@@ -722,7 +722,8 @@ static func orange_tub(I: Island, bt: GeoKit.Batch, small: GeoKit.Batch, at: Vec
 		var a := TAU * i / 9.0 + rng.randf() * 0.4
 		var r := rng.randf_range(0.28, 0.36) * s
 		var c := Vector3(cos(a) * r, 0.82 + rng.randf_range(0.72, 1.1) * s, sin(a) * r)
-		small.cyl(mat("orange"), k.p(c.x, c.y - 0.05, c.z), k.p(c.x, c.y + 0.05, c.z), 0.06, 0.05, 6, true)
+		small.cyl(mat("orange"), k.p(c.x, c.y - 0.055, c.z), k.p(c.x, c.y, c.z), 0.026, 0.06, 7, true)
+		small.cyl(mat("orange"), k.p(c.x, c.y, c.z), k.p(c.x, c.y + 0.055, c.z), 0.06, 0.026, 7, true)
 	k.col(Vector3(1.1, 0.95, 1.1), Vector3(0, 0.45, 0))
 
 
@@ -1189,11 +1190,11 @@ static func wine_press(I: Island, bt: GeoKit.Batch, at: Vector2, yaw: float) -> 
 # ---------- Luống nho nhìn gần ----------
 
 const VINE_CHUNK := 24.0      # cạnh ô gộp cụm lá (mét)
-const VINE_NEAR := 46.0       # quá xa chừng này thì chỉ còn ống lá của luống
+const VINE_NEAR := 40.0       # quá xa chừng này thì chỉ còn ống lá của luống
 static var _vine_clump: ArrayMesh = null
 
 
-## Một cụm lá dài ~0,95 m dọc trục Z phủ quanh luống, mỗi bên treo một chùm nho. Khoảng 28 thẻ tam giác lá + 60 tam giác quả.
+## Một cụm lá dài ~0,95 m dọc trục Z phủ quanh luống, mỗi bên treo một chùm nho. 44 tam giác lá + 60 tam giác quả.
 static func _vine_mesh() -> ArrayMesh:
 	if _vine_clump != null:
 		return _vine_clump
@@ -1202,14 +1203,14 @@ static func _vine_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var crown := Vector3(0, 0.8, 0)
-	for i in 14:
-		var a := TAU * i / 14.0 * 3.0
-		var z := -0.42 + 0.84 * i / 13.0
-		var p := Vector3(sin(a) * 0.36, 0.98 + cos(a) * 0.42, z)
-		TreeMesh._card(st, p, rng.randf_range(0.42, 0.6), Vector3(crown.x, crown.y, z), rng, clampf(0.62 + (p.y - 0.6) * 0.45, 0.5, 1.0))
+	for i in 22:
+		var a := TAU * i / 22.0 * 5.0 + rng.randf_range(-0.25, 0.25)
+		var z := -0.44 + 0.88 * i / 21.0
+		var p := Vector3(sin(a) * 0.38, 0.98 + cos(a) * 0.44, z)
+		TreeMesh._card(st, p, rng.randf_range(0.5, 0.7), Vector3(crown.x, crown.y, z), rng, clampf(0.62 + (p.y - 0.6) * 0.45, 0.5, 1.0))
 	for sx: float in [-1.0, 1.0]:
-		var c := Vector3(sx * 0.37, 0.82, sx * 0.2)
-		var prof := [Vector2(0.05, 0.0), Vector2(0.095, -0.05), Vector2(0.08, -0.15), Vector2(0.0, -0.27)]
+		var c := Vector3(sx * 0.42, 0.78, sx * 0.2)
+		var prof := [Vector2(0.035, 0.0), Vector2(0.075, -0.045), Vector2(0.06, -0.14), Vector2(0.006, -0.24)]
 		for r in 3:
 			var q0: Vector2 = prof[r]
 			var q1: Vector2 = prof[r + 1]
@@ -1220,7 +1221,7 @@ static func _vine_mesh() -> ArrayMesh:
 				var u := [Vector2(i * 2.0, -q0.y * 22.0), Vector2(i * 2.0 + 2.0, -q0.y * 22.0), Vector2(i * 2.0 + 2.0, -q1.y * 22.0), Vector2(i * 2.0, -q1.y * 22.0)]
 				for k: int in ([0, 1, 2, 0, 2, 3] if r < 2 else [0, 1, 2]):
 					st.set_color(Color(1, 1, 1, 0))
-					st.set_normal(Vector3((v[k] as Vector3).x, 0.02, (v[k] as Vector3).z).normalized())
+					st.set_normal(Vector3((v[k] as Vector3).x, -0.02, (v[k] as Vector3).z).normalized())
 					st.set_uv(u[k])
 					st.add_vertex(c + (v[k] as Vector3))
 	var m := ShaderMaterial.new()
