@@ -936,6 +936,9 @@ func on_tower_top(extra: Dictionary) -> void:
 	if extra.has("lighthouse"):
 		lighthouses.on_top(str(extra.lighthouse))
 		return
+	if extra.has("wayside"):
+		# Chòi gác ven đường: không phải tháp quan sát của đảo (không thưởng, không tính hợp đồng do thám).
+		return
 	quest_event("on_tower_top", [_land_island, extra])
 	var isl := _land_island
 	if isl == null:

@@ -99,6 +99,8 @@ func ray_pick(origin: Vector3, dir: Vector3, max_t: float) -> Array:
 		var h := 1.05
 		if n is Crowd.Citizen:
 			var c := n as Crowd.Citizen
+			if c.kind == "kid":
+				continue      # trẻ con không bị thương: đạn không dừng ở chúng (chúng vẫn hoảng vì tiếng súng)
 			h = 0.7 if c.kind == "sitter" and c.flee_t <= 0.0 and not c.back else 1.05 * c.human.scale.y
 		var centre := n.global_position + Vector3(0, h, 0)
 		var t := (centre - origin).dot(dir)
@@ -212,6 +214,11 @@ func _near(p: Vector3, r: float) -> Array:
 		for n: Node3D in isl.npcs:
 			# Lính tuần / dân nói chuyện được của Crowd đã tính ở trên.
 			if not (n is Crowd.Citizen) and n.visible and n.global_position.distance_to(p) < r:
+				out.append(n)
+	var ws: Variant = world.get("waysides")
+	if ws != null:
+		for n: Node3D in (ws as Node).call("live_people"):
+			if is_instance_valid(n) and n.visible and bool(n.call("civ_up")) and n.global_position.distance_to(p) < r:
 				out.append(n)
 	return out
 

@@ -153,6 +153,11 @@ func _blocked_step(a: Vector3, b: Vector3) -> bool:
 
 ## Trúng đòn của người chơi (scripts/civilians.gd gọi). essential = người giữ việc: hết máu thì gục chứ không chết.
 ## Trả "hurt" | "dead" | "down" | "" (đang nằm sẵn).
+## Còn đứng (chưa chết, chưa gục).
+func civ_up() -> bool:
+	return _dead_t < 0.0 and _down_t <= 0.0
+
+
 func civ_hit(w: Node, dmg: float, from: Vector3, kind: String, essential: bool) -> String:
 	if _dead_t >= 0.0 or _down_t > 0.0:
 		return ""
@@ -300,7 +305,7 @@ func _dead_step(delta: float) -> void:
 	if _dead_t < RESPAWN_T:
 		return
 	var isl := _island as Island
-	var home_g := _home + (isl.position if isl != null else Vector3.ZERO)
+	var home_g := _home + isl.position if isl != null else (get_parent() as Node3D).to_global(_home)
 	if look_target != null and is_instance_valid(look_target) and look_target.visible \
 			and look_target.global_position.distance_to(home_g) < RESPAWN_D:
 		return
