@@ -283,7 +283,8 @@ func make_contract(kind := "", island_id := "") -> Dictionary:
 				if not (isl3.get("towers") as Array).is_empty() and not Game.viewpoints.has(str(isl3.def["id"])):
 					list.append(isl3)
 			if list.is_empty():
-				list = world.get("islands")
+				# Đã leo hết: báo lại một tháp cũ (đảo không có tháp thì hợp đồng không bao giờ xong được).
+				list = (world.get("islands") as Array).filter(func(i: Island) -> bool: return not (i.get("towers") as Array).is_empty())
 			var isl4: Island = _island(island_id) if island_id != "" else list[_rng.randi() % list.size()]
 			q["kind"] = "scout"
 			q["island"] = str(isl4.def["id"])
@@ -530,6 +531,15 @@ func on_enemy_sunk(ship: Ship, _killer: Node) -> void:
 func on_boarding_won(ship: Ship) -> void:
 	sab.on_sunk(ship)
 	_ship_done(ship)
+
+
+## AF6: đang bơi sát xuồng tuần tra: kéo lính xuống nước.
+func swim_option(p: Vector3) -> Dictionary:
+	return sab.swim_option(p)
+
+
+func pull_down(opt: Dictionary) -> void:
+	sab.pull_down(opt)
 
 
 ## world.plant_keg: ngòi của thùng gài trong kho thuốc súng tàu s (0 = ngòi thường).
