@@ -57,7 +57,24 @@ class Geo extends RefCounted:
 		tri(a, b, d, col)
 		tri(a, d, e, col)
 
+	## Hộp là hình dùng nhiều nhất (tàu lớn hơn chục nghìn cái): chép từ hộp đơn vị thay vì gọi quad / tri từng mặt.
+	static var _ub: Geo      # hộp 1 x 1 x 1 dựng bằng đường thường (_box_slow)
+
 	func box(center: Vector3, size: Vector3, col: Color, basis := Basis.IDENTITY) -> void:
+		if size.x < 0.001 or size.y < 0.001 or size.z < 0.001 or not basis.is_conformal() or not is_equal_approx(basis.determinant(), 1.0):
+			_box_slow(center, size, col, basis)
+			return
+		if _ub == null:
+			_ub = Geo.new()
+			_ub._box_slow(Vector3.ZERO, Vector3.ONE, Color.WHITE, Basis.IDENTITY)
+		v.append_array(Transform3D(basis * Basis.from_scale(size), center) * _ub.v)
+		n.append_array(_ub.n if basis == Basis.IDENTITY else Transform3D(basis, Vector3.ZERO) * _ub.n)
+		var cc := PackedColorArray()
+		cc.resize(_ub.v.size())
+		cc.fill(col)
+		c.append_array(cc)
+
+	func _box_slow(center: Vector3, size: Vector3, col: Color, basis: Basis) -> void:
 		var h := size * 0.5
 		var p: Array[Vector3] = []
 		for i in 8:
@@ -143,10 +160,9 @@ class Kit extends RefCounted:
 			var pi: PackedInt32Array = part["idx"]
 			var base := v.size()
 			var nb := xf.basis.orthonormalized()
-			for i in pv.size():
-				v.append(xf * pv[i])
-				n.append(nb * pn[i])
-				uv.append(pu[i])
+			v.append_array(xf * pv)
+			n.append_array(Transform3D(nb, Vector3.ZERO) * pn)
+			uv.append_array(pu)
 			for i in pi:
 				idx.append(base + i)
 
