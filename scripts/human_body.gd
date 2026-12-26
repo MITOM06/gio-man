@@ -20,12 +20,12 @@ const HAIR_FILE := {
 }
 ## Kiểu tóc theo giới (tóc UBC dựng sẵn cho đầu nam hoặc nữ, không dùng chéo được).
 const HAIR_STYLES := {"m": ["parted", "buzzed", "parted", "none"], "f": ["long", "buns", "long"]}
-## Loại vân trong shader đầu: 0 màu trơn (mũ), 1 tóc kiểu 1, 2 tóc kiểu 2, 3 mắt, 4 nón lá.
+## Loại vân trong shader đầu: 0 màu trơn (mũ), 1 tóc kiểu 1, 2 tóc kiểu 2, 3 mắt, 4 mũ rơm.
 const K_FLAT := 0
 const K_HAIR1 := 1
 const K_HAIR2 := 2
 const K_EYE := 3
-const K_STRAW := 4      # nón lá (UV.x vành → chóp, UV.y góc)
+const K_STRAW := 4      # mũ rơm (UV.x vành → chóp, UV.y góc)
 
 const HumanCloth := preload("res://scripts/human_cloth.gd")
 const BODY_SHADER := "res://shaders/human_body.gdshader"
@@ -375,7 +375,7 @@ class HeadBuilder:
 		for i2 in (p["i"] as PackedInt32Array):
 			idx.append(base + i2)
 
-	## Mesh tự dựng (mũ): màu trơn, hoặc kind khác kèm UV của mesh (nón lá).
+	## Mesh tự dựng (mũ): màu trơn, hoặc kind khác kèm UV của mesh (mũ rơm).
 	func add_mesh(mesh: Mesh, col: Color, rough: float, xf: Transform3D, kind := K_FLAT) -> void:
 		for si in mesh.get_surface_count():
 			var a := mesh.surface_get_arrays(si)
