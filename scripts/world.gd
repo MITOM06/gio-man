@@ -2428,8 +2428,7 @@ func _threats_near(r: float) -> bool:
 			continue
 		var e: Ship = e_v
 		var hostile := e.faction == "pirate" or (e.faction == "navy" and Game.notoriety >= 0.25)
-		# Tàu neo của nhiệm vụ phá tàu chưa hay biết gì (sab_alarm = false) thì chưa phải mối đe doạ.
-		if hostile and not e.sinking and not e.has_meta("doomed") and bool(e.get_meta("sab_alarm", true)) and e.global_position.distance_to(player_ship.global_position) < r:
+		if hostile and not e.sinking and not e.has_meta("doomed") and not Sabotage.quiet(e) and e.global_position.distance_to(player_ship.global_position) < r:
 			return true
 	return false
 
@@ -2931,7 +2930,7 @@ var _mate_hold_fire := false     # kiểm thử: không cho bắn
 
 ## Địch đáng đánh: hải tặc, tàu tuần tra khi đang bị truy nã, hoặc kẻ vừa bắn mình.
 func _is_foe(e: Ship) -> bool:
-	if e == null or not is_instance_valid(e) or e.sinking or e.boarded:
+	if e == null or not is_instance_valid(e) or e.sinking or e.boarded or Sabotage.quiet(e):
 		return false
 	if e.faction == "pirate" or (e.faction == "navy" and Game.notoriety >= 0.25):
 		return true

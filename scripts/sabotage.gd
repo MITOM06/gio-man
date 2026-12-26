@@ -84,6 +84,12 @@ func _exit_tree() -> void:
 	_unmask()
 
 
+## Tàu neo của nhiệm vụ mà chưa ai trên đó thấy người chơi: chưa phải mối đe doạ, thuỷ thủ tàu mình không rung chuông,
+## không tự bắn, không tự lái vào đánh (kẻo làm lộ thuyền trưởng đang bơi vào).
+static func quiet(e: Ship) -> bool:
+	return e.has_meta("sab") and (e.has_meta("sab_covert") or not bool(e.get_meta("sab_alarm", true)))
+
+
 # ---------- Nhiệm vụ: tạo, chữ hiển thị ----------
 
 func _quests() -> Array:

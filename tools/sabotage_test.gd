@@ -633,6 +633,18 @@ static func _part_c(w: Node, sab: Sabotage) -> void:
 	_park(w, s3, Sabotage.SHIP_SEE_NIGHT * 1.4)
 	await w._wait(0.8)
 	_ok(int(st3.level) == 0 and bool(st3.warned), "lai_gan_duoc_nhac_truoc")
+	# Rời bánh lái ra mạn tàu mình để nhảy xuống bơi: thuỷ thủ không được tự nã pháo vào vụng còn đang yên.
+	var ps: Ship = w.player_ship
+	ps.rotation.y = float(s3.yaw)       # quay mạn về phía vụng: có thù trong tầm là bắn được ngay
+	Crew.hire(999, ps.crew_max)
+	w.on_crew_hired()
+	w._enter_deck(ShipLayout.wheel_stand(ps.prof) + Vector3(0.8, 0, 0), 0.0)
+	var fired0 := int(w._last_fire_ms)
+	await w._wait(12.0)
+	_ok(int(w._last_fire_ms) == fired0 and int(st3.level) == 0 and w._mate_foe == null, "dung_tren_boong_thuy_thu_khong_tu_ban", "mức %d" % int(st3.level))
+	ps.anchored = false                 # quên thả neo: người lái cũng không được tự đưa tàu vào đánh
+	await w._wait(2.5)
+	_ok(w._mate_foe == null and int(st3.level) == 0, "nguoi_lai_khong_tu_dua_tau_vao_danh")
 	_park(w, s3, Sabotage.SHIP_SEE_NIGHT - 30.0)
 	await w._wait(0.8)
 	_ok(int(st3.level) == 2 and bool(q3["seen"]), "tau_minh_vao_gan_la_lo", "mức %d" % int(st3.level))
