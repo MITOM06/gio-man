@@ -284,7 +284,7 @@ Bổ sung cùng ngày
 - [ ] AF2 Nhiệm vụ lén gài bom các tàu đang neo (tàu A, B, C)
 - [ ] AF3 Đất liền phong phú hơn, nhiều thứ tương tác được hơn
 - [ ] AF4 Đất liền đang bị dồn ra hướng biển quá: xem lại bố cục, sửa cho hợp lý
-- [ ] AF5 Mở rộng bản đồ, thêm các đảo lớn
+- [x] AF5 Mở rộng bản đồ, thêm các đảo lớn
 - [ ] AF6 Rà các chỗ chưa hợp lý trong game và chỉnh
 
 ## Giai đoạn AG — tối ưu (Khang giao 26/12, chạy song song với AF)

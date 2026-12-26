@@ -11808,6 +11808,8 @@ func _run_scenario() -> void:
 			var ports: Array = islands.filter(func(i: Island) -> bool: return i.has_port)
 			var order: Array = ports.slice(1)
 			order.append(ports[0])
+			if OS.get_environment("GM_PORTS") != "":      # chỉ vài cảng: GM_PORTS=chu_sa,vanh_ngoc
+				order = order.filter(func(i: Island) -> bool: return str(i.def["id"]) in OS.get_environment("GM_PORTS").split(","))
 			if OS.get_environment("GM_SHOT") != "":
 				order = [order[1]]
 			var reached := 0
