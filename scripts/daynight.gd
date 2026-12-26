@@ -68,24 +68,30 @@ func set_hour(h: float) -> void:
 ## Đèn có sẵn: lửa trại, đèn trên tàu… (OmniLight3D trong đảo). Đèn đường thị trấn chỉ có khối phát sáng
 ## nên gắn thêm một OmniLight3D ấm vào mỗi cái (chỉ bật khi tối).
 func _collect_lights() -> void:
-	_lamp_mat = Island._mats.get("lamp") as StandardMaterial3D
 	for isl: Node in world.get("islands"):
-		for n: Node in isl.find_children("*", "OmniLight3D", true, false):
-			var l := n as OmniLight3D
-			_fires.append([l, l.light_energy])
-		if _lamp_mat == null:
-			continue
-		for n2: Node in isl.get_children():
-			if n2 is MeshInstance3D and (n2 as MeshInstance3D).material_override == _lamp_mat:
-				var lamp := OmniLight3D.new()
-				lamp.light_color = Color(1.0, 0.74, 0.40)
-				lamp.light_energy = 0.0
-				lamp.omni_range = 10.0
-				lamp.shadow_enabled = false
-				lamp.position = Vector3(0, -0.2, 0)
-				lamp.visible = false
-				n2.add_child(lamp)
-				_lamps.append(lamp)
+		collect_isle(isl)
+
+
+## Đèn của một đảo. Đảo lớn dựng nhà cửa muộn (scripts/big_isle.gd) gọi lại hàm này khi dựng xong.
+func collect_isle(isl: Node) -> void:
+	if _lamp_mat == null:
+		_lamp_mat = Island._mats.get("lamp") as StandardMaterial3D
+	for n: Node in isl.find_children("*", "OmniLight3D", true, false):
+		var l := n as OmniLight3D
+		_fires.append([l, l.light_energy])
+	if _lamp_mat == null:
+		return
+	for n2: Node in isl.get_children():
+		if n2 is MeshInstance3D and (n2 as MeshInstance3D).material_override == _lamp_mat:
+			var lamp := OmniLight3D.new()
+			lamp.light_color = Color(1.0, 0.74, 0.40)
+			lamp.light_energy = 0.0
+			lamp.omni_range = 10.0
+			lamp.shadow_enabled = false
+			lamp.position = Vector3(0, -0.2, 0)
+			lamp.visible = false
+			n2.add_child(lamp)
+			_lamps.append(lamp)
 
 
 static func _sample(h: float) -> Array:

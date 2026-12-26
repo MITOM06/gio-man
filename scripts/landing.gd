@@ -142,6 +142,9 @@ func unblock(at: Vector3) -> Vector3:
 		if push != Vector2.ZERO:
 			at.x += push.x
 			at.z += push.y
+	var inl: Inland = world.inland
+	if inl != null:
+		at = inl.push_out(at)
 	return at
 
 

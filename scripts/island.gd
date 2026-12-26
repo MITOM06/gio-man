@@ -129,6 +129,8 @@ var settle_sites: Array = []
 var _occ: Array = []     # dấu chân collision đã đặt: [Vector2 tâm, Vector2 trục x, nửa rộng x, nửa rộng z]
 var house_view := 1800.0          # tầm nhìn của nhà dựng bằng _house
 var _town_batch: GeoKit.Batch = null   # khi dựng cảng: đèn, cầu tàu, công trình thêm gộp chung một mesh
+## AF5: đảo lớn (scripts/big_isle.gd) lúc vào game chỉ lập kế hoạch, nhà cửa dựng dần khi tới gần; true = chưa dựng.
+var deferred := false
 
 
 ## Cắt chi tiết ở xa: vật nào chưa đặt tầm nhìn thì ẩn ngoài ~1,3 km (sương mù đã che gần hết),
@@ -3196,12 +3198,14 @@ func _cave_mat() -> StandardMaterial3D:
 	return _tex_mat("cave_rock", "T_RockTrim_BaseColor.png", Color(0.42, 0.40, 0.37), 0.18)
 
 
-func _build_ruins(c: Vector2) -> void:
+func _build_ruins(c: Vector2, gate_yaw := NAN) -> void:
 	tag("build_ruins")
 	var st := _stone_mat()
 	var g := height_local(c.x, c.y)
 	var o := Vector3(c.x, g, c.y)
 	var yaw := _rng.randf() * TAU
+	if not is_nan(gate_yaw):
+		yaw = gate_yaw          # đảo lớn (big_isle.gd): chỗ hở làm cổng quay về phía lối mòn
 	var fx := Vector3(cos(yaw), 0, -sin(yaw))
 	var fz := Vector3(sin(yaw), 0, cos(yaw))
 	# Nền đền 3 bậc
