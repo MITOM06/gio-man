@@ -24,6 +24,7 @@ static func arm(w: Node, s: Ship) -> DoomedFuse:
 	s.speed = 0.0
 	s.sail_level = 0
 	s.crew_count = 0
+	s.keeps_afloat = true   # chỉ nổ khi tàu mình đã ra xa (_blow), không vì cháy hay va quệt
 	s.add_child(d)
 	Game.say(Loc.t("Tàu địch đang cháy xuống kho thuốc súng! Cho tàu ra xa một quãng là nó nổ."))
 	Sfx.shout("fire")
@@ -95,4 +96,5 @@ func _blow() -> void:
 	Blast.splash(world, ship, at, BLAST_POWER)
 	ship.set_meta("no_splash", true)
 	ship.sink_speed = 2.2
+	ship.keeps_afloat = false
 	ship.take_damage(ship.max_hp * 10.0, ship.global_position, null)

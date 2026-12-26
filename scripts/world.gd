@@ -3912,6 +3912,7 @@ func _start_boarding(e: Ship, haul := false, by_foe := false) -> void:
 	e.boarded = true
 	e.speed = 0.0
 	e.sail_level = 0
+	e.keeps_afloat = not haul
 	_boarding = {"enemy": e, "side": side, "t": 0.0, "done": false, "foes": [], "haul": haul, "by_foe": by_foe}
 	if not haul:
 		e.rotation.y = s.rotation.y
@@ -4142,6 +4143,7 @@ func _end_boarding(victory: bool) -> void:
 		e.crew_count = left
 		e.crew_spawned = false
 		e.boarded = false
+		e.keeps_afloat = false
 		if victory and not e.sinking:
 			e.loot_gold = 0
 			if to_fleet:
@@ -4169,6 +4171,8 @@ func _update_boarding(delta: float) -> void:
 		# Giữ hai tàu áp sát nhau.
 		e.rotation.y = s.rotation.y
 		e.global_position = s.global_position + s.right() * side * (s.half_beam + e.half_beam + Grapple.JOIN_GAP)
+	# AE6: đã sát mạn, hoặc mình đã đu sang trong lúc còn kéo, thì tàu địch không tự nổ.
+	e.keeps_afloat = not e.keg_hit and (not hauling() or (character.active and character.ship == e))
 	_boarding["t"] = float(_boarding["t"]) + delta
 	if bool(_boarding["done"]):
 		if float(_boarding["t"]) >= 0.0:
@@ -7699,6 +7703,8 @@ func _gr_sink(ok: Callable) -> void:
 	await _wait(0.5)
 	var s := player_ship
 	s.hp = s.max_hp * 0.1
+	e.keg_hit = true           # AE6: đang áp mạn thì chỉ thùng thuốc nổ gài mới đánh chìm được
+	e.keeps_afloat = false
 	e.weather_damage(e.hp * 10.0, e.global_position)
 	await _wait(2.0)
 	ok.call(not s.sinking and s.hp > 0.0 and s.hp < s.max_hp * 0.1, "no_tau_bi_moc_khong_keo_chim_tau_minh (hp=%.0f)" % s.hp)
@@ -9740,6 +9746,10 @@ func _run_scenario() -> void:
 		"noclip":
 			# 23/12: người, vật, xác chết không xuyên qua nhau (scripts/noclip_test.gd). In "NOCLIP OK".
 			await (load("res://scripts/noclip_test.gd") as Script).call("run", self)
+			get_tree().quit()
+		"ae46":
+			# AE4-AE6: bơi không chém; tàu đã chiếm / đang áp mạn không tự nổ (tools/ae46_test.gd). In "AE46 OK".
+			await (load("res://tools/ae46_test.gd") as Script).call("run", self)
 			get_tree().quit()
 		"grapple":
 			await _test_grapple()

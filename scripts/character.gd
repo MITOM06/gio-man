@@ -605,7 +605,7 @@ func look(dx: float, dy: float) -> void:
 # ---------- Hành động ----------
 
 func attack() -> void:
-	if not alive or _atk_t >= 0.0 or rolling or level in ["climb", "dive", "wall", "hull", "mantle", "swing"] or _act_t > 0.0:
+	if not alive or _atk_t >= 0.0 or rolling or level in ["swim", "climb", "dive", "wall", "hull", "mantle", "swing"] or _act_t > 0.0:
 		return
 	armed = true
 	aiming = false
@@ -627,7 +627,7 @@ func attack() -> void:
 
 
 func shoot() -> void:
-	if not alive or reload_t > 0.0 or not aiming or _act_t > 0.0 or level == "swim":
+	if not alive or reload_t > 0.0 or not aiming or _act_t > 0.0 or level == "swim" or level == "dive":
 		return
 	var gun := _gun()
 	if Game.gun == "sung_ngan" and Economy.level("gear", "sung") >= 1 and _barrel == 0:
@@ -1285,23 +1285,11 @@ func _do_swim(delta: float, ix: float, iy: float, move: Vector3, blocked: bool) 
 	else:
 		breath = minf(1.0, breath + delta * 0.6)
 
-	# Chém dưới nước (cá mập).
+	# Đang bơi / lặn thì không đánh được (AE4): đòn vung dở từ trên cạn cũng bỏ.
 	if _atk_t >= 0.0:
-		_atk_t += delta * float(_blade().rate)
-		if not _atk_hit and _atk_t >= 0.30:
-			_atk_hit = true
-			for c_v in world.call("foes_of", self):
-				if not is_instance_valid(c_v):
-					continue
-				var c: Node = c_v
-				var to: Vector3 = (c.call("space_pos") as Vector3) - (p + Vector3(0, 1.0, 0))
-				if to.length() < float(_blade().reach) + 0.5:
-					c.call("hurt", float(_blade().dmg) * Economy.melee_mult(), self, "sword")
-					Sfx.play("sword_hit", p)
-		if _atk_t >= 0.72:
-			_atk_t = -1.0
-			human.set_weapon("none")
-			armed = false
+		_atk_t = -1.0
+		human.set_weapon("none")
+		armed = false
 
 	# Hình: thân nằm ngang khi bơi, chúi theo hướng lặn.
 	var hv := Vector3(velocity.x, 0, velocity.z)
@@ -1312,11 +1300,10 @@ func _do_swim(delta: float, ix: float, iy: float, move: Vector3, blocked: bool) 
 		pitch = -asin(clampf(velocity.y / maxf(velocity.length(), 0.01), -1.0, 1.0))
 	human.rotation = Vector3(lerp_angle(human.rotation.x, pitch, 1.0 - exp(-6.0 * delta)), yaw, 0)
 	human.position = Vector3(0, 1.0, 0) - human.basis * Vector3(0, 1.0, 0)
-	if _atk_t < 0.0:
-		if _moving:
-			human.play(Human.A_SWIM, 0.25, 1.5 if fast else 1.0)
-		else:
-			human.play(Human.A_CLIMB, 0.3, 1.0)
+	if _moving:
+		human.play(Human.A_SWIM, 0.25, 1.5 if fast else 1.0)
+	else:
+		human.play(Human.A_CLIMB, 0.3, 1.0)
 
 	# Vào chỗ nông thì đứng dậy đi bộ.
 	var th: float = world.call("terrain_height", p)
