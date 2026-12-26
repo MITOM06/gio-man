@@ -3,8 +3,7 @@ extends RefCounted
 ## O2 (30/11): thành phố và làng trên lục địa Đông Lam, mỗi nơi một bố cục riêng (khoá "layout" trong
 ## mainland.gd SITES). Island gọi plan() trước khi dựng (san nền, chừa chỗ) và build() sau khi dựng cảng.
 ##   market  — Phố Kim Sa: phố bàn cờ, nhà chợ khung gỗ giữa quảng trường, toà thị chính có tháp đồng hồ,
-##             xưởng đóng thuyền,
-##             pháo đài vuông canh bến.
+##             xưởng đóng thuyền, pháo đài vuông canh bến.
 ##   citadel — Thành Vọng Hải: khu phố dưới ven cảng, thành tròn trên đồi có tường, gác chuông + nhà nguyện,
 ##             phố vòng, vườn và ruộng ngoài tường.
 ##   salt    — Làng Ruộng Muối: ô ruộng muối ven biển, đụn muối, lán, nhà nguyện dân chài, cầu gỗ.

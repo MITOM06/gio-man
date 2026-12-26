@@ -1090,12 +1090,10 @@ static func vine_rows(I: Island, c: Vector2, r0: float, r1: float, skip: Callabl
 					var A3 := Vector3(a2.x - ext.x, I.height_local(a2.x, a2.y) - 0.04, a2.y - ext.y)
 					var B3 := Vector3(b2.x + ext.x, I.height_local(b2.x, b2.y) - 0.04, b2.y + ext.y)
 					_vine_tube(I, g, prof, A3, B3)
-					var ln := a2.distance_to(b2)
-					var nl := maxi(1, int(round(ln / 0.85)))
+					var nl := maxi(1, int(round(a2.distance_to(b2) / 0.85)))
 					var lyaw := atan2(ext.x, ext.y)
 					for il in nl:
-						var lp := a2.lerp(b2, (il + 0.5) / nl)
-						leaves.append(Transform3D(Basis(Vector3.UP, lyaw + (PI if (il + count) % 2 == 0 else 0.0)).scaled(Vector3.ONE * (0.92 + 0.05 * ((il * 3 + count) % 5))), Vector3(lp.x, I.height_local(lp.x, lp.y) - 0.04, lp.y)))
+						leaves.append(Transform3D(Basis(Vector3.UP, lyaw + (PI if (il + count) % 2 == 0 else 0.0)).scaled(Vector3.ONE * (0.92 + 0.05 * ((il * 3 + count) % 5))), A3.lerp(B3, (il + 0.5) / nl)))
 					# Gốc nho vặn và cọc đỡ (một cọc mỗi hai đoạn).
 					var sm := Vector3(mm.x, I.height_local(mm.x, mm.y), mm.y)
 					var lean := ext * (0.5 if count % 2 == 0 else -0.5)
