@@ -84,3 +84,11 @@ func _process(delta: float) -> void:
 	_mat.set_shader_parameter("tint", Color(_tint.r, _tint.g, _tint.b, _tint.a * k))
 	_mat.set_shader_parameter("wave_time", Waves.time)
 	_mat.set_shader_parameter("amp_scale", Waves.amp_scale)
+
+
+## Đánh dấu một vùng biển hở: mặt nước (ocean.gd) không coi xuồng vỡ, ván trôi, người bơi sát mặt là bãi cạn mà nổi bọt trắng.
+class OpenSea extends Node3D:
+	var length := 80.0      # bán kính vùng = 0,75 lần số này
+
+	func _init() -> void:
+		add_to_group("sea_beast")

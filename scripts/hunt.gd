@@ -51,6 +51,7 @@ var kills := 0
 var level := 0               # nấc con mồi: 0 = con đầu, mỗi lần chọn săn con to hơn thêm một
 var auto := false            # người chèo đang tự giữ cự ly
 var scenes: HuntScenes
+var _sea: SeaPatch.OpenSea
 var swim: HuntSwim
 
 var _cam: Camera3D
@@ -206,6 +207,23 @@ func ids_away() -> Array:
 	return out + swim.ids()
 
 
+## Vùng biển hở đi theo xuồng / người bơi: xem SeaPatch.OpenSea.
+func _open_sea() -> void:
+	var on := active or swim.running or is_instance_valid(scenes.wreck)
+	if on and _sea == null:
+		_sea = SeaPatch.OpenSea.new()
+		add_child(_sea)
+	elif not on and _sea != null:
+		_sea.queue_free()
+		_sea = null
+	if _sea == null:
+		return
+	if boat != null:
+		_sea.global_position = boat.global_position
+	elif is_instance_valid(scenes.wreck):
+		_sea.global_position = scenes.wreck.at
+
+
 func _process(delta: float) -> void:
 	if world == null:
 		return
@@ -214,6 +232,7 @@ func _process(delta: float) -> void:
 		_fade = maxf(0.0, _fade - delta / FADE_T)
 		_black.color.a = _fade
 	_ring.queue_redraw()
+	_open_sea()
 	if not active:
 		return
 	match state:
@@ -413,6 +432,8 @@ func _set_off() -> void:
 	_speed = 0.0
 	_drop_lances()
 	_clear_fish()
+	if is_instance_valid(scenes.wreck):
+		scenes.wreck.queue_free()      # xác xuồng của chuyến trước
 	_build_boat()
 	var d := s.right()
 	var p := s.global_position + d * (s.half_beam + 16.0)

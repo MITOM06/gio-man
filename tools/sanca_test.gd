@@ -369,10 +369,17 @@ static func _part_finale(w: Node, kind: String) -> void:
 	ch.hp = 100.0
 	t = 0.0
 	var min_hp := 100.0
+	var last_hp := 100.0
 	var climbed := {}
 	while h.swim.running and t < 120.0:
 		await w.get_tree().process_frame
 		t += w.get_process_delta_time()
+		if ch.hp < last_hp - 3.0:
+			print("SANCA mat mau ", kind, " t=", snappedf(t, 0.1), " ", snappedf(last_hp, 1), " -> ", snappedf(ch.hp, 1), " level=", ch.level, " cach tau ", snappedf(ch.global_position.distance_to(s.global_position), 0.1),
+				" ca ", snappedf(f.nose().distance_to(ch.global_position), 0.1) if is_instance_valid(f) else -1.0, " ", (f.global_position - ch.global_position).snappedf(0.1) if is_instance_valid(f) else Vector3.ZERO, " ", h.swim._fs, " can=", h.swim.bites, " shark=", w.get_tree().root.find_children("*", "Shark", true, false).map(func(n: Node) -> float: return snappedf((n as Node3D).global_position.distance_to(ch.global_position), 0.1)).filter(func(d: float) -> bool: return d < 40.0))
+		if fmod(t, 2.0) < w.get_process_delta_time() and t > 14.0:
+			print("SANCA boi t=", snappedf(t, 0.1), " hp=", snappedf(ch.hp, 1), " level=", ch.level, " trong he tau=", s.visual.to_local(ch.global_position).snappedf(0.1), " tho=", snappedf(float(ch.get("breath")) if ch.get("breath") != null else -1.0, 0.1), " me_done=", h.swim._me_done, " ", h.swim._fs)
+		last_hp = ch.hp
 		min_hp = minf(min_hp, ch.hp)
 		for m: Dictionary in h.swim.men:
 			if str(m.st) in ["wall", "mantle"]:
@@ -749,6 +756,11 @@ static func _anh3(w: Node) -> void:
 				h._cam.global_position = n.global_position + n.global_transform.basis * Vector3(2.4, 1.9, 1.6)
 				h._cam.look_at(n.global_position + Vector3(0, 1.0, 0))
 				await _snap(w, "%s_tay%d" % [kind, k])
+			var n2 := (h.scenes._pullers[-1] as Dictionary).n as Node3D
+			var sd := float((h.scenes._pullers[-1] as Dictionary).side)
+			h._cam.global_position = n2.global_position + (n2.get_parent() as Node3D).global_transform.basis * Vector3(sd * 0.5, 1.7, -3.0)
+			h._cam.look_at(n2.global_position + Vector3(0, 0.95, 0))
+			await _snap(w, "%s_tay2" % kind)
 			h.set_process(true)
 		h.abort()
 		await w._wait(0.4)

@@ -6,6 +6,7 @@ const LIFE := 26.0
 
 var bits: Array = []       # [{n, v, w, r (bán kính né người), off (độ nổi), flat (thế nằm trên nước), wet, half}]
 var avoid: Array = []      # người đang bơi (Node3D): mảnh trôi dạt ra, không xuyên qua người
+var at := Vector3.ZERO     # chỗ xuồng vỡ
 var _t := 0.0
 
 
@@ -14,6 +15,7 @@ static func burst(world: Node, boat: Node3D, push: Vector3, up := 0.0) -> HuntWr
 	var w := HuntWreck.new()
 	world.add_child(w)
 	var xf := boat.global_transform
+	w.at = xf.origin
 	var fwd := -xf.basis.z.normalized()
 	for sgn: float in [-1.0, 1.0]:
 		var v := fwd * -sgn * 1.7 + push * 0.5 + Vector3.UP * (2.2 + up)

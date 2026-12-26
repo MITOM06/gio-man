@@ -77,6 +77,8 @@ var _state_t := 0.0
 var _splash_t := 0.0
 var _dead_t := 0.0
 var _label: Label3D
+var _bar: MeshInstance3D
+var _name_t := 7.0
 var _phase := 0.0
 var _amp := 0.0
 var _bend := 0.0
@@ -146,12 +148,26 @@ static func create(kind_name: String, home_pos: Vector3, zone_r: float, seed_v: 
 	f.add_child(f._shadow)
 	f._label = Label3D.new()
 	f._label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	f._label.font_size = 48
-	f._label.pixel_size = 0.01
-	f._label.outline_size = 12
+	f._label.fixed_size = true
+	f._label.font = UIStyle.font()
+	f._label.font_size = 40
+	f._label.pixel_size = 0.0006
+	f._label.offset = Vector2(0, 34)
+	f._label.outline_size = 10
+	f._label.outline_modulate = Color(0, 0, 0, 0.75)
 	f._label.no_depth_test = true
 	f._label.visible = false
 	f.add_child(f._label)
+	f._bar = MeshInstance3D.new()
+	var bq := QuadMesh.new()
+	bq.size = Vector2(0.13, 0.0085)
+	f._bar.mesh = bq
+	f._bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	f._bar.custom_aabb = AABB(Vector3.ONE * -8.0, Vector3.ONE * 16.0)
+	var bm := ShaderMaterial.new()
+	bm.shader = load("res://shaders/beast_bar.gdshader")
+	f._bar.material_override = bm
+	f._label.add_child(f._bar)
 	f.position = home_pos + Vector3(cos(f._ang), 0, sin(f._ang)) * zone_r * 0.5
 	f.position.y = f._depth
 	_tri_mesh(mk)
@@ -612,14 +628,17 @@ func _surface_signs(delta: float) -> void:
 
 
 func _update_label(dboat: float, np: Vector3) -> void:
-	# Nhãn tên + máu khi đang săn ở gần; sắp tấn công thì đỏ và có dấu !
+	# Vạch máu mảnh trên đầu cá khi đang săn ở gần; tên chỉ hiện mấy giây đầu. Sắp tấn công thì đỏ và có dấu !
 	_label.visible = boat != null and dboat < 60.0
 	if not _label.visible:
 		return
-	var n := int(ceil(hp / max_hp * 10.0))
 	var hot := attacking()
-	_label.text = "%s%s\n%s%s" % ["!  " if hot else "", tr(display_name), "█".repeat(n), "░".repeat(10 - n)]
+	_name_t -= get_process_delta_time()
+	_label.text = "!" if hot else (tr(display_name) if _name_t > 0.0 else "")
 	_label.modulate = Color(1.0, 0.42, 0.30) if hot else Color(1.0, 0.92, 0.75)
+	var bm := _bar.material_override as ShaderMaterial
+	bm.set_shader_parameter("ratio", hp / max_hp)
+	bm.set_shader_parameter("tint", Color(0.95, 0.30, 0.20) if hot else Color(0.90, 0.80, 0.56))
 	_label.global_position = np + Vector3(0, absf(_depth) + length * float(_def["fin"]) + 1.6, 0)
 
 

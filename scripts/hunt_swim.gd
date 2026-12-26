@@ -334,10 +334,11 @@ func _do_fish(s: Ship, delta: float) -> void:
 				_away()
 				return
 			fish.guide_to = at
-			fish.guide_depth = -0.55 - fish.body_radius() * 0.6
+			# Con mồi lặn thì lặn theo.
+			fish.guide_depth = minf(-0.55 - fish.body_radius() * 0.6, at.y + 0.9 - Waves.height(at.x, at.z))
 			fish.guide_speed = CHASE_SPD
 			var nose := fish.nose()
-			if Vector2(nose.x - at.x, nose.z - at.z).length() < 1.35:
+			if Vector2(nose.x - at.x, nose.z - at.z).length() < 1.35 and absf(nose.y - at.y - 0.9) < 1.2 + fish.body_radius() * 0.7:
 				if _prey is String:
 					_blood_at(at)
 					(world.get("character") as PlayerCharacter).hurt(BITE_ME, fish, "fish")
