@@ -1,11 +1,11 @@
 class_name WreckDebris
 extends Node3D
-## Đồ đạc văng lên trời khi tàu nổ (AA8): thùng rượu, hòm, khúc cột / xà, nòng pháo. Mỗi loại một MultiMesh
-## (4 draw call). Bay theo đường đạn và lộn vòng, rơi xuống biển bắn nước; gỗ nổi dập dềnh rồi chìm, sắt chìm luôn.
+## Mảnh tàu văng lên trời khi tàu nổ (AA8, AH3): mảng ván vỏ, xương sườn, khúc cột / xà, sắt vụn. Mỗi loại một
+## MultiMesh (4 draw call). Bay theo đường đạn và lộn vòng, rơi xuống biển bắn nước; gỗ nổi dập dềnh rồi chìm, sắt chìm luôn.
 
 const CAP := 28                   # mỗi loại
-const BARREL := 0
-const CRATE := 1
+const PLANK := 0                  # vài tấm ván vỏ còn dính trên một thanh đà
+const RIB := 1                    # khúc xương sườn cong
 const SPAR := 2
 const IRON := 3
 
@@ -74,23 +74,8 @@ func _ready() -> void:
 
 ## Lưới của một loại, tâm ở gốc.
 static func _mesh(kind: int) -> Mesh:
-	if kind == BARREL or kind == CRATE:
-		var k := ShipBuilder.Kit.new()
-		k.put("barrel" if kind == BARREL else "crate", Vector3.ZERO, 0.0, 1.7)
-		var mi := k.node("x")
-		var src := mi.mesh as ArrayMesh
-		var mat := mi.material_override
-		var arr := src.surface_get_arrays(0)
-		var mid := src.get_aabb().get_center()
-		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-		for i in vs.size():
-			vs[i] -= mid
-		arr[Mesh.ARRAY_VERTEX] = vs
-		var m := ArrayMesh.new()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-		m.surface_set_material(0, mat)
-		mi.free()
-		return m
+	if kind == PLANK or kind == RIB:
+		return _wood_mesh(kind)
 	var c := CylinderMesh.new()
 	c.top_radius = 0.13 if kind == SPAR else 0.17
 	c.bottom_radius = 0.17 if kind == SPAR else 0.27
@@ -108,6 +93,38 @@ static func _mesh(kind: int) -> Mesh:
 		mat2.roughness = 0.45
 	c.material = mat2
 	return c
+
+
+## Mảng ván vỏ gãy lởm chởm / khúc xương sườn cong, dựng từ hộp.
+static func _wood_mesh(kind: int) -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var box := BoxMesh.new()
+	if kind == PLANK:
+		# Ba tấm ván dài ngắn khác nhau, một đầu xiên, còn đóng trên hai thanh đà.
+		for b: Array in [[Vector3(-0.27, 0, 0.12), Vector3(0.25, 0.07, 2.3), 0.03], [Vector3(0, 0, -0.18), Vector3(0.26, 0.07, 1.7), -0.02], [Vector3(0.28, 0, 0.3), Vector3(0.25, 0.07, 1.3), 0.05]]:
+			box.size = b[1]
+			st.append_from(box, 0, Transform3D(Basis(Vector3.UP, float(b[2])), b[0]))
+		for z: float in [-0.35, 0.45]:
+			box.size = Vector3(0.86, 0.11, 0.13)
+			st.append_from(box, 0, Transform3D(Basis(Vector3.UP, z * 0.2), Vector3(0.02, -0.085, z)))
+	else:
+		var p := Vector3(0, 0, -1.05)
+		var a := 0.5
+		for i in 5:
+			var dir := Vector3(0, sin(a), cos(a))
+			box.size = Vector3(0.19, 0.2 - i * 0.012, 0.5)
+			st.append_from(box, 0, Transform3D(Basis(Vector3.RIGHT, -a), p + dir * 0.23))
+			p += dir * 0.44
+			a -= 0.25
+	var m := st.commit()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.40, 0.28, 0.17) if kind == PLANK else Color(0.30, 0.21, 0.13)
+	mat.albedo_texture = load("res://assets/polyhaven/hull_detail.jpg")
+	mat.uv1_scale = Vector3(1.5, 0.6, 1.0)
+	mat.roughness = 0.95
+	m.surface_set_material(0, mat)
+	return m
 
 
 func _take(kind: int) -> Piece:
@@ -165,8 +182,8 @@ func _process(delta: float) -> void:
 					q.st = 2
 					q.t = 0.0
 					q.v = Vector3(q.v.x, 0.0, q.v.z) * 0.2
-					# Khúc cột nằm ngang trên mặt nước, thùng / hòm nghiêng ngả.
-					q.b = Basis(Vector3.UP, randf() * TAU) * Basis(Vector3.RIGHT, PI * 0.5 if kind == SPAR else randf_range(-0.5, 0.5))
+					# Khúc cột nằm ngang trên mặt nước, ván và xương sườn nằm bẹt, hơi nghiêng.
+					q.b = Basis(Vector3.UP, randf() * TAU) * Basis(Vector3.RIGHT, PI * 0.5 if kind == SPAR else randf_range(-0.2, 0.2))
 				y = q.p.y
 			else:
 				q.v *= 1.0 - 0.7 * delta

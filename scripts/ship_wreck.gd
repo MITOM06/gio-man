@@ -1,6 +1,6 @@
 class_name ShipWreck
 extends Node
-## Tàu nổ lúc bắt đầu chìm (AA8): đồ đạc và ván văng lên trời; thân tàu GÃY ĐÔI (hai nửa tách ra, chỗ gãy
+## Tàu nổ lúc bắt đầu chìm (AA8): ván, xà, sắt vụn của tàu văng lên trời; thân tàu GÃY ĐÔI (hai nửa tách ra, chỗ gãy
 ## chúc xuống nước, mũi và đuôi chổng lên) hoặc TOÁC MỘT LỖ LỚN bên mạn. Kho thuốc súng nổ (sink_speed > 1)
 ## thì chắc chắn gãy đôi. Lưới của tàu được cắt ngay lúc này (chỉ đổi danh sách tam giác), lưới gốc dùng chung
 ## giữa các tàu nên không bị sửa: tạo lưới mới rồi giấu nút cũ.
@@ -29,11 +29,12 @@ static func blow(s: Ship) -> void:
 	var deb := WreckDebris.pool(w)
 	var hw := s.half_beam * 0.8
 	var hl := s.half_len * 0.55
-	deb.launch(WreckDebris.BARREL, int(8 * scale), centre, frame, hw, hl, power)
-	deb.launch(WreckDebris.CRATE, int(7 * scale), centre, frame, hw, hl, power)
+	# AH3: chỉ văng mảnh của chính con tàu (mảng ván vỏ, xương sườn, khúc cột / xà, sắt vụn); không văng thùng, hòm.
+	deb.launch(WreckDebris.PLANK, int(10 * scale) + 2, centre, frame, hw, hl, power)
+	deb.launch(WreckDebris.RIB, int(5 * scale) + 1, centre, frame, hw, hl, power)
 	deb.launch(WreckDebris.SPAR, int(6 * scale) + 1, centre, frame, hw, hl, power)
 	if int(s.spec.get("guns", 0)) > 0:
-		deb.launch(WreckDebris.IRON, int(4 * scale) + 1, centre, frame, hw, hl, power)
+		deb.launch(WreckDebris.IRON, int(5 * scale) + 1, centre, frame, hw, hl, power)
 	var paint: Color = ShipBuilder.colors(s.spec, s.faction)["hull"]
 	for k in 3:
 		Splinters.pool(w).planks(centre + frame.z * (k - 1) * hl, Vector3.UP, int(9 * scale), paint.lerp(FX.RAW_WOOD, 0.3), FX.RAW_WOOD, 1.6 * power, clampf(scale, 0.8, 1.3))

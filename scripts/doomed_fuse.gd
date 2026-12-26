@@ -1,15 +1,25 @@
 class_name DoomedFuse
 extends Node
 ## Tàu vừa bị chiếm: lửa lan và khói dày dần, tàu mình ra xa khỏi tầm nổ thì nó nổ tung (không đếm giờ).
+## AH4: đạn của tàu khác bắn trúng nó thì mỗi phát có một tỉ lệ nhỏ làm nó nổ kho thuốc súng (tạt sang tàu mình nếu ở sát)
+## hoặc thủng rồi chìm. Báo trước WARN giây: chuông, khói đặc, tiếng hô, cho kịp rời tàu. Đạn của mình thì không.
 ## Gắn làm con của con tàu đó.
 
 const SPREAD := 25.0           # giây để lửa lan hết con tàu (chỉ để nhìn)
 const BLAST_POWER := 1.6
 const PERSON_MARGIN := 8.0     # người phải ra xa tâm nổ hơn bán kính chừng này (khớp Blast.splash)
+const P_BLOW := 0.05           # mỗi phát đạn lạc: tỉ lệ lửa bén vào kho thuốc súng
+const P_HOLE := 0.05           # mỗi phát đạn lạc: tỉ lệ thủng to rồi chìm
+const WARN := 9.0              # giây từ lúc báo tới lúc nổ / chìm
+const ABOARD_DMG := 60.0       # người đang đứng trên tàu lúc nó nổ mất chừng này máu
+const ABOARD_CAP := 0.65       # nhưng không quá chừng này phần máu tối đa: đang đầy máu thì không chết ngay
 
 var world: Node
 var ship: Ship
 var t := 0.0
+var warn := ""                 # "" | "blow" (sắp nổ) | "hole" (sắp chìm)
+var _warn_t := 0.0
+var _bell := 0.0
 var _puff := 0.0
 var _fires := 0
 
@@ -29,6 +39,90 @@ static func arm(w: Node, s: Ship) -> DoomedFuse:
 	Game.say(Loc.t("Tàu địch đang cháy xuống kho thuốc súng! Cho tàu ra xa một quãng là nó nổ."))
 	Sfx.shout("fire")
 	return d
+
+
+## Một phát đạn trúng tàu đã chiếm (Ship.take_damage gọi): chỉ tính đạn của tàu / tháp pháo khác.
+static func stray_hit(s: Ship, by: Node) -> void:
+	var d: DoomedFuse = s.get_meta("doomed") as DoomedFuse
+	if d == null or d.warn != "" or s.sinking or not (by is Ship or by is Fort.Tower) or by == d.world.get("player_ship"):
+		return
+	d.strike(roll())
+
+
+static func roll() -> String:
+	var r := randf()
+	return "blow" if r < P_BLOW else ("hole" if r < P_BLOW + P_HOLE else "")
+
+
+func strike(kind: String) -> void:
+	if kind == "":
+		return
+	warn = kind
+	_warn_t = WARN
+	_bell = 0.0
+	if kind == "blow":
+		Game.say(Loc.t("Đạn lạc làm lửa bén tới kho thuốc súng tàu vừa chiếm! Rời khỏi nó ngay!"))
+		Sfx.shout("fire", 1.0)
+	else:
+		Game.say(Loc.t("Đạn lạc xé toạc mạn tàu vừa chiếm, nó sắp chìm! Rời khỏi nó ngay!"))
+		Sfx.shout("leak", 1.0)
+
+
+## Đang báo trước: chuông đổ dồn, khói đen đặc (sắp nổ) hoặc nước phụt ở mạn (sắp chìm).
+func _warning(delta: float) -> void:
+	_warn_t -= delta
+	_bell -= delta
+	if _bell <= 0.0:
+		_bell = 1.4
+		var at := _centre()
+		Sfx.play("combat_bell", at, 2.0)
+		if warn == "blow":
+			FX.burst(world, at + Vector3.UP * 2.0, Color(0.05, 0.045, 0.04, 0.9), 22, Vector3.UP, 20.0, 3.0, 7.0, 4.5, 7.0, 4.0, Vector3(0, 2.2, 0))
+		else:
+			for sd: float in [-1.0, 1.0]:
+				var g := ship.visual.to_global(Vector3(sd * (ship.half_beam + 0.6), 0.0, ShipLayout.z_of(ship.prof, 0.5)))
+				FX.splash(world, Vector3(g.x, Waves.height(g.x, g.z), g.z), 0.7)
+	if _warn_t > 0.0:
+		return
+	if warn == "blow":
+		_blow()
+	else:
+		_founder()
+
+
+## Thủng rồi chìm êm: không nổ, không tạt sang ai. Người còn đứng trên đó rơi xuống biển (world._eject_from_sinking).
+func _founder() -> void:
+	set_process(false)
+	ship.set_meta("no_splash", true)
+	ship.set_meta("founder", true)
+	ship.keeps_afloat = false
+	Sfx.play("sink", _centre(), 4.0)
+	ship.take_damage(ship.max_hp * 10.0, ship.global_position, null)
+
+
+## Người còn đứng trên tàu lúc nó nổ: bị thương nặng và văng xuống biển, về phía không có tàu mình.
+func _throw_person(at: Vector3) -> void:
+	var ch := world.get("character") as PlayerCharacter
+	if ch == null or not ch.active or not ch.alive or ch.ship != ship:
+		return
+	var hud: Node = world.get("hud")
+	if hud != null and hud.has_method("blast_flash"):
+		hud.call("blast_flash", 1.0)
+	ch.hurt(minf(ABOARD_DMG, ch.max_hp * ABOARD_CAP), null, "blast")
+	if not ch.alive:
+		return
+	var side := signf(ch.local.x) if absf(ch.local.x) > 0.05 else 1.0
+	var mine: Ship = world.get("player_ship")
+	if is_instance_valid(mine) and mine.global_position.distance_to(ship.global_position) < mine.half_len + ship.half_len:
+		side = -signf(ship.to_local(mine.global_position).x)
+	var z := clampf(ch.local.z, -ship.half_len * 0.7, ship.half_len * 0.7)
+	var to := ship.global_transform * Vector3(side * (ship.half_beam + 7.0), 0.0, z)
+	to.y = Waves.height(to.x, to.z) - 0.3
+	ch.climb = {}
+	if ch.level == "hold":
+		ch.global_position = Vector3(ch.global_position.x, at.y, ch.global_position.z)      # văng ra theo lỗ nổ giữa boong
+	ch.dive_to(to)
+	Game.say(Loc.t("Tàu nổ hất bạn xuống biển. Bơi về tàu mình!"))
 
 
 ## Tâm vụ nổ (toạ độ toàn cục).
@@ -77,7 +171,9 @@ func _process(delta: float) -> void:
 		_puff = lerpf(0.55, 0.22, k)
 		var g := ship.visual.to_global(_spot(randi() % maxi(_fires, 1)) + Vector3(0, 1.5, 0))
 		FX.burst(world, g, Color(0.07, 0.06, 0.05, 0.75), 4 + int(8.0 * k), Vector3.UP, 26.0, 1.5, 3.5, 2.0 + 3.0 * k, 3.5 + 3.0 * k, 3.0, Vector3(0, 1.4, 0))
-	if _clear_of_blast():
+	if warn != "":
+		_warning(delta)
+	if is_processing() and warn != "hole" and _clear_of_blast():
 		_blow()
 
 
@@ -94,6 +190,7 @@ func _blow() -> void:
 	Sfx.play("cannon", at, 14.0)
 	Sfx.play("sink", at, 6.0)
 	Blast.splash(world, ship, at, BLAST_POWER)
+	_throw_person(at)       # sau splash: splash bỏ qua người trên chính tàu này, văng ra rồi mới tính thì bị trừ hai lần
 	ship.set_meta("no_splash", true)
 	ship.sink_speed = 2.2
 	ship.keeps_afloat = false

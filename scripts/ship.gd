@@ -31,7 +31,7 @@ var ports: GunPorts = null  # pháo tầng dưới đóng / mở theo chế đ�
 var mortar_reload := 0.0   # pháo cối
 var chase_muzzles: Array = []   # miệng súng bắn đuổi đã đặt ở mũi (scripts/upgrade_props.gd)
 var mortars: Array = []     # khẩu cối đã đặt trên boong (scripts/mortar.gd); trống thì đạn bay từ giữa boong
-var ram_level := -1        # -1 = không húc (tàu AI); >= 0 = tàu người chơi, cấp mũi húc
+var ram_level := -1        # cấp mũi sắt: > 0 đâm đau hơn, mình đỡ hại hơn; <= 0 không có mũi sắt (scripts/ship_ram.gd)
 var _ram_cd := 0.0
 # AE5/AE6: tàu đang bị áp mạn hoặc đã chiếm (chờ nổ) thì không tự chìm vì cháy, thủng, va quệt, đạn lạc.
 # world.gd / doomed_fuse.gd đặt; thùng thuốc nổ người chơi gài (keg_hit) thì bỏ giữ.
@@ -324,14 +324,13 @@ func _physics_process(delta: float) -> void:
 		yaw_rate = 0.0
 		slip = 0.0
 	velocity = forward().rotated(Vector3.UP, slip) * speed
-	var hit_speed := absf(speed)
+	var dash := velocity
 	move_and_slide()
 	if get_slide_collision_count() > 0:
-		if ram_level >= 0 and hit_speed > 5.0 and _ram_cd <= 0.0:
+		if _ram_cd <= 0.0:
 			for i in get_slide_collision_count():
 				var other := get_slide_collision(i).get_collider() as Ship
-				if other != null and not other.sinking and not other.has_meta("doomed"):
-					_ram(other, hit_speed, get_slide_collision(i).get_position())
+				if other != null and ShipRam.crash(self, other, dash, get_slide_collision(i)):
 					break
 		# Vẫn giữ đà quay: chạm bờ rồi còn phải quay mũi ra được.
 		speed = move_toward(speed, 0.0, 9.0 * delta)
@@ -410,6 +409,12 @@ func _update_sails(delta: float) -> void:
 
 # ---------- Pháo ----------
 
+## Còn là mục tiêu đáng nhắm không (AH5): tàu đang chìm hoặc đã chiếm xong, đang cháy bỏ trống thì thôi.
+func is_target() -> bool:
+	return not sinking and not has_meta("doomed")
+
+
+## Góc bắn trên mặt phẳng ngang miệng nòng (tàu máy). Tàu mình tính cả độ cao miệng pháo: scripts/gun_lay.gd.
 static func ballistic_elev(dist: float) -> float:
 	var s := clampf(Game.BALL_GRAV * dist / (Game.BALL_SPEED * Game.BALL_SPEED), 0.0, 1.0)
 	return 0.5 * asin(s)
@@ -553,6 +558,10 @@ func fire(side: int, aim_point: Variant = null, err_deg := 1.2) -> bool:
 		if dist > 1.0:
 			yaw_off = clampf(side_dir.signed_angle_to(to / dist, Vector3.UP), -0.5, 0.5)
 			elev = ballistic_elev(maxf(dist - half_beam, 5.0))
+	# AH1: tàu mình thì từng khẩu tự đặt góc theo độ cao của nó lúc nổ (_shoot), cả loạt cùng rơi vào điểm ngắm.
+	var laid: Variant = aim_point if faction == "player" else null
+	if laid != null:
+		yaw_off = clampf(GunLay.yaw_to(self, side_dir, laid), -0.5, 0.5)
 	var ms := _muzzles(side)
 	var k := 0
 	# Kho còn ít hơn số khẩu đã nạp thì chỉ nổ chừng đó khẩu, các khẩu còn lại giữ nguyên.
@@ -563,7 +572,7 @@ func fire(side: int, aim_point: Variant = null, err_deg := 1.2) -> bool:
 		if not gun_loaded[side][i] or gun_broken[side][i] or held_gun == Vector2i(side, i):
 			continue
 		gun_loaded[side][i] = false
-		_pending.append({"t": k * 0.07 + randf() * 0.05, "m": ms[i], "dir": side_dir, "yaw": yaw_off, "elev": elev, "err": err_deg, "ammo": ammo})
+		_pending.append({"t": k * 0.07 + randf() * 0.05, "m": ms[i], "dir": side_dir, "yaw": yaw_off, "elev": elev, "err": err_deg, "ammo": ammo, "aim": laid})
 		k += 1
 	if ammo_limited:
 		Ammo.spend(ammo, k)
@@ -599,10 +608,13 @@ func _process_pending(delta: float) -> void:
 func _shoot(s: Dictionary) -> void:
 	var err := deg_to_rad(float(s["err"]))
 	var yaw: float = float(s["yaw"]) + randf_range(-err, err) * 1.6
-	var elev: float = float(s["elev"]) + randf_range(-err, err) * 0.5
+	var m: Vector3 = visual.global_transform * (s["m"] as Vector3)
+	var elev: float = float(s["elev"])
+	if s.get("aim") != null:
+		elev = GunLay.lay(m, s["dir"], s["yaw"], s["aim"], float(s.get("down", GunLay.MAX_DOWN)))
+	elev += randf_range(-err, err) * 0.5
 	var d: Vector3 = (s["dir"] as Vector3).rotated(Vector3.UP, yaw)
 	var dir := (d * cos(elev) + Vector3.UP * sin(elev)).normalized()
-	var m: Vector3 = visual.global_transform * (s["m"] as Vector3)
 	var ball := Node3D.new()
 	ball.set_script(Cannonball)
 	ball.set("vel", dir * Game.BALL_SPEED)
@@ -617,12 +629,12 @@ func _shoot(s: Dictionary) -> void:
 	ball.global_position = m + dir * 0.6
 	FX.muzzle_blast(get_parent(), m, dir, 1.0)
 	Sfx.play("cannon", m, 0.0)
-	if ram_level >= 0:
+	if faction == "player":
 		# Tàu mình nã loạt mạn: màn hình giật nhẹ.
 		FX.shake(0.16, 0.22)
 
 
-# ---------- Súng bắn đuổi, pháo cối, mũi húc ----------
+# ---------- Súng bắn đuổi, pháo cối ----------
 
 ## Hai khẩu súng ở mũi bắn thẳng về phía trước (hoặc về điểm ngắm trong góc ±30°).
 func fire_chase(aim_point: Variant, dmg_mult := 1.0) -> bool:
@@ -646,7 +658,8 @@ func fire_chase(aim_point: Variant, dmg_mult := 1.0) -> bool:
 	var z: float = ShipBuilder.z_at(p, 0.06, y) - 0.3
 	var from: Array = chase_muzzles if not chase_muzzles.is_empty() else [Vector3(-0.45, y, z), Vector3(0.45, y, z)]
 	for i in (Ammo.spend("round", from.size()) if ammo_limited else from.size()):
-		_pending.append({"t": 0.12 * i, "m": from[i], "dir": f, "yaw": yaw_off, "elev": elev, "err": 0.8, "dmg_mult": 0.8 * dmg_mult})
+		_pending.append({"t": 0.12 * i, "m": from[i], "dir": f, "yaw": yaw_off, "elev": elev, "err": 0.8, "dmg_mult": 0.8 * dmg_mult,
+			"aim": aim_point if faction == "player" else null, "down": GunLay.END_DOWN})
 	return true
 
 
@@ -667,15 +680,15 @@ func fire_stern(aim_point: Variant = null, err_deg := 0.9) -> bool:
 		if dist > 1.0:
 			yaw_off = clampf(f.signed_angle_to(to / dist, Vector3.UP), -STERN_ARC, STERN_ARC)
 			elev = ballistic_elev(maxf(dist - half_len, 5.0))
-	stern_volley(f, yaw_off, elev, err_deg)
+	stern_volley(f, yaw_off, elev, err_deg, aim_point if faction == "player" else null)
 	return true
 
 
-func stern_volley(dir: Vector3, yaw_off: float, elev: float, err_deg: float) -> void:
+func stern_volley(dir: Vector3, yaw_off: float, elev: float, err_deg: float, aim: Variant = null) -> void:
 	stern_reload = STERN_TIME
 	var ms: Array = built.get("stern_muzzles", [])
 	for i in (Ammo.spend("round", ms.size()) if ammo_limited else ms.size()):
-		_pending.append({"t": 0.15 * i, "m": ms[i], "dir": dir, "yaw": yaw_off, "elev": elev, "err": err_deg})
+		_pending.append({"t": 0.15 * i, "m": ms[i], "dir": dir, "yaw": yaw_off, "elev": elev, "err": err_deg, "aim": aim, "down": GunLay.END_DOWN})
 
 
 ## Pháo cối: n quả đạn bắn vòng cung cao, nổ lan bán kính 12 m quanh điểm rơi.
@@ -725,20 +738,9 @@ func fire_mortar(target: Vector3, shells: int, dmg_mult := 1.0) -> bool:
 	if mortars.is_empty():
 		FX.muzzle_blast(get_parent(), mid + Vector3(0, 1.0, 0), Vector3.UP, 1.3)
 	Sfx.play("cannon", mid, 6.0)
-	if ram_level >= 0:
+	if faction == "player":
 		FX.shake(0.25, 0.3)
 	return true
-
-
-func _ram(other: Ship, hit_speed: float, at: Vector3) -> void:
-	_ram_cd = 1.6
-	var mass := float(spec["length"]) / float(other.spec["length"])
-	var dmg := hit_speed * (5.0 + 5.0 * ram_level) * clampf(mass, 0.5, 2.0)
-	other.take_damage(dmg, at, self)
-	take_damage(dmg * 0.35 / (1.0 + ram_level), at, other)
-	Sfx.play("hit", at, 6.0)
-	FX.hull_hit(get_parent(), at + Vector3(0, 2, 0), other, dmg)
-	other.speed *= 0.4
 
 
 # ---------- Sát thương ----------
@@ -759,6 +761,8 @@ func take_damage(amount: float, pos: Vector3, attacker: Node) -> void:
 	if attacker != self:
 		last_attacker = attacker if is_instance_valid(attacker) else null
 		fire_t = ShipDamage.UNDER_FIRE_T
+	if has_meta("doomed"):
+		DoomedFuse.stray_hit(self, attacker if is_instance_valid(attacker) else null)
 	_last_hit = visual.to_local(pos)
 	hit_people(pos, amount)
 	_maybe_hazard(pos, amount)
@@ -966,7 +970,7 @@ func repair_full() -> void:
 
 
 func _sink_blast() -> void:
-	if not is_instance_valid(visual) or not is_inside_tree():
+	if not is_instance_valid(visual) or not is_inside_tree() or has_meta("founder"):      # founder: thủng rồi chìm êm (AH4)
 		return
 	FX.explosion(get_parent(), visual.global_transform * Vector3(0, ShipBuilder.deck_y(prof, 0.5) - 0.5, ShipLayout.z_of(prof, 0.45)), clampf(half_len / 16.0, 0.9, 1.6))
 	Sfx.play("cannon", global_position, 6.0)

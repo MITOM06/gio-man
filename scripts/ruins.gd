@@ -546,17 +546,14 @@ func _st(id: String) -> Dictionary:
 func _read(id: String) -> void:
 	var first := not has_flag(id, "stele")
 	_flag(id, "stele")
+	# Tính thưởng ngay, không đợi đọc hết: đóng hội thoại (Esc) hay thoát game giữa chừng vẫn không mất.
+	if first:
+		_stele_reward()
+		_check_done(id)
 	Game.save_game()
 	var hud: Node = world.get("hud")
-	var lines: Array = SITES[id]["text"]
-	var after := func() -> void:
-		if first:
-			_stele_reward()
-			_check_done(id)
 	if str(hud.get("modal")) == "":
-		hud.call("show_dialogue", str(SITES[id]["stele"]), lines, after)
-	else:
-		after.call()
+		hud.call("show_dialogue", str(SITES[id]["stele"]), SITES[id]["text"])
 
 
 func _stele_reward() -> void:
@@ -605,8 +602,15 @@ func _turn_statue(id: String, it: Dictionary) -> void:
 	var i := int(it["i"])
 	rot[i] = (int(rot[i]) + 1) % 4
 	var pv: Node3D = it["node"]
+	# Góc đích cộng dồn, huỷ tween cũ: bấm F liên tiếp tượng vẫn dừng đúng hướng.
+	var yaw := float(it.get("yaw", pv.rotation.y)) + PI * 0.5
+	it["yaw"] = yaw
+	var old: Tween = it.get("tween")
+	if old != null:
+		old.kill()
 	var tw := pv.create_tween()
-	tw.tween_property(pv, "rotation:y", pv.rotation.y + PI * 0.5, 0.6).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(pv, "rotation:y", yaw, 0.6).set_trans(Tween.TRANS_SINE)
+	it["tween"] = tw
 	Sfx.play("creak1", pv.global_position, -4.0)
 	var ok := true
 	for k in 3:
