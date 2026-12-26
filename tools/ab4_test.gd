@@ -72,10 +72,12 @@ static func run(w: Node) -> void:
 	_put(w, cr, isl, t1, 1.3)
 	await w._wait(0.3)
 	hp0 = float(_val(t1, "hp", 0.0))
+	var n_hurt := int(w.civ.stats.hurt)
 	ch.stamina = 1.0
 	ch.attack()
 	await w._wait(0.7)
-	var gain_hurt := Game.notoriety
+	# Nhát chém rộng có thể trúng hai người đứng sát nhau: tính mức truy nã cho mỗi người.
+	var gain_hurt := Game.notoriety / maxf(1.0, float(int(w.civ.stats.hurt) - n_hurt))
 	ok.call(is_instance_valid(t1) and float(_val(t1, "hp", hp0)) < hp0 and not bool(_val(t1, "dead", false)), "chem_trung_bi_thuong",
 		"máu %.0f -> %.0f" % [hp0, float(_val(t1, "hp", hp0)) if is_instance_valid(t1) else -1.0])
 	ok.call(gain_hurt >= 0.3 and Game.wanted_stars() >= 1, "chem_trung_len_sao", "truy nã %.2f" % gain_hurt)

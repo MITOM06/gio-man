@@ -316,6 +316,13 @@ func _shot_gun(s: Ship, side: int, i: int) -> void:
 	if lv > 0:
 		world.character.level = "hold"
 	await _wait(2.5)
+	# Chỗ đứng có thể bị vật trên boong đẩy ra: bước lại gần pháo như người chơi vẫn làm.
+	for k in 20:
+		var gap := Vector2(m.x - world.character.local.x, m.z - world.character.local.z)
+		if gap.length() < 3.4:
+			break
+		world.character.local = ShipLayout.move_on_deck(s.prof, s.obstacles, world.character.local, gap.normalized() * 0.1)
+		await _wait(0.05)
 	var note: String = world._ship_note(world.character)
 	_check(note.begins_with("Pháo hỏng"), "đứng cạnh pháo hỏng có lời nhắc")  # no-tr
 	print("  nhac: ", note, " local=", world.character.local, " mieng=", m, " level=", world.character.level)  # no-tr
