@@ -1694,3 +1694,15 @@ msgstr "White Sandbar"
 
 msgid "Mũi Gió"
 msgstr "Windy Point"
+
+msgid "Tàu hết đạn pháo! Anh em rút về đón bạn."
+msgstr "Your ship is out of shot! The crew is pulling back to pick you up."
+
+msgid "Tàu hết đạn pháo! Anh em nép tại chỗ, bạn về ngay đi."
+msgstr "Your ship is out of shot! The crew is holding on where it lies. Get back now."
+
+msgid "Tàu của bạn đang đánh nhau, xưởng không làm gì được. Đợi tàu về đã."
+msgstr "Your ship is in a fight, the yard can't work on it. Wait until it returns."
+
+msgid "Tàu của bạn không ở cảng này, xưởng không làm gì được."
+msgstr "Your ship isn't at this port, the yard can't work on it."
