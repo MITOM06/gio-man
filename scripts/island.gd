@@ -203,6 +203,7 @@ func setup(d: Dictionary) -> void:
 	var want_tower := biome != "reef" and not _main
 	var tower_spot := _pick_tower_spot() if want_tower else Vector2.ZERO
 	var camp_spots: Array = _pick_camp_spots(tower_spot) if biome in ["", "snow", "ice"] and not _main else []
+	Frost.plan(self)     # tàu kẹt băng, đền tuyết (scripts/frost.gd): chừa chỗ, san nền trước khi dựng đất
 	# Điểm trên lục địa: mặt đất do mainland.gd dựng theo vùng, ở đây chỉ dựng nhà cửa.
 	if not _main:
 		_build_terrain()

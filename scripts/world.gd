@@ -173,6 +173,7 @@ var ambience: Node = null     # scripts/ambience.gd (nếu có): âm nền theo 
 var bottles: Node = null      # scripts/bottles.gd: chai thư trôi dạt (phím L)
 var mainland: Mainland        # lục địa tây nam (scripts/mainland.gd)
 var ruins: Ruins              # công trình cổ để khám phá (scripts/ruins.gd)
+var frost: Frost              # tàu kẹt băng và đền trong tuyết (scripts/frost.gd)
 var _edge_foot_t := 0.0
 
 
@@ -296,6 +297,9 @@ func _ready() -> void:
 	ruins = Ruins.new()
 	add_child(ruins)
 	ruins.setup(self)
+	frost = Frost.new()
+	add_child(frost)
+	frost.setup(self)
 
 	var start: Island = _port_island(Game.last_port)
 	_spawn_player_ship(start.mooring)
@@ -4784,6 +4788,9 @@ func _update_foot() -> void:
 		var ro := ruins.foot_option(p)
 		if not ro.is_empty():
 			_add_opt(best, float(ro["dist"]), float(ro["radius"]), ro)
+		var fo_ice := frost.foot_option(p)
+		if not fo_ice.is_empty():
+			_add_opt(best, float(fo_ice["dist"]), float(fo_ice["radius"]), fo_ice)
 		var qo: Variant = quest_event("foot_option", [p])
 		if qo is Dictionary and not (qo as Dictionary).is_empty():
 			_add_opt(best, float(qo["dist"]), float(qo["radius"]), qo)
@@ -5053,6 +5060,8 @@ func _interact() -> void:
 			bottles.call("collect", str(_foot_opt["id"]))
 		"ruin":
 			ruins.interact(_foot_opt)
+		"frost":
+			frost.interact(_foot_opt)
 		"home":
 			open_home()
 		"swivel":
@@ -8217,6 +8226,8 @@ func _run_scenario() -> void:
 			await (load("res://scripts/infirmary_test.gd") as Script).call("run", self)
 		"doboboat":
 			await load("res://scripts/landing_test.gd").run(self)
+		"frost":
+			await (load("res://tools/frost_test.gd") as Script).call("run", self)
 		"bang":
 			# Băng Hải: đứng và đi trên mặt biển đóng băng; tàu lao vào thì mắc ở mép băng.
 			var ice: Island = null

@@ -1104,3 +1104,173 @@ msgstr "[G] Grapple and board %s"
 
 msgid "Chờ dây kéo hai tàu gần thêm rồi mới đu sang được"
 msgstr "Wait for the lines to haul the ships closer before swinging across"
+
+# --- AB2 khu tuyết (scripts/frost.gd) ---
+
+msgid "Tàu Bạch Nhạn kẹt băng"
+msgstr "The Bạch Nhạn, Frozen Fast"
+
+msgid "La bàn bạc đóng băng"
+msgstr "Frozen silver compass"
+
+msgid "Sổ kho trong hầm"
+msgstr "Storeroom ledger in the hold"
+
+msgid "Ngày thứ mười chín kẹt trong băng. Than còn một nửa, mỡ cá voi còn ba thùng. Thuyền trưởng khoá khoang lại và giấu chìa sau đống thùng cuối hầm, sợ có người làm loạn."
+msgstr "Nineteenth day in the ice. Half the coal is left, three casks of whale oil. The captain has locked his cabin and hidden the key behind the barrels at the back of the hold, fearing mutiny."
+
+msgid "Đêm nào cũng nghe băng ép vào mạn tàu, như có ai gõ xin vào."
+msgstr "Every night we hear the ice pressing on the hull, like someone knocking to be let in."
+
+msgid "Ta đã lên đền trên núi tuyết phía tây. Ba bát lửa ở đó chỉ nghe đúng thứ tự: bát phía tây, rồi bát phía đông, sau cùng bát trước cửa trong."
+msgstr "I climbed to the temple on the snow mountain to the west. The three braziers there heed only one order: the western bowl, then the eastern, and last the bowl before the inner door."
+
+msgid "Nếu ai đọc được, chiếc la bàn trong rương là của con gái ta."
+msgstr "Whoever reads this: the compass in the chest belongs to my daughter."
+
+msgid "Tàu săn cá voi Gấu Biển"
+msgstr "The whaler Sea Bear"
+
+msgid "Răng kình khắc hải đồ"
+msgstr "Whale tooth carved with a chart"
+
+msgid "Sổ của thợ mộc"
+msgstr "The carpenter's book"
+
+msgid "Băng xé toạc mạn trái. Chúng tôi dọn xuống nửa sau. Phần lương thưởng tôi đã đóng ván giấu ở khoang mũi, sau tấm ván có hai đinh mới."
+msgstr "The ice tore open our port side. We moved to the after half. I have boarded up the pay and stores in the forward room, behind the plank with two new nails."
+
+msgid "Ai về được thì chia cho vợ con anh em."
+msgstr "Whoever makes it home, share it among the wives and children."
+
+msgid "Vết dao khắc trên sàn boong"
+msgstr "Knife marks on the deck"
+
+msgid "Đền Gió Lạnh, đảo thông trắng phía đông. Ba người đá: khi cả ba quay lưng lại gió ngoài cửa mà nhìn vào trong, cửa mới mở."
+msgstr "The Temple of the Cold Wind, on the white pine island to the east. Three stone men: when all three turn their backs to the wind at the door and look inward, the door opens."
+
+msgid "Thương thuyền Kim Quy chìm trong băng"
+msgstr "The merchantman Golden Turtle, sunk in ice"
+
+msgid "Đồng hồ cát pha lê"
+msgstr "Crystal hourglass"
+
+msgid "Bảng phân ca trên boong"
+msgstr "Watch roster on deck"
+
+msgid "Người gác đài quan sát ghi sổ trên đó. Đừng ai leo lên khi gió to: thang đóng băng trơn lắm."
+msgstr "The lookout keeps the log up in the crow's nest. Nobody climbs when the wind is high: the ladder ices over."
+
+msgid "Sổ người gác đài"
+msgstr "The lookout's log"
+
+msgid "Từ trên này tôi thấy rõ đống lều cháy phía trước mũi tàu, chỗ anh Ba Lữ chôn rương hàng trước khi đi tìm đường."
+msgstr "From up here I can clearly see the burnt tents ahead of the bow, where Ba Lữ buried the trade chest before he set out to find a way."
+
+msgid "Anh ấy không quay lại. Dấu chân của anh ấy dừng ở đó."
+msgstr "He never came back. His footprints stop there."
+
+msgid "Đền Sương Giá"
+msgstr "Temple of Hoarfrost"
+
+msgid "Chuông bạc Sương Giá"
+msgstr "Silver bell of Hoarfrost"
+
+msgid "Bia đá phủ tuyết"
+msgstr "Snow-covered stele"
+
+msgid "Người Sóng Đá đi mãi về phương bắc thì gặp nước đứng yên. Họ dựng đền để xin biển thức dậy mỗi mùa."
+msgstr "The Stone Wave people walked ever north until they met water that stood still. They raised a temple to ask the sea to wake each season."
+
+msgid "Lửa phải đi đúng đường của người giữ đền. Người đi biển xa từng biết đường ấy."
+msgstr "The fire must travel the temple keeper's own path. A far sailor once knew that path."
+
+msgid "Đền Gió Lạnh"
+msgstr "Temple of the Cold Wind"
+
+msgid "Ngọc lạnh trăm năm"
+msgstr "Hundred-year cold jade"
+
+msgid "Bia đá trước đền gió"
+msgstr "Stele before the wind temple"
+
+msgid "Gió Lạnh ngủ trong đền. Ba người giữ gió phải cùng làm một việc thì cửa trong mới mở."
+msgstr "The Cold Wind sleeps in this temple. The three wind keepers must all do one same thing before the inner door opens."
+
+msgid "Sau lớp băng mỏng là phần của người đến sau."
+msgstr "What lies behind the thin ice belongs to those who come after."
+
+msgid "Phát hiện nơi bí ẩn trong băng tuyết: %s (%d/%d). Đã ghi lên hải đồ."
+msgstr "You have found a secret of the snow and ice: %s (%d/%d). It is now on the chart."
+
+msgid "Thương hội mua %d món đồ tìm được trong băng: +%s vàng."
+msgstr "The merchants buy %d items found in the ice: +%s gold."
+
+msgid "[F] Đào chỗ lều cháy"
+msgstr "[F] Dig at the burnt camp"
+
+msgid "[F] Lấy chìa khoá"
+msgstr "[F] Take the key"
+
+msgid "[F] Mở khoá khoang"
+msgstr "[F] Unlock the cabin"
+
+msgid "[F] Thử mở cửa khoang"
+msgstr "[F] Try the cabin door"
+
+msgid "[F] Cạy tấm ván đinh mới"
+msgstr "[F] Pry off the newly nailed plank"
+
+msgid "[F] Bới đống đá phủ băng"
+msgstr "[F] Dig through the iced stones"
+
+msgid "[F] Đập lớp băng mỏng"
+msgstr "[F] Break the thin ice"
+
+msgid "[F] Leo thang dây lên"
+msgstr "[F] Climb the rope ladder"
+
+msgid "[F] Leo thang xuống"
+msgstr "[F] Climb down the ladder"
+
+msgid "Lấy được chìa khoá khoang thuyền trưởng."
+msgstr "You take the key to the captain's cabin."
+
+msgid "Chìa vặn ken két, cửa khoang trượt ra."
+msgstr "The key grinds round and the cabin door slides open."
+
+msgid "Cửa khoang khoá chặt. Chắc chìa khoá được giấu đâu đó trên tàu."
+msgstr "The cabin door is locked fast. The key must be hidden somewhere aboard."
+
+msgid "Tấm ván bung ra, sau nó là một ngăn giấu."
+msgstr "The plank breaks free, revealing a hidden room."
+
+msgid "Dưới lớp băng có một túi tiền cũ: +%s vàng."
+msgstr "Under the ice lies an old purse: +%s gold."
+
+msgid "Lớp băng vỡ vụn, lộ ra một hốc tối."
+msgstr "The ice shatters, opening a dark niche."
+
+msgid "Mở rương ở %s: +%s vàng và «%s» (bán cho thương hội ở bất kỳ cảng nào)."
+msgstr "You open the chest at %s: +%s gold and \"%s\" (sell it to the merchants at any port)."
+
+msgid "Trong rương còn hai lọ thuốc bổ."
+msgstr "Two bottles of tonic are still in the chest."
+
+msgid "Đã khám phá hết %s (%d/%d nơi trong băng tuyết)."
+msgstr "You have explored all of %s (%d/%d places in the snow and ice)."
+
+msgid "Đã lục hết bí mật của Băng Hải: +%s vàng."
+msgstr "You have uncovered every secret of the Ice Sea: +%s gold."
+
+msgid "Gió thổi tắt cả ba bát: thứ tự chưa đúng."
+msgstr "The wind snuffs all three bowls: wrong order."
+
+msgid "Ba ngọn lửa cùng bùng lên. Cửa trong của đền từ từ hạ xuống."
+msgstr "Three flames leap up together. The temple's inner door sinks slowly."
+
+msgid "Ba người giữ gió cùng nhìn vào trong. Cửa đá hạ xuống."
+msgstr "The three wind keepers now all look inward. The stone door sinks."
+
+msgid "Bí mật Băng Hải: đã tìm thấy %d/%d · khám phá hết %d"
+msgstr "Secrets of the Ice Sea: %d/%d found · %d fully explored"
