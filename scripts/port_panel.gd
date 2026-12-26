@@ -389,7 +389,9 @@ func refresh() -> void:
 					b.set_meta("why", block)
 				var kind: String = _tab
 				b.pressed.connect(func() -> void:
-					var err := Economy.buy_upgrade(kind, id)
+					var err := str(world.call("yard_block")) if kind == "ship" and world != null else ""
+					if err == "":
+						err = Economy.buy_upgrade(kind, id)
 					if err != "":
 						Game.say(err)
 					else:
@@ -470,6 +472,10 @@ func paint_pick(slot: String, id: String) -> void:
 
 ## Mua những món chưa có trong bộ đang xem thử rồi sơn lại tàu.
 func paint_buy() -> void:
+	var no := str(world.call("yard_block")) if world != null else ""
+	if no != "":
+		Game.say(no)
+		return
 	var look := Paint.clean(_pick)
 	var c := Paint.cost(look)
 	if Game.gold < c:

@@ -2437,7 +2437,7 @@ func _threats_near(r: float) -> bool:
 			continue
 		var e: Ship = e_v
 		var hostile := e.faction == "pirate" or (e.faction == "navy" and Game.notoriety >= 0.25)
-		if hostile and not e.sinking and e.global_position.distance_to(player_ship.global_position) < r:
+		if hostile and not e.sinking and not e.has_meta("doomed") and e.global_position.distance_to(player_ship.global_position) < r:
 			return true
 	return false
 
@@ -4281,6 +4281,8 @@ func _end_boarding(victory: bool) -> void:
 		e.crew_spawned = false
 		e.boarded = false
 		e.keeps_afloat = false
+		if not victory:
+			e.set_meta("spare_player", true)      # vừa buông tàu, còn sát mạn: nó nổ không được kéo chìm tàu mình
 		if victory and not e.sinking:
 			e.loot_gold = 0
 			if to_fleet:
@@ -5621,7 +5623,23 @@ func _camera_side() -> int:
 
 # ---------- Cửa hàng ----------
 
+## Xưởng có làm được việc trên tàu lúc này không: "" nếu được, không thì lý do (tàu đang đánh nhau ngoài khơi khi
+## thuyền trưởng ở trên bờ, hoặc tàu bỏ ở nơi khác).
+func yard_block() -> String:
+	if not is_instance_valid(player_ship) or mode != Mode.FOOT:
+		return ""
+	if ship_guard.state != ShipGuard.IDLE:
+		return tr("Tàu của bạn đang đánh nhau, xưởng không làm gì được. Đợi tàu về đã.")
+	if is_instance_valid(_land_island) and _land_island.has_port and player_ship.global_position.distance_to(_land_island.pier_end) > 500.0:
+		return tr("Tàu của bạn không ở cảng này, xưởng không làm gì được.")
+	return ""
+
+
 func shop_buy(id: String) -> void:
+	var no := yard_block()
+	if no != "":
+		Game.say(no)
+		return
 	var was_owned: bool = Game.owned.has(id)
 	var err := Game.buy_or_switch(id)
 	if err != "":
@@ -5642,6 +5660,10 @@ func shop_buy(id: String) -> void:
 
 
 func shop_repair() -> void:
+	var no := yard_block()
+	if no != "":
+		Game.say(no)
+		return
 	var s := player_ship
 	var cost := ShipDamage.port_cost(s)
 	if cost <= 0 or Game.gold < cost:
