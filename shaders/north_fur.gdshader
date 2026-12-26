@@ -47,7 +47,8 @@ void vertex() {
 }
 
 void fragment() {
-	if (cut.z > 0.5 && ((kind == 1 && UV2.y > 0.12) || (kind == 2 && UV2.y > 0.5))) discard;   // vạt nhét dưới vành xuồng
+	// Ngồi xuồng: vạt áo nhét dưới vành, ống ủng nằm dưới mặt boong.
+	if (cut.z > 0.5 && ((kind == 1 && UV2.y > 0.12) || (kind == 2 && UV2.y > 0.5) || rp.y < knee + 0.02)) discard;
 	float ax = abs(rp.x);
 	bool arm = ax > shoulder_x && rp.y > armpit_y;
 	// Sợi lông chạy dọc chi / dọc thân.

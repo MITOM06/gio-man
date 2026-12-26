@@ -414,6 +414,25 @@ static func _tent_walls(kind: String, xf: Transform3D, boxes: Array) -> void:
 			# Dày 0,36 m, phần dày thêm nằm phía ngoài: vách nghiêng mà mỏng thì người húc mạnh bị đẩy lọt qua.
 			var out_n := side.cross(up)
 			boxes.append([bx, xf * Transform3D(Basis(side, up, out_n), (p0 + p1) * 0.5 + out_n * 0.11)])
+	# Tấm da giữa cọc cửa và cọc khung đầu tiên: dưới xoè rộng trên hẹp lại, chia ba khúc theo chiều cao.
+	for sg: float in [1.0, -1.0]:
+		for k in 3:
+			var ya := NorthKit.DOOR_H * k / 3.0
+			var yb := NorthKit.DOOR_H * (k + 1) / 3.0
+			var a1 := ribs[0]
+			var a0 := asin(minf(0.95, (NorthKit.DOOR_HW + 0.05) / NorthKit.wall_r(kind, yb)))
+			if a1 - a0 < 0.03:
+				continue
+			var am := (a0 + a1) * 0.5 * sg
+			var hf := (a1 - a0) * 0.5
+			var d2 := Vector3(sin(am), 0, cos(am))
+			var q0 := d2 * NorthKit.wall_r(kind, ya) * cos(hf) + Vector3(0, ya, 0)
+			var q1 := d2 * NorthKit.wall_r(kind, yb) * cos(hf) + Vector3(0, yb, 0)
+			var up2 := (q1 - q0).normalized()
+			var side2 := Vector3(d2.z, 0, -d2.x)
+			var bj := BoxShape3D.new()
+			bj.size = Vector3(2.0 * sin(hf) * NorthKit.wall_r(kind, yb), q0.distance_to(q1), 0.20)
+			boxes.append([bj, xf * Transform3D(Basis(side2, up2, side2.cross(up2)), (q0 + q1) * 0.5 + side2.cross(up2) * 0.05)])
 
 
 func _prop(e: Array, b: NorthKit.B, rng: RandomNumberGenerator, solids: Array, boxes: Array, stations: Array) -> void:

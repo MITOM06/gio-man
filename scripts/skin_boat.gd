@@ -911,7 +911,7 @@ func _pose_steer() -> void:
 	var pad: Node3D = _paddles[4]
 	var s := _hip(4)
 	var sw := clampf(turn * 0.9, -0.28, 0.28)
-	var top := Vector3(s.x - 0.16 - sw * 0.25, SEAT_Y + 0.66, s.z + 0.30)
+	var top := Vector3(s.x - 0.16 - sw * 0.25, SEAT_Y + 0.59, s.z + 0.34)
 	var low := Vector3(s.x - 0.52, SEAT_Y + 0.27, s.z + 0.06)
 	var pp := _pp(4)
 	if pp == null:
@@ -924,7 +924,7 @@ func _pose_steer() -> void:
 		return
 	_grip(pp, false, low, -d, Vector3(-0.35, 0, 0.9))
 	_grip(pp, true, top, Vector3(-1, 0, 0.1), Vector3(-0.3, -0.15, 0.9))
-	pp.lean = 0.10
+	pp.lean = 0.0
 	pp.twist = 0.22 + sw
 	pp.sole = global_transform * Vector3(s.x, float(FLOOR[kind]), s.z + 0.42)
 
@@ -1041,7 +1041,7 @@ func _pose_hunter() -> void:
 		# Tay gần cá: nắm cán lao -> gác lao -> luồn dưới mang cá -> thả khi cá đã nằm yên. Tay kia tựa vành / đùi.
 		var on_shaft := smoothstep(5.6, 6.3, t) * (1.0 - smoothstep(6.95, 7.3, t))
 		var on_fish := smoothstep(7.0, 7.45, t) * (1.0 - smoothstep(0.62 if small else 0.72, 0.95, up))
-		var shaft := _spear.transform * Vector3(0, 0, -0.30 if small else -0.42)
+		var shaft := _spear.transform * Vector3(0, 0, 0.26 if small else -0.42)
 		var gill := _catch.transform * Vector3(0, 0.02, 0.20)
 		var rest := Vector3(sd * 0.17, sh - (0.26 if small else 0.40), s.z + (0.34 if small else 0.22))
 		var hn := rest.lerp(shaft, on_shaft).lerp(gill, on_fish)

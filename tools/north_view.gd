@@ -293,6 +293,8 @@ func _boat(kind: String, at: Vector3, yaw: float, phase: float, hunt := -1.0) ->
 	b._phase = phase
 	b._hunt_t = hunt
 	b._mark = at + Vector3(sin(yaw + 0.75), 0, cos(yaw + 0.75)) * (6.5 if kind == "xuong" else 9.5)
+	b.global_transform = Transform3D(Basis(Vector3.UP, yaw), at)      # cảnh thử không có sóng
+	b._mark.y = 0.0
 	b._pose(0.0)
 	for i in b.crew.size():
 		(b.crew[i] as Node3D).global_transform = b.global_transform * b.seat_xf(i)

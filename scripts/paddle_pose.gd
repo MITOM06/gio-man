@@ -116,7 +116,7 @@ func _long_legs(sk: Skeleton3D, orig: Dictionary) -> void:
 		var th: Transform3D = orig["DEF-thigh." + side]
 		var k1: float = _len["leg1" + side]
 		var k2: float = _len["leg2" + side]
-		var target := th.origin + Vector3(s * 0.01, -0.03, (k1 + k2) * 0.97)
+		var target := th.origin + Vector3(s * 0.01, -0.05, (k1 + k2) * 0.99)
 		var knee := _knee(th.origin, target, k1, k2, Vector3(s * 0.2, 1.0, 0.0))
 		var hinge := (knee - th.origin).cross(target - knee)
 		th.basis = _aim_hinge((_rest[_b["DEF-thigh." + side]] as Transform3D).basis, knee - th.origin, hinge)

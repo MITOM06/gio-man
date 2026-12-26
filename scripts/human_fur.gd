@@ -17,8 +17,8 @@ const VARIANTS := [
 	{"shirt": Color(0.38, 0.28, 0.20), "vest": Color(0.72, 0.62, 0.48), "sash": Color(0.55, 0.22, 0.13), "trousers": Color(0.56, 0.49, 0.40), "boots": Color(0.33, 0.25, 0.19), "fur": {"hood": "len", "yoke": 0.0, "furry": 1.0}},
 	{"shirt": Color(0.70, 0.63, 0.52), "vest": Color(0.36, 0.28, 0.22), "sash": Color(0.24, 0.17, 0.13), "trousers": Color(0.34, 0.28, 0.23), "boots": Color(0.62, 0.55, 0.45), "fur": {"hood": "len", "yoke": 0.8, "furry": 0.6}},
 	{"shirt": Color(0.50, 0.27, 0.17), "vest": Color(0.88, 0.85, 0.78), "sash": Color(0.20, 0.14, 0.11), "trousers": Color(0.46, 0.38, 0.29), "boots": Color(0.44, 0.34, 0.25), "fur": {"hood": "xuong", "yoke": 0.0, "furry": 0.0}},
-	{"shirt": Color(0.45, 0.45, 0.46), "vest": Color(0.80, 0.80, 0.80), "sash": Color(0.42, 0.20, 0.13), "trousers": Color(0.30, 0.28, 0.27), "boots": Color(0.42, 0.40, 0.38), "fur": {"hood": "xuong", "yoke": 0.7, "furry": 1.0}},
-	{"shirt": Color(0.61, 0.48, 0.30), "vest": Color(0.30, 0.22, 0.17), "sash": Color(0.50, 0.21, 0.13), "trousers": Color(0.50, 0.40, 0.29), "boots": Color(0.30, 0.22, 0.17), "fur": {"hood": "len", "yoke": 0.0, "furry": 0.3}},
+	{"shirt": Color(0.45, 0.42, 0.38), "vest": Color(0.80, 0.78, 0.74), "sash": Color(0.42, 0.20, 0.13), "trousers": Color(0.30, 0.28, 0.27), "boots": Color(0.42, 0.40, 0.38), "fur": {"hood": "xuong", "yoke": 0.7, "furry": 1.0}},
+	{"shirt": Color(0.53, 0.43, 0.31), "vest": Color(0.30, 0.22, 0.17), "sash": Color(0.50, 0.21, 0.13), "trousers": Color(0.50, 0.40, 0.29), "boots": Color(0.30, 0.22, 0.17), "fur": {"hood": "len", "yoke": 0.0, "furry": 0.3}},
 ]
 
 static var _made := {}      # "m_len" -> ArrayMesh
@@ -547,7 +547,7 @@ static func _hood_up(w: W, top: float, collar: float, head: int, neck: int, sp3:
 	var prof := [
 		[0.096, -0.135, 0.086, 0.100, 1.00], [0.074, -0.128, 0.104, 0.120, 1.12], [0.030, -0.114, 0.119, 0.144, 1.32],
 		[-0.020, -0.106, 0.125, 0.152, 1.45], [-0.070, -0.106, 0.117, 0.146, 1.46], [-0.112, -0.110, 0.094, 0.122, 1.40],
-		[-0.142, -0.116, 0.058, 0.080, 1.30], [-0.154, -0.120, 0.004, 0.006, 1.0]]
+		[-0.142, -0.116, 0.058, 0.080, 1.30], [-0.154, -0.120, 0.0004, 0.0006, 1.0]]
 	var wf := func(p: Vector3) -> Array:
 		var h := smoothstep(collar + 0.005, collar + 0.085, p.y)
 		return [[head, maxf(h, 0.0001)], [neck, (1.0 - h) * 0.45], [sp3, (1.0 - h) * 0.55]]
@@ -758,8 +758,8 @@ static func _cowl(w: W, collar: float, nk: Vector3, head: int, neck: int, sp3: i
 ## Mũ lông tròn (nữ lật mũ trùm ra sau): chỏm da, vành lông dày quanh trán và gáy.
 static func _cap(w: W, top: float, head: int, rng: RandomNumberGenerator) -> void:
 	var ws: Array = [[head, 1.0]]
-	var c := Vector3(0, top - 0.088, -0.014)
-	var e := Vector3(0.108, 0.112, 0.126)
+	var c := Vector3(0, top - 0.058, -0.016)      # vành nằm trên lông mày
+	var e := Vector3(0.106, 0.084, 0.124)
 	w.kind = 3
 	var g: Array = []
 	for i in 8:
@@ -777,5 +777,5 @@ static func _cap(w: W, top: float, head: int, rng: RandomNumberGenerator) -> voi
 	var rim: Array = []
 	for k in 24:
 		var b := TAU * k / 24.0
-		rim.append([c + Vector3(sin(b) * 0.110, 0.004 - 0.020 * maxf(0.0, -cos(b)), cos(b) * 0.128), Vector3(sin(b), 0.1, cos(b)).normalized(), ws])
+		rim.append([c + Vector3(sin(b) * 0.110, 0.002 - 0.030 * maxf(0.0, -cos(b)) + 0.006 * maxf(0.0, cos(b)), cos(b) * 0.126), Vector3(sin(b), 0.1, cos(b)).normalized(), ws])
 	_ruff(w, rim, 0.026, 0.018, 4, rng)

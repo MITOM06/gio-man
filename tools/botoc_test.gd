@@ -452,6 +452,13 @@ static func _p_noi() -> void:
 	ok(lines.size() >= 3 and hinted.size() >= 4, "truong_toc_goi_y", "%d gợi ý; %s" % [hinted.size(), str(hinted.keys()[0])])  # no-tr
 	for job: String in ["chief", "trader"]:
 		var c := _folk(id, job)
+		# Phần trước vừa nổ súng: người còn đang hoảng thì chưa nói chuyện, đợi họ bình tĩnh lại.
+		for k in 60:
+			if c.can_talk():
+				break
+			await _wait(1.0)
+		if not c.can_talk():
+			print("BOTOC ", job, " chưa nói được: ", c.state, " flee=", c.flee_t, " hit=", c.hit_t, " ko=", c.ko_t, " hiện=", c.visible, " ", c.st.get("kind", ""))  # no-tr
 		await _near(c, 1.7)
 		var fo: Dictionary = w.get("_foot_opt")
 		var good: bool = str(fo.get("type", "")) == "north" and str(fo.get("act", "")) == "talk" and fo.get("who") == c
@@ -463,6 +470,8 @@ static func _p_noi() -> void:
 				if str(hud.get("modal")) == "dialogue":
 					hud.call("advance_dialogue")
 					await _wait(0.05)
+		if not good:
+			print("BOTOC gần nhất: ", fo, " cách ", c.global_position.distance_to(ch.global_position), " bảng ", hud.get("modal"), " nói được ", c.can_talk())  # no-tr
 		ok(good, "noi_chuyen_" + job, str(fo.get("text", "-")))
 		if job == "trader":
 			ok(str(hud.get("modal")) == "contracts", "mo_bang_doi_hang", str(hud.get("modal")))
@@ -767,10 +776,11 @@ static func _p_anh() -> void:
 			if b._hunt_t < 0.0:
 				continue
 			ch.place(b.global_position + Vector3(9, 0.5, 9), 0.0)
-			for q: Array in [[0.75, "ngam"], [4.0, "keo"], [7.8, "nhac"]]:
+			for q: Array in [[0.75, "ngam"], [3.8, "keo"], [6.2, "cam"], [7.95, "nhac"]]:
 				while b._hunt_t >= 0.0 and b._hunt_t < float(q[0]) - 0.25:
 					await _frame()
-				await _near_cam(b, Vector3(4.6, 2.2, 6.0) if b.kind == "thuyen" else Vector3(2.8, 1.5, 2.6), Vector3(0, 0.9, 2.6) if b.kind == "thuyen" else Vector3(0, 0.4, 0.6), "san_%s_%s" % [b.name, q[1]], 50)
+				var sd := signf((b.global_transform.affine_inverse() * b._mark).x)
+				await _near_cam(b, Vector3(3.8 * sd, 2.2, 6.4) if b.kind == "thuyen" else Vector3(2.4 * sd, 1.4, 2.6), Vector3(0.2 * sd, 0.9, 2.6) if b.kind == "thuyen" else Vector3(0.1 * sd, 0.4, 0.2), "san_%s_%s" % [b.name, q[1]], 50)
 	if yes.call("khoi"):
 		await _go("khoi_lam", Vector3(4.0, 0, 6.0))
 		await _cam("khoi_lam", Vector3(17, 6, 22), Vector3(0, 0.5, -2), "khoi_lam", 60)
@@ -799,6 +809,12 @@ static func _p_anh() -> void:
 		await _wait(1.0)
 		var tx: Transform3D = (tr_.live[id]["tents"][0] as Node3D).transform
 		await _cam(id, tx * Vector3(0.2, 1.65, 3.3), tx * Vector3(0, 0.7, -1.6), "ngu_dem", 75)
+		var shot := 0
+		for c_v: Variant in (tr_.live[id]["crowd"] as NorthCrowd).people:
+			var c := c_v as NorthCrowd.Folk
+			if shot < 2 and c.state == "lam" and str(c.st.get("kind", "")) == "ngu":
+				await _near_cam(c, Vector3(1.3, 1.25, 1.0), Vector3(0, 0.15, -0.5), "ngu_gan_%d" % shot, 60)
+				shot += 1
 	if yes.call("hd"):
 		dn.call("set_hour", 10.0)
 		await _go(id, Vector3(5.6, 0, 6.0))
