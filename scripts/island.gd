@@ -3863,7 +3863,7 @@ func _build_city() -> void:
 		"Xích Thạch đang gây chiến ngoài khơi. Ai đánh chìm tàu Xích Thạch, triều đình đều ghi công.",
 	])
 	_add_npc(_cp(163.0, -13.0), "villager", "Bà bán vải", "villager", [
-		"Vải lụa Lam Hải đi khắp các đảo. Ở đây rẻ hơn ngoài khơi nhiều.",
+		"Vải lanh Lam Hải đi khắp các đảo. Ở đây rẻ hơn ngoài khơi nhiều.",
 	])
 	_add_npc(_cp(100.0, -4.0), "villager", "Cậu bé đưa thư", "villager", [
 		"Trên núi phía sau thành có rừng sâu lắm. Cha cháu bảo đừng vào một mình.",
