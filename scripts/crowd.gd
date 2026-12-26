@@ -33,6 +33,8 @@ var links: Array = []        # Array[Array[int]]
 var people: Array = []       # Citizen
 var guards_fighting: Array = []   # Fighter sinh ra từ lính tuần
 var ready_done := false
+var paced := false               # dựng dần (đảo lớn vừa dựng xong lúc tàu tới gần): vài ms mỗi khung
+var _pace_t := 0
 
 var _out := Vector2.RIGHT
 var _side := Vector2.UP
@@ -137,10 +139,22 @@ func _clear_line(a: Vector3, b: Vector3) -> bool:
 
 # ---------- Dựng đồ thị đường đi + người ----------
 
+## Hết phần giờ của khung này thì chờ khung sau (chỉ khi dựng dần). Trả false nếu đã rời cảnh: thôi dựng.
+func _breathe() -> bool:
+	if not paced or Time.get_ticks_usec() - _pace_t < 5000:
+		return true
+	await get_tree().process_frame
+	_pace_t = Time.get_ticks_usec()
+	return is_inside_tree()
+
+
 func _build() -> void:
 	# Chờ thân va chạm tĩnh của đảo vào không gian vật lý.
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+	if not is_inside_tree():
+		return
+	_pace_t = Time.get_ticks_usec()
 	_space = get_world_3d().direct_space_state
 	var cand: Array = []
 	var tca := _tc.dot(_out)
@@ -185,6 +199,8 @@ func _build() -> void:
 		cand.append(_out * pa)
 		pa += 6.0
 	for c: Vector2 in cand:
+		if not await _breathe():
+			return
 		var g := _g(c)
 		if _free_spot(g):
 			var dup := false
@@ -198,6 +214,8 @@ func _build() -> void:
 	for i in nodes.size():
 		links[i] = []
 	for i in nodes.size():
+		if not await _breathe():
+			return
 		for j in range(i + 1, nodes.size()):
 			var d: float = (nodes[i] as Vector3).distance_to(nodes[j])
 			if d < 10.5 and absf((nodes[i] as Vector3).y - (nodes[j] as Vector3).y) < 1.6 and _clear_line(nodes[i], nodes[j]):
@@ -206,8 +224,8 @@ func _build() -> void:
 	# Bỏ các nút lẻ loi.
 	if nodes.size() < 6:
 		return
-	_spawn_people()
-	ready_done = true
+	await _spawn_people()
+	ready_done = is_inside_tree()
 
 
 func _new_citizen(outfit: String, kind: String, pos: Vector3, scale_k := 1.0) -> Citizen:
@@ -296,6 +314,8 @@ func _spawn_people() -> void:
 	elif village:
 		walkers = 8
 	for i in walkers:
+		if not await _breathe():
+			return
 		var n := _rand_node()
 		var c := _new_citizen(outfits[_rng.randi() % outfits.size()], "walker", nodes[n])
 		c.at = n
@@ -328,6 +348,8 @@ func _spawn_people() -> void:
 			kid.at = n5
 			kid.speed = 3.3
 		return
+	if not await _breathe():
+		return
 	# Khách ở chợ: đứng trước các sạp.
 	for st: Vector2 in [_tc + _out * 0.5 + _side * 4.8, _tc - _out * 5.0 - _side * 4.8, _tc + _out * 6.0 - _side * 4.8]:
 		var p2 := _g(st)
@@ -347,8 +369,12 @@ func _spawn_people() -> void:
 		c4.face = Vector3(_side.x, 0, _side.y) * sx
 		c4.ground_off = -0.48
 		c4.seat_off = -0.48
+	if not await _breathe():
+		return
 	# Quán rượu ngoài trời: bàn + ghế dài, người ngồi uống.
 	_tavern_terrace()
+	if not await _breathe():
+		return
 	# Trẻ con.
 	for i in 3:
 		var n4 := _rand_node()

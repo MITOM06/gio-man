@@ -90,6 +90,11 @@ static func _stone_mat() -> StandardMaterial3D:
 
 ## site = {"pos": Vector3 toàn cục (mặt sân), "yaw": float, "radius": float}
 func setup(w: Node, isl: Node3D, site: Dictionary, id: String, name_: String) -> void:
+	Island.run_steps(setup_steps(w, isl, site, id, name_))
+
+
+## Đặt pháo đài vào chỗ rồi trả về các bước dựng (đảo lớn rải mỗi bước một khung; phải đã ở trong cảnh).
+func setup_steps(w: Node, isl: Node3D, site: Dictionary, id: String, name_: String) -> Array:
 	world = w
 	island = isl
 	fort_id = id
@@ -100,9 +105,11 @@ func setup(w: Node, isl: Node3D, site: Dictionary, id: String, name_: String) ->
 	rotation.y = float(site.get("yaw", 0.0))
 	half = clampf(float(site.get("radius", 35.0)) * 0.6, 14.0, 26.0)
 	floor_y = pos.y + 0.1
-	_build()
-	if Game.forts.has(fort_id):
-		_set_captured(false)
+	var out := _build_steps()
+	out.append(func() -> void:
+		if Game.forts.has(fort_id):
+			_set_captured(false))
+	return out
 
 
 func is_hostile() -> bool:
@@ -209,35 +216,41 @@ func _wall(k: OutpostKit, a: Vector3, b: Vector3, outward: Vector3) -> void:
 	_solid(mid + edge + up * (WALL_H + 0.45), Vector3(0.7, 0.9, len), bs, false)
 
 
-func _build() -> void:
+func _build_steps() -> Array:
 	var isl := island as Island
 	_to_isl = Transform3D(Basis(Vector3.UP, rotation.y), global_position - isl.position)
 	var h := half
 	var k := OutpostKit.new().setup(isl, self, _ground_local, Vector3.ZERO, hash(fort_id))
 	k.to_isl = _to_isl
 	k.solid = func(c: Vector3, size: Vector3, yaw: float) -> void: _solid(c, size, Basis(Vector3.UP, yaw))
-	# Sân đất nện (móng chìm xuống đất), lối lát đá từ cổng vào cột cờ.
-	_solid(Vector3(0, -1.4, 0), Vector3(h * 2.0, 3.0, h * 2.0), Basis(), false)
-	k.bt.box(GeoKit.mat("dirt", Color(0.95, 0.87, 0.74)), Vector3(h * 2.0, 3.0, h * 2.0), Transform3D(Basis(), Vector3(0, -1.4, 0)), 0.05)
-	var pave := GeoKit.mat("stone_paving", Color(0.82, 0.76, 0.66))
-	k.bt.box(pave, Vector3(4.2, 0.04, h - 3.0), Transform3D(Basis(), Vector3(0, 0.095, -(h + 3.0) * 0.5)), 0.01)
-	TownProps.put(k.bt, pave, TownProps.lathe("fort_plaza", [Vector2(4.6, 0.0), Vector2(4.5, 0.03), Vector2(0.0, 0.03)], 28), Transform3D(Basis(), Vector3(0, 0.094, 0)))
-	# 4 tường; tường phía đất liền (-Z) chừa cổng 7 m.
 	var c := [Vector3(-h, 0, -h), Vector3(h, 0, -h), Vector3(h, 0, h), Vector3(-h, 0, h)]
-	_wall(k, c[1], c[2], Vector3(1, 0, 0))
-	_wall(k, c[2], c[3], Vector3(0, 0, 1))
-	_wall(k, c[3], c[0], Vector3(-1, 0, 0))
-	_wall(k, c[0], Vector3(-3.5, 0, -h), Vector3(0, 0, -1))
-	_wall(k, Vector3(3.5, 0, -h), c[1], Vector3(0, 0, -1))
-	_build_gate(k)
-	_build_stairs(k)
-	for i in 4:
-		_build_tower(c[i], i)
-	_build_quarters(k, Vector2(-h + 3.8, -h * 0.15), Vector2(1, 0), h * 0.56, false)
-	_build_quarters(k, Vector2(-h * 0.5, h - 3.8), Vector2(0, -1), h * 0.4, true)
-	_build_yard(k)
-	_build_flag(k)
-	k.flush("Fort")
+	return [
+		func() -> void:
+			# Sân đất nện (móng chìm xuống đất), lối lát đá từ cổng vào cột cờ.
+			_solid(Vector3(0, -1.4, 0), Vector3(h * 2.0, 3.0, h * 2.0), Basis(), false)
+			k.bt.box(GeoKit.mat("dirt", Color(0.95, 0.87, 0.74)), Vector3(h * 2.0, 3.0, h * 2.0), Transform3D(Basis(), Vector3(0, -1.4, 0)), 0.05)
+			var pave := GeoKit.mat("stone_paving", Color(0.82, 0.76, 0.66))
+			k.bt.box(pave, Vector3(4.2, 0.04, h - 3.0), Transform3D(Basis(), Vector3(0, 0.095, -(h + 3.0) * 0.5)), 0.01)
+			TownProps.put(k.bt, pave, TownProps.lathe("fort_plaza", [Vector2(4.6, 0.0), Vector2(4.5, 0.03), Vector2(0.0, 0.03)], 28), Transform3D(Basis(), Vector3(0, 0.094, 0)))
+			# 4 tường; tường phía đất liền (-Z) chừa cổng 7 m.
+			_wall(k, c[1], c[2], Vector3(1, 0, 0))
+			_wall(k, c[2], c[3], Vector3(0, 0, 1))
+			_wall(k, c[3], c[0], Vector3(-1, 0, 0))
+			_wall(k, c[0], Vector3(-3.5, 0, -h), Vector3(0, 0, -1))
+			_wall(k, Vector3(3.5, 0, -h), c[1], Vector3(0, 0, -1))
+			_build_gate(k)
+			_build_stairs(k),
+		func() -> void:
+			for i in 4:
+				_build_tower(c[i], i),
+		func() -> void:
+			_build_quarters(k, Vector2(-h + 3.8, -h * 0.15), Vector2(1, 0), h * 0.56, false)
+			_build_quarters(k, Vector2(-h * 0.5, h - 3.8), Vector2(0, -1), h * 0.4, true),
+		func() -> void:
+			_build_yard(k)
+			_build_flag(k)
+			k.flush("Fort"),
+	]
 
 
 ## Cổng: hai trụ cao, vòm đá, hai cánh gỗ đai sắt mở vào sân, song sắt đã kéo lên.

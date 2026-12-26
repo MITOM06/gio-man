@@ -7,7 +7,8 @@ extends RefCounted
 ##   bo       như dao, rồi cập bến và đi dọc lối mòn 25 m/s, không dịch chuyển tức thì (người chơi đi thật thì gặp gì)
 ##   khuon    so: 9 loại tàu x 4 phe: số đỉnh, mã băm hình, vật cản, trạm thuỷ thủ, miệng pháo (không cửa sổ cũng được)
 ##   dao_so   so: số nút, vật cản, hình va chạm, người, rương của từng đảo lớn sau khi dựng xong
-##   huy      huỷ giữa chừng: đọc lại thế giới lúc đang dựng dở khuôn tàu / đảo thì không còn node mồ côi
+##   huy      huỷ giữa chừng lúc đang dựng dở khuôn tàu: không còn node mồ côi
+##   huy_dao  đổi cảnh ở 11 mốc lúc đảo lớn (GM_ISLE) đang dựng dở, vào lại: không còn node mồ côi
 ## GM_ISLE=<id,...> chỉ đo các đảo này.
 ## Số đo chính thức: GM_EXCLUSIVE=1 GM_NOSAVE=1 GM_SCENE=khung GM_PART=tau tools/run.sh 590 <log> -w --resolution 1920x1080 --path .
 
@@ -26,15 +27,22 @@ static func run(world: Node) -> void:
 	_clear_foes()
 	(w.get("daynight") as Node).call("set_hour", 11.0)
 	(w.get("weather") as Node).call("set_state", "clear", true)
-	w.get_tree().process_frame.connect(_tick)
+	if not w.get_tree().process_frame.is_connected(_tick):
+		w.get_tree().process_frame.connect(_tick)
 	await _wait(1.0)
 	var parts := OS.get_environment("GM_PART").split(",", false)
+	if "huy_dao" in parts:
+		await _part_huy_dao()
+		if not (Engine.get_meta("khung_huy") as Dictionary).has("done"):
+			return      # đang đổi cảnh, lượt sau chạy tiếp
 	if "khuon" in parts:
 		await _part_khuon()
 	if "tau" in parts:
 		await _part_tau()
 	if "dao" in parts or "bo" in parts:
 		await _part_dao("bo" in parts)
+	if "mesh" in parts:
+		_part_mesh()
 	if "dao_so" in parts:
 		await _part_dao_so()
 	if "huy" in parts:
@@ -296,6 +304,21 @@ static func _part_khuon() -> void:
 			await w.get_tree().process_frame
 
 
+## Các mesh dùng chung mà đảo dựng: nhà, tháp pháo đài, model gộp cho MultiMesh.
+static func _part_mesh() -> void:
+	for h: Array in [[4, 6, 1, false, 1], [6, 6, 2, true, 50], [4, 4, 1, false, 62], [6, 8, 2, true, 6], [4, 8, 1, true, 63]]:
+		var m := Island.house_mesh(h[0], h[1], h[2], h[3], h[4])
+		var row: Array = []
+		for s in m.get_surface_count():
+			row.append([m.surface_get_format(s), m.surface_get_material(s).resource_name])
+		print("MESH nha ", h, " ", _mesh_sig(m), " mat=", m.get_surface_count(), ":", hash(row))
+	print("MESH thap ", _mesh_sig(Island.fort_tower_mesh()))
+	var keys := Island._merged_cache.keys()
+	keys.sort()
+	for k: String in keys:
+		print("MESH gop ", k.get_file(), " ", _mesh_sig(Island._merged_cache[k]))
+
+
 static func _part_dao_so() -> void:
 	for b: BigIsle in _isles():
 		var id := str(b.def["id"])
@@ -337,6 +360,57 @@ static func _part_dao_so() -> void:
 		stat = [b.obstacles.size(), b.built_spots.size(), b._occ.size(), b._blocked.size(), b._strips.size(), b.walk_pts.size(), b.settle_sites.size()]
 		print("DAOSO ", id, " con=", b.get_child_count(), " nut_tinh=", n, " dinh=", v, " hinh=", h, " va_cham=", shapes, ":", sh, " so=", stat, " vat_can=", hash(var_to_str(b.obstacles)), " nguoi=", b.npcs.size(), " ruong=", b.chests.size(), " trai=", b.camps.size(), " nha=", b.houses_built, " vi_tri=", hash(people))
 		print("DAOSO ", id, " loai=", cls)
+		await _wait(1.0)
+		for pb: Node3D in w.get("batteries"):
+			if pb.get("isl") == b:
+				print("DAOSO ", id, " phao_cang ", _tree_sig(pb), " mat_hinh=", pb.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.mesh == null).size())
+		await _crowd_sig(b)
+
+
+## Đám đông của thị trấn: lưới đường đi, từng người (loại, chỗ đứng / nút xuất phát, tên), không tính chỗ đang đi tới.
+static func _crowd_sig(b: BigIsle) -> void:
+	for cr: Crowd in w.get("crowds"):
+		if cr.isl != b:
+			continue
+		var n := 0
+		while not cr.ready_done and n < 600:
+			await w.get_tree().process_frame
+			n += 1
+		var who: Array = []
+		for c: Crowd.Citizen in cr.people:
+			who.append([c.kind, c.spot.snapped(Vector3.ONE * 0.01), c.display_name, c.lines, c.speed, c.patrol, c.human.outfit if "outfit" in c.human else ""])
+		print("DAOSO ", b.def["id"], " dam_dong nut=", cr.nodes.size(), " duong=", hash([cr.nodes, cr.links]), " nguoi=", cr.people.size(), ":", hash(who), " npc=", b.npcs.size())
+
+
+## Đổi cảnh (về menu, tải save) đúng lúc đảo lớn đang dựng dở, ở nhiều mốc: vào lại thì không còn node mồ côi.
+static func _part_huy_dao() -> void:
+	var stops := [1, 4, 9, 15, 22, 30, 38, 48, 1000, 1001, 1002]      # số bước đã xong; từ 1000: xong nhà, đám đông dựng dở ở 3 mốc khung
+	var st: Dictionary = Engine.get_meta("khung_huy", {"i": 0, "bad": 0, "base": -1})
+	Engine.set_meta("khung_huy", st)
+	await _wait(1.0)
+	var left := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	if int(st["base"]) < 0:
+		st["base"] = left
+	else:
+		print("KHUNG huy_dao buoc=", stops[int(st["i"]) - 1], " mo_coi=", left - int(st["base"]))
+		st["bad"] = int(st["bad"]) + (1 if left != int(st["base"]) else 0)
+	if int(st["i"]) >= stops.size():
+		print("KHUNG huy_dao ", "OK" if int(st["bad"]) == 0 else "FAIL %d" % int(st["bad"]))
+		st["done"] = true
+		return
+	var stop := int(stops[int(st["i"])])
+	st["i"] = int(st["i"]) + 1
+	var b: BigIsle = _isles()[0]
+	(w.get("player_ship") as Ship).global_position = b.position + Vector3(b.bound + 1800.0, 0, 0)
+	w.call("_enter_sail")
+	while b.deferred and b._stage < stop:
+		await w.get_tree().process_frame
+	for k in 4 + maxi(stop - 999, 0) * 3:
+		await w.get_tree().process_frame
+	print("KHUNG huy_dao doi canh o buoc ", b._stage, " viec_luong_phu=", b._jobs.size(), " con_dung=", b.deferred)
+	var tree := w.get_tree()
+	tree.change_scene_to_file("res://main.tscn")
+	await tree.create_timer(1e6).timeout      # thế giới cũ sắp bị xoá: đừng chạy tiếp xuống lệnh thoát
 
 
 # ---------- Huỷ giữa chừng ----------

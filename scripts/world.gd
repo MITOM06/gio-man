@@ -5673,6 +5673,11 @@ func _build_batteries() -> void:
 			batteries.append(PortBattery.create(self, isl))
 
 
+## Bước dựng của đảo lớn có cảng (scripts/big_isle.gd).
+func add_port_battery(isl: Island) -> void:
+	batteries.append(PortBattery.create(self, isl))
+
+
 ## AF5: một đảo lớn (scripts/big_isle.gd) vừa dựng xong nhà cửa (tàu tới gần): nối nó vào các hệ vốn chỉ quét
 ## đảo một lần lúc vào game (đám đông, pháo cảng, đèn đêm, đèn hải đăng, người nhìn theo nhân vật).
 func big_isle_built(isl: Island) -> void:
@@ -5680,10 +5685,9 @@ func big_isle_built(isl: Island) -> void:
 		var cr := Crowd.new()
 		cr.name = "Crowd_" + str(isl.def.get("id", isl.name))
 		add_child(cr)
+		cr.paced = isl is BigIsle and not (isl as BigIsle).rushing
 		cr.setup(self, isl)
 		crowds.append(cr)
-	if isl.has_port:
-		batteries.append(PortBattery.create(self, isl))
 	if character != null:
 		for n: Node in isl.npcs:
 			n.set("look_target", character)
@@ -5709,6 +5713,18 @@ func add_fort(isl: Island, site: Dictionary, id: String, name_: String) -> Fort:
 	f.setup(self, isl, site, id, name_)
 	forts.append(f)
 	return f
+
+
+## Như add_fort nhưng trả về các bước dựng (đảo lớn dựng dần); dựng xong mới vào danh sách và chạy.
+func fort_steps(isl: Island, site: Dictionary, id: String, name_: String) -> Array:
+	var f := Fort.new()
+	f.process_mode = Node.PROCESS_MODE_DISABLED
+	add_child(f)
+	var out := f.setup_steps(self, isl, site, id, name_)
+	out.append(func() -> void:
+		f.process_mode = Node.PROCESS_MODE_INHERIT
+		forts.append(f))
+	return out
 
 
 ## Tháp pháo còn đứng gần nhất trong góc mạn `sd` (để pháo mạn tự ngắm), hoặc null.
