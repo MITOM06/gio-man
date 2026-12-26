@@ -177,6 +177,8 @@ var _edge_foot_t := 0.0
 
 
 func _ready() -> void:
+	ship_guard = ShipGuard.new()
+	ship_guard.w = self
 	_testing = OS.get_environment("GM_SCENE") != ""
 	foe_grapple = not _testing
 	if OS.get_environment("GM_I18N") != "" or OS.get_environment("GM_SCENE") == "i18n":
@@ -227,6 +229,7 @@ func _ready() -> void:
 	_build_sea_life()
 	_build_forts()
 	_build_port_flags()
+	_build_batteries()
 	if ResourceLoader.exists("res://scripts/hunt.gd"):
 		hunt = (load("res://scripts/hunt.gd") as Script).new()
 		add_child(hunt)
@@ -705,12 +708,21 @@ func player_at_sea() -> bool:
 	return mode == Mode.SAIL and not _dead
 
 
-## Địch có còn đánh tàu mình không: cầm lái, hoặc thuyền trưởng đang trên tàu mình (rời bánh lái địch không tha),
-## hoặc đang áp mạn.
+const ABSENT_R := 900.0          # đi xa tàu hơn chừng này thì địch để yên con tàu vắng chủ
+
+
+## Địch có còn đánh tàu mình không: cầm lái, đang trên tàu (rời bánh lái địch không tha), đang áp mạn, hoặc
+## thuyền trưởng ở gần đó trên bờ / dưới nước (AE8: tàu đậu vẫn bị đánh, thuỷ thủ và pháo cảng bắn trả).
 func player_ship_engaged() -> bool:
 	if _dead:
 		return false
-	return mode == Mode.SAIL or (character.active and character.ship == player_ship) or not _boarding.is_empty()
+	if player_captain_aboard() or not _boarding.is_empty():
+		return true
+	return character.active and not hunting() and is_instance_valid(player_ship) and character.global_position.distance_to(player_ship.global_position) < ABSENT_R
+
+
+func player_captain_aboard() -> bool:
+	return mode == Mode.SAIL or (character.active and character.ship == player_ship)
 
 
 ## Người chơi đang ở trên một con tàu (cầm lái hoặc đi trên boong)?
@@ -1053,6 +1065,7 @@ func equip_weapon(id: String) -> void:
 
 
 func _spawn_player_ship(xf: Transform3D) -> void:
+	ship_guard.reset()
 	if is_instance_valid(player_ship):
 		if character.ship == player_ship:
 			character.set_active(false)
@@ -2827,6 +2840,8 @@ func _is_foe(e: Ship) -> bool:
 
 
 func _mate_pick_foe(delta: float) -> Ship:
+	if not is_instance_valid(_mate_foe):
+		_mate_foe = null      # tàu đã bị dọn khỏi biển: không đưa tham chiếu đã huỷ vào _is_foe
 	_mate_scan -= delta
 	if _mate_scan > 0.0 and _is_foe(_mate_foe):
 		return _mate_foe
@@ -2917,10 +2932,15 @@ func _mate_steer(s: Ship, foe: Ship) -> void:
 	s.rudder = s.helm_for(fwd.signed_angle_to(want, Vector3.UP), 2.0)
 
 
+var ship_guard: ShipGuard        # AE8: lo con tàu khi thuyền trưởng đi vắng
+
+
 ## Bạn rời bánh lái: người giữ lái đi theo điểm đã đặt trên hải đồ; không có thì giữ hướng cũ và tránh đất.
 ## Không ai ở bánh lái thì tàu trôi thẳng.
 func _autopilot() -> void:
 	var s := player_ship
+	if ship_guard.update(get_process_delta_time()):
+		return
 	if mode != Mode.FOOT or not is_instance_valid(s) or s.sinking or s.boarded or _dead:
 		_mate_foe = null
 		return
@@ -3073,9 +3093,10 @@ func map_set_course(at: Vector3, snap_r: float) -> void:
 		Game.say(tr("Người lái nhận hướng tới %s.") % name_)
 
 
-func _follow_course(s: Ship) -> void:
+## through_foes: tàu đang về đón thuyền trưởng (AE8) thì có địch gần cũng đi tiếp.
+func _follow_course(s: Ship, through_foes := false) -> void:
 	var dt := get_process_delta_time()
-	if _threats_near(300.0):
+	if not through_foes and _threats_near(300.0):
 		clear_course()
 		_auto_heading = s.rotation.y
 		s.sail_target = mini(s.sail_target, 1)
@@ -3143,8 +3164,10 @@ func add_morale(amount: float) -> void:
 func _on_player_damaged(ship: Ship, amount: float) -> void:
 	if ship == player_ship:
 		_hit_ms = Time.get_ticks_msec()
-		FX.shake(clampf(0.15 + amount / 70.0, 0.15, 0.6), 0.35)
-		Sfx.shout("hit", 14.0)
+		# Đứng xa tàu (trên bờ) thì không rung màn hình.
+		if player_captain_aboard() or character.global_position.distance_to(ship.global_position) < 80.0:
+			FX.shake(clampf(0.15 + amount / 70.0, 0.15, 0.6), 0.35)
+			Sfx.shout("hit", 14.0)
 		add_morale(-25.0 * amount / ship.max_hp)
 
 
@@ -3584,6 +3607,8 @@ func _on_player_sunk(_ship: Ship, _killer: Node) -> void:
 		ship_cam.current = true
 	if not _boarding.is_empty():
 		_end_boarding(false)
+	var away := mode == Mode.FOOT and character.ship != _ship
+	ship_guard.reset()
 	if mode == Mode.FOOT and character.ship != null:
 		character.set_active(false)
 		mode = Mode.SAIL
@@ -3591,7 +3616,7 @@ func _on_player_sunk(_ship: Ship, _killer: Node) -> void:
 	_dead = true
 	_dead_t = 0.0
 	_dead_kind = "ship"
-	Game.say(tr("Tàu của bạn đã chìm."))
+	Game.say(tr("Tàu của bạn bị đánh chìm khi bạn vắng mặt.") if away else tr("Tàu của bạn đã chìm."))
 	hud.fade(1.0, 4.0)
 
 
@@ -4017,7 +4042,7 @@ func _update_haul(e: Ship, delta: float) -> void:
 func wants_grapple(e: Ship) -> bool:
 	var s := player_ship
 	if not foe_grapple or _grapple_cd > 0.0 or not _boarding.is_empty() or _dead or hunting() \
-			or not is_instance_valid(s) or s.sinking or s.boarded or not player_ship_engaged() or s.hp >= s.max_hp * GRAPPLE_WEAK:
+			or not is_instance_valid(s) or s.sinking or s.boarded or not player_captain_aboard() or s.hp >= s.max_hp * GRAPPLE_WEAK:
 		return false
 	if e.sinking or e.boarded or e.has_meta("doomed") or e.hp <= e.max_hp * GRAPPLE_STRONG:
 		return false
@@ -5191,6 +5216,15 @@ func _update_camera() -> void:
 
 
 # ---------- Bắn pháo ----------
+
+var batteries: Array = []       # AE7: PortBattery ở mỗi cảng (scripts/port_battery.gd)
+
+
+func _build_batteries() -> void:
+	for isl: Island in islands:
+		if isl.has_port:
+			batteries.append(PortBattery.create(self, isl))
+
 
 ## Dựng pháo đài cho mọi đảo có fort_site (do island.gd cung cấp; đảo khác trả {} hoặc không có).
 func _build_forts() -> void:
@@ -8197,6 +8231,8 @@ func _run_scenario() -> void:
 	print("SCENARIO ", scene)
 	hud.set_help(scene == "help")
 	match scene:
+		"phaocang":
+			await load("res://scripts/coast_test.gd").run(self)
 		"dondich":
 			await load("res://tools/dondich_test.gd").run(self)
 		"juice":

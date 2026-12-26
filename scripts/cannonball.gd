@@ -9,6 +9,7 @@ var dmg := 10.0
 var life := 7.0
 var splash_radius := 0.0      # > 0: đạn pháo cối, nổ gây sát thương lan quanh điểm rơi
 var chain := false            # đạn xích: trúng tàu thì tàu đó chậm lại một lúc
+var helper := false           # AE7: pháo cảng bắn giúp, không giành công người đang đánh tàu đó
 
 
 func _ready() -> void:
@@ -76,7 +77,7 @@ func _physics_process(delta: float) -> void:
 				(c as Ship).slow_t = Ship.CHAIN_SLOW
 			if c is Ship:
 				ShipDamage.sail_hit(c as Ship, chain)
-			c.call("take_damage", dmg, hp, shooter)
+			c.call("take_damage", dmg, hp, (c as Ship).last_attacker if helper and c is Ship and is_instance_valid((c as Ship).last_attacker) else shooter)
 			Sfx.play("hit", hp, 2.0)
 		else:
 			FX.dust(get_parent(), hp)

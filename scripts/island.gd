@@ -111,6 +111,7 @@ var _rng := RandomNumberGenerator.new()
 var _mm := {}            # đường dẫn model -> Array[Transform3D] (gom lại thành MultiMesh)
 var _blocked: Array = [] # [Vector2 tâm cục bộ, bán kính]: chỗ không rải cây
 var _roads: Array = []   # các đoạn đường [Vector2 a, Vector2 b] để tô màu đất
+var _strips: Array = []  # đường lát đá đã dựng [Vector2 a, Vector2 b, nửa rộng] (pháo cảng né ra)
 var _prop_body := RID()
 var _shapes: Array = []  # giữ tham chiếu Shape3D đã đưa vào PhysicsServer
 var _cyl_cache := {}
@@ -2358,6 +2359,7 @@ func _road_strip(pts: Array, width: float) -> void:
 		var b: Vector2 = pts[i + 1]
 		var dir := (b - a).normalized()
 		var nrm := Vector2(-dir.y, dir.x)
+		_strips.append([a, b, width * 0.5])
 		var steps := int(ceil(a.distance_to(b) / 1.5))
 		for s in steps + 1:
 			var p := a.lerp(b, s / float(steps))
@@ -2386,6 +2388,14 @@ func _road_strip(pts: Array, width: float) -> void:
 	mi.material_override = _mats["cobble"]
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+
+
+## Cách mép đường lát đá dưới r mét.
+func near_strip(p: Vector2, r: float) -> bool:
+	for st: Array in _strips:
+		if _seg_dist(p, st[0], st[1]) < r + float(st[2]):
+			return true
+	return false
 
 
 # ---------- Tháp quan sát ----------

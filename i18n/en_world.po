@@ -1104,3 +1104,42 @@ msgstr "[G] Grapple and board %s"
 
 msgid "Chờ dây kéo hai tàu gần thêm rồi mới đu sang được"
 msgstr "Wait for the lines to haul the ships closer before swinging across"
+
+msgid "Pháo cảng %s nổ súng đánh trả %s!"
+msgstr "The harbour guns of %s open fire on %s!"
+
+msgid "Tàu của bạn đang bị tấn công! Anh em trên tàu đánh trả."
+msgstr "Your ship is under attack! The crew aboard is fighting back."
+
+msgid "Tàu của bạn sắp chìm!"
+msgstr "Your ship is about to sink!"
+
+msgid "Tàu của bạn đã vỡ quá nửa thân!"
+msgstr "Your ship's hull is more than half wrecked!"
+
+msgid "Anh em nhổ neo, đưa tàu ra đánh."
+msgstr "The crew weighs anchor and takes her out to fight."
+
+msgid "Địch đã bị đánh lui. Anh em đưa tàu về đón bạn."
+msgstr "The enemy is beaten off. The crew is bringing the ship back for you."
+
+msgid "Địch đã bị đánh lui, tàu vẫn đậu chờ bạn."
+msgstr "The enemy is beaten off. The ship is still moored, waiting for you."
+
+msgid "Không đuổi theo nữa, anh em đưa tàu về đón bạn."
+msgstr "The crew gives up the chase and is bringing the ship back for you."
+
+msgid "chỗ đón bạn"
+msgstr "your pickup spot"
+
+msgid "Tàu đã thả neo gần bạn, bơi ra là lên được."
+msgstr "The ship is anchored near you. Swim out to board."
+
+msgid "Không đưa tàu tới gần hơn được, anh em thả neo chờ."
+msgstr "The crew can't bring her any closer and waits at anchor."
+
+msgid "Tàu đã cập lại cầu tàu %s chờ bạn."
+msgstr "The ship is back at the %s pier, waiting for you."
+
+msgid "Tàu của bạn bị đánh chìm khi bạn vắng mặt."
+msgstr "Your ship was sunk while you were away."
