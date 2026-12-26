@@ -6,6 +6,7 @@ extends RefCounted
 ##       mất thưởng giữ kín nhưng đánh chìm cả ba vẫn xong; lính trên boong thấy mặt cũng hô báo động.
 ##   c = hợp đồng ngẫu nhiên trên bảng; nổ một tàu thì hai tàu kia cảnh giác; lưu / đọc lại giữa chừng (tàu đã chìm
 ##       không hiện lại, thùng đang cháy ngòi được trả); làm nốt; tàu mình vào gần là lộ; huỷ hợp đồng; kho thuốc nổ của tàu.
+##   anh = chỉ chụp ảnh (cần -w và GM_SHOT): vụng neo lúc chạng vạng, xuồng tuần tra nhìn gần, vụng neo ban đêm.
 ## In từng mục "PHATAU <tên> ok=..." rồi "PHATAU OK" / "PHATAU FAIL [...]".
 
 static var bad: Array = []
@@ -43,6 +44,8 @@ static func run(w: Node) -> void:
 			await _part_b(w, sab)
 		"c":
 			await _part_c(w, sab)
+		"anh":
+			await _part_anh(w, sab)
 	print("PHATAU OK" if bad.is_empty() else "PHATAU FAIL %s" % str(bad))
 
 
@@ -95,7 +98,7 @@ static func _swim_to(w: Node, e: Ship, s: Dictionary, off: float, depth := 0.0) 
 	ch.set_active(true)
 	w.mode = 1
 	var at: Vector3 = e.global_position + (s.dir as Vector3) * (e.half_beam + off)
-	ch.enter_water(Vector3(at.x, Waves.height(at.x, at.z) - 0.3 - depth, at.z), 0.0)
+	ch.enter_water(Vector3(at.x, Waves.height(at.x, at.z) - 0.3 - depth, at.z), atan2((s.dir as Vector3).x, (s.dir as Vector3).z))
 	ch.camera.current = true
 
 
@@ -345,16 +348,19 @@ static func _part_a(w: Node, sab: Sabotage) -> void:
 	var blew: Array = [-1.0, -1.0, -1.0]
 	var broke := 0
 	var t := 0.0
-	while t < 14.0 and (blew.has(-1.0) or _active(w, q)):
+	var broken := {}
+	# Vụ nổ xé thân tàu tới trễ một nhịp sau khi tàu tính là chìm: đợi thấy đủ ba tàu gãy.
+	while t < 14.0 and (blew.has(-1.0) or _active(w, q) or broken.size() < 3):
 		await w.get_tree().process_frame
 		t += w.get_process_delta_time()
 		for i in 3:
+			if is_instance_valid(hulls[i]) and (hulls[i] as Ship).sinking and (hulls[i] as Ship).has_meta("broken"):
+				broken[i] = true
 			if float(blew[i]) < 0.0 and (not is_instance_valid(kegs[i]) or (kegs[i] as PowderKeg).exploded):
 				blew[i] = t
 				if i == 1:
 					await w._shot("no_day_chuyen")
-	for e_v: Variant in hulls:
-		broke += 1 if is_instance_valid(e_v) and (e_v as Ship).sinking and (e_v as Ship).has_meta("broken") else 0
+	broke = broken.size()
 	_ok(not blew.has(-1.0) and float(blew[1]) > float(blew[0]) and float(blew[2]) > float(blew[1]) and float(blew[2]) - float(blew[0]) < 6.0,
 		"no_day_chuyen", "%.1f / %.1f / %.1f giây" % [blew[0], blew[1], blew[2]])
 	_ok(broke == 3 and _count(ships) == 0, "ca_ba_tau_gay_doi_chim", broke)
@@ -649,3 +655,44 @@ static func _part_c(w: Node, sab: Sabotage) -> void:
 	w._enter_sail()
 	await w._wait(0.8)
 	_ok(Game.charges == PowderKeg.MAX and Ammo.count("keg") == 0, "len_tau_tu_lay_thung", "mang %d, kho %d" % [Game.charges, Ammo.count("keg")])
+
+
+# ---------- Chụp ảnh ----------
+
+static func _part_anh(w: Node, sab: Sabotage) -> void:
+	var q := sab.give_main()
+	var s := sab.site(q)
+	w.daynight.call("set_hour", 18.3)
+	_park(w, s, 420.0)
+	await w._wait(0.6)
+	await _wait_ships(w, sab, q, 3)
+	var ships := _ships(sab, q)
+	_swim_to(w, ships[1], s, 45.0)
+	await w._wait(1.0)
+	await _wait_crew(w, ships)
+	var cam := Camera3D.new()
+	cam.fov = 55.0
+	cam.far = 4000.0
+	w.add_child(cam)
+	var c: Vector3 = s.c
+	cam.global_position = c + (s.dir as Vector3) * 125.0 + (s.along as Vector3) * 60.0 + Vector3(0, 28, 0)
+	cam.look_at(c + Vector3(0, 7, 0))
+	cam.current = true
+	await w._wait(0.6)
+	cam.current = true
+	await w._shot("vung_chang_vang")
+	var bn: Node3D = (sab.live(q).boats as Array)[0].node
+	for v: Array in [["xuong_ngang", Vector3(5.2, 2.4, 0.6)], ["xuong_mui", Vector3(2.6, 2.0, -6.0)]]:
+		cam.reparent(bn)
+		cam.position = v[1]
+		cam.look_at(bn.global_position + Vector3(0, 0.7, 0))
+		cam.current = true
+		await w._wait(0.5)
+		await w._shot(str(v[0]))
+	cam.reparent(w)
+	w.daynight.call("set_hour", 23.0)
+	cam.global_position = c + (s.dir as Vector3) * 125.0 + (s.along as Vector3) * 60.0 + Vector3(0, 28, 0)
+	cam.look_at(c + Vector3(0, 7, 0))
+	cam.current = true
+	await w._wait(1.5)
+	await w._shot("vung_dem")
