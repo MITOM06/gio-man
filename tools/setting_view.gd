@@ -79,6 +79,14 @@ static func _isle(b: BigIsle) -> void:
 	await _view(_g(b, tc + d * 24.0 + s * 5.0, 2.2), _g(b, tc - d * 20.0, 5.0), id + "_cang_vao")
 	await _view(_g(b, tc - d * 14.0 - s * 6.0, 2.4), _g(b, tc + d * 26.0 + s * 10.0, 3.0), id + "_cang_ra")
 	await _faces(b.npcs, _g(b, tc, 0.0), 60.0, id + "_cang", 3)
+	# Pháo cảng (0.52.0 dựng dần thì bị vô hình): mỗi khẩu một ảnh từ phía sau chếch, thấy bệ, nòng, người lính.
+	for bat: PortBattery in w.get("batteries"):
+		if bat.isl != b:
+			continue
+		for i in bat.guns.size():
+			var gp: Vector3 = (bat.guns[i].pivot as Node3D).global_position
+			await _view(gp - Vector3(d.x, 0, d.y) * 5.2 + Vector3(s.x, 0, s.y) * 4.2 + Vector3(0, 2.6, 0), gp + Vector3(0, 0.7, 0), "%s_phao%d" % [id, i])
+		print("BOICANH ", id, ": ", bat.guns.size(), " khẩu pháo cảng")   # no-tr
 	for p: Dictionary in b.pois:
 		if not str(p["kind"]) in ["market", "hamlet", "stilt"]:
 			continue

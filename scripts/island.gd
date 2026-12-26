@@ -1050,7 +1050,7 @@ static func _village_remap(m: Material) -> Material:
 ## AG5: bộ gom một bề mặt, cho ra đúng hình như SurfaceTool.append_from rồi commit, nhưng dữ liệu đỉnh của mỗi model chỉ
 ## đọc một lần rồi giữ ở CPU. append_from đọc ngược từ GPU ở MỖI lần gọi: sáu căn nhà mới của khu chợ mất ~270 ms.
 class Parts:
-	static var _src := {}      # "mã mesh:mặt" -> [đỉnh, pháp tuyến, tiếp tuyến, chiều tiếp tuyến, màu, uv, uv2, chỉ số]
+	static var _src := {}      # mã mesh:mặt -> [đỉnh, pháp tuyến, tiếp tuyến, chiều tiếp tuyến, màu, uv, uv2, chỉ số]
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var t := PackedVector3Array()
