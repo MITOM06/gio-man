@@ -8,6 +8,7 @@ static var tr_: NorthTribe
 static var ch: PlayerCharacter
 static var hud: HUD
 static var bad: Array = []
+static var trail: Array = []
 
 
 static func ok(c: bool, tag: String, info := "") -> void:
@@ -18,6 +19,11 @@ static func ok(c: bool, tag: String, info := "") -> void:
 
 static func _wait(s: float) -> void:
 	await w.get_tree().create_timer(s).timeout
+
+
+## Tua nhanh. Chạy với --fixed-fps 30 và GM_FIXED=1 thì máy tự chạy nhanh hết mức, không cần tua.
+static func _fast(k: float) -> void:
+	Engine.time_scale = 1.0 if OS.get_environment("GM_FIXED") == "1" else k
 
 
 static func _frame() -> void:
@@ -109,7 +115,9 @@ static func _walk(id: String, to: Vector3, limit := 7.0) -> float:
 	var t := 0.0
 	Input.action_press("move_fwd")
 	var d := Vector3.ZERO
+	trail.clear()
 	while t < limit:
+		trail.append(_local(id))
 		d = to - _local(id)
 		d.y = 0.0
 		if d.length() < 0.30:
@@ -183,7 +191,10 @@ static func _p_cho() -> void:
 				if Vector2(q.x, q.z).length() < kr + 0.05:
 					walls += 1
 				else:
-					print("BOTOC lọt vách ", id, " lều ", k, " ở ", q)  # no-tr
+					var path: Array = []
+					for n in range(0, trail.size(), 6):
+						path.append((tx.affine_inverse() * (trail[n] as Vector3)).snapped(Vector3.ONE * 0.01))
+					print("BOTOC lọt vách ", id, " lều ", k, " ở ", q, " đường ", path)  # no-tr
 				_put(id, tx * Vector3(0, 0, kr - 1.1), tx.basis * Vector3(0, 0, 1))
 				await _wait(0.15)
 				if await _walk(id, out, 3.5) < 0.5:
@@ -212,7 +223,9 @@ static func _p_dan() -> void:
 			continue
 		_put(id, Vector3(5.6, 0, 5.2), Vector3(0, 0, -1))
 		var cr: NorthCrowd = tr_.live[id]["crowd"]
-		Engine.time_scale = 3.0
+		(w.get("daynight") as Node).call("set_hour", 9.0)
+		await _wait(0.3)
+		_fast(3.0)
 		var t := 0.0
 		var in_solid := {}
 		var in_wall := {}
@@ -240,7 +253,7 @@ static func _p_dan() -> void:
 				moved[c.idx] = float(moved.get(c.idx, 0.0)) + (p.distance_to(last[c.idx]) if last.has(c.idx) else 0.0)
 				last[c.idx] = p
 				air = maxf(air, absf(c.global_position.y - c.ground_off - cr.ground_y(c.global_position.x, c.global_position.z)) if c.state == "di" else 0.0)
-				var inside := c.state != "di" or (not c.way.is_empty() and bool(c.way[0][1]))
+				var inside: bool = c.state != "di" or (not c.way.is_empty() and bool(c.way[0][1])) or (c.boat != null and c.global_position.distance_to(c.boat.global_position) < 5.5)
 				if not inside:
 					for s: Array in cr.circles:
 						var gap := p.distance_to(s[0]) - float(s[1])
@@ -297,7 +310,7 @@ static func _p_bien() -> void:
 	ship.global_position = a.lerp(c, 0.5)
 	ship.global_rotation.y = atan2((c - a).x, (c - a).z) + PI * 0.5
 	ship.anchored = true
-	Engine.time_scale = 4.0
+	_fast(4.0)
 	var t := 0.0
 	var ground := {}
 	var hit := {}
@@ -344,19 +357,28 @@ static func _p_bien() -> void:
 	ok(racks > 0, "mang_ca_ve_gian")
 	ok(crew_bad < 30, "ngoi_dung_cho", str(crew_bad))
 	# Tay nắm đúng mái chèo: đo khoảng cách từ lòng bàn tay tới trục mái chèo khi đang chèo.
+	(w.get("daynight") as Node).call("set_hour", 10.0)
+	await _wait(0.6)
 	hand = await _grip_check(L)
-	ok(hand < 0.09, "tay_nam_mai_cheo", "xa nhất %.3f m" % hand)  # no-tr
+	ok(hand < 0.09 and _grips > 400, "tay_nam_mai_cheo", "xa nhất %.3f m, %d lần đo" % [hand, _grips])  # no-tr
 	# Súng nổ gần thuyền: bỏ săn chèo về.
+	var shot := false
 	for b: SkinBoat in L["boats"]:
 		if b.state in ["ra", "san"]:
 			(w.get("civ") as Civilians).call("_alarm", b.global_position, 45.0, true)
 			ok(b.hurry > 0.0 and b.state == "ve", "sung_no_thuyen_ve")
+			shot = true
 			break
+	ok(shot, "co_thuyen_de_thu_sung")
 
 
 ## Đưa người chơi ra sát một thuyền đang chèo, đo sai số tay - mái chèo.
+static var _grips := 0
+static var _worst := 0.0
+
 static func _grip_check(L: Dictionary) -> float:
-	var worst := 0.0
+	_worst = 0.0
+	_grips = 0
 	for b: SkinBoat in L["boats"]:
 		if b.empty():
 			continue
@@ -366,23 +388,32 @@ static func _grip_check(L: Dictionary) -> float:
 		b._stroke = 1.0
 		ch.place(b.global_position + Vector3(6, 0.5, 0), 0.0)
 		await _wait(0.4)
-		for n in 60:
-			await _frame()
-			for i in (1 if b.kind == "xuong" else 4):
-				var f := b.crew[i] as NorthCrowd.Folk
-				if f == null:
-					continue
-				var pad := b._paddles[i] as Node3D
-				var sk := f.human.skeleton
-				for side: String in ["L", "R"]:
-					var hb := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("DEF-hand." + side))
-					var palm := hb.origin + hb.basis.y.normalized() * 0.075 + hb.basis.x.normalized() * 0.035 * (1.0 if side == "L" else -1.0)
-					var p := pad.global_transform.affine_inverse() * palm
-					var off := Vector2(p.y, p.z).length() if b.kind == "xuong" else Vector2(p.x, p.z).length()
-					if off > worst:
-						worst = off
-						print("BOTOC tay ", b.kind, " ghế ", i, " ", side, " lệch ", snappedf(off, 0.001), " pha ", snappedf(fposmod(b._phase, 1.0), 0.01))  # no-tr
-	return worst
+		# Dáng do modifier đè lên chỉ đọc được ngay lúc nó vừa tính xong (khung xong thì Skeleton3D trả dáng gốc).
+		var subs: Array = []
+		for i in (1 if b.kind == "xuong" else 5):
+			var f := b.crew[i] as NorthCrowd.Folk
+			if f != null:
+				var cb := _measure.bind(b, i, f)
+				f.pose.modification_processed.connect(cb)
+				subs.append([f.pose, cb])
+		await _wait(2.4)
+		for e: Array in subs:
+			(e[0] as PaddlePose).modification_processed.disconnect(e[1])
+	return _worst
+
+
+static func _measure(b: SkinBoat, i: int, f: NorthCrowd.Folk) -> void:
+	var pad := b._paddles[i] as Node3D
+	var sk := f.human.skeleton
+	for side: String in ["L", "R"]:
+		var hb := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("DEF-hand." + side))
+		var palm := hb.origin + hb.basis.y.normalized() * 0.075 + hb.basis.x.normalized() * 0.035 * (1.0 if side == "L" else -1.0)
+		var p := pad.global_transform.affine_inverse() * palm
+		var off := Vector2(p.y, p.z).length() if b.kind == "xuong" else Vector2(p.x, p.z).length()
+		_grips += 1
+		if off > _worst + 0.004:
+			_worst = off
+			print("BOTOC tay ", b.kind, " ghế ", i, " ", side, " lệch ", snappedf(off, 0.001), " pha ", snappedf(fposmod(b._phase, 1.0), 0.01))  # no-tr
 
 
 # ---------- 4. Nói chuyện, đổi hàng, ngồi sưởi, đánh dân ----------
@@ -408,6 +439,8 @@ static func _p_noi() -> void:
 		ok(false, "dung_trai_noi")
 		return
 	Game.notoriety = 0.0
+	(w.get("daynight") as Node).call("set_hour", 9.5)
+	await _wait(0.6)
 	# Trưởng tộc: kể chuyện và chỉ một nơi bí ẩn.
 	var lines: Array = tr_.tale(id, true)
 	var hinted := {}
@@ -482,10 +515,10 @@ static func _p_noi() -> void:
 	else:
 		w.call("_interact")
 	await _wait(4.0)
-	var seat := _xf(id) * (st["pos"] as Vector3)
+	var seat := _xf(id) * ((st["pos"] as Vector3) - Vector3(sin(float(st["yaw"])), 0, cos(float(st["yaw"]))) * NorthTribe.SEAT_F)
 	var hip := ch.human.skeleton.global_transform * ch.human.skeleton.get_bone_global_pose(ch.human.skeleton.find_bone("DEF-hips"))
 	ok(ch.hp > ch.max_hp * 0.48, "suoi_lua_hoi_mau", "%.0f/%.0f" % [ch.hp, ch.max_hp])
-	ok(Vector2(hip.origin.x - seat.x, hip.origin.z - seat.z).length() < 0.35, "ngoi_dung_suc_go", "hông cách ghế %.2f m, cao %.2f" % [Vector2(hip.origin.x - seat.x, hip.origin.z - seat.z).length(), hip.origin.y - seat.y])  # no-tr
+	ok(Vector2(hip.origin.x - seat.x, hip.origin.z - seat.z).length() < 0.12, "ngoi_dung_suc_go", "hông cách ghế %.2f m, cao %.2f, lệch %s" % [Vector2(hip.origin.x - seat.x, hip.origin.z - seat.z).length(), hip.origin.y - seat.y, str((ch.human.global_transform.affine_inverse() * hip.origin).snapped(Vector3.ONE * 0.01))])  # no-tr
 	Input.action_press("move_fwd")
 	await _wait(0.5)
 	Input.action_release("move_fwd")
@@ -519,7 +552,7 @@ static func _p_noi() -> void:
 	ok(str(civ.call("_hit", kid, 99.0, ch.global_position, "sword")) == "" and not kid.dead, "tre_con_khong_bi_thuong")
 	# Hết hoảng thì ai về việc nấy.
 	_put(id, Vector3(0, 0, 40.0), Vector3(0, 0, -1))
-	Engine.time_scale = 4.0
+	_fast(4.0)
 	await _wait(70.0)
 	Engine.time_scale = 1.0
 	var back := 0
@@ -545,7 +578,7 @@ static func _p_dem() -> void:
 			continue
 		var cr: NorthCrowd = tr_.live[id]["crowd"]
 		# Chiều tối trôi dần: mọi người tự đi bộ về lều (không nhảy giờ).
-		Engine.time_scale = 4.0
+		_fast(4.0)
 		var h := 19.4
 		while h < 23.6:
 			h += 0.3
@@ -570,7 +603,7 @@ static func _p_dem() -> void:
 					worst = minf(worst, NorthKit.wall_r(kind, maxf(0.0, q.y)) - Vector2(q.x, q.z).length())
 		ok(worst > 0.08, "nam_trong_vach_" + id, "gần vách nhất %.2f m" % worst)  # no-tr
 		# Sáng: dậy đi làm.
-		Engine.time_scale = 4.0
+		_fast(4.0)
 		(w.get("daynight") as Node).call("set_hour", 5.0)
 		await _wait(1.0)
 		h = 5.0
@@ -713,7 +746,7 @@ static func _p_anh() -> void:
 	if yes.call("thuyen"):
 		for b: SkinBoat in tr_.live[id]["boats"]:
 			b._wait = 0.0
-		Engine.time_scale = 4.0
+		_fast(4.0)
 		await _wait(110.0)
 		Engine.time_scale = 1.0
 		for b: SkinBoat in tr_.live[id]["boats"]:

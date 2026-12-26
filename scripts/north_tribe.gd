@@ -13,6 +13,7 @@ const SEE_R := 85.0               # tới gần chừng này thì coi như đã 
 const PAD := 1.55                 # bán kính san nền = r * PAD
 const HEAL_RATE := 0.04           # ngồi sưởi: phần máu hồi mỗi giây
 const TALK_R := 3.0
+const SEAT_F := 0.30              # hoạt cảnh ngồi để hông sau gốc người 0,34 m: gốc đặt trước tâm ghế chừng này
 
 ## Bố cục (mét, cục bộ trại): +Z ra biển, đống lửa lớn ở gốc.
 ## tents: [loại, góc từ +Z (độ, dương về +X), khoảng cách, số chỗ nằm]. props: [loại, x, z, góc quay, tham số].
@@ -284,11 +285,12 @@ func _begin(id: String) -> void:
 	var J := {"isl": isl, "out": {}, "step": 0, "ms": 0.0, "peak": 0.0, "t0": Time.get_ticks_msec()}
 	_jobs[id] = J
 	var at := Transform3D(Basis(Vector3.UP, float(places[id]["yaw"])), places[id]["pos"])
-	J["task"] = WorkerThreadPool.add_task(func() -> void: _compute(id, isl, at, body, J["out"]), false, "NorthTribe")
+	var o := isl.position
+	J["task"] = WorkerThreadPool.add_task(func() -> void: _compute(id, isl, o, at, body, J["out"]), false, "NorthTribe")
 
 
 ## Luồng phụ: chỉ tính mảng, không đụng cây cảnh.
-func _compute(id: String, isl: Island, at: Transform3D, body: Dictionary, out: Dictionary) -> void:
+func _compute(id: String, isl: Island, io: Vector3, at: Transform3D, body: Dictionary, out: Dictionary) -> void:
 	var spec: Dictionary = CAMPS[id]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(id)
@@ -362,9 +364,9 @@ func _compute(id: String, isl: Island, at: Transform3D, body: Dictionary, out: D
 			var a := rng.randf_range(1.0, 2.6) * (1.0 if k == 0 else -1.0)
 			var p := Vector3(sin(a), 0, cos(a)) * rng.randf_range(39.0, 47.0)
 			var gp := at * p
-			var y := isl.position.y + isl.height_local(gp.x - isl.position.x, gp.z - isl.position.z) - at.origin.y
-			var y2 := isl.position.y + isl.height_local(gp.x + 1.5 - isl.position.x, gp.z - isl.position.z) - at.origin.y
-			if absf(y - y2) > 0.12 or y < -2.4 or isl._is_blocked(Vector2(gp.x - isl.position.x, gp.z - isl.position.z), -8.0) and tries < 40:
+			var y := io.y + isl.height_local(gp.x - io.x, gp.z - io.z) - at.origin.y
+			var y2 := io.y + isl.height_local(gp.x + 1.5 - io.x, gp.z - io.z) - at.origin.y
+			if absf(y - y2) > 0.12 or y < -2.4 or isl._is_blocked(Vector2(gp.x - io.x, gp.z - io.z), -8.0) and tries < 40:
 				continue
 			_prop(["hole", p.x, p.z, a + PI, y], pb, rng, solids, boxes, stations)
 			break
@@ -405,8 +407,10 @@ static func _tent_walls(kind: String, xf: Transform3D, boxes: Array) -> void:
 			var up := (p1 - p0).normalized()
 			var side := Vector3(d.z, 0, -d.x)
 			var bx := BoxShape3D.new()
-			bx.size = Vector3(2.0 * sin(half) * lerpf(r0, r1, 0.25) / cos(half) + 0.04, p0.distance_to(p1), 0.14)
-			boxes.append([bx, xf * Transform3D(Basis(side, up, side.cross(up)), (p0 + p1) * 0.5)])
+			bx.size = Vector3(2.0 * sin(half) * lerpf(r0, r1, 0.25) / cos(half) + 0.04, p0.distance_to(p1), 0.36)
+			# Dày 0,36 m, phần dày thêm nằm phía ngoài: vách nghiêng mà mỏng thì người húc mạnh bị đẩy lọt qua.
+			var out_n := side.cross(up)
+			boxes.append([bx, xf * Transform3D(Basis(side, up, out_n), (p0 + p1) * 0.5 + out_n * 0.11)])
 
 
 func _prop(e: Array, b: NorthKit.B, rng: RandomNumberGenerator, solids: Array, boxes: Array, stations: Array) -> void:
@@ -421,7 +425,7 @@ func _prop(e: Array, b: NorthKit.B, rng: RandomNumberGenerator, solids: Array, b
 		for x: float in [-0.66, 0.0, 0.66]:
 			_solid(solids, xl, x, 0.0, 0.36)
 		for x: float in [-0.46, 0.46]:
-			stations.append({"kind": "lua", "way": [xl * Vector3(x, 0, 0.66)], "pos": xl * Vector3(x, 0, 0.0), "yaw": a + PI, "user": null})
+			stations.append({"kind": "lua", "way": [xl * Vector3(x, 0, 0.66)], "pos": xl * Vector3(x, 0, SEAT_F), "yaw": a + PI, "user": null})
 		return
 	var xf := Transform3D(Basis(Vector3.UP, float(e[3]) if e.size() > 3 and kind != "drift" else 0.0), Vector3(float(e[1]), 0, float(e[2])))
 	b.xf = xf
@@ -515,21 +519,21 @@ func _prop(e: Array, b: NorthKit.B, rng: RandomNumberGenerator, solids: Array, b
 				b.xf = Transform3D(Basis(Vector3.UP, rng.randf() * TAU), xf.origin + d * rng.randf_range(0.3, 0.8) + Vector3(rng.randf_range(-0.35, 0.35), 0.012, rng.randf_range(-0.35, 0.35)))
 				b.ink(b.vary(NorthKit.C_CUT, 0.15), NorthKit.WOOD, 0.0)
 				b.box(Vector3(rng.randf_range(0.02, 0.04), 0.008, rng.randf_range(0.04, 0.09)), Transform3D(Basis(Vector3.RIGHT, rng.randf_range(-0.3, 0.3)), Vector3.ZERO))
-			stations.append({"kind": "deo", "way": [xf.origin + d * 0.62], "pos": xf.origin, "yaw": yw, "user": null})
+			stations.append({"kind": "deo", "way": [xf.origin + d * 0.62], "pos": xf.origin + d * SEAT_F, "yaw": yw, "user": null})
 		"hole":
 			b.xf = xf.translated(Vector3(0, float(e[4]), 0))
 			xf = b.xf
 			NorthKit.ice_hole(b, rng)
-			b.xf = xf * Transform3D(Basis(), Vector3(0, 0, -1.02))
+			b.xf = xf * Transform3D(Basis(), Vector3(0, 0, -1.32))
 			NorthKit.stool(b)
 			_solid(solids, xf, 0, 0, 0.62)
 			_solid(solids, xf, 0.9, 0.2, 0.35)
-			_solid(solids, xf, 0, -1.02, 0.30)
+			_solid(solids, xf, 0, -1.32, 0.30)
 			var cs := CylinderShape3D.new()
 			cs.radius = 0.20
 			cs.height = 0.42
-			boxes.append([cs, xf * Transform3D(Basis(), Vector3(0, 0.21, -1.02))])
-			stations.append({"kind": "cau", "way": [xf * Vector3(-0.72, 0, -0.95)], "pos": xf * Vector3(0, 0, -1.02), "yaw": float(e[3]), "user": null, "far": true})
+			boxes.append([cs, xf * Transform3D(Basis(), Vector3(0, 0.21, -1.32))])
+			stations.append({"kind": "cau", "way": [xf * Vector3(-0.72, 0, -1.0)], "pos": xf * Vector3(0, 0, -1.32 + SEAT_F), "yaw": float(e[3]), "user": null, "far": true})
 		"drift":
 			var s := float(e[3])
 			NorthKit.drift(b, Vector3(s, 0.42 + s * 0.12, s * 0.62), rng)
@@ -624,10 +628,12 @@ func _build_step(id: String) -> void:
 	var done := _piece(id, J)
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0
 	J["ms"] = float(J["ms"]) + ms
-	J["peak"] = maxf(float(J["peak"]), ms)
+	if ms > float(J["peak"]):
+		J["peak"] = ms
+		J["at"] = J["step"]
 	J["step"] = int(J["step"]) + 1
 	if done:
-		stats[id] = {"thread_ms": J["cpu"], "main_ms": snappedf(J["ms"], 0.1), "peak_ms": snappedf(J["peak"], 0.1), "frames": J["step"]}
+		stats[id] = {"thread_ms": J["cpu"], "main_ms": snappedf(J["ms"], 0.1), "peak_ms": snappedf(J["peak"], 0.1), "peak_step": J.get("at", 0), "frames": J["step"]}
 		_jobs.erase(id)
 
 

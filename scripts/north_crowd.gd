@@ -190,7 +190,7 @@ func _leave_path(c: Folk) -> Array:
 	var out: Array = []
 	var room: Array = c.get_meta("room", [])
 	for i in range(room.size() - 1, -1, -1):
-		out.append([_at(room[i]), i > 0])
+		out.append([_at(room[i]), true])      # cả đoạn ra cửa: không để _keep_out đẩy xuyên vách
 	c.remove_meta("room")
 	return out
 
@@ -230,7 +230,7 @@ func _near_id(p: Vector2) -> int:
 
 
 ## Đẩy ra khỏi mọi vòng chắn (người đang đi ngoài trời bị xô lệch, hay đang chạy loạn).
-func _keep_out(g: Vector3) -> Vector3:
+func _keep_out(g: Vector3, delta: float) -> Vector3:
 	var p := _lp(g)
 	var q := p
 	for s: Array in circles:
@@ -240,6 +240,7 @@ func _keep_out(g: Vector3) -> Vector3:
 			q = (s[0] as Vector2) + (d.normalized() if d.length() > 0.01 else Vector2.RIGHT) * rr
 	if q == p:
 		return g
+	q = p.move_toward(q, 3.2 * delta + 0.004)      # đẩy dần, không giật
 	var o := xf * Vector3(q.x, 0, q.y)
 	return Vector3(o.x, g.y, o.z)
 
@@ -528,7 +529,7 @@ func _travel(c: Folk, delta: float, ch: Node3D, on_land: bool) -> void:
 		spd *= 0.85
 	var np := c.global_position + dir * minf(spd * delta, dist)
 	if not inside:
-		np = _keep_out(np)
+		np = _keep_out(np, delta)
 	# Kẹt (người chắn đường lâu): tìm đường lại.
 	if (np - c.global_position).length() < spd * delta * 0.15:
 		c.wait += delta
@@ -690,8 +691,8 @@ func _work(c: Folk, delta: float) -> void:
 				c.human.play("Sitting_Talking" if not bool(c.get_meta("warm")) and _rng.randf() < 0.6 else Human.A_SIT, 0.5)
 			on *= 1.0 if bool(c.get_meta("warm", false)) else 0.0
 			var w := sin(t * 1.7) * 0.02
-			_hold(c, true, Vector3(0.12, 0.93 + w, 0.50), Vector3(-1, 0.15, 0), Vector3(-0.1, 0.35, 1))
-			_hold(c, false, Vector3(-0.12, 0.93 - w, 0.50), Vector3(1, 0.15, 0), Vector3(0.1, 0.35, 1))
+			_hold(c, true, Vector3(0.12, 0.93 + w, 0.22), Vector3(-1, 0.15, 0), Vector3(-0.1, 0.35, 1))
+			_hold(c, false, Vector3(-0.12, 0.93 - w, 0.22), Vector3(1, 0.15, 0), Vector3(0.1, 0.35, 1))
 			p.lean = 0.16
 		"phoi":
 			_hang(c, t, on)
@@ -712,7 +713,7 @@ func _work(c: Folk, delta: float) -> void:
 			var u := fposmod(t * 0.95, 1.0)
 			var s := smoothstep(0.0, 0.5, u) if u < 0.5 else 1.0 - smoothstep(0.5, 1.0, u)
 			var ax := Vector3(-0.30, -0.12, 0.94).normalized()
-			var hold := Vector3(0.12, 0.80, 0.24)
+			var hold := Vector3(0.12, 0.80, -0.02)
 			var cut := hold + ax * lerpf(0.10, 0.36, s) + Vector3(-0.01, 0.035 + (0.04 * sin(PI * (u - 0.5) * 2.0) if u > 0.5 else 0.0), 0)
 			_hold(c, true, hold, ax, Vector3(-0.9, -0.2, -0.2))
 			_hold(c, false, cut + Vector3(-0.07, 0.03, 0), Vector3(1, 0.1, 0.1), Vector3(0.1, -0.3, 1))
@@ -722,7 +723,7 @@ func _work(c: Folk, delta: float) -> void:
 		"cau":
 			# Ngồi câu: nhấp cần đều, lâu lâu giật lên một nhịp.
 			var jig := 0.03 * sin(t * 1.3) + 0.10 * pow(maxf(0.0, sin(t * 0.37)), 24.0)
-			var g := Vector3(-0.12, 0.84 + jig * 0.6, 0.36)
+			var g := Vector3(-0.12, 0.84 + jig * 0.6, 0.10)
 			var tip := Vector3(0.0, 1.02 + jig, 0.99)
 			var ax := (tip - g).normalized()
 			_hold(c, false, g, ax, Vector3(0.75, -0.2, 0.5))
@@ -807,7 +808,7 @@ static func tool_mesh(id: String) -> ArrayMesh:
 			b.box(Vector3(0.12, 0.004, 0.022), Transform3D(Basis(), Vector3(0.03, 0, 0)))
 		"can":       # cần câu ngắn
 			b.ink(NorthKit.C_WOOD, NorthKit.WOOD)
-			b.tube(Vector3(0, 0, -0.14), Vector3(0, 0, 0.66), 0.015, 0.007, 6)
+			b.tube(Vector3(0, 0, -0.14), Vector3(0, 0, 0.91), 0.015, 0.006, 6)
 			b.ink(NorthKit.C_ROPE)
 			for k in 4:
 				NorthKit._ring(b, 0.018, 0.0, 0.004, 6)
@@ -1026,7 +1027,7 @@ func _run(c: Folk, delta: float) -> void:
 			_face_to(c, to, delta, 14.0)
 	else:
 		var np := c.global_position + c.flee_dir * spd * delta
-		var out := _keep_out(np)
+		var out := _keep_out(np, delta * 2.0)
 		var gy := ground_y(out.x, out.z)
 		var moved := Vector2(out.x - c.global_position.x, out.z - c.global_position.z).length()
 		if gy < 0.45 or moved < spd * delta * 0.35 or absf(gy - c.global_position.y) > 0.5 or Vector2(out.x - xf.origin.x, out.z - xf.origin.z).length() > 95.0:

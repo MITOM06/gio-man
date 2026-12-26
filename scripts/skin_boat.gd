@@ -15,6 +15,7 @@ const SEAT_Y := 0.44            # ván ngồi thuyền lớn
 const ROWS := [1.55, 0.35, -0.85]
 const PIT := Vector2(-0.52, 0.16)      # lỗ ngồi của xuồng (z sau, z trước)
 const SIT_H := 0.47             # mặt ghế của hoạt cảnh ngồi
+const HIP := 0.32               # hoạt cảnh ngồi để hông sau gốc người chừng này
 const PAD1 := 2.45              # dài mái chèo hai đầu
 const PAD2 := 1.50              # dài mái dầm
 
@@ -498,12 +499,18 @@ func hunter() -> int:
 ## Gốc Human ở chỗ ngồi i (cục bộ thuyền).
 func seat_xf(i: int) -> Transform3D:
 	if kind == "xuong":
-		return Transform3D(Basis(), Vector3(0, float(FLOOR[kind]) + 0.06 - SIT_H, PIT.x + 0.13))
+		return Transform3D(Basis(), Vector3(0, float(FLOOR[kind]) + 0.06 - SIT_H, PIT.x + 0.15 + HIP))
 	if i < 4:
-		return Transform3D(Basis(), Vector3(0.50 if i % 2 == 0 else -0.50, SEAT_Y - SIT_H, float(ROWS[i / 2]) - 0.02))
+		return Transform3D(Basis(), Vector3(0.50 if i % 2 == 0 else -0.50, SEAT_Y - SIT_H, float(ROWS[i / 2]) - 0.02 + HIP))
 	if i == 4:
-		return Transform3D(Basis(), Vector3(-0.30, SEAT_Y - SIT_H, -2.77))
+		return Transform3D(Basis(), Vector3(-0.30, SEAT_Y - SIT_H, -2.77 + HIP))
 	return Transform3D(Basis(), Vector3(0.0, float(FLOOR[kind]), 2.86))
+
+
+## Chỗ hông người ngồi (cục bộ thuyền); người đứng mũi thì là chỗ chân đứng.
+func _hip(i: int) -> Vector3:
+	var s := seat_xf(i).origin
+	return s if kind == "thuyen" and i == 5 else s - Vector3(0, 0, HIP)
 
 
 ## Chỗ bước lên / xuống bên mạn (cục bộ thuyền, mặt phẳng ngang).
@@ -817,7 +824,7 @@ func _grip(pp: PaddlePose, left: bool, at: Vector3, thumb: Vector3, fing: Vector
 
 func _pose_kayak(_delta: float) -> void:
 	var pad: Node3D = _paddles[0]
-	var s := seat_xf(0).origin
+	var s := _hip(0)
 	var hunting := _hunt_t >= 0.0
 	var ph := _phase * TAU
 	var k := _stroke
@@ -850,7 +857,7 @@ func _pose_kayak(_delta: float) -> void:
 func _pose_paddler(i: int, delta: float) -> void:
 	var pad: Node3D = _paddles[i]
 	var side := 1.0 if i % 2 == 0 else -1.0
-	var s := seat_xf(i).origin
+	var s := _hip(i)
 	var pp := _pp(i)
 	# Cả thuyền chèo đều nhịp, hàng sau trễ một chút theo hàng trước.
 	var p := fposmod(_phase - 0.02 * (i / 2), 1.0)
@@ -888,14 +895,14 @@ func _pose_paddler(i: int, delta: float) -> void:
 	_grip(pp, not left_low, top, Vector3(side, 0, 0.2), Vector3(side * 0.35, -0.15, 0.9))
 	pp.lean = lerpf(0.10, lerpf(0.08, 0.40, fwd), k)
 	pp.twist = side * lerpf(-0.22, 0.34, fwd) * k
-	pp.sole = global_transform * Vector3(s.x, float(FLOOR[kind]), s.z + 0.3)
+	pp.sole = global_transform * Vector3(s.x, float(FLOOR[kind]), s.z + 0.42)
 	if i == 0 and delta > 0.0 and k > 0.5 and int(_phase) != int(_phase - delta * 0.5):
 		Sfx.play("splash", global_position, -17.0)
 
 
 func _pose_steer() -> void:
 	var pad: Node3D = _paddles[4]
-	var s := seat_xf(4).origin
+	var s := _hip(4)
 	var sw := clampf(turn * 0.9, -0.28, 0.28)
 	var top := Vector3(s.x - 0.16 - sw * 0.25, SEAT_Y + 0.66, s.z + 0.30)
 	var low := Vector3(s.x - 0.52, SEAT_Y + 0.27, s.z + 0.06)
@@ -912,14 +919,14 @@ func _pose_steer() -> void:
 	_grip(pp, true, top, Vector3(-1, 0, 0.1), Vector3(-0.3, -0.15, 0.9))
 	pp.lean = 0.10
 	pp.twist = 0.22 + sw
-	pp.sole = global_transform * Vector3(s.x, float(FLOOR[kind]), s.z + 0.3)
+	pp.sole = global_transform * Vector3(s.x, float(FLOOR[kind]), s.z + 0.42)
 
 
 ## Người săn: cầm lao chờ, ngắm, ném, kéo dây tay này tay kia, nhấc cá lên thuyền.
 func _pose_hunter() -> void:
 	var i := hunter()
 	var pp := _pp(i)
-	var s := seat_xf(i).origin
+	var s := _hip(i)
 	var small := kind == "xuong"
 	var sh := (float(FLOOR[kind]) + 0.62) if small else (s.y + 1.42)      # ngang vai
 	var hung := Vector3(-0.17, 0.27, 0.75) if small else Vector3(0.44, SEAT_Y + 0.32, 2.3)
