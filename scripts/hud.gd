@@ -425,7 +425,7 @@ const HELP_ROWS := {
 	"swim": [
 		"— Dưới nước —",
 		"W A S D: bơi (khi đã lặn, W bơi theo hướng nhìn)  ·  Shift: bơi nhanh",
-		"Giữ C: lặn  ·  giữ Space: ngoi lên  ·  chuột trái: chém",
+		"Giữ C: lặn  ·  giữ Space: ngoi lên  ·  đang bơi thì không chém, không bắn được",
 		"F: mở rương dưới đáy  ·  bơi vào mạn tàu: bám trèo lên",
 	],
 	"hunt": [
