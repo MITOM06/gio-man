@@ -2,13 +2,15 @@ class_name TempleBuild
 extends RefCounted
 ## Dựng hình khối Đền Thuyền Đá cho scripts/temple.gd (ROADMAP AF1). Mọi thứ theo toạ độ cục bộ của đền:
 ## gốc = giữa cổng, y = 0 là mặt sân, +Z đi vào trong (về phía núi), +X sang phải.
-##   z 0        cổng tam quan, tường bao 72 x 132 m (tường đông sập một mảng ở z 40..46, tường tây ở z 96..101)
-##   z 2..55    sân ngoài: lối giữa, nhà bia, gác chuông đổ, trại quân, chỗ đào bới
+##   z 0        cổng đá ba cửa, tường bao 72 x 132 m (tường đông sập một mảng ở z 40..46, tường tây ở z 96..101)
+##   z 2..55    sân ngoài: lối giữa, nhà bia, hàng cột đổ, trại quân, chỗ đào bới
 ##   z 55..66   bậc lớn lên nền đá (cao 4,5 m)
 ##   z 66..128  nền đá: hiên trước, chính điện (gác lửng cao 9,5 m, hai gian bên), Cửa Sóng, hậu cung
 ##   dưới nền   cầu thang từ hậu cung xuống, hành lang bệ đá, khoang Thuyền Đá, lối kín ra mặt tây
 ## Khối lớn gộp vào một mesh thấy từ xa, chi tiết nhỏ vào mesh chỉ thấy gần; va chạm vào Temple.body; chướng ngại
 ## cho người máy (theo tầng) vào Temple.obs_grid; sàn cho người máy vào Temple.floors.
+## Kiểu dáng (chốt 26/12): đền bậc đá trong rừng kiểu Trung Mỹ, tự dựng, không chép công trình có thật: khối đá vát giật
+## cấp, gờ trát đỏ, mào đá đục lỗ trên nóc, trụ đá khắc có bát lửa, tượng chiến binh đá. Không mái ngói, không mái cong.
 
 const D := Temple.DECK
 const G := Temple.GAL
@@ -32,7 +34,8 @@ var carved: Material           # đá mịn tạc tượng
 var dark: Material             # nét khắc
 var bronze: Material
 var moss: Material
-var tile: Material
+var paint: Material             # gờ trát vữa đỏ đã bạc
+var basin: Array                # bát đá (bàn tế, trụ lửa): mảng mesh của TownProps.lathe
 
 
 ## Chuẩn bị; các bước dựng trả về để Temple chạy rải qua nhiều khung (khỏi khựng) hoặc chạy hết một lượt.
@@ -46,7 +49,8 @@ func steps_for(t: Temple) -> Array:
 	dark = GeoKit.flat("dc_carve", Color(0.13, 0.13, 0.12), 0.95)
 	bronze = GeoKit.flat("dc_bronze", Color(0.42, 0.33, 0.16), 0.42, 0.75)
 	moss = GeoKit.flat("dc_moss", Color(0.20, 0.31, 0.13), 0.95)
-	tile = GeoKit.mat("roof_tile", Color(0.62, 0.40, 0.32), 1.0, 0.0, true)
+	paint = GeoKit.mat("plaster", Color(0.60, 0.30, 0.23))
+	basin = TownProps.lathe("dc_basin", [Vector2(0.0, 0.0), Vector2(0.5, 0.0), Vector2(0.6, 0.12), Vector2(0.9, 0.62), Vector2(0.76, 0.62), Vector2(0.5, 0.3), Vector2(0.0, 0.26)], 12)
 	var dummy := Island.new()        # OutpostKit cần một Island để gắn đèn lửa
 	dummy.collision_layer = 0
 	T.root.add_child(dummy)
@@ -240,14 +244,16 @@ func stele(pos: Vector3, yaw: float, i: int) -> void:
 	var bs := Basis(Vector3.UP, yaw)
 	box(blk, Vector3(1.8, 0.5, 1.0), pos + Vector3(0, 0.25, 0), yaw)
 	box(st, Vector3(1.3, 2.2, 0.34), pos + Vector3(0, 1.6, 0), yaw)
-	bt.box(st, Vector3(1.5, 0.24, 0.46), Transform3D(bs, pos + Vector3(0, 2.82, 0)), 0.05)
+	bt.box(st, Vector3(0.9, 0.26, 0.34), Transform3D(bs, pos + Vector3(0, 2.82, 0)), 0.08)
+	for sx: float in [-1.0, 1.0]:
+		sm.box(dark, Vector3(0.05, 1.9, 0.02), Transform3D(bs, pos + bs * Vector3(sx * 0.58, 1.6, 0.176)), 0.0)
 	for k in 7:
 		var w := 0.9 if k % 3 != 2 else 0.55
 		sm.box(dark, Vector3(w, 0.05, 0.02), Transform3D(bs, pos + bs * Vector3(-0.05 + (0.9 - w) * 0.4, 2.45 - k * 0.24, 0.176)), 0.0)
 	act(pos + bs * Vector3(0, 1.0, 1.2), 2.4, "[F] Đọc bia đá", T.read_stele.bind(i))
 
 
-## Tượng hộ pháp đứng chống kiếm (cao ~3,2 m x s), dựng vào batch b quanh gốc base.
+## Tượng chiến binh đá đứng chống chày (cao ~4 m x s): mũ lông xoè, khuyên tai, tấm ngực tròn. Dựng vào batch b quanh base.
 func guardian(b: GeoKit.Batch, m: Material, base: Vector3, yaw: float, s := 1.0) -> void:
 	var bs := Basis(Vector3.UP, yaw)
 	var put := func(size: Vector3, off: Vector3, tilt := Basis()) -> void:
@@ -257,31 +263,35 @@ func guardian(b: GeoKit.Batch, m: Material, base: Vector3, yaw: float, s := 1.0)
 		put.call(Vector3(0.42, 1.15, 0.5), Vector3(sx * 0.3, 0.97, 0))
 		put.call(Vector3(0.36, 1.0, 0.4), Vector3(sx * 0.62, 2.1, 0.08), Basis(Vector3.BACK, sx * 0.2))
 		put.call(Vector3(0.5, 0.3, 0.6), Vector3(sx * 0.68, 2.72, 0))
+		put.call(Vector3(0.14, 0.32, 0.32), Vector3(sx * 0.42, 3.0, 0.0))
 	put.call(Vector3(1.05, 1.2, 0.62), Vector3(0, 2.1, 0))
 	put.call(Vector3(1.2, 0.3, 0.7), Vector3(0, 1.62, 0))
+	put.call(Vector3(0.5, 0.5, 0.1), Vector3(0, 2.32, 0.34))
 	b.mesh(GeoKit.rock_mesh(5), Transform3D(bs.scaled(Vector3(0.36, 0.42, 0.36) * s), base + bs * (Vector3(0, 3.02, 0) * s)), m)
-	put.call(Vector3(0.62, 0.2, 0.62), Vector3(0, 3.42, 0))
-	put.call(Vector3(0.18, 0.34, 0.5), Vector3(0, 3.62, 0))
-	# Thanh kiếm đá chống trước mặt, hai tay đặt lên chuôi.
-	put.call(Vector3(0.16, 1.9, 0.1), Vector3(0, 1.35, 0.48))
-	put.call(Vector3(0.6, 0.12, 0.14), Vector3(0, 2.2, 0.48))
+	# Mũ: vành đá quanh trán, tấm lông xoè rộng dựng sau đầu.
+	put.call(Vector3(0.8, 0.2, 0.74), Vector3(0, 3.42, 0))
+	put.call(Vector3(1.5, 0.5, 0.16), Vector3(0, 3.72, -0.14))
+	# Cây chày đá chống trước mặt, hai tay đặt lên cán.
+	put.call(Vector3(0.14, 1.5, 0.14), Vector3(0, 1.6, 0.48))
+	put.call(Vector3(0.34, 0.62, 0.24), Vector3(0, 0.71, 0.48))
 
 
-## Cột đèn đá ven lối.
-func stone_lantern(x: float, z: float, lit: bool) -> void:
+## Trụ đá khắc ven lối, trên đỉnh là bát lửa đá (lit: đang cháy).
+func fire_post(x: float, z: float, lit: bool) -> void:
 	var b := Vector3(x, 0, z)
-	bt.box(blk, Vector3(0.9, 0.3, 0.9), Transform3D(Basis(), b + Vector3(0, 0.15, 0)), 0.05)
-	bt.cyl(st, b + Vector3(0, 0.3, 0), b + Vector3(0, 1.5, 0), 0.2, 0.16, 8, false)
-	bt.box(blk, Vector3(0.8, 0.16, 0.8), Transform3D(Basis(), b + Vector3(0, 1.58, 0)), 0.04)
-	bt.box(st, Vector3(0.56, 0.5, 0.56), Transform3D(Basis(), b + Vector3(0, 1.91, 0)), 0.05)
-	for a: float in [0.0, PI * 0.5]:
-		sm.box(dark, Vector3(0.6, 0.26, 0.2), Transform3D(Basis(Vector3.UP, a), b + Vector3(0, 1.91, 0)), 0.0)
-	bt.box(blk, Vector3(1.0, 0.14, 1.0), Transform3D(Basis(), b + Vector3(0, 2.23, 0)), 0.04)
-	bt.box(st, Vector3(0.5, 0.2, 0.5), Transform3D(Basis(), b + Vector3(0, 2.4, 0)), 0.06)
+	bt.box(blk, Vector3(1.0, 0.3, 1.0), Transform3D(Basis(), b + Vector3(0, 0.15, 0)), 0.05)
+	bt.box(st, Vector3(0.62, 1.5, 0.62), Transform3D(Basis(), b + Vector3(0, 1.05, 0)), 0.05)
+	bt.box(blk, Vector3(0.86, 0.2, 0.86), Transform3D(Basis(), b + Vector3(0, 1.9, 0)), 0.04)
+	for a: float in [0.0, PI * 0.5, PI, PI * 1.5]:
+		var fb := Basis(Vector3.UP, a)
+		_glyph(sm, dark, "song", b + fb * Vector3(0, 1.3, 0.315), fb, 0.5)
+		_glyph(sm, dark, "song", b + fb * Vector3(0, 0.9, 0.315), fb, 0.5)
+	TownProps.put(bt, carved, basin, Transform3D(Basis().scaled(Vector3(0.5, 0.5, 0.5)), b + Vector3(0, 2.0, 0)))
 	_col(b + Vector3(0, 1.25, 0), Vector3(0.8, 2.5, 0.8))
 	_ob_circle(x, z, 0.55, 0.0, 2.5)
 	if lit:
-		_lamp(b + Vector3(0, 1.91, 0), 1.3, 8.0)
+		_flame(b + Vector3(0, 2.34, 0), 0.6)
+		_lamp(b + Vector3(0, 2.7, 0), 1.6, 9.0)
 
 
 ## Đèn dầu nhỏ (không bóng đổ, mờ dần theo khoảng cách) cho chỗ kín.
@@ -322,41 +332,57 @@ func _flame(at: Vector3, s := 1.0) -> void:
 	T.root.add_child(f)
 
 
-## Mái dốc bốn phía (chóp cụt): chân mái x0..x1, z0..z1 ở y, lên h thì co vào ix / iz; bốn góc có đao cong.
-func hip(m: Material, x0: float, x1: float, z0: float, z1: float, y: float, h: float, ix: float, iz: float) -> void:
+## Bậc đá vát bốn phía (chóp cụt, kiểu đền bậc): chân x0..x1, z0..z1 ở y, lên h thì mỗi phía co vào `inset`; trên mép có
+## thể thêm một gờ đá thẳng cao `band` nhô ra 0,25 m (band_m: vật liệu gờ). Chỉ là hình (không ai lên tới), không va chạm.
+## Trả về [x0, x1, z0, z1, y] của mặt trên để chồng bậc kế.
+func talud(m: Material, x0: float, x1: float, z0: float, z1: float, y: float, h: float, inset: float, band := 0.0, band_m: Material = null) -> Array:
 	var lo := [Vector3(x0, y, z0), Vector3(x1, y, z0), Vector3(x1, y, z1), Vector3(x0, y, z1)]
-	var hi := [Vector3(x0 + ix, y + h, z0 + iz), Vector3(x1 - ix, y + h, z0 + iz), Vector3(x1 - ix, y + h, z1 - iz), Vector3(x0 + ix, y + h, z1 - iz)]
+	var hi := [Vector3(x0 + inset, y + h, z0 + inset), Vector3(x1 - inset, y + h, z0 + inset), Vector3(x1 - inset, y + h, z1 - inset), Vector3(x0 + inset, y + h, z1 - inset)]
 	var mid := Vector3((x0 + x1) * 0.5, y, (z0 + z1) * 0.5)
-	var mst := SurfaceTool.new()
-	mst.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# UV theo mét trên từng mặt (như hộp của GeoKit: 1 đơn vị = 2 m), hàng đá chạy ngang theo cạnh chân.
+	var vs := PackedVector3Array()
+	var ns := PackedVector3Array()
+	var uvs := PackedVector2Array()
 	var quads: Array = []
 	for i in 4:
 		quads.append([lo[i], lo[(i + 1) % 4], hi[(i + 1) % 4], hi[i]])
 	quads.append([hi[0], hi[1], hi[2], hi[3]])
 	for q: Array in quads:
-		var n := ((q[1] as Vector3) - (q[0] as Vector3)).cross((q[2] as Vector3) - (q[0] as Vector3)).normalized()
-		var out := ((q[0] as Vector3) + (q[2] as Vector3)) * 0.5 - mid
+		var q0: Vector3 = q[0]
+		var ua := ((q[1] as Vector3) - q0).normalized()
+		var n := ua.cross((q[2] as Vector3) - q0).normalized()
+		var out := (q0 + (q[2] as Vector3)) * 0.5 - mid
 		var flip := n.dot(Vector3(out.x, absf(out.y) + 0.01, out.z)) < 0.0
 		if flip:
 			n = -n
+		var va := n.cross(ua)
 		# Godot: mặt trước theo chiều kim đồng hồ nhìn từ phía pháp tuyến.
 		var idx := [0, 1, 2, 0, 2, 3] if flip else [0, 2, 1, 0, 3, 2]
 		for k: int in idx:
-			mst.set_normal(n)
-			mst.set_uv(Vector2((q[k] as Vector3).x, (q[k] as Vector3).z))
-			mst.add_vertex(q[k])
-	bt.mesh(mst.commit(), Transform3D(), m)
-	for i in 4:
-		# Bờ mái dọc bốn cạnh xiên và đầu đao hếch lên ở góc.
-		var a: Vector3 = lo[i]
-		var b: Vector3 = hi[i]
-		var dir := (a - b)
-		dir.y = 0.0
-		dir = dir.normalized()
-		bt.beam(st, a + Vector3(0, 0.08, 0), b + Vector3(0, 0.08, 0), 0.36, 0.3)
-		bt.beam(st, a + Vector3(0, 0.05, 0) - dir * 0.3, a + dir * 0.9 + Vector3(0, 0.75, 0), 0.32, 0.3)
-	bt.beam(blk, hi[0], hi[1], 0.4, 0.4)
-	bt.beam(blk, hi[3], hi[2], 0.4, 0.4)
+			var p: Vector3 = q[k]
+			vs.append(p)
+			ns.append(n)
+			uvs.append(Vector2(p.dot(ua), p.dot(va)) * 0.5)
+	bt._add("p%d" % m.get_instance_id(), m, [vs, ns, uvs], Transform3D.IDENTITY, true)
+	var top := y + h
+	if band > 0.0:
+		bt.box(band_m if band_m != null else blk, Vector3(x1 - x0 - inset * 2.0 + 0.5, band, z1 - z0 - inset * 2.0 + 0.5), Transform3D(Basis(), Vector3(mid.x, top + band * 0.5, mid.z)), 0.05)
+		top += band
+	return [x0 + inset, x1 - inset, z0 + inset, z1 - inset, top]
+
+
+## Mào đá trên nóc: bức vách đục lỗ đứng dọc trục X, tâm (xc, z), chân ở y, rộng w, thân cao h, n trụ; crest: thêm hai
+## nấc giật cấp trên đỉnh.
+func comb(xc: float, z: float, y: float, w: float, h: float, n: int, th := 0.9, crest := true) -> void:
+	bt.box(blk, Vector3(w + 0.6, 0.5, th + 0.5), Transform3D(Basis(), Vector3(xc, y + 0.25, z)), 0.05)
+	for i in n:
+		var x := xc - w * 0.5 + (i + 0.5) * w / n
+		bt.box(st, Vector3(w / n * 0.52, h, th), Transform3D(Basis(), Vector3(x, y + 0.5 + h * 0.5, z)), 0.06)
+	bt.box(st, Vector3(w, 0.4, th * 0.8), Transform3D(Basis(), Vector3(xc, y + 0.5 + h * 0.5, z)), 0.04)
+	bt.box(paint, Vector3(w + 0.4, 0.5, th + 0.3), Transform3D(Basis(), Vector3(xc, y + 0.75 + h, z)), 0.05)
+	if crest:
+		bt.box(st, Vector3(w * 0.6, 0.6, th), Transform3D(Basis(), Vector3(xc, y + 1.3 + h, z)), 0.05)
+		bt.box(st, Vector3(w * 0.28, 0.6, th), Transform3D(Basis(), Vector3(xc, y + 1.9 + h, z)), 0.05)
 
 
 ## Chậu lửa đồng trên chân đá (trong điện, dưới hầm).
@@ -500,7 +526,7 @@ func _walls() -> void:
 
 
 func _gate() -> void:
-	# Bốn trụ, ba lối (giữa rộng 4,4 cao 5,2; hai bên rộng 2,2 cao 3,4), mái đá giật cấp.
+	# Bốn trụ, ba lối (giữa rộng 4,4 cao 5,2; hai bên rộng 2,2 cao 3,4), trên là khối đá vát và mào đá đục lỗ.
 	for e: Array in [[-9.0, -6.0], [-3.8, -2.2], [2.2, 3.8], [6.0, 9.0]]:
 		var x0: float = e[0]
 		var x1: float = e[1]
@@ -509,7 +535,8 @@ func _gate() -> void:
 		box(blk, Vector3(2.2, 1.8, 3.0), Vector3(s * 4.9, 4.3, 0), 0.0, true, 0.05)
 	box(blk, Vector3(18.0, 1.8, 3.0), Vector3(0, 6.1, 0), 0.0, true, 0.05)
 	slab(st, -10.2, 10.2, -2.5, 2.5, 7.4, 0.4)
-	hip(tile, -11.0, 11.0, -3.1, 3.1, 7.4, 2.0, 2.6, 2.7)
+	var g1 := talud(st, -10.2, 10.2, -2.5, 2.5, 7.4, 1.3, 0.45, 0.4, paint)
+	comb(0.0, 0.0, float(g1[4]), 11.0, 1.2, 5, 0.8, false)
 	for s2: float in [-1.0, 1.0]:
 		_glyph(bt, dark, "song", Vector3(0, 6.1, 1.52 * s2), Basis(), 3.0)
 		_glyph(bt, dark, "song", Vector3(0, 5.75, 1.52 * s2), Basis(), 3.0)
@@ -524,21 +551,27 @@ func _court() -> void:
 	slab(pave, -20.0, 20.0, 1.6, 55.0, 0.07, 0.14, false)
 	for i in 4:
 		for s: float in [-1.0, 1.0]:
-			stone_lantern(s * 7.5, 10.0 + i * 12.0, i == 1)
-	# Lư hương lớn giữa sân.
-	var urn := TownProps.lathe("dc_urn", [Vector2(0.0, 0.0), Vector2(0.5, 0.0), Vector2(0.42, 0.2), Vector2(0.8, 0.7), Vector2(0.95, 1.1), Vector2(0.78, 1.25), Vector2(0.0, 1.1)], 14)
+			fire_post(s * 7.5, 10.0 + i * 12.0, i % 2 == 1)
+	# Bàn tế tròn giữa sân: hai bậc đá tròn trên bệ vuông, mặt trên lõm, quanh thân khắc sóng.
 	box(blk, Vector3(2.6, 0.4, 2.6), Vector3(0, 0.2, 27.0))
-	TownProps.put(bt, bronze, urn, Transform3D(Basis(), Vector3(0, 0.4, 27.0)))
+	bt.cyl(st, Vector3(0, 0.4, 27.0), Vector3(0, 0.95, 27.0), 1.15, 1.1, 14)
+	bt.cyl(carved, Vector3(0, 0.95, 27.0), Vector3(0, 1.25, 27.0), 0.82, 0.86, 14)
+	sm.cyl(dark, Vector3(0, 1.25, 27.0), Vector3(0, 1.262, 27.0), 0.5, 0.5, 12)
+	for i in 6:
+		var fa := Basis(Vector3.UP, TAU * i / 6.0)
+		_glyph(sm, dark, "song", Vector3(0, 0.62, 27.0) + fa * Vector3(0, 0, 1.135), fa, 0.8)
 	_col(Vector3(0, 1.05, 27.0), Vector3(1.7, 1.3, 1.7))
 	_ob_circle(0.0, 27.0, 1.5, 0.0, 1.7)
-	# Nhà bia phía tây: bốn cột, mái đá, bia thứ nhất.
+	# Nhà bia phía tây: bốn trụ vuông, nóc đá vát, bia thứ nhất.
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
-			column(st, -21.0 + sx * 2.4, 15.0 + sz * 2.4, 0.0, 3.6, 0.3)
+			box(st, Vector3(0.8, 3.6, 0.8), Vector3(-21.0 + sx * 2.4, 1.8, 15.0 + sz * 2.4), 0.0, true, 0.07)
 	slab(st, -24.2, -17.8, 11.8, 18.2, 4.0, 0.4)
-	hip(tile, -24.9, -17.1, 11.1, 18.9, 4.0, 2.2, 3.5, 3.5)
+	var c1 := talud(st, -24.2, -17.8, 11.8, 18.2, 4.0, 0.8, 0.3, 0.3, paint)
+	var c2 := talud(st, float(c1[0]) + 0.9, float(c1[1]) - 0.9, float(c1[2]) + 0.9, float(c1[3]) - 0.9, float(c1[4]), 0.7, 0.25)
+	bt.box(blk, Vector3(1.8, 0.4, 1.8), Transform3D(Basis(), Vector3(-21.0, float(c2[4]) + 0.2, 15.0)), 0.06)
 	stele(Vector3(-21.0, 0, 15.0), PI * 0.5, 1)
-	# Gác chuông đổ phía đông: cột gãy, chuông đồng lăn dưới đất.
+	# Hàng cột đổ phía đông: cột gãy, đĩa đá khắc sóng (nắp giếng tế) lăn tựa nghiêng dưới đất.
 	for e: Array in [[18.6, 21.6, 3.4], [23.4, 21.6, 1.3], [18.6, 26.4, 0.8], [23.4, 26.4, 2.5]]:
 		var hh: float = e[2]
 		bt.cyl(st, Vector3(float(e[0]), 0, float(e[1])), Vector3(float(e[0]), hh, float(e[1])), 0.36, 0.33, 10)
@@ -547,11 +580,15 @@ func _court() -> void:
 	bt.cyl(st, Vector3(19.6, 0.33, 28.6), Vector3(22.6, 0.33, 29.4), 0.33, 0.36, 10)
 	_col(Vector3(21.1, 0.33, 29.0), Vector3(0.7, 0.66, 3.1), atan2(3.0, 0.8))
 	_ob_box(21.1, 29.0, 0.4, 1.6, atan2(3.0, 0.8), 0.0, 0.9)
-	var bell := TownProps.lathe("dc_bell", [Vector2(0.0, 0.0), Vector2(0.75, 0.0), Vector2(0.7, 0.15), Vector2(0.56, 0.7), Vector2(0.44, 1.1), Vector2(0.2, 1.3), Vector2(0.0, 1.34)], 14)
-	TownProps.put(bt, bronze, bell, Transform3D(Basis(Vector3.BACK, 1.25), Vector3(21.6, 0.72, 24.0)))
+	var dax := Vector3(cos(0.45), sin(0.45), 0.0)
+	var dc := Vector3(21.3, 0.82, 24.0)
+	bt.cyl(carved, dc - dax * 0.15, dc + dax * 0.15, 0.8, 0.8, 16)
+	var dbs := Basis(Vector3.BACK, 0.45) * Basis(Vector3.UP, PI * 0.5)
+	for k2 in 3:
+		_glyph(sm, dark, "song", dc + dax * 0.165 + dbs * Vector3(0, 0.3 - k2 * 0.3, 0), dbs, 0.9)
 	_col(Vector3(21.0, 0.7, 24.0), Vector3(1.6, 1.4, 1.5))
 	_ob_circle(21.0, 24.0, 0.95, 0.0, 1.5)
-	# Hai pho hộ pháp canh chân bậc lớn.
+	# Hai tượng chiến binh đá canh chân bậc lớn.
 	for s2: float in [-1.0, 1.0]:
 		guardian(bt, carved, Vector3(s2 * 10.5, 0, 51.0), PI, 1.15)
 		_col(Vector3(s2 * 10.5, 2.0, 51.0), Vector3(1.8, 4.0, 1.6))
@@ -580,7 +617,7 @@ func _camp() -> void:
 	k.kegs(Vector2(-26.5, 47.5), 3)
 	k.sacks(Vector2(-20.5, 45.0))
 	k.flag(Vector2(-9.0, 50.0), "navy" if T.foe() == "navy" else "pirate", 7.5, 0.4)
-	# Chỗ đào: phiến lát bị cạy xếp chồng, đống đất, xe chở đất, một pho hộ pháp bị giật đổ.
+	# Chỗ đào: phiến lát bị cạy xếp chồng, đống đất, xe chở đất, một tượng chiến binh bị giật đổ.
 	var dirt := GeoKit.rock_mat("dc_dirt", Color(0.36, 0.28, 0.20))
 	for i in 4:
 		box(pave, Vector3(1.4, 0.16, 1.0), Vector3(9.5, 0.16 + i * 0.17, 41.5), 0.12 * i, false, 0.03)
@@ -602,8 +639,8 @@ func _camp() -> void:
 	fm.transform = Transform3D(Basis(Vector3.UP, 0.5) * Basis(Vector3.RIGHT, -PI * 0.5), Vector3(19.5, 0.62, 46.5))
 	fm.visibility_range_end = VIEW
 	T.root.add_child(fm)
-	_col(Vector3(20.4, 0.6, 48.1), Vector3(1.6, 1.2, 3.9), 0.5)
-	_ob_box(20.4, 48.1, 0.8, 1.95, 0.5, 0.0, 1.3)
+	_col(Vector3(20.45, 0.6, 48.2), Vector3(1.7, 1.2, 4.2), 0.5)
+	_ob_box(20.45, 48.2, 0.85, 2.1, 0.5, 0.0, 1.3)
 	var cache := act(Vector3(13.6, 0.6, 43.6), 2.2, "[F] Lục đống đồ đào được", func() -> void:
 		T.take_loot("dc:l3", 220, "Bọn đào bới gom được ít đồ đồng vụn và mấy thỏi bạc: +%s vàng."), func() -> bool: return not T.has("dc:l3"))
 	cache["at"] = Vector3(13.6, 0.6, 43.6)
@@ -650,13 +687,13 @@ func _podium() -> void:
 		rail.call(Vector2(s * 27.8, 66.0), Vector2(s * 27.8, 83.0))
 		rail.call(Vector2(s * 27.8, 101.0), Vector2(s * 27.8, 128.0))
 	rail.call(Vector2(-28, 127.8), Vector2(28, 127.8))
-	# Hiên trước: hai đỉnh đồng, đuốc.
+	# Hiên trước: hai bát đá trên bệ, đuốc.
 	lvl[0] = D
 	kit.torch(Vector2(-6.0, 70.0), 2.2)
 	kit.torch(Vector2(6.0, 70.0), 2.2)
 	for s2: float in [-1.0, 1.0]:
 		box(blk, Vector3(1.6, 0.5, 1.6), Vector3(s2 * 12.0, D + 0.25, 72.0))
-		TownProps.put(bt, bronze, TownProps.lathe("dc_urn", [], 14), Transform3D(Basis().scaled(Vector3(0.75, 0.75, 0.75)), Vector3(s2 * 12.0, D + 0.5, 72.0)))
+		TownProps.put(bt, carved, basin, Transform3D(Basis(), Vector3(s2 * 12.0, D + 0.5, 72.0)))
 		_col(Vector3(s2 * 12.0, D + 1.0, 72.0), Vector3(1.2, 1.0, 1.2))
 		_ob_circle(s2 * 12.0, 72.0, 1.0, D, D + 1.5)
 
@@ -678,11 +715,11 @@ func _hall() -> void:
 	wall(st, Vector2(16.6, 90.5), Vector2(16.6, 93.5), G + 2.6, D + H - G - 2.6, 1.2, false)
 	_ob_box(16.6, 90.65, 0.6, 0.15, 0.0, y, y + 3.2)
 	_ob_box(16.6, 93.35, 0.6, 0.15, 0.0, y, y + 3.2)
-	# Trần và mái giật cấp.
+	# Trần, hai bậc đá vát gờ đỏ và mào đá trên nóc.
 	slab(st, -17.9, 17.9, 77.3, 106.9, y + H + 0.6, 0.7)
-	hip(tile, -19.6, 19.6, 75.6, 108.6, y + H + 0.6, 3.6, 9.0, 8.0)
-	slab(blk, -10.0, 10.0, 84.4, 99.8, y + H + 5.4, 1.9)
-	hip(tile, -12.4, 12.4, 82.0, 102.2, y + H + 5.4, 4.0, 5.5, 9.4)
+	var r1 := talud(st, -17.9, 17.9, 77.3, 106.9, y + H + 0.6, 2.2, 0.8, 0.5, paint)
+	var r2 := talud(st, float(r1[0]) + 2.4, float(r1[1]) - 2.4, float(r1[2]) + 2.4, float(r1[3]) - 2.4, float(r1[4]), 2.0, 0.7, 0.45, blk)
+	comb(0.0, 92.1, float(r2[4]), 13.0, 2.6, 5)
 	# Trụ áp tường và gờ đá quanh thân điện, khỏi là một mảng phẳng.
 	for zp: float in [79.2, 84.6, 99.4, 104.9]:
 		for sp: float in [-1.0, 1.0]:
@@ -701,7 +738,7 @@ func _hall() -> void:
 	bt.box(Settlement.m_dark(), Vector3(2.1, 4.8, 0.14), Transform3D(Basis(Vector3.UP, 0.0) * Basis(Vector3.RIGHT, 0.16), Vector3(3.4, y + 2.35, 77.5)), 0.03)
 	_col(Vector3(3.4, y + 2.35, 77.6), Vector3(2.1, 4.8, 0.5))
 	_ob_box(3.4, 77.6, 1.05, 0.3, 0.0, y, y + 4.8)
-	# Gác lửng ba mặt (tây, sau, đông), lan can phía trong; mặt tây chừa chỗ dựng thang tre.
+	# Gác lửng ba mặt (tây, sau, đông), lan can phía trong; mặt tây chừa chỗ dựng thang gỗ.
 	slab(blk, -16.0, -13.0, 79.2, 105.0, G, 0.4)
 	slab(blk, 13.0, 16.0, 79.2, 105.0, G, 0.4)
 	slab(blk, -13.0, 13.0, 102.0, 105.0, G, 0.4)
@@ -720,7 +757,7 @@ func _hall() -> void:
 	# Bệ thờ giữa điện, bàn bản đồ và thùng thuốc súng của bọn đào bới trước Cửa Sóng.
 	box(blk, Vector3(4.4, 1.0, 2.0), Vector3(0, y + 0.5, 94.0))
 	box(st, Vector3(3.2, 0.5, 1.2), Vector3(0, y + 1.25, 94.3))
-	TownProps.put(bt, bronze, TownProps.lathe("dc_urn", [], 14), Transform3D(Basis().scaled(Vector3(0.5, 0.55, 0.5)), Vector3(0, y + 1.0, 93.4)))
+	TownProps.put(bt, carved, basin, Transform3D(Basis().scaled(Vector3(0.6, 0.6, 0.6)), Vector3(0, y + 1.0, 93.4)))
 	lvl[0] = y
 	kit.table(Vector3(-4.6, y, 99.6), Basis(Vector3.UP, 0.3), 2.2, 1.1)
 	_col(Vector3(-4.6, y + 0.42, 99.6), Vector3(2.2, 0.84, 1.1), 0.3)
@@ -767,20 +804,20 @@ func _hall() -> void:
 		sm.cyl(bone, sk + Vector3(sx3 * 0.2, 0.05, -0.5), sk + Vector3(sx3 * 0.5, 0.05, 0.0), 0.022, 0.02, 5)
 	sm.box(GeoKit.flat("dc_paper", Color(0.80, 0.74, 0.58), 0.9), Vector3(0.3, 0.03, 0.4), Transform3D(Basis(Vector3.UP, 0.4), sk + Vector3(0.55, 0.03, -0.2)), 0.0)
 	act(sk + Vector3(0.4, 0.4, 0.0), 2.0, "[F] Đọc trang nhật ký bên bộ xương", T.read_note.bind(2))
-	# Thang tre bọn đào bới dựng lên gác tây.
-	var bam := GeoKit.flat("dc_bamboo", Color(0.62, 0.55, 0.30), 0.8)
+	# Thang gỗ bọn đào bới dựng lên gác tây.
+	var bam := OutpostKit.m_timber()
 	var foot := Vector3(-11.3, y, 96.0)
 	var top := Vector3(-12.75, G + 0.5, 96.0)
 	for sz: float in [-0.3, 0.3]:
-		bt.cyl(bam, foot + Vector3(0, 0, sz), top + Vector3(0, 0, sz), 0.045, 0.04, 6)
+		bt.cyl(bam, foot + Vector3(0, 0, sz), top + Vector3(0, 0, sz), 0.055, 0.05, 6)
 	for i2 in 13:
 		var p := foot.lerp(top, (i2 + 0.6) / 13.5)
 		sm.cyl(bam, p + Vector3(0, 0, -0.34), p + Vector3(0, 0, 0.34), 0.025, 0.025, 5)
 	var lad_a := foot + Vector3(0.25, 0, 0)
 	var lad_b := Vector3(-12.45, G, 96.0)
 	var over := Vector3(-13.9, G, 96.0)
-	act(foot + Vector3(0.7, 0.9, 0), 1.7, "[F] Leo thang tre lên gác", T.climb_ladder.bind(lad_a, lad_b, over, true))
-	act(over + Vector3(0, 0.9, 0), 1.5, "[F] Leo thang tre xuống", T.climb_ladder.bind(lad_a, lad_b, over, false))
+	act(foot + Vector3(0.7, 0.9, 0), 1.7, "[F] Leo thang gỗ lên gác", T.climb_ladder.bind(lad_a, lad_b, over, true))
+	act(over + Vector3(0, 0.9, 0), 1.5, "[F] Leo thang gỗ xuống", T.climb_ladder.bind(lad_a, lad_b, over, false))
 
 
 # ---------- Hai gian bên ----------
@@ -812,8 +849,8 @@ func _chapels() -> void:
 	_col(Vector3(-24.4, y + 0.45, 98.3), Vector3(1.2, 0.9, 0.9))
 	_ob_circle(-24.4, 98.3, 0.8, y, y + 1.0)
 	act(Vector3(-24.4, y + 0.6, 97.2), 2.0, "[F] Mở rương nhỏ", func() -> void:
-		T.take_loot("dc:l1", 420, "Rương đồ cúng của gian Trăng, bọn đào bới chưa kịp cạy: +%s vàng."), func() -> bool: return not T.has("dc:l1"))
-	# Gian Gió (đông): pho hộ pháp trên rãnh trượt, phiến đá lõm (then dưới), vạch gió trên vách.
+		T.take_loot("dc:l1", 420, "Rương đồ tế của gian Trăng, bọn đào bới chưa kịp cạy: +%s vàng."), func() -> bool: return not T.has("dc:l1"))
+	# Gian Gió (đông): tượng chiến binh đá trên rãnh trượt, phiến đá lõm (then dưới), vạch gió trên vách.
 	_glyph(bt, dark, "gio", Vector3(22.4, y + 3.0, 99.96), Basis(Vector3.UP, PI), 2.6)
 	sm.box(dark, Vector3(0.5, 0.02, 11.0), Transform3D(Basis(), Vector3(22.0, y + 0.012, 91.5)), 0.0)
 	var plate := Node3D.new()
@@ -842,7 +879,7 @@ func _chapels() -> void:
 	cs.position = Vector3(0, 1.5, 0)
 	body.add_child(cs)
 	T.parts["statue"] = sn
-	T.parts["statue_act"] = act(Vector3(22.0, y + 1.0, z0 - 1.3), 1.9, "[F] Đẩy pho hộ pháp", T.push_statue, func() -> bool: return not T.has("dc:be_da") and not T._busy)
+	T.parts["statue_act"] = act(Vector3(22.0, y + 1.0, z0 - 1.3), 1.9, "[F] Đẩy tượng chiến binh đá", T.push_statue, func() -> bool: return not T.has("dc:be_da") and not T._busy)
 	T._place_statue(z0)
 
 
@@ -854,13 +891,17 @@ func _sanctum() -> void:
 	wall(st, Vector2(10.5, 106.2), Vector2(10.5, 125.0), y, SANC_H, 1.0)
 	wall(st, Vector2(-11.0, 124.5), Vector2(11.0, 124.5), y, SANC_H, 1.0)
 	slab(st, -11.4, 11.4, 106.2, 125.4, y + SANC_H + 0.6, 0.7)
-	# Tháp giật cấp trên hậu cung: đỉnh cao nhất của đền.
-	hip(tile, -12.9, 12.9, 107.0, 126.4, y + SANC_H + 0.6, 2.8, 6.0, 4.6)
-	slab(blk, -5.6, 5.6, 112.2, 121.2, y + SANC_H + 5.6, 2.6)
-	hip(tile, -7.6, 7.6, 110.2, 123.2, y + SANC_H + 5.6, 2.8, 4.4, 4.0)
-	slab(blk, -2.6, 2.6, 114.6, 118.8, y + SANC_H + 10.2, 2.0)
-	hip(tile, -4.2, 4.2, 113.0, 120.4, y + SANC_H + 10.2, 3.0, 3.9, 3.4)
-	bt.cyl(bronze, Vector3(0, y + SANC_H + 13.0, 116.7), Vector3(0, y + SANC_H + 15.4, 116.7), 0.3, 0.05, 8)
+	# Tháp bậc trên hậu cung: năm bậc đá vát gờ đỏ / trắng, trên cùng một gian thờ nhỏ đội mào đá: đỉnh cao nhất của đền.
+	var tier := [-11.4, 11.4, 106.2, 125.4, y + SANC_H + 0.6]
+	for i in 5:
+		var grow := 0.0 if i == 0 else 0.9
+		tier = talud(st, float(tier[0]) + grow, float(tier[1]) - grow, float(tier[2]) + grow, float(tier[3]) - grow, float(tier[4]), 2.4, 0.6, 0.4, paint if i % 2 == 0 else blk)
+	var ty: float = tier[4]
+	var tz := (106.2 + 125.4) * 0.5
+	bt.box(st, Vector3(6.0, 3.0, 4.4), Transform3D(Basis(), Vector3(0, ty + 1.5, tz)), 0.08)
+	bt.box(dark, Vector3(1.4, 2.1, 0.08), Transform3D(Basis(), Vector3(0, ty + 1.05, tz - 2.2)), 0.0)
+	bt.box(paint, Vector3(6.6, 0.45, 5.0), Transform3D(Basis(), Vector3(0, ty + 3.22, tz)), 0.05)
+	comb(0.0, tz, ty + 3.45, 5.0, 1.6, 3, 0.8)
 	# Lan can quanh ô cầu thang (xuống từ đầu bắc).
 	for e: Array in [[4.8, 108.5, 4.8, 120.0], [4.6, 108.5, 9.4, 108.5], [9.2, 108.5, 9.2, 120.0]]:
 		wall(st, Vector2(float(e[0]), float(e[1])), Vector2(float(e[2]), float(e[3])), y, 1.0, 0.4)
@@ -1025,7 +1066,7 @@ func _climbs() -> void:
 			if (i + k) % 3 != 1 and leaf != null:
 				bt.mesh(leaf, Transform3D(Basis(Vector3.RIGHT, k * 0.9 + i).scaled(Vector3(1.0, 1.9, 1.9)), q + Vector3(0.0, -0.3, 0.0)))
 			p = q
-	# Rương đồng nhỏ dưới ngói vỡ trên mái gian Gió: phần thưởng cho người leo.
+	# Rương đồng nhỏ dưới phiến đá vỡ trên nóc gian Gió: phần thưởng cho người leo.
 	if not T.has("dc:l2"):
 		var ch := Island.chest_node()
 		ch.position = Vector3(24.6, top, 99.4)
@@ -1034,7 +1075,7 @@ func _climbs() -> void:
 		T.root.add_child(ch)
 		T.parts["dc:l2"] = ch
 	_col(Vector3(24.6, top + 0.4, 99.4), Vector3(1.0, 0.8, 0.8))
-	act(Vector3(24.6, top + 0.5, 98.4), 2.0, "[F] Mở hòm đồng dưới ngói vỡ", func() -> void:
-		T.take_loot("dc:l2", 600, "Hòm đồng giấu trên mái, chưa ai leo tới: +%s vàng và một mảnh giấy vẽ tay.", true), func() -> bool: return not T.has("dc:l2"))
+	act(Vector3(24.6, top + 0.5, 98.4), 2.0, "[F] Mở hòm đồng dưới phiến đá vỡ", func() -> void:
+		T.take_loot("dc:l2", 600, "Hòm đồng giấu trên nóc, chưa ai leo tới: +%s vàng và một mảnh giấy vẽ tay.", true), func() -> bool: return not T.has("dc:l2"))
 	# Bậc đá nhỏ dưới ô cửa sổ phía trong gác đông để bước xuống cho êm.
 	box(blk, Vector3(1.0, 0.3, 2.6), Vector3(15.5, G + 0.15, 92.0), 0.0, true, 0.04)

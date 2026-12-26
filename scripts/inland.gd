@@ -2,7 +2,7 @@ class_name Inland
 extends Node3D
 ## Đất liền phía trong (ROADMAP AF4 + AF1): đường Thung Mây rẽ từ đường ven biển sau thành Lam Hải, leo qua
 ## đồi và rừng chừng 1,2 km vào một thung lũng kín, tới Đền Thuyền Đá (scripts/temple.gd). Dọc đường có
-## quán nước ở ngã ba, lán thợ săn, miếu Sơn Thần, trại lò than: mỗi nơi có người để hỏi chuyện và vài thứ
+## quán nước ở ngã ba, lán thợ săn, Trụ Đá Sóng Cả, trại lò than: mỗi nơi có người để hỏi chuyện và vài thứ
 ## để làm. Đường đăng ký vào Mainland (mặt đường san sẵn, không rải cây, hải đồ tự vẽ), các nơi dừng chân
 ## san nền như waysides.gd và chỉ dựng hình / người khi tới gần (LOAD_R), huỷ khi đi xa (FREE_R).
 ## world.gd chỉ gọi vào đây (floor_at, push_out, sight_clear, hold_at, in_bush, foot_options...), phần đền
@@ -22,7 +22,7 @@ const TRAIL := [[560.0, 330.0], [630.0, 470.0], [645.0, 600.0], [640.0, 720.0], 
 const STOPS := {
 	"dl_nga_ba": {"name": "Quán nước Ngã Ba Núi", "at": 0.045},
 	"dl_lan_san": {"name": "Lán thợ săn", "at": 0.36},
-	"dl_mieu": {"name": "Miếu Sơn Thần", "at": 0.61},
+	"dl_mieu": {"name": "Trụ Đá Sóng Cả", "at": 0.61},
 	"dl_lo_than": {"name": "Trại lò than Thung Mây", "at": 0.83},
 }
 
@@ -329,7 +329,7 @@ func _loot(key: String, at: Vector3, text: String, gold: int, say: String) -> vo
 	(_L["items"] as Array).append({"key": key, "at": at, "text": text, "gold": gold, "say": say, "node": spark})
 
 
-## Việc làm được nhiều lần tại chỗ (uống nước, thắp nhang, đọc biển...): fn tự lo kết quả.
+## Việc làm được nhiều lần tại chỗ (uống nước, thắp lửa, đọc biển...): fn tự lo kết quả.
 func _act(at: Vector3, r: float, text: String, fn: Callable) -> void:
 	(_L["acts"] as Array).append({"at": at, "r": r, "text": text, "fn": fn})
 
@@ -418,7 +418,7 @@ func _trail_props(id: String, k: int) -> void:
 		var b := _kit.p3(Vector2(l0.x, l0.z))
 		_board(b, atan2(ld0.x, ld0.z) + PI * 0.5, tr("Đường Thung Mây ↑ Đền Thuyền Đá"), 2.3)
 		_act(b + Vector3(0, 1.2, 0), 2.6, "[F] Đọc biển chỉ đường", func() -> void:
-			Game.say(tr("Biển gỗ cũ: «Đường Thung Mây. Lán thợ săn, miếu Sơn Thần, lò than. Cuối đường: Đền Thuyền Đá, %d m.»") % int(float(report.get("len", 1200.0))))
+			Game.say(tr("Biển gỗ cũ: «Đường Thung Mây. Lán thợ săn, Trụ Đá Sóng Cả, lò than. Cuối đường: Đền Thuyền Đá, %d m.»") % int(float(report.get("len", 1200.0))))
 			temple.mark("dc:nga_ba"))
 	if id == "dl_lo_than":
 		# Cổng đá cửa thung: hai trụ đá dựng và một phiến gác ngang, đường chui qua giữa.
@@ -457,7 +457,7 @@ func _tea_stall() -> void:
 	_col(t + Vector3(0, 0.42, 0), Vector3(2.6, 0.84, 0.9), 0.0)
 	for i in 4:
 		k.mug(t + Vector3(-0.9 + i * 0.6, 0.86, 0.1 * (i % 2)))
-	# Ấm đất trên bếp ba ông đầu rau.
+	# Ấm đất trên bếp ba hòn đá.
 	var clay := GeoKit.flat("dl_clay", Color(0.50, 0.30, 0.20), 0.9)
 	var hb := k.p3(Vector2(-7.6, -5.2))
 	for i in 3:
@@ -471,21 +471,18 @@ func _tea_stall() -> void:
 	k.sacks(Vector2(-8.6, -2.4))
 	k.cart(Vector2(6.5, -5.5), 0.7)
 	k.torch(Vector2(-0.2, 2.5))
-	# Gánh hàng của người phu đặt cạnh ghế.
-	for s: float in [-0.7, 0.7]:
-		TownProps.put(k.bt, OutpostKit.m_wicker(), TownProps.lathe("dl_basket", [Vector2(0.0, 0.0), Vector2(0.3, 0.0), Vector2(0.38, 0.32), Vector2(0.34, 0.34)], 10), Transform3D(Basis(), k.p3(Vector2(3.4 + s, -1.6))))
-	k.bt.cyl(OutpostKit.m_timber(), k.p3(Vector2(2.6, -1.6), 0.4), k.p3(Vector2(4.2, -1.6), 0.4), 0.03, 0.03, 6)
-	_col(k.p3(Vector2(3.4, -1.6), 0.2), Vector3(1.9, 0.4, 0.8), 0.0)
+	# Hàng của người phu đặt cạnh ghế: mấy bao tải.
+	k.sacks(Vector2(3.4, -1.6))
 	var foe := temple.foe_people()
-	var ba := _npc(Vector2(-4.0, -5.6), Vector2(0, 1), "villager", "Bà bán nước chè", [
-		"Chè Đồi Chè đấy, uống một bát cho mát ruột rồi hẵng leo dốc.",
+	var ba := _npc(Vector2(-4.0, -5.6), Vector2(0, 1), "villager", "Bà chủ quán nước", [
+		"Trà Đồi Chè đấy, uống một cốc cho ấm bụng rồi hẵng leo dốc.",
 		"Đường này lên Thung Mây. Cuối thung có ngôi đền đá cổ lắm, hình như dựng từ trước cả thời có thành Lam Hải.",
 		tr("Mấy hôm trước có một toán %s kéo lên đó, mang cả cuốc xẻng. Chưa thấy đứa nào quay xuống.") % foe])
 	ba.set_meta("inland_rumor", true)
-	_npc(Vector2(2.2, -2.9), Vector2(-1, 0.3), "sailor", "Phu gánh hàng", [
-		"Tôi gánh gạo lên lò than rồi về trong ngày. Quá miếu Sơn Thần là không ai dám đi tiếp nữa.",
+	_npc(Vector2(2.2, -2.9), Vector2(-1, 0.3), "sailor", "Phu thồ hàng", [
+		"Tôi thồ gạo lên lò than rồi về trong ngày. Quá Trụ Đá Sóng Cả là không ai dám đi tiếp nữa.",
 		"Thợ săn trên lán bảo có người lạ vào đền một mình hồi năm ngoái, để lại cả tay nải, không thấy ra."])
-	_act(t + Vector3(0.9, 0.9, 0.3), 2.4, "[F] Uống bát nước chè (5 vàng)", func() -> void:
+	_act(t + Vector3(0.9, 0.9, 0.3), 2.4, "[F] Uống cốc trà nóng (5 vàng)", func() -> void:
 		var ch: Node = world.get("character")
 		if Game.gold < 5:
 			Game.say(tr("Không đủ 5 vàng."))
@@ -493,7 +490,7 @@ func _tea_stall() -> void:
 		Game.add_gold(-5)
 		ch.set("hp", minf(float(ch.get("max_hp")), float(ch.get("hp")) + 30.0))
 		Sfx.play("coin", null, -8.0)
-		Game.say(tr("Bát chè nóng, chát rồi ngọt dần. Đỡ mỏi hẳn (+30 máu).")))
+		Game.say(tr("Cốc trà nóng, chát rồi ngọt dần. Đỡ mỏi hẳn (+30 máu).")))
 	_loot("dl_nga_ba_0", k.p3(Vector2(6.9, -4.3), 0.5), "[F] Nhặt túi rơi cạnh xe", 140, "Một túi tiền lẻ ai đánh rơi cạnh bánh xe: +%s vàng.")
 
 
@@ -535,65 +532,53 @@ func _hunter_lodge() -> void:
 	_loot("dl_lan_san_0", k.p3(Vector2(9.3, 2.6), 0.3), "[F] Gỡ bẫy thú bỏ quên", 180, "Cái bẫy cũ kẹp một túi da, bên trong còn tiền: +%s vàng.")
 
 
-# ---------- Miếu Sơn Thần ----------
+# ---------- Trụ Đá Sóng Cả ----------
 
 func _shrine() -> void:
 	var k := _kit
 	var st := Settlement.m_stone()
 	var old := Settlement.m_ruin()
+	var dark := GeoKit.flat("dl_carve", Color(0.16, 0.15, 0.14), 0.95)
 	var c := k.p3(Vector2(0, -6.0))
-	# Nền đá ba bậc, am thờ nhỏ lợp ngói, lư hương, hai cột đèn đá.
+	# Nền đá ba bậc của người Sóng Đá; trên nền là trụ đá khắc sóng, hai trụ con và một bát lửa đá.
 	for i in 3:
 		_box(st, Vector3(7.0 - i * 1.0, 0.25, 5.4 - i * 0.9), c + Vector3(0, 0.12 + i * 0.25, 0), 0.0, true, 0.05)
 	var top := c + Vector3(0, 0.75, 0)
+	_box(old, Vector3(1.5, 3.4, 0.6), top + Vector3(0, 1.7, -1.0), 0.0, true, 0.12)
+	k.bt.box(old, Vector3(1.0, 0.4, 0.5), Transform3D(Basis(), top + Vector3(0, 3.55, -1.0)), 0.12)
+	var carve := TempleBuild.new()
+	for i in 4:
+		carve._glyph(k.sm, dark, "song", top + Vector3(0, 2.9 - i * 0.6, -0.69), Basis(), 1.1)
 	for s: float in [-1.0, 1.0]:
-		_box(old, Vector3(0.3, 1.7, 2.0), top + Vector3(s * 1.2, 0.85, -0.4))
-	_box(old, Vector3(2.7, 1.7, 0.3), top + Vector3(0, 0.85, -1.4))
-	var tile := GeoKit.mat("roof_tile", Color(0.62, 0.42, 0.36))
-	for s: float in [-1.0, 1.0]:
-		k.bt.box(tile, Vector3(1.9, 0.12, 2.8), Transform3D(Basis(Vector3.FORWARD, -0.5 * s), top + Vector3(s * 0.78, 2.05, -0.4)), 0.03)
-	k.bt.beam(OutpostKit.m_timber(), top + Vector3(0, 2.45, -1.8), top + Vector3(0, 2.45, 1.0), 0.14, 0.14)
-	# Tượng Sơn Thần ngồi (khối đá mòn) trong am.
-	var idol := GeoKit.rock_mat("dl_idol", Color(0.50, 0.48, 0.44))
-	k.bt.mesh(GeoKit.rock_mesh(4), Transform3D(Basis().scaled(Vector3(0.5, 0.62, 0.42)), top + Vector3(0, 0.55, -0.8)), idol)
-	k.bt.mesh(GeoKit.rock_mesh(7), Transform3D(Basis().scaled(Vector3(0.26, 0.28, 0.26)), top + Vector3(0, 1.22, -0.8)), idol)
-	var urn := TownProps.lathe("dl_urn", [Vector2(0.0, 0.0), Vector2(0.22, 0.0), Vector2(0.18, 0.1), Vector2(0.34, 0.32), Vector2(0.38, 0.5), Vector2(0.3, 0.56), Vector2(0.0, 0.5)], 12)
-	TownProps.put(k.bt, Settlement.m_iron(), urn, Transform3D(Basis(), top + Vector3(0, 0.0, 0.9)))
+		_box(old, Vector3(0.6, 1.5, 0.6), top + Vector3(s * 1.7, 0.75, -1.0), 0.0, true, 0.08)
+		k.bt.box(st, Vector3(0.8, 0.18, 0.8), Transform3D(Basis(), top + Vector3(s * 1.7, 1.59, -1.0)), 0.04)
+	var bowl := TownProps.lathe("dl_bowl", [Vector2(0.0, 0.0), Vector2(0.24, 0.0), Vector2(0.3, 0.1), Vector2(0.46, 0.42), Vector2(0.38, 0.42), Vector2(0.26, 0.2), Vector2(0.0, 0.16)], 12)
+	TownProps.put(k.bt, old, bowl, Transform3D(Basis(), top + Vector3(0, 0.0, 0.9)))
 	_col(top + Vector3(0, 0.3, 0.9), Vector3(0.8, 0.6, 0.8), 0.0)
-	for i in 5:
-		k.sm.cyl(GeoKit.flat("dl_incense", Color(0.60, 0.20, 0.14), 0.9), top + Vector3(-0.12 + i * 0.06, 0.5, 0.9), top + Vector3(-0.14 + i * 0.07, 0.95, 0.9 + (i % 2) * 0.03), 0.008, 0.008, 4, false)
 	for s: float in [-1.0, 1.0]:
-		var lb := k.p3(Vector2(s * 4.6, -2.5), -0.1)
-		_box(st, Vector3(0.5, 0.3, 0.5), lb + Vector3(0, 0.15, 0))
-		k.bt.cyl(st, lb + Vector3(0, 0.3, 0), lb + Vector3(0, 1.4, 0), 0.13, 0.11, 8)
-		k.bt.box(st, Vector3(0.5, 0.42, 0.5), Transform3D(Basis(), lb + Vector3(0, 1.62, 0)), 0.06)
-		k.bt.box(st, Vector3(0.74, 0.12, 0.74), Transform3D(Basis(), lb + Vector3(0, 1.9, 0)), 0.04)
-		_col(lb + Vector3(0, 1.0, 0), Vector3(0.5, 2.0, 0.5), 0.0)
-		k.lantern(lb + Vector3(0, 1.62, 0.0), s > 0.0)
-	# Cây cổ thụ sau miếu, dây vải đỏ buộc quanh gốc.
+		k.torch(Vector2(s * 4.6, -2.5))
+	# Cây cổ thụ sau trụ đá.
 	var tree := k.p3(Vector2(-6.5, -10.0), -0.2)
 	_root.add_child(_tree(tree, 9.5))
 	_col(tree + Vector3(0, 2.0, 0), Vector3(1.1, 4.0, 1.1), 0.0)
-	k.sm.cyl(GeoKit.flat("dl_red", Color(0.62, 0.14, 0.10), 0.8), tree + Vector3(0, 1.3, 0), tree + Vector3(0, 1.5, 0), 0.5, 0.5, 12, false)
 	_bench(Vector2(6.5, -1.0), 1.3)
 	k.bucket(k.p3(Vector2(4.8, -6.6)))
 	var foe := temple.foe_people()
-	var tu := _npc(Vector2(4.0, 1.5), Vector2(-0.3, 1), "merchant", "Ông từ giữ miếu", [
+	var tu := _npc(Vector2(4.0, 1.5), Vector2(-0.3, 1), "merchant", "Ông lão giữ trụ đá", [
 		"Người Sóng Đá chạy cơn Sóng Cả lên tới thung này, khiêng theo cả con thuyền của vua họ. Thuyền hoá đá, họ dựng đền quanh nó.",
 		"Trong đền có lệ: muốn vào chỗ thuyền nằm thì chỉ được bước trên sóng. Tôi nghe các cụ kể vậy, chứ chưa ai dám thử.",
-		tr("Toán %s lên đó hôm kia ồn ào lắm. Sơn Thần không ưa kẻ đào bới. Ngươi lên thì đi cho khẽ.") % foe])
+		tr("Toán %s lên đó hôm kia ồn ào lắm. Chỗ ấy xưa nay không ưa kẻ đào bới. Anh lên thì đi cho khẽ.") % foe])
 	tu.set_meta("inland_rumor", true)
-	_act(top + Vector3(0, 0.6, 1.6), 2.2, "[F] Thắp nén nhang", func() -> void:
+	_act(top + Vector3(0, 0.6, 1.6), 2.2, "[F] Thắp lửa trong bát đá", func() -> void:
 		var ch: Node = world.get("character")
 		var day := Game.day_count
-		if int(get_meta("incense_day", -99)) == day:
-			Game.say(tr("Nén nhang lúc nãy còn cháy dở."))
+		if int(get_meta("fire_day", -99)) == day:
+			Game.say(tr("Lửa trong bát đá lúc nãy còn cháy."))
 			return
-		set_meta("incense_day", day)
+		set_meta("fire_day", day)
 		ch.set("hp", float(ch.get("max_hp")))
-		Sfx.play("bell", null, -10.0)
-		Game.say(tr("Khói nhang bay thẳng lên tán cây. Người nhẹ hẳn (hồi đầy máu).")))
-	_loot("dl_mieu_0", k.p3(Vector2(-8.6, -8.2), 0.3), "[F] Nhặt vật trong hốc rễ cây", 160, "Trong hốc rễ có gói vải dầu ai gửi Sơn Thần giữ hộ rồi quên: +%s vàng.")
+		Game.say(tr("Lửa bén, khói bay thẳng lên tán cây. Ngồi dưới trụ đá một lúc, người nhẹ hẳn (hồi đầy máu).")))
+	_loot("dl_mieu_0", k.p3(Vector2(-8.6, -8.2), 0.3), "[F] Nhặt vật trong hốc rễ cây", 160, "Trong hốc rễ có gói vải dầu ai giấu rồi quên: +%s vàng.")
 
 
 ## Một cây to (model Kenney Nature đã có trong repo), dùng lại mesh gộp sẵn của Mainland.
@@ -644,7 +629,7 @@ func _charcoal_camp() -> void:
 		tr("Từ đây vào cổng đền chưa tới hai trăm bước. Toán %s dựng trại ngay sân ngoài, đêm đốt lửa sáng cả thung.") % foe,
 		"Chúng đào tung sân lên tìm vàng, có thằng chỉ huy đứng suốt trong chính điện, ngó cái cửa đá mà chửi.",
 		"Muốn vào mà không chạm mặt lính gác cổng thì vòng sang tường phía đông: có một mảng sập, bọn trẻ làng vẫn chui qua đó."])
-	_npc(Vector2(5.0, 3.0), Vector2(-1, 0.4), "villager", "Cô gánh củi", [
+	_npc(Vector2(5.0, 3.0), Vector2(-1, 0.4), "villager", "Cô kiếm củi", [
 		"Hồi bé tôi trèo lên gác chính điện bằng mấy dây leo ở vách bên. Trên đó có cái cần đá to lắm, bọn tôi kéo không nổi.",
 		"Sau đền có lối ra kín, ông tôi bảo thế. Nhưng mở từ trong ra chứ ngoài vào thì chịu."])
 	_act(k.p3(Vector2(2.0, 1.5), 0.6) + Vector3(1.1, 0, 0.3), 2.3, "[F] Ngồi nghỉ bên bếp lửa", func() -> void:

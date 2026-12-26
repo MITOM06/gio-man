@@ -3,7 +3,7 @@ extends RefCounted
 ## Chia phần bằng GM_PART (mỗi phần 1 đến 2 phút):
 ##   road    đường đăng ký vào Mainland, đi bộ thật một đoạn dốc nhất, các nơi dừng chân có người / việc, tin đồn
 ##   stealth vào bằng tường đông sập, leo dây leo lên mái gian Gió, qua cửa sổ vào gác, kéo cần đá (không ai báo động)
-##   puzzle  đẩy pho hộ pháp, Cửa Sóng mở, xuống hầm, bệ đá (sai thì mất máu, đúng thì không), rương, vòng đồng, thoát
+##   puzzle  đẩy tượng chiến binh đá, Cửa Sóng mở, xuống hầm, bệ đá (sai thì mất máu, đúng thì không), rương, vòng đồng, thoát
 ##   fight   quân địch đứng đúng sàn, không xuyên tường, tầm nhìn bị tường che, đánh, chỉ huy, hải quân khi bị truy nã
 ##   save    cờ lưu qua JSON, save cũ, dựng lại đền sau khi đi xa
 ##   shots   ảnh các khu chính (GM_SHOT)
@@ -178,14 +178,19 @@ static func _shot(name: String, face := Vector3.ZERO, pitch := -0.15) -> void:
 
 ## Ảnh toàn cảnh bằng camera riêng (toạ độ cục bộ đền).
 static func _view(from: Vector3, to: Vector3, name: String) -> void:
+	await _view_g(tp.to_g(from), tp.to_g(to), name)
+
+
+## Như _view nhưng theo toạ độ toàn cục (nơi dừng chân dọc đường).
+static func _view_g(from: Vector3, to: Vector3, name: String) -> void:
 	if OS.get_environment("GM_SHOT") == "":
 		return
 	var cam := Camera3D.new()
 	w.add_child(cam)
 	cam.far = 4000.0
 	cam.fov = 60.0
-	cam.global_position = tp.to_g(from)
-	cam.look_at(tp.to_g(to))
+	cam.global_position = from
+	cam.look_at(to)
 	var old: Camera3D = w.get_viewport().get_camera_3d()
 	cam.current = true
 	await _wait(1.2)
@@ -259,7 +264,7 @@ static func _t_road() -> void:
 	_check(inl._live.has("dl_nga_ba"), "quán nước ngã ba dựng khi tới gần")
 	await _wait(0.8)
 	_check(tp.stage() == 0 and _quest().is_empty(), "chưa nghe tin thì chưa có nhiệm vụ")
-	# Quán nước: bà bán nước kể tin đồn -> nhiệm vụ vào sổ; uống chè; nhặt túi.
+	# Quán nước: bà bán nước kể tin đồn -> nhiệm vụ vào sổ; uống trà; nhặt túi.
 	var sp: Dictionary = inl.spots["dl_nga_ba"]
 	var sxf := Transform3D(Basis(Vector3.UP, float(sp["yaw"])), sp["pos"])
 	var g := sxf * Vector3(-4.0, 0, -3.4)
@@ -293,9 +298,9 @@ static func _t_road() -> void:
 	g0 = Game.gold
 	var acts: Array = inl._live["dl_nga_ba"]["acts"]
 	for a: Dictionary in acts:
-		if str(a["text"]).contains("chè"):
+		if str(a["text"]).contains("trà"):
 			(a["fn"] as Callable).call()
-	_check(ch.hp > 40.0 and Game.gold == g0 - 5, "uống chè: hồi máu, mất 5 vàng")
+	_check(ch.hp > 40.0 and Game.gold == g0 - 5, "uống trà: hồi máu, mất 5 vàng")
 	ch.hp = hp0
 	await _shot("quan_nuoc", Vector3.ZERO)
 	# Biển chỉ đường ở ngã ba -> bước 1.
@@ -449,7 +454,7 @@ static func _t_stealth() -> void:
 	# Hòm đồng trên mái.
 	await _walk([Vector2(24.6, 97.6)], true, 8.0)
 	var g0 := Game.gold
-	await _use(w.tr("[F] Mở hòm đồng dưới ngói vỡ"), "hòm trên mái")
+	await _use(w.tr("[F] Mở hòm đồng dưới phiến đá vỡ"), "hòm trên mái")
 	_check(Game.gold == g0 + 600 and tp.has("dc:l2"), "hòm đồng trên mái: +600")
 	await _shot("mai_gian_gio", Vector3(-1, 0, -0.3), -0.2)
 	# Qua cửa sổ vào gác đông, vòng gác sau tới cần đá.
@@ -464,9 +469,9 @@ static func _t_stealth() -> void:
 	await _walk([Vector2(-14.4, 103.4), Vector2(-14.3, 85.0)], true, 14.0)
 	await _use(w.tr("[F] Đọc trang nhật ký bên bộ xương"), "nhật ký 2")
 	_check(tp.has("dc:nk2"), "đọc trang nhật ký 2")
-	# Thang tre xuống điện.
+	# Thang gỗ xuống điện.
 	await _walk([Vector2(-14.4, 96.0)], true, 8.0)
-	if await _use(w.tr("[F] Leo thang tre xuống"), "thang tre"):
+	if await _use(w.tr("[F] Leo thang gỗ xuống"), "thang gỗ"):
 		Input.action_press("move_back")
 		var t2 := 0.0
 		await _wait(0.8)
@@ -474,8 +479,8 @@ static func _t_stealth() -> void:
 			await _wait(0.1)
 			t2 += 0.1
 		Input.action_release("move_back")
-		_check(absf(_local().y - Temple.DECK) < 0.5 and ch.level == "land", "xuống thang tre tới nền điện: %s %s" % [str(_local().snapped(Vector3.ONE * 0.1)), ch.level])
-		await _use(w.tr("[F] Leo thang tre lên gác"), "thang tre lên")
+		_check(absf(_local().y - Temple.DECK) < 0.5 and ch.level == "land", "xuống thang gỗ tới nền điện: %s %s" % [str(_local().snapped(Vector3.ONE * 0.1)), ch.level])
+		await _use(w.tr("[F] Leo thang gỗ lên gác"), "thang gỗ lên")
 		Input.action_press("move_fwd")
 		t2 = 0.0
 		await _wait(0.8)
@@ -483,7 +488,7 @@ static func _t_stealth() -> void:
 			await _wait(0.1)
 			t2 += 0.1
 		Input.action_release("move_fwd")
-		_check(absf(_local().y - Temple.GAL) < 0.5 and ch.level == "land", "leo thang tre lên gác: %s %s" % [str(_local().snapped(Vector3.ONE * 0.1)), ch.level])
+		_check(absf(_local().y - Temple.GAL) < 0.5 and ch.level == "land", "leo thang gỗ lên gác: %s %s" % [str(_local().snapped(Vector3.ONE * 0.1)), ch.level])
 
 
 # ---------- puzzle ----------
@@ -504,7 +509,7 @@ static func _t_puzzle() -> void:
 	await _put(Vector3(0, Temple.DECK, 102.6))
 	await _use(w.tr("[F] Xem Cửa Sóng"), "cửa")
 	_check(not await _walk([Vector2(0, 109.0)], false, 3.0), "Cửa Sóng còn đóng thì không qua được")
-	# Gian Gió: đẩy pho hộ pháp ba nấc.
+	# Gian Gió: đẩy tượng chiến binh đá ba nấc.
 	await _put(Vector3(12.0, Temple.DECK, 92.0), Vector3(1, 0, 0))
 	await _walk([Vector2(19.5, 92.0), Vector2(20.4, 86.2), Vector2(22.0, 85.6)], true, 8.0)
 	await _shot("gian_gio", Vector3(0, 0, 1), -0.2)
@@ -513,7 +518,7 @@ static func _t_puzzle() -> void:
 		var at: Vector3 = a["at"]
 		await _walk([Vector2(at.x, at.z)], true, 8.0)
 		ch.cam_yaw = atan2(-(tp.xf.basis * Vector3(0, 0, 1)).x, -(tp.xf.basis * Vector3(0, 0, 1)).z)
-		if not await _use(w.tr("[F] Đẩy pho hộ pháp"), "tượng nấc %d" % i):
+		if not await _use(w.tr("[F] Đẩy tượng chiến binh đá"), "tượng nấc %d" % i):
 			break
 		await _wait(1.9)
 		var sn: Node3D = tp.parts["statue"]
@@ -762,3 +767,18 @@ static func _t_shots() -> void:
 	await _land_at(mid)
 	await _wait(1.0)
 	await _shot("duong_thung_may", Vector3.ZERO)
+	# Hai nơi dừng chân: trụ đá khắc sóng và quán nước ngã ba.
+	for e: Array in [["dl_mieu", "tru_da"], ["dl_nga_ba", "quan_nuoc"]]:
+		var id: String = e[0]
+		if not inl.spots.has(id):
+			continue
+		var sp: Dictionary = inl.spots[id]
+		var p3: Vector3 = sp["pos"]
+		var rd: Vector2 = sp["road"]
+		await _land_at(rd)
+		var t2 := 0.0
+		while not inl._live.has(id) and t2 < 8.0:
+			await _wait(0.25)
+			t2 += 0.25
+		var from := Vector3(rd.x, p3.y + 5.0, rd.y).lerp(p3 + Vector3(0, 5.0, 0), 0.35)
+		await _view_g(from, p3 + Vector3(0, 1.2, 0), str(e[1]))

@@ -1,7 +1,7 @@
 class_name Temple
 extends Node3D
 ## Đền Thuyền Đá (ROADMAP AF1): khu đền cổ lớn của người Sóng Đá nằm cuối đường Thung Mây (scripts/inland.gd),
-## trong một thung lũng kín cách bờ hơn một cây số. Sân ngoài có tường bao và cổng tam quan, bậc lớn lên nền đá
+## trong một thung lũng kín cách bờ hơn một cây số. Sân ngoài có tường bao và cổng đá ba cửa, bậc lớn lên nền đá
 ## cao 4,5 m, chính điện có gác lửng và hai gian bên, hậu cung sau Cửa Sóng, hầm dưới nền có hành lang bệ đá
 ## và khoang Thuyền Đá, lối kín ra sau. Một toán quân (hải tặc, hoặc hải quân nếu đang bị truy nã, chọn một lần
 ## rồi lưu) đã vào trước: trại ở sân, lính tuần, lính trong điện, một tên chỉ huy.
@@ -67,7 +67,7 @@ var body: StaticBody3D
 # Dữ liệu đi lại (toạ độ cục bộ), TempleBuild điền:
 var floors: Array = []         # [x0, x1, z0, z1, y tại z0, y tại z1]
 var obs_grid := {}             # ô CELL -> [[kiểu, x, z, hx|r, hz, yaw, y0, y1, khoá cửa], ...]
-var dyn: Array = []            # chướng ngại dời được (pho hộ pháp)
+var dyn: Array = []            # chướng ngại dời được (tượng chiến binh đá)
 var holds: Array = []          # [tâm, bán kính, cao]
 var bushes: Array = []         # [tâm XZ, bán kính]
 var acts: Array = []           # {at, r, text, fn, cond}
@@ -197,13 +197,13 @@ func _desc(st: int) -> String:
 		0:
 			return "Chủ quán kể về Đền Thuyền Đá trong Thung Mây sau thành Lam Hải. Tìm ngã ba có biển gỗ trên đường ven biển phía tây bắc thành rồi theo đường núi vào."
 		1:
-			return "Theo đường Thung Mây vào tới cổng Đền Thuyền Đá. Dọc đường có lán thợ săn, miếu Sơn Thần, trại lò than: hỏi chuyện để biết lối."
+			return "Theo đường Thung Mây vào tới cổng Đền Thuyền Đá. Dọc đường có lán thợ săn, Trụ Đá Sóng Cả, trại lò than: hỏi chuyện để biết lối."
 		2:
 			if foe() == "navy":
 				return "Một toán lính hải quân đã chiếm đền và đang đào bới. Lén qua (tường đông sập, dây leo vách gian bên) hoặc đánh thẳng vào chính điện."
 			return "Một toán hải tặc đã chiếm đền và đang đào bới. Lén qua (tường đông sập, dây leo vách gian bên) hoặc đánh thẳng vào chính điện."
 		3:
-			return "Cửa Sóng trong chính điện có hai then: một cần đá trên gác (phải leo), một phiến đá lõm trong gian Gió chờ pho hộ pháp. Nhả cả hai then."
+			return "Cửa Sóng trong chính điện có hai then: một cần đá trên gác (phải leo), một phiến đá lõm trong gian Gió chờ tượng chiến binh đá. Nhả cả hai then."
 		4:
 			return "Cửa Sóng đã mở. Xuống hầm dưới hậu cung, chỉ bước lên phiến khắc sóng, tới chỗ Thuyền Đá."
 	return "Đã lấy báu vật trên Thuyền Đá. Thoát khỏi đền: lối kín sau đuôi thuyền, hoặc đánh ngược ra cổng."
@@ -222,7 +222,7 @@ func rumor_lines() -> Array:
 		"Dạo này có toán người vũ trang kéo lên đó đào bới. Muốn đi thì đi sớm. Ngã ba ở đường ven biển phía tây bắc thành, có biển gỗ chỉ lối."]
 
 
-## Đã nghe tin đồn (ở quán rượu, ở quán nước ngã ba, miếu...): nhiệm vụ khám phá vào sổ.
+## Đã nghe tin đồn (ở quán rượu, ở quán nước ngã ba, trụ đá...): nhiệm vụ khám phá vào sổ.
 func hear_rumor() -> void:
 	if has("dc:xong"):
 		return
@@ -624,7 +624,7 @@ func read_stele(i: int) -> void:
 		1: ["«Năm Sóng Cả nuốt bờ, chín mươi nhà theo Vua Thạch Hải bỏ biển lên núi.»",
 			"«Thuyền của vua kéo bằng con lăn gỗ qua ba con dốc, tới thung này thì không đi nữa. Người dựng đền quanh thuyền.»"],
 		2: ["«Cửa Sóng có hai then. Then thứ nhất nằm trên cao, nơi chỉ người biết bám đá mới tới.»",
-			"«Then thứ hai nằm dưới chân hộ pháp gian Gió: hộ pháp đứng đúng chỗ thì then mới nhả.»"],
+			"«Then thứ hai nằm dưới chân người lính đá gian Gió: người lính đứng đúng chỗ thì then mới nhả.»"],
 		3: ["«Dưới chân ngươi là khoang thuyền. Xuống thì chỉ bước trên sóng. Trăng và gió không đỡ ai cả.»",
 			"«Kẻ lấy của vua thì cửa trước không còn là của hắn. Thuyền nào cũng có lối thoát ở đuôi.»"],
 	}
@@ -644,7 +644,7 @@ func read_note(i: int) -> void:
 	var texts := {
 		1: ["«Ngày thứ nhất. Thuê lán lão thợ săn. Mai lên đền. Cửa trong theo bia là hai then: một trên gác, một ở gian bên phải.»",
 			"«Tường đông có chỗ sập. Vách ngoài gian bên phải phủ dây leo già, rễ to bằng cổ tay: leo được.»"],
-		2: ["«Ngày thứ ba. Kéo được cần đá trên gác rồi, nghe tiếng then nhả dưới cửa. Còn then kia: phải đẩy pho hộ pháp trong gian Gió lên phiến đá lõm.»",
+		2: ["«Ngày thứ ba. Kéo được cần đá trên gác rồi, nghe tiếng then nhả dưới cửa. Còn then kia: phải đẩy tượng chiến binh đá trong gian Gió lên phiến đá lõm.»",
 			"«Ngã từ lan can xuống, gãy chân. Viết cho ai tới sau: dưới hầm chỉ bước lên phiến khắc sóng. Lối ra ở sau đuôi thuyền, có vòng đồng.»"],
 	}
 	_dialogue("Nhật ký người đi trước", texts[i], func() -> void:
@@ -666,7 +666,7 @@ func inspect_door() -> void:
 	Game.say(tr("Cửa Sóng: phiến đá nguyên khối khắc ba lớp sóng. Then trên %s, then dưới %s.") % [up, down])
 
 
-## Thang tre trong chính điện (bọn đào bới dựng lên gác tây): leo như thang thường, tới đỉnh thì đu qua mép gác.
+## Thang gỗ trong chính điện (bọn đào bới dựng lên gác tây): leo như thang thường, tới đỉnh thì đu qua mép gác.
 func climb_ladder(a: Vector3, b: Vector3, over: Vector3, up: bool) -> void:
 	var ch: PlayerCharacter = world.get("character")
 	if up:
@@ -688,7 +688,7 @@ func pull_lever() -> void:
 	_check_door()
 
 
-## Đẩy pho hộ pháp trong gian Gió một nấc về phía phiến đá lõm (ba nấc thì tới).
+## Đẩy tượng chiến binh đá trong gian Gió một nấc về phía phiến đá lõm (ba nấc thì tới).
 func push_statue() -> void:
 	if has("dc:be_da") or _busy:
 		return
@@ -710,7 +710,7 @@ func push_statue() -> void:
 				plate.position.y -= 0.07
 			Sfx.play("hit", to_g(Vector3(22.0, DECK, 96.0)), -4.0)
 			mark("dc:be_da")
-			Game.say(tr("Pho hộ pháp trượt vào phiến đá lõm. Phiến đá lún xuống, có tiếng then nhả sau vách."))
+			Game.say(tr("Tượng chiến binh đá trượt vào phiến đá lõm. Phiến đá lún xuống, có tiếng then nhả sau vách."))
 			_check_door())
 
 
