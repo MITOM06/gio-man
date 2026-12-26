@@ -4,11 +4,11 @@ extends Node3D
 ## Script chỉ lo: tâm đàn trôi chậm, né người bơi lại gần, và ẩn khi camera ở xa.
 
 const KINDS := {
-	# cỡ cá (m), tốc độ bơi (m/s), bảng màu
-	"reef": {"size": 0.30, "speed": 1.3, "colors": [Color(1.0, 0.55, 0.12), Color(1.0, 0.85, 0.20), Color(0.25, 0.55, 1.0), Color(0.95, 0.35, 0.45)]},
-	"silver": {"size": 0.38, "speed": 2.2, "colors": [Color(0.72, 0.80, 0.88), Color(0.60, 0.72, 0.85), Color(0.80, 0.86, 0.90)]},
-	"tuna": {"size": 0.85, "speed": 3.0, "colors": [Color(0.30, 0.42, 0.58), Color(0.36, 0.48, 0.62)]},
-	"angel": {"size": 0.45, "speed": 1.0, "colors": [Color(0.95, 0.90, 0.30), Color(0.20, 0.20, 0.25), Color(0.95, 0.95, 0.95)]},
+	# cỡ cá (m), tốc độ bơi (m/s), loài cho hình và hoa văn (SeaFauna.SCHOOLS)
+	"reef": {"size": 0.30, "speed": 1.3, "as": "tang"},
+	"silver": {"size": 0.38, "speed": 2.2, "as": "fusilier"},
+	"tuna": {"size": 0.85, "speed": 3.0, "as": "jack"},
+	"angel": {"size": 0.45, "speed": 1.0, "as": "banner"},
 }
 const HIDE_DIST := 150.0
 
@@ -48,9 +48,10 @@ func _build(rng: RandomNumberGenerator) -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.use_custom_data = true
-	mm.mesh = SeaLife.fish_mesh("fish")
+	var look: Dictionary = SeaFauna.SCHOOLS[info["as"]]
+	mm.mesh = SeaCreatures.get_mesh(str(look["mesh"]))
 	mm.instance_count = count
-	var cols: Array = info["colors"]
+	var cols: Array = look["cols"]
 	var base: Color = cols[rng.randi() % cols.size()]
 	for i in count:
 		mm.set_instance_transform(i, Transform3D.IDENTITY)
@@ -62,6 +63,13 @@ func _build(rng: RandomNumberGenerator) -> void:
 	mmi.multimesh = mm
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://shaders/fish_school.gdshader")
+	_mat.set_shader_parameter("pattern", int(look["pat"]))
+	_mat.set_shader_parameter("col_b", look["b"])
+	_mat.set_shader_parameter("fin_col", look["fin"])
+	_mat.set_shader_parameter("bars", float(look.get("bars", 3.0)))
+	_mat.set_shader_parameter("counter", float(look["counter"]))
+	_mat.set_shader_parameter("shine", float(look.get("shine", 0.2)))
+	_mat.set_shader_parameter("caustic", DiveSite.caustic_tex())
 	mmi.material_override = _mat
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mmi)

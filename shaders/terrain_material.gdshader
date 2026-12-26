@@ -15,6 +15,9 @@ uniform sampler2D rock_n : hint_normal, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D dirt_d : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D dirt_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 
+// Vệt nắng dưới nước (DiveSite.caustic_tex) cho đáy đảo, đáy lục địa và đáy biển khơi (scripts/sea_floor.gd).
+uniform sampler2D caustic : hint_default_black, filter_linear_mipmap, repeat_enable;
+
 varying vec3 wpos;
 varying vec3 wnrm;
 
@@ -34,6 +37,11 @@ void fragment() {
 	float sat = mx - mn;
 	float grassy = clamp((c.g - max(c.r, c.b)) * 8.0, 0.0, 1.0);
 	float rocky = (1.0 - grassy) * (1.0 - smoothstep(0.07, 0.16, sat)) * (1.0 - smoothstep(0.62, 0.78, mx));
+	// Đáy sâu bằng phẳng màu xám: bùn cát phủ từng mảng lên nền đá, không phải một tấm đá lặp hoa văn tới chân trời.
+	if (wpos.y < -8.0) {
+		float silt = texture(noise_a, wpos.xz * 0.031 + 0.23).r * 0.65 + texture(noise_a, wpos.xz * 0.009).r * 0.35;
+		rocky *= mix(1.0, smoothstep(0.50, 0.60, silt), smoothstep(0.80, 0.93, wnrm.y) * smoothstep(-8.0, -11.0, wpos.y));
+	}
 	// Vách dốc thì là đá dù màu gì.
 	rocky = max(rocky, smoothstep(0.72, 0.55, wnrm.y));
 	grassy *= 1.0 - rocky;
@@ -91,7 +99,7 @@ void fragment() {
 	float wet = sandy * (1.0 - smoothstep(0.1, 0.9, wpos.y));
 
 	// Gân cát dưới nước: sóng gợn chạy theo một hướng, bị nhiễu bẻ cong; mờ dần theo khoảng cách.
-	float uw = sandy * smoothstep(-0.5, -1.6, wpos.y) * (1.0 - smoothstep(25.0, 70.0, dist));
+	float uw = sandy * smoothstep(-0.5, -1.6, wpos.y) * (1.0 - smoothstep(25.0, 70.0, dist)) * (1.0 - 0.85 * smoothstep(9.0, 24.0, -wpos.y));
 	if (uw > 0.001) {
 		vec2 rd = normalize(vec2(0.83, 0.56));
 		float warp = texture(noise_a, wpos.xz * 0.013).r;
@@ -102,6 +110,16 @@ void fragment() {
 		NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 		lin *= 1.0 + crest * 0.07 * uw;
 	}
+
+	// Dưới nước: lưới nắng trôi trên đáy (mờ dần tới ~26 m), đáy càng sâu càng tối và ngả xanh.
+	float dep = -wpos.y;
+	if (dep > 0.6 && dist < 110.0) {
+		float ck = smoothstep(0.6, 2.0, dep) * exp(-dep * 0.075) * smoothstep(0.2, 0.75, wnrm.y) * (1.0 - smoothstep(60.0, 110.0, dist));
+		float c1 = texture(caustic, wpos.xz * 0.050 + vec2(TIME * 0.011, TIME * 0.007)).r;
+		float c2 = texture(caustic, wpos.xz * 0.063 + vec2(-TIME * 0.009, TIME * 0.012)).r;
+		lin *= 1.0 + (min(c1, c2) * 5.5 + c1 * c2 * 2.0) * ck;
+	}
+	lin *= mix(vec3(1.0), vec3(0.30, 0.46, 0.52), smoothstep(12.0, 48.0, dep));
 
 	ALBEDO = lin * (1.0 - wet * 0.35);
 	ROUGHNESS = mix(mix(0.96, 0.86, rocky), 0.42, wet);

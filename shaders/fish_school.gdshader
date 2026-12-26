@@ -14,7 +14,10 @@ uniform vec4 avoid_box = vec4(0.0);
 uniform vec4 avoid_half = vec4(0.0);
 
 varying vec3 tint;
-varying float belly;
+varying vec3 wpos;
+
+#include "res://shaders/fish_skin.gdshaderinc"
+#include "res://shaders/sea_light.gdshaderinc"
 
 void vertex() {
 	float ph = INSTANCE_CUSTOM.x * 6.2832;
@@ -48,8 +51,6 @@ void vertex() {
 		}
 	}
 
-	// Bụng cá sáng hơn lưng (đổi màu ngược, giống cá thật).
-	belly = 1.0 - smoothstep(-0.10, 0.02, VERTEX.y);
 	vec3 right = normalize(vec3(fwd.z, 0.0, -fwd.x));
 	vec3 up = cross(fwd, right);
 	vec3 v = VERTEX * fish_size * mix(0.75, 1.3, COLOR.a);
@@ -57,12 +58,19 @@ void vertex() {
 	v.x += sin(TIME * 9.0 * sp + VERTEX.z * 5.0 + ph) * 0.11 * tw * tw * fish_size;
 	VERTEX = c + right * v.x + up * v.y + fwd * v.z;
 	NORMAL = normalize(right * NORMAL.x + up * NORMAL.y + fwd * NORMAL.z);
-	tint = COLOR.rgb;
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	tint = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 }
 
 void fragment() {
-	ALBEDO = mix(tint, vec3(0.88, 0.90, 0.88), belly * 0.55);
-	ROUGHNESS = 0.4;
-	METALLIC = 0.15;
-	SPECULAR = 0.6;
+	if (!FRONT_FACING) {
+		NORMAL = -NORMAL;
+	}
+	float emit;
+	vec3 c = fish_skin(tint, UV, UV2, emit);
+	float upk = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+	ALBEDO = sea_light(c, wpos, upk, length(wpos - CAMERA_POSITION_WORLD));
+	ROUGHNESS = mix(0.6, 0.28, shine);
+	METALLIC = shine * 0.5;
+	SPECULAR = 0.5;
 }
