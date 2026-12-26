@@ -171,6 +171,7 @@ var sail_tear := 0.0             # buồm tàu đang dùng rách bao nhiêu 0..1
 var guns_broken: Array = []      # pháo hỏng của tàu đang dùng, dạng mạn:khẩu (vd 0:3)
 var gun_fix: Dictionary = {}     # việc sửa dở từng khẩu, khoá mạn:khẩu -> {prog, paid}
 var chests_opened: Array = []
+var places: Array = []        # nơi bên đường đã ghé và đồ đã nhặt ở đó (scripts/waysides.gd)
 var last_port := 0
 var sunk_count := 0
 var notoriety := 0.0            # mức truy nã 0..4 (sao)
@@ -336,7 +337,7 @@ func save_game() -> void:
 		"paint": paint, "paint_owned": paint_owned,
 		"bottles": bottles, "bottle_arcs": bottle_arcs, "bottle_hints": bottle_hints,
 		"charges": charges, "ruins": ruins, "kit": kit, "kit_tool": kit_tool,
-		"sail_tear": sail_tear, "guns_broken": guns_broken, "gun_fix": gun_fix, "sleep_ready": sleep_ready,
+		"places": places, "sail_tear": sail_tear, "guns_broken": guns_broken, "gun_fix": gun_fix, "sleep_ready": sleep_ready,
 	}
 	var f := FileAccess.open(save_path(), FileAccess.WRITE)
 	if f:
@@ -374,6 +375,7 @@ func load_game() -> void:
 			if str(gk).count(":") == 1 and not guns_broken.has(str(gk)):
 				guns_broken.append(str(gk))
 	chests_opened = d.get("chests", [])
+	places = d.get("places", [])
 	last_port = int(d.get("last_port", 0))
 	sunk_count = int(d.get("sunk", 0))
 	notoriety = float(d.get("notoriety", 0.0))

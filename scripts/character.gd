@@ -540,6 +540,10 @@ func start_climb(a: Vector3, b: Vector3, kind: String, from_top := false, extra 
 	flat.y = 0.0
 	if flat.length() > 0.05:
 		yaw = atan2(flat.x, flat.z)
+	# Thang trong hải đăng nghiêng vào tâm: mặt người vẫn quay vào vách, camera đứng phía giữa phòng.
+	if extra.has("face"):
+		yaw = float(extra.face)
+		cam_yaw = yaw + PI
 
 
 ## Bước lên xà mũi: đi dọc xà ra quá mũi tàu, hẹp và chòng chành, A/D giữ thăng bằng, nghiêng quá thì rơi xuống biển.
@@ -1170,11 +1174,12 @@ func _finish_climb(at_top: bool) -> void:
 		level = "land"
 		collision_layer = 4
 		collision_mask = 1
-		var dest: Vector3 = climb["b"] if at_top else climb["a"]
+		var ex: Dictionary = climb.get("extra", {})
+		var dest: Vector3 = ex.get("exit_top", climb["b"]) if at_top else ex.get("exit_base", climb["a"])
 		global_position = dest + Vector3(0, 0.15, 0)
 		velocity = Vector3.ZERO
 		_fall_top = global_position.y
-		last_safe = climb["a"]
+		last_safe = ex.get("exit_base", climb["a"])
 		if at_top:
 			world.call("on_tower_top", climb.get("extra", {}))
 		climb = {}
