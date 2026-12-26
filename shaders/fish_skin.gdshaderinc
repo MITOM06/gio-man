@@ -13,7 +13,7 @@ float fs_hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
-vec3 fish_skin(vec3 base, vec2 uv, vec2 uv2, out float emit) {
+vec3 fish_skin(vec3 body, vec2 uv, vec2 uv2, out float emit) {
 	emit = 0.0;
 	if (uv2.y > 0.8) {
 		return vec3(0.008);
@@ -21,7 +21,7 @@ vec3 fish_skin(vec3 base, vec2 uv, vec2 uv2, out float emit) {
 	if (uv2.y > 0.3) {
 		return vec3(0.62, 0.55, 0.32);
 	}
-	vec3 c = base;
+	vec3 c = body;
 	if (pattern == 1) {
 		float b = abs(fract(uv.x * bars + 0.12 * sin(uv.y * 3.0)) - 0.5);
 		c = mix(c, col_b, smoothstep(0.24, 0.19, b));

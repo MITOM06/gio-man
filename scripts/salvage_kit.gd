@@ -220,6 +220,7 @@ static func flotsam(kind: String, sd: int) -> Node3D:
 	rng.seed = sd
 	var root := Node3D.new()
 	root.name = "Flotsam_" + kind
+	root.add_to_group("flotsam")     # Ocean: nước quanh món hàng vẫn là nước sâu, phần chìm không bị bọt bờ tô trắng
 	_add_piece(root, kind, Vector3.ZERO, rng)
 	var extra: Array = ["board", "keg", "board", "board"]
 	for i in rng.randi_range(1, 3):
@@ -657,3 +658,55 @@ static func _sail() -> ArrayMesh:
 		tr.append(Vector3(-1.2 - q2 * 0.06, 0.05 - q2 * 0.003, sin(q2 * 0.8) * 0.12))
 	k.rope(tr, 0.011, HEMP, Kit.ROPE, 5)
 	return k.done()
+
+
+static var _oyster: ArrayMesh
+
+## Con trai ngọc há miệng: hai mảnh vỏ gân toả từ bản lề (phía -z), mặt trong xà cừ, thịt trai lót đáy. Rộng ~46 cm.
+static func oyster() -> ArrayMesh:
+	if _oyster != null:
+		return _oyster
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hinge := Vector3(0, 0.03, -0.20)
+	for part: Array in [[-1.0, 0.0], [1.0, -0.78]]:
+		var up := float(part[0])
+		var open := Transform3D(Basis(Vector3.RIGHT, float(part[1])), hinge)
+		for inner: bool in [false, true]:
+			var g: Array = []
+			var n := 26
+			var m := 7
+			for i in n + 1:
+				var a := lerpf(-1.62, 1.62, i / float(n))
+				var row: Array = []
+				for j in m + 1:
+					var t := j / float(m)
+					var rib := absf(sin(a * 8.0))
+					var r := (0.44 - 0.05 * absf(a)) * t * (1.0 + 0.045 * rib * t)
+					# Vỏ lõm như cái đĩa: dày nhất ở giữa, mỏng dần ra mép gợn sóng.
+					var dome := 0.105 * sin(PI * minf(1.0, 0.10 + t * 0.90)) + 0.016 * rib * t
+					var y := up * (dome - (0.016 if inner else 0.0)) + 0.012 * sin(a * 8.0) * t * t
+					row.append([open * Vector3(sin(a) * r, y, cos(a) * r), t, rib])
+				g.append(row)
+			for i2 in n:
+				for j2 in m:
+					var q: Array = [g[i2][j2], g[i2 + 1][j2], g[i2 + 1][j2 + 1], g[i2][j2 + 1]]
+					for k: int in ([0, 1, 2, 0, 2, 3] if (up > 0.0) == inner else [0, 2, 1, 0, 3, 2]):
+						var t2: float = q[k][1]
+						var c := Color(0.86, 0.84, 0.88).lerp(Color(0.62, 0.66, 0.78), smoothstep(0.75, 1.0, t2)) if inner else Color(0.46, 0.41, 0.36).lerp(Color(0.66, 0.60, 0.52), 0.5 + 0.5 * sin(t2 * 26.0)) * (0.72 + 0.28 * float(q[k][2]))
+						c.a = 0.0
+						st.set_color(c)
+						st.add_vertex(q[k][0])
+	# Thịt trai.
+	for i3 in 18:
+		var a0 := TAU * i3 / 18.0
+		var a1 := TAU * (i3 + 1) / 18.0
+		var c0 := Vector3(0, 0.035, 0.02)
+		var e0 := Vector3(sin(a0) * 0.155, -0.005 + 0.012 * sin(a0 * 5.0), 0.02 + cos(a0) * 0.125)
+		var e1 := Vector3(sin(a1) * 0.155, -0.005 + 0.012 * sin(a1 * 5.0), 0.02 + cos(a1) * 0.125)
+		for v: Vector3 in [c0, e1, e0]:
+			st.set_color(Color(0.72, 0.56, 0.50, 0.0))
+			st.add_vertex(v)
+	st.generate_normals()
+	_oyster = st.commit()
+	return _oyster

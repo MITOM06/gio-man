@@ -85,9 +85,14 @@ class Bed:
 		return SeaFlora.TOP_LIMIT if h(lx, lz) < -11.0 else -0.7
 
 	func put(kind: String, xf: Transform3D, c: Color) -> void:
-		if not mm.has(kind):
-			mm[kind] = PackedFloat32Array()
-		(mm[kind] as PackedFloat32Array).append_array(SeaFlora._row(xf, c))
+		_push(mm, kind, SeaFlora._row(xf, c))
+
+	## Packed*Array là kiểu giá trị: lấy ra, nối, gán lại (nối thẳng qua "as" là nối vào bản sao rồi mất).
+	func _push(d: Dictionary, k: Variant, row: PackedFloat32Array) -> void:
+		var a: PackedFloat32Array = d.get(k, PackedFloat32Array())
+		d[k] = null
+		a.append_array(row)
+		d[k] = a
 
 	## Đặt một cây ở (lx, lz) trên đáy. tall = chiều cao mesh ở cỡ 1.
 	func plant(kind: String, lx: float, lz: float, s: Vector3, c: Color, sink := 0.05, tall := 1.2, tilt := 0.12) -> bool:
@@ -103,6 +108,11 @@ class Bed:
 		var bs := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-tilt, tilt))
 		put(kind, Transform3D(bs.scaled_local(s), local(lx, y - sink * s.y, lz)), c)
 		return true
+
+	## Cụm san hô cao: con bơi lẻ phải vòng qua (không có va chạm vật lý với người).
+	func block(lx: float, lz: float, up_y: float, r: float) -> void:
+		if r > 0.4:
+			solids.append([Vector3(o.x + lx, h(lx, lz) + up_y, o.y + lz), r])
 
 	func local(lx: float, y: float, lz: float) -> Vector3:
 		return Vector3(lx - SeaFloor.TILE * 0.5, y, lz - SeaFloor.TILE * 0.5)
@@ -123,9 +133,7 @@ class Bed:
 			bs = bs * Basis(Vector3.RIGHT, rng.randf() * TAU)
 		var c := local(lx, y - 0.12 * s, lz)
 		var xf := Transform3D(bs.scaled(Vector3.ONE * s), c)
-		if not rocks.has(v):
-			rocks[v] = PackedFloat32Array()
-		(rocks[v] as PackedFloat32Array).append_array(SeaFlora._row12(xf))
+		_push(rocks, v, SeaFlora._row12(xf))
 		if s >= 0.5:
 			rock_list.append([v, s, Transform3D(bs, c)])
 			solids.append([Vector3(o.x + lx, c.y, o.y + lz), s * 1.12])
@@ -136,6 +144,7 @@ class Bed:
 		var c: Color = list[rng.randi() % list.size()]
 		c.h = fposmod(c.h + rng.randf_range(-0.04, 0.04), 1.0)
 		c.v = clampf(c.v * rng.randf_range(0.82, 1.06), 0.0, 1.0)
+		c.s *= 0.80
 		return c
 
 
@@ -206,18 +215,22 @@ static func _coral(bed: Bed, kind: String, lx: float, lz: float, k := 1.0) -> vo
 				bed.solids.append([Vector3(bed.o.x + lx, bed.h(lx, lz) - 0.1, bed.o.y + lz), s * 0.55])
 		"fan":
 			s = rng.randf_range(0.9, 2.2) * k
-			bed.plant(kind, lx, lz, Vector3.ONE * s, bed.col(kind), 0.05, 1.05)
+			if bed.plant(kind, lx, lz, Vector3.ONE * s, bed.col(kind), 0.05, 1.05):
+				bed.block(lx, lz, s * 0.55, s * 0.5)
 		"anemone":
 			s = rng.randf_range(0.35, 0.65) * k
 			bed.plant(kind, lx, lz, Vector3.ONE * s, bed.col(kind))
 		"table":
 			s = rng.randf_range(0.8, 2.0) * k
-			bed.plant(kind, lx, lz, Vector3(s, s * rng.randf_range(0.8, 1.2), s), (bed.col("brain") as Color).lerp(Color(0.70, 0.62, 0.48), 0.35), 0.05, 0.6, 0.06)
+			if bed.plant(kind, lx, lz, Vector3(s, s * rng.randf_range(0.8, 1.2), s), (bed.col("brain") as Color).lerp(Color(0.70, 0.62, 0.48), 0.35), 0.05, 0.6, 0.06):
+				bed.block(lx, lz, s * 0.15, s * 0.65)
 		"sponge":
 			s = rng.randf_range(0.6, 1.5) * k
-			bed.plant(kind, lx, lz, Vector3(s, s * rng.randf_range(0.8, 1.3), s), bed.col(kind))
+			if bed.plant(kind, lx, lz, Vector3(s, s * rng.randf_range(0.8, 1.3), s), bed.col(kind)):
+				bed.block(lx, lz, s * 0.35, s * 0.5)
 		_:
-			bed.plant(kind, lx, lz, Vector3(s, s * rng.randf_range(0.8, 1.2), s), bed.col(kind))
+			if bed.plant(kind, lx, lz, Vector3(s, s * rng.randf_range(0.8, 1.2), s), bed.col(kind)) and s > 0.8:
+				bed.block(lx, lz, s * 0.3, s * 0.45)
 
 
 ## Rắc đồ nhỏ trên cát.
@@ -254,8 +267,8 @@ static func _reef(bed: Bed, lx: float, lz: float) -> void:
 			var x := up.cross(Vector3(sin(a), 0.0, cos(a) + 0.01)).normalized()
 			bed.put(k, Transform3D(Basis(x, up, x.cross(up)).scaled_local(Vector3.ONE * ks), p - up * 0.08), bed.col("brain" if k == "table" else k))
 	var near := ["stag", "stag", "brain", "table", "table", "tube", "fan", "sponge", "soft", "anemone"]
-	for i2 in rng.randi_range(9, 15):
-		var q := _ring(rng, lx, lz, s * 1.1, 8.0)
+	for i2 in rng.randi_range(18, 28):
+		var q := _ring(rng, lx, lz, s * 1.05, 9.0)
 		_coral(bed, near[rng.randi() % near.size()], q.x, q.y)
 	if rng.randf() < 0.35:
 		var q2 := _ring(rng, lx, lz, s * 1.2, 7.0)
@@ -289,7 +302,7 @@ static func _kelp_bed(bed: Bed, lx: float, lz: float) -> void:
 ## Đồng cỏ biển: thảm lá dày.
 static func _meadow(bed: Bed, lx: float, lz: float) -> void:
 	var rng := bed.rng
-	for i in 46:
+	for i in 80:
 		var q := _ring(rng, lx, lz, 0.0, 10.5)
 		var hg := rng.randf_range(0.55, 1.25)
 		bed.plant("tuft", q.x, q.y, Vector3(1.3, hg, 1.3), Color(0.22, 0.44, 0.17).lerp(Color(0.42, 0.52, 0.18), rng.randf()), 0.05, 1.0, 0.05)
@@ -406,6 +419,7 @@ static func build(root: Node3D, plan_d: Dictionary, tile: Dictionary) -> void:
 		mi.name = kind
 		mi.multimesh = mm
 		mi.material_override = mat(str(KINDS[kind][0]))
+		mi.layers = 2
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visibility_range_end = float(KINDS[kind][1]) + SeaFloor.TILE * 0.5
 		root.add_child(mi)
@@ -420,7 +434,7 @@ static func build(root: Node3D, plan_d: Dictionary, tile: Dictionary) -> void:
 		mi2.name = "rock%d" % v
 		mi2.multimesh = mm2
 		mi2.material_override = rock_mat()
-		mi2.material_overlay = DiveSite.moss_mat()
+		mi2.material_overlay = DiveSite.moss_stone()
 		mi2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi2.visibility_range_end = 150.0
 		root.add_child(mi2)
@@ -672,14 +686,14 @@ static func _whip(st: SurfaceTool) -> void:
 static func _tuft(st: SurfaceTool) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
-	for i in 14:
+	for i in 20:
 		var a := i * 2.4 + rng.randf()
-		var b := Vector3(cos(a), 0, sin(a)) * sqrt(rng.randf()) * 0.42
+		var b := Vector3(cos(a), 0, sin(a)) * sqrt(rng.randf()) * 0.55
 		var f := rng.randf() * TAU
 		var side := Vector3(cos(f), 0, sin(f)) * 0.024
 		var bend := Vector3(-side.z, 0, side.x) * rng.randf_range(4.0, 14.0)
 		var h := rng.randf_range(0.6, 1.0)
-		var seg := 4
+		var seg := 3
 		for k in seg:
 			var t0 := k / float(seg)
 			var t1 := (k + 1) / float(seg)
@@ -696,24 +710,29 @@ static func _tuft(st: SurfaceTool) -> void:
 
 ## Tảo bẹ cao: thân dây, lá dài gợn sóng rủ xuống, phao khí ở cuống lá. Cao 1 đơn vị, kéo dài theo từng cây.
 static func _kelp(st: SurfaceTool) -> void:
-	DiveSite._tube(st, Vector3.ZERO, Vector3(0.02, 0.5, 0.02), 0.035, 0.03, Color(0.45, 0.45, 0.45), Color(0.62, 0.62, 0.62), 5)
-	DiveSite._tube(st, Vector3(0.02, 0.5, 0.02), Vector3(0, 1.0, 0), 0.03, 0.015, Color(0.62, 0.62, 0.62), Color(0.8, 0.8, 0.8), 5)
-	var n := 34
+	# Thân dây mảnh uốn lượn.
+	var bend := func(y: float) -> Vector3: return Vector3(0.10 * sin(y * 7.0), y, 0.08 * sin(y * 5.3 + 1.0) - 0.067)
+	for q in 8:
+		var k0 := lerpf(0.42, 0.85, q / 8.0)
+		var k1 := lerpf(0.42, 0.85, (q + 1) / 8.0)
+		DiveSite._tube(st, bend.call(q / 8.0), bend.call((q + 1) / 8.0), lerpf(0.026, 0.012, q / 8.0), lerpf(0.026, 0.012, (q + 1) / 8.0), Color(k0, k0, k0), Color(k1, k1, k1), 5)
+	var n := 40
 	for i in n:
 		var y := 0.05 + 0.95 * i / float(n)
 		var a := i * 2.4
 		var d := Vector3(cos(a), 0, sin(a))
 		var side := Vector3(-d.z, 0, d.x)
-		var ln := (0.85 + 0.25 * sin(i * 1.7)) * lerpf(0.75, 1.1, float(i) / n)
-		var w := 0.085 + 0.02 * sin(i * 0.9)
+		var ln := (0.62 + 0.20 * sin(i * 1.7)) * lerpf(0.75, 1.15, float(i) / n)
+		var w := 0.052 + 0.014 * sin(i * 0.9)
+		var o: Vector3 = bend.call(y)
 		var k := 0.75 + 0.3 * float(i) / n
-		lathe(st, Transform3D(Basis(), Vector3(0, y, 0) + d * 0.07), [[-0.004, 0.0, k], [0.0, 0.035, k], [0.005, 0.035, k * 1.1], [0.010, 0.0, k * 1.1]], 5, Color.WHITE)
-		var pl := Vector3(0, y, 0) + d * 0.08
+		lathe(st, Transform3D(Basis(), o + d * 0.05), [[-0.004, 0.0, k], [0.0, 0.028, k], [0.004, 0.028, k * 1.1], [0.008, 0.0, k * 1.1]], 5, Color.WHITE)
+		var pl := o + d * 0.06
 		var pr := pl
 		for s in 6:
 			var t := (s + 1) / 6.0
-			# Vồng lên rồi rủ: đơn vị cao đã nhân ~10 m nên độ rủ tính nhỏ.
-			var mid := Vector3(0, y + 0.022 * sin(t * PI) - 0.020 * t * t, 0) + d * (0.08 + ln * t)
+			# Lá có phao nên vươn chếch lên rồi mới ngả: đơn vị cao đã nhân ~10 m nên các số theo y nhỏ.
+			var mid := o + Vector3(0, 0.062 * t - 0.022 * t * t, 0) + d * (0.06 + ln * t * (0.55 + 0.45 * t))
 			var ww := w * sin(PI * minf(0.12 + t * 0.9, 1.0)) * (1.0 + 0.25 * sin(t * 11.0 + i))
 			var l := mid + side * ww + Vector3(0, 0.004 * sin(t * 13.0), 0)
 			var r := mid - side * ww - Vector3(0, 0.004 * sin(t * 13.0), 0)

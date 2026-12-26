@@ -53,8 +53,8 @@ static func _find_places() -> void:
 	var fl: SeaFloor = w.sea_floor
 	for isl: Island in w.islands:
 		print("DAYBIEN đảo ", isl.def.get("id", ""), " ", isl.position.snapped(Vector3.ONE), " r=", isl.radius, " ", isl.def.get("kind", ""))
-	for a: Array in [["temple", -1700, -1500, 22], ["whale", 2300, -900, 17], ["longship", -4600, -9200, 16], ["warship", 7400, -1800, 21], ["harbour", -8200, 2600, 24],
-			["pyramid", 8300, 7600, 22], ["capsized", -5400, 5600, 17], ["cave", 3500, 2500, 20], ["whale2", 8600, -7800, 20], ["xa1", -12500, 7600, 20], ["xa2", 200, 11200, 20], ["xa3", -9500, -3200, 20]]:
+	for a: Array in [["temple", -1700, -1500, 22], ["whale", 2300, -900, 17], ["longship", -4600, -9200, 16], ["warship", 7400, -1800, 21], ["harbour", -9400, -3380, 24],
+			["pyramid", 8300, 7600, 22], ["capsized", 12900, 5400, 17], ["cave", 3500, 2500, 20], ["whale2", 8600, -7800, 20], ["xa1", -12200, -8800, 20], ["xa2", 13400, -11600, 18], ["xa3", 14600, 9000, 18], ["xa4", -9200, -11200, 20], ["xa5", 6800, -12200, 20], ["xa6", 2600, 11800, 20]]:
 		var best: Array = []
 		for i in 26:
 			for j in 26:
@@ -81,7 +81,7 @@ static func _ground_hit(p: Vector3) -> float:
 		if hit.is_empty():
 			return -999.0
 		var c: Variant = hit["collider"]
-		if c is StaticBody3D and (str((c as Node).name) == "Ground" or (c as Node).get_parent() is Island or (c as Node).get_parent() is Mainland):
+		if c is Island or c is Mainland or c is StaticBody3D and (str((c as Node).name) == "Ground" or (c as Node).get_parent() is Island or (c as Node).get_parent() is Mainland):
 			return (hit["position"] as Vector3).y
 		_hits.append("%s/%s %.1f" % [(c as Node).get_parent().name, (c as Node).name, (hit["position"] as Vector3).y])
 		ex.append(hit["rid"])
@@ -167,6 +167,7 @@ static func _floor() -> void:
 		check.append(pts[i])
 	var miss := 0
 	var gap := 0.0
+	var raw := 0.0
 	var gap_at := ""
 	for q2: Array in check:
 		var p4: Vector3 = q2[1]
@@ -180,6 +181,8 @@ static func _floor() -> void:
 			var want: float = w.terrain_height(p5)
 			if want > -3.0:
 				continue
+			if want < -9.5:
+				raw = maxf(raw, absf(want - fl.sample(p5.x, p5.z, fl._region(p5.x, p5.z)).x))
 			var y := _ground_hit(p5)
 			if y < -900.0:
 				miss += 1
@@ -188,7 +191,8 @@ static func _floor() -> void:
 				gap = absf(y - want)
 				gap_at = "%s %s lưới %.2f chuẩn %.2f" % [q2[0], p5.snapped(Vector3.ONE), y, want]
 	ok(miss == 0, "đáy kín ở %d chỗ dựng thử" % check.size())
-	ok(gap < 1.6, "mặt đáy khớp terrain_height (lệch lớn nhất %.2f m, %s)" % [gap, gap_at])
+	ok(gap < 0.6, "mặt va chạm của đáy khớp terrain_height (lệch lớn nhất %.2f m, %s)" % [gap, gap_at])
+	ok(raw < 2.6, "chưa dựng hay đã dựng thì terrain_height vẫn gần như nhau (lệch lớn nhất %.2f m)" % raw)
 	# Cùng chỗ luôn ra cùng cảnh.
 	var here: Vector3 = pts[5][1]
 	fl.prepare(here)
@@ -198,6 +202,14 @@ static func _floor() -> void:
 	ok(sig == _sig(fl), "xoá đi dựng lại ra đúng cảnh cũ (%d ô)" % fl._tiles.size())
 	print("DAYBIEN ô: ", int(fl.stats["tiles"]), " ô, tính ở luồng phụ trung bình ", snappedf(float(fl.stats["job_ms_sum"]) / maxf(1.0, float(fl.stats["tiles"])), 0.1), " ms, lâu nhất ", snappedf(float(fl.stats["job_ms_max"]), 0.1),
 		" ms; đưa vào cảnh lâu nhất ", snappedf(float(fl.stats["apply_ms_max"]), 0.1), " ms; ", fl._tiles.size(), " ô quanh người, ", fl.node_count(), " node")
+	var plants := 0
+	var empty := 0
+	for t: Dictionary in fl._tiles.values():
+		for mm: Node in (t["node"] as Node).find_children("*", "MultiMeshInstance3D", true, false):
+			var cnt := (mm as MultiMeshInstance3D).multimesh.instance_count
+			plants += cnt
+			empty += int(cnt == 0)
+	ok(plants > 300 and empty == 0, "có cây, đá thật trên đáy (%d cây đá, %d cụm rỗng)" % [plants, empty])
 	ok(fl.node_count() < 1600, "số node trong mức (%d)" % fl.node_count())
 	fl.force = false
 	fl.clear_all()
@@ -766,4 +778,10 @@ static func _salvage_photos(cam: Camera3D) -> void:
 			SalvageKit.open_chest(c)
 			await w._wait(0.8)
 			await w._shot("ruong_mo")
+			if not s.pearls.is_empty():
+				var o: Vector3 = (s.pearls[0]["node"] as Node3D).global_position
+				cam.global_position = o + (s.pearls[0]["node"] as Node3D).global_basis.z * 0.75 + Vector3(0.2, 0.5, 0)
+				cam.look_at(o + Vector3(0, 0.08, 0))
+				await w._wait(0.5)
+				await w._shot("trai_ngoc")
 			w.sea_floor.force = false

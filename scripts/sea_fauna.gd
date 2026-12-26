@@ -561,7 +561,7 @@ class Critter extends Node3D:
 		_e = e
 		kind = e["k"]
 		home = e["p"]
-		rng.seed = int(e["seed"])
+		rng.seed = int(e.get("seed", 1))
 		phase = rng.randf() * TAU
 		var a := rng.randf() * TAU
 		dir = e.get("dir", Vector3(sin(a), 0, cos(a)))

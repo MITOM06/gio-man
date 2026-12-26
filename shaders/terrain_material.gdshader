@@ -37,6 +37,11 @@ void fragment() {
 	float sat = mx - mn;
 	float grassy = clamp((c.g - max(c.r, c.b)) * 8.0, 0.0, 1.0);
 	float rocky = (1.0 - grassy) * (1.0 - smoothstep(0.07, 0.16, sat)) * (1.0 - smoothstep(0.62, 0.78, mx));
+	// Đáy sâu bằng phẳng màu xám: bùn cát phủ từng mảng lên nền đá, không phải một tấm đá lặp hoa văn tới chân trời.
+	if (wpos.y < -8.0) {
+		float silt = texture(noise_a, wpos.xz * 0.031 + 0.23).r * 0.65 + texture(noise_a, wpos.xz * 0.009).r * 0.35;
+		rocky *= mix(1.0, smoothstep(0.50, 0.60, silt), smoothstep(0.80, 0.93, wnrm.y) * smoothstep(-8.0, -11.0, wpos.y));
+	}
 	// Vách dốc thì là đá dù màu gì.
 	rocky = max(rocky, smoothstep(0.72, 0.55, wnrm.y));
 	grassy *= 1.0 - rocky;
@@ -94,7 +99,7 @@ void fragment() {
 	float wet = sandy * (1.0 - smoothstep(0.1, 0.9, wpos.y));
 
 	// Gân cát dưới nước: sóng gợn chạy theo một hướng, bị nhiễu bẻ cong; mờ dần theo khoảng cách.
-	float uw = sandy * smoothstep(-0.5, -1.6, wpos.y) * (1.0 - smoothstep(25.0, 70.0, dist));
+	float uw = sandy * smoothstep(-0.5, -1.6, wpos.y) * (1.0 - smoothstep(25.0, 70.0, dist)) * (1.0 - 0.85 * smoothstep(9.0, 24.0, -wpos.y));
 	if (uw > 0.001) {
 		vec2 rd = normalize(vec2(0.83, 0.56));
 		float warp = texture(noise_a, wpos.xz * 0.013).r;

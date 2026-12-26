@@ -170,14 +170,24 @@ func sample(x: float, z: float, reg: Dictionary) -> Vector2:
 	if bool(reg["main"]):
 		m = _mainland.height(x, z)
 	var lip := INF
-	var near: Array = []
+	var inside := -INF
+	var foot_sum := 0.0
+	var foot_w := 0.0
 	for e: Array in reg["isl"]:
 		var l := _past_lip(e, x, z)
+		if l >= SKIRT:
+			continue
+		var fh := (e[0] as Island).height_local(x - float(e[1]), z - float(e[2]))
 		if l <= 0.0:
-			return Vector2(maxf(m, (e[0] as Island).height_local(x - float(e[1]), z - float(e[2]))), 1.0)
-		if l < lip:
-			lip = l
-			near = e
+			inside = maxf(inside, fh)
+			continue
+		lip = minf(lip, l)
+		# Hai đảo sát nhau: trộn chân của cả hai, đảo nào gần hơn thì nặng hơn (chỉ lấy đảo gần nhất là có bậc ở đường phân giới).
+		var wt := (1.0 - smoothstep(0.0, SKIRT, l)) / maxf(l, 0.02)
+		foot_sum += fh * wt
+		foot_w += wt
+	if inside > -INF:
+		return Vector2(maxf(m, inside), 1.0)
 	if m >= MAIN_CUT:
 		return Vector2(m, 1.0)
 	var h := natural(x, z)
@@ -188,8 +198,8 @@ func sample(x: float, z: float, reg: Dictionary) -> Vector2:
 		if q < 1.3:
 			h = lerpf(DiveSite.floor_h(s["noise"], float(s["depth"]), lx, lz, float(s["flat"])), h, smoothstep(0.76, 1.3, q))
 	var foot := h
-	if lip < SKIRT:
-		foot = (near[0] as Island).height_local(x - float(near[1]), z - float(near[2]))
+	if foot_w > 0.0:
+		foot = foot_sum / foot_w
 		h = lerpf(foot, h, smoothstep(0.0, SKIRT, lip))
 	var cover := smoothstep(14.0, 6.0, lip)
 	if m > -29.0:
@@ -201,8 +211,13 @@ func sample(x: float, z: float, reg: Dictionary) -> Vector2:
 	return Vector2(h, minf(cover, 0.999))
 
 
-## Độ cao đáy biển chuẩn (luồng chính).
+## Độ cao đáy biển chuẩn (luồng chính). Chỗ đã dựng lưới thì lấy đúng mặt lưới đang thấy và đang va chạm (rẻ hơn, và người
+## lặn, cá, đồ rơi luôn khớp mặt cát); chưa dựng thì tính từ noise.
 func at(x: float, z: float) -> float:
+	var k := Vector2i(floori(x / TILE), floori(z / TILE))
+	var t: Variant = _tiles.get(k)
+	if t != null:
+		return grid_h((t as Dictionary)["heights"], x - k.x * TILE, z - k.y * TILE)
 	return sample(x, z, _region(x, z)).x
 
 
@@ -511,6 +526,7 @@ func _apply(job: Dictionary) -> void:
 		mi.name = "Floor"
 		mi.mesh = mesh
 		mi.material_override = Island._terrain_mat()
+		mi.layers = 2                # vật liệu đất đã tự vẽ lưới nắng: tấm chiếu nắng của DiveSite (lớp 1) bỏ qua
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mi)
 		# Va chạm: lưới độ cao như lục địa.
@@ -582,11 +598,7 @@ func clear_top(x: float, z: float, r: float) -> float:
 
 ## Mặt đáy đúng như lưới đang vẽ (con bò đáy bám theo mặt này, không chìm không hở); ô chưa dựng thì theo công thức.
 func mesh_at(x: float, z: float) -> float:
-	var k := Vector2i(floori(x / TILE), floori(z / TILE))
-	var t: Variant = _tiles.get(k)
-	if t == null:
-		return at(x, z)
-	return grid_h((t as Dictionary)["heights"], x - k.x * TILE, z - k.y * TILE)
+	return at(x, z)
 
 
 ## Pháp tuyến đáy.

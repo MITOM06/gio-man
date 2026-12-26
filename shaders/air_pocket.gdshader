@@ -11,9 +11,9 @@ void vertex() {
 void fragment() {
 	vec3 n = normalize(NORMAL);
 	float fr = pow(1.0 - abs(dot(n, normalize(VIEW))), 2.0);
-	ALBEDO = mix(vec3(0.32, 0.52, 0.56), vec3(0.70, 0.86, 0.88), fr);
+	ALBEDO = mix(vec3(0.22, 0.37, 0.40), vec3(0.50, 0.63, 0.65), fr);
 	METALLIC = 0.75;
 	ROUGHNESS = 0.10;
-	EMISSION = vec3(0.10, 0.17, 0.18) * (0.5 + fr);
+	EMISSION = vec3(0.06, 0.11, 0.12) * (0.5 + fr);
 	ALPHA = 0.86;
 }

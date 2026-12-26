@@ -22,8 +22,10 @@ const PAL := {
 static var _mesh_cache := {}
 static var _clip_cache := {}
 static var _caustic_tex: NoiseTexture2D
+static var _net_tex: NoiseTexture2D
+var solid_rects: Array = []      # Rect2 (x, z cục bộ) của từng khối công trình: đá, san hô không mọc xuyên vào
 static var _moss_mat: ShaderMaterial
-static var _rock_pts := {}         # file model đá -> đỉnh bao lồi ở cỡ 1
+static var _moss_stone: ShaderMaterial
 
 var def: Dictionary = {}
 var chests: Array = []
@@ -177,6 +179,23 @@ func _build_seabed() -> void:
 
 # ---------- Xác tàu ----------
 
+## Kính cửa sổ, kính đèn của tàu đã chìm: tối, không còn lửa.
+static func dead_glass() -> Material:
+	return GeoKit.flat("dead_glass", Color(0.03, 0.05, 0.05), 0.25, 0.2)
+
+
+## Rêu mỏng, sáng hơn cho đá và công trình đá: vẫn thấy mặt đá bên dưới.
+static func moss_stone() -> ShaderMaterial:
+	if _moss_stone == null:
+		_moss_stone = ShaderMaterial.new()
+		_moss_stone.shader = load("res://shaders/wreck_moss.gdshader")
+		_moss_stone.set_shader_parameter("moss_color", Color(0.36, 0.42, 0.24))
+		_moss_stone.set_shader_parameter("moss_dark", Color(0.20, 0.27, 0.19))
+		_moss_stone.set_shader_parameter("film", 0.08)
+		_moss_stone.set_shader_parameter("amount", 0.62)
+	return _moss_stone
+
+
 static func moss_mat() -> ShaderMaterial:
 	if _moss_mat == null:
 		_moss_mat = ShaderMaterial.new()
@@ -227,6 +246,8 @@ func _build_wreck() -> void:
 	# Rêu, hà: lớp phủ shader theo toạ độ world, không đụng vật liệu dùng chung của tàu.
 	for n: Node in wreck.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
+		if str(mi.name).ends_with("Glass"):
+			mi.material_override = dead_glass()
 		mi.material_overlay = moss_mat()
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for n2: Node in wreck.find_children("*", "Light3D", true, false):
@@ -583,7 +604,10 @@ func _build_chests() -> void:
 		var gold_l: Array = def.get("gold", [])
 		for k in mini(count, chest_spots.size()):
 			var cid2 := "%s_%d" % [str(def.get("id", "dive")), k]
+			var had := chests.size()
 			_add_chest(cid2, 0 if Game.chests_opened.has(cid2) else int(gold_l[k]), chest_spots[k][0], Vector3(0.0, float(chest_spots[k][1]), 0.0))
+			if k == 0 and chests.size() > had and bool(def.get("map", false)):
+				chests[-1]["map"] = true     # rương đầu có thêm một mảnh bản đồ kho báu
 		return
 	var spec: Dictionary = get_meta("wreck_spec")
 	var side: float = get_meta("wreck_side")
@@ -630,17 +654,13 @@ func _free_spot(min_r: float, max_r: float) -> Vector3:
 
 
 func _build_pearls() -> void:
-	var shell := SphereMesh.new()
-	shell.radius = 0.24
-	shell.height = 0.16
-	shell.radial_segments = 10
-	shell.rings = 4
+	var oyster := SalvageKit.oyster()
 	var pearl := SphereMesh.new()
-	pearl.radius = 0.07
-	pearl.height = 0.14
-	pearl.radial_segments = 8
-	pearl.rings = 4
-	var shell_m := SeaLife.flat_mat("shell", Color(0.78, 0.70, 0.62), 0.6)
+	pearl.radius = 0.045
+	pearl.height = 0.09
+	pearl.radial_segments = 14
+	pearl.rings = 8
+	var shell_m := SeaFlora.mat("coral")
 	var pearl_m := SeaLife.flat_mat("pearl", Color(0.96, 0.96, 1.0), 0.2, 1.6)
 	var count := _rng.randi_range(8, 14)
 	if def.has("pearls"):
@@ -650,20 +670,16 @@ func _build_pearls() -> void:
 		var n := Node3D.new()
 		n.position = p + Vector3(0, 0.05, 0)
 		n.rotation.y = _rng.randf() * TAU
-		var lo := MeshInstance3D.new()
-		lo.mesh = shell
-		lo.material_override = shell_m
-		n.add_child(lo)
-		var hi := MeshInstance3D.new()
-		hi.mesh = shell
-		hi.material_override = shell_m
-		hi.position = Vector3(0, 0.13, -0.14)
-		hi.rotation.x = -0.9
-		n.add_child(hi)
+		var sh := MeshInstance3D.new()
+		sh.mesh = oyster
+		sh.position.y = 0.055
+		sh.material_override = shell_m
+		sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(sh)
 		var pe := MeshInstance3D.new()
 		pe.mesh = pearl
 		pe.material_override = pearl_m
-		pe.position = Vector3(0, 0.1, 0.02)
+		pe.position = Vector3(0, 0.125, 0.03)
 		n.add_child(pe)
 		_content.add_child(n)
 		pearls.append({"node": n, "gold": _rng.randi_range(40, 90)})
@@ -860,23 +876,6 @@ static func _starfish() -> ArrayMesh:
 	return st.commit()
 
 
-static func _weed_blade() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var seg := 6
-	for i in seg:
-		var y0 := i / float(seg)
-		var y1 := (i + 1) / float(seg)
-		var w0 := 0.11 * (1.0 - y0 * 0.75)
-		var w1 := 0.11 * (1.0 - y1 * 0.75)
-		for v: Vector3 in [Vector3(-w0, y0, 0), Vector3(w0, y0, 0), Vector3(w1, y1, 0), Vector3(-w0, y0, 0), Vector3(w1, y1, 0), Vector3(-w1, y1, 0)]:
-			var s := lerpf(0.55, 1.0, v.y)
-			st.set_color(Color(s, s, s))
-			st.add_vertex(v)
-	st.generate_normals()
-	return st.commit()
-
-
 func _multimesh(mesh: Mesh, mat: Material, xforms: Array, colors: Array) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -900,6 +899,7 @@ func _pal(kind: String) -> Color:
 	# Lệch nhẹ sắc độ để không con nào giống hệt.
 	c.h = fposmod(c.h + _rng.randf_range(-0.04, 0.04), 1.0)
 	c.v = clampf(c.v * _rng.randf_range(0.85, 1.08), 0.0, 1.0)
+	c.s *= 0.80
 	return c
 
 
@@ -915,6 +915,8 @@ func _build_reef() -> void:
 		col[k] = []
 	var weed_xf: Array = []
 	var weed_col: Array = []
+	var kelp_xf: Array = []
+	var kelp_col: Array = []
 	var bubble_spots: Array = []
 	var patches := _rng.randi_range(7, 9)
 	var kinds := ["brain", "brain", "stag", "stag", "tube", "fan", "anemone"]
@@ -926,6 +928,8 @@ func _build_reef() -> void:
 			var a := _rng.randf() * TAU
 			var r := sqrt(_rng.randf()) * 6.0
 			var p := _ground(centre.x + cos(a) * r, centre.z + sin(a) * r)
+			if _hits_build(p, 0.7):
+				continue
 			var kind: String = kinds[_rng.randi() % kinds.size()]
 			var s := _rng.randf_range(0.7, 1.9)
 			var b := Basis(Vector3.UP, _rng.randf() * TAU)
@@ -949,22 +953,34 @@ func _build_reef() -> void:
 			var a2 := _rng.randf() * TAU
 			var r2 := sqrt(_rng.randf()) * 7.5
 			var p2 := _ground(centre.x + cos(a2) * r2, centre.z + sin(a2) * r2)
-			var hgt := _rng.randf_range(1.4, 3.6)
-			var b2 := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(1.6, hgt, 1.6))
-			weed_xf.append(Transform3D(b2, p2 - Vector3(0, 0.1, 0)))
-			weed_col.append(Color(0.12, 0.42, 0.20).lerp(Color(0.35, 0.50, 0.15), _rng.randf()))
+			if _hits_build(p2, 0.8):
+				continue
+			var tall := minf(_rng.randf_range(4.0, 10.0), -8.2 - p2.y)
+			if pi % 3 == 0 and k2 % 3 == 0 and tall > 2.5:
+				# Vài khóm tảo bẹ cao; ngọn luôn dưới đáy tàu lớn nhất.
+				var wd := _rng.randf_range(0.9, 1.3)
+				kelp_xf.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(wd, tall, wd)), p2 - Vector3(0, 0.1, 0)))
+				kelp_col.append(Color(0.44, 0.42, 0.13).lerp(Color(0.60, 0.45, 0.17), _rng.randf()))
+				continue
+			var b2 := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(1.4, _rng.randf_range(0.6, 1.3), 1.4))
+			weed_xf.append(Transform3D(b2, p2 - Vector3(0, 0.05, 0)))
+			weed_col.append(Color(0.22, 0.44, 0.17).lerp(Color(0.42, 0.52, 0.18), _rng.randf()))
 	# Sao biển rải trên cát.
 	for k5 in _rng.randi_range(18, 28):
 		var p5 := _free_spot(3.0, radius * 0.66)
+		if _hits_build(p5, 0.3):
+			continue
 		var s5 := _rng.randf_range(0.8, 1.5)
 		(xf["star"] as Array).append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * s5), p5 + Vector3(0, 0.02, 0)))
 		(col["star"] as Array).append(_pal("star"))
 	# Rong mọc quanh mép và cạnh xác tàu.
 	for k3 in 40:
 		var p3 := _free_spot(2.0, radius * 0.7)
-		var b3 := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(1.4, _rng.randf_range(1.0, 2.4), 1.4))
-		weed_xf.append(Transform3D(b3, p3 - Vector3(0, 0.1, 0)))
-		weed_col.append(Color(0.10, 0.36, 0.22).lerp(Color(0.30, 0.46, 0.16), _rng.randf()))
+		if _hits_build(p3, 0.7):
+			continue
+		var b3 := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(1.4, _rng.randf_range(0.5, 1.2), 1.4))
+		weed_xf.append(Transform3D(b3, p3 - Vector3(0, 0.05, 0)))
+		weed_col.append(Color(0.20, 0.40, 0.18).lerp(Color(0.38, 0.48, 0.18), _rng.randf()))
 	var coral_mat := SeaLife.vcol_mat("coral", 0.8)
 	for k4: String in meshes.keys():
 		if (xf[k4] as Array).is_empty():
@@ -973,38 +989,38 @@ func _build_reef() -> void:
 		if k4 == "anemone":
 			mat = _anemone_mat()
 		_multimesh(meshes[k4], mat, xf[k4], col[k4])
-	_multimesh(_cached("weed", _weed_blade), SeaLife.shader_mat("seaweed", "res://shaders/seaweed.gdshader"), weed_xf, weed_col)
+	_multimesh(SeaFlora.mesh("tuft"), SeaFlora.mat("grass"), weed_xf, weed_col).layers = 2
+	if not kelp_xf.is_empty():
+		_multimesh(SeaFlora.mesh("kelp"), SeaFlora.mat("kelp"), kelp_xf, kelp_col).layers = 2
 
-	# Đá (Kenney Nature Kit), gộp thành một mesh.
-	var sts := {}
-	var mats := {}
-	var models := ["rock_largeA", "rock_largeB", "rock_largeC", "rock_largeD", "rock_tallA", "rock_tallB", "rock_smallA", "rock_smallB", "stone_largeA", "stone_tallA"]
+	# Đá tảng: cùng bộ hình với đáy biển ngoài khơi, mỗi biến thể một MultiMesh.
+	var by_v := {}
 	for k6 in _rng.randi_range(14, 20):
 		var p4 := _free_spot(_wreck_r * 0.6, radius * 0.72)
-		var s4 := _rng.randf_range(1.6, 4.5)
+		var s4 := snappedf(_rng.randf_range(0.5, 1.6) * _rng.randf_range(0.8, 1.5), SeaFlora.ROCK_STEP)
 		var yaw4 := Basis(Vector3.UP, _rng.randf() * TAU)
-		var b4 := yaw4.scaled(Vector3.ONE * s4)
-		var file: String = Island.NATURE + str(models[_rng.randi() % models.size()]) + ".glb"
-		if _blocks_loot(p4, s4 * 0.9):
+		var v4 := _rng.randi() % 8
+		if _blocks_loot(p4, s4 * 1.1) or _hits_build(p4, s4 * 1.15):
 			continue
-		Island._append(sts, mats, file, Transform3D(b4, p4 - Vector3(0, 0.3, 0)))
-		_rock_solid(file, s4, Transform3D(yaw4, p4 - Vector3(0, 0.3, 0)))
-	for key: String in sts.keys():
-		var st: SurfaceTool = sts[key]
-		var mi := MeshInstance3D.new()
-		mi.mesh = st.commit()
-		mi.material_override = SeaLife.flat_mat("searock", Color(0.34, 0.36, 0.34), 1.0)
-		mi.material_overlay = moss_mat()
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_content.add_child(mi)
+		var at4 := p4 - Vector3(0, 0.14 * s4, 0)
+		if not by_v.has(v4):
+			by_v[v4] = []
+		(by_v[v4] as Array).append(Transform3D(yaw4.scaled(Vector3.ONE * s4), at4))
+		_rock_solid(v4, s4, Transform3D(yaw4, at4))
+	for v5: int in by_v:
+		var list: Array = by_v[v5]
+		var white: Array = []
+		white.resize(list.size())
+		white.fill(Color.WHITE)
+		_multimesh(GeoKit.rock_mesh(v5), SeaFlora.rock_mat(), list, white).material_overlay = moss_stone()
 
 	# Bong bóng khí.
 	var bub := SphereMesh.new()
-	bub.radius = 0.05
-	bub.height = 0.1
-	bub.radial_segments = 6
-	bub.rings = 3
-	bub.material = SeaLife.flat_mat("bubble", Color(0.80, 0.93, 1.0, 0.55), 0.1, 0.4, true)
+	bub.radius = 0.045
+	bub.height = 0.075
+	bub.radial_segments = 12
+	bub.rings = 6
+	bub.material = SeaLife.shader_mat("bubble_clear", "res://shaders/bubble.gdshader")
 	bubble_spots.append(_ground(_wreck_xz.x, _wreck_xz.y) + Vector3(0, 2.0, 0))
 	for sp: Vector3 in bubble_spots:
 		var ps := CPUParticles3D.new()
@@ -1040,21 +1056,21 @@ func _blocks_loot(p: Vector3, r: float) -> bool:
 	return false
 
 
-## Va chạm của tảng đá model (bao lồi), để người không bơi xuyên; ghi lại cho cá né.
-func _rock_solid(file: String, s: float, xf: Transform3D) -> void:
-	if not _rock_pts.has(file):
-		var all := PackedVector3Array()
-		for e: Array in Island._pieces(file):
-			for p: Vector3 in ((e[0] as Mesh).create_convex_shape(true, true) as ConvexPolygonShape3D).points:
-				all.append((e[1] as Transform3D) * p)
-		_rock_pts[file] = all
-	var pts := PackedVector3Array()
-	var bb := AABB((_rock_pts[file] as PackedVector3Array)[0] * s, Vector3.ZERO)
-	for q: Vector3 in _rock_pts[file]:
-		pts.append(q * s)
-		bb = bb.expand(q * s)
-	var sh := ConvexPolygonShape3D.new()
-	sh.points = pts
+## Chỗ p (cục bộ) có nằm trong hay sát khối công trình nào không: đá, san hô, rong khỏi mọc xuyên tường, xuyên bia đá.
+func _hits_build(p: Vector3, r: float) -> bool:
+	var q := Vector2(p.x, p.z)
+	for rc: Rect2 in solid_rects:
+		if rc.grow(r).has_point(q):
+			return true
+	return false
+
+
+## Va chạm của tảng đá (bao lồi), để người không bơi xuyên; ghi lại cho cá né.
+func _rock_solid(v: int, s: float, xf: Transform3D) -> void:
+	var sh := SeaFlora._rock_shape(v, s)
+	var bb := AABB(sh.points[0], Vector3.ZERO)
+	for q: Vector3 in sh.points:
+		bb = bb.expand(q)
 	var cs := CollisionShape3D.new()
 	cs.shape = sh
 	cs.transform = xf
@@ -1089,28 +1105,39 @@ static func _anemone_mat() -> ShaderMaterial:
 
 static func caustic_tex() -> NoiseTexture2D:
 	if _caustic_tex == null:
-		var n := FastNoiseLite.new()
-		n.noise_type = FastNoiseLite.TYPE_CELLULAR
-		n.cellular_distance_function = FastNoiseLite.DISTANCE_EUCLIDEAN
-		n.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
-		n.cellular_jitter = 1.0
-		n.frequency = 0.028
-		n.fractal_type = FastNoiseLite.FRACTAL_NONE
-		var g := Gradient.new()
-		g.set_offset(0, 0.0)
-		g.set_color(0, Color(1, 1, 1))
-		g.set_offset(1, 0.22)
-		g.set_color(1, Color(0, 0, 0))
-		g.add_point(0.07, Color(0.55, 0.55, 0.55))
-		var t := NoiseTexture2D.new()
-		t.width = 1024
-		t.height = 1024
-		t.seamless = true
-		t.noise = n
-		t.color_ramp = g
-		t.generate_mipmaps = true
-		_caustic_tex = t
+		_caustic_tex = _net(0.028)
 	return _caustic_tex
+
+
+## Lưới nắng cho tấm chiếu trùm cả điểm lặn: mắt lưới ~2 m trên thân tàu, tường đá.
+static func net_tex() -> NoiseTexture2D:
+	if _net_tex == null:
+		_net_tex = _net(0.062)
+	return _net_tex
+
+
+static func _net(freq: float) -> NoiseTexture2D:
+	var n := FastNoiseLite.new()
+	n.noise_type = FastNoiseLite.TYPE_CELLULAR
+	n.cellular_distance_function = FastNoiseLite.DISTANCE_EUCLIDEAN
+	n.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+	n.cellular_jitter = 1.0
+	n.frequency = freq
+	n.fractal_type = FastNoiseLite.FRACTAL_NONE
+	var g := Gradient.new()
+	g.set_offset(0, 0.0)
+	g.set_color(0, Color(1, 1, 1))
+	g.set_offset(1, 0.22)
+	g.set_color(1, Color(0, 0, 0))
+	g.add_point(0.07, Color(0.55, 0.55, 0.55))
+	var t := NoiseTexture2D.new()
+	t.width = 1024
+	t.height = 1024
+	t.seamless = true
+	t.noise = n
+	t.color_ramp = g
+	t.generate_mipmaps = true
+	return t
 
 
 func _build_light() -> void:
@@ -1124,8 +1151,10 @@ func _build_light() -> void:
 		dc.size = Vector3(span, top - bottom, span)
 		dc.position = Vector3(0, (top + bottom) * 0.5, 0)
 		dc.rotation.y = 0.0 if i == 0 else 0.61
-		dc.texture_emission = caustic_tex()
-		dc.emission_energy = 0.85 if i == 0 else 0.6
+		dc.texture_emission = net_tex() if _sea != null else caustic_tex()
+		dc.emission_energy = (0.85 if i == 0 else 0.6) if _sea == null else (0.20 if i == 0 else 0.15)
+		if _sea != null:
+			dc.cull_mask = 1             # đáy biển (SeaFloor) đã tự vẽ lưới nắng, chỉ chiếu lên công trình, đá, san hô
 		dc.modulate = Color(0.62, 0.92, 1.0)
 		dc.albedo_mix = 0.0
 		dc.upper_fade = 0.05

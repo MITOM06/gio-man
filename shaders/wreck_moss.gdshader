@@ -7,6 +7,7 @@ uniform vec3 moss_color : source_color = vec3(0.16, 0.30, 0.16);
 uniform vec3 moss_dark : source_color = vec3(0.07, 0.15, 0.10);
 uniform vec3 barnacle_color : source_color = vec3(0.62, 0.60, 0.52);
 uniform float film = 0.28;
+uniform float amount = 0.8;          // độ dày rêu trên mặt ngửa
 
 varying vec3 wpos;
 
@@ -38,8 +39,8 @@ void fragment() {
 	// Rêu: dày trên mặt hướng lên, loang lổ theo noise.
 	float moss = smoothstep(0.40, 0.70, n1 * 0.7 + n2 * 0.3 + up * 0.35) * (0.35 + 0.65 * up);
 	// Hà: chấm nhỏ dày đặc ở mặt đứng (mạn tàu).
-	vec3 cell = floor(wpos * 3.2);
-	vec3 fp = fract(wpos * 3.2) - 0.5;
+	vec3 cell = floor(wpos * 5.5);
+	vec3 fp = fract(wpos * 5.5) - 0.5;
 	float h = hash3(cell);
 	float dotm = (1.0 - smoothstep(0.12, 0.30, length(fp + (vec3(hash3(cell + 3.1), hash3(cell + 7.7), hash3(cell + 1.3)) - 0.5) * 0.5)))
 		* step(0.55, h) * (1.0 - up) * smoothstep(0.35, 0.6, n1);
@@ -47,5 +48,5 @@ void fragment() {
 	col = mix(col, barnacle_color, dotm);
 	ALBEDO = col;
 	ROUGHNESS = 1.0;
-	ALPHA = clamp(film + moss * 0.8 + dotm * 0.9, 0.0, 0.92);
+	ALPHA = clamp(film + moss * amount + dotm * 0.9, 0.0, 0.92);
 }

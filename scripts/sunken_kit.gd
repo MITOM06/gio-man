@@ -41,6 +41,22 @@ class B:
 		cs.shape = sh
 		cs.transform = xf * t
 		s.add_child(cs)
+		var bb := (xf * t) * _bounds(sh)
+		s.solid_rects.append(Rect2(bb.position.x, bb.position.z, bb.size.x, bb.size.z))
+
+	func _bounds(sh: Shape3D) -> AABB:
+		if sh is BoxShape3D:
+			return AABB((sh as BoxShape3D).size * -0.5, (sh as BoxShape3D).size)
+		if sh is CylinderShape3D:
+			var c := sh as CylinderShape3D
+			return AABB(Vector3(-c.radius, -c.height * 0.5, -c.radius), Vector3(c.radius * 2.0, c.height, c.radius * 2.0))
+		var pts: PackedVector3Array = (sh as ConvexPolygonShape3D).points if sh is ConvexPolygonShape3D else ((sh as ConcavePolygonShape3D).get_faces() if sh is ConcavePolygonShape3D else PackedVector3Array())
+		if pts.is_empty():
+			return AABB()
+		var bb := AABB(pts[0], Vector3.ZERO)
+		for p: Vector3 in pts:
+			bb = bb.expand(p)
+		return bb
 
 	func block(m: Material, size: Vector3, t: Transform3D, bevel := 0.05, solid := true) -> void:
 		b.box(m, size, xf * t, bevel)
@@ -63,6 +79,63 @@ class B:
 			shape(cy, Transform3D(Basis(x, y, x.cross(y)), (p + q) * 0.5))
 			grow(p, cy.radius)
 			grow(q, cy.radius)
+
+	## Ống trơn liền khối theo đường điểm (xương, rễ): pts trong khung công trình, sec[i] = (nửa ngang, nửa cao).
+	## Va chạm là các trụ nối đốt (ẩn).
+	func tube(m: Material, pts: Array, sec: Array, seg := 10, solid := true) -> void:
+		var n := pts.size()
+		var g: Array = []
+		var gn: Array = []
+		var run := 0.0
+		var runs: Array = []
+		for i in n:
+			var d: Vector3 = ((pts[mini(i + 1, n - 1)] as Vector3) - (pts[maxi(i - 1, 0)] as Vector3)).normalized()
+			var x := d.cross(Vector3.UP)
+			x = (Vector3.RIGHT if x.length() < 0.05 else x).normalized()
+			var y := x.cross(d)
+			var row: Array = []
+			var rn: Array = []
+			var e: Vector2 = sec[i]
+			for j in seg:
+				var a := TAU * j / float(seg)
+				row.append((pts[i] as Vector3) + x * cos(a) * e.x + y * sin(a) * e.y)
+				rn.append((x * cos(a) * e.y + y * sin(a) * e.x).normalized())
+			g.append(row)
+			gn.append(rn)
+			if i > 0:
+				run += (pts[i] as Vector3).distance_to(pts[i - 1])
+			runs.append(run)
+		var v := PackedVector3Array()
+		var nn := PackedVector3Array()
+		var uv := PackedVector2Array()
+		for i2 in n - 1:
+			for j2 in seg:
+				var k := (j2 + 1) % seg
+				for c: Array in [[i2, j2, 0], [i2 + 1, j2, 0], [i2 + 1, k, 1], [i2, j2, 0], [i2 + 1, k, 1], [i2, k, 1]]:
+					v.append(g[c[0]][c[1]])
+					nn.append(gn[c[0]][c[1]])
+					uv.append(Vector2((j2 + int(c[2])) * 0.12, runs[c[0]]))
+		for cap: int in [0, n - 1]:
+			var dn := ((pts[0] as Vector3) - (pts[1] as Vector3)).normalized() if cap == 0 else ((pts[n - 1] as Vector3) - (pts[n - 2] as Vector3)).normalized()
+			for j3 in seg:
+				for q: Vector3 in [pts[cap], g[cap][j3], g[cap][(j3 + 1) % seg]]:
+					v.append(q)
+					nn.append(dn)
+					uv.append(Vector2(q.x, q.z))
+		skin(m, v, nn, uv, false)
+		if solid:
+			for i4 in n - 1:
+				var p0: Vector3 = pts[i4]
+				var p1: Vector3 = pts[i4 + 1]
+				var cy := CylinderShape3D.new()
+				var r0: Vector2 = sec[i4]
+				cy.radius = (r0.x + r0.y) * 0.5
+				cy.height = p0.distance_to(p1)
+				var yy := (p1 - p0).normalized()
+				var xx := yy.cross(Vector3.FORWARD if absf(yy.z) < 0.9 else Vector3.RIGHT).normalized()
+				shape(cy, Transform3D(Basis(xx, yy, xx.cross(yy)), (p0 + p1) * 0.5))
+				grow(p0, cy.radius)
+				grow(p1, cy.radius)
 
 	func model(me: Mesh, t: Transform3D, m: Material) -> void:
 		b.mesh(me, xf * t, m)
@@ -121,7 +194,8 @@ class B:
 	func done(vis := 260.0) -> void:
 		var mi := b.flush(s._content, "Ruin", vis, false)
 		if mi != null:
-			mi.material_overlay = DiveSite.moss_mat()
+			var stony := str(s.def.get("kind", "")) in ["temple", "pyramid", "harbour", "cave", "whale"]
+			mi.material_overlay = DiveSite.moss_stone() if stony else DiveSite.moss_mat()
 		s.set_box(xf, lo, hi)
 
 
@@ -139,6 +213,17 @@ static func build(site: DiveSite) -> void:
 
 static func stone(name := "stone_old", tint := STONE, scale := 1.0) -> Material:
 	return GeoKit.mat(name, tint, scale)
+
+
+## Đá, xương mặt nhẵn (không có mạch xây) theo ảnh đá tự nhiên.
+static func smooth(key: String, tint: Color, uv := 0.5, bump := 0.5) -> Material:
+	var fresh := not Island._mats.has(key)
+	var m := GeoKit.rock_mat(key, tint)
+	if fresh:
+		m.uv1_scale = Vector3.ONE * uv
+		m.normal_scale = bump
+		m.roughness = 0.82
+	return m
 
 
 static func _base_y(site: DiveSite, r: float) -> float:
@@ -219,7 +304,7 @@ static func _fluted(h0: float, h1: float, broken: float, sd: int) -> Mesh:
 
 static func _temple(site: DiveSite) -> void:
 	var o := B.new(site, float(site.def.get("yaw", 0.6)), _base_y(site, 16.0) + 0.15)
-	var mb := stone("stone_old", MARBLE, 1.3)
+	var mb := smooth("sea_marble", Color(0.98, 0.96, 0.90), 0.35, 0.45)
 	var pv := stone("stone_paving", MARBLE)
 	# Ba bậc thềm, chân ăn sâu xuống cát.
 	for i in 3:
@@ -513,7 +598,7 @@ static func _pyramid(site: DiveSite) -> void:
 		_stela(o, m2, p, 0.12 * (i3 - 1))
 	var hp := Vector3(14.6, 0, 9.0)
 	hp.y = o.floor_at(hp.x, hp.z) + 0.75
-	o.model(_head(), Transform3D(Basis(Vector3.UP, 0.7) * Basis(Vector3.FORWARD, 0.16) * Basis.from_scale(Vector3.ONE * 1.35), hp), stone("stone_old", Color(0.52, 0.52, 0.50), 1.6))
+	o.model(_head(), Transform3D(Basis(Vector3.UP, 0.7) * Basis(Vector3.FORWARD, 0.16) * Basis.from_scale(Vector3.ONE * 1.35), hp), smooth("sea_basalt", Color(0.62, 0.62, 0.60), 0.5, 0.8))
 	var hs := SphereShape3D.new()
 	hs.radius = 1.45
 	o.shape(hs, Transform3D(Basis(), hp + Vector3(0, 0.1, 0)))
@@ -593,7 +678,9 @@ static func hull_pt(opt: Dictionary, t: float, v: float, side: float) -> Vector3
 	var keel := rise * (0.55 if stern <= 0.0 or t > 0.5 else 0.1)
 	var top := float(opt["D"]) + rise
 	var x := float(opt["B"]) * 0.5 * w * pow(v, float(opt.get("bilge", 0.5)))
-	return Vector3(side * x, lerpf(keel, top, v), (t - 0.5) * L)
+	# "rake": mũi và đuôi vươn cong ra ngoài khi lên cao (thuyền dài Bắc Âu).
+	var rake := float(opt.get("rake", 0.0)) * smoothstep(0.62, 1.0, e) * sin(v * 1.45) * signf(t - 0.5)
+	return Vector3(side * x, lerpf(keel, top, v), (t - 0.5) * L + rake)
 
 
 static func _hull(o: B, tf: Transform3D, opt: Dictionary) -> void:
@@ -726,8 +813,7 @@ static func _capsized(site: DiveSite) -> void:
 			return true
 		if t < 0.09 and v > 0.25:
 			return true
-		var h := absf(sin(t * 91.7 + v * 47.3 + side * 13.0)) * 43.7
-		return h - floorf(h) < 0.035 and v < 0.85
+		return _plank_gone(t * 13.0, v * 11.0, side, 0.055) and v < 0.85
 	var opt := {"L": L, "B": W, "D": D, "rise": 0.9, "cols": 40, "rows": 11, "wall": 0.09, "ribs": 1.35, "stern": 0.78, "bilge": 0.42, "blunt": 0.42, "gap": gap, "tint": Color(0.44, 0.34, 0.25), "rib_w": 0.18}
 	var tf := Transform3D(Basis(Vector3.RIGHT, 0.05) * Basis(Vector3(0, 0, 1), PI - 0.14), Vector3(0.0, D - 0.55, 0))
 	_hull(o, tf, opt)
@@ -822,23 +908,28 @@ static func _longship(site: DiveSite) -> void:
 	var gap := func(t: float, v: float, side: float) -> bool:
 		if side < 0.0 and absf(t - 0.34) < 0.06 and v > 0.35:
 			return true
-		var h := absf(sin(t * 63.1 + v * 91.0 + side * 5.0)) * 71.3
-		return h - floorf(h) < 0.05 and v > 0.4
-	var opt := {"L": L, "B": W, "D": D, "rise": 1.35, "cols": 40, "rows": 9, "wall": 0.05, "ribs": 0.95, "bilge": 0.40, "blunt": 0.62, "clink": 0.045, "gap": gap, "tint": Color(0.40, 0.32, 0.24), "rib_w": 0.10}
+		return _plank_gone(t * 13.0, v * 9.0, side, 0.07) and v > 0.4
+	var opt := {"L": L, "B": W, "D": D, "rise": 1.35, "cols": 40, "rows": 9, "wall": 0.05, "ribs": 0.95, "bilge": 0.40, "blunt": 0.62, "rake": 1.25, "clink": 0.045, "gap": gap, "tint": Color(0.40, 0.32, 0.24), "rib_w": 0.10}
 	var tf := Transform3D(Basis(Vector3.RIGHT, -0.03) * Basis(Vector3(0, 0, 1), 0.16), Vector3(0, -0.25, 0))
 	_hull(o, tf, opt)
 	var wd := GeoKit.old_wood_mat("sunk_oak", Color(0.36, 0.27, 0.18), 0.7)
 	# Hai cột mũi đuôi cong vút, đầu rắn và đuôi xoắn.
 	for e: float in [1.0, -1.0]:
 		var pts: Array = []
-		for i in 12:
-			var t := i / 11.0
-			pts.append(Vector3(0, 0.75 + 3.1 * pow(t, 0.9), e * (L * 0.5 - 0.15 + 1.25 * sin(t * 2.1))))
+		# Ôm sát mép mũi của vỏ rồi mới vươn lên thành cổ rắn.
+		for i in 7:
+			pts.append(hull_pt(opt, 0.5 + 0.5 * e, i / 6.0, 1.0) + Vector3(0, 0, 0.05 * e))
+		var nk: Vector3 = pts[6]
+		for i1 in 5:
+			var t := (i1 + 1) / 5.0
+			pts.append(nk + Vector3(0, 1.55 * t, e * (0.42 * sin(t * 2.6))))
+		var tipz := absf((pts[11] as Vector3).z)
+		var tipy := (pts[11] as Vector3).y
 		if e < 0.0:
-			for k in 10:
+			for k in range(1, 11):
 				var a := k * 0.62
 				var r := 0.50 * (1.0 - k / 13.0)
-				pts.append(Vector3(0, 3.95 + sin(a) * r, e * (L * 0.5 + 0.92 - 0.50 + cos(a) * r)))
+				pts.append(Vector3(0, tipy + sin(a) * r, e * (tipz - 0.50 + cos(a) * r)))
 		for i2 in pts.size() - 1:
 			var rr := lerpf(0.17, 0.085, i2 / float(pts.size()))
 			o.post(wd, tf * (pts[i2] as Vector3), tf * (pts[i2 + 1] as Vector3), rr, rr * 0.96, 9, i2 % 2 == 0)
@@ -887,7 +978,7 @@ static func _longship(site: DiveSite) -> void:
 		o.post(wd, a2, b2, 0.035, 0.03, 6, false)
 		o.block(wd, Vector3(0.17, 0.03, 0.85), Transform3D(Basis.looking_at(d, Vector3.UP), b2), 0.01, false)
 	# Hai bia đá khắc chữ rune.
-	var rs := stone("stone_old", Color(0.66, 0.67, 0.68), 1.4)
+	var rs := smooth("sea_granite", Color(0.78, 0.79, 0.80), 0.6, 0.7)
 	for r: Array in [[Vector3(-7.5, 0, 7.5), 0.9, 0.08], [Vector3(6.5, 0, -9.0), -2.2, -0.2]]:
 		var rp: Vector3 = r[0]
 		rp.y = o.floor_at(rp.x, rp.z)
@@ -909,7 +1000,7 @@ static func _shield(o: B, c: Vector3, ax: Vector3, col: Color) -> void:
 
 static func _rune(o: B, m: Material, p: Vector3, yaw: float, lean: float) -> void:
 	var bs := Basis(Vector3.UP, yaw) * Basis(Vector3(0, 0, 1), lean)
-	o.boulder(m, p + bs * Vector3(0, 1.0, 0), 1.0, 1.0, false)
+	o.boulder(m, p + Vector3(0.75, -0.15, -0.35).rotated(Vector3.UP, yaw), 0.55, 0.8, false)
 	o.block(m, Vector3(1.35, 2.7, 0.42), Transform3D(bs, p + bs * Vector3(0, 0.95, 0)), 0.14)
 	var ink := GeoKit.flat("rune_ink", Color(0.42, 0.13, 0.09), 0.95)
 	for i in 16:
@@ -1069,7 +1160,7 @@ static func _tower(o: B, m: Material, p: Vector3) -> void:
 	var st := _st()
 	SeaFlora.lathe(st, Transform3D(), [[0.0, 0.66, 1.0], [0.05, 0.66, 1.0], [0.14, 0.56, 1.0], [0.45, 0.42, 1.0], [0.85, 0.36, 1.0], [1.0, 0.24, 1.0], [1.06, 0.0, 1.0]], 24, Color.WHITE)
 	SeaFlora.lathe(st, Transform3D(), [[0.98, 0.0, 1.0], [0.92, 0.2, 1.0], [0.80, 0.32, 1.0], [0.42, 0.37, 1.0], [0.12, 0.50, 1.0], [0.0, 0.62, 1.0]], 24, Color.WHITE)
-	st.generate_tangents()
+	st.generate_normals()
 	o.model(st.commit(), Transform3D(Basis(Vector3(0, 0, 1), 0.20), p + Vector3(0.1, h + bh - 1.35, 0)), br)
 	var bc := CylinderShape3D.new()
 	bc.radius = 0.6
@@ -1231,7 +1322,7 @@ static func _crust(o: B, n: int) -> void:
 
 static func _whale(site: DiveSite) -> void:
 	var o := B.new(site, float(site.def.get("yaw", 0.4)), _base_y(site, 10.0))
-	var m := stone("stone_old", BONE, 0.7)
+	var m := smooth("sea_bone", Color(1.0, 0.95, 0.82), 0.8, 0.35)
 	_skeleton(o, m, Vector3(0, 0, 0), 0.0, 1.0, 1.0)
 	_skeleton(o, m, Vector3(13.0, -0.5, 9.0), 2.3, 0.72, 0.6)
 	# Xuồng săn vỡ và mấy cây lao cắm cát.
@@ -1303,27 +1394,37 @@ static func _skeleton(o: B, m: Material, at: Vector3, yaw: float, k: float, keep
 				var a := j / 9.0
 				var ang := a * PI * 0.92
 				pts.append(Vector3(c.x + s * (sin(ang) * 2.15 * big * k + 0.12), lerpf(c.y + 0.08, foot, pow(a, 1.25)) + sin(ang) * 0.30 * k, c.z - 0.75 * a * k + 0.1))
-			for j2 in 9:
-				var rr := lerpf(0.105, 0.065, j2 / 9.0) * k
-				o.post(m, t * (pts[j2] as Vector3), t * (pts[j2 + 1] as Vector3), rr, rr * 0.96, 8, true)
+			var tp: Array = []
+			var ts: Array = []
+			for j2 in 10:
+				# Sườn dẹt, dày ở gốc, bè ra giữa rồi thon lại.
+				var u2 := j2 / 9.0
+				tp.append(t * (pts[j2] as Vector3))
+				ts.append(Vector2(lerpf(0.115, 0.075, u2) + 0.03 * sin(u2 * PI), lerpf(0.095, 0.055, u2)) * k)
+			o.tube(m, tp, ts, 9)
 	# Sọ: hộp sọ, hàm trên thuôn dài, hai xương hàm dưới cong.
 	var h: Vector3 = spine.call(4.6)
 	var g0 := float(gy.call(0.0, 7.5 * k))
-	o.boulder(m, t * (h + Vector3(0, -0.4 * k, 1.0 * k)), 1.05 * k, 1.1, false)
 	var tip := Vector3(0.2, g0 + 0.5 * k, 9.3 * k)
-	var root := h + Vector3(0, -0.45 * k, 1.5 * k)
-	for q in 6:
-		var u0 := q / 6.0
-		var u1 := (q + 1) / 6.0
-		o.block(m, Vector3(lerpf(1.35, 0.34, u0) * k, lerpf(0.52, 0.20, u0) * k, root.distance_to(tip) / 6.0 + 0.10), t * Transform3D(Basis.looking_at(tip - root, Vector3.UP), root.lerp(tip, (u0 + u1) * 0.5) + Vector3(0, 0.22 * sin(u0 * PI) * k, 0)), 0.10 * k)
+	# Hộp sọ tròn phình ở gáy, thuôn dần thành mõm dài hơi vồng.
+	var sp: Array = []
+	var ss: Array = []
+	for q in 16:
+		var u0 := q / 15.0
+		var back := h + Vector3(0, -0.35 * k, 0.15 * k)
+		sp.append(t * (back.lerp(tip, u0) + Vector3(0, 0.30 * sin(u0 * PI) * k, 0)))
+		var cran := exp(-pow((u0 - 0.17) / 0.15, 2.0))
+		ss.append(Vector2(lerpf(0.62, 0.13, smoothstep(0.1, 1.0, u0)) + 0.62 * cran, lerpf(0.34, 0.09, smoothstep(0.1, 1.0, u0)) + 0.58 * cran) * k * smoothstep(-0.10, 0.07, u0))
+	o.tube(m, sp, ss, 16)
 	for s2: float in [-1.0, 1.0]:
-		var prev := Vector3.INF
-		for j3 in 9:
-			var u := j3 / 8.0
+		var jp: Array = []
+		var js: Array = []
+		for j3 in 12:
+			var u := j3 / 11.0
 			var p2 := Vector3(s2 * (0.85 + 0.75 * sin(u * PI * 0.85)) * k * (1.0 - 0.45 * u), lerpf(h.y - 1.2 * k, g0 + 0.16, minf(1.0, u * 2.2)), lerpf(5.4, 9.6, u) * k)
-			if prev != Vector3.INF:
-				o.post(m, t * prev, t * p2, 0.15 * k, 0.14 * k, 9)
-			prev = p2
+			jp.append(t * p2)
+			js.append(Vector2(0.10, 0.17 - 0.05 * u) * k)
+		o.tube(m, jp, js, 9)
 		# Vây: bả vai và xương ngón nằm trên cát.
 		var f := Vector3(s2 * 3.1 * k, 0, 3.2 * k)
 		f.y = float(gy.call(f.x, f.z)) + 0.10
@@ -1363,6 +1464,24 @@ static func _warship(site: DiveSite) -> void:
 				return false              # cột gãy
 			return c.z < -z_cut + jag if bow else c.z > z_cut + jag
 		var faces := PackedVector3Array()
+		# Nòng, bệ, nắp lỗ pháo vẽ bằng MultiMesh: khẩu nào nằm ngoài nửa còn lại thì bỏ, không để lơ lửng.
+		for mm: MultiMeshInstance3D in root.find_children("*", "MultiMeshInstance3D", true, false):
+			var rm := _rel(root, mm)
+			var left: Array = []
+			for i0 in mm.multimesh.instance_count:
+				var tx := mm.multimesh.get_instance_transform(i0)
+				var c0 := (rm * tx).origin
+				if bool(keep.call(c0)) and bool(keep.call(c0 + Vector3(0, 0, 0.9 if bow else -0.9))):
+					left.append(tx)
+			var nm2 := MultiMesh.new()
+			nm2.transform_format = MultiMesh.TRANSFORM_3D
+			nm2.mesh = mm.multimesh.mesh
+			nm2.instance_count = left.size()
+			for i1 in left.size():
+				nm2.set_instance_transform(i1, left[i1])
+			mm.multimesh = nm2
+			mm.material_overlay = DiveSite.moss_mat()
+			mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var todo: Array = root.find_children("*", "MeshInstance3D", true, false)
 		for mi: MeshInstance3D in todo:
 			if mi.is_queued_for_deletion() or mi.mesh == null or not mi.visible:
@@ -1370,11 +1489,13 @@ static func _warship(site: DiveSite) -> void:
 			var rel := _rel(root, mi)
 			var inv := rel
 			var k2 := func(c: Vector3) -> bool: return keep.call(inv * c)
-			var cut := DiveSite._clip_mesh(mi.mesh, k2)
+			var cut := _cut(mi.mesh, k2, inv, z_cut)
 			if cut.get_surface_count() == 0:
 				mi.queue_free()
 				continue
 			mi.mesh = cut
+			if str(mi.name).ends_with("Glass"):
+				mi.material_override = DiveSite.dead_glass()
 			mi.material_overlay = DiveSite.moss_mat()
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			for f in cut.get_surface_count():
@@ -1425,6 +1546,112 @@ static func _warship(site: DiveSite) -> void:
 	o.chest(Vector3(1.2, o.floor_at(1.2, 0.4) + 0.08, 0.4), 0.3)
 	o.door(Vector3(-9.0, 2.0, 0.5), Vector3(-0.6, 2.0, 0.5))
 	o.done()
+
+
+## Bỏ phần lưới ngoài nửa còn lại; tam giác vắt qua chỗ gãy thì chẻ nhỏ trước, mép gãy vụn theo từng ván chứ không thành gai dài.
+static func _cut(src: Mesh, keep: Callable, rel: Transform3D, z_cut: float) -> ArrayMesh:
+	var bb := rel * src.get_aabb()
+	if bb.end.y < 6.0 and (bb.position.z > z_cut + 1.4 or bb.end.z < -z_cut - 1.4):
+		var side_ok := bool(keep.call(src.get_aabb().get_center()))
+		if side_ok and src is ArrayMesh:
+			return src
+		return ArrayMesh.new()
+	var out := ArrayMesh.new()
+	for s in src.get_surface_count():
+		if src is ArrayMesh and (src as ArrayMesh).surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+			continue
+		var ar := src.surface_get_arrays(s)
+		var vs: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]
+		var ns: PackedVector3Array = ar[Mesh.ARRAY_NORMAL] if ar[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+		var cs: PackedColorArray = ar[Mesh.ARRAY_COLOR] if ar[Mesh.ARRAY_COLOR] != null else PackedColorArray()
+		var us: PackedVector2Array = ar[Mesh.ARRAY_TEX_UV] if ar[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
+		var u2: PackedVector2Array = ar[Mesh.ARRAY_TEX_UV2] if ar[Mesh.ARRAY_TEX_UV2] != null else PackedVector2Array()
+		var tg: PackedFloat32Array = ar[Mesh.ARRAY_TANGENT] if ar[Mesh.ARRAY_TANGENT] != null else PackedFloat32Array()
+		var ix: PackedInt32Array = ar[Mesh.ARRAY_INDEX] if ar[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		if ix.is_empty():
+			ix = PackedInt32Array(range(vs.size()))
+		var keep_ix := PackedInt32Array()
+		for k in range(0, ix.size(), 3):
+			var todo: Array = [[ix[k], ix[k + 1], ix[k + 2], 0]]
+			while not todo.is_empty():
+				var tr: Array = todo.pop_back()
+				var a := vs[tr[0]]
+				var b := vs[tr[1]]
+				var c := vs[tr[2]]
+				var ka := bool(keep.call(a))
+				var same := ka == bool(keep.call(b)) and ka == bool(keep.call(c)) and ka == bool(keep.call((a + b + c) / 3.0))
+				var lab := a.distance_to(b)
+				var lbc := b.distance_to(c)
+				var lca := c.distance_to(a)
+				var far := maxf(lab, maxf(lbc, lca))
+				if same and not (far < 4.0):
+					# Ở hẳn một bên chỗ gãy thì khỏi chẻ.
+					var za := (rel * a).z
+					var zb := (rel * b).z
+					var zc := (rel * c).z
+					if minf(za, minf(zb, zc)) > z_cut + 1.4 or maxf(za, maxf(zb, zc)) < -z_cut - 1.4:
+						far = 0.0
+				if (same and far < 4.0) or far < 0.55 or int(tr[3]) >= 9:
+					if bool(keep.call((a + b + c) / 3.0)):
+						keep_ix.append_array([tr[0], tr[1], tr[2]])
+					continue
+				if same and ka and int(tr[3]) > 0:
+					keep_ix.append_array([tr[0], tr[1], tr[2]])
+					continue
+				# Chẻ đôi cạnh dài nhất.
+				var i0: int = tr[0]
+				var i1: int = tr[1]
+				var i2: int = tr[2]
+				if lbc >= lab and lbc >= lca:
+					i0 = tr[1]
+					i1 = tr[2]
+					i2 = tr[0]
+				elif lca >= lab and lca >= lbc:
+					i0 = tr[2]
+					i1 = tr[0]
+					i2 = tr[1]
+				var m := vs.size()
+				vs.append((vs[i0] + vs[i1]) * 0.5)
+				if not ns.is_empty():
+					ns.append((ns[i0] + ns[i1]).normalized())
+				if not cs.is_empty():
+					cs.append(cs[i0].lerp(cs[i1], 0.5))
+				if not us.is_empty():
+					us.append((us[i0] + us[i1]) * 0.5)
+				if not u2.is_empty():
+					u2.append((u2[i0] + u2[i1]) * 0.5)
+				if not tg.is_empty():
+					for q in 4:
+						tg.append((tg[i0 * 4 + q] + tg[i1 * 4 + q]) * 0.5 if q < 3 else tg[i0 * 4 + 3])
+				todo.append([i0, m, i2, int(tr[3]) + 1])
+				todo.append([m, i1, i2, int(tr[3]) + 1])
+		if keep_ix.is_empty():
+			continue
+		var na: Array = []
+		na.resize(Mesh.ARRAY_MAX)
+		na[Mesh.ARRAY_VERTEX] = vs
+		if not ns.is_empty():
+			na[Mesh.ARRAY_NORMAL] = ns
+		if not cs.is_empty():
+			na[Mesh.ARRAY_COLOR] = cs
+		if not us.is_empty():
+			na[Mesh.ARRAY_TEX_UV] = us
+		if not u2.is_empty():
+			na[Mesh.ARRAY_TEX_UV2] = u2
+		if not tg.is_empty():
+			na[Mesh.ARRAY_TANGENT] = tg
+		na[Mesh.ARRAY_INDEX] = keep_ix
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, na)
+		var mt := src.surface_get_material(s)
+		if mt != null:
+			out.surface_set_material(out.get_surface_count() - 1, mt)
+	return out
+
+
+## Tấm ván thứ (dọc a, hàng b) đã mục rơi mất: cả đoạn ván dài chứ không phải ô vuông như cửa sổ.
+static func _plank_gone(a: float, b: float, side: float, rate: float) -> bool:
+	var h := absf(sin(floorf(a + floorf(b) * 0.37) * 91.7 + floorf(b) * 47.3 + side * 13.0)) * 437.7
+	return h - floorf(h) < rate
 
 
 static func _rel(root: Node3D, n: Node3D) -> Transform3D:

@@ -5307,6 +5307,8 @@ func _interact() -> void:
 			Sfx.play("chest_open")
 			Sfx.play("coin")
 			Game.say(tr("Rương dưới đáy biển: +%s vàng.") % HUD.fmt(g3))
+			if bool(c3.get("map", false)):
+				maybe_map_piece(1.0)
 			Game.save_game()
 
 
@@ -6895,8 +6897,8 @@ func _bigmap_test() -> void:
 		sea_pts.append([lid, Legends.lair(lid)])
 	for sp: Array in sea_pts:
 		var p: Vector3 = sp[1]
-		if not is_open_sea(p, 100.0) or terrain_height(p) > -8.0 or Game.edge_dist(p) > Game.WORLD_RADIUS - 300.0:
-			bad.append("%s: không phải biển trống (đáy %.1f)" % [sp[0], terrain_height(p)])  # no-tr
+		if not is_open_sea(p, 100.0) or land_height(p) > -8.0 or Game.edge_dist(p) > Game.WORLD_RADIUS - 300.0:
+			bad.append("%s: không phải biển trống (đáy %.1f)" % [sp[0], land_height(p)])  # no-tr
 	for rid: String in Ruins.ORDER:
 		if not Ruins.spots.has(rid):
 			bad.append("công trình cổ %s không có chỗ" % rid)  # no-tr
