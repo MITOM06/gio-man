@@ -1628,3 +1628,24 @@ msgstr "Your ship is in a fight, the yard can't work on it. Wait until it return
 
 msgid "Tàu của bạn không ở cảng này, xưởng không làm gì được."
 msgstr "Your ship isn't at this port, the yard can't work on it."
+
+msgid "Lính dưới khoang thấy ngòi đang cháy: báo động!"
+msgstr "The men below have seen the burning fuse: alarm!"
+
+msgid "Lính trên %s đã dập ngòi! Quay lại chỗ thùng thuốc nổ, [F] châm lại."
+msgstr "The crew of %s put the fuse out! Go back to the powder keg and press [F] to relight it."
+
+msgid "Một tên lính trên %s chạy xuống dập ngòi thuốc nổ: chặn hắn lại!"
+msgstr "A sailor on %s is running below to put out the fuse: stop him!"
+
+msgid "Lính trên xuồng tuần tra trúng đòn, la vang cả vụng: báo động!"
+msgstr "A man in the patrol boat is hit and shouts across the whole cove: alarm!"
+
+msgid "[F] Kéo xuống nước"
+msgstr "[F] Pull into the water"
+
+msgid "Châm lại ngòi! %d giây nữa nổ: chạy khỏi tàu!"
+msgstr "Fuse relit! It blows in %d seconds: get off the ship!"
+
+msgid "[F] Châm lại ngòi"
+msgstr "[F] Relight the fuse"

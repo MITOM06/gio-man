@@ -69,7 +69,10 @@ var crew_id := -1
 var station: Dictionary = {}
 var route: Array = []
 var _route_stuck := 0.0
-var _fine_goal := Vector3.INF
+var _way: DeckSearch = null      # đang dò đường vòng (DeckSearch), điểm nhắm lúc bắt đầu dò, đã thử tới lưới mịn thứ mấy
+var _way_goal := Vector3.INF
+var _way_k := -1
+var _hold_t := 0.0               # không có lối: đứng chờ chừng này rồi mới dò lại
 var _queue_t := 0.0            # đã đứng chờ người phía trước bao lâu
 var _route_goal := Vector3.INF
 var _route_best := INF
@@ -256,6 +259,12 @@ func muster_to(to: Vector3) -> void:
 
 func _follow_route(delta: float) -> void:
 	var goal: Vector3 = route[0]
+	if _hold_t > 0.0:
+		_hold_t -= delta
+		human.play(Human.A_IDLE)
+		return
+	if _search_way(goal):
+		return
 	# Điểm trung gian rơi vào chỗ có đồ (vòng cầu thang sát bệ pháo): dời ra chỗ trống sát đó.
 	if route.size() > 1 and absf(goal.y - position.y) < 0.5 and absf((route[1] as Vector3).y - goal.y) < 0.5 and ShipLayout.stair_at(ship.prof, goal).is_empty():
 		var lv := ShipLayout.deck_of(ship.prof, goal)
@@ -270,7 +279,8 @@ func _follow_route(delta: float) -> void:
 		# Lệch tầng so với lộ trình (vd bị đẩy khỏi chỗ): tính lại từ chỗ đang đứng.
 		route = [] if muster else Crew.route(ship.prof, position, route[route.size() - 1] if dc != null else station_pos())
 		return
-	if to.length() < 0.3:
+	# Đường vòng quanh đồ (các điểm sát nhau): phải tới gần hẳn mới sang điểm kế, không thì cắt góc rồi vướng.
+	if to.length() < (0.15 if route.size() > 1 and goal.distance_to(route[1]) < 0.5 else 0.3):
 		route.pop_front()
 		_route_stuck = 0.0
 		if route.is_empty():
@@ -303,33 +313,86 @@ func _follow_route(delta: float) -> void:
 		_route_stuck = 0.0
 	else:
 		_route_stuck += delta
-		# Đồ đạc chắn lối: tìm đường vòng một lần cho mỗi điểm đến.
+		# Đồ đạc chắn lối: tìm đường vòng một lần cho mỗi điểm đến (dò rải ra vài khung, _search_way lo).
 		if _route_stuck > 0.6 and absf(goal.y - position.y) < 1.2 and _around_goal != goal:
 			_around_goal = goal
-			var via := Crew.path_around(ship.prof, ship.obstacles, ship.built.get("obstacles_hold", []), position, goal,
-					ship == world.get("player_ship"))
-			if not via.is_empty():
-				route = via + route
-				_route_stuck = 0.0
-				return
-		# Vẫn kẹt (không có lối) thì bước thẳng tới điểm kế, không để người đứng chết một chỗ.
-		if _route_stuck > 2.5 and _fine_goal != goal:
-			_fine_goal = goal      # mỗi điểm chỉ dò mịn một lần, kẻo đi vòng mãi
-			# Khe hẹp mà lưới thô bỏ sót: dò lại bằng lưới mịn, nhắm lần lượt vài điểm kế (điểm sát vật có thể không đứng được).
-			for k in mini(route.size(), 3):
-				var via2 := Crew.path_around(ship.prof, ship.obstacles, ship.built.get("obstacles_hold", []), position,
-						route[k], ship == world.get("player_ship"), 0.15, 6000)
-				if not via2.is_empty():
-					route = via2 + route.slice(k)
-					_route_stuck = 0.0
-					return
+			_way_k = -1
+			_way = DeckSearch.new(ship, position, goal, _own_ship())
+			_way_goal = goal
+			return
 		if _route_stuck > 2.5:
-			route_snaps += 1
-			if OS.has_environment("GM_SCENE"):
-				print("  SNAP lv", ShipLayout.deck_of(ship.prof, position), " ", position, " -> ", goal, " stair=", not ShipLayout.stair_at(ship.prof, position).is_empty())
-			position = goal
-			route.pop_front()
-			_route_stuck = 0.0
+			_no_way(goal)
+
+
+## Đang trên tàu phe mình (được qua thang miệng hầm).
+func _own_ship() -> bool:
+	return (team == "crew") == (ship == world.get("player_ship"))
+
+
+## Đứng dò đường vòng. Lưới thô không ra thì dò lưới mịn, nhắm lần lượt vài điểm kế (điểm sát vật có thể không đứng được).
+## Trả về true khi còn đang dò.
+func _search_way(goal: Vector3) -> bool:
+	if _way == null:
+		return false
+	if _way_goal != goal:
+		_way = null           # được giao đi chỗ khác giữa chừng
+		_way_goal = Vector3.INF
+		return false
+	if not _way.step():
+		human.play(Human.A_IDLE)
+		return true
+	var via := _way.result()
+	if not via.is_empty():
+		route = via + route.slice(maxi(0, _way_k))
+		_way = null
+		_way_goal = Vector3.INF
+		_route_stuck = 0.0
+		return true
+	_way_k += 1
+	if _way_k < mini(route.size(), 3) and absf((route[_way_k] as Vector3).y - position.y) < 1.2:
+		_way = DeckSearch.new(ship, position, route[_way_k], _own_ship(), true)
+		return true
+	_way = null
+	_way_goal = Vector3.INF
+	_no_way(goal)
+	return true
+
+
+## Không có lối nào tới điểm kế. Đã sát chỗ thì coi như tới; chỗ nghỉ ngơi thì chọn chỗ khác; chữa cháy thì làm từ chỗ
+## đang đứng. Còn lại (trạm chiến đấu): chỉ dời chỗ khi người chơi không nhìn thấy, không thì đứng chờ rồi dò lại.
+func _no_way(goal: Vector3) -> void:
+	_route_stuck = 0.0
+	_around_goal = Vector3.INF
+	if route.size() == 1 and Vector2(goal.x - position.x, goal.z - position.z).length() < 0.9 and absf(goal.y - position.y) < 0.6:
+		route = []
+		return
+	route_snaps += 1
+	if OS.has_environment("GM_SCENE"):
+		print("  SNAP lv", ShipLayout.deck_of(ship.prof, position), " ", position, " -> ", goal, " stair=", not ShipLayout.stair_at(ship.prof, position).is_empty())
+	if not spot.is_empty():
+		_release_spot()
+		route = []
+	elif dc != null and str((dc as Dictionary).get("type", "")) in ["fire", "leak"] and position.distance_to(dc.pos) < 6.0:
+		route = []
+	elif not _in_view(goal):
+		position = goal
+		route.pop_front()
+	else:
+		_queue_t = 0.0
+		_hold_t = 2.0
+		var last: Vector3 = route.back()
+		route = Crew.route(ship.prof, position, last)
+
+
+## Người chơi có thể đang nhìn thấy chỗ đang đứng hoặc chỗ at (cục bộ tàu).
+func _in_view(at: Vector3) -> bool:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or not visible:
+		return false
+	for q: Vector3 in [global_position, (get_parent() as Node3D).to_global(at)]:
+		if cam.global_position.distance_to(q) < 90.0 and cam.is_position_in_frustum(q + Vector3(0, 1.0, 0)):
+			return true
+	return false
 
 
 func _station_idle(delta: float) -> void:
@@ -341,7 +404,8 @@ func _station_idle(delta: float) -> void:
 		return
 	if dc != null:
 		# Đồ đạc chắn lối thì đứng ngay đó mà làm, không cần chui tới đúng điểm.
-		if route.size() == 1 and position.distance_to(dc.pos) < 3.6:
+		# (Dập ngòi thuốc nổ thì phải tới tận thùng.)
+		if route.size() == 1 and position.distance_to(dc.pos) < 3.6 and str(dc.type) != "fuse":
 			route = []
 		if dc.has("done"):
 			dc = null
@@ -349,7 +413,7 @@ func _station_idle(delta: float) -> void:
 		elif route.is_empty():
 			var to: Vector3 = (dc.pos as Vector3) - position
 			rotation.y = atan2(to.x, to.z)
-			human.play("u2/Farm_Watering" if dc.type == "fire" else "u2/TreeChopping", 0.2)
+			human.play({"fire": "u2/Farm_Watering", "fuse": "Fixing_Kneeling"}.get(str(dc.type), "u2/TreeChopping"), 0.2)
 			return
 		else:
 			_follow_route(delta)
@@ -788,6 +852,14 @@ func go_damage_control(h: Dictionary, k: int) -> void:
 	_route_stuck = 0.0
 
 
+## Lính địch chạy tới dập ngòi thùng thuốc nổ (scripts/sabotage.gd): đứng ở at, quay mặt vào h.pos.
+func go_snuff(h: Dictionary, at: Vector3) -> void:
+	_release_spot()
+	dc = h
+	route = _route_from_here(at)
+	_route_stuck = 0.0
+
+
 ## Đi sửa (scripts/ship_damage.gd): xuống hầm lấy vật liệu rồi mang tới chỗ thứ k của việc.
 func go_repair(job: Dictionary, k: int) -> void:
 	_release_spot()
@@ -906,6 +978,36 @@ func _shooter_step(delta: float) -> void:
 
 # ---------- Nhận biết ----------
 
+## AF6: hai chỗ trên cùng một tàu có nhìn / bắn thẳng sang nhau được không. Khác tầng (trừ khi một người đang ở trên
+## cầu thang), cách nhau một vách khoang mà không đúng khung cửa, hoặc trong / ngoài phòng thuyền trưởng thì không.
+static func open_line(p: Dictionary, a: Vector3, b: Vector3) -> bool:
+	var lv := ShipLayout.deck_of(p, a)
+	if lv != ShipLayout.deck_of(p, b):
+		return not ShipLayout.stair_at(p, a).is_empty() or not ShipLayout.stair_at(p, b).is_empty()
+	if lv == 0:
+		if ShipLayout.in_cabin(p, a) == ShipLayout.in_cabin(p, b):
+			return true
+		var c := ShipLayout.cabin(p)
+		if (a.z - float(c.z0)) * (b.z - float(c.z0)) >= 0.0:
+			return false          # người kia đứng trên nóc phòng (lầu lái)
+		for id: String in ShipLayout.doors(p):
+			if id != "hatch" and not ShipLayout.door_open(p, id):
+				return false
+		return absf(lerpf(a.x, b.x, (float(c.z0) - a.z) / (b.z - a.z))) < float(c.door)
+	for w: Dictionary in ShipLayout.walls(p):
+		if int(w.level) == lv and (a.z - float(w.z)) * (b.z - float(w.z)) < 0.0 \
+				and absf(lerpf(a.x, b.x, (float(w.z) - a.z) / (b.z - a.z))) > float(w.door):
+			return false
+	var bay := ShipLayout.sick_bay(p)
+	if not bay.is_empty() and int(bay.level) == lv:
+		var bz: float = bay.z0
+		if (a.z - bz) * (b.z - bz) < 0.0 and absf(absf(lerpf(a.x, b.x, (bz - a.z) / (b.z - a.z))) - ShipLayout.BAY_DOOR_X) > ShipLayout.BAY_DOOR_HW:
+			return false
+		if minf(a.z, b.z) > bz and a.x * b.x < 0.0:
+			return false
+	return true
+
+
 func _foes() -> Array:
 	if berserk_t > 0.0:
 		var key := space_key()
@@ -937,7 +1039,9 @@ func _sense_player(pl: Node) -> float:
 	to.y = 0.0
 	var dot := facing_dir().dot(to.normalized()) if dist > 0.1 else 1.0
 	var seen := dist < rng and dot > 0.35
-	if seen and ship == null:
+	if seen and ship != null:
+		seen = open_line(ship.prof, position, pl.call("space_pos"))      # không nhìn xuyên sàn, xuyên vách khoang
+	elif seen:
 		seen = bool(world.call("line_clear", global_position + EYE, (pl as Node3D).global_position + Vector3(0, 1.2, 0)))
 	if seen:
 		return lerpf(2.4, 0.4, dist / rng)
@@ -1535,7 +1639,7 @@ func _combat(delta: float) -> void:
 				_target.call("hurt", 22.0, self, "pistol")
 			_stagger = 0.6
 		return
-	if has_pistol and _shoot_cd <= 0.0 and dist > 5.0 and dist < 22.0:
+	if has_pistol and _shoot_cd <= 0.0 and dist > 5.0 and dist < 22.0 and (ship == null or open_line(ship.prof, position, tp)):
 		# Một nửa lính có súng mang súng trường.
 		if get_instance_id() % 2 == 0:
 			human.set_arms(human.melee_id, "sung_truong")
@@ -1632,6 +1736,19 @@ func _chase_on_ship(tp: Vector3, delta: float) -> void:
 			var need := absf(tp.y - position.y) > 0.6 or _chase_stuck > 0.3
 			_chase = Crew.route(ship.prof, position, tp) if need else []
 			_chase_stuck = 0.0
+	# Bị đồ chắn hẳn: đứng thủ thế vài khung dò đường vòng, không nhảy xuyên qua đồ.
+	if _way != null:
+		human.play(Human.A_SWORD_IDLE)
+		if _way.step():
+			var via := _way.result()
+			if not via.is_empty():
+				_chase = via + _chase
+				_chase_t = 2.0
+			elif not _chase.is_empty() and not _in_view(_chase[0]):
+				position = _chase[0]
+			_way = null
+			_way_goal = Vector3.INF
+		return
 	while not _chase.is_empty() and Vector2((_chase[0] as Vector3).x - position.x, (_chase[0] as Vector3).z - position.z).length() < 0.35:
 		_chase.pop_front()
 	var goal: Vector3 = _chase[0] if not _chase.is_empty() else tp
@@ -1655,8 +1772,9 @@ func _chase_on_ship(tp: Vector3, delta: float) -> void:
 		elif _chase_tries == 2:
 			_chase.push_front(Vector3(position.x, position.y, goal.z))
 		else:
-			position = goal
 			_chase_tries = 0
+			_way = DeckSearch.new(ship, position, goal, _own_ship())
+			_way_goal = goal
 		_chase_t = 1.0
 		return
 	var to := goal - position

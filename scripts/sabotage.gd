@@ -30,6 +30,20 @@ const BOAT_SEE_NIGHT := 17.0
 const BOAT_SPEED := 1.7
 const BOAT_SC := Vector3(0.65, 0.72, 0.72)
 const TRACK_R := 36.0            # xuồng chèo cách dãy tàu chừng này
+# AF6: báo động thì xuồng rời vòng chèo, đuổi theo người / tàu mình.
+const BOAT_HASTE := 2.8          # chèo gấp (đủ hai tay chèo)
+const BOAT_FIRE_R := 55.0        # tầm súng của lính trên xuồng
+const BOAT_KEEP := 13.0          # tới cách người bơi chừng này thì dừng mà bắn
+const BOAT_KEEP_SHIP := 34.0     # giữ cách mạn tàu mình chừng này
+const BOAT_LEASH := 290.0        # không đuổi ra xa vụng hơn chừng này
+const BOAT_LOST_T := 14.0        # mất dấu người lặn chừng này giây thì thôi, chèo về vòng tuần
+const SNUFF_T := 4.0             # lính cúi dập ngòi chừng này giây mới tắt (người chơi còn kịp chặn)
+const SNUFF_SOON := 5.0          # báo động rồi chừng này giây thì có người chạy xuống kho thuốc súng tàu có người chơi
+const SNUFF_LATE := 20.0         # ... tàu khác: lùng khắp tàu mới thấy thùng
+const SNUFF_AGAIN := 7.0         # người đi dập bị hạ: chừng này giây sau mới có người khác
+const SNUFF_FLEE := 12.0         # ngòi còn ít hơn chừng này thì không ai dám lại gần nữa
+const NOTICE_T := 1.5            # lính dưới khoang nhìn thấy ngòi cháy chừng này giây thì hô báo động
+const RAM_V := 2.5               # tàu cán vào xuồng nhanh hơn chừng này là vỡ xuồng
 const SHOUT_T := 2.5             # lính thấy người chơi mà sau chừng này vẫn sống thì kịp hô báo động
 const BODY_T := 1.5              # đứng nhìn xác đồng bọn chừng này thì báo động
 const WEIGH_T := 25.0            # báo động xong chừng này giây thì nhổ neo
@@ -386,7 +400,7 @@ func _process(delta: float) -> void:
 		var st: Dictionary = _live[qid]
 		for b: Dictionary in st.boats:
 			_row(b, delta, int(st.level) >= 2, focus)
-			if (b.node as Node3D).global_position.distance_to(focus) < 160.0:
+			if not bool(b.sunk) and (b.node as Node3D).global_position.distance_to(focus) < 160.0:
 				near.append(b.node)
 	_mask(near)
 
@@ -395,6 +409,7 @@ func _step(dt: float) -> void:
 	var qs := _quests()
 	_any = not qs.is_empty()
 	_top_up()
+	_crew_fire(dt)
 	var keep := {}
 	for q: Dictionary in qs:
 		keep[str(q["id"])] = true
@@ -451,6 +466,7 @@ func _step_quest(q: Dictionary, dt: float) -> void:
 	_track_kegs(q, st)
 	if have == 0:
 		return
+	_snuff_step(q, st, dt)
 	for i in NEED:
 		if ships[i] != null:
 			_walk_sentries(ships[i], dt)
@@ -649,6 +665,8 @@ func _detect(q: Dictionary, st: Dictionary, s: Dictionary, dt: float) -> void:
 		and str(ch.get("level")) in ["swim", "hull"]
 	var see_r := lerpf(BOAT_SEE_DAY, BOAT_SEE_NIGHT, night) * (1.5 if int(st.level) == 1 else 1.0)
 	for b: Dictionary in st.boats:
+		if _hands(b, true) == 0:
+			continue
 		var bd := (b.node as Node3D).global_position.distance_to(ch.global_position) if ch != null else 1e9
 		if exposed and bd < see_r:
 			b.meter = float(b.meter) + dt / lerpf(0.9, 2.4, bd / see_r)
@@ -660,6 +678,8 @@ func _detect(q: Dictionary, st: Dictionary, s: Dictionary, dt: float) -> void:
 				return
 		else:
 			b.meter = maxf(0.0, float(b.meter) - dt * 0.35)
+		if is_instance_valid(b.eye):
+			(b.eye as BoatGuard).meter = float(b.meter)      # HUD: vòng nghi ngờ trên đầu lính ngồi mũi
 	# 5) Tàu người chơi vào quá gần vụng.
 	var ps: Ship = world.get("player_ship")
 	if is_instance_valid(ps) and not ps.sinking:
@@ -720,23 +740,8 @@ func _raise(q: Dictionary, st: Dictionary, level: int, why: String) -> void:
 ## Đang báo động: xuồng nổ súng, hết WEIGH_T giây thì ba tàu nhổ neo, quanh quẩn gần vụng mà săn.
 func _alarm_step(q: Dictionary, st: Dictionary, s: Dictionary, dt: float) -> void:
 	st.t = float(st.t) + dt
-	var ch: Node3D = world.get("character")
-	var exposed: bool = ch != null and bool(ch.get("active")) and bool(ch.get("alive")) and not bool(ch.get("underwater")) \
-		and str(ch.get("level")) in ["swim", "hull"]
 	for b: Dictionary in st.boats:
-		b.shoot_t = float(b.shoot_t) - dt
-		var from: Vector3 = (b.node as Node3D).global_position + Vector3(0, 1.1, 0)
-		if exposed and float(b.shoot_t) <= 0.0 and from.distance_to(ch.global_position) < 55.0:
-			b.shoot_t = _rng.randf_range(4.0, 6.5)
-			var hit := _rng.randf() < clampf(0.55 - from.distance_to(ch.global_position) * 0.008, 0.12, 0.5)
-			var aim := ch.global_position + Vector3(0, 0.3, 0) + (Vector3.ZERO if hit else Vector3(_rng.randf_range(-1.5, 1.5), 0.2, _rng.randf_range(-1.5, 1.5)))
-			FX.pistol_smoke(world, from, (aim - from).normalized())
-			FX.tracer(world, from, aim)
-			Sfx.play("pistol", from, -3.0)
-			b.shots = int(b.shots) + 1
-			if hit:
-				b.hits = int(b.hits) + 1
-				ch.call("hurt", 16.0, null, "pistol")
+		_boat_think(b, st, s, dt)
 	if not bool(st.weighed) and float(st.t) >= WEIGH_T:
 		st.weighed = true
 		var left := 0
@@ -786,7 +791,7 @@ func keg_fuse(s: Ship, powder: bool) -> float:
 	var last := -1.0
 	for one: Dictionary in live(q).kegs:
 		var k: Variant = one.keg
-		if is_instance_valid(k) and not (k as PowderKeg).exploded:
+		if is_instance_valid(k) and not (k as PowderKeg).exploded and not (k as PowderKeg).out:
 			last = maxf(last, (k as PowderKeg).time_left())
 	return SLOW_FUSE if last < 0.0 else maxf(FUSE_MIN, last + FUSE_STEP)
 
@@ -815,7 +820,7 @@ func _track_kegs(q: Dictionary, st: Dictionary) -> void:
 	for one: Dictionary in kegs.duplicate():
 		var kk: Variant = one.keg
 		if is_instance_valid(kk) and not (kk as PowderKeg).exploded:
-			burning += 1
+			burning += 0 if (kk as PowderKeg).out else 1
 			continue
 		kegs.erase(one)
 		# Thùng mất mà tàu chưa chìm (tàu bị dọn khi người chơi bỏ đi rất xa): trả lại thùng.
@@ -824,6 +829,119 @@ func _track_kegs(q: Dictionary, st: Dictionary) -> void:
 	if burning != int(q.get("lit", 0)):
 		q["lit"] = burning
 		Game.save_game()
+
+
+## AF6: ngòi đang cháy trên tàu còn lính. Chưa báo động: ai ở cùng buồng nhìn thấy tia lửa thì hô. Đã báo động: một
+## người gần nhất chạy tới dập, cúi xuống SNUFF_T giây là tắt. Hạ người đó (hoặc kéo người đó vào trận) thì ngòi
+## cháy tiếp, một lúc sau mới có người khác xuống.
+func _snuff_step(q: Dictionary, st: Dictionary, dt: float) -> void:
+	var ch: Node = world.get("character")
+	for one: Dictionary in st.kegs:
+		if not is_instance_valid(one.keg):
+			continue
+		var k: PowderKeg = one.keg
+		if k.exploded or k.out or not _ship_ok(k.ship) or not k.ship.crew_spawned:
+			continue
+		var e: Ship = k.ship
+		if int(st.level) < 2:
+			if _fuse_seen(e, k):
+				one["seen_t"] = float(one.get("seen_t", 0.0)) + dt
+				if float(one.seen_t) >= NOTICE_T:
+					_raise(q, st, 2, tr("Lính dưới khoang thấy ngòi đang cháy: báo động!"))
+					return
+			else:
+				one["seen_t"] = 0.0
+			continue
+		var man: Variant = one.get("man")
+		var dc: Dictionary = one.get("dc", {})
+		if is_instance_valid(man) and (man as Fighter).alive and is_same((man as Fighter).dc, dc) and k.time_left() > SNUFF_FLEE:
+			var f: Fighter = man
+			var near := Vector2(f.position.x - k.position.x, f.position.z - k.position.z).length() < 1.5 and absf(f.position.y - k.position.y) < 0.6
+			if f.state != "idle" or f.sleep_t > 0.0 or f.blind_t > 0.0 or f._stagger > 0.0 or not f.route.is_empty() or not near:
+				one["work"] = 0.0
+				# Vừa đánh nhau xong ở chỗ khác: chạy tiếp tới thùng.
+				if f.state == "idle" and f.sleep_t <= 0.0 and f.route.is_empty() and not near:
+					f.go_snuff(dc, one.stand)
+				continue
+			one["work"] = float(one.work) + dt
+			if float(one.work) >= SNUFF_T:
+				dc["done"] = true
+				one.erase("man")
+				one["wait"] = SNUFF_SOON
+				k.snuff()
+				Game.say(tr("Lính trên %s đã dập ngòi! Quay lại chỗ thùng thuốc nổ, [F] châm lại.") % str((q.get("names", ["", "", ""]) as Array)[int(one.i)]))
+			continue
+		if man != null:
+			# Người đi dập đã chết, bị gọi đi việc khác, hoặc ngòi sắp hết nên bỏ chạy.
+			dc["done"] = true
+			one.erase("man")
+			one["wait"] = SNUFF_AGAIN
+		if not one.has("wait"):
+			one["wait"] = SNUFF_SOON if ch != null and ch.get("ship") == e else SNUFF_LATE
+		one["wait"] = float(one.wait) - dt
+		if float(one.wait) > 0.0 or k.time_left() <= SNUFF_FLEE + SNUFF_T:
+			continue
+		one["wait"] = 1.0
+		var pick := _snuffer(e, k)
+		var stand := _snuff_spot(e, k)
+		if pick == null or stand == Vector3.INF:
+			continue
+		var job := {"type": "fuse", "pos": k.position}
+		one["man"] = pick
+		one["dc"] = job
+		one["stand"] = stand
+		one["work"] = 0.0
+		pick.go_snuff(job, stand)
+		if not one.has("told"):
+			one["told"] = true
+			Game.say(tr("Một tên lính trên %s chạy xuống dập ngòi thuốc nổ: chặn hắn lại!") % str((q.get("names", ["", "", ""]) as Array)[int(one.i)]))
+
+
+## Có lính tỉnh táo cùng buồng đang nhìn về phía thùng cháy ngòi không.
+func _fuse_seen(e: Ship, k: PowderKeg) -> bool:
+	var room := ShipLayout.room_at(e.prof, k.position)
+	for c_v: Variant in e.crew:
+		if not is_instance_valid(c_v) or not (c_v as Fighter).alive or (c_v as Fighter).ship != e:
+			continue
+		var f: Fighter = c_v
+		var to := k.position - f.position
+		if absf(to.y) > 1.0 or f.sleep_t > 0.0 or f.blind_t > 0.0 or f.state != "idle":
+			continue
+		to.y = 0.0
+		if to.length() < 4.5 and f.facing_dir().dot(to.normalized()) > 0.35 and ShipLayout.room_at(e.prof, f.position) == room:
+			return true
+	return false
+
+
+## Người gần thùng nhất còn rảnh tay (đổi tầng tính thêm quãng cầu thang).
+func _snuffer(e: Ship, k: PowderKeg) -> Fighter:
+	var best: Fighter = null
+	var bd := 1e9
+	var lv := ShipLayout.deck_of(e.prof, k.position)
+	for c_v: Variant in e.crew:
+		if not is_instance_valid(c_v) or c_v is Sniper or not (c_v as Fighter).alive or (c_v as Fighter).ship != e:
+			continue
+		var f: Fighter = c_v
+		if f.state != "idle" or f.sleep_t > 0.0 or f.blind_t > 0.0 or f.dc != null or f.shooter or f.muster or not f.trav.is_empty():
+			continue
+		var d := Vector2(f.position.x - k.position.x, f.position.z - k.position.z).length() + 9.0 * absi(ShipLayout.deck_of(e.prof, f.position) - lv)
+		if d < bd:
+			bd = d
+			best = f
+	return best
+
+
+## Chỗ quỳ cạnh thùng: cách một tầm tay, không lấn đồ đạc hay vách.
+func _snuff_spot(e: Ship, k: PowderKeg) -> Vector3:
+	var hold: Array = e.built.get("obstacles_hold", [])
+	for r: float in [0.8, 1.0, 0.6]:
+		for i in 12:
+			var d := Vector2.from_angle(TAU * i / 12.0) * r
+			var at := ShipLayout.walk(e.prof, e.obstacles, hold, k.position, d, true, false, true)
+			var got := Vector2(at.x - k.position.x, at.z - k.position.z).length()
+			if got > r - 0.1 and got < 1.3 and ShipLayout.is_clear(e.prof, hold if ShipLayout.deck_of(e.prof, at) > 0 else e.obstacles, at):
+				return at
+	return Vector3.INF
 
 
 ## quests.on_enemy_sunk / on_boarding_won: một tàu của nhiệm vụ vừa chìm (hoặc bị chiếm).
@@ -896,7 +1014,7 @@ func _make_boat(q: Dictionary, k: int, s: Dictionary) -> Dictionary:
 	root.add_child(hull)
 	world.add_child(root)
 	# Vật cản: người bơi không xuyên qua xuồng.
-	var body := StaticBody3D.new()
+	var body := BoatHull.new()
 	body.collision_layer = 1
 	body.collision_mask = 0
 	var cs := CollisionShape3D.new()
@@ -908,38 +1026,41 @@ func _make_boat(q: Dictionary, k: int, s: Dictionary) -> Dictionary:
 	root.add_child(body)
 	var sit_y := Whaleboat.SEAT_Y * sc.y - 0.46
 	var fac := str(q.get("fac", "pirate"))
-	var poses: Array = []
-	var feet: Array = []
 	var oars: Array = []
+	var men: Array = []
 	for n in 3:
-		var h := Human.create(Crew.outfit(fac, int(q.get("seed", 0)) * 13 + k * 5 + n), n)
-		root.add_child(h)
+		var at := Vector3(0, sit_y, float(Whaleboat.ROW_Z[n]) * sc.z + 0.3) if n < 2 else Vector3(0, sit_y, -1.7 * sc.z - 0.3)
+		var f := Fighter.spawn(world, root, at, "enemy", Crew.outfit(fac, int(q.get("seed", 0)) * 13 + k * 5 + n), null, BoatGuard.new()) as BoatGuard
+		f.sab = self
+		f.qid = str(q["id"])
+		f.seat = n
+		f.hp = BoatGuard.HP
+		f.max_hp = BoatGuard.HP
+		f.loot = 0
+		f.sit_at = at
+		f.stand_at = Vector3(0, Whaleboat.BOW_Y * sc.y, -2.5 * sc.z)
+		f.rotation.y = 0.0 if n < 2 else PI      # tay chèo quay mặt về lái, lính canh ngồi ván mũi nhìn về trước
 		var legs := RowPose.new()
 		legs.weight = 1.0
-		feet.append([legs, h])
+		legs.arms = n < 2
+		f.pose = legs
+		f.human.skeleton.add_child(legs)
+		f.human.set_weapon("none")
+		men.append(f)
 		if n < 2:
-			var z: float = Whaleboat.ROW_Z[n]
-			h.position = Vector3(0, sit_y, z * sc.z + 0.3)
-			h.skeleton.add_child(legs)
-			poses.append(legs)
-			var zr := z + Whaleboat.LOCK_DZ
+			var zr: float = float(Whaleboat.ROW_Z[n]) + Whaleboat.LOCK_DZ
 			for sx: float in [-1.0, 1.0]:
 				var o := MeshInstance3D.new()
 				o.mesh = Whaleboat.oar_mesh()
 				o.scale = Vector3.ONE * sc.x
 				o.position = Vector3(sx * (Whaleboat.half(zr) - 0.02) * sc.x, (Whaleboat.sheer(zr) + 0.12) * sc.y, zr * sc.z)
 				root.add_child(o)
-				oars.append({"node": o, "side": sx, "rower": n})
-		else:
-			# Lính canh ngồi ván mũi, mặt nhìn về phía trước.
-			h.position = Vector3(0, sit_y, -1.7 * sc.z - 0.3)
-			h.rotation.y = PI
-			legs.arms = false
-			h.skeleton.add_child(legs)
-		h.play(Human.A_SIT, 0.0)
-		h.anim.seek(fmod(n * 0.37, 1.5))
-	# Cọc đèn ở mũi.
+				oars.append({"node": o, "side": sx, "rower": n, "sweep": 0.0, "dip": 0.1})
+		f.human.play(Human.A_SIT, 0.0)
+		f.human.anim.seek(fmod(n * 0.37, 1.5))
+	# Cọc đèn ở mũi, cắm lệch sang be trái: nòng súng của lính đứng mũi chĩa về trước không vướng cọc.
 	var lz := -(Whaleboat.HL - 0.75) * sc.z
+	var lx := -(Whaleboat.half(lz / sc.z) - 0.04) * sc.x
 	var base_y := Whaleboat.sheer(lz / sc.z) * sc.y
 	var pole := MeshInstance3D.new()
 	var pm := CylinderMesh.new()
@@ -950,7 +1071,7 @@ func _make_boat(q: Dictionary, k: int, s: Dictionary) -> Dictionary:
 	pm.rings = 1
 	pm.material = Human.flat(Color(0.20, 0.15, 0.10), 0.8)
 	pole.mesh = pm
-	pole.position = Vector3(0, base_y + 0.5, lz)
+	pole.position = Vector3(lx, base_y + 0.5, lz)
 	root.add_child(pole)
 	var glass := MeshInstance3D.new()
 	var gm := BoxMesh.new()
@@ -962,10 +1083,10 @@ func _make_boat(q: Dictionary, k: int, s: Dictionary) -> Dictionary:
 	gmat.emission_energy_multiplier = 1.2
 	gm.material = gmat
 	glass.mesh = gm
-	glass.position = Vector3(0, base_y + 1.1, lz)
+	glass.position = Vector3(lx, base_y + 1.1, lz)
 	root.add_child(glass)
 	var lamp := OmniLight3D.new()
-	lamp.position = Vector3(0, base_y + 1.1, lz)
+	lamp.position = Vector3(lx, base_y + 1.1, lz)
 	lamp.light_color = Color(1.0, 0.72, 0.42)
 	lamp.light_energy = 0.0
 	lamp.visible = false
@@ -980,57 +1101,424 @@ func _make_boat(q: Dictionary, k: int, s: Dictionary) -> Dictionary:
 	root.add_child(lamp)
 	var track := _track(s)
 	var b := {"node": root, "track": track, "u": float(track.len) * (0.12 + 0.5 * k), "t": _rng.randf() * 3.0, "meter": 0.0, "shoot_t": 2.0 + k, "shots": 0, "hits": 0,
-		"oars": oars, "poses": poses, "feet": feet, "sole": Whaleboat.FLOOR_Y * sc.y - sit_y}
+		"oars": oars, "men": men, "eye": men[2], "k": k, "body": body, "lamp": lamp, "stroke": 1.0, "v": 0.0, "yaw": 0.0, "turn": 0.0, "free": false,
+		"way": Vector3.ZERO, "hold": 0.0, "face": Vector3.INF, "seen": Vector3.INF, "seen_t": 1e9, "sunk": false, "sink_t": 0.0}
+	for f2: BoatGuard in men:
+		f2.boat = b
+	body.on_hit = func(at2: Vector3) -> void: _smash(b, at2)
+	# Tàu va vào xuồng thì xuồng vỡ / dạt ra (_steer lo), không khựng lại như đụng đá.
+	for sh_v: Variant in [world.get("player_ship")] + (world.get("enemies") as Array):
+		if is_instance_valid(sh_v):
+			(sh_v as Ship).add_collision_exception_with(body)
 	_row(b, 0.0, false, world.call("focus_position"))
 	return b
 
 
 func _free_boats(st: Dictionary) -> void:
 	for b: Dictionary in st.get("boats", []):
+		for f_v: Variant in b.men:
+			if is_instance_valid(f_v) and (f_v as BoatGuard).alive:
+				(world.get("combatants") as Array).erase(f_v)
 		if is_instance_valid(b.node):
 			(b.node as Node).queue_free()
 	st["boats"] = []
 
 
-## Mỗi khung: xuồng trôi theo vòng chèo, mái chèo quạt theo nhịp, tay người chèo nắm đúng cán (như cảnh đổ bộ).
+## Số người còn làm việc được trên xuồng (all = tính cả lính súng, không thì chỉ hai tay chèo).
+func _hands(b: Dictionary, all := false) -> int:
+	var n := 0
+	for i in (3 if all else 2):
+		var f: Variant = b.men[i]
+		if is_instance_valid(f) and (f as BoatGuard).fit():
+			n += 1
+	return n
+
+
+## Mỗi khung: xuồng theo vòng chèo (đang yên) hoặc đuổi tới chỗ _boat_think chọn (báo động); mái chèo quạt theo nhịp,
+## tay người chèo nắm đúng cán (như cảnh đổ bộ). Tay chèo chết thì mái chèo của người đó buông trôi dọc mạn.
 func _row(b: Dictionary, delta: float, hurry: bool, focus: Vector3) -> void:
 	var node: Node3D = b.node
 	if not is_instance_valid(node):
 		return
+	if bool(b.sunk):
+		_sink_boat(b, delta)
+		return
 	var sc := BOAT_SC
-	var speed := BOAT_SPEED * (1.6 if hurry else 1.0)
-	b.u = fposmod(float(b.u) + speed * delta, float((b.track as Dictionary).len))
-	var pose: Array = _track_at(b.track, float(b.u))
-	var at: Vector3 = pose[0]
-	var dir: Vector3 = pose[1]
+	var at: Vector3
+	if hurry:
+		at = _steer(b, delta)
+		if bool(b.sunk):
+			return
+	else:
+		var power: float = [0.0, 0.55, 1.0][_hands(b)]
+		b.v = BOAT_SPEED * power
+		b.u = fposmod(float(b.u) + float(b.v) * delta, float((b.track as Dictionary).len))
+		var pose: Array = _track_at(b.track, float(b.u))
+		at = pose[0]
+		var dir: Vector3 = pose[1]
+		b.yaw = atan2(-dir.x, -dir.z)
+		b.stroke = 1.0 if power > 0.0 else 0.0
 	at.y = maxf(Waves.height(at.x, at.z) + 0.10, float(world.call("terrain_height", at)) + 0.34 * sc.y)
 	node.global_position = at
-	node.rotation.y = atan2(-dir.x, -dir.z)
+	node.rotation.y = float(b.yaw)
 	var dist := at.distance_to(focus)
 	node.visible = dist < 420.0
 	if dist > 150.0:
 		return
-	b.t = float(b.t) + delta * (1.25 if hurry else 1.0)
+	b.t = float(b.t) + delta * (1.25 if hurry else 1.0) * float(b.stroke)
 	var phase := float(b.t) * 3.3
-	var sweep := -0.46 * cos(phase)
-	var dip := 0.11 + 0.15 * clampf(sin(phase) * 2.0, -0.2, 1.0)
+	var k: float = b.stroke
+	var sweep := -0.46 * cos(phase) * k
+	var dip := lerpf(0.04, 0.11 + 0.15 * clampf(sin(phase) * 2.0, -0.2, 1.0), k)
 	var grips := [[Vector3.ZERO, Vector3.ZERO], [Vector3.ZERO, Vector3.ZERO]]
 	for o: Dictionary in b.oars:
 		var sx: float = o.side
-		var u := Vector3(sx * cos(sweep) * cos(dip), -sin(dip), sin(sweep) * cos(dip))
+		var who: Variant = b.men[int(o.rower)]
+		var gone: bool = not is_instance_valid(who) or not (who as BoatGuard).alive
+		var idle: bool = not gone and not (who as BoatGuard).fit()
+		if gone:
+			o.sweep = move_toward(float(o.sweep), 1.25, delta * 1.4)      # buông tay: nước kéo mái chèo xuôi về lái
+			o.dip = move_toward(float(o.dip), 0.13, delta * 0.3)
+		else:
+			o.sweep = 0.0 if idle else sweep
+			o.dip = 0.04 if idle else dip
+		var sw: float = o.sweep
+		var dp: float = o.dip
+		var u := Vector3(sx * cos(sw) * cos(dp), -sin(dp), sin(sw) * cos(dp))
 		var oar: Node3D = o.node
 		oar.basis = Basis.looking_at(u, Vector3.UP, true).scaled_local(Vector3.ONE * sc.x)
 		# Người chèo quay mặt về lái: tay trái ở mạn +X.
 		grips[int(o.rower)][0 if sx > 0.0 else 1] = node.global_transform * (oar.position - u * (Whaleboat.OAR_IN - 0.02) * sc.x)
-	for pair: Array in b.feet:
-		(pair[0] as RowPose).sole = (pair[1] as Node3D).global_transform * Vector3(0, float(b.sole), 0)
-	for i in (b.poses as Array).size():
-		var rp: RowPose = b.poses[i]
-		rp.hand_l = grips[i][0]
-		rp.hand_r = grips[i][1]
-		rp.lean = 0.12 - sin(sweep) * 0.75
-	if delta > 0.0 and dist < 90.0 and int(phase / TAU) != int((phase - delta * 3.3) / TAU):
+	for i in 3:
+		var f_v: Variant = b.men[i]
+		if not is_instance_valid(f_v) or not (f_v as BoatGuard).alive:
+			continue
+		var f: BoatGuard = f_v
+		f.pose.sole = node.global_transform * Vector3(f.position.x, Whaleboat.FLOOR_Y * sc.y, f.position.z)
+		if i < 2:
+			f.pose.hand_l = grips[i][0]
+			f.pose.hand_r = grips[i][1]
+			f.pose.lean = 0.12 - sin(sweep) * 0.75 if f.fit() else 0.6      # ngủ vì tiêu thuốc: gục xuống cán chèo
+	if delta > 0.0 and dist < 90.0 and k > 0.5 and int(phase / TAU) != int((phase - delta * 3.3) / TAU):
 		Sfx.play("splash", at, -14.0)
+
+
+# ---------- Xuồng đuổi theo (AF6) ----------
+
+## Mỗi 0,25 giây lúc báo động: chọn chỗ chèo tới, mục tiêu của lính súng, và nổ súng khi đã chĩa đúng.
+func _boat_think(b: Dictionary, st: Dictionary, s: Dictionary, dt: float) -> void:
+	if bool(b.sunk) or not is_instance_valid(b.node):
+		return
+	var ch: Node3D = world.get("character")
+	var ps: Ship = world.get("player_ship")
+	var pos: Vector3 = (b.node as Node3D).global_position
+	var on: bool = ch != null and bool(ch.get("active")) and bool(ch.get("alive"))
+	var lvl := str(ch.get("level")) if on else ""
+	var wet: bool = lvl in ["swim", "hull"]
+	var exposed: bool = wet and not bool(ch.get("underwater"))
+	var gun: BoatGuard = b.eye if is_instance_valid(b.eye) else null
+	var armed: bool = gun != null and gun.fit()
+	b.seen_t = float(b.seen_t) + dt
+	if exposed and pos.distance_to(ch.global_position) < 160.0:
+		b.seen = ch.global_position
+		b.seen_t = 0.0
+	var goal := Vector3.INF
+	var hold := 2.0
+	var target: Node3D = null
+	b.face = Vector3.INF
+	var on_ship: Ship = ch.get("ship") if on else null
+	if not armed:
+		# Hết người bắn: tay chèo quay xuồng chạy ra xa người chơi.
+		var away: Vector3 = pos - (world.call("focus_position") as Vector3)
+		away.y = 0.0
+		if away.length() < 140.0:
+			goal = pos + away.normalized() * 40.0
+	elif wet and float(b.seen_t) < BOAT_LOST_T:
+		goal = b.seen
+		hold = BOAT_KEEP if exposed else 4.0      # lặn mất: chèo tới đúng chỗ vừa thấy mà soi
+		b.face = b.seen
+		if exposed and pos.distance_to(ch.global_position) < BOAT_FIRE_R:
+			target = ch
+	elif is_instance_valid(on_ship) and (st.ships as Array).has(on_ship) and on_ship.anchored:
+		# Người chơi đang trên một tàu trong vụng: mỗi xuồng chặn một bên mạn, chờ nhảy xuống nước là bắn.
+		var side := 1.0 if int(b.k) == 0 else -1.0
+		goal = on_ship.to_global(Vector3(side * (on_ship.half_beam + 15.0), 0, side * 6.0))
+		hold = 3.0
+		b.face = on_ship.global_position
+	elif is_instance_valid(ps) and not ps.sinking and bool(world.call("player_ship_engaged")) and pos.distance_to(ps.global_position) < 260.0:
+		var off := pos - ps.global_position
+		off.y = 0.0
+		goal = ps.global_position + off.normalized() * (ps.half_beam + BOAT_KEEP_SHIP)
+		hold = 4.0
+		b.face = ps.global_position
+		if off.length() - ps.half_beam < BOAT_FIRE_R:
+			target = _deck_target(ps, on_ship == ps and lvl == "deck")
+	if goal == Vector3.INF or Vector2(goal.x - s.c.x, goal.z - s.c.z).length() > BOAT_LEASH:
+		# Không thấy ai (hoặc đã ra quá xa vụng): chèo về vòng tuần.
+		b.face = Vector3.INF
+		hold = 0.0
+		for i in 12:
+			goal = _track_at(b.track, float(b.u) + 9.0)[0]
+			if Vector2(goal.x - pos.x, goal.z - pos.z).length() > 9.0:
+				break
+			b.u = float(b.u) + 2.0
+	# Chỗ tới mà là bãi cạn thì dừng ở mép nước sâu.
+	for i in 8:
+		if float(world.call("terrain_height", goal)) < -1.6:
+			break
+		goal = goal.lerp(pos, 0.2)
+	b.way = _way_round(pos, goal)
+	b.hold = hold if (b.way as Vector3).is_equal_approx(goal) else 0.0
+	# Lính súng.
+	b.shoot_t = float(b.shoot_t) - dt
+	if gun == null or not gun.alive:
+		return
+	gun.meter = 0.0
+	gun.aiming = target != null and armed
+	gun.state = "combat" if gun.aiming else "idle"
+	if not gun.aiming:
+		return
+	gun.aim_at = target.global_position + Vector3(0, 0.3 if target == ch and wet else 1.2, 0)
+	if float(b.shoot_t) > 0.0 or not gun.ready_to_fire() or not _clear_shot(b, gun, target):
+		return
+	b.shoot_t = _rng.randf_range(4.0, 6.5)
+	var d := pos.distance_to(target.global_position)
+	var hit := _rng.randf() < clampf(0.55 - d * 0.008, 0.12, 0.5)
+	gun.fire(gun.aim_at + (Vector3.ZERO if hit else Vector3(_rng.randf_range(-1.5, 1.5), 0.2, _rng.randf_range(-1.5, 1.5))))
+	b.shots = int(b.shots) + 1
+	if hit:
+		b.hits = int(b.hits) + 1
+		target.call("hurt", 16.0 if target == ch else 22.0, null, "pistol")
+
+
+## Người lộ trên boong tàu mình: thuyền trưởng (nếu đang đứng trên boong) hoặc một thuỷ thủ.
+func _deck_target(ps: Ship, captain: bool) -> Node3D:
+	if captain and _rng.randf() < 0.35:
+		return world.get("character")
+	var list: Array = []
+	for c_v: Variant in ps.crew:
+		if is_instance_valid(c_v) and (c_v as Fighter).alive and (c_v as Fighter).ship == ps and not (c_v is Sniper) \
+				and ShipLayout.deck_of(ps.prof, (c_v as Fighter).position) == 0 and not ShipLayout.in_cabin(ps.prof, (c_v as Fighter).position):
+			list.append(c_v)
+	return null if list.is_empty() else list[_rng.randi() % list.size()]
+
+
+## Giữa nòng súng và mục tiêu không có thân tàu / đá chắn (mạn của chính tàu mục tiêu đang đứng thì không tính).
+func _clear_shot(b: Dictionary, gun: BoatGuard, target: Node3D) -> bool:
+	var from := gun.global_position + Vector3(0, 1.4, 0)
+	var q := PhysicsRayQueryParameters3D.create(from, gun.aim_at, 1 | 2)
+	var skip: Array[RID] = [(b.body as BoatHull).get_rid()]
+	var ts: Variant = target.get("ship")
+	if is_instance_valid(ts):
+		skip.append((ts as Ship).get_rid())
+	q.exclude = skip
+	var hit := gun.get_world_3d().direct_space_state.intersect_ray(q)
+	return hit.is_empty() or (hit["position"] as Vector3).distance_to(gun.aim_at) < 1.5
+
+
+func _ships_near(pos: Vector3, r: float) -> Array:
+	return world.call("nearby_ships", pos, r)
+
+
+## Đoạn a -> b (cục bộ tàu, mặt phẳng xz) có cắt hộp nửa cạnh h không.
+static func _cuts(a: Vector2, b: Vector2, h: Vector2) -> bool:
+	return Rect2(-h, h * 2.0).has_point(a.lerp(b, 0.5)) or Rect2(-h, h * 2.0).has_point(b) \
+		or Geometry2D.segment_intersects_segment(a, b, -h, h) != null \
+		or Geometry2D.segment_intersects_segment(a, b, Vector2(-h.x, h.y), Vector2(h.x, -h.y)) != null
+
+
+## Điểm kế trên đường tới goal: có tàu chắn ngang thì vòng qua góc của nó.
+func _way_round(pos: Vector3, goal: Vector3) -> Vector3:
+	var first: Ship = null
+	var best_d := 1e9
+	for sh: Ship in _ships_near((pos + goal) * 0.5, pos.distance_to(goal) * 0.5 + 12.0):
+		var inv := sh.global_transform.affine_inverse()
+		var a3 := inv * pos
+		var b3 := inv * goal
+		if _cuts(Vector2(a3.x, a3.z), Vector2(b3.x, b3.z), Vector2(sh.half_beam + 3.5, sh.half_len + 4.0)) and a3.length() < best_d:
+			best_d = a3.length()
+			first = sh
+	if first == null:
+		return goal
+	var inv2 := first.global_transform.affine_inverse()
+	var a := Vector2((inv2 * pos).x, (inv2 * pos).z)
+	var g := Vector2((inv2 * goal).x, (inv2 * goal).z)
+	var h := Vector2(first.half_beam + 3.5, first.half_len + 4.0)
+	var pick := Vector2.INF
+	var cost := 1e9
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var c := Vector2(sx * (h.x + 3.5), sz * (h.y + 3.5))
+			if a.distance_to(c) < 2.5:
+				continue       # đang ở đúng góc này rồi
+			var v := a.distance_to(c) + c.distance_to(g) + (1000.0 if _cuts(a, c, h) else 0.0) + (300.0 if _cuts(c, g, h) else 0.0)
+			if v < cost:
+				cost = v
+				pick = c
+	return first.to_global(Vector3(pick.x, 0, pick.y)) * Vector3(1, 0, 1)
+
+
+## Mỗi khung lúc báo động: chèo tới b.way, tới nơi thì xoay xuồng cho lính mũi có góc bắn. Trả về vị trí mới (mặt phẳng).
+func _steer(b: Dictionary, delta: float) -> Vector3:
+	var node: Node3D = b.node
+	var pos := node.global_position
+	if not bool(b.free):
+		b.free = true
+		b.way = _track_at(b.track, float(b.u) + 9.0)[0]
+		b.hold = 0.0
+		return pos
+	var power: float = [0.0, 0.55, 1.0][_hands(b)]
+	var yaw: float = b.yaw
+	var to: Vector3 = (b.way as Vector3) - pos
+	to.y = 0.0
+	var d := to.length()
+	var want_v := 0.0
+	var want_yaw := yaw
+	if d > float(b.hold) + (0.3 if float(b.v) > 0.4 else 2.0):
+		want_yaw = atan2(-to.x, -to.z)
+		var off := absf(angle_difference(yaw, want_yaw))
+		want_v = BOAT_HASTE * power * clampf(1.15 - off / 1.2, 0.12, 1.0) * clampf((d - float(b.hold)) / 5.0, 0.25, 1.0)
+	elif b.face != Vector3.INF:
+		var tf: Vector3 = (b.face as Vector3) - pos
+		want_yaw = atan2(-tf.x, -tf.z) + 0.6       # mục tiêu chếch mũi phải: cọc đèn ở be trái không vướng nòng
+	var max_turn := 0.6 * power
+	b.turn = lerpf(float(b.turn), clampf(angle_difference(yaw, want_yaw) * 1.3, -max_turn, max_turn), 1.0 - exp(-3.0 * delta))
+	yaw += float(b.turn) * delta
+	b.yaw = yaw
+	b.v = move_toward(float(b.v), want_v, (1.3 if want_v > float(b.v) else 0.8) * delta)
+	b.stroke = move_toward(float(b.stroke), 1.0 if power > 0.0 and (want_v > 0.3 or absf(float(b.turn)) > 0.1) else 0.0, delta * 1.5)
+	var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
+	var next := pos + fwd * float(b.v) * delta
+	var bow := fwd * Whaleboat.HL * BOAT_SC.z
+	if float(world.call("terrain_height", next + bow)) > maxf(-0.9, float(world.call("terrain_height", pos + bow))):
+		b.v = 0.0
+		next = pos
+	# Không lấn vào thân tàu nào (tính cả mái chèo chìa ra); tàu đang chạy tông vào thì vỡ xuồng.
+	for sh: Ship in _ships_near(next, 12.0):
+		var l := sh.to_local(next)
+		var rel := yaw - sh.global_rotation.y
+		var ex := sh.half_beam + 0.3 + 2.4 * absf(cos(rel)) + 3.0 * absf(sin(rel)) - absf(l.x)
+		var ez := sh.half_len + 0.3 + 2.4 * absf(sin(rel)) + 3.0 * absf(cos(rel)) - absf(l.z)
+		if ex <= 0.0 or ez <= 0.0:
+			continue
+		var out := sh.global_basis.x * signf(l.x) if ex < ez else sh.global_basis.z * signf(l.z)
+		if sh.velocity.dot(out) > RAM_V:
+			_smash(b, next)
+			return next
+		next += out * minf(ex, ez)
+		next.y = 0.0
+	# Hai xuồng không chèo chồng lên nhau.
+	for qid: String in _live:
+		for o: Dictionary in _live[qid].boats:
+			if o == b or bool(o.sunk) or not is_instance_valid(o.node):
+				continue
+			var gap: Vector3 = next - (o.node as Node3D).global_position
+			gap.y = 0.0
+			if gap.length() < 7.5 and gap.length() > 0.01:
+				next += gap.normalized() * minf(7.5 - gap.length(), 1.5 * delta)
+	return next
+
+
+## Đạn pháo trúng / tàu cán: xuồng vỡ, người văng xuống biển, xác xuồng nghiêng rồi chìm.
+func _smash(b: Dictionary, at: Vector3) -> void:
+	if bool(b.sunk) or not is_instance_valid(b.node):
+		return
+	b.sunk = true
+	(b.body as BoatHull).set_deferred("collision_layer", 0)
+	for f_v: Variant in b.men:
+		if is_instance_valid(f_v) and (f_v as BoatGuard).alive:
+			(f_v as BoatGuard).hurt(9999.0, null, "blast")
+	var lamp: OmniLight3D = b.lamp
+	lamp.remove_from_group("ship_lamp")
+	lamp.visible = false
+	FX.hull_hit(world, at)
+	FX.splash(world, (b.node as Node3D).global_position, 1.8)
+	Sfx.play("hit", at, 2.0)
+
+
+func _sink_boat(b: Dictionary, delta: float) -> void:
+	b.sink_t = float(b.sink_t) + delta
+	var node: Node3D = b.node
+	var t: float = b.sink_t
+	var p := node.global_position
+	p.y = Waves.height(p.x, p.z) + 0.10 - t * t * 0.06 - t * 0.12
+	node.global_position = p
+	node.rotation.z = lerpf(0.0, 1.0, smoothstep(0.0, 4.0, t))
+	node.visible = t < 12.0
+
+
+## BoatGuard báo: có người trên xuồng vừa trúng đòn / thấy địch.
+func boat_hit(qid: String) -> void:
+	var q := _quest(qid)
+	if not q.is_empty():
+		_raise(q, live(q), 2, tr("Lính trên xuồng tuần tra trúng đòn, la vang cả vụng: báo động!"))
+
+
+## Đang bơi sát be xuồng: [F] kéo người ngồi gần nhất xuống nước. {} nếu không với tới ai.
+func swim_option(p: Vector3) -> Dictionary:
+	for qid: String in _live:
+		for b: Dictionary in _live[qid].boats:
+			if bool(b.sunk) or not is_instance_valid(b.node):
+				continue
+			var l := (b.node as Node3D).to_local(p)
+			if absf(l.x) > Whaleboat.BEAM * BOAT_SC.x + 1.3 or absf(l.z) > Whaleboat.HL * BOAT_SC.z + 0.6 or l.y < -3.2:
+				continue
+			var best: BoatGuard = null
+			for f_v: Variant in b.men:
+				if is_instance_valid(f_v) and (f_v as BoatGuard).alive and (best == null or absf((f_v as Node3D).position.z - l.z) < absf(best.position.z - l.z)):
+					best = f_v
+			if best != null and absf(best.position.z - l.z) < 1.6:
+				return {"type": "boat_pull", "man": best, "side": 1.0 if l.x >= 0.0 else -1.0, "dist": 0.4, "radius": 2.0,
+					"text": tr("[F] Kéo xuống nước")}
+	return {}
+
+
+func pull_down(opt: Dictionary) -> void:
+	var f: Variant = opt.get("man")
+	if not is_instance_valid(f) or not (f as BoatGuard).alive:
+		return
+	(f as BoatGuard).boat["fall_side"] = float(opt.side)
+	(f as BoatGuard).hurt(9999.0, world.get("character"), "stealth")
+
+
+## Thuỷ thủ tàu mình bắn trả xuồng đang tới gần (world._update_muskets chỉ lo tàu với tàu): tối đa 4 người rảnh tay.
+var _gunners: Array = []
+
+func _crew_fire(dt: float) -> void:
+	var ps: Ship = world.get("player_ship")
+	var foes: Array = []
+	if is_instance_valid(ps) and not ps.sinking and not is_instance_valid(world.get("_musket_with")) and (world.get("_boarding") as Dictionary).is_empty():
+		for qid: String in _live:
+			if int(_live[qid].level) < 2:
+				continue
+			for b: Dictionary in _live[qid].boats:
+				for f_v: Variant in b.men:
+					if not bool(b.sunk) and is_instance_valid(f_v) and (f_v as BoatGuard).alive \
+							and (f_v as Node3D).global_position.distance_to(ps.global_position) - ps.half_beam < BOAT_FIRE_R:
+						foes.append(f_v)
+	_gunners = _gunners.filter(func(c: Variant) -> bool: return is_instance_valid(c) and (c as Fighter).alive and (c as Fighter).shooter)
+	if foes.is_empty():
+		for c: Fighter in _gunners:
+			c.leave_rail()
+		_gunners.clear()
+		return
+	if _gunners.is_empty():
+		var side := 1.0 if ((foes[0] as Node3D).global_position - ps.global_position).dot(ps.right()) > 0.0 else -1.0
+		for c_v: Variant in ps.crew:
+			if _gunners.size() >= 4:
+				break
+			if is_instance_valid(c_v) and (c_v as Fighter).alive and (c_v as Fighter).ship == ps and not (c_v as Fighter).shooter and (c_v as Fighter).dc == null \
+					and not (c_v as Fighter).is_sick() and str((c_v as Fighter).station.get("kind", "")) in ["reserve", "sail"]:
+				(c_v as Fighter).take_rail(world.call("_rail_spot", ps, side, _gunners.size() + 1), side * PI * 0.5)
+				_gunners.append(c_v)
+	for c: Fighter in _gunners:
+		c.musket_t -= dt
+		if c.musket_t > 0.0 or not c.route.is_empty():
+			continue
+		c.musket_t = _rng.randf_range(4.5, 7.5)
+		var f: BoatGuard = foes[_rng.randi() % foes.size()]
+		var d := c.global_position.distance_to(f.global_position)
+		c.shoot_across(f, _rng.randf() < clampf(0.5 - d * 0.006, 0.08, 0.45))
 
 
 ## Bỏ mặt nước trong lòng hai xuồng gần nhất (cùng cách với xuồng đổ bộ); nhường khi đang có cảnh chèo / đi săn.
