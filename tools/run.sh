@@ -22,13 +22,21 @@ take() {
   return 1
 }
 release() { for d in $held; do rm -rf $d; done; held=() }
+drop_slots() { local keep=() d; for d in $held; do [[ $d == */excl ]] && keep+=($d) || rm -rf $d; done; held=($keep) }
+# GM_EXCLUSIVE=1: lượt đo cần máy yên (FPS, thời gian nạp). Nó giữ chỗ "excl" để các lượt khác thôi lấy slot mới,
+# đợi mọi lượt đang chạy xong rồi chiếm hết slot. Dùng dè: trong lúc đó mọi phiên khác phải chờ.
+excl=${GM_EXCLUSIVE:-0}
 acquire() {
-  local i need=$(( windowed ? 2 : 1 ))
+  local i p n=0 need=$(( excl ? slots : (windowed ? 2 : 1) ))
+  if (( ! excl )) && [ -d $sdir/excl ]; then
+    p=$(cat $sdir/excl/pid 2>/dev/null)
+    if [ -n "$p" ] && ! kill -0 $p 2>/dev/null; then rm -rf $sdir/excl; else return 1; fi
+  fi
   (( windowed )) && { take win || return 1 }
   for i in {1..$slots}; do
-    take s$i && (( ${#held} >= need + windowed )) && return 0
+    take s$i && (( ++n >= need )) && return 0
   done
-  release; return 1
+  drop_slots; return 1
 }
 busy() {
   local idle free t
@@ -45,6 +53,7 @@ busy() {
 trap 'kill $pid 2>/dev/null; release; exit 143' INT TERM HUP
 if (( slots > 0 )); then
   mkdir -p $sdir
+  if (( excl )); then until take excl; do sleep 3; done; fi
   until acquire; do sleep $(( 2 + RANDOM % 3 )); done
   t0=$SECONDS
   while busy && (( SECONDS - t0 < ${GM_WAIT_MAX:-600} )); do sleep 5; done

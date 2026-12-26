@@ -276,8 +276,8 @@ Bổ sung cùng ngày
 - [x] AE4 Đang bơi thì không chém được (hệ quả: đang bơi không còn đâm được cá mập, chờ Khang quyết)
 - [x] AE5 Tàu địch đã bị chiếm: tàu mình quay trúng nó không làm nó nổ ngay
 - [x] AE6 Đang giáp lá cà trên tàu địch: tàu địch cháy không được tự nổ khi mình còn ở trên đó
-- [ ] AE7 Cảng có pháo phòng thủ; tàu địch bắn tàu mình đang đậu thì cảng bắn trả
-- [ ] AE8 Mình rời tàu mà tàu bị bắn thì tàu tự bắn trả; thắng thì quay lại gần đón mình, thua thì thôi
+- [x] AE7 Cảng có pháo phòng thủ; tàu địch bắn tàu mình đang đậu thì cảng bắn trả
+- [x] AE8 Mình rời tàu mà tàu bị bắn thì tàu tự bắn trả; thắng thì quay lại gần đón mình, thua thì thôi
 
 ## Giai đoạn AF — phát triển tiếp (Khang giao 26/12, treo máy cho AI làm; bắt đầu sau khi xong AB + AE)
 - [ ] AF1 Đền thờ bí ẩn lớn trên đất liền: nhiệm vụ khám phá nguyên ngôi đền, hải tặc hoặc hải quân đã vào trước (đánh hoặc lén qua)
