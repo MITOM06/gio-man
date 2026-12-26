@@ -86,7 +86,7 @@ void vertex() {
 		}
 	}
 	float half_h = size * 0.5;
-	w.y = clamp(w.y, low + half_h, max(high, low + half_h));
+	w.y = clamp(w.y, min(low + half_h, high), high);
 	float fk = min(1.0, length(flee) * 0.6);
 	fwd = normalize(mix(fwd, normalize(flee + fwd * 0.01), fk * 0.8));
 	fwd.y = clamp(fwd.y, -0.5, 0.5);

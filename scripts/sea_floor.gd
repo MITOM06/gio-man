@@ -387,7 +387,40 @@ static func _tile_dist(f: Vector2, k: Vector2i) -> float:
 	return f.distance_to(q)
 
 
+## Đảo lớn trả độ cao phẳng -10 ở mọi chỗ ngoài chân đảo, và ô va chạm 256 m của nó (scripts/big_terrain.gd) giữ nguyên mặt
+## phẳng vô hình đó: người lặn sẽ đụng "sàn" ở -10 trong khi đáy thật sâu hơn nhiều. Hạ phần ngoài chân đảo xuống khỏi đáy.
+func _cut_big(f: Vector2) -> void:
+	for e: Array in _islands:
+		if not bool(e[4]) or f.distance_to(Vector2(e[1], e[2])) > float(e[3]) + 600.0:
+			continue
+		for t: Dictionary in (e[0] as BigIsle).terrain._tiles.values():
+			var body: Variant = t["node"]
+			if int(t["lvl"]) != 0 or body == null or (body as Node).has_meta("sea_cut"):
+				continue
+			(body as Node).set_meta("sea_cut", true)
+			for cs: Node in (body as Node).get_children():
+				if not cs is CollisionShape3D or not (cs as CollisionShape3D).shape is HeightMapShape3D:
+					continue
+				var hm := (cs as CollisionShape3D).shape as HeightMapShape3D
+				var k := (cs as CollisionShape3D).scale.y
+				var src := hm.map_data
+				var hs := src.duplicate()
+				var wd := hm.map_width
+				var lim := -9.9 / k
+				var cut := false
+				for j in hm.map_depth:
+					for i in wd:
+						# Giữ lại một mắt lưới sát chân đảo để mặt cát đang thấy vẫn đỡ được người.
+						if src[j * wd + i] < lim and src[j * wd + maxi(i - 1, 0)] < lim and src[j * wd + mini(i + 1, wd - 1)] < lim \
+							and src[maxi(j - 1, 0) * wd + i] < lim and src[mini(j + 1, hm.map_depth - 1) * wd + i] < lim:
+							hs[j * wd + i] = -90.0 / k
+							cut = true
+				if cut:
+					hm.map_data = hs
+
+
 func _update(f: Vector2, view: float) -> void:
+	_cut_big(f)
 	for k: Vector2i in _tiles.keys():
 		if _tile_dist(f, k) > KEEP:
 			_free_tile(k)

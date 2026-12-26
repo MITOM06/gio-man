@@ -48,6 +48,7 @@ static func run(world: Node) -> void:
 
 
 static var _hits: Array = []
+static var _own := true          # tia vừa rồi chạm đáy biển chung (true) hay lưới của đảo / lục địa
 
 
 ## Tìm chỗ trống giữa biển khơi cho một điểm lặn mới: in các chỗ có đáy tự nhiên gần độ sâu muốn đặt nhất.
@@ -84,6 +85,7 @@ static func _ground_hit(p: Vector3) -> float:
 			return -999.0
 		var c: Variant = hit["collider"]
 		if c is Island or c is Mainland or c is StaticBody3D and (str((c as Node).name) == "Ground" or (c as Node).get_parent() is Island or (c as Node).get_parent() is Mainland or (c as Node).get_parent() is BigTerrain):
+			_own = str((c as Node).name) == "Ground"
 			return (hit["position"] as Vector3).y
 		_hits.append("%s/%s %.1f" % [(c as Node).get_parent().name, (c as Node).name, (hit["position"] as Vector3).y])
 		ex.append(hit["rid"])
@@ -213,7 +215,7 @@ static func _floor() -> void:
 			if y < -900.0:
 				miss += 1
 				print("DAYBIEN   hở đáy ở ", q2[0], " ", p5, " muốn ", snappedf(want, 0.1), " tia gặp: ", _hits)
-			elif want > -9.5:
+			elif want > -9.5 or not _own:
 				land = maxf(land, absf(y - want))        # trên chân đảo / bờ: lưới va chạm của đảo, có sẵn từ trước
 			elif absf(y - want) > gap:
 				gap = absf(y - want)

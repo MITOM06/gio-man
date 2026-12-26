@@ -111,7 +111,7 @@ const DIVE_SITES := [
 	{"id": "tau_up_rosalind", "name": "Tàu buôn lật úp Rosalind", "kind": "capsized", "x": 13440.0, "z": 6030.0, "depth": 17.0, "seed": 207, "chests": 1, "gold": [800], "pearls": 4, "sharks": 1, "radius": 75.0, "flat": 18.0},
 	{"id": "hang_san_ho_xanh", "name": "Hang San Hô Xanh", "kind": "cave", "x": 4130.0, "z": 2590.0, "depth": 20.0, "seed": 208, "chests": 1, "gold": [700], "pearls": 8, "sharks": 0, "radius": 75.0, "flat": 20.0},
 	{"id": "hang_den_bien", "name": "Hang Đèn Biển", "kind": "cave", "x": -12020.0, "z": -8710.0, "depth": 21.0, "seed": 209, "chests": 1, "gold": [500], "pearls": 6, "sharks": 0, "radius": 75.0, "flat": 20.0},
-	{"id": "nghia_dia_ca_voi", "name": "Nghĩa Địa Cá Voi", "kind": "whale", "x": 13220.0, "z": -11330.0, "depth": 18.0, "seed": 210, "chests": 1, "gold": [500], "pearls": 6, "sharks": 2, "radius": 75.0, "flat": 20.0},
+	{"id": "nghia_dia_ca_voi", "name": "Nghĩa Địa Cá Voi", "kind": "whale", "x": 20130.0, "z": 870.0, "depth": 18.0, "seed": 210, "chests": 1, "gold": [500], "pearls": 6, "sharks": 2, "radius": 75.0, "flat": 20.0},
 	{"id": "tau_up_marigold", "name": "Tàu buôn lật úp Marigold", "kind": "capsized", "x": -8570.0, "z": -11380.0, "depth": 18.0, "seed": 211, "chests": 1, "gold": [600], "pearls": 4, "sharks": 1, "radius": 75.0, "flat": 18.0},
 ]
 

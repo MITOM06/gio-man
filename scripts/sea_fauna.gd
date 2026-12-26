@@ -60,12 +60,23 @@ var _frame := 0
 
 # ---------- Luồng phụ: con gì ở ô này ----------
 
-static func _spot(bed: SeaFlora.Bed, r: float) -> Vector3:
-	for i in 8:
+static func _spot(bed: SeaFlora.Bed, r: float, tall := 0.0) -> Vector3:
+	for i in 10:
 		var lx := bed.rng.randf_range(2.0, SeaFloor.TILE - 2.0)
 		var lz := bed.rng.randf_range(2.0, SeaFloor.TILE - 2.0)
-		if bed.open_at(lx, lz, r) and bed.h(lx, lz) < -2.6:
-			return Vector3(bed.o.x + lx, bed.h(lx, lz), bed.o.y + lz)
+		var h := bed.h(lx, lz)
+		if not bed.open_at(lx, lz, r) or h > -2.6:
+			continue
+		# Không đặt vào trong đá; ở chỗ nông (đầm vành san hô) cả đàn phải còn chỗ bơi giữa đỉnh đá và mặt nước.
+		var ok := true
+		for s: Array in bed.solids:
+			var c: Vector3 = s[0]
+			var d := Vector2(c.x - bed.o.x - lx, c.z - bed.o.y - lz).length() - float(s[1])
+			if d < minf(r, 1.0) or tall > 0.0 and h > -11.5 and d < r + 3.0 and c.y + float(s[1]) + tall > CEIL_SHORE:
+				ok = false
+				break
+		if ok:
+			return Vector3(bed.o.x + lx, h, bed.o.y + lz)
 	return Vector3.INF
 
 
@@ -79,7 +90,7 @@ static func plan(bed: SeaFlora.Bed, top: int) -> void:
 		var list: Array = eco["schools"]
 		var sp: String = list[rng.randi() % list.size()]
 		var d: Dictionary = SCHOOLS[sp]
-		var p := _spot(bed, float(d["r"][1]))
+		var p := _spot(bed, float(d["r"][1]), minf(1.2, float(d["h"])) + 0.3)
 		if p == Vector3.INF:
 			continue
 		out.append({"k": "school", "sp": sp, "p": p, "r": rng.randf_range(d["r"][0], d["r"][1]), "n": rng.randi_range(d["n"][0], d["n"][1]),
@@ -437,7 +448,9 @@ class School extends Node3D:
 
 	func _good(p: Vector3) -> bool:
 		var h := f.floor_ref.at(p.x, p.z)
-		return h < -2.6 and f.floor_ref.site_gap(p) > R
+		if h > -2.6 or f.floor_ref.site_gap(p) <= R:
+			return false
+		return h < -11.5 or f.floor_ref.clear_top(p.x, p.z, R + 3.0) + 0.9 < CEIL_SHORE       # chỗ nông: đá cao thì vòng tránh
 
 	func _find_ship() -> void:
 		half = Vector4.ZERO
@@ -510,7 +523,7 @@ class School extends Node3D:
 					w.x += ax.x * signf(l.x) * pen.x
 					w.z += ax.y * signf(l.x) * pen.x
 		var hh := sizes[i] * 0.5
-		w.y = clampf(w.y, low + hh, maxf(high, low + hh))
+		w.y = clampf(w.y, minf(low + hh, high), high)
 		return w
 
 
@@ -828,6 +841,13 @@ class Critter extends Node3D:
 		if near < 1.2 or t <= 0.0:
 			# Hạ xuống cát rồi rũ mình nằm im.
 			var fy := f.floor_ref.mesh_at(position.x, position.z) + 0.03
+			if f.floor_ref.solid_push(Vector3(position.x, fy, position.z), 0.5 * size) != Vector3.ZERO:
+				goal = home + Vector3(0, 1.1, 0)       # dưới là đá: bay tiếp về chỗ cũ rồi mới hạ
+				t = 6.0
+				if near < 1.2:
+					goal = position + Vector3(dir.x, 0.0, dir.z).normalized() * 4.0
+				_swim(dt, goal - position, 1.3, 2.4, f.ceiling_at(position.x, position.z))
+				return
 			position.y = move_toward(position.y, fy, dt * 0.8)
 			mat.set_shader_parameter("amp", 0.35)
 			phase += dt * 7.0
