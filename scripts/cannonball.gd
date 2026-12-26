@@ -72,6 +72,10 @@ func _physics_process(delta: float) -> void:
 		var hp: Vector3 = hit["position"]
 		if splash_radius > 0.0:
 			_explode(hp)
+		elif helper and c is Ship and not PortBattery.is_raider(c as Ship):
+			# Pháo cảng bắn trượt trúng tàu khác: không tính, không thì tàu đó tưởng người chơi bắn mà quay sang đánh.
+			FX.splash(get_parent(), Vector3(hp.x, Waves.height(hp.x, hp.z), hp.z))
+			Sfx.play("splash", hp, -6.0)
 		elif c.has_method("take_damage"):
 			if chain and c is Ship:
 				(c as Ship).slow_t = Ship.CHAIN_SLOW
