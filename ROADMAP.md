@@ -291,7 +291,7 @@ Bổ sung cùng ngày
 - [x] AG1 Đo lại lúc máy rảnh: FPS 4 cảnh nặng, thời gian vào game / dựng đảo, khựng hình, bộ nhớ (số đo, cách đo: `docs/perf-2026-12.md`)
 - [x] AG2 Tối ưu theo số đo (xử lý mỗi khung, vật lý lúc đổ bộ, số node, số lần vẽ): áp mạn 109 người 54 -> 67 FPS, phố cảng trên đất liền 67 -> 81 FPS, bớt ~2.300 node, tàu kẹt băng 48 m hết khựng 205-238 ms lúc tới gần (còn 47-49 ms lần đầu)
 - [x] AG3 Thời gian nạp game và bộ nhớ: dựng đảo 22,8 -> 11,7 s; bộ nhớ có cửa sổ 4,34 -> 4,14 GB (cảnh fps), bộ nhớ tĩnh 1.737 -> 1.585 MB
-- [ ] AG4 Chơi lâu vẫn mượt (rò bộ nhớ, kịch bản soak)
+- [x] AG4 Chơi lâu vẫn mượt (rò bộ nhớ, kịch bản soak): soak 250 bước `bad_kinds=0`; node mồ côi 56 -> 0 (rò ở khuôn tàu, đã sửa); bộ nhớ tăng do cache có trần (khuôn tàu ~0,5 GB khi gặp đủ loại), không có rò không dừng. Còn lại: khựng 60-230 ms mỗi lần sinh tàu địch loại mới (dựng khuôn), xem `docs/perf-2026-12.md` mục 7
 
 ## Giai đoạn AH — Khang chơi thử 0.51.0 (26/12, chiều), làm trước AF3
 Chiến đấu tàu:
