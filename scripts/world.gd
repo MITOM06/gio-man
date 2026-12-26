@@ -191,6 +191,7 @@ var inland: Inland            # đường Thung Mây vào sâu đất liền + �
 var lighthouses: Lighthouses  # hải đăng (scripts/lighthouse.gd)
 var ruins: Ruins              # công trình cổ để khám phá (scripts/ruins.gd)
 var frost: Frost              # tàu kẹt băng và đền trong tuyết (scripts/frost.gd)
+var north: NorthTribe         # trại du mục Sao Bắc (scripts/north_tribe.gd)
 var _edge_foot_t := 0.0
 
 
@@ -348,6 +349,9 @@ func _ready() -> void:
 	add_child(frost)
 	frost.setup(self)
 	GeoKit.defer_end()
+	north = NorthTribe.new()
+	add_child(north)
+	north.setup(self)
 
 	var start: Island = _port_island(Game.last_port)
 	_spawn_player_ship(start.mooring)
@@ -5078,6 +5082,9 @@ func _update_foot() -> void:
 		var fo_ice := frost.foot_option(p)
 		if not fo_ice.is_empty():
 			_add_opt(best, float(fo_ice["dist"]), float(fo_ice["radius"]), fo_ice)
+		var fo_north := north.foot_option(p)
+		if not fo_north.is_empty():
+			_add_opt(best, float(fo_north["dist"]), float(fo_north["radius"]), fo_north)
 		var qo: Variant = quest_event("foot_option", [p])
 		if qo is Dictionary and not (qo as Dictionary).is_empty():
 			_add_opt(best, float(qo["dist"]), float(qo["radius"]), qo)
@@ -5389,6 +5396,8 @@ func _interact() -> void:
 			ruins.interact(_foot_opt)
 		"frost":
 			frost.interact(_foot_opt)
+		"north":
+			north.interact(_foot_opt)
 		"home":
 			open_home()
 		"swivel":
@@ -8639,6 +8648,8 @@ func _run_scenario() -> void:
 			await load("res://scripts/landing_test.gd").run(self)
 		"frost":
 			await (load("res://tools/frost_test.gd") as Script).call("run", self)
+		"botoc":
+			await (load("res://tools/botoc_test.gd") as Script).call("run", self)
 		"den":
 			# AF1 + AF4: đường Thung Mây, các nơi dừng chân, Đền Thuyền Đá (chia phần bằng GM_PART).
 			await (load("res://tools/temple_test.gd") as Script).call("run", self)

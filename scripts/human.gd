@@ -90,6 +90,8 @@ const OUTFITS := {
 	"shipwright": {"shirt": Color(0.70, 0.62, 0.48), "vest": Color(0.36, 0.25, 0.16), "sash": Color(0.25, 0.18, 0.12), "trousers": Color(0.30, 0.26, 0.22), "boots": Color(0.18, 0.12, 0.08), "tall_boots": false, "sleeves": false, "hat": "none", "beard": true},
 	"tavern": {"shirt": Color(0.88, 0.86, 0.80), "vest": Color(0.42, 0.14, 0.14), "sash": Color(0.85, 0.82, 0.74), "trousers": Color(0.22, 0.20, 0.20), "boots": Color(0.14, 0.10, 0.07), "tall_boots": false, "sleeves": true, "hat": "none"},
 	"villager": {"shirt": Color(0.80, 0.74, 0.60), "vest": null, "sash": Color(0.50, 0.30, 0.18), "trousers": Color(0.38, 0.30, 0.22), "boots": Color(0.22, 0.15, 0.10), "tall_boots": false, "sleeves": true, "hat": "straw", "hat_color": Color(0.82, 0.72, 0.45)},
+	# Bộ tộc Sao Bắc (AH16): áo da lông dài có mũ trùm; màu và kiểu khác nhau, xem HumanFur.VARIANTS.
+	"north": {"shirt": Color(0.55, 0.41, 0.27), "vest": Color(0.86, 0.82, 0.74), "sash": Color(0.26, 0.15, 0.10), "trousers": Color(0.42, 0.33, 0.25), "boots": Color(0.50, 0.40, 0.30), "tall_boots": true, "sleeves": true, "hat": "none", "open_neck": false, "sash_on": false, "hair_style": "none", "fur": {"hood": "len", "yoke": 1.0, "furry": 0.0}},
 }
 
 static var _scene: PackedScene
@@ -251,6 +253,8 @@ func _dress() -> void:
 	body.set_instance_shader_parameter("skin_mul", Vector3(m.r, m.g, m.b))
 	body.set_instance_shader_parameter("cut", Vector4(1.0 if sleeves else 0.0, 1.0 if tall else 0.0,
 		1.0 if open_neck else 0.0, 1.0 if sash else 0.0))
+	if outfit.has("fur"):
+		HumanFur.dress(self, d)      # áo da lông của bộ tộc phương bắc (scripts/human_fur.gd)
 
 
 ## Nút gắn vào xương nhưng dùng toạ độ model lúc đứng nghỉ (T-pose) cho dễ đặt đồ.

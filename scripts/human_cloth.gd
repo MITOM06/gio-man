@@ -47,6 +47,13 @@ static func add_landmarks(land: Dictionary, wpos: PackedVector3Array, female: bo
 ## Mesh thân đã mặc đồ rộng. base: dữ liệu thân đã làm mượt (HumanBody._smooth_body), flags: sleeves, boots,
 ## neck (cổ chữ V), sash (thắt lưng), female.
 static func build(base: Dictionary, land: Dictionary, flags: Dictionary) -> ArrayMesh:
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, build_arrays(base, land, flags), [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	return m
+
+
+## Như build() nhưng trả mảng đỉnh (thuần tính toán, gọi được từ luồng phụ; scripts/human_fur.gd dựng áo lông từ đây).
+static func build_arrays(base: Dictionary, land: Dictionary, flags: Dictionary) -> Array:
 	var P: PackedVector3Array = base["wpos"]
 	var nw := P.size()
 	var wid: PackedInt32Array = base["wid"]
@@ -516,7 +523,7 @@ static func _shoe_side(Q: PackedVector3Array, P: PackedVector3Array, part: Packe
 
 
 ## Ghép lại mesh: vị trí mới, pháp tuyến mới ở chỗ có vải, CUSTOM0 = (toạ độ đứng nghỉ gốc, độ lòng vải).
-static func _commit(base: Dictionary, Q: PackedVector3Array, S: PackedFloat32Array, cloth: PackedByteArray) -> ArrayMesh:
+static func _commit(base: Dictionary, Q: PackedVector3Array, S: PackedFloat32Array, cloth: PackedByteArray) -> Array:
 	var wid: PackedInt32Array = base["wid"]
 	var idx: PackedInt32Array = base["idx"]
 	var on: PackedVector3Array = base["n"]
@@ -570,9 +577,7 @@ static func _commit(base: Dictionary, Q: PackedVector3Array, S: PackedFloat32Arr
 	out[Mesh.ARRAY_WEIGHTS] = base["weights"]
 	out[Mesh.ARRAY_INDEX] = idx
 	out[Mesh.ARRAY_CUSTOM0] = rest
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
-	return m
+	return out
 
 
 static func _bin(v: float) -> int:

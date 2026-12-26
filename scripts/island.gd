@@ -207,6 +207,7 @@ func setup(d: Dictionary) -> void:
 	var tower_spot := _pick_tower_spot() if want_tower else Vector2.ZERO
 	var camp_spots: Array = _pick_camp_spots(tower_spot) if biome in ["", "snow", "ice"] and not _main else []
 	Frost.plan(self)     # tàu kẹt băng, đền tuyết (scripts/frost.gd): chừa chỗ, san nền trước khi dựng đất
+	NorthTribe.plan(self)     # trại du mục Sao Bắc (scripts/north_tribe.gd)
 	# Điểm trên lục địa: mặt đất do mainland.gd dựng theo vùng, ở đây chỉ dựng nhà cửa.
 	if not _main:
 		_build_terrain()
@@ -2013,6 +2014,9 @@ func _hide_bush(l2: Vector2, r: float) -> void:
 	bushes.append({"pos": Vector3(position.x + l2.x, h, position.z + l2.y), "radius": r})
 	_blocked.append([l2, r + 0.5])
 	var count := int(4.0 + r * 2.5)
+	# Đảo tuyết: bụi khô trụi lá phủ tuyết (AH16) thay cho bụi xanh, cùng chỗ cùng cỡ nên vẫn nấp được.
+	var snowy := biome == "snow" or biome == "ice"
+	var dry: Array = []
 	for i in count:
 		var a := TAU * i / float(count) + _rng.randf() * 0.6
 		var d := (0.0 if i == 0 else _rng.randf_range(0.35, 0.9) * r)
@@ -2021,7 +2025,14 @@ func _hide_bush(l2: Vector2, r: float) -> void:
 		var m := "plant_bushDetailed" if i % 3 != 2 else "plant_bushLarge"
 		if m == "plant_bushLarge":
 			s *= 1.5
-		_mm_add(NATURE + m + ".glb", Vector3(q.x, height_local(q.x, q.y) - 0.1, q.y), _rng.randf() * TAU, s)
+		var at := Vector3(q.x, height_local(q.x, q.y) - 0.1, q.y)
+		var yaw := _rng.randf() * TAU
+		if snowy:
+			dry.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * (s / 4.8 if m == "plant_bushDetailed" else s / 6.4)), at))
+		else:
+			_mm_add(NATURE + m + ".glb", at, yaw, s)
+	if snowy:
+		_add_multimesh(NorthKit.dry_bush(), dry, Vector3.ZERO, 0.0, 380.0, true)
 
 
 # ---------- Cảng ----------
