@@ -7,6 +7,10 @@ extends RefCounted
 static var _rock_cache := {}
 static var _cpu := {}          # khoá -> [đỉnh, pháp tuyến, uv] (đã bỏ chỉ số), giữ ở CPU
 static var _flag_cache := {}   # số đỉnh * 2 + (1 nếu UV theo mét) -> PackedVector2Array cho UV2
+# AG2: lúc dựng thế giới, tính tangent + gộp đỉnh của Batch.flush chạy ở luồng phụ (xem defer_begin).
+static var _defer := false
+static var _jobs: Array = []   # [ArrayMesh, [[mã việc, Material, mảng vào -> mảng mặt đã tính], ...]]
+static var _jobs_done := 0     # các việc trước chỉ số này đã đưa vào mesh
 
 
 ## Gom hình theo vật liệu. Toạ độ thêm vào là toạ độ cục bộ của đảo; mesh lưu tương đối với `origin`.
@@ -110,12 +114,30 @@ class Batch:
 			arr[Mesh.ARRAY_NORMAL] = ch[1]
 			arr[Mesh.ARRAY_TEX_UV] = ch[2]
 			arr[Mesh.ARRAY_TEX_UV2] = ch[3]
-			var st := SurfaceTool.new()
-			st.create_from_arrays(arr)
-			st.generate_tangents()
-			st.index()
-			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, GeoKit._surface_arrays(arr))
 			out.surface_set_material(out.get_surface_count() - 1, mats[key])
+		return out
+
+	## Như commit() nhưng phần tính toán (tangent, gộp đỉnh) chạy ở luồng phụ; mesh trả về còn trống cho tới
+	## khi GeoKit.join() / _collect() đưa các mặt vào (cùng thứ tự mặt như commit()).
+	func _commit_later() -> ArrayMesh:
+		var out := ArrayMesh.new()
+		var parts: Array = []
+		for key: String in chunks:
+			var ch: Array = chunks[key]
+			if (ch[0] as PackedVector3Array).is_empty():
+				continue
+			var arr: Array = []
+			arr.resize(Mesh.ARRAY_MAX)
+			arr[Mesh.ARRAY_VERTEX] = ch[0]
+			arr[Mesh.ARRAY_NORMAL] = ch[1]
+			arr[Mesh.ARRAY_TEX_UV] = ch[2]
+			arr[Mesh.ARRAY_TEX_UV2] = ch[3]
+			var part: Array = [0, mats[key], arr]
+			part[0] = WorkerThreadPool.add_task(func() -> void: part[2] = GeoKit._surface_arrays(part[2]))
+			parts.append(part)
+		GeoKit._jobs.append([out, parts])
+		GeoKit._collect(false)
 		return out
 
 	## Dựng thành MeshInstance3D con của `parent` (đặt tại origin). Trả null nếu trống.
@@ -124,7 +146,7 @@ class Batch:
 			return null
 		var mi := MeshInstance3D.new()
 		mi.name = node_name
-		mi.mesh = commit()
+		mi.mesh = _commit_later() if GeoKit._defer else commit()
 		mi.position = origin
 		mi.visibility_range_end = vis_end
 		mi.visibility_range_end_margin = 30.0
@@ -134,6 +156,51 @@ class Batch:
 		chunks.clear()
 		mats.clear()
 		return mi
+
+
+## Mảng của một mặt mesh từ đỉnh rời: tính tangent (cho normal map) rồi gộp đỉnh trùng. Chỉ tính toán trên mảng,
+## không đụng tới GPU hay cây node, nên chạy được ở luồng phụ.
+static func _surface_arrays(arr: Array) -> Array:
+	var st := SurfaceTool.new()
+	st.create_from_arrays(arr)
+	st.generate_tangents()
+	st.index()
+	return st.commit_to_arrays()
+
+
+## AG2: từ đây tới defer_end(), Batch.flush() trả về node ngay còn mesh được tính ở luồng phụ (tính tangent
+## chiếm gần nửa thời gian dựng thế giới: ~11 trong 24 giây). Ai cần đọc mesh (AABB, số mặt) thì gọi join() trước.
+static func defer_begin() -> void:
+	_defer = true
+
+
+static func defer_end() -> void:
+	_defer = false
+	join()
+
+
+## Chờ mọi việc đang tính rồi đưa các mặt vào mesh (luồng chính).
+static func join() -> void:
+	_collect(true)
+
+
+## Đưa vào mesh những việc đã tính xong, theo thứ tự tạo (để bộ nhớ tạm không dồn lại); wait = chờ cả việc chưa xong.
+static func _collect(wait: bool) -> void:
+	while _jobs_done < _jobs.size():
+		var job: Array = _jobs[_jobs_done]
+		if not wait:
+			for part: Array in job[1]:
+				if not WorkerThreadPool.is_task_completed(int(part[0])):
+					return
+		var out: ArrayMesh = job[0]
+		for part: Array in job[1]:
+			WorkerThreadPool.wait_for_task_completion(int(part[0]))
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part[2])
+			out.surface_set_material(out.get_surface_count() - 1, part[1])
+		_jobs[_jobs_done] = null
+		_jobs_done += 1
+	_jobs.clear()
+	_jobs_done = 0
 
 
 ## Mảng UV2 dài `n`: (1, 0) nếu UV của hình tính theo mét, (0, 0) nếu không (có cache theo cỡ).

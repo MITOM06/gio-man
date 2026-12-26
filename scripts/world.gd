@@ -200,6 +200,7 @@ func _ready() -> void:
 	ocean = Ocean.new()
 	add_child(ocean)
 	var t0 := Time.get_ticks_msec()
+	GeoKit.defer_begin()   # AG2: tangent / gộp đỉnh của các cụm công trình tính ở luồng phụ trong lúc dựng tiếp
 	mainland = Mainland.new()
 	add_child(mainland)
 	mainland.setup(self)
@@ -212,10 +213,12 @@ func _ready() -> void:
 		var isl := Island.new()
 		add_child(isl)
 		isl.setup(d.duplicate(true))
-		isl.apply_view_ranges()
 		islands.append(isl)
 		if bool(d.get("main", false)):
 			t_sites += Time.get_ticks_msec() - t1
+	GeoKit.join()
+	for isl_v: Island in islands:
+		isl_v.apply_view_ranges()   # đọc AABB của mesh nên phải sau join()
 	mainland.register_sites(islands.filter(func(i: Island) -> bool: return bool(i.def.get("main", false))))
 	print("Dựng đảo: ", Time.get_ticks_msec() - t0, " ms (lục địa ", t_main, " ms, các điểm trên bờ ", t_sites, " ms)")  # no-tr
 	# Đám đông + lính tuần ở mọi thị trấn cảng (crowd.gd tự lo hoảng loạn / truy nã).
@@ -307,6 +310,7 @@ func _ready() -> void:
 	waysides = Waysides.new()
 	add_child(waysides)
 	waysides.setup(self)
+	GeoKit.defer_end()
 
 	var start: Island = _port_island(Game.last_port)
 	_spawn_player_ship(start.mooring)
