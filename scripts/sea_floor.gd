@@ -23,6 +23,7 @@ const LINGER := 20.0             # lên khỏi nước bao lâu thì dọn hẳn
 const SKIRT := 130.0             # bề rộng sườn từ chân đảo xuống đáy tự nhiên
 const MAIN_CUT := -12.0          # lục địa có lưới tới mức này (Mainland.DEEP_CUT)
 const SHALLOWEST := -12.5        # đáy tự nhiên không bao giờ nông hơn (tàu lớn nhất mớn 6 m)
+const BIG_FOOT := 64.0            # đảo lớn (BigIsle): sườn cát xuống tới -10 m ở cách bờ chừng này
 const REG := 256.0               # ô tra nhanh: đảo / điểm lặn nào gần
 
 enum { SAND, REEF, KELP, GRASS, ROCK, COLD, DEEP }
@@ -86,7 +87,14 @@ func setup(w: Node, site_defs: Array) -> void:
 	for isl: Island in w.get("islands"):
 		# Điểm trên bờ lục địa (_main): đất do mainland.gd lo.
 		if not bool(isl.get("_main")):
-			_islands.append([isl, isl.position.x, isl.position.z, isl.bound, isl.has_method("sea_dist"), isl.has_meta("seabed")])
+			var big := isl is BigIsle          # đảo lớn dựng thảm Seabed muộn (khi tàu tới gần) nên lúc này chưa có meta
+			_islands.append([isl, isl.position.x, isl.position.z, isl.bound, big, big or isl.has_meta("seabed")])
+			if big:
+				# Nơi có công trình chạm nước (nhà sàn trong đầm, cầu gỗ, cồn cát, bãi tàu đắm): chừa ra như trước cảng.
+				for poi: Dictionary in (isl as BigIsle).pois:
+					var at: Vector2 = poi["pos"]
+					if isl.height_local(at.x, at.y) < 2.5 or str(poi["kind"]) in ["stilt", "jetty", "cay", "wreck", "fort"]:
+						_ports.append(at + Vector2(isl.position.x, isl.position.z))
 		if isl.has_port:
 			_ports.append(Vector2(isl.pier_end.x, isl.pier_end.z))
 			_ports.append(Vector2(isl.mooring.origin.x, isl.mooring.origin.z))
@@ -132,8 +140,20 @@ static func _past_lip(e: Array, gx: float, gz: float) -> float:
 	var z := gz - float(e[2])
 	if bool(e[4]):
 		var big: Variant = e[0]
-		return -float(big._sd(x, z, sqrt(x * x + z * z))) - 64.0        # đảo lớn (AF5): chân đảo cách bờ 64 m
+		return -float(big._sd(x, z, sqrt(x * x + z * z))) - BIG_FOOT
 	return (e[0] as Island).past_lip(x, z)
+
+
+## Đảo e đã có thảm Seabed (scripts/seabed.gd) lo chỗ nông này? Seabed chỉ rải quanh bờ ngoài (0,6–1,3 lần bán kính bờ),
+## nên giữa đầm của vành san hô vẫn thuộc về đáy biển chung.
+static func carpeted(e: Array, p: Vector2) -> bool:
+	if not bool(e[5]):
+		return false
+	var q := p - Vector2(e[1], e[2])
+	var d := q.length()
+	if d >= float(e[3]) * 1.5:
+		return false
+	return not bool(e[4]) or d > (e[0] as Island).rim(q.angle()) * 0.58
 
 
 ## Đảo, điểm lặn, lục địa ở gần ô REG chứa (x, z). Gọi được từ luồng phụ.

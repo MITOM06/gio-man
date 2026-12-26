@@ -104,6 +104,8 @@ var _world_parent: Node
 var _wall_n := Vector3.ZERO      # pháp tuyến tường đang bám
 var _wall_cd := 0.0              # chống bám lại tường ngay sau khi vừa nhảy ra
 var _jam_t := 0.0                # move_and_slide không nhích được tí nào mà vận tốc vẫn còn (kẹt trong địa hình)
+var _jam_n := 0                  # kẹt liên tiếp mấy lần quanh một chỗ: lần sau thử nhấc sang chỗ khác
+var _jam_at := Vector3.INF
 var _climb_phase := 0.0
 var _mantle: Dictionary = {}
 var _hull_side := 1.0
@@ -988,7 +990,7 @@ func _move_land(delta: float, move: Vector3, spd: float, blocked: bool) -> void:
 	var before := global_position
 	move_and_slide()
 	_on_floor = is_on_floor()
-	_unjam(delta, before)
+	_unjam(delta, before, move * spd)
 	if not _on_floor:
 		# Đang bay: đáp xuống boong tàu, bám lan can / mạn tàu, hoặc chụp lấy tường trước mặt.
 		if _try_ship_catch():
@@ -1021,18 +1023,20 @@ func _move_land(delta: float, move: Vector3, spd: float, blocked: bool) -> void:
 
 
 ## Kẹt cứng (R2, 15/12): ở Làng Đồi Chè, chạy / nhảy sát luống chè (hộp va chạm 1 x 0,75 m) thì thân nhân vật
-## lấn vào luống, move_and_slide báo 6 lần chạm mặt đất (pháp tuyến hướng lên) mà không nhích được tí nào; vận tốc
-## giữ nguyên (cả vy = JUMP vì "đang trên đất" thì không trừ trọng lực) nên đứng im mãi mãi. Bị tường thật chặn thì
-## vận tốc đã bị triệt về 0 hoặc is_on_wall(), nên chỉ khi còn vận tốc, không chạm tường mà không nhích được mới coi
-## là kẹt: sau 0,4 giây nhấc người tới chỗ trống gần nhất.
-func _unjam(delta: float, before: Vector3) -> void:
-	if global_position.distance_to(before) > 0.0005 or velocity.length() < 1.0 or is_on_wall():
+## lấn vào luống, move_and_slide báo 6 lần chạm mặt đất (pháp tuyến hướng lên) mà không nhích được tí nào. 26/12: đi
+## ngang đường nối hai tam giác của sườn dốc cũng vậy (khoảng 1 trên 100 lượt), và ở đó vận tốc bị triệt về 0, nên
+## phải xét theo hướng người chơi ĐANG BẤM (want) chứ không theo vận tốc còn lại. Bị tường thật chặn thì is_on_wall().
+## Bấm đi mà 0,2 giây không nhích, không chạm tường: nhấc người tới chỗ trống gần nhất phía trước.
+func _unjam(delta: float, before: Vector3, want: Vector3) -> void:
+	if global_position.distance_to(before) > 0.0005 or maxf(velocity.length(), want.length()) < 1.0 or is_on_wall():
 		_jam_t = 0.0
 		return
 	_jam_t += delta
-	if _jam_t < 0.4:
+	if _jam_t < 0.2:
 		return
 	_jam_t = 0.0
+	_jam_n = _jam_n + 1 if global_position.distance_to(_jam_at) < 0.6 else 0
+	_jam_at = global_position
 	var cs: CollisionShape3D = null
 	for c in get_children():
 		if c is CollisionShape3D:
@@ -1045,14 +1049,16 @@ func _unjam(delta: float, before: Vector3) -> void:
 	q.shape = cs.shape
 	q.collision_mask = collision_mask
 	q.exclude = [get_rid()]
-	var fwd := Vector3(velocity.x, 0, velocity.z)
+	var fwd := Vector3(want.x, 0, want.z) if want.length() > 0.1 else Vector3(velocity.x, 0, velocity.z)
 	fwd = fwd.normalized() if fwd.length() > 0.1 else facing_dir()
-	for off: Vector3 in [Vector3(0, 0.12, 0), Vector3(0, 0.35, 0), fwd * 0.4 + Vector3(0, 0.35, 0), -fwd * 0.5 + Vector3(0, 0.2, 0),
-			fwd.cross(Vector3.UP) * 0.5 + Vector3(0, 0.2, 0), -fwd.cross(Vector3.UP) * 0.5 + Vector3(0, 0.2, 0), Vector3(0, 0.8, 0)]:
+	var offs: Array[Vector3] = [fwd * 0.12 + Vector3(0, 0.15, 0), Vector3(0, 0.35, 0), fwd * 0.4 + Vector3(0, 0.35, 0), -fwd * 0.5 + Vector3(0, 0.2, 0),
+			fwd.cross(Vector3.UP) * 0.5 + Vector3(0, 0.2, 0), -fwd.cross(Vector3.UP) * 0.5 + Vector3(0, 0.2, 0), Vector3(0, 0.8, 0)]
+	for k in offs.size():
+		var off := offs[(k + _jam_n) % offs.size()]
 		q.transform = cs.global_transform.translated(off)
 		if ss.intersect_shape(q, 1).is_empty():
 			global_position += off
-			velocity = Vector3(velocity.x, 0.0, velocity.z)
+			velocity = Vector3(want.x, 0.0, want.z)
 			_on_floor = false
 			_fall_top = global_position.y
 			return

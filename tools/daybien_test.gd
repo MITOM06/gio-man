@@ -56,7 +56,7 @@ static func _find_places() -> void:
 	for isl: Island in w.islands:
 		print("DAYBIEN đảo ", isl.def.get("id", ""), " ", isl.position.snapped(Vector3.ONE), " r=", isl.radius, " ", isl.def.get("kind", ""))
 	for a: Array in [["temple", -1700, -1500, 22], ["whale", 2300, -900, 17], ["longship", -4600, -9200, 16], ["warship", 7400, -1800, 21], ["harbour", -9400, -3380, 24],
-			["pyramid", 8300, 7600, 22], ["capsized", 12900, 5400, 17], ["cave", 3500, 2500, 20], ["whale2", 8600, -7800, 20], ["xa1", -12200, -8800, 20], ["xa2", 13400, -11600, 18], ["xa3", 14600, 9000, 18], ["xa4", -9200, -11200, 20], ["xa5", 6800, -12200, 20], ["xa6", 2600, 11800, 20]]:
+			["pyramid", 8300, 7600, 22], ["capsized", 12900, 5400, 17], ["cave", 3500, 2500, 20], ["whale2", 8600, -7800, 20], ["xa1", -12200, -8800, 20], ["xa2", 13400, -11600, 18], ["xa3", 14600, 9000, 18], ["xa4", -9200, -11200, 20], ["xa5", 6800, -12200, 20], ["xa6", 2600, 11800, 20], ["dong1", 20300, -3400, 18], ["dong2", 20400, 600, 18], ["dong3", 20200, 10200, 18]]:
 		var best: Array = []
 		for i in 26:
 			for j in 26:
@@ -83,7 +83,7 @@ static func _ground_hit(p: Vector3) -> float:
 		if hit.is_empty():
 			return -999.0
 		var c: Variant = hit["collider"]
-		if c is Island or c is Mainland or c is StaticBody3D and (str((c as Node).name) == "Ground" or (c as Node).get_parent() is Island or (c as Node).get_parent() is Mainland):
+		if c is Island or c is Mainland or c is StaticBody3D and (str((c as Node).name) == "Ground" or (c as Node).get_parent() is Island or (c as Node).get_parent() is Mainland or (c as Node).get_parent() is BigTerrain):
 			return (hit["position"] as Vector3).y
 		_hits.append("%s/%s %.1f" % [(c as Node).get_parent().name, (c as Node).name, (hit["position"] as Vector3).y])
 		ex.append(hit["rid"])
@@ -103,10 +103,23 @@ static func _floor() -> void:
 		pts.append(["biển", Vector3(rng.randf_range(-1, 1) * Game.WORLD_HALF.x + Game.WORLD_CENTER.x, 0, rng.randf_range(-1, 1) * Game.WORLD_HALF.y + Game.WORLD_CENTER.z)])
 	for i in 12:
 		var a := TAU * i / 12.0
-		pts.append(["rìa", Game.WORLD_CENTER + Vector3(cos(a), 0, sin(a)) * (Game.WORLD_RADIUS - 5.0)])
-		pts.append(["ngoài rìa", Game.WORLD_CENTER + Vector3(cos(a), 0, sin(a)) * (Game.WORLD_RADIUS + 250.0)])
+		# Hải đồ là hình chữ nhật: chiếu hướng đó ra đúng cạnh.
+		var e := Vector3(cos(a), 0, sin(a)) / maxf(absf(cos(a)) / Game.WORLD_HALF.x, absf(sin(a)) / Game.WORLD_HALF.y)
+		pts.append(["rìa", Game.WORLD_CENTER + e * 0.9995])
+		pts.append(["ngoài rìa", Game.WORLD_CENTER + e * 1.02])
 	for isl: Island in w.islands:
 		if bool(isl.get("_main")):
+			continue
+		if isl is BigIsle:
+			(isl as BigIsle).ensure_built()
+			for i in 6:
+				var ab := TAU * (i + rng.randf()) / 6.0
+				var rb := (isl as BigIsle).coast_r(Vector2.from_angle(ab))
+				for ob: float in [20.0, 50.0, 60.0, 66.0, 80.0, 120.0]:
+					pts.append(["đảo lớn " + str(isl.def["id"]), isl.position + Vector3(cos(ab), 0, sin(ab)) * (rb + ob)])
+			if (isl as BigIsle).theme == "atoll":
+				for i in 6:
+					pts.append(["đầm", isl.position + Vector3(cos(i * 1.05), 0, sin(i * 1.05)) * rng.randf_range(60.0, 330.0)])
 			continue
 		for i in 3:
 			var a := rng.randf() * TAU
@@ -155,7 +168,7 @@ static func _floor() -> void:
 			var a2 := TAU * i / 4.0 + 0.4
 			var d2 := Vector3(cos(a2), 0, sin(a2))
 			var prev: float = w.terrain_height(isl2.position + d2 * isl2.radius * 0.9)
-			for k in range(1, 700):
+			for k in range(1, 700 if not isl2 is BigIsle else 1500):
 				var p3 := isl2.position + d2 * (isl2.radius * 0.9 + k)
 				var h2: float = w.terrain_height(p3)
 				if h2 < -8.5 and absf(h2 - prev) > worst:
@@ -168,6 +181,9 @@ static func _floor() -> void:
 	var check: Array = []
 	for i in range(0, pts.size(), 7):
 		check.append(pts[i])
+	for q3: Array in pts:
+		if str(q3[0]).begins_with("đảo lớn") or q3[0] in ["đầm", "ngoài rìa"]:
+			check.append(q3)
 	var miss := 0
 	var gap := 0.0
 	var raw := 0.0
@@ -180,6 +196,9 @@ static func _floor() -> void:
 		cam.global_position = Vector3(p4.x, 6.0, p4.z)
 		if ml.sdist(p4.x, p4.z) > -900.0:
 			ml.prepare(p4)               # lưới lục địa cũng dựng theo camera
+		for isl3: Island in w.islands:
+			if isl3 is BigIsle and isl3.near(p4, 200.0):
+				(isl3 as BigIsle).terrain.prepare(Vector2(p4.x - isl3.position.x, p4.z - isl3.position.z))
 		fl.prepare(p4)
 		await w.get_tree().physics_frame
 		await w.get_tree().physics_frame
@@ -266,6 +285,11 @@ static func _life() -> void:
 			var p := find_biome(b, rng)
 			if p != Vector3.INF:
 				spots.append([SeaFloor.BIOME_NAMES[b], p])
+	for isl: Island in w.islands:
+		if isl is BigIsle and (isl as BigIsle).theme == "atoll":
+			(isl as BigIsle).ensure_built()
+			for i in 2:
+				spots.append(["đầm", isl.position + Vector3(-130.0 + 60.0 * i, 0, -110.0 - 30.0 * i)])
 	for q: Array in spots:
 		var p2: Vector3 = q[1]
 		p2.y = w.terrain_height(p2)
@@ -729,6 +753,27 @@ static func _photos() -> void:
 			await w._shot("%s_%d" % [kd, k])
 		print("DAYBIEN ảnh ", kd, " tâm ", c.snapped(Vector3.ONE), " hộp ", st._box_h)
 	if _want("dau"):
+		# Đảo lớn: chân đảo nhìn từ ngoài khơi vào (chỗ nối hai mặt đáy) và giữa đầm vành san hô.
+		for isl: Island in w.islands:
+			if not isl is BigIsle or not (isl as BigIsle).theme in ["atoll", "jungle"]:
+				continue
+			var big := isl as BigIsle
+			big.ensure_built()
+			var dr := Vector2.from_angle(2.4)
+			var ft := big.position + Vector3(dr.x, 0, dr.y) * (big.coast_r(dr) + 95.0)
+			var looks: Array = [["chan_" + str(big.def["id"]), ft, big.position]]
+			if big.theme == "atoll":
+				looks.append(["dam", big.position + Vector3(-130, 0, -110), big.position])
+			for lk: Array in looks:
+				var at: Vector3 = lk[1]
+				big.terrain.prepare(Vector2(at.x - big.position.x, at.z - big.position.z))
+				fl.prepare(at)
+				at.y = w.terrain_height(at)
+				cam.global_position = at + Vector3(0, minf(4.0, -at.y * 0.45), 0)
+				fl.fauna.fill(cam.global_position)
+				cam.look_at(cam.global_position + ((lk[2] as Vector3) - (lk[1] as Vector3)).normalized() * 10.0 + Vector3(0, -1.4, 0))
+				await w._wait(2.5)
+				await w._shot(str(lk[0]))
 		# Dấu hiệu nhìn từ mặt nước: ở boong cách 45 m, và cách 260 m.
 		var ds: DiveSite = w.dive_sites[0]
 		for far: float in [45.0, 260.0]:

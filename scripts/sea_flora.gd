@@ -79,7 +79,7 @@ class Bed:
 		var p := o + Vector2(lx, lz)
 		if y > -9.7:
 			for e: Array in reg["isl"]:
-				if bool(e[5]) and p.distance_to(Vector2(e[1], e[2])) < float(e[3]) * 1.5:
+				if SeaFloor.carpeted(e, p):
 					return false
 		for s: Dictionary in reg["sites"]:
 			if p.distance_to(s["c"]) < float(s["r"]) * 0.80 + r:

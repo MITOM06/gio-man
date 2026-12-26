@@ -187,6 +187,7 @@ var ambience: Node = null     # scripts/ambience.gd (nếu có): âm nền theo 
 var bottles: Node = null      # scripts/bottles.gd: chai thư trôi dạt (phím L)
 var mainland: Mainland        # lục địa tây nam (scripts/mainland.gd)
 var waysides: Waysides        # nơi đáng ghé bên đường trên lục địa (scripts/waysides.gd)
+var inland: Inland            # đường Thung Mây vào sâu đất liền + Đền Thuyền Đá (scripts/inland.gd, temple.gd)
 var lighthouses: Lighthouses  # hải đăng (scripts/lighthouse.gd)
 var ruins: Ruins              # công trình cổ để khám phá (scripts/ruins.gd)
 var frost: Frost              # tàu kẹt băng và đền trong tuyết (scripts/frost.gd)
@@ -232,9 +233,21 @@ func _ready() -> void:
 		if bool(d.get("main", false)):
 			t_sites += Time.get_ticks_msec() - t1
 	mainland.register_sites(islands.filter(func(i: Island) -> bool: return bool(i.def.get("main", false))))
-	print("Dựng đảo: ", Time.get_ticks_msec() - t0, " ms (lục địa ", t_main, " ms, các điểm trên bờ ", t_sites, " ms)")  # no-tr
+	# AF5: đảo lớn phía đông (scripts/big_isle.gd) nối vào CUỐI danh sách. Lúc này chỉ lập kế hoạch (dáng đảo, vị trí
+	# cảng và các nơi); nhà cửa, người dựng dần khi tàu tới gần rồi báo lại qua big_isle_built().
+	var t_big := Time.get_ticks_msec()
+	for d_big: Dictionary in BigIsle.DEFS:
+		var big := BigIsle.new()
+		big.world = self
+		add_child(big)
+		big.setup(d_big.duplicate(true))
+		islands.append(big)
+	t_big = Time.get_ticks_msec() - t_big
+	print("Dựng đảo: ", Time.get_ticks_msec() - t0, " ms (lục địa ", t_main, " ms, các điểm trên bờ ", t_sites, " ms, đảo lớn ", t_big, " ms)")  # no-tr
 	# Đám đông + lính tuần ở mọi thị trấn cảng (crowd.gd tự lo hoảng loạn / truy nã).
 	for isl_c: Island in islands:
+		if isl_c.deferred:
+			continue          # đảo lớn chưa dựng nhà cửa: big_isle_built() lo
 		if isl_c.has_port or not isl_c.walk_pts.is_empty():
 			var cr := Crowd.new()
 			cr.name = "Crowd_" + str(isl_c.def.get("id", isl_c.name))
@@ -321,6 +334,10 @@ func _ready() -> void:
 	lighthouses = Lighthouses.new()
 	add_child(lighthouses)
 	lighthouses.setup(self)
+	# Trước waysides: đường Thung Mây phải có trong Mainland thì các nơi ven đường mới tránh nó.
+	inland = Inland.new()
+	add_child(inland)
+	inland.setup(self)
 	waysides = Waysides.new()
 	add_child(waysides)
 	waysides.setup(self)
@@ -703,6 +720,8 @@ func land_height(p: Vector3) -> float:
 			best = maxf(best, isl.height_at(p.x, p.z))
 	if mainland != null:
 		best = maxf(best, mainland.surface_height(p.x, p.z))
+	if inland != null:
+		best = inland.floor_at(p, best)
 	return best
 
 
@@ -843,6 +862,8 @@ func island_list(isl: Island, key: String) -> Array:
 
 
 func in_bush(p: Vector3) -> bool:
+	if inland != null and inland.in_bush(p):
+		return true
 	for b: Dictionary in island_list(_land_island, "bushes"):
 		var c: Vector3 = b["pos"]
 		if Vector2(p.x - c.x, p.z - c.z).length() < float(b["radius"]):
@@ -853,6 +874,8 @@ func in_bush(p: Vector3) -> bool:
 ## Đường nhìn có bị đồi che không (lấy mẫu độ cao địa hình dọc đường).
 func line_clear(a: Vector3, b: Vector3) -> bool:
 	if in_smoke(a, b):
+		return false
+	if inland != null and not inland.sight_clear(a, b):
 		return false
 	for i in range(1, 7):
 		var q := a.lerp(b, i / 7.0)
@@ -1110,7 +1133,7 @@ func refresh_player_ship() -> void:
 
 ## Áp trang bị nhân vật (máu tối đa...).
 func apply_gear() -> void:
-	var mh := 100.0 + 25.0 * Economy.level("gear", "mau") + 20.0 * Economy.level("gear", "ao_ca") + 15.0 * Economy.level("gear", "ao_thu")
+	var mh := 100.0 + 25.0 * Economy.level("gear", "mau") + 20.0 * Economy.level("gear", "ao_ca") + 15.0 * Economy.level("gear", "ao_thu") + Temple.hp_bonus()
 	character.hp = character.hp / character.max_hp * mh
 	character.max_hp = mh
 	character.human.set_arms(Game.melee, Game.gun)
@@ -3204,6 +3227,8 @@ func _plan_course() -> Array:
 		var lands: Array = []
 		for isl0: Island in islands:
 			lands.append({"pos": isl0.position, "r": isl0.bound * 1.15 + Navigator.CELL})
+			if isl0 is BigIsle:
+				lands[-1]["big"] = isl0
 		_nav.setup(land_height, Game.WORLD_HALF, lands, Game.WORLD_CENTER, mainland)
 	var avoid: Array = []
 	for fo: Node3D in forts:
@@ -4053,7 +4078,9 @@ func _discover(isl: Island) -> void:
 
 func _spawn_island_fighters(isl: Island) -> void:
 	_clear_island_fighters()
-	if isl.has_port:
+	if isl.deferred:
+		return               # đảo lớn chưa dựng xong: big_isle_built() gọi lại
+	if isl.has_port and isl.camps.is_empty():
 		return
 	var camps := island_list(isl, "camps").duplicate()
 	if camps.is_empty():
@@ -5010,6 +5037,9 @@ func _update_foot() -> void:
 			_add_opt(best, float(lh[0]), float(lh[1]), lh[2])
 		for ws: Array in waysides.foot_options(p):
 			_add_opt(best, float(ws[0]), float(ws[1]), ws[2])
+		if inland != null:
+			for io: Array in inland.foot_options(p):
+				_add_opt(best, float(io[0]), float(io[1]), io[2])
 		var ro := ruins.foot_option(p)
 		if not ro.is_empty():
 			_add_opt(best, float(ro["dist"]), float(ro["radius"]), ro)
@@ -5266,6 +5296,8 @@ func _interact() -> void:
 				cb = func() -> void: hud.open_shop(str(_land_island.def["port"]))
 			if role == "guard" and _guard_talk(n):
 				return
+			if inland != null and inland.on_npc_talk(n):
+				return
 			if quest_event("on_npc_talk", [n]) == true:
 				return
 			hud.show_dialogue(str(n.get("display_name")), n.get("lines"), cb)
@@ -5273,6 +5305,8 @@ func _interact() -> void:
 			quest_event("on_quest_interact", [_foot_opt])
 		"wayside":
 			waysides.take(_foot_opt["item"])
+		"act":
+			(_foot_opt["call"] as Callable).call()
 		"chest":
 			var c: Dictionary = _foot_opt["chest"]
 			var g: int = c["gold"]
@@ -5495,8 +5529,30 @@ var batteries: Array = []       # AE7: PortBattery ở mỗi cảng (scripts/por
 
 func _build_batteries() -> void:
 	for isl: Island in islands:
-		if isl.has_port:
+		if isl.has_port and not isl.deferred:
 			batteries.append(PortBattery.create(self, isl))
+
+
+## AF5: một đảo lớn (scripts/big_isle.gd) vừa dựng xong nhà cửa (tàu tới gần): nối nó vào các hệ vốn chỉ quét
+## đảo một lần lúc vào game (đám đông, pháo cảng, đèn đêm, đèn hải đăng, người nhìn theo nhân vật).
+func big_isle_built(isl: Island) -> void:
+	if isl.has_port or not isl.walk_pts.is_empty():
+		var cr := Crowd.new()
+		cr.name = "Crowd_" + str(isl.def.get("id", isl.name))
+		add_child(cr)
+		cr.setup(self, isl)
+		crowds.append(cr)
+	if isl.has_port:
+		batteries.append(PortBattery.create(self, isl))
+	if character != null:
+		for n: Node in isl.npcs:
+			n.set("look_target", character)
+	if daynight != null and daynight.has_method("collect_isle"):
+		daynight.call("collect_isle", isl)
+	if lighthouses != null:
+		lighthouses.light_up("hd_" + str(isl.def["id"]))
+	if _here_island == isl:
+		_spawn_island_fighters(isl)
 
 
 ## Dựng pháo đài cho mọi đảo có fort_site (do island.gd cung cấp; đảo khác trả {} hoặc không có).
@@ -6889,6 +6945,9 @@ func _bigmap_test() -> void:
 	_general_t = 1e9
 	_sea_t = 1e9
 	await _wait(2.0)
+	for isl_d: Island in islands:
+		if isl_d.deferred:
+			isl_d.call("ensure_built")     # đảo lớn dựng muộn: dựng hết để đếm trại, rương
 	var bad: Array = []
 	var t0 := Time.get_ticks_msec()
 	course_goal = Vector3(600, 0, -300)
@@ -8469,6 +8528,8 @@ func _bow_point(sh: Ship, t: float, y: float) -> Vector3:
 
 ## Chỗ bám ngoài vách đất (đá tảng, thang nhà) tại điểm at.
 func hold_at(at: Vector3) -> bool:
+	if inland != null and inland.hold_at(at):
+		return true
 	for isl: Island in islands:
 		if not isl.near(at, 5.0):
 			continue
@@ -8583,6 +8644,11 @@ func _run_scenario() -> void:
 			await load("res://scripts/landing_test.gd").run(self)
 		"frost":
 			await (load("res://tools/frost_test.gd") as Script).call("run", self)
+		"den":
+			# AF1 + AF4: đường Thung Mây, các nơi dừng chân, Đền Thuyền Đá (chia phần bằng GM_PART).
+			await (load("res://tools/temple_test.gd") as Script).call("run", self)
+		"daolon":
+			await (load("res://tools/big_isle_test.gd") as Script).call("run", self)
 		"bang":
 			# Băng Hải: đứng và đi trên mặt biển đóng băng; tàu lao vào thì mắc ở mép băng.
 			var ice: Island = null
@@ -11965,6 +12031,8 @@ func _run_scenario() -> void:
 			var ports: Array = islands.filter(func(i: Island) -> bool: return i.has_port)
 			var order: Array = ports.slice(1)
 			order.append(ports[0])
+			if OS.get_environment("GM_PORTS") != "":      # chỉ vài cảng: GM_PORTS=chu_sa,vanh_ngoc
+				order = order.filter(func(i: Island) -> bool: return str(i.def["id"]) in OS.get_environment("GM_PORTS").split(","))
 			if OS.get_environment("GM_SHOT") != "":
 				order = [order[1]]
 			var reached := 0
