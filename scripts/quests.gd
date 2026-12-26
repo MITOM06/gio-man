@@ -494,6 +494,16 @@ func _deliver(q: Dictionary) -> void:
 	_complete(q)
 
 
+## Tới cảng còn thiếu rồi mua bù ngay tại đó: đóng bảng mua bán là giao, khỏi phải chạy đi rồi quay lại.
+func _check_trade() -> void:
+	var here: Island = world.get("_here_island")
+	if here == null or bool(world.call("ui_blocked")):
+		return
+	for q: Dictionary in (data["active"] as Array).duplicate():
+		if str(q["kind"]) == "trade" and str(q["island"]) == str(here.def["id"]) and int(Game.res.get(str(q["res"]), 0)) >= int(q["n"]):
+			_deliver(q)
+
+
 func _spawn_target(q: Dictionary, isl: Island) -> void:
 	var camps: Array = isl.get("camps")
 	var pos := isl.surface_point(0, 0)
@@ -648,6 +658,7 @@ func _process(delta: float) -> void:
 	if _ship_check <= 0.0:
 		_ship_check = 1.0
 		_check_ships(focus)
+		_check_trade()
 
 
 func _check_ships(focus: Vector3) -> void:

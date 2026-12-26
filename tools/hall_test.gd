@@ -354,7 +354,14 @@ static func _viec(w: Node) -> void:
 		await w._wait(0.3)
 		_ok((qs.data["active"] as Array).has(q) and Game.gold == g0, "thieu_hang_chua_giao_" + id)
 		Game.res[str(q["res"])] = int(q["n"]) + 2
-		qs.on_island_arrive(dest)
+		if id == "lam_hai/nha_hoi":
+			qs.on_island_arrive(dest)
+		else:
+			# Mua bù ngay tại cảng đích (không rời đảo): vẫn giao được.
+			var was: Island = w._here_island
+			w._here_island = dest
+			qs._check_trade()
+			w._here_island = was
 		await w._wait(0.3)
 		_ok(not (qs.data["active"] as Array).has(q) and Game.gold == g0 + int(q["reward"]) and int(Game.res[str(q["res"])]) == 2, "giao_hang_" + id, [Game.gold - g0, Game.res[str(q["res"])]])
 
