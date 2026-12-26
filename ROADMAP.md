@@ -268,3 +268,13 @@ Bổ sung cùng ngày
 - [x] AD1 Địch thấp máu, bấm đổ bộ thì tàu mình bắn móc sang, hai tàu kéo lại gần dần. Trong lúc đó: đang lái thì buông lái, không bắn pháo hàng loạt được (tự vào khẩu pháo bắn thì vẫn được), tàu địch không bắn pháo vào mình; hai bên bắn súng tay qua lại
 - [x] AD2 Còn cách một khoảng (chưa sát) đã đu dây sang được; tàu mình thấp hơn thì đu rồi bám thành tàu địch, leo lên đánh
 - [x] AD3 Chiều ngược lại: tàu mình yếu, sắp nổ mà địch ở gần thì địch cũng bắn móc, kéo hai tàu lại và đổ sang đánh cận chiến
+
+## Giai đoạn AE — Khang chơi thử 0.50.0 (26/12), làm trước AB
+- [ ] AE1 Xà buồm mũi (bowsprit) phải đi ra từ trong thân tàu như tàu thật, không lơ lửng trên trời
+- [ ] AE2 Tiện nghi theo cỡ tàu: không phải tàu nào cũng có súng trước + sau, hai bên, trạm xá, chỗ ngủ cho lính; tàu nhỏ ít tiện nghi
+- [ ] AE3 Trạm xá tàu lớn xây lại thành một khu đàng hoàng; tầng của thuyền phó chia 2 khu: một bên trạm xá, một bên thuyền phó
+- [ ] AE4 Đang bơi thì không chém được
+- [ ] AE5 Tàu địch đã bị chiếm: tàu mình quay trúng nó không làm nó nổ ngay
+- [ ] AE6 Đang giáp lá cà trên tàu địch: tàu địch cháy không được tự nổ khi mình còn ở trên đó
+- [ ] AE7 Cảng có pháo phòng thủ; tàu địch bắn tàu mình đang đậu thì cảng bắn trả
+- [ ] AE8 Mình rời tàu mà tàu bị bắn thì tàu tự bắn trả; thắng thì quay lại gần đón mình, thua thì thôi
