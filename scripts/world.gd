@@ -8648,6 +8648,8 @@ func _run_scenario() -> void:
 			await load("res://scripts/landing_test.gd").run(self)
 		"frost":
 			await (load("res://tools/frost_test.gd") as Script).call("run", self)
+		"fps2":
+			await (load("res://tools/fps2_test.gd") as Script).call("run", self)
 		"botoc":
 			await (load("res://tools/botoc_test.gd") as Script).call("run", self)
 		"den":
