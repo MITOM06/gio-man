@@ -42,7 +42,8 @@ func run(world: Node) -> void:
 		_release_all()
 		_check()
 		if i % 50 == 49:
-			print("SOAK at ", i + 1, " nodes=", get_tree().get_node_count(), " combatants=", w.combatants.size(), " enemies=", w.enemies.size(), " crew=", Game.crew.size(), " gold=", Game.gold, " orphans=", int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)))
+			print("SOAK at ", i + 1, " nodes=", get_tree().get_node_count(), " combatants=", w.combatants.size(), " enemies=", w.enemies.size(), " crew=", Game.crew.size(), " gold=", Game.gold, " orphans=", int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)),
+				" mem=", OS.get_static_memory_usage() / 1048576, "MB objects=", int(Performance.get_monitor(Performance.OBJECT_COUNT)), " res=", int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)))
 	for msg: String in bad:
 		print("SOAK BAD x", bad[msg], " ", msg)
 	print("SOAK done steps=", steps, " bad_kinds=", bad.size(), " ", counts)

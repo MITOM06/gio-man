@@ -436,9 +436,11 @@ static func tube(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float, 
 
 
 ## Tảng đá sần: cầu chia nhỏ, đẩy lồi lõm bằng nhiễu, đáy bẹt. Bán kính ~1 m; có cache theo biến thể.
-static func rock_mesh(variant: int) -> ArrayMesh:
-	if _rock_cache.has(variant):
-		return _rock_cache[variant]
+## small = lưới thưa (1/3 số tam giác) cho sỏi vài cm đến chục cm rải trên đất.
+static func rock_mesh(variant: int, small := false) -> ArrayMesh:
+	var key := variant + (100000 if small else 0)
+	if _rock_cache.has(key):
+		return _rock_cache[key]
 	var n := FastNoiseLite.new()
 	n.seed = 900 + variant * 37
 	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -449,8 +451,8 @@ static func rock_mesh(variant: int) -> ArrayMesh:
 	var stretch := Vector3(rng.randf_range(0.9, 1.35), rng.randf_range(0.55, 0.85), rng.randf_range(0.8, 1.15))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var lat := 9
-	var lon := 14
+	var lat := 5 if small else 9
+	var lon := 8 if small else 14
 	var grid: Array = []
 	for i in lat + 1:
 		var th := PI * i / float(lat) - PI * 0.5
@@ -488,7 +490,7 @@ static func rock_mesh(variant: int) -> ArrayMesh:
 	var arrs := st.commit_to_arrays()
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrs)
-	_rock_cache[variant] = m
+	_rock_cache[key] = m
 	# Bản CPU (bỏ chỉ số) cho Batch, khỏi đọc ngược từ GPU.
 	var idx: PackedInt32Array = arrs[Mesh.ARRAY_INDEX] if arrs[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
 	var v: PackedVector3Array = arrs[Mesh.ARRAY_VERTEX]
