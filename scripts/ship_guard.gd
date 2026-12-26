@@ -26,15 +26,34 @@ var _tries := 0
 var _char_at := Vector3.ZERO
 var _warned := 0             # 1: đã báo dưới nửa thân, 2: đã báo sắp chìm
 var _dock: Array = []        # các Transform3D lướt vào cầu
+var _dry_said := false       # đã báo hết đạn trong trận này
+var _course := {}            # lộ trình thuyền trưởng đã đặt trước trận: mượn bánh lái xong thì trả lại
 
 
 func reset() -> void:
 	if state == RETURN:
 		w.clear_course()
+	if state != IDLE and is_instance_valid(w.player_ship) and not w.player_ship.sinking:
+		_give_back_course()
+	_course = {}
 	state = IDLE
 	_dock = []
 	_warned = 0
 	w._mate_foe = null
+
+
+## Hết sạch đạn pháo mạn: nhổ neo ra đánh chỉ là nộp mạng.
+func _dry(s: Ship) -> bool:
+	return s.ammo_limited and Ammo.count("round") + Ammo.count("heavy") + Ammo.count("chain") <= 0
+
+
+func _give_back_course() -> void:
+	if _course.is_empty():
+		return
+	w.course_goal = _course.goal
+	w.course_name = _course.name
+	w._goal_port = _course.port
+	_course = {}
 
 
 ## Trả true: đang tự lo con tàu (World không chạy người lái thường).
@@ -60,13 +79,14 @@ func update(dt: float) -> bool:
 	var limit := LEASH if state == FIGHT else LEASH - 200.0
 	if foe != null and (s.global_position.distance_to(foe.global_position) > CHASE or s.global_position.distance_to(home.origin) > limit):
 		foe = null
-	if state != FIGHT and foe != null and (hit_ago < 3000 or s.global_position.distance_to(foe.global_position) < 280.0):
+	if state != FIGHT and foe != null and not _dry(s) and (hit_ago < 3000 or s.global_position.distance_to(foe.global_position) < 280.0):
 		if state == RETURN:
 			w.clear_course()
 		_dock = []
 		state = FIGHT
-		_moved = not s.anchored
+		_moved = true        # đang trên đường về / đang dạt vào cầu (đã thả neo): xong trận vẫn phải về tiếp
 		_calm = 0.0
+		_idle_guns = 0.0
 	match state:
 		FIGHT:
 			_fight(s, foe, dt)
@@ -77,6 +97,7 @@ func update(dt: float) -> bool:
 			_glide(s, dt)
 	if state == IDLE:
 		w._mate_foe = null
+		_give_back_course()
 	return true
 
 
@@ -90,6 +111,9 @@ func _begin(s: Ship) -> void:
 	_moved = not s.anchored
 	_calm = 0.0
 	_idle_guns = 0.0
+	_warned = 0
+	_dry_said = false
+	_course = {} if w.course_goal == null else {"goal": w.course_goal, "name": w.course_name, "port": w._goal_port}
 	Game.say(w.tr("Tàu của bạn đang bị tấn công! Anh em trên tàu đánh trả."))
 	Sfx.shout("combat_on", 6.0)
 
@@ -118,6 +142,13 @@ func _fight(s: Ship, foe: Ship, dt: float) -> void:
 		return
 	_calm = 0.0
 	if not w._has_hands(s):
+		return
+	if _dry(s):
+		if not _dry_said:
+			_dry_said = true
+			Game.say(w.tr("Tàu hết đạn pháo! Anh em rút về đón bạn.") if _moved else w.tr("Tàu hết đạn pháo! Anh em nép tại chỗ, bạn về ngay đi."))
+		if _moved:
+			_start_return(s)
 		return
 	if not _moved:
 		# Đang neo mà địch nằm đúng mạn thì đứng yên bắn; lệch mạn lâu quá mới nhổ neo.
@@ -154,15 +185,17 @@ func _steer_clear(s: Ship, want: Vector3, sail: int) -> void:
 
 
 func _start_return(s: Ship) -> void:
-	# Chưa rời chỗ neo mà thuyền trưởng vẫn ở gần: cứ đậu nguyên đó.
-	if not _moved and s.global_position.distance_to(w.character.global_position) < 260.0:
+	# Chưa rời chỗ neo: cứ đậu nguyên đó, thuyền trưởng biết tàu ở đâu.
+	if not _moved:
 		Game.say(w.tr("Địch đã bị đánh lui, tàu vẫn đậu chờ bạn."))
 		state = IDLE
 		_warned = 0
 		return
 	# Địch còn khoẻ mà mình thôi đuổi (đã đi quá xa) thì đừng báo là thắng.
 	var beaten := not is_instance_valid(_near) or _near.hp < _near.max_hp * 0.25 or s.global_position.distance_to(_near.global_position) > CHASE
-	if beaten:
+	if _dry_said:
+		pass                 # đã báo rút về vì hết đạn
+	elif beaten:
 		Game.say(w.tr("Địch đã bị đánh lui. Anh em đưa tàu về đón bạn."))
 	else:
 		Game.say(w.tr("Không đuổi theo nữa, anh em đưa tàu về đón bạn."))
@@ -170,10 +203,11 @@ func _start_return(s: Ship) -> void:
 	_plan(s)
 
 
-## Chỗ đón: cảng nếu thuyền trưởng đang ở cảng, không thì chỗ nước đủ sâu gần thuyền trưởng nhất.
+## Chỗ đón: cảng thuyền trưởng đang ở, không thì về đúng cầu tàu đã rời, không nữa thì chỗ nước đủ sâu gần
+## thuyền trưởng nhất.
 func _plan(s: Ship) -> void:
 	_char_at = w.character.global_position
-	port = null
+	port = home_port
 	for isl: Island in w.islands:
 		if isl.has_port and Vector2(isl.pier_end.x - _char_at.x, isl.pier_end.z - _char_at.z).length() < 260.0:
 			port = isl

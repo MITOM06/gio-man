@@ -863,7 +863,8 @@ func _update_hazards(delta: float) -> void:
 	if tick:
 		_hz_t = 0.5
 	for h: Dictionary in hazards.duplicate():
-		h.age = float(h.age) + delta
+		if not (keeps_afloat and bool(h.powder)):      # đang bị giữ không cho nổ thì ngòi không cháy dồn
+			h.age = float(h.age) + delta
 		var fire: bool = h.type == "fire"
 		_lose_hp(max_hp * (0.004 if fire else 0.002) * delta)
 		var working := 0
