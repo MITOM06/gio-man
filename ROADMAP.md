@@ -288,9 +288,9 @@ Bổ sung cùng ngày
 - [ ] AF6 Rà các chỗ chưa hợp lý trong game và chỉnh
 
 ## Giai đoạn AG — tối ưu (Khang giao 26/12, chạy song song với AF)
-- [ ] AG1 Đo lại lúc máy rảnh: FPS 4 cảnh nặng, thời gian vào game / dựng đảo, khựng hình, bộ nhớ
-- [ ] AG2 Tối ưu theo số đo (xử lý mỗi khung, vật lý lúc đổ bộ, số node, số lần vẽ)
-- [ ] AG3 Thời gian nạp game và bộ nhớ (một lượt game đang ngốn ~1,6 GB không cửa sổ, ~3,5 GB có cửa sổ)
+- [x] AG1 Đo lại lúc máy rảnh: FPS 4 cảnh nặng, thời gian vào game / dựng đảo, khựng hình, bộ nhớ (số đo, cách đo: `docs/perf-2026-12.md`)
+- [x] AG2 Tối ưu theo số đo (xử lý mỗi khung, vật lý lúc đổ bộ, số node, số lần vẽ): áp mạn 109 người 54 -> 67 FPS, phố cảng trên đất liền 67 -> 81 FPS, bớt ~2.300 node, tàu kẹt băng 48 m hết khựng 205-238 ms lúc tới gần (còn 47-49 ms lần đầu)
+- [x] AG3 Thời gian nạp game và bộ nhớ: dựng đảo 22,8 -> 11,7 s; bộ nhớ có cửa sổ 4,34 -> 4,14 GB (cảnh fps), bộ nhớ tĩnh 1.737 -> 1.585 MB
 - [ ] AG4 Chơi lâu vẫn mượt (rò bộ nhớ, kịch bản soak)
 
 Chạy thử nhiều phiên cùng lúc: `tools/run.sh` tự xếp hàng (tối đa 5 lượt Godot, CPU <= 90%, CPU dưới 92 độ, còn RAM); xem nhiệt độ bằng `macmon` (brew).
