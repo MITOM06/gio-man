@@ -230,11 +230,11 @@ func materialize(budget := 1000000) -> bool:
 		"fan": DiveSite._cached("fan", Callable(DiveSite, "_fan_coral")),
 		"anemone": DiveSite._cached("anemone", Callable(DiveSite, "_anemone")),
 		"star": DiveSite._cached("star", Callable(DiveSite, "_starfish")),
-		"weed": DiveSite._cached("weed", Callable(DiveSite, "_weed_blade")),
+		"weed": SeaFlora.mesh("tuft"),
 		"table": _cached("table", _table_coral),
 		"shell": _cached("shell", _scallop),
 		"conch": _cached("conch", _conch),
-		"kelp": _cached("kelp", _kelp),
+		"kelp": SeaFlora.mesh("kelp"),
 	}
 	var coral_mat := SeaLife.vcol_mat("coral", 0.8)
 	var n_done := 0
@@ -252,9 +252,9 @@ func materialize(budget := 1000000) -> bool:
 			if kind == "anemone":
 				mat = DiveSite._anemone_mat()
 			elif kind == "weed":
-				mat = SeaLife.shader_mat("seaweed", "res://shaders/seaweed.gdshader")
+				mat = SeaFlora.mat("grass")
 			elif kind == "kelp":
-				mat = _kelp_mat()
+				mat = SeaFlora.mat("kelp")
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_colors = true
@@ -308,17 +308,6 @@ func _pal(kind: String) -> Color:
 
 static func _rock_mat() -> Material:
 	return GeoKit.rock_mat("seabed_rock", Color(0.66, 0.70, 0.64))
-
-
-static func _kelp_mat() -> ShaderMaterial:
-	if Island._mats.has("kelp_mat"):
-		return Island._mats["kelp_mat"]
-	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/seaweed.gdshader")
-	m.set_shader_parameter("sway", 5.0)
-	m.set_shader_parameter("speed", 0.55)
-	Island._mats["kelp_mat"] = m
-	return m
 
 
 static func _cached(key: String, maker: Callable) -> ArrayMesh:
@@ -418,41 +407,6 @@ static func _conch() -> ArrayMesh:
 			var k := 0.65 + 0.35 * float(i % 2)
 			DiveSite._tube(st, prev, p, 0.065 * (1.0 - (t - 1.0 / n) * 0.85), 0.065 * (1.0 - t * 0.85), Color(k, k, k), Color(k * 0.9, k * 0.9, k * 0.9), 6)
 		prev = p
-	return st.commit()
-
-
-## Tảo bẹ: thân mảnh cao 1 đơn vị (kéo dài theo chiều cao từng cây), lá dài xoè so le, phao khí ở gốc lá.
-static func _kelp() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	DiveSite._tube(st, Vector3(0, 0, 0), Vector3(0.03, 1.0, 0.0), 0.035, 0.018, Color(0.5, 0.5, 0.5), Color(0.75, 0.75, 0.75), 5)
-	var leaves := 16
-	for i in leaves:
-		var y := 0.06 + 0.92 * i / float(leaves)
-		var a := i * 2.4
-		var dir := Vector3(cos(a), 0.0, sin(a))
-		var side := Vector3(-dir.z, 0, dir.x)
-		var len := 0.6 + 0.22 * sin(i * 1.7)
-		var base := Vector3(0.02 * y, y, 0)
-		var w := 0.11 + 0.03 * sin(i * 0.9)
-		var k0 := 0.78
-		var k1 := 0.9 + 0.1 * float(i) / leaves
-		# Lá: dải 4 đoạn, cong vồng lên rồi rủ, mép gợn.
-		var prev_l := base
-		var prev_r := base
-		for s2 in 4:
-			var t := (s2 + 1) / 4.0
-			var mid := base + dir * (len * t) + Vector3(0, 0.07 * sin(t * PI * 0.8) + 0.04 * t, 0)
-			var ww := w * sin(PI * minf(t * 1.1, 1.0)) * (1.0 + 0.2 * sin(t * 9.0))
-			var l := mid + side * ww
-			var r := mid - side * ww
-			var kk := lerpf(k0, k1, t)
-			for v: Array in [[prev_l, kk - 0.1], [l, kk], [r, kk], [prev_l, kk - 0.1], [r, kk], [prev_r, kk - 0.1]]:
-				st.set_color(Color(v[1], v[1], v[1]))
-				st.add_vertex(v[0])
-			prev_l = l
-			prev_r = r
-	st.generate_normals()
 	return st.commit()
 
 

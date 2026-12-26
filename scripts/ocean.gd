@@ -130,6 +130,17 @@ func follow(cam_pos: Vector3, ships: Array, mask_hull := false) -> void:
 		var bp := (b as Node3D).global_position
 		if beasts.size() < 8 and bp.y > -7.0 and Vector2(bp.x - cam_pos.x, bp.z - cam_pos.z).length() < 400.0:
 			beasts.append(Vector4(bp.x, bp.z, float(b.get("length")) * 0.75, 0.0))
+	# Hàng trôi (SalvageKit): như cá sát mặt, phần chìm thấy mờ qua nước chứ không nổi bọt như bãi cạn. Gần trước.
+	if beasts.size() < 8:
+		var drift: Array = []
+		for f: Node in near.get_tree().get_nodes_in_group("flotsam"):
+			var fp := (f as Node3D).global_position
+			var fd := Vector2(fp.x - cam_pos.x, fp.z - cam_pos.z).length()
+			if fd < 160.0:
+				drift.append([fd, Vector4(fp.x, fp.z, 3.6, 0.0)])
+		drift.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		for d: Array in drift.slice(0, 8 - beasts.size()):
+			beasts.append(d[1])
 	var beast_n := beasts.size()
 	beasts.resize(8)
 

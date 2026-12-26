@@ -1027,6 +1027,33 @@ msgstr "Eastern Deep"
 msgid "Xác tàu Hoàng Yến"
 msgstr "Wreck of the Hoàng Yến"
 
+msgid "Túi khí dưới lòng tàu úp: ngoi đầu lên đây là thở được."
+msgstr "An air pocket under the capsized hull: put your head up here to breathe."
+
+msgid "Đền Thần Biển"
+msgstr "Temple of the Sea God"
+
+msgid "Bãi Xương Cá Voi"
+msgstr "The Whale Graveyard"
+
+msgid "Thuyền Dài Đầu Rắn"
+msgstr "The Serpent Longship"
+
+msgid "Xác chiến hạm Vương Miện"
+msgstr "Wreck of the man-of-war Crown"
+
+msgid "Cảng chìm Port Clement"
+msgstr "Sunken Port Clement"
+
+msgid "Đền Bậc Rắn Lông Vũ"
+msgstr "Temple of the Feathered Serpent"
+
+msgid "Tàu buôn lật úp Rosalind"
+msgstr "The capsized merchantman Rosalind"
+
+msgid "Hang San Hô Xanh"
+msgstr "The Blue Coral Cave"
+
 msgid "Đổ bộ lên %s"
 msgstr "Go ashore on %s"
 
@@ -1957,3 +1984,12 @@ msgstr "No room left in the hold."
 
 msgid "Đổi được: %s."
 msgstr "Traded for: %s."
+
+msgid "Hang Đèn Biển"
+msgstr "The Lantern Cave"
+
+msgid "Nghĩa Địa Cá Voi"
+msgstr "The Old Whale Graveyard"
+
+msgid "Tàu buôn lật úp Marigold"
+msgstr "The capsized merchantman Marigold"
