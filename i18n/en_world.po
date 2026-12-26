@@ -1517,3 +1517,180 @@ msgstr "The three wind keepers now all look inward. The stone door sinks."
 
 msgid "Bí mật Băng Hải: đã tìm thấy %d/%d · khám phá hết %d"
 msgstr "Secrets of the Ice Sea: %d/%d found · %d fully explored"
+
+msgid "Muốn xem hàng Chu Sa thì lên Chợ Lớn sau cảng. Còn bọn buôn lậu thì dựng trại bên bờ đông, khuất mắt lính."
+msgstr "To see what Chu Sa sells, climb to the Grand Market behind the harbor. The smugglers camp on the east shore, out of the soldiers' sight."
+
+msgid "Trong đầm Vành Ngọc có cồn cát trắng, từ xóm bơi ra được. Người ta đồn cạnh xác tàu trên cồn còn một rương."
+msgstr "There's a white sandbar in the Vành Ngọc lagoon, close enough to swim to from the hamlet. They say a chest still lies beside the wreck on it."
+
+msgid "Lái buôn Chu Sa"
+msgstr "Chu Sa trader"
+
+msgid "Son đỏ, gốm, vải nhuộm: hàng Chu Sa đi khắp ba nước."
+msgstr "Vermilion, pottery, dyed cloth: Chu Sa goods travel to all three nations."
+
+msgid "Giá ở đây khác các cảng phía tây nhiều lắm. Chịu khó chở đường xa thì lãi to."
+msgstr "Prices here are nothing like the western ports. Haul the long way and the profit is fat."
+
+msgid "Vải nhuộm son Chu Sa, giặt trăm nước không phai."
+msgstr "Cloth dyed with Chu Sa vermilion won't fade in a hundred washes."
+
+msgid "Chuông trên gác kia đổ là có tàu lớn vào cảng."
+msgstr "When the bell in that tower rings, a big ship is coming in."
+
+msgid "Thầy ký chợ"
+msgstr "Market clerk"
+
+msgid "Chợ Lớn họp từ sáng tới tối. Thuế chợ nộp cho quan Xích Thạch."
+msgstr "The Grand Market runs from dawn to dusk. Its tax goes to the Xích Thạch officials."
+
+msgid "Muốn lên Đỉnh Vọng Triều thì theo lối mòn qua Xóm Đồi Son."
+msgstr "For Tidewatch Peak, follow the trail through Vermilion Hill Hamlet."
+
+msgid "Phu gánh hàng"
+msgstr "Porter"
+
+msgid "Từ cảng lên chợ có một quãng dốc thôi mà gánh ngày chục chuyến cũng rã vai."
+msgstr "It's only one slope from harbor to market, but ten loads a day will wreck your shoulders."
+
+msgid "Thợ gốm Đồi Son"
+msgstr "Hill potter"
+
+msgid "Đất đồi này đỏ như son, nặn gì nung lên cũng đẹp."
+msgstr "This hill's clay is red as vermilion. Anything you shape from it fires beautifully."
+
+msgid "Mỏ Son Cũ phía nam bỏ hoang lâu rồi. Nghe nói thợ mỏ còn giấu đồ trong đó."
+msgstr "The Old Vermilion Mine to the south was abandoned long ago. They say the miners left something hidden inside."
+
+msgid "Bà cụ Đồi Son"
+msgstr "Old hill woman"
+
+msgid "Đêm đêm bên bờ đông có ánh lửa. Bọn buôn lậu đấy, đừng lại gần một mình."
+msgstr "There are fires on the east shore every night. Smugglers. Don't go near them alone."
+
+msgid "Cậu bé chăn dê"
+msgstr "Goatherd boy"
+
+msgid "Lên tháp trên đỉnh nhìn thấy cả tàu ngoài khơi, bé tí như cái lá."
+msgstr "From the tower on the peak you can see ships far out at sea, tiny as leaves."
+
+msgid "Già làng"
+msgstr "Village elder"
+
+msgid "Người Bản Sàn ở rừng này từ đời ông bà. Rừng cho gì thì lấy nấy."
+msgstr "The Stilt Village has lived in this forest since our grandparents' day. We take what the forest gives."
+
+msgid "Đền cổ phía đông nam không phải của chúng tôi dựng. Nó có trước cả bản."
+msgstr "We didn't build the old temple to the southeast. It was here before the village."
+
+msgid "Thợ săn Bản Sàn"
+msgstr "Village hunter"
+
+msgid "Lợn rừng trên này dữ lắm, thấy nó cúi đầu là phải né."
+msgstr "The boars up here are fierce. When one lowers its head, get out of the way."
+
+msgid "Hải tặc dựng trại cạnh đền cổ. Chúng đào bới tìm vàng suốt mấy tháng nay."
+msgstr "Pirates have camped beside the old temple. They've been digging for gold for months."
+
+msgid "Cô dệt vải"
+msgstr "Weaver"
+
+msgid "Đi theo lối mòn phía bắc là tới Thác Bạc. Nước đổ trắng như dải lụa."
+msgstr "Follow the northern trail to Silver Falls. The water comes down white as a ribbon of silk."
+
+msgid "Cậu bé Bản Sàn"
+msgstr "Village boy"
+
+msgid "Trên Đỉnh Mây Ngàn có cái chòi. Trời quang thì thấy cả Chu Sa."
+msgstr "There's a lookout on Cloudwood Peak. On a clear day you can see all the way to Chu Sa."
+
+msgid "Thợ lặn ngọc trai"
+msgstr "Pearl diver"
+
+msgid "Nước đầm trong, lặn một hơi là thấy đáy. Ngọc thì phải có duyên."
+msgstr "The lagoon is so clear you see the bottom in one dive. Pearls, though, take luck."
+
+msgid "Cồn Cát Trắng giữa đầm có xác tàu cũ. Từ cầu gỗ bơi ra một quãng là tới."
+msgstr "There's an old wreck on White Sandbar in the middle of the lagoon. It's a short swim from the jetty."
+
+msgid "Bà vá lưới"
+msgstr "Net mender"
+
+msgid "Tàu lớn không vào được đầm đâu, cửa đầm hẹp lắm. Neo ngoài bến rồi đi bộ sang."
+msgstr "Big ships can't enter the lagoon, the passes are too narrow. Moor at the harbor and walk over."
+
+msgid "Ông lão Vành Ngọc"
+msgstr "Old islander"
+
+msgid "Bọn hải tặc dựng trại ở dải cát phía nam. Dân xóm chẳng ai dám qua đó."
+msgstr "Pirates have camped on the southern sands. Nobody from the hamlet dares go there."
+
+msgid "Đảo Chu Sa"
+msgstr "Chu Sa Island"
+
+msgid "Cảng Chu Sa"
+msgstr "Chu Sa Harbor"
+
+msgid "Chợ Lớn Chu Sa"
+msgstr "Chu Sa Grand Market"
+
+msgid "Xóm Đồi Son"
+msgstr "Vermilion Hill Hamlet"
+
+msgid "Đỉnh Vọng Triều"
+msgstr "Tidewatch Peak"
+
+msgid "Mỏ Son Cũ"
+msgstr "Old Vermilion Mine"
+
+msgid "Đảo Đại Ngàn"
+msgstr "Đại Ngàn Island"
+
+msgid "Bãi Neo Thuyền"
+msgstr "Anchorage Beach"
+
+msgid "Bản Sàn"
+msgstr "Stilt Village"
+
+msgid "Thác Bạc"
+msgstr "Silver Falls"
+
+msgid "Đền Cổ Đại Ngàn"
+msgstr "Old Temple of Đại Ngàn"
+
+msgid "Hang Gió"
+msgstr "Wind Cave"
+
+msgid "Đỉnh Mây Ngàn"
+msgstr "Cloudwood Peak"
+
+msgid "Đảo Hắc Thạch"
+msgstr "Hắc Thạch Island"
+
+msgid "Hang Hắc Thạch"
+msgstr "Hắc Thạch Cave"
+
+msgid "Chòi Mắt Quạ"
+msgstr "Crow's Eye Lookout"
+
+msgid "Bãi Tàu Đắm"
+msgstr "Shipwreck Beach"
+
+msgid "Miệng Hắc Thạch"
+msgstr "Hắc Thạch Crater"
+
+msgid "Quần đảo Vành Ngọc"
+msgstr "Vành Ngọc Atoll"
+
+msgid "Bến Vành Ngọc"
+msgstr "Vành Ngọc Landing"
+
+msgid "Xóm Ngọc Trai"
+msgstr "Pearl Hamlet"
+
+msgid "Cồn Cát Trắng"
+msgstr "White Sandbar"
+
+msgid "Mũi Gió"
+msgstr "Windy Point"

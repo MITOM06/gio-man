@@ -25,7 +25,7 @@ const GCELL := 64.0              # ô lưới tra nhanh chỗ san nền / chỗ 
 const DEFS := [
 	{"id": "chu_sa", "name": "Đảo Chu Sa", "x": 14500.0, "z": -1800.0, "r": 800.0, "h": 34.0, "seed": 601, "theme": "trade",  # no-tr
 		"port": "Cảng Chu Sa", "port_angle": 180.0, "aspect": 1.35, "chests": 2, "chest_mult": 1.6,  # no-tr
-		"rumor": "Hàng Chu Sa rẻ nhất là ở Chợ Lớn sau cảng. Còn bọn buôn lậu thì dựng trại bên bờ đông, khuất mắt lính.",
+		"rumor": "Muốn xem hàng Chu Sa thì lên Chợ Lớn sau cảng. Còn bọn buôn lậu thì dựng trại bên bờ đông, khuất mắt lính.",
 		"peaks": [[-58.0, 0.45, 78.0, 230.0]],
 		"pois": [
 			{"id": "cho", "kind": "market", "name": "Chợ Lớn Chu Sa", "port": [196.0, 0.0], "map": true},  # no-tr
@@ -65,7 +65,7 @@ const DEFS := [
 		"trails": [["bai", "hang"], ["hang", "trai1"], ["trai1", "thap"], ["thap", "trai2"], ["trai2", "trai3"], ["trai3", "dai"]]},
 	{"id": "vanh_ngoc", "name": "Quần đảo Vành Ngọc", "x": 12500.0, "z": 10300.0, "r": 720.0, "h": 6.0, "seed": 619, "theme": "atoll",  # no-tr
 		"port": "Bến Vành Ngọc", "port_angle": -112.0, "aspect": 1.2, "chests": 2, "chest_mult": 1.7,  # no-tr
-		"rumor": "Trong đầm Vành Ngọc có cồn cát trắng, nước chỉ tới ngực. Người ta đồn dưới xác tàu trên cồn còn một rương.",
+		"rumor": "Trong đầm Vành Ngọc có cồn cát trắng, từ xóm bơi ra được. Người ta đồn cạnh xác tàu trên cồn còn một rương.",
 		"passes": [38.0, 168.0],
 		"pois": [
 			{"id": "xom", "kind": "stilt", "name": "Xóm Ngọc Trai", "a": 72.0, "lag": 30.0, "shore": true, "map": true},  # no-tr
@@ -96,9 +96,9 @@ const FOLK := {
 		["Cậu bé Bản Sàn", ["Trên Đỉnh Mây Ngàn có cái chòi. Trời quang thì thấy cả Chu Sa."]],
 	],
 	"vanh_ngoc/xom": [
-		["Thợ lặn ngọc trai", ["Nước đầm trong, lặn một hơi là thấy đáy. Ngọc thì phải có duyên.", "Cồn Cát Trắng giữa đầm có xác tàu cũ. Lội ra được, nước chỉ tới ngực."]],
+		["Thợ lặn ngọc trai", ["Nước đầm trong, lặn một hơi là thấy đáy. Ngọc thì phải có duyên.", "Cồn Cát Trắng giữa đầm có xác tàu cũ. Từ cầu gỗ bơi ra một quãng là tới."]],
 		["Bà vá lưới", ["Tàu lớn không vào được đầm đâu, cửa đầm hẹp lắm. Neo ngoài bến rồi đi bộ sang."]],
-		["Ông lão Vành Ngọc", ["Bọn Cá Nhám dựng trại ở dải cát phía nam. Dân xóm chẳng ai dám qua đó."]],
+		["Ông lão Vành Ngọc", ["Bọn hải tặc dựng trại ở dải cát phía nam. Dân xóm chẳng ai dám qua đó."]],
 	],
 }
 
@@ -116,6 +116,7 @@ var step_log: Array = []         # [tên bước, ms] từng bước dựng (k�
 var plan_ms := 0
 
 var _stage := 0
+var _jobs: Array = []            # mesh đang tính ở luồng phụ (GeoKit.async_jobs)
 var _steps: Array = []
 var _lazy_t := 0.0
 var _poi_t := 0.0
@@ -838,7 +839,6 @@ func _plan_light() -> void:
 		return
 	_flat(best, 24.0, 4.2)
 	_clear(best, 22.0)
-	_blocked.append([best, 18.0])
 	pois.append({"id": "hai_dang", "kind": "light", "name": "", "pos": best, "map": false, "spec": {}, "r": 14.0})
 
 
@@ -898,9 +898,15 @@ func _process(delta: float) -> void:
 				ensure_built()
 			elif away < BUILD_R:
 				_lazy_t -= delta
-				if _lazy_t <= 0.0:
+				if not _jobs.is_empty():
+					# Mesh của bước trước đang tính ở luồng phụ: mỗi khung gắn một cái, xong hết mới sang bước sau.
+					if WorkerThreadPool.is_task_completed(_jobs[0]["id"]):
+						GeoKit.finish_job(_jobs.pop_front())
+				elif _lazy_t <= 0.0:
 					_lazy_t = 0.2
+					GeoKit.async_jobs = _jobs
 					_step()
+					GeoKit.async_jobs = null
 	else:
 		_poi_t -= delta
 		if _poi_t <= 0.0:
@@ -915,9 +921,19 @@ func ensure_built() -> void:
 	if not deferred:
 		return
 	var t0 := Time.get_ticks_msec()
+	_finish_jobs()
 	while deferred:
 		_step()
 	print("Đảo lớn ", name, ": dựng nốt ngay mất ", Time.get_ticks_msec() - t0, " ms")  # no-tr
+
+
+func _finish_jobs() -> void:
+	while not _jobs.is_empty():
+		GeoKit.finish_job(_jobs.pop_front())
+
+
+func _exit_tree() -> void:
+	_finish_jobs()
 
 
 ## Kịch bản đo (noclip): dựng nốt nhà cửa và đưa mọi ô đất mịn vào cảnh một lượt, để thân cây cả đảo có trong
@@ -1036,6 +1052,14 @@ func _build_poi(p: Dictionary) -> void:
 			_build_view(c)
 		"jetty":
 			_build_jetty(c, p["dir"])
+		"light":
+			# Settlement tự tìm được mũi đất thì thôi, không thì đặt lên ụ đất đã đắp.
+			if not settle_sites.any(func(q: Dictionary) -> bool: return q.get("kind", "") == "lighthouse"):
+				var sb := Settlement.new()
+				sb.isl = self
+				sb.rng.seed = seed_i + 51
+				sb._lighthouse(c, c.normalized())
+				settle_sites.append_array(sb.sites)
 
 
 func _folk(key: String, spots: Array) -> void:

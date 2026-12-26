@@ -130,7 +130,15 @@ static func _t_plan() -> void:
 static func _approach(b: BigIsle) -> Vector2:
 	if b.has_port:
 		return b.port_dir
-	return ((b.pois[0] as Dictionary)["pos"] as Vector2).normalized()
+	return (_landing(b)["pos"] as Vector2).normalized()
+
+
+## Nơi đổ bộ của đảo hoang: cầu gỗ hoặc bãi tàu đắm (không phải pháo đài).
+static func _landing(b: BigIsle) -> Dictionary:
+	for p: Dictionary in b.pois:
+		if str(p["kind"]) in ["jetty", "wreck"]:
+			return p
+	return b.pois[0]
 
 
 static func _g(b: BigIsle, l: Vector2, dy := 0.0) -> Vector3:
@@ -171,7 +179,7 @@ static func _t_isle(b: BigIsle) -> void:
 		_check(Game.last_port == (w.get("islands") as Array).find(b), id + " ghi cảng vừa cập")   # no-tr
 		_check(Game.discovered.has(id), id + " ghi hải đồ")   # no-tr
 	else:
-		var jl: Vector2 = (b.pois[0] as Dictionary)["pos"]
+		var jl: Vector2 = _landing(b)["pos"]
 		var sea := b.position + d3 * (b.coast_r(dir) + 150.0)
 		_check(_th(sea) < -5.0, id + " chỗ thả neo đủ sâu (%.1f)" % _th(sea))   # no-tr
 		ship.global_position = Vector3(sea.x, 0, sea.z)
@@ -262,6 +270,7 @@ static func _visit(b: BigIsle, p: Dictionary) -> void:
 	if b.th(from.x, from.y) < 0.8:
 		from = c
 	b.terrain.prepare(from)
+	ch.hp = 100.0          # kịch bản đi bộ, không phải đánh nhau
 	ch.place(_g(b, from, 0.6), 0.0)
 	await _wait(0.8)
 	var y0 := ch.global_position.y

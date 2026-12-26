@@ -6,6 +6,9 @@ extends RefCounted
 
 static var _rock_cache := {}
 static var _cpu := {}          # khoá -> [đỉnh, pháp tuyến, uv] (đã bỏ chỉ số), giữ ở CPU
+## AF5: khác null thì flush() để luồng phụ tính tiếp tuyến / gộp đỉnh (phần nặng nhất), mesh gắn sau bằng finish_job().
+## Chỉ scripts/big_isle.gd đặt, trong đúng một bước dựng dần, để tàu tới gần đảo lớn không bị khựng.
+static var async_jobs: Variant = null
 static var _flag_cache := {}   # số đỉnh * 2 + (1 nếu UV theo mét) -> PackedVector2Array cho UV2
 
 
@@ -124,7 +127,14 @@ class Batch:
 			return null
 		var mi := MeshInstance3D.new()
 		mi.name = node_name
-		mi.mesh = commit()
+		if GeoKit.async_jobs == null:
+			mi.mesh = commit()
+		else:
+			var job := {"chunks": chunks, "mats": mats, "mi": mi, "out": []}
+			job["id"] = WorkerThreadPool.add_task(GeoKit._job_arrays.bind(job), false, "geo_batch")
+			(GeoKit.async_jobs as Array).append(job)
+			chunks = {}
+			mats = {}
 		mi.position = origin
 		mi.visibility_range_end = vis_end
 		mi.visibility_range_end_margin = 30.0
@@ -134,6 +144,36 @@ class Batch:
 		chunks.clear()
 		mats.clear()
 		return mi
+
+
+## Luồng phụ: phần tính của Batch.commit() (chỉ đụng dữ liệu của chính việc này).
+static func _job_arrays(job: Dictionary) -> void:
+	for key: String in job["chunks"]:
+		var ch: Array = job["chunks"][key]
+		if (ch[0] as PackedVector3Array).is_empty():
+			continue
+		var arr: Array = []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = ch[0]
+		arr[Mesh.ARRAY_NORMAL] = ch[1]
+		arr[Mesh.ARRAY_TEX_UV] = ch[2]
+		arr[Mesh.ARRAY_TEX_UV2] = ch[3]
+		var st := SurfaceTool.new()
+		st.create_from_arrays(arr)
+		st.generate_tangents()
+		st.index()
+		(job["out"] as Array).append([st.commit_to_arrays(), job["mats"][key]])
+
+
+## Luồng chính: đợi việc xong (nếu chưa) rồi gắn mesh vào nút.
+static func finish_job(job: Dictionary) -> void:
+	WorkerThreadPool.wait_for_task_completion(job["id"])
+	var am := ArrayMesh.new()
+	for e: Array in job["out"]:
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, e[0])
+		am.surface_set_material(am.get_surface_count() - 1, e[1])
+	if is_instance_valid(job["mi"]):
+		(job["mi"] as MeshInstance3D).mesh = am
 
 
 ## Mảng UV2 dài `n`: (1, 0) nếu UV của hình tính theo mét, (0, 0) nếu không (có cache theo cỡ).
