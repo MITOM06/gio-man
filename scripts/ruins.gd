@@ -992,8 +992,10 @@ func _build(id: String) -> void:
 			_b_tower()
 		"circle":
 			_b_circle()
+	GeoKit.defer_begin()      # tangent tính ở luồng phụ, mesh hiện sau vài khung: tới gần khỏi khựng
 	_b.flush(_root, "Stone", VIS, true)
 	_sm.flush(_root, "Detail", 320.0, false)
+	GeoKit.defer_stop()
 	_live[id] = _L
 	_obs_done[id] = true
 	# Trạng thái đã lưu: câu đố đã giải thì cửa mở sẵn, tượng / cần / lửa ở đúng chỗ.

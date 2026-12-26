@@ -4326,6 +4326,7 @@ func _process(delta: float) -> void:
 	if not _testing:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if hud.modal != "" else Input.MOUSE_MODE_CAPTURED
 	Sfx.listener = focus_position()
+	GeoKit.pump()
 	_whistle_cd = maxf(0.0, _whistle_cd - delta)
 	combatants = combatants.filter(func(c: Variant) -> bool: return is_instance_valid(c))
 

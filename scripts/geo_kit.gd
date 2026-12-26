@@ -179,14 +179,29 @@ static func defer_end() -> void:
 	join()
 
 
+## Như defer_end() nhưng không chờ: dùng cho cụm dựng dần lúc đang chơi (ở xa, chưa ai nhìn rõ), mesh hiện ra sau
+## vài khung khi pump() thấy tính xong.
+static func defer_stop() -> void:
+	_defer = false
+
+
+## Gọi mỗi khung (world._process): đưa vào cảnh nhiều nhất một mesh đã tính xong.
+static func pump() -> void:
+	if not _jobs.is_empty():
+		_collect(false, 1)
+
+
 ## Chờ mọi việc đang tính rồi đưa các mặt vào mesh (luồng chính).
 static func join() -> void:
 	_collect(true)
 
 
 ## Đưa vào mesh những việc đã tính xong, theo thứ tự tạo (để bộ nhớ tạm không dồn lại); wait = chờ cả việc chưa xong.
-static func _collect(wait: bool) -> void:
+static func _collect(wait: bool, most := 1 << 30) -> void:
 	while _jobs_done < _jobs.size():
+		if most <= 0:
+			return
+		most -= 1
 		var job: Array = _jobs[_jobs_done]
 		if not wait:
 			for part: Array in job[1]:

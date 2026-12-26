@@ -549,8 +549,10 @@ func _build(id: String) -> void:
 			_b_hall(false)
 		"temple_b":
 			_b_hall(true)
+	GeoKit.defer_begin()      # tangent tính ở luồng phụ, mesh hiện sau vài khung: tới gần khỏi khựng
 	_b.flush(_root, "Frost", VIS, true)
 	_sm.flush(_root, "FrostDetail", 260.0, false)
+	GeoKit.defer_stop()
 	_live[id] = _L
 	_obs_done[id] = true
 	if fhas(id, "solved"):
