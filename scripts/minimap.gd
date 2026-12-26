@@ -358,6 +358,9 @@ func _draw() -> void:
 	var ws: Variant = world.get("waysides")
 	if ws != null:
 		(ws as Node).call("draw_map", self, c, origin, scale_m, rad, big, font)
+	var il: Variant = world.get("inland")
+	if il != null:
+		(il as Node).call("draw_map", self, c, origin, scale_m, rad, big, font)
 	var lh: Variant = world.get("lighthouses")
 	if lh != null:
 		(lh as Node).call("draw_map", self, c, origin, scale_m, rad, big, font)

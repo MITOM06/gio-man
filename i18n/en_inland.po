@@ -1,0 +1,369 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Khám phá · %s"
+msgstr "Exploration · %s"
+
+msgid "Quán nước Ngã Ba Núi"
+msgstr "Mountain Fork Tea Stall"
+
+msgid "Lán thợ săn"
+msgstr "Hunter's Lodge"
+
+msgid "Miếu Sơn Thần"
+msgstr "Shrine of the Mountain God"
+
+msgid "Trại lò than Thung Mây"
+msgstr "Cloud Vale Charcoal Camp"
+
+msgid "Đường Thung Mây ↑ Đền Thuyền Đá"
+msgstr "Cloud Vale Road ↑ Stone Ship Temple"
+
+msgid "[F] Đọc biển chỉ đường"
+msgstr "[F] Read the signpost"
+
+msgid "Biển gỗ cũ: «Đường Thung Mây. Lán thợ săn, miếu Sơn Thần, lò than. Cuối đường: Đền Thuyền Đá, %d m.»"
+msgstr "An old wooden sign: «Cloud Vale Road. Hunter's lodge, Shrine of the Mountain God, charcoal kilns. End of the road: Stone Ship Temple, %d m.»"
+
+msgid "Bà bán nước chè"
+msgstr "Tea seller"
+
+msgid "Chè Đồi Chè đấy, uống một bát cho mát ruột rồi hẵng leo dốc."
+msgstr "That's Đồi Chè tea. Have a bowl to cool your belly before you take the climb."
+
+msgid "Đường này lên Thung Mây. Cuối thung có ngôi đền đá cổ lắm, hình như dựng từ trước cả thời có thành Lam Hải."
+msgstr "This road goes up to Cloud Vale. At the end of the vale stands a very old stone temple, built before there even was a city of Lam Hải, they say."
+
+msgid "Mấy hôm trước có một toán %s kéo lên đó, mang cả cuốc xẻng. Chưa thấy đứa nào quay xuống."
+msgstr "A few days back a band of %s marched up there with picks and shovels. Not one of them has come back down."
+
+msgid "Phu gánh hàng"
+msgstr "Porter"
+
+msgid "Tôi gánh gạo lên lò than rồi về trong ngày. Quá miếu Sơn Thần là không ai dám đi tiếp nữa."
+msgstr "I carry rice up to the charcoal kilns and come back the same day. Past the Mountain God's shrine nobody dares go on."
+
+msgid "Thợ săn trên lán bảo có người lạ vào đền một mình hồi năm ngoái, để lại cả tay nải, không thấy ra."
+msgstr "The hunter up at the lodge says a stranger went into the temple alone last year, left his pack behind and never came out."
+
+msgid "[F] Uống bát nước chè (5 vàng)"
+msgstr "[F] Drink a bowl of tea (5 gold)"
+
+msgid "Không đủ 5 vàng."
+msgstr "You don't have 5 gold."
+
+msgid "Bát chè nóng, chát rồi ngọt dần. Đỡ mỏi hẳn (+30 máu)."
+msgstr "The tea is hot, bitter, then slowly sweet. The ache goes out of your legs (+30 health)."
+
+msgid "[F] Nhặt túi rơi cạnh xe"
+msgstr "[F] Pick up the pouch by the cart"
+
+msgid "Một túi tiền lẻ ai đánh rơi cạnh bánh xe: +%s vàng."
+msgstr "A pouch of small coin someone dropped by the wheel: +%s gold."
+
+msgid "Lão thợ săn"
+msgstr "Old hunter"
+
+msgid "Rừng này lợn lòi nhiều hơn người. Đi đường thì cứ giữa lối mà đi, đừng rẽ bậy."
+msgstr "There are more boars than people in these woods. Keep to the middle of the road and don't wander off."
+
+msgid "Năm ngoái có một ông khách lạ ngủ nhờ lán tôi một đêm, sáng ra lên đền, từ đó biệt tăm. Tay nải ông ấy còn treo trong vách kia."
+msgstr "Last year a stranger slept one night in my lodge, went up to the temple at dawn and was never seen again. His pack still hangs on that wall."
+
+msgid "Đền có hai lớp: bọn đào bới chỉ vào được lớp ngoài. Cửa đá phía trong chưa ai mở nổi."
+msgstr "The temple has two layers: the diggers only got into the outer one. Nobody has ever opened the stone door inside."
+
+msgid "[F] Xem tay nải treo vách"
+msgstr "[F] Look through the pack on the wall"
+
+msgid "[F] Gỡ bẫy thú bỏ quên"
+msgstr "[F] Clear the forgotten trap"
+
+msgid "Cái bẫy cũ kẹp một túi da, bên trong còn tiền: +%s vàng."
+msgstr "The old trap has caught a leather pouch with coin still in it: +%s gold."
+
+msgid "Ông từ giữ miếu"
+msgstr "Shrine keeper"
+
+msgid "Người Sóng Đá chạy cơn Sóng Cả lên tới thung này, khiêng theo cả con thuyền của vua họ. Thuyền hoá đá, họ dựng đền quanh nó."
+msgstr "The Stonewave people fled the Great Wave all the way up to this vale, carrying their king's ship with them. The ship turned to stone, and they built the temple around it."
+
+msgid "Trong đền có lệ: muốn vào chỗ thuyền nằm thì chỉ được bước trên sóng. Tôi nghe các cụ kể vậy, chứ chưa ai dám thử."
+msgstr "The temple has a rule: to reach the place where the ship lies you may only step on the waves. So the elders told me; nobody has dared to try."
+
+msgid "Toán %s lên đó hôm kia ồn ào lắm. Sơn Thần không ưa kẻ đào bới. Ngươi lên thì đi cho khẽ."
+msgstr "That band of %s went up the day before yesterday making a great noise. The Mountain God has no love for diggers. If you go up, tread softly."
+
+msgid "[F] Thắp nén nhang"
+msgstr "[F] Light an incense stick"
+
+msgid "Nén nhang lúc nãy còn cháy dở."
+msgstr "Your last incense stick is still burning."
+
+msgid "Khói nhang bay thẳng lên tán cây. Người nhẹ hẳn (hồi đầy máu)."
+msgstr "The smoke rises straight into the canopy. You feel light again (health fully restored)."
+
+msgid "[F] Nhặt vật trong hốc rễ cây"
+msgstr "[F] Take what lies in the hollow root"
+
+msgid "Trong hốc rễ có gói vải dầu ai gửi Sơn Thần giữ hộ rồi quên: +%s vàng."
+msgstr "In the hollow is an oilcloth bundle someone left in the Mountain God's keeping and forgot: +%s gold."
+
+msgid "Thợ đốt than"
+msgstr "Charcoal burner"
+
+msgid "Từ đây vào cổng đền chưa tới hai trăm bước. Toán %s dựng trại ngay sân ngoài, đêm đốt lửa sáng cả thung."
+msgstr "From here it is under two hundred paces to the temple gate. The band of %s camps right in the outer court; at night their fires light up the whole vale."
+
+msgid "Chúng đào tung sân lên tìm vàng, có thằng chỉ huy đứng suốt trong chính điện, ngó cái cửa đá mà chửi."
+msgstr "They've torn up the court looking for gold, and their leader stands all day in the main hall, staring at the stone door and cursing."
+
+msgid "Muốn vào mà không chạm mặt lính gác cổng thì vòng sang tường phía đông: có một mảng sập, bọn trẻ làng vẫn chui qua đó."
+msgstr "If you want in without meeting the gate sentry, go round to the east wall: a stretch has collapsed, the village children still crawl through it."
+
+msgid "Cô gánh củi"
+msgstr "Firewood girl"
+
+msgid "Hồi bé tôi trèo lên gác chính điện bằng mấy dây leo ở vách bên. Trên đó có cái cần đá to lắm, bọn tôi kéo không nổi."
+msgstr "As a child I climbed up to the gallery of the main hall by the vines on the side wall. There is a huge stone lever up there; we could never pull it."
+
+msgid "Sau đền có lối ra kín, ông tôi bảo thế. Nhưng mở từ trong ra chứ ngoài vào thì chịu."
+msgstr "There is a hidden way out behind the temple, my grandfather said. But it opens from the inside; from outside there's no getting in."
+
+msgid "[F] Bới đống than vụn"
+msgstr "[F] Dig through the charcoal dust"
+
+msgid "Lẫn trong than vụn là mấy đồng bạc cháy sém: +%s vàng."
+msgstr "Mixed in with the dust are a few scorched silver coins: +%s gold."
+
+msgid "[F] Ngồi nghỉ bên bếp lửa"
+msgstr "[F] Rest by the fire"
+
+msgid "Bếp than hồng ấm, mùi khoai nướng. Người vẫn còn khoẻ, chưa cần nghỉ."
+msgstr "The coals glow warm and smell of roasting yams. You are still fresh and need no rest."
+
+msgid "Thợ than dúi cho củ khoai nướng. Ngồi một lúc bên bếp, đỡ mệt hẳn (+60 máu)."
+msgstr "The burner presses a roasted yam into your hand. A while by the fire and the weariness lifts (+60 health)."
+
+msgid "lính hải quân"
+msgstr "navy soldiers"
+
+msgid "hải tặc"
+msgstr "pirates"
+
+msgid "Chủ quán kể về Đền Thuyền Đá trong Thung Mây sau thành Lam Hải. Tìm ngã ba có biển gỗ trên đường ven biển phía tây bắc thành rồi theo đường núi vào."
+msgstr "The tavern keeper spoke of the Stone Ship Temple in Cloud Vale behind the city of Lam Hải. Find the fork with the wooden sign on the coast road north-west of the city, then follow the mountain road in."
+
+msgid "Theo đường Thung Mây vào tới cổng Đền Thuyền Đá. Dọc đường có lán thợ săn, miếu Sơn Thần, trại lò than: hỏi chuyện để biết lối."
+msgstr "Follow the Cloud Vale road to the gate of the Stone Ship Temple. Along the way are a hunter's lodge, the Mountain God's shrine and a charcoal camp: ask around to learn the ways in."
+
+msgid "Một toán lính hải quân đã chiếm đền và đang đào bới. Lén qua (tường đông sập, dây leo vách gian bên) hoặc đánh thẳng vào chính điện."
+msgstr "A detachment of navy soldiers has taken the temple and is digging it up. Sneak past (the collapsed east wall, the vines on the side chapel) or fight your way straight into the main hall."
+
+msgid "Một toán hải tặc đã chiếm đền và đang đào bới. Lén qua (tường đông sập, dây leo vách gian bên) hoặc đánh thẳng vào chính điện."
+msgstr "A band of pirates has taken the temple and is digging it up. Sneak past (the collapsed east wall, the vines on the side chapel) or fight your way straight into the main hall."
+
+msgid "Cửa Sóng trong chính điện có hai then: một cần đá trên gác (phải leo), một phiến đá lõm trong gian Gió chờ pho hộ pháp. Nhả cả hai then."
+msgstr "The Wave Door in the main hall has two bolts: a stone lever up on the gallery (you must climb), and a sunken slab in the Wind chapel that waits for the guardian statue. Release both bolts."
+
+msgid "Cửa Sóng đã mở. Xuống hầm dưới hậu cung, chỉ bước lên phiến khắc sóng, tới chỗ Thuyền Đá."
+msgstr "The Wave Door is open. Go down to the undercroft below the sanctum, step only on the slabs carved with waves, and reach the Stone Ship."
+
+msgid "Đã lấy báu vật trên Thuyền Đá. Thoát khỏi đền: lối kín sau đuôi thuyền, hoặc đánh ngược ra cổng."
+msgstr "You have the treasure of the Stone Ship. Get out of the temple: the hidden way behind the ship's stern, or fight your way back to the gate."
+
+msgid "Sau thành Lam Hải có đường mòn lên Thung Mây. Cuối thung là Đền Thuyền Đá, cổ hơn cả cái thành này."
+msgstr "Behind Lam Hải a trail climbs to Cloud Vale. At the end of the vale is the Stone Ship Temple, older than this whole city."
+
+msgid "Người ta đồn trong đền có con thuyền bằng đá của vua người Sóng Đá, chở đầy đồ tuỳ táng. Chưa ai mở được cửa trong."
+msgstr "They say the temple holds the stone ship of the Stonewave king, loaded with grave goods. Nobody has ever opened the inner door."
+
+msgid "Dạo này có toán người vũ trang kéo lên đó đào bới. Muốn đi thì đi sớm. Ngã ba ở đường ven biển phía tây bắc thành, có biển gỗ chỉ lối."
+msgstr "Lately an armed band has gone up there to dig. If you mean to go, go soon. The fork is on the coast road north-west of the city, marked by a wooden sign."
+
+msgid "Đền Thuyền Đá"
+msgstr "Stone Ship Temple"
+
+msgid "Nhiệm vụ khám phá · %s (phím J xem sổ)"
+msgstr "Exploration quest · %s (press J for the journal)"
+
+msgid "Tìm ngã ba đường núi sau thành Lam Hải"
+msgstr "Find the mountain fork behind Lam Hải"
+
+msgid "Theo đường Thung Mây tới Đền Thuyền Đá"
+msgstr "Follow the Cloud Vale road to the Stone Ship Temple"
+
+msgid "Vào chính điện: lén qua hoặc đánh"
+msgstr "Get into the main hall: sneak or fight"
+
+msgid "Nhả hai then Cửa Sóng (%d/2)"
+msgstr "Release the two bolts of the Wave Door (%d/2)"
+
+msgid "Xuống hầm, tới Thuyền Đá"
+msgstr "Go down to the Stone Ship"
+
+msgid "Thoát khỏi đền"
+msgstr "Escape the temple"
+
+msgid "  (Đền Thuyền Đá đã ghi lên hải đồ)"
+msgstr "  (Stone Ship Temple marked on the chart)"
+
+msgid "Ngoài bến có người xì xào về một ngôi đền đá trong núi sau thành Lam Hải. Hỏi chủ quán rượu xem."
+msgstr "People on the quay are whispering about a stone temple in the mountains behind Lam Hải. Ask the tavern keeper."
+
+msgid "Ngã ba đường núi: lối đất rẽ khỏi đường ven biển, leo dần lên Thung Mây."
+msgstr "The mountain fork: a dirt road leaves the coast road and climbs steadily toward Cloud Vale."
+
+msgid "Đền Thuyền Đá. Trong sân có lều và lửa trại: một toán %s đã vào trước và đang đào bới!"
+msgstr "The Stone Ship Temple. There are tents and campfires in the court: a band of %s got here first and is digging the place up!"
+
+msgid "Chính điện. Cuối điện là một phiến cửa đá khắc sóng, hai then đồng cài sâu trong vách."
+msgstr "The main hall. At its far end stands a stone door carved with waves, two bronze bolts sunk deep into the wall."
+
+msgid "Phiến đá sụt xuống, tên đồng bắn ra từ hai vách! Chỉ bước lên phiến khắc sóng."
+msgstr "The slab drops and bronze darts fly from both walls! Step only on the slabs carved with waves."
+
+msgid "«Năm Sóng Cả nuốt bờ, chín mươi nhà theo Vua Thạch Hải bỏ biển lên núi.»"
+msgstr "«In the year the Great Wave swallowed the shore, ninety households followed King Thach Hai from the sea up into the mountains.»"
+
+msgid "«Thuyền của vua kéo bằng con lăn gỗ qua ba con dốc, tới thung này thì không đi nữa. Người dựng đền quanh thuyền.»"
+msgstr "«The king's ship was hauled on wooden rollers over three slopes, and in this vale it would go no further. The people built the temple around the ship.»"
+
+msgid "«Cửa Sóng có hai then. Then thứ nhất nằm trên cao, nơi chỉ người biết bám đá mới tới.»"
+msgstr "«The Wave Door has two bolts. The first lies up high, where only one who can cling to stone may reach.»"
+
+msgid "«Then thứ hai nằm dưới chân hộ pháp gian Gió: hộ pháp đứng đúng chỗ thì then mới nhả.»"
+msgstr "«The second lies beneath the feet of the guardian of the Wind chapel: only when the guardian stands in his place will the bolt release.»"
+
+msgid "«Dưới chân ngươi là khoang thuyền. Xuống thì chỉ bước trên sóng. Trăng và gió không đỡ ai cả.»"
+msgstr "«Beneath your feet is the ship's hold. Going down, step only on the waves. The moon and the wind hold no one up.»"
+
+msgid "«Kẻ lấy của vua thì cửa trước không còn là của hắn. Thuyền nào cũng có lối thoát ở đuôi.»"
+msgstr "«For him who takes what is the king's, the front door is his no longer. Every ship has a way out at the stern.»"
+
+msgid "Bia đá Đền Thuyền Đá"
+msgstr "Stele of the Stone Ship Temple"
+
+msgid "Đã đọc đủ ba bia đá của đền. Kẹp giữa hai phiến bia cuối là một thẻ vàng mỏng: +%s vàng."
+msgstr "You have read all three steles of the temple. Wedged behind the last one is a thin gold tablet: +%s gold."
+
+msgid "«Ngày thứ nhất. Thuê lán lão thợ săn. Mai lên đền. Cửa trong theo bia là hai then: một trên gác, một ở gian bên phải.»"
+msgstr "«Day one. Lodged with the old hunter. Up to the temple tomorrow. By the stele the inner door has two bolts: one on the gallery, one in the right-hand chapel.»"
+
+msgid "«Tường đông có chỗ sập. Vách ngoài gian bên phải phủ dây leo già, rễ to bằng cổ tay: leo được.»"
+msgstr "«The east wall has a collapsed stretch. The outer wall of the right-hand chapel is covered in old vines, roots as thick as a wrist: climbable.»"
+
+msgid "«Ngày thứ ba. Kéo được cần đá trên gác rồi, nghe tiếng then nhả dưới cửa. Còn then kia: phải đẩy pho hộ pháp trong gian Gió lên phiến đá lõm.»"
+msgstr "«Day three. Pulled the stone lever on the gallery and heard a bolt release below the door. The other bolt: the guardian statue in the Wind chapel must be pushed onto the sunken slab.»"
+
+msgid "«Ngã từ lan can xuống, gãy chân. Viết cho ai tới sau: dưới hầm chỉ bước lên phiến khắc sóng. Lối ra ở sau đuôi thuyền, có vòng đồng.»"
+msgstr "«Fell from the railing, leg broken. For whoever comes after: in the undercroft step only on the slabs carved with waves. The way out is behind the ship's stern, by a bronze ring.»"
+
+msgid "Nhật ký người đi trước"
+msgstr "Diary of the one who came before"
+
+msgid "Bích hoạ phủ kín vách: một con sóng cao hơn núi, dưới chân sóng là đoàn người kéo một con thuyền lên dốc."
+msgstr "A mural covers the wall: a wave taller than the mountains, and at its foot a column of people hauling a ship uphill."
+
+msgid "Bích hoạ: ba người nối nhau bước trên những phiến đá khắc sóng. Hai kẻ giẫm lên trăng và gió đang rơi xuống, tên bay tua tủa."
+msgstr "A mural: three figures in a line stepping on slabs carved with waves. Two who trod on the moon and the wind are falling, darts flying all around."
+
+msgid "đã nhả"
+msgstr "released"
+
+msgid "còn cài"
+msgstr "still locked"
+
+msgid "Cửa Sóng: phiến đá nguyên khối khắc ba lớp sóng. Then trên %s, then dưới %s."
+msgstr "The Wave Door: a single slab of stone carved with three bands of waves. Upper bolt %s, lower bolt %s."
+
+msgid "Cần đá nghiến xuống. Dưới điện vọng lên tiếng then đồng trượt khỏi vách."
+msgstr "The stone lever grinds down. From the hall below comes the sound of a bronze bolt sliding out of the wall."
+
+msgid "Pho hộ pháp trượt vào phiến đá lõm. Phiến đá lún xuống, có tiếng then nhả sau vách."
+msgstr "The guardian slides onto the sunken slab. The slab settles, and a bolt releases behind the wall."
+
+msgid "Cả hai then đã nhả. Cửa Sóng rung lên rồi chìm dần xuống nền: hậu cung đã mở."
+msgstr "Both bolts are released. The Wave Door shudders and sinks slowly into the floor: the sanctum is open."
+
+msgid "Mở rương trên Thuyền Đá: +%s vàng, Bùa Thuyền Đá (máu tối đa +%d, giữ mãi) và %d mảnh thuyền phó %s."
+msgstr "You open the chest on the Stone Ship: +%s gold, the Stone Ship Charm (max health +%d, permanent) and %d shards of mate %s."
+
+msgid "Tiếng nắp rương vọng khắp hầm. Phía trên có tiếng chân chạy rầm rập: tìm lối thoát!"
+msgstr "The clang of the lid echoes through the undercroft. Boots are pounding overhead: find a way out!"
+
+msgid "Vòng đồng kéo ra một sải xích. Một mảng vách sau đuôi thuyền trượt sang bên: có gió lùa từ phía tây."
+msgstr "The bronze ring pulls out a fathom of chain. A section of wall behind the ship's stern slides away: a draught blows in from the west."
+
+msgid "Tên chỉ huy gục xuống. Trong áo hắn có mảnh giấy vẽ vội: một cái cần trên gác, một pho tượng và một phiến đá lõm."
+msgstr "The leader goes down. In his coat is a hasty sketch: a lever on the gallery, a statue, and a sunken slab."
+
+msgid "Toán quân chiếm đền đã bị dọn sạch. Đền Thuyền Đá yên ắng trở lại."
+msgstr "The band holding the temple has been wiped out. The Stone Ship Temple is quiet again."
+
+msgid "Đại uý hải quân"
+msgstr "Navy captain"
+
+msgid "Lính hải quân"
+msgstr "Navy soldier"
+
+msgid "Thủ lĩnh toán đào bới"
+msgstr "Leader of the diggers"
+
+msgid "Hải tặc đào bới"
+msgstr "Pirate digger"
+
+msgid "Đền Thuyền Đá (tin đồn)"
+msgstr "Stone Ship Temple (rumour)"
+
+msgid "[F] Đọc bia đá"
+msgstr "[F] Read the stele"
+
+msgid "[F] Lục đống đồ đào được"
+msgstr "[F] Search the diggers' finds"
+
+msgid "Bọn đào bới gom được ít đồ đồng vụn và mấy thỏi bạc: +%s vàng."
+msgstr "The diggers had gathered some bronze scraps and a few silver bars: +%s gold."
+
+msgid "[F] Xem bích hoạ"
+msgstr "[F] Look at the mural"
+
+msgid "[F] Xem Cửa Sóng"
+msgstr "[F] Examine the Wave Door"
+
+msgid "[F] Kéo cần đá"
+msgstr "[F] Pull the stone lever"
+
+msgid "[F] Đọc trang nhật ký bên bộ xương"
+msgstr "[F] Read the diary page by the skeleton"
+
+msgid "[F] Leo thang tre lên gác"
+msgstr "[F] Climb the bamboo ladder to the gallery"
+
+msgid "[F] Leo thang tre xuống"
+msgstr "[F] Climb down the bamboo ladder"
+
+msgid "[F] Mở rương nhỏ"
+msgstr "[F] Open the small chest"
+
+msgid "Rương đồ cúng của gian Trăng, bọn đào bới chưa kịp cạy: +%s vàng."
+msgstr "The offering chest of the Moon chapel, which the diggers had not yet forced: +%s gold."
+
+msgid "[F] Đẩy pho hộ pháp"
+msgstr "[F] Push the guardian statue"
+
+msgid "[F] Kéo vòng đồng trên vách"
+msgstr "[F] Pull the bronze ring on the wall"
+
+msgid "[F] Mở rương trên Thuyền Đá"
+msgstr "[F] Open the chest on the Stone Ship"
+
+msgid "[F] Mở hòm đồng dưới ngói vỡ"
+msgstr "[F] Open the bronze box under the broken tiles"
+
+msgid "Hòm đồng giấu trên mái, chưa ai leo tới: +%s vàng và một mảnh giấy vẽ tay."
+msgstr "A bronze box hidden on the roof, where nobody had climbed: +%s gold and a hand-drawn scrap of paper."

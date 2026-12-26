@@ -344,7 +344,7 @@ func _far_camp() -> String:
 func accept(q: Dictionary) -> void:
 	var n := 0
 	for a: Dictionary in data["active"]:
-		if not bool(a.get("story", false)):
+		if not bool(a.get("story", false)) and not bool(a.get("side", false)):
 			n += 1
 	if n >= MAX_CONTRACTS:
 		_say(tr("Đã nhận đủ %d hợp đồng. Làm xong hoặc huỷ bớt (phím J).") % MAX_CONTRACTS)
@@ -364,7 +364,7 @@ func accept(q: Dictionary) -> void:
 
 
 func abandon(q: Dictionary) -> void:
-	if bool(q.get("story", false)):
+	if bool(q.get("story", false)) or bool(q.get("side", false)):
 		return
 	(data["active"] as Array).erase(q)
 	_despawn(str(q["id"]))
@@ -679,6 +679,10 @@ func target_of(q: Dictionary) -> Dictionary:
 				return {"pos": (b as Ship).global_position + Vector3(0, float((b as Ship).spec["length"]) + 8.0, 0), "r": 0.0}
 			if Legends.LIST.has(lid):
 				return {"pos": Legends.lair(lid) + Vector3(0, 8, 0), "r": 450.0}
+		"temple":
+			var inl: Variant = world.get("inland")
+			if inl != null:
+				return (inl as Node).call("quest_target")
 	return {}
 
 
@@ -731,6 +735,9 @@ func _objective(q: Dictionary) -> String:
 			return tr("Đào kho báu · %s") % _isl_name(str(q["island"]))
 		"scout":
 			return tr("Leo tháp quan sát · %s") % _isl_name(str(q["island"]))
+		"temple":
+			var inl: Variant = world.get("inland")
+			return str((inl as Node).call("quest_objective")) if inl != null else ""
 	return ""
 
 
