@@ -1067,6 +1067,20 @@ func _crater_step() -> void:
 	_strict = false
 
 
+## Chỗ có người ở (dãy phố dọc bến, chợ, xóm, làng nhà sàn, bến neo, pháo đài): thú hoang không sinh ra và không đi vào
+## (scripts/wildlife.gd hỏi; vòng quanh tâm thị trấn và các trại thì nó đã tự chừa). x, z cục bộ.
+func settled(x: float, z: float) -> bool:
+	if has_port:
+		# Dãy phố dọc bến dài hơn vòng TOWN_R mà wildlife.gd chừa quanh tâm thị trấn.
+		var d := Vector2(x, z) - (town_center - port_dir * 6.0)
+		if absf(d.dot(Vector2(-port_dir.y, port_dir.x))) < quay_half + 92.0 and absf(d.dot(port_dir)) < 74.0:
+			return true
+	for p: Dictionary in pois:
+		if str(p["kind"]) in ["market", "hamlet", "stilt", "jetty", "fort"] and Vector2(x, z).distance_to(p["pos"]) < float(p["r"]) + 12.0:
+			return true
+	return false
+
+
 ## Đảo chưa dựng (built_spots còn rỗng) thì hỏi bản quy hoạch: kho báu, hàng nhiệm vụ không rơi vào chỗ sắp có nhà, trại, lối mòn.
 func is_built(gx: float, gz: float, margin := 2.0) -> bool:
 	return veg_blocked(gx - position.x, gz - position.z, margin) or super.is_built(gx, gz, margin)

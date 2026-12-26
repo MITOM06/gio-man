@@ -203,6 +203,23 @@ static func _t_isle(b: BigIsle) -> void:
 	# 3. Tới từng nơi: đứng được, đi quanh được.
 	for p: Dictionary in b.pois:
 		await _visit(b, p)
+	# Thú hoang không sinh ra / đi vào chợ, xóm, làng; ngoài rừng thì vẫn có chỗ.
+	var wl: Wildlife = w.get("wildlife")
+	if Wildlife.eligible(b):
+		var wild_ok := 0
+		for p3: Dictionary in b.pois:
+			if str(p3["kind"]) in ["market", "hamlet", "stilt"]:
+				_check(not wl.ground_ok(b, _g(b, p3["pos"]), "lon"), "%s/%s không có thú hoang trong chỗ người ở" % [id, p3["id"]])   # no-tr
+		if b.has_port:
+			var sd := Vector2(-b.port_dir.y, b.port_dir.x)
+			for sg: float in [-1.0, 1.0]:
+				_check(not wl.ground_ok(b, _g(b, b.town_center - b.port_dir * 6.0 + sd * (b.quay_half * sg)), "lon"), id + " không có thú hoang ở cuối dãy phố")   # no-tr
+		for k in 240:
+			var q := Vector2.from_angle(k * 2.4) * (b.radius * (0.15 + 0.85 * fmod(k * 0.618, 1.0)))
+			if wl.ground_ok(b, _g(b, q), "lon"):
+				wild_ok += 1
+		_check(wild_ok >= 8, "%s vẫn còn chỗ cho thú hoang (%d/240 điểm)" % [id, wild_ok])   # no-tr
+		print(tag, " ", id, " thú hoang: ", wild_ok, "/240 điểm mẫu đứng được, chỗ người ở thì không")  # no-tr
 	# 4. Người, rương, trại.
 	for n: Node3D in b.npcs:
 		var g := n.global_position
@@ -299,13 +316,30 @@ static func _visit(b: BigIsle, p: Dictionary) -> void:
 	var moved := total - left
 	_check(moved > (total - stop - 2.0 if kind == "falls" else minf(total - stop - 9.0, 10.0)), "%s đi bộ vào được %.0f / %.0f m, dừng ở %s" % [id, moved, total, str(ch.global_position.snapped(Vector3.ONE * 0.1))])   # no-tr
 	_check(ch.level != "swim" and ch.hp > 0.0, "%s không rơi xuống nước (level=%s)" % [id, ch.level])   # no-tr
-	_check(ch.active, "%s vẫn đang đi bộ (mode=%s, tàu %d/%d máu)" % [id, str(w.get("mode")), int((w.get("player_ship") as Ship).hp), int((w.get("player_ship") as Ship).max_hp)])   # no-tr
+	_check(ch.active, "%s vẫn đang đi bộ (%s)" % [id, _why()])   # no-tr
 	print(tag, " ", id, " (", kind, ") cao ", snappedf(b.th(c.x, c.y), 0.1), " m, đi vào ", snappedf(moved, 0.1), "/", snappedf(total, 0.1), " m")  # no-tr
 	if bool(p["map"]) or kind in ["camp", "fort"]:
 		await _shot_here(str(b.def["id"]) + "_" + str(p["id"]))
 
 
+## Vì sao người chơi không còn đi bộ: chế độ, đã gục chưa, máu tàu, tàu lạ gần nhất.
+static func _why() -> String:
+	var ship: Ship = w.get("player_ship")
+	var near := ""
+	var bd := 1e9
+	for e_v: Variant in w.get("enemies"):
+		if is_instance_valid(e_v) and is_instance_valid(ship):
+			var d := (e_v as Ship).global_position.distance_to(ship.global_position)
+			if d < bd:
+				bd = d
+				near = "%s cách %d m" % [(e_v as Ship).faction, int(d)]
+	return "mode=%s dead=%s/%s alive=%s hp=%d, tàu %d/%d máu, tàu lạ: %d, gần nhất %s" % [str(w.get("mode")), str(w.get("_dead")), str(w.get("_dead_kind")),
+		str(ch.alive), int(ch.hp), int(ship.hp) if is_instance_valid(ship) else -1, int(ship.max_hp) if is_instance_valid(ship) else -1, (w.get("enemies") as Array).size(), near]
+
+
 ## Đi bằng phím tới goal (toàn cục, chỉ xét x/z). Trả về quãng còn lại.
+static var _lost := false
+
 static func _walk_to(goal: Vector3, limit: float, tol := 1.5) -> float:
 	var t := 0.0
 	var d := Vector3.ZERO
@@ -319,6 +353,9 @@ static func _walk_to(goal: Vector3, limit: float, tol := 1.5) -> float:
 		ch.cam_yaw = atan2(-d.x, -d.z)
 		await w.get_tree().physics_frame
 		t += 1.0 / 60.0
+		if not ch.active and not _lost:
+			_lost = true
+			print(tag, " thôi đi bộ giữa chừng sau ", snappedf(t, 0.1), " s ở ", ch.global_position.snapped(Vector3.ONE * 0.1), ": ", _why())  # no-tr
 	Input.action_release("move_fwd")
 	Input.action_release("sprint")
 	await _wait(0.2)
