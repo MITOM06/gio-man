@@ -184,6 +184,7 @@ func _process(delta: float) -> void:
 	if world == null:
 		return
 	_t += delta
+	_next_frame.emit()      # cụm đang dựng dở (xem _pause) làm tiếp một lát
 	if not _detail_wait.is_empty():
 		var w: Array = _detail_wait.pop_front()
 		if is_instance_valid(w[0]):
@@ -207,7 +208,8 @@ func _process(delta: float) -> void:
 			continue
 		var sp: Vector3 = places[id]["pos"]
 		var d := Vector2(p.x - sp.x, p.z - sp.z).length()
-		if d < LOAD_R and not _live.has(id) and not built:
+		if d < LOAD_R and not _live.has(id) and not built and not _busy:
+			_staged = d > SPREAD_R
 			_build(id)
 			built = true
 		elif d > FREE_R and _live.has(id):
@@ -606,8 +608,28 @@ static func _m_print() -> Material:
 	return GeoKit.flat("frost_print", Color(0.34, 0.42, 0.55), 1.0)
 
 
+## AG2: tàu kẹt băng dựng một lèo mất 120-390 ms (khựng thấy rõ lúc đi tàu tới cách 650 m). Người chơi còn cách
+## hơn SPREAD_R (chưa thể đứng trên cụm) thì chia ra: mỗi khung làm khoảng SLICE_MS rồi nghỉ tới khung sau (xem
+## _pause); đang ở ngay đó mới dựng (đọc save, dịch chuyển) thì vẫn làm một lèo để có sàn dưới chân ngay.
+signal _next_frame
+const SLICE_MS := 5.0
+const SPREAD_R := 60.0
+var _busy := false          # đang dựng dở một cụm: chưa dựng cụm khác (chung _root, _b, _sm...)
+var _staged := false
+var _slice0 := 0
+
+
+func _pause() -> void:
+	if not _staged or Time.get_ticks_usec() - _slice0 < int(SLICE_MS * 1000.0):
+		return
+	build_ms_max = maxf(build_ms_max, (Time.get_ticks_usec() - _slice0) / 1000.0)
+	await _next_frame
+	_slice0 = Time.get_ticks_usec()
+
+
 func _build(id: String) -> void:
-	var t0 := Time.get_ticks_usec()
+	_busy = true
+	_slice0 = Time.get_ticks_usec()
 	var sp: Dictionary = places[id]
 	_id = id
 	_isl = null
@@ -628,11 +650,11 @@ func _build(id: String) -> void:
 	_state.erase(id)      # câu đố dở dang làm lại từ đầu (đền gió đặt góc tượng ban đầu khi dựng)
 	match str(PLACES[id]["kind"]):
 		"ship_a":
-			_b_ship_a()
+			await _b_ship_a()
 		"ship_b":
-			_b_ship_b()
+			await _b_ship_b()
 		"ship_c":
-			_b_ship_c()
+			await _b_ship_c()
 		"temple_a":
 			_b_hall(false)
 		"temple_b":
@@ -651,7 +673,8 @@ func _build(id: String) -> void:
 	_root = null
 	_body = null
 	_isl = null
-	build_ms_max = maxf(build_ms_max, (Time.get_ticks_usec() - t0) / 1000.0)
+	_busy = false
+	build_ms_max = maxf(build_ms_max, (Time.get_ticks_usec() - _slice0) / 1000.0)
 
 
 func _lamp(pos: Vector3, col: Color, energy := 1.1, rng := 9.0) -> void:
@@ -839,6 +862,7 @@ func _hull(length: float, w: float, h: float, breach: Array, gaps: Array, hatch 
 		var z1: float = cuts[i + 1]
 		if z1 - z0 < 0.05:
 			continue
+		await _pause()
 		var zm := (z0 + z1) * 0.5
 		var w0 := _hw(z0, length, w)
 		var w1 := _hw(z1, length, w)
@@ -1154,6 +1178,7 @@ func _ice_pack(length: float, w: float, skips: Array, seed_v: int, heavy := -1.0
 		var z := -length * 0.5 - 0.3
 		var i := 0
 		while z < length * 0.5 + 0.8:
+			await _pause()
 			var free := true
 			for g: Array in skips:
 				if float(g[0]) == s and z > float(g[1]) - 1.6 and z < float(g[2]) + 1.6:
@@ -1261,16 +1286,21 @@ func _b_ship_a() -> void:
 	var H := A_H
 	var dark := Settlement.m_dark()
 	var plank := Settlement.m_wood()
-	_hull(L, W, H, [], [[1.0, 2.4, 4.0]], Vector2(-9.0, -3.6), 1.7, 6.4, -14.0)
+	await _hull(L, W, H, [], [[1.0, 2.4, 4.0]], Vector2(-9.0, -3.6), 1.7, 6.4, -14.0)
+	await _pause()
 	# Ba cột: cột trước gãy ngọn, cột chính còn nguyên, cột sau (xuyên khoang thuyền trưởng) rách buồm
 	_mast(13.0, H, 26.0, [[10.5, 15.0, 1], [18.5, 11.0, 2]], _hw(13.0, L, W), 0.42, 1.0, true)
+	await _pause()
 	_mast(1.0, H, 34.0, [[12.5, 18.0, 0], [23.0, 13.0, 1], [29.5, 8.5, 0]], W, 0.48, 0.0)
+	await _pause()
 	_mast(-19.0, H, 24.0, [[11.0, 12.0, 1], [17.5, 8.5, 0]], _hw(-19.0, L, W) + 0.05, 0.36, -1.0, false, 3.8)
+	await _pause()
 	var mt := Vector3(0, H + 34.0, 1.0)
 	_sm.cyl(Settlement.m_rope(), mt, Vector3(0, H + 17.0, 13.0), 0.04, 0.04, 4, false)
 	_sm.cyl(Settlement.m_rope(), Vector3(0, H + 20.4, 1.0), Vector3(0, H + 15.0, -19.0), 0.04, 0.04, 4, false)
 	_sm.cyl(Settlement.m_rope(), Vector3(0, H + 15.6, 13.0), Vector3(0, H + 6.5, L * 0.5 + 6.0), 0.04, 0.04, 4, false)
 	_gunports(L, W, [-17.0, -13.2, -9.4, -5.6, 7.6, 11.4, 15.2], H - 1.5)
+	await _pause()
 	# Thang dây mạn phải
 	var lx := W + 0.42
 	_rope_ladder(lx, 3.2, 0.0, H, Vector3(0, 0, 1))
@@ -1280,8 +1310,11 @@ func _b_ship_a() -> void:
 	_item("up", Vector3(lx + 0.6, 0.9, 3.2), {"a": a, "b": b, "over": over, "r": 1.6})
 	_item("down", over + Vector3(0, 0.9, 0), {"a": a, "b": b, "over": over, "r": 1.4})
 	_quarterdeck(L, W, H)
+	await _pause()
 	_forecastle(L, W, H)
+	await _pause()
 	_stern_dress(L, W, H)
+	await _pause()
 	# Boong chính: pháo, tời, đống tuyết, xà gãy, buồm vắt mạn
 	for cz: float in [-6.2, 7.6, 11.0]:
 		for s: float in [-1.0, 1.0]:
@@ -1306,6 +1339,7 @@ func _b_ship_a() -> void:
 	fs.size = Vector3(0.6, 0.6, fa.distance_to(fb))
 	_col(fs, GeoKit.beam_xf(fa, fb))
 	_draped_sail(_hw(-10.0, L, W), -10.0, H + 1.1, 1.0)
+	await _pause()
 	# Khoang thuyền trưởng dưới lầu lái
 	var wood := Settlement.m_dark()
 	var z1 := -14.0
@@ -1330,6 +1364,7 @@ func _b_ship_a() -> void:
 	_b.box(_m_snow(), Vector3(0.8, 0.015, 0.55), Transform3D(Basis(Vector3.UP, 0.3), Vector3(2.6, H + 0.86, -16.4)), 0.0)
 	_lamp(Vector3(0, H + 2.2, -18.0), Color(0.75, 0.86, 1.0), 1.0, 8.0)
 	_cover(Vector3(0, H + 1.35, zc), Vector3(W - 0.3, 1.4, (z1 - z0) * 0.5))
+	await _pause()
 	# Hầm: thùng, võng, sổ kho, chìa khoá
 	for p: Vector3 in [Vector3(4.7, 0, 9.0), Vector3(4.7, 0, 8.0), Vector3(4.6, 0, 6.9), Vector3(-4.9, 0, -2.0), Vector3(-4.9, 0, -3.0),
 			Vector3(4.9, 0, -5.0), Vector3(4.9, 0, -12.0), Vector3(4.9, 0, -13.1), Vector3(3.3, 0, -19.4), Vector3(4.0, 0, -18.3), Vector3(4.3, 0, -17.2)]:
@@ -1357,7 +1392,9 @@ func _b_ship_a() -> void:
 	_lamp(Vector3(0, 3.2, 10.0), Color(1.0, 0.72, 0.45), 1.5, 14.0)
 	_lamp(Vector3(0, 3.2, -11.0), Color(0.65, 0.80, 1.0), 1.4, 14.0)
 	_lamp(Vector3(1.0, 2.6, -19.0), Color(1.0, 0.72, 0.45), 0.7, 7.0)
-	_ice_pack(L, W, [[1.0, 1.0, 5.4]], 11, -1.0)
+	await _pause()
+	await _ice_pack(L, W, [[1.0, 1.0, 5.4]], 11, -1.0)
+	await _pause()
 	_trail(Vector3(lx + 0.8, 0, 4.0), Vector3(17.0, 0, 17.0))
 	_burnt_camp(Vector3(18.5, _gy(18.5, 18.5), 18.5))
 
@@ -1556,7 +1593,8 @@ func _b_ship_b() -> void:
 	var L := 24.0
 	var W := 4.4
 	var H := 3.1
-	_hull(L, W, H, [[-1.0, -1.5, 3.5]], [], Vector2(-7.0, -3.4), 0.8)
+	await _hull(L, W, H, [[-1.0, -1.5, 3.5]], [], Vector2(-7.0, -3.4), 0.8)
+	await _pause()
 	_mast(-9.8, H, 17.0, [[8.0, 9.5, 1], [13.0, 6.5, 0]], _hw(-9.8, L, W), 0.3, -1.0)
 	# Cột buồm trước gãy đổ xuống băng
 	var fa := Vector3(5.6, 0.45, 2.0)
@@ -1573,6 +1611,7 @@ func _b_ship_b() -> void:
 	for k0 in 2:
 		var y0 := 1.0 + k0 * 0.2
 		_b.box(_m_sail(), Vector3(2.4, 0.05, 1.8), Transform3D(Basis(Vector3.UP, 0.6 + k0 * 1.2), Vector3(9.0 + k0 * 2.4, 0.12 * y0, 4.0 + k0 * 2.2)), 0.0)
+	await _pause()
 	# Ván gãy quanh chỗ toác
 	for i in 5:
 		var q := Vector3(-W - 1.2 - float(i % 3) * 0.6, 0.08, -2.6 + i * 1.6)
@@ -1582,6 +1621,7 @@ func _b_ship_b() -> void:
 	for k1 in 4:
 		var bz := -1.4 + k1 * 1.6
 		_sm.cyl(Settlement.m_old(), Vector3(-W - 0.1, H - 0.4, bz), Vector3(-W - 0.5, H - 1.2 - float(k1 % 2) * 0.3, bz + 0.3), 0.08, 0.0, 4, false)
+	await _pause()
 	# Vách ngăn khoang mũi + tấm ván giấu
 	var zb := 5.5
 	var wb := _hw(zb, L, W) - 0.2
@@ -1601,12 +1641,14 @@ func _b_ship_b() -> void:
 	_crate(Vector3(2.2, 0, -10.6), 1.0, 0.2)
 	_lamp(Vector3(0, 2.4, -6.0), Color(0.65, 0.80, 1.0), 0.9, 9.0)
 	_lamp(Vector3(-2.5, 2.2, 1.0), Color(0.75, 0.86, 1.0), 0.8, 7.0)
+	await _pause()
 	# Vết khắc trên sàn boong gần mũi
 	for k in 7:
 		_sm.box(_m_ink(), Vector3(1.1 if k % 3 != 2 else 0.6, 0.01, 0.05), Transform3D(Basis(Vector3.UP, 0.06 * (k % 2)), Vector3(1.4, H + 0.03, 3.0 + k * 0.18)), 0.0)
 	_item("note", Vector3(1.4, H + 0.9, 3.5), {"n": 1, "r": 1.6})
 	_crate(Vector3(-2.6, H, 4.0), 0.9, 0.3)
 	_barrel(Vector3(2.8, H, -1.0))
+	await _pause()
 	# Đồ nghề săn cá voi: nồi nấu mỡ, lao móc dựng ở mạn
 	_box(Settlement.m_stone(), Vector3(1.5, 0.5, 1.5), Vector3(-2.3, H + 0.25, -1.4))
 	_b.cyl(Settlement.m_iron(), Vector3(-2.3, H + 0.5, -1.4), Vector3(-2.3, H + 1.15, -1.4), 0.45, 0.66, 11)
@@ -1621,7 +1663,9 @@ func _b_ship_b() -> void:
 	_heap(Vector3(3.2, H, -7.6), 1.4, 0.5, 1.8, true, 4)
 	_heap(Vector3(-3.0, H, -5.6), 1.2, 0.35, 1.4, false, 2)
 	_draped_sail(_hw(-5.0, L, W), -5.0, H + 1.1, 1.0)
-	_ice_pack(L, W, [[-1.0, -2.8, 4.8]], 21, 1.0)
+	await _pause()
+	await _ice_pack(L, W, [[-1.0, -2.8, 4.8]], 21, 1.0)
+	await _pause()
 	_trail(Vector3(-W - 0.8, 0, 1.0), Vector3(-15.0, 0, -9.0))
 	_burnt_camp(Vector3(-16.5, _gy(-16.5, -10.0), -10.0))
 
@@ -1633,7 +1677,8 @@ func _b_ship_c() -> void:
 	var W := 5.4
 	var H := 1.9
 	var dark := Settlement.m_dark()
-	_hull(L, W, H, [], [[1.0, -5.2, -2.8]], Vector2.ZERO, 1.2)
+	await _hull(L, W, H, [], [[1.0, -5.2, -2.8]], Vector2.ZERO, 1.2)
+	await _pause()
 	_ramp(_m_snow(), Vector3(W + 4.4, 0.0, -4.0), Vector3(W + 0.25, H, -4.0), 2.2, 0.5, false)
 	for sz: float in [-1.0, 1.0]:
 		_heap(Vector3(W + 2.6, 0.0, -4.0 + sz * 1.25), 1.7, 0.6, 1.5, true, 2 + int(sz))
@@ -1641,6 +1686,8 @@ func _b_ship_c() -> void:
 	var py := H + 7.0
 	_mast(4.0, H, 22.0, [[10.2, 12.0, 0], [17.0, 8.0, 1]], _hw(4.0, L, W), 0.3, 1.0)
 	_mast(-6.0, H, 17.0, [[7.5, 10.0, 1], [12.6, 7.0, 2]], W, 0.3, -1.0)
+	await _pause()
+	await _pause()
 	# Đài quan sát: sàn phía mũi của cột; mép sàn lùi 0,35 m khỏi người đang leo thang (không lún vào ván)
 	_box(Settlement.m_wood(), Vector3(2.4, 0.2, 1.6), Vector3(0, py - 0.1, 6.15), 0.0, true, 0.02)
 	_b.beam(dark, Vector3(1.0, py - 1.8, 4.1), Vector3(1.0, py - 0.2, 6.4), 0.16, 0.16)
@@ -1666,6 +1713,7 @@ func _b_ship_c() -> void:
 	_crate(Vector3(-2.0, H, 11.0), 1.0, 0.7)
 	_crate(Vector3(-0.8, H, 11.6), 0.9, 0.1)
 	_crate(Vector3(-1.4, H + 0.95, 11.3), 0.7, 0.4)
+	await _pause()
 	# Buồng đuôi đóng kín (đã sập cửa), cửa sổ đóng băng
 	_box(_m_hull(true), Vector3(6.4, 2.3, 3.0), Vector3(0, H + 1.15, -14.6))
 	_box(dark, Vector3(6.8, 0.2, 3.4), Vector3(0, H + 2.4, -14.6))
@@ -1681,7 +1729,10 @@ func _b_ship_c() -> void:
 	_heap(Vector3(-3.5, H, 9.6), 1.8, 0.65, 1.8, true, 3)
 	_heap(Vector3(2.0, H, -12.4), 2.6, 0.4, 1.4, false, 4)
 	_draped_sail(-_hw(6.0, L, W), 6.0, H + 1.1, -1.0)
-	_ice_pack(L, W, [[1.0, -6.0, -2.0]], 31, -1.0, 0.65)
+	await _pause()
+	await _ice_pack(L, W, [[1.0, -6.0, -2.0]], 31, -1.0, 0.65)
+	await _pause()
+	await _pause()
 	# Lều cháy phía mũi + chỗ đào
 	var cz := L * 0.5 + 11.0
 	var camp := Vector3(3.0, _gy(3.0, cz), cz)
