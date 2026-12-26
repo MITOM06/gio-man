@@ -856,9 +856,13 @@ func _repopulate() -> void:
 		c.speed = _rng.randf_range(1.2, 1.6)
 		c.wait = _rng.randf() * 4.0
 	_missing = 0
+	var gi := 0
 	for patrol: Array in _lost_guards:
 		if not patrol.is_empty():
-			_make_guard(nodes[patrol[0]], patrol, GUARD_LINES)
+			# Rải dọc tuyến như lúc dựng ban đầu: cùng một nút thì mấy lính trùng khít rồi đi dính chùm.
+			var gd := _make_guard(nodes[patrol[(gi * 2) % patrol.size()]], patrol, GUARD_LINES)
+			gd.patrol_i = (gi * 2 + 1) % patrol.size()
+			gi += 1
 	_lost_guards.clear()
 
 

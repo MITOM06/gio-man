@@ -438,8 +438,13 @@ func _tower_col(t: Tower, pos: Vector3, size: Vector3, basis_: Basis) -> void:
 
 
 ## Lính gác đứng trên sàn pháo (chỉ để nhìn), dựng khi người chơi tới gần, dọn khi đi xa / tháp sập / đã chiếm.
+var _sentry_on := false
+
+
 func _update_sentries(dist: float) -> void:
-	var want := state != "captured" and dist < SENTRY_R
+	# Vùng đệm 60 m: đứng / neo tàu ngay mép tầm thì không dựng rồi dọn lính liên tục.
+	_sentry_on = state != "captured" and dist < (SENTRY_R + 60.0 if _sentry_on else SENTRY_R)
+	var want := _sentry_on
 	for t: Tower in towers:
 		var has := is_instance_valid(t.sentry)
 		if want and t.alive and not has:
