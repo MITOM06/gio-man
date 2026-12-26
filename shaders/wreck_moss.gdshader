@@ -49,4 +49,11 @@ void fragment() {
 	ALBEDO = col;
 	ROUGHNESS = 1.0;
 	ALPHA = clamp(film + moss * amount + dotm * 0.9, 0.0, 0.92);
+	if (CAMERA_POSITION_WORLD.y > 0.4 && wpos.y < -0.5) {
+		// Nhìn từ trên tàu xuống: lớp phủ này vẽ sau mặt biển nên phải tự chìm vào màu nước, chỉ còn bóng mờ dưới sâu.
+		vec3 to = wpos - CAMERA_POSITION_WORLD;
+		float path = -wpos.y * length(to) / max(-to.y, 0.5);
+		ALBEDO = mix(vec3(0.0, 0.012, 0.020), col, exp(-path * 0.16));
+		ALPHA = 0.80 * exp(-path * 0.018);
+	}
 }

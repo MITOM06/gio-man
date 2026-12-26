@@ -290,11 +290,6 @@ func _color(b: Vector2, h: float, slope: float, cover: float, x: float, z: float
 
 # ---------- Vòng đời ----------
 
-## Đáy ở điểm này đang hiện (ô đã dựng và có người dưới nước)?
-func shown_at(x: float, z: float) -> bool:
-	return visible and _tiles.has(Vector2i(floori(x / TILE), floori(z / TILE)))
-
-
 func _wanted(cam: Camera3D) -> bool:
 	if force:
 		return true

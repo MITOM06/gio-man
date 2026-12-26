@@ -45,7 +45,6 @@ var xf_y := 0.0                    # mức nền của công trình
 var air: Array = []                # túi khí: [tâm mặt nước (toàn cục), bán kính, cao tới trần]
 
 var _noise: FastNoiseLite
-var _apron: MeshInstance3D = null
 var _sea: SeaFloor = null          # đáy biển chung cả hải đồ; không có (tools/dive_view.gd) thì tự dựng nền
 var _rng := RandomNumberGenerator.new()
 var _content: Node3D
@@ -111,11 +110,6 @@ static func floor_h(noise: FastNoiseLite, d: float, x: float, z: float, flat := 
 func _h(x: float, z: float) -> float:
 	if _sea != null:
 		return _sea.at(position.x + x, position.z + z)
-	return _plain_h(x, z)
-
-
-## Nền điểm lặn đứng riêng, mép sụt xuống vực tối.
-func _plain_h(x: float, z: float) -> float:
 	var r := sqrt(x * x + z * z) / radius
 	return floor_h(_noise, depth, x, z, float(def.get("flat", 0.0))) - 10.0 * smoothstep(0.78, 1.0, r)
 
@@ -133,9 +127,8 @@ func _ground(x: float, z: float) -> Vector3:
 	return Vector3(x, _h(x, z), z)
 
 
-## Có đáy biển chung thì đây chỉ là tấm nền thưa để nhìn từ mặt nước xuống (đáy biển chung không dựng khi không ai lặn).
 func _build_seabed() -> void:
-	var n := 60 if _sea == null else 30
+	var n := 60
 	var step := radius * 2.0 / float(n)
 	var verts := PackedVector3Array()
 	var cols := PackedColorArray()
@@ -146,8 +139,10 @@ func _build_seabed() -> void:
 		for i in n + 1:
 			var x := -radius + i * step
 			var z := -radius + j * step
-			verts.append(Vector3(x, _plain_h(x, z) - (0.0 if _sea == null else 0.2), z))
-			norms.append(Vector3(_plain_h(x - 1.0, z) - _plain_h(x + 1.0, z), 2.0, _plain_h(x, z - 1.0) - _plain_h(x, z + 1.0)).normalized())
+			var h := _h(x, z)
+			verts.append(Vector3(x, h, z))
+			var nrm := Vector3(_h(x - 1.0, z) - _h(x + 1.0, z), 2.0, _h(x, z - 1.0) - _h(x, z + 1.0)).normalized()
+			norms.append(nrm)
 			var patch := smoothstep(-0.1, 0.45, _noise.get_noise_2d(x * 2.3 + 200.0, z * 2.3))
 			var c := SAND.lerp(SAND_DARK, patch * 0.7)
 			# Càng ra mép càng tối dần vào vực.
@@ -177,9 +172,6 @@ func _build_seabed() -> void:
 	mi.material_override = SeaLife.vcol_mat("seabed", 1.0)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_content.add_child(mi)
-	if _sea != null:
-		_apron = mi
-		return
 	var cs := CollisionShape3D.new()
 	cs.shape = mesh.create_trimesh_shape()
 	add_child(cs)
@@ -1311,10 +1303,6 @@ func _process(delta: float) -> void:
 	sharks = sharks.filter(func(s: Variant) -> bool: return is_instance_valid(s))
 	var cam := get_viewport().get_camera_3d()
 	var near := cam != null and Vector2(cam.global_position.x - position.x, cam.global_position.z - position.z).length() < HIDE_DIST
-	if near and _sea != null:
-		if _apron == null:
-			_build_seabed()
-		_apron.visible = not _sea.shown_at(position.x, position.z)
 	if near != _content.visible:
 		_content.visible = near
 		_content.process_mode = Node.PROCESS_MODE_INHERIT if near else Node.PROCESS_MODE_DISABLED

@@ -11,8 +11,11 @@ void vertex() {
 }
 
 void fragment() {
+	if (CAMERA_POSITION_WORLD.y > 0.4) {
+		discard;          // vật trong suốt vẽ sau mặt biển: đứng trên tàu sẽ thấy lộ qua nước
+	}
 	float d = length(UV * 2.0 - 1.0);
-	float a = 1.0 - smoothstep(0.25, 1.0, d);
+	float a = 1.0 - smoothstep(0.42, 1.0, d);
 	ALBEDO = vec3(0.010, 0.022, 0.028);
-	ALPHA = COLOR.r * a * a;
+	ALPHA = COLOR.r * a;
 }
