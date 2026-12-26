@@ -6,9 +6,11 @@ extends RefCounted
 ##   d/e  cú cuối: cá lao tới (d) / vọt từ dưới lên (e); nhảy trước khi đập; bơi về, trèo tàu, cá cắn người chậm
 ##   f    bãi không có cá bơi sẵn, đúng một con; kéo cá; bảng chọn; con to hơn tới trần; Esc; trả trạng thái
 ##   moi  người chơi trung bình (ngắm lệch vài độ, phản xạ chậm): tỉ lệ thắng, thời gian một trận
-##   anh1, anh2, anh3  chụp ảnh (cần cửa sổ)
+##   anh1, anh2, anh3 (anh = cả ba)  chụp ảnh (cần cửa sổ)
+## Nhiều phần thì cách nhau dấu phẩy; bỏ trống = a tới f.
 
 static var bad: Array = []
+static var _fin := ""        # phần nào chạy trọn tới cuối (lỗi script giữa chừng thì không đặt được)
 
 
 static func _ok(c: bool, tag: String, info: Variant = "") -> void:
@@ -28,7 +30,8 @@ static func run(w: Node) -> void:
 	w.daynight.call("set_hour", 10.0)
 	w._test_hunt_ship()
 	await w._wait(0.8)
-	for p: String in (["a", "b", "c", "d", "e", "f"] if part == "" else [part]):
+	for p: String in (["a", "b", "c", "d", "e", "f"] if part == "" else ["anh1", "anh2", "anh3"] if part == "anh" else Array(part.split(","))):
+		_fin = ""
 		match p:
 			"a": await _part_a(w)
 			"b": await _part_b(w)
@@ -40,6 +43,7 @@ static func run(w: Node) -> void:
 			"anh1": await _anh1(w)
 			"anh2": await _anh2(w)
 			"anh3": await _anh3(w)
+		_ok(_fin != "", "chay_tron_phan_" + p)
 	print("SANCA OK" if bad.is_empty() else "SANCA FAIL %s" % str(bad))
 
 
@@ -142,7 +146,7 @@ static func _part_a(w: Node) -> void:
 		if kind == "white":
 			var gold0 := Game.gold
 			var n := 0
-			while f.alive and n < 12:
+			while f.alive and n < 30:
 				f.hurt(f.strike_damage(1.0))
 				n += 1
 			_ok(n + 3 == int(f.hits), "du_so_cu_thi_chet", "%d cú" % (n + 3))
@@ -153,6 +157,7 @@ static func _part_a(w: Node) -> void:
 			_ok(f.sticks.size() == 3 and is_instance_valid(f.sticks[0].node), "chet_roi_lao_van_cam")
 		h.abort()
 		await w._wait(0.3)
+	_fin = "xong"
 
 
 static func _part_b(w: Node) -> void:
@@ -174,6 +179,7 @@ static func _part_b(w: Node) -> void:
 			# Ngắm lệch 3 độ (người chơi thường).
 			_aim_cam(h, f.global_position)
 			h._cam_yaw += deg_to_rad(3.0) * (1.0 if i % 2 == 0 else -1.0)
+			f.hp = f.max_hp
 			var hp0 := f.hp
 			_mouse(w, true)
 			await w._wait(0.85)
@@ -219,6 +225,7 @@ static func _part_b(w: Node) -> void:
 	_ok(absf(l.x) > (w.player_ship as Ship).half_beam + 1.0, "xuong_khong_vao_vo_tau", "%.1f m cách tim tàu" % absf(l.x))
 	h.abort()
 	await w._wait(0.3)
+	_fin = "xong"
 
 
 static func _part_c(w: Node) -> void:
@@ -288,6 +295,12 @@ static func _part_c(w: Node) -> void:
 					var fwd := -h.boat.global_transform.basis.z
 					Input.action_press("move_fwd")
 					var cr := to.normalized().cross(fwd).y
+					if f.state == "slap":
+						# Đuôi giơ trước mũi thì chèo lùi, sau lái thì chèo tới.
+						var tl := (f.tail_tip() - h.boat.global_position).dot(fwd)
+						if tl > 0.0:
+							Input.action_release("move_fwd")
+							Input.action_press("move_back")
 					if f.state != "slap" and absf(to.normalized().dot(fwd)) > 0.5:
 						Input.action_press("move_left" if cr > 0.0 else "move_right")
 					else:
@@ -295,7 +308,7 @@ static func _part_c(w: Node) -> void:
 						Input.action_release("move_right")
 				if in_atk and not f.attacking():
 					break
-			for ac: String in ["move_fwd", "move_left", "move_right"]:
+			for ac: String in ["move_fwd", "move_back", "move_left", "move_right"]:
 				Input.action_release(ac)
 			tries += 1
 			if h.boat_hp == hp0:
@@ -306,11 +319,15 @@ static func _part_c(w: Node) -> void:
 		await w._wait(0.3)
 	# Trúng lao lúc đang lấy đà / lao tới thì bỏ đòn.
 	f = await _begin(w, "white", 16.0)
+	f._stagger = 0
 	f._go("charge")
+	f.hurt(f.strike_damage(1.0))
+	_ok(f.attacking(), "mot_cu_chua_du_bo_don", f.state)
 	f.hurt(f.strike_damage(1.0))
 	_ok(not f.attacking() and f._atk_cd > 6.0, "trung_lao_thi_bo_don", f.state)
 	h.abort()
 	await w._wait(0.3)
+	_fin = "xong"
 
 
 static func _part_finale(w: Node, kind: String) -> void:
@@ -360,7 +377,7 @@ static func _part_finale(w: Node, kind: String) -> void:
 		for m: Dictionary in h.swim.men:
 			if str(m.st) in ["wall", "mantle"]:
 				climbed[int(m.id)] = true
-		if ch.level == "swim" and (kind == "rush" or t > 14.0):
+		if ch.level == "swim" and (kind == "rush" or t > 6.0):
 			var lt := ShipLayout.ladder_near(s.prof, ShipLayout.t_of(s.prof, s.visual.to_local(ch.global_position).z))
 			var side := signf(s.visual.to_local(ch.global_position).x)
 			var hp := PlayerCharacter._hull_point(s.prof, lt, 0.0, side)
@@ -385,6 +402,7 @@ static func _part_finale(w: Node, kind: String) -> void:
 		"%d người, trên tàu %d (lúc đi săn %d)" % [Game.crew.size(), s.crew.size(), on0])
 	await w._wait(7.0)
 	_ok(w.get_tree().get_nodes_in_group("sea_beast").filter(func(n: Node) -> bool: return n is BigFish).is_empty(), "ca_bo_di_" + kind)
+	_fin = "xong"
 
 
 static func _fish_count(w: Node) -> int:
@@ -468,6 +486,7 @@ static func _part_f(w: Node) -> void:
 	await w._wait(1.2)
 	_ok(w.mode == 1 and w.character.ship == s and w.character.local.distance_to(at) < 0.4, "di_tu_boong_ve_dung_cho", w.character.local.distance_to(at))
 	w._enter_sail()
+	_fin = "xong"
 
 
 ## Người chơi trung bình với bản mới: thấy cá trễ 0,33 s, ngắm lệch vài độ, một nửa số lần thấy báo thì chèo né.
@@ -495,6 +514,7 @@ static func _part_moi(w: Node) -> void:
 			var charge_for := 1.0
 			var warn_t := -1.0
 			var dodge := false
+			var dodge_key := "move_fwd"
 			var wait := 0.0
 			while t < 300.0 and h.active and h.state == "hunting" and is_instance_valid(f) and f.alive:
 				await w.get_tree().process_frame
@@ -519,13 +539,15 @@ static func _part_moi(w: Node) -> void:
 				if f.attacking() and warn_t < 0.0:
 					warn_t = t
 					dodge = rng.randf() < 0.5
+					var tl2 := (f.tail_tip() if f.state == "slap" else f.global_position) - h.boat.global_position
+					dodge_key = "move_back" if tl2.dot(-h.boat.global_transform.basis.z) > 0.0 else "move_fwd"
 				elif not f.attacking():
 					warn_t = -1.0
 				if dodge and warn_t >= 0.0 and t > warn_t + 0.8:
-					Input.action_press("move_fwd")
+					Input.action_press(dodge_key)
 				else:
-					Input.action_release("move_fwd")
-			Input.action_release("move_fwd")
+					Input.action_release(dodge_key)
+			Input.action_release(dodge_key)
 			var hits := f.sticks.size() if is_instance_valid(f) else 0
 			hits_all += hits
 			left += h.boat_hp
@@ -538,6 +560,7 @@ static func _part_moi(w: Node) -> void:
 			await w._wait(0.5)
 			_no_enemies(w)
 		print("SANCA MOI ", kind, " ti le thang=", wins, "/", n_tr, " tg tb=", snappedf(tsum / maxf(1.0, wins), 0.1), " phong=", throws, " trung=", hits_all, " xuong con tb=", float(left) / n_tr)
+	_fin = "xong"
 
 
 # ---------- Ảnh ----------
@@ -615,6 +638,7 @@ static func _anh1(w: Node) -> void:
 	_aim_cam(h, f.global_position)
 	await _snap(w, "bao")
 	h.abort()
+	_fin = "xong"
 
 
 ## Hai cảnh cuối và đoạn bơi về.
@@ -673,6 +697,7 @@ static func _anh2(w: Node) -> void:
 		w._enter_sail()
 		w.on_crew_hired()
 		await w._wait(0.5)
+	_fin = "xong"
 
 
 ## Cá chết nổi, kéo cá lên mạn, bảng chọn.
@@ -724,3 +749,4 @@ static func _anh3(w: Node) -> void:
 			h.set_process(true)
 		h.abort()
 		await w._wait(0.4)
+	_fin = "xong"

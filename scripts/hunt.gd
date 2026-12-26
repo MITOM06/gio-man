@@ -313,7 +313,7 @@ func _on_warned(f: BigFish) -> void:
 	Sfx.play("alert", f.global_position, 2.0)
 	if not _warned_once:
 		_warned_once = true
-		Game.say("Nó sắp đánh xuồng: chèo tránh ra, hoặc phóng trúng để nó bỏ cuộc.")
+		Game.say("Nó sắp đánh xuồng: chèo tránh ra, hoặc phóng trúng hai cú mạnh để nó bỏ cuộc.")
 
 
 func _on_rammed(f: BigFish) -> void:

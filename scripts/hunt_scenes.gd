@@ -6,7 +6,10 @@ extends Node3D
 ## - haul: tàu mình quay hai cần gỗ ra ngoài mạn, thuỷ thủ kéo dây từng nhịp đưa cá lên, lao còn cắm trên thân.
 ## - choice: bảng "Săn con to hơn" / "Thôi, đi tiếp".
 
-const SWIM_R := 46.0           # cú cuối ở xa tàu hơn chừng này thì dời cảnh lại gần (giữa biển, sau màn tối nên không thấy)
+## Cú cuối diễn ra cách tàu trong khoảng này: xa quá thì bơi mãi không tới, gần quá thì chưa kịp bơi đã tới thang
+## (dời chỗ sau màn tối, giữa biển nên không thấy).
+const SWIM_NEAR := 34.0
+const SWIM_FAR := 46.0
 const HAUL_T := 7.0
 const PULL := 1.5              # một nhịp kéo dây
 
@@ -79,8 +82,8 @@ func start_finale(f: BigFish) -> void:
 	if is_instance_valid(s):
 		var d := _b - s.global_position
 		d.y = 0.0
-		if d.length() > SWIM_R:
-			var q := s.global_position + d.normalized() * SWIM_R
+		if d.length() > SWIM_FAR or d.length() < SWIM_NEAR and d.length() > 1.0:
+			var q := s.global_position + d.normalized() * clampf(d.length(), SWIM_NEAR, SWIM_FAR)
 			if float(h.world.call("terrain_height", q)) < -6.0:
 				_b = q
 	_fwd = Vector3(-sin(h._yaw), 0, -cos(h._yaw))
@@ -103,7 +106,7 @@ func start_finale(f: BigFish) -> void:
 	_v = Vector3.ZERO
 	_t_imp = 3.0 if kind == "rush" else 2.6
 	_t_end = _t_imp + (2.1 if kind == "rush" else 2.8)
-	var t0 := _t_imp - 1.15
+	var t0 := _t_imp - 1.3
 	# Người chèo sau nhảy trước, rồi tới người phóng, người chèo trước nhảy cuối.
 	_jump = [
 		{"n": h._rowers[1], "at": t0, "to": _b - _fwd * 4.5 + _a * 2.5},

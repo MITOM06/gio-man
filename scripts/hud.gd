@@ -433,7 +433,7 @@ const HELP_ROWS := {
 		"Rê chuột: nhìn quanh, ngắm vào giữa màn hình  ·  giữ chuột phải: nhìn gần",
 		"Giữ chuột trái: gồng lao, thả: phóng (thả sớm vẫn bay tới, đâm nông hơn)",
 		"W A S D: chèo, không bấm thì anh em tự giữ cự ly  ·  F: về tàu",
-		"Cá quay mặt lại quẫy nước là sắp đánh: chèo tránh, hoặc phóng trúng để nó bỏ cuộc",
+		"Cá quay mặt lại quẫy nước là sắp đánh: chèo tránh, hoặc phóng trúng hai cú mạnh để nó bỏ cuộc",
 		"Xuồng vỡ thì bơi về thang mạn tàu, giữ Shift kẻo cá đuổi kịp",
 	],
 }

@@ -775,14 +775,14 @@ msgstr "Hold left mouse: wind up, release: throw (an early release still flies, 
 msgid "W A S D: chèo, không bấm thì anh em tự giữ cự ly  ·  F: về tàu"
 msgstr "W A S D: row; hands off and the crew keeps the distance  ·  F: back to the ship"
 
-msgid "Cá quay mặt lại quẫy nước là sắp đánh: chèo tránh, hoặc phóng trúng để nó bỏ cuộc"
-msgstr "When the beast turns and thrashes it is about to strike: row clear, or land a harpoon to break it off"
+msgid "Cá quay mặt lại quẫy nước là sắp đánh: chèo tránh, hoặc phóng trúng hai cú mạnh để nó bỏ cuộc"
+msgstr "When the beast turns and thrashes it is about to strike: row clear, or land two hard throws to break it off"
 
 msgid "Xuồng vỡ thì bơi về thang mạn tàu, giữ Shift kẻo cá đuổi kịp"
 msgstr "If the boat breaks up, swim to the ship's side ladder; hold Shift or the beast will catch you"
 
-msgid "Nó sắp đánh xuồng: chèo tránh ra, hoặc phóng trúng để nó bỏ cuộc."
-msgstr "It's about to strike the boat: row clear, or land a harpoon to break it off."
+msgid "Nó sắp đánh xuồng: chèo tránh ra, hoặc phóng trúng hai cú mạnh để nó bỏ cuộc."
+msgstr "It's about to strike the boat: row clear, or land two hard throws to break it off."
 
 msgid "Xuồng sắp vỡ, còn chịu được %d lần!"
 msgstr "The boat's breaking up! She can take %d more."
