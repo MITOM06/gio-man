@@ -3198,12 +3198,14 @@ func _cave_mat() -> StandardMaterial3D:
 	return _tex_mat("cave_rock", "T_RockTrim_BaseColor.png", Color(0.42, 0.40, 0.37), 0.18)
 
 
-func _build_ruins(c: Vector2) -> void:
+func _build_ruins(c: Vector2, gate_yaw := NAN) -> void:
 	tag("build_ruins")
 	var st := _stone_mat()
 	var g := height_local(c.x, c.y)
 	var o := Vector3(c.x, g, c.y)
 	var yaw := _rng.randf() * TAU
+	if not is_nan(gate_yaw):
+		yaw = gate_yaw          # đảo lớn (big_isle.gd): chỗ hở làm cổng quay về phía lối mòn
 	var fx := Vector3(cos(yaw), 0, -sin(yaw))
 	var fz := Vector3(sin(yaw), 0, cos(yaw))
 	# Nền đền 3 bậc

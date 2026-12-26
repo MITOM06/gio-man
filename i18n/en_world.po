@@ -1578,13 +1578,13 @@ msgstr "From the tower on the peak you can see ships far out at sea, tiny as lea
 msgid "Già làng"
 msgstr "Village elder"
 
-msgid "Người Bản Sàn ở rừng này từ đời ông bà. Rừng cho gì thì lấy nấy."
+msgid "Người Làng Nhà Sàn ở rừng này từ đời ông bà. Rừng cho gì thì lấy nấy."
 msgstr "The Stilt Village has lived in this forest since our grandparents' day. We take what the forest gives."
 
-msgid "Đền cổ phía đông nam không phải của chúng tôi dựng. Nó có trước cả bản."
+msgid "Đền cổ phía đông nam không phải của chúng tôi dựng. Nó có trước cả làng."
 msgstr "We didn't build the old temple to the southeast. It was here before the village."
 
-msgid "Thợ săn Bản Sàn"
+msgid "Thợ săn Đại Ngàn"
 msgstr "Village hunter"
 
 msgid "Lợn rừng trên này dữ lắm, thấy nó cúi đầu là phải né."
@@ -1599,7 +1599,7 @@ msgstr "Weaver"
 msgid "Đi theo lối mòn phía bắc là tới Thác Bạc. Nước đổ trắng như dải lụa."
 msgstr "Follow the northern trail to Silver Falls. The water comes down white as a ribbon of silk."
 
-msgid "Cậu bé Bản Sàn"
+msgid "Cậu bé Đại Ngàn"
 msgstr "Village boy"
 
 msgid "Trên Đỉnh Mây Ngàn có cái chòi. Trời quang thì thấy cả Chu Sa."
@@ -1650,7 +1650,7 @@ msgstr "Đại Ngàn Island"
 msgid "Bãi Neo Thuyền"
 msgstr "Anchorage Beach"
 
-msgid "Bản Sàn"
+msgid "Làng Nhà Sàn"
 msgstr "Stilt Village"
 
 msgid "Thác Bạc"

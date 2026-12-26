@@ -2,7 +2,7 @@ class_name BigIsle
 extends Island
 ## AF5: ĐẢO LỚN ở vùng biển phía đông (rộng 2–2,5 km, gấp mấy lần đảo thường). Mỗi đảo một kiểu (theme):
 ##   trade   Đảo Chu Sa      cảng buôn lớn của Xích Thạch: thị trấn cảng, chợ lớn, xóm trên đồi, mỏ cũ, trại buôn lậu
-##   jungle  Đảo Đại Ngàn    rừng núi: bản nhà sàn, thác, đền cổ có hải tặc canh, hang, đỉnh núi nhìn xa
+##   jungle  Đảo Đại Ngàn    rừng núi: làng nhà sàn, thác, đền cổ có hải tặc canh, hang, đỉnh núi nhìn xa
 ##   volcano Đảo Hắc Thạch   núi lửa đá đen, sào huyệt hải tặc: pháo đài, ba trại, hang kho báu, bãi tàu đắm
 ##   atoll   Quần đảo Vành Ngọc  vành san hô quanh đầm nước nông: bến nhỏ của Bạch Hải, xóm ngọc trai, cồn cát giữa đầm
 ##
@@ -41,7 +41,7 @@ const DEFS := [
 		"peaks": [[-35.0, 0.22, 165.0, 300.0], [150.0, 0.5, 70.0, 210.0]],
 		"pois": [
 			{"id": "neo", "kind": "jetty", "name": "Bãi Neo Thuyền", "a": 182.0, "in": 4.0, "map": true},  # no-tr
-			{"id": "ban", "kind": "stilt", "name": "Bản Sàn", "a": 182.0, "in": 150.0, "h": [4.0, 22.0], "map": true},  # no-tr
+			{"id": "ban", "kind": "stilt", "name": "Làng Nhà Sàn", "a": 182.0, "in": 150.0, "h": [4.0, 22.0], "map": true},  # no-tr
 			{"id": "thac", "kind": "falls", "name": "Thác Bạc", "a": -92.0, "f": 0.36, "map": true},  # no-tr
 			{"id": "den", "kind": "ruins", "name": "Đền Cổ Đại Ngàn", "a": 58.0, "f": 0.5, "h": [8.0, 46.0], "map": true},  # no-tr
 			{"id": "trai1", "kind": "camp", "name": "Trại hải tặc", "a": 70.0, "f": 0.62, "h": [5.0, 40.0]},  # no-tr
@@ -90,10 +90,10 @@ const FOLK := {
 		["Cậu bé chăn dê", ["Lên tháp trên đỉnh nhìn thấy cả tàu ngoài khơi, bé tí như cái lá."]],
 	],
 	"dai_ngan/ban": [
-		["Già làng", ["Người Bản Sàn ở rừng này từ đời ông bà. Rừng cho gì thì lấy nấy.", "Đền cổ phía đông nam không phải của chúng tôi dựng. Nó có trước cả bản."]],
-		["Thợ săn Bản Sàn", ["Lợn rừng trên này dữ lắm, thấy nó cúi đầu là phải né.", "Hải tặc dựng trại cạnh đền cổ. Chúng đào bới tìm vàng suốt mấy tháng nay."]],
+		["Già làng", ["Người Làng Nhà Sàn ở rừng này từ đời ông bà. Rừng cho gì thì lấy nấy.", "Đền cổ phía đông nam không phải của chúng tôi dựng. Nó có trước cả làng."]],
+		["Thợ săn Đại Ngàn", ["Lợn rừng trên này dữ lắm, thấy nó cúi đầu là phải né.", "Hải tặc dựng trại cạnh đền cổ. Chúng đào bới tìm vàng suốt mấy tháng nay."]],
 		["Cô dệt vải", ["Đi theo lối mòn phía bắc là tới Thác Bạc. Nước đổ trắng như dải lụa."]],
-		["Cậu bé Bản Sàn", ["Trên Đỉnh Mây Ngàn có cái chòi. Trời quang thì thấy cả Chu Sa."]],
+		["Cậu bé Đại Ngàn", ["Trên Đỉnh Mây Ngàn có cái chòi. Trời quang thì thấy cả Chu Sa."]],
 	],
 	"vanh_ngoc/xom": [
 		["Thợ lặn ngọc trai", ["Nước đầm trong, lặn một hơi là thấy đáy. Ngọc thì phải có duyên.", "Cồn Cát Trắng giữa đầm có xác tàu cũ. Từ cầu gỗ bơi ra một quãng là tới."]],
@@ -802,6 +802,15 @@ func _plan_pois() -> void:
 				_blocked.append([p, 8.0])
 			"ruins":
 				_flat(p, 58.0, _avg_h(p, 14.0), 20.0)
+				# Chỗ tường hở làm cổng quay về nơi đầu tiên có lối mòn nối tới (mặc định: về phía tâm đảo).
+				var gd := -p.normalized()
+				for t: Variant in def.get("trails", []):
+					if t is Array and (str(t[0]) == str(sp["id"]) or str(t[1]) == str(sp["id"])):
+						var o := poi(str(t[1]) if str(t[0]) == str(sp["id"]) else str(t[0]))
+						if not o.is_empty():
+							gd = ((o["pos"] as Vector2) - p).normalized()
+							break
+				e["dir"] = gd
 				_clear(p, 30.0)
 				_blocked.append([p, 24.0])
 				e["r"] = 30.0
@@ -891,7 +900,8 @@ func _plan_light() -> void:
 	pois.append({"id": "hai_dang", "kind": "light", "name": "", "pos": best, "map": false, "spec": {}, "r": 14.0})
 
 
-func _trail_end(id: String) -> Vector2:
+## Đầu lối mòn ở nơi id; toward = vị trí đầu kia của lối (để biết lối tới từ hướng nào).
+func _trail_end(id: String, toward := Vector2.INF) -> Vector2:
 	if id == "port":
 		return _cp(52.0, 0.0)
 	var p := poi(id)
@@ -908,6 +918,11 @@ func _trail_end(id: String) -> Vector2:
 			return c - (p["dir"] as Vector2) * (FORT_R + 2.0)
 		"falls":
 			return c + (p["dir"] as Vector2) * 32.0
+		"ruins":
+			# Lối tới từ phía cổng thì dẫn tới trước cổng; lối từ phía khác dừng ngoài vòng tường đổ.
+			var gd: Vector2 = p["dir"]
+			var td := gd if toward == Vector2.INF else (toward - c).normalized()
+			return c + (gd if td.dot(gd) > 0.5 else td) * 21.0
 	return c
 
 
@@ -928,8 +943,8 @@ func _plan_trails() -> void:
 			var ends: Array = t
 			if (str(ends[0]) != "port" and poi(str(ends[0])).is_empty()) or (str(ends[1]) != "port" and poi(str(ends[1])).is_empty()):
 				continue
-			var a := _trail_end(str(ends[0]))
-			var b := _trail_end(str(ends[1]))
+			var a := _trail_end(str(ends[0]), _trail_end(str(ends[1])))
+			var b := _trail_end(str(ends[1]), a)
 			var n2 := maxi(1, int(a.distance_to(b) / 70.0))
 			var nrm := (b - a).normalized().orthogonal()
 			for i in n2 + 1:
@@ -1106,7 +1121,7 @@ func _build_poi(p: Dictionary) -> void:
 		"tower":
 			_build_tower(c)
 		"ruins":
-			_build_ruins(c)
+			_build_ruins(c, fposmod(atan2((p["dir"] as Vector2).x, (p["dir"] as Vector2).y), TAU))
 		"cave":
 			_build_cave(c, p["dir"])
 		"market":
@@ -1144,7 +1159,121 @@ func _folk(key: String, spots: Array) -> void:
 		_add_npc(at, "villager", str(list[i][0]), "villager", list[i][1])
 
 
-## Chợ lớn sau cảng: nhà chợ mái chồng diêm, cổng chợ, đài nước, gác chuông, hai dãy nhà buôn, sạp, đèn.
+# ---------- Công trình kiểu thuộc địa châu Âu ở biển nhiệt đới ----------
+# AH15 (26/12): bối cảnh châu Âu - châu Mỹ. Bốn đảo lớn không dùng mái cong đầu đao, cột sơn son, cổng nhiều
+# gian mái, giếng mái cong, cây đa rễ phụ của TownProps; các hình dưới đây thay vào (vật liệu, khối cơ bản vẫn
+# lấy từ TownProps).
+
+## Nhà chợ kiểu Âu: hàng cột gỗ mộc trên nền lát đá, vì kèo gỗ, mái ngói hai dốc thẳng.
+func _market_hall(bt: GeoKit.Batch, at: Vector2, face: Vector2, W: float, D: float, col_h: float) -> void:
+	var yaw := atan2(face.x, face.y)
+	var bs := Basis(Vector3.UP, yaw)
+	var fl := Vector3(at.x, TownProps.ground_max(self, at, yaw, W, D) + 0.1, at.y)
+	TownProps.paving(bt, self, at, yaw, W + 3.0, D + 3.0, 3.3)
+	var wood := TownProps.mat("wood_dark")
+	var nz := int(round(D / 3.4)) + 1
+	var rise := 3.2
+	var eave := col_h - 0.45          # mái vươn ra 1,3 m nên mép mái thấp hơn đầu cột
+	for iz in nz:
+		var lz := -D * 0.5 + D * iz / (nz - 1)
+		for ix in 3:
+			if ix == 1 and iz != 0 and iz != nz - 1:
+				continue
+			TownProps.column(self, bt, fl + bs * Vector3(-W * 0.5 + W * ix / 2.0, 0, lz), col_h, 0.2, wood)
+		# Vì kèo: quá giang + trụ giữa đỡ nóc.
+		bt.box(wood, Vector3(W + 0.5, 0.3, 0.24), Transform3D(bs, fl + bs * Vector3(0, col_h - 0.1, lz)), 0.03)
+		bt.box(wood, Vector3(0.2, eave + rise - col_h, 0.2), Transform3D(bs, fl + bs * Vector3(0, (col_h + eave + rise) * 0.5, lz)), 0.02)
+	for sx: float in [-0.5, 0.5]:
+		bt.box(wood, Vector3(0.24, 0.3, D + 0.5), Transform3D(bs, fl + bs * Vector3(W * sx, col_h - 0.1, 0)), 0.03)
+	TownProps.gable_roof(self, bt, TownProps.mat("roof_tile"), fl + Vector3(0, eave, 0), yaw, W + 2.6, D + 1.8, rise, 0.24)
+
+
+## Tháp chuông kiểu Âu: thân đá vuông có gờ, khe cửa vòm, tầng chuông bốn vòm cuốn, chuông đồng treo xà,
+## mái chóp ngói bốn mặt thẳng, thánh giá sắt trên chóp.
+func _bell_tower(bt: GeoKit.Batch, at: Vector2, face: Vector2, H := 12.5) -> void:
+	tag("bell_tower")
+	var yaw := atan2(face.x, face.y)
+	var bs := Basis(Vector3.UP, yaw)
+	var base := Vector3(at.x, TownProps.ground_max(self, at, yaw, 7.0, 7.0), at.y)
+	var st := TownProps.mat("stone_wall")
+	var stone := TownProps.mat("stone")
+	bt.box(stone, Vector3(7.2, 1.6, 7.2), Transform3D(bs, base), 0.06)
+	bt.box(st, Vector3(6.0, H, 6.0), Transform3D(bs, base + Vector3(0, H * 0.5, 0)), 0.06)
+	_collide_box(base + Vector3(0, H * 0.5, 0), Vector3(6.2, H + 1.0, 6.2), yaw)
+	for yy: float in [H * 0.36, H * 0.7, H - 0.15]:
+		bt.box(stone, Vector3(6.4, 0.32, 6.4), Transform3D(bs, base + Vector3(0, yy, 0)), 0.04)
+	for s4 in 4:
+		var rb := Basis(Vector3.UP, yaw + s4 * PI * 0.5)
+		for lv: float in [H * 0.53, H * 0.84]:
+			TownProps._arch_slot(bt, rb, base + rb * Vector3(0, lv, 3.0), 0.55, 1.5, TownProps.mat("hole"), stone)
+	TownProps._arch_slot(bt, bs, base + bs * Vector3(0, 1.45, 3.0), 1.5, 2.6, TownProps.mat("wood_dark"), stone)
+	# Tầng chuông: bốn trụ góc, vòm cuốn mỗi mặt, lan can.
+	var B := base + Vector3(0, H, 0)
+	bt.box(stone, Vector3(6.2, 0.3, 6.2), Transform3D(bs, B + Vector3(0, 0.15, 0)), 0.04)
+	for cx: float in [-1.0, 1.0]:
+		for cz: float in [-1.0, 1.0]:
+			bt.box(st, Vector3(1.15, 4.0, 1.15), Transform3D(bs, B + bs * Vector3(cx * 2.45, 2.0, cz * 2.45)), 0.05)
+			_collide_box(B + bs * Vector3(cx * 2.45, 2.0, cz * 2.45), Vector3(1.15, 4.0, 1.15), yaw)
+	for s5 in 4:
+		var rb2 := Basis(Vector3.UP, yaw + s5 * PI * 0.5)
+		for k in 9:
+			var ang := PI * k / 8.0
+			var vp := B + rb2 * Vector3(cos(ang) * 1.95, 2.55 + sin(ang) * 1.0, 2.45)
+			bt.box(st, Vector3(0.55, 0.5, 1.0), Transform3D(rb2 * Basis(Vector3.FORWARD, ang - PI * 0.5), vp), 0.03)
+		bt.box(st, Vector3(4.6, 0.7, 1.0), Transform3D(rb2, B + rb2 * Vector3(0, 3.75, 2.45)), 0.04)
+		bt.box(stone, Vector3(3.8, 0.9, 0.35), Transform3D(rb2, B + rb2 * Vector3(0, 0.75, 2.6)), 0.04)
+	bt.box(stone, Vector3(6.5, 0.35, 6.5), Transform3D(bs, B + Vector3(0, 4.2, 0)), 0.04)
+	bt.box(TownProps.mat("wood_dark"), Vector3(5.2, 0.32, 0.32), Transform3D(bs, B + Vector3(0, 3.45, 0)), 0.03)
+	TownProps.put(bt, TownProps.mat("bronze"), TownProps.bell_arrays(), Transform3D(bs, B + Vector3(0, 1.6, 0)))
+	var iron := TownProps.mat("iron")
+	bt.cyl(iron, B + Vector3(0, 3.1, 0), B + Vector3(0, 3.3, 0), 0.12, 0.12, 6, true)
+	# Mái chóp bốn mặt thẳng (không vểnh góc, không bờ dải, không hồ lô) + thánh giá.
+	var rise := 4.0
+	TownProps.curved_roof(self, bt, B + Vector3(0, 4.3, 0), yaw, 5.6, 5.6, rise, 0.6, 0.0, 0.0, {"hips": false, "ridge": false, "finial": false})
+	var tip := B + Vector3(0, 4.3 + rise, 0)
+	bt.cyl(iron, tip - Vector3(0, 0.4, 0), tip + Vector3(0, 1.5, 0), 0.07, 0.05, 6, true)
+	bt.box(iron, Vector3(0.8, 0.1, 0.1), Transform3D(bs, tip + Vector3(0, 1.0, 0)), 0.0)
+
+
+## Giếng đá kiểu Âu: thành giếng tròn, hai trụ gỗ đỡ trục quay, mái che hai dốc nhỏ, gầu.
+func _well(bt: GeoKit.Batch, small: GeoKit.Batch, at: Vector2, yaw: float) -> void:
+	var base := Vector3(at.x, TownProps.ground_min(self, at, yaw, 3.0, 3.0), at.y)
+	var bs := Basis(Vector3.UP, yaw)
+	bt.box(TownProps.mat("paving"), Vector3(3.6, 0.3, 3.6), Transform3D(bs, base + Vector3(0, -0.02, 0)), 0.04)
+	TownProps.put(bt, TownProps.mat("stone"), TownProps.lathe("well_ring", [Vector2(1.05, -0.2), Vector2(1.05, 0.8), Vector2(1.05, 0.8), Vector2(1.12, 0.86), Vector2(1.12, 0.95),
+		Vector2(0.8, 0.95), Vector2(0.8, 0.95), Vector2(0.8, 0.3), Vector2(0.0, 0.3)], 14), Transform3D(bs, base))
+	bt.cyl(TownProps.mat("water"), base + Vector3(0, 0.38, 0), base + Vector3(0, 0.4, 0), 0.78, 0.78, 14, true)
+	var wood := TownProps.mat("wood_dark")
+	for sx: float in [-1.0, 1.0]:
+		var cp := base + bs * Vector3(sx * 1.35, 0, 0)
+		bt.box(wood, Vector3(0.16, 2.6, 0.16), Transform3D(bs, cp + Vector3(0, 1.3, 0)), 0.02)
+		_collide_cyl(cp, 0.12, 2.6)
+	bt.cyl(wood, base + bs * Vector3(-1.35, 1.75, 0), base + bs * Vector3(1.35, 1.75, 0), 0.09, 0.09, 8, true)
+	bt.cyl(TownProps.mat("rope"), base + Vector3(0, 0.95, 0), base + Vector3(0, 1.7, 0), 0.015, 0.015, 4, false)
+	small.model(SURVIVAL + "bucket.glb", Transform3D(bs.scaled(Vector3.ONE * 2.2), base + Vector3(0, 0.62, 0)))
+	TownProps.gable_roof(self, bt, TownProps.mat("roof_tile"), base + Vector3(0, 2.5, 0), yaw + PI * 0.5, 2.3, 3.5, 0.8, 0.12, false)
+	_collide_cyl(base - Vector3(0, 0.2, 0), 1.12, 1.15)
+
+
+## Cây cổ thụ che bóng giữa chợ, giữa xóm: một thân thẳng, vài cành lớn, tán rộng.
+func _shade_tree(bt: GeoKit.Batch, at: Vector2, s: float, rng: RandomNumberGenerator) -> void:
+	tag("shade_tree")
+	var base := Vector3(at.x, TownProps.ground_min(self, at, 0.0, 3.0, 3.0), at.y)
+	var bark := TownProps.mat("bark")
+	bt.cyl(bark, base - Vector3(0, 0.3, 0), base + Vector3(0, 5.4 * s, 0), 0.75 * s, 0.5 * s, 10, true)
+	for k in 5:
+		var a := TAU * k / 5.0 + rng.randf_range(-0.2, 0.2)
+		var d := Vector3(cos(a), 0, sin(a))
+		bt.beam(bark, base + Vector3(0, 4.4 * s, 0), base + d * (3.4 + rng.randf()) * s + Vector3(0, (6.0 + rng.randf()) * s, 0), 0.32 * s, 0.32 * s, 0.08)
+	TownProps._leaf_tree(self, "tree_fat", base + Vector3(0, 1.2 * s, 0), rng.randf() * TAU, 5.2 * s)
+	for k3 in 5:
+		var a3 := TAU * k3 / 5.0 + 0.3 + rng.randf_range(-0.25, 0.25)
+		var off := Vector3(cos(a3), 0.0, sin(a3)) * (3.2 + rng.randf() * 1.2) * s
+		TownProps._leaf_tree(self, "tree_oak_dark" if k3 % 2 == 0 else "tree_default", base + off + Vector3(0, (2.2 + rng.randf()) * s, 0), rng.randf() * TAU, (3.6 + rng.randf() * 0.8) * s)
+	_collide_cyl(base - Vector3(0, 0.3, 0), 0.95 * s, 5.0 * s)
+
+
+## Chợ lớn sau cảng: nhà chợ mái ngói hai dốc, cổng đá vòm, đài nước, tháp chuông, hai dãy nhà buôn, sạp, đèn.
 ## Mặt chợ quay về cảng; đường lát đá nối từ thị trấn cảng lên.
 func _build_market(c: Vector2) -> void:
 	tag("market")
@@ -1154,14 +1283,14 @@ func _build_market(c: Vector2) -> void:
 	var bt := GeoKit.Batch.new(Vector3(c.x, 0.0, c.y))
 	var small := GeoKit.Batch.new(bt.origin)
 	var fyaw := atan2(f.x, f.y)
-	TownProps.market_hall(self, bt, c, f, 12.0, 20.0, 4.2)
-	TownProps.market_gate(self, bt, at.call(40.0, 0.0), f, 6.0)
+	_market_hall(bt, c, f, 12.0, 20.0, 4.2)
+	TownProps.stone_arch(self, bt, at.call(40.0, 0.0), f, 3.0)
 	TownProps.fountain(self, bt, at.call(24.0, 0.0), 3.0)
 	_plaza(at.call(24.0, 0.0), 9.0)
-	TownProps.bell_tower(self, bt, at.call(-28.0, 24.0), f)
+	_bell_tower(bt, at.call(-28.0, 24.0), f)
 	TownProps.flag_pole(self, bt, at.call(31.0, 14.0), fyaw)
 	TownProps.monument(self, bt, at.call(31.0, -14.0), fyaw)
-	TownProps.covered_well(self, bt, small, at.call(-20.0, -22.0), fyaw)
+	_well(bt, small, at.call(-20.0, -22.0), fyaw)
 	var built := 0
 	for sg: float in [-1.0, 1.0]:
 		var face := -s * sg
@@ -1186,7 +1315,7 @@ func _build_market(c: Vector2) -> void:
 	for lp: Array in [[36.0, 6.0], [36.0, -6.0], [14.0, 22.0], [14.0, -22.0], [-14.0, 10.0], [-14.0, -10.0]]:
 		var lq: Vector2 = at.call(float(lp[0]), float(lp[1]))
 		sb.lamp(bt, free_spot(lq, 0.3))
-	TownProps.banyan(self, bt, at.call(-34.0, -6.0), 1.25, sb.rng)
+	_shade_tree(bt, at.call(-34.0, -6.0), 1.25, sb.rng)
 	var cg: Vector2 = at.call(4.0, -24.0)
 	sb.cargo(small, cg, fyaw, 4)
 	bt.flush(self, "Market", 1300.0, true)
@@ -1198,7 +1327,7 @@ func _build_market(c: Vector2) -> void:
 	_folk("cho", [at.call(18.0, 9.0), at.call(8.0, -9.5), at.call(-18.0, 4.0), at.call(30.0, -5.0)])
 
 
-## Xóm trên đồi: sáu nhà quanh giếng, cây đa, rào, vài sạp.
+## Xóm trên đồi: sáu nhà quanh giếng, cây cổ thụ, rào, vài sạp.
 func _build_hamlet(p: Dictionary) -> void:
 	tag("hamlet")
 	var c: Vector2 = p["pos"]
@@ -1207,7 +1336,7 @@ func _build_hamlet(p: Dictionary) -> void:
 	var sb := Settlement.new()
 	sb.isl = self
 	sb.rng.seed = seed_i + 21
-	TownProps.covered_well(self, bt, small, c, 0.3)
+	_well(bt, small, c, 0.3)
 	var built := 0
 	var sizes := [[4, 6], [6, 6], [4, 4], [4, 8], [6, 8], [4, 6]]     # chỉ các cỡ nhà có sẵn mái
 	for i in 6:
@@ -1221,7 +1350,7 @@ func _build_hamlet(p: Dictionary) -> void:
 			if is_free(back, 1.0):
 				_fence_line(back - sd * 3.6, back + sd * 3.6)
 	houses_built += built
-	TownProps.banyan(self, bt, c + Vector2.from_angle(1.35) * 11.0, 1.1, sb.rng)
+	_shade_tree(bt, c + Vector2.from_angle(1.35) * 11.0, 1.1, sb.rng)
 	sb.stall(bt, small, c + Vector2.from_angle(3.4) * 9.5, 3.4 - PI * 0.5, 1, "pots")
 	sb.lamp(bt, free_spot(c + Vector2.from_angle(5.2) * 8.0, 0.3))
 	sb.lamp(bt, free_spot(c + Vector2.from_angle(2.3) * 13.0, 0.3))
@@ -1231,7 +1360,7 @@ func _build_hamlet(p: Dictionary) -> void:
 	_folk(str(p["id"]), [c + Vector2.from_angle(3.9) * 6.5, c + Vector2.from_angle(0.9) * 7.0, c + Vector2.from_angle(5.6) * 12.0])
 
 
-## Bản nhà sàn: nhà sàn quây quanh bếp lửa, giàn phơi, lưới; xóm ven đầm thì thêm cầu gỗ ra nước.
+## Làng nhà sàn: nhà sàn quây quanh bếp lửa, giàn phơi, lưới; xóm ven đầm thì thêm cầu gỗ ra nước.
 func _build_stilt(p: Dictionary) -> void:
 	tag("stilt_village")
 	var c: Vector2 = p["pos"]
