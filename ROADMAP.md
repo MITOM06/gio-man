@@ -246,7 +246,7 @@ Bổ sung cùng ngày
 - [x] AA16 Căn cứ địch đổ bộ lên đánh đang sơ sài như đồ chơi: làm chỉnh chu, thêm nhiều chi tiết trên bờ
 
 ## Giai đoạn AB — Khang yêu cầu 25/12 (tối; làm sau khi phát hành AA)
-- [ ] AB1 Mua đạn: nhiều loại đạn cho tàu, có số lượng; hết loại nào thì không bắn được loại đó (tự quyết: save cũ được cấp sẵn một kho đạn; đạn tròn rẻ và cảng luôn cho một ít tối thiểu để không kẹt cứng khi hết tiền)
+- [x] AB1 Mua đạn: nhiều loại đạn cho tàu, có số lượng; hết loại nào thì không bắn được loại đó (tự quyết: save cũ được cấp sẵn một kho đạn; đạn tròn rẻ và cảng luôn cho một ít tối thiểu để không kẹt cứng khi hết tiền) — `scripts/ammo.gd`, bảng cảng tab Đạn pháo, kịch bản `ammo`. Hạn chế: súng quay đạn ghém chưa tính đạn; không bán lại đạn; đổi sang tàu nhỏ hơn thì đạn vượt sức chứa vẫn giữ
 - [ ] AB2 Khu tuyết (Băng Hải): tàu lớn mắc kẹt trong băng, chi tiết ẩn để khám phá, có đền
 - [ ] AB3 Phát triển thêm trên đất liền
 - [ ] AB4 Đánh / bắn được người dân; có sao truy nã. Chém hụt, không trúng ai thì không lên sao; bắn súng thì dân hoảng loạn

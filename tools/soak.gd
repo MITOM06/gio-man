@@ -292,6 +292,9 @@ func _job_shop() -> void:
 	if rng.randf() < 0.5:
 		w.shop_buy(Game.SHIPS[rng.randi() % Game.SHIPS.size()].id)
 		await _wait(0.5)
+	# Ghé cảng thì mua đầy kho đạn như người chơi (AB1), kẻo các lượt đánh sau hết đạn không còn bắn.
+	for kind: String in Ammo.ORDER:
+		Ammo.buy(kind, 99999)
 	for i in rng.randi_range(1, 5):
 		match rng.randi() % 7:
 			0:
@@ -736,6 +739,9 @@ func _fleet_poke() -> void:
 func _check() -> void:
 	if Game.gold < 0:
 		_flag("vàng âm")
+	for kind: String in Ammo.ORDER:
+		if Ammo.count(kind) < 0:
+			_flag("số đạn âm (%s)" % kind)
 	if Game.morale < 0.0 or Game.morale > 100.0:
 		_flag("nhuệ khí ngoài 0..100")
 	var s: Variant = w.player_ship
