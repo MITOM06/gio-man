@@ -281,11 +281,11 @@ Bổ sung cùng ngày
 
 ## Giai đoạn AF — phát triển tiếp (Khang giao 26/12, treo máy cho AI làm; bắt đầu sau khi xong AB + AE)
 - [ ] AF1 Đền thờ bí ẩn lớn trên đất liền: nhiệm vụ khám phá nguyên ngôi đền, hải tặc hoặc hải quân đã vào trước (đánh hoặc lén qua)
-- [x] AF2 Nhiệm vụ lén gài bom các tàu đang neo (tàu A, B, C). Hạn chế: chưa có pháo bờ bắn, chỉ bơi vào (chưa chèo xuồng), lính không gỡ thùng đang cháy, người trên xuồng tuần tra chưa đánh được
+- [x] AF2 Nhiệm vụ lén gài bom các tàu đang neo (tàu A, B, C). Hạn chế: chưa có pháo bờ bắn, chỉ bơi vào (chưa chèo xuồng). (Lính dập ngòi, xuồng tuần tra đuổi và đánh được: AF6)
 - [ ] AF3 Đất liền phong phú hơn, nhiều thứ tương tác được hơn
 - [ ] AF4 Đất liền đang bị dồn ra hướng biển quá: xem lại bố cục, sửa cho hợp lý
 - [ ] AF5 Mở rộng bản đồ, thêm các đảo lớn
-- [ ] AF6 Rà các chỗ chưa hợp lý trong game và chỉnh
+- [x] AF6 Rà các chỗ chưa hợp lý trong game và chỉnh: xuồng tuần tra đuổi / bị đánh được, lính dập ngòi, thuỷ thủ hết kẹt và hết bị nhấc trên boong, không nhìn / bắn xuyên vách, không nhặt đồ từ xa, đi nhanh, hợp đồng do thám, phế tích (bài thử GM_SCENE=hoply). Hạn chế: thùng bị dập ngòi mà thoát game thì được trả lại thùng chứ không nằm nguyên trên tàu; lần đầu gặp một cỡ tàu tốn thêm chừng 20 đến 100 ms để dò dải boong kín
 
 ## Giai đoạn AG — tối ưu (Khang giao 26/12, chạy song song với AF)
 - [ ] AG1 Đo lại lúc máy rảnh: FPS 4 cảnh nặng, thời gian vào game / dựng đảo, khựng hình, bộ nhớ
@@ -295,12 +295,12 @@ Bổ sung cùng ngày
 
 ## Giai đoạn AH — Khang chơi thử 0.51.0 (26/12, chiều), làm trước AF3
 Chiến đấu tàu:
-- [ ] AH1 Tầm bắn: tàu lớn nhất không hạ tầm xuống gần được để bắn tàu nhỏ ở sát; phải thu tầm về gần được
-- [ ] AH2 Tàu đâm tàu thì cả hai đều thiệt hại; tàu nào có mũi sắt thì đâm đau hơn (tàu địch đâm cũng tính)
-- [ ] AH3 Tàu nổ thì chỉ văng mảnh tàu; bỏ thùng / hòm văng ra (sai logic)
-- [ ] AH4 Đổ bộ thắng tàu A rồi mà tàu B ở gần bắn vào tàu A: có tỉ lệ tàu A nổ (trúng lây tàu mình) hoặc chìm
-- [ ] AH5 Súng cối: tàu đã đổ bộ thắng rồi vẫn bị chọn làm mục tiêu và khai hoả được; phải bỏ
-- [ ] AH6 Đổ bộ lên bờ và chuyển qua săn cá: rời bánh lái, đứng trên boong cũng bấm F được, không bắt cầm lái
+- [x] AH1 Tầm bắn: tàu lớn nhất không hạ tầm xuống gần được để bắn tàu nhỏ ở sát; phải thu tầm về gần được
+- [x] AH2 Tàu đâm tàu thì cả hai đều thiệt hại; tàu nào có mũi sắt thì đâm đau hơn (tàu địch đâm cũng tính)
+- [x] AH3 Tàu nổ thì chỉ văng mảnh tàu; bỏ thùng / hòm văng ra (sai logic)
+- [x] AH4 Đổ bộ thắng tàu A rồi mà tàu B ở gần bắn vào tàu A: có tỉ lệ tàu A nổ (trúng lây tàu mình) hoặc chìm
+- [x] AH5 Súng cối: tàu đã đổ bộ thắng rồi vẫn bị chọn làm mục tiêu và khai hoả được; phải bỏ
+- [x] AH6 Đổ bộ lên bờ và chuyển qua săn cá: rời bánh lái, đứng trên boong cũng bấm F được, không bắt cầm lái
 Săn cá lớn:
 - [ ] AH7 Lao trúng cá thì cắm luôn trên mình cá, không có sợi dây; phóng tiếp được ngay (đang lỗi: trúng một lần là không phóng được nữa), nhiều lao thì cá mất máu dần rồi chết
 - [ ] AH8 Dễ chơi hơn: chèo và ngắm dễ điều khiển, tầm / góc phóng rộng hơn, dễ trúng hơn
@@ -311,6 +311,9 @@ Dưới nước:
 - [ ] AH12 Công trình dưới biển đa dạng: không chỉ xác tàu đắm một kiểu, có đền chìm, tàu đắm kiểu khác, vân vân
 - [ ] AH13 Làm lại hình các món vớt được khi bắn chìm tàu (rương, thùng, kiện hàng)
 - [ ] AH14 Dưới nước kín cả bản đồ: đâu cũng có đáy biển, nhiều loại cá, có hệ sinh thái
+Bối cảnh (luật chung cho mọi công trình về sau):
+- [ ] AH15 Công trình theo bối cảnh châu Âu và châu Mỹ, không có châu Á: đổi đình, chùa, tam quan, mái cong đầu đao, lò rồng, đồi chè trên lục địa, hai đền tuyết, nón lá
+- [ ] AH16 Phương bắc có bộ tộc du mục sống trong nhà lều (làm cho giống thật): trang phục riêng, thuyền kiểu riêng khác tàu mình, có thuyền săn cá, công trình riêng
 
 Chạy thử nhiều phiên cùng lúc: `tools/run.sh` tự xếp hàng (tối đa 5 lượt Godot, CPU <= 90%, CPU dưới 92 độ, còn RAM); xem nhiệt độ bằng `macmon` (brew).
 
