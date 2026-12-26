@@ -270,7 +270,7 @@ Bổ sung cùng ngày
 - [x] AD3 Chiều ngược lại: tàu mình yếu, sắp nổ mà địch ở gần thì địch cũng bắn móc, kéo hai tàu lại và đổ sang đánh cận chiến
 
 ## Giai đoạn AE — Khang chơi thử 0.50.0 (26/12), làm trước AB
-- [ ] AE1 Xà buồm mũi (bowsprit) phải đi ra từ trong thân tàu như tàu thật, không lơ lửng trên trời
+- [x] AE1 Xà buồm mũi (bowsprit) phải đi ra từ trong thân tàu như tàu thật, không lơ lửng trên trời. Kèm: bước lên xà mũi đi ra ngoài (F), A/D giữ thăng bằng, nghiêng quá thì rơi xuống biển
 - [ ] AE2 Tiện nghi theo cỡ tàu: không phải tàu nào cũng có súng trước + sau, hai bên, trạm xá, chỗ ngủ cho lính; tàu nhỏ ít tiện nghi
 - [ ] AE3 Trạm xá tàu lớn xây lại thành một khu đàng hoàng; tầng của thuyền phó chia 2 khu: một bên trạm xá, một bên thuyền phó
 - [ ] AE4 Đang bơi thì không chém được

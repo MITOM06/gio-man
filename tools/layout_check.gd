@@ -91,7 +91,8 @@ func _check(spec: Dictionary) -> String:
 	var tail := ShipBuilder.z_at(p, 1.0, ShipBuilder.deck_y(p, 1.0))
 	print("ENDS ", spec["id"], " mũi còn ", snappedf(bow.z - tip, 0.01), " m, đuôi còn ", snappedf(tail - stern.z, 0.01), " m")  # no-tr
 	# Phải ra được tới sát chỗ mạn chụm ở mũi và sát lan can đuôi.
-	if bow.z - tip > 1.2 or tail - stern.z > 0.6:
+	# Mũi: xà buồm (bowsprit) chui lên giữa boong rồi tì lên sống mũi, chỗ chụm sát sống mũi không đủ chỗ đứng hai bên nó.
+	if bow.z - tip > 1.5 or tail - stern.z > 0.6:
 		return "không ra tận đầu tàu: mũi còn %.2f m, đuôi còn %.2f m" % [bow.z - tip, tail - stern.z]
 	var deepest := start
 	var reached := {}
