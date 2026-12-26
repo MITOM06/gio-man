@@ -23,5 +23,5 @@ for j in $jobs_list; do
   run_one $j &
 done
 wait
-godot --headless --audio-driver Dummy --path . res://tools/layout_check.tscn > $out/layout_check.log 2>&1
+tools/run.sh 300 $out/layout_check.log --headless --path . res://tools/layout_check.tscn
 echo "SUITE DONE: ${#jobs_list} kịch bản" | tee $out/DONE
