@@ -690,7 +690,7 @@ func _build_map() -> void:
 	m.set_script(MinimapScript)
 	m.set("world", world)
 	m.set("big", true)
-	m.custom_minimum_size = Vector2(920, 720)
+	m.custom_minimum_size = Vector2(1040, 720)     # AF5: hải đồ rộng thêm 4 km về phía đông, giữ nguyên tỉ lệ
 	h.add_child(m)
 	var side := VBoxContainer.new()
 	side.add_theme_constant_override("separation", 8)

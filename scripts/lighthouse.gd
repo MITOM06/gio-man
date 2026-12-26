@@ -28,6 +28,7 @@ static var records := {}
 
 var world: Node
 var _live := {}              # id -> {pivot, light, glow, core}
+var _cone_mesh: Mesh
 var _t := 0.0
 var _tick := 0.0
 var _beam: ShaderMaterial    # chung cho mọi tia
@@ -317,60 +318,70 @@ func setup(w: Node) -> void:
 	world = w
 	name = "Lighthouses"
 	_raise_capes()
-	var cone := _cone()
-	_beam = _beam_mat()
 	for id: String in records:
-		var r: Dictionary = records[id]
-		var pivot := Node3D.new()
-		add_child(pivot)
-		pivot.global_position = r["lamp"]
-		for s in 2:
-			var arm := Node3D.new()
-			arm.rotation = Vector3(0.03, PI * s, 0)
-			pivot.add_child(arm)
-			var mi := MeshInstance3D.new()
-			mi.mesh = cone
-			mi.material_override = _beam
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.visibility_range_end = SEE_DIST
-			arm.add_child(mi)
-		var spot := SpotLight3D.new()
-		spot.light_color = Color(1.0, 0.86, 0.58)
-		spot.light_energy = 6.0
-		spot.spot_range = 90.0
-		spot.spot_angle = 9.0
-		spot.shadow_enabled = false
-		spot.distance_fade_enabled = true
-		spot.distance_fade_begin = 300.0
-		spot.rotation = Vector3(-0.14, PI, 0)
-		pivot.add_child(spot)
-		var lens := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.36
-		cm.bottom_radius = 0.36
-		cm.height = 1.1
-		cm.radial_segments = 12
-		lens.mesh = cm
-		var gm := StandardMaterial3D.new()
-		gm.albedo_color = Color(0.75, 0.85, 0.9)
-		gm.roughness = 0.1
-		gm.emission_enabled = true
-		gm.emission = Color(1.0, 0.82, 0.45)
-		gm.emission_energy_multiplier = 0.0
-		lens.material_override = gm
-		lens.visibility_range_end = 900.0
-		add_child(lens)
-		lens.global_position = (r["lamp"] as Vector3) - Vector3(0, 0.05, 0)
-		var glow := OmniLight3D.new()
-		glow.light_color = Color(1.0, 0.82, 0.5)
-		glow.light_energy = 2.0
-		glow.omni_range = 16.0
-		glow.shadow_enabled = false
-		glow.distance_fade_enabled = true
-		glow.distance_fade_begin = 250.0
-		add_child(glow)
-		glow.global_position = (r["lamp"] as Vector3) + Vector3(0, 0.4, 0)
-		_live[id] = {"pivot": pivot, "glow": glow, "mat": gm, "k": float(hash(id) % 628) / 100.0}
+		light_up(id)
+
+
+## Gắn đèn quay cho một hải đăng đã ghi vào records. Đảo lớn dựng hải đăng muộn (scripts/big_isle.gd) gọi lại.
+func light_up(id: String) -> void:
+	if _live.has(id) or not records.has(id):
+		return
+	if _beam == null:
+		_beam = _beam_mat()
+	if _cone_mesh == null:
+		_cone_mesh = _cone()
+	var cone := _cone_mesh
+	var r: Dictionary = records[id]
+	var pivot := Node3D.new()
+	add_child(pivot)
+	pivot.global_position = r["lamp"]
+	for s in 2:
+		var arm := Node3D.new()
+		arm.rotation = Vector3(0.03, PI * s, 0)
+		pivot.add_child(arm)
+		var mi := MeshInstance3D.new()
+		mi.mesh = cone
+		mi.material_override = _beam
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = SEE_DIST
+		arm.add_child(mi)
+	var spot := SpotLight3D.new()
+	spot.light_color = Color(1.0, 0.86, 0.58)
+	spot.light_energy = 6.0
+	spot.spot_range = 90.0
+	spot.spot_angle = 9.0
+	spot.shadow_enabled = false
+	spot.distance_fade_enabled = true
+	spot.distance_fade_begin = 300.0
+	spot.rotation = Vector3(-0.14, PI, 0)
+	pivot.add_child(spot)
+	var lens := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.36
+	cm.bottom_radius = 0.36
+	cm.height = 1.1
+	cm.radial_segments = 12
+	lens.mesh = cm
+	var gm := StandardMaterial3D.new()
+	gm.albedo_color = Color(0.75, 0.85, 0.9)
+	gm.roughness = 0.1
+	gm.emission_enabled = true
+	gm.emission = Color(1.0, 0.82, 0.45)
+	gm.emission_energy_multiplier = 0.0
+	lens.material_override = gm
+	lens.visibility_range_end = 900.0
+	add_child(lens)
+	lens.global_position = (r["lamp"] as Vector3) - Vector3(0, 0.05, 0)
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(1.0, 0.82, 0.5)
+	glow.light_energy = 2.0
+	glow.omni_range = 16.0
+	glow.shadow_enabled = false
+	glow.distance_fade_enabled = true
+	glow.distance_fade_begin = 250.0
+	add_child(glow)
+	glow.global_position = (r["lamp"] as Vector3) + Vector3(0, 0.4, 0)
+	_live[id] = {"pivot": pivot, "glow": glow, "mat": gm, "k": float(hash(id) % 628) / 100.0}
 
 
 ## Hải đăng ở mũi đất lục địa: chọn chỗ đất cao, phẳng sát bờ quanh vị trí v cho trước.

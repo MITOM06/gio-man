@@ -16,7 +16,8 @@ const NATIONS := ["dong_lam", "xich_thach", "bach_hai"]
 const GANGS := ["dau_lau", "ran_luc", "ca_nham"]
 ## Cảng (id đảo) thuộc nước nào.
 const PORT_NATION := {"binh_minh": "bach_hai", "san_ho": "dong_lam", "ca_voi": "xich_thach", "gio_bac": "xich_thach", "hoang_hon": "dong_lam",
-	"lam_hai": "dong_lam", "kim_sa": "dong_lam", "vong_hai": "dong_lam", "thach_ban": "xich_thach", "ganh_hen": "bach_hai", "ngoc_bich": "dong_lam"}
+	"lam_hai": "dong_lam", "kim_sa": "dong_lam", "vong_hai": "dong_lam", "thach_ban": "xich_thach", "ganh_hen": "bach_hai", "ngoc_bich": "dong_lam",
+	"chu_sa": "xich_thach", "vanh_ngoc": "bach_hai"}
 const AT_WAR := [["dong_lam", "xich_thach"]]
 const ZONE_R := 1800.0       # vùng biển quanh cảng tính là của nước đó
 
@@ -45,6 +46,11 @@ static func hostile(a: Ship, b: Ship) -> bool:
 
 
 ## Nước làm chủ vùng biển tại pos ("" = biển xa, không nước nào).
+## Bán kính lãnh hải quanh tâm một đảo cảng: đảo lớn (AF5) thì nới theo cỡ đảo, đảo thường vẫn ZONE_R.
+static func zone_r(isl: Island) -> float:
+	return ZONE_R + maxf(isl.bound - 600.0, 0.0)
+
+
 static func zone(pos: Vector3, islands: Array) -> String:
 	var best := ""
 	var bd := ZONE_R
@@ -52,7 +58,7 @@ static func zone(pos: Vector3, islands: Array) -> String:
 		var id := str(isl.def["id"])
 		if not PORT_NATION.has(id):
 			continue
-		var d := Vector2(pos.x - isl.position.x, pos.z - isl.position.z).length()
+		var d := Vector2(pos.x - isl.position.x, pos.z - isl.position.z).length() - (zone_r(isl) - ZONE_R)
 		if d < bd:
 			bd = d
 			best = PORT_NATION[id]
