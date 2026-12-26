@@ -521,6 +521,14 @@ func _nearest_site(p: Vector3, extra := 0.0) -> Node3D:
 	return null
 
 
+## Đầu người bơi ở p có đang trong túi khí dưới nước không (AH12: lòng tàu úp).
+func in_air_pocket(p: Vector3) -> bool:
+	if not DiveSite.air_at(dive_sites, p):
+		return false
+	hint("air_pocket", tr("Túi khí dưới lòng tàu úp: ngoi đầu lên đây là thở được."))
+	return true
+
+
 func _island_at(p: Vector3) -> Island:
 	for isl: Island in islands:
 		if isl.near(p, isl.radius * 0.2):

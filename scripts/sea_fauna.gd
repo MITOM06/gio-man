@@ -719,7 +719,7 @@ class Critter extends Node3D:
 			var d := p - f.diver
 			if d.length() < r + 0.9:
 				p += d.normalized() * (r + 0.9 - d.length())
-		var fy := fl.at(p.x, p.z) + r + 0.15
+		var fy := fl.mesh_at(p.x, p.z) + r + 0.15
 		if p.y < fy:
 			p.y = fy
 			dir.y = maxf(dir.y, 0.05)
@@ -745,7 +745,7 @@ class Critter extends Node3D:
 	## Đặt nằm trên đáy, thân theo độ dốc.
 	func _settle(lift: float) -> void:
 		var fl := f.floor_ref
-		position.y = fl.at(position.x, position.z) + lift
+		position.y = fl.mesh_at(position.x, position.z) + lift
 		up = fl.normal(position.x, position.z)
 		var d := dir - up * dir.dot(up)
 		if d.length() > 0.01:
@@ -827,7 +827,7 @@ class Critter extends Node3D:
 		var near := Vector2(goal.x - position.x, goal.z - position.z).length()
 		if near < 1.2 or t <= 0.0:
 			# Hạ xuống cát rồi rũ mình nằm im.
-			var fy := f.floor_ref.at(position.x, position.z) + 0.03
+			var fy := f.floor_ref.mesh_at(position.x, position.z) + 0.03
 			position.y = move_toward(position.y, fy, dt * 0.8)
 			mat.set_shader_parameter("amp", 0.35)
 			phase += dt * 7.0

@@ -57,7 +57,7 @@ var _n_roll := _noise(7105, 1.0 / 80.0, 2)
 var _n_fine := _noise(7106, 1.0 / 14.0, 1)
 var _n_eco := _noise(7107, 1.0 / 330.0, 1)
 var _n_rock := _noise(7108, 1.0 / 280.0, 1)
-var _n_crag := _noise(7109, 1.0 / 26.0, 1)
+var _n_crag := _noise(7109, 1.0 / 34.0, 1)
 
 
 static func _noise(sd: int, freq: float, oct: int) -> FastNoiseLite:
@@ -79,7 +79,7 @@ func setup(w: Node, site_defs: Array) -> void:
 	_mainland = w.get("mainland")
 	for d: Dictionary in site_defs:
 		_sites.append({"c": Vector2(float(d["x"]), float(d["z"])), "r": float(d.get("radius", 70.0)),
-			"depth": float(d.get("depth", 20.0)), "noise": DiveSite.floor_noise(int(d.get("seed", 1)))})
+			"depth": float(d.get("depth", 20.0)), "noise": DiveSite.floor_noise(int(d.get("seed", 1))), "flat": float(d.get("flat", 0.0))})
 	for isl: Island in w.get("islands"):
 		# Điểm trên bờ lục địa (_main): đất do mainland.gd lo.
 		if not bool(isl.get("_main")):
@@ -93,6 +93,11 @@ func setup(w: Node, site_defs: Array) -> void:
 	fauna = SeaFauna.new()
 	fauna.floor_ref = self
 	add_child(fauna)
+	# Dựng sẵn mọi mesh cây, đá, sinh vật ngay lúc nạp: lần đầu nhảy xuống nước không khựng.
+	var t0 := Time.get_ticks_usec()
+	while SeaFlora.warm_one() or SeaCreatures.warm_one():
+		pass
+	stats["warm_ms"] = (Time.get_ticks_usec() - t0) / 1000.0
 
 
 # ---------- Độ cao chuẩn ----------
@@ -112,7 +117,7 @@ func natural(x: float, z: float) -> float:
 	if k > 0.26:
 		# Bãi đá: gờ và khe sắc, sâu 3–4 m.
 		var c := absf(_n_crag.get_noise_2d(x, z))
-		d += (smoothstep(0.16, 0.0, c) * 3.6 - 1.2 * smoothstep(0.25, 0.6, c)) * smoothstep(0.26, 0.40, k)
+		d += (smoothstep(0.26, 0.0, c) * 3.4 - 1.2 * smoothstep(0.30, 0.65, c)) * smoothstep(0.26, 0.40, k)
 	if d < 15.0:
 		d = 15.0 - 2.5 * (1.0 - exp((d - 15.0) / 2.5))
 	return -d
@@ -181,12 +186,17 @@ func sample(x: float, z: float, reg: Dictionary) -> Vector2:
 		var lz := z - (s["c"] as Vector2).y
 		var q := sqrt(lx * lx + lz * lz) / float(s["r"])
 		if q < 1.3:
-			h = lerpf(DiveSite.floor_h(s["noise"], float(s["depth"]), lx, lz), h, smoothstep(0.76, 1.3, q))
+			h = lerpf(DiveSite.floor_h(s["noise"], float(s["depth"]), lx, lz, float(s["flat"])), h, smoothstep(0.76, 1.3, q))
+	var foot := h
 	if lip < SKIRT:
-		h = lerpf((near[0] as Island).height_local(x - float(near[1]), z - float(near[2])), h, smoothstep(0.0, SKIRT, lip))
+		foot = (near[0] as Island).height_local(x - float(near[1]), z - float(near[2]))
+		h = lerpf(foot, h, smoothstep(0.0, SKIRT, lip))
 	var cover := smoothstep(14.0, 6.0, lip)
 	if m > -29.0:
 		h = lerpf(m, h, smoothstep(MAIN_CUT, -21.0, m))
+		if lip < 40.0:
+			# Ngay chân đảo mà cũng là thềm lục địa: nối vào đúng mức bên trong chân đảo (max của hai mặt), không thành bậc.
+			h = lerpf(maxf(m, foot), h, smoothstep(0.0, 40.0, lip))
 		cover = maxf(cover, smoothstep(-14.5, MAIN_CUT, m))
 	return Vector2(h, minf(cover, 0.999))
 
@@ -570,9 +580,18 @@ func clear_top(x: float, z: float, r: float) -> float:
 	return top
 
 
+## Mặt đáy đúng như lưới đang vẽ (con bò đáy bám theo mặt này, không chìm không hở); ô chưa dựng thì theo công thức.
+func mesh_at(x: float, z: float) -> float:
+	var k := Vector2i(floori(x / TILE), floori(z / TILE))
+	var t: Variant = _tiles.get(k)
+	if t == null:
+		return at(x, z)
+	return grid_h((t as Dictionary)["heights"], x - k.x * TILE, z - k.y * TILE)
+
+
 ## Pháp tuyến đáy.
 func normal(x: float, z: float) -> Vector3:
-	return Vector3(at(x - 0.6, z) - at(x + 0.6, z), 1.2, at(x, z - 0.6) - at(x, z + 0.6)).normalized()
+	return Vector3(mesh_at(x - 0.6, z) - mesh_at(x + 0.6, z), 1.2, mesh_at(x, z - 0.6) - mesh_at(x, z + 0.6)).normalized()
 
 
 ## Khoảng cách (m) tới mép vùng của điểm lặn gần nhất; âm = ở trong (chỗ đó DiveSite tự thả cá).

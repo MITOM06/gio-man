@@ -23,6 +23,7 @@ static var _mesh_cache := {}
 static var _clip_cache := {}
 static var _caustic_tex: NoiseTexture2D
 static var _moss_mat: ShaderMaterial
+static var _rock_pts := {}         # file model đá -> đỉnh bao lồi ở cỡ 1
 
 var def: Dictionary = {}
 var chests: Array = []
@@ -33,6 +34,13 @@ var radius := 70.0
 var depth := 20.0
 var wreck: Node3D = null
 var wreck_pos := Vector3.ZERO      # toàn cục
+# AH12: kiểu chỗ lặn khác xác tàu (def "kind", dựng ở scripts/sunken_kit.gd).
+var chest_spots: Array = []        # [vị trí cục bộ, hướng]
+var doors: Array = []              # [điểm ngoài, điểm trong] toàn cục, mỗi lối ra vào một cặp
+var rocks: Array = []              # đá tảng: [tâm xz, bán kính, cao đỉnh], cục bộ
+var build_ms := 0
+var xf_y := 0.0                    # mức nền của công trình
+var air: Array = []                # túi khí: [tâm mặt nước (toàn cục), bán kính, cao tới trần]
 
 var _noise: FastNoiseLite
 var _sea: SeaFloor = null          # đáy biển chung cả hải đồ; không có (tools/dive_view.gd) thì tự dựng nền
@@ -64,12 +72,19 @@ func setup(d: Dictionary) -> void:
 	_sea = SeaFloor.main
 	if _sea == null:
 		_build_seabed()
-	_build_wreck()
+	if str(d.get("kind", "")) != "":
+		wreck_pos = Vector3(position.x, _h(0.0, 0.0), position.z)
+		var t0 := Time.get_ticks_usec()
+		SunkenKit.build(self)
+		build_ms = int((Time.get_ticks_usec() - t0) / 1000.0)
+	else:
+		_build_wreck()
 	_build_chests()
 	_build_pearls()
 	_build_reef()
 	_build_life()
 	_build_light()
+	add_child(SiteSign.create(int(d.get("seed", 1)), str(d.get("kind", "")) == ""))
 
 
 # ---------- Đáy biển ----------
@@ -84,15 +99,17 @@ static func floor_noise(sd: int) -> FastNoiseLite:
 
 
 ## Nền điểm lặn (x, z cục bộ): scripts/sea_floor.gd dùng đúng công thức này rồi nối êm ra đáy biển khơi.
-static func floor_h(noise: FastNoiseLite, d: float, x: float, z: float) -> float:
-	return -d + noise.get_noise_2d(x, z) * 1.3 + noise.get_noise_2d(x * 4.0 + 50.0, z * 4.0) * 0.25
+## flat > 0: trong bán kính đó nền gần như phẳng để đặt công trình (AH12).
+static func floor_h(noise: FastNoiseLite, d: float, x: float, z: float, flat := 0.0) -> float:
+	var k := 1.0 if flat <= 0.0 else lerpf(0.18, 1.0, smoothstep(flat * 0.8, flat * 1.6, sqrt(x * x + z * z)))
+	return -d + noise.get_noise_2d(x, z) * 1.3 * k + noise.get_noise_2d(x * 4.0 + 50.0, z * 4.0) * 0.25 * k
 
 
 func _h(x: float, z: float) -> float:
 	if _sea != null:
 		return _sea.at(position.x + x, position.z + z)
 	var r := sqrt(x * x + z * z) / radius
-	return floor_h(_noise, depth, x, z) - 10.0 * smoothstep(0.78, 1.0, r)
+	return floor_h(_noise, depth, x, z, float(def.get("flat", 0.0))) - 10.0 * smoothstep(0.78, 1.0, r)
 
 
 ## Cao độ đáy (số âm) tại toạ độ toàn cục; ngoài điểm lặn trả về -200.
@@ -229,6 +246,26 @@ func _build_wreck() -> void:
 	_box_h = Vector3(hx * cr + hy * sr, hy * cr + hx * sr, box.size.z * 0.5 + 0.8)
 	_box_c = cs.transform.origin
 	_box_yaw = yaw
+
+
+## Hộp né của công trình (SunkenKit): xf = khung công trình trong điểm lặn, lo..hi = hộp bao theo khung đó.
+func set_box(xf: Transform3D, lo: Vector3, hi: Vector3) -> void:
+	xf_y = xf.origin.y
+	_box_c = xf * ((lo + hi) * 0.5)
+	_box_h = (hi - lo) * 0.5
+	_box_yaw = xf.basis.get_euler().y
+	_wreck_xz = Vector2(_box_c.x, _box_c.z)
+	_wreck_r = Vector2(_box_h.x, _box_h.z).length()
+
+
+## Đầu ở p (toàn cục) có đang ở trong túi khí nào không.
+static func air_at(sites: Array, p: Vector3) -> bool:
+	for s: DiveSite in sites:
+		for a: Array in s.air:
+			var c: Vector3 = a[0]
+			if p.y > c.y and p.y < c.y + float(a[2]) and Vector2(p.x - c.x, p.z - c.z).length() < float(a[1]):
+				return true
+	return false
 
 
 ## Cắt cột buồm, xà, dây ở độ cao gãy của từng cột (mesh mới, không đụng mesh dùng chung của tàu đang chạy),
@@ -541,6 +578,13 @@ func avoid_params() -> Array:
 
 func _build_chests() -> void:
 	var count := int(def.get("chests", 1))
+	if not chest_spots.is_empty():
+		# Công trình mới (AH12): vàng ghi sẵn trong def, không bốc ngẫu nhiên.
+		var gold_l: Array = def.get("gold", [])
+		for k in mini(count, chest_spots.size()):
+			var cid2 := "%s_%d" % [str(def.get("id", "dive")), k]
+			_add_chest(cid2, 0 if Game.chests_opened.has(cid2) else int(gold_l[k]), chest_spots[k][0], Vector3(0.0, float(chest_spots[k][1]), 0.0))
+		return
 	var spec: Dictionary = get_meta("wreck_spec")
 	var side: float = get_meta("wreck_side")
 	var B: float = spec["beam"]
@@ -599,6 +643,8 @@ func _build_pearls() -> void:
 	var shell_m := SeaLife.flat_mat("shell", Color(0.78, 0.70, 0.62), 0.6)
 	var pearl_m := SeaLife.flat_mat("pearl", Color(0.96, 0.96, 1.0), 0.2, 1.6)
 	var count := _rng.randi_range(8, 14)
+	if def.has("pearls"):
+		count = int(def["pearls"])
 	for i in count:
 		var p := _free_spot(4.0, radius * 0.62)
 		var n := Node3D.new()
@@ -932,12 +978,17 @@ func _build_reef() -> void:
 	# Đá (Kenney Nature Kit), gộp thành một mesh.
 	var sts := {}
 	var mats := {}
-	var rocks := ["rock_largeA", "rock_largeB", "rock_largeC", "rock_largeD", "rock_tallA", "rock_tallB", "rock_smallA", "rock_smallB", "stone_largeA", "stone_tallA"]
+	var models := ["rock_largeA", "rock_largeB", "rock_largeC", "rock_largeD", "rock_tallA", "rock_tallB", "rock_smallA", "rock_smallB", "stone_largeA", "stone_tallA"]
 	for k6 in _rng.randi_range(14, 20):
 		var p4 := _free_spot(_wreck_r * 0.6, radius * 0.72)
 		var s4 := _rng.randf_range(1.6, 4.5)
-		var b4 := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * s4)
-		Island._append(sts, mats, Island.NATURE + str(rocks[_rng.randi() % rocks.size()]) + ".glb", Transform3D(b4, p4 - Vector3(0, 0.3, 0)))
+		var yaw4 := Basis(Vector3.UP, _rng.randf() * TAU)
+		var b4 := yaw4.scaled(Vector3.ONE * s4)
+		var file: String = Island.NATURE + str(models[_rng.randi() % models.size()]) + ".glb"
+		if _blocks_loot(p4, s4 * 0.9):
+			continue
+		Island._append(sts, mats, file, Transform3D(b4, p4 - Vector3(0, 0.3, 0)))
+		_rock_solid(file, s4, Transform3D(yaw4, p4 - Vector3(0, 0.3, 0)))
 	for key: String in sts.keys():
 		var st: SurfaceTool = sts[key]
 		var mi := MeshInstance3D.new()
@@ -972,6 +1023,59 @@ func _build_reef() -> void:
 		ps.emission_sphere_radius = 0.6
 		ps.position = sp + Vector3(0, 0.2, 0)
 		_content.add_child(ps)
+
+
+## Tảng đá bán kính r ở p có đè lên rương, sò ngọc hay chắn lối vào công trình không.
+func _blocks_loot(p: Vector3, r: float) -> bool:
+	for l: Dictionary in chests + pearls:
+		var q := (l["node"] as Node3D).position
+		if Vector2(p.x - q.x, p.z - q.z).length() < r + 0.9:
+			return true
+	for d: Array in doors:
+		var a := to_local(d[0])
+		var b := to_local(d[1])
+		var near := Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), Vector2(a.x, a.z), Vector2(b.x, b.z))
+		if near.distance_to(Vector2(p.x, p.z)) < r + 1.8:
+			return true
+	return false
+
+
+## Va chạm của tảng đá model (bao lồi), để người không bơi xuyên; ghi lại cho cá né.
+func _rock_solid(file: String, s: float, xf: Transform3D) -> void:
+	if not _rock_pts.has(file):
+		var all := PackedVector3Array()
+		for e: Array in Island._pieces(file):
+			for p: Vector3 in ((e[0] as Mesh).create_convex_shape(true, true) as ConvexPolygonShape3D).points:
+				all.append((e[1] as Transform3D) * p)
+		_rock_pts[file] = all
+	var pts := PackedVector3Array()
+	var bb := AABB((_rock_pts[file] as PackedVector3Array)[0] * s, Vector3.ZERO)
+	for q: Vector3 in _rock_pts[file]:
+		pts.append(q * s)
+		bb = bb.expand(q * s)
+	var sh := ConvexPolygonShape3D.new()
+	sh.points = pts
+	var cs := CollisionShape3D.new()
+	cs.shape = sh
+	cs.transform = xf
+	add_child(cs)
+	var c := xf * bb.get_center()
+	rocks.append([Vector2(c.x, c.z), Vector2(bb.size.x, bb.size.z).length() * 0.5, xf.origin.y + bb.end.y])
+
+
+## Đỉnh đá cao nhất trong vòng bơi (tâm c, từ bán kính r0 tới r1; cục bộ); không có đá thì -INF.
+func _rock_top(c: Vector2, r0: float, r1: float) -> float:
+	var top := -INF
+	for q: Array in rocks:
+		var d := c.distance_to(q[0])
+		if d + float(q[1]) > r0 and d - float(q[1]) < r1:
+			top = maxf(top, q[2])
+	return top
+
+
+## Đáy cho cá mập: kể cả tảng đá.
+func _floor_rocks(gx: float, gz: float) -> float:
+	return maxf(floor_y(gx, gz), _rock_top(Vector2(gx - position.x, gz - position.z), 0.0, 1.6))
 
 
 static func _anemone_mat() -> ShaderMaterial:
@@ -1088,7 +1192,10 @@ func _build_life() -> void:
 		var k: String = kinds[i % kinds.size()]
 		var r := _rng.randf_range(5.0, 9.0) if k != "tuna" else _rng.randf_range(12.0, 16.0)
 		var centre: Vector3
-		if i == 1 and k != "tuna":
+		var over := i == 1 and k != "tuna"
+		if over and str(def.get("kind", "")) != "" and wtop + clampf(r * 0.35, 0.6, 3.0) + 1.8 > SeaFlora.TOP_LIMIT:
+			over = false           # công trình cao: trên nóc không đủ chỗ dưới sống tàu, cho đàn này bơi cạnh
+		if over:
 			# Một đàn lượn ngay phía trên xác tàu (đáy đàn cao hơn nóc thân tàu).
 			var hgt := clampf(r * 0.35, 0.6, 3.0)
 			centre = to_global(Vector3(wl.x, 0, wl.z))
@@ -1100,6 +1207,8 @@ func _build_life() -> void:
 			var dist := minf(hz + r * 1.4 + 3.0, radius * 0.66)
 			var cl := Vector3(wl.x + cos(a) * dist, 0, wl.z + sin(a) * dist)
 			cl.y = _h(cl.x, cl.z) + _rng.randf_range(2.5, 6.0)
+			# Vòng bơi đi ngang tảng đá thì nâng cả đàn lên khỏi đỉnh đá.
+			cl.y = maxf(cl.y, _rock_top(Vector2(cl.x, cl.z), 0.0, r + 1.0) + clampf(r * 0.35, 0.6, 3.0) * 0.5 + 0.6)
 			centre = to_global(Vector3(cl.x, minf(cl.y, -2.5), cl.z))
 		var cnt := _rng.randi_range(30, 58) if k != "tuna" else _rng.randi_range(8, 12)
 		var s := FishSchool.create(centre, r, cnt, _rng.randi(), k)
@@ -1113,7 +1222,7 @@ func _build_life() -> void:
 		# Vòng tuần tra nằm ngoài thân xác tàu để cá mập không bơi xuyên qua vỏ.
 		var orbit_r := clampf(maxf(hz + 7.0, _rng.randf_range(16.0, 26.0)), 10.0, radius * 0.6)
 		var sh := Shark.create(home, orbit_r, radius * 0.85, _rng.randi())
-		sh.floor_fn = floor_y
+		sh.floor_fn = _floor_rocks
 		sh.avoid_fn = wreck_push
 		sh.detour_fn = detour_point
 		_content.add_child(sh)

@@ -31,7 +31,7 @@ const PAL := {
 
 static var _meshes := {}
 static var _mats := {}
-static var _shapes := {}         # "biến thể:cỡ" -> ConvexPolygonShape3D
+static var _shapes := {}         # "biến thể:cỡ" -> ConvexPolygonShape3D  # no-tr
 
 
 # ---------- Luồng phụ ----------

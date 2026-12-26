@@ -1628,3 +1628,30 @@ msgstr "Your ship is in a fight, the yard can't work on it. Wait until it return
 
 msgid "Tàu của bạn không ở cảng này, xưởng không làm gì được."
 msgstr "Your ship isn't at this port, the yard can't work on it."
+
+msgid "Túi khí dưới lòng tàu úp: ngoi đầu lên đây là thở được."
+msgstr "An air pocket under the capsized hull: put your head up here to breathe."
+
+msgid "Đền Thần Biển"
+msgstr "Temple of the Sea God"
+
+msgid "Bãi Xương Cá Voi"
+msgstr "The Whale Graveyard"
+
+msgid "Thuyền Dài Đầu Rắn"
+msgstr "The Serpent Longship"
+
+msgid "Xác chiến hạm Vương Miện"
+msgstr "Wreck of the man-of-war Crown"
+
+msgid "Cảng chìm Port Clement"
+msgstr "Sunken Port Clement"
+
+msgid "Đền Bậc Rắn Lông Vũ"
+msgstr "Temple of the Feathered Serpent"
+
+msgid "Tàu buôn lật úp Rosalind"
+msgstr "The capsized merchantman Rosalind"
+
+msgid "Hang San Hô Xanh"
+msgstr "The Blue Coral Cave"
