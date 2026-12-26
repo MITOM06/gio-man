@@ -40,8 +40,10 @@ const CAPTURE_FIGHT := 0.7    # muốn áp mạn chỉ cần bắn tàu địch 
 const DOCK_S := 90.0          # buôn: cập cảng, mua bán, rời bến
 const CONTRACT_M := 2000.0    # hợp đồng: quãng đi tới chỗ làm
 const CONTRACT_S := 150.0     # ... và thời gian làm (đánh trại, đào, leo tháp, đuổi tàu)
-const FISH_S := 150.0         # săn một con cá lớn (hạ xuồng, đuổi, ném lao, kéo về)
-const FISH_PER_TRIP := 3
+## Săn cá lớn: giây để hạ một con theo loài (GM_SCENE=sanca GM_PART=moi GM_KEM=1: người chơi ngắm lệch, tay chậm),
+## cộng cảnh mở đầu, cá nổi, kéo lên tàu, chọn tiếp. Một chuyến đi hết các nấc của bãi (Hunt.ladder).
+const FISH_FIGHT := {"white": 73.0, "ray": 51.0, "orca": 82.0, "humpback": 89.0, "sperm": 106.0}
+const FISH_EXTRA := 25.0
 const DIG_S := 240.0          # một bản đồ kho báu: rẽ qua đảo, lên bờ, tìm dấu, đào
 const BOTTLE_S := 150.0       # một chai thư (có tin đồn khoanh vùng)
 const PLAY_EFFICIENCY := 0.6  # lộ trình: phần giờ chơi thật sự kiếm tiền (còn lại: đi bộ, khám phá, cốt truyện, chết, menu)
@@ -253,17 +255,19 @@ static func rates(tier: int, fleet_n: int, cash: float) -> Dictionary:
 			taken += 1
 		out["contract"] = rew / 100.0 * 3600.0 / (CONTRACT_M / v + CONTRACT_S)
 	# --- Săn cá lớn (Hunt / BigFish). ---
-	var fish_g := 0.0
-	var fish_s := 0.0       # cá voi máu dày thì săn lâu hơn
-	for k: String in BigFish.KINDS:
-		var kd: Dictionary = BigFish.KINDS[k]
-		var mats := {}
-		for m: String in kd["loot"]:
-			mats[m] = (float(kd["loot"][m][0]) + float(kd["loot"][m][1])) * 0.5
-		fish_g += float(kd["hp"]) * Hunt.GOLD_PER_HP + _res_value(mats)
-		fish_s += FISH_S * maxf(1.0, float(kd["hp"]) / 200.0)
-	fish_g /= BigFish.KINDS.size()
-	fish_s /= BigFish.KINDS.size()
+	var fish_g := 0.0       # trung bình một chuyến (đi hết các nấc của một bãi)
+	var fish_s := 0.0
+	for hz: Dictionary in Hunt.ZONES:
+		for st: Array in Hunt.ladder(hz):
+			var kd: Dictionary = BigFish.KINDS[st[0]]
+			var up := float(st[1])
+			var mats := {}
+			for m: String in kd["loot"]:
+				mats[m] = (float(kd["loot"][m][0]) + float(kd["loot"][m][1])) * 0.5 * (1.0 + BigFish.TIER_LOOT * up)
+			fish_g += float(kd["hp"]) * (1.0 + BigFish.TIER_HP * up) * Hunt.GOLD_PER_HP + _res_value(mats)
+			fish_s += float(FISH_FIGHT[st[0]]) * (1.0 + BigFish.TIER_HITS * up) + FISH_EXTRA
+	fish_g /= Hunt.ZONES.size()
+	fish_s /= Hunt.ZONES.size()
 	var zone_d := 0.0
 	for z: Dictionary in Hunt.ZONES:
 		var near := 1e9
@@ -272,7 +276,7 @@ static func rates(tier: int, fleet_n: int, cash: float) -> Dictionary:
 		zone_d += near
 	zone_d /= Hunt.ZONES.size()
 	if Game.carries_boat(Game.SHIPS[tier]):
-		out["hunt"] = fish_g * 3600.0 / (fish_s + 2.0 * zone_d / v / FISH_PER_TRIP)
+		out["hunt"] = fish_g * 3600.0 / (fish_s + 2.0 * zone_d / v)
 	# --- Tàu tướng: hiện lại sau GENERAL_RESPAWN giây, máu / vàng nhân theo độ hiếm. Tính lúc đang đánh nó. ---
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
