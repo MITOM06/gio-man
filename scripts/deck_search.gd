@@ -8,7 +8,8 @@ extends RefCounted
 const STEP := 0.3
 const MAX_NODES := 2500
 const FINE_STEP := 0.15          # khe hẹp mà lưới thô bỏ sót
-const FINE_NODES := 6000
+const FINE_NODES := 3000
+const NEAR := 0.1                # tới cách đích chừng này là tới hẳn
 const FRAME_USEC := 3000         # cả tàu dùng chung chừng này µs mỗi khung vật lý
 const DIRS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
 
@@ -17,6 +18,7 @@ static var _frame := -1
 static var _left := 0
 
 var done := false
+var exact := false               # dò ra lối tới đúng đích (không thì result chỉ tới chỗ gần nhất)
 var goal := Vector3.INF          # điểm đang nhắm
 var _p: Dictionary
 var _deck: Array
@@ -63,7 +65,7 @@ func step() -> bool:
 		return false
 	var t0 := Time.get_ticks_usec()
 	var g := Vector2(goal.x, goal.z)
-	while not _open.is_empty() and _nodes.size() < _max and _best_d > 0.3:
+	while not _open.is_empty() and _nodes.size() < _max and not exact:
 		if not free_run and Time.get_ticks_usec() - t0 > _left:
 			_left = 0
 			return false
@@ -94,15 +96,33 @@ func step() -> bool:
 			if dd < _best_d and absf(q.y - goal.y) < 0.6:
 				_best_d = dd
 				_best = _nodes.size() - 1
+			# Sát đích rồi: từ đây bước được tới tận nơi không (đích hiếm khi nằm đúng ô lưới).
+			if dd < _grid * 1.5 and _reach(_nodes.size() - 1):
+				exact = true
+				break
 	_left -= Time.get_ticks_usec() - t0
 	done = true
+	return true
+
+
+## Từ nút i bước tới được đúng đích: thêm đích làm nút cuối.
+func _reach(i: int) -> bool:
+	var q := _hop(_nodes[i], Vector2(goal.x, goal.z))
+	if Vector2(q.x - goal.x, q.z - goal.z).length() > NEAR or absf(q.y - goal.y) > 0.6:
+		return false
+	_best = _nodes.size()
+	_best_d = 0.0
+	_nodes.append(q)
+	_parent.append(i)
+	_cells.append(_cells[i])
+	_cost.append(_cost[i])
 	return true
 
 
 ## Bước từ at tới want theo từng bước ngắn như người đi thật: bước một phát 0,3 m thì lọt qua được vật mỏng, dò ra
 ## "lối" mà người đi từng bước 5 cm lại vướng.
 func _hop(at: Vector3, want: Vector2) -> Vector3:
-	var n := ceili(_grid / 0.1)
+	var n := maxi(1, ceili(want.distance_to(Vector2(at.x, at.z)) / 0.06))
 	var q := at
 	for i in n:
 		var d := want - Vector2(q.x, q.z)
@@ -112,7 +132,7 @@ func _hop(at: Vector3, want: Vector2) -> Vector3:
 
 ## Các điểm trung gian tới chỗ gần đích nhất dò được; [] nếu không có chỗ nào gần đích hơn chỗ đang đứng.
 func result() -> Array:
-	if _best == 0 or (_best_d > _start_d - 0.3 and _best_d > 0.3):
+	if _best == 0 or (_best_d > _start_d - 0.3 and not exact):
 		return []
 	var out: Array = []
 	var i := _best

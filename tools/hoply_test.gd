@@ -4,6 +4,7 @@ extends RefCounted
 ##           xuồng trúng đạn được, bị kéo xuống nước được, chết thì rơi khỏi xuồng; đạn pháo trúng thì xuồng vỡ.
 ##   ngoi  = báo động khi ngòi đang cháy: một lính chạy tới dập; hạ hắn thì ngòi cháy tiếp; dập rồi thì châm lại được.
 ##   vach  = lính không nhìn / bắn xuyên vách khoang, xuyên sàn; đạn người chơi cũng vậy.
+##   phetich = bấm Esc khi đang đọc bia vẫn được thưởng; bấm F liên tiếp tượng vẫn dừng đúng hướng.
 ##   khac  = hợp đồng do thám luôn có tháp để leo; hạ lính ở xa không tự có vàng / băng vải; tàu tuần tra không truy
 ##           mình thì không cản đi nhanh.
 ##   duong = người trên chín tàu đi giữa mọi trạm / chỗ sinh hoạt, không ai bị nhấc xuyên đồ vì kẹt lối.
@@ -24,10 +25,12 @@ static func run(w: Node) -> void:
 	w._spawn_t = 1e9
 	Game.notoriety = 0.0
 	var want := OS.get_environment("GM_PART")
-	for part: String in ["khac", "vach", "xuong", "ngoi", "duong"]:
+	for part: String in ["phetich", "khac", "vach", "xuong", "ngoi", "duong"]:
 		if want != "" and not want.split(",").has(part):
 			continue
 		match part:
+			"phetich":
+				await _phetich(w)
 			"khac":
 				_khac(w)
 			"vach":
@@ -122,6 +125,7 @@ static func _xuong(w: Node) -> void:
 	_ok(men.size() == 3, "nguoi_tren_xuong_la_linh_that", men.size())
 	if men.size() < 3:
 		return
+	_ok(men.all(func(m: Variant) -> bool: return (m as Node3D).position.length() < 4.0), "nguoi_van_ngoi_tren_xuong", men.map(func(m: Variant) -> Vector3: return (m as Node3D).position))
 	# Bắn trúng tay chèo: hạ được, rơi khỏi xuồng.
 	var node: Node3D = b.node
 	var rower: Fighter = men[0]
@@ -135,7 +139,6 @@ static func _xuong(w: Node) -> void:
 	var l2 := node.to_local(rower.global_position) if is_instance_valid(rower) else Vector3.ZERO
 	_ok(is_instance_valid(rower) and absf(l2.x) > Whaleboat.BEAM * Sabotage.BOAT_SC.x + 0.4 and rower.global_position.y < Waves.height(rower.global_position.x, rower.global_position.z) + 0.1,
 		"chet_thi_roi_xuong_bien", l2)
-	print("DBG ", node.global_position, " ch ", ch.global_position, " r ", rower.global_position, " gun ", men[2].position, " lvl ", ch.level, " alive ", ch.alive, " dead ", w._dead, " live ", st.level, " same ", is_same(st, sab.live(o.q)), " way ", b.way, " v ", b.v, " u ", b.u, " sea ", s.c)
 	await w._shot("roi_xuong")
 	# Bơi sát be xuồng thì kéo được người ngồi trên xuồng xuống.
 	var gun: Fighter = men[2]
@@ -231,9 +234,9 @@ static func _ngoi(w: Node) -> void:
 			if is_instance_valid(one.get("man")) and float(one.get("work", 0.0)) > 0.5:
 				at = Vector2((one.man as Fighter).position.x - k.position.x, (one.man as Fighter).position.z - k.position.z).length()
 	_ok(k.out and at < 1.5 and at > 0.4, "nguoi_khac_toi_tan_noi_dap", "sau %.0f giây, đứng cách %.2f m, nhấc %d" % [t, at, Fighter.route_snaps - snaps])
-	_ok(int(o.q.lit) == 0 and Game.charges == had, "dap_roi_khong_tra_lai_thung", "%d %d" % [int(o.q.lit), Game.charges])
 	var tl := k.t
 	await w._wait(1.0)
+	_ok(int(o.q.lit) == 1 and int(st.get("burn", -1)) == 0 and Game.charges == had, "dap_roi_thung_van_con_do", "%d %s %d" % [int(o.q.lit), st.get("burn"), Game.charges])
 	_ok(k.t == tl and not k.exploded, "ngoi_tat_han")
 	# Quay lại châm lại, không tốn thùng.
 	for c_v: Variant in e.crew:
@@ -248,6 +251,42 @@ static func _ngoi(w: Node) -> void:
 	w._interact()
 	await w._wait(0.5)
 	_ok(not k.out and k.time_left() > 30.0 and Game.charges == had, "cham_lai_ngoi", k.time_left())
+
+
+# ---------- phetich: phế tích (scripts/ruins.gd) ----------
+
+static func _phetich(w: Node) -> void:
+	var ru: Node = w.ruins
+	var ids: Array = Ruins.ORDER
+	# Đã đọc hai bia, đọc bia thứ ba rồi bấm Esc giữa chừng.
+	Game.map_spot = {"x": 0.0, "z": 0.0, "isl": ""}
+	for i in 2:
+		ru._flag(str(ids[i]), "stele")
+	Game.gold = 0
+	w.hud.modal = ""
+	ru._read(str(ids[2]))
+	_ok(w.hud.modal == "dialogue", "doc_bia_hien_hoi_thoai", w.hud.modal)
+	w.hud.close_modal()
+	_ok(Game.gold == Ruins.MAP_FALLBACK, "doc_bia_bam_esc_van_co_thuong", Game.gold)
+	ru._read(str(ids[2]))
+	w.hud.close_modal()
+	_ok(Game.gold == Ruins.MAP_FALLBACK, "doc_lai_khong_thuong_hai_lan", Game.gold)
+	Game.map_spot = {}
+	# Bấm F ba lần thật nhanh vào một tượng.
+	var id := "den_ba_khoi"
+	ru.set_process(false)
+	if not ru.is_live(id):
+		ru._build(id)
+	var k: int = ru.item_index(id, "statue", 1)
+	var it: Dictionary = ru._live[id]["items"][k]
+	var pv: Node3D = it["node"]
+	var y0 := pv.rotation.y
+	for i in 3:
+		ru._turn_statue(id, it)
+		await w._wait(0.15)
+	await w._wait(1.0)
+	_ok(absf(angle_difference(pv.rotation.y, y0 + PI * 1.5)) < 0.02, "tuong_dung_dung_huong", "%.0f°" % rad_to_deg(angle_difference(y0, pv.rotation.y)))
+	ru.set_process(true)
 
 
 # ---------- Mấy lỗi nhỏ ----------

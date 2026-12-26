@@ -71,7 +71,8 @@ var route: Array = []
 var _route_stuck := 0.0
 var _way: DeckSearch = null      # đang dò đường vòng (DeckSearch), điểm nhắm lúc bắt đầu dò, đã thử tới lưới mịn thứ mấy
 var _way_goal := Vector3.INF
-var _way_k := -1
+var _way_k := 0
+var _way_near: Array = []        # không tới được đích thì đây là đường tới chỗ gần đích nhất
 var _hold_t := 0.0               # không có lối: đứng chờ chừng này rồi mới dò lại
 var _queue_t := 0.0            # đã đứng chờ người phía trước bao lâu
 var _route_goal := Vector3.INF
@@ -280,7 +281,8 @@ func _follow_route(delta: float) -> void:
 		route = [] if muster else Crew.route(ship.prof, position, route[route.size() - 1] if dc != null else station_pos())
 		return
 	# Đường vòng quanh đồ (các điểm sát nhau): phải tới gần hẳn mới sang điểm kế, không thì cắt góc rồi vướng.
-	if to.length() < (0.15 if route.size() > 1 and goal.distance_to(route[1]) < 0.5 else 0.3):
+	var dense := route.size() > 1 and goal.distance_to(route[1]) < 0.5
+	if to.length() < (0.08 if dense else 0.3):
 		route.pop_front()
 		_route_stuck = 0.0
 		if route.is_empty():
@@ -304,7 +306,7 @@ func _follow_route(delta: float) -> void:
 		return
 	_queue_t = maxf(0.0, _queue_t - delta * 0.5)
 	# Chỉ bước lên cầu thang khi điểm kế ở tầng khác.
-	_step(to.normalized(), spd, delta, other_level)
+	_step(to.normalized(), minf(spd, to.length() / maxf(delta, 0.001)) if dense else spd, delta, other_level)
 	var walk_anim := "u2/Walk_Carry" if carrying else Human.A_WALK
 	human.gait(Human.A_JOG if urgent else walk_anim, spd)
 	var left := Vector2(goal.x - position.x, goal.z - position.z).length()
@@ -316,9 +318,10 @@ func _follow_route(delta: float) -> void:
 		# Đồ đạc chắn lối: tìm đường vòng một lần cho mỗi điểm đến (dò rải ra vài khung, _search_way lo).
 		if _route_stuck > 0.6 and absf(goal.y - position.y) < 1.2 and _around_goal != goal:
 			_around_goal = goal
-			_way_k = -1
+			_way_k = 0
 			_way = DeckSearch.new(ship, position, goal, _own_ship())
 			_way_goal = goal
+			_way_near = []
 			return
 		if _route_stuck > 2.5:
 			_no_way(goal)
@@ -329,8 +332,8 @@ func _own_ship() -> bool:
 	return (team == "crew") == (ship == world.get("player_ship"))
 
 
-## Đứng dò đường vòng. Lưới thô không ra thì dò lưới mịn, nhắm lần lượt vài điểm kế (điểm sát vật có thể không đứng được).
-## Trả về true khi còn đang dò.
+## Đứng dò đường vòng: nhắm điểm kế, rồi điểm sau nó (điểm trung gian có khi rơi vào chỗ sát vật, không ai đứng được),
+## lưới thô trước, lưới mịn sau. Trả về true khi còn đang dò.
 func _search_way(goal: Vector3) -> bool:
 	if _way == null:
 		return false
@@ -342,19 +345,24 @@ func _search_way(goal: Vector3) -> bool:
 		human.play(Human.A_IDLE)
 		return true
 	var via := _way.result()
-	if not via.is_empty():
-		route = via + route.slice(maxi(0, _way_k))
-		_way = null
-		_way_goal = Vector3.INF
+	var two := route.size() > 1 and absf((route[1] as Vector3).y - position.y) < 1.2
+	if _way.exact:
+		route = via + route.slice((_way_k % 2) + 1)
 		_route_stuck = 0.0
-		return true
-	_way_k += 1
-	if _way_k < mini(route.size(), 3) and absf((route[_way_k] as Vector3).y - position.y) < 1.2:
-		_way = DeckSearch.new(ship, position, route[_way_k], _own_ship(), true)
-		return true
+	else:
+		if _way_k == 0 and not via.is_empty():
+			_way_near = via
+		_way_k += 1 if two else 2
+		if _way_k < 4:
+			_way = DeckSearch.new(ship, position, route[_way_k % 2], _own_ship(), _way_k > 1)
+			return true
+		if route.size() == 1 and not _way_near.is_empty() and Vector2(_way_near.back().x - goal.x, _way_near.back().z - goal.z).length() < 0.9:
+			route = _way_near           # chỗ đó đứng không lọt: đứng ngay cạnh
+			_route_stuck = 0.0
+		else:
+			_no_way(goal)
 	_way = null
 	_way_goal = Vector3.INF
-	_no_way(goal)
 	return true
 
 

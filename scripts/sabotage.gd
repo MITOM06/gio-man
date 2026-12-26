@@ -246,7 +246,7 @@ func desc(q: Dictionary) -> String:
 func objective(q: Dictionary) -> String:
 	var st: Dictionary = _live.get(str(q["id"]), {})
 	var sunk := (q.get("sunk", []) as Array).size()
-	var lit := int(q.get("lit", 0))
+	var lit := int(st.get("burn", 0))
 	if int(st.get("level", 0)) >= 2:
 		return tr("Bị lộ! Đánh chìm cả ba tàu: %d/%d") % [sunk, NEED]
 	return tr("Gài thuốc nổ kho thuốc súng  ·  chìm %d/%d  ·  đang cháy ngòi %d  ·  mang %d thùng") % [sunk, NEED, lit, Game.charges]
@@ -796,7 +796,7 @@ func keg_fuse(s: Ship, powder: bool) -> float:
 	return SLOW_FUSE if last < 0.0 else maxf(FUSE_MIN, last + FUSE_STEP)
 
 
-## Theo dõi các thùng đang cháy ngòi trên tàu của nhiệm vụ: ghi q.lit (để trả lại nếu thoát game giữa chừng).
+## Theo dõi các thùng đang cháy ngòi trên tàu của nhiệm vụ: ghi q.lit (số thùng còn nằm trên tàu, để trả lại nếu thoát game giữa chừng).
 func _track_kegs(q: Dictionary, st: Dictionary) -> void:
 	var qid := str(q["id"])
 	var kegs: Array = st.kegs
@@ -826,8 +826,10 @@ func _track_kegs(q: Dictionary, st: Dictionary) -> void:
 		# Thùng mất mà tàu chưa chìm (tàu bị dọn khi người chơi bỏ đi rất xa): trả lại thùng.
 		if not is_instance_valid(kk) and not _is_sunk(q, int(one.i)):
 			Game.charges = mini(PowderKeg.MAX, Game.charges + 1)
-	if burning != int(q.get("lit", 0)):
-		q["lit"] = burning
+	st["burn"] = burning
+	# Thùng bị dập ngòi vẫn nằm đó: thoát game thì cũng trả lại như thùng đang cháy.
+	if kegs.size() != int(q.get("lit", 0)):
+		q["lit"] = kegs.size()
 		Game.save_game()
 
 
