@@ -210,13 +210,19 @@ static func _helm() -> void:
 			_w.cam_yaw = s.get_meta("t_yaw", -PI * 0.5)
 			_w.cam_pitch = bp
 			_w._update_cannon_aim()
-			if float(c[0]) == 12.0 or float(c[0]) == 35.0:
+			if OS.get_environment("GM_SHOT") != "" and (float(c[0]) == 12.0 or float(c[0]) == 35.0):
+				await _w._wait(1.2)      # camera lướt tới chỗ ngắm
 				await _w._shot("lai_%s_%d" % [id, int(c[0])])
-			_reload(s)
-			_w._player_fire(1)
+			# Tàu hai khẩu bắn xa thì loạt đầu có thể tản hết ra ngoài: cho tối đa ba loạt.
+			for salvo in 3:
+				_w._update_cannon_aim()
+				_reload(s)
+				_w._player_fire(1)
+				await _w._wait(2.4 + float(c[0]) / 60.0)
+				if hits[0] > 0 or float(c[0]) < 30.0:
+					break
 			Input.action_release("aim")
 			_w._aim_point = null
-			await _w._wait(2.4 + float(c[0]) / 60.0)
 			print("AHTAU lai ", id, " ", c[2], " vong ngam cach dich ", snappedf(best, 0.1), " m, trung ", hits[0], "/", s.gun_side.size())  # no-tr
 			# Địch nằm lệch hẳn về mũi / đuôi tàu ba tầng thì chỉ chừng năm khẩu đối diện nó.
 			var least := need if absf(c[1]) < 1.0 else 3
@@ -289,6 +295,7 @@ static func _arc() -> void:
 			print("AHTAU khop loat ", id, " tam=", snappedf(d, 0.1), " lech=", snappedf(off2, 0.1), " doc=", snappedf(mid.z - q.z, 0.1), " n=", tr.splash.size())  # no-tr
 			_ok(off2 < 2.5 + d * 0.06, "loat_%s_tam_%d_dan_roi_dung_vong_ngam" % [id, int(d)])
 		_w._aim_point = null
+		_ok(tr.seen > 10 and tr.inside == 0, "khop_%s_dan_khong_lot_vao_tau_minh_%d" % [id, tr.inside])
 		tr.queue_free()
 
 
@@ -502,13 +509,19 @@ static func _stray() -> void:
 		ch.set_active(true)
 		_w.mode = _w.Mode.FOOT
 		ch.enter_ship(e, Vector3(0, float(e.prof.F), 0), "deck", 0.0)
+		ch.max_hp = 100.0      # phần gun có thể đã nâng lên
 		ch.hp = ch.max_hp
 		await _w._wait(0.5)
 		var hp0 := s.hp
 		if OS.get_environment("GM_SHOT") != "":
 			var g := e.global_position
-			_w._cam_pin = Transform3D.IDENTITY.translated(g + Vector3(30, 14, -34)).looking_at(g + Vector3(0, 4, 0), Vector3.UP)
-			await _w._wait(2.0)
+			var eye := Camera3D.new()      # đi bộ thì _cam_pin không ăn: đặt máy quay riêng nhìn từ ngoài vào
+			eye.name = "AhEye"
+			eye.far = 4000.0
+			_w.add_child(eye)
+			eye.look_at_from_position(g + Vector3(34, 15, -36), g + Vector3(0, 4, 0), Vector3.UP)
+			eye.current = true
+			await _w._wait(3.2)
 			await _w._shot("lac_%s_bao" % kind)
 		var t := 0.0
 		while is_instance_valid(e) and not e.sinking and t < 20.0:
@@ -518,8 +531,14 @@ static func _stray() -> void:
 		_ok(is_instance_valid(e) and e.sinking, kind + "_het_gio_thi_no_hoac_chim")
 		await _w._wait(0.4)
 		await _w._shot("lac_%s_no" % kind)
+		if _w.has_node("AhEye") and kind == "blow":
+			_w.get_node("AhEye").free()
+			ch.camera.current = true
 		await _w._wait(1.0 if kind == "blow" else 3.6)      # chìm êm: đứng trên boong thì sau 3,5 giây mới rơi xuống nước
 		await _w._shot("lac_%s_sau" % kind)
+		if _w.has_node("AhEye"):
+			_w.get_node("AhEye").free()
+			ch.camera.current = true
 		_ok(ch.alive and ch.hp > 0.0, kind + "_nguoi_day_mau_khong_chet_ngay")
 		_ok(ch.ship != e, kind + "_nguoi_bi_van_khoi_tau")
 		if kind == "blow":
@@ -528,7 +547,6 @@ static func _stray() -> void:
 		else:
 			_ok(s.hp > hp0 - 1.0 and not s.sinking, "thung_chim_thi_tau_minh_khong_sao")
 		_ok(Game.gold == gold and Game.sunk_count == sunk, kind + "_khong_thuong_hai_lan_khong_mat (%d %d)" % [Game.gold - gold, Game.sunk_count - sunk])
-		_w._cam_pin = null
 		await _w._wait(1.0)
 		if is_instance_valid(other):
 			other.queue_free()
@@ -586,6 +604,8 @@ static func _aim() -> void:
 	_w.cam_yaw = -PI * 0.5
 	await _w._wait(0.3)
 	hud.call("_update_target")
+	await _w._wait(0.8 if OS.get_environment("GM_SHOT") != "" else 0.0)
+	await _w._shot("hud_tau_da_chiem")
 	_ok(not (hud.get("_target") as Control).visible, "hud_khong_hien_muc_tieu_tau_da_chiem")
 	_ok(not _w._hostiles_near(600.0), "khong_tinh_la_dich_o_gan")
 	var red := 0

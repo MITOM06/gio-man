@@ -5396,6 +5396,25 @@ func _snap_cam_heading() -> void:
 	_follow_heading = cam_yaw
 
 
+var _aim_lean := 0.0             # 0..1: ngắm tay sát mạn thì camera chồm qua lan can phía đó
+var _aim_lean_dir := Vector3.ZERO
+
+
+## Ngắm tay vào chỗ gần (AH1): thân tàu lớn che mất tàu nhỏ áp sát, nên dời điểm nhìn ra ngoài mạn đang ngắm.
+func _aim_lean_offset(dt: float) -> Vector3:
+	var s := player_ship
+	var want := 0.0
+	if _aim_point != null and _aim_side != 2:
+		var sd := s.right() * (-1.0 if _aim_side == 0 else 1.0)
+		var out := ((_aim_point as Vector3) - s.global_position).dot(sd) - s.half_beam
+		want = 1.0 - smoothstep(14.0, 60.0, out)
+		_aim_lean_dir = _aim_lean_dir.slerp(sd, 1.0 - exp(-8.0 * dt)).normalized() if _aim_lean_dir.dot(sd) > 0.0 else sd
+	_aim_lean = lerpf(_aim_lean, want, 1.0 - exp(-4.0 * dt))
+	if _aim_lean < 0.002:
+		return Vector3.ZERO
+	return (_aim_lean_dir * (s.half_beam + 11.0) + Vector3.DOWN * float(s.spec["freeboard"]) * 0.6) * _aim_lean
+
+
 func _update_camera() -> void:
 	if mode != Mode.SAIL or not is_instance_valid(player_ship) or hunting():
 		return
@@ -5414,6 +5433,7 @@ func _update_camera() -> void:
 	# Kiểu AC4: camera lùi dần theo nấc buồm (neo / hạ buồm sát tàu nhất, căng hết thì xa nhất).
 	var by_sail: float = 0.0 if ps.anchored else float(ps.sail_level)
 	_sail_zoom = move_toward(_sail_zoom, 0.84 + 0.12 * by_sail, dt * 0.12)
+	target += _aim_lean_offset(dt)
 	var dist := cam_dist * _sail_zoom * (1.0 - 0.25 * e)   # bấm quá nấc buồm: kéo góc nhìn lại gần
 	var off := Vector3(sin(cam_yaw) * cos(cam_pitch), sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch)) * dist
 	var pos := target + off
@@ -5583,7 +5603,7 @@ func _update_cannon_aim() -> void:
 		for vtx: Vector3 in [land + r0 * ro * 0.85, land + r0 * ro, land + r1 * ro, land + r0 * ro * 0.85, land + r1 * ro, land + r1 * ro * 0.85]:
 			im.surface_add_vertex(vtx)
 	im.surface_end()
-	_aim_point = Vector3(land.x, 0, land.z)
+	_aim_point = land - Vector3.UP * 0.2      # giữ độ cao mặt sóng chỗ đó: đạn đi đúng qua tâm vòng, không rơi hụt trước ngọn sóng
 
 
 func _player_fire(side: int) -> void:
