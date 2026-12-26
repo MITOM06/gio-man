@@ -311,6 +311,8 @@ Dưới nước:
 - [ ] AH12 Công trình dưới biển đa dạng: không chỉ xác tàu đắm một kiểu, có đền chìm, tàu đắm kiểu khác, vân vân
 - [ ] AH13 Làm lại hình các món vớt được khi bắn chìm tàu (rương, thùng, kiện hàng)
 - [ ] AH14 Dưới nước kín cả bản đồ: đâu cũng có đáy biển, nhiều loại cá, có hệ sinh thái
+Bối cảnh (luật chung cho mọi công trình về sau):
+- [ ] AH15 Công trình theo bối cảnh châu Âu và châu Mỹ, không có châu Á: đổi đình, chùa, tam quan, mái cong đầu đao, lò rồng, đồi chè trên lục địa, hai đền tuyết, nón lá
 
 Chạy thử nhiều phiên cùng lúc: `tools/run.sh` tự xếp hàng (tối đa 5 lượt Godot, CPU <= 90%, CPU dưới 92 độ, còn RAM); xem nhiệt độ bằng `macmon` (brew).
 
