@@ -317,6 +317,33 @@ msgstr "round shot"
 msgid "đạn xích"
 msgstr "chain shot"
 
+msgid "đạn pháo cối"
+msgstr "mortar shells"
+
+msgid "Nạp %s (còn %d viên)."
+msgstr "Loading %s (%d left)."
+
+msgid "Trong kho không còn loại đạn nào khác."
+msgstr "No other shot type left in the magazine."
+
+msgid "Hết %s. Ghé xưởng tàu ở cảng mua thêm (nút Đạn pháo)."
+msgstr "Out of %s. Buy more at a port shipyard (Ammunition button)."
+
+msgid "Hết %s: chuyển sang %s (còn %d viên)."
+msgstr "Out of %s: switching to %s (%d left)."
+
+msgid "Hết sạch đạn pháo mạn! Ghé xưởng tàu ở cảng mua thêm (nút Đạn pháo)."
+msgstr "Not a single broadside shot left! Buy more at a port shipyard (Ammunition button)."
+
+msgid "Hết thùng thuốc nổ thả đuôi. Ghé xưởng tàu ở cảng mua thêm (nút Đạn pháo)."
+msgstr "Out of stern powder barrels. Buy more at a port shipyard (Ammunition button)."
+
+msgid "Thu đạn từ kho tàu địch: %s."
+msgstr "Taken from the enemy's magazine: %s."
+
+msgid "Đạn pháo có hạn, kho đạn tròn đã vơi quá nửa. Mua thêm ở xưởng tàu của cảng (nút Đạn pháo)."
+msgstr "Shot is limited and your round shot is below half. Buy more at a port shipyard (Ammunition button)."
+
 msgid "Đạn xích và đạn nặng mở sau khi nâng \"Pháo mạn nặng\" cấp 1 ở xưởng tàu."
 msgstr "Chain and heavy shot unlock after upgrading \"Heavy broadside\" to level 1 (port, Ship upgrades tab)."
 

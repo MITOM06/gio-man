@@ -182,6 +182,12 @@ msgstr "Mortar [T]: %s"
 msgid "Đạn: %s [X]  ·  Thùng thuốc nổ [B]: %d"
 msgstr "Shot: %s [X]  ·  Powder kegs [B]: %d"
 
+msgid "Thùng thuốc nổ [B]: %d / %d"
+msgstr "Powder barrels [B]: %d / %d"
+
+msgid "Đạn cối [T]: %d"
+msgstr "Mortar shells [T]: %d"
+
 msgid "Đang vướng đạn xích"
 msgstr "Fouled by chain shot"
 
@@ -404,6 +410,9 @@ msgstr "Prisoners"
 
 msgid "Nâng cấp tàu"
 msgstr "Ship upgrades"
+
+msgid "Đạn pháo"
+msgstr "Ammunition"
 
 msgid "Vũ khí"
 msgstr "Weapons"
@@ -860,6 +869,24 @@ msgstr "The chest is empty"
 
 msgid "Kho đầy"
 msgstr "Hold is full"
+
+msgid "Kho loại này đã đầy"
+msgstr "Magazine is full of this type"
+
+msgid "Mua %d · %d"
+msgstr "Buy %d · %d"
+
+msgid "Mua đầy · %d"
+msgstr "Fill up · %d"
+
+msgid "%s  ·  %d vàng một %s"
+msgstr "%s  ·  %d gold per %s"
+
+msgid "Đã mua %s × %d (kho có %d/%d)."
+msgstr "Bought %s × %d (magazine: %d/%d)."
+
+msgid "Pháo bắn viên nào trừ viên đó trong kho, hết loại nào thì không bắn được loại đó. Sức chứa theo cỡ tàu đang dùng. Hết tiền mà kho đạn tròn gần cạn thì cảng cho không %d viên."
+msgstr "Every shot fired comes out of the magazine; run out of a type and you cannot fire it. Capacity depends on the ship you sail. If you are broke and nearly out of round shot, the port gives you %d for free."
 
 msgid "Tàu đã đủ người"
 msgstr "Crew is full"
