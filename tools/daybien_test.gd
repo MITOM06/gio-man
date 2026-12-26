@@ -708,6 +708,24 @@ static func _photos() -> void:
 			await w._wait(1.6 if k == 1 else 0.4)
 			await w._shot("%s_%d" % [kd, k])
 		print("DAYBIEN ảnh ", kd, " tâm ", c.snapped(Vector3.ONE), " hộp ", st._box_h)
+	if _want("cu"):
+		# Xác tàu cũ và rạn quanh đảo (đàn cá FishSchool).
+		for i: int in [0, 2]:
+			var od: DiveSite = w.dive_sites[i]
+			var q := od.wreck_pos
+			fl.prepare(q)
+			fl.fauna.fill(q)
+			cam.global_position = q + Vector3(13, 5, 13)
+			cam.global_position.y = maxf(cam.global_position.y, fl.at(cam.global_position.x, cam.global_position.z) + 1.0)
+			cam.look_at(q + Vector3(0, 1.5, 0))
+			await w._wait(1.6)
+			await w._shot("cu_%d" % i)
+			for sc: Node in od.find_children("*", "FishSchool", true, false):
+				cam.global_position = (sc as Node3D).global_position + Vector3(4.5, 0.6, 4.5)
+				cam.look_at((sc as Node3D).global_position)
+				await w._wait(0.4)
+				await w._shot("cu_%d_dan" % i)
+				break
 	fl.force = false
 	await _salvage_photos(cam)
 

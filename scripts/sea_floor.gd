@@ -11,6 +11,8 @@ extends Node3D
 ## Đi tàu trên mặt thì không có node nào.
 
 const TILE := 48.0
+const CELL := 6.0              # ô tra vật cản cho sinh vật
+const BODY := 0.8              # phần dư quanh khối đặc khi chia ô
 const N := 20                    # ô con mỗi cạnh (2,4 m)
 const STEP := TILE / N
 const VIEW := 135.0              # ô cách camera dưới mức này thì dựng (sương nước đã che gần hết ở đây)
@@ -43,6 +45,7 @@ var _cold: Array = []            # [Vector2 tâm, bán kính đảo]
 var _regions := {}
 var _reg_mutex := Mutex.new()
 var _tiles := {}                 # Vector2i -> {node, body, solids, plan}
+var _cells := {}                 # ô CELL m -> {ô đáy: [khối đặc]}
 var _running := {}
 var _done: Array = []
 var _idle := 0.0
@@ -57,7 +60,7 @@ var _n_roll := _noise(7105, 1.0 / 80.0, 2)
 var _n_fine := _noise(7106, 1.0 / 14.0, 1)
 var _n_eco := _noise(7107, 1.0 / 330.0, 1)
 var _n_rock := _noise(7108, 1.0 / 280.0, 1)
-var _n_crag := _noise(7109, 1.0 / 34.0, 1)
+var _n_crag := _noise(7109, 1.0 / 44.0, 1)
 
 
 static func _noise(sd: int, freq: float, oct: int) -> FastNoiseLite:
@@ -460,7 +463,7 @@ func _run_job(job: Dictionary) -> void:
 			# Ô con nằm hẳn dưới mặt đảo thì khỏi vẽ.
 			if minf(minf(heights[a], heights[a + 1]), minf(heights[c2], heights[c2 + 1])) > -9.0:
 				continue
-			idx.append_array(PackedInt32Array([a, a + 1, c2 + 1, a, c2 + 1, c2]))
+			idx.append_array(PackedInt32Array([a, a + 1, c2, a + 1, c2 + 1, c2]))
 	job["verts"] = verts
 	job["norms"] = norms
 	job["cols"] = cols
@@ -468,6 +471,7 @@ func _run_job(job: Dictionary) -> void:
 	job["heights"] = heights
 	var plan := SeaFlora.plan(self, key, o, heights, bio, reg)
 	job["plan"] = plan
+	job["cells"] = _bucket(plan["solids"])
 	job["ms"] = (Time.get_ticks_usec() - t0) / 1000.0
 
 
@@ -491,13 +495,14 @@ static func grid_h(hs: PackedFloat32Array, lx: float, lz: float) -> float:
 	var u := fx - i
 	var v := fz - j
 	var w := N + 1
-	var h00 := hs[j * w + i]
-	var h11 := hs[(j + 1) * w + i + 1]
-	if u >= v:
-		var h10 := hs[j * w + i + 1]
-		return h00 + (h10 - h00) * u + (h11 - h10) * v
+	# Đường chéo ô nối (i+1, j) với (i, j+1), đúng như HeightMapShape3D chia tam giác: mắt thấy, va chạm và hàm này là một mặt.
+	var h10 := hs[j * w + i + 1]
 	var h01 := hs[(j + 1) * w + i]
-	return h00 + (h11 - h01) * u + (h01 - h00) * v
+	if u + v <= 1.0:
+		var h00 := hs[j * w + i]
+		return h00 + (h10 - h00) * u + (h01 - h00) * v
+	var h11 := hs[(j + 1) * w + i + 1]
+	return h11 + (h01 - h11) * (1.0 - u) + (h10 - h11) * (1.0 - v)
 
 
 # ---------- Luồng chính: đưa ô vào cảnh ----------
@@ -513,6 +518,11 @@ func _apply(job: Dictionary) -> void:
 	add_child(root)
 	var tile := {"node": root, "body": RID(), "plan": job["plan"], "heights": job["heights"]}
 	_tiles[key] = tile
+	tile["cells"] = job["cells"]
+	for c: Vector2i in job["cells"]:
+		if not _cells.has(c):
+			_cells[c] = {}
+		(_cells[c] as Dictionary)[key] = job["cells"][c]
 	if not (job["idx"] as PackedInt32Array).is_empty():
 		var arr: Array = []
 		arr.resize(Mesh.ARRAY_MAX)
@@ -562,26 +572,46 @@ func _free_tile(k: Vector2i) -> void:
 	(t["node"] as Node).queue_free()
 	if (t["body"] as RID).is_valid():
 		PhysicsServer3D.free_rid(t["body"])
+	for c: Vector2i in t["cells"]:
+		var d: Dictionary = _cells[c]
+		d.erase(k)
+		if d.is_empty():
+			_cells.erase(c)
 	_tiles.erase(k)
 
 
 # ---------- Hỏi vật cản cho sinh vật ----------
 
-## Các khối đặc (đá, bọt biển to, xương...) của ô chứa điểm và ô kề: [Vector3 tâm, bán kính].
+## Chia khối đặc vào ô vuông CELL m (khối nào chạm ô nào, tính dư BODY m thân con vật): mỗi con vật chỉ phải xét vài khối ngay cạnh.
+static func _bucket(solids: Array) -> Dictionary:
+	var out := {}
+	for s: Array in solids:
+		var c: Vector3 = s[0]
+		var r := float(s[1]) + BODY
+		for kz in range(floori((c.z - r) / CELL), floori((c.z + r) / CELL) + 1):
+			for kx in range(floori((c.x - r) / CELL), floori((c.x + r) / CELL) + 1):
+				var k := Vector2i(kx, kz)
+				if not out.has(k):
+					out[k] = []
+				(out[k] as Array).append(s)
+	return out
+
+
+## Các khối đặc (đá, san hô cao...) chạm vòng bán kính r quanh điểm: [Vector3 tâm, bán kính] (r lớn thì một khối có thể lặp lại).
 func _solids_near(x: float, z: float, r: float) -> Array:
 	var out: Array = []
-	var a := Vector2i(floori((x - r) / TILE), floori((z - r) / TILE))
-	var b := Vector2i(floori((x + r) / TILE), floori((z + r) / TILE))
-	for kz in range(a.y, b.y + 1):
-		for kx in range(a.x, b.x + 1):
-			var t: Variant = _tiles.get(Vector2i(kx, kz))
-			if t == null:
+	var e := maxf(r - BODY, 0.0)
+	for kz in range(floori((z - e) / CELL), floori((z + e) / CELL) + 1):
+		for kx in range(floori((x - e) / CELL), floori((x + e) / CELL) + 1):
+			var d: Variant = _cells.get(Vector2i(kx, kz))
+			if d == null:
 				continue
-			for s: Array in (t["plan"] as Dictionary)["solids"]:
-				var c: Vector3 = s[0]
-				var rr := r + float(s[1])
-				if (c.x - x) * (c.x - x) + (c.z - z) * (c.z - z) < rr * rr:
-					out.append(s)
+			for list: Array in (d as Dictionary).values():
+				for s: Array in list:
+					var c: Vector3 = s[0]
+					var rr := r + float(s[1])
+					if (c.x - x) * (c.x - x) + (c.z - z) * (c.z - z) < rr * rr:
+						out.append(s)
 	return out
 
 

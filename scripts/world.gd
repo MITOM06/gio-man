@@ -101,6 +101,18 @@ const DIVE_SITES := [
 	{"id": "wreck_bach_duong", "name": "Xác tàu Bạch Dương", "x": -3200.0, "z": -10400.0, "depth": 24.0, "seed": 113, "chests": 3, "sharks": 2, "radius": 70.0},
 	{"id": "vuc_dong", "name": "Vực Đông Hải", "x": 11800.0, "z": -200.0, "depth": 30.0, "seed": 114, "chests": 3, "sharks": 3, "radius": 70.0},
 	{"id": "wreck_hoang_yen", "name": "Xác tàu Hoàng Yến", "x": 5200.0, "z": 9600.0, "depth": 20.0, "seed": 115, "chests": 2, "sharks": 2, "radius": 70.0},
+	# AH12: các kiểu chỗ lặn khác (scripts/sunken_kit.gd). Luôn thêm vào CUỐI danh sách: thứ tự và id cũ giữ nguyên cho save.
+	{"id": "den_than_bien", "name": "Đền Thần Biển", "kind": "temple", "x": -1340.0, "z": -1320.0, "depth": 22.0, "seed": 201, "chests": 1, "gold": [900], "pearls": 5, "sharks": 0, "radius": 80.0, "flat": 22.0},
+	{"id": "bai_xuong_ca_voi", "name": "Bãi Xương Cá Voi", "kind": "whale", "x": 2570.0, "z": -1440.0, "depth": 17.0, "seed": 202, "chests": 1, "gold": [600], "pearls": 5, "sharks": 1, "radius": 75.0, "flat": 20.0},
+	{"id": "thuyen_dai_dau_ran", "name": "Thuyền Dài Đầu Rắn", "kind": "longship", "x": -4510.0, "z": -9290.0, "depth": 16.0, "seed": 203, "chests": 1, "gold": [700], "pearls": 4, "sharks": 0, "radius": 70.0, "flat": 16.0},
+	{"id": "chien_ham_vuong_mien", "name": "Xác chiến hạm Vương Miện", "kind": "warship", "x": 7400.0, "z": -1980.0, "depth": 21.0, "seed": 204, "chests": 1, "gold": [1000], "pearls": 4, "sharks": 2, "radius": 85.0, "flat": 28.0},
+	{"id": "cang_chim_clement", "name": "Cảng chìm Port Clement", "kind": "harbour", "x": -10570.0, "z": -4100.0, "depth": 24.0, "seed": 205, "chests": 2, "gold": [600, 600], "pearls": 5, "sharks": 0, "radius": 90.0, "flat": 30.0, "map": true},
+	{"id": "den_ran_long_vu", "name": "Đền Bậc Rắn Lông Vũ", "kind": "pyramid", "x": 7760.0, "z": 7960.0, "depth": 22.0, "seed": 206, "chests": 1, "gold": [900], "pearls": 5, "sharks": 0, "radius": 85.0, "flat": 22.0, "map": true},
+	{"id": "tau_up_rosalind", "name": "Tàu buôn lật úp Rosalind", "kind": "capsized", "x": 13440.0, "z": 6030.0, "depth": 17.0, "seed": 207, "chests": 1, "gold": [800], "pearls": 4, "sharks": 1, "radius": 75.0, "flat": 18.0},
+	{"id": "hang_san_ho_xanh", "name": "Hang San Hô Xanh", "kind": "cave", "x": 4130.0, "z": 2590.0, "depth": 20.0, "seed": 208, "chests": 1, "gold": [700], "pearls": 8, "sharks": 0, "radius": 75.0, "flat": 20.0},
+	{"id": "hang_den_bien", "name": "Hang Đèn Biển", "kind": "cave", "x": -12020.0, "z": -8710.0, "depth": 21.0, "seed": 209, "chests": 1, "gold": [500], "pearls": 6, "sharks": 0, "radius": 75.0, "flat": 20.0},
+	{"id": "nghia_dia_ca_voi", "name": "Nghĩa Địa Cá Voi", "kind": "whale", "x": 13220.0, "z": -11330.0, "depth": 18.0, "seed": 210, "chests": 1, "gold": [500], "pearls": 6, "sharks": 2, "radius": 75.0, "flat": 20.0},
+	{"id": "tau_up_marigold", "name": "Tàu buôn lật úp Marigold", "kind": "capsized", "x": -8570.0, "z": -11380.0, "depth": 18.0, "seed": 211, "chests": 1, "gold": [600], "pearls": 4, "sharks": 1, "radius": 75.0, "flat": 18.0},
 ]
 
 enum Mode { SAIL, FOOT }

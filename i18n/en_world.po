@@ -1676,3 +1676,12 @@ msgstr "Fuse relit! It blows in %d seconds: get off the ship!"
 
 msgid "[F] Châm lại ngòi"
 msgstr "[F] Relight the fuse"
+
+msgid "Hang Đèn Biển"
+msgstr "The Lantern Cave"
+
+msgid "Nghĩa Địa Cá Voi"
+msgstr "The Old Whale Graveyard"
+
+msgid "Tàu buôn lật úp Marigold"
+msgstr "The capsized merchantman Marigold"
