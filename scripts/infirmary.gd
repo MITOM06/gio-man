@@ -20,7 +20,7 @@ const MAT_Y := 0.09           # mặt chiếu cao hơn sàn (tàu nhỏ)
 
 
 # =====================================================================
-# Giường (gọi từ ShipBuilder._build_hold, trước khi bày đồ các khoang để đồ khác tự chừa ra)
+# Giường (gọi từ ShipBuilder._hold_walls, trước khi bày đồ các khoang để đồ khác tự chừa ra)
 # =====================================================================
 
 static func build(cx: Dictionary) -> void:

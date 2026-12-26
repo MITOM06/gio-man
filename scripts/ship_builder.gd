@@ -2740,108 +2740,131 @@ static func _build_cabin(cx: Dictionary) -> void:
 	CabinDecor.cabin(cx, lo, z0, z1, ceil_at)
 
 
-static func _build_hold(cx: Dictionary) -> void:
+## AG5: việc dựng khoang chia thành từng bước (mỗi bước chạy trọn, không giữ biến nào giữa hai bước ngoài cx), để
+## prepare() rải ra nhiều khung; dựng một mạch thì chạy hết theo đúng thứ tự này.
+static func _hold_steps(cx: Dictionary) -> Array:
 	var p: Dictionary = cx.p
-	var col: Dictionary = cx.col
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(float(p.L) * 100.0)
+	var out: Array = []
+	for i in range(1, int(p.n) + 1):
+		out.append(_hold_level.bind(cx, i))
+	out.append(_hold_walls.bind(cx))
+	for r: Dictionary in ShipLayout.rooms(p):
+		out.append(_hold_room.bind(cx, r, rng))
+	out.append_array(HoldDecor.steps(cx))
+	out.append(_hatch_light.bind(cx))
+	return out
+
+
+## Một tầng dưới boong: sàn, vách lót, sườn, xà trần, thang xuống tầng này.
+static func _hold_level(cx: Dictionary, i: int) -> void:
+	var p: Dictionary = cx.p
 	var g: Geo = cx.hold_det
 	var n: int = p.n
 	var stair_list: Array = ShipLayout.stairs(p)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = int(float(p.L) * 100.0)
-	for i in range(1, n + 1):
-		var lo := ShipLayout.level_y(p, i)
-		var hi := _ceil_y(p, i)
-		var lr := ShipLayout.level_range(p, i)
-		var below: Dictionary = stair_list[i] if i < n else {}
-		_planks(p, g, lo, lr.x, lr.y, below, C_FLOOR)
-		if i == 1:
-			# Trần phẳng dưới boong mũi và lầu lái (ở giữa tàu thì chính mặt boong là trần).
-			var za := lr.x
-			while za < lr.y - 0.1:
-				var zb := minf(za + 1.0, lr.y)
-				if deck_y(p, ShipLayout.t_of(p, (za + zb) * 0.5)) - float(p.F) > 0.18:
-					_planks(p, g, float(p.F) - 0.06, za, zb, {}, C_INNER.darkened(0.2))
-				za = zb
-		# Vách lót cong theo thân, sườn tàu và xà trần
-		var up: Dictionary = stair_list[i - 1]
-		var cnt := maxi(6, int((lr.y - lr.x) / 1.15))
-		var prev: Array = []
-		for k in cnt + 1:
-			var z := lerpf(lr.x, lr.y, k / float(cnt))
-			var t := ShipLayout.t_of(p, z)
-			var cur: Array = []
-			for y: float in _lining_rows(p, t, lo, hi):
-				cur.append(Vector3(_lining_x(p, t, y), y, z))
-			var rows := cur.size() - 1
-			if not prev.is_empty():
-				for r in rows:
-					var wc: Color = C_INNER.darkened(0.05 * (r % 4))
-					for sx: float in [1.0, -1.0]:
-						var m := Vector3(sx, 1, 1)
-						g.quad((prev[r] as Vector3) * m, (cur[r] as Vector3) * m, (cur[r + 1] as Vector3) * m, (prev[r + 1] as Vector3) * m, wc)
-			if k % 2 == 0:
+	var lo := ShipLayout.level_y(p, i)
+	var hi := _ceil_y(p, i)
+	var lr := ShipLayout.level_range(p, i)
+	var below: Dictionary = stair_list[i] if i < n else {}
+	_planks(p, g, lo, lr.x, lr.y, below, C_FLOOR)
+	if i == 1:
+		# Trần phẳng dưới boong mũi và lầu lái (ở giữa tàu thì chính mặt boong là trần).
+		var za := lr.x
+		while za < lr.y - 0.1:
+			var zb := minf(za + 1.0, lr.y)
+			if deck_y(p, ShipLayout.t_of(p, (za + zb) * 0.5)) - float(p.F) > 0.18:
+				_planks(p, g, float(p.F) - 0.06, za, zb, {}, C_INNER.darkened(0.2))
+			za = zb
+	# Vách lót cong theo thân, sườn tàu và xà trần
+	var up: Dictionary = stair_list[i - 1]
+	var cnt := maxi(6, int((lr.y - lr.x) / 1.15))
+	var prev: Array = []
+	for k in cnt + 1:
+		var z := lerpf(lr.x, lr.y, k / float(cnt))
+		var t := ShipLayout.t_of(p, z)
+		var cur: Array = []
+		for y: float in _lining_rows(p, t, lo, hi):
+			cur.append(Vector3(_lining_x(p, t, y), y, z))
+		var rows := cur.size() - 1
+		if not prev.is_empty():
+			for r in rows:
+				var wc: Color = C_INNER.darkened(0.05 * (r % 4))
 				for sx: float in [1.0, -1.0]:
-					for r in rows:
-						var pa: Vector3 = (cur[r] as Vector3) * Vector3(sx, 1, 1) - Vector3(0.05 * sx, 0, 0)
-						var pb: Vector3 = (cur[r + 1] as Vector3) * Vector3(sx, 1, 1) - Vector3(0.05 * sx, 0, 0)
-						g.cyl(pa, pb, 0.07, 0.07, C_INNER.darkened(0.35), 4)
-				var bw := _lining_x(p, t, hi) - 0.04
-				var beam: Color = C_INNER.darkened(0.3)
-				if z > minf(up.z_top, up.z_bot) - 0.1 and z < maxf(up.z_top, up.z_bot) + 0.1:
-					# Xà dừng ở mép miệng thang.
-					for seg: Array in [[-bw, float(up.x0)], [float(up.x1), bw]]:
-						g.box(Vector3((seg[0] + seg[1]) * 0.5, hi - 0.09, z), Vector3(seg[1] - seg[0], 0.15, 0.16), beam)
-				else:
-					g.box(Vector3(0, hi - 0.09, z), Vector3(bw * 2.0, 0.15, 0.16), beam)
-			prev = cur
-		# Vách đầu và vách cuối tầng
-		for z: float in [lr.x, lr.y]:
-			var t := ShipLayout.t_of(p, z)
-			var ys := _lining_rows(p, t, lo, hi)
-			for r in ys.size() - 1:
-				var x0 := _lining_x(p, t, ys[r])
-				var x1 := _lining_x(p, t, ys[r + 1])
-				g.quad(Vector3(-x0, ys[r], z), Vector3(x0, ys[r], z), Vector3(x1, ys[r + 1], z), Vector3(-x1, ys[r + 1], z), C_INNER.darkened(0.12))
-		_hold_stair(cx, up)
-	for w: Dictionary in ShipLayout.walls(p):
+					var m := Vector3(sx, 1, 1)
+					g.quad((prev[r] as Vector3) * m, (cur[r] as Vector3) * m, (cur[r + 1] as Vector3) * m, (prev[r + 1] as Vector3) * m, wc)
+		if k % 2 == 0:
+			for sx: float in [1.0, -1.0]:
+				for r in rows:
+					var pa: Vector3 = (cur[r] as Vector3) * Vector3(sx, 1, 1) - Vector3(0.05 * sx, 0, 0)
+					var pb: Vector3 = (cur[r + 1] as Vector3) * Vector3(sx, 1, 1) - Vector3(0.05 * sx, 0, 0)
+					g.cyl(pa, pb, 0.07, 0.07, C_INNER.darkened(0.35), 4)
+			var bw := _lining_x(p, t, hi) - 0.04
+			var beam: Color = C_INNER.darkened(0.3)
+			if z > minf(up.z_top, up.z_bot) - 0.1 and z < maxf(up.z_top, up.z_bot) + 0.1:
+				# Xà dừng ở mép miệng thang.
+				for seg: Array in [[-bw, float(up.x0)], [float(up.x1), bw]]:
+					g.box(Vector3((seg[0] + seg[1]) * 0.5, hi - 0.09, z), Vector3(seg[1] - seg[0], 0.15, 0.16), beam)
+			else:
+				g.box(Vector3(0, hi - 0.09, z), Vector3(bw * 2.0, 0.15, 0.16), beam)
+		prev = cur
+	# Vách đầu và vách cuối tầng
+	for z: float in [lr.x, lr.y]:
+		var t := ShipLayout.t_of(p, z)
+		var ys := _lining_rows(p, t, lo, hi)
+		for r in ys.size() - 1:
+			var x0 := _lining_x(p, t, ys[r])
+			var x1 := _lining_x(p, t, ys[r + 1])
+			g.quad(Vector3(-x0, ys[r], z), Vector3(x0, ys[r], z), Vector3(x1, ys[r + 1], z), Vector3(-x1, ys[r + 1], z), C_INNER.darkened(0.12))
+	_hold_stair(cx, up)
+
+
+static func _hold_walls(cx: Dictionary) -> void:
+	for w: Dictionary in ShipLayout.walls(cx.p):
 		_bulkhead(cx, w)
-
 	Infirmary.build(cx)
-	for r: Dictionary in ShipLayout.rooms(p):
-		var i: int = r.level
-		match str(r.kind):
-			"ngu":
-				_room_ngu(cx, i, r)
-			"kho":
-				if n == 1:
-					_small_cage(cx, i, r)
-				_room_kho(cx, i, r, rng)
-			"thuoc_sung":
-				_room_thuoc_sung(cx, i, r)
-			"bep":
-				_room_bep(cx, i, r)
-			"giam":
-				_room_giam(cx, i, r)
-			"phao":
-				_room_phao(cx, i, r)
-			"cabin":
-				if ShipLayout.sick_bay(p).is_empty():
-					_room_cabin(cx, i, r)
-				else:
-					SickBay.build(cx)
-					continue     # khu này tự treo đèn
-		# Đèn lồng: mỗi khoang ít nhất một ngọn, khoang dài thì cách nhau ~9 m.
-		var length: float = float(r.z1) - float(r.z0)
-		var lamps := maxi(1, int(round(length / 9.0)))
-		var hi2 := _ceil_y(p, i)
-		for k in lamps:
-			var z: float = float(r.z0) + length * (k + 0.5) / lamps
-			var ly := hi2 - 0.36
-			var lx := ShipLayout.hold_half_width(p, z, i) * (0.66 if (k + i) % 2 == 0 else -0.66)
-			_lantern(cx, Vector3(lx, ly, z), hi2, Color(1.0, 0.72, 0.42), 3.0)
-	HoldDecor.build(cx)
 
-	# Ánh sáng trời lọt qua miệng thang để tầng 1 không tối om.
+
+## Đồ đạc và đèn của một khoang. rng dùng chung cho mọi khoang, nên các khoang phải dựng đúng thứ tự.
+static func _hold_room(cx: Dictionary, r: Dictionary, rng: RandomNumberGenerator) -> void:
+	var p: Dictionary = cx.p
+	var n: int = p.n
+	var i: int = r.level
+	match str(r.kind):
+		"ngu":
+			_room_ngu(cx, i, r)
+		"kho":
+			if n == 1:
+				_small_cage(cx, i, r)
+			_room_kho(cx, i, r, rng)
+		"thuoc_sung":
+			_room_thuoc_sung(cx, i, r)
+		"bep":
+			_room_bep(cx, i, r)
+		"giam":
+			_room_giam(cx, i, r)
+		"phao":
+			_room_phao(cx, i, r)
+		"cabin":
+			if ShipLayout.sick_bay(p).is_empty():
+				_room_cabin(cx, i, r)
+			else:
+				SickBay.build(cx)
+				return     # khu này tự treo đèn
+	# Đèn lồng: mỗi khoang ít nhất một ngọn, khoang dài thì cách nhau ~9 m.
+	var length: float = float(r.z1) - float(r.z0)
+	var lamps := maxi(1, int(round(length / 9.0)))
+	var hi2 := _ceil_y(p, i)
+	for k in lamps:
+		var z: float = float(r.z0) + length * (k + 0.5) / lamps
+		var ly := hi2 - 0.36
+		var lx := ShipLayout.hold_half_width(p, z, i) * (0.66 if (k + i) % 2 == 0 else -0.66)
+		_lantern(cx, Vector3(lx, ly, z), hi2, Color(1.0, 0.72, 0.42), 3.0)
+
+
+## Ánh sáng trời lọt qua miệng thang để tầng 1 không tối om.
+static func _hatch_light(cx: Dictionary) -> void:
+	var p: Dictionary = cx.p
 	var hp := ShipLayout.hatch_pos(p)
 	var hs := ShipLayout.hatch_size(p)
 	var sky := OmniLight3D.new()
@@ -2913,7 +2936,9 @@ static func colors(spec: Dictionary, faction: String) -> Dictionary:
 	}
 
 
-static func _build_template(spec: Dictionary, faction: String) -> Dictionary:
+## Bắt đầu dựng khuôn: {cx, out, steps, i}. steps = các bước chạy lần lượt (xem _run_job); mỗi bước xong thì nút nó
+## tạo đã nằm dưới root / hold, nên bỏ dở lúc nào cũng dọn được (drop_job).
+static func _begin_job(spec: Dictionary, faction: String) -> Dictionary:
 	var p := profile(spec)
 	var col := colors(spec, faction)
 	var L: float = p.L
@@ -2937,21 +2962,26 @@ static func _build_template(spec: Dictionary, faction: String) -> Dictionary:
 		"two_deck": int(spec["guns"]) > 8,
 	}
 	p["mast_z"] = (cx.masts as Array).map(func(m: Dictionary) -> float: return m.z)
-	_build_hull(root, p, col)
-	_build_hull_trim(cx)
-	_build_bow(cx)
-	_build_stern(cx)
-	_build_rig(cx)
-	_build_guns(cx)
-	_build_deck(cx)
+	var steps: Array = [_build_hull.bind(root, p, col), _build_hull_trim.bind(cx), _build_bow.bind(cx), _build_stern.bind(cx),
+		_build_rig.bind(cx), _build_guns.bind(cx), _build_deck.bind(cx)]
 	if faction.begins_with("player"):
-		_build_stern_guns(cx)
+		steps.append(_build_stern_guns.bind(cx))
 	else:
 		out["stern_muzzles"] = []
-	_build_boats(cx)
-	_build_lamps(cx)
-	_build_hold(cx)
-	_build_cabin(cx)
+	steps.append(_build_boats.bind(cx))
+	steps.append(_build_lamps.bind(cx))
+	steps.append_array(_hold_steps(cx))
+	steps.append(_build_cabin.bind(cx))
+	steps.append(_finish_deck.bind(cx))
+	steps.append(_finish_hold.bind(cx))
+	steps.append(_ladder_mesh.bind(p, _ladder_key(spec)))
+	return {"cx": cx, "out": out, "steps": steps, "i": 0}
+
+
+## Gộp mọi hình phần trên boong thành nút.
+static func _finish_deck(cx: Dictionary) -> void:
+	var p: Dictionary = cx.p
+	var root: Node3D = cx.root
 	for k: Array in [[cx.kit, 0], [cx.hold_kit, 1]]:
 		for f: Dictionary in (k[0] as Kit).foot:
 			var lv: int = k[1]
@@ -2980,6 +3010,10 @@ static func _build_template(spec: Dictionary, faction: String) -> Dictionary:
 	rig.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(rig)
 
+
+## Gộp mọi hình khoang dưới thành nút rồi gắn khoang vào tàu.
+static func _finish_hold(cx: Dictionary) -> void:
+	var hold: Node3D = cx.hold
 	hold.add_child((cx.hold_det as Geo).node("HoldDetail", _detail_mat(), false))
 	hold.add_child((cx.hold_glass as Geo).node("HoldGlass", _shader_mat("emissive", "res://shaders/emissive.gdshader"), false))
 	if (cx.hold_kit as Kit).v.size() > 0:
@@ -2987,8 +3021,7 @@ static func _build_template(spec: Dictionary, faction: String) -> Dictionary:
 	for hn in hold.get_children():
 		if hn is GeometryInstance3D:
 			(hn as GeometryInstance3D).visibility_range_end = 90.0
-	root.add_child(hold)
-	return out
+	(cx.root as Node3D).add_child(hold)
 
 
 static func _own(n: Node, owner: Node) -> void:
@@ -3004,7 +3037,7 @@ static var _ladder_cache := {}
 
 
 ## Thang mạn: bậc gỗ đóng ngang theo đúng mặt vỏ, từ sát mặt nước lên tới lan can, mỗi bên mạn.
-static func _ladder_node(p: Dictionary, key: String) -> MeshInstance3D:
+static func _ladder_mesh(p: Dictionary, key: String) -> ArrayMesh:
 	if not _ladder_cache.has(key):
 		var st := SurfaceTool.new()
 		var box := BoxMesh.new()
@@ -3026,37 +3059,109 @@ static func _ladder_node(p: Dictionary, key: String) -> MeshInstance3D:
 		mat.roughness = 0.9
 		m.surface_set_material(0, mat)
 		_ladder_cache[key] = m
+	return _ladder_cache[key]
+
+
+static func _ladder_node(p: Dictionary, key: String) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = "Ladders"
-	mi.mesh = _ladder_cache[key]
+	mi.mesh = _ladder_mesh(p, key)
 	mi.visibility_range_end = 400.0
 	return mi
+
+
+static var _job := {}          # khuôn đang dựng dở bởi prepare()
+
+
+static func _ladder_key(spec: Dictionary) -> String:
+	return str(spec.get("id", "")) + str(spec.get("length", 0))
+
+
+static func _key(spec: Dictionary, faction: String) -> String:
+	return "%s|%s|%s" % [str(spec.get("id", "")), faction, str(spec.get("length", 0))]
+
+
+## Chạy tiếp các bước còn lại của việc dựng khuôn cho tới khi hết ngân sách; true = đã xong mọi bước.
+static func _run_job(job: Dictionary, budget_us: int) -> bool:
+	var steps: Array = job["steps"]
+	var t0 := Time.get_ticks_usec()
+	while int(job["i"]) < steps.size():
+		(steps[job["i"]] as Callable).call()
+		job["i"] = int(job["i"]) + 1
+		if Time.get_ticks_usec() - t0 >= budget_us:
+			break
+	return int(job["i"]) >= steps.size()
+
+
+## Đóng khuôn đã dựng xong thành PackedScene, cất vào _templates.
+static func _store_job(job: Dictionary, key: String) -> void:
+	var built: Dictionary = job["out"]
+	var troot: Node3D = built["root"]
+	var names: Array = []
+	for s: Dictionary in built["sails"]:
+		names.append({"name": str((s["node"] as Node).name), "level": s["level"], "kind": s["kind"]})
+	built["sails"] = names
+	built.erase("root")
+	built.erase("hold")
+	_own(troot, troot)
+	var ps := PackedScene.new()
+	ps.pack(troot)
+	troot.free()
+	built["scene"] = ps
+	_templates[key] = built
+
+
+## AG5: dựng dần khuôn tàu của máy (mỗi khung một lần gọi, tới khi trả true) để lúc build() chỉ còn chép khuôn ra.
+## Một lúc chỉ giữ một khuôn dở: hỏi khuôn khác thì khuôn dở bị bỏ. Không dùng cho tàu người chơi (khuôn theo kiểu sơn).
+static func prepare(spec: Dictionary, faction: String, budget_us := 4000) -> bool:
+	var key := _key(spec, faction)
+	if _templates.has(key):
+		return true
+	if str(_job.get("key", "")) != key:
+		drop_job()
+		_job = _begin_job(spec, faction)
+		_job["key"] = key
+	if not _job.has("done"):
+		if _run_job(_job, budget_us):
+			_job["done"] = true      # đóng khuôn ở khung sau
+		return false
+	var job := _job
+	_job = {}
+	_store_job(job, key)
+	return true
+
+
+## Bỏ khuôn đang dựng dở (thế giới bị gỡ, không cần tàu đó nữa): nút của nó chưa vào cảnh nên phải tự giải phóng.
+static func drop_job() -> void:
+	if _job.is_empty():
+		return
+	var out: Dictionary = _job["out"]
+	_job = {}
+	var hold: Node = out["hold"]
+	if hold.get_parent() == null:
+		hold.free()
+	(out["root"] as Node).free()
 
 
 static func build(spec: Dictionary, faction: String) -> Dictionary:
 	# Tàu người chơi: phe kèm kiểu sơn đang dùng, để khuôn dựng tách riêng theo từng kiểu sơn.
 	if faction == "player":
 		faction = Paint.faction()
-	var key := "%s|%s|%s" % [str(spec.get("id", "")), faction, str(spec.get("length", 0))]
+	var key := _key(spec, faction)
 	if faction.begins_with("player~") and not _templates.has(key):
 		_paint_keys.append(key)
 		while _paint_keys.size() > PAINT_KEEP:
 			_templates.erase(_paint_keys.pop_front())
 	if not _templates.has(key):
-		var built := _build_template(spec, faction)
-		var troot: Node3D = built["root"]
-		var names: Array = []
-		for s: Dictionary in built["sails"]:
-			names.append({"name": str((s["node"] as Node).name), "level": s["level"], "kind": s["kind"]})
-		built["sails"] = names
-		built.erase("root")
-		built.erase("hold")
-		_own(troot, troot)
-		var ps := PackedScene.new()
-		ps.pack(troot)
-		troot.free()
-		built["scene"] = ps
-		_templates[key] = built
+		# Cần ngay: dựng một mạch (hoặc làm nốt khuôn prepare() đang dựng dở).
+		var job := {}
+		if str(_job.get("key", "")) == key:
+			job = _job
+			_job = {}
+		else:
+			job = _begin_job(spec, faction)
+		_run_job(job, 1 << 60)
+		_store_job(job, key)
 	var tpl: Dictionary = _templates[key]
 	var root: Node3D = (tpl["scene"] as PackedScene).instantiate()
 	var out: Dictionary = tpl.duplicate(true)
@@ -3065,7 +3170,7 @@ static func build(spec: Dictionary, faction: String) -> Dictionary:
 	out["hold"] = root.get_node("Hold")
 	out["flag"] = root.get_node_or_null("Flag")
 	if out.has("profile"):
-		root.add_child(_ladder_node(out["profile"], str(spec.get("id", "")) + str(spec.get("length", 0))))
+		root.add_child(_ladder_node(out["profile"], _ladder_key(spec)))
 	out["wheel"] = root.get_node_or_null("Wheel")
 	var sails: Array = []
 	for s: Dictionary in tpl["sails"]:

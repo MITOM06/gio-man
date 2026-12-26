@@ -8,7 +8,7 @@ extends RefCounted
 ## Mọi hình gộp vào mesh khoang có sẵn (cx.hold_det / hold_glass / hold_kit; ống khói trên boong vào cx.det)
 ## nên không thêm draw call; không thêm đèn (đèn lồng mới chỉ có kính phát sáng).
 ## Đồ đứng trên sàn đều ghi vào cx.out.obstacles_hold (người không đi xuyên); đồ treo trên đầu (> 2 m) thì không cần.
-## Gọi một lần ở cuối ShipBuilder._build_hold, sau khi các khoang đã đặt đồ của mình.
+## Gọi một lần ở cuối ShipBuilder._hold_steps, sau khi các khoang đã đặt đồ của mình.
 
 const C_OAK := Color(0.53, 0.38, 0.23)
 const C_RUM := Color(0.33, 0.19, 0.11)
@@ -23,22 +23,22 @@ const C_BENCH := Color(0.42, 0.30, 0.19)
 const LANE := 1.4      # khe giữa hai vật cản giữa lối: 0,3 + 0,3 (lề người) + 0,8 chỗ đi
 
 
-static func build(cx: Dictionary) -> void:
+## Các bước xếp đồ, chạy lần lượt theo thứ tự này (ShipBuilder._hold_steps; tàu máy thì rải ra nhiều khung).
+static func steps(cx: Dictionary) -> Array:
 	var p: Dictionary = cx.p
-	var n: int = p.n
 	# Đồ to, có chỗ cố định trước (tời, bơm, bếp); đồ nhỏ lấp chỗ còn trống sau.
-	_capstan(cx)
-	_pumps(cx)
+	var out: Array = [_capstan.bind(cx), _pumps.bind(cx)]
 	for r: Dictionary in ShipLayout.rooms(p):
 		if str(r.kind) == "bep":
-			_galley(cx, r)
-	for i in range(1, n + 1):
-		_gun_deck(cx, i)
-		_frames(cx, i)
+			out.append(_galley.bind(cx, r))
+	for i in range(1, int(p.n) + 1):
+		out.append(_gun_deck.bind(cx, i))
+		out.append(_frames.bind(cx, i))
 	for r2: Dictionary in ShipLayout.rooms(p):
 		if str(r2.kind) == "kho":
-			_stowage(cx, r2)
-	_cable_tier(cx)
+			out.append(_stowage.bind(cx, r2))
+	out.append(_cable_tier.bind(cx))
+	return out
 
 
 # =====================================================================
@@ -141,8 +141,8 @@ static func _frames(cx: Dictionary, i: int) -> void:
 	var lr := ShipLayout.level_range(p, i)
 	var up: Dictionary = ShipLayout.stairs(p)[i - 1]
 	var knee: Color = ShipBuilder.C_INNER.darkened(0.34)
-	var yb := hi - 0.165                       # mặt dưới xà trần (_build_hold dựng xà dày 0,15 ở hi - 0,09)
-	# Đúng vị trí xà của _build_hold: chia đều cnt khúc, xà ở các mốc chẵn.
+	var yb := hi - 0.165                       # mặt dưới xà trần (_hold_level dựng xà dày 0,15 ở hi - 0,09)
+	# Đúng vị trí xà của _hold_level: chia đều cnt khúc, xà ở các mốc chẵn.
 	var cnt := maxi(6, int((lr.y - lr.x) / 1.15))
 	for k in range(2, cnt - 1, 2):
 		var z := lerpf(lr.x, lr.y, k / float(cnt))

@@ -427,6 +427,7 @@ func _setup_input() -> void:
 
 
 func _exit_tree() -> void:
+	ShipBuilder.drop_job()
 	FX.release()
 	SeaPatch.release()
 	BigFish.release()
@@ -3475,7 +3476,19 @@ func open_crew_hire() -> void:
 
 ## Tạo tàu địch. faction "" = ngẫu nhiên hải tặc / tàu buôn; "navy" = tàu tuần tra săn người bị truy nã.
 ## Cỡ tàu theo vùng biển chỗ nó sinh ra (Nations.tier_at), không theo tàu người chơi. min_tier: cỡ tối thiểu (tàu săn).
+## Tàu có ngay trong khung này (nhiệm vụ, trùm, hạm đội, kịch bản thử, lúc mở thế giới); null = không có chỗ trên biển.
+## Tàu tự sinh lúc đang chơi thì đi qua _spawn_soon() để khỏi khựng hình.
 func _spawn_enemy(near_player: bool, faction := "", at: Variant = null, nat_override := "", min_tier := -1) -> Ship:
+	var plan := _plan_enemy(near_player, faction, at, nat_override, min_tier)
+	if plan.is_empty():
+		return null
+	_enemy_hull(plan)
+	_enemy_stations(plan)
+	return _enemy_ready(plan)
+
+
+## Chọn chỗ, phe, loại tàu: {pos, fac, nat, tier, spec, fast} hoặc {} nếu không có chỗ.
+func _plan_enemy(near_player: bool, faction: String, at: Variant, nat_override: String, min_tier: int) -> Dictionary:
 	var origin := focus_position()
 	var pos := Vector3.ZERO
 	var found := false
@@ -3498,7 +3511,7 @@ func _spawn_enemy(near_player: bool, faction := "", at: Variant = null, nat_over
 		found = true
 		break
 	if not found:
-		return null
+		return {}
 	# Loại tàu và phe theo vùng biển (scripts/nations.gd).
 	var who := Nations.pick(pos, islands, faction)
 	var fac: String = who[0]
@@ -3516,12 +3529,21 @@ func _spawn_enemy(near_player: bool, faction := "", at: Variant = null, nat_over
 	if fast_patrol:
 		s["speed"] = float(s["speed"]) * 1.2
 		s["hp"] = float(s["hp"]) * 0.75
+	return {"pos": pos, "fac": fac, "nat": nat, "tier": t, "spec": s, "fast": fast_patrol}
+
+
+## Thân tàu và người lái của máy (khuôn tàu dựng ở đây nếu chưa có sẵn).
+func _enemy_hull(plan: Dictionary) -> void:
+	var fac: String = plan["fac"]
+	var nat: String = plan["nat"]
+	var t: int = plan["tier"]
 	var e := Ship.new()
+	plan["ship"] = e
 	add_child(e)
-	e.setup(s, fac, nat)
-	e.global_position = pos
+	e.setup(plan["spec"], fac, nat)
+	e.global_position = plan["pos"]
 	e.rotation.y = randf() * TAU
-	e.display_name = "%s  ·  %s" % [Nations.label(fac, nat, fast_patrol), tr(str(base["name"]))]
+	e.display_name = "%s  ·  %s" % [Nations.label(fac, nat, bool(plan["fast"])), tr(str((plan["spec"] as Dictionary)["name"]))]
 	e.loot_gold = Economy.ship_loot(t, fac)
 	e.damaged.connect(_on_enemy_damaged)
 	e.sail_level = 1
@@ -3533,22 +3555,101 @@ func _spawn_enemy(near_player: bool, faction := "", at: Variant = null, nat_over
 	e.add_child(ai)
 	e.sunk.connect(_on_enemy_sunk)
 	e.set_meta("ai", ai)
-	enemies.append(e)
+
+
+func _enemy_stations(plan: Dictionary) -> void:
+	var e: Ship = plan["ship"]
 	var sts := Crew.stations(e)
 	for i in sts.size():
 		(sts[i] as Dictionary)["idx"] = i
 	e.set_meta("stations", sts)
+
+
+## Chỗ sinh hoạt, quân số; từ đây tàu mới vào danh sách tàu địch.
+func _enemy_ready(plan: Dictionary) -> Ship:
+	var e: Ship = plan["ship"]
+	var fac: String = plan["fac"]
+	var nat: String = plan["nat"]
+	var sts: Array = e.get_meta("stations")
+	enemies.append(e)
 	e.set_meta("spots", Crew.activity_spots(e))
 	e.set_meta("spot_claims", {})
 	e.crew_max = sts.size()
 	e.crew_count = int(round(sts.size() * randf_range(0.75, 1.0)))
 	# Tàu buôn lớn thường đi thành đoàn có tàu tuần tra hộ tống.
-	if fac == "merchant" and t >= 3 and randf() < 0.4 and enemies.size() < MAX_ENEMIES + 2:
-		var esc := _spawn_enemy(false, "navy", e.global_position, nat if nat != "" and Nations.LIST[nat]["kind"] == "nation" else "")
-		if esc != null:
-			esc.set_meta("escort_of", e)
-			esc.display_name = tr("Hộ tống %s  ·  %s") % [tr(Nations.name_of(esc.nation)), tr(str(Game.SHIPS[int(esc.get_meta("tier", 0))]["name"]))]
+	if fac == "merchant" and int(plan["tier"]) >= 3 and randf() < 0.4 and enemies.size() < MAX_ENEMIES + 2:
+		var esc_nat := nat if nat != "" and Nations.LIST[nat]["kind"] == "nation" else ""
+		if plan.has("soon"):
+			_spawn_soon(false, "navy", e.global_position, esc_nat, -1, {"escort_of": e})
+		else:
+			var esc := _spawn_enemy(false, "navy", e.global_position, esc_nat)
+			if esc != null:
+				_mark_escort(esc, e)
 	return e
+
+
+func _mark_escort(esc: Ship, of: Ship) -> void:
+	esc.set_meta("escort_of", of)
+	esc.display_name = tr("Hộ tống %s  ·  %s") % [tr(Nations.name_of(esc.nation)), tr(str(Game.SHIPS[int(esc.get_meta("tier", 0))]["name"]))]
+
+
+# AG5: tàu tự sinh giữa biển lúc đang chơi (thả theo giờ, tàu săn truy nã, tàu hộ tống). Dựng khuôn một loại tàu mới mất
+# 20-160 ms, nên chọn chỗ và loại trước rồi dựng dần: khuôn (ShipBuilder.prepare, vài ms mỗi khung), thân tàu, trạm thuỷ
+# thủ, cuối cùng mới vào danh sách tàu địch. Cả quá trình chừng nửa giây, cách người chơi từ 750 m.
+var _spawn_queue: Array = []
+
+
+## Như _spawn_enemy nhưng tàu hiện ra sau vài chục khung. false = không có chỗ trên biển.
+## more: "hunter" = báo cho người chơi khi tàu tới, "escort_of" = tàu buôn mà nó đi kèm.
+func _spawn_soon(near_player: bool, faction := "", at: Variant = null, nat_override := "", min_tier := -1, more := {}) -> bool:
+	var plan := _plan_enemy(near_player, faction, at, nat_override, min_tier)
+	if plan.is_empty():
+		return false
+	plan["soon"] = true
+	plan.merge(more)
+	_spawn_queue.append(plan)
+	return true
+
+
+## Mỗi khung làm một phần việc của con tàu đầu hàng.
+func _pump_spawns() -> void:
+	if _spawn_queue.is_empty():
+		return
+	var plan: Dictionary = _spawn_queue[0]
+	var hull: Variant = plan.get("ship")
+	# Người chơi đã đi quá xa (hồi sinh, đi nhanh), tàu buôn cần hộ tống đã mất, hoặc việc tự thả tàu bị tắt: thôi.
+	if (plan["pos"] as Vector3).distance_to(focus_position()) > 2700.0 or (plan.has("escort_of") and not is_instance_valid(plan["escort_of"])) \
+			or (_spawn_t > SPAWN_EVERY and not plan.has("hunter")) or (plan.has("ship") and not is_instance_valid(hull)):
+		_drop_spawn(plan)
+		_spawn_queue.pop_front()
+		return
+	if not plan.has("ship"):
+		var nat: String = plan["nat"]
+		if ShipBuilder.prepare(plan["spec"], str(plan["fac"]) + ("@" + nat if nat != "" else "")):
+			if not plan.has("mold"):
+				plan["mold"] = true      # khuôn vừa đóng xong ở khung này: chép ra ở khung sau
+				return
+			_enemy_hull(plan)
+			# Chưa có trạm, chưa vào danh sách tàu địch: đứng yên, chưa va chạm.
+			(plan["ship"] as Ship).process_mode = Node.PROCESS_MODE_DISABLED
+	elif not Crew.warm_shut(hull):
+		return
+	elif not (hull as Ship).has_meta("stations"):
+		_enemy_stations(plan)
+	else:
+		_spawn_queue.pop_front()
+		(hull as Ship).process_mode = Node.PROCESS_MODE_INHERIT
+		var e := _enemy_ready(plan)
+		if plan.has("escort_of"):
+			_mark_escort(e, plan["escort_of"])
+		if plan.has("hunter"):
+			Game.say(tr("Một tàu tuần tra đang tiến về phía bạn."))
+
+
+func _drop_spawn(plan: Dictionary) -> void:
+	ShipBuilder.drop_job()
+	if is_instance_valid(plan.get("ship")):
+		(plan["ship"] as Node).queue_free()
 
 
 # ---------- Mức chi tiết người ----------
@@ -3663,9 +3764,7 @@ func _update_wanted(delta: float) -> void:
 	if _hunt_t <= 0.0:
 		_hunt_t = 45.0
 		if hunters < mini(want, 3) and mode == Mode.SAIL:
-			var h := _spawn_enemy(true, "navy", null, "", Nations.HUNTER_TIER[clampi(want, 1, 4) - 1])
-			if h != null:
-				Game.say(tr("Một tàu tuần tra đang tiến về phía bạn."))
+			_spawn_soon(true, "navy", null, "", Nations.HUNTER_TIER[clampi(want, 1, 4) - 1], {"hunter": true})
 	hud.call("set_wanted", Game.notoriety) if hud.has_method("set_wanted") else null
 
 
@@ -5484,9 +5583,10 @@ func _update_enemies(delta: float) -> void:
 		keep.append(e)
 	enemies = keep
 	_spawn_t -= delta
-	if _spawn_t <= 0.0 and enemies.size() < MAX_ENEMIES:
+	if _spawn_t <= 0.0 and enemies.size() + _spawn_queue.size() < MAX_ENEMIES:
 		_spawn_t = SPAWN_EVERY
-		_spawn_enemy(true)
+		_spawn_soon(true)
+	_pump_spawns()
 
 
 ## Đặt camera lái ngay sau đuôi tàu (sau khi đổi tàu, đi nhanh, cầm lái lại): đặt đủ cả biến theo dõi,
@@ -8650,6 +8750,8 @@ func _run_scenario() -> void:
 			await (load("res://tools/frost_test.gd") as Script).call("run", self)
 		"fps2":
 			await (load("res://tools/fps2_test.gd") as Script).call("run", self)
+		"khung":
+			await (load("res://tools/khung_test.gd") as Script).call("run", self)
 		"botoc":
 			await (load("res://tools/botoc_test.gd") as Script).call("run", self)
 		"den":
