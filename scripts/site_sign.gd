@@ -1,9 +1,11 @@
 class_name SiteSign
 extends Node3D
-## Dấu hiệu trên mặt nước ngay trên một điểm lặn (AH12): bọt khí sủi từng đám, vài mảnh gỗ trôi quẩn, ba con hải âu
-## lượn vòng (thấy từ xa ~700 m). Hải âu bay bằng shader (một lượt vẽ, không tốn CPU); bọt và gỗ chỉ chạy khi camera gần.
+## Dấu hiệu trên mặt nước ngay trên một điểm lặn (AH12): bọt khí sủi từng đám, vài mảnh gỗ trôi quẩn, một bầy hải âu
+## lượn vòng (thấy rõ từ ~300 m). Hải âu bay bằng shader (một lượt vẽ, không tốn CPU); bọt và gỗ chỉ chạy khi camera gần.
 
-const FAR := 750.0
+const FAR := 550.0
+const GULLS := 9
+const GULL_SIZE := 1.6         # sải ~2,1 m: to hơn hải âu thật một chút để còn thấy được từ boong
 const NEAR := 260.0
 
 static var _gull: ArrayMesh
@@ -31,12 +33,12 @@ func _ready() -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.mesh = gull_mesh()
-	mm.instance_count = 3
-	for i in 3:
-		mm.set_instance_transform(i, Transform3D.IDENTITY)
+	mm.instance_count = GULLS
+	for i in GULLS:
+		mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * GULL_SIZE), Vector3.ZERO))
 		# bán kính vòng (x20 m), pha, độ cao (x20 m), nhịp
-		mm.set_instance_custom_data(i, Color(rng.randf_range(0.5, 1.1), rng.randf(), rng.randf_range(0.65, 1.2), rng.randf()))
-	mm.custom_aabb = AABB(Vector3(-28, 0, -28), Vector3(56, 34, 56))
+		mm.set_instance_custom_data(i, Color(rng.randf_range(0.35, 1.2), rng.randf(), rng.randf_range(0.4, 1.35), rng.randf()))
+	mm.custom_aabb = AABB(Vector3(-28, 0, -28), Vector3(56, 36, 56))
 	var g := MultiMeshInstance3D.new()
 	g.name = "Gulls"
 	g.multimesh = mm

@@ -25,9 +25,11 @@ void vertex() {
 	vec3 fwd = vec3(-sin(a), 0.0, cos(a)) * dir;
 	vec3 right = cross(fwd, vec3(0.0, 1.0, 0.0));
 	mat3 m = mat3(right, vec3(0.0, 1.0, 0.0), -fwd);
-	VERTEX = m * v + vec3(cos(a) * r, h + sin(TIME * 0.4 + INSTANCE_CUSTOM.y * 20.0) * 1.6, sin(a) * r);
+	float size = length(MODEL_MATRIX[0].xyz);      // cỡ con chim nằm trong ma trận; vòng lượn giữ đúng mét
+	VERTEX = m * v + vec3(cos(a) * r, h + sin(TIME * 0.4 + INSTANCE_CUSTOM.y * 20.0) * 1.6, sin(a) * r) / size;
 	NORMAL = m * n;
-	tint = COLOR.rgb;
+	// Nhìn từ dưới lên, bụng và cánh ngược sáng: sẫm lại cho nổi trên nền trời.
+	tint = COLOR.rgb * mix(0.42, 1.0, smoothstep(-0.5, 0.3, n.y));
 }
 
 void fragment() {

@@ -552,6 +552,7 @@ static func _salvage() -> void:
 		w.add_child(n)
 		n.global_position = at + Vector3(i * 14.0, 0, 0)
 		var dry := 0
+		var awash := 0
 		var sunk := 0
 		var wet := 0.0
 		var m := 0
@@ -574,8 +575,12 @@ static func _salvage() -> void:
 				if lo > wh - 0.01:
 					dry += 1
 				if hi < wh + 0.01:
-					sunk += 1
-		ok(dry == 0 and sunk <= (m / 4 if k == "sail" else m / 12), "hàng trôi %s: nửa nổi nửa chìm (chìm trung bình %.0f %%, lơ lửng %d, ngập hẳn %d / %d lần đo)" % [k, 100.0 * wet / m, dry, sunk, m])
+					# Ván mỏng, buồm: sóng liếm qua mặt là đúng, chỉ không được chìm luôn.
+					if str(pc.get_meta("kind", "")) in ["board", "planks", "sail"]:
+						awash += 1
+					else:
+						sunk += 1
+		ok(dry == 0 and sunk == 0 and awash <= m / 4, "hàng trôi %s: nửa nổi nửa chìm (chìm trung bình %.0f %%, lơ lửng %d, ngập hẳn %d, ván buồm bị sóng liếm qua %d / %d lần đo)" % [k, 100.0 * wet / m, dry, sunk, awash, m])
 		n.queue_free()
 	# Save cũ: rương đã mở thì nằm mở, rỗng, không tương tác; rương khác còn nguyên, vàng không đổi.
 	var bak: Array = Game.chests_opened.duplicate()

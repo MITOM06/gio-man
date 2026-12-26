@@ -16,6 +16,14 @@ const KINDS := {
 	"soft": ["soft", 72.0], "whip": ["soft", 76.0], "tuft": ["grass", 56.0], "kelp": ["kelp", 110.0],
 	"pen": ["glow", 90.0], "worms": ["glow", 84.0], "bulb": ["glow", 90.0], "smoker": ["coral", 100.0],
 	"anchor": ["coral", 90.0], "amphora": ["coral", 60.0], "cannon": ["coral", 80.0], "timber": ["coral", 84.0],
+	"shade": ["shade", 40.0],
+}
+
+## Bán kính quầng tối sát chân (m, ở cỡ 1): thiếu nó thì cây đá trông như dán lên cát.
+const SHADE := {
+	"brain": 0.95, "stag": 0.60, "tube": 0.60, "table": 0.90, "fan": 0.50, "anemone": 0.80, "sponge": 0.75, "clam": 0.80,
+	"soft": 0.45, "whip": 0.40, "urchin": 0.35, "kelp": 0.55, "pen": 0.30, "worms": 0.60, "bulb": 0.25, "smoker": 1.30,
+	"anchor": 1.0, "amphora": 0.45, "cannon": 0.8, "timber": 0.7, "star": 0.24, "conch": 0.20,
 }
 
 const PAL := {
@@ -107,7 +115,15 @@ class Bed:
 			s *= k
 		var bs := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-tilt, tilt))
 		put(kind, Transform3D(bs.scaled_local(s), local(lx, y - sink * s.y, lz)), c)
+		shade(lx, lz, float(SeaFlora.SHADE.get(kind, 0.0)) * s.x)
 		return true
+
+	## Quầng tối sát chân, nằm theo mặt đáy.
+	func shade(lx: float, lz: float, r: float, dark := 0.62) -> void:
+		if r <= 0.0:
+			return
+		var n := Vector3(h(lx - 0.6, lz) - h(lx + 0.6, lz), 1.2, h(lx, lz - 0.6) - h(lx, lz + 0.6))
+		put("shade", SeaFlora.shade_xf(local(lx, h(lx, lz), lz), n, r), Color(dark, dark, dark))
 
 	## Cụm san hô cao: con bơi lẻ phải vòng qua (không có va chạm vật lý với người).
 	func block(lx: float, lz: float, up_y: float, r: float) -> void:
@@ -137,6 +153,8 @@ class Bed:
 		if s >= 0.5:
 			rock_list.append([v, s, Transform3D(bs, c)])
 			solids.append([Vector3(o.x + lx, c.y, o.y + lz), s * 1.12])
+		if lift < 0.3:
+			shade(lx, lz, s * 1.55, 0.8)
 		return c
 
 	func col(kind: String) -> Color:
@@ -148,6 +166,12 @@ class Bed:
 		if kind != "urchin":
 			c.v = maxf(c.v, 0.46)          # vật liệu đổi sang màu tuyến tính: tối hơn nữa là thành cục đen
 		return c
+
+
+static func shade_xf(p: Vector3, n: Vector3, r: float) -> Transform3D:
+	n = n.normalized()
+	var x := n.cross(Vector3.BACK).normalized()
+	return Transform3D(Basis(x * r, n, x.cross(n) * r), p + n * 0.02)
 
 
 static func _row(xf: Transform3D, c: Color) -> PackedFloat32Array:
@@ -291,6 +315,7 @@ static func _kelp_bed(bed: Bed, lx: float, lz: float) -> void:
 			continue
 		var w := rng.randf_range(1.0, 1.5)
 		var c := Color(0.36, 0.37, 0.14).lerp(Color(0.48, 0.38, 0.16), rng.randf())
+		bed.shade(q.x, q.y, float(SHADE["kelp"]) * w)
 		bed.put("kelp", Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled_local(Vector3(w, tall, w)), bed.local(q.x, y - 0.1, q.y)), c)
 	for i2 in rng.randi_range(1, 3):
 		var q2 := _ring(rng, lx, lz, 1.0, 8.0)
@@ -366,6 +391,7 @@ static func _deep(bed: Bed, lx: float, lz: float) -> void:
 			var s := rng.randf_range(0.8, 1.8)
 			bed.put("smoker", Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled_local(Vector3(s, s * 1.3, s)), bed.local(q.x, bed.h(q.x, q.y) - 0.2, q.y)), Color(0.34, 0.31, 0.29))
 			bed.solids.append([Vector3(bed.o.x + q.x, y + s, bed.o.y + q.y), s * 1.1])
+			bed.shade(q.x, q.y, float(SHADE["smoker"]) * s)
 			bed.fauna.append({"k": "smoke", "p": Vector3(bed.o.x + q.x, bed.h(q.x, q.y) + s * 3.4, bed.o.y + q.y)})
 		for i2 in 14:
 			var q2 := _ring(rng, lx, lz, 2.0, 5.0)
@@ -484,6 +510,10 @@ static func mat(key: String) -> Material:
 	if _mats.has(key):
 		return _mats[key]
 	var m := ShaderMaterial.new()
+	if key == "shade":
+		m.shader = load("res://shaders/contact_shade.gdshader")
+		_mats[key] = m
+		return m
 	m.shader = load("res://shaders/sea_prop.gdshader")
 	m.set_shader_parameter("caustic", DiveSite.caustic_tex())
 	match key:
@@ -521,6 +551,10 @@ static func mesh(kind: String) -> Mesh:
 		return _meshes[kind]
 	var m: Mesh
 	match kind:
+		"shade":
+			var q := PlaneMesh.new()
+			q.size = Vector2(2, 2)
+			m = q
 		"brain": m = DiveSite._cached("brain", Callable(DiveSite, "_brain_coral"))
 		"stag": m = DiveSite._cached("stag", Callable(DiveSite, "_stag_coral"))
 		"tube": m = DiveSite._cached("tube", Callable(DiveSite, "_tube_coral"))
