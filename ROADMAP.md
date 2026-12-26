@@ -281,11 +281,11 @@ Bổ sung cùng ngày
 
 ## Giai đoạn AF — phát triển tiếp (Khang giao 26/12, treo máy cho AI làm; bắt đầu sau khi xong AB + AE)
 - [ ] AF1 Đền thờ bí ẩn lớn trên đất liền: nhiệm vụ khám phá nguyên ngôi đền, hải tặc hoặc hải quân đã vào trước (đánh hoặc lén qua)
-- [x] AF2 Nhiệm vụ lén gài bom các tàu đang neo (tàu A, B, C). Hạn chế: chưa có pháo bờ bắn, chỉ bơi vào (chưa chèo xuồng), lính không gỡ thùng đang cháy, người trên xuồng tuần tra chưa đánh được
+- [x] AF2 Nhiệm vụ lén gài bom các tàu đang neo (tàu A, B, C). Hạn chế: chưa có pháo bờ bắn, chỉ bơi vào (chưa chèo xuồng). (Lính dập ngòi, xuồng tuần tra đuổi và đánh được: AF6)
 - [ ] AF3 Đất liền phong phú hơn, nhiều thứ tương tác được hơn
 - [ ] AF4 Đất liền đang bị dồn ra hướng biển quá: xem lại bố cục, sửa cho hợp lý
 - [x] AF5 Mở rộng bản đồ, thêm các đảo lớn
-- [ ] AF6 Rà các chỗ chưa hợp lý trong game và chỉnh
+- [x] AF6 Rà các chỗ chưa hợp lý trong game và chỉnh: xuồng tuần tra đuổi / bị đánh được, lính dập ngòi, thuỷ thủ hết kẹt và hết bị nhấc trên boong, không nhìn / bắn xuyên vách, không nhặt đồ từ xa, đi nhanh, hợp đồng do thám, phế tích (bài thử GM_SCENE=hoply). Hạn chế: thùng bị dập ngòi mà thoát game thì được trả lại thùng chứ không nằm nguyên trên tàu; lần đầu gặp một cỡ tàu tốn thêm chừng 20 đến 100 ms để dò dải boong kín
 
 ## Giai đoạn AG — tối ưu (Khang giao 26/12, chạy song song với AF)
 - [ ] AG1 Đo lại lúc máy rảnh: FPS 4 cảnh nặng, thời gian vào game / dựng đảo, khựng hình, bộ nhớ
@@ -313,6 +313,7 @@ Dưới nước:
 - [ ] AH14 Dưới nước kín cả bản đồ: đâu cũng có đáy biển, nhiều loại cá, có hệ sinh thái
 Bối cảnh (luật chung cho mọi công trình về sau):
 - [ ] AH15 Công trình theo bối cảnh châu Âu và châu Mỹ, không có châu Á: đổi đình, chùa, tam quan, mái cong đầu đao, lò rồng, đồi chè trên lục địa, hai đền tuyết, nón lá
+- [ ] AH16 Phương bắc có bộ tộc du mục sống trong nhà lều (làm cho giống thật): trang phục riêng, thuyền kiểu riêng khác tàu mình, có thuyền săn cá, công trình riêng
 
 Chạy thử nhiều phiên cùng lúc: `tools/run.sh` tự xếp hàng (tối đa 5 lượt Godot, CPU <= 90%, CPU dưới 92 độ, còn RAM); xem nhiệt độ bằng `macmon` (brew).
 

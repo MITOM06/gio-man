@@ -22,6 +22,7 @@ var powder := false             # nằm trong / sát kho thuốc súng
 var fuse := FUSE                # ngòi của thùng này (giây); nhiệm vụ phá tàu neo dùng ngòi cháy chậm (scripts/sabotage.gd)
 var t := 0.0
 var exploded := false
+var out := false                # lính đã dập ngòi: thùng còn đó, người chơi châm lại được (relight)
 
 var _model: Node3D
 var _fuse: MeshInstance3D
@@ -182,16 +183,40 @@ func _process(delta: float) -> void:
 	if exploded:
 		_run_chain(delta)
 		return
-	t += delta
 	if not is_instance_valid(ship):
 		queue_free()
 		return
+	if out:
+		return
+	t += delta
 	_pose_fuse()
 	# Đèn chập chờn, càng gần lúc nổ tiếng xèo càng gắt.
 	_light.light_energy = 1.4 + 1.3 * absf(sin(t * 23.0) * sin(t * 7.3 + 1.0))
 	_audio.pitch_scale = 1.0 + 0.35 * smoothstep(fuse - 3.0, fuse, t)
 	if t >= fuse:
 		_blow()
+
+
+## Lính dập tắt ngòi (scripts/sabotage.gd): còn mẩu ngòi cụt, hết tia lửa, đèn, tiếng xèo.
+func snuff() -> void:
+	if exploded or out:
+		return
+	out = true
+	_tip.visible = false
+	_audio.stop()
+	Sfx.play("splash", global_position, -12.0, 1.6)
+
+
+## Người chơi châm lại ngòi cho cháy thêm f giây (không tốn thùng mới).
+func relight(f: float) -> void:
+	if exploded or not out:
+		return
+	out = false
+	fuse = f
+	t = 0.0
+	_tip.visible = true
+	_audio.play()
+	_pose_fuse()
 
 
 # ---------- Nổ ----------
