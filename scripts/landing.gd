@@ -135,6 +135,9 @@ func _landing_spot(shore: Vector3, dir: Vector3) -> Vector3:
 
 ## Đẩy một chỗ đứng ra khỏi vật đặc trên đảo (nhà, đá, thân cây).
 func unblock(at: Vector3) -> Vector3:
+	var hs: Halls = world.halls
+	if hs != null and hs.owns(at):
+		return hs.push_out(at)
 	for isl: Island in world.islands:
 		if not isl.near(at, 2.0):
 			continue

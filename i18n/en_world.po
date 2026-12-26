@@ -1993,3 +1993,282 @@ msgstr "The Old Whale Graveyard"
 
 msgid "Tàu buôn lật úp Marigold"
 msgstr "The capsized merchantman Marigold"
+
+msgid "Toà thị chính Kim Sa"
+msgstr "Kim Sa Town Hall"
+
+msgid "Nhà thờ Vọng Hải"
+msgstr "Vọng Hải Church"
+
+msgid "Nhà thờ Đồi Nho"
+msgstr "Đồi Nho Church"
+
+msgid "Nhà hội thương nhân Lam Hải"
+msgstr "Lam Hải Merchants' Guildhall"
+
+msgid "Phường gốm Lò Gốm"
+msgstr "Lò Gốm Potters' Guild"
+
+msgid "Thẩm phán Kim Sa"
+msgstr "Magistrate of Kim Sa"
+
+msgid "Toà thị chính mở cho mọi người, kể cả kẻ đang bị truy nã. Nộp phạt xong thì ngươi là dân lương thiện."
+msgstr "The town hall is open to everyone, wanted or not. Pay your fine and you walk out an honest citizen."
+
+msgid "Cần nộp phạt hay muốn nhận lệnh truy bắt?"
+msgstr "Here to pay a fine, or to take a warrant?"
+
+msgid "Hội trưởng nhà hội"
+msgstr "Guildmaster"
+
+msgid "Trưởng phường gốm"
+msgstr "Head of the potters' guild"
+
+msgid "Hàng vào hàng ra đều ghi ở đây. Bảng đá trên tường là giá hôm nay."
+msgstr "Everything that comes in or goes out is written down here. The slate on the wall has today's prices."
+
+msgid "Ngươi có tàu, ta có mối. Xem qua đi."
+msgstr "You have a ship, I have buyers. Take a look."
+
+msgid "Cha xứ Vọng Hải"
+msgstr "Priest of Vọng Hải"
+
+msgid "Thầy giữ nến Đồi Nho"
+msgstr "Candle keeper of Đồi Nho"
+
+msgid "Cửa nhà thờ không khoá. Ai mỏi chân thì ngồi, ai nặng lòng thì thắp một ngọn nến."
+msgstr "The church door is never locked. Sit if your feet are tired, light a candle if your heart is heavy."
+
+msgid "Anh em trên tàu của con có khoẻ không? Của quyên góp ở đây nuôi vợ goá con côi của người đi biển."
+msgstr "Is your crew well? What people give here feeds the widows and orphans of sailors."
+
+msgid "[F] Ra khỏi toà giải tội"
+msgstr "[F] Leave the confessional"
+
+msgid "[F] Khép cửa"
+msgstr "[F] Close the door"
+
+msgid "[F] Mở cửa · %s"
+msgstr "[F] Open the door · %s"
+
+msgid "[F] Mở cửa"
+msgstr "[F] Open the door"
+
+msgid "[F] Thắp một ngọn nến (%d vàng)"
+msgstr "[F] Light a candle (%d gold)"
+
+msgid "[F] Bỏ tiền vào hòm quyên góp"
+msgstr "[F] Give to the alms box"
+
+msgid "[F] Nấp vào toà giải tội"
+msgstr "[F] Hide in the confessional"
+
+msgid "[F] Đọc bảng lệnh truy bắt"
+msgstr "[F] Read the warrants"
+
+msgid "[F] Đọc bảng giá"
+msgstr "[F] Read the price board"
+
+msgid "Ta biết mặt ngươi. Trong toà này không ai rút gươm, nhưng tiền phạt thì phải nộp."
+msgstr "I know your face. No one draws steel in this hall, but the fine still has to be paid."
+
+msgid "Không đủ %s vàng nộp phạt."
+msgstr "You need %s gold to pay the fine."
+
+msgid "Đã nộp phạt %s vàng. Lệnh truy nã được xoá."
+msgstr "Paid a fine of %s gold. You are no longer wanted."
+
+msgid "Đã nộp phạt %s vàng. Truy nã giảm một sao."
+msgstr "Paid a fine of %s gold. Wanted level down one star."
+
+msgid "Nộp phạt một sao"
+msgstr "Pay for one star"
+
+msgid "%s vàng. Truy nã giảm một sao."
+msgstr "%s gold. Wanted level down one star."
+
+msgid "Nộp phạt xoá lệnh truy nã"
+msgstr "Pay to clear your name"
+
+msgid "%s vàng cho %d sao. Rẻ hơn đút tiền cho lính gác cảng."
+msgstr "%s gold for %d stars. Cheaper than bribing the harbor guard."
+
+msgid "Không có lệnh truy nã nào mang tên bạn"
+msgstr "There is no warrant in your name"
+
+msgid "Toà không thu gì của người lương thiện."
+msgstr "The court takes nothing from honest folk."
+
+msgid "TOÀ THỊ CHÍNH KIM SA"
+msgstr "KIM SA TOWN HALL"
+
+msgid "Chọn"
+msgstr "Choose"
+
+msgid "Lệnh truy bắt · %s"
+msgstr "Warrant · %s"
+
+msgid "Thưởng: %s vàng."
+msgstr "Reward: %s gold."
+
+msgid "Toà không giao lệnh cho người đang bị truy nã."
+msgstr "The court gives no warrants to wanted people."
+
+msgid "Hôm nay không còn lệnh truy bắt nào."
+msgstr "No warrants left today."
+
+msgid "LỆNH TRUY BẮT"
+msgstr "WARRANTS"
+
+msgid "Tin giá các cảng"
+msgstr "Prices at every port"
+
+msgid "Hội ghi giá mua bán ở mọi bến trong ngày. Nghe miễn phí."
+msgstr "The guild records the day's prices at every dock. Listening is free."
+
+msgid "Hôm nay hết hàng cần chở"
+msgstr "Nothing left to ship today"
+
+msgid "Mai quay lại, hội luôn có người cần gửi hàng."
+msgstr "Come back tomorrow. Someone always needs goods moved."
+
+msgid "%s: mua rẻ nhất ở %s (%d vàng), bán cao nhất ở %s (%d vàng)."
+msgstr "%s: cheapest at %s (%d gold), sells highest at %s (%d gold)."
+
+msgid "Tin giá hôm nay"
+msgstr "Today's prices"
+
+msgid "GIÁ HÔM NAY"
+msgstr "TODAY'S PRICES"
+
+msgid "Không đủ vàng mua nến."
+msgstr "Not enough gold for a candle."
+
+msgid "Thêm một ngọn nến cháy trên giá."
+msgstr "One more candle burns on the rack."
+
+msgid "Một ngọn nến cho người ngoài khơi. Anh em nghe kể thì ấm lòng (+%d nhuệ khí)."
+msgstr "A candle for those at sea. The crew is warmed to hear of it (+%d morale)."
+
+msgid "Quyên góp %s vàng"
+msgstr "Give %s gold"
+
+msgid "Hôm nay đã quyên góp rồi."
+msgstr "You have already given today."
+
+msgid "Nuôi vợ goá con côi của người đi biển. Anh em trên tàu nở mày nở mặt: +%d nhuệ khí."
+msgstr "Feeds the widows and orphans of sailors. Your crew holds its head high: +%d morale."
+
+msgid "Hòm quyên góp"
+msgstr "Alms box"
+
+msgid "Góp"
+msgstr "Give"
+
+msgid "Đã quyên góp %s vàng (+%d nhuệ khí)."
+msgstr "Gave %s gold (+%d morale)."
+
+msgid "Lính đang nhìn thấy bạn, nấp bây giờ vô ích."
+msgstr "The guards can see you. Hiding now is no use."
+
+msgid "Hợp đồng chở hàng: mới có %d/%d %s."
+msgstr "Shipping contract: you only have %d/%d %s."
+
+msgid "Chở hàng: %d %s tới %s"
+msgstr "Shipping: %d %s to %s"
+
+msgid "Nhà hội nhận tiền trước của khách. Gom đủ %d %s rồi cập cảng %s là giao xong."
+msgstr "The guild has already been paid. Gather %d %s and dock at %s to deliver."
+
+msgid "Xe ngựa chở khách chạy đều giữa các phố trên đất liền. Hỏi phu xe ở đầu đường."
+msgstr "Stagecoaches run between the mainland towns. Ask the coachman where the road begins."
+
+msgid "Toà thị chính Kim Sa nhắc: tự tới nộp phạt thì rẻ hơn bị bắt, và rẻ hơn đút lót."
+msgstr "Kim Sa Town Hall reminds you: paying your own fine is cheaper than being caught, and cheaper than a bribe."
+
+msgid "Nhà hội thương nhân cần tàu chở hàng, trả tiền ngay khi cập bến."
+msgstr "The merchants' guild needs ships to carry goods. Paid on arrival."
+
+msgid "Cấm rung chuông báo động khi không có trộm cướp. Kẻ đùa giỡn sẽ bị ghi tên."
+msgstr "Do not ring the alarm bell unless there is a robbery. Pranksters will have their names taken."
+
+msgid "Nhà thờ Vọng Hải mở cửa cả đêm. Xin đừng mang gươm tuốt trần vào."
+msgstr "Vọng Hải Church is open all night. Please do not enter with a drawn sword."
+
+msgid "Ai nhặt được chai thư trôi dạt xin đem tới quán rượu, có người trả tiền để đọc."
+msgstr "If you find a drifting message in a bottle, bring it to the tavern. Someone will pay to read it."
+
+msgid "Người bán bánh"
+msgstr "Pie seller"
+
+msgid "Bánh nhân thịt mới ra lò, tám vàng một cái."
+msgstr "Meat pies fresh from the oven, eight gold each."
+
+msgid "Phu xe ngựa"
+msgstr "Coachman"
+
+msgid "Trả tiền rồi leo lên."
+msgstr "Pay up and climb on."
+
+msgid "[F] Múc nước uống"
+msgstr "[F] Drink from the well"
+
+msgid "[F] Ngồi nghỉ"
+msgstr "[F] Sit and rest"
+
+msgid "[F] Đọc cáo thị"
+msgstr "[F] Read the notices"
+
+msgid "[F] Xé tờ truy nã của mình"
+msgstr "[F] Tear down your wanted poster"
+
+msgid "[F] Rung chuông báo động"
+msgstr "[F] Ring the alarm bell"
+
+msgid "[F] Mua bánh nhân thịt (%d vàng)"
+msgstr "[F] Buy a meat pie (%d gold)"
+
+msgid "[F] Đi nhờ xe ngựa"
+msgstr "[F] Take the stagecoach"
+
+msgid "Không đủ %d vàng."
+msgstr "You need %d gold."
+
+msgid "TRUY NÃ: thuyền trưởng cướp biển, %d sao. Ai chỉ chỗ được thưởng %s vàng."
+msgstr "WANTED: pirate captain, %d stars. %s gold for word of their whereabouts."
+
+msgid "TIN BUÔN: %s đang được giá ở %s, %d vàng một phần."
+msgstr "TRADE NEWS: %s is fetching a good price at %s, %d gold apiece."
+
+msgid "Bảng cáo thị"
+msgstr "Notice board"
+
+msgid "xé cáo thị trước mặt lính"
+msgstr "tore down a notice in front of a guard"
+
+msgid "Hôm nay đã xé rồi, tờ mới lại dán lên. Để mai."
+msgstr "You already tore one down today and a new one went up. Try tomorrow."
+
+msgid "Xé tờ truy nã: bớt người nhận ra bạn."
+msgstr "Poster torn down: fewer people will recognize you."
+
+msgid "rung chuông báo động giả"
+msgstr "rang a false alarm"
+
+msgid "Lính tuần nghe chuông, đang chạy tới."
+msgstr "The patrol heard the bell and is running over."
+
+msgid "%s vàng, chừng %.1f giờ đường."
+msgstr "%s gold, about %.1f hours on the road."
+
+msgid "Phu xe đòi gấp ba vì bạn đang bị truy nã."
+msgstr "The coachman wants triple because you are wanted."
+
+msgid "XE NGỰA"
+msgstr "STAGECOACH"
+
+msgid "Lên xe"
+msgstr "Climb on"
+
+msgid "Đang bị đuổi đánh, phu xe không dám cho lên."
+msgstr "You are being chased. The coachman does not dare take you."

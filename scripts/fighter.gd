@@ -634,6 +634,9 @@ func _step(dir: Vector3, speed: float, delta: float, stairs_ok := true) -> void:
 
 ## Trong khu đền có nhiều tầng, nhiều gian: điểm phải đi qua trước để tới goal (cổng, bậc, cửa). Chỗ khác: chính goal.
 func _via(goal: Vector3) -> Vector3:
+	var hs := world.get("halls") as Halls if ship == null else null
+	if hs != null:
+		goal = hs.via(position, goal)      # nhà lớn vào được: qua cửa chứ không đâm tường
 	var inl := world.get("inland") as Inland if ship == null else null
 	return inl.via(position, goal) if inl != null else goal
 

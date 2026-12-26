@@ -192,6 +192,8 @@ var lighthouses: Lighthouses  # hải đăng (scripts/lighthouse.gd)
 var ruins: Ruins              # công trình cổ để khám phá (scripts/ruins.gd)
 var frost: Frost              # tàu kẹt băng và đền trong tuyết (scripts/frost.gd)
 var north: NorthTribe         # trại du mục Sao Bắc (scripts/north_tribe.gd)
+var street: Street            # giếng, ghế, cáo thị, chuông, quầy ăn, xe ngựa (scripts/street.gd)
+var halls: Halls              # toà thị chính, nhà thờ, nhà hội vào được (scripts/halls.gd)
 var _edge_foot_t := 0.0
 
 
@@ -352,6 +354,12 @@ func _ready() -> void:
 	north = NorthTribe.new()
 	add_child(north)
 	north.setup(self)
+	halls = Halls.new()
+	add_child(halls)
+	halls.setup(self)
+	street = Street.new()
+	add_child(street)
+	street.setup(self)
 
 	var start: Island = _port_island(Game.last_port)
 	_spawn_player_ship(start.mooring)
@@ -732,6 +740,8 @@ func land_height(p: Vector3) -> float:
 		best = maxf(best, mainland.surface_height(p.x, p.z))
 	if inland != null:
 		best = inland.floor_at(p, best)
+	if halls != null:
+		best = halls.floor_at(p, best)
 	return best
 
 
@@ -908,6 +918,8 @@ func line_clear(a: Vector3, b: Vector3) -> bool:
 	if in_smoke(a, b):
 		return false
 	if inland != null and not inland.sight_clear(a, b):
+		return false
+	if halls != null and not halls.sight_clear(a, b):
 		return false
 	for i in range(1, 7):
 		var q := a.lerp(b, i / 7.0)
@@ -5076,6 +5088,10 @@ func _update_foot() -> void:
 		if inland != null:
 			for io: Array in inland.foot_options(p):
 				_add_opt(best, float(io[0]), float(io[1]), io[2])
+		for ho: Array in halls.foot_options(p):
+			_add_opt(best, float(ho[0]), float(ho[1]), ho[2])
+		for so: Array in street.foot_options(p):
+			_add_opt(best, float(so[0]), float(so[1]), so[2])
 		var ro := ruins.foot_option(p)
 		if not ro.is_empty():
 			_add_opt(best, float(ro["dist"]), float(ro["radius"]), ro)
@@ -10207,6 +10223,10 @@ func _run_scenario() -> void:
 		"phatau":
 			# AF2: nhiệm vụ lén phá ba tàu neo (tools/sabotage_test.gd, chia phần bằng GM_PART=a|b|c). In "PHATAU OK".
 			await (load("res://tools/sabotage_test.gd") as Script).call("run", self)
+			get_tree().quit()
+		"halls":
+			# AF3: vào nhà lớn, việc làm trong nhà, vật ngoài phố (tools/hall_test.gd, chia phần bằng GM_PART). In "HALLS OK".
+			await (load("res://tools/hall_test.gd") as Script).call("run", self)
 			get_tree().quit()
 		"hoply":
 			# AF6: các chỗ chưa hợp lý đã sửa (tools/hoply_test.gd, chia phần bằng GM_PART). In "HOPLY OK".

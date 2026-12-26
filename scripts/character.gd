@@ -48,6 +48,7 @@ var cam_yaw := 0.0
 var cam_pitch := -0.25
 var crouching := false
 var in_bush := false
+var hidden := false            # đang nấp trong toà giải tội (scripts/halls.gd): không ai thấy, không ai nghe
 var work_anim := ""            # việc đang làm tại chỗ (vd nhồi đạn pháo): World đặt
 var armed := false
 var aiming := false
@@ -170,6 +171,8 @@ func space_pos() -> Vector3:
 
 ## Độ dễ bị nhìn thấy: 1 = bình thường; cúi thì khó thấy hơn; cúi trong bụi gần như vô hình.
 func visibility() -> float:
+	if hidden:
+		return 0.0
 	if crouching:
 		return 0.1 if in_bush else 0.5
 	return 1.25 if _sprinting else 1.0
@@ -177,6 +180,8 @@ func visibility() -> float:
 
 ## Bán kính tiếng động (mét).
 func noise() -> float:
+	if hidden:
+		return 0.0
 	if _atk_t >= 0.0:
 		return 6.0
 	if not _moving or crouching:

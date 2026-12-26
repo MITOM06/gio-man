@@ -474,8 +474,24 @@ func on_island_arrive(isl: Island) -> void:
 		if str(q.get("island", "")) != id:
 			continue
 		var qid := str(q["id"])
+		if str(q["kind"]) == "trade":
+			_deliver.call_deferred(q)
 		if str(q["kind"]) == "assassinate" and not (_spawned.has(qid) and is_instance_valid(_spawned[qid])):
 			_spawn_target(q, isl)
+
+
+## Hợp đồng chở hàng của nhà hội (AF3): tới đúng cảng với đủ hàng thì giao.
+func _deliver(q: Dictionary) -> void:
+	if not (data["active"] as Array).has(q):
+		return
+	var id := str(q["res"])
+	var n := int(q["n"])
+	var have := int(Game.res.get(id, 0))
+	if have < n:
+		_say(tr("Hợp đồng chở hàng: mới có %d/%d %s.") % [have, n, Economy.res_name(id)])
+		return
+	Game.res[id] = have - n
+	_complete(q)
 
 
 func _spawn_target(q: Dictionary, isl: Island) -> void:
@@ -695,6 +711,10 @@ func target_of(q: Dictionary) -> Dictionary:
 			return {"pos": _v3(q.get("pos", [])) + Vector3(0, 1.5, 0), "r": 0.0}
 		"sabotage":
 			return sab.target(q)
+		"trade":
+			var isl5 := _island(str(q["island"]))
+			if isl5 != null:
+				return {"pos": isl5.surface_point(isl5.town_center.x, isl5.town_center.y) + Vector3(0, 3, 0), "r": 30.0}
 		"scout":
 			var isl3 := _island(str(q["island"]))
 			if isl3 != null:
@@ -777,6 +797,8 @@ func _objective(q: Dictionary) -> String:
 			return str((inl as Node).call("quest_objective")) if inl != null else ""
 		"sabotage":
 			return sab.objective(q)
+		"trade":
+			return tr("Giao %d/%d %s · %s") % [mini(int(Game.res.get(str(q["res"]), 0)), int(q["n"])), int(q["n"]), Economy.res_name(str(q["res"])), _isl_name(str(q["island"]))]
 	return ""
 
 
@@ -795,7 +817,14 @@ func title_of(q: Dictionary) -> String:
 				return tr("Do thám: %s") % _isl_name(str(q.get("island", "")))
 			"sabotage":
 				return sab.title(q)
+			"trade":
+				return tr("Chở hàng: %d %s tới %s") % [int(q["n"]), Economy.res_name(str(q["res"])), isl_port(q)]
 	return tr(str(q.get("title", "")))
+
+
+func isl_port(q: Dictionary) -> String:
+	var isl := _island(str(q.get("island", "")))
+	return tr(str(isl.def["port"])) if isl != null and isl.has_port else _isl_name(str(q.get("island", "")))
 
 
 ## Mô tả nhiệm vụ theo ngôn ngữ đang chơi (như title_of).
@@ -816,6 +845,8 @@ func desc_of(q: Dictionary) -> String:
 				return tr("Leo lên tháp quan sát trên %s và báo lại tình hình.") % isl
 			"sabotage":
 				return sab.desc(q)
+			"trade":
+				return tr("Nhà hội nhận tiền trước của khách. Gom đủ %d %s rồi cập cảng %s là giao xong.") % [int(q["n"]), Economy.res_name(str(q["res"])), isl_port(q)]
 	var d := tr(str(q.get("desc", "")))
 	if d.contains("%s"):
 		d = d % _isl_name(str(q.get("island", "")))

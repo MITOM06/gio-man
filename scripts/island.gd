@@ -3852,9 +3852,11 @@ func _build_city() -> void:
 		for k in 2:
 			_merge_house(lots, _cp(-12.0 + k * 13.0, sx3 * 62.0), yaw_out, 6, 8, 1, true, variant)
 			variant += 1
-	# Dinh trấn thủ bên quảng trường: nhà lớn 3 tầng, hai tháp canh hai bên.
+	# Nhà hội thương nhân bên quảng trường (AF3: vào được, scripts/halls.gd), hai tháp canh hai bên.
 	var pface := -side
-	_house(_cp(161.0, 24.0), atan2(pface.x, pface.y), 8, 8, 3, true, 7)
+	var gb := GeoKit.Batch.new(_lp(_cp(161.0, 24.0)))
+	EuroProps.guild_hall(self, gb, _cp(161.0, 24.5), pface, 12.0, 8.0)
+	gb.flush(self, "GuildHall", 2600.0, true)
 	_city_tower(_cp(148.0, 22.0), pface)
 	_city_tower(_cp(174.0, 22.0), pface)
 	_add_prop("flag-high", _lp(_cp(161.0, 13.0)), atan2(pface.x, pface.y), 2.6, 0.25, 7.0)

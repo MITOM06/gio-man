@@ -282,7 +282,7 @@ Bổ sung cùng ngày
 ## Giai đoạn AF — phát triển tiếp (Khang giao 26/12, treo máy cho AI làm; bắt đầu sau khi xong AB + AE)
 - [x] AF1 Đền thờ bí ẩn lớn trên đất liền: nhiệm vụ khám phá nguyên ngôi đền, hải tặc hoặc hải quân đã vào trước (đánh hoặc lén qua)
 - [x] AF2 Nhiệm vụ lén gài bom các tàu đang neo (tàu A, B, C). Hạn chế: chưa có pháo bờ bắn, chỉ bơi vào (chưa chèo xuồng). (Lính dập ngòi, xuồng tuần tra đuổi và đánh được: AF6)
-- [ ] AF3 Đất liền phong phú hơn, nhiều thứ tương tác được hơn
+- [x] AF3 Đất liền phong phú hơn, nhiều thứ tương tác được hơn: vào được 5 nhà lớn (toà thị chính Kim Sa, nhà thờ Vọng Hải và Đồi Nho, nhà hội Lam Hải và Lò Gốm), có người làm việc bên trong; nộp phạt, lệnh truy bắt, thắp nến, quyên góp, nấp trong toà giải tội, tin giá, chuyến chở hàng; ngoài phố có giếng, ghế, bảng cáo thị, chuông báo động, quầy bánh, xe ngựa đi nhờ (bài thử GM_SCENE=halls). Hạn chế: chỉ 5 nhà này vào được, các nhà lớn khác vẫn đóng; chỉ tầng trệt, chưa lên lầu; xe ngựa chạy thật vài mét đầu và cuối, quãng giữa chuyển cảnh; dây chuông là khúc thẳng, không mềm
 - [x] AF4 Đất liền đang bị dồn ra hướng biển quá: xem lại bố cục, sửa cho hợp lý
 - [x] AF5 Mở rộng bản đồ, thêm các đảo lớn
 - [x] AF6 Rà các chỗ chưa hợp lý trong game và chỉnh: xuồng tuần tra đuổi / bị đánh được, lính dập ngòi, thuỷ thủ hết kẹt và hết bị nhấc trên boong, không nhìn / bắn xuyên vách, không nhặt đồ từ xa, đi nhanh, hợp đồng do thám, phế tích (bài thử GM_SCENE=hoply). Hạn chế: thùng bị dập ngòi mà thoát game thì được trả lại thùng chứ không nằm nguyên trên tàu; lần đầu gặp một cỡ tàu tốn thêm chừng 20 đến 100 ms để dò dải boong kín

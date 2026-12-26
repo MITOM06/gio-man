@@ -658,10 +658,25 @@ static func chapel(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, W :=
 	var fl := base + Vector3(0, ph, 0)
 	var wh := 6.4
 	var wall := mat("plaster")
-	bt.box(wall, Vector3(W, wh, L), Transform3D(bs, fl + Vector3(0, wh * 0.5, 0)), 0.05)
-	I._collide_box(fl + Vector3(0, wh * 0.5, 0), Vector3(W + 0.1, wh, L + 0.1), yaw)
-	# Chân tường đá.
-	bt.box(mat("stone_wall"), Vector3(W + 0.2, 0.9, L + 0.2), Transform3D(bs, fl + Vector3(0, 0.45, 0)), 0.04)
+	var inn := HallShell.inner(Color(1.10, 1.07, 1.00))
+	# AF3: lòng nhà rỗng, vào được (scripts/hall_shell.gd): bốn tường có lỗ cửa vòm và cửa sổ kính màu thật, chân tường đá.
+	var k := EuroProps.K.new(I, bt, fl, yaw)
+	var t := HallShell.T
+	var fr := mat("stone")
+	var sw := mat("stone_wall")
+	var hx := W * 0.5
+	var hl := L * 0.5
+	var ar := W * 0.36
+	HallShell.wall(k, -hx, hx, 0.0, wh, hl - t, hl, [HallShell.hole(0.0, 1.9, 0.0, 3.4, true, "door")], wall, inn, fr, 0.9, sw)
+	HallShell.wall(k.side(2), -hx, hx, 0.0, wh, hl - t, hl, [{"x": 0.0, "w": ar * 2.0 - 0.9, "y0": 0.0, "y1": wh - 1.1, "arch": true, "door": true, "glass": ""}], wall, inn, fr)
+	for q: int in [1, 3]:
+		var sops: Array = []
+		for i in 5:
+			var zc0 := -hl + 0.4 + (i + 0.5) * (L - 0.8) / 5.0
+			sops.append(HallShell.hole(-zc0 if q == 1 else zc0, 0.85, 1.9, 4.72, true, "stained"))
+		HallShell.wall(k.side(q), -hl, hl, 0.0, wh, hx - t, hx, sops, wall, inn, fr, 0.9, sw)
+	HallShell.register(k, "nha_tho", "church", Rect2(-hx + t, -hl + t, W - t * 2.0, L - t * 2.0), wh - 0.35,
+		[{"x": 0.0, "z": hl - t * 0.5, "w": 1.9, "h": 3.4}], Rect2(-hx - 1.0, -hl - 1.0, W + 2.0, L + 2.0), ph, 4.4, {"apse": ar - t})
 	# Đầu hồi tam giác hai đầu (cùng dốc mái).
 	var rise := W * 0.62
 	var g := Geo.new()
@@ -674,19 +689,13 @@ static func chapel(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, W :=
 	gable_roof(I, bt, mat("roof_tile"), fl + Vector3(0, wh - 0.25, 0), yaw, W + 1.4, L + 0.9, rise + 0.38, 0.26, true)
 	# Trụ áp tường hai bên + cửa sổ vòm giữa các trụ.
 	var nb := 5
-	for k in nb + 1:
-		var z := -L * 0.5 + 0.4 + k * (L - 0.8) / nb
+	for i in nb + 1:
+		var z := -L * 0.5 + 0.4 + i * (L - 0.8) / nb
 		for sx: float in [-1.0, 1.0]:
 			bt.box(mat("stone_wall"), Vector3(0.7, 4.6, 0.9), Transform3D(bs, fl + bs * Vector3(sx * (W * 0.5 + 0.35), 2.3, z)), 0.04)
 			bt.box(mat("stone_wall"), Vector3(0.45, 1.4, 0.75), Transform3D(bs * Basis(Vector3.FORWARD, sx * 0.25), fl + bs * Vector3(sx * (W * 0.5 + 0.25), 5.1, z)), 0.03)
-		if k < nb:
-			var zc := z + (L - 0.8) / nb * 0.5
-			for sx2: float in [-1.0, 1.0]:
-				var rb := Basis(Vector3.UP, yaw + sx2 * PI * 0.5)
-				_arch_slot(bt, rb, fl + bs * Vector3(sx2 * (W * 0.5 - 0.02), 3.1, zc), 0.85, 2.4, mat("glass"), mat("stone"))
 	# Mặt tiền: cửa vòm lớn, cửa sổ tròn trên đầu hồi, góc tường đá.
 	var front := fl + bs * Vector3(0, 0, L * 0.5 - 0.02)
-	_arch_slot(bt, bs, front + Vector3(0, 1.6, 0), 1.9, 3.0, mat("wood_dark"), mat("stone"))
 	var rw := front + Vector3(0, wh + 1.25, 0)
 	bt.cyl(mat("stone"), rw, rw + bs.z * 0.14, 1.15, 1.15, 16, true)
 	bt.cyl(mat("glass"), rw, rw + bs.z * 0.2, 0.85, 0.85, 16, true)
@@ -701,10 +710,34 @@ static func chapel(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, W :=
 		Transform3D(bs, fl + bs * Vector3(0, wh + rise + 0.1, L * 0.5 + 0.1)))
 	# Hậu cung bán nguyệt + mái nón.
 	var ap := fl + bs * Vector3(0, 0, -L * 0.5)
-	var ar := W * 0.36
-	put(bt, wall, lathe("apse_%.1f" % ar, [Vector2(ar, 0), Vector2(ar, wh - 0.9)], 16), Transform3D(bs, ap))
-	put(bt, mat("roof_tile"), lathe("apse_roof_%.1f" % ar, [Vector2(ar + 0.45, wh - 1.05), Vector2(ar + 0.45, wh - 1.05), Vector2(0.05, wh + 1.7), Vector2(0, wh + 1.7)], 16), Transform3D(bs, ap))
-	I._collide_cyl(ap, ar + 0.05, wh - 0.9)
+	# Chỉ nửa vòng phía sau: nửa trước nằm trong lòng nhà nguyện.
+	var go := Geo.new()
+	var gr := Geo.new()
+	var re := ar + 0.45
+	for i in 12:
+		var e0 := Vector3(cos(PI + PI * i / 12.0), 0, sin(PI + PI * i / 12.0))
+		var e1 := Vector3(cos(PI + PI * (i + 1) / 12.0), 0, sin(PI + PI * (i + 1) / 12.0))
+		EuroProps.fq(go, e0 * ar, e1 * ar, e1 * ar + Vector3(0, wh - 0.9, 0), e0 * ar + Vector3(0, wh - 0.9, 0), e0 + e1)
+		EuroProps.fq(gr, e0 * re + Vector3(0, wh - 1.05, 0), e1 * re + Vector3(0, wh - 1.05, 0), e1 * 0.05 + Vector3(0, wh + 1.7, 0), e0 * 0.05 + Vector3(0, wh + 1.7, 0), (e0 + e1) + Vector3(0, 1.5, 0))
+		EuroProps.fq(gr, e0 * ar + Vector3(0, wh - 1.05, 0), e1 * ar + Vector3(0, wh - 1.05, 0), e1 * re + Vector3(0, wh - 1.05, 0), e0 * re + Vector3(0, wh - 1.05, 0), Vector3.DOWN)
+	put(bt, wall, go.arr(), Transform3D(bs, ap))
+	put(bt, mat("roof_tile"), gr.arr(), Transform3D(bs, ap))
+	# Lòng hậu cung: mặt trong nửa vòng tròn, va chạm từng mảng, trần phẳng.
+	var ri := ar - t
+	var ga := Geo.new()
+	var nA := 10
+	for i in nA:
+		var a0 := PI + PI * i / nA
+		var a1 := PI + PI * (i + 1) / nA
+		var am := (a0 + a1) * 0.5
+		var d0 := Vector3(cos(a0), 0, sin(a0)) * ri
+		var d1 := Vector3(cos(a1), 0, sin(a1)) * ri
+		EuroProps.fq(ga, d0, d1, d1 + Vector3(0, wh - 1.0, 0), d0 + Vector3(0, wh - 1.0, 0), -(d0 + d1))
+		EuroProps.fq(ga, Vector3(0, wh - 1.0, 0), d0 + Vector3(0, wh - 1.0, 0), d1 + Vector3(0, wh - 1.0, 0), Vector3(0, wh - 1.0, 0.001), Vector3.DOWN)
+		I._collide_box(ap + bs * Vector3(cos(am) * (ar - t * 0.5), (wh - 0.9) * 0.5, sin(am) * (ar - t * 0.5)), Vector3(ar * PI / nA + 0.1, wh - 0.9, t), yaw - am + PI * 0.5)
+	put(bt, inn, ga.arr(), Transform3D(bs, ap))
+	I._collide_box(ap + bs * Vector3(0, -0.4, -ar * 0.5), Vector3(ar * 2.0, 0.8, ar), yaw)
+	I._collide_box(ap + bs * Vector3(0, wh - 0.95, -ar * 0.5), Vector3(ar * 2.0, 0.1, ar), yaw)
 	return y
 
 

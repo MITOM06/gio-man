@@ -699,6 +699,39 @@ func panic(src: Vector3, radius := PANIC_R, gun := false) -> Array:
 	return started
 
 
+## Chuông báo động ngoài phố (scripts/street.gd): lính tuần trong bán kính chạy tới xem. Trả về số lính.
+func call_guards(src: Vector3, radius: float) -> int:
+	var called := 0
+	for c_v in people:
+		if not is_instance_valid(c_v) or (c_v as Citizen).kind != "guard":
+			continue
+		var c: Citizen = c_v
+		if c.alarm_t > 0.0 or c.global_position.distance_to(src) > radius:
+			continue
+		c.path = _route(c.at, _nearest_node(src))
+		c.path.resize(maxi(0, c.path.size() - called))
+		if c.path.is_empty():
+			continue
+		called += 1
+		c.wait = 0.0
+		c.alarm_t = 22.0
+	return called
+
+
+## Có lính tuần nào đang nhìn thấy chỗ p trong tầm reach không.
+func guard_sees(p: Vector3, reach: float) -> bool:
+	for c_v in people:
+		if not is_instance_valid(c_v) or (c_v as Citizen).kind != "guard":
+			continue
+		var c: Citizen = c_v
+		var to := p - c.global_position
+		to.y = 0.0
+		if to.length() < reach and Vector3(sin(c.rotation.y), 0, cos(c.rotation.y)).dot(to.normalized()) > 0.1 \
+				and bool(world.call("line_clear", c.global_position + Vector3(0, 1.6, 0), p + Vector3(0, 1.2, 0))):
+			return true
+	return false
+
+
 ## Kiếm vung sát người mà không trúng: giật mình né ra vài bước, rồi thôi.
 func startle(c: Citizen, src: Vector3) -> void:
 	if is_instance_valid(c) and not c.dead and c.kind != "guard":
@@ -871,8 +904,9 @@ func _repopulate() -> void:
 func _update_guards(delta: float, ch: Node3D, on_land: bool) -> void:
 	# Lính tuần nhận ra người bị truy nã.
 	var wanted := Game.wanted_stars() >= 2
-	if wanted and on_land and ch != null and bool(ch.get("alive")):
+	if wanted and on_land and ch != null and bool(ch.get("alive")) and ch.get("hidden") != true:
 		var p := ch.global_position
+		var halls: Halls = world.get("halls")
 		for c_v in people.duplicate():
 			if not is_instance_valid(c_v):
 				continue
@@ -880,7 +914,7 @@ func _update_guards(delta: float, ch: Node3D, on_land: bool) -> void:
 			if c.kind != "guard":
 				continue
 			var d := c.global_position.distance_to(p)
-			if d > 22.0:
+			if d > 22.0 or (halls != null and not halls.sight_clear(c.global_position + Vector3(0, 1.6, 0), p + Vector3(0, 1.2, 0))):
 				continue
 			var to := p - c.global_position
 			to.y = 0.0

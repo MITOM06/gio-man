@@ -332,6 +332,7 @@ class TownBuild:
 		b.box(Settlement.m_dark(), Vector3(2.1, 0.12, 0.12), Transform3D(Basis(), base + Vector3(0, 2.15, 0)), 0.02)
 		small.model(Island.SURVIVAL + "bucket.glb", Transform3D(Basis().scaled(Vector3.ONE * 2.6), base + Vector3(0.4, 0.86, 0.3)))
 		I._collide_cyl(base, 1.1, 1.0)
+		Street.note_well(I, base, 1.1)
 		claim(p, 2.0)
 
 	## Lán mái tranh trên 6 cột (để trống bên dưới).
@@ -920,7 +921,7 @@ class TownBuild:
 		for sx2: float in [-1.0, 1.0]:
 			EuroProps.orange_tub(I, b, small, P(30.6, 7.2 * sx2), rng)
 			EuroProps.orange_tub(I, b, small, P(25.5, 5.0 * sx2), rng)
-		EuroProps.patio_basin(I, b, P(28.3, 0.0), yaw_out)
+		EuroProps.patio_basin(I, b, P(26.6, 0.0), yaw_out)      # AF3: lùi ra, chừa lối lên thềm nhà thờ
 		view_from("tea_pagoda", P(34.0, 0.0), 4.0, out * 0.95 + side * 0.3, 28.0, 3.2)
 		probe("tea_pagoda", P(37.0, 0.0) + side * 10.5, -side, 8.0)
 		probe("tea_gate_pillar", P(22.0, 4.75) + out * 3.0, -out, 2.8)
@@ -983,7 +984,7 @@ class TownBuild:
 		npc(trays - side * 7.0, "merchant", "Ông chủ vườn nho", "villager", [
 			"Cả đồi này ba đời nhà tôi trồng. Đường đất bên kia xuống Thành Lam Hải, bên này ra Làng Bãi Dài.",
 		])
-		npc(P(26.8, 2.6), "villager", "Cha xứ Đồi Nho", "villager", [
+		npc(P(27.4, 3.2), "villager", "Cha xứ Đồi Nho", "villager", [
 			"Nhà thờ nhỏ, nhưng chuông nghe tới tận bờ biển khi trời lặng gió.",
 			"Người đi biển lên đây cầu bình an trước chuyến xa. Ai tôi cũng dặn một câu: đừng tham.",
 		])

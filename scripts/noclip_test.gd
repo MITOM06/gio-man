@@ -156,7 +156,7 @@ func _ships() -> void:
 				var np := ShipLayout.walk(s.prof, s.obstacles, hold, at, Vector2.from_angle(TAU * k / 8.0) * 0.025, true)
 				free = free or Vector2(np.x - at.x, np.z - at.z).length() > 0.012
 			if not free:
-				_hit("%s: trạm %s chôn chân" % [spec.id, st.kind], 0.0, str(at))
+				_hit("%s: trạm %s chôn chân" % [spec.id, st.kind], 0.0, str(at))    # no-tr
 		s.queue_free()
 	_report("tàu")   # no-tr
 

@@ -315,11 +315,18 @@ static func vane(k: K, at: Vector3, s := 1.0, ship := true) -> void:
 
 
 ## Góc tường xếp đá so le (đá góc): x, z = góc, từ y0 tới y1.
-static func quoins(k: K, x: float, z: float, y0: float, y1: float, m: Material) -> void:
+## thick > 0: nhà rỗng bên trong, mỗi viên là hai cánh ôm góc, không dày quá tường để khỏi lòi vào phòng.
+static func quoins(k: K, x: float, z: float, y0: float, y1: float, m: Material, thick := 0.0) -> void:
 	var n := int((y1 - y0) / 0.5)
 	for i in n:
 		var a := 0.78 if i % 2 == 0 else 0.5
 		var c := 0.5 if i % 2 == 0 else 0.78
+		if thick > 0.0:
+			var y := y0 + (i + 0.5) * (y1 - y0) / n
+			var d := thick + 0.02
+			k.box(m, Vector3(a, 0.44, d), Vector3(x - signf(x) * (a * 0.5 - 0.05), y, z - signf(z) * (d * 0.5 - 0.05)))
+			k.box(m, Vector3(d, 0.44, c), Vector3(x - signf(x) * (d * 0.5 - 0.05), y, z - signf(z) * (c * 0.5 - 0.05)))
+			continue
 		k.box(m, Vector3(a, 0.44, c), Vector3(x - signf(x) * (a * 0.5 - 0.05), y0 + (i + 0.5) * (y1 - y0) / n, z - signf(z) * (c * 0.5 - 0.05)))
 
 
@@ -371,8 +378,25 @@ static func town_hall(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, W
 	var hz := D * 0.5
 	var zf := hz - pd
 	# Tầng trệt lùi vào sau hàng hiên.
-	k.solid(brick, Vector3(W, gh, D - pd), Vector3(0, gh * 0.5, -pd * 0.5))
-	k.box(mat("stone_wall"), Vector3(W + 0.16, 0.7, D - pd + 0.16), Vector3(0, 0.35, -pd * 0.5), 0.03)
+	# AF3: tầng trệt rỗng, vào được (scripts/hall_shell.gd): tường gạch ngoài, vữa trong, lỗ cửa và cửa sổ thật.
+	var inn := HallShell.inner(Color(0.98, 0.93, 0.80))
+	var sw := mat("stone_wall")
+	var fops: Array = [HallShell.hole(0.0, 1.9, 0.0, 3.1, true, "door")]
+	for x: float in [-6.15, -3.08, 3.08, 6.15]:
+		fops.append(HallShell.hole(x, 1.1, 1.1, 3.35))
+	HallShell.wall(k, -W * 0.5, W * 0.5, 0.0, gh, zf - HallShell.T, zf, fops, brick, inn, tr, 0.7, sw)
+	var bops: Array = []
+	for x: float in [-6.15, -3.08, 3.08, 6.15]:
+		bops.append(HallShell.hole(x, 1.0, 1.2, 3.3))
+	HallShell.wall(k.side(2), -W * 0.5, W * 0.5, 0.0, gh, hz - HallShell.T, hz, bops, brick, inn, tr, 0.7, sw)
+	for q: int in [1, 3]:
+		var off0 := 1.0 if q == 1 else -1.0
+		var sops: Array = []
+		for x: float in [-1.6, 1.6]:
+			sops.append(HallShell.hole(x + off0 * pd * 0.5, 1.0, 1.2, 3.3))
+		HallShell.wall(k.side(q), -hz + (pd if q == 1 else 0.0), hz - (pd if q == 3 else 0.0), 0.0, gh, W * 0.5 - HallShell.T, W * 0.5, sops, brick, inn, tr, 0.7, sw)
+	HallShell.register(k, "thi_chinh", "town_hall", Rect2(-W * 0.5 + HallShell.T, -hz + HallShell.T, W - HallShell.T * 2.0, D - pd - HallShell.T * 2.0), gh - 0.1,
+		[{"x": 0.0, "z": zf - HallShell.T * 0.5, "w": 1.9, "h": 3.1}], Rect2(-W * 0.5 - 1.7, -hz - 1.7, W + 3.4, D + 3.4), ph, W * 0.55)
 	# Hàng hiên: hai trụ góc, bốn cột tròn, năm vòm cuốn; vòm hai đầu hồi.
 	var nb := 5
 	var xs: Array = []
@@ -403,9 +427,6 @@ static func town_hall(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, W
 		ks.put(tr, g2)
 	k.box(mat("wood_dark"), Vector3(W - 0.6, 0.1, pd - 0.3), Vector3(0, gh - 0.06, zf + (pd - 0.3) * 0.5))
 	# Cửa và cửa sổ sau hiên.
-	arch_door(k, 0.0, 0.0, zf, 1.9, 3.1)
-	for x: float in [-6.15, -3.08, 3.08, 6.15]:
-		window(k, x, 1.95, zf, 1.1, 1.7, true)
 	for sx: float in [-1.0, 1.0]:
 		k.box(mat("iron"), Vector3(0.05, 0.05, 0.4), Vector3(sx * 1.6, 2.75, zf + 0.2))
 		k.box(Settlement.m_glass(), Vector3(0.2, 0.3, 0.2), Vector3(sx * 1.6, 2.5, zf + 0.36))
@@ -420,7 +441,7 @@ static func town_hall(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, W
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
 			quoins(k, sx * W * 0.5, sz * hz, gh + 0.2, gh + uh - 0.5, tr)
-		quoins(k, sx * W * 0.5, -hz, 0.7, gh - 0.1, tr)
+		quoins(k, sx * W * 0.5, -hz, 0.7, gh - 0.1, tr, HallShell.T)
 	for i in nb:
 		var xm := (float(xs[i]) + float(xs[i + 1])) * 0.5
 		if i == 2:
@@ -440,14 +461,9 @@ static func town_hall(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, W
 		var ks := k.side(q)
 		for x: float in [-3.0, 0.0, 3.0]:
 			window(ks, x, gh + 1.75, W * 0.5, 1.0, 1.8)
-		var off := 1.0 if q == 1 else -1.0
-		for x: float in [-1.6, 1.6]:
-			window(ks, x + off * pd * 0.5, 2.0, W * 0.5, 1.0, 1.6, true)
 	var kb := k.side(2)
 	for x: float in [-6.15, -3.08, 0.0, 3.08, 6.15]:
 		window(kb, x, gh + 1.75, hz, 1.0, 1.8)
-		if x != 0.0:
-			window(kb, x, 2.0, hz, 1.0, 1.6, true)
 	arch_door(kb, 0.0, 0.0, hz, 1.3, 2.5)
 	# Mái, cửa mái, ống khói.
 	var ry := gh + uh + 0.12
@@ -636,6 +652,7 @@ static func gate_pier_at(I: Island, bt: GeoKit.Batch, at: Vector2, yaw: float, h
 static func covered_well(I: Island, bt: GeoKit.Batch, small: GeoKit.Batch, at: Vector2, yaw: float) -> void:
 	I.tag("covered_well")
 	var y := TownProps.ground_min(I, at, yaw, 3.0, 3.0)
+	Street.note_well(I, Vector3(at.x, y, at.y), 1.12)
 	var k := K.new(I, bt, Vector3(at.x, y, at.y), yaw)
 	var oak := mat("wood_dark")
 	k.box(mat("paving"), Vector3(3.6, 0.3, 3.6), Vector3(0, -0.02, 0), 0.04)
@@ -877,20 +894,37 @@ static func guild_hall(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, 
 	TownProps.platform(I, bt, Vector3(at.x, y, at.y), yaw, W + 2.0, D + 2.0, ph, mat("stone"), 2.6)
 	var k := K.new(I, bt, Vector3(at.x, y + ph, at.y), yaw)
 	var tim := mat("wood_dark")
-	var gh := 2.9
+	var big := W > 9.0
+	var gh := 3.4 if big else 2.9
 	var uh := 2.7
 	var jet := 0.4
 	var hz := D * 0.5
-	k.solid(mat("stone_wall"), Vector3(W, gh, D), Vector3(0, gh * 0.5, 0))
-	arch_door(k, 0.0, 0.0, hz, 1.3, 2.4)
-	for x: float in [-2.3, 2.3]:
-		window(k, x, 1.55, hz, 1.1, 1.2, false, true)
-		window(k.side(2), x, 1.55, hz, 1.0, 1.1)
+	# AF3: tầng trệt rỗng, vào được (scripts/hall_shell.gd).
+	var dw := 1.7 if big else 1.4
+	var wx: Array = [-4.5, -2.5, 2.5, 4.5] if big else [-2.3, 2.3]
+	var fops: Array = [HallShell.hole(0.0, dw, 0.0, 2.7 if big else 2.45, true, "door")]
+	var bops: Array = []
+	for x: float in wx:
+		fops.append(HallShell.hole(x, 1.1, 0.98, 2.2, false))
+		bops.append(HallShell.hole(x, 1.0, 1.05, 2.15, false))
+		for s: float in [-1.0, 1.0]:
+			k.box(mat("shutter"), Vector3(0.36, 1.3, 0.06), Vector3(x + s * 0.88, 1.59, hz + 0.04))
+	var t := HallShell.T
+	var stw := mat("stone_wall")
+	var inn := HallShell.inner(Color(0.98, 0.93, 0.80))
+	var tr := mat("sandstone")
+	HallShell.wall(k, -W * 0.5, W * 0.5, 0.0, gh, hz - t, hz, fops, stw, inn, tr)
+	HallShell.wall(k.side(2), -W * 0.5, W * 0.5, 0.0, gh, hz - t, hz, bops, stw, inn, tr)
+	for q: int in [1, 3]:
+		HallShell.wall(k.side(q), -hz, hz, 0.0, gh, W * 0.5 - t, W * 0.5, [], stw, inn, tr)
+	HallShell.register(k, "nha_hoi", "guild", Rect2(-W * 0.5 + t, -hz + t, W - t * 2.0, D - t * 2.0), gh - 0.1,
+		[{"x": 0.0, "z": hz - t * 0.5, "w": dw, "h": 2.7 if big else 2.45}], Rect2(-W * 0.5 - 1.0, -hz - 1.0, W + 2.0, D + 2.0), ph, 2.6)
 	# Tầng trên chìa ra trước và sau, đầu dầm lộ.
 	var UD := D + jet * 2.0
 	k.solid(mat("plaster_ochre"), Vector3(W + 0.1, uh, UD), Vector3(0, gh + uh * 0.5, 0), 0.02)
-	for i in 9:
-		var x := lerpf(-W * 0.5 + 0.15, W * 0.5 - 0.15, i / 8.0)
+	var nj := 15 if big else 9
+	for i in nj:
+		var x := lerpf(-W * 0.5 + 0.15, W * 0.5 - 0.15, i / (nj - 1.0))
 		k.box(tim, Vector3(0.18, 0.2, UD + 0.24), Vector3(x, gh - 0.06, 0))
 	var rise := 4.0
 	var hw := W * 0.5 + 0.05
@@ -900,12 +934,15 @@ static func guild_hall(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, 
 		for yy: float in [gh + 0.12, gh + uh - 0.12]:
 			kq.box(tim, Vector3(W + 0.3, 0.24, 0.14), Vector3(0, yy, z))
 		kq.box(tim, Vector3(W, 0.14, 0.12), Vector3(0, gh + 0.95, z))
-		for i in 7:
-			kq.box(tim, Vector3(0.2, uh, 0.14), Vector3(lerpf(-hw + 0.1, hw - 0.1, i / 6.0), gh + uh * 0.5, z))
+		var ns := 11 if big else 7
+		for i in ns:
+			kq.box(tim, Vector3(0.2, uh, 0.14), Vector3(lerpf(-hw + 0.1, hw - 0.1, i / (ns - 1.0)), gh + uh * 0.5, z))
 		for sx: float in [-1.0, 1.0]:
 			kq.beam(tim, Vector3(sx * (hw - 0.1), gh + 0.2, z), Vector3(sx * (hw - 1.1), gh + uh - 0.2, z), 0.1, 0.18)
-			window(kq, sx * 1.72, gh + 1.62, z - 0.02, 0.85, 1.05, false, false, tim)
-		window(kq, 0.0, gh + 1.62, z - 0.02, 0.85, 1.05, false, false, tim)
+			window(kq, sx * (1.79 if big else 1.72), gh + 1.62, z - 0.02, 0.85, 1.05, false, false, tim)
+			if big:
+				window(kq, sx * 4.16, gh + 1.62, z - 0.02, 0.85, 1.05, false, false, tim)
+		window(kq, 0.0 if not big else 0.6, gh + 1.62, z - 0.02, 0.85, 1.05, false, false, tim)
 	# Hai đầu hồi (trục X): tường tam giác, khung gỗ hình chữ A.
 	for q: int in [1, 3]:
 		var ks := k.side(q)
@@ -956,8 +993,21 @@ static func mission(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, W :
 	var zl := zf - zb
 	var zm := (zf + zb) * 0.5
 	# Thân nhà thờ.
-	k.solid(w, Vector3(nw, wh, zl), Vector3(0, wh * 0.5, zm))
-	k.box(tr, Vector3(nw + 0.14, 0.55, zl + 0.14), Vector3(0, 0.27, zm), 0.03)
+	# AF3: lòng nhà rỗng, vào được (scripts/hall_shell.gd). Mặt tiền dày 0,7 m giữ nguyên dáng uốn lượn phía trên.
+	var t := HallShell.T
+	var inn := HallShell.inner(Color(1.10, 1.07, 1.00))
+	var top_y := wh - 0.1
+	HallShell.wall(k, -3.1, 3.1, 0.0, 3.4, zf - 0.35, zf + 0.35, [HallShell.hole(0.0, 1.8, 0.0, 3.1, true, "door")], w, inn, tr)
+	k.box(inn, Vector3(nw - t, wh - 3.4, 0.02), Vector3(0, (wh + 3.4) * 0.5, zf - 0.365))
+	HallShell.wall(k.side(2), -nw * 0.5, nw * 0.5, 0.0, top_y, -zb - t, -zb, [], w, inn, tr, 0.55, tr)
+	var rt: Array = [HallShell.hole(-2.4, 0.7, 1.2, 2.55), HallShell.hole(3.0, 0.7, 1.2, 2.55)]
+	HallShell.wall(k.side(1), -zf + 0.35, -zb, 0.0, top_y, nw * 0.5 - t, nw * 0.5, rt, w, inn, tr, 0.55, tr)
+	var lt: Array = []
+	for x: float in [-3.6, -1.2, 1.2]:
+		lt.append(HallShell.hole(x, 0.7, 2.7, 4.4, true, "stained"))
+	HallShell.wall(k.side(3), zb, zf - 0.35, 0.0, top_y, nw * 0.5 - t, nw * 0.5, lt, w, inn, tr, 0.55, tr)
+	HallShell.register(k, "nha_tho", "church", Rect2(-nw * 0.5 + t, zb + t, nw - t * 2.0, zl - 0.35 - t), 5.3,
+		[{"x": 0.0, "z": zf, "w": 1.8, "h": 3.1, "t": 0.7}], Rect2(-W * 0.5 - 1.6, -W * 0.5 - 1.6, W + 3.2, W + 3.2), ph, 3.6)
 	gable(I, bt, tile, k.p(0, wh - 0.1, zm - 0.3), yaw, nw + 1.0, zl - 0.2, 1.9)
 	var ge := TownProps.Geo.new()
 	gable_end(ge, nw, wh, 1.55, zb)
@@ -967,16 +1017,15 @@ static func mission(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, W :
 	for i in range(top.size() - 2, -1, -1):
 		top.append(Vector2(-(top[i] as Vector2).x, (top[i] as Vector2).y))
 	var fg := TownProps.Geo.new()
-	silhouette(fg, top, 0.0, zf - 0.35, zf + 0.35)
+	silhouette(fg, top, 3.4, zf - 0.35, zf + 0.35)
 	k.put(w, fg)
-	k.col(Vector3(6.2, 6.6, 0.7), Vector3(0, 3.3, zf))
+	k.col(Vector3(6.2, 3.2, 0.7), Vector3(0, 5.0, zf))
 	for i in top.size() - 1:
 		var a: Vector2 = top[i]
 		var b: Vector2 = top[i + 1]
 		if a.distance_to(b) > 0.05:
 			k.beam(tr, Vector3(a.x, a.y + 0.03, zf), Vector3(b.x, b.y + 0.03, zf), 0.86, 0.14)
 	var z1 := zf + 0.35
-	arch_door(k, 0.0, 0.0, z1, 1.8, 3.1)
 	for sx: float in [-1.0, 1.0]:
 		k.box(tr, Vector3(0.34, 3.5, 0.2), Vector3(sx * 1.5, 1.75, z1 + 0.08), 0.02)
 		k.box(tr, Vector3(0.5, 0.18, 0.3), Vector3(sx * 1.5, 3.55, z1 + 0.1), 0.02)
@@ -1063,12 +1112,8 @@ static func mission(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, W :
 	cs.points = PackedVector3Array([e0 + dn, e1 + dn, r0 + dn, r1 + dn, e0, e1, r0, r1])
 	I._add_shape(cs, Transform3D(k.bs, k.o))
 	arch_door(ks, 0.4, 0.0, nw * 0.5, 1.1, 2.3)
-	for x: float in [-2.4, 3.0]:
-		window(ks, x, 1.7, nw * 0.5, 0.7, 1.0, true)
-	for q: int in [1, 3]:
-		var kq := k.side(q)
-		for x: float in [-1.6, 1.4] if q == 1 else [-3.6, -1.2, 1.2]:
-			window(kq, x if q == 1 else x, 4.75 if q == 1 else 3.4, nw * 0.5, 0.6, 0.5 if q == 1 else 1.2, true)
+	for x: float in [-1.6, 1.4]:
+		window(ks, x, 4.75, nw * 0.5, 0.6, 0.5, true)
 	return y
 
 

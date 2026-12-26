@@ -88,6 +88,14 @@ func targets() -> Dictionary:
 		t["zone"] = "hold"
 		return t
 
+	var hs: Halls = world.get("halls")
+	if hs != null and hs.sheltered():
+		# Trong nhà dày tường: tiếng phố, tiếng sóng chỉ còn vọng nhẹ.
+		t["town"] = 0.22 * lerpf(1.0, 0.35, night)
+		t["ocean_db"] = -34.0
+		t["zone"] = "town"
+		return t
+
 	var isl: Island = world.call("_island_at", pos)
 	var ground: float = world.call("terrain_height", pos)
 	var on_land := not on_ship and level != "swim" and isl != null and ground > -0.5

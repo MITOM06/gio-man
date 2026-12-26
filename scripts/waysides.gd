@@ -273,6 +273,7 @@ func _farm() -> void:
 		_col(k.p3(at, 0.6 * r), Vector3(1.6 * r, 1.2 * r, 1.6 * r), 0.0)
 	# Giếng.
 	var wb := k.p3(Vector2(3.0, -4.0))
+	Street.note_well(null, _root.global_transform * wb, 0.9)
 	TownProps.put(k.bt, Settlement.m_stone(), TownProps.lathe("ws_well", [Vector2(0.9, 0), Vector2(0.9, 0.85), Vector2(0.65, 0.85), Vector2(0.65, 0.3), Vector2(0.0, 0.3)], 14), Transform3D(Basis(), wb))
 	for s: float in [-1.0, 1.0]:
 		k.bt.cyl(OutpostKit.m_timber(), wb + Vector3(0.82 * s, 0.7, 0), wb + Vector3(0.82 * s, 2.2, 0), 0.07, 0.06, 7)
