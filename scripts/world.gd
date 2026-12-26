@@ -1102,7 +1102,8 @@ func _spawn_player_ship(xf: Transform3D) -> void:
 	s.hp = maxf(1.0, s.max_hp * Game.hp_frac)
 	s.anchored = true
 	s.ram_level = Economy.level("ship", "hup")
-	UpgradeProps.mount(s, Economy.level("ship", "duoi"), s.ram_level)
+	# Súng đuổi chỉ gắn lên tàu đủ lớn (AE2): tàu nhỏ thì mũi chỉ đủ chỗ cho xà mũi, cấp đã mua để dành cho tàu sau.
+	UpgradeProps.mount(s, Economy.level("ship", "duoi") if bool(ShipLayout.amenities(s.prof).bow_guns) else 0, s.ram_level)
 	s.display_name = tr(str(spec["name"]))
 	s.sunk.connect(_on_player_sunk)
 	s.hazard_started.connect(_on_hazard)
@@ -5528,7 +5529,7 @@ func _nearest_hostile(max_d: float, cone := -2.0) -> Ship:
 
 ## Tàu nhỏ không có súng đuổi ở mũi (AE2). Save cũ đã mua nâng cấp trên tàu nhỏ thì vẫn giữ súng đã trả tiền.
 func has_bow_guns() -> bool:
-	return is_instance_valid(player_ship) and (bool(ShipLayout.amenities(player_ship.prof).bow_guns) or Economy.level("ship", "duoi") > 0)
+	return is_instance_valid(player_ship) and bool(ShipLayout.amenities(player_ship.prof).bow_guns)
 
 
 func _fire_chase() -> void:
@@ -6090,13 +6091,15 @@ func _test_helm() -> void:
 	Game.add_gold(99999)
 	for r: String in Economy.RES_ORDER:
 		Game.res[r] = 999
-	# Thuyền Chài không mua được súng đuổi (AE2): đặt thẳng như save cũ đã mua, vẫn kiểm đi lại quanh súng.
-	ok.call(Economy.buy_upgrade("ship", "duoi") != "", "tau_nho_khong_mua_duoc_sung_duoi")
+	# Súng đuổi theo cỡ tàu (AE2): tàu nhỏ không mua được, và dù save đã có cấp thì mũi cũng không gắn súng.
+	var small := not bool(ShipLayout.amenities(s.prof).bow_guns)
+	ok.call((Economy.buy_upgrade("ship", "duoi") != "") == small, "sung_duoi_theo_co_tau")
 	Game.upgrades["duoi"] = 1
 	refresh_player_ship()
 	await _wait(0.5)
 	s = player_ship
 	p = s.prof
+	ok.call(s.chase_muzzles.is_empty() == small, "tau_nho_khong_gan_sung_duoi (%d nòng)" % s.chase_muzzles.size())
 	cam = Camera3D.new()
 	s.visual.add_child(cam)
 	cam.fov = 45.0
@@ -6105,6 +6108,17 @@ func _test_helm() -> void:
 	var back := ShipLayout.z_of(p, rng.y)
 	_enter_deck(ShipLayout.gangway(p, -1.0) + Vector3(0.45, 0, 0), 0.0)
 	await _wait(0.3)
+	# Mũi: xà mũi nằm giữa, có súng đuổi thì hai nòng choán hai bên, nên đích là chỗ xa nhất còn đặt chân được.
+	# Không súng: phải sát mép boong. Có súng: ít nhất phải qua chân xà mũi (chỗ bước lên xà).
+	var far := [character.local.z]
+	_ship_path(character.local, func(v: Vector3) -> bool:
+		if ShipLayout.deck_of(p, v) == 0 and not ShipLayout.in_cabin(p, v):
+			far[0] = minf(float(far[0]), v.z)
+		return false)
+	var sprit_foot := float((ShipLayout.bowsprit(p).out as Vector3).z)
+	ok.call(float(far[0]) < (front + 0.4 if s.chase_muzzles.is_empty() else sprit_foot - 0.2),
+		"mui_khong_bi_bit (tới được mép boong + %.2f m, chân xà mũi ở + %.2f m)" % [float(far[0]) - front, sprit_foot - front])  # no-tr
+	front = float(far[0])
 	for e: Array in [["mui", front], ["duoi", back]]:
 		var z: float = e[1]
 		if str(e[0]) == "duoi":

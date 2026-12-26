@@ -1004,7 +1004,7 @@ func update_sea(ship: Ship, at_sea: bool) -> void:
 	for side in 2:
 		var g := ship.guns_ready(side)
 		guns.append(["Q" if side == 0 else "E", tr("Trái") if side == 0 else tr("Phải"), "%d/%d" % [g.x, g.y], float(g.x) / maxi(g.y, 1)])
-	if bool(ShipLayout.amenities(ship.prof).bow_guns) or Economy.level("ship", "duoi") > 0:
+	if bool(ShipLayout.amenities(ship.prof).bow_guns):
 		guns.append(["LMB", tr("Súng mũi"), "✓" if ship.chase_reload <= 0.0 else "%.0fs" % ship.chase_reload, 1.0 if ship.chase_reload <= 0.0 else clampf(1.0 - ship.chase_reload / 8.0, 0.0, 0.95)])
 	if not (ship.built.get("stern_muzzles", []) as Array).is_empty():
 		guns.append(["LMB", tr("Súng đuôi"), "✓" if ship.stern_reload <= 0.0 else "%.0fs" % ship.stern_reload, 1.0 if ship.stern_reload <= 0.0 else clampf(1.0 - ship.stern_reload / Ship.STERN_TIME, 0.0, 0.95)])
