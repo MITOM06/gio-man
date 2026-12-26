@@ -94,15 +94,13 @@ static func life(s: Ship) -> float:
 	return Ship.HEAVY_LIFE if s.ammo == "heavy" else 7.0
 
 
-## Độ cao trung bình và cao nhất của miệng pháo một mạn so với mặt nước: [giữa hàng pháo (cục bộ), cao nhất].
-static func battery(s: Ship, side: int) -> Array:
+## Giữa các miệng pháo một mạn (toạ độ cục bộ): đường ngắm khi cầm lái vẽ từ đây.
+static func battery(s: Ship, side: int) -> Vector3:
 	var ms := s._muzzles(side)
 	var mid := Vector3.ZERO
-	var top := 0.0
 	for m: Vector3 in ms:
 		mid += m
-		top = maxf(top, m.y)
-	return [mid / maxf(1.0, ms.size()), top]
+	return mid / maxf(1.0, ms.size())
 
 
 ## Ngắm vào thân tàu e (không phải mặt nước dưới sống tàu): dời điểm ngắm at lên giữa mạn khô.

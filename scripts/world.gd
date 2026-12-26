@@ -5495,9 +5495,9 @@ func _find_target(side: int) -> Variant:
 	for e_v in enemies:
 		if not is_instance_valid(e_v):
 			continue
-		var e: Ship = e_v
-		if not e.is_target():
+		if not is_instance_valid(e_v) or not (e_v as Ship).is_target():
 			continue
+		var e: Ship = e_v
 		var to := e.global_position - s.global_position
 		to.y = 0.0
 		var d := to.length()
@@ -5557,18 +5557,9 @@ func _update_cannon_aim() -> void:
 	var ang := clampf(sd.signed_angle_to(look, Vector3.UP), -arc, arc)
 	var dir := sd.rotated(Vector3.UP, ang)
 	# Camera càng thấp thì bắn càng xa, càng cao thì càng gần, tới sát mạn (scripts/gun_lay.gd).
-	var o: Vector3
-	var top: float
-	var down := GunLay.MAX_DOWN
-	if _aim_side == 2:
-		o = _stern_mid()
-		top = o.y
-		down = GunLay.END_DOWN
-	else:
-		var bat := GunLay.battery(s, _aim_side)
-		o = s.visual.to_global(bat[0])
-		top = float(bat[1])
-	var range_ := GunLay.helm_range(cam_pitch, GunLay.near(top, down))
+	var down := GunLay.END_DOWN if _aim_side == 2 else GunLay.MAX_DOWN
+	var o := _stern_mid() if _aim_side == 2 else s.visual.to_global(GunLay.battery(s, _aim_side))
+	var range_ := GunLay.helm_range(cam_pitch, GunLay.near(o.y, down))
 	if s.ammo == "heavy" and _aim_side != 2:
 		range_ = minf(range_, HEAVY_FAR)
 	var elev := GunLay.elev(range_, -o.y, down)

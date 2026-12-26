@@ -9,6 +9,7 @@ const MIN_SPEED := 4.0      # m/s ép vào nhau: chậm hơn là chạm, không 
 const PER_SPEED := 5.0      # máu mất cho mỗi m/s (hai tàu bằng nhau, đâm bằng mũi)
 const FLANK := 0.35         # chạm bằng hông thì chỉ gây chừng này phần
 const BOW := 0.64           # cos góc giữa hướng mũi và hướng đâm: hơn chừng này là đâm bằng mũi (mũi sắt mới có tác dụng)
+const CAP := 0.5            # một cú đâm không lấy quá chừng này máu tối đa (tàu nhỏ bị tàu lớn đâm vẫn còn kịp chạy)
 const REST := 1.6           # giây trước khi hai tàu này đâm được lần nữa
 
 
@@ -60,7 +61,7 @@ static func _damage(by: Ship, victim: Ship, closing: float, bow_by: float, bow_v
 		d *= 1.0 + by.ram_level
 	if victim.ram_level > 0 and bow_victim > BOW:
 		d /= 1.0 + victim.ram_level
-	return d
+	return minf(d, victim.max_hp * CAP)
 
 
 ## Hai tàu máy cùng phe (hoặc không thù nhau) đi cạnh nhau va quệt thì chỉ khựng lại, không tự diệt nhau.
