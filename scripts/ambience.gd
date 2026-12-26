@@ -160,7 +160,7 @@ func threatened() -> bool:
 			if not is_instance_valid(e_v):
 				continue
 			var e: Ship = e_v
-			if e.sinking:
+			if not e.is_target():
 				continue
 			var hostile := e.faction == "pirate"
 			if e.faction == "navy":
