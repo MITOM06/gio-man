@@ -481,6 +481,14 @@ func _ruined_fort() -> void:
 	_loot("don_do", 1, k.p3(Vector2(-9.6, 6.8), 0.3), "[F] Bới đống gạch vụn", 220, "Vài đồng bạc kẹt trong gạch vụn: +%s vàng.")
 
 
+## Người đang có mặt ở các nơi đã dựng (Civilians gọi: đánh / bắn trúng được như dân khác).
+func live_people() -> Array:
+	var out: Array = []
+	for id: String in _live:
+		out.append_array(_live[id]["people"])
+	return out
+
+
 # ---------- Tương tác ----------
 
 ## Lựa chọn F quanh các nơi (world._update_foot gọi): [khoảng cách, tầm, opt].
@@ -493,12 +501,14 @@ func foot_options(p: Vector3) -> Array:
 			continue
 		var xf := root.global_transform
 		for n: Node3D in L["people"]:
+			if not bool(n.call("civ_up")):
+				continue      # đang gục / đã chết: không nói chuyện được
 			out.append([p.distance_to(n.global_position), 3.0, {"type": "npc", "npc": n, "text": tr("[F] Nói chuyện với %s") % tr(str(n.get("display_name")))}])
 		for it: Dictionary in L["items"]:
 			out.append([p.distance_to(xf * (it.at as Vector3)), 2.2, {"type": "wayside", "item": it, "text": tr(str(it.text))}])
 		for cl: Dictionary in L["climbs"]:
 			var tw := {"a": xf * (cl.a as Vector3), "b": xf * (cl.b as Vector3), "base": xf * (cl.base as Vector3), "top": xf * (cl.top as Vector3),
-				"exit_base": xf * (cl.base as Vector3), "exit_top": xf * (cl.top as Vector3), "name": tr("chòi gác")}
+				"exit_base": xf * (cl.base as Vector3), "exit_top": xf * (cl.top as Vector3), "name": tr("chòi gác"), "wayside": true}
 			out.append([p.distance_to(tw.base), 2.4, {"type": "tower_up", "tower": tw, "text": tr("[F] Leo lên %s") % tw.name}])
 			out.append([p.distance_to(tw.top), 2.0, {"type": "tower_down", "tower": tw, "text": tr("[F] Leo xuống")}])
 	return out

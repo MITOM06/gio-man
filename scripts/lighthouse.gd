@@ -296,20 +296,25 @@ static func _slab(b: GeoKit.Batch, m: Material, p: PackedVector3Array) -> void:
 
 
 static func _cone() -> ArrayMesh:
+	# Tia mảnh, sáng gần đèn rồi tắt nhanh theo khoảng cách (từng khoanh: [xa, bán kính, độ đậm]):
+	# nón to tắt đều suốt 120 m thì nhìn ngang tầm đèn thành một dải sáng vắt ngang chân trời.
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var near := Color(1.0, 0.9, 0.62, 0.11)
-	var far := Color(1.0, 0.9, 0.62, 0.0)
-	for i in 14:
-		var a0 := TAU * i / 14.0
-		var a1 := TAU * (i + 1) / 14.0
-		var p := [Vector3(cos(a0) * 0.35, sin(a0) * 0.35, 1.0), Vector3(cos(a1) * 0.35, sin(a1) * 0.35, 1.0),
-			Vector3(cos(a1) * 4.5, sin(a1) * 4.5, BEAM_LEN), Vector3(cos(a0) * 4.5, sin(a0) * 4.5, BEAM_LEN)]
-		var ang := [a0, a1, a1, a0]
-		for k: int in [0, 1, 2, 0, 2, 3]:
-			st.set_color(near if k < 2 else far)
-			st.set_normal(Vector3(cos(float(ang[k])), sin(float(ang[k])), 0.0))
-			st.add_vertex(p[k])
+	var tint := Color(1.0, 0.9, 0.62)
+	var rings: Array[Vector3] = [Vector3(1.0, 0.35, 0.2), Vector3(12.0, 0.7, 0.11), Vector3(40.0, 1.35, 0.035), Vector3(BEAM_LEN, 2.4, 0.0)]
+	for j in rings.size() - 1:
+		var r0 := rings[j]
+		var r1 := rings[j + 1]
+		for i in 14:
+			var a0 := TAU * i / 14.0
+			var a1 := TAU * (i + 1) / 14.0
+			var p := [Vector3(cos(a0) * r0.y, sin(a0) * r0.y, r0.x), Vector3(cos(a1) * r0.y, sin(a1) * r0.y, r0.x),
+				Vector3(cos(a1) * r1.y, sin(a1) * r1.y, r1.x), Vector3(cos(a0) * r1.y, sin(a0) * r1.y, r1.x)]
+			var ang := [a0, a1, a1, a0]
+			for k: int in [0, 1, 2, 0, 2, 3]:
+				st.set_color(Color(tint, r0.z if k < 2 else r1.z))
+				st.set_normal(Vector3(cos(float(ang[k])), sin(float(ang[k])), 0.0))
+				st.add_vertex(p[k])
 	return st.commit()
 
 
