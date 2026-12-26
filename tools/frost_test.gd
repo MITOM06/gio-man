@@ -55,6 +55,7 @@ static func run(world: Node) -> void:
 		print("FROST ", id, " flags=", Frost.fflags(id), " gold+", Game.gold - g_all)
 	if only == "":
 		_check(Frost.fhas("_all", "done"), "thưởng khám phá hết")   # no-tr
+		_t_esc_keeps_reward()
 	# Hải đồ
 	if OS.get_environment("GM_SHOT") != "":
 		hud.call("toggle_map")
@@ -94,6 +95,24 @@ static func run(world: Node) -> void:
 	print("FROST build_ms_max=", snappedf(fr.build_ms_max, 0.1))
 	print("FROST OK" if bad == 0 else "FROST FAIL bad=%d" % bad)  # no-tr
 	w.get_tree().quit()
+
+
+## Ghi chép là thứ cuối cùng của cả khu mà đóng ngang (Esc): cờ done và thưởng vẫn phải có.
+static func _t_esc_keeps_reward() -> void:
+	var sid := "tau_bach_nhan"
+	var fl: Array = Frost.fflags(sid).duplicate()
+	fl.erase("done")
+	fl.erase("n1")
+	Game.frost[sid] = fl
+	Game.frost.erase("_all")
+	var g := Game.gold
+	fr.call("_read_note", sid, 1)
+	_check(str(hud.get("modal")) == "dialogue", "ghi chép mở ra")   # no-tr
+	hud.call("close_modal")
+	_check(Frost.fhas(sid, "done") and Frost.fhas("_all", "done") and Game.gold == g + Frost.FROST_GOLD, "đóng ghi chép giữa chừng vẫn được thưởng")   # no-tr
+	fr.call("_read_note", sid, 1)
+	hud.call("close_modal")
+	_check(Game.gold == g + Frost.FROST_GOLD, "không thưởng lặp")   # no-tr
 
 
 static func _check(ok: bool, what: String) -> void:
@@ -253,54 +272,62 @@ static func _inside(name: String, face: Vector3, pitch := -0.2) -> void:
 
 
 static func _t_tau_bach_nhan() -> void:
-	await _view(Vector3(27, 13, 27), Vector3(0, 4, -2), "ship_a")
-	# Vách tàu: đi thẳng vào phải bị chặn, không bám leo được.
-	_put(Vector3(-9, 0, 9), Vector3(1, 0, 0))
+	await _view(Vector3(42, 19, 40), Vector3(0, 10, 0), "ship_a")
+	await _view(Vector3(-30, 13, -42), Vector3(0, 7, -12), "ship_a_stern")
+	await _view(Vector3(19, 6, 17), Vector3(0, 4, 2), "ship_a_side")
+	# Vách tàu: đi thẳng vào phải bị chặn, không bám leo lên tàu được.
+	_put(Vector3(-11, 0, 9), Vector3(1, 0, 0))
 	await _wait(0.5)
 	await _walk([Vector2(0, 9)], false, 3.0)
-	_check(_local().x < -Frost._hw(_local().z, 30.0, 5.0) - 0.3, "vách tàu chặn " + str(_local()))   # no-tr
+	_check(_local().x < -Frost._hw(_local().z, 48.0, 6.0) - 0.3, "vách tàu chặn " + str(_local()))   # no-tr
 	Input.action_press("move_fwd")
 	Input.action_press("sprint")
 	Input.action_press("jump")
 	await _wait(0.8)
-	_check(ch.level == "land", "không bám được mạn trơn: " + ch.level)   # no-tr
 	Input.action_release("jump")
 	Input.action_release("sprint")
 	Input.action_release("move_fwd")
-	await _wait(0.8)
-	_put(Vector3(8.5, 0, 3.2), Vector3(-1, 0, 0))
+	await _wait(1.2)
+	_check(ch.level == "land" and _local().y < 3.0, "không bám được mạn lên tàu: " + str(_local()) + ch.level)   # no-tr
+	_put(Vector3(10.0, 0, 3.2), Vector3(-1, 0, 0))
 	await _wait(0.5)
-	await _walk([Vector2(6.1, 3.2)])
+	await _walk([Vector2(7.1, 3.2)])
 	await _press("up")
 	await _climb("move_fwd", "ladder")
-	_check(ch.level == "land" and _local().y > 2.9, "leo lên boong " + str(_local()) + ch.level)   # no-tr
-	await _walk([Vector2(2.6, 3.0), Vector2(2.6, -6.0), Vector2(0, -8.4)])
-	await _inside("deck_a", Vector3(0, 0, -1))
+	_check(ch.level == "land" and _local().y > 4.2, "leo lên boong " + str(_local()) + ch.level)   # no-tr
+	await _inside("deck_fore_a", Vector3(-0.35, 0, 1), -0.05)
+	await _walk([Vector2(2.6, 3.0), Vector2(2.6, -9.6), Vector2(2.6, -12.6), Vector2(0, -12.6)])
+	await _inside("deck_a", Vector3(0, 0, -1), 0.05)
 	await _press("lock")
 	_check(not Frost.fhas(id, "solved"), "cửa khoang khoá khi chưa có chìa")   # no-tr
-	await _walk([Vector2(0, -12.0)], false, 2.5)
-	_check(_local().z > -9.4, "cửa khoang chặn " + str(_local()))   # no-tr
-	await _walk([Vector2(1.6, -8.4), Vector2(1.6, -5.2), Vector2(0, -5.0), Vector2(0, 1.5)])
+	await _walk([Vector2(0, -16.0)], false, 2.5)
+	_check(_local().z > -14.4, "cửa khoang chặn " + str(_local()))   # no-tr
+	# Lên lầu lái rồi xuống
+	await _walk([Vector2(-2.6, -9.0), Vector2(-4.6, -8.8), Vector2(-4.6, -15.0), Vector2(-2.0, -17.2)])
+	_check(_local().y > 7.0, "lên lầu lái " + str(_local()))   # no-tr
+	await _inside("quarter_a", Vector3(0.3, 0, 1), -0.2)
+	await _walk([Vector2(-4.6, -15.0), Vector2(-4.6, -8.6), Vector2(-2.4, -10.4), Vector2(0, -10.6)])
+	await _walk([Vector2(0, -1.5)])
 	_check(_local().y < 0.4, "xuống hầm " + str(_local()))   # no-tr
-	await _inside("hold_a", Vector3(0, 0, -1), -0.15)
-	await _walk([Vector2(-2.2, 2.4), Vector2(-2.0, 8.6)])
+	await _inside("hold_a", Vector3(-0.3, 0, 1), -0.1)
+	await _walk([Vector2(-2.4, 0.0), Vector2(-2.2, 14.5), Vector2(-1.8, 15.2)])
 	await _press("note", 0, "n")
-	await _walk([Vector2(-2.4, 2.0), Vector2(-2.4, -6.0), Vector2(0.8, -9.0), Vector2(2.3, -10.3)])
+	await _walk([Vector2(-2.4, 0.0), Vector2(-2.4, -16.6), Vector2(0.6, -17.0), Vector2(2.3, -19.4)])
 	await _press("key")
-	await _walk([Vector2(2.2, -6.0), Vector2(2.2, 1.0), Vector2(0, 1.6), Vector2(0, -5.0), Vector2(1.6, -5.4), Vector2(1.6, -8.4), Vector2(0, -8.4)])
-	_check(_local().y > 2.9, "lên lại boong")   # no-tr
+	await _walk([Vector2(2.4, -15.0), Vector2(2.4, -1.5), Vector2(0, -1.2), Vector2(0, -12.4)])
+	_check(_local().y > 4.2, "lên lại boong " + str(_local()))   # no-tr
 	await _press("lock")
 	await _wait(2.4)
-	await _walk([Vector2(0, -10.2), Vector2(-1.4, -11.6)])
-	await _inside("cabin_a", Vector3(0, 0, -1), -0.35)
+	await _walk([Vector2(0, -16.2), Vector2(-1.6, -17.0)])
+	await _inside("cabin_a", Vector3(0.25, 0, -1), -0.3)
 	await _press("note", 1, "n")
-	await _walk([Vector2(1.6, -12.4)])
+	await _walk([Vector2(1.5, -17.2), Vector2(1.6, -20.6)])
 	await _press("chest")
 	# Leo xuống
-	await _walk([Vector2(0, -10.0), Vector2(0, -8.4), Vector2(2.6, -5.5), Vector2(2.6, 2.5), Vector2(4.1, 3.2)])
+	await _walk([Vector2(1.5, -17.2), Vector2(0, -16.2), Vector2(0, -12.6), Vector2(2.6, -10.0), Vector2(2.6, 2.5), Vector2(5.1, 3.2)])
 	await _press("down")
 	await _climb("move_back")
-	_check(ch.level == "land" and _local().y < 0.6 and _local().x > 5.0, "leo xuống băng " + str(_local()) + ch.level)   # no-tr
+	_check(ch.level == "land" and _local().y < 0.6 and _local().x > 6.0, "leo xuống băng " + str(_local()) + ch.level)   # no-tr
 
 
 static func _t_tau_gau_bien() -> void:
@@ -362,6 +389,7 @@ static func _temple_in() -> void:
 
 static func _t_den_suong() -> void:
 	await _view(Vector3(17, 14, 30), Vector3(0, 5, -1), "temple_a")
+	await _view(Vector3(6.5, 4.5, 22), Vector3(-0.5, 3.5, 5), "temple_a_gate")
 	await _temple_in()
 	await _walk([Vector2(3.4, 0.6)])
 	await _press("brazier", 1)
@@ -386,16 +414,31 @@ static func _t_den_suong() -> void:
 
 static func _t_den_gio() -> void:
 	await _view(Vector3(-17, 14, 30), Vector3(0, 5, -1), "temple_b")
+	await _view(Vector3(-18, 9, -18), Vector3(0, 4, -2), "temple_b_back")
 	await _temple_in()
 	var stands := [Vector2(-2.7, 1.2), Vector2(2.7, 1.2), Vector2(-2.0, -1.4)]
 	var turns := [2, 1, 3]
+	var statues: Array[Node3D] = []
+	for it: Dictionary in (fr._live[id]["items"] as Array):
+		if str(it["t"]) == "statue":
+			statues.append(it["node"])
 	for i in 3:
 		await _walk([stands[i]])
+		if i == 0:
+			# bấm F hai lần liền khi tượng còn đang xoay
+			await _press("statue", 0)
+			w.call("_interact")
+			await _wait(1.0)
+			_check(absf(angle_difference(statues[0].rotation.y, PI)) < 0.01, "bấm nhanh tượng vẫn đúng góc: " + str(rad_to_deg(statues[0].rotation.y)))   # no-tr
+			continue
 		for k in int(turns[i]):
 			if not Frost.fhas(id, "solved"):
 				await _press("statue", i)
 				await _wait(0.5)
 	_check(Frost.fhas(id, "solved"), "xoay tượng")   # no-tr
+	await _wait(0.8)
+	for pv: Node3D in statues:
+		_check(absf(angle_difference(pv.rotation.y, PI)) < 0.01, "tượng nhìn vào trong: " + str(rad_to_deg(pv.rotation.y)))   # no-tr
 	await _inside("temple_b_in", Vector3(0, 0, -1), -0.15)
 	await _wait(2.4)
 	await _walk([Vector2(0, -1.5), Vector2(0, -4.4), Vector2(-0.6, -4.7)])

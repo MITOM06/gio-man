@@ -59,9 +59,11 @@ func muzzle() -> Vector3:
 ## Hai khẩu mũi, hai khẩu lái, sát lan can.
 static func mount_all(ship: Ship) -> Array:
 	var out: Array = []
+	# Tàu nhỏ: gốc xà mũi nằm ngang hai súng mũi, bấm F cạnh súng lại thành bước lên xà. Lùi súng khỏi chỗ bước lên xà.
+	var clear_z: float = (ShipLayout.bowsprit(ship.prof).out as Vector3).z + 1.15
 	for t: float in [0.11, 0.91]:
 		for sx: float in [-1.0, 1.0]:
-			var z := ShipLayout.z_of(ship.prof, t)
+			var z := maxf(ShipLayout.z_of(ship.prof, t), clear_z)
 			var x := sx * (ShipLayout.deck_half_width(ship.prof, z) - 0.30)
 			var s := Swivel.new()
 			s.side = sx
