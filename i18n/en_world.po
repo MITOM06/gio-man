@@ -1517,3 +1517,102 @@ msgstr "The three wind keepers now all look inward. The stone door sinks."
 
 msgid "Bí mật Băng Hải: đã tìm thấy %d/%d · khám phá hết %d"
 msgstr "Secrets of the Ice Sea: %d/%d found · %d fully explored"
+
+msgid "Thùng thuốc nổ gài tàu"
+msgstr "Demolition keg"
+
+msgid "Dự trữ trong kho tàu: lên tàu mình là tự lấy cho đủ 3 thùng mang theo người. Gài lên tàu địch bằng phím G, hoặc [F] trong kho thuốc súng."
+msgstr "Spares kept in your hold: back aboard your own ship you top up to the 3 kegs you can carry. Plant them on an enemy ship with G, or with [F] inside her powder magazine."
+
+msgid "Ba ngọn đuốc ở vụng Đầu Lâu"
+msgstr "Three Torches off Đảo Đầu Lâu"
+
+msgid "Thuyền trưởng, khoan gọi rượu đã. Người của phủ trấn thủ Đông Lam nhờ tôi tìm một kẻ gan lì mà kín miệng."
+msgstr "Captain, hold the rum a moment. The Đông Lam governor's people asked me to find someone with nerve and a closed mouth."
+
+msgid "Ba chiến thuyền Xích Thạch đã lẻn vào neo ở vụng sau Đảo Đầu Lâu: Xích Diệm, Thạch Trụ và Nanh Lửa. Đủ gió là chúng kéo sang đánh úp Bến San Hô."
+msgstr "Three Xích Thạch warships have slipped into the cove behind Đảo Đầu Lâu: the Xích Diệm, the Thạch Trụ and the Nanh Lửa. One fair wind and they fall on Bến San Hô."
+
+msgid "Hạm đội Đông Lam còn ở tận phía nam, về không kịp. Đánh thẳng thì ba tàu ấy thừa pháo để nghiền nát bất cứ ai."
+msgstr "The Đông Lam fleet is far to the south and won't be back in time. In a straight fight those three carry guns enough to grind anyone to splinters."
+
+msgid "Nhưng lúc neo, phần lớn lính của chúng lên bờ, trên tàu chỉ còn toán canh. Kho thuốc súng nằm ở tầng dưới cùng."
+msgstr "But at anchor most of their men go ashore, leaving only an anchor watch aboard. The powder magazine is on the lowest deck."
+
+msgid "Mang theo ba thùng thuốc nổ. Neo tàu ở xa, đợi đêm xuống rồi bơi vào, lặn khi xuồng tuần tra đi ngang. Leo lên từng tàu, xuống kho thuốc súng, gài ngòi cháy chậm rồi rút."
+msgstr "Bring three demolition kegs. Anchor well off, wait for dark and swim in, diving when a guard boat rows past. Climb each ship, go down to the magazine, set a slow fuse and slip away."
+
+msgid "Ba tàu chìm là có 5.000 vàng. Không để chúng kịp báo động thì phủ trấn thủ thưởng thêm, vì sẽ chẳng ai biết bàn tay Đông Lam nhúng vào."
+msgstr "Three ships on the bottom means 5,000 gold. Do it before they can raise the alarm and the governor pays extra, for then nobody will know Đông Lam had a hand in it."
+
+msgid "Thuyền trưởng đang ôm nhiều việc quá. Xong bớt hợp đồng rồi quay lại, tôi có việc lớn muốn nhờ."
+msgstr "You've too much on your plate, Captain. Clear a contract or two and come back: I have a big job for you."
+
+msgid "Chủ quán Bến San Hô nhắn: phủ trấn thủ Đông Lam gửi lời cảm ơn. Vụng Đầu Lâu giờ chỉ còn ba đống gỗ cháy."
+msgstr "Word from the Bến San Hô tavern keeper: the Đông Lam governor sends his thanks. The cove at Đầu Lâu now holds nothing but three heaps of burning timber."
+
+msgid "Phá tàu: %s"
+msgstr "Sabotage: %s"
+
+msgid "Ba tàu %s (%s, %s, %s) đang thả neo ở vụng phía %s của %s, phần lớn thuỷ thủ đã lên bờ."
+msgstr "Three %s ships (%s, %s, %s) lie at anchor in the cove on the %s side of %s, most of their crews ashore."
+
+msgid "Neo tàu mình ở xa rồi bơi vào (đêm tối dễ lọt hơn, lặn khi xuồng tuần tra đi ngang). Bám mạn leo lên từng tàu, xuống kho thuốc súng ở tầng dưới cùng, [F] gài thuốc nổ ngòi cháy chậm rồi rút ra xa."
+msgstr "Anchor your ship well off and swim in (darkness helps; dive when a guard boat rows past). Climb each hull, go down to the powder magazine on the lowest deck, press [F] to set a slow-fuse charge, then get clear."
+
+msgid "Cần %d thùng thuốc nổ gài tàu (mua ở cảng). Không để chúng báo động thì thưởng thêm %d%%."
+msgstr "You need %d demolition kegs (sold in port). Keep them from raising the alarm for a %d%% bonus."
+
+msgid "Bị lộ! Đánh chìm cả ba tàu: %d/%d"
+msgstr "Discovered! Sink all three ships: %d/%d"
+
+msgid "Gài thuốc nổ kho thuốc súng  ·  chìm %d/%d  ·  đang cháy ngòi %d  ·  mang %d thùng"
+msgstr "Set charges in the magazines  ·  sunk %d/%d  ·  fuses burning %d  ·  carrying %d kegs"
+
+msgid "Lấy %d thùng thuốc nổ từ kho tàu (mang %d/%d, kho còn %d)."
+msgstr "Took %d demolition kegs from the hold (carrying %d/%d, %d left in store)."
+
+msgid "Pháo nổ giữa vụng neo: cả ba tàu báo động!"
+msgstr "Gunfire in the anchorage: all three ships sound the alarm!"
+
+msgid "Lính gác hô báo động! Cả vụng neo đã biết có kẻ lẻn vào."
+msgstr "The watch raises the alarm! The whole anchorage knows there's an intruder."
+
+msgid "Lính gác thấy xác đồng bọn: báo động!"
+msgstr "The watch has found a body: alarm!"
+
+msgid "Xuồng tuần tra đang soi về phía bạn: giữ C lặn xuống cho khuất!"
+msgstr "A guard boat is peering your way: hold C to dive out of sight!"
+
+msgid "Xuồng tuần tra thấy bạn dưới nước: báo động!"
+msgstr "The guard boat has seen you in the water: alarm!"
+
+msgid "Lính canh thấy tàu bạn tiến vào vụng neo: báo động!"
+msgstr "The lookouts have seen your ship standing into the anchorage: alarm!"
+
+msgid "Vụng neo ở ngay phía trước. Tàu vào gần hơn %d m nữa là lính canh thấy: thả neo ở đây rồi bơi vào."
+msgstr "The anchorage lies just ahead. Another %d m and the lookouts will see your ship: anchor here and swim in."
+
+msgid "Mất phần thưởng giữ kín. Chúng sắp nhổ neo: phá nốt hoặc đánh chìm cả ba!"
+msgstr "The stealth bonus is lost. They'll weigh anchor soon: finish the job or sink all three!"
+
+msgid "Tiếng nổ làm cả vụng choàng dậy: thuỷ thủ các tàu còn lại đổ lên boong canh chừng."
+msgstr "The blast wakes the whole cove: the crews of the other ships pour on deck to keep watch."
+
+msgid "Các tàu trong vụng nhổ neo, giương buồm đi lùng kẻ phá hoại!"
+msgstr "The ships in the cove weigh anchor and make sail to hunt the saboteur!"
+
+msgid "Ngòi cháy chậm: %d phút nữa mới nổ. Thùng gài sau sẽ nổ nối đuôi thùng này."
+msgstr "Slow fuse: %d minutes until she blows. Kegs set later will go off right after this one."
+
+msgid "Còn %d tàu chưa gài. Rời tàu này cho êm."
+msgstr "%d ships still to rig. Leave this one quietly."
+
+msgid "Đã gài đủ. Bơi ra thật xa trước khi nổ!"
+msgstr "All charges set. Swim well clear before they blow!"
+
+msgid "%s đã xong. Còn %d tàu."
+msgstr "%s is done for. %d ships to go."
+
+msgid "  (không để báo động: +%s vàng)"
+msgstr "  (no alarm raised: +%s gold)"

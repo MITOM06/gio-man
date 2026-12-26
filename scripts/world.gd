@@ -2192,6 +2192,8 @@ func _update_enemy_crews(delta: float) -> void:
 		var hostile := e.faction == "pirate" or (e.faction == "navy" and Game.notoriety >= 0.25)
 		var near_player := is_instance_valid(player_ship) and e.global_position.distance_to(player_ship.global_position) < 500.0
 		e.alarm = e.boarded or (hostile and near_player) or (ai != null and float(ai.get("aggro")) > 0.0)
+		if e.has_meta("sab_alarm"):      # AF2: tàu đang neo của nhiệm vụ phá tàu, báo động do scripts/sabotage.gd quyết
+			e.alarm = e.boarded or bool(e.get_meta("sab_alarm"))
 		var d := e.global_position.distance_to(focus)
 		if not e.crew_spawned and d < CREW_SPAWN_R:
 			_spawn_ship_crew(e)
@@ -2423,7 +2425,8 @@ func _threats_near(r: float) -> bool:
 			continue
 		var e: Ship = e_v
 		var hostile := e.faction == "pirate" or (e.faction == "navy" and Game.notoriety >= 0.25)
-		if hostile and not e.sinking and e.global_position.distance_to(player_ship.global_position) < r:
+		# Tàu neo của nhiệm vụ phá tàu chưa hay biết gì (sab_alarm = false) thì chưa phải mối đe doạ.
+		if hostile and not e.sinking and bool(e.get_meta("sab_alarm", true)) and e.global_position.distance_to(player_ship.global_position) < r:
 			return true
 	return false
 
@@ -2605,15 +2608,19 @@ func plant_keg() -> PowderKeg:
 	k.ship = s
 	k.world = self
 	k.powder = PowderKeg.near_powder(p, lp)
+	# AF2: tàu neo của nhiệm vụ phá tàu thì ngòi cháy chậm (scripts/sabotage.gd).
+	var slow: Variant = quest_event("keg_fuse", [s, k.powder])
+	if slow != null and float(slow) > 0.0:
+		k.fuse = float(slow)
 	s.visual.add_child(k)
 	k.position = lp
 	k.rotation.y = randf() * TAU
 	kegs.append(k)
 	Sfx.play("chest_open", k.global_position, -4.0)
 	if k.powder:
-		Game.say(tr("Gài thuốc nổ vào KHO THUỐC SÚNG! Ngòi %d giây: chạy khỏi tàu, nổ là cả tàu tung lên!") % int(PowderKeg.FUSE))
+		Game.say(tr("Gài thuốc nổ vào KHO THUỐC SÚNG! Ngòi %d giây: chạy khỏi tàu, nổ là cả tàu tung lên!") % int(k.fuse))
 	else:
-		Game.say(tr("Châm ngòi! %d giây nữa nổ: chạy khỏi tàu! (còn %d thùng)") % [int(PowderKeg.FUSE), Game.charges])
+		Game.say(tr("Châm ngòi! %d giây nữa nổ: chạy khỏi tàu! (còn %d thùng)") % [int(k.fuse), Game.charges])
 	return k
 
 
@@ -3671,7 +3678,7 @@ func _on_enemy_sunk(ship: Ship, killer: Node) -> void:
 		return
 	if ship.faction == "merchant":
 		_add_notoriety(1.0, tr("đánh chìm tàu buôn"))
-	elif ship.faction == "navy":
+	elif ship.faction == "navy" and not ship.has_meta("sab_covert"):      # phá tàu neo mà không ai thấy mặt: không ai biết là mình
 		_add_notoriety(0.6, tr("đánh chìm tàu tuần tra"))
 	Game.sunk_count += 1
 	_award_shards(ship, false)
@@ -9944,6 +9951,10 @@ func _run_scenario() -> void:
 		"ab4":
 			# AB4: đánh / bắn dân thường, truy nã chỉ khi trúng người, nổ súng thì dân hoảng loạn (tools/ab4_test.gd). In "AB4 OK".
 			await (load("res://tools/ab4_test.gd") as Script).call("run", self)
+			get_tree().quit()
+		"phatau":
+			# AF2: nhiệm vụ lén phá ba tàu neo (tools/sabotage_test.gd, chia phần bằng GM_PART=a|b|c). In "PHATAU OK".
+			await (load("res://tools/sabotage_test.gd") as Script).call("run", self)
 			get_tree().quit()
 		"grapple":
 			await _test_grapple()

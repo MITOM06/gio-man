@@ -17,8 +17,12 @@ const INFO := {
 		"desc": "Mỗi loạt pháo cối (phím T) tốn số quả bằng cấp pháo cối + 1."},
 	"barrel": {"name": "Thùng thuốc nổ thả đuôi", "unit": "thùng", "price": 20, "lot": 1, "base": 6, "gun": 0, "tier": 1,
 		"desc": "Thả sau đuôi tàu (phím B): tàu địch cán vào hoặc bị bắn trúng thì nổ."},
+	# AF2: thùng thuốc nổ gài tàu để dành trong kho (giá bằng PowderKeg.PRICE). Lên tàu mình là tự lấy cho đủ số mang
+	# theo người (scripts/sabotage.gd _top_up). Kho ban đầu không có: mua ở cảng.
+	"keg": {"name": "Thùng thuốc nổ gài tàu", "unit": "thùng", "price": 240, "lot": 1, "base": 3, "gun": 0, "tier": 1,
+		"desc": "Dự trữ trong kho tàu: lên tàu mình là tự lấy cho đủ 3 thùng mang theo người. Gài lên tàu địch bằng phím G, hoặc [F] trong kho thuốc súng."},
 }
-const ORDER := ["round", "chain", "heavy", "bomb", "barrel"]
+const ORDER := ["round", "chain", "heavy", "bomb", "barrel", "keg"]
 const RELIEF := 40               # kho đạn tròn dưới chừng này mà không đủ vàng mua: cảng cho không cho đủ
 const LOOT_ROUND := 8            # chiếm tàu: lấy chừng này viên đạn tròn cho mỗi khẩu pháo của nó
 
