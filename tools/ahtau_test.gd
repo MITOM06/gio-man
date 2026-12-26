@@ -623,6 +623,11 @@ static func _aim() -> void:
 	await _w._wait(0.4)
 	_w._enter_sail()
 	_ok(_w._nearest_hostile(520.0) == foe, "chon_dich_that_o_xa_hon")
+	# Cửa pháo tầng dưới mở mất 1,5 giây kể từ lúc rung chuông (GunPorts.TIME): đợi mở xong rồi mới bắn.
+	for i in 40:
+		if s.ports == null or s.ports.ready():
+			break
+		await _w._wait(0.1)
 	Input.action_press("aim")
 	_w.cam_yaw = -PI * 0.5
 	_w.cam_pitch = 1.1

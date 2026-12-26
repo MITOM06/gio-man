@@ -295,12 +295,12 @@ Bổ sung cùng ngày
 
 ## Giai đoạn AH — Khang chơi thử 0.51.0 (26/12, chiều), làm trước AF3
 Chiến đấu tàu:
-- [ ] AH1 Tầm bắn: tàu lớn nhất không hạ tầm xuống gần được để bắn tàu nhỏ ở sát; phải thu tầm về gần được
-- [ ] AH2 Tàu đâm tàu thì cả hai đều thiệt hại; tàu nào có mũi sắt thì đâm đau hơn (tàu địch đâm cũng tính)
-- [ ] AH3 Tàu nổ thì chỉ văng mảnh tàu; bỏ thùng / hòm văng ra (sai logic)
-- [ ] AH4 Đổ bộ thắng tàu A rồi mà tàu B ở gần bắn vào tàu A: có tỉ lệ tàu A nổ (trúng lây tàu mình) hoặc chìm
-- [ ] AH5 Súng cối: tàu đã đổ bộ thắng rồi vẫn bị chọn làm mục tiêu và khai hoả được; phải bỏ
-- [ ] AH6 Đổ bộ lên bờ và chuyển qua săn cá: rời bánh lái, đứng trên boong cũng bấm F được, không bắt cầm lái
+- [x] AH1 Tầm bắn: tàu lớn nhất không hạ tầm xuống gần được để bắn tàu nhỏ ở sát; phải thu tầm về gần được
+- [x] AH2 Tàu đâm tàu thì cả hai đều thiệt hại; tàu nào có mũi sắt thì đâm đau hơn (tàu địch đâm cũng tính)
+- [x] AH3 Tàu nổ thì chỉ văng mảnh tàu; bỏ thùng / hòm văng ra (sai logic)
+- [x] AH4 Đổ bộ thắng tàu A rồi mà tàu B ở gần bắn vào tàu A: có tỉ lệ tàu A nổ (trúng lây tàu mình) hoặc chìm
+- [x] AH5 Súng cối: tàu đã đổ bộ thắng rồi vẫn bị chọn làm mục tiêu và khai hoả được; phải bỏ
+- [x] AH6 Đổ bộ lên bờ và chuyển qua săn cá: rời bánh lái, đứng trên boong cũng bấm F được, không bắt cầm lái
 Săn cá lớn:
 - [ ] AH7 Lao trúng cá thì cắm luôn trên mình cá, không có sợi dây; phóng tiếp được ngay (đang lỗi: trúng một lần là không phóng được nữa), nhiều lao thì cá mất máu dần rồi chết
 - [ ] AH8 Dễ chơi hơn: chèo và ngắm dễ điều khiển, tầm / góc phóng rộng hơn, dễ trúng hơn
