@@ -32,9 +32,9 @@ static func run(world: Node) -> void:
 	if part == "" or part == "plan":
 		_t_plan()
 	for b: BigIsle in _isles():
-		if part == str(b.def["id"]):
+		if str(b.def["id"]) in part.split(","):
 			await _t_isle(b)
-	if part == "" or part == "map":
+	if part == "" or "map" in part.split(","):
 		await _t_map()
 	print(tag, " OK" if bad == 0 else " FAIL bad=%d" % bad)  # no-tr
 	w.get_tree().quit()

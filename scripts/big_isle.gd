@@ -1011,6 +1011,11 @@ func _crater_step() -> void:
 	_strict = false
 
 
+## Đảo chưa dựng (built_spots còn rỗng) thì hỏi bản quy hoạch: kho báu, hàng nhiệm vụ không rơi vào chỗ sắp có nhà, trại, lối mòn.
+func is_built(gx: float, gz: float, margin := 2.0) -> bool:
+	return veg_blocked(gx - position.x, gz - position.z, margin) or super.is_built(gx, gz, margin)
+
+
 ## Đá đen base _build_volcano rải trên sườn cũng phải chừa sân trại, sân pháo đài, lối mòn.
 func clear_at(p: Vector2, r: float) -> bool:
 	if _strict and veg_blocked(p.x, p.y, r):
