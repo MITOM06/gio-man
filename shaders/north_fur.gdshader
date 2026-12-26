@@ -4,7 +4,7 @@ render_mode cull_disabled;
 // Áo da lông của bộ tộc phương bắc (scripts/human_fur.gd). Danh sách instance uniform phải GIỐNG HỆT
 // shaders/human_body.gdshader (cùng thứ tự) vì hai mặt của một mesh dùng chung bộ tham số từng người.
 // CUSTOM0.xyz = toạ độ đứng nghỉ (tư thế chữ T); UV2.x = loại: 0 áo / quần / ủng / găng bám thân, 1 vạt áo,
-// 2 viền lông, 3 mũ trùm, 4 thắt lưng, 5 đồ đeo (màu đỉnh); UV2.y = vị trí dọc vạt (0 trên .. 1 gấu); COLOR.r = ngọn lông.
+// 2 viền lông, 3 mũ trùm, 4 thắt lưng, 5 đồ đeo (màu đỉnh); UV2.y = vị trí dọc vạt (0 trên .. 1 gấu), ở ủng là độ gần đế; COLOR.r = ngọn lông.
 
 uniform float waist = 1.02;
 uniform float collar = 1.51;
@@ -20,7 +20,7 @@ instance uniform vec3 c_sash = vec3(0.3);        // thắt lưng, găng, hoa vă
 instance uniform vec3 c_trousers = vec3(0.2);
 instance uniform vec3 c_boots = vec3(0.05);
 instance uniform vec3 skin_mul = vec3(1.0);
-instance uniform vec4 cut = vec4(1.0, 0.0, 0.0, 1.0);   // x: 1 áo lật lông ra ngoài / 0 mặt da; y: kiểu mảng vai
+instance uniform vec4 cut = vec4(1.0, 0.0, 0.0, 1.0);   // x: 1 áo lật lông ra ngoài / 0 mặt da; y: kiểu mảng vai; z: 1 giấu vạt áo (ngồi xuồng)
 instance uniform float wound = 0.0;
 
 varying vec3 rp;
@@ -47,6 +47,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (cut.z > 0.5 && ((kind == 1 && UV2.y > 0.12) || (kind == 2 && UV2.y > 0.5))) discard;   // vạt nhét dưới vành xuồng
 	float ax = abs(rp.x);
 	bool arm = ax > shoulder_x && rp.y > armpit_y;
 	// Sợi lông chạy dọc chi / dọc thân.
@@ -75,7 +76,7 @@ void fragment() {
 				float bt = knee - 0.07;
 				c = mix(c, c_vest.rgb, band(rp.y, bt - 0.075, bt - 0.055));
 				c = mix(c, c_sash, band(rp.y, bt - 0.050, bt - 0.036));
-				c *= mix(0.45, 1.0, smoothstep(0.018, 0.026, rp.y));   // đế sẫm
+				c *= mix(1.0, 0.42, smoothstep(0.60, 0.68, UV2.y));   // đế sẫm
 			} else if (!arm && rp.y < waist - 0.02) {
 				c = c_trousers;
 				furry = max(furry, 0.7);

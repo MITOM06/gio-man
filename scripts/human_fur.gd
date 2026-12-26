@@ -37,6 +37,12 @@ static func dress(h: Human, d: Dictionary) -> void:
 	h.body.set_instance_shader_parameter("cut", Vector4(float(fur.get("furry", 0.0)), float(fur.get("yoke", 0.0)), 0.0, 0.0))
 
 
+## Ngồi trong lỗ xuồng thì vạt áo nhét dưới vành: giấu phần dưới thắt lưng để không thò qua mặt boong.
+static func tuck(h: Human, on: bool) -> void:
+	var fur: Dictionary = h.outfit.get("fur", {})
+	h.body.set_instance_shader_parameter("cut", Vector4(float(fur.get("furry", 0.0)), float(fur.get("yoke", 0.0)), 1.0 if on else 0.0, 0.0))
+
+
 ## Trang phục (dict cho Human.create) số i của bộ tộc. female: 0 nam, 1 nữ. hood: "" theo bộ, hoặc "len" / "xuong".
 static func outfit(i: int, female: int, hood := "") -> Dictionary:
 	var o: Dictionary = (Human.OUTFITS["north"] as Dictionary).duplicate(true)
@@ -50,7 +56,7 @@ static func outfit(i: int, female: int, hood := "") -> Dictionary:
 	if str((o["fur"] as Dictionary)["hood"]) == "len":
 		o["hair_style"] = "buzzed_f" if female == 1 else "buzzed"
 	else:
-		o["hair_style"] = "buns" if female == 1 else "parted"
+		o["hair_style"] = "buzzed_f" if female == 1 else "parted"      # nữ lật mũ thì đội mũ lông tròn
 	o["beard"] = female == 0 and i % 3 == 1
 	return o
 
@@ -181,7 +187,7 @@ static func arrays(d: Dictionary, hood: String) -> Array:
 				# Mặt trong đùi giữ mỏng, hai ống khỏi cấn nhau.
 				t = lerpf(0.010, 0.001, smoothstep(0.1, 0.8, -n[k].x * signf(r.x)))
 			else:
-				t = lerpf(0.004, 0.013, smoothstep(ankle, ankle + 0.10, r.y))
+				t = lerpf(0.002, 0.018, smoothstep(ankle - 0.035, ankle + 0.01, r.y))      # bàn chân nằm trong ủng (_boot)
 				if n[k].y < -0.2:
 					t = 0.0                                       # đế ủng không lún xuống đất
 		o[k] = v[k] + n[k] * t
@@ -292,13 +298,6 @@ static func _extras(w: W, d: Dictionary, o: PackedVector3Array, rest: PackedFloa
 	var neck := _bone("DEF-neck")
 	var head := _bone("DEF-head")
 	var glob: Array = d["global"]
-	# Xương đùi bên x dương / x âm.
-	var th_p := _bone("DEF-thigh.L")
-	var th_n := _bone("DEF-thigh.R")
-	if (glob[th_p] as Transform3D).origin.x < 0.0:
-		var tmp := th_p
-		th_p = th_n
-		th_n = tmp
 	var waist: float = land["waist"]
 	var crotch: float = land["crotch"]
 	var collar: float = land["collar"]
@@ -313,13 +312,50 @@ static func _extras(w: W, d: Dictionary, o: PackedVector3Array, rest: PackedFloa
 		var e := _ext(o, rest, yy, sx)
 		hip = Vector3(maxf(hip.x, e.x), maxf(hip.y, e.y), minf(hip.z, e.z))
 		yy -= 0.03
+	var hj := (glob[_bone("DEF-thigh.L")] as Transform3D).origin.y
 	var cols := 32
 	var rows := 8
+	# Vạt áo mượn trọng số của lớp quần ngay bên trong: đùi đưa tới đâu vạt đi tới đó, nên ngồi hay chạy đùi không
+	# thò qua áo. Giữa hai chân thì chuyển nhanh từ đùi này sang đùi kia; phía sau giữ lại một ít theo hông.
+	var cand := PackedInt32Array()
+	for k in w.v.size():
+		var ry := w.rest[k * 4 + 1]
+		if absf(w.rest[k * 4]) < sx + 0.02 and ry > y1 - 0.10 and ry < y0 + 0.05:
+			cand.append(k)
 	var wt := func(p: Vector3, f: float) -> Array:
-		var k := smoothstep(0.05, 0.95, f) * 0.80
-		var side := smoothstep(-0.075, 0.075, p.x)
-		var s := maxf(0.0, 0.35 * (1.0 - f * 4.0))
-		return [[hips, maxf(0.0001, 1.0 - k - s)], [th_p, k * side], [th_n, k * (1.0 - side)], [sp1, s]]
+		var side := smoothstep(-0.03, 0.03, p.x)
+		var acc := {}
+		for sg: float in [1.0, -1.0]:
+			var share := side if sg > 0.0 else 1.0 - side
+			if share < 0.002:
+				continue
+			var q := Vector3(maxf(p.x * sg, 0.05) * sg, p.y, p.z)
+			var best := -1
+			var bd := 1e9
+			for k in cand:
+				if w.rest[k * 4] * sg < 0.0:
+					continue
+				var dq := w.v[k].distance_squared_to(q)
+				if dq < bd:
+					bd = dq
+					best = k
+			if best < 0:
+				continue
+			for e in w.stride:
+				var bw0 := w.weights[best * w.stride + e]
+				if bw0 > 0.0:
+					var bi := w.bones[best * w.stride + e]
+					acc[bi] = float(acc.get(bi, 0.0)) + bw0 * share
+		if p.z < 0.0:
+			var keep := 0.16 * f * smoothstep(0.0, 0.08, -p.z)
+			for bi: int in acc:
+				acc[bi] = float(acc[bi]) * (1.0 - keep)
+			acc[hips] = float(acc.get(hips, 0.0)) + keep
+		var list: Array = []
+		for bi: int in acc:
+			list.append([bi, acc[bi]])
+		list.sort_custom(func(a: Array, b: Array) -> bool: return float(a[1]) > float(b[1]))
+		return list.slice(0, 4)
 	w.kind = 1
 	var grid: Array = []
 	var hem_pts: Array = []
@@ -328,7 +364,12 @@ static func _extras(w: W, d: Dictionary, o: PackedVector3Array, rest: PackedFloa
 		var y := lerpf(y0, y1, f)
 		var open := smoothstep(0.0, 0.28, f)
 		var e := ext.lerp(Vector3(hip.x + 0.014, hip.y + 0.016, hip.z - 0.014), open)
-		e += Vector3(0.030, 0.045, -0.036) * f
+		if y < hj:
+			# Dưới khớp háng vạt buông sát đùi: ngồi xuống nó nằm trên đùi chứ không vểnh thành vành.
+			var et := _ext(o, rest, y, sx)
+			var hug := smoothstep(hj, hj - 0.10, y)
+			e = e.lerp(Vector3(maxf(et.x + 0.016, e.x - 0.03), et.y + 0.024, maxf(et.z - 0.030, e.z)), hug)
+		e += Vector3(0.012, 0.004, -0.006) * f
 		if r == 0:
 			e -= Vector3(0.004, 0.004, -0.004)
 		var row := PackedInt32Array()
@@ -348,7 +389,7 @@ static func _extras(w: W, d: Dictionary, o: PackedVector3Array, rest: PackedFloa
 		for c in cols:
 			w.tri(grid[r][c], grid[r][c + 1], grid[r + 1][c + 1])
 			w.tri(grid[r][c], grid[r + 1][c + 1], grid[r + 1][c])
-	_ruff(w, hem_pts, 0.015, 0.022, 3, rng)
+	_ruff(w, hem_pts, 0.017, 0.016, 3, rng, true, 1.0)
 	# ---------- Thắt lưng ----------
 	var be := _ext(o, rest, waist + 0.055, sx) + Vector3(0.006, 0.006, -0.006)
 	var bw := func(p: Vector3) -> Array: return [[hips, 0.6], [sp1, 0.4]] if p.y < waist + 0.06 else [[hips, 0.45], [sp1, 0.55]]
@@ -377,15 +418,19 @@ static func _extras(w: W, d: Dictionary, o: PackedVector3Array, rest: PackedFloa
 	var cuff := float(land["sleeve_long"]) - 0.016
 	for sg: float in [1.0, -1.0]:
 		var pts := _around(w, o, rest, func(r: Vector3) -> bool: return absf(r.x * sg - cuff) < 0.014 and r.y > float(land["armpit_y"]), 0, 12, 0.006)
-		_ruff(w, pts, 0.013, 0.018, 2, rng)
+		_ruff(w, pts, 0.015, 0.013, 3, rng)
 		var boot := float(land["knee"]) - 0.075
 		pts = _around(w, o, rest, func(r: Vector3) -> bool: return absf(r.y - boot) < 0.016 and r.x * sg > 0.0, 1, 14, 0.004)
-		_ruff(w, pts, 0.013, 0.018, 2, rng)
-	# ---------- Mũ ----------
+		_ruff(w, pts, 0.015, 0.013, 3, rng)
+		_boot(w, rest, sg, float(land["ankle"]), glob)
+	# ---------- Cổ áo dựng, mũ ----------
+	_cowl(w, collar, (glob[neck] as Transform3D).origin, head, neck, sp3, hood == "len")
 	if hood == "len":
 		_hood_up(w, float(d["top"]), collar, head, neck, sp3, rng, female)
 	else:
 		_hood_down(w, float(d["top"]), collar, (glob[neck] as Transform3D).origin, neck, sp3, rng)
+		if female:
+			_cap(w, float(d["top"]), head, rng)
 
 
 ## Vòng điểm bám quanh một khúc tay (axis 0: dọc x) hoặc ống chân (axis 1: dọc y) của lớp áo.
@@ -426,7 +471,7 @@ static func _around(w: W, o: PackedVector3Array, rest: PackedFloat32Array, pick:
 
 
 ## Viền lông: lõi ống + các túm lông nhọn chĩa ra. pts = vòng kín [[điểm, hướng ra, trọng số]].
-static func _ruff(w: W, pts: Array, r: float, hair: float, per: int, rng: RandomNumberGenerator, closed := true) -> void:
+static func _ruff(w: W, pts: Array, r: float, hair: float, per: int, rng: RandomNumberGenerator, closed := true, f2 := 0.0) -> void:
 	var m := pts.size()
 	if m < 3:
 		return
@@ -448,7 +493,7 @@ static func _ruff(w: W, pts: Array, r: float, hair: float, per: int, rng: Random
 		for k in seg:
 			var a := TAU * k / seg
 			var dd := out * cos(a) + up * sin(a)
-			row.append(w.vert(p + dd * rr, dd, pts[i][2], 0.0, Color(0.35 + 0.25 * maxf(0.0, cos(a)), 0, 0)))
+			row.append(w.vert(p + dd * rr, dd, pts[i][2], f2, Color(0.35 + 0.25 * maxf(0.0, cos(a)), 0, 0)))
 		rings.append(row)
 	for i in (m if closed else m - 1):
 		var j := (i + 1) % m
@@ -458,7 +503,7 @@ static func _ruff(w: W, pts: Array, r: float, hair: float, per: int, rng: Random
 			w.tri(rings[i][k], rings[j][k1], rings[j][k])
 	for i in (m if closed else m - 1):
 		var j := (i + 1) % m
-		for q in per * 3:
+		for q in per * 7:
 			var f := rng.randf()
 			var near: Array = frames[i] if f < 0.5 else frames[j]
 			var p := (frames[i][0] as Vector3).lerp(frames[j][0], f)
@@ -467,12 +512,12 @@ static func _ruff(w: W, pts: Array, r: float, hair: float, per: int, rng: Random
 			var up: Vector3 = near[2]
 			var dd := (out * cos(a) + up * sin(a)).normalized()
 			var t := out.cross(up).normalized()
-			var side := (t * cos(q * 1.3) + dd.cross(t) * sin(q * 1.3)).normalized() * r * rng.randf_range(0.42, 0.7)
-			var tip := p + dd * (r + hair * rng.randf_range(0.6, 1.15)) + t * rng.randf_range(-0.012, 0.012) - Vector3(0, hair * 0.18, 0)
+			var side := (t * cos(q * 1.3) + dd.cross(t) * sin(q * 1.3)).normalized() * r * rng.randf_range(0.20, 0.34)
+			var tip := p + dd * (r + hair * rng.randf_range(0.6, 1.15)) + t * rng.randf_range(-0.55, 0.55) * hair - Vector3(0, hair * 0.25, 0)
 			var root := p + dd * r * 0.55
-			var c0 := w.vert(root - side, dd, near[3], 0.0, Color(0.42, 0, 0))
-			var c1 := w.vert(root + side, dd, near[3], 0.0, Color(0.42, 0, 0))
-			var c2 := w.vert(tip, dd, near[3], 0.0, Color(1, 0, 0))
+			var c0 := w.vert(root - side, dd, near[3], f2, Color(0.42, 0, 0))
+			var c1 := w.vert(root + side, dd, near[3], f2, Color(0.42, 0, 0))
+			var c2 := w.vert(tip, dd, near[3], f2, Color(1, 0, 0))
 			w.idx.append_array(PackedInt32Array([c0, c1, c2]))
 
 
@@ -530,7 +575,7 @@ static func _hood_up(w: W, top: float, collar: float, head: int, neck: int, sp3:
 		for c in cols:
 			w.tri(grid[i][c], grid[i][c + 1], grid[i + 1][c + 1])
 			w.tri(grid[i][c], grid[i + 1][c + 1], grid[i + 1][c])
-	_ruff(w, rim, 0.017, 0.034, 3, rng)
+	_ruff(w, rim, 0.021, 0.022, 4, rng)
 
 
 ## Mũ lật ra sau: vòng cổ lông dày quanh gáy và túi mũ rủ trên lưng.
@@ -574,4 +619,163 @@ static func _hood_down(w: W, _top: float, collar: float, nk: Vector3, neck: int,
 		for k in 12:
 			w.tri(g[i][k], g[i][k + 1], g[i + 1][k + 1])
 			w.tri(g[i][k], g[i + 1][k + 1], g[i + 1][k])
-	_ruff(w, edge, 0.016, 0.026, 3, rng, false)
+	_ruff(w, edge, 0.019, 0.018, 4, rng, false)
+
+
+## Ủng mềm bọc bàn chân: đế bẹt, mũi tròn; cổ ủng là lớp da ống chân phủ xuống.
+static func _boot(w: W, rest: PackedFloat32Array, sg: float, ankle: float, glob: Array) -> void:
+	var tag := "L" if (glob[_bone("DEF-foot.L")] as Transform3D).origin.x * sg > 0.0 else "R"
+	var foot := _bone("DEF-foot." + tag)
+	var toe := _bone("DEF-toe." + tag)
+	var shin := _bone("DEF-shin." + tag)
+	var toe_z := (glob[toe] as Transform3D).origin.z
+	var ank_z := (glob[foot] as Transform3D).origin.z
+	var z0 := 1e9
+	var z1 := -1e9
+	var yb := 1e9
+	var pts: Array = []
+	for k in rest.size() / 4:
+		var r := Vector3(rest[k * 4], rest[k * 4 + 1], rest[k * 4 + 2])
+		if r.x * sg <= 0.0 or r.y > ankle - 0.004:
+			continue
+		pts.append(r)
+		z0 = minf(z0, r.z)
+		z1 = maxf(z1, r.z)
+		yb = minf(yb, r.y)
+	if pts.is_empty():
+		return
+	# Bề ngang và độ cao bàn chân theo từng khúc dọc.
+	var bins := 6
+	var lo := PackedFloat32Array()
+	var hi := PackedFloat32Array()
+	var up := PackedFloat32Array()
+	lo.resize(bins)
+	hi.resize(bins)
+	up.resize(bins)
+	lo.fill(1e9)
+	hi.fill(-1e9)
+	for r: Vector3 in pts:
+		var i := clampi(int((r.z - z0) / maxf(0.001, z1 - z0) * bins), 0, bins - 1)
+		lo[i] = minf(lo[i], r.x)
+		hi[i] = maxf(hi[i], r.x)
+		up[i] = maxf(up[i], r.y)
+	var rows := 12
+	var seg := 14
+	var grid: Array = []
+	w.kind = 0
+	for i in rows + 1:
+		var s := float(i) / rows
+		s = 0.5 - 0.5 * cos(PI * s)                       # dày điểm ở gót và mũi
+		var z := lerpf(z0 - 0.016, z1 + 0.018, s)
+		var bf := clampf((z - z0) / maxf(0.001, z1 - z0) * bins - 0.5, 0.0, bins - 1.0)
+		var b0 := int(bf)
+		var b1 := mini(b0 + 1, bins - 1)
+		var fr := bf - b0
+		var l := lerpf(lo[b0], lo[b1], fr)
+		var h := lerpf(hi[b0], hi[b1], fr)
+		var cx := (l + h) * 0.5
+		var end := pow(maxf(0.0, 1.0 - pow(absf(s * 2.0 - 1.0), 5.0)), 0.5)
+		var hw := maxf(0.004, maxf((h - l) * 0.5 + 0.015, 0.050) * end)
+		var top := lerpf(up[b0], up[b1], fr) + 0.016 - yb
+		var hh := maxf(0.012, top * lerpf(0.42, 1.0, end))
+		var row := PackedInt32Array()
+		for c in seg + 1:
+			var a := TAU * c / seg
+			var ca := cos(a)
+			var sa := sin(a)
+			var p := Vector3(cx + hw * signf(ca) * pow(absf(ca), 0.7), yb - 0.004 + hh * (0.5 + 0.5 * signf(sa) * pow(absf(sa), 0.8)), z)
+			var nn := Vector3(ca / hw, sa / (hh * 0.5), (s * 2.0 - 1.0) * absf(s * 2.0 - 1.0) * 40.0).normalized()
+			var kt := smoothstep(toe_z - 0.015, toe_z + 0.03, p.z)
+			var ks := 0.5 * smoothstep(ankle - 0.035, ankle + 0.015, p.y) * (1.0 - smoothstep(ank_z + 0.02, ank_z + 0.08, p.z))
+			row.append(w.vert(p, nn, [[foot, maxf(0.0001, (1.0 - kt) * (1.0 - ks))], [toe, kt * (1.0 - ks)], [shin, ks]], 1.0 - clampf((p.y - yb) / 0.05, 0.0, 1.0)))
+		grid.append(row)
+	for i in rows:
+		for c in seg:
+			w.tri(grid[i][c], grid[i][c + 1], grid[i + 1][c + 1])
+			w.tri(grid[i][c], grid[i + 1][c + 1], grid[i + 1][c])
+
+
+## Cổ áo da dựng quanh cổ, nối từ mép lỗ cổ của áo lên trong mũ: nhìn từ đâu cũng không hở da cổ.
+static func _cowl(w: W, collar: float, nk: Vector3, head: int, neck: int, sp3: int, tall: bool) -> void:
+	var m := 24
+	var at := PackedInt32Array()
+	at.resize(m)
+	at.fill(-1)
+	var far := PackedFloat32Array()
+	far.resize(m)
+	for k in w.v.size():
+		var r := Vector3(w.rest[k * 4], w.rest[k * 4 + 1], w.rest[k * 4 + 2])
+		var line := collar + 0.01 - maxf(r.z, 0.0) * 0.35 + maxf(-r.z, 0.0) * 0.1
+		if w.uv2[k].x > 0.5 or absf(r.x) > 0.19 or r.y > line + 0.004 or r.y < line - 0.035:
+			continue
+		var q := Vector2(w.v[k].x, w.v[k].z - nk.z)
+		var i := posmod(roundi(atan2(q.x, q.y) / TAU * m), m)
+		if q.length() > far[i]:
+			far[i] = q.length()
+			at[i] = k
+	w.kind = 0
+	var ring: Array = []            # [điểm, trọng số]
+	for i in m:
+		var k := at[i]
+		for o in range(1, m):
+			if k >= 0:
+				break
+			k = at[(i + o) % m] if at[(i + o) % m] >= 0 else at[(i - o + m) % m]
+		if k < 0:
+			return
+		var ws: Array = []
+		for e in w.stride:
+			if w.weights[k * w.stride + e] > 0.0:
+				ws.append([w.bones[k * w.stride + e], w.weights[k * w.stride + e]])
+		ws.sort_custom(func(a: Array, b: Array) -> bool: return float(a[1]) > float(b[1]))
+		var a := TAU * i / m
+		var rr := maxf(far[i], 0.085)
+		ring.append([Vector3(sin(a) * rr, w.v[k].y, nk.z + cos(a) * rr) + w.n[k] * 0.007, ws.slice(0, 4)])
+	var rows := 5
+	var grid: Array = []
+	for j in rows + 1:
+		var f := float(j) / rows
+		var row := PackedInt32Array()
+		for i in m + 1:
+			var a := TAU * i / m
+			var out := Vector3(sin(a), 0, cos(a))
+			var top := Vector3(sin(a) * (0.083 if tall else 0.092), collar + (0.075 if tall else 0.022) - (0.040 if tall else 0.03) * maxf(0.0, cos(a)), nk.z + 0.006 + cos(a) * (0.086 if tall else 0.090))
+			var p := (ring[i % m][0] as Vector3).lerp(top, f) + out * 0.010 * sin(PI * f) - Vector3(0, 0.006 * (1.0 - f), 0)
+			var hk := smoothstep(collar + 0.005, collar + 0.085, p.y) * 0.8
+			var wa: Array = [[head, maxf(0.0001, hk)], [neck, (1.0 - hk) * 0.45], [sp3, (1.0 - hk) * 0.55]] if j >= 2 else ring[i % m][1]
+			row.append(w.vert(p, (out + Vector3(0, 0.45, 0)).normalized(), wa))
+		grid.append(row)
+	for j in rows:
+		for i in m:
+			w.tri(grid[j][i], grid[j][i + 1], grid[j + 1][i + 1])
+			w.tri(grid[j][i], grid[j + 1][i + 1], grid[j + 1][i])
+	# Lớp này nằm trên đường cổ: báo shader đừng cắt bỏ (toạ độ nghỉ đặt thấp hơn cổ).
+	for id: PackedInt32Array in grid:
+		for k in id:
+			w.rest[k * 4 + 1] = minf(w.rest[k * 4 + 1], collar - 0.04)
+
+
+## Mũ lông tròn (nữ lật mũ trùm ra sau): chỏm da, vành lông dày quanh trán và gáy.
+static func _cap(w: W, top: float, head: int, rng: RandomNumberGenerator) -> void:
+	var ws: Array = [[head, 1.0]]
+	var c := Vector3(0, top - 0.088, -0.014)
+	var e := Vector3(0.108, 0.112, 0.126)
+	w.kind = 3
+	var g: Array = []
+	for i in 8:
+		var th := PI * 0.5 * i / 7.0
+		var row := PackedInt32Array()
+		for k in 23:
+			var b := TAU * k / 22.0
+			var dd := Vector3(sin(th) * sin(b), cos(th), sin(th) * cos(b))
+			row.append(w.vert(c + dd * e, (dd / e).normalized(), ws))
+		g.append(row)
+	for i in 7:
+		for k in 22:
+			w.tri(g[i][k], g[i][k + 1], g[i + 1][k + 1])
+			w.tri(g[i][k], g[i + 1][k + 1], g[i + 1][k])
+	var rim: Array = []
+	for k in 24:
+		var b := TAU * k / 24.0
+		rim.append([c + Vector3(sin(b) * 0.110, 0.004 - 0.020 * maxf(0.0, -cos(b)), cos(b) * 0.128), Vector3(sin(b), 0.1, cos(b)).normalized(), ws])
+	_ruff(w, rim, 0.026, 0.018, 4, rng)

@@ -27,7 +27,7 @@ const CAMPS := {
 			["frame", -18.6, 9.4, 0.7, 0], ["frame", -20.6, 12.2, 0.9, 1],
 			["boat_rack", 9.0, 13.2, 0.15, 3.0], ["boat_rack", 10.4, 17.4, 0.1, 3.0],
 			["sled", 6.4, 8.6, 2.2, 1], ["sled", -6.2, -12.3, 0.4, 0], ["cache", 21.5, -7.5, -1.3],
-			["wood", 4.4, -7.8, 0.25], ["bones", -20.5, -3.6, 1.2],
+			["wood", 3.3, -7.8, 0.25], ["bones", -20.5, -3.6, 1.2],
 			["wind", 3.0, -28.6, 0.08, 7.0], ["wind", -19.5, -19.0, 0.8, 6.0], ["wind", 21.5, -18.0, -0.8, 6.0],
 			["post_hai_au", 3.6, 22.0, 0.0], ["post_ca_voi", -3.6, 22.0, 0.0], ["post_gau", -3.9, -9.3, 0.0], ["post_hai_cau", 14.5, 21.5, 0.3],
 			["stool", -5.6, 7.2, 0.0], ["drift", 26.0, 6.0, 2.2], ["drift", -27.0, 3.0, 2.6], ["drift", 15.0, -27.0, 2.4], ["drift", -12.5, -29.0, 2.8]],
@@ -43,6 +43,7 @@ const CAMPS := {
 		"boats": [["xuong", 0.0, 1]], "beached": [["xuong", -5.5]], "holes": 0},
 }
 const IDS := ["sao_bac", "khoi_lam"]
+const SMOKE_NIGHT := Color(0.20, 0.23, 0.32)      # khói không tự sáng trong đêm
 
 ## Người trong trại: [tên, nghề, nữ, kiểu áo, việc hay làm, lời nói]. Tên có lời thì nói chuyện được.
 const FOLK := {
@@ -254,6 +255,8 @@ func _flicker(L: Dictionary, _delta: float, focus: Vector3, dark: bool) -> void:
 		L["glow"] = move_toward(float(L["glow"]), want, 0.01)
 		for t: MeshInstance3D in L["tents"]:
 			t.set_instance_shader_parameter("glow", float(L["glow"]))
+		for s: GPUParticles3D in get_tree().get_nodes_in_group("north_smoke"):
+			(s.process_material as ParticleProcessMaterial).color = Color.WHITE.lerp(SMOKE_NIGHT, float(L["glow"]))
 	if d > 160.0:
 		return
 	for f: Array in L["fires"]:
@@ -324,7 +327,7 @@ func _compute(id: String, isl: Island, io: Vector3, at: Transform3D, body: Dicti
 		var f := NorthKit.furnish(ib, kind, rng, int(e[3]))
 		var r := float(NorthKit.TENTS[kind]["r"])
 		tents.append({"kind": kind, "xf": xf, "in": ib, "r": r})
-		solids.append([Vector2(p.x, p.z), r + 0.38, i])
+		solids.append([Vector2(p.x, p.z), r + 0.46, i])
 		_tent_walls(kind, xf, boxes)
 		for q: Array in f["solids"]:
 			var o: Vector2 = q[0]
@@ -796,7 +799,7 @@ func _flame(root: Node3D, at: Vector3, s: float, far: float) -> void:
 
 func _smoke(root: Node3D, at: Vector3, s: float, far: float) -> void:
 	var smoke := GPUParticles3D.new()
-	smoke.amount = 14
+	smoke.amount = 30
 	smoke.lifetime = 5.0
 	smoke.preprocess = 5.0
 	smoke.visibility_aabb = AABB(Vector3(-5, -1, -5), Vector3(12, 13, 10))
@@ -808,15 +811,17 @@ func _smoke(root: Node3D, at: Vector3, s: float, far: float) -> void:
 	km.initial_velocity_min = 0.6
 	km.initial_velocity_max = 1.0
 	km.gravity = Vector3(0.22, 0.24, 0.08)
-	km.scale_min = 0.7 * s
-	km.scale_max = 1.1 * s
+	km.scale_min = 0.8 * s
+	km.scale_max = 1.3 * s
+	km.color = Color.WHITE.lerp(SMOKE_NIGHT, 1.0 if night() else 0.0)
 	km.scale_curve = Island._curve(0.45, 2.6)
-	km.color_ramp = Island._ramp([[0.0, Color(0.50, 0.50, 0.52, 0.0)], [0.12, Color(0.52, 0.53, 0.56, 0.34)], [0.6, Color(0.62, 0.64, 0.68, 0.16)], [1.0, Color(0.72, 0.74, 0.78, 0.0)]])
+	km.color_ramp = Island._ramp([[0.0, Color(0.50, 0.50, 0.52, 0.0)], [0.14, Color(0.52, 0.53, 0.56, 0.20)], [0.6, Color(0.62, 0.64, 0.68, 0.10)], [1.0, Color(0.72, 0.74, 0.78, 0.0)]])
 	smoke.process_material = km
 	smoke.draw_pass_1 = Island._particle_quad("pq_smoke_n", 0.9, false)
 	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	smoke.visibility_range_end = far
 	smoke.position = at
+	smoke.add_to_group("north_smoke")
 	root.add_child(smoke)
 
 
@@ -858,7 +863,7 @@ func _beached(id: String, root: Node3D, isl: Island, o: Dictionary) -> void:
 	var c: float = gy.call(p - fw * hl)
 	var mi := _hull_node(root, kind, p.x)
 	var big := kind == "thuyen"
-	mi.transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -atan2(a - c, hl * 2.0)) * Basis(Vector3.BACK, 0.10), Vector3(p.x, maxf((a + c) * 0.5, gy.call(p)) + (0.22 if big else 0.15), p.z))
+	mi.transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -atan2(a - c, hl * 2.0)) * Basis(Vector3.BACK, 0.10), Vector3(p.x, maxf((a + c) * 0.5, gy.call(p)) + (0.08 if big else 0.05), p.z))      # sống thuyền ép lún vào tuyết
 	var cs := CollisionShape3D.new()
 	cs.shape = _box(Vector3(1.75 if big else 0.55, 0.9 if big else 0.4, 7.4 if big else 4.6))
 	cs.transform = mi.transform * Transform3D(Basis(), Vector3(0, 0.25 if big else 0.05, 0))
@@ -1219,6 +1224,6 @@ func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: 
 		ci.draw_colored_polygon(PackedVector2Array([at + Vector2(-1.7, 5), at + Vector2(0, 0), at + Vector2(1.7, 5)]), Color(0.12, 0.08, 0.05))
 		if big:
 			var nm := tr(str(CAMPS[id]["name"]))
-			var p := at + Vector2(11, 5)
+			var p := at + (Vector2(11, 5) if id != "sao_bac" else Vector2(12, -5))      # né tên đảo
 			ci.draw_string_outline(font, p, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(0, 0, 0, 0.9))
 			ci.draw_string(font, p, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col)

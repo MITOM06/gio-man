@@ -459,7 +459,7 @@ static func _p_noi() -> void:
 			w.call("_interact")
 			await _wait(0.2)
 			good = str(hud.get("modal")) == "dialogue"
-			for k in 6:
+			for k in 40:
 				if str(hud.get("modal")) == "dialogue":
 					hud.call("advance_dialogue")
 					await _wait(0.05)
@@ -685,7 +685,6 @@ static func _cam(id: String, from: Vector3, to: Vector3, name: String, fov := 60
 	await _wait(0.5)
 	await w.call("_shot", name)
 	cam.queue_free()
-	(w.get("character").get("cam") as Camera3D).current = true if w.get("character").get("cam") is Camera3D else false
 	await _frame()
 
 

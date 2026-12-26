@@ -12,6 +12,7 @@ var fing_r := Vector3.FORWARD
 var use_l := true
 var use_r := true
 var twist := 0.0              # vặn thân (rad, dương = vai trái đưa tới trước)
+var look := 0.0               # quay đầu so với hướng mũi (rad, dương = sang trái)
 var stretch := false          # true: ngồi duỗi thẳng chân dưới sàn xuồng (kayak)
 
 
@@ -43,7 +44,7 @@ func _apply() -> void:
 	for n2: String in ["DEF-spine.002", "DEF-spine.003", "DEF-neck", "DEF-head"]:
 		var t: Transform3D = prev * (rel.call(pname, n2) as Transform3D)
 		if n2 == "DEF-neck":
-			t.basis = Basis(Vector3.UP, twist) * Basis(Vector3.RIGHT, -lean * 0.6) * t.basis     # mắt vẫn nhìn về mũi
+			t.basis = Basis(Vector3.UP, twist + look) * Basis(Vector3.RIGHT, -lean * 0.6) * t.basis     # mắt nhìn về mũi, hoặc theo `look`
 		elif n2 != "DEF-head":
 			t.basis = Basis(Vector3.UP, -twist * 0.35) * t.basis
 		out[n2] = t

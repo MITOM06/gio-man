@@ -207,6 +207,52 @@ func _v_ngoi(_n: bool) -> void:
 	_look(Vector3(3.2, 1.3, 4.4), Vector3(0, 0.75, 0), 34)
 
 
+## Cùng một người ở nhiều nhịp của một hoạt cảnh.
+func _phases(e: Array, an: String, times: Array, gap: float) -> void:
+	var x := -(times.size() - 1) * gap * 0.5
+	for t: float in times:
+		var h := Human.create(HumanFur.outfit(e[0], e[1], e[2]), e[0], e[1])
+		h.position = Vector3(x, 0, 0)
+		root.add_child(h)
+		h.play(an, 0.0)
+		h.anim.seek(t * h.length(an), true)
+		h.anim.pause()
+		x += gap
+
+
+func _v_chay2(_n: bool) -> void:
+	_phases([2, 0, ""], Human.A_SPRINT, [0.0, 0.2, 0.4, 0.6, 0.8], 1.25)
+	_look(Vector3(2.6, 1.2, 5.4), Vector3(0, 0.85, 0), 40)
+
+
+func _v_di2(_n: bool) -> void:
+	_phases([1, 1, ""], Human.A_WALK, [0.0, 0.2, 0.4, 0.6, 0.8], 1.05)
+	_look(Vector3(2.0, 1.1, 4.6), Vector3(0, 0.8, 0), 40)
+
+
+func _v_ngoi2(_n: bool) -> void:
+	_people([[0, 0, "", 1.0], [5, 1, "", 1.0], [3, 1, "xuong", 1.0]], 0.95, Human.A_SIT, 0.3)
+	_look(Vector3(1.5, 1.25, 2.9), Vector3(0, 0.62, 0), 38)
+
+
+func _v_nam(_n: bool) -> void:
+	_people([[0, 0, "", 1.0], [3, 1, "", 1.0]], 1.6, Human.A_IDLE, 0.5)
+	for c in root.get_children():
+		if c is Human:
+			(c as Human).lie_down(0.0)
+	_look(Vector3(2.6, 1.7, 2.6), Vector3(0, 0.2, -0.5), 42)
+
+
+func _v_giay(_n: bool) -> void:
+	_people([[0, 0, "", 1.0], [1, 1, "", 1.0], [5, 1, "", 1.0]], 0.7, Human.A_IDLE, 0.5)
+	_look(Vector3(1.0, 0.75, 2.1), Vector3(0, 0.28, 0), 36)
+
+
+func _v_gay(_n: bool) -> void:
+	_people([[0, 0, "", 1.0], [2, 0, "", 1.0], [3, 1, "xuong", 1.0], [4, 0, "", 1.0]], 0.7, Human.A_IDLE, 0.5)
+	_look(Vector3(-0.8, 1.75, -2.6), Vector3(0, 1.45, 0), 34)
+
+
 # ---------- Thuyền da ----------
 
 ## Người ngồi thử trên thuyền: đủ những gì SkinBoat hỏi tới.
@@ -240,11 +286,13 @@ func _boat(kind: String, at: Vector3, yaw: float, phase: float, hunt := -1.0) ->
 		r.pose.weight = 1.0
 		r.human.skeleton.add_child(r.pose)
 		b.crew[i] = r
+		if kind == "xuong":
+			HumanFur.tuck(r.human, true)
 	b.state = "san" if hunt >= 0.0 else "ra"
 	b._stroke = 0.0 if hunt >= 0.0 else 1.0
 	b._phase = phase
 	b._hunt_t = hunt
-	b._mark = at + Vector3(sin(yaw), 0, cos(yaw)) * (6.5 if kind == "xuong" else 9.5)
+	b._mark = at + Vector3(sin(yaw + 0.75), 0, cos(yaw + 0.75)) * (6.5 if kind == "xuong" else 9.5)
 	b._pose(0.0)
 	for i in b.crew.size():
 		(b.crew[i] as Node3D).global_transform = b.global_transform * b.seat_xf(i)
@@ -277,13 +325,22 @@ func _v_xuong2(_n: bool) -> void:
 	_look(Vector3(1.7, 1.35, 1.9), Vector3(0, 0.45, -0.1), 48)
 
 
-func _v_xuong3(_n: bool) -> void:
+func _hunt(kind: String, times: Array, gap: float) -> void:
 	_sea()
-	var k := 0
-	for t: float in [0.7, 1.1, 4.0, 7.7]:
-		_boat("xuong", Vector3(-3.9 + k * 2.6, 0, 0), 0.0, 0.0, t)
-		k += 1
-	_look(Vector3(5.0, 2.6, 6.8), Vector3(0, 0.5, 0.6), 45)
+	var x := -(times.size() - 1) * gap * 0.5
+	for t: float in times:
+		_boat(kind, Vector3(x, 0, 0), 0.0, 0.0, t)
+		x += gap
+
+
+func _v_xuong3(_n: bool) -> void:
+	_hunt("xuong", [0.7, 1.1, 3.6, 6.1], 2.5)
+	_look(Vector3(5.0, 2.6, 6.8), Vector3(0, 0.5, 0.4), 45)
+
+
+func _v_xuong4(_n: bool) -> void:
+	_hunt("xuong", [6.8, 7.5, 8.0, 8.5], 2.5)
+	_look(Vector3(5.0, 2.6, 6.8), Vector3(0, 0.5, 0.4), 45)
 
 
 func _v_thuyen(_n: bool) -> void:
@@ -299,12 +356,13 @@ func _v_thuyen2(_n: bool) -> void:
 
 
 func _v_thuyen3(_n: bool) -> void:
-	_sea()
-	var k := 0
-	for t: float in [0.7, 4.0, 7.75]:
-		_boat("thuyen", Vector3(-4.0 + k * 4.0, 0, 0), 0.0, 0.0, t)
-		k += 1
-	_look(Vector3(7.0, 3.2, 9.0), Vector3(0, 1.0, 2.0), 50)
+	_hunt("thuyen", [0.7, 3.6, 6.1], 3.4)
+	_look(Vector3(5.4, 3.0, 8.2), Vector3(0.2, 1.0, 2.8), 46)
+
+
+func _v_thuyen5(_n: bool) -> void:
+	_hunt("thuyen", [6.8, 7.7, 8.2], 3.4)
+	_look(Vector3(5.4, 3.0, 8.2), Vector3(0.2, 1.0, 2.8), 46)
 
 
 func _v_thuyen4(_n: bool) -> void:

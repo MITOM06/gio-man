@@ -65,6 +65,7 @@ var _tracker_sig := ""
 var _contracts: PanelContainer
 var _contracts_title: Label
 var _contracts_rows: VBoxContainer
+var _contracts_tavern: Array[Control] = []      # nút và lời của quán rượu: bảng đổi hàng thì ẩn
 var _journal: PanelContainer
 var _journal_rows: VBoxContainer
 var _letters: LetterPanel
@@ -791,7 +792,9 @@ func _build_contracts() -> void:
 	var close := _button(tr("Đóng [Esc]"))
 	close.pressed.connect(close_modal)
 	top.add_child(close)
-	v.add_child(_label(tr("Chủ quán rỉ tai vài mối làm ăn. Nhận tối đa 3 hợp đồng cùng lúc; xem / huỷ ở nhật ký (phím J)."), 15, Color(0.86, 0.82, 0.70)))
+	var note := _label(tr("Chủ quán rỉ tai vài mối làm ăn. Nhận tối đa 3 hợp đồng cùng lúc; xem / huỷ ở nhật ký (phím J)."), 15, Color(0.86, 0.82, 0.70))
+	v.add_child(note)
+	_contracts_tavern = [hire, mate_btn, note]
 	_contracts_rows = VBoxContainer.new()
 	_contracts_rows.add_theme_constant_override("separation", 8)
 	_contracts_rows.custom_minimum_size = Vector2(880, 0)
@@ -887,6 +890,8 @@ func _q_desc(q: Dictionary) -> String:
 
 func open_contracts(title: String, board: Array, on_accept: Callable) -> void:
 	_contracts_title.text = tr(title)
+	for c in _contracts_tavern:
+		c.visible = true
 	for c in _contracts_rows.get_children():
 		_contracts_rows.remove_child(c)
 		c.queue_free()
@@ -917,6 +922,8 @@ func open_contracts(title: String, board: Array, on_accept: Callable) -> void:
 ## Bảng đổi hàng (AH16, trại phương bắc), dùng chung khung với bảng hợp đồng. rows: [{title, desc, ok, act}].
 func open_offers(title: String, rows: Array, label: String) -> void:
 	_contracts_title.text = tr(title)
+	for c in _contracts_tavern:
+		c.visible = false
 	for c in _contracts_rows.get_children():
 		_contracts_rows.remove_child(c)
 		c.queue_free()

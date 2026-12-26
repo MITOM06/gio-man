@@ -28,6 +28,7 @@ class Folk extends Crowd.Citizen:
 	var tools := {}
 	var boat: SkinBoat
 	var seat := -1
+	var tucked := false            # vạt áo đang nhét dưới vành xuồng
 	var essential := false
 	var ko_t := 0.0
 	var haul := 0                  # đang mang bấy nhiêu con cá về giàn
@@ -421,6 +422,10 @@ func _process(delta: float) -> void:
 			continue
 		var c := c_v as Folk
 		var d := c.global_position.distance_to(focus)
+		var sunk := c.state == "thuyen" and c.boat != null and is_instance_valid(c.boat) and c.boat.kind == "xuong"
+		if sunk != c.tucked:
+			c.tucked = sunk
+			HumanFur.tuck(c.human, sunk)
 		if c.state == "thuyen":
 			c.visible = d < 420.0
 			c.human.anim.active = d < 170.0

@@ -215,7 +215,7 @@ static func _umiak_frame(hb: NorthKit.B, pb: NorthKit.B, hl: float) -> void:
 				var s := sheer(K, z)
 				var k := keel(K, z)
 				var y := s + 0.02 if float(lay[1]) == 0.0 else s + (s - k) * float(lay[1])
-				pts.append(Vector3(side * (half(K, z) * float(lay[0]) - (0.0 if float(lay[1]) == 0.0 else 0.03)), y, z))
+				pts.append(Vector3(side * (half(K, z) if float(lay[1]) == 0.0 else maxf(0.02, _inner(z, y) - 0.045)), y, z))
 				rr.append(float(lay[2]))
 			if float(lay[1]) == 0.0:
 				var z2 := hl + 0.34
@@ -254,13 +254,16 @@ static func _umiak_frame(hb: NorthKit.B, pb: NorthKit.B, hl: float) -> void:
 	while pz < hl - 0.40:
 		var w := pb.rng.randf_range(0.20, 0.25)
 		var zc := pz + w * 0.5
-		var hw := _inner(zc, fy)
+		var hw := minf(_inner(pz, fy - 0.026), _inner(pz + w, fy - 0.026)) - 0.012
+		if hw < 0.08:
+			pz += w
+			continue
 		pb.ink(pb.vary(NorthKit.C_WOOD, 0.13), NorthKit.WOOD)
 		pb.box(Vector3(hw * 2.0, 0.026, w - 0.004), Transform3D(Basis(), Vector3(0, fy - 0.013, zc)))
 		pz += w
 	# Ván ngồi, chỗ người lái, sạp mũi.
 	for q: Array in [[ROWS[0], 0.26], [ROWS[1], 0.26], [ROWS[2], 0.26], [-2.75, 0.30]]:
-		var hw := _inner(float(q[0]), SEAT_Y - 0.03) + 0.02
+		var hw := minf(_inner(float(q[0]) - float(q[1]) * 0.5, SEAT_Y - 0.04), _inner(float(q[0]) + float(q[1]) * 0.5, SEAT_Y - 0.04)) - 0.012
 		pb.ink(pb.vary(NorthKit.C_CUT, 0.08), NorthKit.WOOD)
 		pb.box(Vector3(hw * 2.0, 0.04, float(q[1])), Transform3D(Basis(), Vector3(0, SEAT_Y - 0.02, float(q[0]))))
 		pb.ink(NorthKit.C_WOOD_D, NorthKit.WOOD)
@@ -269,7 +272,7 @@ static func _umiak_frame(hb: NorthKit.B, pb: NorthKit.B, hl: float) -> void:
 	for sg: float in [-1.0, 1.0]:
 		pb.ink(NorthKit.C_WOOD, NorthKit.WOOD)
 		pb.path(PackedVector3Array([Vector3(0, keel(K, hl * 0.8) + 0.02, sg * hl * 0.80), Vector3(0, keel(K, hl) - 0.05, sg * (hl - 0.10)), Vector3(0, sheer(K, hl) + 0.06, sg * (hl + 0.03))]), PackedFloat32Array([0.03, 0.036, 0.034]), 6)
-		pb.box(Vector3(0.34, 0.035, 0.22), Transform3D(Basis(), Vector3(0, sheer(K, hl) - 0.02, sg * (hl - 0.12))))
+		pb.box(Vector3(0.36, 0.035, 0.18), Transform3D(Basis(), Vector3(0, sheer(K, hl) - 0.05, sg * (hl - 0.24))))
 	# Cột buồm, xà, buồm da khâu.
 	var mz := 0.95
 	pb.ink(NorthKit.C_WOOD, NorthKit.WOOD)
@@ -748,7 +751,8 @@ func _begin_hunt() -> void:
 		_hunt_n += 1
 		_wait = 2.0
 		return
-	var a := yaw + _rng.randf_range(-0.45, 0.45)
+	# Cá ở chếch mạn chứ không ngay trước mũi: người săn kéo nó vào sát hông thuyền.
+	var a := yaw + (1.0 if _rng.randf() < 0.5 else -1.0) * (_rng.randf_range(0.60, 0.95) if kind == "xuong" else _rng.randf_range(0.45, 0.80))
 	_mark = global_position + Vector3(sin(a), 0, cos(a)) * (REACH_FISH + (3.0 if kind == "thuyen" else 0.0))
 	if float(tribe.call("sea_floor", _mark)) > -1.0:
 		_hunt_n += 1
@@ -758,7 +762,7 @@ func _begin_hunt() -> void:
 
 
 func _hunt_len() -> float:
-	return 9.6
+	return 9.2
 
 
 func _end_hunt() -> void:
@@ -775,12 +779,15 @@ func _show_pile() -> void:
 		(_pile.pop_back() as Node).queue_free()
 	while _pile.size() < fish:
 		var mi := _extra(catch_mesh())
-		var i := _pile.size()
-		if kind == "xuong":
-			mi.transform = Transform3D(Basis(Vector3.UP, 0.12 * (i - 1)) * Basis(Vector3.BACK, PI * 0.5), Vector3(0.09 * (i - 1), 0.30, -1.05 - 0.10 * i))
-		else:
-			mi.transform = Transform3D(Basis(Vector3.UP, 0.5 + 0.35 * i) * Basis(Vector3.BACK, PI * 0.5), Vector3(0.12 - 0.13 * i, float(FLOOR[kind]) + 0.07, 1.98))
+		mi.transform = _pile_xf(_pile.size())
 		_pile.append(mi)
+
+
+## Chỗ nằm của con cá thứ i trên thuyền (cục bộ).
+func _pile_xf(i: int) -> Transform3D:
+	if kind == "xuong":
+		return Transform3D(Basis(Vector3.UP, 0.12 * (i - 1)) * Basis(Vector3.BACK, PI * 0.5), Vector3(0.09 * (i - 1), 0.30, -1.05 - 0.10 * i))
+	return Transform3D(Basis(Vector3.UP, 0.5 + 0.35 * i) * Basis(Vector3.BACK, PI * 0.5), Vector3(0.12 - 0.13 * i, float(FLOOR[kind]) + 0.07, 1.98))
 
 
 # ---------- Dáng người ----------
@@ -941,6 +948,7 @@ func _pose_hunter() -> void:
 		pp.stretch = false
 		pp.sole = Vector3.INF
 	var t := _hunt_t
+	pp.look = 0.0
 	if t < 0.0:
 		if small:
 			_spear.transform = Transform3D(hung_b, hung)
@@ -958,8 +966,11 @@ func _pose_hunter() -> void:
 	var dir := (mk - Vector3(0, sh, s.z)).normalized()
 	var flat := Vector3(dir.x, 0, dir.z).normalized()
 	var rt := Vector3(-flat.z, 0, flat.x)          # bên phải người (mặt về mũi: phải = -X)
+	var th := atan2(flat.x, flat.z)
+	var sd := 1.0 if flat.x >= 0.0 else -1.0       # cá ở mạn trái (+X) hay mạn phải
 	pp.use_l = true
 	pp.use_r = true
+	pp.look = th * 0.85
 	var hold := Vector3(0, sh, s.z)
 	if t < THROW_T:
 		# Đưa lao ra sau vai rồi vung tới.
@@ -971,57 +982,88 @@ func _pose_hunter() -> void:
 		_grip(pp, false, g, -ax, (Vector3(0, 0.75, 0) + ax * 0.2 + rt * -0.5))
 		_grip(pp, true, hold - rt * 0.24 + flat * lerpf(0.42, 0.18, go) + Vector3(0, lerpf(0.02, -0.25, go), 0), Vector3.UP, flat)
 		pp.lean = lerpf(-0.10, 0.34, go)
-		pp.twist = lerpf(0.42, -0.35, go)
+		pp.twist = lerpf(0.42, -0.35, go) - th * 0.7
 		return
-	# Lao bay, cắm xuống nước; rồi kéo dây về.
+	# Lao bay, cắm vào cá; kéo dây về sát mạn; dựng lao rút ra, gác lại chỗ cũ; rồi hai tay nhấc cá qua mạn.
 	var fly := clampf((t - THROW_T) / 0.55, 0.0, 1.0)
-	var pull := smoothstep(0.0, 1.0, clampf((t - 2.6) / 4.6, 0.0, 1.0))
-	var tail0 := hold + rt * 0.2 + flat * 0.5
-	var at := tail0.lerp(mk, fly)
-	at.y += sin(PI * fly) * 0.55 * (1.0 if fly < 1.0 else 0.0)
-	var near := Vector3(0, 0.0, s.z) + flat * (0.62 if small else 1.35) - rt * (0.34 if small else 0.0)
-	near.y = 0.10
-	var ax2 := (dir - Vector3(0, 0.30 * fly, 0)).normalized()
-	if fly >= 1.0:
+	var pull := smoothstep(0.0, 1.0, clampf((t - 2.4) / 3.7, 0.0, 1.0))
+	var stow := smoothstep(6.4, 7.3, t)
+	var up := clampf((t - 7.4) / 1.3, 0.0, 1.0)
+	var zn := s.z + (0.42 if small else 0.32)
+	var near := Vector3(sd * (half(kind, zn) + (0.20 if small else 0.34)), 0.02, zn)
+	var fish_at := mk
+	var swim := -flat
+	if fly < 1.0:
+		var tail0 := hold + rt * 0.2 + flat * 0.5
+		var at := tail0.lerp(mk, fly)
+		at.y += sin(PI * fly) * 0.55
+		var ax1 := (dir - Vector3(0, 0.30 * fly, 0)).normalized()
+		_spear.transform = Transform3D(Basis.looking_at(-ax1, Vector3.UP), at)
+	else:
 		if t - get_process_delta_time() < THROW_T + 0.55:
 			FX.splash(world, global_transform * mk, 0.55)
 			Sfx.play("splash", global_transform * mk, -8.0)
-		at = mk.lerp(near, pull) + Vector3(0, -0.05, 0)
-		ax2 = Vector3(flat.x, lerpf(-0.55, -0.12, pull), flat.z).normalized()
-	# Nhấc cá lên thuyền.
-	var up := smoothstep(7.2, 8.3, t)
-	if up > 0.0:
-		var put := Vector3(0.0, 0.42, s.z - 0.35) if small else Vector3(0.1, float(FLOOR[kind]) + 0.3, s.z - 0.55)
-		at = near.lerp(put, up) + Vector3(0, sin(PI * up) * (0.42 if small else 0.95), 0)
-		ax2 = flat.lerp(Vector3(0.3, 0, -1), up).normalized()
-	_spear.transform = Transform3D(Basis.looking_at(-ax2, Vector3.UP), at - ax2 * (0.75 if fly >= 1.0 else 0.0))
-	if up >= 1.0:
-		_spear.transform = Transform3D(hung_b, hung)
-	if fly >= 1.0 and t > 2.2 and up < 1.0:
+		fish_at = mk.lerp(near, pull) + Vector3(0, -0.04, 0)
+		# Còn xa thì cán lao nằm theo dây; tới mạn thì dựng đứng, ngả đầu cán vào tay người.
+		var tow := (fish_at - (hold + Vector3(0, -0.34, 0) + flat * 0.3)).normalized()
+		var ax2 := tow.lerp(Vector3(sd * (0.25 if small else 0.45), -1.0, 0.05), smoothstep(0.50, 0.95, pull)).normalized()
+		var stuck := Transform3D(Basis.looking_at(-ax2, Vector3.BACK if absf(ax2.y) > 0.8 else Vector3.UP), fish_at - ax2 * 0.80)
+		var rack := Transform3D(hung_b, hung)
+		var q := stuck.basis.get_rotation_quaternion().slerp(rack.basis.get_rotation_quaternion(), stow)
+		_spear.transform = Transform3D(Basis(q), stuck.origin.lerp(rack.origin, stow) + Vector3(sd * 0.10, 0.30, 0.12) * sin(PI * stow))
+	if fly >= 1.0 and t > 2.2:
+		var wig := sin(t * 11.0) * 0.35 * (1.0 - 0.75 * smoothstep(5.0, 7.4, t))
+		var in_sea := Transform3D(Basis.looking_at(-swim.rotated(Vector3.UP, wig), Vector3.UP), fish_at)
+		if up <= 0.0:
+			_catch.transform = in_sea
+		else:
+			# Vòng qua mạn, tránh người: lên cao bên hông rồi hạ xuống chỗ để cá.
+			var put := _pile_xf(fish)
+			var u := smoothstep(0.0, 1.0, up)
+			var over := Vector3(sd * (0.72 if small else 0.80), 0.95 if small else 2.15, s.z - (0.05 if small else 0.10))
+			var p := fish_at.lerp(over, u).lerp(over.lerp(put.origin, u), u)
+			var bq := in_sea.basis.get_rotation_quaternion().slerp(put.basis.get_rotation_quaternion(), smoothstep(0.35, 1.0, up))
+			_catch.transform = Transform3D(Basis(bq), p)
 		_catch.visible = true
-		var wig := sin(t * 11.0) * 0.35 * (1.0 - up * 0.6)
-		_catch.transform = Transform3D(Basis.looking_at(-(-flat).rotated(Vector3.UP, wig), Vector3.UP), at + Vector3(0, -0.02, 0))
 	# Tay kéo dây luân phiên.
-	var w := (t - 2.6) * 2.1
+	var w := (t - 2.4) * 2.1
 	var a := fposmod(w, 1.0)
 	var b := fposmod(w + 0.5, 1.0)
-	var busy := t > 2.5 and t < 7.2
+	var busy := t > 2.3 and t < 5.9
 	var base := hold + Vector3(0, -0.34, 0)
 	var hz := func(q: float) -> float: return lerpf(0.50, 0.16, smoothstep(0.0, 0.62, q)) if q < 0.62 else lerpf(0.16, 0.50, smoothstep(0.62, 1.0, q))
 	var lift := func(q: float) -> float: return 0.0 if q < 0.62 else 0.07 * sin(PI * (q - 0.62) / 0.38)
 	var gl := base - rt * 0.06 + flat * (float(hz.call(a)) if busy else 0.40) + Vector3(0, float(lift.call(a)) if busy else 0.0, 0)
 	var gr := base + rt * 0.06 + flat * (float(hz.call(b)) if busy else 0.30) + Vector3(0, float(lift.call(b)) if busy else 0.0, 0)
-	if up > 0.0 and up < 1.0:
-		gl = at - flat * 0.05 - rt * 0.08 + Vector3(0, 0.08, 0)
-		gr = at - flat * 0.05 + rt * 0.08 + Vector3(0, 0.08, 0)
-	_grip(pp, true, gl, rt, flat + Vector3(0, -0.3, 0))
-	_grip(pp, false, gr, -rt, flat + Vector3(0, -0.3, 0))
-	pp.lean = 0.16 + (0.10 * sin(w * TAU) if busy else 0.0) + (0.38 * sin(PI * up))
-	pp.twist = 0.12 * sin(w * PI) if busy else 0.0
-	if up < 0.6:
+	var reach := 0.0                # nghiêng ra mạn
+	var ax_n := rt * (1.0 if sd > 0.0 else -1.0)      # ngón cái của tay gần cá
+	if t >= 5.6:
+		# Tay gần cá: nắm cán lao -> gác lao -> luồn dưới mang cá -> thả khi cá đã nằm yên. Tay kia tựa vành / đùi.
+		var on_shaft := smoothstep(5.6, 6.3, t) * (1.0 - smoothstep(6.95, 7.3, t))
+		var on_fish := smoothstep(7.0, 7.45, t) * (1.0 - smoothstep(0.62 if small else 0.72, 0.95, up))
+		var shaft := _spear.transform * Vector3(0, 0, -0.30 if small else -0.42)
+		var gill := _catch.transform * Vector3(0, 0.02, 0.20)
+		var rest := Vector3(sd * 0.17, sh - (0.26 if small else 0.40), s.z + (0.34 if small else 0.22))
+		var hn := rest.lerp(shaft, on_shaft).lerp(gill, on_fish)
+		var ho := Vector3(-sd * 0.17, rest.y, rest.z)
+		var k := smoothstep(5.6, 6.1, t)
+		if sd > 0.0:
+			gl = gl.lerp(hn, k)
+			gr = gr.lerp(ho, k)
+		else:
+			gr = gr.lerp(hn, k)
+			gl = gl.lerp(ho, k)
+		if on_shaft > on_fish:
+			ax_n = ax_n.lerp(_spear.transform.basis.z * -1.0, on_shaft).normalized()
+		reach = maxf(on_shaft * 0.45, on_fish)
+	_grip(pp, true, gl, ax_n if sd > 0.0 and t >= 5.6 else rt, flat + Vector3(0, -0.3, 0))
+	_grip(pp, false, gr, ax_n if sd < 0.0 and t >= 5.6 else -rt, flat + Vector3(0, -0.3, 0))
+	pp.lean = 0.14 + (0.10 * sin(w * TAU) if busy else 0.0) + (0.20 if small else 0.42) * reach * (1.0 - 0.6 * up)
+	pp.twist = (0.12 * sin(w * PI) if busy else 0.0) - th * 0.6 - sd * reach * 0.25
+	if t < 6.4:
 		_line.visible = true
-		var la := (gl + gr) * 0.5
-		var lb := at - ax2 * (0.75 if fly >= 1.0 else 0.8)
+		var la := (gl + gr) * 0.5 if t < 5.8 else (gl if sd > 0.0 else gr)
+		var lb := _spear.transform.origin
 		var ld := lb - la
 		if ld.length() > 0.05:
 			var y := ld.normalized()

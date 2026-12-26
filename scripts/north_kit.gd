@@ -368,7 +368,7 @@ static func tent_parts(kind: String) -> Array:
 			a1 += TAU
 		_skin(hb, kind, prof, a0, a1, gate, panels, per, h, cone)
 	# Vạt da cửa: vén sang trái, buộc vào vách, rũ nếp.
-	_flap(hb, kind, ribs[nrib - 1] - TAU, panels, per, h)
+	_flap(pb, kind)
 	# ---- Khung cọc ----
 	pb.snow = 0.0
 	for i in nrib:
@@ -425,13 +425,14 @@ static func tent_parts(kind: String) -> Array:
 		pb.ink(C_WOOD, WOOD)
 		pb.path(pts, PackedFloat32Array([0.05, 0.047, 0.044, 0.042, 0.038]), 6)
 	pb.ink(C_WOOD_D, WOOD)
-	var lz := _door_pt(kind, 0.0, DOOR_H + 0.03, 0.05).z
-	pb.tube(Vector3(-DOOR_HW - 0.30, DOOR_H + 0.03, _door_pt(kind, DOOR_HW, DOOR_H + 0.03, 0.05).z - 0.02), Vector3(DOOR_HW + 0.30, DOOR_H + 0.05, _door_pt(kind, DOOR_HW, DOOR_H + 0.03, 0.05).z - 0.02), 0.042, 0.036, 6)
+	var lz := _door_pt(kind, 0.0, DOOR_H + 0.03, 0.055).z       # xà nằm hẳn ngoài da
+	pb.tube(Vector3(-DOOR_HW - 0.24, DOOR_H + 0.03, lz), Vector3(DOOR_HW + 0.24, DOOR_H + 0.05, lz), 0.042, 0.036, 6)
 	pb.ink(C_ROPE)
 	for sg: float in [-1.0, 1.0]:
-		var q := _door_pt(kind, sg * (DOOR_HW + 0.035), DOOR_H + 0.03, 0.03)
+		var q := _door_pt(kind, sg * (DOOR_HW + 0.035), DOOR_H + 0.03, 0.0)
 		for k in 3:
-			pb.tube(q + Vector3(-0.06, -0.05 + k * 0.035, 0.05), q + Vector3(0.06, -0.02 + k * 0.035, 0.05), 0.012, 0.012, 4, false)
+			var x := q.x + (k - 1) * 0.03
+			pb.path(PackedVector3Array([Vector3(x, q.y - 0.055, q.z - 0.02), Vector3(x, q.y - 0.045, lz + 0.035), Vector3(x, q.y + 0.05, lz + 0.035), Vector3(x, q.y + 0.06, q.z - 0.02)]), PackedFloat32Array([0.011, 0.011, 0.011, 0.011]), 4, false)
 	if lz < 0.0:
 		push_warning("NorthKit: xà cửa sai chỗ")  # no-tr
 	# Dây chằng ngoài: lều vòm có lưới dây neo đá; lều nón có hai vòng dây ghì.
@@ -440,9 +441,9 @@ static func tent_parts(kind: String) -> Array:
 	if cone:
 		for y: float in [h * 0.36, h * 0.62]:
 			if y > DOOR_H + 0.1:
-				_wall_rope(pb, kind, y, -PI, PI, 30)
+				_wall_rope(pb, kind, y, -PI, PI, 84)
 			else:
-				_wall_rope(pb, kind, y, ribs[0], ribs[nrib - 1], 30)
+				_wall_rope(pb, kind, y, ribs[0], ribs[nrib - 1], 84)
 	else:
 		for i in range(1, nrib - 1, 2):
 			var a := (ribs[i] + ribs[i + 1]) * 0.5
@@ -452,16 +453,26 @@ static func tent_parts(kind: String) -> Array:
 				pts.append(_dir(a) * (float(q[0]) + 0.03) + Vector3(0, float(q[1]) + 0.02, 0))
 				rad.append(0.011)
 			pb.path(pts, rad, 4, false)
-		_wall_rope(pb, kind, 1.35, ribs[0], ribs[nrib - 1], 30)
+		_wall_rope(pb, kind, 1.35, ribs[0], ribs[nrib - 1], 84)
 	# ---- Chân lều: đá chèn và gờ tuyết, chừa cửa ----
 	var ad := door_half(kind) * 0.86
-	_berm(pb, r0, ad, rng)
+	_berm(pb, kind, r0, ad, rng)
+	# Riềm da gập vào trong nền: gió và tuyết không lùa qua chân vách.
+	pb.ink(C_FUR_B.darkened(0.45), FUR, 0.0)
+	var cuff: Array[PackedVector3Array] = []
+	for q: Array in [[0.16, -0.015], [0.05, -0.03], [0.036, -0.16], [0.030, -0.30]]:
+		var row := PackedVector3Array()
+		for k in 49:
+			var a := lerpf(ad, TAU - ad, float(k) / 48.0)
+			row.append(_dir(a) * (wall_r(kind, maxf(0.05, float(q[0]))) + float(q[1]) - 0.02 * sin(a * 11.0) * float(q[1] < -0.1)) + Vector3(0, q[0], 0))
+		cuff.append(row)
+	pb.sheet(cuff, Vector3.UP)
 	var m2 := int(circ / 0.62)
 	for k in m2:
 		var a := lerpf(ad + 0.07, TAU - ad - 0.07, (k + rng.randf_range(0.2, 0.8)) / m2)
 		var s := rng.randf_range(0.13, 0.25)
 		pb.ink(pb.vary(C_STONE, 0.18), STONE)
-		pb.blob(_dir(a) * (r0 + 0.10 + rng.randf_range(0.0, 0.10)) + Vector3(0, 0.13 + s * 0.25, 0), Vector3(s * 1.2, s * 0.72, s), Basis(Vector3.UP, rng.randf() * TAU), 7, 4, 0.14)
+		pb.blob(_dir(a) * (r0 + 0.10 + s * 1.15 + rng.randf_range(0.0, 0.06)) + Vector3(0, 0.13 + s * 0.25, 0), Vector3(s * 1.2, s * 0.72, s), Basis(Vector3.UP, rng.randf() * TAU), 7, 4, 0.14)
 	# Nền trong lều: cành khô và da trải, che lớp tuyết.
 	pb.snow = 0.0
 	_floor(pb, r0, rng)
@@ -616,24 +627,37 @@ static func _hide_grid(hb: B, g: Array, panels: float) -> void:
 					hb.u2.append(Vector2(panels, e[0][3]))
 
 
-## Vạt cửa vén ngược ra sau, buộc vào vách bên trái cửa.
-static func _flap(hb: B, kind: String, _a: float, panels: float, per: float, h: float) -> void:
-	var g: Array = []
-	for i in 9:
-		var y := 0.16 + (DOOR_H - 0.12) * i / 8.0
+## Vạt cửa vén ngược ra sau, buộc vào vách bên trái cửa: lộ mặt lông bên trong.
+static func _flap(b: B, kind: String) -> void:
+	var g: Array[PackedVector3Array] = []
+	for i in 11:
+		var y := 0.20 + (DOOR_H - 0.14) * i / 10.0
 		var r := wall_r(kind, y)
-		var ae := -asin(minf(0.98, (DOOR_HW + 0.02) / r))
-		# Dưới xoè rộng, trên túm lại chỗ buộc dây.
-		var f := float(i) / 8.0
-		var w := lerpf(0.92, 0.34, pow(f, 0.8)) - 0.22 * exp(-pow((f - 0.62) * 6.0, 2.0))
-		var row: Array = []
-		for j in 7:
-			var k := float(j) / 6.0
+		var ae := -asin(minf(0.98, (DOOR_HW + 0.06) / r))
+		# Dưới xoè rộng, giữa túm lại chỗ buộc dây.
+		var f := float(i) / 10.0
+		var w := lerpf(0.78, 0.40, pow(f, 0.8)) - 0.30 * exp(-pow((f - 0.60) * 6.0, 2.0))
+		var row := PackedVector3Array()
+		for j in 10:
+			var k := float(j) / 9.0
 			var a := ae - k * w / r
-			var fold := (0.5 + 0.5 * sin(k * 15.0 + f * 1.2)) * lerpf(0.075, 0.035, f)
-			row.append([_dir(a) * (r + 0.045 + fold) + Vector3(0, y - k * 0.05, 0), Vector2(a * per + 3.0, y), Color(0.0, clampf(0.5 - f, 0.0, 0.5), fold * 6.0, 1.0), y / h])
+			var fold := (0.5 + 0.5 * sin(k * 17.0 + f * 1.2)) * lerpf(0.085, 0.045, f)
+			row.append(_dir(a) * (r + 0.05 + fold) + Vector3(0, y - k * 0.06, 0))
 		g.append(row)
-	_hide_grid(hb, g, panels)
+	b.ink(C_FUR_B, FUR, 0.0)
+	b.sheet(g, _dir(-asin(minf(0.98, (DOOR_HW + 0.4) / wall_r(kind, 1.0)))))
+	var ty := 0.20 + (DOOR_H - 0.14) * 0.60
+	var tw := wall_r(kind, ty)
+	var ta := -asin(minf(0.98, (DOOR_HW + 0.06) / tw))
+	b.ink(C_ROPE)
+	for q in 2:
+		var pts := PackedVector3Array()
+		var rr := PackedFloat32Array()
+		for k in 7:
+			var a := ta + 0.03 - (0.36 / tw) * k / 6.0
+			pts.append(_dir(a) * (tw + 0.02 + 0.115 * sin(PI * k / 6.0)) + Vector3(0, ty - 0.02 + q * 0.03, 0))
+			rr.append(0.011)
+		b.path(pts, rr, 4, false)
 
 
 static func _ring(b: B, r: float, y: float, rad: float, seg: int, at := Vector3.ZERO) -> void:
@@ -650,13 +674,13 @@ static func _wall_rope(b: B, kind: String, y: float, a0: float, a1: float, m: in
 	var rr := PackedFloat32Array()
 	for k in m + 1:
 		var a := lerpf(a0, a1, float(k) / m)
-		pts.append(_dir(a) * (wall_r(kind, y) + 0.018) + Vector3(0, y + sin(k * 2.1) * 0.02, 0))
+		pts.append(_dir(a) * (wall_r(kind, y) + 0.020) + Vector3(0, y + sin(a * 9.0) * 0.02, 0))
 		rr.append(0.012)
 	b.path(pts, rr, 4, false)
 
 
 ## Gờ tuyết ôm chân lều.
-static func _berm(b: B, r0: float, ad: float, rng: RandomNumberGenerator) -> void:
+static func _berm(b: B, kind: String, r0: float, ad: float, rng: RandomNumberGenerator) -> void:
 	var m := 36
 	var prev := PackedVector3Array()
 	b.ink(C_SNOW, SNOW, 0.0)
@@ -669,8 +693,8 @@ static func _berm(b: B, r0: float, ad: float, rng: RandomNumberGenerator) -> voi
 		var w := 0.50 + 0.18 * sin(a * 4.0 + ph * 1.7)
 		var d := _dir(a)
 		var ring := PackedVector3Array([
-			d * (r0 - 0.06) + Vector3(0, hh * 0.92, 0),
-			d * (r0 + 0.12 * w) + Vector3(0, hh, 0),
+			d * (wall_r(kind, hh * 0.92) + 0.10 * pow(maxf(0.0, 1.0 - hh * 0.92 / 0.45), 2.0) + 0.02) + Vector3(0, hh * 0.92, 0),
+			d * (r0 + 0.10 + 0.12 * w) + Vector3(0, hh, 0),
 			d * (r0 + 0.45 * w) + Vector3(0, hh * 0.66, 0),
 			d * (r0 + 0.80 * w) + Vector3(0, hh * 0.24, 0),
 			d * (r0 + 1.25 * w) + Vector3(0, -0.06, 0)])
@@ -690,7 +714,7 @@ static func _floor(b: B, r0: float, rng: RandomNumberGenerator) -> void:
 	for k in m:
 		var a0 := TAU * k / m
 		var a1 := TAU * (k + 1) / m
-		b.tri(Vector3(0, 0.03, 0), _dir(a0) * (r0 - 0.05) + Vector3(0, 0.02, 0), _dir(a1) * (r0 - 0.05) + Vector3(0, 0.02, 0), Vector3.UP, Vector3.UP, Vector3.UP, Vector2.ZERO, Vector2(a0 * 3.0, r0), Vector2(a1 * 3.0, r0))
+		b.tri(Vector3(0, 0.03, 0), _dir(a0) * (r0 + 0.07) + Vector3(0, 0.02, 0), _dir(a1) * (r0 + 0.07) + Vector3(0, 0.02, 0), Vector3.UP, Vector3.UP, Vector3.UP, Vector2.ZERO, Vector2(a0 * 3.0, r0), Vector2(a1 * 3.0, r0))
 	for k in 46:
 		var a := rng.randf() * TAU
 		var d := rng.randf_range(0.7, r0 - 0.5)
