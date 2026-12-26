@@ -73,7 +73,21 @@ func setup(outfit: String, display: String, r: String, l: Array) -> void:
 	_island = get_parent()
 
 
+## Dân đứng cách người chơi quá FAR mét chỉ xử lý 1 khung trong FAR_SKIP + 1 (thời gian dồn lại nên đi vẫn đúng
+## tốc độ). Cả bản đồ ~160 người mà mỗi lúc chỉ vài chục người ở gần. Đang bị đánh / bỏ chạy thì không bỏ khung.
+const FAR := 160.0
+const FAR_SKIP := 7
+var _skip := 0
+var _owed := 0.0
+
+
 func _process(delta: float) -> void:
+	if _skip > 0 and _dead_t < 0.0 and _down_t <= 0.0 and _hit_t <= 0.0 and _flee_t <= 0.0 and _cower_t <= 0.0:
+		_skip -= 1
+		_owed += delta
+		return
+	delta += _owed
+	_owed = 0.0
 	if _dead_t >= 0.0:
 		_dead_step(delta)
 		return
@@ -102,10 +116,17 @@ func _process(delta: float) -> void:
 			human.anim.active = true
 		elif human.anim.active:
 			human.anim.active = false
+		if d > FAR:
+			_skip = FAR_SKIP
 		if d < 5.0 and d > 0.3:
 			near = true
 			rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), 1.0 - exp(-5.0 * delta))
 			human.play(Human.A_TALK if d < 3.0 else Human.A_IDLE)
+	elif look_target != null:
+		# Người chơi đang lái tàu (nhân vật ẩn): xét theo camera.
+		var cam := get_viewport().get_camera_3d()
+		if cam != null and cam.global_position.distance_squared_to(global_position) > FAR * FAR:
+			_skip = FAR_SKIP
 	if near or not (role == "villager" or _back) or _island == null or not _island.has_method("height_local"):
 		if not near:
 			human.play(Human.A_IDLE)

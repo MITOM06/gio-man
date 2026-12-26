@@ -216,6 +216,7 @@ func _ready() -> void:
 	ocean = Ocean.new()
 	add_child(ocean)
 	var t0 := Time.get_ticks_msec()
+	GeoKit.defer_begin()   # AG2: tangent / gộp đỉnh của các cụm công trình tính ở luồng phụ trong lúc dựng tiếp
 	mainland = Mainland.new()
 	add_child(mainland)
 	mainland.setup(self)
@@ -228,10 +229,12 @@ func _ready() -> void:
 		var isl := Island.new()
 		add_child(isl)
 		isl.setup(d.duplicate(true))
-		isl.apply_view_ranges()
 		islands.append(isl)
 		if bool(d.get("main", false)):
 			t_sites += Time.get_ticks_msec() - t1
+	GeoKit.join()
+	for isl_v: Island in islands:
+		isl_v.apply_view_ranges()   # đọc AABB của mesh nên phải sau join()
 	mainland.register_sites(islands.filter(func(i: Island) -> bool: return bool(i.def.get("main", false))))
 	# AF5: đảo lớn phía đông (scripts/big_isle.gd) nối vào CUỐI danh sách. Lúc này chỉ lập kế hoạch (dáng đảo, vị trí
 	# cảng và các nơi); nhà cửa, người dựng dần khi tàu tới gần rồi báo lại qua big_isle_built().
@@ -344,6 +347,7 @@ func _ready() -> void:
 	frost = Frost.new()
 	add_child(frost)
 	frost.setup(self)
+	GeoKit.defer_end()
 
 	var start: Island = _port_island(Game.last_port)
 	_spawn_player_ship(start.mooring)
@@ -4468,6 +4472,7 @@ func _process(delta: float) -> void:
 	if not _testing:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if hud.modal != "" else Input.MOUSE_MODE_CAPTURED
 	Sfx.listener = focus_position()
+	GeoKit.pump()
 	_whistle_cd = maxf(0.0, _whistle_cd - delta)
 	combatants = combatants.filter(func(c: Variant) -> bool: return is_instance_valid(c))
 

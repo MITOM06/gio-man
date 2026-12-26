@@ -720,7 +720,7 @@ func clutter(center: Vector2, r0: float, r1: float, n: int) -> void:
 		var turn := Basis(Vector3.UP, rng.randf() * TAU)
 		if kind < 5:
 			var s := rng.randf_range(0.05, 0.14)
-			sm.mesh(GeoKit.rock_mesh(i), Transform3D(turn.scaled(Vector3(s, s * 0.6, s)), base + Vector3(0, s * 0.2, 0)), Settlement.m_rock())
+			sm.mesh(GeoKit.rock_mesh(i, true), Transform3D(turn.scaled(Vector3(s, s * 0.6, s)), base + Vector3(0, s * 0.2, 0)), Settlement.m_rock())
 		elif kind < 8:
 			for k in 4:
 				var t := turn * Basis(Vector3.UP, rng.randf_range(-0.7, 0.7))

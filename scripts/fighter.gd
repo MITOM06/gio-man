@@ -507,9 +507,13 @@ func _keep_apart(delta: float) -> void:
 		if not is_instance_valid(o_v) or o_v == self:
 			continue
 		var o := o_v as Fighter
-		if not o.alive or not o.trav.is_empty() or absf(o.position.y - position.y) > 0.8:
+		# Cả tàu mấy chục người mà mỗi lúc chỉ vài người ở sát: loại người ở xa trước, bằng phép so rẻ nhất.
+		var op := o.position
+		var d := Vector2(position.x - op.x, position.z - op.z)
+		if absf(d.x) >= APART or absf(d.y) >= APART:
 			continue
-		var d := Vector2(position.x - o.position.x, position.z - o.position.z)
+		if not o.alive or not o.trav.is_empty() or absf(op.y - position.y) > 0.8:
+			continue
 		var l := d.length()
 		if l >= APART:
 			continue
@@ -529,9 +533,12 @@ func _must_queue(dir: Vector3) -> bool:
 		if not is_instance_valid(o_v) or o_v == self:
 			continue
 		var o := o_v as Fighter
-		if not o.alive or o.route.is_empty() or not o.trav.is_empty() or absf(o.position.y - position.y) > 0.8:
+		var op := o.position
+		var d := Vector2(op.x - position.x, op.z - position.z)
+		if absf(d.x) >= APART or absf(d.y) >= APART:
 			continue
-		var d := Vector2(o.position.x - position.x, o.position.z - position.z)
+		if not o.alive or o.route.is_empty() or not o.trav.is_empty() or absf(op.y - position.y) > 0.8:
+			continue
 		if d.length() < APART and get_instance_id() > o.get_instance_id() and (d.length() < 0.05 or d.normalized().dot(Vector2(dir.x, dir.z)) > -0.2):
 			return true
 	return false

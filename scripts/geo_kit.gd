@@ -10,6 +10,10 @@ static var _cpu := {}          # khoá -> [đỉnh, pháp tuyến, uv] (đã b�
 ## Chỉ scripts/big_isle.gd đặt, trong đúng một bước dựng dần, để tàu tới gần đảo lớn không bị khựng.
 static var async_jobs: Variant = null
 static var _flag_cache := {}   # số đỉnh * 2 + (1 nếu UV theo mét) -> PackedVector2Array cho UV2
+# AG2: lúc dựng thế giới, tính tangent + gộp đỉnh của Batch.flush chạy ở luồng phụ (xem defer_begin).
+static var _defer := false
+static var _jobs: Array = []   # [ArrayMesh, [[mã việc, Material, mảng vào -> mảng mặt đã tính], ...]]
+static var _jobs_done := 0     # các việc trước chỉ số này đã đưa vào mesh
 
 
 ## Gom hình theo vật liệu. Toạ độ thêm vào là toạ độ cục bộ của đảo; mesh lưu tương đối với `origin`.
@@ -113,12 +117,30 @@ class Batch:
 			arr[Mesh.ARRAY_NORMAL] = ch[1]
 			arr[Mesh.ARRAY_TEX_UV] = ch[2]
 			arr[Mesh.ARRAY_TEX_UV2] = ch[3]
-			var st := SurfaceTool.new()
-			st.create_from_arrays(arr)
-			st.generate_tangents()
-			st.index()
-			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, GeoKit._surface_arrays(arr))
 			out.surface_set_material(out.get_surface_count() - 1, mats[key])
+		return out
+
+	## Như commit() nhưng phần tính toán (tangent, gộp đỉnh) chạy ở luồng phụ; mesh trả về còn trống cho tới
+	## khi GeoKit.join() / _collect() đưa các mặt vào (cùng thứ tự mặt như commit()).
+	func _commit_later() -> ArrayMesh:
+		var out := ArrayMesh.new()
+		var parts: Array = []
+		for key: String in chunks:
+			var ch: Array = chunks[key]
+			if (ch[0] as PackedVector3Array).is_empty():
+				continue
+			var arr: Array = []
+			arr.resize(Mesh.ARRAY_MAX)
+			arr[Mesh.ARRAY_VERTEX] = ch[0]
+			arr[Mesh.ARRAY_NORMAL] = ch[1]
+			arr[Mesh.ARRAY_TEX_UV] = ch[2]
+			arr[Mesh.ARRAY_TEX_UV2] = ch[3]
+			var part: Array = [0, mats[key], arr]
+			part[0] = WorkerThreadPool.add_task(func() -> void: part[2] = GeoKit._surface_arrays(part[2]))
+			parts.append(part)
+		GeoKit._jobs.append([out, parts])
+		GeoKit._collect(false)
 		return out
 
 	## Dựng thành MeshInstance3D con của `parent` (đặt tại origin). Trả null nếu trống.
@@ -128,7 +150,7 @@ class Batch:
 		var mi := MeshInstance3D.new()
 		mi.name = node_name
 		if GeoKit.async_jobs == null:
-			mi.mesh = commit()
+			mi.mesh = _commit_later() if GeoKit._defer else commit()
 		else:
 			var job := {"chunks": chunks, "mats": mats, "mi": mi, "out": []}
 			job["id"] = WorkerThreadPool.add_task(GeoKit._job_arrays.bind(job), false, "geo_batch")
@@ -144,6 +166,66 @@ class Batch:
 		chunks.clear()
 		mats.clear()
 		return mi
+
+
+## Mảng của một mặt mesh từ đỉnh rời: tính tangent (cho normal map) rồi gộp đỉnh trùng. Chỉ tính toán trên mảng,
+## không đụng tới GPU hay cây node, nên chạy được ở luồng phụ.
+static func _surface_arrays(arr: Array) -> Array:
+	var st := SurfaceTool.new()
+	st.create_from_arrays(arr)
+	st.generate_tangents()
+	st.index()
+	return st.commit_to_arrays()
+
+
+## AG2: từ đây tới defer_end(), Batch.flush() trả về node ngay còn mesh được tính ở luồng phụ (tính tangent
+## chiếm gần nửa thời gian dựng thế giới: ~11 trong 24 giây). Ai cần đọc mesh (AABB, số mặt) thì gọi join() trước.
+static func defer_begin() -> void:
+	_defer = true
+
+
+static func defer_end() -> void:
+	_defer = false
+	join()
+
+
+## Như defer_end() nhưng không chờ: dùng cho cụm dựng dần lúc đang chơi (ở xa, chưa ai nhìn rõ), mesh hiện ra sau
+## vài khung khi pump() thấy tính xong.
+static func defer_stop() -> void:
+	_defer = false
+
+
+## Gọi mỗi khung (world._process): đưa vào cảnh nhiều nhất một mesh đã tính xong.
+static func pump() -> void:
+	if not _jobs.is_empty():
+		_collect(false, 1)
+
+
+## Chờ mọi việc đang tính rồi đưa các mặt vào mesh (luồng chính).
+static func join() -> void:
+	_collect(true)
+
+
+## Đưa vào mesh những việc đã tính xong, theo thứ tự tạo (để bộ nhớ tạm không dồn lại); wait = chờ cả việc chưa xong.
+static func _collect(wait: bool, most := 1 << 30) -> void:
+	while _jobs_done < _jobs.size():
+		if most <= 0:
+			return
+		most -= 1
+		var job: Array = _jobs[_jobs_done]
+		if not wait:
+			for part: Array in job[1]:
+				if not WorkerThreadPool.is_task_completed(int(part[0])):
+					return
+		var out: ArrayMesh = job[0]
+		for part: Array in job[1]:
+			WorkerThreadPool.wait_for_task_completion(int(part[0]))
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part[2])
+			out.surface_set_material(out.get_surface_count() - 1, part[1])
+		_jobs[_jobs_done] = null
+		_jobs_done += 1
+	_jobs.clear()
+	_jobs_done = 0
 
 
 ## Luồng phụ: phần tính của Batch.commit() (chỉ đụng dữ liệu của chính việc này).
@@ -394,9 +476,11 @@ static func tube(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float, 
 
 
 ## Tảng đá sần: cầu chia nhỏ, đẩy lồi lõm bằng nhiễu, đáy bẹt. Bán kính ~1 m; có cache theo biến thể.
-static func rock_mesh(variant: int) -> ArrayMesh:
-	if _rock_cache.has(variant):
-		return _rock_cache[variant]
+## small = lưới thưa (1/3 số tam giác) cho sỏi vài cm đến chục cm rải trên đất.
+static func rock_mesh(variant: int, small := false) -> ArrayMesh:
+	var key := variant + (100000 if small else 0)
+	if _rock_cache.has(key):
+		return _rock_cache[key]
 	var n := FastNoiseLite.new()
 	n.seed = 900 + variant * 37
 	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -407,8 +491,8 @@ static func rock_mesh(variant: int) -> ArrayMesh:
 	var stretch := Vector3(rng.randf_range(0.9, 1.35), rng.randf_range(0.55, 0.85), rng.randf_range(0.8, 1.15))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var lat := 9
-	var lon := 14
+	var lat := 5 if small else 9
+	var lon := 8 if small else 14
 	var grid: Array = []
 	for i in lat + 1:
 		var th := PI * i / float(lat) - PI * 0.5
@@ -446,7 +530,7 @@ static func rock_mesh(variant: int) -> ArrayMesh:
 	var arrs := st.commit_to_arrays()
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrs)
-	_rock_cache[variant] = m
+	_rock_cache[key] = m
 	# Bản CPU (bỏ chỉ số) cho Batch, khỏi đọc ngược từ GPU.
 	var idx: PackedInt32Array = arrs[Mesh.ARRAY_INDEX] if arrs[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
 	var v: PackedVector3Array = arrs[Mesh.ARRAY_VERTEX]

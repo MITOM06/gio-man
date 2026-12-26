@@ -755,18 +755,30 @@ func _build_terrain() -> void:
 	var lod_d := bound + 1100.0
 	mi.visibility_range_end = lod_d
 	add_child(mi)
+	# Lưới thô có bộ đỉnh riêng (1/16 số đỉnh), không mang theo cả lưới dày.
 	var cidx := PackedInt32Array()
 	var st4 := 4
-	for j in range(0, nz - st4 + 1, st4):
-		for i in range(0, nx - st4 + 1, st4):
-			var a4 := j * w + i
-			var b4 := a4 + st4
-			var c4 := a4 + st4 * w
-			var d4 := c4 + st4
-			if heights[a4] < -9.5 and heights[b4] < -9.5 and heights[c4] < -9.5 and heights[d4] < -9.5:
+	var cw := nx / st4 + 1
+	var cv := PackedVector3Array()
+	var cn := PackedVector3Array()
+	var cc := PackedColorArray()
+	for j in nz / st4 + 1:
+		for i in cw:
+			var k4 := j * st4 * w + i * st4
+			cv.append(verts[k4])
+			cn.append(norms[k4])
+			cc.append(cols[k4])
+			if i == cw - 1 or j == nz / st4:
 				continue
-			cidx.append_array(PackedInt32Array([a4, b4, d4, a4, d4, c4]))
-	var arr2 := arr.duplicate()
+			if heights[k4] < -9.5 and heights[k4 + st4] < -9.5 and heights[k4 + st4 * w] < -9.5 and heights[k4 + st4 * w + st4] < -9.5:
+				continue
+			var a4 := j * cw + i
+			cidx.append_array(PackedInt32Array([a4, a4 + 1, a4 + cw + 1, a4, a4 + cw + 1, a4 + cw]))
+	var arr2: Array = []
+	arr2.resize(Mesh.ARRAY_MAX)
+	arr2[Mesh.ARRAY_VERTEX] = cv
+	arr2[Mesh.ARRAY_NORMAL] = cn
+	arr2[Mesh.ARRAY_COLOR] = cc
 	arr2[Mesh.ARRAY_INDEX] = cidx
 	var far_mesh := ArrayMesh.new()
 	far_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr2)
@@ -778,7 +790,14 @@ func _build_terrain() -> void:
 	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(far)
 	var cs := CollisionShape3D.new()
-	cs.shape = mesh.create_trimesh_shape()
+	# Tự gom mặt va chạm: create_trimesh_shape() để lại trong mesh một cây tam giác vài MB mỗi đảo mà không ai dùng.
+	var faces := PackedVector3Array()
+	faces.resize(idx.size())
+	for k in idx.size():
+		faces[k] = verts[idx[k]]
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(faces)
+	cs.shape = shape
 	add_child(cs)
 
 
@@ -1116,6 +1135,11 @@ func _mm_add_slope(path: String, lpos: Vector3, yaw: float, s: float, half_w: fl
 
 const TREE_NEAR := 230.0     # gần hơn mức này thì vẽ cây / bụi chi tiết, xa hơn vẽ model thô
 const TREE_CELL := 110.0
+## Cách hơn 230 m mấy model này nhìn như nhau (bản gần cũng dùng chung một mesh): vẽ chung một model thô cho đỡ node, đỡ lệnh vẽ.
+const FAR_SAME := {
+	"plant_bushDetailed": "plant_bush", "plant_bushSmall": "plant_bush", "plant_bushTriangle": "plant_bush",
+	"tree_palmDetailedTall": "tree_palmTall",
+}
 
 
 func _flush_multimeshes() -> void:
@@ -1134,6 +1158,9 @@ func _flush_multimeshes() -> void:
 		# Cây chia theo ô để tầm nhìn tính theo từng cụm, không phải theo cả đảo. Nhiều model dùng chung
 		# một mesh chi tiết nên gom trước, khỏi tạo hàng nghìn node.
 		var bush := path.contains("plant_bush")
+		var base := path.get_file().get_basename()
+		if FAR_SAME.has(base):
+			mesh = _merged(path.replace(base, FAR_SAME[base]))
 		for xf: Transform3D in xfs:
 			var cell := Vector2i(int(floor(xf.origin.x / TREE_CELL)), int(floor(xf.origin.z / TREE_CELL)))
 			for job: Array in [[near_groups, near], [far_groups, mesh]]:
