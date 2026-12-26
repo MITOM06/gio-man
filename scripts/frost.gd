@@ -1973,27 +1973,30 @@ func _runes(c: Vector3, cols: int, rows: int, sz: float, m: Material, v := 0) ->
 				_sm.beam(m, o + Vector3(-w * 0.4, hs * 0.3, 0), o + Vector3(w, -hs * 0.2, 0), 0.04, 0.02, 0.0, Vector3.BACK)
 
 
+static var _shield_geo: Array = []   # [bốn góc sơn màu, bốn góc sơn kem], bán kính 1, dùng lại cho mọi khiên
+
+
 ## Khiên gỗ tròn: mặt sơn hai màu chia bốn, vành và núm sắt. c = tâm mặt sau, quay +Z theo yaw.
 func _shield(c: Vector3, yaw: float, r: float, red := true) -> void:
 	var bs := Basis(Vector3.UP, yaw)
 	var cream := GeoKit.flat("frost_shield", Color(0.62, 0.56, 0.44), 0.85)
 	var paint := GeoKit.flat("frost_shield_red", Color(0.42, 0.10, 0.08), 0.85) if red else GeoKit.flat("frost_shield_blue", Color(0.10, 0.19, 0.34), 0.85)
-	var n := bs.z
-	_b.cyl(Settlement.m_dark(), c - n * 0.03, c + n * 0.02, r, r, 16)
-	var g := TownProps.Geo.new()
-	var g2 := TownProps.Geo.new()
-	for i in 16:
-		var a0 := TAU * i / 16.0
-		var a1 := TAU * (i + 1) / 16.0
-		(g if (i / 4) % 2 == 0 else g2).tri(Vector3(0, 0, 0.055), Vector3(cos(a0) * r * 0.93, sin(a0) * r * 0.93, 0.026), Vector3(cos(a1) * r * 0.93, sin(a1) * r * 0.93, 0.026), Vector3(0, 0, 1), Vector3(0, 0, 1), Vector3(0, 0, 1))
-	TownProps.put(_b, paint, g.arr(), Transform3D(bs, c))
-	TownProps.put(_b, cream, g2.arr(), Transform3D(bs, c))
+	if _shield_geo.is_empty():
+		var g := [TownProps.Geo.new(), TownProps.Geo.new()]
+		var n := Vector3(0, 0, 1)
+		for i in 16:
+			var a0 := TAU * i / 16.0
+			var a1 := TAU * (i + 1) / 16.0
+			(g[(i / 4) % 2] as TownProps.Geo).tri(Vector3(0, 0, 0.055), Vector3(cos(a0) * 0.96, sin(a0) * 0.96, 0.026), Vector3(cos(a1) * 0.96, sin(a1) * 0.96, 0.026), n, n, n)
+		_shield_geo = [(g[0] as TownProps.Geo).arr(), (g[1] as TownProps.Geo).arr()]
 	var iron := Settlement.m_iron()
-	for i in 12:
-		var a0 := TAU * i / 12.0
-		var a1 := TAU * (i + 1) / 12.0
-		_sm.beam(iron, c + bs * Vector3(cos(a0) * r, sin(a0) * r, 0.02), c + bs * Vector3(cos(a1) * r, sin(a1) * r, 0.02), 0.06, 0.05)
-	_b.cyl(iron, c + n * 0.04, c + n * 0.13, r * 0.24, r * 0.12, 8)
+	var rim := TownProps.lathe("frost_rim", [Vector2(0.93, 0.0), Vector2(1.03, 0.0), Vector2(1.03, 0.0), Vector2(1.03, 0.05), Vector2(1.03, 0.05), Vector2(0.93, 0.05), Vector2(0.93, 0.05), Vector2(0.93, 0.0)], 16)
+	var xf := Transform3D(bs * Basis.from_scale(Vector3(r, r, 1.0)), c)
+	_b.cyl(Settlement.m_dark(), c - bs.z * 0.03, c + bs.z * 0.02, r * 0.98, r * 0.98, 16)
+	TownProps.put(_b, paint, _shield_geo[0], xf)
+	TownProps.put(_b, cream, _shield_geo[1], xf)
+	TownProps.put(_b, iron, rim, Transform3D(bs * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(r, 1.0, r)), c))
+	_b.cyl(iron, c + bs.z * 0.04, c + bs.z * 0.13, r * 0.24, r * 0.12, 8)
 
 
 ## Giỏ lửa sắt: nan sắt loe quanh than, hai đai. p = đỉnh trụ.
@@ -2020,10 +2023,10 @@ func _guardian(pos: Vector3, yaw: float, rune: Material) -> void:
 	_box(st, Vector3(1.6, 0.18, 2.1), at.call(Vector3(0, 1.05, 0)), yaw, false)
 	var ball := func(m: Material, c: Vector3, sz: Vector3) -> void:
 		var prof: Array = []
-		for i in 9:
-			var t := -PI * 0.5 + PI * i / 8.0
+		for i in 8:
+			var t := -PI * 0.5 + PI * i / 7.0
 			prof.append(Vector2(maxf(cos(t), 0.0), sin(t)))
-		TownProps.put(_b, m, TownProps.lathe("frost_ball", prof, 12), Transform3D(bs * Basis.from_scale(sz), at.call(c)))
+		TownProps.put(_b, m, TownProps.lathe("frost_ball", prof, 11), Transform3D(bs * Basis.from_scale(sz), at.call(c)))
 	if _id == "den_gio":
 		# Gấu ngồi: mông, thân, ngực, đùi, bàn chân, chân trước, đầu, mõm, tai
 		ball.call(st, Vector3(0, 1.62, -0.28), Vector3(0.56, 0.56, 0.56))
@@ -2061,7 +2064,7 @@ func _guardian(pos: Vector3, yaw: float, rune: Material) -> void:
 		_b.box(blk, Vector3(0.12, 0.92, 0.04), Transform3D(bs, at.call(Vector3(0, 1.6, 0.52))), 0.01)
 		_b.box(blk, Vector3(0.42, 0.07, 0.08), Transform3D(bs, at.call(Vector3(0, 2.04, 0.52))), 0.02)
 		_b.cyl(blk, at.call(Vector3(0, 2.05, 0.52)), at.call(Vector3(0, 2.3, 0.5)), 0.045, 0.06, 6)
-		_shield(at.call(Vector3(0.56, 1.64, 0.3)), yaw + 0.35, 0.44, true)
+		_shield(at.call(Vector3(0.52, 1.58, 0.42)), yaw + 0.3, 0.42, true)
 	var cs := BoxShape3D.new()
 	cs.size = Vector3(1.0, 2.0, 1.5)
 	_col(cs, Transform3D(bs, at.call(Vector3(0, 2.1, -0.1))))

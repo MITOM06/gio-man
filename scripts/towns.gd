@@ -464,7 +464,7 @@ class TownBuild:
 			prop(Island.NATURE + "statue_column.glb", Q + face * 10.0 + fx * (4.5 * sx2), 0.0, 1.6, 0.35, 2.0)
 		# Đồng hồ mặt trời giữa sân.
 		EuroProps.sundial(I, b, Q + face * 12.2, yaw_of(face))
-		view_from("kimsa_dinh", Q + face * 2.0, 3.0, face * 0.85 + fx * 0.4, 27.0, 5.0)
+		view_from("kimsa_dinh", Q + face * 3.0, 5.5, face * 0.95 - fx * 1.1, 14.0, 2.0)
 		probe("kimsa_dinh", Q + face * 11.0 - fx * 6.0, -face, 9.8)
 		var _yq := yq
 		# Nhà: dọc đại lộ (trừ chỗ phố ngang / quảng trường), phố ngang, phố dọc.
@@ -946,7 +946,8 @@ class TownBuild:
 			if absf(d2.dot(side)) > 0.9 or d2.dot(-out) > 0.7:
 				continue
 			var q2 := c + d2 * rng.randf_range(54.0, 92.0)
-			prop(Island.NATURE + "tree_thin.glb", q2, rng.randf() * TAU, rng.randf_range(5.0, 6.5), 0.3, 3.0)
+			TownProps._leaf_tree(I, "tree_thin", g3(q2, -0.1), rng.randf() * TAU, rng.randf_range(5.0, 6.5))
+			I._collide_cyl(g3(q2), 0.3, 3.0)
 			trees.append(q2)
 		# Đồi nho: luống chạy theo đường đồng mức quanh xóm, chừa đường đất, nhà thờ, nhà, cây.
 		var ml := Island.mainland
@@ -973,7 +974,7 @@ class TownBuild:
 		var n_rows := TownProps.vine_rows(I, c, 50.0, 100.0, skip)
 		claim(c, 40.0)
 		view_from("tea_hill", c - out * 20.0, 0.0, out * 0.3 + side * 0.95, 95.0, 30.0)
-		view_from("tea_rows", c + side * 62.0, 1.0, -side * 0.6 + out * 0.8, 22.0, 3.0)
+		view_from("tea_rows", c + (side - out) * 38.0, 0.9, out - side, 6.0, 1.6)
 		for la: float in [-1.0, 1.0]:
 			lamp(c + side * (la * 30.0) + out * 2.0)
 		npc(c + side * 34.0 + out * 3.0, "villager", "Cô hái nho", "villager", [

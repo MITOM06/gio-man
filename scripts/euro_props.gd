@@ -703,7 +703,7 @@ static func oak(I: Island, bt: GeoKit.Batch, at: Vector2, s: float, rng: RandomN
 		var b1 := (d * 1.7 + Vector3(0, 4.3 + rng.randf() * 0.4, 0)) * s
 		var b2 := (d * 3.0 + Vector3(0, 5.4 + rng.randf() * 0.6, 0)) * s
 		k.cyl(bark, b0, b1, 0.36 * s, 0.25 * s, 7, false)
-		k.cyl(bark, b1, b2, 0.25 * s, 0.12 * s, 7, false)
+		k.cyl(bark, b1 - (b2 - b1).normalized() * 0.22 * s, b2, 0.25 * s, 0.12 * s, 7, false)
 		TownProps._leaf_tree(I, "tree_oak_dark" if i % 2 == 0 else "tree_default", k.o + k.bs * (d * 2.5 * s + Vector3(0, (2.7 + rng.randf() * 0.5) * s, 0)), rng.randf() * TAU, (3.3 + rng.randf() * 0.6) * s, true)
 	TownProps._leaf_tree(I, "tree_fat", k.o + Vector3(0, 3.3 * s, 0), rng.randf() * TAU, 4.4 * s, true)
 	k.col_cyl(Vector3(0, -0.3, 0), 0.9 * s, 5.0 * s)
@@ -1184,3 +1184,74 @@ static func wine_press(I: Island, bt: GeoKit.Batch, at: Vector2, yaw: float) -> 
 	k.cyl(mat("iron"), Vector3(0, 1.34, 0), Vector3(0, 2.75, 0), 0.07, 0.07, 8)
 	k.box(w, Vector3(1.7, 0.1, 0.1), Vector3(0, 1.72, 0), 0.0, Basis(Vector3.UP, 0.6))
 	k.col(Vector3(1.9, 2.5, 1.6), Vector3(0, 1.25, 0))
+
+
+# ---------- Luống nho nhìn gần ----------
+
+const VINE_CHUNK := 24.0      # cạnh ô gộp cụm lá (mét)
+const VINE_NEAR := 46.0       # quá xa chừng này thì chỉ còn ống lá của luống
+static var _vine_clump: ArrayMesh = null
+
+
+## Một cụm lá dài ~0,95 m dọc trục Z phủ quanh luống, mỗi bên treo một chùm nho. Khoảng 28 thẻ tam giác lá + 60 tam giác quả.
+static func _vine_mesh() -> ArrayMesh:
+	if _vine_clump != null:
+		return _vine_clump
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var crown := Vector3(0, 0.8, 0)
+	for i in 14:
+		var a := TAU * i / 14.0 * 3.0
+		var z := -0.42 + 0.84 * i / 13.0
+		var p := Vector3(sin(a) * 0.36, 0.98 + cos(a) * 0.42, z)
+		TreeMesh._card(st, p, rng.randf_range(0.42, 0.6), Vector3(crown.x, crown.y, z), rng, clampf(0.62 + (p.y - 0.6) * 0.45, 0.5, 1.0))
+	for sx: float in [-1.0, 1.0]:
+		var c := Vector3(sx * 0.37, 0.82, sx * 0.2)
+		var prof := [Vector2(0.05, 0.0), Vector2(0.095, -0.05), Vector2(0.08, -0.15), Vector2(0.0, -0.27)]
+		for r in 3:
+			var q0: Vector2 = prof[r]
+			var q1: Vector2 = prof[r + 1]
+			for i in 6:
+				var a0 := TAU * i / 6.0
+				var a1 := TAU * (i + 1) / 6.0
+				var v := [Vector3(cos(a0) * q0.x, q0.y, sin(a0) * q0.x), Vector3(cos(a1) * q0.x, q0.y, sin(a1) * q0.x), Vector3(cos(a1) * q1.x, q1.y, sin(a1) * q1.x), Vector3(cos(a0) * q1.x, q1.y, sin(a0) * q1.x)]
+				var u := [Vector2(i * 2.0, -q0.y * 22.0), Vector2(i * 2.0 + 2.0, -q0.y * 22.0), Vector2(i * 2.0 + 2.0, -q1.y * 22.0), Vector2(i * 2.0, -q1.y * 22.0)]
+				for k: int in ([0, 1, 2, 0, 2, 3] if r < 2 else [0, 1, 2]):
+					st.set_color(Color(1, 1, 1, 0))
+					st.set_normal(Vector3((v[k] as Vector3).x, 0.02, (v[k] as Vector3).z).normalized())
+					st.set_uv(u[k])
+					st.add_vertex(c + (v[k] as Vector3))
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/vine_leaf.gdshader")
+	m.set_shader_parameter("tex", TreeMesh._leaf_tex())
+	_vine_clump = st.commit()
+	_vine_clump.surface_set_material(0, m)
+	return _vine_clump
+
+
+## Rải cụm lá theo ô VINE_CHUNK, mỗi ô một MultiMesh chỉ hiện khi đứng gần.
+static func vine_leaves(I: Island, xfs: Array[Transform3D]) -> void:
+	var cells := {}
+	for xf in xfs:
+		var key := Vector2i(floori(xf.origin.x / VINE_CHUNK), floori(xf.origin.z / VINE_CHUNK))
+		if not cells.has(key):
+			cells[key] = [] as Array[Transform3D]
+		(cells[key] as Array[Transform3D]).append(xf)
+	for key: Vector2i in cells:
+		var arr: Array[Transform3D] = cells[key]
+		var o := Vector3((key.x + 0.5) * VINE_CHUNK, arr[0].origin.y, (key.y + 0.5) * VINE_CHUNK)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = _vine_mesh()
+		mm.instance_count = arr.size()
+		for i in arr.size():
+			mm.set_instance_transform(i, Transform3D(arr[i].basis, arr[i].origin - o))
+		var mi := MultiMeshInstance3D.new()
+		mi.name = "VineLeaves"
+		mi.multimesh = mm
+		mi.position = o
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = VINE_NEAR
+		I.add_child(mi)

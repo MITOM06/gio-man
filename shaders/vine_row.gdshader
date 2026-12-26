@@ -3,19 +3,16 @@ shader_type spatial;
 // bụi lá leo:
 // - đỉnh xô lệch theo nhiễu tính bằng vị trí thế giới (đỉnh chung giữa hai đốt lệch y hệt nhau, không hở);
 // - màu lá loang, đọt non sáng trên ngọn, khe tối giữa các chùm lá, mặt gồ ghề (pháp tuyến theo nhiễu);
-// - chùm nho tím treo ở nửa dưới tán (UV.y = cao trên đất, mét), xa thì tan vào màu lá;
+// - đứng gần thì có thêm cụm lá thật và chùm nho phủ ngoài (vine_leaf.gdshader), ống này chỉ còn là lõi;
 // - xa thì bỏ chi tiết nhỏ (khỏi nhấp nháy), dưới gốc tối hơn, ánh xuyên lá khi ngược nắng.
 render_mode cull_back;
 
 uniform vec3 leaf_dark : source_color = vec3(0.075, 0.16, 0.05);
 uniform vec3 leaf_mid : source_color = vec3(0.17, 0.32, 0.08);
 uniform vec3 leaf_new : source_color = vec3(0.45, 0.60, 0.17);
-uniform vec3 grape_a : source_color = vec3(0.24, 0.08, 0.26);
-uniform vec3 grape_b : source_color = vec3(0.42, 0.20, 0.44);
-uniform float jitter = 0.22;
+uniform float jitter = 0.2;
 
 varying vec3 wp;
-varying float hgt;
 
 float hash3(vec3 p) {
 	p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
@@ -39,7 +36,6 @@ void vertex() {
 	d.y = abs(d.y) * 0.8;          // ngọn chỉ phồng lên, không lõm xuống
 	VERTEX += d * jitter;          // lưới gộp chỉ dời gốc, không xoay / co giãn
 	wp = w + d * jitter;
-	hgt = UV.y;
 }
 
 void fragment() {
@@ -54,17 +50,6 @@ void fragment() {
 	col = mix(col, leaf_new, top * smoothstep(0.5, 0.85, n2 * 0.55 + n3 * 0.55) * mix(0.5, 1.0, near));
 	float gaps = smoothstep(0.28, 0.06, n2) * near;
 	col *= 1.0 - 0.6 * gaps;
-	// Chùm nho: ô 0,34 m theo vị trí thế giới, mỗi ô có thể có một chùm thuôn xuống, trong chùm là từng quả tròn.
-	float side = 1.0 - top;
-	vec3 cp = wp / vec3(0.34, 0.42, 0.34);
-	vec3 cell = floor(cp);
-	vec3 q = fract(cp) - 0.5;
-	float has = step(0.52, hash3(cell + 3.7));
-	float body = 1.0 - smoothstep(0.24, 0.32, length(q.xz) + max(-q.y, 0.0) * 0.45 + max(q.y - 0.25, 0.0) * 2.0);
-	float bunch = has * body * smoothstep(1.02, 0.88, hgt) * smoothstep(0.3, 0.6, side) * (1.0 - smoothstep(30.0, 70.0, dist));
-	vec3 bp = fract(wp / 0.045) - 0.5;
-	float berry = 1.0 - smoothstep(0.15, 0.62, length(bp));
-	col = mix(col, mix(grape_a * 0.5, mix(grape_a, grape_b, berry), 0.35 + 0.65 * berry), bunch);
 	ALBEDO = col;
 	// Mặt gồ ghề: nghiêng pháp tuyến theo đạo hàm nhiễu (sai phân).
 	float e = 0.03;
@@ -74,7 +59,7 @@ void fragment() {
 		vnoise((wp + vec3(0, 0, e)) * 5.0) - n1) / e;
 	vec3 nw = normalize(wn - (g * 0.022 * near + g1 * 0.05));
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
-	ROUGHNESS = mix(0.72, 0.38, bunch);
+	ROUGHNESS = 0.72;
 	SPECULAR = 0.3;
 	AO = mix(0.45, 1.0, smoothstep(-0.4, 0.7, wn.y)) * (1.0 - 0.35 * gaps);
 	AO_LIGHT_AFFECT = 0.35;

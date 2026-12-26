@@ -103,3 +103,8 @@ func _ready() -> void:
 	Island.mainland = null
 	print("TOWN VIEW OK")
 	get_tree().quit()
+
+
+## mainland.gd báo "đã tới nơi này" cho cảnh cha; ở đây không cần làm gì.
+func _discover(_isl: Island) -> void:
+	pass

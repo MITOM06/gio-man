@@ -415,6 +415,7 @@ static func _t_den_suong() -> void:
 static func _t_den_gio() -> void:
 	await _view(Vector3(-17, 14, 30), Vector3(0, 5, -1), "temple_b")
 	await _view(Vector3(-18, 9, -18), Vector3(0, 4, -2), "temple_b_back")
+	await _view(Vector3(6.5, 3.6, 20), Vector3(-0.5, 3.0, 5), "temple_b_gate")
 	await _temple_in()
 	var stands := [Vector2(-2.7, 1.2), Vector2(2.7, 1.2), Vector2(-2.0, -1.4)]
 	var turns := [2, 1, 3]
