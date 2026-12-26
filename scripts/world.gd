@@ -107,6 +107,7 @@ enum Mode { SAIL, FOOT }
 
 var mode := Mode.SAIL
 var islands: Array = []
+var sea_floor: SeaFloor        # đáy biển kín hải đồ, sinh vật biển khơi (AH14)
 var crowds: Array = []         # Crowd ở từng thị trấn cảng
 var civ: Civilians             # dân thường trúng đòn của người chơi, truy nã, hoảng loạn (AB4)
 var enemies: Array = []
@@ -485,6 +486,9 @@ func _setup_env() -> void:
 
 ## Điểm lặn và cá ven đảo. Script của phần này có thể chưa có (đang phát triển) nên nạp động.
 func _build_sea_life() -> void:
+	sea_floor = SeaFloor.new()
+	add_child(sea_floor)
+	sea_floor.setup(self, DIVE_SITES)
 	if ResourceLoader.exists("res://scripts/dive_site.gd"):
 		var site_script: Script = load("res://scripts/dive_site.gd")
 		for d: Dictionary in DIVE_SITES:
@@ -662,7 +666,14 @@ func _port_island(idx: int) -> Island:
 	return islands[0]
 
 
+## Mặt đất tại p; ngoài khơi là đáy biển thật (scripts/sea_floor.gd).
 func terrain_height(p: Vector3) -> float:
+	var h := land_height(p)
+	return h if h > -9.5 or sea_floor == null else sea_floor.at(p.x, p.z)
+
+
+## Như trên nhưng không tính đáy biển khơi (trả -30): đủ và rẻ cho việc lái tàu tránh cạn.
+func land_height(p: Vector3) -> float:
 	var best := -30.0
 	for isl: Island in islands:
 		var dx := p.x - isl.position.x
@@ -3120,7 +3131,7 @@ func _plan_course() -> Array:
 		var lands: Array = []
 		for isl0: Island in islands:
 			lands.append({"pos": isl0.position, "r": isl0.bound * 1.15 + Navigator.CELL})
-		_nav.setup(terrain_height, Game.WORLD_HALF, lands, Game.WORLD_CENTER, mainland)
+		_nav.setup(land_height, Game.WORLD_HALF, lands, Game.WORLD_CENTER, mainland)
 	var avoid: Array = []
 	for fo: Node3D in forts:
 		if is_instance_valid(fo) and bool(fo.call("is_hostile")):
@@ -3624,8 +3635,7 @@ var flotsam: Array = []          # [{node, gold, tier, t}]
 ## Tàu máy đánh chìm nhau: để lại thùng hàng trôi, chạy tàu qua là vớt.
 func _spawn_flotsam(at: Vector3, gold: int, tier: int) -> void:
 	for i in 3:
-		var n := Island.kit("barrel" if i != 1 else "crate")
-		n.scale = Vector3.ONE * 1.7
+		var n := SalvageKit.flotsam(["barrel", "bale", ["planks", "sail", "barrel"][randi() % 3]][i], randi())
 		add_child(n)
 		n.global_position = at + Vector3(randf_range(-9, 9), 0, randf_range(-9, 9))
 		flotsam.append({"node": n, "gold": int(gold / 3.0), "tier": tier, "t": 0.0, "cargo": i == 0})
@@ -3641,8 +3651,7 @@ func _update_flotsam(delta: float) -> void:
 			continue
 		f["t"] = float(f.t) + delta
 		var p := n.global_position
-		n.global_position.y = Waves.height(p.x, p.z) - 0.25
-		n.rotation = Vector3(sin(float(f.t) * 1.3) * 0.2, float(f.t) * 0.1, cos(float(f.t) * 1.1) * 0.2)
+		SalvageKit.float_step(n, delta)
 		if float(f.t) > 240.0:
 			n.queue_free()
 			continue
@@ -3691,12 +3700,11 @@ func _on_enemy_sunk(ship: Ship, killer: Node) -> void:
 	Game.say(tr("Đã đánh chìm %s. Vớt hàng trôi trên mặt nước.") % ship.display_name)
 	var share := int(ship.loot_gold / 3.0 * (1.0 + Mates.bonus("loot")))
 	for i in 3:
-		var n := Island.kit("crate" if i != 1 else "barrel")
-		n.scale = Vector3.ONE * 1.7
+		var n := SalvageKit.flotsam([["chest", "bale"][randi() % 2], "barrel", ["bale", "planks", "sail"][randi() % 3]][i], randi())
 		add_child(n)
 		var a := randf() * TAU
 		n.global_position = ship.global_position + Vector3(cos(a), 0, sin(a)) * randf_range(4.0, 12.0)
-		loot.append({"node": n, "gold": share, "ttl": 180.0, "spin": randf_range(-0.4, 0.4), "faction": ship.faction, "tier": int(ship.get_meta("tier", 0))})
+		loot.append({"node": n, "gold": share, "ttl": 180.0, "faction": ship.faction, "tier": int(ship.get_meta("tier", 0))})
 
 
 func _on_player_sunk(_ship: Ship, _killer: Node) -> void:
@@ -5241,7 +5249,7 @@ func _interact() -> void:
 			Game.add_gold(g3)
 			Game.chests_opened.append(c3["id"])
 			quest_event("on_chest_opened", [c3["id"]])
-			(c3["node"] as Node3D).queue_free()
+			SalvageKit.open_chest(c3["node"])
 			((_foot_opt["site"] as Node).get("chests") as Array).erase(c3)
 			Sfx.play("chest_open")
 			Sfx.play("coin")
@@ -5255,8 +5263,7 @@ func _update_loot(delta: float) -> void:
 		var n: Node3D = l["node"]
 		l["ttl"] = float(l["ttl"]) - delta
 		var p := n.global_position
-		n.global_position.y = Waves.height(p.x, p.z) - 0.35
-		n.rotation.y += float(l["spin"]) * delta
+		SalvageKit.float_step(n, delta)
 		var got := false
 		if is_instance_valid(player_ship) and not player_ship.sinking and player_aboard():
 			if p.distance_to(player_ship.global_position) < player_ship.half_len + 9.0:
@@ -9975,6 +9982,10 @@ func _run_scenario() -> void:
 		"ab4":
 			# AB4: đánh / bắn dân thường, truy nã chỉ khi trúng người, nổ súng thì dân hoảng loạn (tools/ab4_test.gd). In "AB4 OK".
 			await (load("res://tools/ab4_test.gd") as Script).call("run", self)
+			get_tree().quit()
+		"daybien":
+			# AH12–AH14: đáy biển kín hải đồ, sinh vật, chỗ lặn nhiều kiểu, hàng trôi (tools/daybien_test.gd, GM_PART=1..4). In "DAYBIEN OK".
+			await (load("res://tools/daybien_test.gd") as Script).call("run", self)
 			get_tree().quit()
 		"phatau":
 			# AF2: nhiệm vụ lén phá ba tàu neo (tools/sabotage_test.gd, chia phần bằng GM_PART=a|b|c). In "PHATAU OK".

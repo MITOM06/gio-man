@@ -34,7 +34,8 @@ var depth := 20.0
 var wreck: Node3D = null
 var wreck_pos := Vector3.ZERO      # toàn cục
 
-var _noise := FastNoiseLite.new()
+var _noise: FastNoiseLite
+var _sea: SeaFloor = null          # đáy biển chung cả hải đồ; không có (tools/dive_view.gd) thì tự dựng nền
 var _rng := RandomNumberGenerator.new()
 var _content: Node3D
 var _check := 0.0
@@ -56,14 +57,13 @@ func setup(d: Dictionary) -> void:
 	collision_layer = 1
 	collision_mask = 0
 	_rng.seed = int(d.get("seed", 1))
-	_noise.seed = int(d.get("seed", 1))
-	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	_noise.frequency = 0.035
-	_noise.fractal_octaves = 3
+	_noise = floor_noise(int(d.get("seed", 1)))
 	_content = Node3D.new()
 	_content.name = "Content"
 	add_child(_content)
-	_build_seabed()
+	_sea = SeaFloor.main
+	if _sea == null:
+		_build_seabed()
 	_build_wreck()
 	_build_chests()
 	_build_pearls()
@@ -74,10 +74,25 @@ func setup(d: Dictionary) -> void:
 
 # ---------- Đáy biển ----------
 
+static func floor_noise(sd: int) -> FastNoiseLite:
+	var n := FastNoiseLite.new()
+	n.seed = sd
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n.frequency = 0.035
+	n.fractal_octaves = 3
+	return n
+
+
+## Nền điểm lặn (x, z cục bộ): scripts/sea_floor.gd dùng đúng công thức này rồi nối êm ra đáy biển khơi.
+static func floor_h(noise: FastNoiseLite, d: float, x: float, z: float) -> float:
+	return -d + noise.get_noise_2d(x, z) * 1.3 + noise.get_noise_2d(x * 4.0 + 50.0, z * 4.0) * 0.25
+
+
 func _h(x: float, z: float) -> float:
+	if _sea != null:
+		return _sea.at(position.x + x, position.z + z)
 	var r := sqrt(x * x + z * z) / radius
-	var base := -depth + _noise.get_noise_2d(x, z) * 1.3 + _noise.get_noise_2d(x * 4.0 + 50.0, z * 4.0) * 0.25
-	return base - 10.0 * smoothstep(0.78, 1.0, r)
+	return floor_h(_noise, depth, x, z) - 10.0 * smoothstep(0.78, 1.0, r)
 
 
 ## Cao độ đáy (số âm) tại toạ độ toàn cục; ngoài điểm lặn trả về -200.
@@ -535,20 +550,28 @@ func _build_chests() -> void:
 		var gold := int(_rng.randf_range(600.0, 2200.0) * depth / 20.0)
 		var zz := lerpf(-L * 0.3, L * 0.3, (i + 0.5) / float(count)) + _rng.randf_range(-1.5, 1.5)
 		var lp := _wreck_local(Vector3((B * 0.5 + 2.4 + _rng.randf_range(0.0, 1.6)) * -side, 0, zz))
+		# Rương đã mở từ trước vẫn nằm đó, nắp bật, rỗng. Không rút thêm số ngẫu nhiên: thứ tự _rng quyết định vàng, vị trí của điểm lặn cũ.
 		if Game.chests_opened.has(cid):
+			_add_chest(cid, 0, lp, Vector3(0.10, float(hash(cid) % 628) * 0.01, 0.08))
 			continue
-		var n := Island.kit("chest")
-		n.position = lp + Vector3(0, -0.08, 0)
-		n.rotation = Vector3(_rng.randf_range(-0.2, 0.2), _rng.randf() * TAU, _rng.randf_range(-0.15, 0.15))
-		n.scale = Vector3.ONE * 1.2
-		_content.add_child(n)
-		var glow := OmniLight3D.new()
-		glow.light_color = Color(1.0, 0.82, 0.35)
-		glow.light_energy = 2.2
-		glow.omni_range = 7.0
-		glow.position = Vector3(0, 1.3, 0)
-		n.add_child(glow)
-		chests.append({"id": cid, "node": n, "gold": gold})
+		_add_chest(cid, gold, lp, Vector3(_rng.randf_range(-0.2, 0.2), _rng.randf() * TAU, _rng.randf_range(-0.15, 0.15)))
+
+
+## Đặt một rương ở p (cục bộ), vùi chân trong cát. gold = 0: rương đã mở (rỗng, không tương tác).
+func _add_chest(cid: String, gold: int, p: Vector3, rot: Vector3) -> void:
+	var n := SalvageKit.sunken_chest(gold <= 0)
+	n.position = p + Vector3(0, -0.10, 0)
+	n.rotation = rot
+	_content.add_child(n)
+	if gold <= 0:
+		return
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(1.0, 0.82, 0.35)
+	glow.light_energy = 2.2
+	glow.omni_range = 7.0
+	glow.position = Vector3(0, 1.1, 0.3)
+	n.add_child(glow)
+	chests.append({"id": cid, "node": n, "gold": gold})
 
 
 func _free_spot(min_r: float, max_r: float) -> Vector3:
