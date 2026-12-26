@@ -3916,6 +3916,7 @@ func _start_boarding(e: Ship, haul := false, by_foe := false) -> void:
 	e.boarded = true
 	e.speed = 0.0
 	e.sail_level = 0
+	e.keeps_afloat = not haul
 	_boarding = {"enemy": e, "side": side, "t": 0.0, "done": false, "foes": [], "haul": haul, "by_foe": by_foe}
 	if not haul:
 		e.rotation.y = s.rotation.y
@@ -4146,6 +4147,7 @@ func _end_boarding(victory: bool) -> void:
 		e.crew_count = left
 		e.crew_spawned = false
 		e.boarded = false
+		e.keeps_afloat = false
 		if victory and not e.sinking:
 			e.loot_gold = 0
 			if to_fleet:
@@ -4173,6 +4175,8 @@ func _update_boarding(delta: float) -> void:
 		# Giữ hai tàu áp sát nhau.
 		e.rotation.y = s.rotation.y
 		e.global_position = s.global_position + s.right() * side * (s.half_beam + e.half_beam + Grapple.JOIN_GAP)
+	# AE6: đã sát mạn, hoặc mình đã đu sang trong lúc còn kéo, thì tàu địch không tự nổ.
+	e.keeps_afloat = not e.keg_hit and (not hauling() or (character.active and character.ship == e))
 	_boarding["t"] = float(_boarding["t"]) + delta
 	if bool(_boarding["done"]):
 		if float(_boarding["t"]) >= 0.0:
@@ -4836,6 +4840,9 @@ func _update_foot() -> void:
 				if not _gangway.is_empty():
 					var gt: Vector3 = _gangway.top
 					_add_opt(best, Vector2(lp.x - gt.x, lp.z - gt.z).length(), 2.0, {"type": "gang_down", "text": tr("[F] Xuống thang mạn")})
+				var sprit_out: Vector3 = ShipLayout.bowsprit(pr).out
+				# Đứng sát gốc xà thì ưu tiên hơn súng quay (0,4) ở mạn gần đó.
+				_add_opt(best, Vector2(lp.x - sprit_out.x, lp.z - sprit_out.z).length() * 0.35, 0.35, {"type": "sprit", "text": tr("[F] Bước lên xà mũi")})
 				for m: Dictionary in s.mast_list:
 					for sd: float in [-1.0, 1.0]:
 						_add_opt(best, lp.distance_to(ShipLayout.shroud_foot(pr, m, sd)), 1.7, {"type": "shroud", "mast": m, "side": sd, "text": tr("[F] Leo dây lên chòi quan sát")})
@@ -5075,6 +5082,8 @@ func _interact() -> void:
 		"cargo":
 			Sfx.play("chest_open")
 			Game.say(tr("Kho hàng: %d / %d chỗ. %s") % [Economy.cargo(), Economy.capacity(), _cargo_list()])
+		"sprit":
+			ch.start_sprit()
 		"shroud":
 			var m: Dictionary = _foot_opt["mast"]
 			var path := ShipLayout.shroud_path(ch.ship.prof, m, float(_foot_opt["side"]))
@@ -7706,6 +7715,8 @@ func _gr_sink(ok: Callable) -> void:
 	await _wait(0.5)
 	var s := player_ship
 	s.hp = s.max_hp * 0.1
+	e.keg_hit = true           # AE6: đang áp mạn thì chỉ thùng thuốc nổ gài mới đánh chìm được
+	e.keeps_afloat = false
 	e.weather_damage(e.hp * 10.0, e.global_position)
 	await _wait(2.0)
 	ok.call(not s.sinking and s.hp > 0.0 and s.hp < s.max_hp * 0.1, "no_tau_bi_moc_khong_keo_chim_tau_minh (hp=%.0f)" % s.hp)
@@ -9747,6 +9758,10 @@ func _run_scenario() -> void:
 		"noclip":
 			# 23/12: người, vật, xác chết không xuyên qua nhau (scripts/noclip_test.gd). In "NOCLIP OK".
 			await (load("res://scripts/noclip_test.gd") as Script).call("run", self)
+			get_tree().quit()
+		"ae46":
+			# AE4-AE6: bơi không chém; tàu đã chiếm / đang áp mạn không tự nổ (tools/ae46_test.gd). In "AE46 OK".
+			await (load("res://tools/ae46_test.gd") as Script).call("run", self)
 			get_tree().quit()
 		"grapple":
 			await _test_grapple()
@@ -13671,7 +13686,7 @@ func _run_scenario() -> void:
 			ash.sail_level = 0
 			ash.sail_target = 0
 			ash._update_sails(100.0)
-			var hz: float = (ShipLayout.bowsprit(ap).heel as Vector3).z
+			var hz: float = (ShipLayout.bowsprit(ap).out as Vector3).z
 			await asnap.call("mui_boong", Vector3(1.9, F + 4.2, hz + 5.5), Vector3(0, F + 2.0, bow), 70.0)
 			await asnap.call("mui_tren", Vector3(0.01, F + 14.0, bow + 5.0), Vector3(0, F, bow + 4.0), 60.0)
 			# Đi bộ thật ra tới mũi (đi bên cạnh cột bitt và súng đuổi).
@@ -13691,7 +13706,31 @@ func _run_scenario() -> void:
 					if to.z < sx0 and not seen9.has(key):
 						seen9[key] = true
 						queue.append(to)
-			aok.call(best - front_z < 1.2, "di_toi_mui (con %.2f m)" % (best - front_z))
+			aok.call(best - front_z < 1.7, "di_toi_mui (con %.2f m)" % (best - front_z))
+			# Bước lên xà mũi: giữ thăng bằng thì đi ra quá mũi được, nghiêng quá thì rơi xuống biển.
+			var bsw := ShipLayout.bowsprit(ap)
+			_enter_deck(ShipLayout.move_on_deck(ap, ash.obstacles, Vector3(0.55, F, (bsw.out as Vector3).z + 0.3), Vector2.ZERO), 0.0)
+			await _wait(0.3)
+			aok.call(str(_foot_opt.get("type", "")) == "sprit", "co_nhac_buoc_len_xa_mui (%s)" % str(_foot_opt.get("type", "")))
+			character.start_sprit()
+			character.cam_yaw = 0.0
+			var tw9 := 0.0
+			Input.action_press("move_fwd")
+			while tw9 < 5.0 and character.level == "sprit":
+				character.sprit_lean = clampf(character.sprit_lean, -0.6, 0.6)      # người chơi giữ thăng bằng
+				await get_tree().physics_frame
+				tw9 += get_physics_process_delta_time()
+			Input.action_release("move_fwd")
+			aok.call(character.level == "sprit" and character.local.z < float(bsw.front) - 0.8, "di_ra_qua_mui (con %.1f m qua song mui)" % (float(bsw.front) - character.local.z))
+			character.sprit_lean = 0.7
+			await asnap.call("xa_mui", Vector3(4.0, F + 4.0, float(bsw.front) + 2.0), character.local + Vector3(0, 0.8, 0), 55.0)
+			character.sprit_lean = 1.2
+			await _wait(4.0)
+			aok.call(character.level == "swim", "nghieng_qua_thi_roi_xuong_bien (%s)" % character.level)
+			character.set_active(false)
+			_enter_sail()
+			_enter_deck(ShipLayout.gangway(ap, -1.0) + Vector3(1.0, 0, 0), 0.0)
+			await _wait(0.5)
 			# Miệng hầm để mở.
 			var hp0 := ShipLayout.hatch_pos(ap)
 			var hdir := signf(float(ShipLayout.stairs(ap)[0].z_bot) - float(ShipLayout.stairs(ap)[0].z_top))

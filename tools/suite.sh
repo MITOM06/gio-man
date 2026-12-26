@@ -16,8 +16,12 @@ for sc in $scenes; do
 done
 for sh in $ships; do jobs_list+=("decks:$sh"); done
 run_one() { local sc=${1%%:*} sh=${1#*:}; local log=$out/${sc}${sh:+_$sh}.log
-  GM_NOSAVE=1 GM_SCENE=$sc ${sh:+GM_SHIP=$sh} tools/run.sh 420 $log --headless --path . ; }
-i=0
-for j in $jobs_list; do run_one $j & ((i++)); (( i % par == 0 )) && wait; done; wait
-godot --headless --audio-driver Dummy --path . res://tools/layout_check.tscn > $out/layout_check.log 2>&1
+  env GM_NOSAVE=1 GM_SCENE=$sc ${sh:+GM_SHIP=$sh} tools/run.sh 420 $log --headless --path . ; }
+# Luôn giữ đủ $par cái đang chạy (không đợi cả cặp xong mới chạy tiếp).
+for j in $jobs_list; do
+  while (( ${#jobstates} >= par )); do sleep 0.5; done
+  run_one $j &
+done
+wait
+tools/run.sh 300 $out/layout_check.log --headless --path . res://tools/layout_check.tscn
 echo "SUITE DONE: ${#jobs_list} kịch bản" | tee $out/DONE

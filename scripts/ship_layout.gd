@@ -14,7 +14,7 @@ const CABIN_MIN_H := 2.0        # khoang dưới lầu lái phải cao ít nhấ
 const DOOR_OPEN := 0.85         # cửa mở quá chừng này mới đi qua được
 const HATCH_TOP := 2.1          # [F] Xuống hầm: đứng quanh đoạn đầu miệng hầm dài chừng này (m)
 const COAMING_H := 0.4          # gờ chắn nước quanh miệng hầm cao chừng này (đầu lối xuống chỉ là ngưỡng thấp)
-const BOW_HEAD := 2.2           # mặt dưới xà mũi cao hơn sàn boong chừng này ở chỗ thấp nhất (đi lọt đầu)
+const BOWSPRIT_STEEVE := 0.38  # góc ngóc của xà mũi (rad, ~22°)
 const STERN_L := 32.0           # tàu dài từ cỡ này có hai pháo đuôi (scripts/ship_builder.gd)
 
 # Tiện nghi theo cỡ tàu (AE2): tàu thật càng nhỏ càng ít chỗ. Một chỗ duy nhất, mọi nơi khác hỏi qua amenities().
@@ -577,28 +577,24 @@ static func hold_entry(p: Dictionary) -> Vector3:
 
 # ---------- Xà mũi (bowsprit) và pháo đuôi ----------
 
-## Xà mũi: gốc kê trên cột bitt sau hai khẩu súng đuổi, chạy qua đầu người ra quá sống mũi.
-## { heel, dir, r, front (z sống mũi), cap (đầu xà chính), tip (đầu xà nối) }.
+## Xà mũi như tàu thật: gốc nằm trong thân (dưới boong), chui lên khỏi boong gần mũi, tì lên đầu sống mũi rồi
+## vươn chéo ra ngoài. Người đi hai bên, không chui phía dưới.
+## { heel (gốc, dưới boong), out (chỗ chui lên khỏi boong), dir, r, front (z sống mũi), rest (độ cao tim xà ở đó),
+##   cap (đầu xà chính), tip (đầu xà nối) }.
 static func bowsprit(p: Dictionary) -> Dictionary:
 	var L: float = p.L
 	var r: float = (0.12 + L * 0.006) * 0.8
 	var front := ShipBuilder.z_at(p, 0.0, ShipBuilder.deck_y(p, 0.0) + float(p.bul))
-	var muzzle := ShipBuilder.z_at(p, 0.06, ShipBuilder.deck_y(p, 0.06) + float(p.bul) + 0.16) - 0.55
-	var hz := minf(muzzle + 2.7, z_of(p, 0.15))
-	var heel := Vector3(0.0, floor_y(p, 0.0, hz) + BOW_HEAD + r, hz)
-	var dir := Vector3(0.0, sin(0.19), -cos(0.19))
-	var to_front := (hz - front) / -dir.z
-	return {"heel": heel, "dir": dir, "r": r, "front": front,
-		"cap": heel + dir * (to_front + L * 0.23), "tip": heel + dir * (to_front + L * 0.36)}
-
-
-## Trần thấp nhất phía trên đầu tại pos (mặt dưới xà mũi); INF nếu trống.
-static func head_room(p: Dictionary, pos: Vector3) -> float:
-	var b := bowsprit(p)
-	var heel: Vector3 = b.heel
-	if absf(pos.x) > float(b.r) + 0.25 or pos.z > heel.z + 0.3 or pos.z < float(b.front) - 0.5:
-		return INF
-	return heel.y + (heel.z - pos.z) * tan(0.19) - float(b.r)
+	var rest := ShipBuilder.deck_y(p, 0.0) + float(p.bul) + r * 0.6
+	var fy := floor_y(p, 0.0, front + 2.0)
+	var out_z := front + (rest - fy) / tan(BOWSPRIT_STEEVE)
+	fy = floor_y(p, 0.0, out_z)
+	out_z = front + (rest - fy) / tan(BOWSPRIT_STEEVE)
+	var out := Vector3(0.0, fy, out_z)
+	var dir := Vector3(0.0, sin(BOWSPRIT_STEEVE), -cos(BOWSPRIT_STEEVE))
+	var at_front := Vector3(0.0, rest, front)
+	return {"heel": out - dir * (0.7 / sin(BOWSPRIT_STEEVE)), "out": out, "dir": dir, "r": r, "front": front, "rest": rest,
+		"cap": at_front + dir * (L * 0.23), "tip": at_front + dir * (L * 0.36)}
 
 
 ## Miệng hai khẩu pháo đuôi (cục bộ tàu), bắn về phía sau qua lỗ pháo ở vách đuôi. [] nếu tàu nhỏ.

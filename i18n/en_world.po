@@ -1104,3 +1104,12 @@ msgstr "[G] Grapple and board %s"
 
 msgid "Chờ dây kéo hai tàu gần thêm rồi mới đu sang được"
 msgstr "Wait for the lines to haul the ships closer before swinging across"
+
+msgid "Xà mũi hẹp: W/S đi, A/D giữ thăng bằng."
+msgstr "The bowsprit is narrow: W/S to walk, A/D to keep balance."
+
+msgid "Trượt chân rơi khỏi xà mũi!"
+msgstr "You slipped off the bowsprit!"
+
+msgid "[F] Bước lên xà mũi"
+msgstr "[F] Step onto the bowsprit"

@@ -33,6 +33,10 @@ var chase_muzzles: Array = []   # miệng súng bắn đuổi đã đặt ở m�
 var mortars: Array = []     # khẩu cối đã đặt trên boong (scripts/mortar.gd); trống thì đạn bay từ giữa boong
 var ram_level := -1        # -1 = không húc (tàu AI); >= 0 = tàu người chơi, cấp mũi húc
 var _ram_cd := 0.0
+# AE5/AE6: tàu đang bị áp mạn hoặc đã chiếm (chờ nổ) thì không tự chìm vì cháy, thủng, va quệt, đạn lạc.
+# world.gd / doomed_fuse.gd đặt; thùng thuốc nổ người chơi gài (keg_hit) thì bỏ giữ.
+var keeps_afloat := false
+var keg_hit := false
 const CHASE_TIME := 2.6
 const STERN_TIME := 6.0
 const STERN_ARC := 0.45      # rad: pháo đuôi xoay được mỗi bên
@@ -325,7 +329,7 @@ func _physics_process(delta: float) -> void:
 		if ram_level >= 0 and hit_speed > 5.0 and _ram_cd <= 0.0:
 			for i in get_slide_collision_count():
 				var other := get_slide_collision(i).get_collider() as Ship
-				if other != null and not other.sinking:
+				if other != null and not other.sinking and not other.has_meta("doomed"):
 					_ram(other, hit_speed, get_slide_collision(i).get_position())
 					break
 		# Vẫn giữ đà quay: chạm bờ rồi còn phải quay mũi ra được.
@@ -726,13 +730,17 @@ func _ram(other: Ship, hit_speed: float, at: Vector3) -> void:
 
 # ---------- Sát thương ----------
 
+func _lose_hp(amount: float) -> void:
+	hp = maxf(minf(hp, 1.0) if keeps_afloat else 0.0, hp - amount)
+
+
 func take_damage(amount: float, pos: Vector3, attacker: Node) -> void:
 	if sinking:
 		return
 	amount *= 1.0 - mate_armor
 	if bracing:
 		amount *= BRACE_TAKE
-	hp = maxf(0.0, hp - amount)
+	_lose_hp(amount)
 	# Tự trúng thùng thuốc nổ mình rải (Hỏa Long Đỏ) thì giữ người bắn trước đó: không thì nó chìm vì lửa / thủng
 	# do người chơi gây ra mà không ai được tính (R2, 15/12: hạ Hỏa Long Đỏ mà không ghi đã hạ, không thưởng).
 	if attacker != self:
@@ -755,7 +763,7 @@ func weather_damage(amount: float, pos: Vector3) -> void:
 	amount *= 1.0 - mate_armor
 	if bracing:
 		amount *= BRACE_TAKE
-	hp = maxf(0.0, hp - amount)
+	_lose_hp(amount)
 	hit_people(pos, amount * 0.5)
 	morale = maxf(0.0, morale - amount / max_hp * 30.0)
 	FX.hull_hit(get_parent(), pos, self, amount)
@@ -844,7 +852,7 @@ func _update_hazards(delta: float) -> void:
 	for h: Dictionary in hazards.duplicate():
 		h.age = float(h.age) + delta
 		var fire: bool = h.type == "fire"
-		hp = maxf(0.0, hp - max_hp * (0.004 if fire else 0.002) * delta)
+		_lose_hp(max_hp * (0.004 if fire else 0.002) * delta)
 		var working := 0
 		if crew_spawned:
 			var gang := _hazard_workers(h)
@@ -864,10 +872,10 @@ func _update_hazards(delta: float) -> void:
 		_one_hazard_fx(h, delta)
 		if float(h.work) >= (FIRE_WORK if fire else LEAK_WORK):
 			_remove_hazard(h)
-		elif bool(h.powder) and float(h.age) >= POWDER_FUSE:
+		elif bool(h.powder) and float(h.age) >= POWDER_FUSE and not keeps_afloat:
 			var at: Vector3 = visual.global_transform * (h.pos as Vector3)
 			_remove_hazard(h)
-			hp = maxf(0.0, hp - max_hp * 0.4)
+			_lose_hp(max_hp * 0.4)
 			hit_people(at, 40.0, 0.8)
 			# Kho thuốc nằm dưới boong: quả cầu lửa trồi lên khỏi mặt boong.
 			FX.explosion(get_parent(), visual.global_transform * Vector3(0, ShipBuilder.deck_y(prof, ShipLayout.t_of(prof, (h.pos as Vector3).z)), (h.pos as Vector3).z), 1.6)

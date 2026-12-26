@@ -284,6 +284,8 @@ func _damage_ship(s: Ship, dmg: float, at: Vector3, by: Node) -> void:
 	if not is_instance_valid(s) or s.sinking:
 		return
 	var hp0 := s.hp
+	s.keg_hit = true
+	s.keeps_afloat = false
 	s.take_damage(dmg, at, by)
 	_hits.ship_dmg = float(_hits.get("ship_dmg", 0.0)) + (hp0 - s.hp)
 

@@ -101,8 +101,8 @@ msgstr "— In the water —"
 msgid "W A S D: bơi (khi đã lặn, W bơi theo hướng nhìn)  ·  Shift: bơi nhanh"
 msgstr "W A S D: swim (when diving, W swims where you look)  ·  Shift: swim fast"
 
-msgid "Giữ C: lặn  ·  giữ Space: ngoi lên  ·  chuột trái: chém"
-msgstr "Hold C: dive  ·  hold Space: surface  ·  left click: slash"
+msgid "Giữ C: lặn  ·  giữ Space: ngoi lên  ·  đang bơi thì không chém, không bắn được"
+msgstr "Hold C: dive  ·  hold Space: surface  ·  no slashing or shooting while swimming"
 
 msgid "F: mở rương dưới đáy  ·  bơi vào mạn tàu: bám trèo lên"
 msgstr "F: open seabed chests  ·  swim into a hull: climb aboard"
