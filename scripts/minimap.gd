@@ -270,6 +270,9 @@ func _draw() -> void:
 			continue
 		if not big and e.global_position.distance_to(focus) > (1800.0 if Economy.level("gear", "nhom") >= 1 else 900.0):
 			continue
+		if not e.is_target():      # đã chiếm, đang cháy bỏ trống: chấm xám nhỏ
+			draw_circle(c + ev, 2.5, Color(0.55, 0.55, 0.55))
+			continue
 		draw_circle(c + ev, 3.5, Color(0.95, 0.2, 0.15) if e.faction == "pirate" else (Color(1, 1, 1) if e.faction == "navy" else Color(0.35, 0.65, 1.0)))
 
 	# Vòi rồng (vòng trắng xoáy) và sóng độc (vạch trắng kèm hướng chạy).

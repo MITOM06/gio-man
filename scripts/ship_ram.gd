@@ -1,0 +1,90 @@
+class_name ShipRam
+extends RefCounted
+## AH2: hai tàu đâm nhau thì CẢ HAI đều hỏng, theo tốc độ ép vào nhau (cạ mạn thì gần bằng 0), cỡ tàu và chỗ chạm:
+## mũi cứng hơn hông nên bên bị đâm vào hông hỏng nặng hơn. Mũi sắt (Ship.ram_level > 0: nâng cấp "hup" của tàu mình,
+## chiến hạm huyền thoại kiểu "ram") đâm bằng mũi thì bên kia đau gấp (1 + cấp) lần và mũi mình đỡ bấy nhiêu lần.
+## Không tính: cạ nhẹ, đang móc áp mạn, tàu đã chiếm chờ nổ, hai tàu máy không thù nhau.
+
+const MIN_SPEED := 4.0      # m/s ép vào nhau: chậm hơn là chạm, không phải đâm
+const PER_SPEED := 5.0      # máu mất cho mỗi m/s (hai tàu bằng nhau, đâm bằng mũi)
+const FLANK := 0.35         # chạm bằng hông thì chỉ gây chừng này phần
+const BOW := 0.64           # cos góc giữa hướng mũi và hướng đâm: hơn chừng này là đâm bằng mũi (mũi sắt mới có tác dụng)
+const REST := 1.6           # giây trước khi hai tàu này đâm được lần nữa
+
+
+## dash: vận tốc của a ngay trước khi chạm. Trả true nếu là một cú đâm (đã trừ máu hai bên).
+static func crash(a: Ship, b: Ship, dash: Vector3, col: KinematicCollision3D) -> bool:
+	if a.sinking or b.sinking or a.boarded or b.boarded or not a.is_target() or not b.is_target() or not _counts(a, b):
+		return false
+	var n := col.get_normal()        # từ b sang a
+	n.y = 0.0
+	if n.length() < 0.1:
+		return false
+	n = n.normalized()
+	var push_a := maxf(-dash.dot(n), 0.0)
+	var push_b := maxf((b.forward() * b.speed).dot(n), 0.0)
+	var closing := -(dash - b.forward() * b.speed).dot(n)
+	if closing < MIN_SPEED:
+		return false
+	a._ram_cd = REST
+	b._ram_cd = REST
+	var at := col.get_position()
+	at.y = maxf(at.y, 0.8)
+	var bow_a := clampf(-a.forward().dot(n), 0.0, 1.0)
+	var bow_b := clampf(b.forward().dot(n), 0.0, 1.0)
+	var to_b := _damage(a, b, closing, bow_a, bow_b)
+	var to_a := _damage(b, a, closing, bow_b, bow_a)
+	var enemies := _enemies(a, b)
+	_take(b, to_b, at, a if enemies or push_a >= push_b else null)
+	_take(a, to_a, at, b if enemies or push_b > push_a else null)
+	_lurch(a, at, closing, bow_a)
+	_lurch(b, at, closing, bow_b)
+	a.speed *= 0.5
+	b.speed *= 0.5
+	Sfx.play("hit", at, 6.0)
+	Splinters.pool(a.get_parent()).planks(at + Vector3.UP, Vector3.UP, int(clampf(closing, 4.0, 14.0)), FX.RAW_WOOD, FX.RAW_WOOD, 1.0)
+	for s: Ship in [a, b]:
+		if s.faction == "player":
+			FX.shake(clampf(closing * 0.05, 0.25, 0.7), 0.5)
+			var lost := to_a if s == a else to_b
+			if lost > s.max_hp * 0.03:
+				Game.say(Loc.t("Hai tàu đâm nhau! Thân tàu mình mất %d máu.") % int(lost))
+	return true
+
+
+## Máu bên bị hại mất khi by đâm vào.
+static func _damage(by: Ship, victim: Ship, closing: float, bow_by: float, bow_victim: float) -> float:
+	var mass := clampf(float(by.spec["length"]) / float(victim.spec["length"]), 0.5, 2.0)
+	var d := closing * PER_SPEED * mass * lerpf(FLANK, 1.0, bow_by)
+	if by.ram_level > 0 and bow_by > BOW:
+		d *= 1.0 + by.ram_level
+	if victim.ram_level > 0 and bow_victim > BOW:
+		d /= 1.0 + victim.ram_level
+	return d
+
+
+## Hai tàu máy cùng phe (hoặc không thù nhau) đi cạnh nhau va quệt thì chỉ khựng lại, không tự diệt nhau.
+static func _counts(a: Ship, b: Ship) -> bool:
+	return a.faction == "player" or b.faction == "player" or Nations.hostile(a, b) or Nations.hostile(b, a)
+
+
+static func _enemies(a: Ship, b: Ship) -> bool:
+	for p: Array in [[a, b], [b, a]]:
+		if (p[0] as Ship).faction == "player":
+			var o := p[1] as Ship
+			return o.faction == "pirate" or (o.faction == "navy" and Game.notoriety >= 0.25)
+	return true
+
+
+## by = null: không ai có lỗi với bên này (tàu buôn tự lao vào mình thì mình không bị truy nã, nó cũng không trả đũa).
+static func _take(s: Ship, dmg: float, at: Vector3, by: Ship) -> void:
+	if by == null:
+		s.weather_damage(dmg, at)
+	else:
+		s.take_damage(dmg, at, by)
+
+
+## Bị đâm vào hông thì nghiêng đi, đâm bằng mũi thì chúi.
+static func _lurch(s: Ship, at: Vector3, closing: float, bow: float) -> void:
+	var k := clampf(closing / 12.0, 0.3, 1.0)
+	s.kick(signf(s.to_local(at).x) * -0.11 * k * (1.0 - bow), 0.05 * k * bow)

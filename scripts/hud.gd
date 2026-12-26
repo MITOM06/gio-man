@@ -1458,7 +1458,7 @@ func _update_target() -> void:
 	var best: Ship = null
 	var bs := 0.6
 	for e0: Variant in world.get("enemies"):
-		if not is_instance_valid(e0) or (e0 as Ship).sinking:
+		if not is_instance_valid(e0) or not (e0 as Ship).is_target():
 			continue
 		var e := e0 as Ship
 		var d := e.global_position.distance_to(focus)
@@ -1533,6 +1533,8 @@ func _draw_overlay() -> void:
 			continue
 		var sp := _to_canvas(cam.unproject_position(wp))
 		var col := Color(0.95, 0.25, 0.2) if e.faction == "pirate" else (Color(0.95, 0.95, 1.0) if e.faction == "navy" else Color(0.45, 0.72, 1.0))
+		if not e.is_target():
+			col = Color(0.5, 0.5, 0.5)        # đã chiếm, đang cháy bỏ trống: không còn là địch
 		var en_name := tr(e.display_name)
 		var tw := font.get_string_size(en_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 8.0
 		var ly := -6.0
