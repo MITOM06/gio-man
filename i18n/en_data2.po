@@ -53,7 +53,7 @@ msgstr "Few merchants call these days. Scared of pirates, I reckon."
 msgid "Thợ gốm"
 msgstr "Potter"
 
-msgid "Chum này đựng nước ngọt đi biển cả tháng không hỏng."
+msgid "Vò này đựng nước ngọt đi biển cả tháng không hỏng."
 msgstr "This jar keeps fresh water sweet a whole month at sea."
 
 msgid "Phu khuân vác"

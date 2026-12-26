@@ -14,7 +14,7 @@ const NPCScript := preload("res://scripts/npc.gd")
 
 ## leg: tuyến đường (chỉ số trong mainland.roads) — xem Mainland.ROUTE.
 const SITES := {
-	"nong_trai": {"name": "Nông trại Bờ Tre", "leg": 3},
+	"nong_trai": {"name": "Nông trại Bờ Sồi", "leg": 3},
 	"mo_da": {"name": "Mỏ đá Hang Dơi", "leg": 5},
 	"tram_gac": {"name": "Trạm gác Đèo Gió", "leg": 1},
 	"cho_duong": {"name": "Chợ ven đường Ba Ngả", "leg": 7},

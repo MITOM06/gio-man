@@ -471,7 +471,7 @@ func walk_to(target: Vector3, max_t := 60.0, run := false, arrive := 2.2, label 
 					print("PT stuck ", label, " n=", stuck_n, " at ", _vstr(p2), " y=", snappedf(p2.y, 0.1), " goal=", _vstr(target), " st=", _char_state(ch), " ground=", _ground_probe(ch), " cols=", _cols(ch).slice(0, 2))  # no-tr
 				if stuck_n % 3 == 0:
 					side = -side
-				# Kẹt lâu (vd. giữa các luống chè): né rộng dần và lâu hơn.
+				# Kẹt lâu (vd. giữa các luống nho): né rộng dần và lâu hơn.
 				var k := mini(stuck_n / 6, 3)
 				detour = side * [1.25, 1.6, 2.1, 2.6][k]
 				detour_t = [1.6, 2.5, 3.5, 4.5][k]
@@ -1464,7 +1464,7 @@ func _leg_road_tea() -> void:
 	await _road_walk("lam_hai", "doi_che")
 
 
-## Vòng Đá Ba Gió (câu đố thắp lửa theo đường mặt trời), từ Làng Đồi Chè đi bộ băng đồng tới.
+## Vòng Đá Ba Gió (câu đố thắp lửa theo đường mặt trời), từ Làng Đồi Nho đi bộ băng đồng tới.
 func _leg_stone_circle() -> void:
 	var sp: Dictionary = Ruins.spots.get("vong_da_ba_gio", {})
 	if sp.is_empty():
@@ -1473,7 +1473,7 @@ func _leg_stone_circle() -> void:
 	var pos: Vector3 = sp["pos"]
 	if w.mode != 1 or w.character.ship != null:
 		w.rescue_to_ship()
-		note("không ở trên bờ: đặt người ở Đồi Chè")
+		note("không ở trên bờ: đặt người ở Đồi Nho")
 		var dc := _isl("doi_che")
 		w.mode = 1
 		w.character.set_active(true)
@@ -1482,8 +1482,8 @@ func _leg_stone_circle() -> void:
 	var d0: float = Vector2(pos.x - w.character.global_position.x, pos.z - w.character.global_position.z).length()
 	print("PT circle from ", _vstr(w.character.global_position), " to ", _vstr(pos), " dist=", int(d0))  # no-tr
 	w.test_speed = 2.0
-	# Làng Đồi Chè có đồi chè từng vòng (luống cao 0,75 m) bao quanh: ra khỏi làng theo đường đất như người chơi.
-	if OS.get_environment("GM_PT_STRAIGHT") == "":  # gỡ lỗi: đi thẳng qua đồi chè
+	# Làng Đồi Nho có vườn nho từng vòng bao quanh: ra khỏi làng theo đường đất như người chơi.
+	if OS.get_environment("GM_PT_STRAIGHT") == "":  # gỡ lỗi: đi thẳng qua vườn nho
 		await _exit_by_road("doi_che", pos)
 	await walk_to(pos, 400.0, true, 10.0, "Vòng Đá Ba Gió")
 	w.test_speed = 1.0

@@ -1,10 +1,11 @@
 class_name TownProps
 extends RefCounted
-## O4c (14/12): kiến trúc từng nơi trên lục địa. Đồ dựng chung cho towns.gd: mái ngói cong bốn mái có đầu đao
-## vểnh, cột gỗ trên chân tảng, nền đá có bậc thềm, chum vại tiện tròn có quai, lò rồng, lò bầu, đống củi, đình,
-## chùa hai tầng mái, tam quan, cây đa, gác chuông, nhà nguyện, đài phun, cổng thành, ruộng muối, luống chè.
+## O4c (14/12): kiến trúc từng nơi trên lục địa. Đồ dựng chung cho towns.gd, fort.gd, waysides.gd, outpost_kit.gd,
+## euro_props.gd: lưới tự dựng (Geo), khối tiện tròn, cột, nền đá có bậc thềm, sân lát, bình vò hai quai, lò gốm tròn,
+## đống củi, gác chuông, nhà nguyện, đài phun, cổng thành, cột cờ, ruộng muối, luống nho.
+## AH15 (26/12): bối cảnh châu Âu / châu Mỹ. Toà thị chính, nhà chợ, nhà thờ dòng tu, lò hình chai... ở euro_props.gd.
 ## Mọi hình gộp vào GeoKit.Batch của towns.gd (mỗi vật liệu một mặt: vài draw call mỗi nơi). Khối đứng / va được
-## đều có va chạm (qua Island._add_shape / _collide_*), trừ luống chè dùng thân tĩnh riêng (xem tea_rows()).
+## đều có va chạm (qua Island._add_shape / _collide_*), trừ luống nho dùng thân tĩnh riêng (xem vine_rows()).
 ## Vật liệu chỉ chọn ở mat(): đổi sang vật liệu PBR (O4b) thì sửa mỗi hàm đó.
 
 static var _cache := {}
@@ -43,8 +44,6 @@ static func mat(kind: String) -> Material:
 			return Settlement.m_dark()
 		"wood_old":
 			return Settlement.m_old()
-		"lacquer":
-			return Island._plank_mat("o4c_lacquer", Color(0.62, 0.17, 0.10))
 		"gold":
 			return GeoKit.flat("o4c_gold", Color(0.78, 0.60, 0.26), 0.35, 0.7)
 		"bronze":
@@ -79,12 +78,12 @@ static func mat(kind: String) -> Material:
 			return GeoKit.flat("o4c_salt", Color(0.96, 0.96, 0.94), 0.55)
 		"salt_crust":
 			return GeoKit.flat("o4c_crust", Color(0.90, 0.90, 0.86), 0.7)
-		"tea":
-			if not _cache.has("mat_tea"):
+		"vine":
+			if not _cache.has("mat_vine"):
 				var sm := ShaderMaterial.new()
-				sm.shader = load("res://shaders/tea_bush.gdshader")
-				_cache["mat_tea"] = sm
-			return _cache["mat_tea"]
+				sm.shader = load("res://shaders/vine_row.gdshader")
+				_cache["mat_vine"] = sm
+			return _cache["mat_vine"]
 		"leaf":
 			return Island._nature_mat("leafsGreen")
 		"bark":
@@ -276,200 +275,7 @@ static func ground_min(I: Island, at: Vector2, yaw: float, W: float, D: float) -
 	return y
 
 
-# ---------- Mái ngói cong bốn mái (mái đình / chùa), đầu đao vểnh ----------
-
-## Điểm trên mái (khung cục bộ: nóc theo trục Z, mép mái ở y = 0). patch 0 = +X, 1 = -X, 2 = +Z, 3 = -Z;
-## s chạy dọc mép mái, t từ mép (0) lên nóc (1). Gần góc mép mái vểnh lên và vươn ra (đầu đao).
-static func _rp(R: Dictionary, patch: int, s: float, t: float) -> Vector3:
-	var hw: float = R["hw"]
-	var hd: float = R["hd"]
-	var r: float = R["r"]
-	var e0 := Vector2(hw, -hd)
-	var e1 := Vector2(hw, hd)
-	var t0 := Vector2(0, -r)
-	var t1 := Vector2(0, r)
-	match patch:
-		1:
-			e0 = Vector2(-hw, hd)
-			e1 = Vector2(-hw, -hd)
-			t0 = Vector2(0, r)
-			t1 = Vector2(0, -r)
-		2:
-			e0 = Vector2(hw, hd)
-			e1 = Vector2(-hw, hd)
-			t0 = Vector2(0, r)
-			t1 = t0
-		3:
-			e0 = Vector2(-hw, -hd)
-			e1 = Vector2(hw, -hd)
-			t0 = Vector2(0, -r)
-			t1 = t0
-	var L := e0.distance_to(e1)
-	var clen: float = R["clen"]
-	var q := e0.lerp(e1, s).lerp(t0.lerp(t1, s), t)
-	var k := (1.0 - t) * (1.0 - t)
-	var wl := pow(clampf(1.0 - s * L / clen, 0.0, 1.0), 2.0)
-	var wr := pow(clampf(1.0 - (1.0 - s) * L / clen, 0.0, 1.0), 2.0)
-	q += (e0.normalized() * wl + e1.normalized() * wr) * float(R["ext"]) * k
-	var y := float(R["rise"]) * t * (0.55 + 0.45 * t) + (wl + wr) * float(R["curl"]) * k
-	return Vector3(q.x, y, q.y)
-
-
-static func _rn(R: Dictionary, patch: int, s: float, t: float) -> Vector3:
-	var e := 0.01
-	var s0 := maxf(s - e, 0.0)
-	var s1 := minf(s + e, 1.0)
-	var tt := minf(t, 0.97)
-	var t0 := maxf(tt - e, 0.0)
-	var t1 := minf(tt + e, 1.0)
-	var ds := _rp(R, patch, s1, tt) - _rp(R, patch, s0, tt)
-	var dt := _rp(R, patch, s, t1) - _rp(R, patch, s, t0)
-	var nn := ds.cross(dt)
-	if nn.length_squared() < 1e-10:
-		return Vector3.UP
-	nn = nn.normalized()
-	return nn if nn.y > 0.0 else -nn
-
-
-## Mảng đỉnh của một mái (cache): mặt ngói, mặt dưới (gỗ), diềm mép mái. W dọc X, D dọc Z (D >= W).
-static func roof_arrays(W: float, D: float, rise: float, over: float, curl: float, ext: float) -> Dictionary:
-	var key := "roof_%.2f_%.2f_%.2f_%.2f_%.2f_%.2f" % [W, D, rise, over, curl, ext]
-	if _cache.has(key):
-		return _cache[key]
-	var R := {"hw": W * 0.5 + over, "hd": D * 0.5 + over, "rise": rise, "curl": curl, "ext": ext}
-	R["r"] = maxf(float(R["hd"]) - float(R["hw"]), 0.0)
-	R["clen"] = minf(maxf(2.2, float(R["hw"]) * 0.85), float(R["hw"]) * 1.96)
-	var top := Geo.new()
-	var under := Geo.new()
-	var edge := Geo.new()
-	for patch in 4:
-		var L := 2.0 * (float(R["hd"]) if patch < 2 else float(R["hw"]))
-		var ns := maxi(4, int(ceil(L / 0.8)))
-		var nt := 7
-		var slope := _rp(R, patch, 0.5, 0.0).distance_to(_rp(R, patch, 0.5, 1.0)) * 1.06
-		var P: Array = []
-		var N: Array = []
-		for i in ns + 1:
-			var rowp: Array = []
-			var rown: Array = []
-			for j in nt + 1:
-				var s := float(i) / ns
-				var t := float(j) / nt
-				rowp.append(_rp(R, patch, s, t))
-				rown.append(_rn(R, patch, s, t))
-			P.append(rowp)
-			N.append(rown)
-		var dn := Vector3(0, -0.16, 0)
-		for i in ns:
-			for j in nt:
-				var a: Vector3 = P[i][j]
-				var b: Vector3 = P[i + 1][j]
-				var c: Vector3 = P[i + 1][j + 1]
-				var d: Vector3 = P[i][j + 1]
-				var na: Vector3 = N[i][j]
-				var nb: Vector3 = N[i + 1][j]
-				var nc: Vector3 = N[i + 1][j + 1]
-				var nd: Vector3 = N[i][j + 1]
-				var u0 := L * i / ns / 1.9
-				var u1 := L * (i + 1) / ns / 1.9
-				var v0 := slope * (1.0 - float(j) / nt) / 1.9
-				var v1 := slope * (1.0 - float(j + 1) / nt) / 1.9
-				top.quad(a, b, c, d, na, nb, nc, nd, Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1))
-				under.quad(a + dn, b + dn, c + dn, d + dn, -na, -nb, -nc, -nd, Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1))
-			# Diềm mép mái (dày ~0,3 m).
-			var e0: Vector3 = P[i][0]
-			var e1: Vector3 = P[i + 1][0]
-			var en := (e1 - e0).cross(Vector3.UP).normalized()
-			if en.dot(Vector3(e0.x, 0, e0.z)) < 0.0:
-				en = -en
-			edge.quad(e0, e1, e1 - Vector3(0, 0.3, 0), e0 - Vector3(0, 0.3, 0), en, en, en, en)
-	var out := {"tiles": top.arr(), "under": under.arr(), "edge": edge.arr(), "R": R}
-	_cache[key] = out
-	return out
-
-
-## Mái cong đặt tại origin (tâm, cao độ mép mái), quay yaw. W, D là khung cột; mái tự xoay để nóc chạy theo
-## chiều dài. opts: mat (ngói), ridge (bờ nóc, true), hips (bờ dải + đầu đao, true), dragons (lưỡng long chầu
-## nguyệt), finial (hồ lô trên chóp, mái vuông), collide (true). Trả về cao độ nóc.
-static func curved_roof(I: Island, bt: GeoKit.Batch, origin: Vector3, yaw: float, W: float, D: float, rise: float, over: float, curl: float, ext: float, opts := {}) -> float:
-	if W > D:
-		var tmp := W
-		W = D
-		D = tmp
-		yaw += PI * 0.5
-	var RA := roof_arrays(W, D, rise, over, curl, ext)
-	var R: Dictionary = RA["R"]
-	var bs := Basis(Vector3.UP, yaw)
-	var xf := Transform3D(bs, origin)
-	var tile_m: Material = opts.get("mat", mat("roof_tile"))
-	put(bt, tile_m, RA["tiles"], xf)
-	put(bt, mat("wood_dark") if tile_m != mat("thatch") else tile_m, RA["under"], xf)
-	put(bt, mat("wood_dark") if tile_m != mat("thatch") else tile_m, RA["edge"], xf)
-	var r: float = R["r"]
-	var ridge: Material = opts.get("ridge_mat", mat("ridge"))
-	var P := func(x: float, y: float, z: float) -> Vector3: return origin + bs * Vector3(x, y, z)
-	if bool(opts.get("hips", true)):
-		# Bờ dải chạy theo bốn đường hông, cuối là đầu đao cong vút.
-		for cn: Array in [[0, 1.0], [0, 0.0], [1, 1.0], [1, 0.0]]:
-			var pts: Array = []
-			for j in 7:
-				var t := 1.0 - j / 6.0
-				pts.append(_rp(R, int(cn[0]), float(cn[1]), t) + Vector3(0, 0.16, 0))
-			for j in 6:
-				bt.beam(ridge, origin + bs * (pts[j] as Vector3), origin + bs * (pts[j + 1] as Vector3), 0.3 - j * 0.015, 0.32, 0.03)
-			var tip: Vector3 = pts[6]
-			var hd2 := Vector2(tip.x, tip.z).normalized()
-			# Đầu đao: vểnh vừa phải như đình chùa Bắc Bộ (bản đầu quá cong, trông như móng vuốt).
-			var o1 := tip + Vector3(hd2.x * 0.45, 0.22, hd2.y * 0.45)
-			var o2 := o1 + Vector3(hd2.x * 0.22, 0.26, hd2.y * 0.22)
-			var o3 := o2 + Vector3(hd2.x * 0.02, 0.12, hd2.y * 0.02)
-			bt.beam(ridge, origin + bs * tip, origin + bs * o1, 0.24, 0.26, 0.03)
-			bt.beam(ridge, origin + bs * o1, origin + bs * o2, 0.2, 0.2, 0.03)
-			bt.beam(ridge, origin + bs * o2, origin + bs * o3, 0.15, 0.15, 0.02)
-	if bool(opts.get("ridge", true)):
-		if r > 0.4:
-			bt.box(ridge, Vector3(0.46, 0.5, r * 2.0 + 0.5), Transform3D(bs, P.call(0.0, rise + 0.12, 0.0)), 0.05)
-			# Hai đầu bờ nóc cong lên (đầu kìm).
-			for sz: float in [-1.0, 1.0]:
-				var a := P.call(0.0, rise + 0.2, sz * (r + 0.2)) as Vector3
-				var b2 := P.call(0.0, rise + 0.75, sz * (r + 0.6)) as Vector3
-				var c2 := P.call(0.0, rise + 1.35, sz * (r + 0.5)) as Vector3
-				bt.beam(ridge, a, b2, 0.4, 0.4, 0.04)
-				bt.beam(ridge, b2, c2, 0.3, 0.3, 0.03)
-			if bool(opts.get("dragons", false)):
-				# Lưỡng long chầu nguyệt: mặt nguyệt giữa nóc, hai rồng uốn khúc chầu vào.
-				var moon := P.call(0.0, rise + 1.05, 0.0) as Vector3
-				bt.cyl(mat("glaze_cream"), moon - bs.x * 0.08, moon + bs.x * 0.08, 0.5, 0.5, 14, true)
-				bt.cyl(mat("gold"), moon - bs.x * 0.12, moon + bs.x * 0.12, 0.2, 0.2, 10, true)
-				for sz2: float in [-1.0, 1.0]:
-					var prev := P.call(0.0, rise + 1.05, sz2 * 0.75) as Vector3
-					for k in 9:
-						var z := sz2 * (0.95 + k * 0.42)
-						var y := rise + 0.55 + 0.32 * sin(k * 1.25) + (0.4 if k == 0 else 0.0)
-						var cur := P.call(0.0, y, z) as Vector3
-						bt.beam(mat("glaze_celadon"), prev, cur, 0.22 - k * 0.012, 0.24 - k * 0.012, 0.03)
-						prev = cur
-		elif bool(opts.get("finial", true)):
-			# Hồ lô trên chóp mái vuông.
-			put(bt, mat("ridge"), lathe("gourd", [Vector2(0, 0), Vector2(0.42, 0.0), Vector2(0.42, 0.0), Vector2(0.38, 0.3), Vector2(0.2, 0.45),
-				Vector2(0.3, 0.65), Vector2(0.32, 0.85), Vector2(0.2, 1.05), Vector2(0.12, 1.15), Vector2(0.16, 1.3), Vector2(0.02, 1.62), Vector2(0, 1.62)], 10),
-				Transform3D(bs, P.call(0.0, rise - 0.15, 0.0)))
-	if bool(opts.get("collide", true)):
-		var hw: float = R["hw"]
-		var hd: float = R["hd"]
-		var pts2 := PackedVector3Array()
-		for sx: float in [-1.0, 1.0]:
-			for sz: float in [-1.0, 1.0]:
-				pts2.append(Vector3(sx * hw, -0.12, sz * hd))
-			pts2.append(Vector3(sx * hw, -0.12, 0))
-			pts2.append(Vector3(0, -0.12, sx * hd))
-		pts2.append(Vector3(0, rise * 0.9, -r))
-		pts2.append(Vector3(0, rise * 0.9, r))
-		var cs := ConvexPolygonShape3D.new()
-		cs.points = pts2
-		I._add_shape(cs, xf)
-	return origin.y + rise
-
+# ---------- Mái hai dốc ----------
 
 ## Mái hai dốc dày (tranh / ngói) bằng hai tấm nghiêng + bờ nóc: lán, lò, nhà nguyện. origin = tâm, cao độ mép
 ## mái; nóc dọc trục Z cục bộ dài L; W = bề ngang tới mép.
@@ -547,21 +353,27 @@ static func paving(bt: GeoKit.Batch, I: Island, c: Vector2, yaw: float, W: float
 			bt.box(m, Vector3(W / nx - 0.06, 0.3, D / nz - 0.06), Transform3D(Basis(Vector3.UP, yaw), Vector3(q.x, y - 0.02, q.y)), 0.04)
 
 
-# ---------- Chum, vại, bình ----------
+# ---------- Bình amphora, vò hai quai, bình rót, bát ----------
 
 const JAR_PROFILES := {
-	"chum": [[0.0, 0.0], [0.24, 0.0], [0.24, 0.0], [0.36, 0.12], [0.46, 0.36], [0.47, 0.52], [0.42, 0.7], [0.33, 0.82], [0.27, 0.88], [0.27, 0.92],
-		[0.31, 0.95], [0.31, 0.99], [0.25, 0.99], [0.24, 0.96], [0.24, 0.8], [0.0, 0.8]],
-	"vai": [[0.0, 0.0], [0.21, 0.0], [0.21, 0.0], [0.3, 0.14], [0.36, 0.45], [0.36, 0.78], [0.33, 0.96], [0.36, 1.0], [0.36, 1.04], [0.31, 1.04],
-		[0.3, 1.0], [0.3, 0.86], [0.0, 0.86]],
-	"binh": [[0.0, 0.0], [0.13, 0.0], [0.13, 0.0], [0.21, 0.08], [0.26, 0.22], [0.23, 0.38], [0.13, 0.5], [0.075, 0.6], [0.075, 0.7], [0.11, 0.76],
-		[0.11, 0.79], [0.06, 0.79], [0.06, 0.7], [0.0, 0.7]],
-	"ang": [[0.0, 0.0], [0.28, 0.0], [0.28, 0.0], [0.42, 0.1], [0.5, 0.27], [0.54, 0.32], [0.54, 0.36], [0.47, 0.36], [0.44, 0.3], [0.3, 0.13], [0.0, 0.13]],
-	"lid": [[0.0, 0.0], [0.33, 0.0], [0.33, 0.0], [0.31, 0.05], [0.18, 0.12], [0.07, 0.14], [0.07, 0.2], [0.0, 0.2]],
+	"amphora": [[0.0, 0.0], [0.1, 0.0], [0.1, 0.0], [0.12, 0.05], [0.09, 0.1], [0.2, 0.26], [0.29, 0.48], [0.3, 0.62], [0.24, 0.78], [0.12, 0.9], [0.085, 0.98], [0.085, 1.14],
+		[0.13, 1.18], [0.13, 1.23], [0.08, 1.23], [0.07, 1.18], [0.07, 1.1], [0.0, 1.1]],
+	"crock": [[0.0, 0.0], [0.22, 0.0], [0.22, 0.0], [0.27, 0.06], [0.33, 0.3], [0.35, 0.55], [0.32, 0.76], [0.26, 0.86], [0.26, 0.92], [0.31, 0.95],
+		[0.31, 1.0], [0.25, 1.0], [0.23, 0.95], [0.23, 0.82], [0.0, 0.82]],
+	"jug": [[0.0, 0.0], [0.13, 0.0], [0.13, 0.0], [0.15, 0.03], [0.2, 0.14], [0.22, 0.28], [0.19, 0.44], [0.12, 0.56], [0.095, 0.64], [0.12, 0.76],
+		[0.13, 0.8], [0.1, 0.8], [0.08, 0.72], [0.0, 0.72]],
+	"bowl": [[0.0, 0.0], [0.15, 0.0], [0.15, 0.0], [0.15, 0.05], [0.12, 0.07], [0.3, 0.16], [0.42, 0.3], [0.44, 0.33], [0.4, 0.33], [0.28, 0.2], [0.0, 0.12]],
+}
+
+## Quai: [bán kính bám trên, cao bám trên, bán kính bám dưới, cao bám dưới, độ phình, bề dày].
+const JAR_HANDLES := {
+	"amphora": [0.09, 1.1, 0.25, 0.76, 0.13, 0.024, 2],
+	"crock": [0.28, 0.9, 0.34, 0.62, 0.1, 0.026, 2],
+	"jug": [0.12, 0.74, 0.2, 0.34, 0.12, 0.02, 1],
 }
 
 
-## Chum / vại / bình tiện tròn, có quai nhỏ trên vai (chum, vại). Cao ~1 m ở cỡ 1.
+## Bình / vò tiện tròn, có quai uốn hai bên (amphora, vò) hoặc một bên (bình rót). Cao ~1 m ở cỡ 1.
 static func jar_arrays(kind: String) -> Array:
 	var key := "jar_" + kind
 	if _cache.has(key):
@@ -569,24 +381,19 @@ static func jar_arrays(kind: String) -> Array:
 	var prof: Array = []
 	for p: Array in JAR_PROFILES[kind]:
 		prof.append(Vector2(float(p[0]), float(p[1])))
-	var body: Array = lathe(key + "_body", prof, 14 if kind != "binh" else 10)
+	var body: Array = lathe(key + "_body", prof, 8 if kind == "jug" else 10)
 	var g := Geo.new()
 	g.add(body, Transform3D.IDENTITY)
-	if kind == "chum" or kind == "vai":
-		# Bốn quai tai (vòng nhỏ) trên vai.
-		var yq := 0.74 if kind == "chum" else 0.84
-		var rq := 0.40 if kind == "chum" else 0.355
-		for k in 4:
-			var a := TAU * (k + 0.5) / 4.0
-			var d := Vector3(cos(a), 0, sin(a))
-			var tg := Vector3(-d.z, 0, d.x)
-			var c := d * rq + Vector3(0, yq, 0)
+	if JAR_HANDLES.has(kind):
+		var hd: Array = JAR_HANDLES[kind]
+		for k in int(hd[6]):
+			var d := Vector3(cos(PI * k), 0, sin(PI * k))
 			var pts: Array = []
 			for i in 6:
-				var th := PI * i / 5.0
-				pts.append(c + tg * (cos(th) * 0.07) + d * (sin(th) * 0.06))
+				var t := i / 5.0
+				pts.append(d * (lerpf(float(hd[0]), float(hd[2]), t) - 0.015 + sin(PI * minf(t * 1.25, 1.0)) * float(hd[4])) + Vector3(0, lerpf(float(hd[1]), float(hd[3]), t * t), 0))
 			for i in 5:
-				g.tube(pts[i], pts[i + 1], 0.022, 0.022, 5)
+				g.tube(pts[i], pts[i + 1], float(hd[5]), float(hd[5]), 4)
 	var out := g.arr()
 	_cache[key] = out
 	return out
@@ -640,112 +447,7 @@ static func woodpile(I: Island, bt: GeoKit.Batch, at: Vector2, yaw: float, L: fl
 
 # ---------- Lò gốm ----------
 
-## Lò rồng: thân vòm gạch dài nằm theo dốc (lên dần về phía dir), lỗ tiếp củi dọc hai bên, cửa lò đầu dưới,
-## ống khói đầu trên, mái tranh từng bậc trên cột gỗ, nền đắp đất chỗ đất trũng. Trả về [điểm đầu, điểm cuối].
-static func dragon_kiln(I: Island, bt: GeoKit.Batch, small: GeoKit.Batch, start: Vector2, dir: Vector2, nseg: int, rng: RandomNumberGenerator) -> Dictionary:
-	I.tag("dragon_kiln")
-	var Ls := 2.4
-	var yaw := atan2(dir.x, dir.y)
-	var bs := Basis(Vector3.UP, yaw)
-	var brick := mat("brick_kiln")
-	var soot := mat("soot")
-	var hole := mat("hole")
-	var arch: Array = [Vector2(-1.7, -0.4), Vector2(-1.7, 0.85), Vector2(-1.58, 1.45), Vector2(-1.2, 2.0), Vector2(-0.62, 2.34), Vector2(0.0, 2.45),
-		Vector2(0.62, 2.34), Vector2(1.2, 2.0), Vector2(1.58, 1.45), Vector2(1.7, 0.85), Vector2(1.7, -0.4)]
-	var rib: Array = []
-	for p: Vector2 in arch:
-		rib.append(Vector2(p.x * 1.06, p.y * 1.04 + (0.0 if p.y < 0.0 else 0.04)))
-	# Cao độ chân lò từng đốt: dốc 12–24 %, không thấp hơn mặt đất quá 0,2 m.
-	var y0 := I.height_local(start.x, start.y)
-	var bases: Array = [y0]
-	for i in nseg:
-		var q := start + dir * (Ls * (i + 1))
-		var want := maxf(I.height_local(q.x, q.y) - 0.25, float(bases[i]) + Ls * 0.12)
-		bases.append(minf(want, float(bases[i]) + Ls * 0.24))
-	var body := Geo.new()
-	var ribs := Geo.new()
-	for i in nseg:
-		var a2 := start + dir * (Ls * i)
-		var b2 := start + dir * (Ls * (i + 1))
-		var ya: float = bases[i]
-		var yb: float = bases[i + 1]
-		var A := Vector3(a2.x, ya, a2.y)
-		var B := Vector3(b2.x, yb, b2.y)
-		body.prism(arch, A - (B - A) * 0.02, B + (B - A) * 0.02, false)
-		# Đai gạch nổi giữa các đốt.
-		var mid := A.lerp(B, 0.02)
-		ribs.prism(rib, mid - (B - A).normalized() * 0.18, mid + (B - A).normalized() * 0.18, true)
-		var pitch := atan2(yb - ya, Ls)
-		var xf := Transform3D(bs * Basis(Vector3.RIGHT, -pitch), (A + B) * 0.5)
-		# Lỗ tiếp củi hai bên (mỗi đốt một cặp) có gờ gạch.
-		for sx: float in [-1.0, 1.0]:
-			var hp := xf * Vector3(sx * 1.72, 1.05, 0.0)
-			bt.box(brick, Vector3(0.12, 0.62, 0.62), Transform3D(xf.basis, hp), 0.03)
-			bt.box(hole, Vector3(0.06, 0.32, 0.32), Transform3D(xf.basis, xf * Vector3(sx * 1.79, 1.05, 0.0)), 0.01)
-			# Vệt khói ám trên lỗ.
-			bt.box(soot, Vector3(0.04, 0.5, 0.5), Transform3D(xf.basis * Basis(Vector3.FORWARD, sx * 0.35), xf * Vector3(sx * 1.66, 1.58, 0.0)), 0.01)
-		# Va chạm thân (hộp nghiêng theo dốc).
-		var shp := BoxShape3D.new()
-		shp.size = Vector3(3.4, 2.5, Ls + 0.05)
-		I._add_shape(shp, Transform3D(xf.basis, xf * Vector3(0, 1.0, 0)))
-		# Nền đắp đất nơi đất thấp hơn chân lò.
-		var gm := minf(I.height_local(a2.x, a2.y), I.height_local(b2.x, b2.y))
-		if minf(ya, yb) - gm > 0.12:
-			var top := minf(ya, yb) + 0.05
-			var bot := gm - 0.4
-			var em := Vector3((a2.x + b2.x) * 0.5, (top + bot) * 0.5, (a2.y + b2.y) * 0.5)
-			bt.box(mat("earth"), Vector3(4.4, top - bot, Ls + 0.1), Transform3D(bs, em), 0.25)
-			I._collide_box(em, Vector3(4.4, top - bot, Ls + 0.1), yaw)
-	put(bt, brick, body.arr(), Transform3D.IDENTITY)
-	put(bt, brick, ribs.arr(), Transform3D.IDENTITY)
-	# Cửa lò (bầu đốt) đầu dưới: mặt gạch, miệng lò tối, tro.
-	var S := Vector3(start.x, y0, start.y)
-	var fd := bs * Vector3(0, 0, -1)
-	var fc := S + fd * 0.55
-	bt.box(brick, Vector3(4.0, 3.0, 1.2), Transform3D(bs, fc + Vector3(0, 1.1, 0)), 0.05)
-	I._collide_box(fc + Vector3(0, 1.1, 0), Vector3(4.0, 3.0, 1.2), yaw)
-	bt.box(hole, Vector3(1.1, 1.1, 0.06), Transform3D(bs, fc + Vector3(0, 0.65, 0) + fd * 0.6), 0.01)
-	bt.cyl(hole, fc + Vector3(0, 1.2, 0) + fd * 0.6, fc + Vector3(0, 1.2, 0) + fd * 0.64, 0.55, 0.55, 12, true)
-	bt.box(soot, Vector3(1.9, 1.2, 0.04), Transform3D(bs, fc + Vector3(0, 2.05, 0) + fd * 0.61), 0.01)
-	bt.cyl(mat("stone"), fc + fd * 1.6 - Vector3(0, 0.2, 0), fc + fd * 1.6 + Vector3(0, 0.06, 0), 1.0, 1.1, 10, true)
-	bt.cyl(mat("soot"), fc + fd * 1.6 + Vector3(0, 0.06, 0), fc + fd * 1.6 + Vector3(0, 0.1, 0), 0.8, 0.8, 10, true)
-	# Ống khói đầu trên.
-	var E2 := start + dir * (Ls * nseg)
-	var ye: float = bases[nseg]
-	var E := Vector3(E2.x, ye, E2.y) + bs * Vector3(0, 0, 0.9)
-	bt.box(brick, Vector3(3.6, 2.9, 1.8), Transform3D(bs, E + Vector3(0, 1.05, 0)), 0.05)
-	I._collide_box(E + Vector3(0, 1.05, 0), Vector3(3.6, 2.9, 1.8), yaw)
-	var ch := E + bs * Vector3(0, 0, 0.2)
-	put(bt, brick, lathe("kiln_chimney", [Vector2(0, 2.4), Vector2(1.0, 2.4), Vector2(1.0, 2.4), Vector2(0.95, 5.0), Vector2(0.75, 8.6), Vector2(0.75, 8.6), Vector2(0.86, 8.7),
-		Vector2(0.86, 9.0), Vector2(0.6, 9.0), Vector2(0.6, 8.7), Vector2(0.0, 8.7)], 4), Transform3D(bs * Basis(Vector3.UP, PI * 0.25), ch))
-	bt.box(soot, Vector3(1.24, 0.8, 1.24), Transform3D(bs, ch + Vector3(0, 8.35, 0)), 0.02)
-	I._collide_box(ch + Vector3(0, 5.6, 0), Vector3(1.5, 6.6, 1.5), yaw)
-	# Mái tranh trên cột, từng bậc 3 đốt.
-	var nchunk := int(ceil(nseg / 3.0))
-	for ci in nchunk:
-		var i0 := ci * 3
-		var i1 := mini(i0 + 3, nseg)
-		var a3 := start + dir * (Ls * i0)
-		var b3 := start + dir * (Ls * i1)
-		var cm := (a3 + b3) * 0.5
-		var yr := maxf(float(bases[i0]), float(bases[i1])) + 3.15
-		var Lc := Ls * (i1 - i0) + 0.6
-		gable_roof(I, bt, mat("thatch"), Vector3(cm.x, yr, cm.y), yaw, 7.0, Lc, 1.55, 0.24, true)
-		for t in [0.0, 1.0]:
-			var pp := a3.lerp(b3, t)
-			for sx: float in [-1.0, 1.0]:
-				var q3 := pp + Vector2(bs.x.x, bs.x.z) * sx * 2.9
-				var gy := I.height_local(q3.x, q3.y)
-				bt.cyl(mat("wood_dark"), Vector3(q3.x, gy - 0.2, q3.y), Vector3(q3.x, yr + 0.15, q3.y), 0.11, 0.1, 7, true)
-				I._collide_cyl(Vector3(q3.x, gy - 0.2, q3.y), 0.14, yr - gy + 0.3)
-			# Xà ngang đỡ mái.
-			var l3 := pp - Vector2(bs.x.x, bs.x.z) * 3.0
-			var r3 := pp + Vector2(bs.x.x, bs.x.z) * 3.0
-			bt.beam(mat("wood_dark"), Vector3(l3.x, yr + 0.05, l3.y), Vector3(r3.x, yr + 0.05, r3.y), 0.14, 0.18, 0.02)
-	return {"start": S, "end": E, "bases": bases}
-
-
-## Lò bầu (lò tròn): thân gạch hình củ, vòm thu lên ống khói, cửa lò vòm, nền đá.
+## Lò tròn: thân gạch hình tổ ong, vòm thu lên ống khói, cửa lò vòm, nền đá.
 static func round_kiln(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2) -> void:
 	I.tag("round_kiln")
 	var yaw := atan2(face.x, face.y)
@@ -777,7 +479,7 @@ static func round_kiln(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2) 
 	I._collide_box(dc + Vector3(0, 1.4, 0) + fd * 0.1, Vector3(1.7, 2.1, 0.5), yaw)
 
 
-## Giá phơi gốm hai tầng (cọc + hai tấm ván), bày chum / bình / ang.
+## Giá phơi gốm hai tầng (cọc + hai tấm ván), bày vò / amphora / bình rót / bát.
 static func drying_rack(I: Island, bt: GeoKit.Batch, small: GeoKit.Batch, at: Vector2, yaw: float, L: float, rng: RandomNumberGenerator) -> void:
 	I.tag("drying_rack")
 	var bs := Basis(Vector3.UP, yaw)
@@ -795,17 +497,13 @@ static func drying_rack(I: Island, bt: GeoKit.Batch, small: GeoKit.Batch, at: Ve
 		bt.box(mat("wood"), Vector3(1.15, 0.06, L + 0.3), Transform3D(bs, base + Vector3(0, ty, 0)), 0.01)
 		var z2 := -L * 0.5 + 0.35
 		while z2 < L * 0.5 - 0.3:
-			var kind: String = ["binh", "binh", "ang", "vai"][rng.randi() % 4] if tier == 1 else ["vai", "binh", "chum"][rng.randi() % 3]
-			var s := 0.55 if kind in ["vai", "chum"] else 0.85
-			if kind == "ang":
-				s = 0.6
+			var kind: String = ["jug", "jug", "bowl", "amphora"][rng.randi() % 4] if tier == 1 else ["crock", "jug", "amphora"][rng.randi() % 3]
+			var big := kind in ["crock", "amphora"]
+			var s: float = {"crock": 0.6, "amphora": 0.55, "jug": 0.8, "bowl": 0.62}[kind]
 			var glz: String = glazes[rng.randi() % glazes.size()]
-			for sx2: float in [-0.24, 0.24]:
-				if kind in ["vai", "chum"] and sx2 > 0.0:
-					continue
-				var px := 0.0 if kind in ["vai", "chum"] else sx2
-				jar(small, kind, glz, base + bs * Vector3(px, ty + 0.03, z2), rng.randf() * TAU, s)
-			z2 += 0.62 if kind in ["vai", "chum"] else 0.5
+			for sx2: float in [-0.26, 0.26]:
+				jar(small, kind, glz, base + bs * Vector3(sx2, ty + 0.03, z2), rng.randf() * TAU if not big else PI * 0.5 + rng.randf_range(-0.2, 0.2), s)
+			z2 += 0.78 if big else 0.58
 	I._collide_box(base + Vector3(0, 0.95, 0), Vector3(1.2, 1.9, L + 0.3), yaw)
 
 
@@ -830,152 +528,7 @@ static func clay_pit(I: Island, bt: GeoKit.Batch, small: GeoKit.Batch, at: Vecto
 	I._collide_box(st + Vector3(0.42, 0.36, 0), Vector3(1.3, 0.72, 0.6), 0.0)
 
 
-# ---------- Đình, chùa, tam quan, cây đa ----------
-
-## Đình làng: nền đá cao có bậc thềm, ba hàng cột lim lớn, hiên trước để trống, vách ván hậu + hai hồi, cửa bức
-## bàn, mái ngói bốn mái rất lớn đầu đao vểnh, bờ nóc lưỡng long chầu nguyệt. W = mặt tiền (dọc fx), D = sâu.
-static func dinh(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, W: float, D: float, col_h: float, bays := 5) -> float:
-	I.tag("dinh")
-	var yaw := atan2(face.x, face.y)
-	var bs := Basis(Vector3.UP, yaw)
-	var y := ground_max(I, at, yaw, W + 3.0, D + 3.0)
-	var ph := 0.75
-	var base := Vector3(at.x, y, at.y)
-	platform(I, bt, base, yaw, W + 3.4, D + 3.4, ph, mat("stone"), W * 0.55)
-	var fl := base + Vector3(0, ph, 0)
-	var colm := mat("lacquer")
-	var rows := [-D * 0.5, -D / 6.0, D / 6.0, D * 0.5]
-	for ix in bays + 1:
-		var lx := -W * 0.5 + W * ix / bays
-		for iz in rows.size():
-			var lz: float = rows[iz]
-			var inner := iz == 1 or iz == 2
-			var hh := col_h + (1.3 if inner and ix > 0 and ix < bays else 0.0)
-			column(I, bt, fl + bs * Vector3(lx, 0, lz), hh, 0.3 if inner else 0.24, colm)
-		# Xà ngang theo chiều sâu.
-		bt.box(mat("wood_dark"), Vector3(0.24, 0.34, D + 0.6), Transform3D(bs, fl + bs * Vector3(lx, col_h - 0.1, 0)), 0.03)
-	for lz2: float in rows:
-		bt.box(mat("wood_dark"), Vector3(W + 0.6, 0.32, 0.24), Transform3D(bs, fl + bs * Vector3(0, col_h - 0.1, lz2)), 0.03)
-	# Vách ván: hậu và hai hồi (hiên trước để trống); cửa bức bàn ở hàng cột trong phía trước.
-	var wz0 := -D * 0.5
-	var wz1 := D / 6.0
-	var plank := mat("wood_old")
-	bt.box(plank, Vector3(W, col_h - 0.4, 0.14), Transform3D(bs, fl + bs * Vector3(0, (col_h - 0.4) * 0.5, wz0)), 0.02)
-	for sx: float in [-1.0, 1.0]:
-		bt.box(plank, Vector3(0.14, col_h - 0.4, wz1 - wz0), Transform3D(bs, fl + bs * Vector3(sx * W * 0.5, (col_h - 0.4) * 0.5, (wz0 + wz1) * 0.5)), 0.02)
-	var nd := bays * 2
-	for k in nd:
-		var dx := -W * 0.5 + (k + 0.5) * W / nd
-		bt.box(mat("wood_dark"), Vector3(W / nd - 0.1, col_h - 0.5, 0.1), Transform3D(bs, fl + bs * Vector3(dx, (col_h - 0.5) * 0.5 + 0.05, wz1)), 0.01)
-		# Song cửa (nan dọc) phía trên.
-		bt.box(mat("lacquer"), Vector3(W / nd - 0.3, 0.7, 0.04), Transform3D(bs, fl + bs * Vector3(dx, col_h - 1.05, wz1 + 0.07)), 0.0)
-	bt.box(mat("hole"), Vector3(W - 0.3, col_h - 0.45, wz1 - wz0 - 0.3), Transform3D(bs, fl + bs * Vector3(0, (col_h - 0.45) * 0.5, (wz0 + wz1) * 0.5)), 0.0)
-	I._collide_box(fl + bs * Vector3(0, col_h * 0.5, (wz0 + wz1) * 0.5), Vector3(W + 0.2, col_h, wz1 - wz0 + 0.2), yaw)
-	# Hoành phi trên hiên.
-	bt.box(mat("lacquer"), Vector3(3.2, 0.8, 0.1), Transform3D(bs, fl + bs * Vector3(0, col_h - 0.75, D * 0.5 + 0.18)), 0.02)
-	bt.box(mat("gold"), Vector3(2.9, 0.55, 0.06), Transform3D(bs, fl + bs * Vector3(0, col_h - 0.75, D * 0.5 + 0.24)), 0.01)
-	var rise := (minf(W, D) * 0.5 + 2.4) * 0.62
-	curved_roof(I, bt, fl + Vector3(0, col_h - 0.25, 0), yaw, W, D, rise, 2.4, 1.15, 0.85, {"dragons": true})
-	return y
-
-
-## Chùa hai tầng mái tám mái: tầng dưới cột đỏ quanh, tường vàng có cửa, mái cong bốn góc; tầng trên nhỏ hơn mọc
-## lên từ giữa mái dưới, mái chóp vuông đầu đao, hồ lô trên chóp. Trả về cao độ nền.
-static func pagoda(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, W := 9.0) -> float:
-	I.tag("pagoda")
-	var yaw := atan2(face.x, face.y)
-	var bs := Basis(Vector3.UP, yaw)
-	var y := ground_max(I, at, yaw, W + 3.0, W + 3.0)
-	var ph := 0.6
-	var base := Vector3(at.x, y, at.y)
-	platform(I, bt, base, yaw, W + 3.2, W + 3.2, ph, mat("stone"), 3.6)
-	var fl := base + Vector3(0, ph, 0)
-	var col_h := 3.3
-	var n := 4
-	for ix in n:
-		for iz in n:
-			if ix != 0 and ix != n - 1 and iz != 0 and iz != n - 1:
-				continue
-			var lx := -W * 0.5 + W * ix / (n - 1)
-			var lz := -W * 0.5 + W * iz / (n - 1)
-			column(I, bt, fl + bs * Vector3(lx, 0, lz), col_h, 0.2, mat("lacquer"))
-	for s4 in 4:
-		var rb := Basis(Vector3.UP, yaw + s4 * PI * 0.5)
-		bt.box(mat("wood_dark"), Vector3(W + 0.5, 0.3, 0.24), Transform3D(rb, fl + rb * Vector3(0, col_h - 0.1, W * 0.5)), 0.03)
-	# Tường trong: vàng, cửa gỗ ba gian mặt trước, cửa sổ tròn hai hồi.
-	var iw := W - 2.2
-	bt.box(mat("plaster_ochre"), Vector3(iw, col_h - 0.2, iw), Transform3D(bs, fl + Vector3(0, (col_h - 0.2) * 0.5, 0)), 0.04)
-	I._collide_box(fl + Vector3(0, col_h * 0.5, 0), Vector3(iw + 0.1, col_h, iw + 0.1), yaw)
-	for k in 3:
-		var dx := (k - 1) * iw / 3.2
-		var dh := 2.3 if k == 1 else 1.9
-		bt.box(mat("lacquer"), Vector3(1.4, dh + 0.2, 0.08), Transform3D(bs, fl + bs * Vector3(dx, (dh + 0.2) * 0.5, iw * 0.5 + 0.03)), 0.01)
-		bt.box(mat("wood_dark"), Vector3(1.1, dh, 0.06), Transform3D(bs, fl + bs * Vector3(dx, dh * 0.5 + 0.05, iw * 0.5 + 0.07)), 0.01)
-	for sx: float in [-1.0, 1.0]:
-		var wp := fl + bs * Vector3(sx * (iw * 0.5 + 0.02), 1.8, 0)
-		bt.cyl(mat("lacquer"), wp, wp + bs.x * sx * 0.08, 0.6, 0.6, 14, true)
-		bt.cyl(mat("hole"), wp, wp + bs.x * sx * 0.1, 0.42, 0.42, 14, true)
-	# Mái dưới (không bờ nóc: tầng trên mọc lên giữa).
-	var roof_y := fl.y + col_h - 0.2
-	curved_roof(I, bt, Vector3(fl.x, roof_y, fl.z), yaw, W, W, 2.5, 1.5, 0.75, 0.6, {"ridge": false})
-	# Tầng trên.
-	var uw := W * 0.48
-	var u0 := roof_y + 0.6
-	var uh := 2.9
-	bt.box(mat("plaster_ochre"), Vector3(uw, uh, uw), Transform3D(bs, Vector3(fl.x, u0 + uh * 0.5, fl.z)), 0.04)
-	I._collide_box(Vector3(fl.x, u0 + uh * 0.5, fl.z), Vector3(uw, uh, uw), yaw)
-	for cx: float in [-1.0, 1.0]:
-		for cz: float in [-1.0, 1.0]:
-			var cp := Vector3(fl.x, u0, fl.z) + bs * Vector3(cx * (uw * 0.5 + 0.05), 0, cz * (uw * 0.5 + 0.05))
-			bt.cyl(mat("lacquer"), cp, cp + Vector3(0, uh, 0), 0.16, 0.15, 10, true)
-	for s5 in 4:
-		var rb2 := Basis(Vector3.UP, yaw + s5 * PI * 0.5)
-		var wc := Vector3(fl.x, u0 + uh - 1.3, fl.z) + rb2 * Vector3(0, 0, uw * 0.5 + 0.02)
-		bt.box(mat("lacquer"), Vector3(1.6, 1.0, 0.06), Transform3D(rb2, wc), 0.01)
-		bt.box(mat("hole"), Vector3(1.3, 0.75, 0.05), Transform3D(rb2, wc + rb2 * Vector3(0, 0, 0.03)), 0.0)
-		bt.box(mat("wood_dark"), Vector3(uw + 0.4, 0.26, 0.22), Transform3D(rb2, Vector3(fl.x, u0 + uh - 0.1, fl.z) + rb2 * Vector3(0, 0, uw * 0.5 + 0.06)), 0.02)
-	# Hoành phi tầng trên mặt trước.
-	var hp := Vector3(fl.x, u0 + 0.75, fl.z) + bs * Vector3(0, 0, uw * 0.5 + 0.06)
-	bt.box(mat("lacquer"), Vector3(1.9, 0.6, 0.08), Transform3D(bs, hp), 0.02)
-	bt.box(mat("gold"), Vector3(1.6, 0.4, 0.05), Transform3D(bs, hp + bs * Vector3(0, 0, 0.04)), 0.01)
-	curved_roof(I, bt, Vector3(fl.x, u0 + uh - 0.15, fl.z), yaw, uw, uw, 2.4, 1.35, 0.75, 0.55, {"finial": true})
-	return y
-
-
-## Cổng tam quan: bốn trụ gạch trát vàng có đầu trụ, gian giữa cao mái cong, hai gian bên thấp; tường bao hai bên.
-static func tam_quan(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, wing := 6.0) -> float:
-	I.tag("tam_quan")
-	var yaw := atan2(face.x, face.y)
-	var bs := Basis(Vector3.UP, yaw)
-	var y := ground_max(I, at, yaw, 11.0, 2.0)
-	var base := Vector3(at.x, y, at.y)
-	var pil := mat("plaster_ochre")
-	paving(bt, I, at, yaw, 11.5, 3.0, 2.9)
-	for e: Array in [[-1.95, 4.4], [1.95, 4.4], [-4.75, 3.4], [4.75, 3.4]]:
-		var px: float = e[0]
-		var ht: float = e[1]
-		var pc := base + bs * Vector3(px, 0, 0)
-		bt.box(mat("stone"), Vector3(1.05, 0.4, 1.05), Transform3D(bs, pc + Vector3(0, 0.0, 0)), 0.03)
-		bt.box(pil, Vector3(0.82, ht, 0.82), Transform3D(bs, pc + Vector3(0, ht * 0.5, 0)), 0.04)
-		bt.box(mat("ridge"), Vector3(1.0, 0.22, 1.0), Transform3D(bs, pc + Vector3(0, ht + 0.1, 0)), 0.03)
-		I._collide_box(pc + Vector3(0, ht * 0.5, 0), Vector3(0.85, ht, 0.85), yaw)
-	# Xà và mái gian giữa / hai gian bên.
-	bt.box(mat("wood_dark"), Vector3(4.8, 0.36, 0.5), Transform3D(bs, base + Vector3(0, 4.0, 0)), 0.03)
-	curved_roof(I, bt, base + Vector3(0, 4.25, 0), yaw, 4.6, 1.6, 1.55, 0.75, 0.5, 0.4, {})
-	for sx: float in [-1.0, 1.0]:
-		var sc := base + bs * Vector3(sx * 3.35, 0, 0)
-		bt.box(mat("wood_dark"), Vector3(3.0, 0.3, 0.44), Transform3D(bs, sc + Vector3(0, 3.0, 0)), 0.03)
-		curved_roof(I, bt, sc + Vector3(0, 3.38, 0), yaw, 2.8, 1.3, 1.1, 0.55, 0.35, 0.28, {})
-	# Bảng chữ gian giữa.
-	bt.box(mat("lacquer"), Vector3(2.0, 0.6, 0.1), Transform3D(bs, base + bs * Vector3(0, 3.55, 0.27)), 0.02)
-	bt.box(mat("gold"), Vector3(1.7, 0.4, 0.06), Transform3D(bs, base + bs * Vector3(0, 3.55, 0.33)), 0.01)
-	# Tường bao hai bên, mũ tường ngói.
-	for sx2: float in [-1.0, 1.0]:
-		var w0 := at + Vector2(bs.x.x, bs.x.z) * sx2 * 5.2
-		var w1 := at + Vector2(bs.x.x, bs.x.z) * sx2 * (5.2 + wing)
-		low_wall(I, bt, w0, w1, 1.7, mat("plaster_ochre"), true)
-	return y
-
+# ---------- Tường thấp, cây ----------
 
 ## Tường thấp bám đất từng khúc, có mũ ngói (cap) nếu muốn.
 static func low_wall(I: Island, bt: GeoKit.Batch, a: Vector2, b: Vector2, ht: float, m: Material, cap := false) -> void:
@@ -994,46 +547,31 @@ static func low_wall(I: Island, bt: GeoKit.Batch, a: Vector2, b: Vector2, ht: fl
 		bt.box(m, size, Transform3D(Basis(Vector3.UP, yaw), mid), 0.04)
 		I._collide_box(mid, size, yaw)
 		if cap:
-			bt.box(mat("ridge"), Vector3(0.8, 0.14, seg + 0.06), Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, top + 0.07, p.y)), 0.03)
-			bt.box(mat("ridge"), Vector3(0.36, 0.16, seg + 0.06), Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, top + 0.2, p.y)), 0.03)
+			# Mũ tường đá: tấm phẳng, trên vát thấp.
+			var cs := EuroProps.mat("sandstone")
+			bt.box(cs, Vector3(0.74, 0.12, seg + 0.06), Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, top + 0.06, p.y)), 0.02)
+			bt.box(cs, Vector3(0.5, 0.1, seg + 0.06), Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, top + 0.16, p.y)), 0.04)
 
 
-## Cây đa: thân chùm nhiều gốc, rễ phụ thả xuống đất, tán lớn (model tán cây có sẵn), rễ nổi quanh gốc.
-static func banyan(I: Island, bt: GeoKit.Batch, at: Vector2, s: float, rng: RandomNumberGenerator) -> void:
-	I.tag("banyan")
-	var y := ground_min(I, at, 0.0, 3.0, 3.0)
-	var base := Vector3(at.x, y, at.y)
-	var bark := mat("bark")
-	for k in 6:
-		var a := TAU * k / 6.0 + rng.randf_range(-0.2, 0.2)
-		var d := Vector3(cos(a), 0, sin(a))
-		bt.cyl(bark, base + d * 0.55 * s - Vector3(0, 0.3, 0), base + d * 0.35 * s + Vector3(0, 4.6 * s, 0), 0.5 * s, 0.32 * s, 8, true)
-		# Rễ nổi.
-		bt.beam(bark, base + d * 0.7 * s + Vector3(0, 0.35, 0), base + d * (1.9 + rng.randf() * 0.6) * s - Vector3(0, 0.15, 0), 0.32 * s, 0.4 * s, 0.1)
-	bt.cyl(bark, base - Vector3(0, 0.3, 0), base + Vector3(0, 5.4 * s, 0), 0.85 * s, 0.6 * s, 10, true)
-	# Cành vươn ngang + rễ phụ.
-	for k2 in 7:
-		var a2 := TAU * k2 / 7.0 + 0.3
-		var d2 := Vector3(cos(a2), 0, sin(a2))
-		var b0 := base + Vector3(0, 4.6 * s, 0)
-		var b1 := base + d2 * (4.2 + rng.randf() * 1.5) * s + Vector3(0, (5.8 + rng.randf()) * s, 0)
-		bt.beam(bark, b0, b1, 0.36 * s, 0.36 * s, 0.08)
-		for j in 3:
-			var rp := b0.lerp(b1, 0.45 + j * 0.22) + Vector3(rng.randf_range(-0.3, 0.3), -0.1, rng.randf_range(-0.3, 0.3))
-			var gy := I.height_local(rp.x, rp.z)
-			bt.cyl(bark, rp, Vector3(rp.x, gy - 0.1, rp.z), 0.05 * s, 0.07 * s, 5, false)
-	# Tán: nhiều cây lá thật (TreeMesh) chụm trên các cành, thay cho model khối phóng to (trông như pha lê).
-	_leaf_tree(I, "tree_fat", base + Vector3(0, 1.2 * s, 0), rng.randf() * TAU, 5.2 * s)
-	for k3 in 6:
-		var a3 := TAU * k3 / 6.0 + 0.3 + rng.randf_range(-0.25, 0.25)
-		var off := Vector3(cos(a3), 0.0, sin(a3)) * (3.4 + rng.randf() * 1.2) * s
-		_leaf_tree(I, "tree_oak_dark" if k3 % 2 == 0 else "tree_default", base + off + Vector3(0, (2.2 + rng.randf()) * s, 0), rng.randf() * TAU, (3.6 + rng.randf() * 0.8) * s)
-	I._collide_cyl(base - Vector3(0, 0.3, 0), 1.25 * s, 5.0 * s)
+static var _leaf_cache := {}
+
+
+## Riêng lớp lá của cây (lớp cuối), bỏ thân cành: ghép tán lên cành tự dựng.
+static func _leaves_of(model: String, mesh: ArrayMesh) -> ArrayMesh:
+	if not _leaf_cache.has(model):
+		var last := mesh.get_surface_count() - 1
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh.surface_get_arrays(last))
+		m.surface_set_material(0, mesh.surface_get_material(last))
+		_leaf_cache[model] = m
+	return _leaf_cache[model]
 
 
 ## Cây lá thật (TreeMesh) như cây trên đảo; không có bản chi tiết thì dùng model.
-static func _leaf_tree(I: Island, model: String, pos: Vector3, yaw: float, sc: float) -> void:
+static func _leaf_tree(I: Island, model: String, pos: Vector3, yaw: float, sc: float, only_leaves := false) -> void:
 	var mesh := TreeMesh.for_model(model)
+	if mesh != null and only_leaves:
+		mesh = _leaves_of(model, mesh)
 	if mesh == null:
 		I._place(Island.NATURE + model + ".glb", pos, yaw, sc)
 		return
@@ -1046,17 +584,6 @@ static func _leaf_tree(I: Island, model: String, pos: Vector3, yaw: float, sc: f
 	I.add_child(mi)
 
 
-## Chậu cây cảnh trên bệ đá.
-static func bonsai(I: Island, bt: GeoKit.Batch, small: GeoKit.Batch, at: Vector2, rng: RandomNumberGenerator) -> void:
-	I.tag("bonsai")
-	var y := I.height_local(at.x, at.y)
-	var base := Vector3(at.x, y, at.y)
-	bt.box(mat("stone"), Vector3(1.1, 0.55, 1.1), Transform3D(Basis(), base + Vector3(0, 0.22, 0)), 0.05)
-	jar(small, "ang", "glaze_blue", base + Vector3(0, 0.5, 0), 0.0, 1.25)
-	I._place(Island.NATURE + ["tree_small.glb", "plant_bushDetailed.glb", "tree_plateau.glb"][rng.randi() % 3], base + Vector3(0, 0.62, 0), rng.randf() * TAU, rng.randf_range(1.0, 1.4))
-	I._collide_box(base + Vector3(0, 0.45, 0), Vector3(1.2, 0.9, 1.2), 0.0)
-
-
 # ---------- Vọng Hải: gác chuông, nhà nguyện, đài phun, cổng thành ----------
 
 ## Chuông đồng (tiện tròn).
@@ -1065,7 +592,7 @@ static func bell_arrays() -> Array:
 		Vector2(0.54, 0.95), Vector2(0.5, 1.3), Vector2(0.36, 1.45), Vector2(0.0, 1.5)], 16)
 
 
-## Gác chuông: thân đá vuông có gờ, khe cửa vòm, tầng chuông bốn vòm cuốn, chuông đồng treo xà, mái chóp ngói cong.
+## Gác chuông: thân đá vuông có gờ, khe cửa vòm, tầng chuông bốn vòm cuốn, chuông đồng treo xà, chóp nhọn lợp đá phiến.
 static func bell_tower(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, H := 12.5) -> void:
 	I.tag("bell_tower")
 	var yaw := atan2(face.x, face.y)
@@ -1106,7 +633,7 @@ static func bell_tower(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, 
 	bt.box(mat("wood_dark"), Vector3(5.2, 0.32, 0.32), Transform3D(bs, B + Vector3(0, 3.45, 0)), 0.03)
 	put(bt, mat("bronze"), bell_arrays(), Transform3D(bs, B + Vector3(0, 1.6, 0)))
 	bt.cyl(mat("iron"), B + Vector3(0, 3.1, 0), B + Vector3(0, 3.3, 0), 0.12, 0.12, 6, true)
-	curved_roof(I, bt, B + Vector3(0, 4.3, 0), yaw, 5.6, 5.6, 3.4, 0.75, 0.55, 0.35, {"finial": true})
+	EuroProps.spire(I, bt, B + Vector3(0, 4.42, 0), yaw, 6.0, 9.0)
 
 
 ## Khe cửa vòm (ô tối chữ nhật + nửa tròn trên), có viền đá. Mặt khe quay theo rb (+Z).
@@ -1332,48 +859,13 @@ static func stone_arch(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, 
 			Vector2(0.3, 0.9), Vector2(0.0, 1.02)], 12), Transform3D(bs, bp + Vector3(0, 0.5, 0)))
 
 
-## Trụ biểu (nghi môn đình): đế đá, thân vuông trát vữa, đầu trụ nhiều tầng, búp sen trên đỉnh.
-static func pillar(I: Island, bt: GeoKit.Batch, at: Vector2, ht: float) -> void:
-	var y := I.height_local(at.x, at.y)
-	var base := Vector3(at.x, y, at.y)
-	bt.box(mat("stone"), Vector3(1.2, 0.6, 1.2), Transform3D(Basis(), base + Vector3(0, 0.1, 0)), 0.04)
-	bt.box(mat("plaster_ochre"), Vector3(0.82, ht, 0.82), Transform3D(Basis(), base + Vector3(0, ht * 0.5 + 0.3, 0)), 0.04)
-	bt.box(mat("ridge"), Vector3(1.05, 0.2, 1.05), Transform3D(Basis(), base + Vector3(0, ht + 0.35, 0)), 0.03)
-	bt.box(mat("plaster_ochre"), Vector3(0.9, 0.6, 0.9), Transform3D(Basis(), base + Vector3(0, ht + 0.75, 0)), 0.03)
-	bt.box(mat("ridge"), Vector3(1.1, 0.18, 1.1), Transform3D(Basis(), base + Vector3(0, ht + 1.12, 0)), 0.03)
-	put(bt, mat("plaster_ochre"), lathe("lotus_bud", [Vector2(0, 0), Vector2(0.32, 0.0), Vector2(0.32, 0.0), Vector2(0.4, 0.2), Vector2(0.34, 0.5),
-		Vector2(0.16, 0.8), Vector2(0.0, 0.95)], 10), Transform3D(Basis(), base + Vector3(0, ht + 1.2, 0)))
-	I._collide_box(base + Vector3(0, (ht + 1.2) * 0.5, 0), Vector3(0.9, ht + 1.2, 0.9), 0.0)
-
-
 static func _boxs(size: Vector3) -> BoxShape3D:
 	var s := BoxShape3D.new()
 	s.size = size
 	return s
 
 
-# ---------- Kim Sa: giếng có mái, cột cờ, cổng chợ ----------
-
-## Giếng đá tròn có mái ngói cong nhỏ trên bốn cột, trục quay gỗ, gầu.
-static func covered_well(I: Island, bt: GeoKit.Batch, small: GeoKit.Batch, at: Vector2, yaw: float) -> void:
-	var y := ground_min(I, at, yaw, 3.0, 3.0)
-	var base := Vector3(at.x, y, at.y)
-	var bs := Basis(Vector3.UP, yaw)
-	bt.box(mat("paving"), Vector3(3.6, 0.3, 3.6), Transform3D(bs, base + Vector3(0, -0.02, 0)), 0.04)
-	put(bt, mat("stone"), lathe("well_ring", [Vector2(1.05, -0.2), Vector2(1.05, 0.8), Vector2(1.05, 0.8), Vector2(1.12, 0.86), Vector2(1.12, 0.95),
-		Vector2(0.8, 0.95), Vector2(0.8, 0.95), Vector2(0.8, 0.3), Vector2(0.0, 0.3)], 14), Transform3D(bs, base))
-	bt.cyl(mat("water"), base + Vector3(0, 0.38, 0), base + Vector3(0, 0.4, 0), 0.78, 0.78, 14, true)
-	for cx: float in [-1.0, 1.0]:
-		for cz: float in [-1.0, 1.0]:
-			var cp := base + bs * Vector3(cx * 1.35, 0, cz * 1.35)
-			bt.cyl(mat("lacquer"), cp, cp + Vector3(0, 2.5, 0), 0.1, 0.09, 8, true)
-			I._collide_cyl(cp, 0.12, 2.5)
-	bt.cyl(mat("wood_dark"), base + bs * Vector3(-1.35, 1.75, 0), base + bs * Vector3(1.35, 1.75, 0), 0.09, 0.09, 8, true)
-	bt.cyl(mat("rope"), base + Vector3(0, 0.95, 0), base + Vector3(0, 1.7, 0), 0.015, 0.015, 4, false)
-	small.model(Island.SURVIVAL + "bucket.glb", Transform3D(bs.scaled(Vector3.ONE * 2.2), base + Vector3(0, 0.62, 0)))
-	curved_roof(I, bt, base + Vector3(0, 2.45, 0), yaw, 2.7, 2.7, 1.25, 0.5, 0.4, 0.25, {"finial": true})
-	I._collide_cyl(base - Vector3(0, 0.2, 0), 1.12, 1.15)
-
+# ---------- Kim Sa: cột cờ ----------
 
 ## Cột cờ: đế đá ba tầng vuông, cột gỗ cao, cờ vải, chóp đồng.
 static func flag_pole(I: Island, bt: GeoKit.Batch, at: Vector2, yaw: float, ht := 13.0) -> void:
@@ -1394,67 +886,6 @@ static func flag_pole(I: Island, bt: GeoKit.Batch, at: Vector2, yaw: float, ht :
 	I._collide_cyl(pb, 0.2, ht)
 
 
-## Cổng chợ gỗ: bốn cột sơn son trên đế đá, gian giữa mái cong cao, hai gian bên thấp, biển chợ.
-static func market_gate(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, span := 6.0) -> void:
-	var yaw := atan2(face.x, face.y)
-	var bs := Basis(Vector3.UP, yaw)
-	var y := ground_max(I, at, yaw, span + 4.0, 2.0)
-	var base := Vector3(at.x, y, at.y)
-	var hs := span * 0.5
-	for e: Array in [[-hs, 4.6], [hs, 4.6], [-hs - 2.3, 3.4], [hs + 2.3, 3.4]]:
-		var px: float = e[0]
-		var ht: float = e[1]
-		var pc := base + bs * Vector3(px, 0, 0)
-		bt.box(mat("stone"), Vector3(0.75, 0.5, 0.75), Transform3D(bs, pc + Vector3(0, 0.1, 0)), 0.04)
-		bt.cyl(mat("lacquer"), pc + Vector3(0, 0.3, 0), pc + Vector3(0, ht, 0), 0.2, 0.18, 10, true)
-		I._collide_cyl(pc - Vector3(0, 0.1, 0), 0.38, ht)
-	bt.box(mat("wood_dark"), Vector3(span + 0.8, 0.36, 0.36), Transform3D(bs, base + Vector3(0, 4.35, 0)), 0.03)
-	bt.box(mat("wood_dark"), Vector3(span + 0.4, 0.24, 0.24), Transform3D(bs, base + Vector3(0, 3.5, 0)), 0.02)
-	curved_roof(I, bt, base + Vector3(0, 4.55, 0), yaw, span + 0.6, 1.5, 1.6, 0.85, 0.55, 0.45, {})
-	for sx: float in [-1.0, 1.0]:
-		var sc := base + bs * Vector3(sx * (hs + 1.15), 0, 0)
-		bt.box(mat("wood_dark"), Vector3(2.7, 0.26, 0.28), Transform3D(bs, sc + Vector3(0, 3.25, 0)), 0.02)
-		curved_roof(I, bt, sc + Vector3(0, 3.4, 0), yaw, 2.4, 1.2, 1.0, 0.55, 0.32, 0.25, {})
-	# Biển chợ treo giữa hai xà.
-	for sz: float in [-1.0, 1.0]:
-		bt.box(mat("lacquer"), Vector3(2.6, 0.72, 0.08), Transform3D(bs, base + bs * Vector3(0, 3.92, sz * 0.2)), 0.02)
-		bt.box(mat("gold"), Vector3(2.3, 0.48, 0.04), Transform3D(bs, base + bs * Vector3(0, 3.92, sz * 0.25)), 0.01)
-
-
-## Nhà chợ (chợ đình): nhiều gian cột gỗ để trống, nền đá thấp, mái chồng diêm (mái lớn + mái nhỏ trên nóc).
-static func market_hall(I: Island, bt: GeoKit.Batch, at: Vector2, face: Vector2, W: float, D: float, col_h: float) -> void:
-	var yaw := atan2(face.x, face.y)
-	var bs := Basis(Vector3.UP, yaw)
-	var y := ground_max(I, at, yaw, W, D)
-	var base := Vector3(at.x, y, at.y)
-	paving(bt, I, at, yaw, W + 3.0, D + 3.0, 3.3)
-	var fl := base + Vector3(0, 0.1, 0)
-	var nx := 3
-	var nz := int(round(D / 3.4)) + 1
-	for ix in nx:
-		for iz in nz:
-			var lx := -W * 0.5 + W * ix / (nx - 1)
-			var lz := -D * 0.5 + D * iz / (nz - 1)
-			if ix == 1 and iz != 0 and iz != nz - 1:
-				continue
-			column(I, bt, fl + bs * Vector3(lx, 0, lz), col_h, 0.22, mat("lacquer"))
-	for iz2 in nz:
-		var lz2 := -D * 0.5 + D * iz2 / (nz - 1)
-		bt.box(mat("wood_dark"), Vector3(W + 0.5, 0.3, 0.24), Transform3D(bs, fl + bs * Vector3(0, col_h - 0.1, lz2)), 0.03)
-	for sx: float in [-0.5, 0.5]:
-		bt.box(mat("wood_dark"), Vector3(0.24, 0.3, D + 0.5), Transform3D(bs, fl + bs * Vector3(W * sx, col_h - 0.1, 0)), 0.03)
-	var rise := 3.0
-	curved_roof(I, bt, fl + Vector3(0, col_h - 0.2, 0), yaw, W, D, rise, 1.8, 0.8, 0.55, {"ridge": false})
-	# Mái chồng diêm: mái nhỏ trên mấy cột trốn nhô lên khỏi nóc, khe thông gió giữa hai lớp mái.
-	var uy := fl.y + col_h - 0.2 + rise * 0.74
-	for iz3 in nz:
-		var lz3 := (D * 0.55 - 1.6) * (float(iz3) / (nz - 1) - 0.5)
-		for sx2: float in [-1.0, 1.0]:
-			var pp := Vector3(fl.x, uy - 0.3, fl.z) + bs * Vector3(sx2 * 1.2, 0, lz3)
-			bt.box(mat("wood_dark"), Vector3(0.16, 1.4, 0.16), Transform3D(bs, pp + Vector3(0, 0.7, 0)), 0.02)
-	curved_roof(I, bt, Vector3(fl.x, uy + 0.9, fl.z), yaw, 2.4, D * 0.55, 1.25, 0.9, 0.45, 0.35, {"collide": true})
-
-
 # ---------- Ruộng muối ----------
 
 ## Đụn muối hình nón, sườn hơi phồng.
@@ -1472,20 +903,6 @@ static func salt_rake(bt: GeoKit.Batch, p: Vector3, q: Vector3) -> void:
 	var d := (q - p).normalized()
 	var sd := d.cross(Vector3.UP).normalized()
 	bt.beam(mat("wood_old"), q - sd * 0.45, q + sd * 0.45, 0.1, 0.16, 0.01, d)
-
-
-## Quang gánh: đòn gánh + hai thúng tre.
-static func basket_pole(bt: GeoKit.Batch, I: Island, at: Vector2, yaw: float) -> void:
-	var bs := Basis(Vector3.UP, yaw)
-	var y := I.height_local(at.x, at.y)
-	var base := Vector3(at.x, y, at.y)
-	var bk := lathe("basket", [Vector2(0, 0), Vector2(0.24, 0.0), Vector2(0.24, 0.0), Vector2(0.3, 0.12), Vector2(0.34, 0.3), Vector2(0.34, 0.3), Vector2(0.3, 0.3),
-		Vector2(0.28, 0.14), Vector2(0.0, 0.14)], 10)
-	for sx: float in [-1.0, 1.0]:
-		var bp := base + bs * Vector3(sx * 0.75, 0, 0)
-		put(bt, mat("rope"), bk, Transform3D(bs, bp))
-		put(bt, mat("salt"), lathe("basket_salt", [Vector2(0, 0.24), Vector2(0.31, 0.24), Vector2(0.15, 0.36), Vector2(0, 0.4)], 10), Transform3D(bs, bp))
-	bt.beam(mat("wood"), base + bs * Vector3(-0.95, 0.33, 0.2), base + bs * Vector3(0.95, 0.36, 0.25), 0.05, 0.04, 0.01)
 
 
 ## Ruộng muối: lưới ô cols x rows (mỗi ô cell m) quanh pc, bờ đất đắp hình thang giữa các ô (đi lên được),
@@ -1545,11 +962,11 @@ static func salt_pans(I: Island, bt: GeoKit.Batch, pc: Vector2, out: Vector2, co
 	return centers
 
 
-# ---------- Đồi chè ----------
+# ---------- Vườn nho ----------
 
-## Một đoạn luống chè: ống tròn đầu chia đốt ~0,8 m bám mặt đất, mỗi vòng to nhỏ khác nhau (bụi nối bụi),
-## hai đầu thu nhỏ. Shader tea_bush làm phần còn lại (xô lệch đỉnh, lá, đọt non).
-static func _tea_tube(I: Island, g: Geo, prof: Array, A3: Vector3, B3: Vector3) -> void:
+## Một đoạn luống nho: tán lá hẹp đứng, chia đốt ~0,8 m bám mặt đất, mỗi vòng to nhỏ khác nhau, hai đầu thu nhỏ; UV.y =
+## cao trên đất (m) để shader vine_row vẽ chùm nho ở phần dưới tán. Shader làm phần còn lại (xô lệch đỉnh, lá).
+static func _vine_tube(I: Island, g: Geo, prof: Array, A3: Vector3, B3: Vector3) -> void:
 	var flat := Vector3(B3.x - A3.x, 0.0, B3.z - A3.z)
 	var ln := flat.length()
 	if ln < 1e-3:
@@ -1583,7 +1000,9 @@ static func _tea_tube(I: Island, g: Geo, prof: Array, A3: Vector3, B3: Vector3) 
 		var R0: PackedVector3Array = rings[r]
 		var R1: PackedVector3Array = rings[r + 1]
 		for i in m - 1:
-			g.quad(R0[i], R0[i + 1], R1[i + 1], R1[i], nrm[i], nrm[i + 1], nrm[i + 1], nrm[i])
+			var u0 := Vector2(float(i), (prof[i] as Vector2).y)
+			var u1 := Vector2(float(i + 1), (prof[i + 1] as Vector2).y)
+			g.quad(R0[i], R0[i + 1], R1[i + 1], R1[i], nrm[i], nrm[i + 1], nrm[i + 1], nrm[i], u0, u1, u1, u0)
 	for e: Array in [[rings[0], -z], [rings[k], z]]:
 		var R: PackedVector3Array = e[0]
 		var cn: Vector3 = e[1]
@@ -1592,15 +1011,15 @@ static func _tea_tube(I: Island, g: Geo, prof: Array, A3: Vector3, B3: Vector3) 
 			cc += q
 		cc /= m
 		for i in m - 1:
-			g.tri(cc, R[i], R[i + 1], cn, cn, cn)
+			g.tri(cc, R[i], R[i + 1], cn, cn, cn, Vector2(0, 1.2), Vector2(0, 1.2), Vector2(0, 1.2))
 
 
-## Luống chè chạy theo đường đồng mức: marching squares trên lưới quanh c (bán kính r0..r1) của trường
+## Luống nho chạy theo đường đồng mức: marching squares trên lưới quanh c (bán kính r0..r1) của trường
 ## cao độ + 0,06 x khoảng cách tới c (chỗ đất phẳng luống thành vòng quanh xóm, lên sườn thì bám đồng mức), mức
-## cách nhau thích nghi theo độ dốc (luống cách nhau ~2 m trên mặt đất). skip(p) = true thì bỏ (đường, nhà, chùa).
-## Luống là lăng trụ tròn đầu, gộp một mesh riêng (không đổ bóng, ẩn từ 1,2 km); va chạm hộp đưa thẳng vào
+## cách nhau thích nghi theo độ dốc (luống cách nhau ~2 m trên mặt đất). skip(p) = true thì bỏ (đường, nhà, nhà thờ).
+## Mỗi đoạn có gốc nho, cách đoạn một cọc gỗ. Gộp một mesh riêng (không đổ bóng, ẩn từ 1,2 km); va chạm hộp đưa thẳng vào
 ## PhysicsServer (không thêm node, không vào danh sách chiếm chỗ của đảo).
-static func tea_rows(I: Island, c: Vector2, r0: float, r1: float, skip: Callable) -> int:
+static func vine_rows(I: Island, c: Vector2, r0: float, r1: float, skip: Callable) -> int:
 	var cell := 2.0
 	var n := int(ceil(r1 * 2.0 / cell))
 	var o := c - Vector2(r1, r1)
@@ -1612,8 +1031,8 @@ static func tea_rows(I: Island, c: Vector2, r0: float, r1: float, skip: Callable
 			var p := o + Vector2(i, j) * cell
 			row[i] = I.height_local(p.x, p.y) + 0.06 * p.distance_to(c)
 		H.append(row)
-	var prof: Array = [Vector2(-0.52, -0.25), Vector2(-0.54, 0.25), Vector2(-0.4, 0.58), Vector2(-0.15, 0.74), Vector2(0.15, 0.74), Vector2(0.4, 0.58),
-		Vector2(0.54, 0.25), Vector2(0.52, -0.25)]
+	var prof: Array = [Vector2(-0.14, 0.48), Vector2(-0.34, 0.74), Vector2(-0.32, 1.1), Vector2(-0.1, 1.36), Vector2(0.1, 1.36), Vector2(0.32, 1.1), Vector2(0.34, 0.74), Vector2(0.14, 0.48)]
+	var stem := Geo.new()
 	var g := Geo.new()
 	var count := 0
 	var base_dh := 0.125
@@ -1669,13 +1088,20 @@ static func tea_rows(I: Island, c: Vector2, r0: float, r1: float, skip: Callable
 					var ext := (b2 - a2).normalized() * 0.22
 					var A3 := Vector3(a2.x - ext.x, I.height_local(a2.x, a2.y) - 0.04, a2.y - ext.y)
 					var B3 := Vector3(b2.x + ext.x, I.height_local(b2.x, b2.y) - 0.04, b2.y + ext.y)
-					_tea_tube(I, g, prof, A3, B3)
+					_vine_tube(I, g, prof, A3, B3)
+					# Gốc nho vặn và cọc đỡ (một cọc mỗi hai đoạn).
+					var sm := Vector3(mm.x, I.height_local(mm.x, mm.y), mm.y)
+					var lean := ext * (0.5 if count % 2 == 0 else -0.5)
+					stem.tube(sm - Vector3(0, 0.1, 0), sm + Vector3(lean.x, 0.62, lean.y), 0.055, 0.035, 4)
+					if count % 2 == 0:
+						stem.tube(A3, A3 + Vector3(0, 1.62, 0), 0.04, 0.035, 4)
 					var shp := BoxShape3D.new()
-					shp.size = Vector3(1.0, 0.75, A3.distance_to(B3))
+					shp.size = Vector3(0.7, 1.3, A3.distance_to(B3))
 					I._shapes.append(shp)
-					PhysicsServer3D.body_add_shape(I._prop_body_rid(), shp.get_rid(), Transform3D(GeoKit.beam_xf(A3, B3).basis, (A3 + B3) * 0.5 + Vector3(0, 0.3, 0)))
+					PhysicsServer3D.body_add_shape(I._prop_body_rid(), shp.get_rid(), Transform3D(GeoKit.beam_xf(A3, B3).basis, (A3 + B3) * 0.5 + Vector3(0, 0.65, 0)))
 					count += 1
 	var tb := GeoKit.Batch.new(Vector3(c.x, 0.0, c.y))
-	put(tb, mat("tea"), g.arr(), Transform3D.IDENTITY)
-	tb.flush(I, "TeaRows", 1200.0, false)
+	put(tb, mat("vine"), g.arr(), Transform3D.IDENTITY)
+	put(tb, mat("wood_old"), stem.arr(), Transform3D.IDENTITY)
+	tb.flush(I, "VineRows", 1200.0, false)
 	return count
