@@ -3039,9 +3039,8 @@ static var _ladder_cache := {}
 ## Thang mạn: bậc gỗ đóng ngang theo đúng mặt vỏ, từ sát mặt nước lên tới lan can, mỗi bên mạn.
 static func _ladder_mesh(p: Dictionary, key: String) -> ArrayMesh:
 	if not _ladder_cache.has(key):
-		var st := SurfaceTool.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(0.14, 0.09, 0.72)
+		var st := Island.Parts.new()      # không dùng SurfaceTool.append_from: nó đọc ngược hộp từ GPU ở mỗi nấc thang
+		var box := Island.Parts.box(Vector3(0.14, 0.09, 0.72))
 		for t: float in ShipLayout.ladders(p):
 			var top: float = deck_y(p, t) + float(p.bul)
 			var y := maxf(-0.35, keel_y(p, t) + 0.2)
@@ -3051,9 +3050,10 @@ static func _ladder_mesh(p: Dictionary, key: String) -> ArrayMesh:
 					var b := Vector3(half_breadth(p, t + 0.01, y), y, z_at(p, t + 0.01, y))
 					var tan := (b - a).normalized()
 					var at := Vector3(side * (half_breadth(p, t, y) + 0.06), y, z_at(p, t, y))
-					st.append_from(box, 0, Transform3D(Basis(Vector3.UP, side * atan2(tan.x, tan.z)), at))
+					st.add(box, Transform3D(Basis(Vector3.UP, side * atan2(tan.x, tan.z)), at))
 				y += 0.3
-		var m := st.commit()
+		var m := ArrayMesh.new()
+		st.commit(m)
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = Color(0.66, 0.50, 0.30)
 		mat.roughness = 0.9

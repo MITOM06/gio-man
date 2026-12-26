@@ -4743,6 +4743,7 @@ func _update_sail(delta: float) -> void:
 	var s := player_ship
 	if not is_instance_valid(s) or s.sinking:
 		return
+	CamGuard.warm(self, s.global_position, 60.0)
 	if ui_blocked():
 		s.rudder = 0.0
 		return

@@ -292,6 +292,7 @@ Bổ sung cùng ngày
 - [x] AG2 Tối ưu theo số đo (xử lý mỗi khung, vật lý lúc đổ bộ, số node, số lần vẽ): áp mạn 109 người 54 -> 67 FPS, phố cảng trên đất liền 67 -> 81 FPS, bớt ~2.300 node, tàu kẹt băng 48 m hết khựng 205-238 ms lúc tới gần (còn 47-49 ms lần đầu)
 - [x] AG3 Thời gian nạp game và bộ nhớ: dựng đảo 22,8 -> 11,7 s; bộ nhớ có cửa sổ 4,34 -> 4,14 GB (cảnh fps), bộ nhớ tĩnh 1.737 -> 1.585 MB
 - [x] AG4 Chơi lâu vẫn mượt (rò bộ nhớ, kịch bản soak): soak 250 bước `bad_kinds=0`; node mồ côi 56 -> 0 (rò ở khuôn tàu, đã sửa); bộ nhớ tăng do cache có trần (khuôn tàu ~0,5 GB khi gặp đủ loại), không có rò không dừng. Còn lại: khựng 60-230 ms mỗi lần sinh tàu địch loại mới (dựng khuôn), xem `docs/perf-2026-12.md` mục 7
+- [x] AG5 Bỏ hai nguồn khựng lớn nhất còn lại (có cửa sổ 1080p, máy yên, 2 lượt mỗi bên): sinh tàu địch loại mới 228-229 -> 27-30 ms, dựng đảo lớn chu_sa 294-319 -> 22-25 ms, vanh_ngoc 109 -> 28-30 ms, không còn khung nào quá 35 ms khi tàu tới gần đảo; hình, va chạm, vật cản trùng bản cũ. Sửa kèm: pháo cảng ở đảo lớn bị vô hình. Hạn chế: đảo lớn dựng xong sau 5-8 s thay vì 2-3 s (bắt đầu từ 2.200 m); đi nhanh / hồi sinh thẳng tới đảo và tàu của nhiệm vụ vẫn dựng một mạch. Chi tiết: `docs/perf-2026-12.md` mục 9
 
 ## Giai đoạn AH — Khang chơi thử 0.51.0 (26/12, chiều), làm trước AF3
 Chiến đấu tàu:

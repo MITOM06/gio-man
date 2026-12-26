@@ -4,7 +4,8 @@ extends RefCounted
 ## GM_PART (nhiều phần cách nhau dấu phẩy):
 ##   tau      ngoài khơi, lần lượt 9 cỡ tàu x 3 lượt sinh tự nhiên (world._update_enemies), xoá sạch khuôn trước khi đo
 ##   dao      tàu tới gần từng đảo lớn (nhà cửa dựng dần) rồi chạy vào bến
-##   bo       như dao, rồi cập bến và đi dọc lối mòn 25 m/s, không dịch chuyển tức thì (người chơi đi thật thì gặp gì)
+##   len      như dao, rồi cập bến / đổ bộ (khung lúc rời tàu)
+##   bo       như len, rồi đi dọc lối mòn 25 m/s, không dịch chuyển tức thì (người chơi đi thật thì gặp gì)
 ##   khuon    so: 9 loại tàu x 4 phe: số đỉnh, mã băm hình, vật cản, trạm thuỷ thủ, miệng pháo (không cửa sổ cũng được)
 ##   dao_so   so: số nút, vật cản, hình va chạm, người, rương của từng đảo lớn sau khi dựng xong
 ##   huy      huỷ giữa chừng lúc đang dựng dở khuôn tàu: không còn node mồ côi
@@ -39,14 +40,18 @@ static func run(world: Node) -> void:
 		await _part_khuon()
 	if "tau" in parts:
 		await _part_tau()
-	if "dao" in parts or "bo" in parts:
-		await _part_dao("bo" in parts)
+	if "dao" in parts or "len" in parts or "bo" in parts:
+		await _part_dao("len" in parts or "bo" in parts, "bo" in parts)
 	if "mesh" in parts:
 		_part_mesh()
 	if "dao_so" in parts:
 		await _part_dao_so()
 	if "huy" in parts:
 		await _part_huy()
+	await _wait(1.0)
+	print("KHUNG bo_nho tinh=%.1f MB video=%.1f MB doi_tuong=%d nut=%d mo_coi=%d" % [Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
+		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, int(Performance.get_monitor(Performance.OBJECT_COUNT)),
+		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))])
 	print("KHUNG OK")
 	w.get_tree().quit()
 
@@ -153,7 +158,7 @@ static func _isles() -> Array:
 	return out
 
 
-static func _part_dao(walk: bool) -> void:
+static func _part_dao(land: bool, walk: bool) -> void:
 	var bt: GDScript = load("res://tools/big_isle_test.gd")
 	bt.set("w", w)
 	bt.set("ch", w.get("character"))
@@ -189,7 +194,7 @@ static func _part_dao(walk: bool) -> void:
 			ship.global_position = b.position + d3 * r
 			await w.get_tree().process_frame
 		print("KHUNG dao/", id, "/tau_vao ", _stats(), " ", _top(4))
-		if not walk:
+		if not land:
 			continue
 		# Lên bờ như người chơi bấm cập bến.
 		_reset()
@@ -204,6 +209,8 @@ static func _part_dao(walk: bool) -> void:
 		await _wait(2.0)
 		ch = w.get("character")
 		print("KHUNG dao/", id, "/len_bo ", _stats(), " ", _top(4))
+		if not walk:
+			continue
 		# Chạy bộ theo các đoạn lối mòn nối tiếp nhau (không dịch chuyển tức thì quá 12 m mỗi khung).
 		var path: Array = [start]
 		for sg: Array in b.trails:

@@ -12,6 +12,7 @@ const MIN_AREA := 0.02          # tam giác nhỏ hơn chừng này (m²) không
 const SKIP := ["Rigging", "Ropes", "Ladders", "Flag"]
 
 static var _tm := {}            # id mesh -> TriangleMesh (null = không có tam giác đáng kể)
+static var _tm_max := 64        # đông tới chừng này mục thì bỏ mục của mesh đã huỷ (tàu chìm, đổi cảnh)
 static var _land := {}          # id đảo -> [[AABB toàn cục, MeshInstance3D], ...] (đảo đứng yên, quét một lần)
 
 
@@ -65,21 +66,46 @@ static func _ship_meshes(node: Node3D, from: Vector3, len: float) -> Array:
 
 
 static func _collect(n: Node, out: Array, depth: int) -> void:
+	var list: Array = []
+	_solids(n, list, depth)
+	for mi: MeshInstance3D in list:
+		var tm := _trimesh(mi.mesh)
+		if tm != null:
+			var xf := mi.global_transform
+			if absf(xf.basis.determinant()) > 1e-5:
+				out.append([tm, xf.affine_inverse(), xf])
+
+
+## AG5: tính sẵn lưới tam giác của các tàu quanh `at`, mỗi lần gọi một mesh, trong lúc còn cầm lái. Để tới lúc rời tàu
+## mới tính thì cả con tàu dồn vào một khung (~15 ms).
+static func warm(node: Node3D, at: Vector3, reach: float) -> void:
+	for n: Node in node.get_tree().get_nodes_in_group("ships"):
+		var s := n as Ship
+		if s == null or s.has_meta("cam_warm") or s.visual == null or not s.visual.is_inside_tree() \
+				or s.visual.global_position.distance_to(at) > s.half_len + reach:
+			continue
+		var list: Array = []
+		_solids(s.visual, list, 0)
+		for mi: MeshInstance3D in list:
+			if not _tm.has(mi.mesh.get_instance_id()):
+				_trimesh(mi.mesh)
+				return
+		s.set_meta("cam_warm", true)
+
+
+## Các phần tàu chắn được camera.
+static func _solids(n: Node, out: Array, depth: int) -> void:
 	for ch: Node in n.get_children():
 		var nm := str(ch.name)
 		if ch is MeshInstance3D:
 			var mi := ch as MeshInstance3D
 			if not mi.visible or not (mi.mesh is ArrayMesh) or nm in SKIP or nm.begins_with("Sail"):
 				continue
-			var tm := _trimesh(mi.mesh)
-			if tm != null:
-				var xf := mi.global_transform
-				if absf(xf.basis.determinant()) > 1e-5:
-					out.append([tm, xf.affine_inverse(), xf])
+			out.append(mi)
 		# Chỉ đi vào khoang, xuồng trên boong, cánh cửa: người (con của tàu) không phải vật chắn.
 		if depth < 3 and ch is Node3D and (ch as Node3D).visible \
 				and (nm == "Hold" or nm.begins_with("DeckBoat") or nm.ends_with("Door") or (depth > 0 and str(n.name) != "Hold")):
-			_collect(ch, out, depth + 1)
+			_solids(ch, out, depth + 1)
 
 
 ## Như _ship_meshes, cho vật đứng yên trên đảo: chỉ lấy những khối có hộp bao cắt đường camera.
@@ -141,5 +167,11 @@ static func _trimesh(mesh: Mesh) -> TriangleMesh:
 	if not keep.is_empty():
 		tm = TriangleMesh.new()
 		tm.create_from_faces(keep)
+	if _tm.size() >= _tm_max:
+		for d: Dictionary in [_tm, _land]:
+			for id: int in d.keys():
+				if not is_instance_id_valid(id):
+					d.erase(id)
+		_tm_max = _tm.size() + 64
 	_tm[key] = tm
 	return tm
