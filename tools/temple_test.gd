@@ -427,6 +427,7 @@ static func _t_stealth() -> void:
 	ch.cam_yaw = atan2(-(tp.xf.basis * Vector3(-1, 0, 0)).x, -(tp.xf.basis * Vector3(-1, 0, 0)).z)
 	await _wait(0.2)
 	print("DEN trước dây leo: wall_ahead=", ch.wall_ahead(), " ở ", _local().snapped(Vector3.ONE * 0.1))
+	Input.action_press("sprint")      # bám tường: giữ Shift + W
 	Input.action_press("move_fwd")
 	var t := 0.0
 	var top_y := Temple.DECK + 5.6
@@ -440,6 +441,7 @@ static func _t_stealth() -> void:
 			await _shot("leo_day", Vector3(-1, 0, 0.2), 0.1)
 			Input.action_press("move_fwd")
 	Input.action_release("move_fwd")
+	Input.action_release("sprint")
 	print("DEN leo dây: ", snappedf(t, 0.1), " s, đang ở ", _local().snapped(Vector3.ONE * 0.1), " level=", ch.level)
 	_check(_local().y > top_y - 0.3 and ch.level == "land", "leo dây leo lên mái gian Gió")
 	# Tường trơn bên cạnh không leo được.

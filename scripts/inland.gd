@@ -106,10 +106,17 @@ func _build_trail(ml: Mainland) -> bool:
 		hs.append(hh)
 		h0.append(hh)
 	h0[0] = jh
-	h0[n2] = temple.h0
+	# Sân đền san phẳng ra ngoài cổng chừng 40 m: mặt đường phải lên tới độ cao sân từ mép đó.
+	var flat_c := temple.to_g2(Vector2(0, 22.0))
+	var ne := n2
+	while ne > 1 and pts[ne - 1].distance_to(flat_c) < 64.0:
+		ne -= 1
+	for k0 in range(ne, n2 + 1):
+		hs[k0] = temple.h0
+		h0[k0] = temple.h0
 	for pass_i in 3:
 		var sm := hs.duplicate()
-		for k2 in range(1, n2):
+		for k2 in range(1, ne):
 			var acc := 0.0
 			var cnt := 0
 			for j in range(maxi(0, k2 - 4), mini(n2, k2 + 4) + 1):
@@ -119,11 +126,11 @@ func _build_trail(ml: Mainland) -> bool:
 		hs = sm
 	for it in 30:
 		hs[0] = h0[0]
-		for k3 in range(1, n2 + 1):
+		for k3 in range(1, ne + 1):
 			var d2 := pts[k3].distance_to(pts[k3 - 1])
 			hs[k3] = clampf(hs[k3], hs[k3 - 1] - Mainland.ROAD_GRADE * d2, hs[k3 - 1] + Mainland.ROAD_GRADE * d2)
-		hs[n2] = h0[n2]
-		for k4 in range(n2 - 1, -1, -1):
+		hs[ne] = h0[ne]
+		for k4 in range(ne - 1, -1, -1):
 			var d3 := pts[k4].distance_to(pts[k4 + 1])
 			hs[k4] = clampf(hs[k4], hs[k4 + 1] - Mainland.ROAD_GRADE * d3, hs[k4 + 1] + Mainland.ROAD_GRADE * d3)
 	hs[0] = h0[0]
@@ -672,6 +679,14 @@ func _smoke(at: Vector3) -> CPUParticles3D:
 	return s
 
 
+## Người đang có mặt ở các nơi đã dựng (Civilians gọi: đánh / bắn trúng được như dân khác).
+func live_people() -> Array:
+	var out: Array = []
+	for id: String in _live:
+		out.append_array(_live[id]["people"])
+	return out
+
+
 # ---------- Tương tác ----------
 
 ## Lựa chọn F quanh các nơi dừng chân và trong đền (world._update_foot gọi): [khoảng cách, tầm, opt].
@@ -684,6 +699,8 @@ func foot_options(p: Vector3) -> Array:
 			continue
 		var xf := root.global_transform
 		for n: Node3D in L["people"]:
+			if not bool(n.call("civ_up")):
+				continue      # đang gục / đã chết: không nói chuyện được
 			var txt := tr("[F] Nói chuyện với %s") % tr(str(n.get("display_name")))
 			if n.has_meta("inland_rumor"):
 				out.append([p.distance_to(n.global_position), 3.0, {"type": "act", "text": txt, "call": _talk.bind(n)}])

@@ -215,8 +215,10 @@ func _near(p: Vector3, r: float) -> Array:
 			# Lính tuần / dân nói chuyện được của Crowd đã tính ở trên.
 			if not (n is Crowd.Citizen) and n.visible and n.global_position.distance_to(p) < r:
 				out.append(n)
-	var ws: Variant = world.get("waysides")
-	if ws != null:
+	for key: String in ["waysides", "inland"]:
+		var ws: Variant = world.get(key)
+		if ws == null:
+			continue
 		for n: Node3D in (ws as Node).call("live_people"):
 			if is_instance_valid(n) and n.visible and bool(n.call("civ_up")) and n.global_position.distance_to(p) < r:
 				out.append(n)
