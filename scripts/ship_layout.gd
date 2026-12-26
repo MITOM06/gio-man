@@ -139,8 +139,10 @@ static func deck_half_width(p: Dictionary, z: float) -> float:
 ## tới sát chỗ hai mạn chụm lại ở mũi và sát lan can đuôi.
 static func deck_range(p: Dictionary) -> Vector2:
 	var L: float = p.L
-	# Trạm mũi nơi nửa bề ngang boong còn 0,55 m (đứng vừa một người); ngược công thức ShipBuilder.plan.
-	var k := clampf(0.55 / (float(p.B) * 0.5), 0.0, 1.0)
+	# Trạm mũi nơi một người còn đứng vừa bên cạnh xà mũi (xà chui lên giữa boong, AE1): nửa bề ngang boong
+	# = 0,55 m chỗ đứng + bán kính xà + khe hở. Ngược công thức ShipBuilder.plan.
+	var sprit_r := (0.12 + L * 0.006) * 0.8
+	var k := clampf((0.55 + sprit_r + 0.15) / (float(p.B) * 0.5), 0.0, 1.0)
 	var tb := 0.38 * asin(pow(k, 1.0 / 0.75)) / (PI * 0.5)
 	var front := ShipBuilder.z_at(p, tb, ShipBuilder.deck_y(p, tb))
 	var back := ShipBuilder.z_at(p, 1.0, ShipBuilder.deck_y(p, 1.0)) - 0.35
