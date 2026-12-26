@@ -70,8 +70,8 @@ func _amenities(s: Ship) -> void:
 	var id := str(s.spec["id"])
 	var bunks := ShipLayout.rooms(p).any(func(r: Dictionary) -> bool: return str(r.kind) == "ngu")
 	_check(bunks == bool(am.bunks) and not (s.built.get("stern_muzzles", []) as Array).is_empty() == bool(am.stern_guns)
-		and world.has_bow_guns() == (bool(am.bow_guns) or Economy.level("ship", "duoi") > 0), "tiện nghi theo cỡ " + id)  # no-tr
-	if Economy.level("ship", "duoi") == 0:
+		and world.has_bow_guns() == bool(am.bow_guns), "tiện nghi theo cỡ " + id)  # no-tr
+	if true:  # mọi cấp: tàu nhỏ không lắp được, kể cả khi save đã có cấp
 		_check((Economy.upgrade_block("ship", "duoi") == "") == bool(am.bow_guns), "nâng cấp súng đuổi " + id)  # no-tr
 	if not bool(am.sick_bay):
 		_check(ShipLayout.sick_bay(p).is_empty(), "không có khu trạm xá riêng " + id)  # no-tr

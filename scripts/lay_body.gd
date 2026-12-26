@@ -19,7 +19,8 @@ const REACH := 4.8      # xét đồ / xác trong tầm này quanh người (tí
 
 
 ## Chỗ và hướng để ngã: { pos, yaw, pts: [[điểm, r]], score }. Toạ độ cục bộ tàu (trên đất: toàn cục).
-static func find(world: Node, who: Node3D, ship: Ship, pos: Vector3, yaw: float, pose: Array) -> Dictionary:
+## extra(at, yaw) -> float: độ lấn tính thêm của nơi gọi (vd khối của đảo, bàn ghế quán, mép cầu tàu cho dân thị trấn).
+static func find(world: Node, who: Node3D, ship: Ship, pos: Vector3, yaw: float, pose: Array, extra := Callable()) -> Dictionary:
 	var near: Array = []      # vật đặc quanh đây (tàu)
 	var bodies: Array = []    # điểm thân của những người đang nằm
 	var lv := 0
@@ -47,6 +48,11 @@ static func find(world: Node, who: Node3D, ship: Ship, pos: Vector3, yaw: float,
 		if o.get("ship") != ship or (o.position if ship != null else o.global_position).distance_to(pos) > REACH + 1.0:
 			continue
 		bodies.append_array(o.get_meta("lay"))
+	if ship == null:
+		# Dân thường đang nằm trên đất (chết / gục, scripts/civilians.gd).
+		for n_v: Variant in Civilians.lying:
+			if is_instance_valid(n_v) and n_v != who and (n_v as Node3D).has_meta("lay") and (n_v as Node3D).global_position.distance_to(pos) <= REACH + 1.0:
+				bodies.append_array((n_v as Node3D).get_meta("lay"))
 	var y := pos.y
 	if ship != null:
 		y = ShipLayout.floor_y(ship.prof, pos.x, pos.z) if lv == 0 and not ShipLayout.in_cabin(ship.prof, pos) else pos.y
@@ -75,6 +81,8 @@ static func find(world: Node, who: Node3D, ship: Ship, pos: Vector3, yaw: float,
 				var w := yaw + PI * 0.125 * turn
 				tries += 1
 				var s := _score(world, who, ship, lv, at, w, pose, near, bodies, float(best.get("score", INF)))
+				if extra.is_valid() and (best.is_empty() or s < float(best.score)):
+					s += float(extra.call(at, w))
 				if best.is_empty() or s < float(best.score):
 					best = {"pos": at, "yaw": w, "score": s}
 					if s <= OK:

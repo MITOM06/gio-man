@@ -106,7 +106,7 @@ static func pay(c: Dictionary) -> void:
 
 ## Tàu đang đi không lắp được nâng cấp này thì trả lý do, "" nếu lắp được.
 static func upgrade_block(kind: String, id: String) -> String:
-	if kind == "ship" and id == "duoi" and level(kind, id) == 0 and float(Game.current_spec()["length"]) < ShipLayout.MID_L:
+	if kind == "ship" and id == "duoi" and float(Game.current_spec()["length"]) < ShipLayout.MID_L:
 		return Loc.t("Tàu nhỏ quá, mũi không đặt được súng đuổi (cần tàu từ Sóng Bạc).")
 	return ""
 

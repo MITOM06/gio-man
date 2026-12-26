@@ -880,6 +880,11 @@ func _physics_process(delta: float) -> void:
 						continue
 					c.call("hurt", float(_blade().dmg) * Economy.melee_mult() * (0.7 if winded else 1.0), self, "sword")
 					hit_any = true
+			# AB4: trên bờ, lưỡi kiếm trúng dân thường thì họ bị thương / chết; hụt thì chỉ giật mình (scripts/civilians.gd).
+			var civ := world.get("civ") as Civilians
+			if civ != null and ship == null and level == "land" \
+					and civ.swing(self, float(_blade().reach), float(_blade().dmg) * Economy.melee_mult() * (0.7 if winded else 1.0)):
+				hit_any = true
 			if hit_any:
 				Sfx.play("sword_hit", global_position)
 				FX.hit_stop(0.065)
@@ -1170,6 +1175,14 @@ func _finish_climb(at_top: bool) -> void:
 	human.rotation = Vector3(0, yaw, 0)
 	human.position = Vector3.ZERO
 	var kind := str(climb["kind"])
+	# Thang áp ngoài mạn / mép sàn (frost.gd): tới đỉnh thì đu người qua mép, không dịch chuyển.
+	if kind == "tower" and at_top and (climb.get("extra", {}) as Dictionary).has("over"):
+		var from: Vector3 = climb["b"]
+		var over: Vector3 = climb["extra"]["over"]
+		climb = {}
+		global_position = from
+		_start_mantle(from, over, "world", "land")
+		return
 	if kind == "tower":
 		level = "land"
 		collision_layer = 4
@@ -1521,6 +1534,7 @@ func _do_mantle(delta: float) -> void:
 		human.play(Human.A_JUMP_LAND, 0.1)
 	if k >= 1.0:
 		_set_pose("")
+		var ladder: Array = _mantle.get("ladder", [])
 		var then := str(_mantle["then"])
 		level = then
 		_mantle = {}
@@ -1536,6 +1550,16 @@ func _do_mantle(delta: float) -> void:
 			# Vừa vắt qua lan can tàu địch giữa trận thì rút kiếm luôn.
 			if ship != null and world != null and bool(world.call("battle_on", ship)):
 				armed = true
+		if not ladder.is_empty():
+			start_climb(ladder[0], ladder[1], "tower", true, ladder[2])
+
+
+## Đang đứng trên sàn muốn leo xuống thang áp ngoài mép: đu người qua mép ra tới đầu thang rồi leo xuống.
+func climb_over_down(a: Vector3, b: Vector3, extra: Dictionary) -> void:
+	_to_world()
+	_start_mantle(global_position, b, "world", "land")
+	_mantle["ladder"] = [a, b, extra]
+
 
 
 # ---------- Tàu: bám mạn, trèo lên, nhảy qua lan can, đáp xuống boong ----------
