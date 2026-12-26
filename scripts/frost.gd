@@ -14,7 +14,7 @@ const ICE_SEE := 260.0           # trên tàu: thấy cột buồm tàu kẹt t�
 
 ## isl: đảo đặt; at: vị trí cục bộ trên đảo (tàu nằm trên mặt băng phẳng); turn: hướng (độ); r: bán kính chừa đất.
 const PLACES := {
-	"tau_bach_nhan": {"name": "Tàu Bạch Nhạn kẹt băng", "kind": "ship_a", "isl": "bang_nguyen", "at": Vector2(-165, 205), "turn": 62.0, "r": 22.0,
+	"tau_bach_nhan": {"name": "Tàu Bạch Nhạn kẹt băng", "kind": "ship_a", "isl": "bang_nguyen", "at": Vector2(-165, 205), "turn": 62.0, "r": 31.0,
 		"gold": 1600, "relic": "La bàn bạc đóng băng", "relic_gold": 1200, "coast": true,
 		"notes": [["Sổ kho trong hầm", [
 				"Ngày thứ mười chín kẹt trong băng. Than còn một nửa, mỡ cá voi còn ba thùng. Thuyền trưởng khoá khoang lại và giấu chìa sau đống thùng cuối hầm, sợ có người làm loạn.",
@@ -184,6 +184,10 @@ func _process(delta: float) -> void:
 	if world == null:
 		return
 	_t += delta
+	if not _detail_wait.is_empty():
+		var w: Array = _detail_wait.pop_front()
+		if is_instance_valid(w[0]):
+			(w[1] as GeoKit.Batch).flush(w[0], "FrostDetail", 260.0, false)
 	for id: String in _live:
 		for fi: Dictionary in (_live[id]["fires"] as Array):
 			var lt: OmniLight3D = fi["light"]
@@ -371,18 +375,14 @@ func use(id: String, idx: int) -> void:
 
 
 func _read_note(id: String, k: int) -> void:
-	var first := not fhas(id, "n%d" % k)
 	_flag(id, "n%d" % k)
+	# Tính thưởng ngay, không đợi đọc hết: đóng hội thoại (Esc) hay thoát game giữa chừng vẫn không mất.
+	_finish(id)
 	Game.save_game()
 	var note: Array = (PLACES[id]["notes"] as Array)[k]
 	var hud: Node = world.get("hud")
-	var after := func() -> void:
-		if first:
-			_finish(id)
 	if str(hud.get("modal")) == "":
-		hud.call("show_dialogue", str(note[0]), note[1], after)
-	else:
-		after.call()
+		hud.call("show_dialogue", str(note[0]), note[1])
 
 
 func _take(id: String, it: Dictionary) -> void:
@@ -426,6 +426,7 @@ func _open(id: String, line: String) -> void:
 	_say(line)
 	Sfx.play("creak1", null, -2.0)
 	_open_doors(id, false)
+	_finish(id)
 	Game.save_game()
 
 
@@ -451,12 +452,98 @@ func _turn(id: String, it: Dictionary) -> void:
 	var i := int(it["i"])
 	rot[i] = (int(rot[i]) + 1) % 4
 	var pv: Node3D = it["node"]
-	pv.create_tween().tween_property(pv, "rotation:y", pv.rotation.y + PI * 0.5, 0.6).set_trans(Tween.TRANS_SINE)
+	# Góc đích cộng dồn, huỷ tween cũ: bấm F liên tiếp tượng vẫn dừng đúng hướng.
+	var yaw := float(it.get("yaw", pv.rotation.y)) + PI * 0.5
+	it["yaw"] = yaw
+	var old: Tween = it.get("tween")
+	if old != null:
+		old.kill()
+	var tw := pv.create_tween()
+	tw.tween_property(pv, "rotation:y", yaw, 0.6).set_trans(Tween.TRANS_SINE)
+	it["tween"] = tw
 	Sfx.play("creak1", pv.global_position, -4.0)
 	for k in 3:
 		if int(rot[k]) != 2:        # 2 = nhìn vào trong, quay lưng ra cửa
 			return
 	_open(id, tr("Ba người giữ gió cùng nhìn vào trong. Cửa đá hạ xuống."))
+
+
+# ================= Tuyết không rơi xuyên mái =================
+
+const MAX_COVER := 16
+## Hạt tuyết (scripts/snowfall.gd, billboard) nằm trong một khối có mái thì không vẽ.
+const SNOW_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+uniform vec3 flake : source_color = vec3(0.97, 0.98, 1.0);
+uniform int boxes = 0;
+uniform vec3 box_c[16];
+uniform vec3 box_h[16];
+uniform vec2 box_r[16];
+void vertex() {
+	vec3 p = MODEL_MATRIX[3].xyz;
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+	for (int i = 0; i < boxes; i++) {
+		vec3 d = p - box_c[i];
+		vec3 q = vec3(d.x * box_r[i].x - d.z * box_r[i].y, d.y, d.x * box_r[i].y + d.z * box_r[i].x);
+		if (all(lessThan(abs(q), box_h[i]))) {
+			VERTEX = vec3(0.0);
+			break;
+		}
+	}
+}
+void fragment() {
+	ALBEDO = flake;
+}
+"""
+
+var _snow_mat: ShaderMaterial
+var _detail_wait: Array = []
+
+
+## Khối có mái (cục bộ cụm đang dựng): tâm và nửa kích thước.
+func _cover(c: Vector3, half: Vector3) -> void:
+	(_L["cover"] as Array).append([c, half])
+
+
+## Nạp các khối có mái của những cụm đang dựng cho hạt tuyết.
+func _shelter() -> void:
+	var snow := world.get_node_or_null("Snow") as CPUParticles3D
+	if snow == null:
+		return
+	if _snow_mat == null:
+		var sh := Shader.new()
+		sh.code = SNOW_SHADER
+		_snow_mat = ShaderMaterial.new()
+		_snow_mat.shader = sh
+		var q := snow.mesh.duplicate() as PrimitiveMesh
+		q.material = _snow_mat
+		snow.mesh = q
+	var cs := PackedVector3Array()
+	var hs := PackedVector3Array()
+	var rs := PackedVector2Array()
+	for id: String in _live:
+		var root: Node3D = _live[id]["root"]
+		for cv: Array in (_live[id]["cover"] as Array):
+			if cs.size() >= MAX_COVER:
+				break
+			cs.append(root.global_transform * (cv[0] as Vector3))
+			hs.append(cv[1] as Vector3)
+			var yaw := root.global_rotation.y
+			rs.append(Vector2(cos(yaw), sin(yaw)))
+	var n := cs.size()
+	cs.resize(MAX_COVER)
+	hs.resize(MAX_COVER)
+	rs.resize(MAX_COVER)
+	_snow_mat.set_shader_parameter("boxes", n)
+	_snow_mat.set_shader_parameter("box_c", cs)
+	_snow_mat.set_shader_parameter("box_h", hs)
+	_snow_mat.set_shader_parameter("box_r", rs)
+
+
+func _free(id: String) -> void:
+	super(id)
+	_shelter()
 
 
 # ================= Hải đồ =================
@@ -536,7 +623,7 @@ func _build(id: String) -> void:
 	_root.add_child(_body)
 	_b = GeoKit.Batch.new()
 	_sm = GeoKit.Batch.new()
-	_L = {"root": _root, "body": _body, "items": [], "doors": [], "fires": []}
+	_L = {"root": _root, "body": _body, "items": [], "doors": [], "fires": [], "cover": []}
 	_state.erase(id)      # câu đố dở dang làm lại từ đầu (đền gió đặt góc tượng ban đầu khi dựng)
 	match str(PLACES[id]["kind"]):
 		"ship_a":
@@ -550,13 +637,14 @@ func _build(id: String) -> void:
 		"temple_b":
 			_b_hall(true)
 	_b.flush(_root, "Frost", VIS, true)
-	_sm.flush(_root, "FrostDetail", 260.0, false)
+	_detail_wait.append([_root, _sm])      # mesh chi tiết nhỏ (tầm 260 m) gộp ở khung hình sau cho đỡ khựng
 	_live[id] = _L
 	_obs_done[id] = true
 	if fhas(id, "solved"):
 		_open_doors(id, true)
 		for fi: Dictionary in (_L["fires"] as Array):
 			(fi["node"] as Node3D).visible = true
+	_shelter()
 	_root = null
 	_body = null
 	_isl = null
@@ -677,6 +765,13 @@ static func _hw(z: float, length: float, w: float) -> float:
 	return w
 
 
+## Mép mạn vồng cao dần về mũi (và đuôi, ít hơn).
+static func _sheer(z: float, length: float, amt: float) -> float:
+	var t := z / (length * 0.5)
+	var k := clampf((absf(t) - 0.3) / 0.7, 0.0, 1.0)
+	return amt * k * k * (1.0 if t > 0.0 else 0.6)
+
+
 static func _inside(list: Array, side: float, z: float) -> bool:
 	for g: Array in list:
 		if float(g[0]) == side and z > float(g[1]) and z < float(g[2]):
@@ -684,16 +779,45 @@ static func _inside(list: Array, side: float, z: float) -> bool:
 	return false
 
 
-## breach: [[mạn, z0, z1]] lỗ toác sát băng (đi vào hầm được); gaps: chỗ hở lan can; hatch: Vector2(z0, z1) miệng hầm.
-func _hull(length: float, w: float, h: float, breach: Array, gaps: Array, hatch := Vector2.ZERO) -> void:
-	var wood := Settlement.m_old()
+static func _m_hull(alt := false) -> Material:
+	return GeoKit.mat("wood_old", Color(0.54, 0.39, 0.28) if alt else Color(0.42, 0.30, 0.22))
+
+
+## Ván phủ sương giá (sát mặt băng).
+static func _m_rime() -> Material:
+	return GeoKit.mat("wood_old", Color(0.80, 0.86, 0.98))
+
+
+static func _m_floe() -> Material:
+	return GeoKit.flat("frost_floe", Color(0.66, 0.81, 0.93), 0.3)
+
+
+static func _m_red() -> Material:
+	return GeoKit.flat("frost_red", Color(0.42, 0.10, 0.08), 0.9, 0.0, 0.0, true)
+
+
+func _icicle(p: Vector3, len: float, r := 0.06) -> void:
+	_sm.cyl(_m_ice(), p, p - Vector3(0, len, 0), r, 0.0, 5, false)
+
+
+## Đống tuyết dồn rộng wid x dep, cao chừng hgt (m). solid: đủ cao thì chặn người.
+func _heap(pos: Vector3, wid: float, hgt: float, dep: float, solid := false, v := 0) -> void:
+	_b.mesh(GeoKit.rock_mesh(v % 6), Transform3D(Basis.from_scale(Vector3(wid * 0.46, hgt * 1.3, dep * 0.46)), pos), _m_snow())
+	if solid:
+		_cyl_col(pos - Vector3(0, 0.1, 0), minf(wid, dep) * 0.42, hgt + 0.1)
+
+
+## Vỏ tàu: ba tầng ván (đáy thu vào, hông phình, be gió thu nhẹ), va chạm đi đúng theo ván.
+## breach: [[mạn, z0, z1]] lỗ toác sát băng (đi vào hầm được); gaps: chỗ hở be gió; hatch: Vector2(z0, z1)
+## miệng hầm, cầu thang xuống dài `run` m.
+func _hull(length: float, w: float, h: float, breach: Array, gaps: Array, hatch := Vector2.ZERO, sheer := 1.0, run := 4.6) -> void:
 	var dark := Settlement.m_dark()
 	var plank := Settlement.m_wood()
 	var cuts: Array = []
 	var z := -length * 0.5
 	while z < length * 0.5 - 1.2:
 		cuts.append(z)
-		z += 2.6
+		z += 2.4
 	cuts.append(length * 0.5)
 	for g: Array in breach + gaps:
 		cuts.append(float(g[1]))
@@ -713,28 +837,49 @@ func _hull(length: float, w: float, h: float, breach: Array, gaps: Array, hatch 
 		for s: float in [-1.0, 1.0]:
 			var a := Vector3(s * w0, 0, z0)
 			var b := Vector3(s * w1, 0, z1)
+			var len := a.distance_to(b) + 0.06
+			var gap := _inside(gaps, s, zm)
 			var bot := h - 0.35 if _inside(breach, s, zm) else -0.5
-			var top := h if _inside(gaps, s, zm) else h + 1.0
-			var bs := BoxShape3D.new()
-			bs.size = Vector3(0.36, top - bot, a.distance_to(b) + 0.04)
-			var up := Vector3(0, (top + bot) * 0.5, 0)
-			_col(bs, GeoKit.beam_xf(a + up, b + up))
-			var y := bot
-			var k := 0
-			while y < top - 0.02:
-				var sh := minf(0.45, top - y)
-				var yy := Vector3(0, y + sh * 0.5, 0)
-				_b.box(wood if k % 4 != 1 else dark, Vector3(0.38 + (0.04 if k % 2 == 0 else 0.0), sh - 0.02, a.distance_to(b) + 0.04), GeoKit.beam_xf(a + yy, b + yy), 0.03)
-				y += sh
-				k += 1
-			var cap := Vector3(0, top + 0.05, 0)
-			_b.beam(dark, a + cap, b + cap, 0.5, 0.1)
-			if i % 2 == 0:
-				_sm.beam(_m_snow(), a + cap + Vector3(0, 0.08, 0), b + cap + Vector3(0, 0.08, 0), 0.4, 0.09)
-			var out := Vector3(s * 0.3, 0, 0)
-			for j in 3:
-				var q := a.lerp(b, 0.2 + j * 0.3) + out + Vector3(0, top - 0.02, 0)
-				_sm.cyl(_m_ice(), q, q - Vector3(0, 0.25 + float((i + j * 3) % 4) * 0.14, 0), 0.06, 0.0, 5, false)
+			var t0 := h if gap else h + 1.0 + _sheer(z0, length, sheer)
+			var t1 := h if gap else h + 1.0 + _sheer(z1, length, sheer)
+			var low := minf(t0, t1)
+			# [đáy, đỉnh, thu vào]
+			for band: Array in [[-0.5, h * 0.45, 0.24], [h * 0.45, h + 0.05, 0.0], [h + 0.05, (t0 + t1) * 0.5, 0.10]]:
+				var lo := maxf(float(band[0]), bot)
+				var hi := minf(float(band[1]), h) if gap else float(band[1])
+				if hi - lo < 0.05:
+					continue
+				var off := Vector3(-s * float(band[2]), 0, 0)
+				var bs := BoxShape3D.new()
+				bs.size = Vector3(0.36, hi - lo, len)
+				var up := Vector3(0, (hi + lo) * 0.5, 0)
+				_col(bs, GeoKit.beam_xf(a + off + up, b + off + up))
+				var top := hi if float(band[0]) < h else low - 0.2
+				var y := lo
+				var k := 0
+				while y < top - 0.02:
+					var sh := minf(0.45, top - y)
+					var yy := Vector3(0, y + sh * 0.5, 0)
+					var mm := _m_rime() if y < 0.3 else _m_hull((k + i) % 3 == 0)
+					_b.box(mm, Vector3(0.38 + (0.03 if k % 2 == 0 else 0.0), sh - 0.015, len), GeoKit.beam_xf(a + off + yy, b + off + yy), 0.0)
+					y += sh
+					k += 1
+			# đai gỗ sẫm chạy dọc thân, tuyết đọng trên gờ
+			for wy: float in [h * 0.45, h - 0.05]:
+				if wy < bot:
+					continue
+				var v := Vector3(s * 0.05, wy, 0)
+				_b.beam(dark, a + v, b + v, 0.44, 0.2, 0.0)
+				_sm.beam(_m_snow(), a + v + Vector3(s * 0.07, 0.12, 0), b + v + Vector3(s * 0.07, 0.12, 0), 0.34, 0.05, 0.0)
+			if not gap:
+				var in2 := Vector3(-s * 0.10, 0, 0)
+				_b.beam(_m_hull(true), a + in2 + Vector3(0, t0 - 0.2, 0), b + in2 + Vector3(0, t1 - 0.2, 0), 0.38, 0.4, 0.0)
+				_b.beam(dark, a + in2 + Vector3(0, t0 + 0.05, 0), b + in2 + Vector3(0, t1 + 0.05, 0), 0.52, 0.12, 0.0)
+				_sm.beam(_m_snow(), a + in2 + Vector3(0, t0 + 0.15, 0), b + in2 + Vector3(0, t1 + 0.15, 0), 0.44, 0.12, 0.04)
+			var out := Vector3(s * 0.24, 0, 0)
+			for j in 5:
+				var f := 0.1 + j * 0.2
+				_icicle(a.lerp(b, f) + out + Vector3(0, (h - 0.14) if j % 2 == 0 else lerpf(t0, t1, f) - 0.02, 0), 0.18 + float((i + j * 3) % 5) * 0.13)
 		# Sàn boong (chừa miệng hầm)
 		var wd := (w0 + w1) * 0.5
 		var in_hatch := hatch != Vector2.ZERO and zm > hatch.x and zm < hatch.y
@@ -743,43 +888,175 @@ func _hull(length: float, w: float, h: float, breach: Array, gaps: Array, hatch 
 				_box(plank, Vector3(wd - 1.15, 0.3, z1 - z0), Vector3(s2 * (1.15 + (wd - 1.15) * 0.5), h - 0.15, zm), 0.0, true, 0.02)
 		else:
 			_box(plank, Vector3(wd * 2.0, 0.3, z1 - z0), Vector3(0, h - 0.15, zm), 0.0, true, 0.02)
+		if not breach.is_empty() or hatch != Vector2.ZERO:
+			_b.box(GeoKit.mat("wood_old", Color(0.36, 0.28, 0.22)), Vector3(wd * 2.0 - 0.5, 0.02, z1 - z0), Transform3D(Basis(), Vector3(0, 0.008, zm)), 0.0)
+			if i % 3 == 1:
+				_sm.box(_m_snow(), Vector3(0.9 + float(i % 2) * 0.7, 0.008, z1 - z0 - 0.5), Transform3D(Basis(Vector3.UP, 0.1), Vector3((wd - 1.3) * (1.0 if i % 2 == 0 else -1.0), 0.022, zm)), 0.0)
 		var px := -wd + 0.6
 		while px < wd - 0.3:
 			if not (in_hatch and absf(px) < 1.2):
 				_sm.box(_m_ink(), Vector3(0.03, 0.006, z1 - z0), Transform3D(Basis(), Vector3(px, h + 0.004, zm)), 0.0)
 			px += 0.6
-		if i % 3 == 1:
-			_sm.box(_m_snow(), Vector3(1.1, 0.02, z1 - z0 - 0.3), Transform3D(Basis(), Vector3((wd - 0.8) * (1.0 if i % 2 == 0 else -1.0), h + 0.012, zm)), 0.0)
+		if i % 2 == 0:
+			_sm.box(_m_snow(), Vector3(1.0 + float(i % 3) * 0.3, 0.03, z1 - z0 - 0.3), Transform3D(Basis(), Vector3((wd - 1.0) * (1.0 if i % 4 == 0 else -1.0), h + 0.016, zm)), 0.0)
+		# Sườn gỗ trong khoang và xà boong trên đầu
+		if i % 2 == 0 and absf(zm) < length * 0.46:
+			for s4: float in [-1.0, 1.0]:
+				if not _inside(breach, s4, zm):
+					_box(dark, Vector3(0.14, h - 0.3, 0.2), Vector3(s4 * (wd - 0.52), (h - 0.3) * 0.5, zm), 0.0, true, 0.02, true)
+			if not in_hatch:
+				_sm.beam(dark, Vector3(-wd + 0.45, h - 0.42, zm), Vector3(wd - 0.45, h - 0.42, zm), 0.18, 0.22)
 	# Vách đuôi, vách mũi
 	for e: float in [-0.5, 0.5]:
 		var ez := e * length
 		var ew := _hw(ez, length, w)
-		_box(dark, Vector3(ew * 2.0 + 0.36, h + 1.5, 0.36), Vector3(0, (h + 1.0 - 0.5) * 0.5, ez), 0.0, true, 0.05)
-	_b.beam(dark, Vector3(0, h + 0.7, length * 0.5), Vector3(0, h + 3.2, length * 0.5 + 4.5), 0.3, 0.3)      # xà mũi
+		var th := h + 1.0 + _sheer(ez, length, sheer)
+		_box(_m_hull(), Vector3(ew * 2.0 + 0.36, th + 0.5, 0.36), Vector3(0, (th - 0.5) * 0.5, ez), 0.0, true, 0.05)
+		_b.box(_m_snow(), Vector3(ew * 2.0 + 0.3, 0.12, 0.42), Transform3D(Basis(), Vector3(0, th + 0.06, ez)), 0.05)
+	_bow(length, h, sheer)
+	# Bánh lái
+	var rz := -length * 0.5 - 0.42
+	_box(dark, Vector3(0.22, h * 0.9 + 0.4, 0.5), Vector3(0, h * 0.45 - 0.2, rz), 0.0, true, 0.04)
 	if hatch != Vector2.ZERO:
-		# Cầu thang xuống hầm: đỉnh ở phía đuôi (hatch.x), chân ở hatch.x + 4.6
-		_ramp(plank, Vector3(0, 0.0, hatch.x + 4.6), Vector3(0, h, hatch.x), 2.0, 0.3, false)
-		var steps := 9
+		# Cầu thang xuống hầm: đỉnh ở phía đuôi (hatch.x), chân ở hatch.x + run
+		_ramp(plank, Vector3(0, 0.0, hatch.x + run), Vector3(0, h, hatch.x), 2.0, 0.3, false)
+		var steps := int(run / 0.48)
 		for k2 in steps:
-			var f := (k2 + 0.5) / steps
-			_sm.box(dark, Vector3(1.9, 0.07, 0.16), Transform3D(Basis(), Vector3(0, h * f + 0.03, hatch.x + 4.6 * (1.0 - f))), 0.01)
+			var f2 := (k2 + 0.5) / steps
+			_sm.box(dark, Vector3(1.9, 0.07, 0.16), Transform3D(Basis(), Vector3(0, h * f2 + 0.03, hatch.x + run * (1.0 - f2))), 0.01)
 		for s3: float in [-1.0, 1.0]:
 			_box(dark, Vector3(0.1, 0.8, hatch.y - hatch.x), Vector3(s3 * 1.2, h + 0.4, (hatch.x + hatch.y) * 0.5), 0.0, true, 0.02)
 		_box(dark, Vector3(2.5, 0.8, 0.1), Vector3(0, h + 0.4, hatch.y + 0.05), 0.0, true, 0.02)
+	_cover(Vector3(0, (h - 0.12) * 0.5, 0), Vector3(w, (h - 0.12) * 0.5, length * 0.5))
 
 
-func _mast(z: float, h: float, top: float, torn: bool) -> void:
+## Sống mũi cong vươn lên và xà mũi.
+func _bow(length: float, h: float, sheer: float) -> void:
 	var dark := Settlement.m_dark()
-	_b.cyl(dark, Vector3(0, -0.2, z), Vector3(0, h + top, z), 0.32, 0.2, 10)
-	_cyl_col(Vector3(0, -0.2, z), 0.3, h + top + 0.2)
-	var yy := h + top * 0.78
-	_b.beam(dark, Vector3(-4.2, yy, z + 0.3), Vector3(4.2, yy + 0.5, z + 0.3), 0.16, 0.16)
-	_sm.beam(_m_snow(), Vector3(-4.2, yy + 0.12, z + 0.3), Vector3(4.2, yy + 0.62, z + 0.3), 0.14, 0.08)
-	for i in 14:
-		var x := -3.8 + i * 0.58
-		var len := 0.4 + float((i * 7) % 5) * (0.45 if torn else 0.1)
-		_b.box(_m_sail(), Vector3(0.56, len, 0.04), Transform3D(Basis(Vector3.BACK, 0.05), Vector3(x, yy + x * 0.06 - len * 0.5, z + 0.36)), 0.0)
-		_sm.cyl(_m_ice(), Vector3(x, yy + x * 0.06 - len, z + 0.36), Vector3(x, yy + x * 0.06 - len - 0.3, z + 0.36), 0.04, 0.0, 4, false)
+	var z := length * 0.5
+	var th := h + 1.0 + sheer
+	var pts := [Vector3(0, -0.5, z + 0.15), Vector3(0, h * 0.4, z + 0.55), Vector3(0, h * 0.85, z + 1.05), Vector3(0, th, z + 1.45), Vector3(0, th + 0.7, z + 1.7)]
+	for i in pts.size() - 1:
+		var a: Vector3 = pts[i]
+		var b: Vector3 = pts[i + 1]
+		_box_xf(dark, Vector3(0.34, 0.5, a.distance_to(b) + 0.15), GeoKit.beam_xf(a, b), true, 0.08)
+	# nẹp mũi hai bên nối vào sống mũi
+	for s: float in [-1.0, 1.0]:
+		for y: float in [h * 0.45, h - 0.05, th - 0.1]:
+			_b.beam(dark, Vector3(s * 0.7, y, z - 0.1), Vector3(s * 0.1, y + 0.15, z + 1.0 + (y / th) * 0.5), 0.14, 0.18)
+	var bsp := Vector3(0, th + 0.1, z - 1.0)
+	var tip := Vector3(0, th + length * 0.11, z + length * 0.19)
+	_b.cyl(dark, bsp, tip, 0.3, 0.12, 8)
+	_sm.beam(_m_snow(), bsp + Vector3(0, 0.3, 0), tip + Vector3(0, 0.14, 0), 0.16, 0.08)
+	for i2 in 9:
+		_icicle(bsp.lerp(tip, 0.2 + i2 * 0.09) - Vector3(0, 0.14, 0), 0.2 + float((i2 * 3) % 4) * 0.14)
+	_sm.cyl(Settlement.m_rope(), tip, Vector3(0, h * 0.5, z + 0.75), 0.03, 0.03, 4, false)
+
+
+## Cột buồm: thân dưới (có va chạm), chòi cột, thân trên (hoặc gãy), xà buồm, dây chằng xuống hai mạn.
+## yards: [[cao trên boong, rộng, kiểu]] — kiểu 0: buồm cuốn đóng băng, 1: buồm rách thõng, 2: xà gãy một đầu.
+## rail: nửa bề ngang mạn tại cột (0 = không chằng dây); snapped: mạn bị đứt dây (-1 / 1, 0 = không).
+## foot: độ cao chân dây trên h (cột xuyên lầu lái thì chằng từ lan can lầu lái).
+func _mast(z: float, h: float, top: float, yards: Array, rail := 0.0, r := 0.3, snapped := 0.0, broken := false, foot := 1.05) -> void:
+	var dark := Settlement.m_dark()
+	var rope := Settlement.m_rope()
+	var plat := h + top * 0.6
+	_b.cyl(dark, Vector3(0, -0.2, z), Vector3(0, plat + 0.6, z), r, r * 0.78, 10)
+	_cyl_col(Vector3(0, -0.2, z), r, plat + 0.2)
+	var by := h + 1.6
+	while by < plat - 0.8:
+		_sm.cyl(Settlement.m_iron(), Vector3(0, by, z), Vector3(0, by + 0.12, z), r * 1.02, r * 1.02, 10, false)
+		by += 2.6
+	_b.cyl(dark, Vector3(0, plat, z), Vector3(0, plat + 0.14, z), r * 3.2, r * 3.2, 10)
+	_b.cyl(_m_snow(), Vector3(0, plat + 0.14, z), Vector3(0, plat + 0.24, z), r * 2.9, r * 2.4, 10)
+	for k0 in 7:
+		var a0 := TAU * k0 / 7.0
+		_icicle(Vector3(cos(a0) * r * 3.0, plat, z + sin(a0) * r * 3.0), 0.3 + float(k0 % 3) * 0.2)
+	var peak := h + top
+	if broken:
+		# gãy ngang: đầu cột tưa, khúc trên gục xuống còn mắc dây
+		var stub := plat + top * 0.14
+		_b.cyl(dark, Vector3(0, plat, z), Vector3(0.05, stub, z), r * 0.7, r * 0.55, 8)
+		for j in 4:
+			_sm.cyl(dark, Vector3(cos(j * 1.7) * r * 0.3, stub - 0.1, z + sin(j * 1.7) * r * 0.3), Vector3(cos(j * 1.7) * r * 0.5, stub + 0.5 + j * 0.12, z + sin(j * 1.7) * r * 0.5), 0.07, 0.0, 4, false)
+		var e1 := Vector3(0.2, stub - 0.4, z + 0.3)
+		var e2 := Vector3(2.6, plat - top * 0.18, z + 1.4)
+		_b.cyl(dark, e1, e2, r * 0.55, r * 0.32, 8)
+		_sm.beam(_m_snow(), e1 + Vector3(0, r * 0.55, 0), e2 + Vector3(0, r * 0.35, 0), r * 0.7, 0.08)
+		_sm.cyl(rope, Vector3(0, stub, z), e2, 0.03, 0.03, 4, false)
+		peak = stub
+	else:
+		_b.cyl(dark, Vector3(0, plat, z), Vector3(0, peak, z), r * 0.62, r * 0.28, 8)
+		_b.cyl(_m_snow(), Vector3(0, peak, z), Vector3(0, peak + 0.14, z), r * 0.45, r * 0.1, 8)
+	for yd: Array in yards:
+		_yard(h + float(yd[0]), z + r + 0.06, float(yd[1]), int(yd[2]))
+	if rail <= 0.0:
+		return
+	var head := Vector3(0, plat - 0.1, z)
+	for s: float in [-1.0, 1.0]:
+		var feet: Array = []
+		for dz: float in [-1.7, -0.5, 0.7]:
+			feet.append(Vector3(s * (rail - 0.05), h + foot, z + dz))
+		if s == snapped:
+			# dây đứt: thõng từ chòi cột, đầu dây đóng băng lơ lửng trên đầu người
+			for k1 in 3:
+				var mid := Vector3(s * (1.0 + k1 * 0.7), plat - 2.4 - k1, z - 0.8 + k1 * 0.5)
+				var end := Vector3(s * (1.3 + k1 * 0.8), h + foot + 1.95 + k1 * 0.3, z - 0.6 + k1 * 0.6)
+				_sm.cyl(rope, head, mid, 0.035, 0.035, 4, false)
+				_sm.cyl(rope, mid, end, 0.03, 0.03, 4, false)
+				_icicle(end, 0.35, 0.07)
+			continue
+		for ft: Vector3 in feet:
+			_sm.cyl(rope, ft, head, 0.035, 0.035, 4, false)
+		var n := int((plat - h - foot - 1.2) / 0.55)
+		for k2 in n:
+			var f := (k2 + 1.0) / (n + 2.0)
+			var p0: Vector3 = (feet[0] as Vector3).lerp(head, f)
+			var p1: Vector3 = (feet[2] as Vector3).lerp(head, f)
+			_sm.cyl(rope, p0, p1, 0.018, 0.018, 3, false)
+			if k2 % 3 == 1:
+				_icicle(p0.lerp(p1, 0.3 + float(k2 % 4) * 0.12), 0.18 + float(k2 % 3) * 0.1, 0.04)
+
+
+## Một xà buồm ở độ cao y.
+func _yard(y: float, z: float, wid: float, kind: int) -> void:
+	var dark := Settlement.m_dark()
+	var hw := wid * 0.5
+	var l := Vector3(-hw, y, z)
+	var r := Vector3(hw, y + 0.25, z)
+	if kind == 2:
+		r = Vector3(hw * 0.75, y - 3.2, z + 0.9)
+		_b.cyl(dark, Vector3(0, y, z), r, 0.17, 0.09, 8)
+		_b.cyl(dark, Vector3(0, y, z), l, 0.2, 0.1, 8)
+		r = Vector3(0, y, z)
+	else:
+		_b.cyl(dark, l, r, 0.2, 0.2, 8)
+	_sm.beam(_m_snow(), l + Vector3(0, 0.2, 0), r + Vector3(0, 0.2, 0), 0.24, 0.12)
+	if kind == 1:
+		for s: float in [-1.0, 1.0]:
+			_b.beam(_m_sail(), Vector3(s * 0.45, y - 0.5, z + 0.03), Vector3(s * (hw - 0.15), y - 0.5 + (0.25 if s > 0.0 else 0.0), z + 0.03), 0.05, 0.75)
+	var n := int(l.distance_to(r) / 0.75)
+	for i in n:
+		var f := (i + 0.5) / n
+		var c := l.lerp(r, f)
+		if absf(c.x) < 0.45:
+			continue
+		if kind == 1:
+			# buồm rách: dải vải cứng đơ dài ngắn không đều, mép đóng băng
+			if (i * 5) % 7 == 2:
+				continue
+			var dl := 0.5 + float((i * 7) % 5) * wid * 0.07
+			var sway := float((i * 3) % 4 - 1) * 0.07
+			_b.box(_m_sail(), Vector3(0.7, dl, 0.05), Transform3D(Basis(Vector3.BACK, sway), c + Vector3(dl * sway * 0.5, -0.16 - dl * 0.5, 0.04)), 0.0)
+			_sm.box(_m_snow(), Vector3(0.6, 0.07, 0.09), Transform3D(Basis(Vector3.BACK, sway), c + Vector3(dl * sway, -0.16 - dl, 0.04)), 0.02)
+			_icicle(c + Vector3(dl * sway, -0.19 - dl, 0.04), 0.2 + float(i % 3) * 0.22, 0.05)
+		else:
+			# buồm cuốn bó vào xà, phủ tuyết
+			var rr := 0.26 + float((i * 5) % 3) * 0.05
+			_b.cyl(_m_sail(), c + Vector3(-0.42, -0.25, 0.02), c + Vector3(0.42, -0.25, 0.02), rr, rr * 0.86, 7)
+			_sm.cyl(Settlement.m_rope(), c + Vector3(0.36, -0.25, 0.02), c + Vector3(0.44, -0.25, 0.02), rr * 1.08, rr * 1.08, 7, false)
+			if i % 2 == 0:
+				_icicle(c + Vector3(0.1, -0.25 - rr * 0.8, 0.02), 0.3 + float(i % 4) * 0.2, 0.05)
 
 
 ## Thang dây dựng đứng tại (x, z) từ y0 lên y1, mặt thang vuông góc trục `across`.
@@ -794,15 +1071,191 @@ func _rope_ladder(x: float, z: float, y0: float, y1: float, across: Vector3) -> 
 		y += 0.32
 
 
-# ---------- Tàu Bạch Nhạn: leo thang dây, xuống hầm lấy chìa, mở khoang thuyền trưởng ----------
+## Mảng băng vỡ: đa giác lồi mép lởm chởm, dày 1, cạnh chừng 2 (đơn vị). [mesh, các đỉnh] — va chạm lấy đúng các đỉnh này.
+static var _shards := {}
+
+static func _shard(v: int) -> Array:
+	if _shards.has(v):
+		return _shards[v]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7000 + v
+	var n := 5 + v % 3
+	var top: Array[Vector3] = []
+	var bot: Array[Vector3] = []
+	var tx := rng.randf_range(-0.14, 0.14)
+	var tz := rng.randf_range(-0.14, 0.14)
+	for i in n:
+		var a := TAU * (i + rng.randf_range(-0.28, 0.28)) / n
+		var r := rng.randf_range(0.72, 1.15)
+		var x := cos(a) * r
+		var z := sin(a) * r
+		top.append(Vector3(x, 0.5 + x * tx + z * tz, z))
+		bot.append(Vector3(x * 0.86, -0.5, z * 0.86))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var tri := func(p: Vector3, q: Vector3, s: Vector3) -> void:
+		for c: Vector3 in [p, q, s]:
+			st.set_uv(Vector2(c.x + c.y, c.z + c.y) * 0.5)
+			st.add_vertex(c)
+	for i2 in n:
+		var j := (i2 + 1) % n
+		tri.call(Vector3(0, 0.5, 0), top[i2], top[j])
+		tri.call(Vector3(0, -0.5, 0), bot[j], bot[i2])
+		tri.call(top[j], top[i2], bot[i2])
+		tri.call(top[j], bot[i2], bot[j])
+	st.generate_normals()
+	st.generate_tangents()
+	var pts := PackedVector3Array()
+	for p2: Vector3 in top + bot:
+		pts.append(p2)
+	_shards[v] = [st.commit(), pts]
+	return _shards[v]
+
+
+## Một mảng băng: cỡ size (rộng theo X, dày theo Y, dài theo Z), đặt theo basis rot; chặn người đúng theo hình.
+func _floe(pos: Vector3, size: Vector3, rot: Basis, v: int, snow := true) -> void:
+	var sh := _shard(v % 8)
+	var half := Vector3(size.x * 0.5, size.y, size.z * 0.5)
+	var bs := rot * Basis.from_scale(half)
+	_b.mesh(sh[0], Transform3D(bs, pos), _m_floe())
+	var cv := ConvexPolygonShape3D.new()
+	var pts := PackedVector3Array()
+	for p: Vector3 in (sh[1] as PackedVector3Array):
+		pts.append(rot * (p * half))
+	cv.points = pts
+	_col(cv, Transform3D(Basis(), pos))
+	if snow:
+		_sm.mesh(sh[0], Transform3D(rot * Basis.from_scale(Vector3(half.x * 0.8, 0.09, half.z * 0.8)), pos + rot.y * (half.y * 0.5 + 0.06)), _m_snow())
+
+
+## Băng ép quanh thân: mảng vỡ chồng chéo tựa vào vỏ tàu, gờ dồn cao bên bị ép, tuyết thổi ùn chân mạn.
+## skips: [[mạn, z0, z1]] chừa lối; heavy: mạn bị băng ép mạnh hơn; tall: hệ số cao (mạn thấp thì dồn thấp).
+func _ice_pack(length: float, w: float, skips: Array, seed_v: int, heavy := -1.0, tall := 1.0) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	for s: float in [-1.0, 1.0]:
+		var k := (1.7 if s == heavy else 0.9) * tall
+		var z := -length * 0.5 - 0.3
+		var i := 0
+		while z < length * 0.5 + 0.8:
+			var free := true
+			for g: Array in skips:
+				if float(g[0]) == s and z > float(g[1]) - 1.6 and z < float(g[2]) + 1.6:
+					free = false
+			if free:
+				var zc := clampf(z, -length * 0.5, length * 0.5)
+				var edge := maxf(_hw(clampf(zc - 1.0, -length * 0.5, length * 0.5), length, w), _hw(clampf(zc + 1.0, -length * 0.5, length * 0.5), length, w)) + 0.2
+				# sóng dồn: chỗ cao chỗ thấp dọc mạn
+				var wave := 0.75 + 0.55 * absf(sin(z * 0.23 + float(seed_v))) + rng.randf_range(-0.15, 0.2)
+				# mảng chính: ngóc lên tựa vào vỏ tàu
+				var len1 := rng.randf_range(2.0, 3.4)
+				var th1 := rng.randf_range(0.3, 0.5) * k
+				var lean := rng.randf_range(0.3, 0.75) * minf(k, 1.15)
+				var r1 := Basis(Vector3.UP, rng.randf_range(-0.35, 0.35)) * Basis(Vector3.BACK, lean * s) * Basis(Vector3.RIGHT, rng.randf_range(-0.2, 0.2))
+				var wd1 := rng.randf_range(1.5, 2.3)
+				_floe(Vector3(s * (edge + wd1 * 0.5 * cos(lean)), 0.3 * wave * k, z), Vector3(wd1, th1, len1), r1, i)
+				# mạn bị ép: thêm lớp phiến bị đội lên dựa dốc vào vỏ tàu
+				if s == heavy:
+					var up := rng.randf_range(0.8, 1.05)
+					var r0 := Basis(Vector3.UP, rng.randf_range(-0.25, 0.25)) * Basis(Vector3.BACK, up * s) * Basis(Vector3.RIGHT, rng.randf_range(-0.18, 0.18))
+					var wd0 := rng.randf_range(1.4, 2.2)
+					_floe(Vector3(s * (edge + wd0 * 0.5 * cos(up)), 0.75 * wave * tall, z + rng.randf_range(0.3, 0.9)), Vector3(wd0, rng.randf_range(0.3, 0.45), rng.randf_range(1.6, 2.6)), r0, i + 2)
+				# mảng đè chồng phía ngoài, xoay lung tung
+				if rng.randf() < 0.8:
+					var r2 := Basis(Vector3.UP, rng.randf_range(-PI, PI)) * Basis(Vector3.BACK, rng.randf_range(-0.5, 0.5)) * Basis(Vector3.RIGHT, rng.randf_range(-0.5, 0.5))
+					_floe(Vector3(s * (edge + rng.randf_range(1.2, 2.0)), 0.16 * wave * k, z + rng.randf_range(-0.7, 0.7)), Vector3(rng.randf_range(1.0, 1.9), rng.randf_range(0.22, 0.4), rng.randf_range(1.0, 1.9)), r2, i + 3)
+				# phiến dựng đứng bị đội lên ở mạn bị ép
+				if rng.randf() < (0.55 if s == heavy else 0.15):
+					var r3 := Basis(Vector3.UP, rng.randf_range(-0.5, 0.5)) * Basis(Vector3.BACK, s * rng.randf_range(1.0, 1.35))
+					var ht := rng.randf_range(1.2, 2.3) * wave * tall
+					_floe(Vector3(s * (edge + rng.randf_range(0.35, 0.8)), ht * 0.3, z + rng.randf_range(-0.5, 0.5)), Vector3(ht, rng.randf_range(0.28, 0.45), rng.randf_range(0.9, 1.7)), r3, i + 5, false)
+				# mảnh vụn văng xa
+				if rng.randf() < 0.35:
+					var r4 := Basis(Vector3.UP, rng.randf_range(-PI, PI)) * Basis(Vector3.BACK, rng.randf_range(-0.35, 0.35))
+					_floe(Vector3(s * (edge + rng.randf_range(2.6, 4.2)), 0.02, z + rng.randf_range(-0.8, 0.8)), Vector3(rng.randf_range(0.6, 1.2), 0.2, rng.randf_range(0.6, 1.2)), r4, i + 1, false)
+				# tuyết ùn chân mạn
+				if i % 2 == 0:
+					_heap(Vector3(s * (edge + 0.15), 0.0, z + 0.5), rng.randf_range(1.6, 2.4), rng.randf_range(0.25, 0.4), rng.randf_range(2.4, 3.6), false, i)
+			z += rng.randf_range(1.3, 1.8)
+			i += 1
+
+
+## Khẩu pháo trên boong, nòng chĩa ra mạn s.
+func _cannon(pos: Vector3, s: float) -> void:
+	var wood := Settlement.m_dark()
+	var iron := Settlement.m_iron()
+	_b.box(wood, Vector3(1.0, 0.3, 0.72), Transform3D(Basis(), pos + Vector3(0, 0.34, 0)), 0.04)
+	for wx: float in [-0.33, 0.33]:
+		for wz: float in [-0.4, 0.4]:
+			_sm.cyl(wood, pos + Vector3(wx, 0.17, wz - 0.06), pos + Vector3(wx, 0.17, wz + 0.06), 0.17, 0.17, 8)
+	_b.cyl(iron, pos + Vector3(-s * 0.55, 0.66, 0), pos + Vector3(s * 0.95, 0.66, 0), 0.23, 0.14, 9)
+	_sm.cyl(iron, pos + Vector3(s * 0.85, 0.66, 0), pos + Vector3(s * 0.99, 0.66, 0), 0.19, 0.19, 9)
+	_sm.beam(_m_snow(), pos + Vector3(-s * 0.4, 0.9, 0), pos + Vector3(s * 0.8, 0.82, 0), 0.2, 0.07)
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(1.6, 0.95, 0.9)
+	_col(bs, Transform3D(Basis(), pos + Vector3(s * 0.18, 0.47, 0)))
+
+
+## Cửa pháo trên mạn: khung, lỗ tối, nắp chống lên (nắp đỏ phía trong), vài nòng còn thò ra.
+func _gunports(length: float, w: float, zs: Array, y: float) -> void:
+	var dark := Settlement.m_dark()
+	var i := 0
+	for z: float in zs:
+		for s: float in [-1.0, 1.0]:
+			var a := Vector3(s * _hw(z - 0.5, length, w), y, z - 0.5)
+			var b := Vector3(s * _hw(z + 0.5, length, w), y, z + 0.5)
+			var bas := GeoKit.beam_xf(a, b).basis
+			var out := bas.x * s
+			var face := (a + b) * 0.5 + out * 0.2
+			_b.box(_m_red(), Vector3(0.1, 0.92, 1.08), Transform3D(bas, face), 0.02)
+			_b.box(_m_ink(), Vector3(0.04, 0.68, 0.84), Transform3D(bas, face + out * 0.05), 0.0)
+			var open := (i + (1 if s > 0.0 else 0)) % 3 == 0
+			var hinge := face + Vector3(0, 0.46, 0) + out * 0.08
+			var lid := Basis(bas.z, s * (1.95 if open else 0.0))
+			_b.box(_m_hull(true), Vector3(0.09, 0.86, 1.04), Transform3D(lid * bas, hinge + lid * Vector3(0, -0.43, 0)), 0.02)
+			if open:
+				_sm.box(_m_red(), Vector3(0.02, 0.7, 0.88), Transform3D(lid * bas, hinge + lid * Vector3(-s * 0.06, -0.43, 0)), 0.0)
+				_sm.box(_m_snow(), Vector3(0.07, 0.8, 0.98), Transform3D(lid * bas, hinge + lid * Vector3(s * 0.08, -0.43, 0)), 0.02)
+				for rz: float in [-0.4, 0.4]:
+					_sm.cyl(Settlement.m_rope(), hinge + Vector3(0, 0.55, 0) - out * 0.06 + bas.z * rz, hinge + lid * Vector3(0, -0.8, 0) + bas.z * rz, 0.018, 0.018, 3, false)
+				_b.cyl(Settlement.m_iron(), face - out * 0.1, face + out * 0.62, 0.19, 0.14, 9)
+				_icicle(face + out * 0.58 - Vector3(0, 0.13, 0), 0.3)
+		i += 1
+
+
+## Buồm rách phủ tuyết vắt qua mạn, thõng xuống nhưng còn cao hơn đầu người.
+func _draped_sail(x: float, z: float, top: float, s: float) -> void:
+	for i in 6:
+		var dz := -1.5 + i * 0.6
+		var dl := 1.0 + float((i * 7) % 4) * 0.35
+		_b.box(_m_sail(), Vector3(0.06, dl, 0.62), Transform3D(Basis(Vector3.BACK, s * 0.12), Vector3(x + s * 0.2, top - dl * 0.5, z + dz)), 0.0)
+		_icicle(Vector3(x + s * (0.2 + dl * 0.06), top - dl, z + dz), 0.25 + float(i % 3) * 0.15, 0.05)
+	_sm.beam(_m_snow(), Vector3(x + s * 0.12, top + 0.04, z - 1.8), Vector3(x + s * 0.12, top + 0.04, z + 1.8), 0.34, 0.16)
+
+
+# ---------- Tàu Bạch Nhạn (48 m, ba cột): thang dây, lầu lái, xuống hầm lấy chìa, mở khoang thuyền trưởng ----------
+
+const A_L := 48.0
+const A_W := 6.0
+const A_H := 4.4
 
 func _b_ship_a() -> void:
-	var L := 30.0
-	var W := 5.0
-	var H := 3.1
-	_hull(L, W, H, [], [[1.0, 2.4, 4.0]], Vector2(-4.0, -0.4))
-	_mast(5.0, H, 13.0, true)
-	_mast(-7.0, H, 10.0, true)
+	var L := A_L
+	var W := A_W
+	var H := A_H
+	var dark := Settlement.m_dark()
+	var plank := Settlement.m_wood()
+	_hull(L, W, H, [], [[1.0, 2.4, 4.0]], Vector2(-9.0, -3.6), 1.7, 6.4)
+	# Ba cột: cột trước gãy ngọn, cột chính còn nguyên, cột sau (xuyên khoang thuyền trưởng) rách buồm
+	_mast(13.0, H, 26.0, [[10.5, 15.0, 1], [18.5, 11.0, 2]], _hw(13.0, L, W), 0.42, 1.0, true)
+	_mast(1.0, H, 34.0, [[12.5, 18.0, 0], [23.0, 13.0, 1], [29.5, 8.5, 0]], W, 0.48, 0.0)
+	_mast(-19.0, H, 24.0, [[11.0, 12.0, 1], [17.5, 8.5, 0]], _hw(-19.0, L, W) + 0.05, 0.36, -1.0, false, 3.8)
+	var mt := Vector3(0, H + 34.0, 1.0)
+	_sm.cyl(Settlement.m_rope(), mt, Vector3(0, H + 17.0, 13.0), 0.04, 0.04, 4, false)
+	_sm.cyl(Settlement.m_rope(), Vector3(0, H + 20.4, 1.0), Vector3(0, H + 15.0, -19.0), 0.04, 0.04, 4, false)
+	_sm.cyl(Settlement.m_rope(), Vector3(0, H + 15.6, 13.0), Vector3(0, H + 6.5, L * 0.5 + 6.0), 0.04, 0.04, 4, false)
+	_gunports(L, W, [-17.0, -13.2, -9.4, -5.6, 7.6, 11.4, 15.2], H - 1.5)
 	# Thang dây mạn phải
 	var lx := W + 0.42
 	_rope_ladder(lx, 3.2, 0.0, H, Vector3(0, 0, 1))
@@ -811,40 +1264,73 @@ func _b_ship_a() -> void:
 	var over := Vector3(W - 0.9, H, 3.2)
 	_item("up", Vector3(lx + 0.6, 0.9, 3.2), {"a": a, "b": b, "over": over, "r": 1.6})
 	_item("down", over + Vector3(0, 0.9, 0), {"a": a, "b": b, "over": over, "r": 1.4})
-	# Khoang thuyền trưởng ở đuôi
+	_quarterdeck(L, W, H)
+	_forecastle(L, W, H)
+	_stern_dress(L, W, H)
+	# Boong chính: pháo, tời, đống tuyết, xà gãy, buồm vắt mạn
+	for cz: float in [-6.2, 7.6, 11.0]:
+		for s: float in [-1.0, 1.0]:
+			_cannon(Vector3(s * 4.55, H, cz), s)
+	_b.cyl(dark, Vector3(0, H, 7.4), Vector3(0, H + 0.95, 7.4), 0.55, 0.42, 10)
+	_cyl_col(Vector3(0, H, 7.4), 0.6, 1.0)
+	for k in 6:
+		var an := TAU * k / 6.0
+		_sm.beam(Settlement.m_old(), Vector3(0, H + 0.8, 7.4), Vector3(cos(an) * 1.25, H + 0.8, 7.4 + sin(an) * 1.25), 0.09, 0.09)
+	_heap(Vector3(-4.7, H, 0.2), 1.9, 0.75, 2.6, true, 1)
+	_heap(Vector3(-4.6, H, 9.3), 1.6, 0.55, 1.6, true, 2)
+	_heap(Vector3(4.8, H, -1.6), 1.5, 0.6, 2.0, true, 3)
+	_heap(Vector3(4.6, H, -12.0), 1.8, 0.8, 2.2, true, 4)
+	_heap(Vector3(-2.6, H, 14.9), 2.4, 0.3, 1.6, false, 5)
+	_heap(Vector3(3.2, H, 0.0), 2.2, 0.14, 1.8, false, 0)
+	# khúc cột gãy gác ngang mạn trái
+	var fa := Vector3(-2.2, H + 0.3, 4.6)
+	var fb := Vector3(-9.2, H + 1.55, 8.4)
+	_b.cyl(dark, fa, fb, 0.34, 0.22, 9)
+	_sm.beam(_m_snow(), fa + Vector3(0, 0.33, 0), fb + Vector3(0, 0.22, 0), 0.34, 0.1)
+	var fs := BoxShape3D.new()
+	fs.size = Vector3(0.6, 0.6, fa.distance_to(fb))
+	_col(fs, GeoKit.beam_xf(fa, fb))
+	_draped_sail(_hw(-10.0, L, W), -10.0, H + 1.1, 1.0)
+	# Khoang thuyền trưởng dưới lầu lái
 	var wood := Settlement.m_dark()
-	var z1 := -9.4
+	var z1 := -14.0
 	var z0 := -L * 0.5 + 0.2
-	var wc := 3.5
+	var wc := 3.6
 	var zc := (z0 + z1) * 0.5
-	for s: float in [-1.0, 1.0]:
-		_box(wood, Vector3(0.25, 2.6, z1 - z0), Vector3(s * wc, H + 1.3, zc))
-		_box(wood, Vector3(wc - 0.7, 2.6, 0.25), Vector3(s * (0.7 + (wc - 0.7) * 0.5), H + 1.3, z1))
-		_sm.box(_m_ice(), Vector3(0.04, 0.7, 0.9), Transform3D(Basis(), Vector3(s * (wc + 0.14), H + 1.6, zc)), 0.0)
+	for s2: float in [-1.0, 1.0]:
+		_box(wood, Vector3(0.25, 2.6, z1 - z0), Vector3(s2 * wc, H + 1.3, zc))
+		_box(wood, Vector3(wc - 0.7, 2.6, 0.25), Vector3(s2 * (0.7 + (wc - 0.7) * 0.5), H + 1.3, z1))
+		for wz: float in [-16.2, -19.8]:
+			_sm.box(dark, Vector3(0.06, 0.9, 1.1), Transform3D(Basis(), Vector3(s2 * (wc + 0.14), H + 1.55, wz)), 0.0)
+			_sm.box(_m_ice(), Vector3(0.04, 0.7, 0.9), Transform3D(Basis(), Vector3(s2 * (wc + 0.18), H + 1.55, wz)), 0.0)
 	_box(wood, Vector3(1.4, 0.4, 0.25), Vector3(0, H + 2.4, z1))
-	_box(Settlement.m_old(), Vector3(wc * 2.0 + 0.5, 0.25, z1 - z0 + 0.5), Vector3(0, H + 2.72, zc))
-	_b.box(_m_snow(), Vector3(wc * 2.0 + 0.3, 0.16, z1 - z0 + 0.3), Transform3D(Basis(), Vector3(0, H + 2.93, zc)), 0.08)
 	_door(Settlement.m_old(), Vector3(1.4, 2.2, 0.14), Vector3(0, H + 1.1, z1 - 0.2), 0.0, Vector3(1.45, 0, 0))
 	_item("lock", Vector3(0, H + 0.9, z1 + 0.7), {"r": 1.5})
-	_note(Vector3(-2.4, H, -11.6), 1, Vector3(1.0, 0, 0))
-	_fchest(Vector3(1.6, H, -13.6), 0.0, Vector3(0, 0, 1.2))
-	_box(Settlement.m_wood(), Vector3(1.0, 0.45, 2.1), Vector3(-2.6, H + 0.23, -13.5))       # giường
-	_box(Settlement.m_canvas(1), Vector3(0.9, 0.12, 1.5), Vector3(-2.6, H + 0.52, -13.3), 0.0, false, 0.05)
-	_lamp(Vector3(0, H + 2.2, -12.0), Color(0.75, 0.86, 1.0), 0.9, 6.0)
+	_note(Vector3(-2.6, H, -17.0), 1, Vector3(1.0, 0, 0))
+	_fchest(Vector3(1.6, H, -22.0), 0.0, Vector3(0, 0, 1.2))
+	_box(Settlement.m_wood(), Vector3(1.1, 0.5, 2.1), Vector3(-2.5, H + 0.25, -21.6))        # giường
+	_box(Settlement.m_canvas(1), Vector3(1.0, 0.12, 1.5), Vector3(-2.5, H + 0.56, -21.4), 0.0, false, 0.05)
+	_box(Settlement.m_old(), Vector3(1.3, 0.1, 0.8), Vector3(2.6, H + 0.8, -16.4))           # bàn hải đồ
+	_box(dark, Vector3(0.12, 0.76, 0.12), Vector3(2.6, H + 0.38, -16.4))
+	_b.box(_m_snow(), Vector3(0.8, 0.015, 0.55), Transform3D(Basis(Vector3.UP, 0.3), Vector3(2.6, H + 0.86, -16.4)), 0.0)
+	_lamp(Vector3(0, H + 2.2, -18.0), Color(0.75, 0.86, 1.0), 1.0, 8.0)
+	_cover(Vector3(0, H + 1.35, zc), Vector3(W - 0.3, 1.4, (z1 - z0) * 0.5))
 	# Hầm: thùng, võng, sổ kho, chìa khoá
-	for p: Vector3 in [Vector3(3.9, 0, 9.0), Vector3(3.9, 0, 8.0), Vector3(-4.2, 0, -2.0), Vector3(-4.2, 0, -3.0), Vector3(4.2, 0, -4.0), Vector3(4.2, 0, -9.5), Vector3(3.3, 0, -10.0)]:
+	for p: Vector3 in [Vector3(4.7, 0, 9.0), Vector3(4.7, 0, 8.0), Vector3(4.6, 0, 6.9), Vector3(-4.9, 0, -2.0), Vector3(-4.9, 0, -3.0),
+			Vector3(4.9, 0, -5.0), Vector3(4.9, 0, -12.0), Vector3(4.9, 0, -13.1), Vector3(3.3, 0, -19.4), Vector3(4.0, 0, -18.3), Vector3(4.3, 0, -17.2)]:
 		_barrel(p)
-	_crate(Vector3(2.6, 0, -12.6), 1.1, 0.4)
-	_crate(Vector3(1.3, 0, -13.2), 0.9, -0.2)
-	_crate(Vector3(-3.8, 0, 6.6), 0.9, 0.1)
-	for hz: float in [-7.0, 2.0]:
-		_box(_m_sail(), Vector3(1.0, 0.1, 2.2), Vector3(-3.6, 1.4, hz), 0.0, true, 0.02, true)
+	_crate(Vector3(2.6, 0, -22.0), 1.1, 0.4)
+	_crate(Vector3(1.2, 0, -22.6), 0.9, -0.2)
+	_crate(Vector3(2.6, 0, 17.0), 1.2, 0.3)
+	_crate(Vector3(-3.0, 0, 18.0), 0.9, 0.1)
+	for hz: float in [-15.0, -11.5, -8.0, 6.0, 9.5]:
+		_box(_m_sail(), Vector3(1.0, 0.1, 2.2), Vector3(-4.4, 1.4, hz), 0.0, true, 0.02, true)
 		for ez: float in [-1.05, 1.05]:
-			_sm.cyl(Settlement.m_rope(), Vector3(-3.6, 1.42, hz + ez), Vector3(-3.6, H - 0.3, hz + ez * 1.25), 0.02, 0.02, 4, false)
-	_note(Vector3(-3.0, 0, 8.6), 0, Vector3(1.0, 0, 0))
+			_sm.cyl(Settlement.m_rope(), Vector3(-4.4, 1.42, hz + ez), Vector3(-4.4, H - 0.4, hz + ez * 1.3), 0.02, 0.02, 4, false)
+	_note(Vector3(-2.8, 0, 16.0), 0, Vector3(1.0, 0, 0))
 	if not fhas(_id, "key"):
 		var key := Node3D.new()
-		key.position = Vector3(3.3, 1.04, -10.0)
+		key.position = Vector3(3.3, 1.04, -19.4)
 		_root.add_child(key)
 		var kb := GeoKit.Batch.new()
 		var gold := GeoKit.flat("frost_key", Color(1.0, 0.8, 0.3), 0.3, 0.8, 0.5)
@@ -852,13 +1338,188 @@ func _b_ship_a() -> void:
 		kb.cyl(gold, Vector3(-0.18, 0.0, 0), Vector3(-0.18, 0.04, 0), 0.08, 0.08, 8)
 		kb.box(gold, Vector3(0.04, 0.03, 0.1), Transform3D(Basis(), Vector3(0.12, 0.02, 0.05)), 0.0)
 		kb.flush(key, "Key", 80.0, false)
-		_item("key", Vector3(2.4, 0.9, -10.4), {"node": key, "r": 1.7})
-	_lamp(Vector3(0, 2.4, 5.0), Color(1.0, 0.72, 0.45), 0.8, 9.0)
-	_lamp(Vector3(0, 2.4, -9.0), Color(0.65, 0.80, 1.0), 0.9, 9.0)
-	_ice_ridge(Vector3(-8.0, 0, -2.0), 9, 11)
-	_ice_ridge(Vector3(7.8, 0, -10.0), 6, 12)
-	_trail(Vector3(lx + 0.8, 0, 4.0), Vector3(16.0, 0, 16.0))
-	_burnt_camp(Vector3(17.5, _gy(17.5, 17.5), 17.5))
+		_item("key", Vector3(2.3, 0.9, -19.6), {"node": key, "r": 1.7})
+	_lamp(Vector3(0, 3.2, 10.0), Color(1.0, 0.72, 0.45), 0.9, 11.0)
+	_lamp(Vector3(0, 3.2, -11.0), Color(0.65, 0.80, 1.0), 0.9, 11.0)
+	_lamp(Vector3(1.0, 2.6, -19.0), Color(1.0, 0.72, 0.45), 0.7, 7.0)
+	_ice_pack(L, W, [[1.0, 1.0, 5.4]], 11, -1.0)
+	_trail(Vector3(lx + 0.8, 0, 4.0), Vector3(17.0, 0, 17.0))
+	_burnt_camp(Vector3(18.5, _gy(18.5, 18.5), 18.5))
+
+
+## Lầu lái ở đuôi: sàn trên khoang thuyền trưởng, lan can, cầu thang mạn trái, bánh lái, đèn đuôi.
+func _quarterdeck(length: float, w: float, h: float) -> void:
+	var dark := Settlement.m_dark()
+	var plank := Settlement.m_wood()
+	var qz := -14.0
+	var qy := h + 2.85
+	var z := -length * 0.5
+	while z < qz - 0.1:
+		var z2 := minf(z + 2.5, qz)
+		var zm := (z + z2) * 0.5
+		var hw := _hw(zm, length, w) - 0.3
+		_box(plank, Vector3(hw * 2.0, 0.25, z2 - z), Vector3(0, qy - 0.125, zm), 0.0, true, 0.02)
+		for s: float in [-1.0, 1.0]:
+			# vách hông liền từ mép mạn lên sàn lầu lái, có cửa sổ đóng băng
+			var wa := Vector3(s * _hw(z, length, w), 0, z)
+			var wb := Vector3(s * _hw(z2, length, w), 0, z2)
+			var y0 := h + 0.95
+			var y1 := qy - 0.2
+			var ws := BoxShape3D.new()
+			ws.size = Vector3(0.3, y1 - y0, wa.distance_to(wb) + 0.05)
+			var mid := Vector3(0, (y0 + y1) * 0.5, 0)
+			_col(ws, GeoKit.beam_xf(wa + mid, wb + mid))
+			var yk := y0
+			var kk := 0
+			while yk < y1 - 0.02:
+				var sh := minf(0.45, y1 - yk)
+				var yy := Vector3(0, yk + sh * 0.5, 0)
+				_b.box(_m_hull(kk % 2 == 0), Vector3(0.34, sh - 0.015, wa.distance_to(wb) + 0.05), GeoKit.beam_xf(wa + yy, wb + yy), 0.0)
+				yk += sh
+				kk += 1
+			var wm := (wa + wb) * 0.5 + Vector3(s * 0.19, h + 1.85, 0)
+			_sm.box(dark, Vector3(0.05, 0.75, 0.9), Transform3D(GeoKit.beam_xf(wa, wb).basis, wm), 0.0)
+			_sm.box(_m_ice(), Vector3(0.04, 0.55, 0.7), Transform3D(GeoKit.beam_xf(wa, wb).basis, wm + Vector3(s * 0.04, 0, 0)), 0.0)
+			var ra := Vector3(s * (_hw(z, length, w) - 0.4), qy, z)
+			var rb := Vector3(s * (_hw(z2, length, w) - 0.4), qy, z2)
+			var cs := BoxShape3D.new()
+			cs.size = Vector3(0.14, 0.95, ra.distance_to(rb))
+			_col(cs, GeoKit.beam_xf(ra + Vector3(0, 0.47, 0), rb + Vector3(0, 0.47, 0)))
+			_b.beam(dark, ra + Vector3(0, 0.95, 0), rb + Vector3(0, 0.95, 0), 0.18, 0.1)
+			_sm.beam(_m_snow(), ra + Vector3(0, 1.05, 0), rb + Vector3(0, 1.05, 0), 0.14, 0.09)
+			for j in 4:
+				var q := ra.lerp(rb, (j + 0.5) / 4.0)
+				_sm.cyl(dark, q, q + Vector3(0, 0.92, 0), 0.05, 0.05, 6, false)
+		z = z2
+	# lan can trước, chừa lối cầu thang x ∈ [-5.3, -3.9]
+	var edge := w - 0.4
+	for seg: Array in [[-edge, -5.3], [-3.9, edge]]:
+		var x0 := float(seg[0])
+		var x1 := float(seg[1])
+		if x1 - x0 < 0.15:
+			continue
+		var cs2 := BoxShape3D.new()
+		cs2.size = Vector3(x1 - x0, 0.95, 0.14)
+		_col(cs2, Transform3D(Basis(), Vector3((x0 + x1) * 0.5, qy + 0.47, qz - 0.08)))
+		_b.beam(dark, Vector3(x0, qy + 0.95, qz - 0.08), Vector3(x1, qy + 0.95, qz - 0.08), 0.18, 0.1)
+		_sm.beam(_m_snow(), Vector3(x0, qy + 1.05, qz - 0.08), Vector3(x1, qy + 1.05, qz - 0.08), 0.14, 0.09)
+		var x := x0 + 0.2
+		while x < x1:
+			_sm.cyl(dark, Vector3(x, qy, qz - 0.08), Vector3(x, qy + 0.92, qz - 0.08), 0.05, 0.05, 6, false)
+			x += 0.6
+	for i in 16:
+		var ix := -w + 0.6 + i * (w * 2.0 - 1.2) / 15.0
+		if ix < -5.3 or ix > -3.9:
+			_icicle(Vector3(ix, qy - 0.25, qz + 0.04), 0.2 + float((i * 5) % 4) * 0.12, 0.05)
+	_ramp(plank, Vector3(-4.6, h, qz + 4.6), Vector3(-4.6, qy, qz), 1.3, 0.25, false)
+	for k in 8:
+		var f := (k + 0.5) / 8.0
+		_sm.box(dark, Vector3(1.24, 0.06, 0.16), Transform3D(Basis(), Vector3(-4.6, h + (qy - h) * f + 0.03, qz + 4.6 * (1.0 - f))), 0.01)
+	_sm.beam(dark, Vector3(-3.92, h + 1.0, qz + 4.5), Vector3(-3.92, qy + 1.0, qz), 0.1, 0.1)
+	_sm.cyl(dark, Vector3(-3.92, h, qz + 4.5), Vector3(-3.92, h + 1.0, qz + 4.5), 0.06, 0.06, 6, false)
+	# Bánh lái trước cột sau
+	var wz := -16.4
+	_box(dark, Vector3(0.35, 0.9, 0.35), Vector3(0, qy + 0.45, wz))
+	var hub := Vector3(0, qy + 1.15, wz + 0.26)
+	for k2 in 8:
+		var a0 := TAU * k2 / 8.0
+		var a1 := TAU * (k2 + 1) / 8.0
+		var p0 := hub + Vector3(cos(a0), sin(a0), 0) * 0.55
+		var p1 := hub + Vector3(cos(a1), sin(a1), 0) * 0.55
+		_sm.cyl(Settlement.m_old(), p0, p1, 0.05, 0.05, 5, false)
+		_sm.cyl(Settlement.m_old(), hub, hub + Vector3(cos(a0), sin(a0), 0) * 0.72, 0.035, 0.035, 5, false)
+	_heap(Vector3(3.6, qy, -21.0), 1.9, 0.6, 2.2, true, 2)
+	_heap(Vector3(-3.2, qy, -22.4), 1.7, 0.45, 1.4, false, 4)
+	_b.box(_m_snow(), Vector3(2.6, 0.05, 3.4), Transform3D(Basis(Vector3.UP, 0.2), Vector3(2.0, qy + 0.02, -17.0)), 0.0)
+
+
+## Sân mũi nâng cao: sàn, vách, cầu thang, chuông, mỏ neo, hình đầu mũi (con nhạn trắng).
+func _forecastle(length: float, w: float, h: float) -> void:
+	var dark := Settlement.m_dark()
+	var plank := Settlement.m_wood()
+	var fz := 16.5
+	var fy := h + 1.5
+	var z := fz
+	while z < length * 0.5 - 0.3:
+		var z2 := minf(z + 2.0, length * 0.5 - 0.2)
+		var zm := (z + z2) * 0.5
+		var hw := _hw(zm, length, w) - 0.25
+		_box(plank, Vector3(hw * 2.0, 0.25, z2 - z), Vector3(0, fy - 0.125, zm), 0.0, true, 0.02)
+		for s: float in [-1.0, 1.0]:
+			var ra := Vector3(s * maxf(_hw(z, length, w) - 0.35, 0.3), fy, z)
+			var rb := Vector3(s * maxf(_hw(z2, length, w) - 0.35, 0.3), fy, z2)
+			var cs := BoxShape3D.new()
+			cs.size = Vector3(0.14, 0.95, ra.distance_to(rb))
+			_col(cs, GeoKit.beam_xf(ra + Vector3(0, 0.47, 0), rb + Vector3(0, 0.47, 0)))
+			_b.beam(dark, ra + Vector3(0, 0.95, 0), rb + Vector3(0, 0.95, 0), 0.18, 0.1)
+			_sm.beam(_m_snow(), ra + Vector3(0, 1.05, 0), rb + Vector3(0, 1.05, 0), 0.14, 0.09)
+			for j in 3:
+				var q := ra.lerp(rb, (j + 0.5) / 3.0)
+				_sm.cyl(dark, q, q + Vector3(0, 0.92, 0), 0.05, 0.05, 6, false)
+		z = z2
+	var fw := _hw(fz, length, w) - 0.25
+	_box(_m_hull(true), Vector3(fw * 2.0, fy - h - 0.2, 0.22), Vector3(0, h + (fy - h - 0.2) * 0.5, fz + 0.15))
+	for i in 14:
+		var ix := -fw + 0.3 + i * (fw * 2.0 - 0.6) / 13.0
+		if absf(ix - 2.2) > 0.75:
+			_icicle(Vector3(ix, fy - 0.25, fz + 0.02), 0.15 + float((i * 3) % 4) * 0.1, 0.045)
+	_ramp(plank, Vector3(2.2, h, fz - 2.3), Vector3(2.2, fy, fz), 1.3, 0.25, false)
+	for k in 5:
+		var f := (k + 0.5) / 5.0
+		_sm.box(dark, Vector3(1.24, 0.06, 0.16), Transform3D(Basis(), Vector3(2.2, h + (fy - h) * f + 0.03, fz - 2.3 * (1.0 - f))), 0.01)
+	# chuông đồng
+	_box(dark, Vector3(0.12, 1.3, 0.12), Vector3(-0.55, fy + 0.65, 18.2))
+	_box(dark, Vector3(0.12, 1.3, 0.12), Vector3(0.55, fy + 0.65, 18.2))
+	_sm.beam(dark, Vector3(-0.66, fy + 1.34, 18.2), Vector3(0.66, fy + 1.34, 18.2), 0.14, 0.12)
+	_b.cyl(_m_bronze(), Vector3(0, fy + 0.72, 18.2), Vector3(0, fy + 1.22, 18.2), 0.28, 0.12, 10)
+	_icicle(Vector3(0.18, fy + 0.72, 18.2), 0.25, 0.045)
+	_heap(Vector3(-1.9, fy, 19.4), 1.6, 0.55, 2.0, true, 3)
+	# mỏ neo treo hai bên mũi (cao hơn đầu người)
+	for s2: float in [-1.0, 1.0]:
+		var ax := s2 * (_hw(19.5, length, w) + 0.45)
+		var top := Vector3(ax, h + 0.9, 19.5)
+		var low := Vector3(ax, h - 1.5, 19.5)
+		var iron := Settlement.m_iron()
+		_b.cyl(iron, top, low, 0.11, 0.11, 8)
+		_b.beam(dark, top + Vector3(0, -0.25, -0.8), top + Vector3(0, -0.25, 0.8), 0.14, 0.14)
+		for e: float in [-1.0, 1.0]:
+			_b.cyl(iron, low, low + Vector3(0, 0.55, e * 0.75), 0.11, 0.07, 6)
+			_icicle(low + Vector3(0, 0.3, e * 0.4), 0.3, 0.05)
+	# con nhạn trắng dưới xà mũi
+	var th := h + 1.0 + 1.7
+	var base := Vector3(0, th - 0.75, length * 0.5 + 1.75)
+	var white := _m_snow()
+	_b.mesh(GeoKit.rock_mesh(1), Transform3D(Basis.from_scale(Vector3(0.75, 0.7, 1.25)), base), white)
+	_b.cyl(white, base + Vector3(0, 0.15, 0.5), base + Vector3(0, 0.85, 1.05), 0.2, 0.11, 7)
+	_b.cyl(white, base + Vector3(0, 0.85, 1.05), base + Vector3(0, 0.86, 1.4), 0.15, 0.11, 7)
+	_b.cyl(GeoKit.flat("frost_beak", Color(0.75, 0.45, 0.12), 0.6), base + Vector3(0, 0.84, 1.4), base + Vector3(0, 0.74, 1.78), 0.08, 0.0, 6)
+	for s3: float in [-1.0, 1.0]:
+		for j2 in 3:
+			_b.beam(white, base + Vector3(s3 * 0.35, 0.1 - j2 * 0.14, 0.2), base + Vector3(s3 * (0.95 - j2 * 0.14), 0.55 - j2 * 0.2, -1.0), 0.06, 0.26)
+
+
+## Đuôi tàu: cửa kính phòng thuyền trưởng, gờ chạm, hai đèn lồng đóng băng.
+func _stern_dress(length: float, w: float, h: float) -> void:
+	var dark := Settlement.m_dark()
+	var z := -length * 0.5 - 0.22
+	var hw := _hw(-length * 0.5, length, w)
+	_box(_m_hull(true), Vector3(hw * 2.0 + 0.4, 2.0, 0.3), Vector3(0, h + 2.6, z + 0.2), 0.0, true, 0.04)
+	for y: float in [h - 0.05, h + 1.7, h + 3.55]:
+		_b.beam(dark, Vector3(-hw - 0.3, y, z - 0.05), Vector3(hw + 0.3, y, z - 0.05), 0.2, 0.18)
+		_sm.beam(_m_snow(), Vector3(-hw - 0.3, y + 0.12, z - 0.1), Vector3(hw + 0.3, y + 0.12, z - 0.1), 0.16, 0.06)
+	var glass := GeoKit.flat("frost_glass", Color(0.24, 0.34, 0.44), 0.08, 0.5)
+	for i in 5:
+		var x := -hw * 0.72 + i * hw * 0.36
+		_b.box(dark, Vector3(1.0, 1.25, 0.08), Transform3D(Basis(), Vector3(x, h + 0.95, z - 0.04)), 0.02)
+		_b.box(glass, Vector3(0.82, 1.05, 0.04), Transform3D(Basis(), Vector3(x, h + 0.95, z - 0.09)), 0.0)
+		_sm.box(dark, Vector3(0.06, 1.05, 0.02), Transform3D(Basis(), Vector3(x, h + 0.95, z - 0.12)), 0.0)
+		_sm.box(dark, Vector3(0.82, 0.06, 0.02), Transform3D(Basis(), Vector3(x, h + 0.95, z - 0.12)), 0.0)
+		_icicle(Vector3(x + 0.3, h + 0.32, z - 0.1), 0.45, 0.06)
+	for s: float in [-1.0, 1.0]:
+		var p := Vector3(s * (hw - 0.3), h + 3.9, z - 0.1)
+		_b.cyl(Settlement.m_iron(), p, p + Vector3(0, 0.5, 0), 0.06, 0.06, 6)
+		_b.cyl(glass, p + Vector3(0, 0.5, 0), p + Vector3(0, 1.0, 0), 0.18, 0.26, 6)
+		_b.cyl(Settlement.m_iron(), p + Vector3(0, 1.0, 0), p + Vector3(0, 1.3, 0), 0.3, 0.02, 6)
 
 
 # ---------- Tàu Gấu Biển: chui qua mạn toác vào hầm, cạy ván giấu, leo thang lên boong ----------
@@ -867,24 +1528,35 @@ func _b_ship_b() -> void:
 	var L := 24.0
 	var W := 4.4
 	var H := 3.1
-	_hull(L, W, H, [[-1.0, -1.5, 3.5]], [], Vector2(-7.0, -3.4))
-	_mast(-9.8, H, 11.0, true)
+	_hull(L, W, H, [[-1.0, -1.5, 3.5]], [], Vector2(-7.0, -3.4), 0.8)
+	_mast(-9.8, H, 17.0, [[8.0, 9.5, 1], [13.0, 6.5, 0]], _hw(-9.8, L, W), 0.3, -1.0)
 	# Cột buồm trước gãy đổ xuống băng
-	_b.cyl(Settlement.m_dark(), Vector3(5.2, 0.35, 2.0), Vector3(14.0, 0.3, 8.0), 0.34, 0.2, 9)
-	var fa := Vector3(5.2, 0.3, 2.0)
-	var fb := Vector3(14.0, 0.3, 8.0)
+	var fa := Vector3(5.6, 0.45, 2.0)
+	var fb := Vector3(15.0, 0.35, 8.4)
+	_b.cyl(Settlement.m_dark(), fa, fb, 0.34, 0.2, 9)
+	_sm.beam(_m_snow(), fa + Vector3(0, 0.32, 0), fb + Vector3(0, 0.2, 0), 0.34, 0.1)
 	var log_s := BoxShape3D.new()
 	log_s.size = Vector3(0.6, 0.6, fa.distance_to(fb))
 	_col(log_s, GeoKit.beam_xf(fa, fb))
+	_b.cyl(Settlement.m_dark(), Vector3(0, H, 1.6), Vector3(0.1, H + 1.4, 1.6), 0.34, 0.3, 9)      # gốc cột gãy
+	_cyl_col(Vector3(0, H, 1.6), 0.36, 1.4)
+	for j in 5:
+		_sm.cyl(Settlement.m_dark(), Vector3(cos(j * 1.3) * 0.18, H + 1.3, 1.6 + sin(j * 1.3) * 0.18), Vector3(cos(j * 1.3) * 0.3, H + 1.9 + j * 0.1, 1.6 + sin(j * 1.3) * 0.3), 0.09, 0.0, 4, false)
+	for k0 in 2:
+		var y0 := 1.0 + k0 * 0.2
+		_b.box(_m_sail(), Vector3(2.4, 0.05, 1.8), Transform3D(Basis(Vector3.UP, 0.6 + k0 * 1.2), Vector3(9.0 + k0 * 2.4, 0.12 * y0, 4.0 + k0 * 2.2)), 0.0)
 	# Ván gãy quanh chỗ toác
 	for i in 5:
 		var q := Vector3(-W - 1.2 - float(i % 3) * 0.6, 0.08, -2.6 + i * 1.6)
 		if absf(q.z - 1.0) < 1.2:
 			q.x -= 1.6
 		_sm.box(Settlement.m_old(), Vector3(0.3, 0.1, 1.6), Transform3D(Basis(Vector3.UP, i * 1.1), q), 0.02)
+	for k1 in 4:
+		var bz := -1.4 + k1 * 1.6
+		_sm.cyl(Settlement.m_old(), Vector3(-W - 0.1, H - 0.4, bz), Vector3(-W - 0.5, H - 1.2 - float(k1 % 2) * 0.3, bz + 0.3), 0.08, 0.0, 4, false)
 	# Vách ngăn khoang mũi + tấm ván giấu
 	var zb := 5.5
-	var wb := _hw(zb, L, W)
+	var wb := _hw(zb, L, W) - 0.2
 	var dark := Settlement.m_dark()
 	for s: float in [-1.0, 1.0]:
 		_box(dark, Vector3(wb - 0.65, H - 0.3, 0.24), Vector3(s * (0.65 + (wb - 0.65) * 0.5), (H - 0.3) * 0.5, zb))
@@ -896,19 +1568,32 @@ func _b_ship_b() -> void:
 	_crate(Vector3(1.6, 0, 7.2), 0.8, 0.5)
 	_lamp(Vector3(0, 2.4, 7.5), Color(1.0, 0.8, 0.45), 0.8, 5.0)
 	_note(Vector3(2.6, 0, -8.4), 0, Vector3(-1.0, 0, 0))
-	for p: Vector3 in [Vector3(-3.0, 0, -9.0), Vector3(-2.2, 0, -10.4), Vector3(3.6, 0, 1.0), Vector3(3.6, 0, 2.0)]:
+	for p: Vector3 in [Vector3(-3.0, 0, -9.0), Vector3(-2.2, 0, -10.4), Vector3(3.4, 0, 1.0), Vector3(3.4, 0, 2.0)]:
 		_barrel(p)
 	_crate(Vector3(2.2, 0, -10.6), 1.0, 0.2)
 	_lamp(Vector3(0, 2.4, -6.0), Color(0.65, 0.80, 1.0), 0.9, 9.0)
 	_lamp(Vector3(-2.5, 2.2, 1.0), Color(0.75, 0.86, 1.0), 0.8, 7.0)
 	# Vết khắc trên sàn boong gần mũi
 	for k in 7:
-		_sm.box(_m_ink(), Vector3(1.1 if k % 3 != 2 else 0.6, 0.01, 0.05), Transform3D(Basis(Vector3.UP, 0.06 * (k % 2)), Vector3(1.4, H + 0.012, 3.0 + k * 0.18)), 0.0)
+		_sm.box(_m_ink(), Vector3(1.1 if k % 3 != 2 else 0.6, 0.01, 0.05), Transform3D(Basis(Vector3.UP, 0.06 * (k % 2)), Vector3(1.4, H + 0.03, 3.0 + k * 0.18)), 0.0)
 	_item("note", Vector3(1.4, H + 0.9, 3.5), {"n": 1, "r": 1.6})
 	_crate(Vector3(-2.6, H, 4.0), 0.9, 0.3)
 	_barrel(Vector3(2.8, H, -1.0))
-	_ice_ridge(Vector3(7.2, 0, -6.0), 8, 21)
-	_ice_ridge(Vector3(-2.0, 0, 15.5), 5, 22)
+	# Đồ nghề săn cá voi: nồi nấu mỡ, lao móc dựng ở mạn
+	_box(Settlement.m_stone(), Vector3(1.5, 0.5, 1.5), Vector3(-2.3, H + 0.25, -1.4))
+	_b.cyl(Settlement.m_iron(), Vector3(-2.3, H + 0.5, -1.4), Vector3(-2.3, H + 1.15, -1.4), 0.45, 0.66, 11)
+	_b.cyl(_m_snow(), Vector3(-2.3, H + 1.1, -1.4), Vector3(-2.3, H + 1.25, -1.4), 0.55, 0.3, 11)
+	_cyl_col(Vector3(-2.3, H + 0.5, -1.4), 0.66, 0.75)
+	for h2 in 4:
+		var hz := 6.2 + h2 * 0.5
+		var hx := _hw(hz, L, W) - 0.5
+		_sm.cyl(Settlement.m_old(), Vector3(hx - 0.25, H, hz), Vector3(hx + 0.12, H + 2.5, hz + 0.1), 0.035, 0.035, 5)
+		_sm.cyl(Settlement.m_iron(), Vector3(hx + 0.12, H + 2.5, hz + 0.1), Vector3(hx + 0.2, H + 3.0, hz + 0.12), 0.07, 0.0, 4)
+	_heap(Vector3(-2.9, H, 7.0), 1.5, 0.55, 1.8, true, 1)
+	_heap(Vector3(3.2, H, -7.6), 1.4, 0.5, 1.8, true, 4)
+	_heap(Vector3(-3.0, H, -5.6), 1.2, 0.35, 1.4, false, 2)
+	_draped_sail(_hw(-5.0, L, W), -5.0, H + 1.1, 1.0)
+	_ice_pack(L, W, [[-1.0, -2.8, 4.8]], 21, 1.0)
 	_trail(Vector3(-W - 0.8, 0, 1.0), Vector3(-15.0, 0, -9.0))
 	_burnt_camp(Vector3(-16.5, _gy(-16.5, -10.0), -10.0))
 
@@ -919,13 +1604,16 @@ func _b_ship_c() -> void:
 	var L := 34.0
 	var W := 5.4
 	var H := 1.9
-	_hull(L, W, H, [], [[1.0, -5.2, -2.8]])
-	_ramp(_m_snow(), Vector3(W + 4.4, 0.0, -4.0), Vector3(W + 0.25, H, -4.0), 2.2, 0.5, false)
-	_mast(4.0, H, 12.0, false)
-	_mast(-6.0, H, 9.0, true)
-	# Đài quan sát: sàn phía mũi của cột; mép sàn lùi 0,35 m khỏi người đang leo thang (không lún vào ván)
-	var py := H + 7.0
 	var dark := Settlement.m_dark()
+	_hull(L, W, H, [], [[1.0, -5.2, -2.8]], Vector2.ZERO, 1.2)
+	_ramp(_m_snow(), Vector3(W + 4.4, 0.0, -4.0), Vector3(W + 0.25, H, -4.0), 2.2, 0.5, false)
+	for sz: float in [-1.0, 1.0]:
+		_heap(Vector3(W + 2.6, 0.0, -4.0 + sz * 1.25), 1.7, 0.6, 1.5, true, 2 + int(sz))
+		_heap(Vector3(W + 1.2, 0.0, -4.0 + sz * 1.3), 1.6, 1.15, 1.7, true, 4 + int(sz))
+	var py := H + 7.0
+	_mast(4.0, H, 22.0, [[10.2, 12.0, 0], [17.0, 8.0, 1]], _hw(4.0, L, W), 0.3, 1.0)
+	_mast(-6.0, H, 17.0, [[7.5, 10.0, 1], [12.6, 7.0, 2]], W, 0.3, -1.0)
+	# Đài quan sát: sàn phía mũi của cột; mép sàn lùi 0,35 m khỏi người đang leo thang (không lún vào ván)
 	_box(Settlement.m_wood(), Vector3(2.4, 0.2, 1.6), Vector3(0, py - 0.1, 6.15), 0.0, true, 0.02)
 	_b.beam(dark, Vector3(1.0, py - 1.8, 4.1), Vector3(1.0, py - 0.2, 6.4), 0.16, 0.16)
 	_b.beam(dark, Vector3(-1.0, py - 1.8, 4.1), Vector3(-1.0, py - 0.2, 6.4), 0.16, 0.16)
@@ -933,6 +1621,8 @@ func _b_ship_c() -> void:
 	for s: float in [-1.0, 1.0]:
 		_box(dark, Vector3(0.1, 0.9, 1.6), Vector3(s * 1.15, py + 0.45, 6.15), 0.0, true, 0.02)
 	_box(dark, Vector3(2.4, 0.9, 0.1), Vector3(0, py + 0.45, 6.9), 0.0, true, 0.02)
+	for i in 6:
+		_icicle(Vector3(-1.0 + i * 0.4, py - 0.2, 6.9), 0.25 + float(i % 3) * 0.18, 0.05)
 	_rope_ladder(0.0, 4.72, H, py, Vector3(1, 0, 0))
 	var a := Vector3(0, H, 4.9)
 	var b := Vector3(0, py, 4.8)
@@ -946,8 +1636,24 @@ func _b_ship_c() -> void:
 		_barrel(p)
 	_crate(Vector3(3.0, H, -9.6), 1.2, 0.2)
 	_crate(Vector3(-2.0, H, 11.0), 1.0, 0.7)
-	_ice_ridge(Vector3(-8.6, 0, 2.0), 12, 31)
-	_ice_ridge(Vector3(8.6, 0, 6.0), 7, 32)
+	_crate(Vector3(-0.8, H, 11.6), 0.9, 0.1)
+	_crate(Vector3(-1.4, H + 0.95, 11.3), 0.7, 0.4)
+	# Buồng đuôi đóng kín (đã sập cửa), cửa sổ đóng băng
+	_box(_m_hull(true), Vector3(6.4, 2.3, 3.0), Vector3(0, H + 1.15, -14.6))
+	_box(dark, Vector3(6.8, 0.2, 3.4), Vector3(0, H + 2.4, -14.6))
+	_b.box(_m_snow(), Vector3(6.5, 0.3, 3.1), Transform3D(Basis(), Vector3(0, H + 2.64, -14.6)), 0.14)
+	for wx: float in [-2.2, 0.0, 2.2]:
+		_sm.box(dark, Vector3(1.0, 1.0 if wx != 0.0 else 1.9, 0.08), Transform3D(Basis(), Vector3(wx, H + (1.35 if wx != 0.0 else 0.95), -13.08)), 0.02)
+		if wx != 0.0:
+			_sm.box(_m_ice(), Vector3(0.8, 0.8, 0.04), Transform3D(Basis(), Vector3(wx, H + 1.35, -13.02)), 0.0)
+	for i2 in 11:
+		_icicle(Vector3(-3.0 + i2 * 0.6, H + 2.3, -12.92), 0.2 + float((i2 * 7) % 4) * 0.14, 0.05)
+	_heap(Vector3(-4.2, H, -6.6), 1.5, 0.6, 2.0, true, 1)
+	_heap(Vector3(4.2, H, 2.6), 1.6, 0.7, 2.2, true, 2)
+	_heap(Vector3(-3.5, H, 9.6), 1.8, 0.65, 1.8, true, 3)
+	_heap(Vector3(2.0, H, -12.4), 2.6, 0.4, 1.4, false, 4)
+	_draped_sail(-_hw(6.0, L, W), 6.0, H + 1.1, -1.0)
+	_ice_pack(L, W, [[1.0, -6.0, -2.0]], 31, -1.0, 0.65)
 	# Lều cháy phía mũi + chỗ đào
 	var cz := L * 0.5 + 11.0
 	var camp := Vector3(3.0, _gy(3.0, cz), cz)
@@ -1020,6 +1726,8 @@ func _b_hall(wind: bool) -> void:
 		_b_wind(T)
 	else:
 		_b_braziers(T)
+	_temple_dress(T, H, gz, gy)
+	_cover(Vector3(0, T + (H + 0.3) * 0.5, -1.6), Vector3(6.4, (H + 0.3) * 0.5, 6.35))
 	_stele(Vector3(-5.0, T, 6.4), 0.0, 1.5)
 	var si: Dictionary = (_L["items"] as Array).back()
 	si["t"] = "note"
@@ -1034,6 +1742,182 @@ func _b_hall(wind: bool) -> void:
 			continue
 		q.y = _gy(q.x, q.z)
 		_rock(q - Vector3(0, 0.25, 0), rng.randf_range(0.7, 1.3), k2)
+
+
+## Trang trí đền: cột chạm, phù điêu quanh cửa, trụ áp tường, thú đá canh, bát lửa, lan can bậc thang,
+## lư hương, đèn đá, cờ phướn đóng băng, tuyết dồn chân tường.
+func _temple_dress(T: float, H: float, gz: float, gy: float) -> void:
+	var blk := _m_block()
+	var st := _m_stone()
+	var ink := _m_ink()
+	var snow := _m_snow()
+	var rune := GeoKit.flat("frost_rune", Color(0.30, 0.72, 1.0), 0.6, 0.0, 1.8)
+	# Cột trước: đế, đai khắc, rãnh dọc, công xôn, ấn phát sáng
+	for sx: float in [-1.0, 1.0]:
+		var c := Vector3(sx * 4.6, T, 6.6)
+		_b.cyl(blk, c, c + Vector3(0, 0.35, 0), 0.68, 0.58, 10)
+		for yy: float in [0.75, 2.0, 3.25]:
+			_b.cyl(blk, c + Vector3(0, yy, 0), c + Vector3(0, yy + 0.18, 0), 0.53, 0.53, 10)
+			_sm.cyl(ink, c + Vector3(0, yy + 0.22, 0), c + Vector3(0, yy + 0.28, 0), 0.47, 0.47, 10, false)
+		for j in 8:
+			var an := TAU * j / 8.0
+			_sm.box(ink, Vector3(0.05, 0.85, 0.03), Transform3D(Basis(Vector3.UP, an), c + Vector3(sin(an) * 0.44, 1.45, cos(an) * 0.44)), 0.0)
+		_sm.box(rune, Vector3(0.16, 0.22, 0.04), Transform3D(Basis(), c + Vector3(0, 2.65, 0.44)), 0.0)
+		_box(blk, Vector3(1.7, 0.2, 0.7), c + Vector3(0, 3.98, 0), 0.0, false)
+	# Mặt trước (z = 4.2): khung cửa, đầu cửa chạm răng cưa, vòng sóng đá, hai tấm bia khắc, ô phù điêu
+	for sx2: float in [-1.0, 1.0]:
+		_box(blk, Vector3(0.34, 3.3, 0.24), Vector3(sx2 * 1.82, T + 1.65, 4.28))
+		_box(blk, Vector3(0.8, 2.6, 0.1), Vector3(sx2 * 2.75, T + 1.75, 4.24), 0.0, false, 0.03)
+		for k in 9:
+			var w := 0.5 if k % 3 != 1 else 0.32
+			_sm.box(ink, Vector3(w, 0.07, 0.02), Transform3D(Basis(), Vector3(sx2 * 2.75, T + 2.85 - k * 0.27, 4.3)), 0.0)
+			if k % 2 == 0:
+				_sm.box(ink, Vector3(0.07, 0.2, 0.02), Transform3D(Basis(), Vector3(sx2 * 2.75 + (w * 0.5 - 0.04), T + 2.8 - k * 0.27, 4.3)), 0.0)
+		_box(blk, Vector3(1.5, 1.7, 0.12), Vector3(sx2 * 4.55, T + 2.15, 4.24), 0.0, false, 0.03)
+		for r: float in [0.62, 0.38, 0.15]:
+			for j2 in 4:
+				var an2 := PI * 0.25 + j2 * PI * 0.5
+				var p0 := Vector3(sx2 * 4.55 + cos(an2) * r, T + 2.15 + sin(an2) * r, 4.32)
+				var p1 := Vector3(sx2 * 4.55 + cos(an2 + PI * 0.5) * r, T + 2.15 + sin(an2 + PI * 0.5) * r, 4.32)
+				_sm.beam(ink, p0, p1, 0.06, 0.02)
+	_box(blk, Vector3(4.6, 0.4, 0.3), Vector3(0, T + 3.42, 4.3), 0.0, false, 0.05)
+	for i in 15:
+		_sm.box(st, Vector3(0.14, 0.16, 0.08), Transform3D(Basis(Vector3.BACK, PI * 0.25), Vector3(-1.96 + i * 0.28, T + 3.42, 4.47)), 0.0)
+	_b.cyl(blk, Vector3(0, T + 4.05, 4.15), Vector3(0, T + 4.05, 4.36), 0.56, 0.56, 14)
+	var prev := Vector3(0, T + 4.05, 4.39)
+	for k2 in range(1, 30):
+		var a3 := k2 * 0.55
+		var rr := 0.016 * k2
+		var cur := Vector3(cos(a3) * rr, T + 4.05 + sin(a3) * rr, 4.39)
+		_sm.beam(rune, prev, cur, 0.045, 0.03)
+		prev = cur
+	# Trụ áp tường hai hông và sau lưng, gờ đầu tường
+	for sx3: float in [-1.0, 1.0]:
+		for pz: float in [-6.6, -3.4, -0.2, 3.2]:
+			_box(blk, Vector3(0.34, H, 0.7), Vector3(sx3 * 6.32, T + H * 0.5, pz))
+			_box(blk, Vector3(0.5, 0.3, 0.9), Vector3(sx3 * 6.34, T + 0.15, pz), 0.0, false)
+			_box(blk, Vector3(0.5, 0.25, 0.9), Vector3(sx3 * 6.34, T + H - 0.55, pz), 0.0, false)
+		_sm.box(rune, Vector3(0.04, 0.5, 0.3), Transform3D(Basis(), Vector3(sx3 * 6.23, T + 2.2, -1.8)), 0.0)
+		_box(blk, Vector3(0.45, 0.3, 11.6), Vector3(sx3 * 6.28, T + H - 0.2, -1.7), 0.0, false)
+	for px: float in [-5.8, -2.0, 2.0, 5.8]:
+		_box(blk, Vector3(0.7, H, 0.34), Vector3(px, T + H * 0.5, -7.52))
+	# Góc mái cong, đầu thú trên mái
+	for tier: Array in [[6.7, 6.3, H + 0.5], [4.3, 4.0, H + 1.9], [2.2, 2.0, H + 3.2]]:
+		for sx4: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				var c0 := Vector3(sx4 * float(tier[0]), T + float(tier[2]), -1.6 + sz * float(tier[1]))
+				var tip := c0 + Vector3(sx4 * 0.75, 0.6, sz * 0.75)
+				_b.beam(blk, c0 - Vector3(sx4 * 0.5, 0.05, sz * 0.5), tip, 0.22, 0.2)
+				_b.cyl(st, tip, tip + Vector3(sx4 * 0.12, 0.45, sz * 0.12), 0.13, 0.0, 6)
+	# Lan can đá hai bên bậc thang, trụ đầu lan can; bậc mòn lẫn tuyết
+	var foot := Vector3(0, gy, gz)
+	var head := Vector3(0, T, 7.8)
+	for sx5: float in [-1.0, 1.0]:
+		# đầu trên lan can dừng trước mép nền, đi ngang trước hiên không vướng trụ
+		var a4 := foot + Vector3(sx5 * 2.45, 0.3, 0)
+		var b4 := head.lerp(foot, 0.08) + Vector3(sx5 * 2.45, 0.3, 0)
+		var xf := GeoKit.beam_xf(a4, b4)
+		_box_xf(blk, Vector3(0.34, 0.9, a4.distance_to(b4)), xf)
+		_sm.beam(snow, a4 + Vector3(0, 0.52, 0), b4 + Vector3(0, 0.52, 0), 0.28, 0.1)
+		for e: Vector3 in [a4, b4]:
+			_box(st, Vector3(0.55, 1.5, 0.55), e + Vector3(0, 0.25, 0))
+			_b.box(snow, Vector3(0.62, 0.16, 0.62), Transform3D(Basis(), e + Vector3(0, 1.06, 0)), 0.07)
+	for k3 in 10:
+		var f := (k3 + 0.5) / 10.0
+		var side := -1.0 if (k3 * 7) % 3 == 0 else 1.0
+		var at := foot.lerp(head, f) + Vector3(side * 1.75, 0.07, 0)
+		_sm.box(snow, Vector3(0.6 + float(k3 % 3) * 0.2, 0.08, 0.42), Transform3D(Basis(Vector3.UP, float(k3) * 0.4), at), 0.04)
+		_sm.box(ink, Vector3(0.5 + float(k3 % 4) * 0.2, 0.012, 0.04), Transform3D(Basis(Vector3.UP, 0.25 - float(k3 % 3) * 0.25), foot.lerp(head, f) + Vector3(-side * 0.8, 0.085, 0.05)), 0.0)
+	# Thú đá canh hai bên chân bậc (mặt quay ra lối vào), bát lửa trên trụ
+	for sx6: float in [-1.0, 1.0]:
+		_guardian(Vector3(sx6 * 3.8, _gy(sx6 * 3.8, 13.6), 13.6), -sx6 * 0.18, rune)
+		var fy := _gy(sx6 * 3.3, 9.9)
+		var fp := Vector3(sx6 * 3.3, fy, 9.9)
+		_b.cyl(blk, fp - Vector3(0, 0.5, 0), fp + Vector3(0, 1.0, 0), 0.34, 0.24, 8)
+		_b.cyl(_m_bronze(), fp + Vector3(0, 1.0, 0), fp + Vector3(0, 1.3, 0), 0.26, 0.48, 10)
+		_cyl_col(fp, 0.46, 1.3)
+		_fire(fp + Vector3(0, 1.25, 0), 10 + int(sx6 + 1.0), true, 1.0)
+	# Lư hương ba chân trước hiên
+	var u := Vector3(3.05, T, 6.7)
+	var bronze := _m_bronze()
+	for j3 in 3:
+		var a5 := TAU * j3 / 3.0
+		_b.cyl(bronze, u + Vector3(cos(a5) * 0.42, 0, sin(a5) * 0.42), u + Vector3(cos(a5) * 0.26, 0.5, sin(a5) * 0.26), 0.07, 0.1, 6)
+	_b.cyl(bronze, u + Vector3(0, 0.42, 0), u + Vector3(0, 0.95, 0), 0.34, 0.54, 12)
+	_b.cyl(bronze, u + Vector3(0, 0.95, 0), u + Vector3(0, 1.04, 0), 0.6, 0.6, 12)
+	_b.cyl(snow, u + Vector3(0, 1.04, 0), u + Vector3(0, 1.16, 0), 0.5, 0.2, 10)
+	for s4: float in [-1.0, 1.0]:
+		_b.cyl(bronze, u + Vector3(s4 * 0.52, 0.75, 0), u + Vector3(s4 * 0.74, 1.0, 0), 0.05, 0.05, 5)
+	for j4 in 3:
+		_sm.cyl(ink, u + Vector3((j4 - 1) * 0.12, 1.1, 0), u + Vector3((j4 - 1) * 0.18, 1.6, 0), 0.016, 0.016, 4)
+	_cyl_col(u, 0.6, 1.1)
+	# Đèn đá phủ tuyết cạnh cột
+	for sx7: float in [-1.0, 1.0]:
+		var lp := Vector3(sx7 * 5.55, T, 7.35)
+		_b.cyl(st, lp, lp + Vector3(0, 0.75, 0), 0.16, 0.13, 8)
+		_box(st, Vector3(0.55, 0.12, 0.55), lp + Vector3(0, 0.81, 0), 0.0, false)
+		_box(st, Vector3(0.38, 0.38, 0.38), lp + Vector3(0, 1.05, 0), 0.0, false)
+		_sm.box(rune, Vector3(0.2, 0.2, 0.4), Transform3D(Basis(), lp + Vector3(0, 1.05, 0)), 0.0)
+		_b.cyl(st, lp + Vector3(0, 1.24, 0), lp + Vector3(0, 1.55, 0), 0.45, 0.03, 4)
+		_b.cyl(snow, lp + Vector3(0, 1.4, 0), lp + Vector3(0, 1.62, 0), 0.24, 0.02, 6)
+		_cyl_col(lp, 0.3, 1.5)
+	# Cờ phướn đóng băng ở bốn góc nền dưới
+	var cloth := [_m_red(), GeoKit.flat("frost_blue", Color(0.10, 0.18, 0.34), 0.9, 0.0, 0.0, true)]
+	var bi := 0
+	for bx: float in [-7.45, 7.45]:
+		for bz: float in [8.4, -10.3]:
+			var base := Vector3(bx, T - 0.6, bz)
+			_b.cyl(Settlement.m_dark(), base, base + Vector3(0, 4.6, 0), 0.1, 0.07, 8)
+			_cyl_col(base, 0.12, 4.6)
+			var bar := base + Vector3(0, 4.35, 0)
+			var dx := -signf(bx)
+			_b.beam(Settlement.m_dark(), bar, bar + Vector3(dx * 1.05, 0, 0), 0.08, 0.08)
+			_sm.beam(snow, bar + Vector3(0, 0.08, 0), bar + Vector3(dx * 1.05, 0.08, 0), 0.1, 0.07)
+			for j5 in 3:
+				var dl := 1.5 + float((bi + j5 * 2) % 3) * 0.35
+				var cx := bar.x + dx * (0.24 + j5 * 0.3)
+				_b.box(cloth[bi % 2], Vector3(0.29, dl, 0.03), Transform3D(Basis(Vector3.BACK, 0.04 * float(j5 - 1)), Vector3(cx, bar.y - 0.05 - dl * 0.5, bar.z)), 0.0)
+				_icicle(Vector3(cx, bar.y - 0.05 - dl, bar.z), 0.18 + float(j5) * 0.1, 0.04)
+			_sm.box(rune, Vector3(0.18, 0.18, 0.05), Transform3D(Basis(Vector3.BACK, PI * 0.25), Vector3(bar.x + dx * 0.54, bar.y - 0.75, bar.z)), 0.0)
+			bi += 1
+	# Tuyết dồn chân tường và góc nền (mỏng, lội qua được)
+	var drifts := [Vector3(-6.45, T, -4.8), Vector3(-6.4, T, 1.6), Vector3(6.45, T, -1.8), Vector3(6.4, T, 4.6), Vector3(-6.0, T, 4.9),
+		Vector3(-3.6, T, -7.75), Vector3(3.8, T, -7.75), Vector3(0.4, T, -7.8)]
+	for i2 in drifts.size():
+		_heap(drifts[i2], 1.0 + float(i2 % 3) * 0.3, 0.3, 2.0 + float(i2 % 2) * 0.8, false, i2)
+	for k4 in 4:
+		var cx2 := -7.1 if k4 % 2 == 0 else 7.1
+		var cz := 7.0 if k4 < 2 else -9.6
+		_heap(Vector3(cx2, T - 0.6, cz), 2.0, 0.42, 2.4, false, k4)
+
+
+## Thú đá ngồi chầu trên bệ: mặt quay về +Z (xoay thêm yaw).
+func _guardian(pos: Vector3, yaw: float, rune: Material) -> void:
+	var blk := _m_block()
+	var st := _m_stone()
+	var bs := Basis(Vector3.UP, yaw)
+	var at := func(v: Vector3) -> Vector3: return pos + bs * v
+	_box(blk, Vector3(1.4, 1.5, 1.9), at.call(Vector3(0, 0.25, 0)), yaw)
+	_box(st, Vector3(1.6, 0.18, 2.1), at.call(Vector3(0, 1.05, 0)), yaw, false)
+	# mông + đùi, ngực dựng, đầu, bờm, sừng, hàm, chân trước, đuôi
+	_b.box(st, Vector3(0.95, 0.6, 0.85), Transform3D(bs, at.call(Vector3(0, 1.45, -0.45))), 0.2)
+	for s: float in [-1.0, 1.0]:
+		_b.box(st, Vector3(0.3, 0.5, 0.7), Transform3D(bs, at.call(Vector3(s * 0.52, 1.38, -0.35))), 0.14)
+		_b.box(st, Vector3(0.24, 0.9, 0.28), Transform3D(bs, at.call(Vector3(s * 0.28, 1.58, 0.5))), 0.08)
+		_b.box(st, Vector3(0.3, 0.16, 0.44), Transform3D(bs, at.call(Vector3(s * 0.28, 1.22, 0.62))), 0.06)
+		_b.cyl(st, at.call(Vector3(s * 0.22, 2.75, 0.3)), at.call(Vector3(s * 0.46, 3.2, 0.02)), 0.1, 0.0, 6)
+		_sm.box(rune, Vector3(0.13, 0.08, 0.04), Transform3D(bs, at.call(Vector3(s * 0.17, 2.55, 0.8))), 0.0)
+	_b.box(st, Vector3(0.78, 1.0, 0.6), Transform3D(bs * Basis(Vector3.RIGHT, -0.32), at.call(Vector3(0, 1.85, 0.14))), 0.18)
+	_b.box(st, Vector3(0.9, 0.82, 0.42), Transform3D(bs, at.call(Vector3(0, 2.4, 0.26))), 0.2)
+	_b.box(st, Vector3(0.56, 0.52, 0.5), Transform3D(bs, at.call(Vector3(0, 2.46, 0.54))), 0.1)
+	_b.box(st, Vector3(0.38, 0.2, 0.3), Transform3D(bs, at.call(Vector3(0, 2.3, 0.86))), 0.05)
+	_sm.box(_m_ink(), Vector3(0.28, 0.06, 0.04), Transform3D(bs, at.call(Vector3(0, 2.17, 0.84))), 0.0)
+	_b.cyl(st, at.call(Vector3(0.35, 1.3, -0.85)), at.call(Vector3(0.72, 2.05, -0.95)), 0.13, 0.07, 6)
+	_b.box(_m_snow(), Vector3(0.8, 0.12, 0.6), Transform3D(bs, at.call(Vector3(0, 1.8, -0.5))), 0.06)
+	_b.box(_m_snow(), Vector3(0.5, 0.1, 0.36), Transform3D(bs, at.call(Vector3(0, 2.83, 0.34))), 0.05)
+	var cs := BoxShape3D.new()
+	cs.size = Vector3(1.0, 2.0, 1.5)
+	_col(cs, Transform3D(bs, at.call(Vector3(0, 2.1, -0.1))))
 
 
 func _b_braziers(T: float) -> void:
