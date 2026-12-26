@@ -108,6 +108,7 @@ enum Mode { SAIL, FOOT }
 var mode := Mode.SAIL
 var islands: Array = []
 var crowds: Array = []         # Crowd ở từng thị trấn cảng
+var civ: Civilians             # dân thường trúng đòn của người chơi, truy nã, hoảng loạn (AB4)
 var enemies: Array = []
 var loot: Array = []
 var combatants: Array = []      # mọi Fighter + nhân vật người chơi
@@ -260,6 +261,8 @@ func _ready() -> void:
 	add_child(character)
 	combatants.append(character)
 	add_child(Bodies.new(self))   # người không đi xuyên qua nhau (U2)
+	civ = Civilians.new(self)
+	add_child(civ)
 	apply_gear()
 	for isl: Island in islands:
 		for n: Node in isl.npcs:
@@ -943,9 +946,15 @@ func player_shot(origin: Vector3, dir: Vector3, dmg: float, max_range := 140.0) 
 			best = null
 			best_t = float(bp[1])
 		wildlife.on_gunshot(origin)
+	# AB4: dân thường đứng trên đường đạn, gần hơn lính / thú thì trúng người đó.
+	var folk: Array = civ.ray_pick(origin, dir, best_t)
+	if not folk.is_empty():
+		best = null
+		beast = null
+		best_t = float(folk[1])
 	var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * max_range, 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	var end := origin + dir * (best_t if best != null or beast != null else max_range)
+	var end := origin + dir * (best_t if best != null or beast != null or not folk.is_empty() else max_range)
 	if not hit.is_empty():
 		var hp3: Vector3 = hit["position"]
 		if origin.distance_to(hp3) < origin.distance_to(end):
@@ -953,6 +962,7 @@ func player_shot(origin: Vector3, dir: Vector3, dmg: float, max_range := 140.0) 
 		if origin.distance_to(hp3) < best_t:
 			best = null
 			beast = null
+			folk = []
 			FX.dust(self, hp3)
 	# Thùng thuốc nổ trôi trên biển: trúng là nổ.
 	var keg := FireBarrel.on_segment(get_tree(), origin, end)
@@ -960,7 +970,9 @@ func player_shot(origin: Vector3, dir: Vector3, dmg: float, max_range := 140.0) 
 		end = keg.centre()
 		best = null
 		beast = null
+		folk = []
 		keg.shot()
+	civ.shot(character.global_position, folk, dmg)     # trúng thì bị thương / chết; tiếng súng làm dân quanh đó hoảng loạn
 	if beast != null:
 		beast.hurt(dmg, character, "pistol")
 	if best != null:
@@ -9751,6 +9763,10 @@ func _run_scenario() -> void:
 			# AE4-AE6: bơi không chém; tàu đã chiếm / đang áp mạn không tự nổ (tools/ae46_test.gd). In "AE46 OK".
 			await (load("res://tools/ae46_test.gd") as Script).call("run", self)
 			get_tree().quit()
+		"ab4":
+			# AB4: đánh / bắn dân thường, truy nã chỉ khi trúng người, nổ súng thì dân hoảng loạn (tools/ab4_test.gd). In "AB4 OK".
+			await (load("res://tools/ab4_test.gd") as Script).call("run", self)
+			get_tree().quit()
 		"grapple":
 			await _test_grapple()
 			get_tree().quit()
@@ -10633,7 +10649,7 @@ func _run_scenario() -> void:
 			print("FORT free repair ", player_ship.hp, "/", player_ship.max_hp)
 		"crowd":
 			# Đám đông + lính tuần: ảnh chợ / quảng trường / cầu tàu, đo FPS bật-tắt đám đông,
-			# vung kiếm -> dân chạy + truy nã, 2 sao -> lính tuần đánh.
+			# vung kiếm trúng dân -> dân chạy + truy nã (AB4: chém hụt thì không), 2 sao -> lính tuần đánh.
 			var isl8: Island = islands[0]
 			_do_land({"type": "port", "island": isl8})
 			await _wait(2.0)
