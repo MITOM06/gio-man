@@ -293,5 +293,26 @@ Bổ sung cùng ngày
 - [ ] AG3 Thời gian nạp game và bộ nhớ (một lượt game đang ngốn ~1,6 GB không cửa sổ, ~3,5 GB có cửa sổ)
 - [ ] AG4 Chơi lâu vẫn mượt (rò bộ nhớ, kịch bản soak)
 
+## Giai đoạn AH — Khang chơi thử 0.51.0 (26/12, chiều), làm trước AF3
+Chiến đấu tàu:
+- [ ] AH1 Tầm bắn: tàu lớn nhất không hạ tầm xuống gần được để bắn tàu nhỏ ở sát; phải thu tầm về gần được
+- [ ] AH2 Tàu đâm tàu thì cả hai đều thiệt hại; tàu nào có mũi sắt thì đâm đau hơn (tàu địch đâm cũng tính)
+- [ ] AH3 Tàu nổ thì chỉ văng mảnh tàu; bỏ thùng / hòm văng ra (sai logic)
+- [ ] AH4 Đổ bộ thắng tàu A rồi mà tàu B ở gần bắn vào tàu A: có tỉ lệ tàu A nổ (trúng lây tàu mình) hoặc chìm
+- [ ] AH5 Súng cối: tàu đã đổ bộ thắng rồi vẫn bị chọn làm mục tiêu và khai hoả được; phải bỏ
+- [ ] AH6 Đổ bộ lên bờ và chuyển qua săn cá: rời bánh lái, đứng trên boong cũng bấm F được, không bắt cầm lái
+Săn cá lớn:
+- [ ] AH7 Lao trúng cá thì cắm luôn trên mình cá, không có sợi dây; phóng tiếp được ngay (đang lỗi: trúng một lần là không phóng được nữa), nhiều lao thì cá mất máu dần rồi chết
+- [ ] AH8 Dễ chơi hơn: chèo và ngắm dễ điều khiển, tầm / góc phóng rộng hơn, dễ trúng hơn
+- [ ] AH9 Xuồng chịu được 7 đến 10 lần (đang là 3), mỗi lần cá tấn công cách nhau lâu hơn
+- [ ] AH10 Lần cuối bị trúng: chuyển cảnh cá lao tới từ xa hoặc từ dưới nước lao lên, thuyền trưởng hô to bảo nhảy, mọi người nhảy xuống, xuồng vỡ tan; rồi trả lại điều khiển: mình và thuỷ thủ bơi về tàu, leo lên, bơi chậm thì bị cá cắn
+- [ ] AH11 Trong bãi săn không có cá cho tới khi chuyển qua săn; mỗi lần săn một con. Cá chết thì nổi lên mặt nước, máu loang, chuyển cảnh tàu kéo cá lên; rồi chọn: săn con to hơn, hoặc thôi và đi tiếp
+Dưới nước:
+- [ ] AH12 Công trình dưới biển đa dạng: không chỉ xác tàu đắm một kiểu, có đền chìm, tàu đắm kiểu khác, vân vân
+- [ ] AH13 Làm lại hình các món vớt được khi bắn chìm tàu (rương, thùng, kiện hàng)
+- [ ] AH14 Dưới nước kín cả bản đồ: đâu cũng có đáy biển, nhiều loại cá, có hệ sinh thái
+Bối cảnh (luật chung cho mọi công trình về sau):
+- [ ] AH15 Công trình theo bối cảnh châu Âu và châu Mỹ, không có châu Á: đổi đình, chùa, tam quan, mái cong đầu đao, lò rồng, đồi chè trên lục địa, hai đền tuyết, nón lá
+
 Chạy thử nhiều phiên cùng lúc: `tools/run.sh` tự xếp hàng (tối đa 5 lượt Godot, CPU <= 90%, CPU dưới 92 độ, còn RAM); xem nhiệt độ bằng `macmon` (brew).
 
