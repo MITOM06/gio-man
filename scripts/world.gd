@@ -14867,7 +14867,22 @@ func _run_scenario() -> void:
 			hud.visible = false
 			await _wait(1.0)
 			await _shot("row")
-			print("WOUNDS OK")
+			# Người được đặt nằm sẵn (giường bệnh, đọc save) phải nằm yên, không từ từ ngồi dậy theo _tick_humans.
+			var abed := Human.create("sailor", 5, 0)
+			stage.add_child(abed)
+			abed.position = Vector3(12, 0, 0)
+			abed.set_manual(true)
+			abed.lie_down(0.0)
+			await _wait(0.2)
+			var head := abed.skeleton.find_bone("DEF-head")
+			var y0: float = abed.skeleton.get_bone_global_pose(head).origin.y
+			await _wait(4.0)
+			var y1: float = abed.skeleton.get_bone_global_pose(head).origin.y
+			print("WOUNDS nam_yen dau %.2f -> %.2f" % [y0, y1])
+			abed.play(Human.A_IDLE)
+			await _wait(0.6)
+			var y2: float = abed.skeleton.get_bone_global_pose(head).origin.y
+			print("WOUNDS OK" if absf(y1 - y0) < 0.05 and y2 > 1.2 else "WOUNDS FAIL nam_yen dung_day=%.2f" % y2)
 		"heal":
 			# X1: máu tự hồi dừng ở 40%, băng / thuốc, bị đánh thì bỏ dở. In "HEAL OK".
 			await _test_land_wild()

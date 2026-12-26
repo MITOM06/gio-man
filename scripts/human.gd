@@ -672,6 +672,7 @@ func lie_down(dur: float) -> void:
 		anim.play(A_LIE, 0.0)
 		anim.seek(0.0, true)
 		anim.pause()
+		anim.speed_scale = 0.0      # world._tick_humans gọi advance(), đẩy cả hoạt cảnh đang pause: không chặn là người nằm tự ngồi dậy
 	else:
 		anim.play(A_LIE, 0.15, -anim.get_animation(A_LIE).length / dur, true)
 
