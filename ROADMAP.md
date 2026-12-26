@@ -284,7 +284,7 @@ Bổ sung cùng ngày
 - [x] AF2 Nhiệm vụ lén gài bom các tàu đang neo (tàu A, B, C). Hạn chế: chưa có pháo bờ bắn, chỉ bơi vào (chưa chèo xuồng). (Lính dập ngòi, xuồng tuần tra đuổi và đánh được: AF6)
 - [ ] AF3 Đất liền phong phú hơn, nhiều thứ tương tác được hơn
 - [ ] AF4 Đất liền đang bị dồn ra hướng biển quá: xem lại bố cục, sửa cho hợp lý
-- [ ] AF5 Mở rộng bản đồ, thêm các đảo lớn
+- [x] AF5 Mở rộng bản đồ, thêm các đảo lớn
 - [x] AF6 Rà các chỗ chưa hợp lý trong game và chỉnh: xuồng tuần tra đuổi / bị đánh được, lính dập ngòi, thuỷ thủ hết kẹt và hết bị nhấc trên boong, không nhìn / bắn xuyên vách, không nhặt đồ từ xa, đi nhanh, hợp đồng do thám, phế tích (bài thử GM_SCENE=hoply). Hạn chế: thùng bị dập ngòi mà thoát game thì được trả lại thùng chứ không nằm nguyên trên tàu; lần đầu gặp một cỡ tàu tốn thêm chừng 20 đến 100 ms để dò dải boong kín
 
 ## Giai đoạn AG — tối ưu (Khang giao 26/12, chạy song song với AF)

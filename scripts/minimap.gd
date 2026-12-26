@@ -178,7 +178,7 @@ func _draw() -> void:
 		if nid == "" or not _on("lanh_hai"):
 			continue
 		var zc := (Vector2(isl0.position.x, isl0.position.z) - origin) / scale_m
-		var zr := Nations.ZONE_R / scale_m
+		var zr := Nations.zone_r(isl0) / scale_m
 		if absf(zc.x) > rad + zr or absf(zc.y) > rad + zr:
 			continue
 		var zcol: Color = Nations.LIST[nid]["map"]
@@ -200,6 +200,8 @@ func _draw() -> void:
 			col = Color(0.92, 0.95, 1.0)
 		if pts.size() >= 3:
 			draw_colored_polygon(pts, col)
+		if isl.has_method("draw_map"):
+			isl.call("draw_map", self, c, origin, scale_m, rad, big, known)   # AF5: đầm, lối mòn, tên các nơi trên đảo lớn
 		if isl.has_port:
 			var pv := (Vector2(isl.pier_end.x, isl.pier_end.z) - origin) / scale_m
 			if big or (absf(pv.x) < rad - 4.0 and absf(pv.y) < rad - 4.0):

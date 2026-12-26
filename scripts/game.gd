@@ -53,9 +53,10 @@ const BALL_SPEED := 95.0
 const BALL_GRAV := 14.0
 ## Hải đồ là một hình chữ nhật (24/12: trước là hình tròn bán kính 13,5 km; giữ tâm nên đảo và save cũ không xê dịch,
 ## chỉ nới thêm hai phía đông, tây). WORLD_RADIUS = nửa cạnh ngắn.
-const WORLD_HALF := Vector2(17500.0, 13500.0)
+## AF5 (26/12): nới thêm 4 km về phía ĐÔNG cho các đảo lớn (mép tây, bắc, nam giữ nguyên: tâm dời 2 km sang đông).
+const WORLD_HALF := Vector2(19500.0, 13500.0)
 const WORLD_RADIUS := 13500.0
-const WORLD_CENTER := Vector3(400.0, 0.0, -400.0)
+const WORLD_CENTER := Vector3(2400.0, 0.0, -400.0)
 
 
 ## "Độ xa mép": > WORLD_RADIUS - m nghĩa là điểm p cách mép hải đồ chưa tới m mét (hoặc đã ra ngoài).
