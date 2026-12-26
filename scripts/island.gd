@@ -1047,7 +1047,121 @@ static func _village_remap(m: Material) -> Material:
 	return GeoKit.mat(str(e[0]), e[1], 1.0, float(e[2]), two)
 
 
-## Gộp một model vào bộ SurfaceTool theo vật liệu (để cả căn nhà chỉ còn vài draw call).
+## AG5: bộ gom một bề mặt, cho ra đúng hình như SurfaceTool.append_from rồi commit, nhưng dữ liệu đỉnh của mỗi model chỉ
+## đọc một lần rồi giữ ở CPU. append_from đọc ngược từ GPU ở MỖI lần gọi: sáu căn nhà mới của khu chợ mất ~270 ms.
+class Parts:
+	static var _src := {}      # "mã mesh:mặt" -> [đỉnh, pháp tuyến, tiếp tuyến, chiều tiếp tuyến, màu, uv, uv2, chỉ số]
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var t := PackedVector3Array()
+	var tw := PackedFloat32Array()
+	var c := PackedColorArray()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var ix := PackedInt32Array()
+	var has := {}
+
+	static func source(mesh: Mesh, s: int) -> Array:
+		var key := "%d:%d" % [mesh.get_instance_id(), s]
+		if not _src.has(key):
+			_src[key] = unpack(mesh.surface_get_arrays(s))
+		return _src[key]
+
+	static func unpack(a: Array) -> Array:
+		var tan := PackedVector3Array()
+		var sg := PackedFloat32Array()
+		if a[Mesh.ARRAY_TANGENT] != null:
+			var raw: PackedFloat32Array = a[Mesh.ARRAY_TANGENT]
+			var cnt := raw.size() / 4
+			tan.resize(cnt)
+			sg.resize(cnt)
+			for i in cnt:
+				tan[i] = Vector3(raw[i * 4], raw[i * 4 + 1], raw[i * 4 + 2])
+				sg[i] = raw[i * 4 + 3]
+		return [a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_NORMAL], tan, sg, a[Mesh.ARRAY_COLOR], a[Mesh.ARRAY_TEX_UV], a[Mesh.ARRAY_TEX_UV2], a[Mesh.ARRAY_INDEX]]
+
+	## Như BoxMesh cỡ `size`: hộp cỡ 1 đọc một lần (get_mesh_arrays cũng đọc ngược từ GPU), chỉ kéo đỉnh theo cỡ.
+	static func box(size: Vector3) -> Array:
+		if not _src.has("box"):
+			_src["box"] = unpack(BoxMesh.new().get_mesh_arrays())
+		var a: Array = (_src["box"] as Array).duplicate()
+		a[0] = Transform3D(Basis.from_scale(size), Vector3.ZERO) * (a[0] as PackedVector3Array)
+		return a
+
+	func add(a: Array, xf: Transform3D) -> void:
+		var from := v.size()
+		var src: PackedVector3Array = a[0]
+		var turn := Transform3D(xf.basis, Vector3.ZERO)
+		v.append_array(xf * src)
+		# Mặt nào thiếu một loại dữ liệu mà mặt khác có thì để giá trị mặc định, như SurfaceTool.
+		if a[1] != null:
+			n.resize(from)
+			n.append_array(turn * (a[1] as PackedVector3Array))
+			has["n"] = true
+		if not (a[2] as PackedVector3Array).is_empty():
+			t.resize(from)
+			t.append_array(turn * (a[2] as PackedVector3Array))
+			while tw.size() < from:
+				tw.append(1.0)
+			tw.append_array(a[3])
+			has["t"] = true
+		if a[4] != null:
+			while c.size() < from:
+				c.append(Color())
+			c.append_array(a[4])
+			has["c"] = true
+		if a[5] != null:
+			uv.resize(from)
+			uv.append_array(a[5])
+			has["uv"] = true
+		if a[6] != null:
+			uv2.resize(from)
+			uv2.append_array(a[6])
+			has["uv2"] = true
+		if a[7] != null:
+			var add_ix: PackedInt32Array = a[7]
+			var at := ix.size()
+			ix.resize(at + add_ix.size())
+			for i in add_ix.size():
+				ix[at + i] = add_ix[i] + from
+
+	func commit(mesh: ArrayMesh) -> void:
+		var cnt := v.size()
+		var arr: Array = []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = v
+		if has.has("n"):
+			n.resize(cnt)
+			arr[Mesh.ARRAY_NORMAL] = n
+		if has.has("t"):
+			var raw := PackedFloat32Array()
+			raw.resize(cnt * 4)
+			t.resize(cnt)
+			while tw.size() < cnt:
+				tw.append(1.0)
+			for i in cnt:
+				var q := t[i]
+				raw[i * 4] = q.x
+				raw[i * 4 + 1] = q.y
+				raw[i * 4 + 2] = q.z
+				raw[i * 4 + 3] = tw[i]
+			arr[Mesh.ARRAY_TANGENT] = raw
+		if has.has("c"):
+			while c.size() < cnt:
+				c.append(Color())
+			arr[Mesh.ARRAY_COLOR] = c
+		if has.has("uv"):
+			uv.resize(cnt)
+			arr[Mesh.ARRAY_TEX_UV] = uv
+		if has.has("uv2"):
+			uv2.resize(cnt)
+			arr[Mesh.ARRAY_TEX_UV2] = uv2
+		if not ix.is_empty():
+			arr[Mesh.ARRAY_INDEX] = ix
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+
+
+## Gộp một model vào bộ gom theo vật liệu (để cả căn nhà chỉ còn vài draw call).
 static func _append(sts: Dictionary, mats: Dictionary, path: String, xf: Transform3D) -> void:
 	for e: Array in _pieces(path):
 		var mesh: Mesh = e[0]
@@ -1064,28 +1178,22 @@ static func _append(sts: Dictionary, mats: Dictionary, path: String, xf: Transfo
 					m = _nature_mat(key)
 					key = "nat_" + key
 			if not sts.has(key):
-				var st := SurfaceTool.new()
-				st.begin(Mesh.PRIMITIVE_TRIANGLES)
-				sts[key] = st
+				sts[key] = Parts.new()
 				mats[key] = m
-			(sts[key] as SurfaceTool).append_from(mesh, s, xf * (e[1] as Transform3D))
+			(sts[key] as Parts).add(Parts.source(mesh, s), xf * (e[1] as Transform3D))
 
 
 static func _append_box(sts: Dictionary, mats: Dictionary, key: String, mat: Material, size: Vector3, xf: Transform3D) -> void:
-	var bm := BoxMesh.new()
-	bm.size = size
 	if not sts.has(key):
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		sts[key] = st
+		sts[key] = Parts.new()
 		mats[key] = mat
-	(sts[key] as SurfaceTool).append_from(bm, 0, xf)
+	(sts[key] as Parts).add(Parts.box(size), xf)
 
 
 static func _commit(sts: Dictionary, mats: Dictionary) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	for key: String in sts:
-		(sts[key] as SurfaceTool).commit(mesh)
+		(sts[key] as Parts).commit(mesh)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, mats[key])
 	return mesh
 
@@ -1310,6 +1418,15 @@ func _exit_tree() -> void:
 	if _prop_body.is_valid():
 		PhysicsServer3D.free_rid(_prop_body)
 		_prop_body = RID()
+
+
+## AG5: việc dựng một cụm nhà chia thành nhiều bước chạy lần lượt (đảo lớn rải mỗi bước một khung, scripts/big_isle.gd).
+## Bước nào trả về mảng thì đó là các phần tiếp của chính nó, chạy ngay sau nó. Hàm này chạy hết một mạch.
+static func run_steps(steps: Array) -> void:
+	for st: Callable in steps:
+		var more: Variant = st.call()
+		if more is Array:
+			run_steps(more)
 
 
 ## Bắt đầu một vật mới: mọi khối va chạm thêm sau đây thuộc về nó (chỉ để kiểm xuyên nhau).
@@ -2270,14 +2387,22 @@ const STREET_FRONT := 8.0       # phố trước, tính từ tâm thị trấn r
 const STREET_BACK := -24.0      # phố sau
 
 func _build_streets() -> void:
+	run_steps(_street_steps())
+
+
+func _street_steps() -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(def["seed"]) * 13 + 7
+	var lots: Array = []
+	return [_street_lots.bind(lots, rng), _flush_city.bind(lots), _street_shore.bind(rng)]
+
+
+## Hai cánh phố: chọn lô, va chạm nhà, đường, đèn (hình nhà gộp ở _flush_city).
+func _street_lots(lots: Array, rng: RandomNumberGenerator) -> void:
 	var out := port_dir
 	var side := Vector2(-out.y, out.x)
 	var tc := town_center
-	var tca := tc.dot(out)
 	var P := func(a: float, b: float) -> Vector2: return tc + out * a + side * b
-	var lots: Array = []
-	var rng := RandomNumberGenerator.new()
-	rng.seed = int(def["seed"]) * 13 + 7
 	var rows := [[STREET_FRONT, -1.0], [STREET_BACK, -1.0], [STREET_BACK, 1.0]]   # [phố, phía nhà]
 	for sg: float in [-1.0, 1.0]:
 		var b := 58.0
@@ -2317,8 +2442,14 @@ func _build_streets() -> void:
 			if (is_free(lp - out * 0.2, 0.2) or height_local(lp.x, lp.y) > 1.3) and clear_at(lp, 0.2):
 				_lamp(lp)
 			lb += 39.0
-	_flush_city(lots)
 
+
+## Người đi lại trên hai cánh phố, đường ven bến, kè đá.
+func _street_shore(rng: RandomNumberGenerator) -> void:
+	var out := port_dir
+	var side := Vector2(-out.y, out.x)
+	var tc := town_center
+	var P := func(a: float, b: float) -> Vector2: return tc + out * a + side * b
 	# Người đi lại trên hai cánh phố mới, không thì dãy nhà dài mà vắng tanh. Tối đa 4 người một đảo cho nhẹ máy.
 	var strollers := [
 		["sailor", "Phu khuân vác", ["Bến dài ra, hàng nhiều hơn, lưng cũng mỏi hơn."]],
@@ -2607,17 +2738,30 @@ func _pick_camp_spots(tower_spot: Vector2) -> Array:
 
 
 func _build_camp(c: Vector2, index: int, total: int) -> void:
-	tag("build_camp")
+	run_steps(_camp_steps(c, index, total))
+
+
+func _camp_steps(c: Vector2, index: int, total: int) -> Array:
+	var gate_dir := _camp_gate(c)      # cổng chính quay về phía bờ biển gần nhất (hướng ra xa tâm đảo), cổng phụ đối diện
+	var side := Vector2(-gate_dir.y, gate_dir.x)
+	var box: Array = []                # [OutpostKit] dùng chung giữa các bước
+	return [
+		func() -> void:
+			tag("build_camp")
+			box.append(OutpostKit.new().setup(self, self, func(at: Vector2) -> float: return _mesh_height(at.x, at.y),
+					_lp(c), int(def["seed"]) * 31 + index))
+			_camp_fence(box[0], c, gate_dir, side),
+		func() -> void: _camp_tents(box[0], c, gate_dir, side),
+		func() -> void: _camp_goods(box[0], c, gate_dir, side),
+		func() -> void:
+			(box[0] as OutpostKit).flush("Camp%d" % index)
+			_camp_finish(c, gate_dir, side, index, total),
+	]
+
+
+func _camp_finish(c: Vector2, gate_dir: Vector2, side: Vector2, index: int, total: int) -> void:
 	var names := ["Trại Cá Mập", "Trại Đầu Lâu", "Trại Dao Găm", "Trại Quạ Đen"]
 	var cname: String = names[(int(def["seed"]) + index) % names.size()]
-	# Cổng chính quay về phía bờ biển gần nhất (hướng ra xa tâm đảo), cổng phụ đối diện.
-	var gate_dir := _camp_gate(c)
-	var side := Vector2(-gate_dir.y, gate_dir.x)
-	var kit_ := OutpostKit.new().setup(self, self, func(at: Vector2) -> float: return _mesh_height(at.x, at.y),
-			_lp(c), int(def["seed"]) * 31 + index)
-	_camp_layout(kit_, c, gate_dir, side)
-	kit_.flush("Camp%d" % index)
-
 	# Chỗ lính đứng / tuần
 	var guards: Array = [
 		_gp(c + gate_dir * 2.8 + side * 1.2),
@@ -2645,9 +2789,8 @@ static func _camp_gate(c: Vector2) -> Vector2:
 
 ## Bố cục đồn cướp (AA16): rào cọc hai cổng, ụ pháo gabion, tháp canh, lều và chòi thủ lĩnh ở nửa sau,
 ## bếp giữa sân. Lối giữa hai cổng, chỗ rương và chỗ lính đứng để trống.
-func _camp_layout(k: OutpostKit, c: Vector2, g: Vector2, sd: Vector2) -> void:
+func _camp_fence(k: OutpostKit, c: Vector2, g: Vector2, sd: Vector2) -> void:
 	var at := func(f: float, s: float) -> Vector2: return c + g * f + sd * s
-	var face := func(p: Vector2) -> Vector2: return (c - p).normalized()
 	var ga := g.angle()
 	var gate_half := 0.233
 	var back_half := 0.2
@@ -2671,6 +2814,12 @@ func _camp_layout(k: OutpostKit, c: Vector2, g: Vector2, sd: Vector2) -> void:
 	k.kegs(at.call(7.4, 8.4), 3)
 	for p: Vector2 in [at.call(8.2, 3.7), at.call(7.3, 4.0)]:
 		k.gabion(p, 0.46, 1.2)
+
+
+func _camp_tents(k: OutpostKit, c: Vector2, g: Vector2, sd: Vector2) -> void:
+	var at := func(f: float, s: float) -> Vector2: return c + g * f + sd * s
+	var face := func(p: Vector2) -> Vector2: return (c - p).normalized()
+	var ga := g.angle()
 	# Tháp canh, cờ.
 	var tw: Vector2 = at.call(6.8, -7.8)
 	k.watchtower(tw, face.call(tw))
@@ -2687,6 +2836,12 @@ func _camp_layout(k: OutpostKit, c: Vector2, g: Vector2, sd: Vector2) -> void:
 		ci += 1
 	var h: Vector2 = at.call(-6.6, 7.5)
 	k.hut(h, face.call(h))
+
+
+func _camp_goods(k: OutpostKit, c: Vector2, g: Vector2, sd: Vector2) -> void:
+	var at := func(f: float, s: float) -> Vector2: return c + g * f + sd * s
+	var face := func(p: Vector2) -> Vector2: return (c - p).normalized()
+	var ga := g.angle()
 	# Bàn ăn, giá súng, kho hàng.
 	var tb: Vector2 = at.call(-1.2, 9.7)
 	var tbs := Basis(Vector3.UP, OutpostKit.yaw_of(face.call(tb)))
@@ -3556,6 +3711,26 @@ static func _soup_commit_many(accs: Array) -> Array:
 	return meshes
 
 
+## Như _soup_commit nhưng tính ở luồng phụ rồi gắn vào `mi` sau (GeoKit.async_jobs / finish_job).
+static func _soup_later(mi: MeshInstance3D, acc: Dictionary) -> void:
+	var job := {"mi": mi, "out": []}
+	job["id"] = WorkerThreadPool.add_task(func() -> void:
+		for sf: Array in _soup_flatten(acc):
+			if (sf[2] as PackedVector3Array).is_empty():
+				continue
+			var arr: Array = []
+			arr.resize(Mesh.ARRAY_MAX)
+			arr[Mesh.ARRAY_VERTEX] = sf[2]
+			arr[Mesh.ARRAY_NORMAL] = sf[3]
+			arr[Mesh.ARRAY_TEX_UV] = sf[4]
+			var st := SurfaceTool.new()
+			st.create_from_arrays(arr)
+			st.index()
+			st.generate_tangents()
+			(job["out"] as Array).append([st.commit_to_arrays(), sf[1]]), false, "city_soup")
+	(GeoKit.async_jobs as Array).append(job)
+
+
 const CITY_CELL := 56.0     # nhà thủ phủ gộp theo ô vuông cạnh này
 const CITY_NEAR := 95.0     # gần hơn (tính từ tâm ô) thì vẽ nhà chi tiết, xa hơn vẽ khối giản lược
 
@@ -3583,18 +3758,24 @@ func _flush_city(lots: Array) -> void:
 		mids.append(mid)
 		accs.append(near_acc)
 		accs.append(far_acc)
-	var meshes := _soup_commit_many(accs)
+	# Đảo lớn dựng dần: mesh gắn sau, mỗi khung một cái (BigIsle._process), không chờ luồng phụ.
+	var later := GeoKit.async_jobs != null
+	var meshes: Array = [] if later else _soup_commit_many(accs)
 	for c in mids.size():
 		var near := MeshInstance3D.new()
 		near.name = "CityNear"
-		near.mesh = meshes[c * 2]
 		near.position = mids[c]
 		near.visibility_range_end = CITY_NEAR
 		near.visibility_range_end_margin = 10.0
 		add_child(near)
 		var far := MeshInstance3D.new()
 		far.name = "CityFar"
-		far.mesh = meshes[c * 2 + 1]
+		if later:
+			_soup_later(near, accs[c * 2])
+			_soup_later(far, accs[c * 2 + 1])
+		else:
+			near.mesh = meshes[c * 2]
+			far.mesh = meshes[c * 2 + 1]
 		far.position = mids[c]
 		far.visibility_range_begin = CITY_NEAR
 		far.visibility_range_begin_margin = 10.0

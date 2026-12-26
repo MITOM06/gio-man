@@ -193,18 +193,44 @@ static func _shut_in(s: Ship, at: Vector3) -> bool:
 	var z1 := maxf(st.z_top, st.z_bot)
 	if at.x < float(st.x1) or at.z < z0 - 0.1 or at.z > z1 + 0.1:
 		return false
-	var key := Vector4(p.L, p.B, p.F, p.n)
+	var key := _shut_key(p)
 	if not _side_shut.has(key):
-		var zm := (z0 + z1) * 0.5
-		var x := (float(st.x1) + ShipLayout.deck_half_width(p, zm)) * 0.5
-		var from := ShipLayout.free_near(p, s.obstacles, Vector3(x, ShipLayout.floor_y(p, x, zm), zm))
-		var out_z := float(st.z_top) - signf(float(st.z_bot) - float(st.z_top)) * 0.7
-		var xm := (float(st.x0) + float(st.x1)) * 0.5
-		var way := DeckSearch.new(s, from, Vector3(xm, ShipLayout.floor_y(p, xm, out_z), out_z), true, true)
+		var way := _shut_search(s)
 		way.whole = true
 		way.step()
 		_side_shut[key] = not way.exact
 	return _side_shut[key]
+
+
+static func _shut_key(p: Dictionary) -> Vector4:
+	return Vector4(p.L, p.B, p.F, p.n)
+
+
+static func _shut_search(s: Ship) -> DeckSearch:
+	var p: Dictionary = s.prof
+	var st: Dictionary = ShipLayout.stairs(p)[0]
+	var zm := (minf(st.z_top, st.z_bot) + maxf(st.z_top, st.z_bot)) * 0.5
+	var x := (float(st.x1) + ShipLayout.deck_half_width(p, zm)) * 0.5
+	var from := ShipLayout.free_near(p, s.obstacles, Vector3(x, ShipLayout.floor_y(p, x, zm), zm))
+	var out_z := float(st.z_top) - signf(float(st.z_bot) - float(st.z_top)) * 0.7
+	var xm := (float(st.x0) + float(st.x1)) * 0.5
+	return DeckSearch.new(s, from, Vector3(xm, ShipLayout.floor_y(p, xm, out_z), out_z), true, true)
+
+
+## AG5: dò trước lối đó, rải qua nhiều khung (cỡ tàu bị bịt lối phải quét hết boong, ~50 ms). true = đã biết kết quả,
+## xếp trạm được rồi. Gọi mỗi khung với cùng một con tàu.
+static func warm_shut(s: Ship) -> bool:
+	if ShipLayout.stairs(s.prof).is_empty() or _side_shut.has(_shut_key(s.prof)):
+		return true
+	var way: DeckSearch = s.get_meta("shut_search") if s.has_meta("shut_search") else null
+	if way == null:
+		way = _shut_search(s)
+		s.set_meta("shut_search", way)
+	if not way.step():
+		return false
+	s.remove_meta("shut_search")
+	_side_shut[_shut_key(s.prof)] = not way.exact
+	return true
 
 
 ## Từ lối đi giữa khoang bước ngang tới được chỗ này không (khỏi xếp người vào hốc sát vách).

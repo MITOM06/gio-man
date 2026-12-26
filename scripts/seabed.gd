@@ -7,6 +7,8 @@ extends Node3D
 
 const CELL := 96.0
 const VIS := 95.0
+const CAND_STEP := 1200      # số điểm thử mỗi bước dựng
+const PATCH_STEP := 24       # số cụm san hô mỗi bước dựng
 const SHOW_Y := 6.0          # camera thấp hơn mức này (lặn / bơi / đứng bãi) mới dựng hình đáy biển
 
 static var _mesh_cache := {}
@@ -23,16 +25,46 @@ var _fish: Array = []  # [tâm, bán kính, số con, seed, loại, độ cao đ
 var _made := false
 var _started := false
 var _pending: Array = []
+var _rest: Array = []        # ô đá (Vector2i) rồi đàn cá (Array) còn phải dựng, theo thứ tự
+var _cand: Array = []        # [điểm, độ cao] đáy cát nông; chỉ có trong lúc dựng
+var _patches: Array = []     # tâm cụm san hô; chỉ có trong lúc dựng
 var _rng := RandomNumberGenerator.new()
 
 
 static func build(island: Island) -> void:
-	var s := Seabed.new()
-	s.name = "Seabed"
-	island.add_child(s)
-	s.isl = island
-	s._build()
-	island.set_meta("seabed", s)
+	Island.run_steps(steps(island))
+
+
+## Các bước tính chỗ đặt (đảo lớn rải mỗi bước một khung). Node chỉ sinh ra ở bước đầu, và chỉ chạy khi đã tính xong.
+static func steps(island: Island) -> Array:
+	return [func() -> Array:
+		var s := Seabed.new()
+		s.name = "Seabed"
+		s.isl = island
+		s.set_process(false)
+		island.add_child(s)
+		return s._plan()]
+
+
+## Cả chuỗi dùng chung _rng nên phải chạy đúng thứ tự này.
+func _plan() -> Array:
+	_start()
+	var out: Array = []
+	var n := int(isl.radius * 7.0)
+	for i in range(0, n, CAND_STEP):
+		out.append(_find_sand.bind(mini(CAND_STEP, n - i)))
+	out.append(_pick_patches)
+	for i in range(0, int(isl.radius / 7.0), PATCH_STEP):
+		out.append(_patches_from.bind(i))
+	out.append_array([_kelp_forests, _meadows_fish, _planned])
+	return out
+
+
+func _planned() -> void:
+	_cand = []
+	_patches = []
+	isl.set_meta("seabed", self)
+	set_process(true)
 
 
 func _h(x: float, z: float) -> float:
@@ -48,49 +80,56 @@ func _excluded(p: Vector2) -> bool:
 	return isl.is_built(isl.position.x + p.x, isl.position.z + p.y, 1.0)
 
 
-func _build() -> void:
+func _start() -> void:
 	_rng.seed = hash(str(isl.def["id"]) + "_seabed")
 	_content = Node3D.new()
 	_content.name = "Content"
 	add_child(_content)
 	_content.visible = false
 	_content.process_mode = Node.PROCESS_MODE_DISABLED
-	var R := isl.radius
-	# Ứng viên: những điểm đáy cát nông quanh bờ.
-	var cand: Array = []
-	for i in int(R * 7.0):
+
+
+## Ứng viên: những điểm đáy cát nông quanh bờ.
+func _find_sand(n: int) -> void:
+	for i in n:
 		var a := _rng.randf() * TAU
 		var r := isl.rim(a) * _rng.randf_range(0.6, 1.3)
 		var p := Vector2(cos(a), sin(a)) * r
 		var h := _h(p.x, p.y)
 		if h < -9.2 or h > -1.3 or _excluded(p):
 			continue
-		cand.append([p, h])
-	var buckets := _buckets
-	var add := func(kind: String, xf: Transform3D, col: Color) -> void:
-		var cell := Vector2i(int(floor(xf.origin.x / CELL)), int(floor(xf.origin.z / CELL)))
-		if not buckets.has(cell):
-			buckets[cell] = {}
-		var d: Dictionary = buckets[cell]
-		if not d.has(kind):
-			d[kind] = []
-		(d[kind] as Array).append([xf, col])
-	# Cụm san hô
-	var patches: Array = []
-	var want := int(R / 7.0)
-	for c: Array in cand:
-		if patches.size() >= want:
+		_cand.append([p, h])
+
+
+func _add(kind: String, xf: Transform3D, col: Color) -> void:
+	var cell := Vector2i(int(floor(xf.origin.x / CELL)), int(floor(xf.origin.z / CELL)))
+	if not _buckets.has(cell):
+		_buckets[cell] = {}
+	var d: Dictionary = _buckets[cell]
+	if not d.has(kind):
+		d[kind] = []
+	(d[kind] as Array).append([xf, col])
+
+
+func _pick_patches() -> void:
+	var want := int(isl.radius / 7.0)
+	for c: Array in _cand:
+		if _patches.size() >= want:
 			break
 		var p: Vector2 = c[0]
 		var ok := true
-		for q: Vector2 in patches:
+		for q: Vector2 in _patches:
 			if p.distance_to(q) < 15.0:
 				ok = false
 				break
 		if ok:
-			patches.append(p)
+			_patches.append(p)
+
+
+## Cụm san hô từ số `from`, tối đa PATCH_STEP cụm.
+func _patches_from(from: int) -> void:
 	var kinds := ["brain", "brain", "stag", "stag", "tube", "fan", "anemone", "table", "table"]
-	for pc: Vector2 in patches:
+	for pc: Vector2 in _patches.slice(from, from + PATCH_STEP):
 		var depth := -_h(pc.x, pc.y)
 		spots.append(isl.position + Vector3(pc.x, -depth, pc.y))
 		for k in _rng.randi_range(12, 22):
@@ -133,7 +172,7 @@ func _build() -> void:
 				if k2 < 0.35:
 					continue
 				b = b.scaled(Vector3.ONE * k2)
-			add.call(kind, Transform3D(b, Vector3(x, h2 + y_off, z)), _pal(kind))
+			_add(kind, Transform3D(b, Vector3(x, h2 + y_off, z)), _pal(kind))
 		# Đá rêu quanh cụm
 		for k3 in _rng.randi_range(1, 3):
 			var a3 := _rng.randf() * TAU
@@ -157,17 +196,20 @@ func _build() -> void:
 				continue
 			var kk := ["star", "shell", "shell", "conch"][_rng.randi() % 4] as String
 			var s4 := _rng.randf_range(0.8, 1.4)
-			add.call(kk, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, _rng.randf_range(-0.15, 0.15)).scaled(Vector3.ONE * s4), Vector3(q4.x, h4 + 0.01, q4.y)), _pal(kk))
-	# Rừng tảo bẹ ở chỗ sâu hơn
+			_add(kk, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, _rng.randf_range(-0.15, 0.15)).scaled(Vector3.ONE * s4), Vector3(q4.x, h4 + 0.01, q4.y)), _pal(kk))
+
+
+## Rừng tảo bẹ ở chỗ sâu hơn.
+func _kelp_forests() -> void:
 	var forests: Array = []
-	for c2: Array in cand:
-		if forests.size() >= int(R / 26.0):
+	for c2: Array in _cand:
+		if forests.size() >= int(isl.radius / 26.0):
 			break
 		var p2: Vector2 = c2[0]
 		if float(c2[1]) > -3.8:
 			continue
 		var ok2 := true
-		for q2: Vector2 in forests + patches:
+		for q2: Vector2 in forests + _patches:
 			if p2.distance_to(q2) < 18.0:
 				ok2 = false
 				break
@@ -183,10 +225,15 @@ func _build() -> void:
 			if tall5 < 1.2:
 				continue
 			var bk := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(_rng.randf_range(0.9, 1.3), tall5, _rng.randf_range(0.9, 1.3)))
-			add.call("kelp", Transform3D(bk, Vector3(q5.x, h5 - 0.1, q5.y)), Color(0.42, 0.40, 0.12).lerp(Color(0.56, 0.42, 0.16), _rng.randf()))
-	# Thảm cỏ biển ở dải cát nông sát bờ
+			_add("kelp", Transform3D(bk, Vector3(q5.x, h5 - 0.1, q5.y)), Color(0.42, 0.40, 0.12).lerp(Color(0.56, 0.42, 0.16), _rng.randf()))
+
+
+## Thảm cỏ biển ở dải cát nông sát bờ, rồi các đàn cá.
+func _meadows_fish() -> void:
+	var R := isl.radius
+	var patches := _patches
 	var meadows := 0
-	for c3: Array in cand:
+	for c3: Array in _cand:
 		if meadows >= int(R / 18.0):
 			break
 		if float(c3[1]) < -4.0:
@@ -201,7 +248,7 @@ func _build() -> void:
 				continue
 			var hg := minf(_rng.randf_range(0.5, 1.1), -h6 - 0.3)
 			var bw := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(1.2, hg, 1.2))
-			add.call("weed", Transform3D(bw, Vector3(q6.x, h6 - 0.05, q6.y)), Color(0.20, 0.42, 0.18).lerp(Color(0.38, 0.48, 0.18), _rng.randf()))
+			_add("weed", Transform3D(bw, Vector3(q6.x, h6 - 0.05, q6.y)), Color(0.20, 0.42, 0.18).lerp(Color(0.38, 0.48, 0.18), _rng.randf()))
 	# Đàn cá quanh các cụm san hô (shader tự bơi; script ẩn khi xa).
 	var n_fish := clampi(int(R / 70.0), 2, 5)
 	var fish_kinds := ["reef", "angel", "reef", "silver", "angel"]
@@ -214,13 +261,14 @@ func _build() -> void:
 
 
 ## Dựng node cho đáy biển (lần đầu camera tới gần / xuống nước).
-## budget = số ô dựng trong lần gọi này (dựng rải qua nhiều khung hình cho khỏi giật). Trả true khi xong.
+## budget = số phần (ô san hô, ô đá, đàn cá) dựng trong lần gọi này (dựng rải qua nhiều khung hình cho khỏi giật). Trả true khi xong.
 func materialize(budget := 1000000) -> bool:
 	if _made:
 		return true
 	if not _started:
 		_started = true
 		_pending = _buckets.keys()
+		_rest = _rocks.keys() + _fish
 	var buckets := _buckets
 	# Dựng MultiMesh theo ô
 	var meshes := {
@@ -271,23 +319,26 @@ func materialize(budget := 1000000) -> bool:
 			mmi.visibility_range_end = VIS * (0.6 if kind in ["shell", "conch", "star", "weed"] else 1.0)
 			mmi.visibility_range_end_margin = 8.0
 			node.add_child(mmi)
-	if not _pending.is_empty():
-		return false
-	_made = true
-	for cell2: Vector2i in _rocks:
-		var rb := GeoKit.Batch.new(Vector3((cell2.x + 0.5) * CELL, 0, (cell2.y + 0.5) * CELL))
-		for e: Array in _rocks[cell2]:
-			rb.mesh(GeoKit.rock_mesh(int(e[0])), e[1], _rock_mat())
-		var mi := rb.flush(_content, "Rocks", VIS, false)
-		if mi != null:
-			mi.material_overlay = DiveSite.moss_mat()
-	for f: Array in _fish:
-		var sc := FishSchool.create(f[0], f[1], f[2], f[3], f[4])
-		sc.height = f[5]
-		sc.apply_params()
-		_content.add_child(sc)
-		schools.append(sc)
-	return true
+	while not _rest.is_empty() and n_done < budget:
+		n_done += 1
+		var e0: Variant = _rest.pop_front()
+		if e0 is Vector2i:
+			var cell2: Vector2i = e0
+			var rb := GeoKit.Batch.new(Vector3((cell2.x + 0.5) * CELL, 0, (cell2.y + 0.5) * CELL))
+			for e: Array in _rocks[cell2]:
+				rb.mesh(GeoKit.rock_mesh(int(e[0])), e[1], _rock_mat())
+			var mi := rb.flush(_content, "Rocks", VIS, false)
+			if mi != null:
+				mi.material_overlay = DiveSite.moss_mat()
+		else:
+			var f: Array = e0
+			var sc := FishSchool.create(f[0], f[1], f[2], f[3], f[4])
+			sc.height = f[5]
+			sc.apply_params()
+			_content.add_child(sc)
+			schools.append(sc)
+	_made = _pending.is_empty() and _rest.is_empty()
+	return _made
 
 
 func _pal(kind: String) -> Color:

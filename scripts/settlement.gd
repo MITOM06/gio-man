@@ -33,15 +33,21 @@ class Frame:
 
 
 static func build(island: Island) -> void:
-	island.house_view = 700.0   # nhà thêm (vòng ngoài, kho, nhà gác đèn) ẩn sớm hơn nhà phố chính
+	Island.run_steps(steps(island))
+
+
+## Các bước dựng (đảo lớn rải mỗi bước một khung).
+static func steps(island: Island) -> Array:
 	var s := Settlement.new()
 	s.isl = island
 	s.rng.seed = hash(str(island.def["id"]) + "_settle")
+	var out: Array = [func() -> void: island.house_view = 700.0]   # nhà thêm (vòng ngoài, kho, nhà gác đèn) ẩn sớm hơn nhà phố chính
 	if island.has_port:
-		s._port_town()
+		out.append_array([s._port_ring, s._port_shore, s._port_lights])
 	elif not island.biome in ["reef", "volcano", "fort", "home", "town", "snow", "ice"]:
-		s._wild()
-	island.settle_sites = s.sites
+		out.append(s._wild)
+	out.append(func() -> void: island.settle_sites = s.sites)
+	return out
 
 
 # ---------- Vật liệu ----------
@@ -367,12 +373,10 @@ func wall(b: GeoKit.Batch, f: Frame, mat: Material, p0: Vector2, p1: Vector2, y0
 
 # ---------- Thị trấn cảng ----------
 
-func _port_town() -> void:
+func _port_ring() -> void:
 	var out := isl.port_dir
 	var side := Vector2(-out.y, out.x)
 	var tc := isl.town_center
-	var tca := tc.dot(out)
-	var sh := isl.shore_r - tca
 	var face_out := atan2(out.x, out.y)
 	big = isl._town_batch
 	small = GeoKit.Batch.new(big.origin)
@@ -410,6 +414,13 @@ func _port_town() -> void:
 			lamp(big, hp + out * (D * 0.5 + 2.0) - side * (W * 0.5 + 0.8))
 	isl.houses_built += n_ring
 
+
+func _port_shore() -> void:
+	var out := isl.port_dir
+	var side := Vector2(-out.y, out.x)
+	var tc := isl.town_center
+	var sh := isl.shore_r - tc.dot(out)
+	var P := func(a: float, l: float) -> Vector2: return tc + out * a + side * l
 	# 2. Hải đăng trên mũi đất gần cảng.
 	_lighthouse_site(tc, out)
 
@@ -420,8 +431,14 @@ func _port_town() -> void:
 			slip_sign = signf(lat)
 			break
 	var q := -slip_sign if slip_sign != 0.0 else 1.0
-	_quay(P, sh, q, out, side, face_out)
+	_quay(P, sh, q, out, side, atan2(out.x, out.y))
 
+
+func _port_lights() -> void:
+	var out := isl.port_dir
+	var side := Vector2(-out.y, out.x)
+	var tc := isl.town_center
+	var P := func(a: float, l: float) -> Vector2: return tc + out * a + side * l
 	# 4. Sạp chợ hai bên phố chính (khe giữa các nhà), quay mặt vào đường.
 	var stalls := [[17.5, 12.0, 0, "fish"], [-16.5, 11.5, 3, "pots"], [17.5, -12.0, 2, "fish"], [-16.5, -11.5, 1, "veg"]]
 	for st: Array in stalls:
@@ -767,14 +784,16 @@ func _quay(P: Callable, sh: float, q: float, out: Vector2, side: Vector2, face_o
 
 # ---------- Đảo hoang ----------
 
-func _wild() -> void:
+func _wild() -> Array:
 	var big_isl := isl.radius >= 200.0
 	var hamlet := big_isl or rng.randf() < 0.6
 	var ruin := big_isl or not hamlet
+	var out: Array = []
 	if hamlet:
-		_hamlet()
+		out.append(_hamlet)
 	if ruin:
-		_ruin()
+		out.append(_ruin)
+	return out
 
 
 func _hamlet() -> void:

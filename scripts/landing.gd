@@ -8,6 +8,7 @@ extends Node
 
 const NEAR_SPEED := 6.0       # tàu chạy chậm hơn chừng này (m/s) là đổ bộ được: chọn xong thì tự hạ buồm, thả neo
 const REACH := 300.0          # bờ xa hơn chừng này thì chưa đổ bộ được
+const FIND_US := 2000         # mỗi khung dò bãi tối đa chừng này micro giây
 const RUN := 6.2
 const GAP := 0.95             # khoảng cách giữa hai người nối đuôi nhau trên vệt
 const ROW_T := 6.0            # cảnh chèo dài chừng này giây
@@ -33,6 +34,8 @@ var _side := 1.0
 
 var _cache := {}
 var _cache_at := Vector3.INF
+var _find := {}               # lượt dò bãi đang chạy dở (_find_start)
+var _find_frame := -1
 
 var _menu: PanelContainer
 var _menu_opt := {}
@@ -74,20 +77,37 @@ func option() -> Dictionary:
 		return {}
 	if absf(s.speed) > NEAR_SPEED:
 		return {}
+	# Dò cả vòng quanh tàu mất 15–19 ms ở đảo lớn: rải vài khung, trong lúc dò dùng kết quả cũ (nếu còn gần chỗ cũ).
 	var p := s.global_position
-	if p.distance_to(_cache_at) > 2.0:
+	if _cache_at == Vector3.INF:
 		_cache_at = p
 		_cache = _find_beach(s)
-	return _cache
+		_find = {}
+	elif _find.is_empty() and p.distance_to(_cache_at) > 2.0:
+		_find = _find_start(s)
+	if not _find.is_empty() and Engine.get_process_frames() != _find_frame:
+		_find_frame = Engine.get_process_frames()
+		if _find_run(_find, FIND_US):
+			_cache_at = _find["p"]
+			_cache = _find["best"]
+			_find = {}
+	return _cache if p.distance_to(_cache_at) < 12.0 else {}
 
 
 func _find_beach(s: Ship) -> Dictionary:
+	var f := _find_start(s)
+	_find_run(f, 1 << 40)
+	return f["best"]
+
+
+func _find_start(s: Ship) -> Dictionary:
 	var p := s.global_position
+	var out := {"p": p, "from": s.half_beam + 6.0, "rays": [], "i": 0, "t": s.half_beam + 6.0, "best": {}, "best_t": REACH}
 	var tries: Array = []      # [hướng, đảo]
 	for isl: Island in world.islands:
 		# Ở cảng đã cập cầu tàu thì đi cầu; chỗ khác của đảo cảng vẫn đổ bộ được.
 		if isl.has_port and p.distance_to(isl.mooring.origin) < 90.0:
-			return {}
+			return out
 		if isl.near(p, REACH):
 			var d := isl.position - p
 			d.y = 0.0
@@ -96,24 +116,38 @@ func _find_beach(s: Ship) -> Dictionary:
 	if ml.sdist(p.x, p.z) > -REACH:
 		var ind := ml.inland_at(p.x, p.z)
 		tries.append([Vector3(ind.x, 0.0, ind.y).normalized(), ml.proxy])
-	var best := {}
-	var best_t := REACH
 	for tr_: Array in tries:
-		var isl2: Island = tr_[1]
 		for deg: float in [0.0, 22.0, -22.0, 45.0, -45.0, 70.0, -70.0]:
-			var dir := (tr_[0] as Vector3).rotated(Vector3.UP, deg_to_rad(deg))
-			var t := s.half_beam + 6.0
-			while t < best_t:
-				var q := p + dir * t
-				if float(world.terrain_height(q)) > -0.35:
-					var land := _landing_spot(q, dir)
-					if land != Vector3.INF:
-						best_t = t
-						best = {"island": isl2, "shore": Vector3(q.x, 0.0, q.z), "land": land, "dir": dir,
-							"name": tr(str(isl2.def["name"]))}
-					break
-				t += 2.0
-	return best
+			(out["rays"] as Array).append([(tr_[0] as Vector3).rotated(Vector3.UP, deg_to_rad(deg)), tr_[1]])
+	return out
+
+
+## Dò tiếp cho tới khi hết `budget_us`; true = xong cả vòng, kết quả ở f["best"].
+func _find_run(f: Dictionary, budget_us: int) -> bool:
+	var t0 := Time.get_ticks_usec()
+	var rays: Array = f["rays"]
+	var p: Vector3 = f["p"]
+	while int(f["i"]) < rays.size():
+		var dir: Vector3 = rays[f["i"]][0]
+		var t: float = f["t"]
+		var best_t: float = f["best_t"]
+		while t < best_t:
+			if Time.get_ticks_usec() - t0 > budget_us:
+				f["t"] = t
+				return false
+			var q := p + dir * t
+			if float(world.terrain_height(q)) > -0.35:
+				var land := _landing_spot(q, dir)
+				if land != Vector3.INF:
+					var isl2: Island = rays[f["i"]][1]
+					f["best_t"] = t
+					f["best"] = {"island": isl2, "shore": Vector3(q.x, 0.0, q.z), "land": land, "dir": dir,
+						"name": tr(str(isl2.def["name"]))}
+				break
+			t += 2.0
+		f["i"] = int(f["i"]) + 1
+		f["t"] = f["from"]
+	return true
 
 
 ## Chỗ đặt chân trên bãi sau mép nước: đất thoải, không lọt vào nhà / đá / cây. INF = bờ dốc, không lên được.

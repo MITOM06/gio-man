@@ -120,6 +120,9 @@ var _strict := false             # đang rải đá núi lửa: clear_at() chừ
 var _jobs: Array = []            # mesh đang tính ở luồng phụ (GeoKit.async_jobs)
 var _steps: Array = []
 var _lazy_t := 0.0
+var _falls_mats: Array = []      # vật liệu thác, vũng nước: tạo lúc nạp game vì biên dịch hai shader này mất ~55 ms
+var _market_n := 0               # số căn nhà chợ đã dựng (biến thể nhà đánh số theo đó)
+var rushing := false             # đang dựng nốt ngay (ensure_built): việc nối tiếp cũng làm một mạch
 var _poi_t := 0.0
 var _seen := {}
 var _wob_m := 120.0
@@ -207,6 +210,9 @@ func setup(d: Dictionary) -> void:
 					_blocked.append([town_center - port_dir * 6.0 + side * (b * sg), 30.0])
 			b += 26.0
 	_plan_pois()
+	for p: Dictionary in pois:
+		if p["kind"] == "falls" and _falls_mats.is_empty():
+			_make_falls_mats()
 	if has_port:
 		_plan_light()
 	_plan_trails()
@@ -975,7 +981,7 @@ func _process(delta: float) -> void:
 					if WorkerThreadPool.is_task_completed(_jobs[0]["id"]):
 						GeoKit.finish_job(_jobs.pop_front())
 				elif _lazy_t <= 0.0:
-					_lazy_t = 0.2
+					_lazy_t = 0.12
 					GeoKit.async_jobs = _jobs
 					_step()
 					GeoKit.async_jobs = null
@@ -994,8 +1000,10 @@ func ensure_built() -> void:
 		return
 	var t0 := Time.get_ticks_msec()
 	_finish_jobs()
+	rushing = true
 	while deferred:
 		_step()
+	rushing = false
 	print("Đảo lớn ", name, ": dựng nốt ngay mất ", Time.get_ticks_msec() - t0, " ms")  # no-tr
 
 
@@ -1006,6 +1014,7 @@ func _finish_jobs() -> void:
 
 func _exit_tree() -> void:
 	_finish_jobs()
+	super()      # Island trả lại thân va chạm của đồ đạc
 
 
 ## Kịch bản đo (noclip): dựng nốt nhà cửa và đưa mọi ô đất mịn vào cảnh một lượt, để thân cây cả đảo có trong
@@ -1030,35 +1039,46 @@ func _step() -> void:
 	var t0 := Time.get_ticks_usec()
 	if _stage < _steps.size():
 		var step: Callable = _steps[_stage]
-		step.call()
+		var more: Variant = step.call()
 		_stage += 1
+		if more is Array:      # bước tự chia nhỏ: các phần sau của nó chạy tiếp ngay sau nó (Island.run_steps)
+			for i in (more as Array).size():
+				_steps.insert(_stage + i, more[i])
 		var nm := str(step.get_method())
 		if not step.get_bound_arguments().is_empty() and step.get_bound_arguments()[0] is Dictionary:
 			nm = str((step.get_bound_arguments()[0] as Dictionary).get("id", nm))
+		elif nm.begins_with("<") and not step_log.is_empty():
+			nm = str(step_log[-1][0]).trim_suffix("+") + "+"      # phần tiếp của bước trước
 		step_log.append([nm, int((Time.get_ticks_usec() - t0) / 1000.0)])
-	built_ms += int((Time.get_ticks_usec() - t0) / 1000.0)
-	if _stage >= _steps.size():
+		built_ms += int((Time.get_ticks_usec() - t0) / 1000.0)
+		return
+	# Lần gọi sau cùng (mesh ở luồng phụ của bước cuối cũng đã gắn xong): báo cho các hệ khác.
+	if deferred:
+		GeoKit.async_jobs = null
+		print("Đảo lớn ", name, ": dựng xong nhà cửa, tổng ", built_ms, " ms qua ", _steps.size(), " bước")  # no-tr
+		_steps.clear()
 		deferred = false
 		if world != null and world.has_method("big_isle_built"):
 			world.call("big_isle_built", self)
-		print("Đảo lớn ", name, ": dựng xong nhà cửa, tổng ", built_ms, " ms qua ", _steps.size(), " bước")  # no-tr
 
 
 func _plan_steps() -> void:
 	if has_port:
 		_steps.append(_build_port)
-		_steps.append(func() -> void: Settlement.build(self))
-		_steps.append(_build_streets)
+		_steps.append_array(Settlement.steps(self))
+		_steps.append_array(_street_steps())
 	elif bool(def.get("wild", false)):
-		_steps.append(func() -> void: Settlement.build(self))
+		_steps.append_array(Settlement.steps(self))
 	for p: Dictionary in pois:
 		_steps.append(_build_poi.bind(p))
 	if theme == "volcano":
 		_steps.append(_crater_step)      # sau các nơi: đá rải trên sườn né công trình
 	_steps.append(_place_chests)
 	_steps.append(_flush_multimeshes)
-	_steps.append(func() -> void: Seabed.build(self))
+	_steps.append_array(Seabed.steps(self))
 	_steps.append(_finish)
+	if has_port and world != null and world.has_method("add_port_battery"):
+		_steps.append(func() -> void: world.call("add_port_battery", self))      # trước khi cây mọc (deferred còn bật)
 
 
 func _crater_step() -> void:
@@ -1123,7 +1143,8 @@ func _finish() -> void:
 	_late_ready = true
 
 
-func _build_poi(p: Dictionary) -> void:
+## Trả về các phần còn lại nếu nơi đó tự chia thành nhiều bước.
+func _build_poi(p: Dictionary) -> Variant:
 	var c: Vector2 = p["pos"]
 	match str(p["kind"]):
 		"camp":
@@ -1131,7 +1152,7 @@ func _build_poi(p: Dictionary) -> void:
 			for q: Dictionary in pois:
 				if q["kind"] == "camp":
 					total += 1
-			_build_camp(c, int(p["camp"]), total)
+			return _camp_steps(c, int(p["camp"]), total)
 		"tower":
 			_build_tower(c)
 		"ruins":
@@ -1139,15 +1160,15 @@ func _build_poi(p: Dictionary) -> void:
 		"cave":
 			_build_cave(c, p["dir"])
 		"market":
-			_build_market(c)
+			return _market_steps(c)
 		"hamlet":
-			_build_hamlet(p)
+			return _hamlet_steps(p)
 		"stilt":
 			_build_stilt(p)
 		"falls":
 			_build_falls(c, p["dir"])
 		"fort":
-			_build_fort(p)
+			return _fort_steps(p)
 		"cay":
 			_build_cay(p)
 		"wreck":
@@ -1164,6 +1185,7 @@ func _build_poi(p: Dictionary) -> void:
 				sb.rng.seed = seed_i + 51
 				sb._lighthouse(c, c.normalized())
 				settle_sites.append_array(sb.sites)
+	return null
 
 
 func _folk(key: String, spots: Array) -> void:
@@ -1289,89 +1311,107 @@ func _shade_tree(bt: GeoKit.Batch, at: Vector2, s: float, rng: RandomNumberGener
 
 ## Chợ lớn sau cảng: nhà chợ mái ngói hai dốc, cổng đá vòm, đài nước, tháp chuông, hai dãy nhà buôn, sạp, đèn.
 ## Mặt chợ quay về cảng; đường lát đá nối từ thị trấn cảng lên.
-func _build_market(c: Vector2) -> void:
-	tag("market")
+func _market_steps(c: Vector2) -> Array:
 	var f := port_dir                     # hướng về cảng
 	var s := Vector2(-f.y, f.x)
 	var at := func(a: float, b: float) -> Vector2: return c + f * a + s * b
 	var bt := GeoKit.Batch.new(Vector3(c.x, 0.0, c.y))
 	var small := GeoKit.Batch.new(bt.origin)
 	var fyaw := atan2(f.x, f.y)
-	_market_hall(bt, c, f, 12.0, 20.0, 4.2)
-	TownProps.stone_arch(self, bt, at.call(40.0, 0.0), f, 3.0)
-	TownProps.fountain(self, bt, at.call(24.0, 0.0), 3.0)
-	_plaza(at.call(24.0, 0.0), 9.0)
-	_bell_tower(bt, at.call(-28.0, 24.0), f)
-	TownProps.flag_pole(self, bt, at.call(31.0, 14.0), fyaw)
-	TownProps.monument(self, bt, at.call(31.0, -14.0), fyaw)
-	_well(bt, small, at.call(-20.0, -22.0), fyaw)
-	var built := 0
-	for sg: float in [-1.0, 1.0]:
-		var face := -s * sg
-		var yaw := atan2(face.x, face.y)
-		var k := 0
-		for la: float in [-12.0, 2.0, 16.0]:
-			var hp: Vector2 = at.call(la, 34.0 * sg)
-			if _house(hp, yaw, 6 if k % 2 == 0 else 4, 6, 2 if k != 1 else 1, k != 2, 50 + built):
-				built += 1
-			k += 1
-	houses_built += built
 	var sb := Settlement.new()
 	sb.isl = self
 	sb.rng.seed = seed_i + 9
-	var goods := ["veg", "pots", "fish", "veg"]
-	var gi := 0
-	for sp: Array in [[10.0, 13.0], [-4.0, 13.0], [10.0, -13.0], [-4.0, -13.0]]:
-		var q: Vector2 = at.call(float(sp[0]), float(sp[1]))
-		var fc := s * signf(float(sp[1]))
-		sb.stall(bt, small, q, atan2(fc.x, fc.y), gi, str(goods[gi]))
-		gi += 1
-	for lp: Array in [[36.0, 6.0], [36.0, -6.0], [14.0, 22.0], [14.0, -22.0], [-14.0, 10.0], [-14.0, -10.0]]:
-		var lq: Vector2 = at.call(float(lp[0]), float(lp[1]))
-		sb.lamp(bt, free_spot(lq, 0.3))
-	_shade_tree(bt, at.call(-34.0, -6.0), 1.25, sb.rng)
-	var cg: Vector2 = at.call(4.0, -24.0)
-	sb.cargo(small, cg, fyaw, 4)
-	bt.flush(self, "Market", 1300.0, true)
-	small.flush(self, "MarketProps", 350.0, false)
-	var gate: Vector2 = at.call(44.0, 0.0)
-	var inner: Vector2 = at.call(28.0, 0.0)
-	_road_strip([_cp(56.0, 0.0), _cp(100.0, 0.0), gate], 4.0)
-	_road_strip([gate, inner], 4.0)
-	_folk("cho", [at.call(18.0, 9.0), at.call(8.0, -9.5), at.call(-18.0, 4.0), at.call(30.0, -5.0)])
+	return [
+		func() -> void:
+			tag("market")
+			_market_hall(bt, c, f, 12.0, 20.0, 4.2)
+			TownProps.stone_arch(self, bt, at.call(40.0, 0.0), f, 3.0)
+			TownProps.fountain(self, bt, at.call(24.0, 0.0), 3.0)
+			_plaza(at.call(24.0, 0.0), 9.0)
+			_bell_tower(bt, at.call(-28.0, 24.0), f)
+			TownProps.flag_pole(self, bt, at.call(31.0, 14.0), fyaw)
+			TownProps.monument(self, bt, at.call(31.0, -14.0), fyaw)
+			_well(bt, small, at.call(-20.0, -22.0), fyaw),
+		_market_house.bind(at, s, -1.0, 0),
+		_market_house.bind(at, s, -1.0, 1),
+		_market_house.bind(at, s, -1.0, 2),
+		_market_house.bind(at, s, 1.0, 0),
+		_market_house.bind(at, s, 1.0, 1),
+		_market_house.bind(at, s, 1.0, 2),
+		func() -> void:
+			var goods := ["veg", "pots", "fish", "veg"]
+			var gi := 0
+			for sp: Array in [[10.0, 13.0], [-4.0, 13.0], [10.0, -13.0], [-4.0, -13.0]]:
+				var q: Vector2 = at.call(float(sp[0]), float(sp[1]))
+				var fc := s * signf(float(sp[1]))
+				sb.stall(bt, small, q, atan2(fc.x, fc.y), gi, str(goods[gi]))
+				gi += 1
+			for lp: Array in [[36.0, 6.0], [36.0, -6.0], [14.0, 22.0], [14.0, -22.0], [-14.0, 10.0], [-14.0, -10.0]]:
+				var lq: Vector2 = at.call(float(lp[0]), float(lp[1]))
+				sb.lamp(bt, free_spot(lq, 0.3))
+			_shade_tree(bt, at.call(-34.0, -6.0), 1.25, sb.rng)
+			var cg: Vector2 = at.call(4.0, -24.0)
+			sb.cargo(small, cg, fyaw, 4)
+			bt.flush(self, "Market", 1300.0, true)
+			small.flush(self, "MarketProps", 350.0, false)
+			var gate: Vector2 = at.call(44.0, 0.0)
+			var inner: Vector2 = at.call(28.0, 0.0)
+			_road_strip([_cp(56.0, 0.0), _cp(100.0, 0.0), gate], 4.0)
+			_road_strip([gate, inner], 4.0)
+			_folk("cho", [at.call(18.0, 9.0), at.call(8.0, -9.5), at.call(-18.0, 4.0), at.call(30.0, -5.0)]),
+	]
+
+
+## Căn thứ k của dãy nhà ba căn một bên chợ.
+func _market_house(at: Callable, s: Vector2, sg: float, k: int) -> void:
+	var face := -s * sg
+	var hp: Vector2 = at.call(-12.0 + 14.0 * k, 34.0 * sg)
+	if _house(hp, atan2(face.x, face.y), 6 if k % 2 == 0 else 4, 6, 2 if k != 1 else 1, k != 2, 50 + _market_n):
+		_market_n += 1
+		houses_built += 1
 
 
 ## Xóm trên đồi: sáu nhà quanh giếng, cây cổ thụ, rào, vài sạp.
-func _build_hamlet(p: Dictionary) -> void:
-	tag("hamlet")
+func _hamlet_steps(p: Dictionary) -> Array:
 	var c: Vector2 = p["pos"]
 	var bt := GeoKit.Batch.new(Vector3(c.x, 0.0, c.y))
 	var small := GeoKit.Batch.new(bt.origin)
 	var sb := Settlement.new()
 	sb.isl = self
 	sb.rng.seed = seed_i + 21
-	_well(bt, small, c, 0.3)
-	var built := 0
+	return [
+		func() -> void:
+			tag("hamlet")
+			_well(bt, small, c, 0.3)
+			_hamlet_house(c, 0),
+		func() -> void: _hamlet_house(c, 1),
+		func() -> void: _hamlet_house(c, 2),
+		func() -> void: _hamlet_house(c, 3),
+		func() -> void: _hamlet_house(c, 4),
+		func() -> void: _hamlet_house(c, 5),
+		func() -> void:
+			_shade_tree(bt, c + Vector2.from_angle(1.35) * 11.0, 1.1, sb.rng)
+			sb.stall(bt, small, c + Vector2.from_angle(3.4) * 9.5, 3.4 - PI * 0.5, 1, "pots")
+			sb.lamp(bt, free_spot(c + Vector2.from_angle(5.2) * 8.0, 0.3))
+			sb.lamp(bt, free_spot(c + Vector2.from_angle(2.3) * 13.0, 0.3))
+			sb.cargo(small, c + Vector2.from_angle(4.3) * 12.0, 0.6, 3)
+			bt.flush(self, "Hamlet", 1100.0, true)
+			small.flush(self, "HamletProps", 350.0, false)
+			_folk(str(p["id"]), [c + Vector2.from_angle(3.9) * 6.5, c + Vector2.from_angle(0.9) * 7.0, c + Vector2.from_angle(5.6) * 12.0]),
+	]
+
+
+func _hamlet_house(c: Vector2, i: int) -> void:
 	var sizes := [[4, 6], [6, 6], [4, 4], [4, 8], [6, 8], [4, 6]]     # chỉ các cỡ nhà có sẵn mái
-	for i in 6:
-		var a := TAU * i / 6.0 + 0.35
-		var q := c + Vector2.from_angle(a) * (24.0 if i % 2 == 0 else 29.0)
-		var face := (c - q).normalized()
-		if _house(q, atan2(face.x, face.y), int(sizes[i][0]), int(sizes[i][1]), 1 if i % 3 != 1 else 2, i % 2 == 0, 60 + i):
-			built += 1
-			var back := q - face * 5.4
-			var sd := face.orthogonal()
-			if is_free(back, 1.0):
-				_fence_line(back - sd * 3.6, back + sd * 3.6)
-	houses_built += built
-	_shade_tree(bt, c + Vector2.from_angle(1.35) * 11.0, 1.1, sb.rng)
-	sb.stall(bt, small, c + Vector2.from_angle(3.4) * 9.5, 3.4 - PI * 0.5, 1, "pots")
-	sb.lamp(bt, free_spot(c + Vector2.from_angle(5.2) * 8.0, 0.3))
-	sb.lamp(bt, free_spot(c + Vector2.from_angle(2.3) * 13.0, 0.3))
-	sb.cargo(small, c + Vector2.from_angle(4.3) * 12.0, 0.6, 3)
-	bt.flush(self, "Hamlet", 1100.0, true)
-	small.flush(self, "HamletProps", 350.0, false)
-	_folk(str(p["id"]), [c + Vector2.from_angle(3.9) * 6.5, c + Vector2.from_angle(0.9) * 7.0, c + Vector2.from_angle(5.6) * 12.0])
+	var a := TAU * i / 6.0 + 0.35
+	var q := c + Vector2.from_angle(a) * (24.0 if i % 2 == 0 else 29.0)
+	var face := (c - q).normalized()
+	if _house(q, atan2(face.x, face.y), int(sizes[i][0]), int(sizes[i][1]), 1 if i % 3 != 1 else 2, i % 2 == 0, 60 + i):
+		houses_built += 1
+		var back := q - face * 5.4
+		var sd := face.orthogonal()
+		if is_free(back, 1.0):
+			_fence_line(back - sd * 3.6, back + sd * 3.6)
 
 
 ## Làng nhà sàn: nhà sàn quây quanh bếp lửa, giàn phơi, lưới; xóm ven đầm thì thêm cầu gỗ ra nước.
@@ -1440,6 +1480,19 @@ func _build_stilt(p: Dictionary) -> void:
 
 
 ## Thác nước: dải nước đổ từ mép vách xuống vũng, đá tảng hai bên, bụi nước.
+func _make_falls_mats() -> void:
+	var sm := ShaderMaterial.new()
+	sm.shader = load("res://shaders/waterfall.gdshader")
+	sm.set_shader_parameter("noise_tex", _noise_tex(false))
+	var wm := StandardMaterial3D.new()
+	wm.albedo_color = Color(0.20, 0.42, 0.44, 0.78)
+	wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wm.roughness = 0.06
+	wm.metallic = 0.2
+	wm.get_rid()      # biên dịch shader ngay bây giờ
+	_falls_mats = [sm, wm]
+
+
 func _build_falls(c: Vector2, dir: Vector2) -> void:
 	tag("falls")
 	var side := dir.orthogonal()
@@ -1470,10 +1523,7 @@ func _build_falls(c: Vector2, dir: Vector2) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "Waterfall"
 	mi.mesh = st.commit()
-	var sm := ShaderMaterial.new()
-	sm.shader = load("res://shaders/waterfall.gdshader")
-	sm.set_shader_parameter("noise_tex", _noise_tex(false))
-	mi.material_override = sm
+	mi.material_override = _falls_mats[0]
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.visibility_range_end = 1600.0
 	add_child(mi)
@@ -1487,12 +1537,7 @@ func _build_falls(c: Vector2, dir: Vector2) -> void:
 	cm.radial_segments = 28
 	cm.rings = 1
 	pool.mesh = cm
-	var wm := StandardMaterial3D.new()
-	wm.albedo_color = Color(0.20, 0.42, 0.44, 0.78)
-	wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	wm.roughness = 0.06
-	wm.metallic = 0.2
-	pool.material_override = wm
+	pool.material_override = _falls_mats[1]
 	pool.position = Vector3(pc.x, th(pc.x, pc.y) - 0.09, pc.y)      # mặt nước chỉ nhô 6 cm khỏi nền, không thành cái đĩa nổi
 	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(pool)
@@ -1541,13 +1586,13 @@ func _build_falls(c: Vector2, dir: Vector2) -> void:
 
 
 ## Pháo đài hải tặc trên bờ: world.add_fort dựng tường, tháp pháo, lính (scripts/fort.gd).
-func _build_fort(p: Dictionary) -> void:
-	if world == null or not world.has_method("add_fort"):
-		return
+func _fort_steps(p: Dictionary) -> Array:
+	if world == null or not world.has_method("fort_steps"):
+		return []
 	var c: Vector2 = p["pos"]
 	var dir: Vector2 = p["dir"]
 	var site := {"pos": Vector3(position.x + c.x, FORT_H, position.z + c.y), "yaw": atan2(dir.x, dir.y), "radius": FORT_R}
-	world.call("add_fort", self, site, "fort_" + str(def["id"]), str(p["name"]))
+	return world.call("fort_steps", self, site, "fort_" + str(def["id"]), str(p["name"]))
 
 
 ## Cồn cát giữa đầm: xác tàu cũ nằm nghiêng, rương, vài thùng trôi dạt.
