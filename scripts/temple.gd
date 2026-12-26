@@ -37,7 +37,8 @@ const TILE_X0 := 5.05
 const TILE_Z0 := 99.0
 const TILE_W := 1.3
 const TILE_D := 1.6
-const TILE_SAFE := [1, 0, 2, 1, 0]
+const TILE_SAFE := [1, 0, 1, 2, 1]      # hai hàng liền nhau lệch tối đa một ô: bước chéo được, khỏi phải nhảy
+const TILE_EDGE := 0.3         # chân còn ở mép giữa hai hàng thì chưa tính là giẫm
 ## Quân địch: [x, z, tầng (0 sân, 1 nền đá), việc, hướng mặt (0 = nhìn vào trong), loại (0 lính, 2 chỉ huy), điểm tuần].
 const GARRISON := [
 	[2.6, 5.0, 0, "idle", PI, 0],
@@ -336,7 +337,8 @@ func _fast(delta: float) -> void:
 		return
 	var row := clampi(int((l.z - TILE_Z0) / TILE_D), 0, TILE_SAFE.size() - 1)
 	var col := clampi(int((l.x - TILE_X0) / TILE_W), 0, 2)
-	if col == int(TILE_SAFE[row]) or _trap_cd > 0.0:
+	var in_row := l.z - TILE_Z0 - row * TILE_D
+	if col == int(TILE_SAFE[row]) or _trap_cd > 0.0 or in_row < TILE_EDGE or in_row > TILE_D - TILE_EDGE:
 		return
 	_trap_cd = 1.1
 	var tiles: Array = parts.get("tiles", [])

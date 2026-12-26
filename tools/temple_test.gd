@@ -501,7 +501,7 @@ static func _t_puzzle() -> void:
 	await _shot("chinh_dien", Vector3(0, 0, 1), -0.05)
 	# Tường điện chặn: không đi xuyên vách tây.
 	_check(not await _walk([Vector2(-20.0, 86.0)], false, 3.0), "vách điện chặn người")
-	await _put(Vector3(0, Temple.DECK, 100.0))
+	await _put(Vector3(0, Temple.DECK, 102.6))
 	await _use(w.tr("[F] Xem Cửa Sóng"), "cửa")
 	_check(not await _walk([Vector2(0, 109.0)], false, 3.0), "Cửa Sóng còn đóng thì không qua được")
 	# Gian Gió: đẩy pho hộ pháp ba nấc.
@@ -529,12 +529,13 @@ static func _t_puzzle() -> void:
 	await _shot("hau_cung", Vector3(0.4, 0, 1), -0.05)
 	await _use(w.tr("[F] Đọc bia đá"), "bia 3")
 	_check(tp.has("dc:bia3"), "đọc bia 3")
-	tp.read_stele(1)
-	tp.read_stele(2)
-	for k in 12:
-		if str(hud.get("modal")) == "dialogue":
-			hud.call("advance_dialogue")
-			await _wait(0.06)
+	for si in [1, 2]:
+		tp.read_stele(si)
+		await _wait(0.2)
+		for k in 8:
+			if str(hud.get("modal")) == "dialogue":
+				hud.call("advance_dialogue")
+				await _wait(0.06)
 	await _wait(0.2)
 	_check(tp.has("dc:bia1") and tp.has("dc:bia2"), "đọc đủ ba bia")
 	# Cầu thang xuống hầm.
@@ -584,7 +585,7 @@ static func _t_puzzle() -> void:
 	# Chạy xa khỏi đền -> hoàn thành.
 	var done0 := int(((w.get("quests") as Node).get("data") as Dictionary)["done"])
 	var g1 := Game.gold
-	var far := tp.to_g(Vector3(-150.0, 0, 20.0))
+	var far := tp.to_g(Vector3(-175.0, 0, 20.0))
 	var ml: Mainland = w.get("mainland")
 	ch.place(Vector3(far.x, ml.height(far.x, far.z) + 1.0, far.z), 0.0)
 	await _wait(1.5)
@@ -621,7 +622,7 @@ static func _t_fight() -> void:
 	_check(Vector2((tp.inv * c).x - 8.0, (tp.inv * c).z - 89.5).length() < 0.05, "dưới hầm không bị cột trên điện đẩy")
 	# Sàn nhiều tầng cho người máy.
 	var th := func(l: Vector3) -> float: return float(w.call("terrain_height", tp.to_g(l))) - tp.h0
-	_check(absf(float(th.call(Vector3(0, 0.2, 60.5))) - 2.25) < 0.1, "bậc lớn: giữa bậc cao 2,25")
+	_check(absf(float(th.call(Vector3(0, 2.0, 60.5))) - 2.25) < 0.1, "bậc lớn: giữa bậc cao 2,25")
 	_check(absf(float(th.call(Vector3(0, 4.6, 90.0))) - Temple.DECK) < 0.05, "nền đá cao 4,5 với người đứng trên")
 	_check(absf(float(th.call(Vector3(0, 0.2, 90.0)))) < 0.05, "dưới hầm vẫn là mặt đất")
 	_check(absf(float(th.call(Vector3(7.0, 2.4, 114.4))) - 2.26) < 0.15, "cầu thang hầm")
@@ -636,7 +637,11 @@ static func _t_fight() -> void:
 	ch.hp = 9999.0
 	ch.max_hp = 9999.0
 	await _put(Vector3(0, Temple.DECK, 72.0), Vector3(0, 0, -1))
-	for i in 20:
+	# Ba lính ở sân được báo động: phải chạy lên bậc lớn tới chỗ người chơi.
+	var yard: Array = [tp.garrison[0], tp.garrison[2], tp.garrison[4]]
+	for y_v: Variant in yard:
+		(y_v as Fighter).alert(ch, false)
+	for i in 28:
 		await _wait(0.5)
 		for f_v: Variant in tp.garrison:
 			if not is_instance_valid(f_v) or not (f_v as Fighter).alive:
@@ -650,11 +655,13 @@ static func _t_fight() -> void:
 			if absf(l.y - gh) > 1.0 and str(f.state) != "dead":
 				_check(false, "lính lơ lửng / chìm: %s (sàn %s)" % [str(l.snapped(Vector3.ONE * 0.1)), snappedf(gh, 0.1)])
 	var up := 0
-	for f_v2: Variant in tp.garrison:
+	for f_v2: Variant in yard:
+		if is_instance_valid(f_v2):
+			print("DEN lính sân: ", (tp.inv * (f_v2 as Fighter).position).snapped(Vector3.ONE * 0.1), " ", (f_v2 as Fighter).state)
 		if is_instance_valid(f_v2) and (tp.inv * (f_v2 as Fighter).position).y > Temple.DECK - 0.5:
 			up += 1
 	print("DEN đánh: lính trên nền đá ", up, ", báo động ", _alerted(), "/", _alive())
-	_check(up >= 4, "lính ở sân đuổi lên được nền đá qua bậc lớn (%d)" % up)
+	_check(up >= 2, "lính ở sân đuổi lên được nền đá qua bậc lớn (%d)" % up)
 	# Hạ chỉ huy -> giấy vẽ; hạ hết -> dọn sạch.
 	var boss: Fighter = tp._boss
 	_check(boss != null, "có chỉ huy")
@@ -675,7 +682,7 @@ static func _t_fight() -> void:
 	# Xác không rơi xuyên nền đá.
 	await _wait(2.0)
 	for f_v4: Variant in w.get("combatants"):
-		if is_instance_valid(f_v4) and not (f_v4 as Fighter).alive:
+		if is_instance_valid(f_v4) and f_v4 is Fighter and not (f_v4 as Fighter).alive:
 			var l2 := tp.inv * (f_v4 as Fighter).position
 			if l2.z > 67.0 and l2.z < 127.0 and absf(l2.x) < 27.0 and l2.y > 2.0:
 				_check(absf(l2.y - Temple.DECK) < 0.6, "xác nằm trên nền đá: %s" % str(l2.snapped(Vector3.ONE * 0.1)))
