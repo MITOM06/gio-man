@@ -439,7 +439,7 @@ func _process(delta: float) -> void:
 		c.visible = d < FAR_HIDE
 		var animate := d < FAR_LIVE or c.flee_t > 0.0 or c.hit_t > 0.0 or c.ko_t > 0.0
 		if animate and not c.human.anim.active and c.state == "lam" and str(c.st.get("kind", "")) == "ngu":
-			c.human.lie_down(0.0)
+			_lie_now(c)
 		c.human.anim.active = animate
 		if c.pose != null:
 			c.pose.active = animate
@@ -645,7 +645,7 @@ func _start(c: Folk, instant: bool) -> void:
 			c.kind = "sitter" if c.job != "kid" else "kid"
 			c.stay = 5.0
 			if instant:
-				c.human.lie_down(0.0)
+				_lie_now(c)
 		"lua":
 			c.kind = "sitter" if c.job != "kid" else "kid"
 			c.stay = _rng.randf_range(35.0, 80.0) * (4.0 if c.job in ["chief", "guide"] else 1.0)
@@ -664,6 +664,13 @@ func _start(c: Folk, instant: bool) -> void:
 	if c.haul > 0 and kind == "phoi":
 		c.stay = 6.0 * c.haul
 		c.haul = 0
+
+
+## Nằm sẵn. World đẩy hoạt cảnh bằng anim.advance(), mà advance() chạy tiếp cả hoạt cảnh đang pause():
+## phải để tốc độ 0, không thì người ngủ từ từ đứng dậy. play / restart đều đặt lại tốc độ.
+func _lie_now(c: Folk) -> void:
+	c.human.lie_down(0.0)
+	c.human.anim.speed_scale = 0.0
 
 
 func _work(c: Folk, delta: float) -> void:
@@ -707,7 +714,7 @@ func _work(c: Folk, delta: float) -> void:
 			var u := fposmod(t * 0.62, 1.0)
 			var y := lerpf(1.46, 0.98, smoothstep(0.0, 0.62, u)) if u < 0.62 else lerpf(0.98, 1.46, smoothstep(0.62, 1.0, u))
 			var x := sin(floorf(t * 0.62) * 2.1) * 0.16
-			var z := 0.33 + 0.22 * y - 0.075 - (0.05 * sin(PI * (u - 0.62) / 0.38) if u > 0.62 else 0.0)
+			var z := 0.33 + 0.22 * y - 0.105 - (0.05 * sin(PI * (u - 0.62) / 0.38) if u > 0.62 else 0.0)
 			_hold(c, true, Vector3(x + 0.13, y, z), Vector3(-1, 0, 0), Vector3(0, 0.55, 0.8))
 			_hold(c, false, Vector3(x - 0.13, y, z), Vector3(1, 0, 0), Vector3(0, 0.55, 0.8))
 			p.lean = 0.10 + (1.46 - y) * 0.35

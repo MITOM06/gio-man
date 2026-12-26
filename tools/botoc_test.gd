@@ -611,6 +611,13 @@ static func _p_dem() -> void:
 					var q := tx.affine_inverse() * g
 					worst = minf(worst, NorthKit.wall_r(kind, maxf(0.0, q.y)) - Vector2(q.x, q.z).length())
 		ok(worst > 0.08, "nam_trong_vach_" + id, "gần vách nhất %.2f m" % worst)  # no-tr
+		_flat(id, cr, "tu_ve")
+		# Nhảy giờ (ngủ ở quán, đọc save lúc khuya): cũng phải nằm phẳng, không kẹt ở tư thế chống tay.
+		(w.get("daynight") as Node).call("set_hour", 21.4)
+		await _wait(1.0)
+		(w.get("daynight") as Node).call("set_hour", 23.8)
+		await _wait(1.5)
+		_flat(id, cr, "nhay_gio")
 		# Sáng: dậy đi làm.
 		_fast(4.0)
 		(w.get("daynight") as Node).call("set_hour", 5.0)
@@ -624,6 +631,24 @@ static func _p_dem() -> void:
 		Engine.time_scale = 1.0
 		var r2 := _in_bed(id, cr)
 		ok(int(r2[0]) == 0, "sang_day_lam_" + id, "%d còn nằm; %s" % [r2[0], r2[3]])  # no-tr
+
+
+## Người đang ngủ thì đầu phải sát nệm (đo xương đầu so với gốc người).
+static func _flat(id: String, cr: NorthCrowd, tag: String) -> void:
+	var top := 0.0
+	var n := 0
+	var info := ""
+	for c_v: Variant in cr.people:
+		var f := c_v as NorthCrowd.Folk
+		if f.state != "lam" or str(f.st["kind"]) != "ngu":
+			continue
+		n += 1
+		var sk := f.human.skeleton
+		var y := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("DEF-head")).origin).y - f.global_position.y
+		if y > top:
+			top = y
+			info = "%s t=%.2f/%.2f play=%s act=%s pose=%s" % [f.human.anim.assigned_animation, f.human.anim.current_animation_position if f.human.anim.current_animation != "" else -1.0, f.human.length(Human.A_LIE), f.human.anim.is_playing(), f.human.anim.active, f.pose.weight if f.pose != null else -1.0]  # no-tr
+	ok(n > 0 and top < 0.35, "nam_phang_%s_%s" % [tag, id], "%d người, đầu cao nhất %.2f m; %s" % [n, top, info])  # no-tr
 
 
 static func _in_bed(id: String, cr: NorthCrowd) -> Array:

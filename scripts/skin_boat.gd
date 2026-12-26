@@ -1020,7 +1020,7 @@ func _pose_hunter() -> void:
 			# Vòng qua mạn, tránh người: lên cao bên hông rồi hạ xuống chỗ để cá.
 			var put := _pile_xf(fish)
 			var u := smoothstep(0.0, 1.0, up)
-			var over := Vector3(sd * (0.72 if small else 0.80), 0.95 if small else 2.15, s.z - (0.05 if small else 0.10))
+			var over := Vector3(sd * 0.80, 0.78 if small else 2.15, s.z - (0.05 if small else 0.10))
 			var p := fish_at.lerp(over, u).lerp(over.lerp(put.origin, u), u)
 			var bq := in_sea.basis.get_rotation_quaternion().slerp(put.basis.get_rotation_quaternion(), smoothstep(0.35, 1.0, up))
 			_catch.transform = Transform3D(Basis(bq), p)

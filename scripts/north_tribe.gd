@@ -1243,6 +1243,7 @@ func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: 
 		ci.draw_colored_polygon(PackedVector2Array([at + Vector2(-1.7, 5), at + Vector2(0, 0), at + Vector2(1.7, 5)]), Color(0.12, 0.08, 0.05))
 		if big:
 			var nm := tr(str(CAMPS[id]["name"]))
-			var p := at + (Vector2(11, 5) if id != "sao_bac" else Vector2(12, -5))      # né tên đảo
+			# Né tên đảo: trại đảo lớn ghi bên phải, trại nhỏ ghi bên trái dấu lều.
+			var p := at + (Vector2(12, -5) if id == "sao_bac" else Vector2(-12.0 - font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x, 5))
 			ci.draw_string_outline(font, p, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(0, 0, 0, 0.9))
 			ci.draw_string(font, p, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col)
