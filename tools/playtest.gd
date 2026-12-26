@@ -930,8 +930,23 @@ func _market_round() -> void:
 		if Game.gold <= g1:
 			flag("bán hàng ở chợ không được tiền")
 	print("PT market cargo ", c0, "->", Economy.cargo(), " gold ", g0, "->", Game.gold)  # no-tr
-	# Tab nâng cấp tàu: bấm nút nâng cấp đầu tiên còn bấm được.
 	var port: Node = w.hud._port
+	# Tab Đạn pháo (AB1): coi như đã bắn bớt 30 viên, bấm "Mua đầy" thì kho đạn tròn đầy lại và mất vàng.
+	Ammo.spend("round", 30)
+	port.set("_tab", "ammo")
+	port.call("refresh")
+	await get_tree().process_frame
+	var g2 := Game.gold
+	var fill := _find_button(port, tr("Mua đầy · %d").split("%")[0], 0)
+	if fill == null:
+		flag("tab Đạn pháo không có nút Mua đầy")
+	elif not fill.disabled:
+		fill.pressed.emit()
+		await get_tree().process_frame
+		if Ammo.count("round") != Ammo.cap("round") or Game.gold >= g2:
+			flag("mua đầy đạn tròn sai: kho %d/%d, vàng %d->%d" % [Ammo.count("round"), Ammo.cap("round"), g2, Game.gold])
+	print("PT ammo round ", Ammo.count("round"), "/", Ammo.cap("round"), " gold ", g2, "->", Game.gold)  # no-tr
+	# Tab nâng cấp tàu: bấm nút nâng cấp đầu tiên còn bấm được.
 	port.set("_tab", "ship")
 	port.call("refresh")
 	await get_tree().process_frame

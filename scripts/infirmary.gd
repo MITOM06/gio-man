@@ -16,6 +16,7 @@ const HALF_W := 0.4
 const HALF_L := 1.0
 ## Gốc người nằm lùi về phía chân giường chừng này (dáng nằm trải từ gốc về phía đầu, scripts/lay_body.gd).
 const ORIGIN := 0.14
+const MAT_Y := 0.09           # mặt chiếu cao hơn sàn (tàu nhỏ)
 
 
 # =====================================================================
@@ -27,6 +28,10 @@ static func build(cx: Dictionary) -> void:
 	var cap: int = BEDS[clampi(int(p.n), 0, 4)]
 	var cots: Array = []
 	p["cots"] = cots
+	if not ShipLayout.sick_bay(p).is_empty():
+		_bay_beds(cx, cap)
+		cx.out["cots"] = cots
+		return
 	var rooms: Array = []
 	for kind: String in ["ngu", "kho", "bep", "phao"]:
 		for r: Dictionary in ShipLayout.rooms(p):
@@ -40,7 +45,7 @@ static func build(cx: Dictionary) -> void:
 			for sx: float in [1.0, -1.0]:
 				# Sát vách trước, chật thì lùi dần vào trong (chừa lối giữa).
 				var x := hw - HALF_W - 0.15
-				while x >= 1.15 and cots.size() < cap:
+				while x >= (1.15 if ShipLayout.amenities(p).cots else 0.7) and cots.size() < cap:
 					if _fits(cx, i, x * sx, z):
 						_cot(cx, i, x * sx, z)
 						break
@@ -65,6 +70,30 @@ static func _fits(cx: Dictionary, i: int, x: float, z: float) -> bool:
 	return true
 
 
+## Tàu lớn: hai dãy giường trong trạm xá (sát mạn và sát vách ngăn), lối đi ở giữa. Dãy trong né cột buồm.
+static func _bay_beds(cx: Dictionary, cap: int) -> void:
+	var p: Dictionary = cx.p
+	var bay := ShipLayout.sick_bay(p)
+	var i: int = bay.level
+	var zs := [float(bay.z0) + 1.6, float(bay.z0) + 1.6]
+	var mr: float = cx.mast_r
+	while (cx.p.cots as Array).size() < cap:
+		var k := 0 if float(zs[0]) <= float(zs[1]) else 1
+		var z: float = zs[k]
+		if k == 1:
+			for mz: float in p.get("mast_z", []):
+				if absf(z - mz) < HALF_L + mr + 0.15:
+					z = mz + HALF_L + mr + 0.15
+		if z + HALF_L > float(bay.z1) - 1.6:      # chừa cuối phòng cho bàn mổ
+			break
+		if k == 0:
+			var hw := minf(ShipLayout.hold_half_width(p, z - HALF_L, i), ShipLayout.hold_half_width(p, z + HALF_L, i))
+			_cot(cx, i, hw - HALF_W - 0.15, z, -1.0)
+		else:
+			_cot(cx, i, HALF_W + 0.12, z, 1.0)
+		zs[k] = z + HALF_L * 2.0 + 0.45
+
+
 ## Chỗ (x, z) bán kính r ở tầng i có đè lên giường hay chỗ đứng cạnh giường không.
 static func covers(p: Dictionary, i: int, x: float, z: float, r: float) -> bool:
 	for c: Dictionary in p.get("cots", []):
@@ -77,12 +106,18 @@ static func covers(p: Dictionary, i: int, x: float, z: float, r: float) -> bool:
 	return false
 
 
-static func _cot(cx: Dictionary, i: int, x: float, z: float) -> void:
+## side: chỗ đứng cạnh giường ở phía nào (-1 / +1); 0 = phía giữa tàu.
+static func _cot(cx: Dictionary, i: int, x: float, z: float, side := 0.0) -> void:
 	var p: Dictionary = cx.p
+	if side == 0.0:
+		side = -signf(x)
+	if not ShipLayout.amenities(p).cots:
+		_mat(cx, i, x, z, side)
+		return
 	var g: ShipBuilder.Geo = cx.hold_det
 	var lo := ShipLayout.level_y(p, i)
 	var hi := ShipBuilder._ceil_y(p, i)
-	var sx := signf(x)
+	var sx := -side
 	var wood := Color(0.36, 0.25, 0.15)
 	var linen := Color(0.86, 0.83, 0.74)
 	var red := Color(0.62, 0.10, 0.08)
@@ -105,10 +140,33 @@ static func _cot(cx: Dictionary, i: int, x: float, z: float) -> void:
 		g.box(sign_at + Vector3(0, 0, face), Vector3(0.24, 0.07, 0.012), red)
 	for dx: float in [-0.13, 0.13]:
 		g.cyl(sign_at + Vector3(dx, 0.17, 0), Vector3(sign_at.x + dx, hi, sign_at.z), 0.008, 0.008, ShipBuilder.C_ROPE, 3)
+	_claim(cx, i, x, z, side, BED_Y)
+
+
+## Tàu nhỏ: chỉ có manh chiếu cói trải sàn và bọc vải gối đầu, không giường không biển chữ thập.
+static func _mat(cx: Dictionary, i: int, x: float, z: float, side: float) -> void:
+	var p: Dictionary = cx.p
+	var g: ShipBuilder.Geo = cx.hold_det
+	var lo := ShipLayout.level_y(p, i)
+	var straw := Color(0.66, 0.55, 0.30)
+	g.box(Vector3(x, lo + 0.035, z), Vector3(HALF_W * 2.0 - 0.06, 0.05, HALF_L * 2.0 - 0.06), straw)
+	# Sợi cói đan ngang khít nhau và nẹp vải hai mép (nhìn ra chiếu, không ra tấm ván).
+	for k in 22:
+		g.box(Vector3(x, lo + 0.063, z - 0.9 + k * 0.085), Vector3(HALF_W * 2.0 - 0.06, 0.005, 0.022),
+			straw.darkened(0.14 + 0.08 * (k % 2)))
+	for ex: float in [-1.0, 1.0]:
+		g.box(Vector3(x + ex * (HALF_W - 0.05), lo + 0.066, z), Vector3(0.05, 0.008, HALF_L * 2.0 - 0.06), Color(0.30, 0.16, 0.12))
+	g.box(Vector3(x, lo + 0.11, z - HALF_L + 0.22), Vector3(0.46, 0.10, 0.28), ShipBuilder.C_CLOTH.darkened(0.2))
+	_claim(cx, i, x, z, side, MAT_Y)
+
+
+static func _claim(cx: Dictionary, i: int, x: float, z: float, side: float, top: float) -> void:
+	var p: Dictionary = cx.p
+	var lo := ShipLayout.level_y(p, i)
 	for dz: float in [-0.64, -0.2, 0.24, 0.66]:
 		cx.out.obstacles_hold.append({"level": i, "x": x, "z": z + dz, "r": HALF_W - 0.02})
-	(p["cots"] as Array).append({"level": i, "x": x, "z": z, "stand": Vector3(x - sx * 0.78, lo, z + 0.55),
-		"lie": Vector3(x, lo + BED_Y, z + ORIGIN)})
+	(p["cots"] as Array).append({"level": i, "x": x, "z": z, "stand": Vector3(x + side * 0.78, lo, z + 0.55),
+		"lie": Vector3(x, lo + top, z + ORIGIN)})
 
 
 # =====================================================================
@@ -144,7 +202,8 @@ static func report(s: Ship, max_lines := 4) -> String:
 	if sick.is_empty():
 		return ""
 	sick.sort_custom(func(a: Variant, b: Variant) -> bool: return frac(a) > frac(b))
-	var out: Array = [Loc.t("Trạm xá: %d / %d giường") % [sick.size(), cots(s).size()]]
+	var head := Loc.t("Trạm xá: %d / %d giường") if ShipLayout.amenities(s.prof).cots else Loc.t("Nằm dưỡng thương: %d / %d chiếu")
+	var out: Array = [head % [sick.size(), cots(s).size()]]
 	for k in mini(sick.size(), max_lines):
 		var f: Fighter = sick[k]
 		out.append(Loc.t("Thuỷ thủ số %d: máu %d%%, còn %s") % [f.crew_id, roundi(frac(f) * 100.0), time_text(time_left(f))])
@@ -218,7 +277,9 @@ static func _admit(s: Ship, f: Fighter, k: int) -> bool:
 		f.fresh)
 	f.fresh = false
 	if not f.in_bed():
-		Game.say(Loc.t("Thuỷ thủ số %d bị thương nặng, xuống trạm xá (còn %s).") % [f.crew_id, time_text(time_left(f))])
+		var msg := Loc.t("Thuỷ thủ số %d bị thương nặng, xuống trạm xá (còn %s).") if ShipLayout.amenities(s.prof).cots \
+			else Loc.t("Thuỷ thủ số %d bị thương nặng, xuống hầm nằm chiếu (còn %s).")
+		Game.say(msg % [f.crew_id, time_text(time_left(f))])
 	return true
 
 

@@ -104,11 +104,21 @@ static func pay(c: Dictionary) -> void:
 			Game.res[r] = int(Game.res.get(r, 0)) - int(c[r])
 
 
+## Tàu đang đi không lắp được nâng cấp này thì trả lý do, "" nếu lắp được.
+static func upgrade_block(kind: String, id: String) -> String:
+	if kind == "ship" and id == "duoi" and float(Game.current_spec()["length"]) < ShipLayout.MID_L:
+		return Loc.t("Tàu nhỏ quá, mũi không đặt được súng đuổi (cần tàu từ Sóng Bạc).")
+	return ""
+
+
 ## Mua một cấp nâng cấp. Trả "" nếu được, hoặc lý do.
 static func buy_upgrade(kind: String, id: String) -> String:
 	var tbl: Dictionary = SHIP_UPGRADES if kind == "ship" else GEAR
 	if level(kind, id) >= int(tbl[id]["max"]):
 		return Loc.t("Đã đạt cấp cao nhất.")
+	var why := upgrade_block(kind, id)
+	if why != "":
+		return why
 	var c := cost(kind, id)
 	if not can_pay(c):
 		return Loc.t("Thiếu vàng hoặc vật liệu.")

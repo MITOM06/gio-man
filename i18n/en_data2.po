@@ -341,14 +341,17 @@ msgstr "Mind your manners, captain."
 msgid "Có lệnh truy nã thì liệu mà tránh mặt bọn ta."
 msgstr "If there's a bounty on you, best keep out of our sight."
 
-msgid "nổ súng giữa thị trấn"
-msgstr "firing a gun in town"
+msgid "đả thương dân thường"
+msgstr "wounding a civilian"
 
-msgid "vung kiếm giữa thị trấn"
-msgstr "swinging a sword in town"
+msgid "giết dân thường"
+msgstr "killing a civilian"
 
-msgid "đánh nhau trong thị trấn"
-msgstr "brawling in town"
+msgid "đánh gục dân thường"
+msgstr "knocking a townsperson out cold"
+
+msgid "đánh lính tuần"
+msgstr "striking a patrol guard"
 
 msgid "Lính tuần nhận ra kẻ bị truy nã!"
 msgstr "The watch has spotted a wanted man!"

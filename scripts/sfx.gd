@@ -132,8 +132,9 @@ func current_music() -> String:
 	return _music_name
 
 
-## Phát âm thanh; nếu có vị trí thì nhỏ dần theo khoảng cách tới người nghe.
-func play(sound: String, pos: Variant = null, vol_db := 0.0) -> void:
+## Phát âm thanh; nếu có vị trí thì nhỏ dần theo khoảng cách tới người nghe. pitch: nhân thêm vào cao độ
+## (vd tiếng dân la hét dùng lại tiếng kêu sẵn có nâng cao lên).
+func play(sound: String, pos: Variant = null, vol_db := 0.0, pitch := 1.0) -> void:
 	if not _streams.has(sound):
 		return
 	var v := vol_db
@@ -145,7 +146,7 @@ func play(sound: String, pos: Variant = null, vol_db := 0.0) -> void:
 	var p := _take_player()
 	p.stream = _pick(sound)
 	p.volume_db = v
-	p.pitch_scale = randf_range(0.9, 1.1)
+	p.pitch_scale = randf_range(0.9, 1.1) * pitch
 	p.play()
 
 

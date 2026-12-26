@@ -410,6 +410,54 @@ msgstr "Mortar"
 msgid "Cấp 1 mở khoá pháo cối (phím T), mỗi cấp thêm 1 quả đạn"
 msgstr "Level 1 unlocks the mortar (T key); each level adds 1 shell"
 
+msgid "Đạn tròn"
+msgstr "Round shot"
+
+msgid "Đạn thường của pháo mạn, súng mũi và pháo đuôi. Rẻ, cảng nào cũng bán."
+msgstr "Standard shot for the broadside, bow chasers and stern guns. Cheap, sold in every port."
+
+msgid "Đạn xích"
+msgstr "Chain shot"
+
+msgid "Làm tàu địch chậm 12 giây và rách buồm, sát thương còn 40%. Phím X để đổi loại đạn."
+msgstr "Slows the enemy for 12 s and tears her sails, at 40% damage. X switches shot type."
+
+msgid "Đạn nặng"
+msgstr "Heavy shot"
+
+msgid "Sát thương gấp đôi nhưng bay ngắn. Phím X để đổi loại đạn."
+msgstr "Double damage, short range. X switches shot type."
+
+msgid "Đạn pháo cối"
+msgstr "Mortar shell"
+
+msgid "Mỗi loạt pháo cối (phím T) tốn số quả bằng cấp pháo cối + 1."
+msgstr "Each mortar salvo (T key) uses as many shells as the mortar level + 1."
+
+msgid "Thùng thuốc nổ thả đuôi"
+msgstr "Stern powder barrel"
+
+msgid "Thả sau đuôi tàu (phím B): tàu địch cán vào hoặc bị bắn trúng thì nổ."
+msgstr "Dropped astern (B key): blows up when an enemy runs over it or it gets shot."
+
+msgid "viên"
+msgstr "shot"
+
+msgid "quả"
+msgstr "shell"
+
+msgid "thùng"
+msgstr "barrel"
+
+msgid "Cần có pháo cối (Nâng cấp tàu)"
+msgstr "Needs a mortar (Ship upgrades)"
+
+msgid "Cần \"Pháo mạn nặng\" cấp 1 (Nâng cấp tàu)"
+msgstr "Needs \"Heavy broadside\" level 1 (Ship upgrades)"
+
+msgid "Kho đạn gần cạn mà túi rỗng: thợ cảng cho không %d viên đạn tròn."
+msgstr "Magazine nearly empty and no gold: the dockhands give you %d round shot for free."
+
 msgid "Mũi húc gia cố"
 msgstr "Reinforced ram"
 
