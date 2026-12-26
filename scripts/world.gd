@@ -174,6 +174,7 @@ var ambience: Node = null     # scripts/ambience.gd (nếu có): âm nền theo 
 var bottles: Node = null      # scripts/bottles.gd: chai thư trôi dạt (phím L)
 var mainland: Mainland        # lục địa tây nam (scripts/mainland.gd)
 var waysides: Waysides        # nơi đáng ghé bên đường trên lục địa (scripts/waysides.gd)
+var inland: Inland            # đường Thung Mây vào sâu đất liền + Đền Thuyền Đá (scripts/inland.gd, temple.gd)
 var lighthouses: Lighthouses  # hải đăng (scripts/lighthouse.gd)
 var ruins: Ruins              # công trình cổ để khám phá (scripts/ruins.gd)
 var frost: Frost              # tàu kẹt băng và đền trong tuyết (scripts/frost.gd)
@@ -320,6 +321,10 @@ func _ready() -> void:
 	lighthouses = Lighthouses.new()
 	add_child(lighthouses)
 	lighthouses.setup(self)
+	# Trước waysides: đường Thung Mây phải có trong Mainland thì các nơi ven đường mới tránh nó.
+	inland = Inland.new()
+	add_child(inland)
+	inland.setup(self)
 	waysides = Waysides.new()
 	add_child(waysides)
 	waysides.setup(self)
@@ -684,6 +689,8 @@ func terrain_height(p: Vector3) -> float:
 			best = maxf(best, isl.height_at(p.x, p.z))
 	if mainland != null:
 		best = maxf(best, mainland.surface_height(p.x, p.z))
+	if inland != null:
+		best = inland.floor_at(p, best)
 	return best
 
 
@@ -824,6 +831,8 @@ func island_list(isl: Island, key: String) -> Array:
 
 
 func in_bush(p: Vector3) -> bool:
+	if inland != null and inland.in_bush(p):
+		return true
 	for b: Dictionary in island_list(_land_island, "bushes"):
 		var c: Vector3 = b["pos"]
 		if Vector2(p.x - c.x, p.z - c.z).length() < float(b["radius"]):
@@ -834,6 +843,8 @@ func in_bush(p: Vector3) -> bool:
 ## Đường nhìn có bị đồi che không (lấy mẫu độ cao địa hình dọc đường).
 func line_clear(a: Vector3, b: Vector3) -> bool:
 	if in_smoke(a, b):
+		return false
+	if inland != null and not inland.sight_clear(a, b):
 		return false
 	for i in range(1, 7):
 		var q := a.lerp(b, i / 7.0)
@@ -1091,7 +1102,7 @@ func refresh_player_ship() -> void:
 
 ## Áp trang bị nhân vật (máu tối đa...).
 func apply_gear() -> void:
-	var mh := 100.0 + 25.0 * Economy.level("gear", "mau") + 20.0 * Economy.level("gear", "ao_ca") + 15.0 * Economy.level("gear", "ao_thu")
+	var mh := 100.0 + 25.0 * Economy.level("gear", "mau") + 20.0 * Economy.level("gear", "ao_ca") + 15.0 * Economy.level("gear", "ao_thu") + Temple.hp_bonus()
 	character.hp = character.hp / character.max_hp * mh
 	character.max_hp = mh
 	character.human.set_arms(Game.melee, Game.gun)
@@ -4998,6 +5009,9 @@ func _update_foot() -> void:
 			_add_opt(best, float(lh[0]), float(lh[1]), lh[2])
 		for ws: Array in waysides.foot_options(p):
 			_add_opt(best, float(ws[0]), float(ws[1]), ws[2])
+		if inland != null:
+			for io: Array in inland.foot_options(p):
+				_add_opt(best, float(io[0]), float(io[1]), io[2])
 		var ro := ruins.foot_option(p)
 		if not ro.is_empty():
 			_add_opt(best, float(ro["dist"]), float(ro["radius"]), ro)
@@ -5254,6 +5268,8 @@ func _interact() -> void:
 				cb = func() -> void: hud.open_shop(str(_land_island.def["port"]))
 			if role == "guard" and _guard_talk(n):
 				return
+			if inland != null and inland.on_npc_talk(n):
+				return
 			if quest_event("on_npc_talk", [n]) == true:
 				return
 			hud.show_dialogue(str(n.get("display_name")), n.get("lines"), cb)
@@ -5261,6 +5277,8 @@ func _interact() -> void:
 			quest_event("on_quest_interact", [_foot_opt])
 		"wayside":
 			waysides.take(_foot_opt["item"])
+		"act":
+			(_foot_opt["call"] as Callable).call()
 		"chest":
 			var c: Dictionary = _foot_opt["chest"]
 			var g: int = c["gold"]
@@ -8481,6 +8499,8 @@ func _bow_point(sh: Ship, t: float, y: float) -> Vector3:
 
 ## Chỗ bám ngoài vách đất (đá tảng, thang nhà) tại điểm at.
 func hold_at(at: Vector3) -> bool:
+	if inland != null and inland.hold_at(at):
+		return true
 	for isl: Island in islands:
 		if not isl.near(at, 5.0):
 			continue
@@ -8595,6 +8615,9 @@ func _run_scenario() -> void:
 			await load("res://scripts/landing_test.gd").run(self)
 		"frost":
 			await (load("res://tools/frost_test.gd") as Script).call("run", self)
+		"den":
+			# AF1 + AF4: đường Thung Mây, các nơi dừng chân, Đền Thuyền Đá (chia phần bằng GM_PART).
+			await (load("res://tools/temple_test.gd") as Script).call("run", self)
 		"daolon":
 			await (load("res://tools/big_isle_test.gd") as Script).call("run", self)
 		"bang":
