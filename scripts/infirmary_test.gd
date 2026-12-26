@@ -60,6 +60,56 @@ func _beds() -> void:
 					clash += 1
 		print("  ", spec.id, " decks=", p.n, " giuong=", cots.size(), " toi_duoc=", reach, " lan=", clash, " tang=", cots.map(func(c: Dictionary) -> int: return int(c.level)))  # no-tr
 		_check(cots.size() >= (1 if str(spec.id) == "thuyen_chai" else 2) and reach == cots.size() and clash == 0, "giường tàu " + str(spec.id))  # no-tr
+		_amenities(s)
+
+
+## AE2 + AE3: tiện nghi đúng cỡ tàu; tàu lớn thì giường nằm trong trạm xá, hai phòng ngăn vách, vào được bằng cửa.
+func _amenities(s: Ship) -> void:
+	var p: Dictionary = s.prof
+	var am := ShipLayout.amenities(p)
+	var id := str(s.spec["id"])
+	var bunks := ShipLayout.rooms(p).any(func(r: Dictionary) -> bool: return str(r.kind) == "ngu")
+	_check(bunks == bool(am.bunks) and not (s.built.get("stern_muzzles", []) as Array).is_empty() == bool(am.stern_guns)
+		and world.has_bow_guns() == bool(am.bow_guns), "tiện nghi theo cỡ " + id)  # no-tr
+	if true:  # mọi cấp: tàu nhỏ không lắp được, kể cả khi save đã có cấp
+		_check((Economy.upgrade_block("ship", "duoi") == "") == bool(am.bow_guns), "nâng cấp súng đuổi " + id)  # no-tr
+	if not bool(am.sick_bay):
+		_check(ShipLayout.sick_bay(p).is_empty(), "không có khu trạm xá riêng " + id)  # no-tr
+		return
+	var bay := ShipLayout.sick_bay(p)
+	_check(Infirmary.cots(s).size() == Infirmary.BEDS[int(p.n)] and Infirmary.cots(s).all(func(c: Dictionary) -> bool:
+		return ShipLayout.bay_side(p, c.lie) == 1), "đủ giường, đều trong trạm xá " + id)  # no-tr
+	var entry := ShipLayout.hold_entry(p)
+	var table: Dictionary = {}
+	for t: Dictionary in s.built.get("chart_tables", []):
+		if not bool(t.cabin):
+			table = t
+	var at: Vector3 = (table.pos as Vector3) + Vector3(0, 0, -(float(table.r) + 0.35))
+	var path: Array = world._ship_path(entry, func(v: Vector3) -> bool:
+		return ShipLayout.deck_of(p, v) == 1 and Vector2(v.x - at.x, v.z - at.z).length() < 0.35)
+	_check(not path.is_empty() and ShipLayout.bay_side(p, at) == -1, "vào được phòng thuyền phó " + id)  # no-tr
+	# Giường của phòng thuyền phó ngủ được (thay giường phòng sĩ quan cũ).
+	var bed: Vector3 = s.built.get("bed", Vector3.ZERO)
+	_check(ShipLayout.bay_side(p, bed + Vector3(0, 0.1, 0)) == -1, "có giường ngủ trong phòng thuyền phó " + id)  # no-tr
+	# Đẩy thẳng vào vách ngăn và vách trước (chỗ không có cửa) thì không lọt, kể cả bước dài (lag, chạy nhanh).
+	var lo := ShipLayout.level_y(p, 1)
+	var through := 0
+	var walls: Array = s.built.obstacles_hold
+	var far := ShipLayout.hold_half_width(p, float(bay.z0), 1) - 0.6
+	for step: float in [0.07, 0.25, 0.4]:
+		for k: Array in [[Vector3(1.0, lo, float(bay.z0) + 2.0), Vector2(-1, 0)], [Vector3(-1.0, lo, float(bay.z0) + 4.0), Vector2(1, 0)],
+				[Vector3(0.3, lo, float(bay.z0) - 0.6), Vector2(0, 1)], [Vector3(far, lo, float(bay.z0) - 0.6), Vector2(0, 1)],
+				[Vector3(-far, lo, float(bay.z0) - 0.6), Vector2(0, 1)], [Vector3(-far, lo, float(bay.z0) + 0.8), Vector2(0, -1)]]:
+			var v: Vector3 = k[0]
+			var side := ShipLayout.bay_side(p, v)
+			for n in 12:
+				v = ShipLayout.walk(p, s.obstacles, walls, v, (k[1] as Vector2) * step, true)
+				through += 1 if ShipLayout.bay_side(p, v) != side else 0
+	_check(through == 0, "không xuyên vách trạm xá " + id + " (%d)" % through)  # no-tr
+	# Đường của thuỷ thủ từ một phòng sang phòng kia đi qua cửa.
+	var from: Vector3 = Infirmary.cots(s)[0].stand
+	var route := Crew.route(p, from, at)
+	_check(route.any(func(q: Vector3) -> bool: return q.z < float(bay.z0)), "đường sang phòng bên đi qua cửa " + id)  # no-tr
 
 
 func _crew_of(s: Ship, kind: String) -> Array:
@@ -240,7 +290,9 @@ func _shots(s: Ship, f: Fighter) -> void:
 	world.hud.visible = false
 	var lo := ShipLayout.level_y(p, int(c.level))
 	var sx := signf(float(c.x))
-	for view: Array in [["giuong", Vector3(-sx * 0.9, lo + 2.0, float(c.z) + 2.4)], ["giuong_ben", Vector3(float(c.x) - sx * 1.7, lo + 1.6, float(c.z))],
+	# Tàu lớn: máy quay ở cùng phía vách ngăn với giường (đừng chụp nhầm phòng thuyền phó).
+	var near_x := 0.5 if not ShipLayout.sick_bay(p).is_empty() else -sx * 0.9
+	for view: Array in [["giuong", Vector3(near_x, lo + 2.0, float(c.z) + 2.4)], ["giuong_ben", Vector3(float(c.x) - sx * 1.7, lo + 1.6, float(c.z))],
 			["giuong_tren", Vector3(float(c.x) - sx * 0.25, lo + 2.55, float(c.z) + 0.1)]]:
 		cam.position = view[1]
 		cam.look_at(s.visual.to_global(Vector3(float(c.x), lo + 0.5, float(c.z))))

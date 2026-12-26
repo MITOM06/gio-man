@@ -729,35 +729,41 @@ static func _build_bow(cx: Dictionary) -> void:
 		if i > 0:
 			g.cyl(prev, pt, 0.13 * sc, 0.13 * sc, col.wale, 6)
 		prev = pt
-	# Xà mũi (bowsprit) dài như tàu thật: gốc trên cột bitt ngay trên boong, chạy qua đầu người, vươn xa quá mũi;
-	# đầu xà chính nối thêm một xà nhỏ (jib-boom).
+	# Xà mũi (bowsprit): gốc trong thân, chui lên khỏi boong, tì lên đầu sống mũi rồi vươn chéo ra trước;
+	# đầu xà chính nối thêm một xà nhỏ (jib-boom). Xem ShipLayout.bowsprit.
 	var mast_r: float = cx.mast_r
 	var bsp := ShipLayout.bowsprit(p)
 	var bs_a: Vector3 = bsp.heel
+	var bs_out: Vector3 = bsp.out
 	var bs_dir: Vector3 = bsp.dir
 	var bs_r: float = bsp.r
 	var bs_cap: Vector3 = bsp.cap
 	var bs_b: Vector3 = bsp.tip
-	g.cyl(bs_a - bs_dir * 0.2, bs_cap, bs_r, mast_r * 0.5, col.mast, 8, true, true)
+	g.cyl(bs_a, bs_cap, bs_r * 1.08, mast_r * 0.5, col.mast, 8, true, true)
 	var boom_up := Vector3(0.0, bs_r * 0.75, 0.0)
 	g.cyl(bs_cap - bs_dir * (L * 0.07) + boom_up, bs_b + boom_up, mast_r * 0.4, mast_r * 0.22, col.mast, 7, true, true)
 	g.box(bs_cap + boom_up * 0.5, Vector3(mast_r * 1.2, bs_r + mast_r * 1.1, 0.22), C_IRON)
 	var front: float = bsp.front
-	var at_front: Vector3 = bs_a + bs_dir * ((bs_a.z - front) / -bs_dir.z)
-	g.cyl(at_front - bs_dir * 0.14, at_front + bs_dir * 0.14, bs_r * 1.07, bs_r * 1.05, C_IRON, 8)
-	# Hai trụ đầu sống mũi (knightheads) ôm xà, ngoài chỗ đứng.
-	var kz := front + 0.25
-	var ky := bs_a.y + (bs_a.z - kz) * tan(0.19)
+	var rest: float = bsp.rest
+	var at_front := Vector3(0.0, rest, front)
+	# Đai chằng xà vào sống mũi (gammoning) và đai đầu sống mũi.
+	for back: float in [0.12, 0.34]:
+		g.cyl(at_front - bs_dir * (back + 0.06), at_front - bs_dir * (back - 0.06), bs_r * 1.14, bs_r * 1.14, C_IRON, 8)
+	# Hai trụ đầu sống mũi (knightheads) ôm hai bên xà.
+	var kz := front + 0.4
+	var ky := rest - 0.4 * tan(ShipLayout.BOWSPRIT_STEEVE)
 	for sx0: float in [1.0, -1.0]:
-		g.cyl(Vector3((bs_r + 0.07) * sx0, rail0 - 0.45, kz), Vector3((bs_r + 0.07) * sx0, ky + bs_r * 0.4, kz), 0.09 * sc, 0.08 * sc, col.wale, 6, true)
-	g.box(Vector3(0.0, ky - bs_r - 0.06, kz), Vector3(bs_r * 2.0 + 0.3, 0.12, 0.2), col.wale)
-	# Cột bitt đỡ gốc xà: một trụ giữa boong, người đi hai bên.
-	var fy := ShipLayout.floor_y(p, 0.0, bs_a.z)
-	g.box(Vector3(0.0, (fy + bs_a.y) * 0.5, bs_a.z), Vector3(0.24, bs_a.y - fy, 0.24), col.wale)
-	g.box(Vector3(0.0, fy + 0.06, bs_a.z), Vector3(0.38, 0.12, 0.38), col.wale.darkened(0.2))
-	g.box(Vector3(0.0, bs_a.y - bs_r - 0.05, bs_a.z), Vector3(0.36, 0.14, 0.3), col.wale.darkened(0.2))
-	g.cyl(bs_a - bs_dir * 0.02, bs_a + bs_dir * 0.18, bs_r * 1.1, bs_r * 1.1, C_IRON, 8)
-	_foot(cx, "tru_mui", 0, Vector3(-0.14, fy, bs_a.z - 0.14), Vector3(0.14, bs_a.y - bs_r, bs_a.z + 0.14))
+		g.cyl(Vector3((bs_r + 0.08) * sx0, rail0 - 0.5, kz), Vector3((bs_r + 0.08) * sx0, ky + bs_r * 0.7, kz), 0.09 * sc, 0.08 * sc, col.wale, 6, true)
+	# Cổ gỗ chèn quanh chỗ xà chui lên khỏi boong.
+	var fy := bs_out.y
+	g.box(Vector3(0.0, fy + 0.06, bs_out.z - 0.15), Vector3(bs_r * 2.0 + 0.3, 0.12, 0.5), col.wale.darkened(0.15))
+	# Vật cản theo từng khúc xà nhô trên boong: người đi hai bên.
+	var z1 := bs_out.z
+	while z1 > front + 0.2:
+		var z0 := maxf(front + 0.2, z1 - 0.4)
+		var top := rest - (z0 - front) * tan(ShipLayout.BOWSPRIT_STEEVE) + bs_r
+		_foot(cx, "xa_mui", 0, Vector3(-bs_r, ShipLayout.floor_y(p, 0.0, z1), z0), Vector3(bs_r, top, z1))
+		z1 = z0
 	cx["bs_a"] = bs_a
 	cx["bs_b"] = bs_b
 	# Tượng mũi: khối vàng vươn dưới bowsprit
@@ -1200,7 +1206,7 @@ static func _build_deck(cx: Dictionary) -> void:
 		kit.put("crate-bottles", Vector3(-(hb_f - 0.8), yf2, ShipLayout.z_of(p, tf)), -0.4, 0.55)
 		obst.append({"x": hb_f - 0.75, "z": ShipLayout.z_of(p, tf), "r": 0.5})
 		obst.append({"x": -(hb_f - 0.8), "z": ShipLayout.z_of(p, tf), "r": 0.5})
-	var cz2: float = (ShipLayout.bowsprit(p).heel as Vector3).z + 0.75
+	var cz2: float = (ShipLayout.bowsprit(p).out as Vector3).z + 0.9
 	var cy2 := ShipLayout.floor_y(p, 0.0, cz2)
 	_coil(g, Vector3(0.0, cy2, cz2), 0.36)
 	_foot(cx, "cuon_day_mui", 0, Vector3(-0.38, cy2, cz2 - 0.38), Vector3(0.38, cy2 + 0.22, cz2 + 0.38))
@@ -1910,7 +1916,6 @@ static func _build_rig(cx: Dictionary) -> void:
 			lines.append(_hp(p, tb, deck_y(p, tb) + p.bul, sx))
 
 	# Dây chằng mũi + buồm mũi (jib)
-	var bs_a: Vector3 = cx.bs_a
 	var bs_b: Vector3 = cx.bs_b
 	var fore: Vector3 = tops[0]
 	var fore_hd := deck_y(p, defs[0].t)
@@ -1933,7 +1938,7 @@ static func _build_rig(cx: Dictionary) -> void:
 	lines.append(jc)
 	lines.append(_hp(p, 0.3, deck_y(p, 0.3) + p.bul, 1.0))
 	if defs.size() >= 3:
-		var j2t := bs_a.lerp(bs_cap, 0.62) + Vector3(0.0, float(bsp.r), 0.0)
+		var j2t := (bsp.out as Vector3).lerp(bs_cap, 0.7) + Vector3(0.0, float(bsp.r), 0.0)
 		var j2h := Vector3(0.0, fore_hd + (fore.y - fore_hd) * 0.60, fore.z - mast_r)
 		var j2c := Vector3(0.0, maxf(fore_hd + 2.3, ShipLayout.floor_y(p, 0.0, fore.z - 2.0) + 2.9), fore.z - 2.0)
 		var jib2 := _patch_sail(j2t, j2h, j2c, j2c, Vector3(B * 0.05, 0, 0), sail_mat)
@@ -2802,7 +2807,11 @@ static func _build_hold(cx: Dictionary) -> void:
 			"phao":
 				_room_phao(cx, i, r)
 			"cabin":
-				_room_cabin(cx, i, r)
+				if ShipLayout.sick_bay(p).is_empty():
+					_room_cabin(cx, i, r)
+				else:
+					SickBay.build(cx)
+					continue     # khu này tự treo đèn
 		# Đèn lồng: mỗi khoang ít nhất một ngọn, khoang dài thì cách nhau ~9 m.
 		var length: float = float(r.z1) - float(r.z0)
 		var lamps := maxi(1, int(round(length / 9.0)))

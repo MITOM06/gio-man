@@ -355,6 +355,12 @@ func _draw() -> void:
 	var rn: Variant = world.get("ruins")
 	if rn != null and _on("kho_bau"):
 		(rn as Node).call("draw_map", self, c, origin, scale_m, rad, big, font)
+	var ws: Variant = world.get("waysides")
+	if ws != null:
+		(ws as Node).call("draw_map", self, c, origin, scale_m, rad, big, font)
+	var lh: Variant = world.get("lighthouses")
+	if lh != null:
+		(lh as Node).call("draw_map", self, c, origin, scale_m, rad, big, font)
 	var fr: Variant = world.get("frost")
 	if fr != null and _on("kho_bau"):
 		(fr as Node).call("draw_map", self, c, origin, scale_m, rad, big, font)

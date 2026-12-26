@@ -3,7 +3,10 @@ extends Node3D
 ## Đám đông ở một thị trấn cảng: người đi lại theo đường, đứng nói chuyện, mua bán ở chợ,
 ## ngồi quán và mép cầu tàu, trẻ con chạy, phu khuân hàng, lính tuần.
 ## - Lính tuần nhận ra người bị truy nã (>= 2 sao) thì hoá thành Fighter đánh người chơi.
-## - Người chơi vung kiếm / bắn súng / đánh nhau trong thị trấn: dân chạy tán loạn, truy nã tăng.
+## - AB4 (26/12): dân đánh trúng / bắn trúng được (bị thương rồi chạy, hết máu thì ngã chết, xác nằm theo LayBody);
+##   truy nã chỉ tăng khi trúng người (scripts/civilians.gd tính). Chém hụt: người đứng sát giật mình né ra.
+##   Nổ súng / có người bị chém: dân chạy tán loạn, lát sau người đứng nói chuyện, mua hàng, ngồi quán quay về chỗ cũ;
+##   lính tuần nghe súng thì chạy tới xem. Người chết được thay bằng người mới khi người chơi đã đi khỏi một lúc.
 ## Tự dựng đồ thị đường đi từ dữ liệu thị trấn của Island, bám mặt đất bằng Island.height_local.
 
 const NAMES := ["Dân cảng", "Bà bán cá", "Anh thợ rèn", "Cô thợ may", "Lão chài", "Gã phu bến", "Cậu học việc", "Bà hàng xóm"]
@@ -18,6 +21,10 @@ const LINES := [
 const FAR_ANIM := 60.0      # xa hơn: tắt animation, đứng yên
 const FAR_HIDE := 150.0     # xa hơn: ẩn hẳn
 const PANIC_R := 28.0
+const OUTFITS := ["villager", "villager", "sailor", "merchant", "villager", "tavern", "shipwright"]
+const FLEE_SPEED := 4.6
+const GUARD_LINES := ["Đi đứng cho đàng hoàng, thuyền trưởng.", "Có lệnh truy nã thì liệu mà tránh mặt bọn ta."]
+const REFILL_MS := 90000    # người chơi đi khỏi và đã chừng này từ lần có người chết: người mới tới thay
 
 var world: Node
 var isl: Island
@@ -33,9 +40,11 @@ var _tc := Vector2.ZERO
 var _pier_a := 0.0
 var _pier_b := 0.0
 var _rng := RandomNumberGenerator.new()
-var _last_reload := 0.0
-var _heat_t := 0.0
-var _was_swinging := false
+var corpses: Array = []      # Citizen đã chết, còn nằm đó
+var solids: Array = []       # bàn ghế quán do Crowd dựng (không có va chạm): [tâm toàn cục, bán kính], xác không nằm đè lên
+var _missing := 0            # số dân đã chết chưa có người thay
+var _lost_guards: Array = [] # lộ trình tuần của những lính đã chết
+var _kill_ms := 0
 var _counted: Dictionary = {}
 var _space: PhysicsDirectSpaceState3D
 
@@ -62,6 +71,17 @@ class Citizen extends Node3D:
 	var patrol: Array = []
 	var patrol_i := 0
 	var ground_off := 0.0
+	var seat_off := 0.0            # ground_off của chỗ ngồi (để ngồi lại sau khi hết hoảng)
+	var hp := Civilians.HP
+	var dead := false
+	var hit_t := 0.0               # vừa trúng đòn: khựng lại rồi mới chạy
+	var back := false              # hết hoảng: đang đi về chỗ đứng / ngồi cũ
+	var alarm_t := 0.0             # lính tuần: đang chạy tới chỗ có tiếng súng
+	var dead_t := 0.0
+	var lay_from := Vector3.ZERO   # đang đổ người vào chỗ nằm (LayBody)
+	var lay_yaw := 0.0
+	var lay_to: Dictionary = {}
+	var lay_k := 0.0
 
 
 func setup(w: Node, island: Island) -> void:
@@ -267,7 +287,7 @@ func _random_walk(c: Citizen, hops: int) -> void:
 
 func _spawn_people() -> void:
 	var talkable := 0
-	var outfits := ["villager", "villager", "sailor", "merchant", "villager", "tavern", "shipwright"]
+	var outfits := OUTFITS
 	# Người đi dạo (thủ phủ đông gấp đôi).
 	var village := not isl.has_port
 	var walkers := 11
@@ -326,6 +346,7 @@ func _spawn_people() -> void:
 		c4.spot = p3
 		c4.face = Vector3(_side.x, 0, _side.y) * sx
 		c4.ground_off = -0.48
+		c4.seat_off = -0.48
 	# Quán rượu ngoài trời: bàn + ghế dài, người ngồi uống.
 	_tavern_terrace()
 	# Trẻ con.
@@ -369,7 +390,7 @@ func _spawn_people() -> void:
 		gd.at = start
 		gd.role = "guard"
 		gd.display_name = "Lính tuần"
-		gd.lines = ["Đi đứng cho đàng hoàng, thuyền trưởng.", "Có lệnh truy nã thì liệu mà tránh mặt bọn ta."]
+		gd.lines = GUARD_LINES
 		gd.patrol = route
 		gd.patrol_i = (i * 2 + 1) % route.size()
 		gd.speed = 1.25
@@ -385,6 +406,7 @@ func _tavern_terrace() -> void:
 		g = _g(base)
 		if not _free_spot(g):
 			return
+	solids.append([g, 1.45])
 	var wood := Human.flat(Color(0.40, 0.27, 0.15), 0.9)
 	var yaw := atan2(_out.x, _out.y)
 	var table := MeshInstance3D.new()
@@ -458,9 +480,12 @@ func _process(delta: float) -> void:
 		# Ở xa: ẩn hết cho nhẹ máy.
 		if visible:
 			visible = false
+			_clear_corpses()
+		if (_missing > 0 or not _lost_guards.is_empty()) and Time.get_ticks_msec() - _kill_ms > REFILL_MS:
+			_repopulate()
 		return
 	visible = true
-	_watch_player(delta, ch, on_land, tc_g)
+	_watch_player(ch, on_land, tc_g)
 	for c_v in people:
 		if not is_instance_valid(c_v):
 			continue
@@ -470,11 +495,13 @@ func _process(delta: float) -> void:
 			c.visible = false
 			continue
 		c.visible = true
-		var animate := d < FAR_ANIM
+		# Người đang chạy / vừa trúng đòn thì ở xa vẫn cử động (bị bắn từ xa, chạy ra xa rồi còn phải quay về).
+		var animate := d < FAR_ANIM or c.flee_t > 0.0 or c.hit_t > 0.0 or c.back
 		c.human.anim.active = animate
 		if not animate:
 			continue
 		_step(c, delta, ch, on_land)
+	_update_corpses(delta)
 	_update_guards(delta, ch, on_land)
 
 
@@ -514,10 +541,16 @@ func _walk_to(c: Citizen, target: Vector3, spd: float, delta: float, ch: Node3D,
 
 
 func _step(c: Citizen, delta: float, ch: Node3D, on_land: bool) -> void:
+	if c.hp < Civilians.HP:
+		c.hp = minf(Civilians.HP, c.hp + Civilians.HEAL * delta)
+		c.human.set_wounds(1.0 - c.hp / Civilians.HP)
+	if c.hit_t > 0.0:
+		c.hit_t -= delta       # vừa trúng đòn: khựng lại ôm vết thương rồi mới chạy
+		return
 	# Đang chạy trốn.
 	if c.flee_t > 0.0:
 		c.flee_t -= delta
-		var np := c.global_position + c.flee_dir * 4.6 * delta
+		var np := c.global_position + c.flee_dir * FLEE_SPEED * delta
 		var gy := ground_y(np.x, np.z)
 		var walled := not _clear_line(c.global_position, c.global_position + c.flee_dir * 0.9)
 		if not walled and (gy > 0.5 or _on_pier(np.x, np.z)):
@@ -526,7 +559,7 @@ func _step(c: Citizen, delta: float, ch: Node3D, on_land: bool) -> void:
 		else:
 			c.flee_dir = c.flee_dir.rotated(Vector3.UP, 1.2)
 		_face_to(c, c.flee_dir, delta, 12.0)
-		c.human.gait(Human.A_SPRINT, c.speed)
+		c.human.gait(Human.A_SPRINT, FLEE_SPEED)
 		if c.carry != null:
 			c.carry.visible = false
 		if c.flee_t <= 0.0:
@@ -534,8 +567,12 @@ func _step(c: Citizen, delta: float, ch: Node3D, on_land: bool) -> void:
 			c.path = []
 			c.wait = _rng.randf_range(2.0, 5.0)
 			if c.kind in ["talker", "buyer", "sitter"]:
-				c.kind = "walker"     # sau khi hoảng thì đi lang thang, không về chỗ cũ
-				c.ground_off = 0.0
+				# Hết hoảng: đứng thở một lúc rồi đi về chỗ cũ.
+				c.path = _route(c.at, _nearest_node(c.spot))
+				c.back = true
+		return
+	if c.back:
+		_step_back(c, delta, ch, on_land)
 		return
 	match c.kind:
 		"walker", "kid":
@@ -593,11 +630,13 @@ func _step(c: Citizen, delta: float, ch: Node3D, on_land: bool) -> void:
 			c.carry.visible = c.loaded
 			c.human.gait("u2/Walk_Carry" if c.loaded else Human.A_WALK, c.speed, 0.2)
 		"guard":
+			c.alarm_t = maxf(0.0, c.alarm_t - delta)
 			if c.wait > 0.0:
 				c.wait -= delta
 				c.human.play(Human.A_IDLE, 0.2)
 				return
 			if c.path.is_empty():
+				c.alarm_t = 0.0
 				var goal2: int = c.patrol[c.patrol_i]
 				c.path = _route(c.at, goal2)
 				c.patrol_i = (c.patrol_i + 1) % c.patrol.size()
@@ -605,73 +644,226 @@ func _step(c: Citizen, delta: float, ch: Node3D, on_land: bool) -> void:
 					c.wait = 2.0
 					return
 			var nx3: int = c.path[0]
-			if _walk_to(c, nodes[nx3], c.speed, delta, ch, on_land):
+			# Nghe súng: chạy tới chỗ có tiếng nổ, tới nơi đứng ngó rồi đi tuần tiếp.
+			var run := 2.6 if c.alarm_t > 0.0 else 1.0
+			if _walk_to(c, nodes[nx3], c.speed * run, delta, ch, on_land):
 				c.at = nx3
 				c.path.pop_front()
 				if c.path.is_empty():
 					c.wait = _rng.randf_range(1.0, 3.0)
-			c.human.play("Walk_Formal", 0.2)
+					c.alarm_t = 0.0
+			if c.alarm_t > 0.0:
+				c.human.gait(Human.A_JOG, c.speed * run, 0.2)
+			else:
+				c.human.play("Walk_Formal", 0.2)
 
 
-# ---------- Hoảng loạn, truy nã ----------
+# ---------- Hoảng loạn ----------
 
-func panic(src: Vector3, radius := PANIC_R) -> void:
+## Bắt đầu / kéo dài quãng chạy trốn khỏi src. Trả true nếu vừa mới bắt đầu chạy.
+func _flee(c: Citizen, src: Vector3, t: float) -> bool:
+	var fresh := c.flee_t <= 0.0
+	if fresh:
+		var to := c.global_position - src
+		to.y = 0.0
+		c.flee_dir = (to.normalized() if to.length() > 0.1 else Vector3.RIGHT).rotated(Vector3.UP, _rng.randf_range(-0.5, 0.5))
+		c.ground_off = 0.0
+		c.back = false
+	c.flee_t = maxf(c.flee_t, t)
+	return fresh
+
+
+## Dân trong bán kính bỏ chạy khỏi src. gun = tiếng súng: chạy lâu hơn, lính tuần chạy tới xem.
+## Trả về những người vừa bắt đầu chạy (để chọn người la lên).
+func panic(src: Vector3, radius := PANIC_R, gun := false) -> Array:
+	var started: Array = []
+	var called := 0
 	for c_v in people:
 		if not is_instance_valid(c_v):
 			continue
 		var c: Citizen = c_v
+		var dist := Vector2(c.global_position.x - src.x, c.global_position.z - src.z).length()
 		if c.kind == "guard":
+			if gun and dist < radius + 25.0 and c.alarm_t <= 0.0:
+				# Người sau dừng sớm hơn một nút đường, khỏi dồn cả vào một chỗ.
+				c.path = _route(c.at, _nearest_node(src))
+				c.path.resize(maxi(0, c.path.size() - called))
+				called += 1
+				c.wait = 0.0
+				c.alarm_t = 14.0 if not c.path.is_empty() else 0.0
 			continue
-		var to := c.global_position - src
-		to.y = 0.0
-		if to.length() > radius:
+		if dist > radius:
 			continue
-		if c.flee_t <= 0.0:
-			c.flee_dir = (to.normalized() if to.length() > 0.1 else Vector3.RIGHT).rotated(Vector3.UP, _rng.randf_range(-0.5, 0.5))
-			if c.ground_off != 0.0:
-				c.ground_off = 0.0
-		c.flee_t = _rng.randf_range(5.0, 8.0)
+		if _flee(c, src, _rng.randf_range(8.0, 12.0) if gun else _rng.randf_range(5.0, 8.0)):
+			started.append(c)
+	return started
 
 
-func _watch_player(delta: float, ch: Node3D, on_land: bool, tc_g: Vector3) -> void:
+## Kiếm vung sát người mà không trúng: giật mình né ra vài bước, rồi thôi.
+func startle(c: Citizen, src: Vector3) -> void:
+	if is_instance_valid(c) and not c.dead and c.kind != "guard":
+		_flee(c, src, _rng.randf_range(1.2, 2.0))
+
+
+## Người đứng nói chuyện / mua hàng / ngồi quán đi về chỗ cũ sau khi hết hoảng. Không có đường về thì đi lang thang.
+func _step_back(c: Citizen, delta: float, ch: Node3D, on_land: bool) -> void:
+	if c.wait > 0.0:
+		c.wait -= delta
+		c.human.play(Human.A_IDLE, 0.25)
+		return
+	c.human.gait(Human.A_WALK, c.speed, 0.2)
+	if not c.path.is_empty():
+		var nx: int = c.path[0]
+		if _walk_to(c, nodes[nx], c.speed, delta, ch, on_land):
+			c.at = nx
+			c.path.pop_front()
+		return
+	var home := Vector3(c.spot.x, ground_y(c.spot.x, c.spot.z), c.spot.z)
+	var d := Vector2(home.x - c.global_position.x, home.z - c.global_position.z).length()
+	if d > 0.4 and (d > 16.0 or not _clear_line(c.global_position, home)):
+		c.back = false
+		c.kind = "walker"
+		c.wait = 1.0
+		return
+	if _walk_to(c, home, c.speed, delta, ch, on_land):
+		c.back = false
+		c.ground_off = c.seat_off
+		c.talk_t = 0.0
+
+
+func _watch_player(ch: Node3D, on_land: bool, tc_g: Vector3) -> void:
 	if ch == null or not on_land or not bool(ch.get("alive")):
-		_last_reload = 0.0
 		return
 	var p := ch.global_position
 	var in_town := Vector2(p.x - tc_g.x, p.z - tc_g.z).length() < Island.TOWN_R + 20.0 or _on_pier(p.x, p.z)
 	if not in_town:
-		_last_reload = float(ch.get("reload_t"))
 		return
-	var witnesses := 0
-	for c_v in people:
-		if is_instance_valid(c_v) and (c_v as Citizen).global_position.distance_to(p) < 25.0 and (c_v as Citizen).kind != "guard":
-			witnesses += 1
-	# Bắn súng trong thị trấn.
-	var rl := float(ch.get("reload_t"))
-	if rl > _last_reload + 0.2:
-		panic(p, 40.0)
-		if witnesses > 0:
-			world.call("_add_notoriety", 0.35, tr("nổ súng giữa thị trấn"))
-	_last_reload = rl
-	# Vung kiếm / đánh nhau.
-	var swinging := float(ch.get("_atk_t")) >= 0.0
+	# Đang đấu kiếm với lính tuần giữa phố: dân quanh đó chạy. Chĩa súng: người đứng gần lánh ra.
+	# (Vung kiếm không trúng ai, nổ súng không trúng ai thì không tính truy nã: scripts/civilians.gd.)
 	var fighting := false
 	for f_v in guards_fighting:
 		if is_instance_valid(f_v) and (f_v as Fighter).alive and (f_v as Fighter).state == "combat":
 			fighting = true
 			break
-	if swinging and not _was_swinging and witnesses > 0:
-		# Mỗi nhát kiếm giữa đám đông là một lần bị nhìn thấy.
-		world.call("_add_notoriety", 0.12, tr("vung kiếm giữa thị trấn"))
-	_was_swinging = swinging
-	if swinging or fighting:
+	if fighting:
 		panic(p)
-		_heat_t += delta
-		if _heat_t > 1.5 and witnesses > 0:
-			_heat_t = 0.0
-			world.call("_add_notoriety", 0.15, tr("đánh nhau trong thị trấn"))
-	elif bool(ch.get("aiming")) and witnesses > 0:
+	elif bool(ch.get("aiming")):
 		panic(p, 12.0)
+
+
+# ---------- Trúng đòn, xác ----------
+
+## Người chơi đánh / bắn trúng một người (scripts/civilians.gd gọi, tính truy nã theo kết quả).
+## Trả "hurt" | "dead" | "guard" (lính tuần: rút kiếm đánh trả) | "" (trẻ con: không bị thương).
+func hit(c: Citizen, dmg: float, from: Vector3, kind: String) -> String:
+	if not is_instance_valid(c) or c.dead or not people.has(c):
+		return ""
+	var ch: Node3D = world.get("character")
+	if c.kind == "guard":
+		var pos := c.global_position
+		var f := _turn_hostile(c, ch)
+		for o_v in people.duplicate():
+			if is_instance_valid(o_v) and (o_v as Citizen).kind == "guard" and (o_v as Citizen).global_position.distance_to(pos) < 40.0:
+				_turn_hostile(o_v as Citizen, ch)
+		if f != null:
+			f.hurt(dmg, ch, kind)
+		return "guard"
+	if c.kind == "kid":
+		_flee(c, from, _rng.randf_range(6.0, 9.0))
+		return ""
+	c.hp -= dmg
+	var at := c.global_position + Vector3(0, 1.2 * c.human.scale.y, 0)
+	var dir := c.global_position - from
+	dir.y = 0.0
+	FX.blood(world, at, dir)
+	FX.flash_body(c.human)
+	if kind == "sword":
+		FX.impact(world, at - dir.normalized() * 0.3, -dir)
+	c.human.anim.active = true
+	c.human.set_wounds(1.0 - maxf(c.hp, 0.0) / Civilians.HP)
+	if c.hp <= 0.0:
+		_kill(c, from)
+		return "dead"
+	Sfx.play("hurt", c.global_position, -2.0, Civilians.voice_pitch(c))
+	c.hit_t = 0.45
+	c.human.restart(Human.A_HIT, 0.05)
+	c.flee_t = 0.0
+	_flee(c, from, _rng.randf_range(10.0, 14.0))
+	return "hurt"
+
+
+func _kill(c: Citizen, from: Vector3) -> void:
+	c.dead = true
+	c.flee_t = 0.0
+	c.hit_t = 0.0
+	c.back = false
+	people.erase(c)
+	isl.npcs.erase(c)
+	corpses.append(c)
+	_missing += 1
+	_kill_ms = Time.get_ticks_msec()
+	if c.carry != null:
+		c.carry.visible = false
+	var to := from - c.global_position
+	to.y = 0.0
+	if to.length() > 0.2:
+		c.rotation.y = atan2(to.x, to.z)      # quay mặt về phía đòn, ngã ngửa ra sau
+	# Chỗ nằm: mặt đất / mặt cầu tàu ngay dưới chân (người đang ngồi thả chân thì kéo lên mặt cầu).
+	var pos := c.global_position
+	pos.y = ground_y(pos.x, pos.z)
+	c.ground_off = 0.0
+	var r := Civilians.lay(world, c, isl, self, pos, c.rotation.y, LayBody.DEAD)
+	c.set_meta("lay", r.pts)
+	c.lay_from = c.global_position
+	c.lay_yaw = c.rotation.y
+	c.lay_to = r
+	c.lay_k = 0.0
+	c.visible = true
+	c.human.restart(Human.A_DEATH, 0.1, 1.3)
+	Sfx.play("death", c.global_position, -3.0, Civilians.voice_pitch(c))
+	Civilians.lying.append(c)
+
+
+func _update_corpses(delta: float) -> void:
+	for c_v in corpses.duplicate():
+		var c: Citizen = c_v
+		if not c.lay_to.is_empty():
+			c.lay_k = minf(1.0, c.lay_k + delta / Fighter.LAY_T)
+			c.global_position = c.lay_from.lerp(c.lay_to.pos, c.lay_k)
+			c.rotation.y = lerp_angle(c.lay_yaw, float(c.lay_to.yaw), c.lay_k)
+			if c.lay_k >= 1.0:
+				c.lay_to = {}
+		c.dead_t += delta
+		if c.dead_t > Civilians.BODY_T:
+			corpses.erase(c)
+			Civilians.lying.erase(c)
+			c.queue_free()
+
+
+func _clear_corpses() -> void:
+	for c_v in corpses:
+		Civilians.lying.erase(c_v)
+		(c_v as Node).queue_free()
+	corpses.clear()
+
+
+## Người chơi đã đi khỏi một lúc: có người mới tới thay dân và lính tuần đã chết.
+func _repopulate() -> void:
+	for i in _missing:
+		var n := _rand_node()
+		var c := _new_citizen(OUTFITS[_rng.randi() % OUTFITS.size()], "walker", nodes[n])
+		c.at = n
+		c.speed = _rng.randf_range(1.2, 1.6)
+		c.wait = _rng.randf() * 4.0
+	_missing = 0
+	var gi := 0
+	for patrol: Array in _lost_guards:
+		if not patrol.is_empty():
+			# Rải dọc tuyến như lúc dựng ban đầu: cùng một nút thì mấy lính trùng khít rồi đi dính chùm.
+			var gd := _make_guard(nodes[patrol[(gi * 2) % patrol.size()]], patrol, GUARD_LINES)
+			gd.patrol_i = (gi * 2 + 1) % patrol.size()
+			gi += 1
+	_lost_guards.clear()
 
 
 # ---------- Lính tuần ----------
@@ -709,14 +901,16 @@ func _update_guards(delta: float, ch: Node3D, on_land: bool) -> void:
 		var f: Fighter = f_v
 		if not f.alive and not _counted.has(f.get_instance_id()):
 			_counted[f.get_instance_id()] = true
+			_lost_guards.append(f.get_meta("crowd_patrol", []))
+			_kill_ms = Time.get_ticks_msec()
 			world.call("_add_notoriety", 0.5, tr("hạ lính cảng"))
 		elif f.alive and f.state == "idle" and Game.wanted_stars() < 2:
 			_restore_guard(f)
 
 
-func _turn_hostile(c: Citizen, ch: Node3D) -> void:
-	if not is_instance_valid(c) or c.kind != "guard":
-		return
+func _turn_hostile(c: Citizen, ch: Node3D) -> Fighter:
+	if not is_instance_valid(c) or c.kind != "guard" or not people.has(c):     # không còn trong people: đã hoá rồi
+		return null
 	var pos := c.global_position
 	isl.npcs.erase(c)
 	people.erase(c)
@@ -732,6 +926,7 @@ func _turn_hostile(c: Citizen, ch: Node3D) -> void:
 	f.alert(ch)
 	guards_fighting.append(f)
 	c.queue_free()
+	return f
 
 
 func _restore_guard(f: Fighter) -> void:
@@ -742,12 +937,17 @@ func _restore_guard(f: Fighter) -> void:
 	f.queue_free()
 	if patrol.is_empty():
 		return
+	_make_guard(pos, patrol, ["Lần này tha cho ngươi."])
+
+
+func _make_guard(pos: Vector3, patrol: Array, lines: Array) -> Citizen:
 	var gd := _new_citizen("guard", "guard", pos)
 	gd.at = _nearest_node(pos)
 	gd.role = "guard"
 	gd.display_name = "Lính tuần"
-	gd.lines = ["Lần này tha cho ngươi."]
+	gd.lines = lines
 	gd.patrol = patrol
 	gd.speed = 1.25
 	gd.human.set_weapon("sword")
 	isl.npcs.append(gd)
+	return gd

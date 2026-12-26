@@ -317,6 +317,33 @@ msgstr "round shot"
 msgid "đạn xích"
 msgstr "chain shot"
 
+msgid "đạn pháo cối"
+msgstr "mortar shells"
+
+msgid "Nạp %s (còn %d viên)."
+msgstr "Loading %s (%d left)."
+
+msgid "Trong kho không còn loại đạn nào khác."
+msgstr "No other shot type left in the magazine."
+
+msgid "Hết %s. Ghé xưởng tàu ở cảng mua thêm (nút Đạn pháo)."
+msgstr "Out of %s. Buy more at a port shipyard (Ammunition button)."
+
+msgid "Hết %s: chuyển sang %s (còn %d viên)."
+msgstr "Out of %s: switching to %s (%d left)."
+
+msgid "Hết sạch đạn pháo mạn! Ghé xưởng tàu ở cảng mua thêm (nút Đạn pháo)."
+msgstr "Not a single broadside shot left! Buy more at a port shipyard (Ammunition button)."
+
+msgid "Hết thùng thuốc nổ thả đuôi. Ghé xưởng tàu ở cảng mua thêm (nút Đạn pháo)."
+msgstr "Out of stern powder barrels. Buy more at a port shipyard (Ammunition button)."
+
+msgid "Thu đạn từ kho tàu địch: %s."
+msgstr "Taken from the enemy's magazine: %s."
+
+msgid "Đạn pháo có hạn, kho đạn tròn đã vơi quá nửa. Mua thêm ở xưởng tàu của cảng (nút Đạn pháo)."
+msgstr "Shot is limited and your round shot is below half. Buy more at a port shipyard (Ammunition button)."
+
 msgid "Đạn xích và đạn nặng mở sau khi nâng \"Pháo mạn nặng\" cấp 1 ở xưởng tàu."
 msgstr "Chain and heavy shot unlock after upgrading \"Heavy broadside\" to level 1 (port, Ship upgrades tab)."
 
@@ -1105,6 +1132,222 @@ msgstr "[G] Grapple and board %s"
 msgid "Chờ dây kéo hai tàu gần thêm rồi mới đu sang được"
 msgstr "Wait for the lines to haul the ships closer before swinging across"
 
+msgid "Xà mũi hẹp: W/S đi, A/D giữ thăng bằng."
+msgstr "The bowsprit is narrow: W/S to walk, A/D to keep balance."
+
+msgid "Trượt chân rơi khỏi xà mũi!"
+msgstr "You slipped off the bowsprit!"
+
+msgid "[F] Bước lên xà mũi"
+msgstr "[F] Step onto the bowsprit"
+
+msgid "Pháo cảng %s nổ súng đánh trả %s!"
+msgstr "The harbour guns of %s open fire on %s!"
+
+msgid "Tàu của bạn đang bị tấn công! Anh em trên tàu đánh trả."
+msgstr "Your ship is under attack! The crew aboard is fighting back."
+
+msgid "Tàu của bạn sắp chìm!"
+msgstr "Your ship is about to sink!"
+
+msgid "Tàu của bạn đã vỡ quá nửa thân!"
+msgstr "Your ship's hull is more than half wrecked!"
+
+msgid "Anh em nhổ neo, đưa tàu ra đánh."
+msgstr "The crew weighs anchor and takes her out to fight."
+
+msgid "Địch đã bị đánh lui. Anh em đưa tàu về đón bạn."
+msgstr "The enemy is beaten off. The crew is bringing the ship back for you."
+
+msgid "Địch đã bị đánh lui, tàu vẫn đậu chờ bạn."
+msgstr "The enemy is beaten off. The ship is still moored, waiting for you."
+
+msgid "Không đuổi theo nữa, anh em đưa tàu về đón bạn."
+msgstr "The crew gives up the chase and is bringing the ship back for you."
+
+msgid "chỗ đón bạn"
+msgstr "your pickup spot"
+
+msgid "Tàu đã thả neo gần bạn, bơi ra là lên được."
+msgstr "The ship is anchored near you. Swim out to board."
+
+msgid "Không đưa tàu tới gần hơn được, anh em thả neo chờ."
+msgstr "The crew can't bring her any closer and waits at anchor."
+
+msgid "Tàu đã cập lại cầu tàu %s chờ bạn."
+msgstr "The ship is back at the %s pier, waiting for you."
+
+msgid "Tàu của bạn bị đánh chìm khi bạn vắng mặt."
+msgstr "Your ship was sunk while you were away."
+
+msgid "Hải đăng Mũi Sương"
+msgstr "Mist Point Light"
+
+msgid "Hải đăng Ghềnh Đá"
+msgstr "Rock Head Light"
+
+msgid "Hải đăng Hòn Én"
+msgstr "Swallow Rock Light"
+
+msgid "Hải đăng Đồng Muối"
+msgstr "Salt Flats Light"
+
+msgid "[F] Leo thang lên phòng đèn"
+msgstr "[F] Climb to the lantern room"
+
+msgid "Hải đăng %s"
+msgstr "%s Lighthouse"
+
+msgid "%s: đứng trên phòng đèn nhìn được rất xa."
+msgstr "%s: you can see a long way from the lantern room."
+
+msgid "Nông trại Bờ Tre"
+msgstr "Bamboo Bank Farm"
+
+msgid "Mỏ đá Hang Dơi"
+msgstr "Bat Cave Quarry"
+
+msgid "Trạm gác Đèo Gió"
+msgstr "Windy Pass Guard Post"
+
+msgid "Chợ ven đường Ba Ngả"
+msgstr "Three Ways Roadside Market"
+
+msgid "Đồn cổ đổ nát"
+msgstr "Old Ruined Fort"
+
+msgid "Đã tới %s. Ghi lên hải đồ."
+msgstr "Reached %s. Marked on the chart."
+
+msgid "Bác nông dân"
+msgstr "Farmer"
+
+msgid "Đất ven đường này tốt lắm, rau cải bán xuống cảng mỗi tuần hai chuyến."
+msgstr "Good soil by this road. We cart greens down to port twice a week."
+
+msgid "Nghe nói mỏ đá phía đông nam vừa đào trúng một mạch lạ. Thợ ở đó kín miệng lắm."
+msgstr "Word is the quarry to the south-east struck a strange vein. The men there say nothing."
+
+msgid "Cô gái vắt sữa"
+msgstr "Milkmaid"
+
+msgid "Đêm nào đèn hải đăng ngoài mũi cũng quét qua sân nhà tôi. Quen rồi, tắt đi lại khó ngủ."
+msgstr "The lighthouse on the point sweeps my yard every night. I'm used to it; in the dark I can't sleep."
+
+msgid "[F] Bới ụ rơm"
+msgstr "[F] Search the haystack"
+
+msgid "Trong ụ rơm có một túi tiền cũ ai giấu từ lâu: +%s vàng."
+msgstr "An old purse someone hid in the hay long ago: +%s gold."
+
+msgid "[F] Kéo gàu giếng"
+msgstr "[F] Draw up the bucket"
+
+msgid "Gàu kéo lên lẫn mấy đồng bạc dưới đáy giếng: +%s vàng."
+msgstr "The bucket brings up silver from the bottom of the well: +%s gold."
+
+msgid "Cai mỏ"
+msgstr "Quarry foreman"
+
+msgid "Đá ở đây chở đi xây pháo đài suốt dọc bờ. Xe goòng nặng, đừng đứng chắn đường ray."
+msgstr "Stone from here builds forts all along the coast. The carts are heavy, keep off the rails."
+
+msgid "Trong hầm còn sót ít quặng vàng thợ đánh rơi. Ai nhặt được thì của người đó."
+msgstr "Some gold ore got dropped in the adit. Finders keepers."
+
+msgid "Phu đá"
+msgstr "Quarryman"
+
+msgid "Trạm gác trên đường phía tây bắc dạo này tăng lính. Chắc sợ cướp biển lên bờ."
+msgstr "The guard post on the north-west road has more soldiers lately. Afraid of pirates coming ashore, I'd say."
+
+msgid "[F] Nhặt quặng vàng"
+msgstr "[F] Pick up the gold ore"
+
+msgid "Mấy cục quặng óng ánh trong góc hầm: +%s vàng."
+msgstr "A few glittering lumps in the corner of the adit: +%s gold."
+
+msgid "[F] Lục hòm đồ nghề"
+msgstr "[F] Search the tool chest"
+
+msgid "Hòm đồ nghề giấu sau đống đá: +%s vàng."
+msgstr "A tool chest hidden behind the stone pile: +%s gold."
+
+msgid "Đội trưởng trạm gác"
+msgstr "Post sergeant"
+
+msgid "Đường này qua là tới thành. Đi đứng đàng hoàng thì chẳng ai làm khó."
+msgstr "This road leads to the city. Behave and nobody will trouble you."
+
+msgid "Muốn nhìn xa thì leo lên chòi. Trời trong thấy được cả đèn hải đăng ngoài mũi."
+msgstr "Climb the watchtower if you want a view. On a clear day you can see the lighthouse on the point."
+
+msgid "Lính gác đường"
+msgstr "Road sentry"
+
+msgid "Phu mỏ kể dưới đồn đổ phía đông còn hầm tiền của quân cũ. Tôi thì chẳng dám ra đó ban đêm."
+msgstr "The quarrymen say the old army left money under the ruined fort to the east. I wouldn't go there at night."
+
+msgid "[F] Lục rương trực"
+msgstr "[F] Search the duty chest"
+
+msgid "Rương trực bỏ quên, có cả một mảnh giấy vẽ tay: +%s vàng."
+msgstr "A forgotten duty chest, with a hand-drawn scrap of paper: +%s gold."
+
+msgid "Bà bán cam"
+msgstr "Orange seller"
+
+msgid "Cam ngọt đây! Đi đường xa mua vài quả cho đỡ khát."
+msgstr "Sweet oranges! Take a few for the long road."
+
+msgid "Bờ này giờ có thêm mấy ngọn hải đăng, tàu đi đêm đỡ đâm đá."
+msgstr "There are more lighthouses on this coast now. Fewer ships hit the rocks at night."
+
+msgid "Chủ quán nước"
+msgstr "Teahouse keeper"
+
+msgid "Ngồi nghỉ chân đi. Từ đây đi tiếp là tới phố Kim Sa."
+msgstr "Rest your feet. Keep on from here and you reach Kim Sa town."
+
+msgid "Đồn cổ đổ nát cạnh đường phía đông nam, bọn trẻ bảo trên đỉnh còn đồ chưa ai lấy."
+msgstr "The old ruined fort by the south-east road: the children say something is still up top."
+
+msgid "Ông bán gốm"
+msgstr "Potter"
+
+msgid "Gốm này từ Làng Lò Gốm chở xuống, gõ thử nghe tiếng là biết."
+msgstr "This pottery comes down from the kiln village. Tap it and you'll hear."
+
+msgid "[F] Nhặt túi rơi dưới xe"
+msgstr "[F] Pick up the purse under the cart"
+
+msgid "Một túi tiền ai đánh rơi gầm xe: +%s vàng."
+msgstr "A purse someone dropped under the cart: +%s gold."
+
+msgid "Ông lão nhặt củi"
+msgstr "Old woodgatherer"
+
+msgid "Đồn này bỏ hoang từ hồi ông nội tôi còn trẻ. Lính rút đi vội lắm."
+msgstr "This fort was abandoned when my grandfather was young. The soldiers left in a great hurry."
+
+msgid "Bệ tháp phía trong còn bậc đá đi lên được. Cẩn thận, đá rêu trơn."
+msgstr "The steps up the old tower base still hold. Careful, the moss is slippery."
+
+msgid "[F] Cạy phiến đá lỏng"
+msgstr "[F] Pry up the loose slab"
+
+msgid "Dưới phiến đá là quỹ lương của lính đồn cũ: +%s vàng."
+msgstr "Under the slab lies the old garrison's pay chest: +%s gold."
+
+msgid "[F] Bới đống gạch vụn"
+msgstr "[F] Dig through the rubble"
+
+msgid "Vài đồng bạc kẹt trong gạch vụn: +%s vàng."
+msgstr "A few silver coins stuck in the rubble: +%s gold."
+
+msgid "chòi gác"
+msgstr "watchtower"
+
 # --- AB2 khu tuyết (scripts/frost.gd) ---
 
 msgid "Tàu Bạch Nhạn kẹt băng"
@@ -1274,3 +1517,15 @@ msgstr "The three wind keepers now all look inward. The stone door sinks."
 
 msgid "Bí mật Băng Hải: đã tìm thấy %d/%d · khám phá hết %d"
 msgstr "Secrets of the Ice Sea: %d/%d found · %d fully explored"
+
+msgid "Tàu hết đạn pháo! Anh em rút về đón bạn."
+msgstr "Your ship is out of shot! The crew is pulling back to pick you up."
+
+msgid "Tàu hết đạn pháo! Anh em nép tại chỗ, bạn về ngay đi."
+msgstr "Your ship is out of shot! The crew is holding on where it lies. Get back now."
+
+msgid "Tàu của bạn đang đánh nhau, xưởng không làm gì được. Đợi tàu về đã."
+msgstr "Your ship is in a fight, the yard can't work on it. Wait until it returns."
+
+msgid "Tàu của bạn không ở cảng này, xưởng không làm gì được."
+msgstr "Your ship isn't at this port, the yard can't work on it."

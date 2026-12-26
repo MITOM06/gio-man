@@ -14,8 +14,45 @@ const CABIN_MIN_H := 2.0        # khoang dưới lầu lái phải cao ít nhấ
 const DOOR_OPEN := 0.85         # cửa mở quá chừng này mới đi qua được
 const HATCH_TOP := 2.1          # [F] Xuống hầm: đứng quanh đoạn đầu miệng hầm dài chừng này (m)
 const COAMING_H := 0.4          # gờ chắn nước quanh miệng hầm cao chừng này (đầu lối xuống chỉ là ngưỡng thấp)
-const BOW_HEAD := 2.2           # mặt dưới xà mũi cao hơn sàn boong chừng này ở chỗ thấp nhất (đi lọt đầu)
+const BOWSPRIT_STEEVE := 0.38  # góc ngóc của xà mũi (rad, ~22°)
 const STERN_L := 32.0           # tàu dài từ cỡ này có hai pháo đuôi (scripts/ship_builder.gd)
+
+# Tiện nghi theo cỡ tàu (AE2): tàu thật càng nhỏ càng ít chỗ. Một chỗ duy nhất, mọi nơi khác hỏi qua amenities().
+#                      nhỏ (< 29 m)         vừa (< 45 m)             lớn
+#   súng đuổi ở mũi    không                có                       có
+#   pháo đuôi          không                có (từ STERN_L)          có
+#   phòng ngủ lính     không                có                       có
+#   trạm xá            2 chiếu trong kho    giường kê trong khoang   khu riêng có vách (+ phòng thuyền phó)
+const MID_L := 29.0             # tàu dài từ cỡ này là cỡ vừa
+const BIG_L := 45.0             # tàu dài từ cỡ này là tàu lớn
+const BAY_HALL := 1.9           # khoảng đệm giữa vách khoang và vách trước khu trạm xá / thuyền phó
+const BAY_DOOR_X := 1.45        # tâm hai cửa (trạm xá bên phải x > 0, thuyền phó bên trái x < 0)
+const BAY_DOOR_HW := 0.6        # nửa bề rộng cửa
+
+
+static func size_of(p: Dictionary) -> int:
+	var L: float = p.L
+	return 0 if L < MID_L else (1 if L < BIG_L else 2)
+
+
+static func amenities(p: Dictionary) -> Dictionary:
+	var k := size_of(p)
+	return {"size": k, "bow_guns": k >= 1, "stern_guns": float(p.L) >= STERN_L, "bunks": k >= 1,
+		"cots": k >= 1, "sick_bay": k >= 2}
+
+
+## Khu trạm xá + phòng thuyền phó của tàu lớn: tầng 1, đuôi tàu, chia đôi bằng vách dọc ở x = 0.
+## { level, z0 (vách trước, có hai cửa), z1 (vách đuôi khoang) }. {} nếu tàu không đủ lớn.
+static func sick_bay(p: Dictionary) -> Dictionary:
+	return _plan(p).bay
+
+
+## Điểm ở khu nào: 1 = trạm xá, -1 = phòng thuyền phó, 0 = ngoài hai phòng.
+static func bay_side(p: Dictionary, pos: Vector3) -> int:
+	var b := sick_bay(p)
+	if b.is_empty() or deck_of(p, pos) != int(b.level) or pos.z <= float(b.z0):
+		return 0
+	return 1 if pos.x > 0.0 else -1
 
 
 static func t_of(p: Dictionary, z: float) -> float:
@@ -102,8 +139,10 @@ static func deck_half_width(p: Dictionary, z: float) -> float:
 ## tới sát chỗ hai mạn chụm lại ở mũi và sát lan can đuôi.
 static func deck_range(p: Dictionary) -> Vector2:
 	var L: float = p.L
-	# Trạm mũi nơi nửa bề ngang boong còn 0,55 m (đứng vừa một người); ngược công thức ShipBuilder.plan.
-	var k := clampf(0.55 / (float(p.B) * 0.5), 0.0, 1.0)
+	# Trạm mũi nơi một người còn đứng vừa bên cạnh xà mũi (xà chui lên giữa boong, AE1): nửa bề ngang boong
+	# = 0,55 m chỗ đứng + bán kính xà + khe hở. Ngược công thức ShipBuilder.plan.
+	var sprit_r := (0.12 + L * 0.006) * 0.8
+	var k := clampf((0.55 + sprit_r + 0.15) / (float(p.B) * 0.5), 0.0, 1.0)
 	var tb := 0.38 * asin(pow(k, 1.0 / 0.75)) / (PI * 0.5)
 	var front := ShipBuilder.z_at(p, tb, ShipBuilder.deck_y(p, tb))
 	var back := ShipBuilder.z_at(p, 1.0, ShipBuilder.deck_y(p, 1.0)) - 0.35
@@ -336,6 +375,8 @@ static func _plan(p: Dictionary) -> Dictionary:
 		[["phao", "", "cabin"], ["ngu", "bep", "giam"], ["thuoc_sung", "kho", ""]],
 		[["phao", "", "cabin"], ["phao", "", "bep"], ["ngu", "", "giam"], ["thuoc_sung", "kho", ""]],
 	]
+	if L < MID_L:
+		table[0] = [["kho", "", "cabin"]]     # tàu nhỏ không có phòng ngủ lính: khoang trước thành kho
 	var room_list: Array = []
 	var wall_list: Array = []
 	var mast_r: float = 0.12 + L * 0.006
@@ -376,7 +417,13 @@ static func _plan(p: Dictionary) -> Dictionary:
 	var door_list := {}
 	if not cab.is_empty():
 		door_list["cabin"] = {"z": float(cab.z0), "x0": -float(cab.door), "x1": float(cab.door), "y0": fl - 1.0, "y1": fl + 1.0, "dir": 1.0}
-	var out := {"stairs": stair_list, "ranges": ranges, "rooms": room_list, "walls": wall_list, "cabin": cab, "doors": door_list}
+	var bay := {}
+	if L >= BIG_L:
+		for rm: Dictionary in room_list:
+			if int(rm.level) == 1 and str(rm.kind) == "cabin":
+				bay = {"level": 1, "z0": float(rm.z0) + BAY_HALL, "z1": float(rm.z1)}
+	var out := {"stairs": stair_list, "ranges": ranges, "rooms": room_list, "walls": wall_list, "cabin": cab, "doors": door_list,
+		"bay": bay}
 	_cache[key] = out
 	return out
 
@@ -532,28 +579,24 @@ static func hold_entry(p: Dictionary) -> Vector3:
 
 # ---------- Xà mũi (bowsprit) và pháo đuôi ----------
 
-## Xà mũi: gốc kê trên cột bitt sau hai khẩu súng đuổi, chạy qua đầu người ra quá sống mũi.
-## { heel, dir, r, front (z sống mũi), cap (đầu xà chính), tip (đầu xà nối) }.
+## Xà mũi như tàu thật: gốc nằm trong thân (dưới boong), chui lên khỏi boong gần mũi, tì lên đầu sống mũi rồi
+## vươn chéo ra ngoài. Người đi hai bên, không chui phía dưới.
+## { heel (gốc, dưới boong), out (chỗ chui lên khỏi boong), dir, r, front (z sống mũi), rest (độ cao tim xà ở đó),
+##   cap (đầu xà chính), tip (đầu xà nối) }.
 static func bowsprit(p: Dictionary) -> Dictionary:
 	var L: float = p.L
 	var r: float = (0.12 + L * 0.006) * 0.8
 	var front := ShipBuilder.z_at(p, 0.0, ShipBuilder.deck_y(p, 0.0) + float(p.bul))
-	var muzzle := ShipBuilder.z_at(p, 0.06, ShipBuilder.deck_y(p, 0.06) + float(p.bul) + 0.16) - 0.55
-	var hz := minf(muzzle + 2.7, z_of(p, 0.15))
-	var heel := Vector3(0.0, floor_y(p, 0.0, hz) + BOW_HEAD + r, hz)
-	var dir := Vector3(0.0, sin(0.19), -cos(0.19))
-	var to_front := (hz - front) / -dir.z
-	return {"heel": heel, "dir": dir, "r": r, "front": front,
-		"cap": heel + dir * (to_front + L * 0.23), "tip": heel + dir * (to_front + L * 0.36)}
-
-
-## Trần thấp nhất phía trên đầu tại pos (mặt dưới xà mũi); INF nếu trống.
-static func head_room(p: Dictionary, pos: Vector3) -> float:
-	var b := bowsprit(p)
-	var heel: Vector3 = b.heel
-	if absf(pos.x) > float(b.r) + 0.25 or pos.z > heel.z + 0.3 or pos.z < float(b.front) - 0.5:
-		return INF
-	return heel.y + (heel.z - pos.z) * tan(0.19) - float(b.r)
+	var rest := ShipBuilder.deck_y(p, 0.0) + float(p.bul) + r * 0.6
+	var fy := floor_y(p, 0.0, front + 2.0)
+	var out_z := front + (rest - fy) / tan(BOWSPRIT_STEEVE)
+	fy = floor_y(p, 0.0, out_z)
+	out_z = front + (rest - fy) / tan(BOWSPRIT_STEEVE)
+	var out := Vector3(0.0, fy, out_z)
+	var dir := Vector3(0.0, sin(BOWSPRIT_STEEVE), -cos(BOWSPRIT_STEEVE))
+	var at_front := Vector3(0.0, rest, front)
+	return {"heel": out - dir * (0.7 / sin(BOWSPRIT_STEEVE)), "out": out, "dir": dir, "r": r, "front": front, "rest": rest,
+		"cap": at_front + dir * (L * 0.23), "tip": at_front + dir * (L * 0.36)}
 
 
 ## Miệng hai khẩu pháo đuôi (cục bộ tàu), bắn về phía sau qua lỗ pháo ở vách đuôi. [] nếu tàu nhỏ.
@@ -749,6 +792,14 @@ static func _through_wall(p: Dictionary, i: int, from: Vector3, to: Vector3) -> 
 		var wz: float = w.z
 		if ((from.z - wz) * (to.z - wz) <= 0.0 or absf(to.z - wz) < 0.25) and absf(to.x) > float(w.door) - 0.25:
 			return true
+	# Vách khu trạm xá mỏng hơn một bước dài: xét cả đoạn đi, không chỉ điểm đến (lag / chạy nhanh khỏi lọt qua).
+	var bay := sick_bay(p)
+	if not bay.is_empty() and int(bay.level) == i:
+		var bz: float = bay.z0
+		if (from.z - bz) * (to.z - bz) <= 0.0 and absf(absf(to.x) - BAY_DOOR_X) > BAY_DOOR_HW - 0.13:
+			return true
+		if from.x * to.x <= 0.0 and maxf(from.z, to.z) > bz:
+			return true
 	return false
 
 
@@ -903,4 +954,11 @@ static func cam_ok(p: Dictionary, at: Vector3, prev: Vector3, q: Vector3) -> boo
 		if int(w.level) == i and (prev.z - float(w.z)) * (q.z - float(w.z)) <= 0.0:
 			if absf(q.x) > float(w.door) - 0.15 or q.y > lo + 2.25:
 				return false
+	var bay := sick_bay(p)
+	if not bay.is_empty() and int(bay.level) == i:
+		var bz: float = bay.z0
+		if (prev.z - bz) * (q.z - bz) <= 0.0 and (absf(absf(q.x) - BAY_DOOR_X) > BAY_DOOR_HW - 0.1 or q.y > lo + 2.15):
+			return false
+		if q.z > bz and prev.z > bz and prev.x * q.x <= 0.0:
+			return false
 	return true

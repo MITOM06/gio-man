@@ -389,7 +389,7 @@ const HELP_ROWS := {
 		"P: thuyền phó (đổi người, lên cấp, ghép mảnh)",
 		"Giữ Space lúc chiến đấu: nấp tránh đạn  ·  giữ Z: ống nhòm",
 		"X: đổi loại đạn  ·  B: thả thùng thuốc nổ sau đuôi",
-		"Chuột trái: bắn pháo mạn đang nhìn (nhìn về mũi: súng mũi), chỉ khi chiến đấu",
+		"Chuột trái: bắn pháo mạn đang nhìn (tàu từ Sóng Bạc, nhìn về mũi: súng mũi), chỉ khi chiến đấu",
 		"Q / E: pháo mạn trái / phải  ·  T: pháo cối (cần nâng cấp)",
 		"Tàu từ Sóng Bạc: nhìn về đuôi + chuột trái bắn hai pháo đuôi; rời lái thì pháo thủ tự bắn kẻ đuổi theo",
 		"Pháo tầng dưới thu vào khi biển yên; vào chiến đấu mới mở nắp và đẩy ra",
@@ -425,7 +425,7 @@ const HELP_ROWS := {
 	"swim": [
 		"— Dưới nước —",
 		"W A S D: bơi (khi đã lặn, W bơi theo hướng nhìn)  ·  Shift: bơi nhanh",
-		"Giữ C: lặn  ·  giữ Space: ngoi lên  ·  chuột trái: chém",
+		"Giữ C: lặn  ·  giữ Space: ngoi lên  ·  đang bơi thì không chém, không bắn được",
 		"F: mở rương dưới đáy  ·  bơi vào mạn tàu: bám trèo lên",
 	],
 	"hunt": [
@@ -559,6 +559,15 @@ func _build_shop() -> void:
 		_port.open(maxi(idx, 0), str((isl as Island).def.get("port", tr("Cảng"))) if isl != null else tr("Cảng"))
 		modal = "port")
 	row.add_child(port_btn)
+	# AB1: mua đạn cho tàu, mở thẳng tab Đạn pháo của bảng cảng.
+	var ammo_btn := _button(tr("Đạn pháo"))
+	ammo_btn.pressed.connect(func() -> void:
+		_shop.visible = false
+		var isl: Variant = world.get("_land_island")
+		var idx: int = (world.get("islands") as Array).find(isl)
+		_port.open(maxi(idx, 0), str((isl as Island).def.get("port", tr("Cảng"))) if isl != null else tr("Cảng"), "ammo")
+		modal = "port")
+	row.add_child(ammo_btn)
 	var paint_btn := _button(tr("Trang trí tàu"))
 	paint_btn.pressed.connect(func() -> void:
 		_shop.visible = false
@@ -995,7 +1004,8 @@ func update_sea(ship: Ship, at_sea: bool) -> void:
 	for side in 2:
 		var g := ship.guns_ready(side)
 		guns.append(["Q" if side == 0 else "E", tr("Trái") if side == 0 else tr("Phải"), "%d/%d" % [g.x, g.y], float(g.x) / maxi(g.y, 1)])
-	guns.append(["LMB", tr("Súng mũi"), "✓" if ship.chase_reload <= 0.0 else "%.0fs" % ship.chase_reload, 1.0 if ship.chase_reload <= 0.0 else clampf(1.0 - ship.chase_reload / 8.0, 0.0, 0.95)])
+	if bool(ShipLayout.amenities(ship.prof).bow_guns):
+		guns.append(["LMB", tr("Súng mũi"), "✓" if ship.chase_reload <= 0.0 else "%.0fs" % ship.chase_reload, 1.0 if ship.chase_reload <= 0.0 else clampf(1.0 - ship.chase_reload / 8.0, 0.0, 0.95)])
 	if not (ship.built.get("stern_muzzles", []) as Array).is_empty():
 		guns.append(["LMB", tr("Súng đuôi"), "✓" if ship.stern_reload <= 0.0 else "%.0fs" % ship.stern_reload, 1.0 if ship.stern_reload <= 0.0 else clampf(1.0 - ship.stern_reload / Ship.STERN_TIME, 0.0, 0.95)])
 	if Economy.level("ship", "coi") >= 1:
@@ -1007,8 +1017,9 @@ func update_sea(ship: Ship, at_sea: bool) -> void:
 	if all:
 		lines.append(["[V] " + (tr("nghỉ chiến đấu") if manual else (tr("đang chiến đấu") if fight else tr("vào chiến đấu mới bắn được pháo"))), UIStyle.RED if fight else UIStyle.MUTED])
 	if ship.crew_managed:
-		if all or fight:
-			lines.append([tr("Đạn: %s [X]  ·  Thùng thuốc nổ [B]: %d") % [tr(str(world.AMMO_NAMES[ship.ammo])), int(world.get("barrels"))], UIStyle.BONE])
+		# Số đạn chỉ hiện lúc cần: đang chiến đấu hoặc đang giữ chuột phải ngắm bắn (AB1).
+		if all or fight or world.get("_aim_point") != null:
+			lines.append(_ammo_line(ship, true))
 		if ship.slow_t > 0.0:
 			lines.append([tr("Đang vướng đạn xích"), UIStyle.RED])
 		if all and Game.mate != "" and Mates.owned(Game.mate):
@@ -1034,6 +1045,20 @@ func update_sea(ship: Ship, at_sea: bool) -> void:
 		"hp": snappedf(ship.hp / ship.max_hp, 0.002), "sail_label": tr("Buồm"), "sail": ship.sail_level,
 		"target": ship.sail_target if ship.crew_managed else ship.sail_level, "speed": "%.1f" % (absf(ship.speed) * 0.6), "unit": tr("hải lý"),
 		"sail_state": state, "sail_col": scol, "guns": guns, "lines": lines})
+
+
+## Dòng số đạn của tàu mình (AB1). helm = đang cầm lái: thêm thùng thả đuôi và đạn cối; đứng pháo thì chỉ loại đang nạp.
+func _ammo_line(ship: Ship, helm: bool, kind := "") -> Array:
+	var k: String = ship.ammo if kind == "" else kind
+	var n := Ammo.count(k)
+	var text := "%s: %d" % [tr(str(Ammo.INFO[k].name)), n]
+	if kind == "":
+		text += " [X]"
+	if helm:
+		text += "  ·  " + tr("Thùng thuốc nổ [B]: %d / %d") % [int(world.get("barrels")), Ammo.count("barrel")]
+		if Economy.level("ship", "coi") >= 1:
+			text += "  ·  " + tr("Đạn cối [T]: %d") % Ammo.count("bomb")
+	return [text, UIStyle.RED if n <= 0 else (UIStyle.BRASS if n < ship.gun_side.size() * 2 else UIStyle.BONE)]
 
 
 func update_foot(ch: PlayerCharacter, on_foot: bool) -> void:
@@ -1073,8 +1098,12 @@ func update_foot(ch: PlayerCharacter, on_foot: bool) -> void:
 	_foot_state.text = st
 	var all := Settings.hud_full
 	var weapons := all or ch.armed or ch.aiming or ch.reload_t > 0.0
-	_foot_quiet = not weapons and st == "" and not swimming and ch.hp >= ch.max_hp and ch.stamina >= 0.999
+	_foot_quiet = not weapons and st == "" and not swimming and ch.hp >= ch.max_hp and ch.stamina >= 0.999 and gun.x < 0 and not stern
 	var lines: Array = []
+	# Đang đứng pháo mạn / pháo đuôi: số đạn của loại đang bắn (pháo đuôi chỉ dùng đạn tròn).
+	var own: Variant = world.get("player_ship")
+	if (gun.x >= 0 or stern) and is_instance_valid(own):
+		lines.append(_ammo_line(own as Ship, false, "round" if stern else ""))
 	if ch.hp < ch.max_hp - 0.5 and not swimming:
 		lines.append([tr("[4] Băng %d  ·  Thuốc %d") % [Gadgets.count("bang"), Gadgets.count("thuoc")], UIStyle.RED if ch.hp < ch.max_hp * 0.4 else UIStyle.MUTED])
 	if weapons and Game.charges > 0:

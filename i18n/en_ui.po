@@ -29,8 +29,8 @@ msgstr "Hold Space in battle: take cover  ·  hold Z: spyglass"
 msgid "X: đổi loại đạn  ·  B: thả thùng thuốc nổ sau đuôi"
 msgstr "X: switch shot  ·  B: drop a powder keg astern"
 
-msgid "Chuột trái: bắn pháo mạn đang nhìn (nhìn về mũi: súng mũi), chỉ khi chiến đấu"
-msgstr "Left click: fire the broadside you face (facing the bow: chase gun), in battle only"
+msgid "Chuột trái: bắn pháo mạn đang nhìn (tàu từ Sóng Bạc, nhìn về mũi: súng mũi), chỉ khi chiến đấu"
+msgstr "Left click: fire the broadside you face (Sóng Bạc and up, facing the bow: chase gun), in battle only"
 
 msgid "Q / E: pháo mạn trái / phải  ·  T: pháo cối (cần nâng cấp)"
 msgstr "Q / E: port / starboard broadside  ·  T: mortar (upgrade needed)"
@@ -101,8 +101,8 @@ msgstr "— In the water —"
 msgid "W A S D: bơi (khi đã lặn, W bơi theo hướng nhìn)  ·  Shift: bơi nhanh"
 msgstr "W A S D: swim (when diving, W swims where you look)  ·  Shift: swim fast"
 
-msgid "Giữ C: lặn  ·  giữ Space: ngoi lên  ·  chuột trái: chém"
-msgstr "Hold C: dive  ·  hold Space: surface  ·  left click: slash"
+msgid "Giữ C: lặn  ·  giữ Space: ngoi lên  ·  đang bơi thì không chém, không bắn được"
+msgstr "Hold C: dive  ·  hold Space: surface  ·  no slashing or shooting while swimming"
 
 msgid "F: mở rương dưới đáy  ·  bơi vào mạn tàu: bám trèo lên"
 msgstr "F: open seabed chests  ·  swim into a hull: climb aboard"
@@ -181,6 +181,12 @@ msgstr "Mortar [T]: %s"
 
 msgid "Đạn: %s [X]  ·  Thùng thuốc nổ [B]: %d"
 msgstr "Shot: %s [X]  ·  Powder kegs [B]: %d"
+
+msgid "Thùng thuốc nổ [B]: %d / %d"
+msgstr "Powder barrels [B]: %d / %d"
+
+msgid "Đạn cối [T]: %d"
+msgstr "Mortar shells [T]: %d"
 
 msgid "Đang vướng đạn xích"
 msgstr "Fouled by chain shot"
@@ -404,6 +410,9 @@ msgstr "Prisoners"
 
 msgid "Nâng cấp tàu"
 msgstr "Ship upgrades"
+
+msgid "Đạn pháo"
+msgstr "Ammunition"
 
 msgid "Vũ khí"
 msgstr "Weapons"
@@ -861,6 +870,24 @@ msgstr "The chest is empty"
 msgid "Kho đầy"
 msgstr "Hold is full"
 
+msgid "Kho loại này đã đầy"
+msgstr "Magazine is full of this type"
+
+msgid "Mua %d · %d"
+msgstr "Buy %d · %d"
+
+msgid "Mua đầy · %d"
+msgstr "Fill up · %d"
+
+msgid "%s  ·  %d vàng một %s"
+msgstr "%s  ·  %d gold per %s"
+
+msgid "Đã mua %s × %d (kho có %d/%d)."
+msgstr "Bought %s × %d (magazine: %d/%d)."
+
+msgid "Pháo bắn viên nào trừ viên đó trong kho, hết loại nào thì không bắn được loại đó. Sức chứa theo cỡ tàu đang dùng. Hết tiền mà kho đạn tròn gần cạn thì cảng cho không %d viên."
+msgstr "Every shot fired comes out of the magazine; run out of a type and you cannot fire it. Capacity depends on the ship you sail. If you are broke and nearly out of round shot, the port gives you %d for free."
+
 msgid "Tàu đã đủ người"
 msgstr "Crew is full"
 
@@ -1196,3 +1223,21 @@ msgstr "Sick bay: %d cots free"
 
 msgid "Chuột trái: bắn pháo đuôi theo đường ngắm"
 msgstr "Left click: fire the stern guns along the aim line"
+
+msgid "Trạm xá"
+msgstr "Sick bay"
+
+msgid "Phòng thuyền phó"
+msgstr "First mate's cabin"
+
+msgid "Nằm dưỡng thương: %d / %d chiếu"
+msgstr "Recovering: %d / %d mats"
+
+msgid "Thuỷ thủ số %d bị thương nặng, xuống hầm nằm chiếu (còn %s)."
+msgstr "Sailor #%d is badly hurt and lies down on a mat below (%s)."
+
+msgid "Chỗ nằm dưỡng thương: %d chiếu trống"
+msgstr "Recovery corner: %d mats free"
+
+msgid "Tàu nhỏ quá, mũi không đặt được súng đuổi (cần tàu từ Sóng Bạc)."
+msgstr "This ship is too small for bow chasers (needs Sóng Bạc or larger)."

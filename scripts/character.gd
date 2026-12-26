@@ -57,6 +57,9 @@ var reload_t := 0.0
 var reload_full := RELOAD        # thời gian nạp của phát vừa bắn (để vẽ thanh)
 var last_safe := Vector3.ZERO
 var climb: Dictionary = {}
+var sprit_s := 0.0             # đang đi trên xà mũi: quãng tính từ chỗ xà chui lên khỏi boong
+var sprit_lean := 0.0          # nghiêng người -1..1 (dương = đổ sang phải); quá 1 là rơi
+var _wob := 0.0
 var underwater := false       # đang lặn (đầu chìm dưới mặt nước)
 var breath := 1.0             # lượng hơi còn lại 0..1
 var _dive: Dictionary = {}    # cú nhảy từ tàu xuống biển đang diễn ra
@@ -537,6 +540,61 @@ func start_climb(a: Vector3, b: Vector3, kind: String, from_top := false, extra 
 	flat.y = 0.0
 	if flat.length() > 0.05:
 		yaw = atan2(flat.x, flat.z)
+	# Thang trong hải đăng nghiêng vào tâm: mặt người vẫn quay vào vách, camera đứng phía giữa phòng.
+	if extra.has("face"):
+		yaw = float(extra.face)
+		cam_yaw = yaw + PI
+
+
+## Bước lên xà mũi: đi dọc xà ra quá mũi tàu, hẹp và chòng chành, A/D giữ thăng bằng, nghiêng quá thì rơi xuống biển.
+func start_sprit() -> void:
+	level = "sprit"
+	sprit_s = 0.35
+	sprit_lean = 0.0
+	_wob = 0.0
+	armed = false
+	aiming = false
+	crouching = false
+	rolling = false
+	human.set_weapon("none")
+	Game.say(Loc.t("Xà mũi hẹp: W/S đi, A/D giữ thăng bằng."))
+
+
+func _do_sprit(delta: float, move: Vector3, blocked: bool) -> void:
+	var p: Dictionary = ship.prof
+	var b := ShipLayout.bowsprit(p)
+	var out: Vector3 = b.out
+	var dir: Vector3 = b.dir
+	var end := out.distance_to(b.cap) - 0.5
+	var walking := absf(move.z) > 0.3
+	sprit_s = minf(sprit_s - move.z * (1.7 if _sprinting else 1.1) * delta, end)
+	if sprit_s <= 0.0:
+		level = "deck"
+		local = ShipLayout.move_on_deck(p, ship.obstacles, Vector3(0.7, out.y, out.z + 0.3), Vector2.ZERO)
+		position = local
+		human.rotation = Vector3(0, yaw, 0)
+		_vy = 0.0
+		_on_floor = true
+		_fall_top = local.y
+		return
+	# Đứng yên thì tự lấy lại thăng bằng; đang đi (nhất là chạy, tàu chạy nhanh) thì dễ đổ.
+	_wob = lerpf(_wob, randf_range(-1.0, 1.0) * 2.2, minf(1.0, delta * 3.0))
+	var rough := 0.25 + absf(ship.speed) / maxf(ship.max_speed(), 1.0) * 0.35
+	if walking:
+		rough += 1.0 if _sprinting else 0.5
+	sprit_lean += (sprit_lean * (0.6 if walking else -0.8) + _wob * rough) * delta + move.x * 1.8 * delta
+	local = out + dir * sprit_s + Vector3(0.0, float(b.r), 0.0)
+	position = local
+	_on_floor = true
+	_fall_top = local.y
+	if absf(sprit_lean) > 1.0 or (not blocked and Input.is_action_just_pressed("jump")):
+		var side := signf(sprit_lean) if sprit_lean != 0.0 else 1.0
+		if absf(sprit_lean) > 1.0:
+			Game.say(Loc.t("Trượt chân rơi khỏi xà mũi!"))
+		var away := (ship.visual.global_transform.basis.x * side).normalized()
+		local.x = side * (float(b.r) + 0.45)
+		position = local
+		_leave_ship(away * 1.8 + Vector3.UP * 1.2)
 
 
 func look(dx: float, dy: float) -> void:
@@ -551,7 +609,7 @@ func look(dx: float, dy: float) -> void:
 # ---------- Hành động ----------
 
 func attack() -> void:
-	if not alive or _atk_t >= 0.0 or rolling or level in ["climb", "dive", "wall", "hull", "mantle", "swing"] or _act_t > 0.0:
+	if not alive or _atk_t >= 0.0 or rolling or level in ["swim", "climb", "dive", "wall", "hull", "mantle", "swing"] or _act_t > 0.0:
 		return
 	armed = true
 	aiming = false
@@ -573,7 +631,7 @@ func attack() -> void:
 
 
 func shoot() -> void:
-	if not alive or reload_t > 0.0 or not aiming or _act_t > 0.0 or level == "swim":
+	if not alive or reload_t > 0.0 or not aiming or _act_t > 0.0 or level == "swim" or level == "dive":
 		return
 	var gun := _gun()
 	if Game.gun == "sung_ngan" and Economy.level("gear", "sung") >= 1 and _barrel == 0:
@@ -822,6 +880,11 @@ func _physics_process(delta: float) -> void:
 						continue
 					c.call("hurt", float(_blade().dmg) * Economy.melee_mult() * (0.7 if winded else 1.0), self, "sword")
 					hit_any = true
+			# AB4: trên bờ, lưỡi kiếm trúng dân thường thì họ bị thương / chết; hụt thì chỉ giật mình (scripts/civilians.gd).
+			var civ := world.get("civ") as Civilians
+			if civ != null and ship == null and level == "land" \
+					and civ.swing(self, float(_blade().reach), float(_blade().dmg) * Economy.melee_mult() * (0.7 if winded else 1.0)):
+				hit_any = true
 			if hit_any:
 				Sfx.play("sword_hit", global_position)
 				FX.hit_stop(0.065)
@@ -855,6 +918,8 @@ func _physics_process(delta: float) -> void:
 
 	if level == "land":
 		_move_land(delta, move, spd, blocked)
+	elif level == "sprit":
+		_do_sprit(delta, move, blocked)
 	else:
 		_move_ship(delta, move, spd, blocked)
 
@@ -863,12 +928,14 @@ func _physics_process(delta: float) -> void:
 		yaw = lerp_angle(yaw, cam_yaw + PI, 1.0 - exp(-18.0 * delta))
 	elif _moving and _atk_t < 0.0:
 		yaw = lerp_angle(yaw, atan2(move.x, move.z), 1.0 - exp(-12.0 * delta))
-	if level != "land" and level != "deck" and level != "hold" and level != "top":
+	if level != "land" and level != "deck" and level != "hold" and level != "top" and level != "sprit":
 		_apply_cam(delta)
 		return
 	human.rotation = Vector3(0, yaw, 0)
 	human.position = Vector3.ZERO
 	_set_pose("")
+	if level == "sprit":
+		human.basis = Basis(Vector3.BACK, -sprit_lean * 0.55) * human.basis      # thấy được mình sắp đổ bên nào
 
 	# Tự tra kiếm khi yên ổn.
 	if armed and not aiming and not blocking and _atk_t < 0.0:
@@ -1037,11 +1104,6 @@ func _move_ship(delta: float, move: Vector3, spd: float, blocked: bool) -> void:
 				local.y = np.y
 			_vy -= GRAV * delta
 			local.y += _vy * delta
-			# Nhảy dưới xà mũi thì cụng đầu chứ không xuyên qua.
-			var head := ShipLayout.head_room(p, local) - 1.85
-			if local.y > head:
-				local.y = maxf(head, np.y)
-				_vy = minf(_vy, 0.0)
 			_fall_top = maxf(_fall_top, local.y)
 			if local.y <= np.y:
 				if not _on_floor:
@@ -1125,11 +1187,12 @@ func _finish_climb(at_top: bool) -> void:
 		level = "land"
 		collision_layer = 4
 		collision_mask = 1
-		var dest: Vector3 = climb["b"] if at_top else climb["a"]
+		var ex: Dictionary = climb.get("extra", {})
+		var dest: Vector3 = ex.get("exit_top", climb["b"]) if at_top else ex.get("exit_base", climb["a"])
 		global_position = dest + Vector3(0, 0.15, 0)
 		velocity = Vector3.ZERO
 		_fall_top = global_position.y
-		last_safe = climb["a"]
+		last_safe = ex.get("exit_base", climb["a"])
 		if at_top:
 			world.call("on_tower_top", climb.get("extra", {}))
 		climb = {}
@@ -1240,23 +1303,11 @@ func _do_swim(delta: float, ix: float, iy: float, move: Vector3, blocked: bool) 
 	else:
 		breath = minf(1.0, breath + delta * 0.6)
 
-	# Chém dưới nước (cá mập).
+	# Đang bơi / lặn thì không đánh được (AE4): đòn vung dở từ trên cạn cũng bỏ.
 	if _atk_t >= 0.0:
-		_atk_t += delta * float(_blade().rate)
-		if not _atk_hit and _atk_t >= 0.30:
-			_atk_hit = true
-			for c_v in world.call("foes_of", self):
-				if not is_instance_valid(c_v):
-					continue
-				var c: Node = c_v
-				var to: Vector3 = (c.call("space_pos") as Vector3) - (p + Vector3(0, 1.0, 0))
-				if to.length() < float(_blade().reach) + 0.5:
-					c.call("hurt", float(_blade().dmg) * Economy.melee_mult(), self, "sword")
-					Sfx.play("sword_hit", p)
-		if _atk_t >= 0.72:
-			_atk_t = -1.0
-			human.set_weapon("none")
-			armed = false
+		_atk_t = -1.0
+		human.set_weapon("none")
+		armed = false
 
 	# Hình: thân nằm ngang khi bơi, chúi theo hướng lặn.
 	var hv := Vector3(velocity.x, 0, velocity.z)
@@ -1267,11 +1318,10 @@ func _do_swim(delta: float, ix: float, iy: float, move: Vector3, blocked: bool) 
 		pitch = -asin(clampf(velocity.y / maxf(velocity.length(), 0.01), -1.0, 1.0))
 	human.rotation = Vector3(lerp_angle(human.rotation.x, pitch, 1.0 - exp(-6.0 * delta)), yaw, 0)
 	human.position = Vector3(0, 1.0, 0) - human.basis * Vector3(0, 1.0, 0)
-	if _atk_t < 0.0:
-		if _moving:
-			human.play(Human.A_SWIM, 0.25, 1.5 if fast else 1.0)
-		else:
-			human.play(Human.A_CLIMB, 0.3, 1.0)
+	if _moving:
+		human.play(Human.A_SWIM, 0.25, 1.5 if fast else 1.0)
+	else:
+		human.play(Human.A_CLIMB, 0.3, 1.0)
 
 	# Vào chỗ nông thì đứng dậy đi bộ.
 	var th: float = world.call("terrain_height", p)

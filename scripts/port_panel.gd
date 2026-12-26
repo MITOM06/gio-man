@@ -48,7 +48,7 @@ func _ready() -> void:
 	top.add_child(_cargo)
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 2)
-	for t: Array in [["market", "Chợ"], ["crew", "Thuỷ thủ"], ["prisoners", "Tù binh"], ["ship", "Nâng cấp tàu"], ["arms", "Vũ khí"], ["gear", "Trang bị"], ["fleet", "Hạm đội"], ["paint", "Trang trí"]]:
+	for t: Array in [["market", "Chợ"], ["crew", "Thuỷ thủ"], ["prisoners", "Tù binh"], ["ship", "Nâng cấp tàu"], ["ammo", "Đạn pháo"], ["arms", "Vũ khí"], ["gear", "Trang bị"], ["fleet", "Hạm đội"], ["paint", "Trang trí"]]:
 		var b := SettingsPanel.button(tr(str(t[1]), &"tab" if t[0] == "crew" else &""), 18)   # "Thuỷ thủ" tab = "Crew", khác người "Sailor"
 		var id: String = t[0]
 		b.pressed.connect(func() -> void:
@@ -140,6 +140,16 @@ func _buy_charges(n: int) -> void:
 		Game.charges += k
 		Sfx.play("coin")
 		Game.say(tr("Mua %d thùng thuốc nổ gài tàu (có %d/%d).") % [k, Game.charges, PowderKeg.MAX])
+		Game.save_game()
+	refresh()
+
+
+## Mua đạn cho tàu (AB1, tab Đạn pháo).
+func _buy_ammo(kind: String, n: int) -> void:
+	var k := Ammo.buy(kind, n)
+	if k > 0:
+		Sfx.play("coin")
+		Game.say(tr("Đã mua %s × %d (kho có %d/%d).") % [tr(str(Ammo.INFO[kind].name)).to_lower(), k, Ammo.count(kind), Ammo.cap(kind)])
 		Game.save_game()
 	refresh()
 
@@ -237,6 +247,32 @@ func refresh() -> void:
 			b2.disabled = n_all < 1
 			b2.pressed.connect(func() -> void: _hire(n_all, mx))
 			_row(tr("Thuỷ thủ trên tàu: %d / %d") % [have, mx], tr("%d vàng mỗi người, không lương. Tối đa theo số vị trí trên tàu đang dùng.") % Crew.HIRE_PRICE, [b1, b2])
+		"ammo":
+			# Kho gần cạn mà không đủ vàng: cảng cho không ít đạn tròn (như lúc cập bến).
+			var free := Ammo.relief()
+			if free != "":
+				Game.say(free)
+				Game.save_game()
+			_body.add_child(SettingsPanel.label(tr("Pháo bắn viên nào trừ viên đó trong kho, hết loại nào thì không bắn được loại đó. Sức chứa theo cỡ tàu đang dùng. Hết tiền mà kho đạn tròn gần cạn thì cảng cho không %d viên.") % Ammo.RELIEF, 15))
+			for kind: String in Ammo.ORDER:
+				var info: Dictionary = Ammo.INFO[kind]
+				var price := int(info.price)
+				var room_a := Ammo.cap(kind) - Ammo.count(kind)
+				var why := Ammo.lock_reason(kind)
+				if why == "":
+					why = tr("Kho loại này đã đầy") if room_a < 1 else _short(price)
+				# Nút mua lẻ: một lô, hoặc ít hơn nếu kho / túi chỉ còn chừng đó.
+				var k1 := Ammo.can_buy(kind, int(info.lot))
+				var show1 := k1 if k1 > 0 else clampi(room_a, 1, int(info.lot))
+				var ab1 := SettingsPanel.button(tr("Mua %d · %d") % [show1, show1 * price], 16)
+				ab1.disabled = k1 < 1
+				ab1.set_meta("why", why)
+				ab1.pressed.connect(func() -> void: _buy_ammo(kind, k1))
+				var k_all := Ammo.can_buy(kind, room_a)
+				var ab2 := SettingsPanel.button(tr("Mua đầy · %d") % (k_all * price), 16)
+				ab2.disabled = k_all < 1
+				ab2.pressed.connect(func() -> void: _buy_ammo(kind, k_all))
+				_row(tr("%s  ·  có %d/%d") % [tr(str(info.name)), Ammo.count(kind), Ammo.cap(kind)], tr("%s  ·  %d vàng một %s") % [tr(str(info.desc)), price, tr(str(info.unit))], [ab1, ab2])
 		"prisoners":
 			var ps: Ship = world.get("player_ship") if world != null else null
 			var cap: int = Crew.brig_cap(ps) if ps != null else 0
@@ -347,9 +383,15 @@ func refresh() -> void:
 						if have_k < int(c[k]):
 							lack[k] = int(c[k]) - have_k
 					b.set_meta("why", tr("Còn thiếu: %s") % Economy.cost_text(lack))
+				var block := Economy.upgrade_block(_tab, id)
+				if block != "":
+					b.disabled = true
+					b.set_meta("why", block)
 				var kind: String = _tab
 				b.pressed.connect(func() -> void:
-					var err := Economy.buy_upgrade(kind, id)
+					var err := str(world.call("yard_block")) if kind == "ship" and world != null else ""
+					if err == "":
+						err = Economy.buy_upgrade(kind, id)
 					if err != "":
 						Game.say(err)
 					else:
@@ -430,6 +472,10 @@ func paint_pick(slot: String, id: String) -> void:
 
 ## Mua những món chưa có trong bộ đang xem thử rồi sơn lại tàu.
 func paint_buy() -> void:
+	var no := str(world.call("yard_block")) if world != null else ""
+	if no != "":
+		Game.say(no)
+		return
 	var look := Paint.clean(_pick)
 	var c := Paint.cost(look)
 	if Game.gold < c:

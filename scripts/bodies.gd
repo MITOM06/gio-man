@@ -181,7 +181,7 @@ func _gather() -> Array:
 				continue
 			var z := c_v as Crowd.Citizen
 			if z.visible and z.global_position.distance_to(focus) < NEAR_R:
-				var sits := z.flee_t <= 0.0 and (z.kind == "talker" or z.kind == "buyer" or z.kind == "sitter")
+				var sits := z.flee_t <= 0.0 and not z.back and (z.kind == "talker" or z.kind == "buyer" or z.kind == "sitter")
 				_add(list, z, null, z.global_position, FIXED if sits else FREE)
 	for isl: Island in world.get("islands"):
 		if isl.position.distance_to(focus) > isl.bound * 1.1 + NEAR_R:
@@ -191,20 +191,26 @@ func _gather() -> Array:
 			if n is Crowd.Citizen or not n.visible or n.global_position.distance_to(focus) >= NEAR_R:
 				continue
 			_add(list, n, null, n.global_position, FREE if str(n.get("role")) == "villager" else FIXED)
+	# Dân thường đang nằm (chết / gục, AB4): người đi phải vòng qua như với xác lính.
+	for n_v: Variant in Civilians.lying:
+		if is_instance_valid(n_v) and (n_v as Node3D).visible and (n_v as Node3D).has_meta("lay") \
+				and (n_v as Node3D).global_position.distance_to(focus) < NEAR_R:
+			_add_lying(list, n_v)
 	return list
 
 
 ## Đầu, ngực, hông, chân người đang nằm: các điểm đứng yên mà người đi phải vòng qua.
-func _add_lying(list: Array, f: Fighter) -> void:
+func _add_lying(list: Array, f: Node3D) -> void:
+	var on_ship := f.get("ship") as Ship       # dân thường không có "ship": luôn trên đất
 	var pts: Array = f.get_meta("lay")
 	var at: Array = [pts[0][0], pts[1][0], pts[2][0], ((pts[3][0] as Vector3) + (pts[4][0] as Vector3)) * 0.5]   # đầu, ngực, hông, chân
 	for k in at.size():
 		var b := Body.new()
 		b.node = f
 		b.id = f.get_instance_id() * 8 + k
-		b.space = 0 if f.ship == null else f.ship.get_instance_id()
+		b.space = 0 if on_ship == null else on_ship.get_instance_id()
 		b.pos = at[k]
-		b.pos.y = f.position.y if f.ship != null else f.global_position.y
+		b.pos.y = f.position.y if on_ship != null else f.global_position.y
 		b.rank = FIXED
 		list.append(b)
 

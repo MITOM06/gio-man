@@ -33,6 +33,10 @@ var chase_muzzles: Array = []   # miệng súng bắn đuổi đã đặt ở m�
 var mortars: Array = []     # khẩu cối đã đặt trên boong (scripts/mortar.gd); trống thì đạn bay từ giữa boong
 var ram_level := -1        # -1 = không húc (tàu AI); >= 0 = tàu người chơi, cấp mũi húc
 var _ram_cd := 0.0
+# AE5/AE6: tàu đang bị áp mạn hoặc đã chiếm (chờ nổ) thì không tự chìm vì cháy, thủng, va quệt, đạn lạc.
+# world.gd / doomed_fuse.gd đặt; thùng thuốc nổ người chơi gài (keg_hit) thì bỏ giữ.
+var keeps_afloat := false
+var keg_hit := false
 const CHASE_TIME := 2.6
 const STERN_TIME := 6.0
 const STERN_ARC := 0.45      # rad: pháo đuôi xoay được mỗi bên
@@ -75,6 +79,7 @@ var mate_armor := 0.0
 var mate_repair := 0.0
 var bracing := false              # thuỷ thủ đang cúi nấp: đạn đánh bớt đau, không bắn được
 var ammo := "round"                # round | chain | heavy (loại đạn pháo mạn đang nạp bắn)
+var ammo_limited := false          # tàu người chơi: bắn trừ đạn trong kho (scripts/ammo.gd), hết loại nào im loại đó; tàu máy không giới hạn
 var slow_t := 0.0                  # còn bao lâu bị chậm vì đạn xích
 const AMMO_DAMAGE := {"round": 1.0, "chain": 0.4, "heavy": 2.0}
 const HEAVY_LIFE := 2.1            # đạn nặng bay ngắn
@@ -325,7 +330,7 @@ func _physics_process(delta: float) -> void:
 		if ram_level >= 0 and hit_speed > 5.0 and _ram_cd <= 0.0:
 			for i in get_slide_collision_count():
 				var other := get_slide_collision(i).get_collider() as Ship
-				if other != null and not other.sinking:
+				if other != null and not other.sinking and not other.has_meta("doomed"):
 					_ram(other, hit_speed, get_slide_collision(i).get_position())
 					break
 		# Vẫn giữ đà quay: chạm bờ rồi còn phải quay mũi ra được.
@@ -411,7 +416,7 @@ static func ballistic_elev(dist: float) -> float:
 
 
 func can_fire(side: int) -> bool:
-	if sinking:
+	if sinking or (ammo_limited and Ammo.count(ammo) <= 0):
 		return false
 	for i in gun_side.size():
 		if gun_loaded[side][i] and not gun_broken[side][i] and held_gun != Vector2i(side, i):
@@ -550,18 +555,26 @@ func fire(side: int, aim_point: Variant = null, err_deg := 1.2) -> bool:
 			elev = ballistic_elev(maxf(dist - half_beam, 5.0))
 	var ms := _muzzles(side)
 	var k := 0
+	# Kho còn ít hơn số khẩu đã nạp thì chỉ nổ chừng đó khẩu, các khẩu còn lại giữ nguyên.
+	var left := Ammo.count(ammo) if ammo_limited else ms.size()
 	for i in ms.size():
+		if k >= left:
+			break
 		if not gun_loaded[side][i] or gun_broken[side][i] or held_gun == Vector2i(side, i):
 			continue
 		gun_loaded[side][i] = false
 		_pending.append({"t": k * 0.07 + randf() * 0.05, "m": ms[i], "dir": side_dir, "yaw": yaw_off, "elev": elev, "err": err_deg, "ammo": ammo})
 		k += 1
+	if ammo_limited:
+		Ammo.spend(ammo, k)
 	return true
 
 
 ## Một khẩu riêng (thuyền trưởng tự bắn): yaw_off lệch so với hướng vuông mạn, elev góc ngóc nòng.
 func fire_gun(side: int, i: int, yaw_off: float, elev: float) -> bool:
 	if sinking or not gun_loaded[side][i] or gun_broken[side][i] or (ports != null and not ports.ready()):
+		return false
+	if ammo_limited and Ammo.spend(ammo, 1) < 1:
 		return false
 	gun_loaded[side][i] = false
 	var side_dir := right() * (-1.0 if side == 0 else 1.0)
@@ -613,7 +626,7 @@ func _shoot(s: Dictionary) -> void:
 
 ## Hai khẩu súng ở mũi bắn thẳng về phía trước (hoặc về điểm ngắm trong góc ±30°).
 func fire_chase(aim_point: Variant, dmg_mult := 1.0) -> bool:
-	if sinking or chase_reload > 0.0:
+	if sinking or chase_reload > 0.0 or (ammo_limited and Ammo.count("round") <= 0):
 		return false
 	chase_reload = CHASE_TIME
 	var f := forward()
@@ -632,7 +645,7 @@ func fire_chase(aim_point: Variant, dmg_mult := 1.0) -> bool:
 	var y: float = ShipBuilder.deck_y(p, 0.06) + 0.6
 	var z: float = ShipBuilder.z_at(p, 0.06, y) - 0.3
 	var from: Array = chase_muzzles if not chase_muzzles.is_empty() else [Vector3(-0.45, y, z), Vector3(0.45, y, z)]
-	for i in from.size():
+	for i in (Ammo.spend("round", from.size()) if ammo_limited else from.size()):
 		_pending.append({"t": 0.12 * i, "m": from[i], "dir": f, "yaw": yaw_off, "elev": elev, "err": 0.8, "dmg_mult": 0.8 * dmg_mult})
 	return true
 
@@ -640,7 +653,7 @@ func fire_chase(aim_point: Variant, dmg_mult := 1.0) -> bool:
 ## Hai pháo đuôi bắn về phía sau: về điểm ngắm (kẹp trong cung) hoặc thẳng ra sau.
 func fire_stern(aim_point: Variant = null, err_deg := 0.9) -> bool:
 	var ms: Array = built.get("stern_muzzles", [])
-	if sinking or stern_reload > 0.0 or ms.is_empty():
+	if sinking or stern_reload > 0.0 or ms.is_empty() or (ammo_limited and Ammo.count("round") <= 0):
 		return false
 	var f := -forward()
 	f.y = 0.0
@@ -661,7 +674,7 @@ func fire_stern(aim_point: Variant = null, err_deg := 0.9) -> bool:
 func stern_volley(dir: Vector3, yaw_off: float, elev: float, err_deg: float) -> void:
 	stern_reload = STERN_TIME
 	var ms: Array = built.get("stern_muzzles", [])
-	for i in ms.size():
+	for i in (Ammo.spend("round", ms.size()) if ammo_limited else ms.size()):
 		_pending.append({"t": 0.15 * i, "m": ms[i], "dir": dir, "yaw": yaw_off, "elev": elev, "err": err_deg})
 
 
@@ -669,6 +682,10 @@ func stern_volley(dir: Vector3, yaw_off: float, elev: float, err_deg: float) -> 
 func fire_mortar(target: Vector3, shells: int, dmg_mult := 1.0) -> bool:
 	if sinking or mortar_reload > 0.0:
 		return false
+	if ammo_limited:
+		shells = Ammo.spend("bomb", shells)
+		if shells <= 0:
+			return false
 	var to := target - global_position
 	to.y = 0.0
 	var dist := clampf(to.length(), 60.0, 520.0)
@@ -726,13 +743,17 @@ func _ram(other: Ship, hit_speed: float, at: Vector3) -> void:
 
 # ---------- Sát thương ----------
 
+func _lose_hp(amount: float) -> void:
+	hp = maxf(minf(hp, 1.0) if keeps_afloat else 0.0, hp - amount)
+
+
 func take_damage(amount: float, pos: Vector3, attacker: Node) -> void:
 	if sinking:
 		return
 	amount *= 1.0 - mate_armor
 	if bracing:
 		amount *= BRACE_TAKE
-	hp = maxf(0.0, hp - amount)
+	_lose_hp(amount)
 	# Tự trúng thùng thuốc nổ mình rải (Hỏa Long Đỏ) thì giữ người bắn trước đó: không thì nó chìm vì lửa / thủng
 	# do người chơi gây ra mà không ai được tính (R2, 15/12: hạ Hỏa Long Đỏ mà không ghi đã hạ, không thưởng).
 	if attacker != self:
@@ -755,7 +776,7 @@ func weather_damage(amount: float, pos: Vector3) -> void:
 	amount *= 1.0 - mate_armor
 	if bracing:
 		amount *= BRACE_TAKE
-	hp = maxf(0.0, hp - amount)
+	_lose_hp(amount)
 	hit_people(pos, amount * 0.5)
 	morale = maxf(0.0, morale - amount / max_hp * 30.0)
 	FX.hull_hit(get_parent(), pos, self, amount)
@@ -842,9 +863,10 @@ func _update_hazards(delta: float) -> void:
 	if tick:
 		_hz_t = 0.5
 	for h: Dictionary in hazards.duplicate():
-		h.age = float(h.age) + delta
+		if not (keeps_afloat and bool(h.powder)):      # đang bị giữ không cho nổ thì ngòi không cháy dồn
+			h.age = float(h.age) + delta
 		var fire: bool = h.type == "fire"
-		hp = maxf(0.0, hp - max_hp * (0.004 if fire else 0.002) * delta)
+		_lose_hp(max_hp * (0.004 if fire else 0.002) * delta)
 		var working := 0
 		if crew_spawned:
 			var gang := _hazard_workers(h)
@@ -864,10 +886,10 @@ func _update_hazards(delta: float) -> void:
 		_one_hazard_fx(h, delta)
 		if float(h.work) >= (FIRE_WORK if fire else LEAK_WORK):
 			_remove_hazard(h)
-		elif bool(h.powder) and float(h.age) >= POWDER_FUSE:
+		elif bool(h.powder) and float(h.age) >= POWDER_FUSE and not keeps_afloat:
 			var at: Vector3 = visual.global_transform * (h.pos as Vector3)
 			_remove_hazard(h)
-			hp = maxf(0.0, hp - max_hp * 0.4)
+			_lose_hp(max_hp * 0.4)
 			hit_people(at, 40.0, 0.8)
 			# Kho thuốc nằm dưới boong: quả cầu lửa trồi lên khỏi mặt boong.
 			FX.explosion(get_parent(), visual.global_transform * Vector3(0, ShipBuilder.deck_y(prof, ShipLayout.t_of(prof, (h.pos as Vector3).z)), (h.pos as Vector3).z), 1.6)
