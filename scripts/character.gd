@@ -880,6 +880,11 @@ func _physics_process(delta: float) -> void:
 						continue
 					c.call("hurt", float(_blade().dmg) * Economy.melee_mult() * (0.7 if winded else 1.0), self, "sword")
 					hit_any = true
+			# AB4: trên bờ, lưỡi kiếm trúng dân thường thì họ bị thương / chết; hụt thì chỉ giật mình (scripts/civilians.gd).
+			var civ := world.get("civ") as Civilians
+			if civ != null and ship == null and level == "land" \
+					and civ.swing(self, float(_blade().reach), float(_blade().dmg) * Economy.melee_mult() * (0.7 if winded else 1.0)):
+				hit_any = true
 			if hit_any:
 				Sfx.play("sword_hit", global_position)
 				FX.hit_stop(0.065)
