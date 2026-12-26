@@ -2207,6 +2207,8 @@ func _update_enemy_crews(delta: float) -> void:
 		var hostile := e.faction == "pirate" or (e.faction == "navy" and Game.notoriety >= 0.25)
 		var near_player := is_instance_valid(player_ship) and e.global_position.distance_to(player_ship.global_position) < 500.0
 		e.alarm = e.boarded or (hostile and near_player) or (ai != null and float(ai.get("aggro")) > 0.0)
+		if e.has_meta("sab_alarm"):      # AF2: tàu đang neo của nhiệm vụ phá tàu, báo động do scripts/sabotage.gd quyết
+			e.alarm = e.boarded or bool(e.get_meta("sab_alarm"))
 		var d := e.global_position.distance_to(focus)
 		if not e.crew_spawned and d < CREW_SPAWN_R:
 			_spawn_ship_crew(e)
@@ -2438,7 +2440,7 @@ func _threats_near(r: float) -> bool:
 			continue
 		var e: Ship = e_v
 		var hostile := e.faction == "pirate" or (e.faction == "navy" and Game.notoriety >= 0.25)
-		if hostile and not e.sinking and not e.has_meta("doomed") and e.global_position.distance_to(player_ship.global_position) < r:
+		if hostile and not e.sinking and not e.has_meta("doomed") and not Sabotage.quiet(e) and e.global_position.distance_to(player_ship.global_position) < r:
 			return true
 	return false
 
@@ -2620,15 +2622,19 @@ func plant_keg() -> PowderKeg:
 	k.ship = s
 	k.world = self
 	k.powder = PowderKeg.near_powder(p, lp)
+	# AF2: tàu neo của nhiệm vụ phá tàu thì ngòi cháy chậm (scripts/sabotage.gd).
+	var slow: Variant = quest_event("keg_fuse", [s, k.powder])
+	if slow != null and float(slow) > 0.0:
+		k.fuse = float(slow)
 	s.visual.add_child(k)
 	k.position = lp
 	k.rotation.y = randf() * TAU
 	kegs.append(k)
 	Sfx.play("chest_open", k.global_position, -4.0)
 	if k.powder:
-		Game.say(tr("Gài thuốc nổ vào KHO THUỐC SÚNG! Ngòi %d giây: chạy khỏi tàu, nổ là cả tàu tung lên!") % int(PowderKeg.FUSE))
+		Game.say(tr("Gài thuốc nổ vào KHO THUỐC SÚNG! Ngòi %d giây: chạy khỏi tàu, nổ là cả tàu tung lên!") % int(k.fuse))
 	else:
-		Game.say(tr("Châm ngòi! %d giây nữa nổ: chạy khỏi tàu! (còn %d thùng)") % [int(PowderKeg.FUSE), Game.charges])
+		Game.say(tr("Châm ngòi! %d giây nữa nổ: chạy khỏi tàu! (còn %d thùng)") % [int(k.fuse), Game.charges])
 	return k
 
 
@@ -2936,7 +2942,7 @@ var _mate_hold_fire := false     # kiểm thử: không cho bắn
 
 ## Địch đáng đánh: hải tặc, tàu tuần tra khi đang bị truy nã, hoặc kẻ vừa bắn mình.
 func _is_foe(e: Ship) -> bool:
-	if e == null or not is_instance_valid(e) or e.sinking or e.boarded:
+	if e == null or not is_instance_valid(e) or e.sinking or e.boarded or Sabotage.quiet(e):
 		return false
 	if e.faction == "pirate" or (e.faction == "navy" and Game.notoriety >= 0.25):
 		return true
@@ -3688,7 +3694,7 @@ func _on_enemy_sunk(ship: Ship, killer: Node) -> void:
 		return
 	if ship.faction == "merchant":
 		_add_notoriety(1.0, tr("đánh chìm tàu buôn"))
-	elif ship.faction == "navy":
+	elif ship.faction == "navy" and not ship.has_meta("sab_covert"):      # phá tàu neo mà không ai thấy mặt: không ai biết là mình
 		_add_notoriety(0.6, tr("đánh chìm tàu tuần tra"))
 	Game.sunk_count += 1
 	_award_shards(ship, false)
@@ -8295,11 +8301,14 @@ func _test_boarding2() -> void:
 
 
 ## Thử L3: tàu địch áp sát mạn phải tàu mình, vào áp mạn rồi đu dây sang boong nó. hp_k: phần máu còn lại của địch.
-func _charge_stage(hp_k: float, faction: String) -> Ship:
+func _charge_stage(hp_k: float, faction: String, tough := false) -> Ship:
 	# Mỗi phần thử bắt đầu với người chơi còn sống, đầy máu (phần trước để lại vết thương thì không tính).
+	# tough: phần thử không đo máu người chơi thì cho máu thật dày, kẻo bị chém chết trong lúc đứng yên.
 	if _dead:
 		_respawn()
 	character.revive()
+	if tough:
+		character.hp = 1000.0
 	var cs := player_ship
 	if not _boarding.is_empty():
 		_end_boarding(false)
@@ -9900,9 +9909,15 @@ func _run_scenario() -> void:
 			print("CHARGE C ship_gone char_valid=", is_instance_valid(character), " level=", character.level)
 			# --- D: chiếm tàu thì được thêm một thùng ---
 			Game.charges = 1
-			var ed := await _charge_stage(0.3, "")
+			var ed := await _charge_stage(0.3, "", true)
 			(_boarding["battle"] as BoardBattle).release_all()
+			# Thử: người chơi đứng yên giữa boong địch, không đánh trả. Tàu địch cỡ lớn (GM_SHIP=manh_ho: gần 30 người)
+			# thì chém chết người chơi trước khi hạ xong cả tàu -> trận áp mạn bị huỷ, không ai chiếm tàu, không được
+			# cấp thùng (bước D hỏng giả). Giữ máu như bước B để đo đúng việc cấp thùng khi chiếm tàu.
+			var won_d := false
 			for i in 60:
+				character.hp = 1000.0
+				won_d = won_d or bool(_boarding.get("done", false))
 				if _boarding.is_empty() or bool(_boarding.get("done", false)):
 					break
 				for c_v in ed.crew:
@@ -9910,8 +9925,9 @@ func _run_scenario() -> void:
 						(c_v as Fighter).hurt(999.0, character, "sword")
 						break
 				await _wait(0.2)
-			print("CHARGE D boarding_won=", bool(_boarding.get("done", false)) or _boarding.is_empty(), " charges=", Game.charges, " (trước 1)")  # no-tr
-			if Game.charges != 2:
+			character.hp = minf(character.hp, character.max_hp)
+			print("CHARGE D boarding_won=", won_d, " alive=", character.alive, " charges=", Game.charges, " (trước 1)")  # no-tr
+			if Game.charges != 2 or not won_d:
 				cgood = false
 			await _wait(4.0)
 			hud.close_modal()
@@ -10002,6 +10018,10 @@ func _run_scenario() -> void:
 		"ab4":
 			# AB4: đánh / bắn dân thường, truy nã chỉ khi trúng người, nổ súng thì dân hoảng loạn (tools/ab4_test.gd). In "AB4 OK".
 			await (load("res://tools/ab4_test.gd") as Script).call("run", self)
+			get_tree().quit()
+		"phatau":
+			# AF2: nhiệm vụ lén phá ba tàu neo (tools/sabotage_test.gd, chia phần bằng GM_PART=a|b|c). In "PHATAU OK".
+			await (load("res://tools/sabotage_test.gd") as Script).call("run", self)
 			get_tree().quit()
 		"grapple":
 			await _test_grapple()
