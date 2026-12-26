@@ -264,7 +264,7 @@ static func _t_road() -> void:
 	_check(inl._live.has("dl_nga_ba"), "quán nước ngã ba dựng khi tới gần")
 	await _wait(0.8)
 	_check(tp.stage() == 0 and _quest().is_empty(), "chưa nghe tin thì chưa có nhiệm vụ")
-	# Quán nước: bà bán nước kể tin đồn -> nhiệm vụ vào sổ; uống trà; nhặt túi.
+	# Quán nước: bà bán nước kể tin đồn -> nhiệm vụ vào sổ; uống vang nóng; nhặt túi.
 	var sp: Dictionary = inl.spots["dl_nga_ba"]
 	var sxf := Transform3D(Basis(Vector3.UP, float(sp["yaw"])), sp["pos"])
 	var g := sxf * Vector3(-4.0, 0, -3.4)
@@ -298,9 +298,9 @@ static func _t_road() -> void:
 	g0 = Game.gold
 	var acts: Array = inl._live["dl_nga_ba"]["acts"]
 	for a: Dictionary in acts:
-		if str(a["text"]).contains("trà"):
+		if str(a["text"]).contains("vang nóng"):
 			(a["fn"] as Callable).call()
-	_check(ch.hp > 40.0 and Game.gold == g0 - 5, "uống trà: hồi máu, mất 5 vàng")
+	_check(ch.hp > 40.0 and Game.gold == g0 - 5, "uống vang nóng: hồi máu, mất 5 vàng")
 	ch.hp = hp0
 	await _shot("quan_nuoc", Vector3.ZERO)
 	# Biển chỉ đường ở ngã ba -> bước 1.
