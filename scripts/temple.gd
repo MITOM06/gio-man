@@ -81,7 +81,10 @@ var _trap_cd := 0.0
 var _pushes := 0
 var _busy := false             # đang có cơ quan chuyển động
 var _reinforced := false
-var build_ms := 0.0
+var build_ms := 0.0            # số liệu dựng (kịch bản thử)
+var step_ms := 0.0
+var _jobs: Array = []          # các bước dựng còn lại
+var _builder: TempleBuild      # giữ sống trong lúc còn bước dựng
 
 
 func setup(w: Node, inl: Inland) -> void:
@@ -285,15 +288,19 @@ func _process(delta: float) -> void:
 		return
 	if built:
 		_fast(delta)
+	elif not _jobs.is_empty():
+		_build_step()
 	_tick -= delta
 	if _tick > 0.0:
 		return
 	_tick = 0.25
 	var p: Vector3 = world.call("focus_position")
 	var d := Vector2(p.x - center.x, p.z - center.y).length()
-	if d < LOAD_R and not built:
+	if d < 200.0 and not built:
 		build()
-	elif d > FREE_R and built:
+	elif d < LOAD_R and not built and _jobs.is_empty():
+		_begin()
+	elif d > FREE_R and root != null:
 		free_site()
 	var ch: Node3D = world.get("character")
 	var foot: bool = ch != null and bool(ch.get("active")) and ch.get("ship") == null
@@ -359,6 +366,22 @@ func _fast(delta: float) -> void:
 func build() -> void:
 	if built:
 		return
+	if _jobs.is_empty():
+		_begin()
+	while not _jobs.is_empty():
+		_build_step()
+
+
+## Một bước dựng (đi bộ tới gần thì mỗi khung một bước; dịch chuyển thẳng tới đền thì build() chạy hết).
+func _build_step() -> void:
+	var t0 := Time.get_ticks_usec()
+	(_jobs.pop_front() as Callable).call()
+	var ms := (Time.get_ticks_usec() - t0) / 1000.0
+	build_ms += ms
+	step_ms = maxf(step_ms, ms)
+
+
+func _begin() -> void:
 	var t0 := Time.get_ticks_usec()
 	root = Node3D.new()
 	root.name = "TempleRoot"
@@ -371,19 +394,28 @@ func build() -> void:
 	_open = {}
 	_pushes = 3 if has("dc:be_da") else 0
 	_busy = false
-	TempleBuild.new().build(self)
+	_builder = TempleBuild.new()
+	_jobs = _builder.steps_for(self)
+	_jobs.append(_end)
+	build_ms = (Time.get_ticks_usec() - t0) / 1000.0
+	step_ms = build_ms
+
+
+func _end() -> void:
+	_builder = null
 	for k: String in ["wave", "secret", "postern"]:
 		var flag := "dc:cua" if k == "wave" else "dc:loi_sau"
 		if has(flag):
 			_set_door(k, true)
 	built = true
-	build_ms = (Time.get_ticks_usec() - t0) / 1000.0
-	print("Đền Thuyền Đá: dựng %.0f ms" % build_ms)  # no-tr
+	print("Đền Thuyền Đá: dựng %.0f ms, bước lâu nhất %.0f ms" % [build_ms, step_ms])  # no-tr
 
 
 func free_site() -> void:
-	if not built:
+	if root == null:
 		return
+	_jobs = []
+	_builder = null
 	built = false
 	_clear_garrison()
 	root.queue_free()
@@ -440,6 +472,93 @@ func push_out(at: Vector3) -> Vector3:
 		return at
 	var g := xf.basis * Vector3(push.x, 0, push.y)
 	return at + g
+
+
+## Khu trong đền: mỗi khu nối với khu cha qua một cửa [tâm XZ, hướng từ cha vào con, nửa rộng, nửa dày].
+const ZONES := {
+	"yard": ["out", []],                                                   # ba lối, xem _yard_door
+	"stairs": ["yard", [Vector2(0, 55.0), Vector2(0, 1), 6.2, 0.4]],
+	"terrace": ["stairs", [Vector2(0, 66.0), Vector2(0, 1), 6.2, 0.4]],
+	"hall": ["terrace", [Vector2(0, 78.6), Vector2(0, 1), 1.7, 0.9]],
+	"west": ["hall", [Vector2(-16.6, 92.0), Vector2(-1, 0), 0.8, 0.8]],
+	"east": ["hall", [Vector2(16.6, 92.0), Vector2(1, 0), 0.8, 0.8]],
+	"sanctum": ["hall", [Vector2(0, 105.6), Vector2(0, 1), 1.5, 0.8]],
+	"under": ["sanctum", [Vector2(7.0, 120.0), Vector2(0, -1), 1.5, 0.5]],
+	"vault": ["under", [Vector2(7.0, 97.7), Vector2(0, -1), 0.8, 0.5]],
+}
+const YARD_DOORS := [
+	[Vector2(0, 0.0), Vector2(0, 1), 1.7, 1.6],
+	[Vector2(36.0, 43.0), Vector2(-1, 0), 1.5, 0.8],
+	[Vector2(-36.0, 98.6), Vector2(1, 0), 1.2, 0.8],
+]
+
+
+func _zone(l: Vector3) -> String:
+	if absf(l.x) > HALF_W or l.z < 0.0 or l.z > DEPTH:
+		return "out"
+	if absf(l.x) <= 7.0 and l.z >= 55.0 and l.z < 66.0:
+		return "stairs"
+	if absf(l.x) > 28.0 or l.z < 66.0 or l.z > 128.0:
+		return "yard"
+	if l.y < DECK - 0.7:
+		if absf(l.x) < 12.3 and l.z > 81.7 and l.z < 97.7:
+			return "vault"
+		return "under"
+	if l.z >= 78.6 and l.z < 105.6:
+		if absf(l.x) < 16.6:
+			return "hall"
+		if l.z > 83.5 and l.z < 100.5:
+			return "west" if l.x < 0.0 else "east"
+	if l.z >= 105.6 and l.z < 124.5 and absf(l.x) < 10.5:
+		return "sanctum"
+	return "terrace"
+
+
+## Người máy đi từ from tới to (toàn cục): điểm phải nhắm tới trước để đi qua cổng, bậc lớn, cửa thay vì húc vào
+## vách. Cùng khu hoặc ở xa đền thì là chính to.
+func via(from: Vector3, to: Vector3) -> Vector3:
+	var a := inv * from
+	if absf(a.x) > 70.0 or a.z < -40.0 or a.z > DEPTH + 30.0:
+		return to
+	var b := inv * to
+	var za := _zone(a)
+	var zb := _zone(b)
+	if za == zb:
+		return to
+	# Cây khu: za là tổ tiên của zb thì xuống nhánh dẫn tới zb, không thì lên khu cha.
+	var d: Array = []
+	var into := false
+	var z := zb
+	while z != "out":
+		if str(ZONES[z][0]) == za:
+			into = true
+			d = _yard_door(a, b) if z == "yard" else ZONES[z][1]
+			break
+		z = str(ZONES[z][0])
+	if not into:
+		d = _yard_door(a, b) if za == "yard" else ZONES[za][1]
+	var n: Vector2 = (d[1] as Vector2) * (1.0 if into else -1.0)
+	var side := Vector2(-n.y, n.x)
+	var rel := Vector2(a.x, a.z) - (d[0] as Vector2)
+	var hw: float = d[2]
+	var hd: float = d[3]
+	var s := rel.dot(n)
+	var lat := rel.dot(side)
+	var g := (d[0] as Vector2) + side * clampf(lat, -hw * 0.8, hw * 0.8)
+	g += n * (hd + 1.0) if absf(lat) <= hw and s > -hd - 0.9 else -n * (hd + 0.5)
+	return to_g(Vector3(g.x, a.y, g.y))
+
+
+func _yard_door(a: Vector3, b: Vector3) -> Array:
+	var best: Array = YARD_DOORS[0]
+	var bd := 1e9
+	for d: Array in YARD_DOORS:
+		var c: Vector2 = d[0]
+		var ln := c.distance_to(Vector2(a.x, a.z)) + c.distance_to(Vector2(b.x, b.z))
+		if ln < bd:
+			bd = ln
+			best = d
+	return best
 
 
 ## Tường đền che tầm nhìn (world.line_clear chỉ xét địa hình): một tia vật lý giữa hai điểm.

@@ -757,6 +757,10 @@ func push_out(at: Vector3) -> Vector3:
 	return temple.push_out(at) if temple != null and temple.built else at
 
 
+func via(from: Vector3, to: Vector3) -> Vector3:
+	return temple.via(from, to) if temple != null and temple.built else to
+
+
 func sight_clear(a: Vector3, b: Vector3) -> bool:
 	return temple.sight_clear(a, b) if temple != null and temple.built else true
 

@@ -638,7 +638,7 @@ static func _t_fight() -> void:
 	ch.max_hp = 9999.0
 	await _put(Vector3(0, Temple.DECK, 72.0), Vector3(0, 0, -1))
 	# Ba lính ở sân được báo động: phải chạy lên bậc lớn tới chỗ người chơi.
-	var yard: Array = [tp.garrison[0], tp.garrison[2], tp.garrison[4]]
+	var yard: Array = [tp.garrison[0], tp.garrison[2], tp.garrison[4], tp.garrison[5]]
 	for y_v: Variant in yard:
 		(y_v as Fighter).alert(ch, false)
 	for i in 28:
@@ -661,7 +661,7 @@ static func _t_fight() -> void:
 		if is_instance_valid(f_v2) and (tp.inv * (f_v2 as Fighter).position).y > Temple.DECK - 0.5:
 			up += 1
 	print("DEN đánh: lính trên nền đá ", up, ", báo động ", _alerted(), "/", _alive())
-	_check(up >= 2, "lính ở sân đuổi lên được nền đá qua bậc lớn (%d)" % up)
+	_check(up >= 3, "lính ở sân đuổi lên được nền đá qua bậc lớn (%d)" % up)
 	# Hạ chỉ huy -> giấy vẽ; hạ hết -> dọn sạch.
 	var boss: Fighter = tp._boss
 	_check(boss != null, "có chỉ huy")
@@ -751,10 +751,10 @@ static func _t_shots() -> void:
 	await _view(Vector3(30.0, 12.0, 20.0), Vector3(-6.0, 3.0, 62.0), "san_ngoai")
 	await _view(Vector3(-22.0, 5.0, 30.0), Vector3(-10.0, 1.0, 42.0), "trai_quan")
 	await _view(Vector3(52.0, 9.0, 80.0), Vector3(28.0, 5.0, 92.0), "day_leo")
-	await _view(Vector3(-11.0, Temple.DECK + 6.5, 81.0), Vector3(4.0, Temple.DECK + 1.5, 104.0), "trong_dien")
+	await _view(Vector3(-3.0, Temple.DECK + 5.0, 80.0), Vector3(1.0, Temple.DECK + 2.0, 104.0), "trong_dien")
 	await _view(Vector3(18.5, Temple.DECK + 2.6, 99.0), Vector3(23.0, Temple.DECK + 1.0, 88.0), "gian_gio")
 	await _view(Vector3(-7.5, Temple.DECK + 3.2, 108.0), Vector3(1.0, Temple.DECK + 2.4, 122.0), "hau_cung")
-	await _view(Vector3(10.5, 2.6, 96.0), Vector3(-3.0, 1.0, 89.0), "thuyen_da")
+	await _view(Vector3(5.5, 3.0, 96.8), Vector3(-1.5, 1.0, 89.0), "thuyen_da")
 	await _view(Vector3(7.0, 2.8, 108.4), Vector3(7.0, 0.0, 100.0), "be_da")
 	# Đường và nơi dừng chân nhìn từ trên.
 	var ml: Mainland = w.get("mainland")

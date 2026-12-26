@@ -28,22 +28,25 @@ var rng := RandomNumberGenerator.new()
 var st: Material               # đá tường cũ
 var blk: Material              # đá khối sáng
 var pave: Material             # đá lát
+var carved: Material           # đá mịn tạc tượng
 var dark: Material             # nét khắc
 var bronze: Material
 var moss: Material
 var tile: Material
 
 
-func build(t: Temple) -> void:
+## Chuẩn bị; các bước dựng trả về để Temple chạy rải qua nhiều khung (khỏi khựng) hoặc chạy hết một lượt.
+func steps_for(t: Temple) -> Array:
 	T = t
 	rng.seed = 90417
-	st = GeoKit.mat("stone_old", Color(0.80, 0.84, 0.76))
+	st = GeoKit.mat("stone_old", Color(0.98, 0.97, 0.90), 1.7)
+	carved = GeoKit.mat("plaster", Color(0.66, 0.67, 0.62))
 	blk = GeoKit.mat("stone_wall", Color(0.92, 0.90, 0.84))
 	pave = GeoKit.mat("stone_paving", Color(0.86, 0.86, 0.80))
 	dark = GeoKit.flat("dc_carve", Color(0.13, 0.13, 0.12), 0.95)
 	bronze = GeoKit.flat("dc_bronze", Color(0.42, 0.33, 0.16), 0.42, 0.75)
 	moss = GeoKit.flat("dc_moss", Color(0.20, 0.31, 0.13), 0.95)
-	tile = GeoKit.mat("roof_tile", Color(0.60, 0.40, 0.34))
+	tile = GeoKit.mat("roof_tile", Color(0.62, 0.40, 0.32), 1.0, 0.0, true)
 	var dummy := Island.new()        # OutpostKit cần một Island để gắn đèn lửa
 	dummy.collision_layer = 0
 	T.root.add_child(dummy)
@@ -51,20 +54,18 @@ func build(t: Temple) -> void:
 	kit.solid = func(c: Vector3, size: Vector3, yaw: float) -> void:
 		_col(c, size, yaw)
 		_ob_box(c.x, c.z, size.x * 0.5, size.z * 0.5, yaw, c.y - size.y * 0.5, c.y + size.y * 0.5)
-	_walls()
-	_gate()
-	_court()
-	_camp()
-	_stair()
-	_podium()
-	_hall()
-	_chapels()
-	_sanctum()
-	_undercroft()
-	_climbs()
-	bt.flush(T.root, "Temple", VIEW, true)
-	sm.flush(T.root, "TempleSmall", NEAR, false)
-	kit.flush("TempleKit")
+	return [_walls, _gate, _court, _flush, _camp, _flush, _stair, _podium, _flush, _hall, _flush, _chapels, _sanctum, _flush,
+		_undercroft, _climbs, _flush, func() -> void: kit.flush("TempleKit")]
+
+
+## Đẩy phần đã dựng ra mesh (mỗi cụm nhà một mesh: khuất tầm nhìn thì khỏi vẽ).
+func _flush() -> void:
+	if not bt.is_empty():
+		bt.flush(T.root, "Temple", VIEW, true)
+	if not sm.is_empty():
+		sm.flush(T.root, "TempleSmall", NEAR, false)
+	bt = GeoKit.Batch.new()
+	sm = GeoKit.Batch.new()
 
 
 # ---------- Đồ nghề ----------
@@ -296,6 +297,68 @@ func _lamp(at: Vector3, energy: float, reach: float, col := Color(1.0, 0.70, 0.4
 	T.root.add_child(l)
 
 
+## Ngọn lửa hạt (cùng kiểu với đuốc của OutpostKit, to hơn).
+func _flame(at: Vector3) -> void:
+	var f := CPUParticles3D.new()
+	f.amount = 18
+	f.lifetime = 0.7
+	f.mesh = Island._particle_quad("pq_fire", 0.75, true)
+	f.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	f.emission_sphere_radius = 0.2
+	f.direction = Vector3.UP
+	f.spread = 10.0
+	f.gravity = Vector3(0, 1.8, 0)
+	f.initial_velocity_min = 0.3
+	f.initial_velocity_max = 0.9
+	f.scale_amount_min = 0.6
+	f.scale_amount_max = 1.0
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.25, 1.0])
+	g.colors = PackedColorArray([Color(1.0, 0.85, 0.45, 0.9), Color(1.0, 0.5, 0.12, 0.85), Color(0.6, 0.12, 0.03, 0.0)])
+	f.color_ramp = g
+	f.position = at
+	f.visibility_range_end = 120.0
+	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	T.root.add_child(f)
+
+
+## Mái dốc bốn phía (chóp cụt): chân mái x0..x1, z0..z1 ở y, lên h thì co vào ix / iz; bốn góc có đao cong.
+func hip(m: Material, x0: float, x1: float, z0: float, z1: float, y: float, h: float, ix: float, iz: float) -> void:
+	var lo := [Vector3(x0, y, z0), Vector3(x1, y, z0), Vector3(x1, y, z1), Vector3(x0, y, z1)]
+	var hi := [Vector3(x0 + ix, y + h, z0 + iz), Vector3(x1 - ix, y + h, z0 + iz), Vector3(x1 - ix, y + h, z1 - iz), Vector3(x0 + ix, y + h, z1 - iz)]
+	var mid := Vector3((x0 + x1) * 0.5, y, (z0 + z1) * 0.5)
+	var mst := SurfaceTool.new()
+	mst.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var quads: Array = []
+	for i in 4:
+		quads.append([lo[i], lo[(i + 1) % 4], hi[(i + 1) % 4], hi[i]])
+	quads.append([hi[0], hi[1], hi[2], hi[3]])
+	for q: Array in quads:
+		var n := ((q[1] as Vector3) - (q[0] as Vector3)).cross((q[2] as Vector3) - (q[0] as Vector3)).normalized()
+		var out := ((q[0] as Vector3) + (q[2] as Vector3)) * 0.5 - mid
+		var flip := n.dot(Vector3(out.x, absf(out.y) + 0.01, out.z)) < 0.0
+		if flip:
+			n = -n
+		# Godot: mặt trước theo chiều kim đồng hồ nhìn từ phía pháp tuyến.
+		var idx := [0, 1, 2, 0, 2, 3] if flip else [0, 2, 1, 0, 3, 2]
+		for k: int in idx:
+			mst.set_normal(n)
+			mst.set_uv(Vector2((q[k] as Vector3).x, (q[k] as Vector3).z))
+			mst.add_vertex(q[k])
+	bt.mesh(mst.commit(), Transform3D(), m)
+	for i in 4:
+		# Bờ mái dọc bốn cạnh xiên và đầu đao hếch lên ở góc.
+		var a: Vector3 = lo[i]
+		var b: Vector3 = hi[i]
+		var dir := (a - b)
+		dir.y = 0.0
+		dir = dir.normalized()
+		bt.beam(st, a + Vector3(0, 0.08, 0), b + Vector3(0, 0.08, 0), 0.36, 0.3)
+		bt.beam(st, a + Vector3(0, 0.05, 0) - dir * 0.3, a + dir * 0.9 + Vector3(0, 0.75, 0), 0.32, 0.3)
+	bt.beam(blk, hi[0], hi[1], 0.4, 0.4)
+	bt.beam(blk, hi[3], hi[2], 0.4, 0.4)
+
+
 ## Chậu lửa đồng trên chân đá (trong điện, dưới hầm).
 func brazier(x: float, z: float, y0: float) -> void:
 	var b := Vector3(x, y0, z)
@@ -303,20 +366,8 @@ func brazier(x: float, z: float, y0: float) -> void:
 	TownProps.put(bt, bronze, TownProps.lathe("dc_bowl", [Vector2(0.0, 0.0), Vector2(0.2, 0.02), Vector2(0.46, 0.2), Vector2(0.52, 0.34), Vector2(0.44, 0.34), Vector2(0.0, 0.2)], 12), Transform3D(Basis(), b + Vector3(0, 0.9, 0)))
 	_col(b + Vector3(0, 0.65, 0), Vector3(0.9, 1.3, 0.9))
 	_ob_circle(x, z, 0.5, y0, y0 + 1.3)
-	var fire := MeshInstance3D.new()
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.0
-	cone.bottom_radius = 0.26
-	cone.height = 0.6
-	cone.radial_segments = 6
-	cone.rings = 1
-	fire.mesh = cone
-	fire.material_override = GeoKit.flat("dc_fire", Color(1.0, 0.55, 0.15), 0.4, 0.0, 3.0)
-	fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	fire.position = b + Vector3(0, 1.45, 0)
-	fire.visibility_range_end = 120.0
-	T.root.add_child(fire)
-	_lamp(b + Vector3(0, 1.9, 0), 1.6, 10.0, Color(1.0, 0.62, 0.30))
+	_flame(b + Vector3(0, 1.2, 0))
+	_lamp(b + Vector3(0, 2.1, 0), 2.6, 15.0, Color(1.0, 0.66, 0.36))
 
 
 func rock(pos: Vector3, scale: Vector3, variant: int, solid := true) -> void:
@@ -415,6 +466,25 @@ func _walls() -> void:
 		bt.box(blk, Vector3(absf(float(e[2]) - float(e[0])) + 0.3, 0.25, 1.6), Transform3D(Basis(), Vector3((float(e[0]) + float(e[2])) * 0.5, h + 0.12, float(e[1]))), 0.05)
 	for e2: Array in [[W, -0.6, 40.0], [W, 46.0, L + 0.6], [-W, -0.6, 96.0], [-W, 101.0, L + 0.6]]:
 		bt.box(blk, Vector3(1.6, 0.25, float(e2[2]) - float(e2[1])), Transform3D(Basis(), Vector3(float(e2[0]), h + 0.12, (float(e2[1]) + float(e2[2])) * 0.5)), 0.05)
+	# Trụ tường mỗi 11 m, cỏ và gạch vụn dưới chân: tường cũ chứ không phải một dải phẳng.
+	for k in 11:
+		var zb := 6.0 + k * 12.0
+		for sb: float in [-1.0, 1.0]:
+			if (sb > 0.0 and absf(zb - 43.0) < 4.5) or (sb < 0.0 and absf(zb - 98.5) < 4.5):
+				continue
+			box(blk, Vector3(2.0, h + 0.5 - 0.35 * (k % 3), 1.3), Vector3(sb * W, (h + 0.5 - 0.35 * (k % 3)) * 0.5, zb), 0.0, true, 0.08)
+	for k in 5:
+		for sb: float in [-1.0, 1.0]:
+			box(blk, Vector3(1.3, h + 0.4, 2.0), Vector3(sb * (13.0 + k * 5.4), (h + 0.4) * 0.5, 0.0), 0.0, true, 0.08)
+	lvl[0] = 0.0
+	for k in 46:
+		var sd := 1.0 if k % 2 == 0 else -1.0
+		kit.tuft(Vector2(sd * rng.randf_range(30.0, 35.0), rng.randf_range(3.0, 126.0)))
+		if k % 3 == 0:
+			kit.tuft(Vector2(rng.randf_range(-19.0, 19.0), rng.randf_range(3.0, 53.0)))
+	for k in 12:
+		var sd2 := 1.0 if k % 2 == 0 else -1.0
+		sm.mesh(GeoKit.rock_mesh(k), Transform3D(Basis(Vector3.UP, k).scaled(Vector3(0.24, 0.18, 0.3)), Vector3(sd2 * rng.randf_range(33.8, 35.2), 0.05, 8.0 + k * 9.5)), Settlement.m_rock())
 	# Hai mảng sập: đầu tường nham nhở, đá đổ hai bên, giữa còn lối chui qua.
 	for e3: Array in [[W, 40.0, 46.0], [-W, 96.0, 101.0]]:
 		var x: float = e3[0]
@@ -439,8 +509,7 @@ func _gate() -> void:
 		box(blk, Vector3(2.2, 1.8, 3.0), Vector3(s * 4.9, 4.3, 0), 0.0, true, 0.05)
 	box(blk, Vector3(18.0, 1.8, 3.0), Vector3(0, 6.1, 0), 0.0, true, 0.05)
 	slab(st, -10.2, 10.2, -2.5, 2.5, 7.4, 0.4)
-	slab(tile, -8.6, 8.6, -1.7, 1.7, 8.0, 0.6)
-	slab(st, -7.0, 7.0, -0.4, 0.4, 8.45, 0.45)
+	hip(tile, -11.0, 11.0, -3.1, 3.1, 7.4, 2.0, 2.6, 2.7)
 	for s2: float in [-1.0, 1.0]:
 		_glyph(bt, dark, "song", Vector3(0, 6.1, 1.52 * s2), Basis(), 3.0)
 		_glyph(bt, dark, "song", Vector3(0, 5.75, 1.52 * s2), Basis(), 3.0)
@@ -467,7 +536,7 @@ func _court() -> void:
 		for sz: float in [-1.0, 1.0]:
 			column(st, -21.0 + sx * 2.4, 15.0 + sz * 2.4, 0.0, 3.6, 0.3)
 	slab(st, -24.2, -17.8, 11.8, 18.2, 4.0, 0.4)
-	slab(tile, -23.4, -18.6, 12.6, 17.4, 4.5, 0.5)
+	hip(tile, -24.9, -17.1, 11.1, 18.9, 4.0, 2.2, 3.5, 3.5)
 	stele(Vector3(-21.0, 0, 15.0), PI * 0.5, 1)
 	# Gác chuông đổ phía đông: cột gãy, chuông đồng lăn dưới đất.
 	for e: Array in [[18.6, 21.6, 3.4], [23.4, 21.6, 1.3], [18.6, 26.4, 0.8], [23.4, 26.4, 2.5]]:
@@ -484,7 +553,7 @@ func _court() -> void:
 	_ob_circle(21.0, 24.0, 0.95, 0.0, 1.5)
 	# Hai pho hộ pháp canh chân bậc lớn.
 	for s2: float in [-1.0, 1.0]:
-		guardian(bt, st, Vector3(s2 * 10.5, 0, 51.0), PI, 1.15)
+		guardian(bt, carved, Vector3(s2 * 10.5, 0, 51.0), PI, 1.15)
 		_col(Vector3(s2 * 10.5, 2.0, 51.0), Vector3(1.8, 4.0, 1.6))
 		_ob_circle(s2 * 10.5, 51.0, 1.1, 0.0, 4.0)
 	# Cây cổ thụ và bụi rậm dọc chân tường (chỗ nấp cho người đi lén).
@@ -512,7 +581,7 @@ func _camp() -> void:
 	k.sacks(Vector2(-20.5, 45.0))
 	k.flag(Vector2(-9.0, 50.0), "navy" if T.foe() == "navy" else "pirate", 7.5, 0.4)
 	# Chỗ đào: phiến lát bị cạy xếp chồng, đống đất, xe chở đất, một pho hộ pháp bị giật đổ.
-	var dirt := GeoKit.mat("dirt", Color(0.50, 0.40, 0.30))
+	var dirt := GeoKit.rock_mat("dc_dirt", Color(0.36, 0.28, 0.20))
 	for i in 4:
 		box(pave, Vector3(1.4, 0.16, 1.0), Vector3(9.5, 0.16 + i * 0.17, 41.5), 0.12 * i, false, 0.03)
 	_col(Vector3(9.5, 0.4, 41.5), Vector3(1.5, 0.8, 1.1))
@@ -527,7 +596,7 @@ func _camp() -> void:
 		sm.cyl(OutpostKit.m_timber(), Vector3(15.2 + i * 0.25, 0.0, 41.6), Vector3(15.4 + i * 0.2, 1.3, 40.9), 0.025, 0.025, 5)
 		sm.box(Settlement.m_iron(), Vector3(0.24, 0.3, 0.03), Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(15.2 + i * 0.25, 0.1, 41.66)), 0.0)
 	var fallen := GeoKit.Batch.new()
-	guardian(fallen, st, Vector3.ZERO, 0.0, 1.0)
+	guardian(fallen, carved, Vector3.ZERO, 0.0, 1.0)
 	var fm := MeshInstance3D.new()
 	fm.mesh = fallen.commit()
 	fm.transform = Transform3D(Basis(Vector3.UP, 0.5) * Basis(Vector3.RIGHT, -PI * 0.5), Vector3(19.5, 0.62, 46.5))
@@ -610,10 +679,20 @@ func _hall() -> void:
 	_ob_box(16.6, 90.65, 0.6, 0.15, 0.0, y, y + 3.2)
 	_ob_box(16.6, 93.35, 0.6, 0.15, 0.0, y, y + 3.2)
 	# Trần và mái giật cấp.
-	slab(st, -17.9, 17.9, 77.3, 106.9, y + H + 0.6, 0.6)
-	slab(st, -15.5, 15.5, 79.5, 104.5, y + H + 1.7, 1.1)
-	slab(tile, -12.0, 12.0, 83.0, 101.0, y + H + 2.9, 1.2)
-	slab(st, -7.0, 7.0, 88.0, 96.0, y + H + 3.6, 0.7)
+	slab(st, -17.9, 17.9, 77.3, 106.9, y + H + 0.6, 0.7)
+	hip(tile, -19.6, 19.6, 75.6, 108.6, y + H + 0.6, 3.6, 9.0, 8.0)
+	slab(blk, -10.0, 10.0, 84.4, 99.8, y + H + 5.4, 1.9)
+	hip(tile, -12.4, 12.4, 82.0, 102.2, y + H + 5.4, 4.0, 5.5, 9.4)
+	# Trụ áp tường và gờ đá quanh thân điện, khỏi là một mảng phẳng.
+	for zp: float in [79.2, 84.6, 99.4, 104.9]:
+		for sp: float in [-1.0, 1.0]:
+			box(blk, Vector3(0.5, H, 1.1), Vector3(sp * 17.35, y + H * 0.5, zp), 0.0, true, 0.06)
+	for xp: float in [-16.0, -10.5, -5.0, 5.0, 10.5, 16.0]:
+		box(blk, Vector3(1.1, H, 0.5), Vector3(xp, y + H * 0.5, 77.85), 0.0, true, 0.06)
+	bt.box(blk, Vector3(35.0, 0.45, 0.4), Transform3D(Basis(), Vector3(0, y + 6.2, 77.85)), 0.05)
+	bt.box(blk, Vector3(6.0, 0.6, 0.5), Transform3D(Basis(), Vector3(0, y + 5.35, 77.8)), 0.06)
+	for g3 in 3:
+		_glyph(bt, dark, "song", Vector3((g3 - 1) * 8.0, y + 7.6, 77.985), Basis(Vector3.UP, PI), 4.0)
 	for sx: float in [-1.0, 1.0]:
 		for z: float in [83.5, 89.5, 95.5, 101.0]:
 			column(st, sx * 8.0, z, y, H, 0.75)
@@ -712,7 +791,7 @@ func _chapels() -> void:
 		wall(st, Vector2(s * 27.4, 83.0), Vector2(s * 27.4, 101.0), y, CHAP_H)
 		wall(st, Vector2(s * 28.0, 83.5), Vector2(s * 17.2, 83.5), y, CHAP_H, 1.0)
 		wall(st, Vector2(s * 28.0, 100.5), Vector2(s * 17.2, 100.5), y, CHAP_H, 1.0)
-		slab(st, minf(s * 28.0, s * 17.2), maxf(s * 28.0, s * 17.2), 83.0, 101.0, y + CHAP_H + 0.6, 0.6)
+		slab(st, minf(s * 28.0, s * 17.2), maxf(s * 28.0, s * 17.2), 83.0, 101.0, y + CHAP_H + 0.6, 0.7)
 		# Tường chắn mái thấp ở hai đầu (mặt ngoài để trống cho người leo đu lên).
 		for z: float in [83.2, 100.8]:
 			box(st, Vector3(10.8, 0.5, 0.4), Vector3(s * 22.6, y + CHAP_H + 0.85, z), 0.0, true, 0.04)
@@ -750,7 +829,7 @@ func _chapels() -> void:
 	sn.position = Vector3(22.0, y, z0)
 	T.root.add_child(sn)
 	var sb := GeoKit.Batch.new()
-	guardian(sb, st, Vector3.ZERO, PI, 0.8)
+	guardian(sb, carved, Vector3.ZERO, PI, 0.8)
 	sb.flush(sn, "Statue", 300.0, true)
 	var body := StaticBody3D.new()
 	body.collision_layer = 1
@@ -774,12 +853,14 @@ func _sanctum() -> void:
 	wall(st, Vector2(-10.5, 106.2), Vector2(-10.5, 125.0), y, SANC_H, 1.0)
 	wall(st, Vector2(10.5, 106.2), Vector2(10.5, 125.0), y, SANC_H, 1.0)
 	wall(st, Vector2(-11.0, 124.5), Vector2(11.0, 124.5), y, SANC_H, 1.0)
-	slab(st, -11.4, 11.4, 106.2, 125.4, y + SANC_H + 0.6, 0.6)
+	slab(st, -11.4, 11.4, 106.2, 125.4, y + SANC_H + 0.6, 0.7)
 	# Tháp giật cấp trên hậu cung: đỉnh cao nhất của đền.
-	slab(st, -9.0, 9.0, 107.6, 123.6, y + SANC_H + 3.0, 2.4)
-	slab(tile, -6.5, 6.5, 110.1, 121.1, y + SANC_H + 6.4, 3.4)
-	slab(st, -4.0, 4.0, 112.6, 118.6, y + SANC_H + 10.2, 3.8)
-	slab(bronze, -1.2, 1.2, 114.4, 116.8, y + SANC_H + 12.4, 2.2)
+	hip(tile, -12.9, 12.9, 107.0, 126.4, y + SANC_H + 0.6, 2.8, 6.0, 4.6)
+	slab(blk, -5.6, 5.6, 112.2, 121.2, y + SANC_H + 5.6, 2.6)
+	hip(tile, -7.6, 7.6, 110.2, 123.2, y + SANC_H + 5.6, 2.8, 4.4, 4.0)
+	slab(blk, -2.6, 2.6, 114.6, 118.8, y + SANC_H + 10.2, 2.0)
+	hip(tile, -4.2, 4.2, 113.0, 120.4, y + SANC_H + 10.2, 3.0, 3.9, 3.4)
+	bt.cyl(bronze, Vector3(0, y + SANC_H + 13.0, 116.7), Vector3(0, y + SANC_H + 15.4, 116.7), 0.3, 0.05, 8)
 	# Lan can quanh ô cầu thang (xuống từ đầu bắc).
 	for e: Array in [[4.8, 108.5, 4.8, 120.0], [4.6, 108.5, 9.4, 108.5], [9.2, 108.5, 9.2, 120.0]]:
 		wall(st, Vector2(float(e[0]), float(e[1])), Vector2(float(e[2]), float(e[3])), y, 1.0, 0.4)
@@ -787,13 +868,13 @@ func _sanctum() -> void:
 	var kb := Vector3(-1.0, y, 121.6)
 	box(blk, Vector3(5.0, 0.8, 3.6), kb + Vector3(0, 0.4, 0))
 	box(st, Vector3(3.2, 4.6, 0.8), kb + Vector3(0, 3.1, 1.3))
-	bt.box(st, Vector3(2.2, 1.2, 1.9), Transform3D(Basis(), kb + Vector3(0, 1.4, -0.1)), 0.1)
-	bt.box(st, Vector3(1.9, 2.0, 1.1), Transform3D(Basis(), kb + Vector3(0, 2.9, 0.45)), 0.12)
-	bt.mesh(GeoKit.rock_mesh(5), Transform3D(Basis().scaled(Vector3(0.6, 0.7, 0.6)), kb + Vector3(0, 4.45, 0.4)), st)
+	bt.box(carved, Vector3(2.2, 1.2, 1.9), Transform3D(Basis(), kb + Vector3(0, 1.4, -0.1)), 0.1)
+	bt.box(carved, Vector3(1.9, 2.0, 1.1), Transform3D(Basis(), kb + Vector3(0, 2.9, 0.45)), 0.12)
+	bt.mesh(GeoKit.rock_mesh(5), Transform3D(Basis().scaled(Vector3(0.6, 0.7, 0.6)), kb + Vector3(0, 4.45, 0.4)), carved)
 	bt.box(bronze, Vector3(1.1, 0.4, 1.1), Transform3D(Basis(), kb + Vector3(0, 5.15, 0.4)), 0.06)
 	for sx: float in [-1.0, 1.0]:
-		bt.box(st, Vector3(0.6, 0.55, 1.7), Transform3D(Basis(), kb + Vector3(sx * 1.3, 2.25, -0.2)), 0.08)
-		bt.box(st, Vector3(0.62, 1.3, 0.7), Transform3D(Basis(), kb + Vector3(sx * 0.62, 1.05, -1.2)), 0.08)
+		bt.box(carved, Vector3(0.6, 0.55, 1.7), Transform3D(Basis(), kb + Vector3(sx * 1.3, 2.25, -0.2)), 0.08)
+		bt.box(carved, Vector3(0.62, 1.3, 0.7), Transform3D(Basis(), kb + Vector3(sx * 0.62, 1.05, -1.2)), 0.08)
 	_col(kb + Vector3(0, 2.6, 0.2), Vector3(3.2, 3.6, 2.6))
 	stele(Vector3(-7.2, y, 114.0), PI * 0.5, 3)
 	mural(Vector3(6.9, y + 2.8, 123.95), PI, 5.4, 3.0, 2)
@@ -927,6 +1008,7 @@ func _climbs() -> void:
 	var top := D + CHAP_H + 0.6
 	T.holds.append([Vector3(28.1, 0.0, 92.0), 2.4, top + 0.8])
 	var stem := GeoKit.flat("dc_vine", Color(0.24, 0.20, 0.12), 0.95)
+	var leaf := TreeMesh.for_model("plant_bush")
 	for i in 8:
 		var z := 90.1 + i * 0.52
 		var p := Vector3(28.06, -0.1, z)
@@ -934,8 +1016,8 @@ func _climbs() -> void:
 		for k in seg:
 			var q := Vector3(28.06, (k + 1) * top / seg, z + sin(i * 1.7 + k * 1.1) * 0.35)
 			bt.cyl(stem, p, q, 0.06 - k * 0.004, 0.055 - k * 0.004, 5, false)
-			if (i + k) % 2 == 0:
-				bt.mesh(GeoKit.rock_mesh(i + k), Transform3D(Basis(Vector3.UP, k * 0.9).scaled(Vector3(0.14, 0.34, 0.42)), q + Vector3(0.06, -0.2, 0.1)), moss)
+			if (i + k) % 2 == 0 and leaf != null:
+				bt.mesh(leaf, Transform3D(Basis(Vector3.RIGHT, k * 0.9 + i).scaled(Vector3(1.0, 1.9, 1.9)), q + Vector3(0.0, -0.3, 0.0)))
 			p = q
 	# Rương đồng nhỏ dưới ngói vỡ trên mái gian Gió: phần thưởng cho người leo.
 	if not T.has("dc:l2"):
