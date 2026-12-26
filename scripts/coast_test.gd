@@ -1,5 +1,5 @@
 extends RefCounted
-## AE7 + AE8. GM_SCENE=phaocang, GM_PART=guns,navy,win,beach,still,lose,shot (mặc định tất cả), GM_SHOT=<png> (cần cửa sổ).
+## AE7 + AE8. GM_SCENE=phaocang, GM_PART=guns,navy,win,beach,still,lose,review,shot (mặc định tất cả), GM_SHOT=<png> (cần cửa sổ).
 ## In "PHAOCANG OK" khi mọi phần đạt.
 
 static var fails := 0
@@ -205,6 +205,8 @@ static func run(w: Node) -> void:
 		_ok("stays_moored", saw and s6.anchored and s6.global_position.distance_to(at6) < 2.0, "moved=%.1f t=%.0f foe_alive=%s" % [s6.global_position.distance_to(at6), t6, str(is_instance_valid(e6) and not e6.sinking)])
 		for b7: PortBattery in w.batteries:
 			b7.world = w
+	if on.call("review"):
+		await _review(w, isl0)
 	if on.call("lose"):
 		_calm(w)
 		w.ship_guard.reset()
@@ -269,3 +271,70 @@ static func run(w: Node) -> void:
 		await w._shot("fire")
 	print("PHAOCANG ", "OK" if fails == 0 else "FAIL %d" % fails)
 	w.get_tree().quit()
+
+
+## Các lỗi từ lượt review 0.51.0: hết đạn không lao ra, thắng tại chỗ thì ở yên, xưởng không sửa tàu đang đánh ngoài
+## khơi, đạn cảng trượt không gây thù, xác tàu đã chiếm không giữ báo động, trả lại lộ trình.
+static func _review(w: Node, isl: Island) -> void:
+	_calm(w)
+	w.ship_guard.reset()
+	await _moor_ashore(w, isl)
+	for b: PortBattery in w.batteries:
+		b.world = null
+	var out := Vector3(isl.port_dir.x, 0, isl.port_dir.y)
+	var s: Ship = w.player_ship
+	var at := s.global_position
+	s.max_hp = 5000.0
+	s.hp = 2000.0
+	var keep: Dictionary = Game.ammo.duplicate()
+	for k: String in Game.ammo:
+		Game.ammo[k] = 0
+	w.course_goal = at + out * 900.0
+	w.course_name = "thử"  # no-tr
+	var goal: Vector3 = w.course_goal
+	# Địch ở thẳng mũi (lệch mạn): bình thường tàu sẽ nhổ neo sau 3 giây.
+	var e := _pirate(w, at + s.forward() * 170.0, 1, 3000.0)
+	(e.get_meta("ai") as Node).set_physics_process(false)
+	e.anchored = true
+	s.take_damage(1.0, at, e)
+	await w._wait(9.0)
+	_ok("dry_stays", w.ship_guard.state == ShipGuard.FIGHT and s.anchored and s.global_position.distance_to(at) < 2.0, "moved=%.1f state=%d" % [s.global_position.distance_to(at), w.ship_guard.state])
+	Game.gold = 100000
+	var hp0 := s.hp
+	w.shop_repair()
+	_ok("no_yard_in_battle", s.hp <= hp0 + 0.01 and Game.gold == 100000, "hp %.0f->%.0f" % [hp0, s.hp])
+	# Thuyền trưởng ở xa cầu tàu, địch hết: tàu chưa rời chỗ thì ở yên, lộ trình còn nguyên.
+	w.character.place(at - out * 420.0 + Vector3(0, 60, 0), 0.0)
+	e.set_meta("doomed", true)
+	_ok("wreck_no_alarm", not w._threats_near(400.0))
+	w.enemies.erase(e)
+	e.queue_free()
+	var t := 0.0
+	while t < 20.0 and w.ship_guard.state != ShipGuard.IDLE:
+		await w._wait(0.5)
+		t += 0.5
+	_ok("won_in_place_stays", w.ship_guard.state == ShipGuard.IDLE and s.anchored and s.global_position.distance_to(at) < 2.0, "moved=%.1f t=%.0f" % [s.global_position.distance_to(at), t])
+	_ok("course_kept", w.course_goal == goal and w.course_name == "thử")  # no-tr
+	w.clear_course()
+	Game.ammo = keep
+	w.shop_repair()
+	_ok("yard_after_battle", s.hp > hp0)
+	# Đạn cảng trượt trúng tàu tuần tra: không mất máu, không thù người chơi.
+	Game.notoriety = 0.0
+	var nv := _pirate(w, at + out * 200.0, 1, 1000.0)
+	nv.faction = "navy"
+	await w._wait(0.3)
+	var ball := Node3D.new()
+	ball.set_script(load("res://scripts/cannonball.gd"))
+	ball.set("vel", nv.right() * 60.0)
+	ball.set("helper", true)
+	w.add_child(ball)
+	ball.global_position = nv.global_position - nv.right() * 25.0 + Vector3(0, 2.5, 0)
+	var seen_t := 0.0
+	while is_instance_valid(ball) and seen_t < 5.0:
+		await w._wait(0.1)
+		seen_t += 0.1
+	_ok("stray_port_shot", seen_t < 1.2 and nv.hp >= nv.max_hp and float((nv.get_meta("ai") as Node).get("aggro")) <= 0.0, "t=%.1f hp=%.0f" % [seen_t, nv.hp])
+	for b: PortBattery in w.batteries:
+		b.world = w
+	_calm(w)
