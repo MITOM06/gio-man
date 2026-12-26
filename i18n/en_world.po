@@ -970,6 +970,18 @@ msgstr "F by your own cannon: help load, mouse to aim (up / down: far / near), l
 msgid "Sóng nổ tạt trúng tàu mình! Thân tàu mất %d máu."
 msgstr "The blast wave hits your ship! The hull loses %d health."
 
+msgid "Hai tàu đâm nhau! Thân tàu mình mất %d máu."
+msgstr "The ships collide! Your hull loses %d health."
+
+msgid "Đạn lạc làm lửa bén tới kho thuốc súng tàu vừa chiếm! Rời khỏi nó ngay!"
+msgstr "A stray shot has sent the fire to the captured ship's powder room! Get off her now!"
+
+msgid "Đạn lạc xé toạc mạn tàu vừa chiếm, nó sắp chìm! Rời khỏi nó ngay!"
+msgstr "A stray shot has torn the captured ship's side open, she is about to sink! Get off her now!"
+
+msgid "Tàu nổ hất bạn xuống biển. Bơi về tàu mình!"
+msgstr "The explosion throws you into the sea. Swim back to your ship!"
+
 msgid "Viện binh địch từ dưới hầm trồi lên!"
 msgstr "Enemy reinforcements are pouring up from below!"
 
