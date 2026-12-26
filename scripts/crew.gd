@@ -127,7 +127,7 @@ static func stations(s: Ship) -> Array:
 		var z: float = float(m.z) + float(m.r) + 0.9
 		for x: float in [float(m.r) + 1.1, -(float(m.r) + 1.1), 0.0]:
 			var at2 := Vector3(x, ShipLayout.floor_y(p, x, z), z)
-			if _standable(p, deck_ob, hold_ob, at2):
+			if _standable(p, deck_ob, hold_ob, at2) and not _shut_in(s, at2):
 				out.append({"kind": "sail", "pos": at2, "level": 0, "yaw": PI, "gun": -1})
 				break
 	# Lính bắn tỉa (scripts/sniper.gd): mỗi cột một người, tàu ba tầng trở lên thì hai cột trước có hai người.
@@ -157,7 +157,7 @@ static func stations(s: Ship) -> Array:
 	n_res = maxi(0, n_res)
 	n_below = mini(n_below, n_res)
 	var spots := _reserve_spots(p, deck_ob, hold_ob, n_below)
-	spots.append_array(_deck_spots(p, deck_ob, hold_ob, n_res - spots.size(), out))
+	spots.append_array(_deck_spots(s, n_res - spots.size(), out))
 	for at3: Vector3 in spots:
 		out.append({"kind": "reserve", "pos": at3, "level": ShipLayout.deck_of(p, at3), "yaw": randf() * TAU, "gun": -1})
 	return out
@@ -176,6 +176,33 @@ static func _out_of_pocket(p: Dictionary, lv: int, x: float, z: float) -> float:
 	return z
 
 
+## AF6: tàu nhỏ (Én Biển): dải boong giữa miệng hầm và mạn bị hai khẩu pháo bịt cả hai đầu, không ai bước vào được. Xếp
+## người ra đó thì họ đi tới đi lui rồi phải nhấc qua. Thử một lần cho mỗi cỡ tàu bằng đúng cách dò đường của thuỷ thủ.
+static var _side_shut := {}
+
+static func _shut_in(s: Ship, at: Vector3) -> bool:
+	var p: Dictionary = s.prof
+	if ShipLayout.stairs(p).is_empty() or ShipLayout.deck_of(p, at) != 0:
+		return false
+	var st: Dictionary = ShipLayout.stairs(p)[0]
+	var z0 := minf(st.z_top, st.z_bot)
+	var z1 := maxf(st.z_top, st.z_bot)
+	if at.x < float(st.x1) or at.z < z0 - 0.1 or at.z > z1 + 0.1:
+		return false
+	var key := Vector4(p.L, p.B, p.F, p.n)
+	if not _side_shut.has(key):
+		var zm := (z0 + z1) * 0.5
+		var x := (float(st.x1) + ShipLayout.deck_half_width(p, zm)) * 0.5
+		var from := ShipLayout.free_near(p, s.obstacles, Vector3(x, ShipLayout.floor_y(p, x, zm), zm))
+		var out_z := float(st.z_top) - signf(float(st.z_bot) - float(st.z_top)) * 0.7
+		var xm := (float(st.x0) + float(st.x1)) * 0.5
+		var way := DeckSearch.new(s, from, Vector3(xm, ShipLayout.floor_y(p, xm, out_z), out_z), true, true)
+		way.whole = true
+		way.step()
+		_side_shut[key] = not way.exact
+	return _side_shut[key]
+
+
 ## Từ lối đi giữa khoang bước ngang tới được chỗ này không (khỏi xếp người vào hốc sát vách).
 static func _reachable(p: Dictionary, deck_ob: Array, hold_ob: Array, at: Vector3) -> bool:
 	var from := Vector3(signf(at.x) * 0.73, at.y, at.z)
@@ -189,7 +216,10 @@ static func _reachable(p: Dictionary, deck_ob: Array, hold_ob: Array, at: Vector
 
 
 ## Chỗ đứng thoáng trên boong chính: quanh chỗ đó cũng đi được, cách các trạm khác và nhau.
-static func _deck_spots(p: Dictionary, deck_ob: Array, hold_ob: Array, n: int, taken: Array) -> Array:
+static func _deck_spots(s: Ship, n: int, taken: Array) -> Array:
+	var p: Dictionary = s.prof
+	var deck_ob: Array = s.obstacles
+	var hold_ob: Array = s.built.get("obstacles_hold", [])
 	var out: Array = []
 	for t in 900:
 		if out.size() >= n:
@@ -206,7 +236,7 @@ static func _deck_spots(p: Dictionary, deck_ob: Array, hold_ob: Array, n: int, t
 				break
 			var side := Vector3(x + o.x, ShipLayout.floor_y(p, x + o.x, z + o.y), z + o.y)
 			free = _standable(p, deck_ob, hold_ob, side)
-		if not free:
+		if not free or _shut_in(s, at):
 			continue
 		if out.any(func(q: Vector3) -> bool: return q.distance_to(at) < gap):
 			continue
@@ -264,7 +294,8 @@ static func max_for(s: Ship) -> int:
 static func _zone(p: Dictionary, pos: Vector3) -> String:
 	var t := ShipLayout.t_of(p, pos.z)
 	if t >= float(p.qs):
-		return "q"
+		# Dưới boong lái (cửa phòng thuyền trưởng, trong phòng) vẫn là boong chính.
+		return "q" if pos.y > ShipLayout.floor_y(p, pos.x, pos.z) - 0.9 else "m"
 	if float(p.fe) > 0.0 and t <= float(p.fe):
 		return "f"
 	return "m"
@@ -295,6 +326,13 @@ static func _deck_route(p: Dictionary, a: Vector3, b: Vector3) -> Array:
 			var main_end := ShipLayout.z_of(p, lo_t - 0.02) if zone == "q" else ShipLayout.z_of(p, hi_t + 0.02)
 			var high_end := ShipLayout.z_of(p, hi_t + 0.02) if zone == "q" else ShipLayout.z_of(p, lo_t - 0.02)
 			var pair: Array = [Vector3(x, ShipLayout.floor_y(p, x, main_end), main_end), Vector3(x, ShipLayout.floor_y(p, x, high_end), high_end)]
+			# Đầu kia nằm lọt giữa hai cầu thang mạn (trước vách lầu lái): bước vào phía giữa tàu trước, không thì đi chéo là
+			# leo ngược lên bậc rồi vướng tay vịn.
+			var other := b if zone == za else a
+			var beside: bool = _zone(p, other) == "m" and (other.z > main_end if zone == "q" else other.z < main_end)
+			if beside and absf(other.x) < ShipLayout.stair_inner(p, tm):
+				var xi := side * (ShipLayout.stair_inner(p, tm) - 0.6)
+				pair.push_front(Vector3(xi, ShipLayout.floor_y(p, xi, main_end), main_end))
 			if zone == za:
 				pair.reverse()
 			out.append_array(pair)
@@ -324,9 +362,15 @@ static func _hits_box(st: Dictionary, a: Vector3, b: Vector3) -> bool:
 ## Đoạn a → b trong tầng i cắt qua ô cầu thang thì lách vào phía giữa tàu mà đi vòng.
 static func _detour(p: Dictionary, a: Vector3, b: Vector3, i: int) -> Array:
 	for st: Dictionary in _blocks(p, i):
+		var xm: float = (float(st.x0) + float(st.x1)) * 0.5
+		# Dải boong bên mạn cạnh miệng hầm không có lối qua (_shut_in): vòng qua phía giữa tàu.
+		var shut: bool = i == 0 and bool(_side_shut.get(Vector4(p.L, p.B, p.F, p.n), false))
+		if shut and minf(a.x, b.x) > xm and minf(a.z, b.z) < minf(st.z_top, st.z_bot) and maxf(a.z, b.z) > maxf(st.z_top, st.z_bot):
+			var za := minf(st.z_top, st.z_bot) - 0.55 if a.z < b.z else maxf(st.z_top, st.z_bot) + 0.55
+			var zb := minf(st.z_top, st.z_bot) - 0.55 if a.z > b.z else maxf(st.z_top, st.z_bot) + 0.55
+			return [Crew._at(p, i, float(st.x0) - 0.65, za, a.y), Crew._at(p, i, float(st.x0) - 0.65, zb, a.y)]
 		if not _hits_box(st, a, b):
 			continue
-		var xm: float = (float(st.x0) + float(st.x1)) * 0.5
 		var inner: float = float(st.x0) - 0.65 if xm > 0.0 else float(st.x1) + 0.65
 		var z0 := minf(st.z_top, st.z_bot) - 0.55
 		var z1 := maxf(st.z_top, st.z_bot) + 0.55
@@ -339,6 +383,8 @@ static func _detour(p: Dictionary, a: Vector3, b: Vector3, i: int) -> Array:
 		var bx1: float = st.x1
 		if (a.x < bx0 and b.x > bx1) or (a.x > bx1 and b.x < bx0):
 			var end := z0 if absf(a.z - z0) + absf(b.z - z0) <= absf(a.z - z1) + absf(b.z - z1) else z1
+			if shut:
+				end = z0 if (a.z if a.x > bx1 else b.z) < (z0 + z1) * 0.5 else z1
 			return [Crew._at(p, i, a.x, end, a.y), Crew._at(p, i, b.x, end, a.y)]
 		var dir := signf(b.z - a.z) if absf(b.z - a.z) > 0.01 else 1.0
 		var near_end := z0 if dir > 0.0 else z1
@@ -459,7 +505,7 @@ static func activity_spots(s: Ship) -> Array:
 	var hold_ob: Array = s.built.get("obstacles_hold", [])
 	var out: Array = []
 	var add := func(act: String, at: Vector3, yaw: float, anim: String, group := -1) -> void:
-		if _standable(p, deck_ob, hold_ob, at):
+		if _standable(p, deck_ob, hold_ob, at) and not _shut_in(s, at):
 			out.append({"act": act, "pos": at, "yaw": yaw, "anim": anim, "level": ShipLayout.deck_of(p, at), "group": group})
 	var on_deck := func(x: float, z: float) -> Vector3:
 		return Vector3(x, ShipLayout.floor_y(p, x, z), z)

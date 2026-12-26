@@ -8,7 +8,8 @@ extends RefCounted
 const STEP := 0.3
 const MAX_NODES := 2500
 const FINE_STEP := 0.15          # khe hẹp mà lưới thô bỏ sót
-const FINE_NODES := 3000
+const FINE_NODES := 6000
+const HOP := 0.06               # dài một bước thử, cỡ bước đi thật mỗi khung
 const NEAR := 0.1                # tới cách đích chừng này là tới hẳn
 const FRAME_USEC := 3000         # cả tàu dùng chung chừng này µs mỗi khung vật lý
 const DIRS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
@@ -17,6 +18,7 @@ static var free_run := false     # kiểm thử: dò một mạch, không chia k
 static var _frame := -1
 static var _left := 0
 
+var whole := false               # dò một mạch trong một lần gọi step (lúc dựng tàu)
 var done := false
 var exact := false               # dò ra lối tới đúng đích (không thì result chỉ tới chỗ gần nhất)
 var goal := Vector3.INF          # điểm đang nhắm
@@ -61,12 +63,12 @@ func step() -> bool:
 	if f != _frame:
 		_frame = f
 		_left = FRAME_USEC
-	if _left <= 0 and not free_run:
+	if _left <= 0 and not free_run and not whole:
 		return false
 	var t0 := Time.get_ticks_usec()
 	var g := Vector2(goal.x, goal.z)
 	while not _open.is_empty() and _nodes.size() < _max and not exact:
-		if not free_run and Time.get_ticks_usec() - t0 > _left:
+		if not free_run and not whole and Time.get_ticks_usec() - t0 > _left:
 			_left = 0
 			return false
 		var cur: int = _open.pop_back()
@@ -122,11 +124,12 @@ func _reach(i: int) -> bool:
 ## Bước từ at tới want theo từng bước ngắn như người đi thật: bước một phát 0,3 m thì lọt qua được vật mỏng, dò ra
 ## "lối" mà người đi từng bước 5 cm lại vướng.
 func _hop(at: Vector3, want: Vector2) -> Vector3:
-	var n := maxi(1, ceili(want.distance_to(Vector2(at.x, at.z)) / 0.06))
 	var q := at
-	for i in n:
+	for i in ceili(want.distance_to(Vector2(at.x, at.z)) / HOP) + 1:
 		var d := want - Vector2(q.x, q.z)
-		q = ShipLayout.walk(_p, _deck, _hold, q, d / float(n - i), _below, false, true)
+		if d.length() < 0.01:
+			break
+		q = ShipLayout.walk(_p, _deck, _hold, q, d.limit_length(HOP), _below, false, true)
 	return q
 
 
