@@ -14171,6 +14171,7 @@ func _run_scenario() -> void:
 			for e5 in enemies.duplicate():
 				(e5 as Node).queue_free()
 			enemies.clear()
+			_spawn_t = 1e9
 			_general_t = 1e9
 			_sea_t = 1e9
 			weather.call("set_state", "clear", true)
