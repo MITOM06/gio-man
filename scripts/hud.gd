@@ -398,7 +398,7 @@ const HELP_ROWS := {
 		"F: cập bến / thả neo  ·  R: rời bánh lái",
 		"F ở bãi săn: xuống xuồng săn cá (cần tàu từ Én Biển trở lên)",
 		"Rời bánh lái lúc có địch: thuyền phó lái, pháo thủ vẫn bắn",
-		"G: áp mạn tàu địch đã hỏng nặng  ·  lao thẳng vào tàu địch: húc",
+		"G: áp mạn tàu địch đã hỏng nặng  ·  lao mũi vào tàu địch: hai tàu cùng hỏng, có mũi húc thì địch đau hơn",
 	],
 	"foot": [
 		"— Đi bộ (trên bờ, trên boong) —",
@@ -415,6 +415,7 @@ const HELP_ROWS := {
 		"Giữ chuột phải: ngắm súng, chuột trái: bắn  ·  1: đổi món cận chiến  ·  2: đổi súng",
 		"F: nói chuyện, mở rương, cầm lái, xuống khoang, leo dây / thang",
 		"F cạnh pháo mạn tàu mình: nạp đạn phụ, chuột ngắm (lên / xuống: xa / gần), chuột trái bắn, F rời",
+		"F trên boong khi tàu chạy chậm gần bãi biển / bãi săn: đổ bộ, xuống xuồng săn (không cần cầm lái)",
 		"F cạnh xác thú: lột da, xẻ thịt  ·  X: ăn thịt hồi máu (ở bếp tàu: nấu cho anh em)",
 		"— Leo trèo —",
 		"Giữ Shift + W lao vào tường / vách đá: leo  ·  Space + W: bật lên",
@@ -691,7 +692,7 @@ func _build_map() -> void:
 	m.set_script(MinimapScript)
 	m.set("world", world)
 	m.set("big", true)
-	m.custom_minimum_size = Vector2(920, 720)
+	m.custom_minimum_size = Vector2(1040, 720)     # AF5: hải đồ rộng thêm 4 km về phía đông, giữ nguyên tỉ lệ
 	h.add_child(m)
 	var side := VBoxContainer.new()
 	side.add_theme_constant_override("separation", 8)
@@ -959,19 +960,20 @@ func open_journal(active: Array, on_abandon: Callable) -> void:
 	for q: Dictionary in active:
 		var row := PanelContainer.new()
 		var story := bool(q.get("story", false))
+		var side := bool(q.get("side", false))      # nhiệm vụ khám phá (Đền Thuyền Đá): không tính vào hợp đồng, không huỷ
 		row.add_theme_stylebox_override("panel", UIStyle.card(UIStyle.BRASS if story else Color(0, 0, 0, 0)))
 		var h := HBoxContainer.new()
 		row.add_child(h)
 		var v := VBoxContainer.new()
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(v)
-		v.add_child(_label((tr("★ Cốt truyện · %s") if story else tr("Hợp đồng · %s")) % _q_title(q), 20, UIStyle.BRASS if story else UIStyle.BONE, "bold"))
+		v.add_child(_label((tr("★ Cốt truyện · %s") if story else (tr("Khám phá · %s") if side else tr("Hợp đồng · %s"))) % _q_title(q), 20, UIStyle.BRASS if story else UIStyle.BONE, "bold"))
 		var d := _label(_q_desc(q), 15)
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		d.custom_minimum_size = Vector2(560, 0)
 		v.add_child(d)
 		v.add_child(_label(tr("Thưởng: %s vàng") % fmt(int(q.get("reward", 0))), 16, UIStyle.BRASS, "bold"))
-		if not story:
+		if not story and not side:
 			var b := _button(tr("Huỷ"))
 			b.custom_minimum_size = Vector2(120, 0)
 			var qq := q
@@ -1494,7 +1496,7 @@ func _update_target() -> void:
 	var best: Ship = null
 	var bs := 0.6
 	for e0: Variant in world.get("enemies"):
-		if not is_instance_valid(e0) or (e0 as Ship).sinking:
+		if not is_instance_valid(e0) or not (e0 as Ship).is_target():
 			continue
 		var e := e0 as Ship
 		var d := e.global_position.distance_to(focus)
@@ -1569,6 +1571,8 @@ func _draw_overlay() -> void:
 			continue
 		var sp := _to_canvas(cam.unproject_position(wp))
 		var col := Color(0.95, 0.25, 0.2) if e.faction == "pirate" else (Color(0.95, 0.95, 1.0) if e.faction == "navy" else Color(0.45, 0.72, 1.0))
+		if not e.is_target():
+			col = Color(0.5, 0.5, 0.5)        # đã chiếm, đang cháy bỏ trống: không còn là địch
 		var en_name := tr(e.display_name)
 		var tw := font.get_string_size(en_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 8.0
 		var ly := -6.0
