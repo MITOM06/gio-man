@@ -539,10 +539,20 @@ func _job_hunt() -> void:
 	while w.hunting() and t < 60.0:
 		await _wait(1.0)
 		t += 1.0
-		if t == 30.0 and w.hunting():
+		if w.hunting():
+			# Đang chiếu cảnh thì bỏ qua, bảng chọn thì thôi săn, còn trên xuồng thì gọi về.
+			w.hunt.scenes.skip()
+			w.hunt.scenes.choose("stop")
 			w.hunt.return_to_ship()
 	if w.hunting():
 		_flag("xuồng săn không về được tàu sau 60 giây")
+	# Xuồng vỡ thì đang bơi: chờ thuỷ thủ lên hết, mình thì được đón về.
+	t = 0.0
+	while w.hunt.swim.running and t < 130.0:
+		await _wait(1.0)
+		t += 1.0
+	if w.hunt.swim.running:
+		_flag("bơi về sau khi vỡ xuồng quá 130 giây chưa xong")
 
 
 func _job_quest() -> void:

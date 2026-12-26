@@ -1922,7 +1922,7 @@ func _scatter_props() -> void:
 ## rương, trại, đồ vật đã rải. Cây xa vẽ bằng model thô sẵn có (TREE_NEAR), nên chủ yếu tốn ở tầm gần.
 func _scatter_clumps(trees: Array, shrubs: Array, palms: Array, k_tree: float, k_palm: float) -> void:
 	if _main:
-		return   # lục địa có lớp cây riêng (mainland.gd); điểm thị trấn / ruộng muối / đồi chè không rải thêm
+		return   # lục địa có lớp cây riêng (mainland.gd); điểm thị trấn / ruộng muối / vườn nho không rải thêm
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(str(def.get("id", name)) + "_clumps")
 	var placed: Array[Vector2] = []
@@ -2228,7 +2228,7 @@ func _build_port() -> void:
 	])
 	var folk := [
 		[tc + out * 1.5 + side * 4.2, "Bà bán rau", ["Bí đỏ mới hái sáng nay đấy, thuyền trưởng.", "Dạo này tàu buôn ít ghé, chắc sợ hải tặc."]],
-		[tc - out * 5.0 - side * 4.2, "Thợ gốm", ["Chum này đựng nước ngọt đi biển cả tháng không hỏng."]],
+		[tc - out * 5.0 - side * 4.2, "Thợ gốm", ["Vò này đựng nước ngọt đi biển cả tháng không hỏng."]],
 		[tc - out * 13.0 + side * 2.5, "Phu khuân vác", ["Hàng về thì có việc, hàng không về thì ngồi chơi.", "Trên đồi có cái tháp canh, leo lên nhìn được cả vùng biển."]],
 		[tc + out * 16.0 - side * 2.0, "Ngư dân", ["Cá đi theo dòng nước ấm. Hải tặc thì đi theo tàu buôn."]],
 		[tc - out * 24.0 - side * 3.0, "Cô hầu rượu", ["Mấy gã trong quán kháo nhau về trại hải tặc trên đảo hoang.", "Chúng canh rương kỹ lắm. Lẻn vào từ bụi rậm thì may ra."]],
@@ -3892,7 +3892,7 @@ func _build_city() -> void:
 		"Xích Thạch đang gây chiến ngoài khơi. Ai đánh chìm tàu Xích Thạch, triều đình đều ghi công.",
 	])
 	_add_npc(_cp(163.0, -13.0), "villager", "Bà bán vải", "villager", [
-		"Vải lụa Lam Hải đi khắp các đảo. Ở đây rẻ hơn ngoài khơi nhiều.",
+		"Vải lanh Lam Hải đi khắp các đảo. Ở đây rẻ hơn ngoài khơi nhiều.",
 	])
 	_add_npc(_cp(100.0, -4.0), "villager", "Cậu bé đưa thư", "villager", [
 		"Trên núi phía sau thành có rừng sâu lắm. Cha cháu bảo đừng vào một mình.",

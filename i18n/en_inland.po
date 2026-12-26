@@ -32,8 +32,8 @@ msgstr "An old wooden sign: «Cloud Vale Road. Hunter's lodge, Great Wave Stone,
 msgid "Bà chủ quán nước"
 msgstr "Stall keeper"
 
-msgid "Trà Đồi Chè đấy, uống một cốc cho ấm bụng rồi hẵng leo dốc."
-msgstr "That's Đồi Chè tea. Have a mug to warm your belly before you take the climb."
+msgid "Vang Đồi Nho hâm nóng đấy, uống một cốc cho ấm bụng rồi hẵng leo dốc."
+msgstr "That's Đồi Nho wine, warmed through. Have a mug to warm your belly before you take the climb."
 
 msgid "Đường này lên Thung Mây. Cuối thung có ngôi đền đá cổ lắm, hình như dựng từ trước cả thời có thành Lam Hải."
 msgstr "This road goes up to Cloud Vale. At the end of the vale stands a very old stone temple, built before there even was a city of Lam Hải, they say."
@@ -50,14 +50,14 @@ msgstr "I haul rice up to the charcoal kilns and come back the same day. Past th
 msgid "Thợ săn trên lán bảo có người lạ vào đền một mình hồi năm ngoái, để lại cả tay nải, không thấy ra."
 msgstr "The hunter up at the lodge says a stranger went into the temple alone last year, left his pack behind and never came out."
 
-msgid "[F] Uống cốc trà nóng (5 vàng)"
-msgstr "[F] Drink a mug of hot tea (5 gold)"
+msgid "[F] Uống cốc vang nóng (5 vàng)"
+msgstr "[F] Drink a mug of mulled wine (5 gold)"
 
 msgid "Không đủ 5 vàng."
 msgstr "You don't have 5 gold."
 
-msgid "Cốc trà nóng, chát rồi ngọt dần. Đỡ mỏi hẳn (+30 máu)."
-msgstr "The tea is hot, bitter, then slowly sweet. The ache goes out of your legs (+30 health)."
+msgid "Cốc vang nóng pha mật ong, chát rồi ngọt dần. Đỡ mỏi hẳn (+30 máu)."
+msgstr "Mulled wine with honey: sharp at first, then slowly sweet. The ache goes out of your legs (+30 health)."
 
 msgid "[F] Nhặt túi rơi cạnh xe"
 msgstr "[F] Pick up the pouch by the cart"

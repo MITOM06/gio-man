@@ -86,8 +86,9 @@ Mở `/Applications/Gió Mặn.app` → màn hình bắt đầu (Tiếp tục / 
 
 | Xuồng săn | |
 |---|---|
-| W A S D | chèo |
-| Chuột phải (giữ), chuột trái | ngắm, ném lao móc |
+| W A S D | chèo; không bấm thì hai người chèo tự giữ cự ly với cá |
+| Rê chuột, chuột trái (giữ rồi thả) | ngắm vào giữa màn hình theo mọi hướng, gồng rồi phóng lao; chuột phải để nhìn gần |
+| F | về tàu |
 | F | chèo về tàu |
 
 Chung: `M` hải đồ (bấm vào cảng đã ghé để đi nhanh khi đang cầm lái), `J` nhật ký nhiệm vụ, `H` bảng điều khiển (tự đổi theo lúc đang cầm lái / đi bộ / bơi / ngồi xuồng), `Esc` tạm dừng (có Cài đặt, về màn hình chính, gọi thuỷ thủ đón khi bị kẹt).
@@ -101,7 +102,7 @@ Chung: `M` hải đồ (bấm vào cảng đã ghé để đi nhanh khi đang c�
 - **Chiến lợi phẩm:** chiếm được tàu thì ngoài vàng và hàng còn chọn thêm một: vá thân +45% / vét thêm (+30% vàng) / phao tin đắm (truy nã giảm một sao) / gửi tàu về hạm đội. Bấm Esc coi như chọn vá.
 - **Chiến hạm huyền thoại** (dấu đầu lâu đỏ trên hải đồ): Bạch Cốt (lao húc), Hỏa Long Đỏ (rải thùng nổ, nã cối), Sương Ma (giữ cự ly, bắn rất trúng, kéo theo sương). Lại gần hang thì xuất hiện; hạ một lần được 8.000–16.000 vàng và đủ mảnh một thuyền phó Huyền thoại.
 - **Bản đồ kho báu:** đánh chìm (18%), chiếm tàu (40%) hay mở rương (35%) đôi khi được mảnh bản đồ; đủ 3 mảnh thì hiện vòng tím trên hải đồ kèm lời chỉ (đảo nào, phía nào). Lên đảo tìm, đứng gần có dấu X trên bản đồ nhỏ, bấm F đào: 600–1.000 vàng nhân theo cỡ tàu đang lái (khoảng 1.400 lúc đầu, 5.000 cuối game), rượu rum, đôi khi mảnh thuyền phó.
-- **Lục địa Đông Lam** ở tây nam (hải đồ mở rộng): đồi núi, rừng, bãi biển lên bờ được; thủ phủ Cảng Lam Hải có tường thành, dinh trấn thủ; pháo đài Mũi Ghềnh Đá; làng chài Rạch Dừa, Bãi Dài, Gò Sim. Từ 0.31 bờ lục địa dài gấp đôi, thêm **Phố Kim Sa** (phố bàn cờ, chợ có mái, đình, xưởng đóng thuyền, pháo đài vuông), **Thành Vọng Hải** (thành tròn trên đồi, gác chuông), **Làng Ruộng Muối**, **Làng Lò Gốm** (lò rồng, sân phơi gốm), **Làng Đồi Chè** (chùa hai tầng mái, đồi chè); đường đất nối mọi thành và làng, đi bộ được.
+- **Lục địa Đông Lam** ở tây nam (hải đồ mở rộng): đồi núi, rừng, bãi biển lên bờ được; thủ phủ Cảng Lam Hải có tường thành, dinh trấn thủ; pháo đài Mũi Ghềnh Đá; làng chài Rạch Dừa, Bãi Dài, Gò Sim. Từ 0.31 bờ lục địa dài gấp đôi, thêm **Phố Kim Sa** (phố bàn cờ, chợ có mái, toà thị chính có tháp đồng hồ, xưởng đóng thuyền, pháo đài vuông), **Thành Vọng Hải** (thành tròn trên đồi, gác chuông), **Làng Ruộng Muối**, **Làng Lò Gốm** (lò hình chai, sân phơi gốm), **Làng Đồi Nho** (nhà thờ dòng tu tường trắng, vườn nho); đường đất nối mọi thành và làng, đi bộ được.
 - **Công trình cổ** (0.31): 7 nơi của người Sóng Đá xưa (đền, hang triều, lăng, xác tàu mắc cạn, tượng khổng lồ đổ, tháp canh, vòng đá). Lại gần thì ghi lên hải đồ; mỗi nơi có bia chữ (đọc đủ 3 và 6 bia được mảnh bản đồ kho báu), rương và một món đồ cổ bán ở cảng; bốn nơi có câu đố (xoay tượng, kéo đòn bẩy đúng thứ tự, cần mở song sắt, thắp bát lửa). Khám phá hết cả 7 được thêm 3.000 vàng.
 - **Trên bờ và dưới biển:** cảng có hải đăng, kè đá, kho, sạp chợ, triền đóng tàu; đảo hoang có xóm chài nhà sàn hoặc phế tích; đáy biển quanh mọi đảo có san hô, tảo bẹ, đá, sò, đàn cá.
 - **Gài thuốc nổ:** đi bộ trên tàu địch bấm G đặt thùng (ngòi 10 giây, chạy khỏi tàu!); gài trong kho thuốc súng (F) thì cả tàu nổ tung. Mang tối đa 3 thùng, 240 vàng ở cảng mục Vũ khí, chiếm tàu được thêm 1.
@@ -118,7 +119,7 @@ Chung: `M` hải đồ (bấm vào cảng đã ghé để đi nhanh khi đang c�
 - **Thời tiết và ngày đêm:** một ngày 16 phút; quang, mây, mưa, giông bão (sóng lớn, sét), sương mù sáng sớm. Đêm, mưa, sương làm lính khó thấy hơn.
 - **Nhiệm vụ:** hợp đồng ở quán rượu (ám sát, cướp tàu, kho báu, do thám, phá tàu) và chuỗi cốt truyện 14 bước hai hồi: hồi 1 "Tấm hải đồ rách" (6 bước, săn bốn mảnh hải đồ tới Kho vàng Mắt Bão), hồi 2 "Người Sóng Đá" (8 bước: lên lục địa hỏi chuyện ở Kim Sa, Vọng Hải, đọc bia và giải câu đố ở các công trình cổ, hạ Lão Đào Mộ và Sương Ma, đào kho 12.000 vàng). Save đã xong hồi 1 thì nạp vào là mở hồi 2.
 - **Phá tàu:** ba tàu có tên thả neo cạnh một đảo hoang, mỗi tàu 7 người canh, hai xuồng tuần tra chèo vòng quanh. Thả neo ở xa, bơi vào (đêm khó bị thấy hơn, giữ C lặn thì khuất), leo lên từng tàu, xuống kho thuốc súng bấm F gài thuốc nổ ngòi 4 phút; các thùng nổ nối đuôi nhau. Bị thấy thì cả vụng báo động rồi nhổ neo đi săn, vẫn xong được bằng cách đánh chìm; không để báo động thì thưởng thêm 60%. Bản chính: chủ quán Bến San Hô giao sau khi xong 2 nhiệm vụ. Thùng dự trữ mua ở mục Đạn pháo, lên tàu mình là tự lấy.
-- **Săn cá lớn:** 4 bãi săn ở rìa bản đồ; hạ xuồng (F khi cầm lái trong bãi), ném lao móc (chuột phải ngắm, chuột trái ném) cá mập trắng, cá đuối khổng lồ, cá voi sát thủ; lấy da, dầu, răng để may áo da cá mập và mài lao sắc.
+- **Săn cá lớn:** 4 bãi săn ở rìa bản đồ, không có cá bơi sẵn; xuống xuồng (F trong bãi) mới có đúng một con. Lao trúng thì cắm lại trên thân cá, rút cây khác phóng tiếp (cá đuối 8 cú mạnh, cá mập 9, cá voi sát thủ 11, lưng gù 14, nhà táng 16). Cá sắp đánh thì quay mặt lại quẫy nước (hoặc giơ đuôi): chèo tránh, hoặc phóng trúng hai cú mạnh để nó bỏ cuộc. Xuồng chịu 8 cú, hư dần; vỡ thì cả nhóm nhảy xuống bơi về tàu, cá đuổi người chậm nhất. Hạ được cá: thưởng ngay (vàng, da, dầu, răng), tàu kéo cá lên mạn, rồi chọn săn con to hơn (có mức trần) hoặc thôi (`scripts/hunt.gd`, `hunt_scenes.gd`, `hunt_swim.gd`; thử: `GM_SCENE=sanca`).
 - **Pháo đài:** bắn sập 4 tháp pháo (pháo đài bắn trả, đứng yên thì bị nã pháo cối), đổ bộ hạ chỉ huy để chiếm; chiếm xong được sửa tàu miễn phí và lộ kho báu quanh đó.
 - **Thị trấn:** khoảng 33 người mỗi cảng (đi dạo, chợ, quán, phu khuân hàng, lính tuần); dân đánh trúng, bắn trúng được (bị thương, chết, xác nằm lại), truy nã chỉ tăng khi trúng người; chém hụt thì người đứng sát giật mình né ra, nổ súng thì dân hoảng loạn bỏ chạy rồi lát sau quay về, lính tuần chạy tới xem. Chủ quán, thợ đóng tàu, lính gác, người trong cốt truyện chỉ gục rồi tỉnh lại; trẻ con không bị thương (`scripts/civilians.gd`, thử: `GM_SCENE=ab4`).
 - **Truy nã:** đánh tàu buôn thì lên sao, tàu tuần tra kéo tới; hối lộ lính gác ở cảng để xoá.
@@ -182,7 +183,7 @@ GM_NOSAVE=1 GM_SCENE=battle GM_SHOT=/tmp/b.png tools/run.sh 45 /tmp/b.log -w --r
 | `scripts/ship_builder.gd` | dựng hình tàu (thân, boong, khoang, cột, dây, buồm) từ bảng thông số |
 | `scripts/ship_layout.gd` | bố trí tàu dùng chung cho dựng hình và di chuyển: mặt boong, các tầng, cầu thang, khoang, vách, đường leo, giới hạn camera |
 | `scripts/ship.gd`, `cannonball.gd`, `enemy_ai.gd` | tàu, đạn pháo, AI tàu địch |
-| `scripts/human.gd` | người: model + animation, sơn quần áo theo khớp xương, mũ, nón lá, kiếm, súng |
+| `scripts/human.gd` | người: model + animation, sơn quần áo theo khớp xương, mũ, mũ rơm, kiếm, súng |
 | `scripts/human_body.gd`, `human_cloth.gd` | thân người UBC trên bộ xương UAL; quần áo rộng (dời đỉnh thân ra dáng vải lúc đứng nghỉ, mỗi kiểu đồ một mesh dùng chung) |
 | `scripts/character.gd` | người chơi: đi trên bờ (vật lý), trên boong / khoang / chòi (công thức), leo, đánh, bắn |
 | `scripts/fighter.gd` | lính gác và thuỷ thủ do máy điều khiển: tuần tra, phát hiện, đấu kiếm, bắn súng |

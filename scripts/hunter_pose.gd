@@ -6,6 +6,8 @@ extends ClimbPose
 var grip_r := Vector3(-0.3, 1.12, 0.28)
 var grip_l := Vector3(0.2, 1.2, 0.4)
 var axis_r := Vector3.UP   # hướng cán lao trong tay phải (hệ người): bàn tay nắm vắt ngang cán
+var axis_l := Vector3.UP   # như axis_r, cho tay trái
+var palm := Vector3.ZERO   # khác 0: lòng bàn tay úp về phía này (hệ người), ví dụ nắm dây từ trên xuống
 var left := 0.0          # 0 = tay trái theo animation, 1 = theo grip_l
 var lean := 0.0          # rad, dương = chúi tới trước
 var twist := 0.0         # rad, âm = vai phải lui về sau
@@ -53,13 +55,13 @@ func _apply() -> void:
 		if k > 0.001:
 			var grip := inv * (grip_r if side == "R" else grip_l)
 			# Bàn tay nắm cán: ngón vắt ngang qua cán, lòng bàn tay áp vào cán.
-			var ax := axis_r.normalized() if side == "R" else Vector3.UP
+			var ax := (axis_r if side == "R" else axis_l).normalized()
 			var fingers := Vector3(-s * 0.55, 0.15, 0.83)
 			fingers = (fingers - ax * fingers.dot(ax)).normalized()
-			var palm := ax.cross(fingers).normalized()
-			if palm.dot(Vector3(-s, 0.4, -0.3)) < 0.0:
-				palm = -palm
-			var wrist := grip - fingers * 0.07 - palm * 0.028
+			var pm := ax.cross(fingers).normalized()
+			if pm.dot(palm if palm != Vector3.ZERO else Vector3(-s, 0.4, -0.3)) < 0.0:
+				pm = -pm
+			var wrist := grip - fingers * 0.07 - pm * 0.028
 			var sp := ua.origin
 			var l1: float = _len["arm1" + side]
 			var l2: float = _len["arm2" + side]
@@ -72,7 +74,7 @@ func _apply() -> void:
 			fa.basis = _aim_hinge((_rest[_b["DEF-forearm." + side]] as Transform3D).basis, at - elbow, hinge)
 			hd = _child(fa, "DEF-hand." + side)
 			hd.origin = elbow + (at - elbow).normalized() * l2
-			var hx := palm - fingers * palm.dot(fingers)
+			var hx := pm - fingers * pm.dot(fingers)
 			hx = (-hx if side == "R" else hx).normalized()
 			hd.basis = Basis(hx, fingers, hx.cross(fingers)).orthonormalized()
 		out["DEF-upper_arm." + side] = ua

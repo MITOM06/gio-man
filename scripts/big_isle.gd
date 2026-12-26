@@ -1243,7 +1243,7 @@ func _bell_tower(bt: GeoKit.Batch, at: Vector2, face: Vector2, H := 12.5) -> voi
 	bt.cyl(iron, B + Vector3(0, 3.1, 0), B + Vector3(0, 3.3, 0), 0.12, 0.12, 6, true)
 	# Mái chóp bốn mặt thẳng (không vểnh góc, không bờ dải, không hồ lô) + thánh giá.
 	var rise := 4.0
-	TownProps.curved_roof(self, bt, B + Vector3(0, 4.3, 0), yaw, 5.6, 5.6, rise, 0.6, 0.0, 0.0, {"hips": false, "ridge": false, "finial": false})
+	EuroProps.hip_roof(self, bt, B + Vector3(0, 4.3, 0), yaw, 5.6, 5.6, rise, 0.6)
 	var tip := B + Vector3(0, 4.3 + rise, 0)
 	bt.cyl(iron, tip - Vector3(0, 0.4, 0), tip + Vector3(0, 1.5, 0), 0.07, 0.05, 6, true)
 	bt.box(iron, Vector3(0.8, 0.1, 0.1), Transform3D(bs, tip + Vector3(0, 1.0, 0)), 0.0)
@@ -1279,11 +1279,11 @@ func _shade_tree(bt: GeoKit.Batch, at: Vector2, s: float, rng: RandomNumberGener
 		var a := TAU * k / 5.0 + rng.randf_range(-0.2, 0.2)
 		var d := Vector3(cos(a), 0, sin(a))
 		bt.beam(bark, base + Vector3(0, 4.4 * s, 0), base + d * (3.4 + rng.randf()) * s + Vector3(0, (6.0 + rng.randf()) * s, 0), 0.32 * s, 0.32 * s, 0.08)
-	TownProps._leaf_tree(self, "tree_fat", base + Vector3(0, 1.2 * s, 0), rng.randf() * TAU, 5.2 * s)
+	TownProps._leaf_tree(self, "tree_fat", base + Vector3(0, 1.2 * s, 0), rng.randf() * TAU, 5.2 * s, true)
 	for k3 in 5:
 		var a3 := TAU * k3 / 5.0 + 0.3 + rng.randf_range(-0.25, 0.25)
 		var off := Vector3(cos(a3), 0.0, sin(a3)) * (3.2 + rng.randf() * 1.2) * s
-		TownProps._leaf_tree(self, "tree_oak_dark" if k3 % 2 == 0 else "tree_default", base + off + Vector3(0, (2.2 + rng.randf()) * s, 0), rng.randf() * TAU, (3.6 + rng.randf() * 0.8) * s)
+		TownProps._leaf_tree(self, "tree_oak_dark" if k3 % 2 == 0 else "tree_default", base + off + Vector3(0, (2.2 + rng.randf()) * s, 0), rng.randf() * TAU, (3.6 + rng.randf() * 0.8) * s, true)     # chỉ lấy tán: thân của cây mẫu sẽ treo lơ lửng
 	_collide_cyl(base - Vector3(0, 0.3, 0), 0.95 * s, 5.0 * s)
 
 

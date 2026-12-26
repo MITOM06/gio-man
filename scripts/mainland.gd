@@ -67,7 +67,7 @@ const SITES := [
 	# --- O2 (30/11): hai thành phố cảng + làng mới, mỗi nơi bố cục riêng (scripts/towns.gd, khoá "layout"). ---
 	{"id": "kim_sa", "name": "Phố Kim Sa", "v": 5600.0, "inland": 190.0, "r": 290.0, "h": 24.0, "seed": 307,
 		"port": "Cảng Kim Sa", "kind": "town", "layout": "market", "chests": 0,
-		"rumor": "Kim Sa là chợ lớn nhất bờ đông. Muối, gốm, chè trong đất liền đều chở về đây rồi mới xuống tàu."},
+		"rumor": "Kim Sa là chợ lớn nhất bờ đông. Muối, gốm, rượu nho trong đất liền đều chở về đây rồi mới xuống tàu."},
 	{"id": "vong_hai", "name": "Thành Vọng Hải", "v": -4600.0, "inland": 190.0, "r": 290.0, "h": 30.0, "seed": 311,
 		"port": "Cảng Vọng Hải", "kind": "town", "layout": "citadel", "chests": 0,
 		"rumor": "Thành Vọng Hải xây trên đồi, gác chuông nhìn thấy buồm từ cách nửa ngày đường."},
@@ -75,7 +75,7 @@ const SITES := [
 		"kind": "town", "layout": "salt", "chests": 0},
 	{"id": "lo_gom", "name": "Làng Lò Gốm", "v": -3450.0, "inland": 420.0, "r": 140.0, "h": 24.0, "seed": 317,
 		"kind": "town", "layout": "pottery", "chests": 0},
-	{"id": "doi_che", "name": "Làng Đồi Chè", "v": 1750.0, "inland": 430.0, "r": 150.0, "h": 24.0, "seed": 331,
+	{"id": "doi_che", "name": "Làng Đồi Nho", "v": 1750.0, "inland": 430.0, "r": 150.0, "h": 24.0, "seed": 331,
 		"kind": "town", "layout": "tea", "chests": 0},
 ]
 

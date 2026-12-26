@@ -2,16 +2,17 @@ class_name Towns
 extends RefCounted
 ## O2 (30/11): thành phố và làng trên lục địa Đông Lam, mỗi nơi một bố cục riêng (khoá "layout" trong
 ## mainland.gd SITES). Island gọi plan() trước khi dựng (san nền, chừa chỗ) và build() sau khi dựng cảng.
-##   market  — Phố Kim Sa: phố bàn cờ, chợ có mái giữa quảng trường, đình làng trong sân, xưởng đóng thuyền,
-##             pháo đài vuông canh bến.
+##   market  — Phố Kim Sa: phố bàn cờ, nhà chợ khung gỗ giữa quảng trường, toà thị chính có tháp đồng hồ,
+##             xưởng đóng thuyền, pháo đài vuông canh bến.
 ##   citadel — Thành Vọng Hải: khu phố dưới ven cảng, thành tròn trên đồi có tường, gác chuông + nhà nguyện,
 ##             phố vòng, vườn và ruộng ngoài tường.
-##   salt    — Làng Ruộng Muối: ô ruộng muối ven biển, đụn muối, lán, miếu nhỏ, cầu gỗ.
-## O4c (14/12): kiến trúc riêng từng nơi dựng bằng scripts/town_props.gd (mái cong đầu đao, đình, chùa hai tầng
-## tám mái, tam quan, lò rồng, lò bầu, chum vại, gác chuông, nhà nguyện, cổng thành, ruộng muối có bờ, luống chè
-## theo đường đồng mức). Quảng trường bến Kim Sa / Vọng Hải (lõi cảng chung) thêm đồ riêng vào chỗ còn trống.
-##   pottery — Làng Lò Gốm (trong đất liền): làng một phố, lò rồng nối dài, lò tròn, sân phơi gốm, hố đất sét, giếng.
-##   tea     — Làng Đồi Chè (trong đất liền): xóm quanh sân phơi chè, chùa hai tầng mái, đồi chè từng vòng.
+##   salt    — Làng Ruộng Muối: ô ruộng muối ven biển, đụn muối, lán, nhà nguyện dân chài, cầu gỗ.
+## O4c (14/12): kiến trúc riêng từng nơi dựng bằng scripts/town_props.gd (gác chuông, nhà nguyện, cổng thành, lò tròn,
+## ruộng muối có bờ, luống nho theo đường đồng mức). AH15 (26/12): bối cảnh châu Âu / châu Mỹ, công trình chính ở
+## scripts/euro_props.gd. Quảng trường bến Kim Sa / Vọng Hải (lõi cảng chung) thêm đồ riêng vào chỗ còn trống.
+##   pottery — Làng Lò Gốm (trong đất liền): làng một phố, ba lò hình chai, lò tròn, nhà phường hội, sân phơi gốm,
+##             hố đất sét, giếng.
+##   tea     — Làng Đồi Nho (trong đất liền, khoá cũ giữ nguyên): xóm quanh sân đạp nho, nhà thờ dòng tu, vườn nho.
 ## Nhà gộp mesh theo cụm (Island._merge_house / _flush_city), công trình khác gộp vào một GeoKit.Batch;
 ## mọi vật đứng được đều có va chạm. Đường bộ giữa các nơi do mainland.gd dựng, đi vào ở các cổng (gates).
 
@@ -136,7 +137,7 @@ static func plan(I: Island) -> void:
 			I.earth_zones.append([c, 50.0, 28.0, EARTH, 0.6])
 			I.earth_zones.append([c + out * 44.0 + side * 26.0, 13.0, 7.0, Color(0.60, 0.34, 0.22), 0.9])
 			I._roads.append([c - side * 60.0, c + side * 60.0, 3.6])
-			# Lò rồng trên sườn đồi sau làng (ngoài bãi san phẳng): chừa chỗ để cây lục địa không mọc lên lò.
+			# Ba lò hình chai trên sườn đồi sau làng (ngoài bãi san phẳng): chừa chỗ để cây lục địa không mọc lên lò.
 			var kl := kiln_line(I, fr)
 			fr["kiln"] = kl
 			for kt in 9:
@@ -150,7 +151,7 @@ static func plan(I: Island) -> void:
 			I._roads.append([c - side * 46.0, c + side * 46.0, 3.0])
 
 
-## Lò rồng Làng Lò Gốm: [chân lò, hướng lên dốc]. Ưu tiên lên sườn đồi sau làng (bãi san phẳng hết ở ~66 m),
+## Dãy lò hình chai Làng Lò Gốm: [đầu dãy, hướng lên dốc]. Ưu tiên lên sườn đồi sau làng (bãi san phẳng hết ở ~66 m),
 ## tránh đường đất (cách tim đường > 7 m); không được thì dựng trong làng trên nền đắp.
 static func kiln_line(I: Island, fr: Dictionary) -> Array:
 	var c: Vector2 = fr["c"]
@@ -412,7 +413,7 @@ class TownBuild:
 		for sz: float in [-0.5, 0.5]:
 			b.box(TownProps.mat("wood_dark"), Vector3(W + 0.3, 0.18, 0.18), Transform3D(bs, base + bs * Vector3(0, col_h, D * sz)), 0.02)
 		var th := TownProps.mat("thatch")
-		TownProps.curved_roof(I, b, base + Vector3(0, col_h - 0.05, 0), yaw, W, D, minf(W, D) * 0.42 + 0.8, 0.9, 0.1, 0.0, {"mat": th, "ridge_mat": th, "hips": false, "finial": false})
+		EuroProps.hip_roof(I, b, base + Vector3(0, col_h - 0.05, 0), yaw, W, D, minf(W, D) * 0.42 + 0.8, 0.9, th, th)
 		claim(p, maxf(W, D) * 0.6 + 1.0)
 		return y
 
@@ -430,8 +431,8 @@ class TownBuild:
 		_port_square_market()
 		I._plaza(P(160.0, 0.0), 26.0)
 		claim(P(160.0, 0.0), 27.0)
-		# Nhà chợ mái chồng diêm giữa quảng trường (đại lộ đi xuyên qua giữa hai hàng cột).
-		TownProps.market_hall(I, b, P(160.0, 0.0), out, 10.0, 20.0, 4.0)
+		# Nhà chợ khung gỗ sồi giữa quảng trường (đại lộ đi xuyên qua giữa hai hàng cột).
+		EuroProps.market_hall(I, b, P(160.0, 0.0), out, 10.0, 20.0, 4.0)
 		var goods := ["fish", "pots", "veg", "fish", "pots", "veg", "veg", "pots"]
 		var gi := 0
 		for ang: float in [30.0, 65.0, 115.0, 150.0, -30.0, -65.0, -115.0, -150.0]:
@@ -440,33 +441,29 @@ class TownBuild:
 			sb.stall(b, small, sp, yaw_of(-d), gi % 4, goods[gi])
 			gi += 1
 		# Giếng có mái và cột cờ hai bên nhà chợ.
-		TownProps.covered_well(I, b, small, P(160.0, 16.5), yaw_out)
+		EuroProps.covered_well(I, b, small, P(160.0, 16.5), yaw_out)
 		TownProps.flag_pole(I, b, P(160.0, -16.5), yaw_out, 13.0)
 		view_from("kimsa_market", P(160.0, 0.0), 3.0, side * 0.75 + out * 0.66, 33.0, 8.0)
 		probe("kimsa_well", P(160.0, 21.5), -side, 4.0)
-		# Đình Kim Sa: sân tường thấp có mũ ngói, nghi môn hai trụ biểu, cây đa, đình mái lớn đầu đao.
+		# Toà thị chính Kim Sa: sân tường gạch có mũ đá, hai trụ cổng, cây sồi, hàng hiên năm vòm và tháp đồng hồ.
 		var Q := P(181.0, -80.0)
 		var face := side
 		var fx := Vector2(-face.y, face.x)
-		var yq := TownProps.dinh(I, b, Q, face, 16.0, 10.0, 3.0, 5)
-		var cwall := TownProps.mat("plaster_ochre")
+		var yq := EuroProps.town_hall(I, b, Q, face, 16.0, 10.0)
+		var cwall := TownProps.mat("brick")
 		for e: Array in [[Q - face * 14.0 - fx * 13.0, Q - face * 14.0 + fx * 13.0], [Q - face * 14.0 + fx * 13.0, Q + face * 14.0 + fx * 13.0],
 				[Q - face * 14.0 - fx * 13.0, Q + face * 14.0 - fx * 13.0], [Q + face * 14.0 - fx * 13.0, Q + face * 14.0 - fx * 3.5], [Q + face * 14.0 + fx * 3.5, Q + face * 14.0 + fx * 13.0]]:
 			TownProps.low_wall(I, b, e[0], e[1], 1.4, cwall, true)
 		claim(Q, 19.0)
 		for sx: float in [-1.0, 1.0]:
-			TownProps.pillar(I, b, Q + face * 14.0 + fx * (4.0 * sx), 4.6)
+			EuroProps.gate_pier_at(I, b, Q + face * 14.0 + fx * (3.9 * sx), yaw_of(face), 3.2, 0.8)
 		TownProps.paving(b, I, Q + face * 11.4, yaw_of(face), 6.0, 5.0, 2.5)
-		TownProps.banyan(I, b, Q + face * 9.6 + fx * 9.2, 0.72, rng)
+		EuroProps.oak(I, b, Q + face * 9.6 + fx * 9.2, 0.8, rng)
 		for sx2: float in [-1.0, 1.0]:
 			prop(Island.NATURE + "statue_column.glb", Q + face * 10.0 + fx * (4.5 * sx2), 0.0, 1.6, 0.35, 2.0)
-		# Lư hương đồng trước sân.
-		var lu := Q + face * 12.2
-		var ylu := h(lu)
-		b.box(TownProps.mat("stone"), Vector3(1.2, 0.7, 1.2), Transform3D(Basis(Vector3.UP, yaw_of(face)), Vector3(lu.x, ylu + 0.2, lu.y)), 0.05)
-		TownProps.jar(small, "ang", "bronze", Vector3(lu.x, ylu + 0.55, lu.y), 0.0, 1.2)
-		I._collide_box(Vector3(lu.x, ylu + 0.45, lu.y), Vector3(1.2, 0.9, 1.2), yaw_of(face))
-		view_from("kimsa_dinh", Q + face * 2.0, 3.0, face * 0.85 + fx * 0.4, 27.0, 5.0)
+		# Đồng hồ mặt trời giữa sân.
+		EuroProps.sundial(I, b, Q + face * 12.2, yaw_of(face))
+		view_from("kimsa_dinh", Q + face * 3.0, 5.5, face * 0.95 - fx * 1.1, 14.0, 2.0)
 		probe("kimsa_dinh", Q + face * 11.0 - fx * 6.0, -face, 9.8)
 		var _yq := yq
 		# Nhà: dọc đại lộ (trừ chỗ phố ngang / quảng trường), phố ngang, phố dọc.
@@ -522,24 +519,24 @@ class TownBuild:
 			la += 24.0
 		# Người.
 		npc(P(160.0, 7.5), "merchant", "Chợ trưởng Kim Sa", "villager", [
-			"Muối Ruộng Muối, gốm Lò Gốm, chè Đồi Chè đều qua chợ này rồi mới xuống tàu.",
+			"Muối Ruộng Muối, gốm Lò Gốm, rượu Đồi Nho đều qua chợ này rồi mới xuống tàu.",
 			"Chợ họp từ sáng sớm. Ai đến trưa chỉ còn mua được cá khô.",
 		])
-		npc(Q + face * 10.5, "villager", "Ông từ giữ đình", "villager", [
-			"Đình Kim Sa thờ người lập phố, một ông lái buôn đắm tàu ở mũi đá ngoài kia mà sống sót.",
-			"Rằm tháng giêng cả phố rước kiệu ra bến. Năm nào cũng có người rơi xuống nước.",
+		npc(Q + face * 10.5, "villager", "Thư ký toà thị chính", "villager", [
+			"Toà thị chính này do người lập phố bỏ tiền xây, một nhà buôn đắm tàu ở mũi đá ngoài kia mà sống sót.",
+			"Hội xuân cả phố rước cờ ra bến. Năm nào cũng có người rơi xuống nước.",
 		])
 		npc(Y - out * 13.0 + side * 1.0, "shipwright", "Thợ đóng thuyền", "villager", [
 			"Sườn thuyền này đóng cho một nhà buôn Bạch Hải. Họ trả bằng bạc, không trả bằng cá.",
-			"Gỗ lim trên núi sau phố là tốt nhất. Chở xuống bằng xe trâu theo đường đất.",
+			"Gỗ sồi trên núi sau phố là tốt nhất. Chở xuống bằng xe bò theo đường đất.",
 		])
 		npc(B - out * 8.0 + side * 6.0, "guard", "Lính pháo đài", "guard", [
 			"Pháo đài này canh bến từ hồi Xích Thạch còn dám vào vịnh.",
 		])
 		npc(P(108.0, -14.0), "villager", "Bà bán gốm", "villager", [
-			"Chum vại này nung ở Làng Lò Gốm, đi bộ theo đường đất về phía tây bắc là tới.",
+			"Bình vò này nung ở Làng Lò Gốm, đi bộ theo đường đất về phía tây bắc là tới.",
 		])
-		npc(P(220.0, 8.0), "villager", "Phu xe trâu", "villager", [
+		npc(P(220.0, 8.0), "villager", "Người đánh xe bò", "villager", [
 			"Đường đất chạy dọc bờ, nối hết các thành và làng. Đi bộ mỏi chân nhưng không lạc.",
 		])
 		# Đám đông.
@@ -552,7 +549,7 @@ class TownBuild:
 		walk_ring(P(160.0, 0.0), 23.0, 22)
 		walk_ring(P(160.0, 0.0), 12.0, 14)
 
-	## Quảng trường bến Kim Sa (lõi cảng dùng chung): cổng chợ gỗ mái cong chắn đầu phố, giếng có mái ngói.
+	## Quảng trường bến Kim Sa (lõi cảng dùng chung): cổng chợ trụ gạch vòm sắt ở đầu phố, giếng có mái ngói.
 	## Chỉ đặt vào chỗ còn trống của lõi cảng (không sửa island.gd / settlement.gd).
 	func _port_square_market() -> void:
 		var yaw_out := yaw_of(out)
@@ -562,11 +559,11 @@ class TownBuild:
 			if not occ_free(gp + side * bx2, 0.45):
 				ok = false
 		if ok:
-			TownProps.market_gate(I, b, gp, out, 6.0)
+			EuroProps.market_gate(I, b, gp, out, 6.0)
 			probe("kimsa_gate", gp + out * 3.0 + side * 3.0, -out, 2.8)
 		var wp := first_free([P(21.0, 7.4), P(20.0, -7.6), P(19.0, 8.2)], 1.9)
 		if wp != Vector2.INF:
-			TownProps.covered_well(I, b, small, wp, yaw_out)
+			EuroProps.covered_well(I, b, small, wp, yaw_out)
 			probe("kimsa_square_well", wp + out * 4.0, -out, 3.0)
 		view("kimsa_square", g3(P(22.0, 2.0), 2.4), g3(P(-2.0, -6.0), 3.2))
 
@@ -709,7 +706,7 @@ class TownBuild:
 			"Đường đất về phía đông nam qua Làng Lò Gốm rồi tới đồn Ghềnh Đá.",
 		])
 		npc(P(124.0, 7.0), "guard", "Lính gác cổng thành", "guard", [
-			"Lên dốc thì đi chậm, xe trâu xuống không kịp phanh đâu.",
+			"Lên dốc thì đi chậm, xe bò xuống không kịp phanh đâu.",
 		])
 		npc(P(168.0, 112.0), "villager", "Bà làm vườn", "villager", [
 			"Đất trên đồi này trồng bí với ngô, dưới chân thành gió biển mặn quá.",
@@ -722,7 +719,7 @@ class TownBuild:
 			walk_line(K + side * (14.0 * sg3), K + side * (54.0 * sg3), [0.0])
 
 	## Quảng trường bến Vọng Hải (lõi cảng dùng chung): đài tưởng niệm mỏ neo bằng đá giữa sân, cổng đá vòm
-	## chắn đầu phố lên thành. Khác hẳn Kim Sa (cổng gỗ mái cong + giếng mái ngói).
+	## chắn đầu phố lên thành. Khác hẳn Kim Sa (cổng trụ gạch vòm sắt + giếng mái ngói).
 	func _port_square_citadel() -> void:
 		var yaw_out := yaw_of(out)
 		var mp := first_free([P(4.6, 0.0), P(5.4, 1.2), P(5.4, -1.2), P(-9.0, 0.0)], 1.9)
@@ -750,7 +747,7 @@ class TownBuild:
 		for q: Vector2 in pans:
 			I.walk_pts.append(q + side * 5.0 + out * 5.0)
 		claim(pc, 22.0)
-		# Đụn muối trắng hình nón dọc bờ ruộng phía làng, cào tựa vào đụn, quang gánh.
+		# Đụn muối trắng hình nón dọc bờ ruộng phía làng, cào tựa vào đụn, xe cút kít chở muối.
 		var cones: Array = []
 		for k in 5:
 			var hp := pc - out * 19.5 + side * ((k - 2) * 6.5)
@@ -764,7 +761,7 @@ class TownBuild:
 			var foot := cp + side * (cs + 0.9) - out * 0.4
 			TownProps.salt_rake(small, g3(foot, 0.02), g3(cp + side * (cs * 0.45), cs * 0.62))
 		for k3 in 2:
-			TownProps.basket_pole(small, I, pc - out * 16.6 + side * (k3 * 6.5 - 3.3), yaw_out + PI * 0.5)
+			EuroProps.barrow(I, small, pc - out * 16.9 + side * (k3 * 6.5 - 3.3), yaw_out + PI * 0.5 + (k3 - 0.5) * 0.5)
 		# Cào nằm trên mấy ô muối đã kết.
 		for k4 in 4:
 			var q2: Vector2 = pans[(k4 * 3) % pans.size()]
@@ -785,11 +782,15 @@ class TownBuild:
 		if is_open(hut, 3.5):
 			thatch_shed(hut, -side, 4.0, 5.0, 2.3)
 			sacks(hut, yaw_out, 4, Color(0.90, 0.89, 0.84))
-		# Miếu thờ cá Ông trên gò nhỏ, cây cổ thụ.
+		# Nhà nguyện dân chài trên gò nhỏ, cây cổ thụ.
 		var M := c - out * 24.0 + side * 18.0
-		_shrine(M, out)
-		prop(Island.NATURE + "tree_fat.glb", M + side * 7.0 - out * 3.0, rng.randf() * TAU, 6.5, 0.5, 3.0)
-		# Cầu gỗ ra biển, thuyền thúng, xuồng.
+		EuroProps.fisher_chapel(I, b, M, out)
+		claim(M, 4.0)
+		view_from("salt_chapel", M, 2.4, out * 0.9 + side * 0.45, 12.0, 2.2)
+		var tp := g3(M + side * 7.0 - out * 3.0, -0.1)
+		TownProps._leaf_tree(I, "tree_oak_dark", tp, rng.randf() * TAU, 6.5)
+		I._collide_cyl(tp, 0.5, 3.0)
+		# Cầu gỗ ra biển, xuồng.
 		var pa := out * (shore_r - 10.0) - side * 30.0
 		sb.pier(b, pa, out, 32.0, 3.0, Island.PIER_Y, 6.0, true, false)
 		for j2 in 2:
@@ -797,39 +798,23 @@ class TownBuild:
 			I._add_prop("boat-row-small", Vector3(bq.x, 0.3, bq.y), yaw_out + PI * 0.5 + rng.randf_range(-0.3, 0.3), 1.8)
 		I._add_prop("boat-row-large", g3(out * (shore_r - 4.0) + side * 36.0, 0.15), yaw_out + 0.5, 1.6)
 		for k5 in 4:
-			TownProps.jar(small, "chum", "glaze_brown", g3(c + out * 16.0 - side * (8.0 + k5 * 1.4), -0.02), rng.randf() * TAU, 1.05)
+			TownProps.jar(small, "crock", "terracotta", g3(c + out * 16.0 - side * (8.0 + k5 * 1.4), -0.02), rng.randf() * TAU, 1.15)
 		I._collide_box(g3(c + out * 16.0 - side * 10.1, 0.5), Vector3(6.0, 1.0, 1.2), yaw_of(out))
 		lamp(c + side * 6.0 + out * 2.0)
 		lamp(c - side * 22.0 + out * 2.0)
 		npc(pc - out * 12.0 + side * 3.0, "villager", "Ông cào muối", "villager", [
 			"Nắng ba ngày là muối kết. Mưa một trận là mất trắng.",
-			"Muối làng này gánh lên Phố Kim Sa bán, đi đường đất về phía tây bắc.",
+			"Muối làng này chở lên Phố Kim Sa bán, đi đường đất về phía tây bắc.",
 		])
-		npc(c + out * 3.0 - side * 9.0, "villager", "Bà gánh muối", "villager", [
+		npc(c + out * 3.0 - side * 9.0, "villager", "Bà đẩy xe muối", "villager", [
 			"Tàu Xích Thạch từng ghé mua muối. Giờ đánh nhau, chỉ còn tàu Bạch Hải.",
 		])
-		npc(M + out * 4.0, "villager", "Cụ từ miếu Ông", "villager", [
-			"Miếu thờ cá Ông. Cá Ông cứu người đắm thuyền, dân chài nào cũng phải thắp hương.",
+		npc(M + out * 4.0, "villager", "Cha xứ làng chài", "villager", [
+			"Nhà nguyện này của dân chài. Ai đi biển về bình an cũng ghé thắp một ngọn nến.",
 		])
 		walk_line(c - side * 46.0, c + side * 46.0, [-1.4, 1.4])
 		walk_line(c + out * 4.0, pc - out * 16.0, [0.0])
 		I.walk_center = c
-
-	## Miếu nhỏ: thân tường đỏ, mái ngói cong đầu đao, bát hương trước cửa.
-	func _shrine(p: Vector2, face: Vector2) -> void:
-		var yaw := yaw_of(face)
-		var bs := Basis(Vector3.UP, yaw)
-		var y := h(p)
-		var base := Vector3(p.x, y, p.y)
-		TownProps.platform(I, b, base, yaw, 4.6, 5.0, 0.35, Settlement.m_stone(), 2.0)
-		var fl := base + Vector3(0, 0.35, 0)
-		b.box(Settlement.m_red(), Vector3(3.0, 2.3, 3.4), Transform3D(bs, fl + Vector3(0, 1.15, 0)), 0.04)
-		b.box(TownProps.mat("lacquer"), Vector3(1.2, 1.8, 0.08), Transform3D(bs, fl + bs * Vector3(0, 0.9, 1.72)), 0.01)
-		b.box(Settlement.m_dark(), Vector3(0.95, 1.6, 0.06), Transform3D(bs, fl + bs * Vector3(0, 0.82, 1.75)), 0.01)
-		I._collide_box(fl + Vector3(0, 1.15, 0), Vector3(3.0, 2.3, 3.4), yaw)
-		TownProps.curved_roof(I, b, fl + Vector3(0, 2.2, 0), yaw, 3.0, 3.4, 1.5, 0.8, 0.45, 0.3, {})
-		TownProps.jar(small, "ang", "bronze", fl + bs * Vector3(0, 0.0, 2.6) - Vector3(0, 0.35, 0), 0.0, 0.9)
-		claim(p, 4.0)
 
 	# ===================== Làng Lò Gốm =====================
 
@@ -838,27 +823,29 @@ class TownBuild:
 		# Phố làng một dãy, giếng giữa làng.
 		claim(c, 7.0)
 		well(c + out * 2.0)
-		# Miếu tổ nghề gốm cuối phố: đình nhỏ mái cong.
-		TownProps.dinh(I, b, c + side * 46.0 - out * 14.0, out, 7.0, 5.0, 2.6, 2)
+		# Nhà phường hội thợ gốm cuối phố: khung gỗ trát vữa trên tầng đá.
+		EuroProps.guild_hall(I, b, c + side * 46.0 - out * 14.0, out, 7.0, 5.0)
+		view_from("pottery_guild", c + side * 46.0 - out * 14.0, 3.6, out * 0.85 + side * 0.5, 17.0, 3.0)
 		claim(c + side * 46.0 - out * 14.0, 7.0)
 		street(c - side * 56.0, c + side * 56.0, 3.8, 10.0, 2, 0.3)
-		# Lò rồng: thân vòm gạch dài 34 m nằm theo sườn đồi sau làng, mái tranh từng bậc, ống khói đầu trên.
+		# Ba lò hình chai xếp hàng trên sườn đồi sau làng (nền 34 m), lò đầu quay cửa xuống dốc, hai lò sau quay về làng.
 		var kl: Array = fr["kiln"]
 		var k0: Vector2 = kl[0]
 		var kd: Vector2 = kl[1]
 		var kp := Vector2(-kd.y, kd.x)
 		if (c - k0).dot(kp) < 0.0:
 			kp = -kp
-		TownProps.dragon_kiln(I, b, small, k0, kd, 14, rng)
+		for e0: Array in [[3.6, 1.0], [14.0, 1.12], [24.6, 0.94]]:
+			EuroProps.bottle_kiln(I, b, k0 + kd * float(e0[0]), -kd if float(e0[0]) < 5.0 else kp, float(e0[1]))
 		claim(k0 + kd * 17.0, 19.0)
 		view_from("pottery_kiln", k0 + kd * 15.0, 2.0, kp * 0.85 - kd * 0.5, 32.0, 7.0)
 		view_from("pottery_kiln_mouth", k0, 1.5, -kd * 0.75 + kp * 0.66, 11.0, 2.0)
 		probe("pottery_kiln_side", k0 + kd * 12.0 - kp * 6.5, kp, 5.2)
-		# Củi xếp đống dọc thân lò (phía làng) và cạnh cửa lò.
-		for e: Array in [[5.5, 6.0], [14.0, 6.0], [23.0, 5.0]]:
+		# Củi xếp đống giữa các lò (phía làng) và cạnh cửa lò đầu.
+		for e: Array in [[8.8, 4.0], [19.6, 4.0], [30.5, 4.0]]:
 			TownProps.woodpile(I, b, k0 + kd * float(e[0]) + kp * 5.6, yaw_of(kd), float(e[1]), 1.1, 6, rng)
 		TownProps.woodpile(I, b, k0 - kd * 4.0 - kp * 5.5, yaw_of(kp), 4.0, 1.1, 5, rng)
-		# Hai lò bầu, đống củi giữa.
+		# Hai lò tròn, đống củi giữa.
 		for sg: float in [-1.0, 1.0]:
 			var r0 := P(22.0, 25.0 + sg * 7.5)
 			TownProps.round_kiln(I, b, r0, out)
@@ -874,13 +861,13 @@ class TownBuild:
 			var wp := Vector3(WS.x, yw, WS.y) + wb * Vector3(-1.2 + k * 2.4, 0, 0.6)
 			b.cyl(TownProps.mat("wood_dark"), wp, wp + Vector3(0, 0.55, 0), 0.08, 0.08, 6, true)
 			b.cyl(TownProps.mat("wood"), wp + Vector3(0, 0.55, 0), wp + Vector3(0, 0.62, 0), 0.42, 0.42, 14, true)
-			TownProps.jar(small, ["vai", "binh"][k], "clay", wp + Vector3(0, 0.62, 0), 0.0, 0.5)
+			TownProps.jar(small, ["crock", "jug"][k], "clay", wp + Vector3(0, 0.62, 0), 0.0, 0.5)
 			I._collide_cyl(wp, 0.45, 0.62)
 		for k2 in 7:
 			var gp := Vector3(WS.x, yw, WS.y) + wb * Vector3(-2.1 + k2 * 0.7, 0, -2.2)
-			TownProps.jar(small, ["chum", "vai", "binh", "ang"][k2 % 4], "clay", gp, rng.randf() * TAU, 0.6)
+			TownProps.jar(small, ["crock", "amphora", "jug", "bowl"][k2 % 4], "clay", gp, rng.randf() * TAU, 0.6)
 		I._collide_box(Vector3(WS.x, yw + 0.35, WS.y) + wb * Vector3(0, 0, -2.2), Vector3(5.0, 0.7, 0.7), yaw_of(-out))
-		# Sân phơi gốm trước làng: giá hai tầng bày chum bình, hàng chum vại lớn dưới đất.
+		# Sân phơi gốm trước làng: giá hai tầng bày bình vò, hàng vò và amphora lớn dưới đất.
 		var Y := c + out * 22.0
 		for r in 3:
 			TownProps.drying_rack(I, b, small, P(-22.0 - r * 3.4, -10.0), yaw_of(side), 11.0, rng)
@@ -888,9 +875,9 @@ class TownBuild:
 		for r2 in 3:
 			for k4 in 5:
 				var jp := P(-23.0 - r2 * 2.1, 6.0 + k4 * 2.0)
-				var kind: String = ["chum", "vai"][(r2 + k4) % 2]
-				TownProps.jar(b, kind, glz[rng.randi() % glz.size()], g3(jp, -0.03), rng.randf() * TAU, 1.15 if kind == "chum" else 1.05)
-				I._collide_cyl(g3(jp, -0.03), 0.52, 1.15)
+				var kind: String = ["crock", "amphora"][(r2 + k4) % 2]
+				TownProps.jar(b, kind, glz[rng.randi() % glz.size()], g3(jp, -0.03), rng.randf() * TAU, 1.3 if kind == "crock" else 1.1)
+				I._collide_cyl(g3(jp, -0.03), 0.48, 1.25)
 		claim(Y + out * 3.0, 14.0)
 		view_from("pottery_yard", P(-25.0, 0.0), 0.8, out * 0.8 - side * 0.6, 15.0, 3.0)
 		probe("pottery_rack", P(-31.5, -10.0), -out, 2.6)
@@ -902,12 +889,12 @@ class TownBuild:
 		lamp(c - side * 8.0 + out * 4.0)
 		lamp(c + side * 20.0 + out * 4.0)
 		npc(k0 - kd * 3.2 + kp * 3.0, "villager", "Người đốt lò", "villager", [
-			"Lò rồng đốt ba ngày ba đêm. Củi phải chở từ rừng trên núi xuống.",
+			"Lò chai đốt ba ngày ba đêm. Củi phải chở từ rừng trên núi xuống.",
 			"Đừng đứng sát miệng lò, nóng tới cháy lông mày.",
 		])
 		npc(P(-23.0, -2.6), "villager", "Thợ gốm già", "villager", [
-			"Đất sét ở hố bên kia dẻo nhất vùng. Chum làng này đựng nước đi biển cả tháng không hỏng.",
-			"Gốm làng gánh xuống Thành Vọng Hải, hoặc đi đường đất về Ghềnh Đá.",
+			"Đất sét ở hố bên kia dẻo nhất vùng. Vò làng này đựng nước đi biển cả tháng không hỏng.",
+			"Gốm làng chở xuống Thành Vọng Hải, hoặc đi đường đất về Ghềnh Đá.",
 		])
 		npc(c + out * 6.0 + side * 10.0, "villager", "Cô vẽ men", "villager", [
 			"Men lam là màu của Đông Lam. Bên Xích Thạch người ta chuộng men đỏ.",
@@ -916,64 +903,57 @@ class TownBuild:
 		walk_line(c + out * 4.0, Y + out * 8.0, [0.0])
 		walk_ring(c + out * 2.0, 4.5, 8)
 
-	# ===================== Làng Đồi Chè =====================
+	# ===================== Làng Đồi Nho (khoá "tea" giữ cho save cũ) =====================
 
 	func tea() -> void:
 		var yaw_out := yaw_of(out)
-		# Chùa trên đầu xóm: cổng tam quan, sân lát đá, cây đa, chậu cảnh, chùa hai tầng tám mái.
-		TownProps.tam_quan(I, b, P(22.0, 0.0), out, 6.0)
+		# Nhà thờ dòng tu trên đầu xóm: cổng vòm ba lối có chuông, sân lát đá, cây sồi, chậu cam, bể nước.
+		EuroProps.mission_gate(I, b, P(22.0, 0.0), out, 6.0)
 		claim(P(22.0, 0.0), 6.0)
 		for sx: float in [-1.0, 1.0]:
 			claim(P(22.0, 8.5 * sx), 3.5)
 		TownProps.paving(b, I, P(35.0, 0.0), yaw_out, 18.0, 22.0, 3.0)
-		var yp := TownProps.pagoda(I, b, P(37.0, 0.0), out, 8.0)
+		var yp := EuroProps.mission(I, b, P(37.0, 0.0), out, 8.0)
 		claim(P(37.0, 0.0), 8.0)
-		TownProps.banyan(I, b, P(27.5, -9.5), 0.8, rng)
+		EuroProps.oak(I, b, P(27.5, -9.5), 0.85, rng)
 		claim(P(27.5, -9.5), 4.0)
 		for sx2: float in [-1.0, 1.0]:
-			TownProps.bonsai(I, b, small, P(31.0, 7.2 * sx2), rng)
-			TownProps.bonsai(I, b, small, P(25.5, 5.0 * sx2), rng)
-		# Lư hương đá giữa sân.
-		var lu := P(28.3, 0.0)
-		b.box(TownProps.mat("stone"), Vector3(1.0, 0.7, 1.0), Transform3D(Basis(Vector3.UP, yaw_out), g3(lu, 0.2)), 0.05)
-		TownProps.jar(small, "ang", "bronze", g3(lu, 0.55), 0.0, 1.0)
-		I._collide_box(g3(lu, 0.45), Vector3(1.0, 0.9, 1.0), yaw_out)
+			EuroProps.orange_tub(I, b, small, P(30.6, 7.2 * sx2), rng)
+			EuroProps.orange_tub(I, b, small, P(25.5, 5.0 * sx2), rng)
+		EuroProps.patio_basin(I, b, P(28.3, 0.0), yaw_out)
 		view_from("tea_pagoda", P(34.0, 0.0), 4.0, out * 0.95 + side * 0.3, 28.0, 3.2)
 		probe("tea_pagoda", P(37.0, 0.0) + side * 10.5, -side, 8.0)
 		probe("tea_gate_pillar", P(22.0, 4.75) + out * 3.0, -out, 2.8)
 		var _yp := yp
-		# Xóm quanh sân phơi chè, chừa lối đi hai bên.
+		# Xóm quanh sân đạp nho (sáu thùng gỗ lớn), chừa lối đi hai bên.
 		var trays := c + out * 5.0
 		for k in 6:
-			var tp := trays + Vector2.from_angle(TAU * k / 6.0) * 5.0
-			var y := h(tp)
-			var tb := Vector3(tp.x, y, tp.y)
-			b.cyl(Settlement.m_dark(), tb, tb + Vector3(0, 0.75, 0), 0.08, 0.08, 6, true)
-			b.cyl(Settlement.m_rope(), tb + Vector3(0, 0.75, 0), tb + Vector3(0, 0.85, 0), 1.15, 1.2, 14, true)
-			b.cyl(Island._mat(Color(0.20, 0.30, 0.12), 0.9), tb + Vector3(0, 0.85, 0), tb + Vector3(0, 0.88, 0), 1.0, 1.0, 14, true)
-			I._collide_cyl(tb, 1.2, 0.9)
+			EuroProps.grape_vat(I, b, small, trays + Vector2.from_angle(TAU * k / 6.0) * 5.0, rng)
 		claim(trays, 7.5)
 		for ang: float in [0.0, 45.0, 135.0, 180.0, 225.0, 315.0]:
 			var dir := out.rotated(deg_to_rad(ang))
 			house(c + dir * 22.0, -dir, [4, 6][rng.randi() % 2], 6, 1 + (1 if rng.randf() < 0.3 else 0), rng.randf() < 0.25)
 		thatch_shed(c - out * 9.0, out, 6.0, 8.0)
-		sacks(c - out * 9.0, yaw_out, 6, Color(0.36, 0.44, 0.22))
+		EuroProps.wine_press(I, b, c - out * 9.0 - side * 1.6, yaw_out)
+		for kb in 3:
+			I._add_prop("barrel", g3(c - out * (7.6 + kb * 1.4) + side * 1.7), rng.randf() * TAU, 1.3, 0.5, 1.1)
 		well(c + side * 10.0 - out * 12.0)
-		# Cây bóng mát rải trên đồi chè (đặt trước để luống chè chừa gốc).
+		# Cây bóng mát rải trên đồi nho (đặt trước để luống nho chừa gốc).
 		var trees: Array = []
 		for k2 in 10:
 			var d2 := Vector2.from_angle(rng.randf() * TAU)
 			if absf(d2.dot(side)) > 0.9 or d2.dot(-out) > 0.7:
 				continue
 			var q2 := c + d2 * rng.randf_range(54.0, 92.0)
-			prop(Island.NATURE + "tree_thin.glb", q2, rng.randf() * TAU, rng.randf_range(5.0, 6.5), 0.3, 3.0)
+			TownProps._leaf_tree(I, "tree_thin", g3(q2, -0.1), rng.randf() * TAU, rng.randf_range(5.0, 6.5))
+			I._collide_cyl(g3(q2), 0.3, 3.0)
 			trees.append(q2)
-		# Đồi chè: luống chạy theo đường đồng mức quanh xóm, chừa đường đất, chùa, nhà, cây.
+		# Đồi nho: luống chạy theo đường đồng mức quanh xóm, chừa đường đất, nhà thờ, nhà, cây.
 		var ml := Island.mainland
 		var org := Vector2(I.position.x, I.position.z)
 		var skip := func(p: Vector2) -> bool:
 			var rel := p - c
-			# Tám lối đi toả từ xóm ra hết đồi, cách nhau 45° (R3: luống cao 0,75 m không bước qua được).
+			# Tám lối đi toả từ xóm ra hết đồi, cách nhau 45° (R3: luống không bước qua được).
 			for k in 8:
 				var ray := out.rotated(PI * 0.25 * k + PI * 0.125)
 				if rel.dot(ray) > 0.0 and absf(rel.cross(ray)) < 2.4:
@@ -990,24 +970,24 @@ class TownBuild:
 			if ml != null and ml.road_at(org.x + p.x, org.y + p.y).x < 4.5:
 				return true
 			return absf(rel.dot(side)) > 40.0 and absf(rel.dot(out)) < 5.0
-		var n_rows := TownProps.tea_rows(I, c, 50.0, 100.0, skip)
+		var n_rows := TownProps.vine_rows(I, c, 50.0, 100.0, skip)
 		claim(c, 40.0)
 		view_from("tea_hill", c - out * 20.0, 0.0, out * 0.3 + side * 0.95, 95.0, 30.0)
-		view_from("tea_rows", c + side * 62.0, 1.0, -side * 0.6 + out * 0.8, 22.0, 3.0)
+		view_from("tea_rows", c + (side - out) * 38.0, 0.9, out - side, 6.0, 1.6)
 		for la: float in [-1.0, 1.0]:
 			lamp(c + side * (la * 30.0) + out * 2.0)
-		npc(c + side * 34.0 + out * 3.0, "villager", "Cô hái chè", "villager", [
-			"Hái chè phải hái lúc sương chưa tan, một tôm hai lá thôi.",
-			"Chè này gánh xuống Lam Hải, quan trên đó uống mỗi sáng.",
+		npc(c + side * 34.0 + out * 3.0, "villager", "Cô hái nho", "villager", [
+			"Hái nho phải hái lúc sương chưa tan, chùm nào chín đều mới cắt.",
+			"Rượu nho làng này chở xuống Lam Hải, quan trên đó uống mỗi tối.",
 		])
-		npc(trays - side * 7.0, "merchant", "Ông chủ đồi chè", "villager", [
+		npc(trays - side * 7.0, "merchant", "Ông chủ vườn nho", "villager", [
 			"Cả đồi này ba đời nhà tôi trồng. Đường đất bên kia xuống Thành Lam Hải, bên này ra Làng Bãi Dài.",
 		])
-		npc(P(26.8, 2.6), "villager", "Sư trụ trì", "villager", [
-			"Chùa nhỏ, nhưng chuông nghe tới tận bờ biển khi trời lặng gió.",
-			"Người đi biển lên đây xin quẻ trước chuyến xa. Quẻ nào cũng bảo: đừng tham.",
+		npc(P(26.8, 2.6), "villager", "Cha xứ Đồi Nho", "villager", [
+			"Nhà thờ nhỏ, nhưng chuông nghe tới tận bờ biển khi trời lặng gió.",
+			"Người đi biển lên đây cầu bình an trước chuyến xa. Ai tôi cũng dặn một câu: đừng tham.",
 		])
 		walk_line(c - side * 44.0, c + side * 44.0, [-1.2, 1.2])
 		walk_ring(trays, 8.5, 12)
 		walk_line(c - out * 2.0, c - out * 25.5, [0.0])
-		I.set_meta("tea_bushes", n_rows)
+		I.set_meta("vine_rows", n_rows)

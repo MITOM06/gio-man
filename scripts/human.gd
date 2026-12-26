@@ -72,9 +72,12 @@ const SKIN_TONES := [[false, Color(1.04, 1.0, 0.97)], [false, Color(0.96, 0.90, 
 const HAIRS := [Color(0.10, 0.08, 0.07), Color(0.25, 0.16, 0.09), Color(0.45, 0.30, 0.15), Color(0.62, 0.60, 0.58), Color(0.55, 0.20, 0.10)]
 ## Tỉ lệ nữ theo trang phục (dân thị trấn). Thuỷ thủ, hải tặc, lính: nam.
 const FEMALE_CHANCE := {"villager": 0.5, "tavern": 0.5, "merchant": 0.3}
-## Áo bà ba / áo cánh và quần cho nữ.
-const FEMALE_SHIRTS := [Color(0.90, 0.88, 0.80), Color(0.22, 0.26, 0.42), Color(0.42, 0.28, 0.18), Color(0.12, 0.11, 0.11), Color(0.62, 0.70, 0.76), Color(0.36, 0.44, 0.32)]
-const FEMALE_TROUSERS := [Color(0.08, 0.08, 0.08), Color(0.10, 0.09, 0.09), Color(0.22, 0.16, 0.12), Color(0.85, 0.83, 0.78)]
+## Nữ (AH15): áo sơ mi vải lanh, áo chẽn (bodice) màu, quần vải nâu / lam / rêu.
+const FEMALE_SHIRTS := [Color(0.92, 0.90, 0.83), Color(0.88, 0.84, 0.74), Color(0.80, 0.84, 0.88), Color(0.86, 0.76, 0.66), Color(0.72, 0.76, 0.66), Color(0.90, 0.86, 0.70)]
+const FEMALE_TROUSERS := [Color(0.34, 0.24, 0.17), Color(0.25, 0.27, 0.31), Color(0.32, 0.32, 0.22), Color(0.44, 0.34, 0.24)]
+const FEMALE_BODICES := [Color(0.40, 0.14, 0.13), Color(0.20, 0.30, 0.24), Color(0.20, 0.24, 0.38), Color(0.36, 0.24, 0.15)]
+## Dải ruy băng quanh mũ rơm.
+const STRAW_BANDS := [Color(0.46, 0.12, 0.11), Color(0.14, 0.20, 0.34), Color(0.20, 0.13, 0.09), Color(0.20, 0.30, 0.20)]
 
 ## Trang phục mẫu. hat: none | tricorn | bandana | straw.
 const OUTFITS := {
@@ -161,10 +164,12 @@ static func resolve_outfit(outfit_name: Variant, seed_v := -1, female := -1) -> 
 		var styles: Array = HumanBody.HAIR_STYLES["f" if fem else "m"]
 		o["hair_style"] = styles[rng.randi() % styles.size()]
 	if fem and outfit_name is String and FEMALE_CHANCE.has(outfit_name):
-		# Áo cánh / áo bà ba tay dài, quần đen hoặc nâu; quán rượu và lái buôn giữ áo ghi-lê.
+		# Sơ mi tay dài sơ vin trong áo chẽn, có thắt lưng; quán rượu và lái buôn giữ màu áo ghi-lê của mình.
 		o["shirt"] = FEMALE_SHIRTS[rng.randi() % FEMALE_SHIRTS.size()]
 		o["trousers"] = FEMALE_TROUSERS[rng.randi() % FEMALE_TROUSERS.size()]
-		o["sash"] = (o["shirt"] as Color).darkened(0.25)
+		if o.get("vest") == null and rng.randf() < 0.7:
+			o["vest"] = FEMALE_BODICES[rng.randi() % FEMALE_BODICES.size()]
+		o["sash"] = Color(0.26, 0.17, 0.10)
 		o["sleeves"] = true
 		o["tall_boots"] = false
 		o["boots"] = Color(0.24, 0.17, 0.11)
@@ -221,10 +226,9 @@ func _dress() -> void:
 	HumanBody.apply(skeleton, d)
 	anim.clear_caches()
 	var vest_v: Variant = outfit.get("vest")
-	# Cổ áo hở chữ V cho nam không mặc ghi-lê; nữ (áo cánh / áo bà ba) cổ tròn.
+	# Cổ áo hở chữ V cho nam không mặc ghi-lê; nữ cổ tròn.
 	var open_neck: bool = outfit.get("open_neck", vest_v == null and outfit.get("hat") != "tricorn" and not female())
-	# Nữ mặc áo cánh / áo bà ba buông thẳng, không thắt lưng.
-	var sash: bool = outfit.get("sash_on", not female())
+	var sash: bool = outfit.get("sash_on", true)
 	var sleeves: bool = outfit.get("sleeves", true)
 	var tall: bool = outfit.get("tall_boots", false)
 	body.mesh = HumanBody.body_mesh(d, {"sleeves": sleeves, "boots": tall, "neck": open_neck, "sash": sash})
@@ -302,6 +306,8 @@ func _build_head() -> void:
 	var d := HumanBody.data(g, skeleton)
 	var hat := str(outfit.get("hat", "none"))
 	var style := str(outfit.get("hair_style", "none"))
+	if hat == "straw" and style == "buns":
+		style = "long"        # búi tóc đâm qua vành mũ rơm
 	var beard := bool(outfit.get("beard", false)) and g == "m"
 	var key := var_to_str([g, style, beard, int(outfit["hair"]) % HAIRS.size(), hat, outfit.get("hat_color"), outfit.get("trim")]).md5_text()
 	var merged: ArrayMesh = _head_cache.get(key, null)
@@ -337,9 +343,9 @@ func _build_head() -> void:
 				hb.add_mesh(_tricorn_crown(), hc, 0.85, xf)
 				hb.add_mesh(_tricorn_trim(), outfit.get("trim", hc.lightened(0.22)), 0.5, xf)
 			"straw":
-				hb.add_mesh(_non_la(), hc, 0.9, Transform3D(Basis(), Vector3(0, top - 0.055, head_z + 0.004)), HumanBody.K_STRAW)
-				var strap_c := Color(0.55, 0.16, 0.14) if g == "f" else Color(0.34, 0.27, 0.20)
-				hb.add_mesh(_non_la_strap(top, head_z, g == "f"), strap_c, 0.8, Transform3D.IDENTITY)
+				var sxf := Transform3D(Basis(Vector3.RIGHT, -0.05), Vector3(0, top - 0.048, head_z + 0.006))
+				hb.add_mesh(_straw_hat(), hc, 0.9, sxf, HumanBody.K_STRAW)
+				hb.add_mesh(_straw_band(), outfit.get("trim", STRAW_BANDS[absi(hash(style + g)) % STRAW_BANDS.size()]), 0.75, sxf)
 		merged = hb.commit()
 		_head_cache[key] = merged
 	var h := _holder("DEF-head", true)
@@ -351,45 +357,89 @@ func _build_head() -> void:
 	h.add_child(one)
 
 
-## Nón lá: chóp nón đáy rộng, mép vành cuộn; gốc toạ độ ở tâm vành. UV.x = 0 ở vành → 1 ở chóp, UV.y = góc / 2π
-## (shader đầu vẽ vòng nan tre + gân lá theo UV, xem shaders/human_body_head.gdshader).
-static var _non_la_mesh: ArrayMesh
+## Mũ rơm kiểu Âu: vành rộng hơi võng trước sau và hếch nhẹ hai bên, chóp tròn; gốc toạ độ ở tâm vành trong.
+## UV.x = 0 ở mép vành → 0,5 ở chân chóp → 1 ở đỉnh, UV.y = góc / 2π (shader đầu vẽ các vòng bện rơm theo UV, xem
+## shaders/human_body_head.gdshader).
+const STRAW_RX := 0.106
+const STRAW_RZ := 0.121
+## Vòng chóp mũ: [tỉ lệ bán kính, cao].
+const STRAW_CROWN := [[1.0, 0.0], [0.985, 0.034], [0.95, 0.064], [0.82, 0.088], [0.48, 0.102], [0.0, 0.106]]
+static var _straw_mesh: ArrayMesh
+static var _straw_band_mesh: ArrayMesh
 
 
-static func _non_la() -> ArrayMesh:
-	if _non_la_mesh != null:
-		return _non_la_mesh
+## Điểm trên vành: f = 0 ở chân chóp, 1 ở mép ngoài.
+static func _straw_brim(a: float, f: float) -> Vector3:
+	return Vector3(sin(a) * lerpf(STRAW_RX, 0.208, f), -0.004 * f - f * f * 0.014 * cos(2.0 * a), cos(a) * lerpf(STRAW_RZ, 0.216, f))
+
+
+static func _straw_hat() -> ArrayMesh:
+	if _straw_mesh != null:
+		return _straw_mesh
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	const SEG := 32
-	const RINGS := 7
-	const R := 0.235
-	const H := 0.155
-	var p := func(ang: float, r: float, y: float) -> Vector3: return Vector3(sin(ang) * r, y, cos(ang) * r)
+	const SEG := 28
+	const BR := 3
+	var cp := func(a: float, k: int) -> Vector3:
+		return Vector3(sin(a) * STRAW_RX * float(STRAW_CROWN[k][0]), float(STRAW_CROWN[k][1]), cos(a) * STRAW_RZ * float(STRAW_CROWN[k][0]))
 	for i in SEG:
 		var a := TAU * i / SEG
 		var b := TAU * (i + 1) / SEG
 		var ua := float(i) / SEG
 		var ub := float(i + 1) / SEG
-		for k in RINGS:
-			var t0 := float(k) / RINGS
-			var t1 := float(k + 1) / RINGS
-			var r0 := R * (1.0 - t0)
-			var r1 := R * (1.0 - t1)
-			var y0 := H * t0
-			var y1 := H * t1
-			if k < RINGS - 1:   # vòng chóp: hai đỉnh trên trùng nhau, chỉ còn một tam giác
-				_two_sided_uv(st, [p.call(a, r0, y0), p.call(b, r1, y1), p.call(a, r1, y1)],
-					[Vector2(t0, ua), Vector2(t1, ub), Vector2(t1, ua)])
-			_two_sided_uv(st, [p.call(a, r0, y0), p.call(b, r0, y0), p.call(b, r1, y1)],
-				[Vector2(t0, ua), Vector2(t0, ub), Vector2(t1, ub)])
-		# Mép vành cuộn: dải hẹp gần như đứng (UV.x = 0: shader tô sẫm như viền cuộn).
-		var e := func(ang: float, dy: float) -> Vector3: return Vector3(sin(ang) * (R + 0.0015), dy, cos(ang) * (R + 0.0015))
-		_two_sided_uv(st, [e.call(a, -0.007), e.call(b, -0.007), e.call(b, 0.004)], [Vector2(0, ua), Vector2(0, ub), Vector2(0, ub)])
-		_two_sided_uv(st, [e.call(a, -0.007), e.call(b, 0.004), e.call(a, 0.004)], [Vector2(0, ua), Vector2(0, ub), Vector2(0, ua)])
+		for k in BR:
+			var f0 := 1.0 - float(k) / BR
+			var f1 := 1.0 - float(k + 1) / BR
+			var t0 := (1.0 - f0) * 0.5
+			var t1 := (1.0 - f1) * 0.5
+			_two_sided_uv(st, [_straw_brim(a, f0), _straw_brim(b, f1), _straw_brim(a, f1)], [Vector2(t0, ua), Vector2(t1, ub), Vector2(t1, ua)])
+			_two_sided_uv(st, [_straw_brim(a, f0), _straw_brim(b, f0), _straw_brim(b, f1)], [Vector2(t0, ua), Vector2(t0, ub), Vector2(t1, ub)])
+		# Mép vành dày (dải đứng hẹp, UV.x = 0: shader tô sẫm như viền may).
+		var up := Vector3(0, 0.004, 0)
+		var dn := Vector3(0, -0.005, 0)
+		var ea := _straw_brim(a, 1.008)
+		var eb := _straw_brim(b, 1.008)
+		_two_sided_uv(st, [ea + dn, eb + dn, eb + up], [Vector2(0, ua), Vector2(0, ub), Vector2(0, ub)])
+		_two_sided_uv(st, [ea + dn, eb + up, ea + up], [Vector2(0, ua), Vector2(0, ub), Vector2(0, ua)])
+		st.set_smooth_group(2)
+		var nk := STRAW_CROWN.size() - 1
+		for k in nk:
+			var t0 := 0.5 + 0.5 * k / nk
+			var t1 := 0.5 + 0.5 * (k + 1) / nk
+			if k < nk - 1:
+				for e: Array in [[a, k, t0, ua], [b, k + 1, t1, ub], [a, k + 1, t1, ua]]:
+					st.set_uv(Vector2(e[2], e[3]))
+					st.add_vertex(cp.call(e[0], e[1]))
+			for e: Array in [[a, k, t0, ua], [b, k, t0, ub], [b, k + 1, t1, ub]]:
+				st.set_uv(Vector2(e[2], e[3]))
+				st.add_vertex(cp.call(e[0], e[1]))
 	st.generate_normals()
-	_non_la_mesh = st.commit()
-	return _non_la_mesh
+	_straw_mesh = st.commit()
+	return _straw_mesh
+
+
+## Dải ruy băng ôm chân chóp, đuôi nơ ngắn thả trên vành phía sau.
+static func _straw_band() -> ArrayMesh:
+	if _straw_band_mesh != null:
+		return _straw_band_mesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const SEG := 20
+	var p := func(a: float, y: float) -> Vector3: return Vector3(sin(a) * (STRAW_RX + 0.0025), y, cos(a) * (STRAW_RZ + 0.0025))
+	for i in SEG:
+		var a := TAU * i / SEG
+		var b := TAU * (i + 1) / SEG
+		_two_sided(st, [p.call(a, -0.001), p.call(b, 0.026), p.call(a, 0.026)])
+		_two_sided(st, [p.call(a, -0.001), p.call(b, -0.001), p.call(b, 0.026)])
+	for s: float in [-1.0, 1.0]:
+		var q0 := Vector3(s * 0.004, 0.012, -STRAW_RZ - 0.004)
+		var q1 := Vector3(s * 0.03, 0.006, -0.196)
+		var w := Vector3(0.011, 0, s * 0.002)
+		_two_sided(st, [q0 - w * 0.6, q0 + w * 0.6, q1 + w])
+		_two_sided(st, [q0 - w * 0.6, q1 + w, q1 - w])
+	st.generate_normals()
+	_straw_band_mesh = st.commit()
+	return _straw_band_mesh
 
 
 static func _two_sided_uv(st: SurfaceTool, tri: Array, uvs: Array) -> void:
@@ -401,45 +451,6 @@ static func _two_sided_uv(st: SurfaceTool, tri: Array, uvs: Array) -> void:
 	for k in [0, 2, 1]:
 		st.set_uv(uvs[k])
 		st.add_vertex(tri[k])
-
-
-## Quai nón: dải vải mảnh từ trong lòng nón qua má xuống dưới cằm. top = đỉnh đầu, hz = z của xương đầu.
-static func _non_la_strap(top: float, hz: float, female: bool) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var wx := 0.012 if female else 0.0       # tóc nữ phủ hai bên má: quai đi ngoài tóc
-	for s: float in [1.0, -1.0]:
-		var pts: Array = [
-			Vector3(s * (0.080 + wx), top - 0.03, hz + 0.000),
-			Vector3(s * (0.080 + wx), top - 0.12, hz + 0.010),
-			Vector3(s * (0.068 + wx * 0.6), top - 0.185, hz + 0.045),
-			Vector3(s * 0.034, top - 0.226, hz + 0.074),
-			Vector3(0.0, top - 0.235, hz + 0.082),
-		]
-		var n := 10
-		var prev_l := Vector3.ZERO
-		var prev_r := Vector3.ZERO
-		for k in n + 1:
-			var u := float(k) / n * (pts.size() - 1)
-			var j := mini(int(u), pts.size() - 2)
-			var f := u - j
-			var p0: Vector3 = pts[maxi(j - 1, 0)]
-			var p1: Vector3 = pts[j]
-			var p2: Vector3 = pts[j + 1]
-			var p3: Vector3 = pts[mini(j + 2, pts.size() - 1)]
-			var c := 0.5 * ((2.0 * p1) + (-p0 + p2) * f + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * f * f + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * f * f * f)
-			var tan := (p2 - p1).normalized()
-			var out := Vector3(c.x, 0.0, c.z - hz).normalized() if Vector2(c.x, c.z - hz).length() > 0.01 else Vector3(0, -1, 0)
-			var side := tan.cross(out).normalized() * 0.0045
-			var l := c - side
-			var r := c + side
-			if k > 0:
-				_two_sided(st, [prev_l, prev_r, r])
-				_two_sided(st, [prev_l, r, l])
-			prev_l = l
-			prev_r = r
-	st.generate_normals()
-	return st.commit()
 
 
 # ---------- Mũ ba góc ----------

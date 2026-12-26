@@ -130,8 +130,8 @@ msgstr "The iron bars at the back of the cave obey a bronze lever. Whoever pulls
 msgid "Lăng Vua Biển"
 msgstr "Tomb of the Sea King"
 
-msgid "Ấn ngọc Vua Thạch Hải"
-msgstr "Jade seal of King Thach Hai"
+msgid "Nhẫn ấn Vua Thạch Hải"
+msgstr "Signet ring of King Thach Hai"
 
 msgid "Bia trước lăng"
 msgstr "Stele before the tomb"
