@@ -11661,10 +11661,16 @@ func _run_scenario() -> void:
 			await _wait(0.8)
 			var side5 := signf(player_ship.to_local(isl5.pier_end).x)
 			print("DOCKED level=", character.level, " side=", side5)
-			_test_vault(side5)
+			# Phải chờ cú nhảy xong hẳn: _test_vault nhả phím đi lúc kết thúc, chạy chồng là bước leo sau đứng yên.
+			var leapt := [false]
+			(func() -> void:
+				await _test_vault(side5)
+				leapt[0] = true).call()
 			await _wait(0.45)
 			await _shot("leap")
 			await _wait(1.5)
+			while not leapt[0]:
+				await get_tree().physics_frame
 			print("ON PIER ship=", character.ship != null, " level=", character.level, " y=", snappedf(character.global_position.y, 0.1), " island=", _here_island == isl5)
 			await _shot("pier")
 			# Từ cầu tàu chạy vào thân tàu, bám mạn trèo lên.

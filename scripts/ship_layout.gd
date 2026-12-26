@@ -383,6 +383,23 @@ static func is_clear(p: Dictionary, list: Array, at: Vector3) -> bool:
 	return true
 
 
+## Khoảng hở thật từ tâm người tới vật gần nhất cùng tầng (m, không tính phần chừa cho bước đi).
+static func room_around(p: Dictionary, list: Array, at: Vector3) -> float:
+	var lv := deck_of(p, at)
+	var pt := Vector2(at.x, at.z)
+	var best := INF
+	for m: Dictionary in list:
+		if int(m.get("level", lv)) != lv:
+			continue
+		if m.has("hx"):
+			if _box_level(m, at.y) and float(m.y1) > at.y + 0.55:
+				best = minf(best, _box_dist(m, pt)[0])
+		else:
+			var half := float(m.get("half", 0.0))
+			best = minf(best, Vector2(float(m.get("x", 0.0)), clampf(pt.y, float(m.z) - half, float(m.z) + half)).distance_to(pt) - float(m.r))
+	return best
+
+
 ## Chỗ trống gần at nhất trên cùng mặt sàn (xoáy dần ra); không có thì trả at.
 static func free_near(p: Dictionary, list: Array, at: Vector3) -> Vector3:
 	var lv := deck_of(p, at)
@@ -811,7 +828,8 @@ static func _walk(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vector3, 
 				continue
 		else:
 			var r := level_range(p, i)
-			if q.z < r.x + 0.3 or q.z > r.y - 0.3 or absf(q.x) > hold_half_width(p, q.z, i):
+			# Lỡ đứng ngoài mép thì vẫn bước vào trong được (bước một khung hình chỉ vài cm, chưa đủ lọt hẳn vào).
+			if q.z < r.x + 0.3 or q.z > r.y - 0.3 or (absf(q.x) > hold_half_width(p, q.z, i) and absf(q.x) >= absf(from.x)):
 				continue
 			if _through_wall(p, i, from, q):
 				continue

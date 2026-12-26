@@ -133,6 +133,11 @@ func _hop(at: Vector3, want: Vector2) -> Vector3:
 	return q
 
 
+## Đã dò hết mà chỉ quanh quẩn trong một hốc nhỏ: mọi chỗ tới được trong hốc đó; [] nếu không phải bị nhốt.
+func pocket() -> Array:
+	return _nodes if done and not exact and _open.is_empty() and _nodes.size() < 60 else []
+
+
 ## Các điểm trung gian tới chỗ gần đích nhất dò được; [] nếu không có chỗ nào gần đích hơn chỗ đang đứng.
 func result() -> Array:
 	if _best == 0 or (_best_d > _start_d - 0.3 and not exact):

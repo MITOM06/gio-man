@@ -86,6 +86,10 @@ static func remove(id: int) -> void:
 
 ## Người đứng được ở điểm này không (trong lòng tàu, không trong vật cản).
 static func _standable(p: Dictionary, deck_ob: Array, hold_ob: Array, at: Vector3) -> bool:
+	# Ngoài mép khoang: bước thử bên dưới bị chặn, đứng nguyên cách 5 cm nên vẫn lọt, phải xét riêng.
+	var lv := ShipLayout.deck_of(p, at)
+	if lv > 0 and absf(at.x) > ShipLayout.hold_half_width(p, at.z, lv):
+		return false
 	var probe := ShipLayout.walk(p, deck_ob, hold_ob, at + Vector3(0.05, 0, 0), Vector2(-0.05, 0), true)
 	return Vector2(probe.x - at.x, probe.z - at.z).length() < 0.15 and absf(probe.y - at.y) < 0.3 \
 		and ShipLayout.is_clear(p, deck_ob if ShipLayout.deck_of(p, at) == 0 and not ShipLayout.in_cabin(p, at) else hold_ob, at) \

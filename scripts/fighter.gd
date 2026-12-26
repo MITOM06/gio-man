@@ -85,6 +85,9 @@ var _getup := false
 var sleep_t := 0.0            # > 0: đang ngủ vì tiêu thuốc
 var berserk_t := 0.0          # > 0: phát cuồng, đánh chính đồng bọn
 var blind_t := 0.0            # > 0: sặc khói, không thấy gì
+var _pocket: Array = []          # lần dò cuối cho thấy đang bị nhốt trong hốc này (DeckSearch.pocket)
+var _squeeze := Vector3.INF      # đang nghiêng người lách qua khe tới đây
+var _squeeze_n := 0
 var _around_goal := Vector3.INF   # điểm đã thử tìm đường vòng (khỏi tìm lại mãi)
 var _wounds_loaded := false    # thuỷ thủ mình: đã lấy lại máu từ bản ghi chưa
 var fresh := true              # vừa dựng (trạm xá đặt thẳng vào giường, khỏi đi bộ)
@@ -265,6 +268,9 @@ func _follow_route(delta: float) -> void:
 		_hold_t -= delta
 		human.play(Human.A_IDLE)
 		return
+	if _squeeze != Vector3.INF:
+		_squeeze_step(delta)
+		return
 	if _search_way(goal):
 		return
 	# Điểm trung gian rơi vào chỗ có đồ (vòng cầu thang sát bệ pháo): dời ra chỗ trống sát đó.
@@ -286,6 +292,7 @@ func _follow_route(delta: float) -> void:
 	if to.length() < (0.08 if dense else 0.3):
 		route.pop_front()
 		_route_stuck = 0.0
+		_squeeze_n = 0
 		if route.is_empty():
 			position = Vector3(goal.x, position.y, goal.z)
 			_around_goal = Vector3.INF
@@ -362,10 +369,49 @@ func _search_way(goal: Vector3) -> bool:
 			route = _way_near           # chỗ đó đứng không lọt: đứng ngay cạnh
 			_route_stuck = 0.0
 		else:
+			_pocket = _way.pocket()
 			_no_way(goal)
+			_pocket = []
 	_way = null
 	_way_goal = Vector3.INF
 	return true
+
+
+## Bị nhốt trong hốc giữa đồ đạc (đồng đội đẩy lách vào khe hẹp hơn lối đi một chút: tầng pháo Thần Phong): chỗ đứng
+## được gần nhất ngoài hốc mà người nghiêng vai lọt qua được, không chạm vật nào. INF = không có.
+const SQUEEZE_R := 0.18
+func _squeeze_out() -> Vector3:
+	var p: Dictionary = ship.prof
+	var hold: Array = ship.built.get("obstacles_hold", [])
+	var list: Array = ship.obstacles if ShipLayout.deck_of(p, position) == 0 and not ShipLayout.in_cabin(p, position) else hold
+	for k in range(2, 13):
+		for i in 16:
+			var d := Vector3(sin(TAU * i / 16.0), 0.0, cos(TAU * i / 16.0)) * 0.1 * k
+			var q := position + d
+			if _pocket.any(func(n: Vector3) -> bool: return n.distance_to(q) < 0.25) or not Crew._standable(p, ship.obstacles, hold, q):
+				continue
+			var ok := true
+			for j in range(1, k * 2 + 1):
+				if ShipLayout.room_around(p, list, position + d * (j / (k * 2.0))) < SQUEEZE_R:
+					ok = false
+					break
+			if ok:
+				return q
+	return Vector3.INF
+
+
+func _squeeze_step(delta: float) -> void:
+	var d := _squeeze - position
+	var gone := absf(d.y) > 0.5
+	d.y = 0.0
+	if d.length() < 0.02 or d.length() > 1.3 or gone:      # tới nơi, hoặc giữa chừng đã bị điều đi chỗ khác
+		_squeeze = Vector3.INF
+		_route_stuck = 0.0
+		_around_goal = Vector3.INF
+		return
+	_put(position + d.limit_length(WALK * 0.5 * delta))
+	_face(d.normalized(), delta)
+	human.gait(Human.A_WALK, WALK * 0.5)
 
 
 ## Không có lối nào tới điểm kế. Đã sát chỗ thì coi như tới; chỗ nghỉ ngơi thì chọn chỗ khác; chữa cháy thì làm từ chỗ
@@ -373,6 +419,13 @@ func _search_way(goal: Vector3) -> bool:
 func _no_way(goal: Vector3) -> void:
 	_route_stuck = 0.0
 	_around_goal = Vector3.INF
+	if not _pocket.is_empty() and _squeeze_n < 4:
+		_squeeze = _squeeze_out()
+		if _squeeze != Vector3.INF:
+			_squeeze_n += 1
+			if OS.has_environment("GM_SCENE"):
+				print("  LACH ", ship.spec.get("id", "?"), " ", position, " -> ", _squeeze)
+			return
 	if route.size() == 1 and Vector2(goal.x - position.x, goal.z - position.z).length() < 0.9 and absf(goal.y - position.y) < 0.6:
 		route = []
 		return
@@ -399,8 +452,17 @@ func _in_view(at: Vector3) -> bool:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or not visible:
 		return false
-	for q: Vector3 in [global_position, (get_parent() as Node3D).to_global(at)]:
-		if cam.global_position.distance_to(q) < 90.0 and cam.is_position_in_frustum(q + Vector3(0, 1.0, 0)):
+	var pl: Node = world.get("character") if world != null else null
+	var pl_lv := -1                  # tầng người chơi đang đứng trên chính tàu này
+	if pl != null and bool(pl.get("active")) and pl.get("ship") == ship:
+		pl_lv = ShipLayout.deck_of(ship.prof, pl.get("local"))
+	for q: Vector3 in [position, at]:
+		# Dưới khoang có sàn boong che: chỉ người đứng cùng tầng mới thấy.
+		var lv := ShipLayout.deck_of(ship.prof, q)
+		if lv > 0 and lv != pl_lv:
+			continue
+		var g := (get_parent() as Node3D).to_global(q)
+		if cam.global_position.distance_to(g) < 90.0 and cam.is_position_in_frustum(g + Vector3(0, 1.0, 0)):
 			return true
 	return false
 

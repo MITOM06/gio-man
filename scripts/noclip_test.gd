@@ -7,7 +7,7 @@ extends RefCounted
 const BODY_R := 0.22          # nửa bề ngang thân người
 const TOL := 0.08             # lấn chừng này thì bỏ qua
 const JOINED := ["quay", "city_wall", "city_tower", "gatehouse", "low_wall", "old_wall", "wall",
-	"fort", "fort_tower", "gate", "palisade"]   # tường, tháp pháo, cổng, rào cọc của đồn ghép liền nhau
+	"fort", "fort_tower", "gate", "gate_pier", "palisade"]   # tường, tháp pháo, cổng, trụ cổng, rào cọc của đồn ghép liền nhau
 const SAME := 0.35            # hai người sống: tâm gần hơn là lấn vào nhau
 
 var world: Node
@@ -110,7 +110,7 @@ func _edges() -> void:
 					total_samples += 1
 					for k in 30:
 						var np := ShipLayout.walk(p, s.obstacles, hold, at, Vector2(0, -side * 0.08), true)
-						if absf(np.y - at.y) > 0.45 and ShipLayout.stair_at(p, at).is_empty() and ShipLayout.stair_at(p, np).is_empty():
+						if absf(np.y - at.y) > ShipLayout.STEP_MAX and ShipLayout.stair_at(p, at).is_empty() and ShipLayout.stair_at(p, np).is_empty():
 							_hit("rơi qua lan can", absf(np.y - at.y), "%s x=%.2f z=%.2f" % [spec.id, x, at.z])   # no-tr
 							break
 						at = np
@@ -136,12 +136,27 @@ func _ships() -> void:
 					continue
 				var pair := [_kind(a), _kind(b)]
 				pair.sort()
-				if pair in [["go_ham_ben", "go_ham_cuoi"], ["go_ham_ben", "mieng_ham"], ["go_ham_cuoi", "mieng_ham"], ["gia_day_ben", "gia_day_sau"], ["gia_day_ben", "gia_day_ben"]]:
+				if pair in [["go_ham_ben", "go_ham_cuoi"], ["go_ham_ben", "mieng_ham"], ["go_ham_cuoi", "mieng_ham"], ["gia_day_ben", "gia_day_sau"], ["gia_day_ben", "gia_day_ben"],
+						# Mối ghép có chủ ý ở trạm xá: chai bày trong tủ thuốc, vách dọc ghép vào cột buồm và vách trước.
+						["bottle", "tu_thuoc"], ["cot_buom", "vach_yte_doc"], ["vach_yte_doc", "vach_yte_giua"]]:
 					continue
 				var o := Vector3(minf(a.hi.x, b.hi.x) - maxf(a.lo.x, b.lo.x), minf(a.hi.y, b.hi.y) - maxf(a.lo.y, b.lo.y),
 						minf(a.hi.z, b.hi.z) - maxf(a.lo.z, b.lo.z))
 				if o.x > 0.05 and o.y > 0.05 and o.z > 0.05:
 					_hit("%s: %s x %s" % [spec.id, pair[0], pair[1]], minf(o.x, o.z), "%s@%s / %s@%s" % [a.n, (a.lo + a.hi) * 0.5, b.n, (b.lo + b.hi) * 0.5])
+		# Trạm thuỷ thủ: từ chỗ đứng phải bước ra được bằng bước chân một khung hình (2,5 cm), không thì đứng chôn chân cả đời.
+		var hold: Array = s.built.get("obstacles_hold", [])
+		for st: Dictionary in Crew.stations(s):
+			if int(st.level) < 0:
+				continue
+			total_samples += 1
+			var at: Vector3 = st.pos
+			var free := false
+			for k in 8:
+				var np := ShipLayout.walk(s.prof, s.obstacles, hold, at, Vector2.from_angle(TAU * k / 8.0) * 0.025, true)
+				free = free or Vector2(np.x - at.x, np.z - at.z).length() > 0.012
+			if not free:
+				_hit("%s: trạm %s chôn chân" % [spec.id, st.kind], 0.0, str(at))
 		s.queue_free()
 	_report("tàu")   # no-tr
 
