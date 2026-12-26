@@ -27,6 +27,8 @@ static func run(world: Node) -> void:
 	(w.get("daynight") as Node).call("set_hour", 10.5)
 	(w.get("weather") as Node).call("set_state", "clear", true)
 	bad = 0
+	# Dòng báo trên màn hình in ra log: biết ngay vì sao người chơi bị đưa về tàu (gục ngã, tàu chìm...).
+	Game.toast.connect(func(t: String) -> void: print("DAOLON báo: ", t))   # no-tr
 	var part := OS.get_environment("GM_PART")
 	await _wait(1.0)
 	if part == "" or part == "plan":
@@ -297,6 +299,7 @@ static func _visit(b: BigIsle, p: Dictionary) -> void:
 	var moved := total - left
 	_check(moved > (total - stop - 2.0 if kind == "falls" else minf(total - stop - 9.0, 10.0)), "%s đi bộ vào được %.0f / %.0f m, dừng ở %s" % [id, moved, total, str(ch.global_position.snapped(Vector3.ONE * 0.1))])   # no-tr
 	_check(ch.level != "swim" and ch.hp > 0.0, "%s không rơi xuống nước (level=%s)" % [id, ch.level])   # no-tr
+	_check(ch.active, "%s vẫn đang đi bộ (mode=%s, tàu %d/%d máu)" % [id, str(w.get("mode")), int((w.get("player_ship") as Ship).hp), int((w.get("player_ship") as Ship).max_hp)])   # no-tr
 	print(tag, " ", id, " (", kind, ") cao ", snappedf(b.th(c.x, c.y), 0.1), " m, đi vào ", snappedf(moved, 0.1), "/", snappedf(total, 0.1), " m")  # no-tr
 	if bool(p["map"]) or kind in ["camp", "fort"]:
 		await _shot_here(str(b.def["id"]) + "_" + str(p["id"]))
