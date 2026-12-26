@@ -900,10 +900,12 @@ func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: 
 	var at := c + v
 	var stone := Color(0.80, 0.78, 0.70)
 	var edge := Color(0.22, 0.17, 0.12)
-	ci.draw_rect(Rect2(at + Vector2(-7, 1), Vector2(14, 3)), stone)
-	ci.draw_rect(Rect2(at + Vector2(-5, -3), Vector2(10, 4)), stone)
-	ci.draw_colored_polygon(PackedVector2Array([at + Vector2(-6, -3), at + Vector2(0, -9), at + Vector2(6, -3)]), Color(0.45, 0.30, 0.22) if has("dc:toi") else stone)
-	ci.draw_rect(Rect2(at + Vector2(-7, 1), Vector2(14, 3)), edge, false, 1.0)
+	# Hình đền bậc: ba bậc đá chồng lên nhau, gian thờ nhỏ trên đỉnh (đỏ khi đã tới nơi).
+	ci.draw_rect(Rect2(at + Vector2(-8, 1), Vector2(16, 3)), stone)
+	ci.draw_rect(Rect2(at + Vector2(-6, -2), Vector2(12, 3)), stone)
+	ci.draw_rect(Rect2(at + Vector2(-4, -5), Vector2(8, 3)), stone)
+	ci.draw_rect(Rect2(at + Vector2(-2, -8), Vector2(4, 3)), Color(0.62, 0.30, 0.23) if has("dc:toi") else stone)
+	ci.draw_rect(Rect2(at + Vector2(-8, 1), Vector2(16, 3)), edge, false, 1.0)
 	if big:
 		var nm := tr("Đền Thuyền Đá") if has("dc:toi") else tr("Đền Thuyền Đá (tin đồn)")
 		ci.call("_lbl", at + Vector2(-110, 8), nm, 220, 13, Color(0.92, 0.88, 0.74), 4)

@@ -780,5 +780,5 @@ static func _t_shots() -> void:
 		while not inl._live.has(id) and t2 < 8.0:
 			await _wait(0.25)
 			t2 += 0.25
-		var from := Vector3(rd.x, p3.y + 5.0, rd.y).lerp(p3 + Vector3(0, 5.0, 0), 0.35)
+		var from := Vector3(rd.x, p3.y + 3.6, rd.y).lerp(p3 + Vector3(0, 3.6, 0), 0.6)
 		await _view_g(from, p3 + Vector3(0, 1.2, 0), str(e[1]))
