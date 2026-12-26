@@ -1550,7 +1550,9 @@ static func _build_low_guns(cx: Dictionary, low: Array, wood: Color) -> void:
 	for part: Array in [["Carts", cart, cx.hold], ["Lids", lid, cx.root]]:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = (part[1] as Geo).node("m", _detail_mat()).mesh
+		var tmp := (part[1] as Geo).node("m", _detail_mat())      # chỉ lấy mesh; node tạm không huỷ thì thành node mồ côi (2 cái mỗi khuôn)
+		mm.mesh = tmp.mesh
+		tmp.free()
 		mm.instance_count = low.size()
 		for k in low.size():
 			var e: Dictionary = low[k]
