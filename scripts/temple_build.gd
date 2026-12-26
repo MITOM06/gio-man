@@ -298,20 +298,20 @@ func _lamp(at: Vector3, energy: float, reach: float, col := Color(1.0, 0.70, 0.4
 
 
 ## Ngọn lửa hạt (cùng kiểu với đuốc của OutpostKit, to hơn).
-func _flame(at: Vector3) -> void:
+func _flame(at: Vector3, s := 1.0) -> void:
 	var f := CPUParticles3D.new()
 	f.amount = 18
 	f.lifetime = 0.7
 	f.mesh = Island._particle_quad("pq_fire", 0.75, true)
 	f.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	f.emission_sphere_radius = 0.2
+	f.emission_sphere_radius = 0.2 * s
 	f.direction = Vector3.UP
 	f.spread = 10.0
 	f.gravity = Vector3(0, 1.8, 0)
 	f.initial_velocity_min = 0.3
 	f.initial_velocity_max = 0.9
-	f.scale_amount_min = 0.6
-	f.scale_amount_max = 1.0
+	f.scale_amount_min = 0.6 * s
+	f.scale_amount_max = 1.0 * s
 	var g := Gradient.new()
 	g.offsets = PackedFloat32Array([0.0, 0.25, 1.0])
 	g.colors = PackedColorArray([Color(1.0, 0.85, 0.45, 0.9), Color(1.0, 0.5, 0.12, 0.85), Color(0.6, 0.12, 0.03, 0.0)])
@@ -876,6 +876,12 @@ func _sanctum() -> void:
 		bt.box(carved, Vector3(0.6, 0.55, 1.7), Transform3D(Basis(), kb + Vector3(sx * 1.3, 2.25, -0.2)), 0.08)
 		bt.box(carved, Vector3(0.62, 1.3, 0.7), Transform3D(Basis(), kb + Vector3(sx * 0.62, 1.05, -1.2)), 0.08)
 	_col(kb + Vector3(0, 2.6, 0.2), Vector3(3.2, 3.6, 2.6))
+	# Hai bát đồng dâng lửa ở hai góc trước bệ và một quầng sáng ấm hắt lên tượng (không va chạm: nằm trên bệ).
+	for sx: float in [-1.0, 1.0]:
+		var bowl := kb + Vector3(sx * 2.05, 0.8, -1.35)
+		bt.cyl(bronze, bowl, bowl + Vector3(0, 0.22, 0), 0.16, 0.3, 8)
+		_flame(bowl + Vector3(0, 0.36, 0), 0.6)
+	_lamp(kb + Vector3(0, 3.4, -2.6), 2.0, 11.0, Color(1.0, 0.68, 0.38))
 	stele(Vector3(-7.2, y, 114.0), PI * 0.5, 3)
 	mural(Vector3(6.9, y + 2.8, 123.95), PI, 5.4, 3.0, 2)
 	act(Vector3(6.9, y + 1.0, 122.4), 2.4, "[F] Xem bích hoạ", T.view_mural.bind(2))
@@ -1016,7 +1022,7 @@ func _climbs() -> void:
 		for k in seg:
 			var q := Vector3(28.06, (k + 1) * top / seg, z + sin(i * 1.7 + k * 1.1) * 0.35)
 			bt.cyl(stem, p, q, 0.06 - k * 0.004, 0.055 - k * 0.004, 5, false)
-			if (i + k) % 2 == 0 and leaf != null:
+			if (i + k) % 3 != 1 and leaf != null:
 				bt.mesh(leaf, Transform3D(Basis(Vector3.RIGHT, k * 0.9 + i).scaled(Vector3(1.0, 1.9, 1.9)), q + Vector3(0.0, -0.3, 0.0)))
 			p = q
 	# Rương đồng nhỏ dưới ngói vỡ trên mái gian Gió: phần thưởng cho người leo.
