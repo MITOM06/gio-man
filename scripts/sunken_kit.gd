@@ -395,7 +395,7 @@ static func _temple(site: DiveSite) -> void:
 					o.block(mb, Vector3(0.11, 0.50, 0.06) if along_x else Vector3(0.06, 0.50, 0.11), Transform3D(Basis(), mid + g + face + Vector3(0, yb + 0.97, 0)), 0.015, false)
 	_pediment(o, mb, yb + 1.51)
 	# Phòng thờ: ba bức tường, cửa trước rộng 3 m, tường sau thủng.
-	var wl := stone("stone_wall", MARBLE)
+	var wl := mb
 	var wh := 5.0
 	for sx3: float in [-1.0, 1.0]:
 		o.block(wl, Vector3(0.55, wh, 9.2), Transform3D(Basis(), Vector3(sx3 * 3.3, top + wh * 0.5, -0.6)), 0.04)
@@ -608,7 +608,7 @@ static func _pyramid(site: DiveSite) -> void:
 		p.y = o.floor_at(p.x, p.z)
 		_stela(o, m2, p, 0.12 * (i3 - 1))
 	var hp := Vector3(14.6, 0, 9.0)
-	hp.y = o.floor_at(hp.x, hp.z) + 0.75
+	hp.y = o.floor_at(hp.x, hp.z) + 0.62
 	o.model(_head(), Transform3D(Basis(Vector3.UP, 0.7) * Basis(Vector3.FORWARD, 0.16) * Basis.from_scale(Vector3.ONE * 1.35), hp), smooth("sea_basalt", Color(0.62, 0.62, 0.60), 0.5, 0.8))
 	var hs := SphereShape3D.new()
 	hs.radius = 1.45

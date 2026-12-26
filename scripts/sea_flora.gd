@@ -145,6 +145,8 @@ class Bed:
 		c.h = fposmod(c.h + rng.randf_range(-0.04, 0.04), 1.0)
 		c.v = clampf(c.v * rng.randf_range(0.82, 1.06), 0.0, 1.0)
 		c.s *= 0.80
+		if kind != "urchin":
+			c.v = maxf(c.v, 0.46)          # vật liệu đổi sang màu tuyến tính: tối hơn nữa là thành cục đen
 		return c
 
 
@@ -288,7 +290,7 @@ static func _kelp_bed(bed: Bed, lx: float, lz: float) -> void:
 		if tall < 2.0:
 			continue
 		var w := rng.randf_range(1.0, 1.5)
-		var c := Color(0.44, 0.42, 0.13).lerp(Color(0.60, 0.45, 0.17), rng.randf())
+		var c := Color(0.36, 0.37, 0.14).lerp(Color(0.48, 0.38, 0.16), rng.randf())
 		bed.put("kelp", Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled_local(Vector3(w, tall, w)), bed.local(q.x, y - 0.1, q.y)), c)
 	for i2 in rng.randi_range(1, 3):
 		var q2 := _ring(rng, lx, lz, 1.0, 8.0)
@@ -305,7 +307,7 @@ static func _meadow(bed: Bed, lx: float, lz: float) -> void:
 	for i in 80:
 		var q := _ring(rng, lx, lz, 0.0, 10.5)
 		var hg := rng.randf_range(0.55, 1.25)
-		bed.plant("tuft", q.x, q.y, Vector3(1.3, hg, 1.3), Color(0.22, 0.44, 0.17).lerp(Color(0.42, 0.52, 0.18), rng.randf()), 0.05, 1.0, 0.05)
+		bed.plant("tuft", q.x, q.y, Vector3(1.6, hg, 1.6), Color(0.22, 0.44, 0.17).lerp(Color(0.42, 0.52, 0.18), rng.randf()), 0.05, 1.0, 0.05)
 	_bits(bed, lx, lz, 10.0, 4, ["star", "conch", "shell", "shell"])
 	if rng.randf() < 0.3:
 		var q2 := _ring(rng, lx, lz, 1.0, 9.0)
@@ -433,8 +435,11 @@ static func build(root: Node3D, plan_d: Dictionary, tile: Dictionary) -> void:
 		var mi2 := MultiMeshInstance3D.new()
 		mi2.name = "rock%d" % v
 		mi2.multimesh = mm2
-		mi2.material_override = rock_mat()
-		mi2.material_overlay = DiveSite.moss_stone()
+		if int(plan_d["biome"]) == SeaFloor.DEEP:
+			mi2.material_override = GeoKit.rock_mat("sea_rock_deep", Color(0.33, 0.36, 0.39))      # quá tối, rêu không mọc
+		else:
+			mi2.material_override = rock_mat()
+			mi2.material_overlay = DiveSite.moss_stone()
 		mi2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi2.visibility_range_end = 150.0
 		root.add_child(mi2)
@@ -716,13 +721,13 @@ static func _kelp(st: SurfaceTool) -> void:
 		var k0 := lerpf(0.42, 0.85, q / 8.0)
 		var k1 := lerpf(0.42, 0.85, (q + 1) / 8.0)
 		DiveSite._tube(st, bend.call(q / 8.0), bend.call((q + 1) / 8.0), lerpf(0.026, 0.012, q / 8.0), lerpf(0.026, 0.012, (q + 1) / 8.0), Color(k0, k0, k0), Color(k1, k1, k1), 5)
-	var n := 40
+	var n := 58
 	for i in n:
 		var y := 0.05 + 0.95 * i / float(n)
 		var a := i * 2.4
 		var d := Vector3(cos(a), 0, sin(a))
 		var side := Vector3(-d.z, 0, d.x)
-		var ln := (0.62 + 0.20 * sin(i * 1.7)) * lerpf(0.75, 1.15, float(i) / n)
+		var ln := (0.74 + 0.22 * sin(i * 1.7)) * lerpf(0.75, 1.2, float(i) / n)
 		var w := 0.052 + 0.014 * sin(i * 0.9)
 		var o: Vector3 = bend.call(y)
 		var k := 0.75 + 0.3 * float(i) / n

@@ -22,7 +22,8 @@ static func run(world: Node) -> void:
 		w.set(k, 1e9)
 	w.player_ship.global_position = Vector3(600, 0, -1200)
 	w.player_ship.anchored = true
-	w._enter_deck(Vector3.ZERO, 0.0)
+	if OS.get_environment("GM_PART") != "anh":
+		w._enter_deck(Vector3.ZERO, 0.0)         # ảnh: ở bánh lái, để màu nước theo camera (đứng dưới hầm thì coi như khô)
 	await w._wait(0.5)
 	var part := OS.get_environment("GM_PART")
 	if part in ["", "1"]:
@@ -722,6 +723,14 @@ static func _photos() -> void:
 			await w._wait(1.6 if k == 1 else 0.4)
 			await w._shot("%s_%d" % [kd, k])
 		print("DAYBIEN ảnh ", kd, " tâm ", c.snapped(Vector3.ONE), " hộp ", st._box_h)
+	if _want("dau"):
+		# Dấu hiệu nhìn từ mặt nước: ở boong cách 45 m, và cách 260 m.
+		var ds: DiveSite = w.dive_sites[0]
+		for far: float in [45.0, 260.0]:
+			cam.global_position = Vector3(ds.position.x + far, 7.0, ds.position.z + 4.0)
+			cam.look_at(Vector3(ds.position.x, 5.0 if far < 100.0 else 14.0, ds.position.z))
+			await w._wait(3.0)
+			await w._shot("dau_%d" % int(far))
 	if _want("cu"):
 		# Xác tàu cũ và rạn quanh đảo (đàn cá FishSchool).
 		for i: int in [0, 2]:

@@ -672,14 +672,14 @@ func _build_pearls() -> void:
 		n.rotation.y = _rng.randf() * TAU
 		var sh := MeshInstance3D.new()
 		sh.mesh = oyster
-		sh.position.y = 0.055
+		sh.position.y = 0.095
 		sh.material_override = shell_m
 		sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.add_child(sh)
 		var pe := MeshInstance3D.new()
 		pe.mesh = pearl
 		pe.material_override = pearl_m
-		pe.position = Vector3(0, 0.125, 0.03)
+		pe.position = Vector3(0, 0.165, 0.03)
 		n.add_child(pe)
 		_content.add_child(n)
 		pearls.append({"node": n, "gold": _rng.randi_range(40, 90)})
