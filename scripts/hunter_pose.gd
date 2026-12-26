@@ -6,6 +6,7 @@ extends ClimbPose
 var grip_r := Vector3(-0.3, 1.12, 0.28)
 var grip_l := Vector3(0.2, 1.2, 0.4)
 var axis_r := Vector3.UP   # hướng cán lao trong tay phải (hệ người): bàn tay nắm vắt ngang cán
+var axis_l := Vector3.UP   # như axis_r, cho tay trái
 var left := 0.0          # 0 = tay trái theo animation, 1 = theo grip_l
 var lean := 0.0          # rad, dương = chúi tới trước
 var twist := 0.0         # rad, âm = vai phải lui về sau
@@ -53,7 +54,7 @@ func _apply() -> void:
 		if k > 0.001:
 			var grip := inv * (grip_r if side == "R" else grip_l)
 			# Bàn tay nắm cán: ngón vắt ngang qua cán, lòng bàn tay áp vào cán.
-			var ax := axis_r.normalized() if side == "R" else Vector3.UP
+			var ax := (axis_r if side == "R" else axis_l).normalized()
 			var fingers := Vector3(-s * 0.55, 0.15, 0.83)
 			fingers = (fingers - ax * fingers.dot(ax)).normalized()
 			var palm := ax.cross(fingers).normalized()

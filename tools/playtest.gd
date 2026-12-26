@@ -1600,6 +1600,10 @@ func _leg_hunt_dive() -> void:
 		while w.hunting() and t2 < 60.0:
 			await _wait(1.0)
 			t2 += 1.0
+			if w.hunting():
+				w.hunt.scenes.skip()
+				w.hunt.scenes.choose("stop")
+				w.hunt.return_to_ship()
 		if w.hunting():
 			flag("xuồng săn không về được tàu sau 60 giây")
 	await _await_alive()

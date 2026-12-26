@@ -390,6 +390,8 @@ func _setup_input() -> void:
 
 func _exit_tree() -> void:
 	FX.release()
+	SeaPatch.release()
+	BigFish.release()
 	PowderKeg.release()
 	Island.mainland = null
 
@@ -694,14 +696,36 @@ func hunt_set_panel(text: String) -> void:
 		hud.call("set_hunt", text)
 
 
-## Xuồng săn đã cập mạn: người leo lên boong.
-func hunt_finish_aboard() -> void:
+## Thuyền trưởng xuống xuồng săn (đang cầm lái hay đang đứng trên boong đều được).
+func hunt_leave_ship() -> void:
+	mode = Mode.SAIL
+	if character.active:
+		character.set_active(false)
+
+
+## Hết chuyến săn: về đúng trạng thái trước khi đi (from do hunt.gd ghi: đứng trên boong hay cầm lái, buồm, neo).
+func hunt_finish_aboard(from := {}) -> void:
 	if not is_instance_valid(player_ship):
 		return
-	_enter_deck(ShipLayout.gangway(player_ship.prof, 1.0) - Vector3(0.8, 0, 0), -PI * 0.5)
+	if bool(from.get("foot", false)) and str(from.get("level", "")) == "deck":
+		_enter_deck(from.local, float(from.yaw))
+	elif bool(from.get("foot", false)):
+		_enter_deck(ShipLayout.gangway(player_ship.prof, 1.0) - Vector3(0.8, 0, 0), -PI * 0.5)
+	else:
+		_enter_sail()
+	player_ship.sail_level = int(from.get("sail", 0))
+	player_ship.anchored = bool(from.get("anchored", true))
 
 
-## Xuồng săn bị lật: người rơi xuống nước và tự bơi.
+## Thuỷ thủ chèo xuồng săn bị cá cắn chết khi bơi về: cùng luật với thuỷ thủ tử trận.
+func hunt_crew_lost(id: int) -> void:
+	if id >= 0:
+		add_morale(-60.0 / maxf(8.0, float(Game.crew.size())))
+		Crew.remove(id)
+	Game.say(tr("Một thuỷ thủ tử trận."))
+
+
+## Xuồng săn vỡ: người rơi xuống nước và tự bơi.
 func hunt_finish_in_water(pos: Vector3) -> void:
 	mode = Mode.FOOT
 	character.set_active(true)
@@ -2885,7 +2909,8 @@ func _reassign_crew(s: Ship) -> void:
 
 
 ## Người mới thuê lên tàu ở chỗ lên xuống giữa mạn rồi tự đi về trạm trống.
-func on_crew_hired() -> void:
+## at: chỗ bước lên tàu (cục bộ), bỏ trống thì cửa mạn.
+func on_crew_hired(at := Vector3.INF) -> void:
 	var s := player_ship
 	if not is_instance_valid(s):
 		return
@@ -2899,7 +2924,9 @@ func on_crew_hired() -> void:
 				held[int((c_v as Fighter).station.idx)] = true
 	for id: int in landing.ids_ashore():
 		known[id] = true      # đang ở trên bờ, không dựng thêm một người nữa trên tàu
-	var gate := ShipLayout.gangway(s.prof, 1.0) - Vector3(0.6, 0, 0)
+	for id2: int in (hunt.call("ids_away") as Array if hunt != null else []):
+		known[id2] = true     # đang chèo xuồng săn / đang bơi về
+	var gate := at if at != Vector3.INF else ShipLayout.gangway(s.prof, 1.0) - Vector3(0.6, 0, 0)
 	for rec: Dictionary in Game.crew:
 		if known.has(int(rec.get("id", -1))):
 			continue
@@ -5685,8 +5712,8 @@ func quit_game() -> void:
 # ---------- Phím, chuột ----------
 
 func _unhandled_input(event: InputEvent) -> void:
-	# Cảnh mở đầu chuyến săn nuốt mọi phím (Esc chỉ bỏ qua cảnh, không mở bảng tạm dừng).
-	if hunting() and str(hunt.get("state")) == "intro" and hud.modal == "" and not _dead:
+	# Các cảnh cắt của chuyến săn nuốt mọi phím (Esc chỉ bỏ qua cảnh, không mở bảng tạm dừng).
+	if hunting() and bool(hunt.call("in_scene")) and hud.modal == "" and not _dead:
 		hunt.call("handle_input", event)
 		return
 	if hunting() and hud.modal == "" and not _dead and not event.is_action_pressed("pause") and not event.is_action_pressed("map"):
@@ -6361,69 +6388,45 @@ func _test_hunt_ship() -> void:
 func _test_charge(cam: Camera3D) -> void:
 	var boat: Node3D = hunt.boat
 	hunt.state = "hunting"
-	hunt.boat_hp = 3
-	hunt._drop_harpoon()
+	hunt.boat_hp = Hunt.BOAT_HP
 	hunt._done_t = -1.0
 	hunt._throw_t = 0.0
 	hunt._cam.current = true
 	hunt._cam_yaw = hunt._yaw
-	hunt._cam_pitch = 0.3
+	hunt._cam_pitch = 0.13
 	var target: BigFish = hunt.call("spawn_test_fish", "sperm", boat.global_position - boat.global_transform.basis.z * 15.0)
 	target.set_process(false)
 	target.global_position = boat.global_position - boat.global_transform.basis.z * 14.0 + Vector3(0, -0.6, 0)
 	target.global_transform.basis = Basis(Vector3.UP, boat.rotation.y + PI * 0.5)
 	await _wait(0.3)
 	var res := {}
-	for mode_q: Array in [["tap", 0.04], ["full", 1.3], ["tired", 3.6]]:
-		hunt._throw_t = 0.0
-		hunt._drop_harpoon()
-		hunt.hooked = null
+	for mode_q: Array in [["tap", 0.04], ["full", 1.1], ["tired", 7.5]]:
 		target.hp = target.max_hp
 		hud.visible = true
 		hunt.charge_start()
 		await _wait(float(mode_q[1]))
 		var q: float = hunt.charge()
-		var speed: float = hunt._speed_for(q)
-		if mode_q[0] != "tap":
-			await _shot("ring_" + str(mode_q[0]))
-			if mode_q[0] == "full":
-				hunt._aiming = false
-				cam.current = true
-				cam.fov = 45.0
-				cam.global_position = boat.global_transform * Vector3(-4.0, 2.1, -1.0)
-				cam.look_at(boat.global_transform * Vector3(0, 1.5, -2.55))
-				await _wait(0.1)
-				await _shot("windup")
-				cam.global_position = boat.global_transform * Vector3(3.0, 2.3, 1.2)
-				cam.look_at(boat.global_transform * Vector3(0, 1.4, -2.55))
-				await _wait(0.1)
-				await _shot("windup_b")
-		hunt.charge_release()
-		var v0: float = (hunt._harpoon.get("vel", Vector3.ZERO) as Vector3).length()
 		if mode_q[0] == "full":
-			await _wait(0.1)
-			await _shot("release")
+			await _shot("ring_full")
+			cam.current = true
+			cam.fov = 45.0
 			cam.global_position = boat.global_transform * Vector3(-4.0, 2.1, -1.0)
-			cam.look_at(boat.global_transform * Vector3(0, 1.3, -2.8))
-			await _wait(0.2)
-			await _shot("follow")
-		hunt._cam.current = true
-		# Đo sát thương của đúng mức lực này (trúng thẳng).
-		hunt._harpoon["q"] = q
+			cam.look_at(boat.global_transform * Vector3(0, 1.5, -2.55))
+			await _wait(0.1)
+			await _shot("windup")
+			hunt._cam.current = true
 		var hp0: float = target.hp
-		var n: Node3D = hunt._harpoon["node"]
-		hunt._hit(target, n)
-		res[mode_q[0]] = [q, v0, hp0 - target.hp, speed]
-		target.state = "roam"
-		print("WHALE charge ", mode_q[0], " q=", snappedf(q, 0.01), " speed=", snappedf(v0, 0.1), " dmg=", snappedf(hp0 - target.hp, 0.1))
+		hunt.charge_release()
+		var v0: float = ((hunt._fly[-1] as Dictionary).vel as Vector3).length()
 		await _wait(1.3)
-	var good: bool = float(res.tap[0]) < 0.15 and float(res.full[0]) > 0.95 and float(res.tired[0]) < float(res.full[0]) - 0.2 \
-		and float(res.full[1]) > float(res.tap[1]) * 1.8 and float(res.full[2]) > float(res.tap[2]) * 1.8
+		res[mode_q[0]] = [q, v0, hp0 - target.hp]
+		print("WHALE charge ", mode_q[0], " q=", snappedf(q, 0.01), " speed=", snappedf(v0, 0.1), " dmg=", snappedf(hp0 - target.hp, 0.1))
+	# Thả ngay vẫn trúng và có tác dụng, đầy lực thì mạnh hơn, giữ quá lâu thì tụt bớt.
+	var good: bool = float(res.tap[0]) < 0.15 and float(res.full[0]) > 0.95 and float(res.tired[0]) < float(res.full[0]) - 0.1 \
+		and float(res.tap[2]) > 0.0 and float(res.full[2]) > float(res.tap[2]) * 1.3 and target.sticks.size() == 3
 	print("WHALE charge ok=", good)
 	if not good:
 		print("WHALE FAIL charge")
-	hunt._drop_harpoon()
-	hunt.hooked = null
 	target.queue_free()
 	hunt.fish.clear()
 	hud.visible = false
@@ -6462,13 +6465,7 @@ func _test_whale() -> void:
 	await _wait(0.6)
 	hunt._end_intro()
 	await _wait(0.4)
-	for f_v in hunt.fish:
-		if is_instance_valid(f_v):
-			(f_v as Node).queue_free()
-	for zz: Dictionary in Hunt.ZONES:
-		hunt._cool[str(zz["id"])] = 1e9
-		hunt._zone_fish[str(zz["id"])] = []
-	hunt.fish.clear()
+	hunt._clear_fish()
 	var boat: Node3D = hunt.boat
 	boat.global_position = player_ship.global_position + Vector3(60, 0, 0)
 	hunt._yaw = 0.0
@@ -6530,35 +6527,33 @@ func _test_whale() -> void:
 		sw.boat = boat
 		Game.res.clear()
 		var gold0: int = Game.gold
-		hunt.boat_hp = 3
+		hunt.boat_hp = Hunt.BOAT_HP
 		hunt.state = "hunting"
 		hunt._cam.current = true
 		hunt._cam_yaw = hunt._yaw
-		hunt._cam_pitch = 0.3
+		hunt._cam_pitch = 0.13
 		var throws := 0
 		hud.visible = true
 		while sw.alive and throws < 40:
 			hunt._throw_t = 0.0
-			hunt._drop_harpoon()
-			hunt.call("throw_dir", hunt.call("aim_at", sw.global_position))
+			hunt.call("throw_at", sw.global_position)
 			throws += 1
-			await _wait(0.7)
+			await _wait(1.15)
 			if throws == 2:
 				await _shot(kind + "_hunt")
 		var got: Dictionary = Game.res.duplicate()
 		var pay: bool = Game.gold - gold0 == int(sw.max_hp * Hunt.GOLD_PER_HP) and not got.is_empty()
 		print("WHALE ", kind, " throws=", throws, " dead=", not sw.alive, " gold+", Game.gold - gold0, " loot=", got)
-		ok = ok and not sw.alive and pay
+		ok = ok and not sw.alive and pay and throws <= ceili(sw.hits) + 1 and sw.sticks.size() >= int(sw.hits) - 1
 		hud.visible = false
 		hunt._done_t = -1.0
-		hunt._drop_harpoon()
 		sw.queue_free()
 		hunt.fish.clear()
 		await _wait(0.3)
 	await _test_charge(cam)
 	# Cá voi quật đuôi vào xuồng (để AI tự xoay, giơ, đập).
 	for kind2: String in ["humpback", "sperm"]:
-		hunt.boat_hp = 3
+		hunt.boat_hp = Hunt.BOAT_HP
 		hunt.state = "hunting"
 		var wh: BigFish = hunt.call("spawn_test_fish", kind2, boat.global_position + Vector3(-16.0, -1.2, -12.0))
 		wh.home = boat.global_position
@@ -6567,7 +6562,7 @@ func _test_whale() -> void:
 		wh._state_t = 0.0
 		var shot_up := false
 		var t := 0.0
-		while t < 9.0 and hunt.boat_hp == 3:
+		while t < 12.0 and hunt.boat_hp == Hunt.BOAT_HP:
 			await _wait(0.1)
 			t += 0.1
 			if not shot_up and wh._lift > 0.85:
@@ -6577,19 +6572,15 @@ func _test_whale() -> void:
 				cam.look_at(boat.global_position.lerp(wh.tail_tip(), 0.6) + Vector3(0, 1.0, 0))
 				await _wait(0.05)
 				await _shot(kind2 + "_slap")
-		print("WHALE slap ", kind2, " hit=", hunt.boat_hp == 2, " attack=", wh.last_attack, " t=", snappedf(t, 0.1))
-		ok = ok and hunt.boat_hp == 2 and wh.last_attack == "slap"
-		# Đau thì lặn.
-		var dived := false
-		for i2 in 8:
-			wh._dive_cd = 0.0
-			wh.hurt(1.0)
-			if wh.state == "dive":
-				dived = true
-				break
+		print("WHALE slap ", kind2, " hit=", hunt.boat_hp == Hunt.BOAT_HP - 1, " attack=", wh.last_attack, " t=", snappedf(t, 0.1))
+		ok = ok and hunt.boat_hp == Hunt.BOAT_HP - 1 and wh.last_attack == "slap"
+		# Lặn một lúc (còn thấy bóng) rồi trồi lên lại trong tầm.
+		wh._go("dive")
 		await _wait(2.5)
-		print("WHALE dive ", kind2, " state=", wh.state, " y=", snappedf(wh.global_position.y, 0.1))
-		ok = ok and dived and wh.global_position.y < -3.0
+		var deep := wh.global_position.y
+		await _wait(6.0)
+		print("WHALE dive ", kind2, " y=", snappedf(deep, 0.1), " roi noi y=", snappedf(wh.global_position.y, 0.1))
+		ok = ok and deep < -3.0 and wh.global_position.y > -2.6
 		wh.queue_free()
 		hunt.fish.clear()
 		await _wait(0.3)
@@ -11228,38 +11219,38 @@ func _run_scenario() -> void:
 			var bf := -hb.global_transform.basis.z
 			var ray: BigFish = hunt.call("spawn_test_fish", "ray", hb.global_position + Vector3(bf.x, 0, bf.z).normalized() * 13.0 + Vector3(0, -0.9, 0))
 			ray.set_process(false)
-			hunt.set("_cam_yaw", hb.rotation.y + 0.35)
-			hunt.set("_cam_pitch", 0.3)
+			hunt.set("_cam_yaw", hb.rotation.y + 0.1)
 			await _wait(0.3)
-			hunt.call("throw_dir", hunt.call("aim_at", ray.global_position))
+			hunt.call("throw_at", ray.global_position)
 			await _wait(0.22)
 			await _shot("throw")
-			await _wait(0.6)
-			print("HUNT hooked ", hunt.get("hooked") == ray, " hp ", ray.hp, "/", ray.max_hp)
+			await _wait(1.0)
+			print("HUNT stuck ", ray.sticks.size() == 1, " hp ", snappedf(ray.hp, 0.1), "/", ray.max_hp)
 			ray.set_process(true)
-			var b0 := hb.global_position
 			await _wait(3.0)
-			await _shot("pulled")
-			print("HUNT boat dragged ", snappedf(b0.distance_to(hb.global_position), 0.1), " m")
+			await _shot("stuck")
+			print("HUNT lance follows ", ray.sticks.size() == 1 and (ray.sticks[0].node as Node3D).global_position.distance_to(ray.global_position) < ray.length)
 			var res0: Dictionary = Game.res.duplicate()
-			for i in 10:
+			for i in 12:
 				if not ray.alive:
 					break
 				ray.set_process(false)
+				ray.global_position.y = -0.8
 				hunt.set("_throw_t", 0.0)
-				hunt.set("_harpoon", {})
-				hunt.call("throw_dir", hunt.call("aim_at", ray.global_position))
-				await _wait(0.7)
-				ray.set_process(true)
-				await _wait(0.4)
+				hunt.call("throw_at", ray.global_position)
+				await _wait(1.15)
+			ray.set_process(true)
 			print("HUNT ray alive ", ray.alive, " res da ", res0.get("da", 0), "->", Game.res.get("da", 0), " dau ", res0.get("dau", 0), "->", Game.res.get("dau", 0))
+			# Cá nổi lên, cảnh kéo cá, bảng chọn: chọn thôi thì về lại bánh lái.
 			for i in 60:
-				if not hunting():
+				if hunt.state == "choice":
 					break
 				await _wait(0.5)
-			print("HUNT back aboard ", character.ship == player_ship, " level ", character.level, " active ", hunting())
-			# Lượt 2: cá mập trắng húc lật xuồng.
-			_enter_sail()
+			print("HUNT choice ", hunt.state == "choice")
+			hunt.scenes.choose("stop")
+			await _wait(1.0)
+			print("HUNT back at helm ", mode == Mode.SAIL, " active ", hunting())
+			# Lượt 2: cá mập trắng húc vỡ xuồng.
 			player_ship.speed = 0.0
 			await _wait(0.3)
 			hunt.call("start", hz0)
@@ -11273,9 +11264,9 @@ func _run_scenario() -> void:
 			await _wait(0.5)
 			hb = hunt.get("boat")
 			var sh: BigFish = hunt.call("spawn_test_fish", "white", hb.global_position + Vector3(22, -1.0, 0))
-			sh.state = "charge"
+			sh._go("runup")
 			var hp_b: int = hunt.get("boat_hp")
-			for i in 30:
+			for i in 50:
 				if int(hunt.get("boat_hp")) < hp_b:
 					break
 				await _wait(0.3)
@@ -11283,10 +11274,12 @@ func _run_scenario() -> void:
 			while int(hunt.get("boat_hp")) > 0 and str(hunt.get("state")) == "hunting":
 				sh.rammed.emit(sh)
 				await _wait(0.2)
-			await _wait(0.45)
-			await _shot("capsize")
-			await _wait(1.2)
-			print("HUNT capsized swim ", character.level == "swim", " active ", hunting())
+			print("HUNT finale ", hunt.state == "finale")
+			for i in 40:
+				if not hunting():
+					break
+				await _wait(0.25)
+			print("HUNT swim ", character.level == "swim", " active ", hunting(), " men ", hunt.swim.men.size())
 		"whale":
 			await _test_whale()
 		"sanca":
@@ -12370,7 +12363,7 @@ func _run_scenario() -> void:
 					var dock := player_ship.global_position + player_ship.right() * (player_ship.half_beam + 2.4)
 					print("ROWBACK ship=", Vector2i(int(player_ship.global_position.x), int(player_ship.global_position.z)), " hp=", int(player_ship.hp), " dead=", _dead, " sinking=", player_ship.sinking, " foes=", enemies.filter(func(e: Variant) -> bool: return is_instance_valid(e) and e.global_position.distance_to(player_ship.global_position) < 600.0).size(), " zone=", Vector2i(int(z9.pos.x), int(z9.pos.z)), " hunt_active=", hunt.active)
 					print("ROWBACK stuck trial=", i, " dist_to_dock=", snappedf(Vector2(dock.x - hunt.boat.global_position.x, dock.z - hunt.boat.global_position.z).length(), 0.1), " speed=", snappedf(hunt._speed, 0.1), " state=", hunt.state)
-					hunt._finish_aboard()
+					hunt.go_home()
 				times.append(int(t))
 			print("ROWBACK fails=", fails, "/16 times=", times)
 			# Tàu mẹ bị bắn chìm lúc đang trên xuồng.

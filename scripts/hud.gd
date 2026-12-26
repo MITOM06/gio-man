@@ -430,9 +430,11 @@ const HELP_ROWS := {
 	],
 	"hunt": [
 		"— Xuồng săn —",
-		"W A S D: chèo  ·  giữ chuột phải: ngắm lao",
-		"Giữ chuột trái: gồng (vòng càng nhỏ càng mạnh, chuẩn), thả: phóng",
-		"Camera càng thấp ném càng xa  ·  F: về tàu",
+		"Rê chuột: nhìn quanh, ngắm vào giữa màn hình  ·  giữ chuột phải: nhìn gần",
+		"Giữ chuột trái: gồng lao, thả: phóng (thả sớm vẫn bay tới, đâm nông hơn)",
+		"W A S D: chèo, không bấm thì anh em tự giữ cự ly  ·  F: về tàu",
+		"Cá quay mặt lại quẫy nước là sắp đánh: chèo tránh, hoặc phóng trúng để nó bỏ cuộc",
+		"Xuồng vỡ thì bơi về thang mạn tàu, giữ Shift kẻo cá đuổi kịp",
 	],
 }
 const HELP_COMMON := ["— Chung —", "M: hải đồ (bấm cảng đã ghé để đi nhanh)  ·  J: nhiệm vụ  ·  L: thư trong chai", "H: ẩn / hiện bảng này  ·  Esc: tạm dừng, cài đặt"]
