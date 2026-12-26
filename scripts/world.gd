@@ -3126,6 +3126,8 @@ func _plan_course() -> Array:
 		var lands: Array = []
 		for isl0: Island in islands:
 			lands.append({"pos": isl0.position, "r": isl0.bound * 1.15 + Navigator.CELL})
+			if isl0 is BigIsle:
+				lands[-1]["big"] = isl0
 		_nav.setup(terrain_height, Game.WORLD_HALF, lands, Game.WORLD_CENTER, mainland)
 	var avoid: Array = []
 	for fo: Node3D in forts:
@@ -6751,6 +6753,9 @@ func _bigmap_test() -> void:
 	_general_t = 1e9
 	_sea_t = 1e9
 	await _wait(2.0)
+	for isl_d: Island in islands:
+		if isl_d.deferred:
+			isl_d.call("ensure_built")     # đảo lớn dựng muộn: dựng hết để đếm trại, rương
 	var bad: Array = []
 	var t0 := Time.get_ticks_msec()
 	course_goal = Vector3(600, 0, -300)

@@ -116,6 +116,7 @@ var step_log: Array = []         # [tên bước, ms] từng bước dựng (k�
 var plan_ms := 0
 
 var _stage := 0
+var _strict := false             # đang rải đá núi lửa: clear_at() chừa cả khu đã quy hoạch
 var _jobs: Array = []            # mesh đang tính ở luồng phụ (GeoKit.async_jobs)
 var _steps: Array = []
 var _lazy_t := 0.0
@@ -294,8 +295,15 @@ func _sd(x: float, z: float, d: float) -> float:
 	var wob := (_coast.get_noise_2d(x, z) * 0.5 + _bay.get_noise_2d(x, z) * 0.7) * _wob_m
 	if has_port and x * port_dir.x + z * port_dir.y > 0.0:
 		var across := absf(z * port_dir.x - x * port_dir.y)
-		wob *= lerpf(0.12, 1.0, smoothstep(quay_half * 0.75, quay_half * 1.3, across))
+		wob *= lerpf(0.12, 1.0, smoothstep(quay_half * 1.0, quay_half * 1.55, across))
 	return e - _wob_m + wob - d
+
+
+## Điểm toàn cục cách bờ ngoài bao nhiêu mét về phía biển (> 0 là ngoài biển): cho người tìm đường (navigator.gd).
+func sea_dist(gx: float, gz: float) -> float:
+	var x := gx - position.x
+	var z := gz - position.z
+	return -_sd(x, z, sqrt(x * x + z * z))
 
 
 func _raw_height(x: float, z: float) -> float:
@@ -851,6 +859,14 @@ func _trail_end(id: String) -> Vector2:
 	var c: Vector2 = p["pos"]
 	if p["kind"] == "camp":
 		return c + _camp_gate(c) * (CAMP_R + 20.0)
+	# Lối mòn dừng trước cửa hang / cổng pháo đài (phía đất liền) / vũng thác, không đâm vào lưng công trình.
+	match str(p["kind"]):
+		"cave":
+			return c + (p["dir"] as Vector2) * 15.0
+		"fort":
+			return c - (p["dir"] as Vector2) * (FORT_R + 2.0)
+		"falls":
+			return c + (p["dir"] as Vector2) * 32.0
 	return c
 
 
@@ -979,14 +995,27 @@ func _plan_steps() -> void:
 		_steps.append(_build_streets)
 	elif bool(def.get("wild", false)):
 		_steps.append(func() -> void: Settlement.build(self))
-	if theme == "volcano":
-		_steps.append(_build_volcano)
 	for p: Dictionary in pois:
 		_steps.append(_build_poi.bind(p))
+	if theme == "volcano":
+		_steps.append(_crater_step)      # sau các nơi: đá rải trên sườn né công trình
 	_steps.append(_place_chests)
 	_steps.append(_flush_multimeshes)
 	_steps.append(func() -> void: Seabed.build(self))
 	_steps.append(_finish)
+
+
+func _crater_step() -> void:
+	_strict = true
+	_build_volcano()
+	_strict = false
+
+
+## Đá đen base _build_volcano rải trên sườn cũng phải chừa sân trại, sân pháo đài, lối mòn.
+func clear_at(p: Vector2, r: float) -> bool:
+	if _strict and veg_blocked(p.x, p.y, r):
+		return false
+	return super.clear_at(p, r)
 
 
 func _finish() -> void:
