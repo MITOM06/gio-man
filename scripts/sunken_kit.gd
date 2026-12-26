@@ -21,7 +21,7 @@ class B:
 	var xf := Transform3D()            # khung của công trình trong toạ độ điểm lặn
 	var lo := Vector3.ONE * INF        # hộp bao (khung công trình) cho cá né
 	var hi := Vector3.ONE * -INF
-	var insts := {}                    # "hình_vật liệu" -> [Mesh, Material, [Transform3D trong khung điểm lặn]]
+	var insts := {}                    # khoá hình + vật liệu -> [Mesh, Material, [Transform3D trong khung điểm lặn]]
 
 	func _init(site: DiveSite, yaw: float, y: float) -> void:
 		s = site
