@@ -1119,6 +1119,11 @@ func _mm_add_slope(path: String, lpos: Vector3, yaw: float, s: float, half_w: fl
 
 const TREE_NEAR := 230.0     # gần hơn mức này thì vẽ cây / bụi chi tiết, xa hơn vẽ model thô
 const TREE_CELL := 110.0
+## Cách hơn 230 m mấy model này nhìn như nhau (bản gần cũng dùng chung một mesh): vẽ chung một model thô cho đỡ node, đỡ lệnh vẽ.
+const FAR_SAME := {
+	"plant_bushDetailed": "plant_bush", "plant_bushSmall": "plant_bush", "plant_bushTriangle": "plant_bush",
+	"tree_palmDetailedTall": "tree_palmTall",
+}
 
 
 func _flush_multimeshes() -> void:
@@ -1137,6 +1142,9 @@ func _flush_multimeshes() -> void:
 		# Cây chia theo ô để tầm nhìn tính theo từng cụm, không phải theo cả đảo. Nhiều model dùng chung
 		# một mesh chi tiết nên gom trước, khỏi tạo hàng nghìn node.
 		var bush := path.contains("plant_bush")
+		var base := path.get_file().get_basename()
+		if FAR_SAME.has(base):
+			mesh = _merged(path.replace(base, FAR_SAME[base]))
 		for xf: Transform3D in xfs:
 			var cell := Vector2i(int(floor(xf.origin.x / TREE_CELL)), int(floor(xf.origin.z / TREE_CELL)))
 			for job: Array in [[near_groups, near], [far_groups, mesh]]:
