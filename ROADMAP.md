@@ -273,8 +273,8 @@ Bổ sung cùng ngày
 - [x] AE1 Xà buồm mũi (bowsprit) phải đi ra từ trong thân tàu như tàu thật, không lơ lửng trên trời. Kèm: bước lên xà mũi đi ra ngoài (F), A/D giữ thăng bằng, nghiêng quá thì rơi xuống biển
 - [ ] AE2 Tiện nghi theo cỡ tàu: không phải tàu nào cũng có súng trước + sau, hai bên, trạm xá, chỗ ngủ cho lính; tàu nhỏ ít tiện nghi
 - [ ] AE3 Trạm xá tàu lớn xây lại thành một khu đàng hoàng; tầng của thuyền phó chia 2 khu: một bên trạm xá, một bên thuyền phó
-- [ ] AE4 Đang bơi thì không chém được
-- [ ] AE5 Tàu địch đã bị chiếm: tàu mình quay trúng nó không làm nó nổ ngay
-- [ ] AE6 Đang giáp lá cà trên tàu địch: tàu địch cháy không được tự nổ khi mình còn ở trên đó
+- [x] AE4 Đang bơi thì không chém được (hệ quả: đang bơi không còn đâm được cá mập, chờ Khang quyết)
+- [x] AE5 Tàu địch đã bị chiếm: tàu mình quay trúng nó không làm nó nổ ngay
+- [x] AE6 Đang giáp lá cà trên tàu địch: tàu địch cháy không được tự nổ khi mình còn ở trên đó
 - [ ] AE7 Cảng có pháo phòng thủ; tàu địch bắn tàu mình đang đậu thì cảng bắn trả
 - [ ] AE8 Mình rời tàu mà tàu bị bắn thì tàu tự bắn trả; thắng thì quay lại gần đón mình, thua thì thôi
