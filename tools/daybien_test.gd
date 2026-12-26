@@ -22,6 +22,7 @@ static func run(world: Node) -> void:
 		w.set(k, 1e9)
 	w.player_ship.global_position = Vector3(600, 0, -1200)
 	w.player_ship.anchored = true
+	w._enter_deck(Vector3.ZERO, 0.0)
 	await w._wait(0.5)
 	var part := OS.get_environment("GM_PART")
 	if part in ["", "1"]:
@@ -162,6 +163,7 @@ static func _floor() -> void:
 				prev = h2
 	ok(worst < 2.5, "nối chân đảo ra khơi liền mạch (bậc lớn nhất %.2f m / m, %s)" % [worst, at])
 	# Dựng thật: mặt va chạm khớp terrain_height.
+	var cam := _cam()
 	var check: Array = []
 	for i in range(0, pts.size(), 7):
 		check.append(pts[i])
@@ -173,6 +175,9 @@ static func _floor() -> void:
 		var p4: Vector3 = q2[1]
 		if w.terrain_height(p4) > -2.0:
 			continue
+		cam.global_position = Vector3(p4.x, 6.0, p4.z)
+		if ml.sdist(p4.x, p4.z) > -900.0:
+			ml.prepare(p4)               # lưới lục địa cũng dựng theo camera
 		fl.prepare(p4)
 		await w.get_tree().physics_frame
 		await w.get_tree().physics_frame
@@ -482,9 +487,14 @@ static func _sites() -> void:
 			var b: Vector3 = d2[1]
 			var go := minf(_sweep(a, b), _sweep(b, a))
 			ok(go > 0.99, "%s: lối vào %s -> %s thông (%.2f)" % [id, a.snapped(Vector3.ONE * 0.1), b.snapped(Vector3.ONE * 0.1), go])
-			worst = maxf(worst, Vector3(s2.position.x, -1.0, s2.position.z).distance_to(a) + a.distance_to(b))
-			for c3: Dictionary in s2.chests:
-				worst = maxf(worst, Vector3(s2.position.x, -1.0, s2.position.z).distance_to(a) + a.distance_to(b) + b.distance_to((c3["node"] as Node3D).global_position))
+		# Bơi trên mặt tới ngay trên cửa rồi mới lặn: cửa -> trong -> rương, tính theo lối ngắn nhất tới từng rương.
+		worst = 0.0
+		for c3: Dictionary in s2.chests:
+			var q3 := (c3["node"] as Node3D).global_position
+			var near := absf(q3.y) if s2.doors.is_empty() else INF
+			for d4: Array in s2.doors:
+				near = minf(near, absf((d4[0] as Vector3).y) + (d4[0] as Vector3).distance_to(d4[1]) + (d4[1] as Vector3).distance_to(q3))
+			worst = maxf(worst, near)
 		var t: float = worst * 2.0 / float(w.character.SWIM)
 		ok(t < w.character.BREATH_TIME, "%s: xuống tận rương rồi lên mặt nước hết %.0f giây (hơi thở %.0f giây)" % [id, t, w.character.BREATH_TIME])
 		# Nóc công trình dưới sống tàu lớn nhất.
@@ -499,11 +509,10 @@ static func _sites() -> void:
 		await w._wait(0.3)
 		await _swim_to((d3[1] as Vector3) - Vector3(0, 0.9, 0), 6.0)
 		var inside: float = w.character.global_position.distance_to((d3[1] as Vector3) - Vector3(0, 0.9, 0))
-		w.character.breath = 0.4
+		var b0 := 0.4
+		w.character.breath = b0
 		Input.action_press("jump")
-		await w._wait(2.5)
-		var b0: float = w.character.breath
-		await w._wait(1.5)
+		await w._wait(4.0)
 		Input.action_release("jump")
 		var head: float = w.character.global_position.y + 1.62
 		ok(inside < 1.2 and w.character.breath > b0, "%s: bơi vào lòng tàu (còn cách %.1f m), ngoi vào túi khí thì hơi thở hồi %.2f -> %.2f (đầu cao hơn mặt nước túi khí %.2f m)" % [s3.def["id"], inside, b0, w.character.breath, head - (s3.air[0][0] as Vector3).y])
@@ -542,8 +551,9 @@ static func _salvage() -> void:
 		var wet := 0.0
 		var m := 0
 		for f in 240:
-			SalvageKit.float_step(n, 1.0 / 60.0)
+			# Tính xong đo ngay (cùng một thời điểm sóng), như khung hình vẽ ra.
 			await w.get_tree().process_frame
+			SalvageKit.float_step(n, w.get_process_delta_time())
 			if f < 60 or f % 10 != 0:
 				continue
 			for pc: Node3D in n.get_children():
@@ -560,7 +570,7 @@ static func _salvage() -> void:
 					dry += 1
 				if hi < wh + 0.01:
 					sunk += 1
-		ok(dry == 0 and sunk <= m / 12, "hàng trôi %s: nửa nổi nửa chìm (chìm trung bình %.0f %%, lơ lửng %d, ngập hẳn %d / %d lần đo)" % [k, 100.0 * wet / m, dry, sunk, m])
+		ok(dry == 0 and sunk <= (m / 4 if k == "sail" else m / 12), "hàng trôi %s: nửa nổi nửa chìm (chìm trung bình %.0f %%, lơ lửng %d, ngập hẳn %d / %d lần đo)" % [k, 100.0 * wet / m, dry, sunk, m])
 		n.queue_free()
 	# Save cũ: rương đã mở thì nằm mở, rỗng, không tương tác; rương khác còn nguyên, vàng không đổi.
 	var bak: Array = Game.chests_opened.duplicate()

@@ -21,6 +21,7 @@ class B:
 	var xf := Transform3D()            # khung của công trình trong toạ độ điểm lặn
 	var lo := Vector3.ONE * INF        # hộp bao (khung công trình) cho cá né
 	var hi := Vector3.ONE * -INF
+	var insts := {}                    # "hình_vật liệu" -> [Mesh, Material, [Transform3D trong khung điểm lặn]]
 
 	func _init(site: DiveSite, yaw: float, y: float) -> void:
 		s = site
@@ -137,8 +138,12 @@ class B:
 				grow(p0, cy.radius)
 				grow(p1, cy.radius)
 
+	## Hình lặp lại nhiều (đá tảng, cột): gom theo hình + vật liệu, vẽ bằng MultiMesh.
 	func model(me: Mesh, t: Transform3D, m: Material) -> void:
-		b.mesh(me, xf * t, m)
+		var k := "%d_%d" % [me.get_instance_id(), m.get_instance_id()]
+		if not insts.has(k):
+			insts[k] = [me, m, []]
+		(insts[k][2] as Array).append(xf * t)
 
 	## Đá tảng có va chạm lồi. s = bán kính.
 	func boulder(m: Material, p: Vector3, r: float, squash := 1.0, free := true) -> void:
@@ -148,7 +153,7 @@ class B:
 			bs = bs * Basis(Vector3.RIGHT, rng.randf_range(-0.5, 0.5))
 		var t := Transform3D(bs, p)
 		var sc := Vector3(r, r * squash, r)
-		b.mesh(GeoKit.rock_mesh(v), xf * t * Transform3D(Basis.from_scale(sc), Vector3.ZERO), m)
+		model(GeoKit.rock_mesh(v), t * Transform3D(Basis.from_scale(sc), Vector3.ZERO), m)
 		var src := SeaFlora._rock_shape(v, 1.0)
 		var pts := PackedVector3Array()
 		for q: Vector3 in src.points:
@@ -196,6 +201,12 @@ class B:
 		if mi != null:
 			var stony := str(s.def.get("kind", "")) in ["temple", "pyramid", "harbour", "cave", "whale"]
 			mi.material_overlay = DiveSite.moss_stone() if stony else DiveSite.moss_mat()
+		for q: Array in insts.values():
+			var cs: Array = []
+			cs.resize((q[2] as Array).size())
+			cs.fill(Color.WHITE)
+			var mmi := s._multimesh(q[0], q[1], q[2], cs)
+			mmi.material_overlay = DiveSite.moss_stone()
 		s.set_box(xf, lo, hi)
 
 
@@ -258,7 +269,7 @@ static func _part(key: String, maker: Callable) -> Mesh:
 static func _fluted(h0: float, h1: float, broken: float, sd: int) -> Mesh:
 	return _part("flute_%.2f_%.2f_%.2f_%d" % [h0, h1, broken, sd], func() -> Mesh:
 		var st := _st()
-		var rows := 9
+		var rows := 4
 		var seg := 80
 		var rng := RandomNumberGenerator.new()
 		rng.seed = sd
@@ -608,7 +619,8 @@ static func _pyramid(site: DiveSite) -> void:
 		_dugout(o, cp, c[1], c[2])
 	o.chest(Vector3(1.75, 0.14, 1.75), -2.35)
 	o.door(Vector3(0, 1.4, -14.0), Vector3(0, 1.5, -1.0))
-	o.door(Vector3(0, sy + 1.4, 6.0), Vector3(0, 2.4, 0.0))
+	o.door(Vector3(0, sy + 1.4, 6.0), Vector3(0, sy + 1.4, 0.0))
+	o.door(Vector3(0, sy + 1.4, 0.0), Vector3(0, 2.4, 0.0))
 	o.done()
 
 
@@ -1170,8 +1182,8 @@ static func _tower(o: B, m: Material, p: Vector3) -> void:
 	o.block(wd, Vector3(S - 0.6, 0.24, 0.24), Transform3D(Basis(), p + Vector3(0, h + bh - 0.14, 0)), 0.03)
 	o.chest(p + Vector3(-0.9, 0.12, -1.2), 0.5)
 	o.door(p + Vector3(0, 1.5, hs + 3.2), p + Vector3(0, 1.6, 0.2))
-	o.door(p + Vector3(0, h + 2.2, hs + 3.0), p + Vector3(0.0, h + 0.3 + 0.9, 0.9))
-	o.door(p + Vector3(0, h - 1.2, 0.9), p + Vector3(0, 1.6, 0.2))
+	o.door(p + Vector3(0, h + 2.2, hs + 3.0), p + Vector3(0.0, h + 0.3 + 0.9, 1.25))
+	o.door(p + Vector3(0, h + 1.2, 1.25), p + Vector3(0, 1.6, 0.6))
 
 
 static func _fountain(o: B, p: Vector3) -> void:

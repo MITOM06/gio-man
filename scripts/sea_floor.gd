@@ -206,11 +206,12 @@ func sample(x: float, z: float, reg: Dictionary) -> Vector2:
 		h = lerpf(foot, h, smoothstep(0.0, SKIRT, lip))
 	var cover := smoothstep(14.0, 6.0, lip)
 	if m > -29.0:
-		h = lerpf(m, h, smoothstep(MAIN_CUT, -21.0, m))
+		# Lưới lục địa còn thò xuống quá MAIN_CUT tới một ô ở bờ dốc: bám đúng mặt đó tới -17 rồi mới chuyển sang đáy tự nhiên.
+		h = lerpf(m, h, smoothstep(-17.0, -28.0, m))
 		if lip < 40.0:
 			# Ngay chân đảo mà cũng là thềm lục địa: nối vào đúng mức bên trong chân đảo (max của hai mặt), không thành bậc.
 			h = lerpf(maxf(m, foot), h, smoothstep(0.0, 40.0, lip))
-		cover = maxf(cover, smoothstep(-14.5, MAIN_CUT, m))
+		cover = maxf(cover, smoothstep(-19.0, -15.5, m))
 	return Vector2(h, minf(cover, 0.999))
 
 
