@@ -268,7 +268,7 @@ static func _visit(b: BigIsle, p: Dictionary) -> void:
 	if kind == "camp":
 		from = c + Island._camp_gate(c) * (Island.CAMP_R + 16.0)
 	if kind in ["cave", "falls"]:
-		from = c + (p["dir"] as Vector2) * (22.0 if kind == "cave" else 34.0)      # trước cửa hang / dưới chân thác
+		from = c + (p["dir"] as Vector2) * (22.0 if kind == "cave" else 40.0)      # trước cửa hang / dưới chân thác
 	elif kind == "fort":
 		from = c - (p["dir"] as Vector2) * (Island.FORT_R + 8.0)      # cổng ở phía đất liền
 	if b.th(from.x, from.y) < 0.8:
@@ -283,10 +283,14 @@ static func _visit(b: BigIsle, p: Dictionary) -> void:
 	_check(b.terrain.fine_at(from.x, from.y), id + " có lưới mịn + va chạm")   # no-tr
 	# Đi vào tới sát nơi đó (trại: qua cổng vào sân; nhà / tháp: tới chân công trình).
 	var stop := 3.0 if kind in ["camp", "view", "cay"] else minf(float(p["r"]) * 0.5, 14.0)
-	var goal := _g(b, c)
-	var total := from.distance_to(c)
+	var to := c
 	if kind == "cave":
 		stop = 2.0          # vào hẳn trong hang
+	elif kind == "falls":
+		to = c + (p["dir"] as Vector2) * 17.0      # tới mép vũng nước dưới chân thác (vách thác thì không leo)
+		stop = 9.5
+	var goal := _g(b, to)
+	var total := from.distance_to(to)
 	var left := await _walk_to(goal, total / 3.0 + 10.0, stop)
 	var moved := total - left
 	_check(moved > minf(total - stop - 9.0, 10.0), "%s đi bộ vào được %.0f / %.0f m, dừng ở %s" % [id, moved, total, str(ch.global_position.snapped(Vector3.ONE * 0.1))])   # no-tr
