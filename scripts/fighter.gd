@@ -570,6 +570,12 @@ func _step(dir: Vector3, speed: float, delta: float, stairs_ok := true) -> void:
 	_face(dir, delta)
 
 
+## Trong khu đền có nhiều tầng, nhiều gian: điểm phải đi qua trước để tới goal (cổng, bậc, cửa). Chỗ khác: chính goal.
+func _via(goal: Vector3) -> Vector3:
+	var inl := world.get("inland") as Inland if ship == null else null
+	return inl.via(position, goal) if inl != null else goal
+
+
 ## Đi trên bờ không xuyên rào, lều, thùng (AA16): bị chặn thì men theo một bên, vẫn kẹt thì đổi bên.
 func _slide(land: Landing, step: Vector3) -> Vector3:
 	var np := land.unblock(position + step)
@@ -1542,6 +1548,8 @@ func _idle(delta: float) -> void:
 					_wait = randf_range(2.0, 6.0)
 					_pt += 1
 			else:
+				to = _via(goal) - position
+				to.y = 0.0
 				_step(to.normalized(), WALK, delta)
 				human.gait(Human.A_WALK, WALK)
 		"helm":
@@ -1668,7 +1676,9 @@ func _combat(delta: float) -> void:
 		if ship != null:
 			_chase_on_ship(tp, delta)
 		elif dist > 1.2:
-			_step(dir, RUN, delta)
+			var way := _via(tp) - position
+			way.y = 0.0
+			_step(way.normalized(), RUN, delta)
 			human.gait(Human.A_JOG, RUN)
 		else:
 			# Ngay dưới chân mà người ta ở trên cao: đứng ngửa mặt chờ.
@@ -1706,6 +1716,8 @@ func _lure(delta: float) -> void:
 	to.y = 0.0
 	if to.length() > 1.1:
 		var run := _lure_run and not back
+		to = _via(goal) - position
+		to.y = 0.0
 		_step(to.normalized(), RUN if run else WALK, delta)
 		human.gait(Human.A_JOG if run else Human.A_WALK, RUN if run else WALK)
 		return
@@ -1827,6 +1839,8 @@ func _search(delta: float) -> void:
 	var to := goal - position
 	to.y = 0.0
 	if to.length() > 1.0:
+		to = _via(goal) - position
+		to.y = 0.0
 		_step(to.normalized(), RUN if _search_t < 12.0 else WALK, delta)
 		human.gait(Human.A_JOG if _search_t < 12.0 else Human.A_WALK, RUN if _search_t < 12.0 else WALK)
 	else:

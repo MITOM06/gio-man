@@ -40,6 +40,9 @@ static func run(world: Node) -> void:
 			_check(false, id + " không dựng được")   # no-tr
 			continue
 		_check(Frost.fhas(id, "seen"), id + " seen")
+		if OS.get_environment("GM_JAM") != "":
+			await _jam_stress()
+			continue
 		match id:
 			"tau_bach_nhan":
 				await _t_tau_bach_nhan()
@@ -450,3 +453,55 @@ static func _t_den_gio() -> void:
 	await _walk([Vector2(3.7, -4.5)])
 	await _inside("temple_b_niche", Vector3(1, 0, -0.3), -0.4)
 	await _press("extra")
+
+
+## GM_JAM=<hạt giống> GM_FROST_PART=<nơi> (nên thêm --fixed-fps 60): thả người ở 400 chỗ quanh lối lên rồi đi 5 m, đếm số
+## lần bấm đi mà đứng im quá 0,3 giây (kẹt ở đường nối tam giác của sườn dốc, PlayerCharacter._unjam).
+static func _jam_stress() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(OS.get_environment("GM_JAM"))
+	var jams := 0
+	var stuck := 0
+	var n := 400
+	for i in n:
+		var from := Vector3(rng.randf_range(-3.0, 3.0), 0, rng.randf_range(26.0, 34.0))
+		var q := _xf() * from
+		ch.place(Vector3(q.x, float(w.call("terrain_height", q)) + 0.4, q.z), 0.0)
+		await _wait(0.35)
+		var a := rng.randf_range(-0.5, 0.5)
+		var goal := from + Vector3(sin(a), 0, -cos(a)) * 5.0
+		Input.action_press("move_fwd")
+		var t := 0.0
+		var still := 0.0
+		var worst := 0.0
+		var last := ch.global_position
+		var at := Vector3.ZERO
+		while t < 6.0:
+			var d := goal - _local()
+			d.y = 0.0
+			if d.length() < 0.4:
+				break
+			var dg := _xf().basis * d
+			ch.cam_yaw = atan2(-dg.x, -dg.z)
+			await w.get_tree().physics_frame
+			t += 1.0 / 60.0
+			if Vector2(ch.global_position.x - last.x, ch.global_position.z - last.z).length() > 0.05:
+				last = ch.global_position
+				still = 0.0
+			else:
+				still += 1.0 / 60.0
+				if still > worst:
+					worst = still
+					at = _local()
+		Input.action_release("move_fwd")
+		if worst > 0.3:
+			jams += 1
+		if t >= 6.0:
+			stuck += 1
+		if worst > 0.3 and jams < 14:
+			var cs: Array = []
+			for k in ch.get_slide_collision_count():
+				cs.append(str(ch.get_slide_collision(k).get_normal().snapped(Vector3.ONE * 0.01)))
+			print("JAM ", i, " dung=", snappedf(worst, 0.01), " tai ", at.snapped(Vector3.ONE * 0.01), " t=", snappedf(t, 0.1), " vel=", ch.velocity, " floor=", ch.is_on_floor(), " wall=", ch.is_on_wall(), " ui=", w.call("ui_blocked"), " ", cs)
+	print("JAM ", id, " tong=", n, " khung=", jams, " ket_han=", stuck)
+	_check(jams == 0, id + " đi không bị đứng im trên dốc")   # no-tr
