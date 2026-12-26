@@ -1649,3 +1649,122 @@ msgstr "Fuse relit! It blows in %d seconds: get off the ship!"
 
 msgid "[F] Châm lại ngòi"
 msgstr "[F] Relight the fuse"
+
+# --- AH16 trại du mục phương bắc (scripts/north_tribe.gd, north_crowd.gd) ---
+
+msgid "Người Sao Bắc"
+msgstr "North Star folk"
+
+msgid "Trại Sao Bắc"
+msgstr "North Star Camp"
+
+msgid "Trại Khói Lam"
+msgstr "Blue Smoke Camp"
+
+msgid "Bà Nhiên"
+msgstr "Elder Nhiên"
+
+msgid "Chị Mai"
+msgstr "Mai"
+
+msgid "Người biển nam tới đấy à? Vàng ở đây chẳng nướng ăn được. Có da cá hay dầu cá thì ta đổi."
+msgstr "From the southern sea, are you? Gold doesn't roast well up here. Bring fish skins or fish oil and we can trade."
+
+msgid "Ông Thạch"
+msgstr "Old Thạch"
+
+msgid "Khung thuyền bằng gỗ trôi, da căng lúc còn ướt. Khô lại thì kêu như mặt trống."
+msgstr "The frame is driftwood, and the skin goes on wet. When it dries it rings like a drum."
+
+msgid "Thuyền gỗ của các anh gặp băng là nứt. Thuyền da của chúng tôi chỉ móp vào rồi bật ra."
+msgstr "Your wooden boats crack when they meet ice. Our skin boats just dent and spring back."
+
+msgid "Anh Lĩnh"
+msgstr "Lĩnh"
+
+msgid "Ngồi lỗ câu phải im. Cá nghe được tiếng chân qua lớp băng."
+msgstr "Keep quiet at the fishing hole. The fish hear footsteps through the ice."
+
+msgid "Chỗ băng xanh thì đi được. Chỗ băng trắng đục mà ướt thì đừng."
+msgstr "Blue ice will hold you. White, cloudy, wet ice will not."
+
+msgid "Cô Sương"
+msgstr "Sương"
+
+msgid "Bác Dền"
+msgstr "Old Dền"
+
+msgid "Trại lớn ở Đảo Băng Nguyên, phía bờ đông. Bà Nhiên coi giữ lửa ở đó."
+msgstr "The main camp is on the east shore of Icefield Isle. Elder Nhiên keeps the fire there."
+
+msgid "Mùa này chúng tôi sang đây đốn củi. Hết củi thì lại nhổ lều đi."
+msgstr "This season we come here to cut wood. When the wood is gone we take down the tents and leave."
+
+msgid "Đi về phía %s chừng %d mét có con tàu gỗ lớn bị băng giữ. Thợ săn nghe trong đó có tiếng gõ, nên chẳng ai lên."
+msgstr "Go %s about %d meters and there is a big wooden ship held by the ice. Our hunters hear knocking inside, so nobody boards it."
+
+msgid "Phía %s, chừng %d mét, có con tàu của những người săn cá voi. Băng bẻ nó làm đôi. Trên đó còn thùng, còn dây."
+msgstr "To the %s, about %d meters off, lies a whalers' ship. The ice broke it in two. There are still barrels and rope aboard."
+
+msgid "Phía %s, chừng %d mét, có cột buồm nhô lên khỏi băng. Dưới chân nó là cả một con tàu."
+msgstr "To the %s, about %d meters off, a mast sticks out of the ice. There is a whole ship beneath it."
+
+msgid "Trên núi Đảo Tuyết Sơn có ngôi nhà đá, có từ trước ông bà ta. Chúng ta để yên cho nó ngủ."
+msgstr "On the mountain of Snowpeak Isle there is a stone house older than our grandparents. We let it sleep."
+
+msgid "Hòn Thông Trắng có ngôi nhà đá biết hát khi gió lên. Ba người đá đứng canh trong đó."
+msgstr "White Pine Islet has a stone house that sings when the wind rises. Three stone figures stand guard inside."
+
+msgid "Phát hiện trại của người Sao Bắc: %s. Đã ghi lên hải đồ."
+msgstr "You found a camp of the North Star folk: %s. Marked on your chart."
+
+msgid "[F] Đứng dậy"
+msgstr "[F] Stand up"
+
+msgid "[F] Ngồi sưởi lửa"
+msgstr "[F] Sit and warm up"
+
+msgid "Ta là Nhiên, người giữ lửa của trại Sao Bắc. Ai đi qua băng cũng được ngồi bên lửa này."
+msgstr "I am Nhiên, keeper of the fire at North Star Camp. Anyone who crosses the ice may sit by it."
+
+msgid "Chúng ta đi theo cá và theo sao. Băng tan thì lên bờ, băng dày thì ra khơi. Trại này rồi cũng nhổ đi, chỉ hòn đá chèn lều ở lại."
+msgstr "We follow the fish and the stars. When the ice melts we come ashore, when it thickens we go out. This camp will move on too, and only the tent stones will stay."
+
+msgid "Lại là người biển nam. Ngồi xuống, lửa còn đủ cho nhiều người."
+msgstr "The southern sailor again. Sit down, there is fire enough for many."
+
+msgid "Trại nhỏ này là của người Sao Bắc. Khói ở đây màu lam vì củi thông còn ướt."
+msgstr "This small camp belongs to the North Star folk. The smoke is blue because the pine is still wet."
+
+msgid "Những chỗ băng giữ lại, ngươi đã thấy cả rồi. Giờ thì ngươi biết băng nhiều hơn khối người trong trại ta."
+msgstr "You have seen every place the ice has kept. You know it better now than many in my camp."
+
+msgid "Áo da thú may sẵn (cấp %d/%d)"
+msgstr "Ready-made hide coat (level %d/%d)"
+
+msgid "Đưa %d %s và %d %s, nhận một lớp áo: +15 máu."
+msgstr "Give %d %s and %d %s for one layer of coat: +15 health."
+
+msgid "%d cuộn băng thuốc lá thông"
+msgstr "%d rolls of pine-herb bandage"
+
+msgid "Đưa %d %s."
+msgstr "Give %d %s."
+
+msgid "Túi băng của bạn đang đầy."
+msgstr "Your bandage pouch is full."
+
+msgid "Đưa %d %s (đang có %d)."
+msgstr "Give %d %s (you have %d)."
+
+msgid "Đổi hàng với người Sao Bắc"
+msgstr "Trade with the North Star folk"
+
+msgid "Đổi"
+msgstr "Trade"
+
+msgid "Hầm tàu không còn chỗ chứa."
+msgstr "No room left in the hold."
+
+msgid "Đổi được: %s."
+msgstr "Traded for: %s."

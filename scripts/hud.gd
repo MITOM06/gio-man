@@ -914,6 +914,35 @@ func open_contracts(title: String, board: Array, on_accept: Callable) -> void:
 	modal = "contracts"
 
 
+## Bảng đổi hàng (AH16, trại phương bắc), dùng chung khung với bảng hợp đồng. rows: [{title, desc, ok, act}].
+func open_offers(title: String, rows: Array, label: String) -> void:
+	_contracts_title.text = tr(title)
+	for c in _contracts_rows.get_children():
+		_contracts_rows.remove_child(c)
+		c.queue_free()
+	for q: Dictionary in rows:
+		var row := PanelContainer.new()
+		row.add_theme_stylebox_override("panel", UIStyle.card())
+		var h := HBoxContainer.new()
+		row.add_child(h)
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(v)
+		v.add_child(_label(str(q["title"]), 21, UIStyle.BONE, "bold"))
+		var d := _label(str(q["desc"]), 15)
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.custom_minimum_size = Vector2(600, 0)
+		v.add_child(d)
+		var b := _button(label, true)
+		b.custom_minimum_size = Vector2(150, 0)
+		b.disabled = not bool(q["ok"])
+		b.pressed.connect(q["act"] as Callable)
+		h.add_child(b)
+		_contracts_rows.add_child(row)
+	_contracts.visible = true
+	modal = "contracts"
+
+
 func open_journal(active: Array, on_abandon: Callable) -> void:
 	for c in _journal_rows.get_children():
 		_journal_rows.remove_child(c)

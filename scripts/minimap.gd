@@ -364,6 +364,9 @@ func _draw() -> void:
 	var fr: Variant = world.get("frost")
 	if fr != null and _on("kho_bau"):
 		(fr as Node).call("draw_map", self, c, origin, scale_m, rad, big, font)
+	var nt: Variant = world.get("north")
+	if nt != null:
+		(nt as Node).call("draw_map", self, c, origin, scale_m, rad, big, font)
 
 	for l: Dictionary in world.get("loot"):
 		var n: Node3D = l["node"]
