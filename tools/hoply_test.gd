@@ -161,8 +161,9 @@ static func _xuong(w: Node) -> void:
 	ball.set("shooter", w.player_ship)
 	w.add_child(ball)
 	var bp: Vector3 = (b2.node as Node3D).global_position
-	ball.global_position = bp + Vector3(20.0, 0.3, 0)
-	ball.set("vel", Vector3(-90.0, 0.6, 0))
+	# Bắn chúi từ tầm cao boong tàu: bay là là mặt nước thì gặp ngọn sóng là đạn rơi trước khi tới xuồng.
+	ball.global_position = bp + Vector3(14.0, 9.0, 0)
+	ball.set("vel", (Vector3(0, 0.4, 0) - Vector3(14.0, 9.0, 0)).normalized() * 90.0)
 	await w._wait(1.0)
 	var left := 0
 	for f_v: Variant in b2.men:
