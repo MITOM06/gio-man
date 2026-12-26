@@ -16,23 +16,24 @@ signal missed(fish: BigFish)      # lao trượt
 const KINDS := {
 	"white": {"name": "Cá mập trắng lớn", "len": 6.2, "hp": 160.0, "speed": 4.2, "dash": 8.5, "depth": -0.75, "hits": 9, "gap": [15.0, 21.0],
 		"mesh": "shark", "girth": 0.14, "body": 0.10, "hz": 0.25, "amp": 0.070, "fin": 0.24,
-		"tint": Color(0.27, 0.32, 0.36), "belly": Color(0.90, 0.90, 0.87), "loot": {"rang": [4, 7], "da": [5, 9]}},
+		"tint": Color(0.27, 0.32, 0.36), "belly": Color(0.90, 0.90, 0.87), "loot": {"rang": [2, 3], "da": [2, 4]}},
 	"ray": {"name": "Cá đuối khổng lồ", "len": 5.0, "hp": 120.0, "speed": 4.6, "dash": 8.0, "depth": -0.55, "hits": 8, "gap": [18.0, 25.0],
 		"mesh": "manta", "girth": 0.4, "body": 0.36, "hz": 0.2, "amp": 0.060, "fin": 0.10,
-		"tint": Color(0.045, 0.055, 0.07), "belly": Color(0.90, 0.90, 0.88), "loot": {"da": [8, 12], "dau": [3, 6]}},
+		"tint": Color(0.045, 0.055, 0.07), "belly": Color(0.90, 0.90, 0.88), "loot": {"da": [3, 5], "dau": [1, 3]}},
 	"orca": {"name": "Cá voi sát thủ", "len": 7.0, "hp": 220.0, "speed": 4.4, "dash": 8.5, "depth": -0.95, "hits": 11, "gap": [14.0, 20.0],
 		"mesh": "orca", "girth": 0.14, "body": 0.11, "hz": 0.22, "amp": 0.058, "fin": 0.34,
-		"tint": Color(0.014, 0.016, 0.020), "belly": Color(0.93, 0.93, 0.91), "loot": {"dau": [8, 14], "da": [4, 8]}},
+		"tint": Color(0.014, 0.016, 0.020), "belly": Color(0.93, 0.93, 0.91), "loot": {"dau": [3, 6], "da": [2, 3]}},
 	"sperm": {"name": "Cá nhà táng", "len": 15.0, "hp": 520.0, "speed": 3.2, "dash": 6.4, "depth": -1.2, "hits": 16, "gap": [15.0, 21.0],
 		"mesh": "sperm", "girth": 0.12, "body": 0.105, "hz": 0.10, "amp": 0.052, "fin": 0.12, "whale": true,
-		"tint": Color(0.15, 0.135, 0.13), "belly": Color(0.75, 0.73, 0.70), "loot": {"dau": [14, 20], "da": [5, 8]}},
+		"tint": Color(0.15, 0.135, 0.13), "belly": Color(0.75, 0.73, 0.70), "loot": {"dau": [6, 8], "da": [2, 3]}},
 	"humpback": {"name": "Cá voi lưng gù", "len": 13.5, "hp": 440.0, "speed": 3.2, "dash": 6.0, "depth": -1.1, "hits": 14, "gap": [16.0, 22.0],
 		"mesh": "humpback", "girth": 0.125, "body": 0.105, "hz": 0.11, "amp": 0.055, "fin": 0.13, "whale": true,
-		"tint": Color(0.035, 0.043, 0.055), "belly": Color(0.86, 0.87, 0.85), "loot": {"dau": [10, 16], "da": [8, 12]}},
+		"tint": Color(0.035, 0.043, 0.055), "belly": Color(0.86, 0.87, 0.85), "loot": {"dau": [4, 6], "da": [3, 5]}},
 }
 const TIER_MAX := 3               # chọn săn con to hơn: to nhất là bậc này
 const TIER_LEN := 0.12            # mỗi bậc dài thêm
 const TIER_HP := 0.35             # mỗi bậc thêm máu (vàng thưởng tính theo máu nên cũng thêm chừng này)
+const TIER_LOOT := 0.25            # mỗi bậc thêm da, dầu, răng
 const TIER_HITS := 0.15           # mỗi bậc cần thêm chừng này cú trúng
 const TIER_GAP := 0.13            # mỗi bậc tấn công dày hơn
 const PEN := 0.40                 # lao ngập vào da chừng này mét
@@ -370,7 +371,7 @@ func loot() -> Dictionary:
 	var l: Dictionary = _def["loot"]
 	for k: String in l:
 		var r: Array = l[k]
-		out[k] = roundi(randi_range(int(r[0]), int(r[1])) * (1.0 + TIER_HP * tier))
+		out[k] = roundi(randi_range(int(r[0]), int(r[1])) * (1.0 + TIER_LOOT * tier))
 	return out
 
 

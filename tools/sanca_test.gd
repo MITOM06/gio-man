@@ -497,6 +497,9 @@ static func _part_moi(w: Node) -> void:
 	if OS.get_environment("GM_KIND") != "":
 		kinds = OS.get_environment("GM_KIND").split(",")
 	var n_tr := 5
+	# GM_KEM=1: người chơi kém (ngắm lệch gấp đôi, phóng chậm, ít né).
+	var weak := OS.get_environment("GM_KEM") == "1"
+	var nz := 2.2 if weak else 1.0
 	for kind: String in kinds:
 		var wins := 0
 		var tsum := 0.0
@@ -523,7 +526,7 @@ static func _part_moi(w: Node) -> void:
 				seen.append(f.global_position)
 				if seen.size() > 10:
 					seen.pop_front()
-				err = err.lerp(Vector2(rng.randfn(0.0, 0.35), rng.randfn(0.0, 0.22)), dt * 2.0)
+				err = err.lerp(Vector2(rng.randfn(0.0, 0.35), rng.randfn(0.0, 0.22)) * nz, dt * 2.0)
 				var want := _look_at(h, seen[0]) + err
 				h._cam_yaw = rotate_toward(h._cam_yaw, want.x, 2.5 * dt)
 				h._cam_pitch = move_toward(h._cam_pitch, clampf(want.y, -0.12, 1.2), 1.5 * dt)
@@ -535,10 +538,10 @@ static func _part_moi(w: Node) -> void:
 				elif h._charge_t > charge_for:
 					_mouse(w, false)
 					throws += 1
-					wait = rng.randf_range(1.2, 2.2)
+					wait = rng.randf_range(1.2, 2.2) + (rng.randf_range(1.0, 3.0) if weak else 0.0)
 				if f.attacking() and warn_t < 0.0:
 					warn_t = t
-					dodge = rng.randf() < 0.5
+					dodge = rng.randf() < (0.2 if weak else 0.5)
 					var tl2 := (f.tail_tip() if f.state == "slap" else f.global_position) - h.boat.global_position
 					dodge_key = "move_back" if tl2.dot(-h.boat.global_transform.basis.z) > 0.0 else "move_fwd"
 				elif not f.attacking():
@@ -559,7 +562,7 @@ static func _part_moi(w: Node) -> void:
 			h.abort()
 			await w._wait(0.5)
 			_no_enemies(w)
-		print("SANCA MOI ", kind, " ti le thang=", wins, "/", n_tr, " tg tb=", snappedf(tsum / maxf(1.0, wins), 0.1), " phong=", throws, " trung=", hits_all, " xuong con tb=", float(left) / n_tr)
+		print("SANCA MOI ", kind, " bac=", OS.get_environment("GM_TIER"), " kem=", weak, " ti le thang=", wins, "/", n_tr, " tg tb=", snappedf(tsum / maxf(1.0, wins), 0.1), " phong=", throws, " trung=", hits_all, " xuong con tb=", float(left) / n_tr)
 	_fin = "xong"
 
 

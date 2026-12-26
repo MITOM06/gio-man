@@ -32,7 +32,9 @@ const ROW_TURN := 1.5             # rad/s, xoay được cả khi đứng yên
 const AUTO_AFTER := 0.8           # không bấm W A S D chừng này giây thì người chèo tự giữ cự ly
 const GRAV := 9.8
 const DEAD_T := 5.0               # cá chết: chừng này giây nhìn nó nổi lên rồi mới sang cảnh kéo cá
-const GOLD_PER_HP := 1.2          # hạ cá được chừng này vàng mỗi điểm máu của nó (I2: 2,5 -> 1,2; da, dầu, răng vẫn đủ)
+## Hạ cá được chừng này vàng mỗi điểm máu của nó. I2: 2,5 -> 1,2. AH11: -> 0,5 (da, dầu, răng cũng bớt chừng ấy) vì giờ
+## hạ một con nhanh hơn hẳn và săn liền nhiều con: vàng mỗi giờ của việc săn giữ như trước (EconModel).
+const GOLD_PER_HP := 0.5
 ## Điểm trên xuồng (kể cả tầm với của mái chèo) không được lọt vào vỏ tàu.
 const BOAT_PTS := [Vector3(0, 0.2, -3.7), Vector3(0, 0.2, 3.9), Vector3(-0.9, 0.2, -2.0), Vector3(0.9, 0.2, -2.0), Vector3(-0.9, 0.2, 2.2), Vector3(0.9, 0.2, 2.2),
 	Vector3(-3.1, 0.2, 0.07), Vector3(3.1, 0.2, 0.07), Vector3(-3.1, 0.2, 1.57), Vector3(3.1, 0.2, 1.57)]
