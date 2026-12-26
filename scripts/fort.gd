@@ -13,6 +13,8 @@ const GUN_RANGE := 450.0
 const GUN_TIME := 5.0
 const MORTAR_TIME := 9.0
 const GUARDS := 6
+const DECK_Y := 9.9          # sàn pháo trên đỉnh tháp góc
+const SENTRY_R := 420.0      # lính gác trên đỉnh tháp chỉ dựng khi người chơi ở gần
 
 ## Tháp pháo: nhận đạn pháo (cannonball gọi take_damage trên collider).
 class Tower extends StaticBody3D:
@@ -23,6 +25,12 @@ class Tower extends StaticBody3D:
 	var visual: Node3D
 	var gun_t := 0.0
 	var shape: CollisionShape3D
+	var extras: Array = []          # va chạm của răng châu mai, pháo, bậc thang (tắt khi tháp sập)
+	var flag: MeshInstance3D
+	var sentry: Human = null
+	var sentry_col: CollisionShape3D   # không đi xuyên người lính
+	var post := Vector3.ZERO        # chỗ lính gác đứng trên sàn pháo (cục bộ tháp)
+	var post_yaw := 0.0
 
 	func take_damage(amount: float, pos: Vector3, attacker: Node) -> void:
 		fort.call("_tower_hit", self, amount, pos, attacker)
@@ -292,7 +300,8 @@ func _build_stairs(k: OutpostKit) -> void:
 	_solid(Vector3(x0 + run + 0.8, WALL_H - 0.15, z), Vector3(1.6, 0.3, 1.8), Basis(), false)
 
 
-## Pháo đài tròn ở góc: thân đá thoải chân, vành gờ, sàn pháo có hai khẩu chĩa ra ngoài.
+## Pháo đài tròn ở góc: thân đá xây thoải chân, lỗ châu mai, công xôn đỡ gờ, sàn pháo đi lại được (hai khẩu,
+## đống đạn, thùng thuốc, cờ, lính gác), bậc đá từ mặt tường lên sàn, cửa nhỏ quay vào sân.
 func _build_tower(at: Vector3, i: int) -> void:
 	var t := Tower.new()
 	t.fort = self
@@ -306,39 +315,145 @@ func _build_tower(at: Vector3, i: int) -> void:
 	var vis := Node3D.new()
 	t.add_child(vis)
 	t.visual = vis
-	var tk := OutpostKit.new().setup(island as Island, vis, func(_p: Vector2) -> float: return 0.0, Vector3.ZERO, hash(fort_id) + i)
+	var tk := OutpostKit.new().setup(island as Island, vis, func(_p: Vector2) -> float: return DECK_Y, Vector3.ZERO, hash(fort_id) + i)
+	tk.solid = func(c: Vector3, size: Vector3, yaw: float) -> void: _tower_col(t, c, size, Basis(Vector3.UP, yaw))
 	TownProps.put(tk.bt, _m_wall(), TownProps.lathe("fort_drum", [Vector2(4.0, -3.0), Vector2(3.95, -0.3), Vector2(3.15, 2.6), Vector2(3.0, 9.2)], 20), Transform3D.IDENTITY)
 	TownProps.put(tk.bt, _m_trim(), TownProps.lathe("fort_cornice", [Vector2(3.0, 9.1), Vector2(3.35, 9.45), Vector2(3.35, 9.75), Vector2(3.1, 9.9), Vector2(3.1, 9.9), Vector2(0.0, 9.9)], 20), Transform3D.IDENTITY)
 	TownProps.put(tk.bt, _m_trim(), TownProps.lathe("fort_string", [Vector2(3.1, 2.5), Vector2(3.36, 2.7), Vector2(3.1, 2.9)], 20), Transform3D.IDENTITY)
 	var outdir := Vector3(at.x, 0, at.z).normalized()
 	var oa := atan2(outdir.x, outdir.z)
+	# Đá hộc xây nổi: hàng so le, mỗi viên lồi ra một chút, hai sắc đá xen nhau.
+	for row in 10:
+		var y := 3.25 + row * 0.6
+		var r := lerpf(3.15, 3.0, (y - 2.6) / 6.6)
+		for j in 14:
+			if (j * 7 + row * 3) % 5 == 0:
+				continue
+			var a := TAU * (j + 0.5 * (row % 2)) / 14.0
+			var d := Vector3(sin(a), 0, cos(a))
+			tk.bt.box(_m_trim() if (j + row * 2) % 6 == 0 else _m_wall(), Vector3(0.95 + 0.25 * float((j + row) % 3 == 0), 0.5, 0.16),
+					Transform3D(Basis(Vector3.UP, a), d * (r + 0.01) + Vector3(0, y, 0)), 0.06)
+	# Lỗ châu mai nửa ngoài: khe tối, khung đá (lanh tô, bệ, hai má).
+	var dark := GeoKit.flat("fort_slit", Color(0.02, 0.02, 0.02), 1.0)
+	for row in 2:
+		var y := 4.3 + row * 2.6
+		var r := lerpf(3.15, 3.0, (y - 2.6) / 6.6) + 0.11
+		for j in 5:
+			var a := oa + (j - 2) * 0.62 + row * 0.31 - 0.15
+			var mb := Basis(Vector3.UP, a)
+			var c := mb.z * r + Vector3(0, y, 0)
+			tk.bt.box(dark, Vector3(0.17, 0.95, 0.1), Transform3D(mb, c + mb.z * 0.02), 0.01)
+			for sx: float in [-1.0, 1.0]:
+				tk.bt.box(_m_trim(), Vector3(0.2, 1.0, 0.18), Transform3D(mb, c + mb.x * sx * 0.19), 0.04)
+				tk.bt.box(_m_trim(), Vector3(0.66, 0.18, 0.24), Transform3D(mb, c + Vector3(0, sx * 0.58, 0)), 0.05)
+	# Công xôn đỡ gờ.
+	for j in 22:
+		var a := TAU * j / 22.0
+		var mb := Basis(Vector3.UP, a)
+		tk.bt.box(_m_trim(), Vector3(0.34, 0.3, 0.45), Transform3D(mb, mb.z * 3.08 + Vector3(0, 9.0, 0)), 0.05)
+		tk.sm.box(_m_wall(), Vector3(0.26, 0.24, 0.3), Transform3D(mb, mb.z * 3.02 + Vector3(0, 8.74, 0)), 0.04)
+	# Bậc đá từ mặt tường (tường x = ±half) lên sàn pháo; chừa răng châu mai ở lối vào.
+	var sz := signf(at.z)
+	var walk_x := at.x - signf(at.x) * 0.35
+	var s_low := Vector3(walk_x, WALL_H, at.z - sz * 6.4) - at
+	var s_top := Vector3(walk_x, DECK_Y, at.z - sz * 3.1) - at
+	var entry := atan2(s_top.x, s_top.z)
+	var n_step := 9
+	for j in n_step:
+		var p := s_low.lerp(s_top, (j + 0.5) / n_step)
+		var h := (j + 1) * (DECK_Y - WALL_H) / n_step
+		tk.bt.box(_m_trim(), Vector3(1.35, h, (s_top.z - s_low.z) * sz / n_step + 0.03), Transform3D(Basis(), Vector3(p.x, s_low.y + h * 0.5, p.z)), 0.03)
+	var ramp := GeoKit.beam_xf(s_low - (s_top - s_low).normalized() * 0.15, s_top + (s_top - s_low).normalized() * 0.15)
+	ramp.origin -= ramp.basis.y * 0.15
+	_tower_col(t, ramp.origin, Vector3(1.35, 0.3, s_low.distance_to(s_top) + 0.3), ramp.basis)
+	# Răng châu mai + mũ đá (có va chạm: đứng trên sàn không đi xuyên ra ngoài).
 	for j in 14:
 		var a := oa + TAU * j / 14.0 + TAU / 28.0
 		var d := Vector3(sin(a), 0, cos(a))
-		if absf(wrapf(a - oa - 0.45, -PI, PI)) < 0.25 or absf(wrapf(a - oa + 0.45, -PI, PI)) < 0.25:
+		if absf(wrapf(a - oa - 0.45, -PI, PI)) < 0.25 or absf(wrapf(a - oa + 0.45, -PI, PI)) < 0.25 or absf(wrapf(a - entry, -PI, PI)) < 0.34:
 			continue
 		var mb := Basis(Vector3.UP, a)
 		tk.bt.box(_m_wall(), Vector3(0.95, 0.95, 0.5), Transform3D(mb, d * 2.95 + Vector3(0, 10.35, 0)), 0.07)
 		tk.bt.box(_m_trim(), Vector3(1.08, 0.16, 0.66), Transform3D(mb, d * 2.95 + Vector3(0, 10.9, 0)), 0.05)
+		_tower_col(t, d * 2.95 + Vector3(0, 10.45, 0), Vector3(1.0, 1.1, 0.55), mb)
 	for off: float in [-0.45, 0.45]:
 		var d := Vector3(sin(oa + off), 0, cos(oa + off))
-		tk.cannon_shape(d * 2.05 + Vector3(0, 9.9, 0), oa + off)
+		var cmb := Basis(Vector3.UP, oa + off)
+		tk.bt.box(OutpostKit.m_plank(), Vector3(1.3, 0.05, 2.0), Transform3D(cmb, d * 1.9 + Vector3(0, DECK_Y + 0.025, 0)), 0.01)
+		tk.cannon_shape(d * 2.05 + Vector3(0, DECK_Y, 0), oa + off)
+		_tower_col(t, d * 2.05 + Vector3(0, DECK_Y + 0.5, 0), Vector3(0.95, 0.95, 1.9), cmb)
 		var mb := Basis(Vector3.UP, oa + off * 0.4)
 		tk.sm.box(Settlement.m_iron(), Vector3(0.14, 0.9, 0.2), Transform3D(mb, mb.z * 3.0 + Vector3(0, 6.2, 0)), 0.02)
 		tk.sm.box(_m_trim(), Vector3(0.34, 1.1, 0.12), Transform3D(mb, mb.z * 3.0 + Vector3(0, 6.2, 0)), 0.02)
-	tk.barrel_shape(tk.bt, -outdir * 1.6 + Vector3(0, 9.9, 0), 0.8)
+	# Đống đạn, thùng thuốc trên sàn.
+	var bp := Vector3(sin(oa + 1.35), 0, cos(oa + 1.35)) * 2.15
+	tk.balls(Vector2(bp.x, bp.z), oa + 1.35)
+	var kg := Vector3(sin(oa - 1.35), 0, cos(oa - 1.35)) * 2.2
+	tk.barrel_shape(tk.bt, kg + Vector3(0, DECK_Y, 0), 0.68)
+	_tower_col(t, kg + Vector3(0, DECK_Y + 0.33, 0), Vector3(0.55, 0.66, 0.55), Basis())
+	# Cửa nhỏ quay vào sân: khối cổng đá, cánh gỗ đai sắt, hai bậc.
+	var ib := Basis(Vector3.UP, oa + PI)
+	tk.bt.box(_m_wall(), Vector3(1.7, 2.7, 0.9), Transform3D(ib, ib.z * 3.45 + Vector3(0, 1.3, 0)), 0.1)
+	tk.bt.box(_m_trim(), Vector3(2.0, 0.3, 1.05), Transform3D(ib, ib.z * 3.47 + Vector3(0, 2.75, 0)), 0.07)
+	tk.bt.box(OutpostKit.m_timber(), Vector3(1.0, 2.05, 0.08), Transform3D(ib, ib.z * 3.92 + Vector3(0, 1.1, 0)), 0.02)
+	for y: float in [0.5, 1.7]:
+		tk.sm.box(Settlement.m_iron(), Vector3(0.95, 0.09, 0.05), Transform3D(ib, ib.z * 3.97 + Vector3(0, y, 0)), 0.01)
+	tk.sm.box(Settlement.m_iron(), Vector3(0.08, 0.08, 0.07), Transform3D(ib, ib * Vector3(0.3, 1.1, 3.98)), 0.02)
+	_tower_col(t, ib.z * 3.45 + Vector3(0, 1.3, 0), Vector3(1.7, 2.7, 0.95), ib)
+	# Cờ hiệu trên sàn.
+	tk.bt.cyl(OutpostKit.m_timber(), Vector3(0, DECK_Y, 0), Vector3(0, DECK_Y + 3.6, 0), 0.08, 0.05, 8)
+	_tower_col(t, Vector3(0, DECK_Y + 1.2, 0), Vector3(0.16, 2.4, 0.16), Basis())
+	t.flag = ShipBuilder._flag_mesh(1.5, 0.95, ShipBuilder._flag_mat("navy"))
+	t.flag.position = Vector3(0, DECK_Y + 3.55, 0)
+	t.flag.rotation.y = PI * 0.5
+	t.flag.visibility_range_end = 450.0
+	vis.add_child(t.flag)
 	tk.flush("Tower")
+	t.post = Vector3(sin(oa), 0, cos(oa)) * 1.5 + Vector3(0, DECK_Y, 0)
+	t.post_yaw = oa
+	_tower_col(t, t.post + Vector3(0, 0.9, 0), Vector3(0.5, 1.8, 0.5), Basis())
+	t.sentry_col = t.extras.back()
+	t.sentry_col.disabled = true
 	var cs := CollisionShape3D.new()
 	var cyl := CylinderShape3D.new()
 	cyl.radius = 3.2
-	cyl.height = 11.0
+	cyl.height = DECK_Y
 	cs.shape = cyl
 	cs.position.y = cyl.height * 0.5
 	t.add_child(cs)
 	t.shape = cs
 	(island as Island).tag("fort_tower")
-	(island as Island)._note_obstacle(cyl, _to_isl * Transform3D(Basis(), at + Vector3(0, 5.5, 0)))
+	(island as Island)._note_obstacle(cyl, _to_isl * Transform3D(Basis(), at + Vector3(0, DECK_Y * 0.5, 0)))
 	towers.append(t)
+
+
+func _tower_col(t: Tower, pos: Vector3, size: Vector3, basis_: Basis) -> void:
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = size
+	cs.shape = bs
+	cs.transform = Transform3D(basis_, pos)
+	t.add_child(cs)
+	t.extras.append(cs)
+
+
+## Lính gác đứng trên sàn pháo (chỉ để nhìn), dựng khi người chơi tới gần, dọn khi đi xa / tháp sập / đã chiếm.
+func _update_sentries(dist: float) -> void:
+	var want := state != "captured" and dist < SENTRY_R
+	for t: Tower in towers:
+		var has := is_instance_valid(t.sentry)
+		if want and t.alive and not has:
+			t.sentry = Human.create("guard", hash(fort_id) + t.get_index(), 0)
+			t.visual.add_child(t.sentry)
+			t.sentry.position = t.post
+			t.sentry.rotation.y = t.post_yaw
+			t.sentry.play(Human.A_IDLE, 0.0)
+			t.sentry.set_weapon("sword")
+			t.sentry_col.disabled = false
+		elif has and (not want or not t.alive):
+			t.sentry.queue_free()
+			t.sentry = null
+			t.sentry_col.disabled = true
 
 
 ## Dãy nhà dựa lưng vào tường (`face` = hướng nhìn ra sân): trại lính có giường tầng, hoặc nhà chỉ huy.
@@ -522,8 +637,14 @@ func _collapse(t: Tower) -> void:
 	tw.set_parallel(true)
 	tw.tween_property(t.visual, "position:y", -6.0, 2.6).set_ease(Tween.EASE_IN)
 	tw.tween_property(t.visual, "rotation", Vector3(randf_range(-0.14, 0.14), randf_range(-0.2, 0.2), randf_range(-0.14, 0.14)), 2.6)
+	for cs: CollisionShape3D in t.extras:
+		cs.set_deferred("disabled", true)
+	if is_instance_valid(t.sentry):
+		t.sentry.queue_free()
+		t.sentry = null
+	t.flag.visible = false
 	var cyl := t.shape.shape as CylinderShape3D
-	cyl.height = 5.0
+	cyl.height = DECK_Y - 6.0      # sàn pháo đã tụt xuống 6 m
 	t.shape.position.y = cyl.height * 0.5
 	if alive_towers() == 0 and state == "hostile":
 		state = "breached"
@@ -599,6 +720,7 @@ func _process(delta: float) -> void:
 		return
 	var focus: Vector3 = world.call("focus_position")
 	var dist := Vector2(focus.x - global_position.x, focus.z - global_position.z).length()
+	_update_sentries(dist)
 	# Lính gác: dựng khi người chơi tới gần, dọn khi đi xa.
 	if state != "captured":
 		if fighters.is_empty() and dist < 320.0:
@@ -704,6 +826,11 @@ func _set_captured(announce: bool) -> void:
 	_flag.material_override = ShipBuilder._flag_mat("player")
 	for t: Tower in towers:
 		t.alive = false
+		t.flag.material_override = ShipBuilder._flag_mat("player")
+		if is_instance_valid(t.sentry):
+			t.sentry.queue_free()
+			t.sentry = null
+			t.sentry_col.set_deferred("disabled", true)
 	if not Game.forts.has(fort_id):
 		Game.forts.append(fort_id)
 	# Lính của mình đứng gác.

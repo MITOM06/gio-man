@@ -480,74 +480,14 @@ func _lighthouse_site(tc: Vector2, out: Vector2) -> void:
 	_lighthouse(best, best_dir)
 
 
-## Hải đăng: bệ đá bát giác, thân thon sơn trắng – đỏ, ban công lan can sắt, phòng đèn kính, mái vòm đồng.
+## Hải đăng (AB6, scripts/lighthouse.gd): thân rỗng vào được, thang trong lên phòng đèn, đêm đèn quét.
 func _lighthouse(c: Vector2, dir: Vector2) -> void:
 	isl.tag("lighthouse")
 	var g := _min_h(c, 3.6)
-	var b := GeoKit.Batch.new(Vector3(c.x, g, c.y))
-	var base := Vector3(c.x, g, c.y)
-	var up := Vector3.UP
-	b.cyl(m_stone(), base - up * 1.6, base + up * 1.3, 4.0, 3.8, 8)
-	b.cyl(m_stone(), base + up * 1.3, base + up * 1.55, 3.95, 3.95, 8)
-	var H := 17.0
-	var bands := 6
-	for i in bands:
-		var y0 := 1.5 + H * i / float(bands)
-		var y1 := 1.5 + H * (i + 1) / float(bands)
-		var r0 := lerpf(2.7, 1.85, float(i) / bands)
-		var r1 := lerpf(2.7, 1.85, float(i + 1) / bands)
-		b.cyl(m_white() if i % 2 == 0 else m_red(), base + up * y0, base + up * y1, r0, r1, 20, false)
-	var top := 1.5 + H
-	var yaw := atan2(-dir.x, -dir.y)
-	var f := Frame.new(base, yaw)
-	# Cửa (quay vào đảo) + cửa sổ nhỏ lên dần quanh thân.
-	b.box(m_dark(), Vector3(1.1, 2.1, 0.3), f.xf(0, 2.6, 2.62), 0.03)
-	b.box(m_stone(), Vector3(1.5, 0.25, 0.5), f.xf(0, 3.75, 2.62), 0.04)
-	b.box(m_stone(), Vector3(1.6, 0.3, 1.0), f.xf(0, 1.45, 3.2), 0.05)
-	for i in 4:
-		var a := PI * 0.6 * i + 0.8
-		var y := 5.5 + i * 3.1
-		var r := lerpf(2.7, 1.85, (y - 1.5) / H) + 0.02
-		var wp := Vector3(sin(a) * r, y, cos(a) * r)
-		var wyaw := a
-		b.box(GeoKit.flat("win_dark", Color(0.06, 0.06, 0.08), 0.3), Vector3(0.5, 0.8, 0.12), f.xf(wp.x, wp.y, wp.z, Basis(Vector3.UP, wyaw)), 0.02)
-		b.box(m_stone(), Vector3(0.7, 0.1, 0.2), f.xf(wp.x * 1.03, wp.y - 0.45, wp.z * 1.03, Basis(Vector3.UP, wyaw)), 0.02)
-	# Ban công
-	b.cyl(m_stone(), base + up * (top - 0.1), base + up * (top + 0.25), 2.75, 2.75, 20)
-	for i in 16:
-		var a2 := TAU * i / 16.0
-		var a3 := TAU * (i + 1) / 16.0
-		var p0 := base + Vector3(cos(a2) * 2.6, top + 0.25, sin(a2) * 2.6)
-		var p1 := base + Vector3(cos(a3) * 2.6, top + 0.25, sin(a3) * 2.6)
-		b.cyl(m_iron(), p0, p0 + up * 1.0, 0.035, 0.035, 5, false)
-		b.cyl(m_iron(), p0 + up * 1.0, p1 + up * 1.0, 0.045, 0.045, 5, false)
-		b.cyl(m_iron(), p0 + up * 0.5, p1 + up * 0.5, 0.025, 0.025, 4, false)
-	# Phòng đèn
-	b.cyl(m_red(), base + up * (top + 0.25), base + up * (top + 0.9), 1.55, 1.55, 16)
-	b.cyl(m_glass(), base + up * (top + 0.9), base + up * (top + 2.6), 1.35, 1.35, 16)
-	for i in 8:
-		var a4 := TAU * i / 8.0
-		var mp := base + Vector3(cos(a4) * 1.38, 0, sin(a4) * 1.38)
-		b.cyl(m_iron(), mp + up * (top + 0.9), mp + up * (top + 2.6), 0.05, 0.05, 4, false)
-	b.cyl(m_roof_metal(), base + up * (top + 2.6), base + up * (top + 2.8), 1.75, 1.75, 16)
-	b.cyl(m_roof_metal(), base + up * (top + 2.8), base + up * (top + 4.1), 1.7, 0.12, 16)
-	b.cyl(m_iron(), base + up * (top + 4.0), base + up * (top + 5.0), 0.05, 0.02, 5)
-	b.cyl(m_roof_metal(), base + up * (top + 4.1), base + up * (top + 4.35), 0.2, 0.0, 8)
-	var mi := b.flush(isl, "Lighthouse2", 3200.0, true)
-	if mi != null:
-		mi.visibility_range_end_margin = 60.0
-	isl._collide_cyl(base - up * 1.0, 3.9, 2.55)
-	isl._collide_cyl(base + up * 1.5, 2.6, H + 0.2)
-	isl._collide_cyl(base + up * (top - 0.1), 2.7, 0.35)
-	# Ánh đèn (không đổ bóng) để ban đêm thấy từ xa.
-	var lt := OmniLight3D.new()
-	lt.name = "LighthouseLamp"
-	lt.light_color = Color(1.0, 0.82, 0.5)
-	lt.light_energy = 2.2
-	lt.omni_range = 16.0
-	lt.shadow_enabled = false
-	lt.position = base + up * (top + 1.8)
-	isl.add_child(lt)
+	var col := func(shape: Shape3D, xf: Transform3D) -> void: isl._add_shape(shape, xf)
+	var ground := func(x: float, z: float) -> float: return isl.height_local(x, z)
+	var rec := Lighthouses.raise(isl, isl.position, "hd_" + str(isl.def["id"]), str(isl.def["name"]), str(isl.def["id"]),
+			Vector3(c.x, g, c.y), _max_h(c, 3.6) - g + 0.15, -dir, ground, col)
 	# Nhà người gác đèn ngay cạnh, nếu đất cho phép.
 	var side := Vector2(-dir.y, dir.x)
 	for sx: float in [1.0, -1.0]:
@@ -556,7 +496,7 @@ func _lighthouse(c: Vector2, dir: Vector2) -> void:
 			_mark(hp, 4.0)
 			break
 	_mark(c, 6.0)
-	sites.append({"kind": "lighthouse", "pos": isl.position + base + up * top, "dir": Vector3(dir.x, 0, dir.y)})
+	sites.append({"kind": "lighthouse", "pos": rec["lamp"], "dir": Vector3(dir.x, 0, dir.y)})
 
 
 ## Triền đóng tàu: dốc gỗ ra nước, trên có sườn tàu đóng dở (sống, sườn cong, vài đường ván), giàn giáo.

@@ -248,10 +248,10 @@ Bổ sung cùng ngày
 ## Giai đoạn AB — Khang yêu cầu 25/12 (tối; làm sau khi phát hành AA)
 - [ ] AB1 Mua đạn: nhiều loại đạn cho tàu, có số lượng; hết loại nào thì không bắn được loại đó (tự quyết: save cũ được cấp sẵn một kho đạn; đạn tròn rẻ và cảng luôn cho một ít tối thiểu để không kẹt cứng khi hết tiền)
 - [ ] AB2 Khu tuyết (Băng Hải): tàu lớn mắc kẹt trong băng, chi tiết ẩn để khám phá, có đền
-- [ ] AB3 Phát triển thêm trên đất liền
+- [x] AB3 Phát triển thêm trên đất liền
 - [ ] AB4 Đánh / bắn được người dân; có sao truy nã. Chém hụt, không trúng ai thì không lên sao; bắn súng thì dân hoảng loạn
-- [ ] AB5 Tháp pháo trên đất liền chi tiết hơn
-- [ ] AB6 Thêm hải đăng
+- [x] AB5 Tháp pháo trên đất liền chi tiết hơn
+- [x] AB6 Thêm hải đăng
 
 ## Giai đoạn AC — Khang yêu cầu 25/12 (tối)
 - [x] AC1 Lia camera qua vật thể không được nhìn xuyên (đang cheat được) — `scripts/cam_guard.gd`, kịch bản `camguard`

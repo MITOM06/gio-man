@@ -636,6 +636,10 @@ func grass_at(x: float, z: float) -> Dictionary:
 		var r: float = f["r"]
 		if (x - o.x) * (x - o.x) + (z - o.y) * (z - o.y) < r * r:
 			var isl: Island = f["isl"]
+			if isl == null:        # sân các nơi bên đường (waysides.gd): đất nện, không mọc cỏ
+				if (x - o.x) * (x - o.x) + (z - o.y) * (z - o.y) < Waysides.YARD * Waysides.YARD:
+					return {}
+				continue
 			if isl._is_blocked(Vector2(x - o.x, z - o.y), -0.3):
 				return {}
 	return {"h": h, "color": c}
@@ -678,7 +682,7 @@ func draw_map(cv: Control, c: Vector2, origin: Vector2, scale_m: float, rad: flo
 		cv.draw_polyline(line, road_col, 2.0 if big else 3.0)
 	for fd: Dictionary in _feat:
 		var isl: Island = fd["isl"]
-		if not isl.fort_site.is_empty():
+		if isl == null or not isl.fort_site.is_empty():
 			continue
 		var pv: Vector2 = (fd["tc"] if isl.has_port else (fd["o"] as Vector2)) - origin
 		pv /= scale_m
@@ -724,6 +728,8 @@ func _process(delta: float) -> void:
 		_disc_t = 0.5
 		for fd: Dictionary in _feat:
 			var isl_d: Island = fd["isl"]
+			if isl_d == null:
+				continue
 			if f.distance_to(fd["o"]) < isl_d.radius + 60.0 and not Game.discovered.has(str(isl_d.def["id"])):
 				world.call("_discover", isl_d)
 	_tick -= delta

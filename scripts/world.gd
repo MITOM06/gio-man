@@ -172,6 +172,8 @@ var weather: Node = null      # scripts/weather.gd (nếu có)
 var ambience: Node = null     # scripts/ambience.gd (nếu có): âm nền theo vùng + tự chọn nhạc
 var bottles: Node = null      # scripts/bottles.gd: chai thư trôi dạt (phím L)
 var mainland: Mainland        # lục địa tây nam (scripts/mainland.gd)
+var waysides: Waysides        # nơi đáng ghé bên đường trên lục địa (scripts/waysides.gd)
+var lighthouses: Lighthouses  # hải đăng (scripts/lighthouse.gd)
 var ruins: Ruins              # công trình cổ để khám phá (scripts/ruins.gd)
 var _edge_foot_t := 0.0
 
@@ -296,6 +298,12 @@ func _ready() -> void:
 	ruins = Ruins.new()
 	add_child(ruins)
 	ruins.setup(self)
+	lighthouses = Lighthouses.new()
+	add_child(lighthouses)
+	lighthouses.setup(self)
+	waysides = Waysides.new()
+	add_child(waysides)
+	waysides.setup(self)
 
 	var start: Island = _port_island(Game.last_port)
 	_spawn_player_ship(start.mooring)
@@ -894,6 +902,9 @@ func on_player_died() -> void:
 
 
 func on_tower_top(extra: Dictionary) -> void:
+	if extra.has("lighthouse"):
+		lighthouses.on_top(str(extra.lighthouse))
+		return
 	quest_event("on_tower_top", [_land_island, extra])
 	var isl := _land_island
 	if isl == null:
@@ -4781,6 +4792,10 @@ func _update_foot() -> void:
 			var bo: Dictionary = bottles.call("foot_option", p)
 			if not bo.is_empty():
 				_add_opt(best, float(bo["dist"]), float(Bottles.FOOT_R), bo)
+		for lh: Array in lighthouses.foot_options(p):
+			_add_opt(best, float(lh[0]), float(lh[1]), lh[2])
+		for ws: Array in waysides.foot_options(p):
+			_add_opt(best, float(ws[0]), float(ws[1]), ws[2])
 		var ro := ruins.foot_option(p)
 		if not ro.is_empty():
 			_add_opt(best, float(ro["dist"]), float(ro["radius"]), ro)
@@ -5004,6 +5019,8 @@ func _interact() -> void:
 			hud.show_dialogue(str(n.get("display_name")), n.get("lines"), cb)
 		"quest":
 			quest_event("on_quest_interact", [_foot_opt])
+		"wayside":
+			waysides.take(_foot_opt["item"])
 		"chest":
 			var c: Dictionary = _foot_opt["chest"]
 			var g: int = c["gold"]
@@ -5020,10 +5037,10 @@ func _interact() -> void:
 			Game.save_game()
 		"tower_up":
 			var tw: Dictionary = _foot_opt["tower"]
-			ch.start_climb(tw["base"], tw["top"], "tower", false, tw)
+			ch.start_climb(tw.get("a", tw["base"]), tw.get("b", tw["top"]), "tower", false, tw)
 		"tower_down":
 			var tw2: Dictionary = _foot_opt["tower"]
-			ch.start_climb(tw2["base"], tw2["top"], "tower", true, tw2)
+			ch.start_climb(tw2.get("a", tw2["base"]), tw2.get("b", tw2["top"]), "tower", true, tw2)
 		"helm":
 			_enter_sail()
 		"gang_down":
@@ -9098,6 +9115,8 @@ func _run_scenario() -> void:
 		"i18n":
 			# Soát bản dịch: GM_LANG=en GM_SCENE=i18n godot --headless --path .  → in "I18N-VI ..." cho chữ còn tiếng Việt.
 			await _i18n_tour()
+		"dat_lien_moi":
+			await preload("res://scripts/land_test.gd").new().run(self)   # AB3/AB5/AB6
 		"cities":
 			# O2: đi qua từng thành phố / làng trên lục địa (in tên, số nhà, dân), rồi đi bộ trên đường đất giữa các nơi.
 			# GM_SHOT=<ảnh.png> để chụp mỗi nơi; chạy -w --resolution 1600x900 (hoặc --headless chỉ để soát).
