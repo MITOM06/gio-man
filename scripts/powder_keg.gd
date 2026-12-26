@@ -19,6 +19,7 @@ const POWDER_SHIP_RADIUS := 30.0
 var ship: Ship                  # tàu bị gài
 var world: Node
 var powder := false             # nằm trong / sát kho thuốc súng
+var fuse := FUSE                # ngòi của thùng này (giây); nhiệm vụ phá tàu neo dùng ngòi cháy chậm (scripts/sabotage.gd)
 var t := 0.0
 var exploded := false
 
@@ -164,7 +165,7 @@ func _rel(n: Node3D, c: Node3D) -> Transform3D:
 
 ## Ngòi ngắn dần theo thời gian còn lại; đầu ngòi (tia lửa, đèn, tiếng) bám theo.
 func _pose_fuse() -> void:
-	var left := clampf(1.0 - t / FUSE, 0.0, 1.0)
+	var left := clampf(1.0 - t / fuse, 0.0, 1.0)
 	var length := 0.04 + 0.42 * left
 	var dir := Vector3(-sin(0.35), cos(0.35), 0.0)
 	_fuse.scale = Vector3(1.0, length, 1.0)
@@ -174,7 +175,7 @@ func _pose_fuse() -> void:
 
 ## Giây còn lại tới lúc nổ (âm = đã nổ).
 func time_left() -> float:
-	return FUSE - t if not exploded else -1.0
+	return fuse - t if not exploded else -1.0
 
 
 func _process(delta: float) -> void:
@@ -188,8 +189,8 @@ func _process(delta: float) -> void:
 	_pose_fuse()
 	# Đèn chập chờn, càng gần lúc nổ tiếng xèo càng gắt.
 	_light.light_energy = 1.4 + 1.3 * absf(sin(t * 23.0) * sin(t * 7.3 + 1.0))
-	_audio.pitch_scale = 1.0 + 0.35 * smoothstep(FUSE - 3.0, FUSE, t)
-	if t >= FUSE:
+	_audio.pitch_scale = 1.0 + 0.35 * smoothstep(fuse - 3.0, fuse, t)
+	if t >= fuse:
 		_blow()
 
 
