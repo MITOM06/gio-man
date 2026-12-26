@@ -426,7 +426,6 @@ func _open(id: String, line: String) -> void:
 	_say(line)
 	Sfx.play("creak1", null, -2.0)
 	_open_doors(id, false)
-	_finish(id)
 	Game.save_game()
 
 
@@ -788,6 +787,11 @@ static func _m_rime() -> Material:
 	return GeoKit.mat("wood_old", Color(0.80, 0.86, 0.98))
 
 
+## Ván bám sương: ngả xám nhạt, không thành vạch sơn.
+static func _m_frosted() -> Material:
+	return GeoKit.mat("wood_old", Color(0.52, 0.49, 0.50))
+
+
 static func _m_floe() -> Material:
 	return GeoKit.flat("frost_floe", Color(0.66, 0.81, 0.93), 0.3)
 
@@ -810,7 +814,7 @@ func _heap(pos: Vector3, wid: float, hgt: float, dep: float, solid := false, v :
 ## Vỏ tàu: ba tầng ván (đáy thu vào, hông phình, be gió thu nhẹ), va chạm đi đúng theo ván.
 ## breach: [[mạn, z0, z1]] lỗ toác sát băng (đi vào hầm được); gaps: chỗ hở be gió; hatch: Vector2(z0, z1)
 ## miệng hầm, cầu thang xuống dài `run` m.
-func _hull(length: float, w: float, h: float, breach: Array, gaps: Array, hatch := Vector2.ZERO, sheer := 1.0, run := 4.6) -> void:
+func _hull(length: float, w: float, h: float, breach: Array, gaps: Array, hatch := Vector2.ZERO, sheer := 1.0, run := 4.6, roofed := -1e9) -> void:
 	var dark := Settlement.m_dark()
 	var plank := Settlement.m_wood()
 	var cuts: Array = []
@@ -860,8 +864,8 @@ func _hull(length: float, w: float, h: float, breach: Array, gaps: Array, hatch 
 				while y < top - 0.02:
 					var sh := minf(0.45, top - y)
 					var yy := Vector3(0, y + sh * 0.5, 0)
-					var mm := _m_rime() if y < 0.3 else _m_hull((k + i) % 3 == 0)
-					_b.box(mm, Vector3(0.38 + (0.03 if k % 2 == 0 else 0.0), sh - 0.015, len), GeoKit.beam_xf(a + off + yy, b + off + yy), 0.0)
+					var mm := _m_rime() if y < 0.3 else (_m_frosted() if y < h * 0.45 and (k + i * 2) % 3 != 0 else _m_hull((k + i) % 3 == 0))
+					_b.box(mm, Vector3(0.38 + (0.03 if k % 2 == 0 else 0.0), sh, len), GeoKit.beam_xf(a + off + yy, b + off + yy), 0.0)
 					y += sh
 					k += 1
 			# đai gỗ sẫm chạy dọc thân, tuyết đọng trên gờ
@@ -890,14 +894,12 @@ func _hull(length: float, w: float, h: float, breach: Array, gaps: Array, hatch 
 			_box(plank, Vector3(wd * 2.0, 0.3, z1 - z0), Vector3(0, h - 0.15, zm), 0.0, true, 0.02)
 		if not breach.is_empty() or hatch != Vector2.ZERO:
 			_b.box(GeoKit.mat("wood_old", Color(0.36, 0.28, 0.22)), Vector3(wd * 2.0 - 0.5, 0.02, z1 - z0), Transform3D(Basis(), Vector3(0, 0.008, zm)), 0.0)
-			if i % 3 == 1:
-				_sm.box(_m_snow(), Vector3(0.9 + float(i % 2) * 0.7, 0.008, z1 - z0 - 0.5), Transform3D(Basis(Vector3.UP, 0.1), Vector3((wd - 1.3) * (1.0 if i % 2 == 0 else -1.0), 0.022, zm)), 0.0)
 		var px := -wd + 0.6
 		while px < wd - 0.3:
 			if not (in_hatch and absf(px) < 1.2):
 				_sm.box(_m_ink(), Vector3(0.03, 0.006, z1 - z0), Transform3D(Basis(), Vector3(px, h + 0.004, zm)), 0.0)
 			px += 0.6
-		if i % 2 == 0:
+		if i % 2 == 0 and zm > roofed:
 			_sm.box(_m_snow(), Vector3(1.0 + float(i % 3) * 0.3, 0.03, z1 - z0 - 0.3), Transform3D(Basis(), Vector3((wd - 1.0) * (1.0 if i % 4 == 0 else -1.0), h + 0.016, zm)), 0.0)
 		# Sườn gỗ trong khoang và xà boong trên đầu
 		if i % 2 == 0 and absf(zm) < length * 0.46:
@@ -912,7 +914,7 @@ func _hull(length: float, w: float, h: float, breach: Array, gaps: Array, hatch 
 		var ew := _hw(ez, length, w)
 		var th := h + 1.0 + _sheer(ez, length, sheer)
 		_box(_m_hull(), Vector3(ew * 2.0 + 0.36, th + 0.5, 0.36), Vector3(0, (th - 0.5) * 0.5, ez), 0.0, true, 0.05)
-		_b.box(_m_snow(), Vector3(ew * 2.0 + 0.3, 0.12, 0.42), Transform3D(Basis(), Vector3(0, th + 0.06, ez)), 0.05)
+		_b.box(_m_snow(), Vector3(ew * 2.0 + 0.3, 0.12, 0.42), Transform3D(Basis(), Vector3(0, th + 0.06, ez + signf(e) * 0.06)), 0.05)
 	_bow(length, h, sheer)
 	# Bánh lái
 	var rz := -length * 0.5 - 0.42
@@ -927,6 +929,14 @@ func _hull(length: float, w: float, h: float, breach: Array, gaps: Array, hatch 
 		for s3: float in [-1.0, 1.0]:
 			_box(dark, Vector3(0.1, 0.8, hatch.y - hatch.x), Vector3(s3 * 1.2, h + 0.4, (hatch.x + hatch.y) * 0.5), 0.0, true, 0.02)
 		_box(dark, Vector3(2.5, 0.8, 0.1), Vector3(0, h + 0.4, hatch.y + 0.05), 0.0, true, 0.02)
+	for g2: Array in breach:
+		var gs := float(g2[0])
+		for j2 in 3:
+			var gz := lerpf(float(g2[1]), float(g2[2]), 0.2 + j2 * 0.3)
+			_heap(Vector3(gs * (_hw(gz, length, w) - 0.7 - float(j2 % 2) * 0.5), 0.0, gz), 1.5, 0.22, 1.4, false, j2)
+	if hatch != Vector2.ZERO:
+		for s5: float in [-1.0, 1.0]:
+			_heap(Vector3(s5 * 1.5, 0.0, hatch.x + run - 0.6), 0.9, 0.12, 1.3, false, int(s5) + 2)
 	_cover(Vector3(0, (h - 0.12) * 0.5, 0), Vector3(w, (h - 0.12) * 0.5, length * 0.5))
 
 
@@ -1246,7 +1256,7 @@ func _b_ship_a() -> void:
 	var H := A_H
 	var dark := Settlement.m_dark()
 	var plank := Settlement.m_wood()
-	_hull(L, W, H, [], [[1.0, 2.4, 4.0]], Vector2(-9.0, -3.6), 1.7, 6.4)
+	_hull(L, W, H, [], [[1.0, 2.4, 4.0]], Vector2(-9.0, -3.6), 1.7, 6.4, -14.0)
 	# Ba cột: cột trước gãy ngọn, cột chính còn nguyên, cột sau (xuyên khoang thuyền trưởng) rách buồm
 	_mast(13.0, H, 26.0, [[10.5, 15.0, 1], [18.5, 11.0, 2]], _hw(13.0, L, W), 0.42, 1.0, true)
 	_mast(1.0, H, 34.0, [[12.5, 18.0, 0], [23.0, 13.0, 1], [29.5, 8.5, 0]], W, 0.48, 0.0)
@@ -1339,8 +1349,8 @@ func _b_ship_a() -> void:
 		kb.box(gold, Vector3(0.04, 0.03, 0.1), Transform3D(Basis(), Vector3(0.12, 0.02, 0.05)), 0.0)
 		kb.flush(key, "Key", 80.0, false)
 		_item("key", Vector3(2.3, 0.9, -19.6), {"node": key, "r": 1.7})
-	_lamp(Vector3(0, 3.2, 10.0), Color(1.0, 0.72, 0.45), 0.9, 11.0)
-	_lamp(Vector3(0, 3.2, -11.0), Color(0.65, 0.80, 1.0), 0.9, 11.0)
+	_lamp(Vector3(0, 3.2, 10.0), Color(1.0, 0.72, 0.45), 1.5, 14.0)
+	_lamp(Vector3(0, 3.2, -11.0), Color(0.65, 0.80, 1.0), 1.4, 14.0)
 	_lamp(Vector3(1.0, 2.6, -19.0), Color(1.0, 0.72, 0.45), 0.7, 7.0)
 	_ice_pack(L, W, [[1.0, 1.0, 5.4]], 11, -1.0)
 	_trail(Vector3(lx + 0.8, 0, 4.0), Vector3(17.0, 0, 17.0))
@@ -1374,7 +1384,7 @@ func _quarterdeck(length: float, w: float, h: float) -> void:
 			while yk < y1 - 0.02:
 				var sh := minf(0.45, y1 - yk)
 				var yy := Vector3(0, yk + sh * 0.5, 0)
-				_b.box(_m_hull(kk % 2 == 0), Vector3(0.34, sh - 0.015, wa.distance_to(wb) + 0.05), GeoKit.beam_xf(wa + yy, wb + yy), 0.0)
+				_b.box(_m_hull(kk % 2 == 0), Vector3(0.34, sh, wa.distance_to(wb) + 0.05), GeoKit.beam_xf(wa + yy, wb + yy), 0.0)
 				yk += sh
 				kk += 1
 			var wm := (wa + wb) * 0.5 + Vector3(s * 0.19, h + 1.85, 0)
@@ -1501,22 +1511,35 @@ func _forecastle(length: float, w: float, h: float) -> void:
 ## Đuôi tàu: cửa kính phòng thuyền trưởng, gờ chạm, hai đèn lồng đóng băng.
 func _stern_dress(length: float, w: float, h: float) -> void:
 	var dark := Settlement.m_dark()
-	var z := -length * 0.5 - 0.22
-	var hw := _hw(-length * 0.5, length, w)
-	_box(_m_hull(true), Vector3(hw * 2.0 + 0.4, 2.0, 0.3), Vector3(0, h + 2.6, z + 0.2), 0.0, true, 0.04)
-	for y: float in [h - 0.05, h + 1.7, h + 3.55]:
-		_b.beam(dark, Vector3(-hw - 0.3, y, z - 0.05), Vector3(hw + 0.3, y, z - 0.05), 0.2, 0.18)
-		_sm.beam(_m_snow(), Vector3(-hw - 0.3, y + 0.12, z - 0.1), Vector3(hw + 0.3, y + 0.12, z - 0.1), 0.16, 0.06)
+	var end := -length * 0.5
+	var z := end - 0.72          # mặt ngoài vách kính
+	var hw := _hw(end, length, w)
+	var wide := hw * 2.0 + 0.4
+	# mặt vát từ thân lên vách kính (cao quá đầu người đứng trên băng)
+	var a := Vector3(0, h * 0.45, end - 0.18)
+	var b := Vector3(0, h + 0.05, z + 0.1)
+	_box_xf(_m_hull(), Vector3(wide, 0.2, a.distance_to(b)), GeoKit.beam_xf(a, b), true, 0.02)
+	for s0: float in [-1.0, -0.34, 0.34, 1.0]:
+		var side := Vector3(s0 * (hw + 0.1), 0, 0)
+		_b.beam(dark, a + side + Vector3(0, -0.05, -0.1), b + side + Vector3(0, -0.05, -0.1), 0.24, 0.2)
+	for s1: float in [-1.0, 1.0]:
+		_b.box(_m_hull(true), Vector3(0.18, h * 0.3, 0.4), Transform3D(Basis(), Vector3(s1 * (hw + 0.1), h * 0.85, end - 0.34)), 0.0)
+	_box(_m_hull(true), Vector3(wide, 3.6, 0.77), Vector3(0, h + 1.8, end - 0.335), 0.0, true, 0.04)
+	for y: float in [h + 0.05, h + 1.7, h + 3.55]:
+		_b.beam(dark, Vector3(-hw - 0.3, y, z - 0.03), Vector3(hw + 0.3, y, z - 0.03), 0.2, 0.18)
+		_sm.beam(_m_snow(), Vector3(-hw - 0.3, y + 0.12, z - 0.08), Vector3(hw + 0.3, y + 0.12, z - 0.08), 0.16, 0.06)
+	for i2 in 13:
+		_icicle(Vector3(-hw + i2 * hw / 6.0, h - 0.05, z - 0.02), 0.2 + float((i2 * 5) % 4) * 0.14, 0.05)
 	var glass := GeoKit.flat("frost_glass", Color(0.24, 0.34, 0.44), 0.08, 0.5)
 	for i in 5:
 		var x := -hw * 0.72 + i * hw * 0.36
-		_b.box(dark, Vector3(1.0, 1.25, 0.08), Transform3D(Basis(), Vector3(x, h + 0.95, z - 0.04)), 0.02)
-		_b.box(glass, Vector3(0.82, 1.05, 0.04), Transform3D(Basis(), Vector3(x, h + 0.95, z - 0.09)), 0.0)
-		_sm.box(dark, Vector3(0.06, 1.05, 0.02), Transform3D(Basis(), Vector3(x, h + 0.95, z - 0.12)), 0.0)
-		_sm.box(dark, Vector3(0.82, 0.06, 0.02), Transform3D(Basis(), Vector3(x, h + 0.95, z - 0.12)), 0.0)
-		_icicle(Vector3(x + 0.3, h + 0.32, z - 0.1), 0.45, 0.06)
+		_b.box(dark, Vector3(1.0, 1.25, 0.08), Transform3D(Basis(), Vector3(x, h + 0.95, z - 0.02)), 0.02)
+		_b.box(glass, Vector3(0.82, 1.05, 0.04), Transform3D(Basis(), Vector3(x, h + 0.95, z - 0.07)), 0.0)
+		_sm.box(dark, Vector3(0.06, 1.05, 0.02), Transform3D(Basis(), Vector3(x, h + 0.95, z - 0.1)), 0.0)
+		_sm.box(dark, Vector3(0.82, 0.06, 0.02), Transform3D(Basis(), Vector3(x, h + 0.95, z - 0.1)), 0.0)
+		_icicle(Vector3(x + 0.3, h + 0.32, z - 0.08), 0.45, 0.06)
 	for s: float in [-1.0, 1.0]:
-		var p := Vector3(s * (hw - 0.3), h + 3.9, z - 0.1)
+		var p := Vector3(s * (hw - 0.3), h + 3.6, z + 0.2)
 		_b.cyl(Settlement.m_iron(), p, p + Vector3(0, 0.5, 0), 0.06, 0.06, 6)
 		_b.cyl(glass, p + Vector3(0, 0.5, 0), p + Vector3(0, 1.0, 0), 0.18, 0.26, 6)
 		_b.cyl(Settlement.m_iron(), p + Vector3(0, 1.0, 0), p + Vector3(0, 1.3, 0), 0.3, 0.02, 6)
