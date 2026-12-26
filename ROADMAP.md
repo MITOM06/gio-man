@@ -247,7 +247,7 @@ Bổ sung cùng ngày
 
 ## Giai đoạn AB — Khang yêu cầu 25/12 (tối; làm sau khi phát hành AA)
 - [x] AB1 Mua đạn: nhiều loại đạn cho tàu, có số lượng; hết loại nào thì không bắn được loại đó (tự quyết: save cũ được cấp sẵn một kho đạn; đạn tròn rẻ và cảng luôn cho một ít tối thiểu để không kẹt cứng khi hết tiền) — `scripts/ammo.gd`, bảng cảng tab Đạn pháo, kịch bản `ammo`. Hạn chế: súng quay đạn ghém chưa tính đạn; không bán lại đạn; đổi sang tàu nhỏ hơn thì đạn vượt sức chứa vẫn giữ
-- [ ] AB2 Khu tuyết (Băng Hải): tàu lớn mắc kẹt trong băng, chi tiết ẩn để khám phá, có đền
+- [x] AB2 Khu tuyết (Băng Hải): ba tàu lớn kẹt băng (leo thang, xuống hầm, chìa khoá, ván giấu, đài quan sát, chỗ đào), hai đền tuyết có câu đố (Tuyết Sơn, Thông Trắng); lên hải đồ, lưu trong save. Hạn chế: tuyết vẫn rơi cả trong hầm và trong đền; chưa thử cho người đi theo leo thang / vào hầm cùng
 - [x] AB3 Phát triển thêm trên đất liền
 - [x] AB4 Đánh / bắn được người dân; có sao truy nã. Chém hụt, không trúng ai thì không lên sao; bắn súng thì dân hoảng loạn
 - [x] AB5 Tháp pháo trên đất liền chi tiết hơn
