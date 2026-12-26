@@ -467,7 +467,10 @@ func _step(dir: Vector3, speed: float, delta: float, stairs_ok := true) -> void:
 	if dir.length() < 0.01:
 		return
 	if ship != null:
-		var mine: bool = team == "crew" and ship == world.get("player_ship")
+		# Trên tàu phe mình (thuỷ thủ trên tàu người chơi, lính địch trên tàu địch) thì lên xuống cầu thang được; người sang
+		# áp mạn tàu khác thì không tự chui xuống hầm. Trước đây lính địch không bao giờ bước được vào thang tàu mình:
+		# đứng kẹt ở chân thang 2,5 giây rồi bị nhấc thẳng lên boong (xuyên sàn).
+		var mine: bool = (team == "crew") == (ship == world.get("player_ship"))
 		_put(ShipLayout.walk(ship.prof, ship.obstacles, ship.built.get("obstacles_hold", []), position, Vector2(dir.x, dir.z) * speed * delta, mine, stairs_ok, true))
 	else:
 		var np := position + dir * speed * delta
