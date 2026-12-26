@@ -127,7 +127,7 @@ var _hill := 30.0
 var _rough := 0.0
 var _peaks: Array = []           # [Vector2 tâm, cao, 2 * sigma^2, tầm (bình phương)]
 var _ridge := FastNoiseLite.new()
-var _falls: Array = []           # [Vector2 chỗ nước đổ, hướng xuôi, độ hạ]
+var _falls: Array = []           # [Vector2 chỗ nước đổ, hướng xuôi, độ hạ, khe dài tới đâu (m)]
 var _passes: PackedFloat32Array = PackedFloat32Array()
 var _ring_phase := Vector2.ZERO
 var _cone_r := 600.0
@@ -335,11 +335,12 @@ func _raw_height(x: float, z: float) -> float:
 		var vx := x - f.x
 		var vz := z - f.y
 		var d2 := vx * vx + vz * vz
-		if d2 < 25600.0:
+		var ft: float = _falls[3]
+		if d2 < ft * ft:
 			var fd: Vector2 = _falls[1]
 			var along := vx * fd.x + vz * fd.y
 			var across := vx * fd.y - vz * fd.x
-			var k := exp(-across * across / 3600.0) * smoothstep(160.0, 70.0, sqrt(d2))
+			var k := exp(-across * across / 3600.0) * smoothstep(ft, 70.0, sqrt(d2))
 			h -= float(_falls[2]) * smoothstep(-4.5, 4.5, along) * k
 	return h
 
@@ -409,7 +410,7 @@ func th(x: float, z: float) -> float:
 			var R: float = f[1]
 			var dd := (x - c.x) * (x - c.x) + (z - c.y) * (z - c.y)
 			if dd < R * R:
-				h = lerpf(h, float(f[2]), smoothstep(R, R * 0.62, sqrt(dd)))
+				h = lerpf(h, float(f[2]), smoothstep(R, float(f[3]), sqrt(dd)))
 	return h
 
 
@@ -483,8 +484,10 @@ static func _gadd_seg(grid: Dictionary, a: Vector2, b: Vector2, half_w: float) -
 	_gadd(grid, (a + b) * 0.5, a.distance_to(b) * 0.5 + half_w + 6.0, [a, b, half_w])
 
 
-func _flat(c: Vector2, r: float, h: float) -> void:
-	_gadd(_gflat, c, r, [c, r, h])
+## San phẳng quanh c: phẳng hẳn trong bán kính r_in (mặc định 0,62 r), hoà dần vào đất tự nhiên tới r.
+## Trên sườn dốc thì cho vành hoà rộng (r lớn hơn r_in nhiều) để mép nền thoai thoải, người đi bộ lên được.
+func _flat(c: Vector2, r: float, h: float, r_in := -1.0) -> void:
+	_gadd(_gflat, c, r, [c, r, h, r_in if r_in > 0.0 else r * 0.62])
 
 
 func _clear(c: Vector2, r: float) -> void:
@@ -696,6 +699,46 @@ func _settle(p: Vector2, lo: float, hi: float) -> Vector2:
 	return best
 
 
+## Chỗ đặt thác: điểm gần p nhất có sườn thoải vừa phải (đủ dốc cho nước đổ xuôi, đủ thoải để người đi bộ
+## từ dưới lên tới chân thác), không gồ ghề, chưa có nơi nào khác. Trả [mép vách, hướng nước đổ, độ dốc].
+func _falls_site(p: Vector2) -> Array:
+	var best: Array = []
+	var best_s := 1e9
+	for k in 12:
+		for i in (1 if k == 0 else 12):
+			var q := p + Vector2.from_angle(TAU * i / 12.0 + k * 0.37) * (k * 24.0)
+			var h := _raw_height(q.x, q.y)
+			if h < 38.0 or h > 150.0 or veg_blocked(q.x, q.y, 60.0):
+				continue
+			var dir := Vector2.RIGHT
+			var lo := 1e9
+			var rough := 0.0
+			for j in 12:
+				var d := Vector2.from_angle(TAU * j / 12.0)
+				var hj := _raw_height(q.x + d.x * 34.0, q.y + d.y * 34.0)
+				if hj < lo:
+					lo = hj
+					dir = d
+				rough = maxf(rough, absf(_raw_height(q.x + d.x * 14.0, q.y + d.y * 14.0) - h) / 14.0)
+			var s := (h - lo) / 34.0
+			# Đoạn hạ lưu kế tiếp và hai bên vũng nước cũng phải thoải.
+			var s2 := (lo - _raw_height(q.x + dir.x * 64.0, q.y + dir.y * 64.0)) / 30.0
+			var sd := dir.orthogonal()
+			var pc := q + dir * 17.0
+			var hp := _raw_height(pc.x, pc.y)
+			var cross := maxf(absf(_raw_height(pc.x + sd.x * 22.0, pc.y + sd.y * 22.0) - hp), absf(_raw_height(pc.x - sd.x * 22.0, pc.y - sd.y * 22.0) - hp)) / 22.0
+			var pen := maxf(s - 0.24, 0.0) + maxf(0.09 - s, 0.0) + maxf(rough - 0.34, 0.0) + maxf(s2 - 0.30, 0.0) + maxf(-0.04 - s2, 0.0) + maxf(cross - 0.28, 0.0)
+			var sc := pen * 400.0 + k
+			if sc < best_s:
+				best_s = sc
+				best = [q, dir, s]
+		if best_s < 12.0:
+			break          # đã có chỗ đạt mọi điều kiện ở vòng này hoặc vòng trong
+	if best.is_empty():
+		return [p, Vector2.RIGHT, 0.2]
+	return best
+
+
 func _avg_h(p: Vector2, r: float) -> float:
 	var sum := _raw_height(p.x, p.y)
 	for i in 8:
@@ -758,7 +801,7 @@ func _plan_pois() -> void:
 				_clear(p, 11.0)
 				_blocked.append([p, 8.0])
 			"ruins":
-				_flat(p, 32.0, _avg_h(p, 14.0))
+				_flat(p, 58.0, _avg_h(p, 14.0), 20.0)
 				_clear(p, 30.0)
 				_blocked.append([p, 24.0])
 				e["r"] = 30.0
@@ -784,18 +827,16 @@ func _plan_pois() -> void:
 				e["dir"] = p.normalized()
 				e["r"] = FORT_R
 			"falls":
-				# Nước đổ xuôi theo sườn núi (hướng dốc xuống).
-				var fdir := Vector2.RIGHT
-				var lo2 := 1e9
-				for i in 16:
-					var dq2 := Vector2.from_angle(TAU * i / 16.0)
-					var hq3 := _raw_height(p.x + dq2.x * 40.0, p.y + dq2.y * 40.0)
-					if hq3 < lo2:
-						lo2 = hq3
-						fdir = dq2
+				# Tìm sườn thoải gần đó; nước đổ xuôi theo sườn (hướng dốc xuống), người đi bộ từ dưới lên tới chân thác.
+				var fs := _falls_site(p)
+				p = fs[0]
+				e["pos"] = p
+				var fdir: Vector2 = fs[1]
 				e["dir"] = fdir
-				_falls = [p, fdir, 21.0]
-				_flat(p + fdir * 17.0, 13.0, _raw_height(p.x + fdir.x * 17.0, p.y + fdir.y * 17.0))
+				# Khe thác khoét sâu 21 m, nông dần về phía hạ lưu: sườn càng thoải thì khe càng dài, để đáy khe luôn
+				# xuôi xuống chứ không thành lòng chảo kín.
+				_falls = [p, fdir, 21.0, clampf(70.0 + 21.0 / maxf(float(fs[2]), 0.07) * 1.25, 160.0, 320.0)]
+				_flat(p + fdir * 17.0, 26.0, _raw_height(p.x + fdir.x * 17.0, p.y + fdir.y * 17.0), 9.5)
 				_clear(p + fdir * 12.0, 24.0)
 				_blocked.append([p + fdir * 12.0, 22.0])
 				e["r"] = 30.0
@@ -1324,8 +1365,8 @@ func _build_falls(c: Vector2, dir: Vector2) -> void:
 		ri += 1
 	for i in 7:
 		var a := TAU * i / 7.0 + 0.5
-		if absf(wrapf(a - (-dir).angle(), -PI, PI)) < 0.6:
-			continue
+		if absf(wrapf(a - (-dir).angle(), -PI, PI)) < 0.6 or absf(wrapf(a - dir.angle(), -PI, PI)) < 0.5:
+			continue      # chừa phía chân thác và lối người đi vào (từ hạ lưu lên)
 		var q3 := pc + Vector2.from_angle(a) * 10.2
 		var s2 := _rng.randf_range(2.6, 4.2)
 		_mm_add(NATURE + str(rocks[(ri + i) % rocks.size()]) + ".glb", Vector3(q3.x, th(q3.x, q3.y) - 0.4, q3.y), _rng.randf() * TAU, s2)

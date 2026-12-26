@@ -267,8 +267,10 @@ static func _visit(b: BigIsle, p: Dictionary) -> void:
 				from = e
 	if kind == "camp":
 		from = c + Island._camp_gate(c) * (Island.CAMP_R + 16.0)
-	if kind in ["cave", "falls"]:
-		from = c + (p["dir"] as Vector2) * (22.0 if kind == "cave" else 40.0)      # trước cửa hang / dưới chân thác
+	if kind == "cave":
+		from = c + (p["dir"] as Vector2) * 22.0      # trước cửa hang
+	elif kind == "falls":
+		from = c + (p["dir"] as Vector2) * 44.0      # dưới hạ lưu, đi ngược lên chân thác
 	elif kind == "fort":
 		from = c - (p["dir"] as Vector2) * (Island.FORT_R + 8.0)      # cổng ở phía đất liền
 	if b.th(from.x, from.y) < 0.8:
@@ -293,7 +295,7 @@ static func _visit(b: BigIsle, p: Dictionary) -> void:
 	var total := from.distance_to(to)
 	var left := await _walk_to(goal, total / 3.0 + 10.0, stop)
 	var moved := total - left
-	_check(moved > minf(total - stop - 9.0, 10.0), "%s đi bộ vào được %.0f / %.0f m, dừng ở %s" % [id, moved, total, str(ch.global_position.snapped(Vector3.ONE * 0.1))])   # no-tr
+	_check(moved > (total - stop - 2.0 if kind == "falls" else minf(total - stop - 9.0, 10.0)), "%s đi bộ vào được %.0f / %.0f m, dừng ở %s" % [id, moved, total, str(ch.global_position.snapped(Vector3.ONE * 0.1))])   # no-tr
 	_check(ch.level != "swim" and ch.hp > 0.0, "%s không rơi xuống nước (level=%s)" % [id, ch.level])   # no-tr
 	print(tag, " ", id, " (", kind, ") cao ", snappedf(b.th(c.x, c.y), 0.1), " m, đi vào ", snappedf(moved, 0.1), "/", snappedf(total, 0.1), " m")  # no-tr
 	if bool(p["map"]) or kind in ["camp", "fort"]:
