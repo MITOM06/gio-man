@@ -349,4 +349,10 @@ Bối cảnh (luật chung cho mọi công trình về sau):
 - [ ] AP1 Che khuất, gộp khối xa, impostor, mức chi tiết theo khoảng cách
 - [ ] AP2 Nạp shader trước, dựng rải khung, tàu nhiệm vụ / trùm không dựng một khung
 
-Chạy thử nhiều phiên cùng lúc: `tools/run.sh` tự xếp hàng (tối đa 5 lượt Godot, CPU <= 90%, còn RAM; CPU chạm 90 độ thì mọi phiên nghỉ tới khi còn 72 độ). Ghi sức khoẻ máy: `tools/may.sh` (cần `macmon`, cài bằng brew). Luật cho phiên AI: `docs/cho-ai.md`.
+## Lỗi nhỏ còn lại sau 0.54.0
+- [ ] Áp mạn trên tàu nhỏ `cat_song`: thỉnh thoảng một lính chạy tại chỗ khoảng 1 giây cạnh cột buồm (`GM_SCENE=playfix GM_FOE=cat_song`)
+- [ ] Tàu lớn: một thuỷ thủ đứng ở (0,77; 7,01; -2,82) không tìm được đường lên boong lái, có từ 0.53.0 (`SNAP` trong log `boarding2`, `grapple`)
+- [ ] Bọt trắng cạnh đuôi tàu đang đứng yên (`ocean.gdshader` lấy bề ngang đuôi rộng hơn thân thật)
+- [ ] Câu hô "Nhảy!" chưa có file tiếng (`audio/voice/jump.wav`)
+
+Chạy thử nhiều phiên cùng lúc: `tools/run.sh` tự xếp hàng (từ 0.54.0 mỗi lượt ăn ~3,3 GB RAM: đặt `GM_SLOTS=3`; CPU <= 90%, còn RAM; CPU chạm 90 độ thì mọi phiên nghỉ tới khi còn 72 độ). Ghi sức khoẻ máy: `tools/may.sh` (cần `macmon`, cài bằng brew). Luật cho phiên AI: `docs/cho-ai.md`.

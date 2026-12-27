@@ -15290,7 +15290,9 @@ func _run_scenario() -> void:
 			Game.current = keep_cur
 			uok.call(Economy.level("ship", "coi") == 2, "U3_tau_cu_van_con")
 			Game.upgrades.erase("coi")
-			# U4: trên boong địch, người chơi đứng đâu lính cũng tìm đường tới được.
+			# U4: trên boong địch, người chơi đứng đâu lính cũng tìm đường tới được. GM_FOE=<id tàu>: thử đúng loại đó.
+			if OS.get_environment("GM_FOE") != "":
+				spawn_tier = Game.ship_index(OS.get_environment("GM_FOE"))
 			_spawn_enemy(true)
 			var e: Ship = enemies[enemies.size() - 1]
 			e.global_position = player_ship.global_position + Vector3(e.half_beam + player_ship.half_beam + 40.0, 0, 0)
@@ -15344,6 +15346,8 @@ func _run_scenario() -> void:
 					if is_instance_valid(c_v) and float(bad[c_v]) > 0.8:
 						stuck += 1
 						print("PLAYFIX stuck ", c_v.position.snapped(Vector3.ONE * 0.1), " t=", snappedf(bad[c_v], 0.1), " goal=", c_v._chase.slice(0, 3), " pl=", character.local.snapped(Vector3.ONE * 0.1), " sh=", c_v.shooter, " job=", c_v.job)
+				var song := e.crew.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.alive)
+				print("PLAYFIX U4 tau ", e.spec.get("id", "?"), " phe ", e.get_meta("faction", "?"), " nguoi=", song.size(), " toi_noi=", got, " xa=", song.map(func(q: Fighter) -> String: return "%s/%s/%.1f/lv%d" % [q.state, q.job, q.position.distance_to(character.local), ShipLayout.deck_of(ep, q.position)]))  # no-tr
 				uok.call(got >= 4 and stuck == 0, "U4_khong_ai_chay_tai_cho_zt_%.2f" % z_t)
 			# U5: đứng cao hơn hẳn thì kiếm không với tới.
 			var one: Fighter = null
