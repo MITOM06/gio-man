@@ -361,6 +361,9 @@ Bối cảnh (luật chung cho mọi công trình về sau):
 - [x] Trận áp mạn tàu lớn có lúc giằng co 5–8 phút (có từ trước 0.54, chừng 1 trên 4 trận). Ba chỗ: viện binh giữ tàu của địch không bao giờ rời hầm mà vẫn tính là còn quân; hai bên đổi tàu cho nhau thì không ai quay lại; chỗ đứng ở lan can rơi vào kẽ bịt kín giữa pháo và thùng. Sau khi sửa: 42 trận, dài nhất 238 giây
 - [x] Tàu bị đánh chìm ngay ngoài cảng thì tàu mới hiện ra trước họng súng kẻ vừa bắn chìm mình, có thể chìm (mất 20% vàng) liền mấy lần. Giờ tàu máy quanh cảng được dời ra ngoài tầm nhìn lúc màn hình còn tối (`world._shoo_enemies`)
 - [x] Thuỷ thủ `hoang_long` không về được trạm vì đồng đội đứng chắn (dò đường chỉ biết đồ đạc): giờ bỏ qua điểm có người đứng, men quanh người. `crew`: từ không xong sau 60 giây còn 15 giây
+- [x] Thuỷ thủ đi vòng quanh đồng đội mãi (lỗi mới từ lần sửa trên: dò đường tính hai người cách nhau 0,42 m còn `Bodies` giữ 0,55 m). Giờ dùng chung một khoảng, chỉ tránh người thật sự nằm trên đường, hai người đi ngược chiều thì mỗi người tránh một bên. Bị đẩy khỏi miệng hầm thì tính lại lộ trình thay vì bị nhấc xuống. `tautour` 4 tàu: 0.54.0 nhấc 19 lần trong 3 lượt, giờ 7 lần trong 6 lượt. Hạn chế: thuyền `duoc_troi` thỉnh thoảng vẫn nhấc một người đi chừng 0,5 m cạnh miệng hầm
+- [x] Hợp đồng bám theo hỏng mà không báo gì ở Kim Sa: đường của người đưa tin ra quá 220 m từ tâm phố thì đám đông bị ẩn. Giờ đường dừng trong 185 m
+- [ ] Va chạm trong trận áp mạn (`noclip`): người sống bước qua xác, xác chồng xác, vai lấn gỗ hầm bên; có từ 0.54.0, số lượng dao động theo từng trận
 - [x] Bọt trắng rời khỏi mạn, mảng trắng ở đuôi tàu đứng yên: shader giờ dùng bề ngang thật ở mực nước của từng tàu (`Ocean.form_of`)
 - [x] Tiếng hô "Nhảy!" và sáu câu ra lệnh lúc đổ bộ (`order_*`), tiếng Việt và tiếng Anh
 - [x] Robot `playtest` lên Tháp Mỏm Đá, Đảo Rùa: gặp bảng đổ bộ thì chọn chỉ thả neo

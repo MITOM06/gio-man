@@ -5,6 +5,7 @@ extends Node
 ## nấp trong rơm. Tới nơi thì đứng gần nghe hai người nói chuyện là xong. Bị phát hiện hay mất dấu thì lát sau hắn đi lại,
 ## hợp đồng không mất. Xong việc hai người hoà vào đám đông (thành người đi dạo), không biến mất trước mắt.
 
+const TOWN_R := 185.0           # đường đi không ra xa tâm phố hơn chừng này
 const NAMES := ["Lão Mũ Rộng", "Gã Áo Xám", "Tư Khập Khiễng", "Hai Thì Thầm", "Năm Mắt Híp", "Cậu Hai Tóc Đỏ"]   # no-tr
 const SPEED := 1.35
 const SEE := 18.0
@@ -147,6 +148,13 @@ func _route(cr: Crowd, p: Vector3) -> Array:
 			path.append_array(add)
 			cur = to
 			if _len(cr, s, path) > 85.0:
+				break
+		# Quá 220 m từ tâm phố thì cả đám đông bị ẩn cho nhẹ máy (Crowd._process), người đưa tin mất theo: dừng trước chỗ đó.
+		var tc := cr._g(cr._tc)
+		for j in path.size():
+			var pn: Vector3 = cr.nodes[path[j]]
+			if Vector2(pn.x - tc.x, pn.z - tc.z).length() > TOWN_R:
+				path = path.slice(0, j)
 				break
 		var ln := _len(cr, s, path)
 		while ln > 145.0 and path.size() > 3:

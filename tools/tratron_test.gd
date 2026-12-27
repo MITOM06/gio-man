@@ -496,6 +496,9 @@ static func _tail(w: Node) -> void:
 		var looks := 0
 		var last := ""
 		var i2 := 0
+		var side := 1.0
+		var deaf := 0
+		var heard := 0.0
 		t = 0.0
 		while t < 260.0 and tj.running():
 			ch.hp = 99999.0
@@ -514,7 +517,14 @@ static func _tail(w: Node) -> void:
 				var mt := tj.run["mate"] as Crowd.Citizen
 				var mid := (c.global_position + mt.global_position) * 0.5
 				var ax := (mt.global_position - c.global_position) * Vector3(1, 0, 1)
-				at = mid + Vector3(ax.z, 0, -ax.x).normalized() * 6.0
+				# Đứng bên này mà 2,5 giây chưa nghe thêm được gì thì sang bên kia như người chơi thật.
+				var h1 := float(tj.run["heard"])
+				deaf = deaf + 1 if h1 <= heard else 0
+				heard = h1
+				if deaf > 25:
+					side = -side
+					deaf = 0
+				at = mid + Vector3(ax.z, 0, -ax.x).normalized() * 6.0 * side
 			ch.global_position = Vector3(at.x, cr.ground_y(at.x, at.z) + 0.05, at.z)
 			ch.velocity = Vector3.ZERO
 			ch.crouching = true

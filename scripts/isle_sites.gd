@@ -498,7 +498,10 @@ static func logging(kit: OutpostKit, o: Dictionary, seed_: int) -> void:
 		var a := TAU * (i + 0.5) / 9.0
 		if absf(angle_difference(a, PI * 0.5)) < 0.5:
 			continue             # chừa lối vào phía cổng
-		_stump(kit, Vector2.from_angle(a) * r.randf_range(14.2, 16.2), r.randf_range(0.26, 0.42), r.randf_range(0.3, 0.55))
+		var at := Vector2.from_angle(a) * r.randf_range(14.2, 16.2)
+		if Rect2(-11.4, -9.6, 2.8, 6.2).grow(0.6).has_point(at):
+			at = at.normalized() * 15.7      # góc đống gỗ thứ nhất: lùi ra ngoài
+		_stump(kit, at, r.randf_range(0.26, 0.42), r.randf_range(0.3, 0.55))
 	_stump(kit, Vector2(2.4, -1.6), 0.4, 0.55)
 	var ax := kit.p3(Vector2(2.4, -1.6), 0.55)
 	bt.cyl(OutpostKit.m_cut(), ax + Vector3(0.05, 0.08, 0), ax + Vector3(0.62, 0.62, 0.1), 0.022, 0.026, 6)

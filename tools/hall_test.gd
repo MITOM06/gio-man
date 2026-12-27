@@ -663,7 +663,10 @@ static func _pho(w: Node) -> void:
 		var kinds := {}
 		var worst := 0.0
 		Engine.time_scale = 4.0
-		for i in 200:
+		# Việc kế chọn ngẫu nhiên và phu xe có hai chỗ chải ngựa: chờ tới khi thấy đổi việc, tối đa 600 giây trong game.
+		for i in 750:
+			if i >= 200 and kinds.size() >= 2:
+				break
 			await w._wait(0.2)
 			var c := cr.people[0] as HallCrowd.Clerk
 			if c.state == "lam":

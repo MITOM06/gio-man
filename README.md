@@ -2,7 +2,7 @@
 
 Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Silicon). Dựng bằng **Godot 4.7** + GDScript, code 100% do AI viết.
 
-Bản hiện tại: **0.54.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
+Bản hiện tại: **0.55.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
 
 | | |
 |---|---|
@@ -236,6 +236,12 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 
 ## Lịch sử bản
 
+- **0.55** — lén lút trên phố, đảo dày hơn:
+  - Phố và trại: chui vào đống rơm, kéo lính vào rơm, huýt sáo gọi lính tới; đi lẫn giữa dân thì lính khó nhận ra; móc túi; đứng gần nghe lén; hợp đồng bám theo người đưa tin.
+  - Hạ gục: bám dưới mép vách kéo lính ngã xuống, bám lan can tàu địch kéo thuỷ thủ xuống biển, cúi trong bụi kéo lính vào.
+  - 16 nơi mới trên đảo (làng, cối xay gió, nhà nguyện hoang, trại đốn gỗ, vườn cam, lò gốm, ruộng muối), 3 nơi ven đường trên lục địa.
+  - Tiệm trang phục ở bảng cảng: 14 bộ, 5 bậc, mỗi bộ tăng một chỉ số.
+  - Sửa: bám tường treo cứng; áp mạn tàu lớn giằng co 5 đến 8 phút; thuỷ thủ kẹt vì đồng đội đứng chắn, bị nhấc qua miệng hầm; tàu mới hiện ra trước họng súng kẻ vừa bắn chìm mình; bọt nước rời khỏi mạn tàu.
 - **0.54** — đồ hoạ như ngoài đời, đợt 1:
   - **Cảnh:** ánh sáng, mây, sóng, cây, cỏ, đất, đá làm lại bằng ảnh quét; nhà cửa năm kiểu thuộc địa (vữa, khung gỗ, gạch, ván, đá), đường đá cuội, đồ vật trên phố; gỗ và buồm tàu có vết dùng.
   - **Người:** hình người, mặt, tóc, vải thật; quân phục riêng cho lính ba nước và băng cướp; bỏ loé trắng khi trúng đòn.

@@ -317,7 +317,8 @@ func _follow_route(delta: float) -> void:
 	var dense := route.size() > 1 and goal.distance_to(route[1]) < 0.5
 	# Đồng đội đang đứng đúng điểm đó: giữa đường thì bỏ qua điểm ấy, điểm cuối thì đứng ngay cạnh. Dò đường chỉ biết đồ
 	# đạc, nên không xét thì cứ bị đẩy ra rồi dò lại đúng lối cũ mãi.
-	if _route_stuck > 0.3 and to.length() < APART + 0.25 and _mate_at(goal, 0.3) != null:
+	# Bodies giữ mọi người cách nhau MIN_D, nên điểm nào sát đồng đội hơn chừng đó coi như có người chiếm.
+	if _route_stuck > 0.3 and to.length() < Bodies.MIN_D + 0.2 and _mate_at(goal, Bodies.MIN_D - 0.04) != null:
 		if route.size() > 1 and _same_floor(route[1]):
 			route.pop_front()
 			return
@@ -352,9 +353,15 @@ func _follow_route(delta: float) -> void:
 	_queue_t = maxf(0.0, _queue_t - delta * 0.5)
 	# Chỉ bước lên cầu thang khi điểm kế ở tầng khác.
 	var dir := to.normalized()
-	var by := _mate_at(position + dir * APART * 0.7, APART) if _route_stuck > 0.15 else null
+	var by := _mate_at(position + dir * 0.35, Bodies.MIN_D, false) if _route_stuck > 0.15 else null
 	if by != null:
-		# Đồng đội đứng chắn: men quanh người đó, bên này vướng thì sang bên kia.
+		# Đứng cạnh thôi, không nằm trên đường tới điểm kế: cứ đi thẳng. Men theo thì đi vòng quanh người đó mãi.
+		var rel := (by.position - position) * Vector3(1, 0, 1)
+		if (rel - dir * clampf(rel.dot(dir), 0.0, to.length())).length() > Bodies.MIN_D - 0.06:
+			by = null
+	if by != null:
+		# Đồng đội chắn lối (đứng đó, hoặc đang đi ngược chiều: mỗi người tránh về bên phải mình): men quanh, bên này vướng thì
+		# sang bên kia.
 		var off := (by.position - position) * Vector3(1, 0, 1)
 		dir = (off.normalized().cross(Vector3.UP) * _slide_side + dir * 0.3).normalized()
 		var was := position
@@ -380,18 +387,23 @@ func _follow_route(delta: float) -> void:
 			_way_chase = false
 			_way_near = []
 			return
+		# Đã qua miệng hầm rồi bị đồng đội đẩy ra: điểm kế ở tầng khác nên đi thẳng thì đâm vào thành hầm. Tính lại từ chỗ đứng.
+		if _route_stuck > 0.8 and other_level and _around_goal != goal and not muster and ShipLayout.stair_at(ship.prof, position).is_empty():
+			_around_goal = goal
+			route = Crew.route(ship.prof, position, route[route.size() - 1] if dc != null else station_pos())
+			return
 		if _route_stuck > 2.5:
 			_no_way(goal)
 
 
-## Đồng đội còn sống đang đứng yên (không đi đâu) trong vòng r quanh điểm q, null nếu không có.
-func _mate_at(q: Vector3, r: float) -> Fighter:
+## Đồng đội còn sống trong vòng r quanh điểm q, null nếu không có. still: chỉ tính người đang đứng yên (không đi đâu).
+func _mate_at(q: Vector3, r: float, still := true) -> Fighter:
 	for o_v: Variant in ship.crew:
 		if not is_instance_valid(o_v) or o_v == self:
 			continue
 		var o := o_v as Fighter
 		var op := o.position
-		if absf(op.x - q.x) < r and absf(op.z - q.z) < r and absf(op.y - q.y) < 0.8 and o.alive and o.route.is_empty() and o.trav.is_empty() \
+		if absf(op.x - q.x) < r and absf(op.z - q.z) < r and absf(op.y - q.y) < 0.8 and o.alive and (o.route.is_empty() or not still) and o.trav.is_empty() \
 				and Vector2(op.x - q.x, op.z - q.z).length() < r:
 			return o
 	return null
