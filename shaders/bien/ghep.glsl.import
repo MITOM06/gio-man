@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://ckk40m1y7cu30"
+path="res://.godot/imported/ghep.glsl-86474d191d25c709080ae3af1f651c41.res"
+
+[deps]
+
+source_file="res://shaders/bien/ghep.glsl"
+dest_files=["res://.godot/imported/ghep.glsl-86474d191d25c709080ae3af1f651c41.res"]
+
+[params]
+

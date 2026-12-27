@@ -1,0 +1,55 @@
+// Khí quyển dùng chung cho các compute của trời (scripts/atmos.gd). Đơn vị km. Mô hình một lần tán xạ + bù nhiều lần
+// (theo cách của Hillaire 2020, tự viết lại). Cùng công thức với Atmos.sun_trans() ở GDScript.
+const float PI = 3.14159265;
+const float RG = 6360.0;
+const float RT = 6460.0;
+
+void medium(float h, float haze, out vec3 rs, out float ms, out vec3 ext) {
+	h = max(h, 0.0);
+	rs = vec3(5.802, 13.558, 33.1) * 1e-3 * exp(-h / 8.0);
+	ms = 3.996e-3 * haze * exp(-h / 1.2);
+	ext = rs + ms * 1.11 + vec3(0.650, 1.881, 0.085) * 1e-3 * max(0.0, 1.0 - abs(h - 25.0) / 15.0);
+}
+
+float to_top(float r, float mu) {
+	return -r * mu + sqrt(max(0.0, r * r * (mu * mu - 1.0) + RT * RT));
+}
+
+// Khoảng cách tới mặt đất, âm nếu không chạm.
+float to_ground(float r, float mu) {
+	float q = r * r * (mu * mu - 1.0) + RG * RG;
+	return (mu < 0.0 && q >= 0.0) ? -r * mu - sqrt(q) : -1.0;
+}
+
+// Bảng truyền sáng 256 x 64: u theo góc (dồn quanh chân trời), v theo độ cao.
+vec2 trans_uv(float r, float mu) {
+	float h = clamp((r - RG) / (RT - RG), 0.0, 1.0);
+	return vec2(0.5 + 0.5 * sign(mu) * pow(abs(mu), 0.4), sqrt(h));
+}
+
+// Màn trời: bảng 256 x 128, u = phương vị (như SKY_COORDS.x), v = góc nâng dồn quanh chân trời.
+vec2 dome_uv(vec3 d) {
+	float az = atan(d.x, -d.z) / (2.0 * PI);
+	float el = asin(clamp(d.y, -1.0, 1.0));
+	return vec2(fract(az + 1.0), 0.5 + 0.5 * sign(el) * sqrt(abs(el) / (0.5 * PI)));
+}
+
+vec3 dome_dir(vec2 uv) {
+	float az = uv.x * 2.0 * PI;
+	float k = uv.y * 2.0 - 1.0;
+	float el = sign(k) * k * k * 0.5 * PI;
+	return vec3(sin(az) * cos(el), sin(el), -cos(az) * cos(el));
+}
+
+// Nửa bầu trời trên ô vuông (bát diện): tâm ô = đỉnh trời, viền ô = chân trời.
+vec3 hemi_dir(vec2 uv) {
+	vec2 p = uv * 2.0 - 1.0;
+	vec2 q = vec2(p.x + p.y, p.x - p.y) * 0.5;
+	return normalize(vec3(q.x, max(1.0 - abs(q.x) - abs(q.y), 0.0), q.y));
+}
+
+vec2 hemi_uv(vec3 d) {
+	d.y = max(d.y, 0.0);
+	vec2 q = d.xz / (abs(d.x) + d.y + abs(d.z));
+	return vec2(q.x + q.y, q.x - q.y) * 0.5 + 0.5;
+}

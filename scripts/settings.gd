@@ -122,14 +122,18 @@ func apply() -> void:
 
 ## Áp chất lượng lên môi trường / ánh sáng của một cảnh (gọi lúc dựng cảnh và khi đổi cài đặt).
 ## Thấp: không bóng, không SSAO / glow. Vừa: bóng mềm nhẹ, SSAO nửa độ phân giải, glow.
-## Cao: bóng mềm hơn và xa hơn, SSAO nhẹ (nửa độ phân giải). SSIL chỉ bật khi thử.
+## Cao: bóng mềm hơn và xa hơn, SSAO nhẹ (nửa độ phân giải), mặt biển soi bóng tàu / bến (SSR trong ocean.gdshader).
+## Trời và biển tự giảm theo mức này: ảnh mây 768 / 1152 / 1536 điểm và 24 / 32 / 40 bước (atmos.gd), lưới biển thưa hơn (ocean.gd).
+## Cỡ ảnh mây và lưới biển chọn lúc dựng cảnh nên đổi mức giữa chừng thì vào lại game mới ăn; các món khác ăn ngay.
 ## Kịch bản thử có thể ép từng hiệu ứng: GM_GFX="ssil=0,ssao=1,vol=1,sdfgi=1,tm=aces".
 func apply_env(env: Environment, sun: DirectionalLight3D) -> void:
 	var q := clampi(quality, 0, 2)
 	var force := _gfx_overrides()
 	if env:
 		env.ssao_enabled = bool(force.get("ssao", q >= 1))
-		# SSIL tắt mặc định: đo 14/12 ở 1080p tốn ~6 FPS mà ảnh gần như không khác (GM_GFX=ssil=1 để thử).
+		# SSIL, SDFGI, sương thể tích tắt mặc định, chỉ bật khi thử (GM_GFX). Đo 27/12 lúc GPU đầy tải (dựng 200%, gấp 5,5 lần số
+		# điểm ảnh của mức Cao), mỗi khung thêm: SSIL 3,7-4,5 ms mà ảnh gần như không khác; SDFGI 2-5 ms, người và tàu (vật di động)
+		# chỉ nhận chứ không hắt sáng; sương thể tích 0,5-0,8 ms nhưng cả cảnh xám mờ. Đang bật: SSAO 1,6-3,4 ms, glow 0,1-0,7 ms.
 		env.ssil_enabled = bool(force.get("ssil", false))
 		env.glow_enabled = bool(force.get("glow", q >= 1))
 		env.sdfgi_enabled = bool(force.get("sdfgi", false))

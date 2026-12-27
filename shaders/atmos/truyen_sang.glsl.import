@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://wfoxvjnq65ob"
+path="res://.godot/imported/truyen_sang.glsl-2a587f775b8775f55e88b9cc5f4b044f.res"
+
+[deps]
+
+source_file="res://shaders/atmos/truyen_sang.glsl"
+dest_files=["res://.godot/imported/truyen_sang.glsl-2a587f775b8775f55e88b9cc5f4b044f.res"]
+
+[params]
+

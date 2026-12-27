@@ -1,0 +1,19 @@
+// Sóng nhỏ của mặt biển bằng FFT (scripts/sea_fft.gd): 3 lớp lưới 256 x 256 lặp, mỗi lớp lo một dải bước sóng.
+const float PI = 3.14159265;
+const int N = 256;
+const float G = 9.81;
+
+uint pcg(inout uint s) {
+	s = s * 747796405u + 2891336453u;
+	uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u;
+	return (w >> 22u) ^ w;
+}
+
+float rnd(inout uint s) {
+	return (float(pcg(s)) + 0.5) / 4294967296.0;
+}
+
+vec2 wave_k(ivec2 id, float size) {
+	vec2 n = vec2(id.x < N / 2 ? id.x : id.x - N, id.y < N / 2 ? id.y : id.y - N);
+	return n * 2.0 * PI / size;
+}

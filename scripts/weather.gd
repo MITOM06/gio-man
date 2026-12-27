@@ -275,6 +275,12 @@ func _update_audio() -> void:
 		pl.volume_db = float(pl.get_meta("max_db")) + linear_to_db(lvl)
 
 
+func _sky_flash(v: float) -> void:
+	var at := world.get("atmos") as Atmos
+	if at != null and at.env != null:
+		at.env.background_energy_multiplier = v
+
+
 func _update_lightning(delta: float) -> void:
 	var st := float(cur["storm"])
 	# Tiếng sấm đến trễ theo khoảng cách.
@@ -293,9 +299,12 @@ func _update_lightning(delta: float) -> void:
 		var flick := 1.0 if (_flash_t > 0.25 or (_flash_t < 0.18 and _flash_t > 0.08)) else 0.25
 		_flash.light_energy = 2.6 * k * flick
 		_flash.visible = true
+		# Cả bầu trời loé lên (nhân luôn vào ánh sáng nền lấy từ trời).
+		_sky_flash(1.0 + 1.3 * k * flick)
 		_bolt.visible = _flash_t > 0.12
 		if _flash_t <= 0.0:
 			_flash.visible = false
+			_sky_flash(1.0)
 			_bolt.visible = false
 	if st < 0.5:
 		return
@@ -338,25 +347,16 @@ func strike(dist := -1.0) -> void:
 
 # ---------- Áp lên ánh sáng (daynight.gd gọi mỗi khung hình) ----------
 
-## Nhận giá trị nền theo giờ, trả về giá trị đã chịu ảnh hưởng thời tiết:
-## [trời đỉnh, chân trời, năng lượng nắng, ánh sáng nền, màu sương, mật độ sương, độ sáng trời, tầm nhìn lính, độ hiện sao]
-func shade(top: Color, hor: Color, sun_e: float, amb: float, fog_c: Color, fog_d: float, sky_e: float) -> Array:
+## Phần thời tiết ảnh hưởng tới giờ giấc: sun (còn bao nhiêu phần nắng, để biết lúc nào thắp đèn), fog (thêm mật độ sương),
+## vision (tầm nhìn của lính), stars (còn thấy sao). Màu trời, mây, nắng thì scripts/atmos.gd tự tính từ `cur`.
+func shade() -> Dictionary:
 	var cloud := float(cur["cloud"])
 	var storm := float(cur["storm"])
 	var fog := float(cur["fog"])
 	var rain := float(cur["rain"])
-	var grey := Color(0.46, 0.49, 0.53) * (0.35 + 0.65 * clampf(sky_e, 0.0, 1.0))
-	var dark := Color(0.16, 0.17, 0.20) * (0.4 + 0.6 * clampf(sky_e, 0.0, 1.0))
-	var g := grey.lerp(dark, storm)
-	top = top.lerp(g, clampf(cloud * 0.8 + rain * 0.2, 0.0, 1.0))
-	hor = hor.lerp(g.lightened(0.15), clampf(cloud * 0.7 + rain * 0.25, 0.0, 1.0))
-	var fog_tint := Color(0.70, 0.73, 0.76) * (0.3 + 0.7 * clampf(sky_e, 0.0, 1.0))
-	fog_c = fog_c.lerp(fog_tint.lerp(dark, storm), maxf(cloud * 0.6, fog))
-	hor = hor.lerp(fog_c, fog * 0.8)
-	sun_e *= lerpf(1.0, 0.28, clampf(cloud * 0.45 + rain * 0.3 + storm * 0.35 + fog * 0.3, 0.0, 1.0))
-	amb *= lerpf(1.0, 0.72, cloud) * lerpf(1.0, 0.8, storm)
-	sky_e *= lerpf(1.0, 0.7, storm)
-	fog_d += fog * 0.011 + rain * 0.0016 + storm * 0.0035
-	var vision := lerpf(1.0, 0.5, fog) * lerpf(1.0, 0.82, rain)
-	var stars := 1.0 - clampf(cloud * 1.3 + fog, 0.0, 1.0)
-	return [top, hor, sun_e, amb, fog_c, fog_d, sky_e, vision, stars]
+	return {
+		"sun": lerpf(1.0, 0.28, clampf(cloud * 0.45 + rain * 0.3 + storm * 0.35 + fog * 0.3, 0.0, 1.0)),
+		"fog": fog * 0.011 * (1.0 - storm * 0.6) + rain * 0.0012 + storm * 0.0020,
+		"vision": lerpf(1.0, 0.5, fog) * lerpf(1.0, 0.82, rain),
+		"stars": 1.0 - clampf(cloud * 1.3 + fog, 0.0, 1.0),
+	}

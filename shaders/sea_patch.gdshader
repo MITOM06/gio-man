@@ -3,13 +3,7 @@ shader_type spatial;
 // Cao độ tính bằng đúng công thức sóng của ocean.gdshader / waves.gd nên luôn bám mặt nước.
 render_mode cull_disabled, depth_draw_never, blend_mix, shadows_disabled, specular_disabled;
 
-uniform vec4 wave0;
-uniform vec4 wave1;
-uniform vec4 wave2;
-uniform vec4 wave3;
-uniform vec4 wave_c;
-uniform float wave_time = 0.0;
-uniform float amp_scale = 1.0;
+#include "res://shaders/song_goc.gdshaderinc"
 uniform int shape = 0;
 uniform vec4 tint : source_color = vec4(0.32, 0.015, 0.012, 0.8);
 uniform float seed = 0.0;
@@ -17,14 +11,9 @@ uniform float lift = 0.07;
 uniform float sway = 0.0;            // bóng cá: đuôi vẫy
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 
-float wave(vec4 w, float c, vec2 p) {
-	return w.w * amp_scale * sin(w.z * (dot(w.xy, p) - c * wave_time));
-}
-
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float h = wave(wave0, wave_c.x, wp.xz) + wave(wave1, wave_c.y, wp.xz) + wave(wave2, wave_c.z, wp.xz) + wave(wave3, wave_c.w, wp.xz);
-	wp.y = h + lift;
+	wp.y = sea_height(wp.xz) + lift;
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(wp, 1.0)).xyz;
 	NORMAL = vec3(0.0, 1.0, 0.0);
 }

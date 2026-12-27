@@ -1,110 +1,153 @@
 class_name Ocean
 extends Node3D
-## Mặt biển: một lưới dày đi theo camera + một mặt phẳng xa tới chân trời.
+## Mặt biển: lưới hình quạt tâm ở camera (gần thì dày, càng xa càng thưa, tới tận chân trời), chia SECTORS múi để Godot bỏ các
+## múi nằm ngoài tầm nhìn. Sóng nhỏ do SeaFFT tính, trời phản chiếu lấy từ Atmos.
 
-const NEAR_SIZE := 1600.0
-const SUBDIV := 255
-const CELL := NEAR_SIZE / float(SUBDIV + 1)
+const SECTORS := 12
+const R0 := 0.35
+const R_FAR := 42000.0
 
 var mat: ShaderMaterial
-var far_mat: ShaderMaterial
-var near: MeshInstance3D
-var far: MeshInstance3D
+var fft: SeaFFT
+var _parts: Array[MeshInstance3D] = []
+var _lift := 1.0
+## Đang áp mạn: gợn nhỏ tính cách khung, bỏ soi bóng, nhường máy cho cả trăm người trên boong.
+var busy := false:
+	set(v):
+		if v != busy:
+			busy = v
+			_quality()
+var _inland := false                    # người chơi ở sâu trong đất liền
+var _lit := false             # đã có Atmos cấp trời
 
 
 func _ready() -> void:
 	mat = ShaderMaterial.new()
 	mat.shader = load("res://shaders/ocean.gdshader")
-
-	var n := FastNoiseLite.new()
-	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	n.frequency = 0.02
-	n.fractal_octaves = 3
-	var nt := NoiseTexture2D.new()
-	nt.width = 512
-	nt.height = 512
-	nt.seamless = true
-	nt.as_normal_map = true
-	nt.bump_strength = 7.0
-	nt.noise = n
-	mat.set_shader_parameter("detail_normal", nt)
-
-	var n2 := FastNoiseLite.new()
-	n2.noise_type = FastNoiseLite.TYPE_CELLULAR
-	n2.frequency = 0.035
-	n2.seed = 7
-	var ft := NoiseTexture2D.new()
-	ft.width = 512
-	ft.height = 512
-	ft.seamless = true
-	ft.noise = n2
-	mat.set_shader_parameter("foam_noise", ft)
+	mat.set_shader_parameter("foam_tex", load("res://assets/atmos/bot.png"))
+	mat.set_shader_parameter("wx_tex", load("res://assets/atmos/troi.png"))
 	Waves.apply_to(mat)
 	# Vẽ mặt biển trước các vật trong suốt khác (khói pháo, nước bắn), nếu không sẽ che mất chúng.
 	mat.render_priority = -100
-
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(NEAR_SIZE, NEAR_SIZE)
-	pm.subdivide_width = SUBDIV
-	pm.subdivide_depth = SUBDIV
-	near = MeshInstance3D.new()
-	near.mesh = pm
-	near.material_override = mat
-	near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	near.extra_cull_margin = 8.0
-	add_child(near)
-
-	far_mat = mat.duplicate()
-	far_mat.set_shader_parameter("is_far", 1.0)
-	var fm := PlaneMesh.new()
-	fm.size = Vector2(60000.0, 60000.0)
-	fm.subdivide_width = 24
-	fm.subdivide_depth = 24
-	far = MeshInstance3D.new()
-	far.mesh = fm
-	far.material_override = far_mat
-	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(far)
-	_match_scene_sky.call_deferred()
+	fft = SeaFFT.new()
+	fft.bind(mat)
+	mat.set_shader_parameter("fft_on", 1.0 if RenderingServer.get_rendering_device() != null else 0.0)
+	_build()
+	_quality()
+	Settings.changed.connect(_quality)
+	_plain_sky.call_deferred()
 
 
-## Mặt biển tự tính phản chiếu trời (shader ocean). Ngoài thế giới chính (daynight.gd cập nhật mỗi khung),
-## vd màn hình menu, lấy màu trời và mặt trời từ cảnh hiện có để khỏi phản chiếu bầu trời trưa mặc định.
-func _match_scene_sky() -> void:
+func _exit_tree() -> void:
+	fft.release()
+
+
+func _quality() -> void:
+	mat.set_shader_parameter("ssr", 1.0 if Settings.quality >= 2 and not busy else 0.0)
+
+
+## Vành thứ i cách tâm r(i): bước vành = bước cung ở gần (ô gần vuông), xa quá 900 m thì vành thưa hẳn vì sóng ở đó chỉ còn là màu.
+func _build() -> void:
+	var per: int = [16, 20, 26][clampi(Settings.quality, 0, 2)]
+	var ang := TAU / float(SECTORS * per)
+	mat.set_shader_parameter("cell0", ang * 1.25)
+	var rings := PackedFloat32Array([0.0, R0])
+	var r := R0
+	while r < 900.0:
+		r *= 1.0 + ang * 1.25
+		r = maxf(r, rings[rings.size() - 1] + 0.12)
+		rings.append(r)
+	while r < R_FAR:
+		r *= 1.35
+		rings.append(r)
+	for s in SECTORS:
+		var v := PackedVector3Array()
+		var idx := PackedInt32Array()
+		for i in rings.size():
+			for j in per + 1:
+				var a := (s * per + j) * ang
+				v.append(Vector3(cos(a) * rings[i], 0.0, sin(a) * rings[i]))
+		# Vành ngoài trước, vành trong sau: mặt nước là vật trong suốt nên không che nhau bằng depth, tam giác nào vẽ sau thì đè lên.
+		# Camera luôn ở tâm lưới nên thứ tự này cho đỉnh sóng gần che sóng xa.
+		for i in range(rings.size() - 2, -1, -1):
+			for j in per:
+				var a0 := i * (per + 1) + j
+				var b0 := a0 + per + 1
+				if i > 0:
+					idx.append_array(PackedInt32Array([a0, b0, a0 + 1]))
+				idx.append_array(PackedInt32Array([a0 + 1, b0, b0 + 1]))
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = v
+		arr[Mesh.ARRAY_INDEX] = idx
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		var mi := MeshInstance3D.new()
+		mi.mesh = m
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		mi.extra_cull_margin = 10.0
+		add_child(mi)
+		_parts.append(mi)
+
+
+## Cảnh xem thử không có Atmos (tools/town_view...): lấy màu từ ProceduralSkyMaterial, khỏi phản chiếu trời đen.
+func _plain_sky() -> void:
 	var e: Environment = get_world_3d().environment if get_world_3d() != null else null
-	if e == null or e.sky == null or not (e.sky.sky_material is ProceduralSkyMaterial):
+	if _lit or e == null or e.sky == null or not (e.sky.sky_material is ProceduralSkyMaterial):
 		return
 	var psm := e.sky.sky_material as ProceduralSkyMaterial
-	var sun: DirectionalLight3D = null
+	var top := psm.sky_top_color.srgb_to_linear()
+	var hor := psm.sky_horizon_color.srgb_to_linear()
+	var im := Image.create(32, 32, false, Image.FORMAT_RGBAF)
+	for y in 32:
+		for x in 32:
+			var p := Vector2((x + 0.5) / 16.0 - 1.0, (y + 0.5) / 16.0 - 1.0)
+			var q := Vector2(p.x + p.y, p.x - p.y) * 0.5
+			var up := maxf(1.0 - absf(q.x) - absf(q.y), 0.0)
+			im.set_pixel(x, y, hor.lerp(top, pow(Vector3(q.x, up, q.y).normalized().y, 0.45)))
+	mat.set_shader_parameter("refl_tex", ImageTexture.create_from_image(im))
+	var avg := hor.lerp(top, 0.5) * 0.6
+	mat.set_shader_parameter("sky_avg", Vector3(avg.r, avg.g, avg.b))
+	mat.set_shader_parameter("cloud_at", Vector4(0, 0, 17, 0))
 	for n: Node in get_parent().get_children():
 		if n is DirectionalLight3D:
-			sun = n
-			break
-	for m: ShaderMaterial in [mat, far_mat]:
-		m.set_shader_parameter("sky_top", psm.sky_top_color)
-		m.set_shader_parameter("sky_hor", psm.sky_horizon_color)
-		m.set_shader_parameter("sky_energy", psm.sky_energy_multiplier)
-		m.set_shader_parameter("cloud_cover", 0.0)
-		if sun != null:
-			m.set_shader_parameter("sun_dir", sun.global_transform.basis.z)
-			m.set_shader_parameter("sun_color", sun.light_color)
+			mat.set_shader_parameter("sun_dir", (n as DirectionalLight3D).global_transform.basis.z)
+
+
+## Trời và nguồn sáng (daynight.gd / menu.gd gọi mỗi khung).
+func light(at: Atmos, lamp: DirectionalLight3D) -> void:
+	_lit = true
+	mat.set_shader_parameter("sun_dir", lamp.global_transform.basis.z)
+	var by_sun := at.sun_open > 0.004
+	var c := at.sun_light * at.sun_open if by_sun else lamp.light_color.srgb_to_linear() * lamp.light_energy
+	mat.set_shader_parameter("sun_rgb", Vector3(c.r, c.g, c.b))
+	mat.set_shader_parameter("sun_fix", clampf(at.sun_open / maxf(at.sun_energy, 0.001), 1.0, 4.0) if by_sun else 1.0)
+	mat.set_shader_parameter("sky_avg", Vector3(at.sky_avg.r, at.sky_avg.g, at.sky_avg.b))
+	mat.set_shader_parameter("cloud_at", Vector4(at.wind_uv.x, at.wind_uv.y, Atmos.WX_KM, at.cover if by_sun else 0.0))
+	mat.set_shader_parameter("refl_tex", at.refl)
+	_inland = at.over_land > 0.6
 
 
 ## Bỏ mặt nước trong lòng xuồng săn: (x, z, hướng, bật).
 func set_boat_mask(v: Vector4, size := Vector2.ONE, second := Vector4.ZERO) -> void:
-	for m: ShaderMaterial in [mat, far_mat]:
-		m.set_shader_parameter("boat_size", size)
-		m.set_shader_parameter("boat_mask", v)
-		m.set_shader_parameter("boat_mask2", second)
+	mat.set_shader_parameter("boat_size", size)
+	mat.set_shader_parameter("boat_mask", v)
+	mat.set_shader_parameter("boat_mask2", second)
 
 
 ## Gọi mỗi frame: đặt lưới theo camera và cập nhật vệt nước của các tàu.
 func follow(cam_pos: Vector3, ships: Array, mask_hull := false) -> void:
-	var cx: float = snappedf(cam_pos.x, CELL)
-	var cz: float = snappedf(cam_pos.z, CELL)
-	near.position = Vector3(cx, 0.0, cz)
-	far.position = Vector3(cx, 0.0, cz)
-	var c := Vector3(cx, 0.0, cz)
+	var c := Vector3(cam_pos.x, 0.0, cam_pos.z)
+	# Camera lên cao thì gần tâm không cần lưới quá dày: giãn cả lưới ra.
+	_lift = clampf(absf(cam_pos.y) / 9.0, 1.0, 12.0)
+	for mi in _parts:
+		mi.transform = Transform3D(Basis.from_scale(Vector3(_lift, 1.0, _lift)), c)
+	# Gió càng to gợn càng dựng: lặng 0,15 .. bão 1.
+	var w := clampf(Waves.wind, 0.05, 1.2)
+	fft.gain = Vector4(lerpf(0.38, 1.05, w), lerpf(0.55, 1.05, w), lerpf(0.72, 1.0, w), 0.0)
+	fft.step(Waves.time, _inland or busy)
 
 	var data := PackedVector4Array()
 	var dims := PackedVector4Array()
@@ -126,14 +169,14 @@ func follow(cam_pos: Vector3, ships: Array, mask_hull := false) -> void:
 		dims.append(Vector4.ZERO)
 
 	var beasts := PackedVector4Array()
-	for b: Node in near.get_tree().get_nodes_in_group("sea_beast"):
+	for b: Node in get_tree().get_nodes_in_group("sea_beast"):
 		var bp := (b as Node3D).global_position
 		if beasts.size() < 8 and bp.y > -7.0 and Vector2(bp.x - cam_pos.x, bp.z - cam_pos.z).length() < 400.0:
 			beasts.append(Vector4(bp.x, bp.z, float(b.get("length")) * 0.75, 0.0))
 	# Hàng trôi (SalvageKit): như cá sát mặt, phần chìm thấy mờ qua nước chứ không nổi bọt như bãi cạn. Gần trước.
 	if beasts.size() < 8:
 		var drift: Array = []
-		for f: Node in near.get_tree().get_nodes_in_group("flotsam"):
+		for f: Node in get_tree().get_nodes_in_group("flotsam"):
 			var fp := (f as Node3D).global_position
 			var fd := Vector2(fp.x - cam_pos.x, fp.z - cam_pos.z).length()
 			if fd < 160.0:
@@ -144,16 +187,15 @@ func follow(cam_pos: Vector3, ships: Array, mask_hull := false) -> void:
 	var beast_n := beasts.size()
 	beasts.resize(8)
 
-	for m: ShaderMaterial in [mat, far_mat]:
-		m.set_shader_parameter("beast_data", beasts)
-		m.set_shader_parameter("beast_count", beast_n)
-		m.set_shader_parameter("wave_time", Waves.time)
-		m.set_shader_parameter("center", c)
-		m.set_shader_parameter("ship_data", data)
-		m.set_shader_parameter("ship_dims", dims)
-		m.set_shader_parameter("ship_count", count)
-		m.set_shader_parameter("hull_mask", 1.0 if mask_hull else 0.0)
-		m.set_shader_parameter("amp_scale", Waves.amp_scale)
-		m.set_shader_parameter("rain_amt", Waves.rain)
-		m.set_shader_parameter("storm_amt", Waves.storm)
-		m.set_shader_parameter("wind_amt", Waves.wind)
+	mat.set_shader_parameter("beast_data", beasts)
+	mat.set_shader_parameter("beast_count", beast_n)
+	mat.set_shader_parameter("wave_time", Waves.time)
+	mat.set_shader_parameter("center", c)
+	mat.set_shader_parameter("ship_data", data)
+	mat.set_shader_parameter("ship_dims", dims)
+	mat.set_shader_parameter("ship_count", count)
+	mat.set_shader_parameter("hull_mask", 1.0 if mask_hull else 0.0)
+	mat.set_shader_parameter("amp_scale", Waves.amp_scale)
+	mat.set_shader_parameter("rain_amt", Waves.rain)
+	mat.set_shader_parameter("storm_amt", Waves.storm)
+	mat.set_shader_parameter("wind_amt", Waves.wind)
