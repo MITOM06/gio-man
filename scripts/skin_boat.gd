@@ -890,6 +890,10 @@ func _pose_paddler(i: int, delta: float) -> void:
 		k = 0.0
 	top = top0.lerp(top, k)
 	low = low0.lerp(low, k)
+	if pp != null:
+		var ve := global_transform.affine_inverse()
+		top = ve * pp.trong_tam(side < 0.0, global_transform * top)
+		low = ve * pp.trong_tam(side > 0.0, global_transform * low)
 	var d := (low - top).normalized()
 	var zc := Vector3(0, 0, 1) if absf(d.z) < 0.9 else Vector3(1, 0, 0)
 	var xa := (-d).cross(zc).normalized()

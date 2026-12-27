@@ -597,25 +597,23 @@ static func activity_spots(s: Ship) -> Array:
 	return out
 
 
-## Bộ đồ riêng cho từng người (cố định theo seed): thuỷ thủ mỗi người một kiểu, hải tặc tông tối, lính tuần tra đồng phục.
-static func outfit(faction: String, seed_v: int) -> Variant:
+## Bộ đồ riêng cho từng người (cố định theo seed): thuyền viên mỗi người một kiểu, hải tặc theo băng, hải quân đồng phục
+## theo nước (nat = Ship.nation). Trong 7 lính hải quân: 4 thuỷ binh, 2 lính bộ, 1 ngự lâm.
+static func outfit(faction: String, seed_v: int, nat := "") -> Variant:
+	var ma := "sailor"
+	match faction:
+		"navy":
+			ma = HumanOutfit.quan(nat, ["thuy_binh", "linh", "thuy_binh", "thuy_binh", "linh", "ngu_lam", "thuy_binh"][absi(seed_v) % 7])
+		"pirate":
+			ma = HumanOutfit.cuop(nat)
+	return Human.resolve_outfit({"ma": ma, "female": false}, absi(seed_v) * 7919 + 17)
+
+
+## Người chỉ huy trên tàu của một phe.
+static func captain_outfit(faction: String, seed_v: int, nat := "") -> Variant:
+	var ma := "merchant"
 	if faction == "navy":
-		return "guard"
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_v * 7919 + 17
-	var pick := func(list: Array) -> Variant: return list[rng.randi() % list.size()]
-	var dark := faction == "pirate"
-	var shirts := [Color(0.28, 0.24, 0.22), Color(0.20, 0.20, 0.22), Color(0.40, 0.18, 0.14), Color(0.30, 0.30, 0.26), Color(0.55, 0.50, 0.42)] if dark \
-		else [Color(0.86, 0.84, 0.78), Color(0.78, 0.74, 0.64), Color(0.42, 0.52, 0.66), Color(0.62, 0.50, 0.30), Color(0.55, 0.30, 0.22), Color(0.70, 0.70, 0.68), Color(0.30, 0.36, 0.48)]
-	var vests := [null, null, Color(0.30, 0.20, 0.12), Color(0.12, 0.12, 0.14), Color(0.36, 0.08, 0.08), Color(0.22, 0.30, 0.22)]
-	var sashes := [Color(0.20, 0.30, 0.50), Color(0.62, 0.12, 0.10), Color(0.12, 0.10, 0.10), Color(0.70, 0.55, 0.20), Color(0.30, 0.45, 0.30), Color(0.50, 0.30, 0.18)]
-	var trousers := [Color(0.30, 0.34, 0.42), Color(0.38, 0.30, 0.22), Color(0.20, 0.18, 0.16), Color(0.62, 0.58, 0.48), Color(0.25, 0.27, 0.30)]
-	var hats := ["bandana", "bandana", "none", "straw", "none", "bandana"] if not dark else ["bandana", "bandana", "none", "tricorn", "bandana"]
-	var hat_colors := [Color(0.65, 0.12, 0.10), Color(0.15, 0.22, 0.45), Color(0.08, 0.08, 0.08), Color(0.80, 0.70, 0.42), Color(0.85, 0.82, 0.74), Color(0.25, 0.40, 0.25)]
-	var hat: String = pick.call(hats)
-	return {
-		"shirt": pick.call(shirts), "vest": pick.call(vests), "sash": pick.call(sashes), "trousers": pick.call(trousers),
-		"boots": Color(0.16, 0.11, 0.07).darkened(rng.randf() * 0.4), "tall_boots": rng.randf() < (0.6 if dark else 0.3),
-		"sleeves": rng.randf() < 0.5, "hat": hat,
-		"hat_color": Color(0.80, 0.70, 0.42) if hat == "straw" else (Color(0.08, 0.08, 0.08) if hat == "tricorn" else pick.call(hat_colors)),
-	}
+		ma = HumanOutfit.quan(nat, "si_quan")
+	elif faction == "pirate":
+		ma = HumanOutfit.cuop(nat, true)
+	return Human.resolve_outfit({"ma": ma, "female": false}, absi(seed_v) * 7919 + 17)

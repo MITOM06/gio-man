@@ -13,6 +13,7 @@ var use_l := true
 var use_r := true
 var twist := 0.0              # vặn thân (rad, dương = vai trái đưa tới trước)
 var look := 0.0               # quay đầu so với hướng mũi (rad, dương = sang trái)
+var vai := {}                 # "L" / "R" -> [khớp vai trong hệ bộ xương, tầm với tới chỗ nắm] của khung vừa tính
 var stretch := false          # true: ngồi duỗi thẳng chân dưới sàn xuồng (kayak)
 
 
@@ -77,6 +78,7 @@ func _apply() -> void:
 		var ua := _child(clav, "DEF-upper_arm." + side)
 		var l1: float = _len["arm1" + side]
 		var l2: float = _len["arm2" + side]
+		vai[side] = [ua.origin, (l1 + l2) * 0.96 + 0.06]
 		var far := ua.origin.distance_to(wrist) - (l1 + l2) * 0.96
 		if far > 0.0:
 			clav.origin += (wrist - ua.origin).normalized() * minf(far, 0.09)
@@ -107,6 +109,15 @@ func _apply() -> void:
 				par2 = ft
 	for n3: String in out:
 		sk.set_bone_global_pose(_b[n3], out[n3])
+
+
+## Kéo một điểm nắm (toàn cục) về trong tầm tay của chính người này: vóc nhỏ, tay ngắn thì cán chèo phải gần người hơn.
+func trong_tam(trai: bool, at: Vector3) -> Vector3:
+	var v: Array = vai.get("L" if trai else "R", [])
+	if v.is_empty():
+		return at
+	var o: Vector3 = get_skeleton().global_transform * (v[0] as Vector3)
+	return o + (at - o).limit_length(float(v[1]))
 
 
 ## Ngồi bệt duỗi chân ra trước dưới mặt sàn kín của xuồng một người.

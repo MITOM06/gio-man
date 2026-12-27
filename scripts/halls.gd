@@ -27,12 +27,12 @@ const NAMES := {
 	"lo_gom/nha_hoi": "Phường gốm Lò Gốm",
 }
 
-const ROBE := {"shirt": Color(0.12, 0.11, 0.12), "vest": Color(0.09, 0.08, 0.09), "sash": Color(0.32, 0.26, 0.18), "trousers": Color(0.09, 0.08, 0.09), "boots": Color(0.08, 0.06, 0.05), "tall_boots": false, "sleeves": true, "hat": "none"}
-const COAT := {"shirt": Color(0.88, 0.86, 0.80), "vest": Color(0.34, 0.07, 0.09), "sash": Color(0.62, 0.48, 0.20), "trousers": Color(0.14, 0.12, 0.13), "boots": Color(0.08, 0.06, 0.05), "tall_boots": true, "sleeves": true, "hat": "none"}
-const CLERK := {"shirt": Color(0.84, 0.82, 0.76), "vest": Color(0.20, 0.22, 0.26), "sash": Color(0.24, 0.18, 0.12), "trousers": Color(0.22, 0.20, 0.20), "boots": Color(0.12, 0.09, 0.07), "tall_boots": false, "sleeves": true, "hat": "none"}
-const TRADER := {"shirt": Color(0.86, 0.82, 0.70), "vest": Color(0.22, 0.34, 0.30), "sash": Color(0.50, 0.38, 0.20), "trousers": Color(0.32, 0.26, 0.20), "boots": Color(0.18, 0.12, 0.08), "tall_boots": false, "sleeves": true, "hat": "none"}
-const FOLK := {"shirt": Color(0.76, 0.70, 0.58), "vest": Color(0.36, 0.28, 0.20), "sash": Color(0.44, 0.28, 0.18), "trousers": Color(0.34, 0.28, 0.22), "boots": Color(0.20, 0.14, 0.10), "tall_boots": false, "sleeves": true, "hat": "none"}
-const PORTER := {"shirt": Color(0.78, 0.72, 0.60), "vest": null, "sash": Color(0.32, 0.20, 0.14), "trousers": Color(0.30, 0.26, 0.24), "boots": Color(0.18, 0.12, 0.08), "tall_boots": false, "sleeves": false, "hat": "none"}
+const ROBE := {"ma": "thu_lai", "hat": "none", "de": {"khoac": Color(0.05, 0.045, 0.05), "ghi_le": Color(0.05, 0.045, 0.05), "quan": Color(0.05, 0.045, 0.05), "tat": Color(0.06, 0.055, 0.06)}}
+const COAT := "quan_toa"
+const CLERK := "thu_lai"
+const TRADER := "merchant"
+const FOLK := "villager"
+const PORTER := "ngheo"
 
 var world: Node
 var places: Array = []         # xem setup()

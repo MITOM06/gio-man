@@ -840,7 +840,7 @@ func _spawn_garrison() -> void:
 	for e: Array in GARRISON:
 		var y := DECK if int(e[2]) == 1 else 0.0
 		var boss := int(e[5]) == 2
-		var outfit := "guard" if navy else ("pirate_captain" if boss else "pirate")
+		var outfit := HumanOutfit.quan("", "si_quan" if boss else "linh") if navy else ("pirate_captain" if boss else "pirate")
 		var f := Fighter.spawn(world, world, to_g(Vector3(float(e[0]), y, float(e[1]))), "enemy", outfit)
 		if navy:
 			f.display_name = tr("Đại uý hải quân") if boss else tr("Lính hải quân")

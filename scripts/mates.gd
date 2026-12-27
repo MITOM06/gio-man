@@ -183,13 +183,10 @@ static func apply_ship(s: Ship, base: Dictionary) -> void:
 	s.mate_repair = bonus("repair")
 
 
+## Trang phục thuyền phó: màu áo theo độ hiếm, người bậc cao mặc áo khoác dài, viền kim tuyến.
 static func outfit(id: String) -> Dictionary:
 	var r := int(LIST[id].r)
-	var coat: Color = [Color(0.40, 0.28, 0.16), Color(0.14, 0.26, 0.50), Color(0.34, 0.14, 0.42), Color(0.58, 0.10, 0.08)][r]
-	return {
-		"shirt": Color(0.86, 0.82, 0.70), "vest": coat, "sash": Color(0.80, 0.62, 0.20) if r >= 2 else Color(0.55, 0.12, 0.10),
-		"trousers": Color(0.18, 0.15, 0.14), "boots": Color(0.10, 0.07, 0.05), "tall_boots": true, "sleeves": true,
-		"hat": "tricorn" if r >= 1 else "bandana", "hat_color": coat.darkened(0.35) if r >= 1 else coat,
-		"trim": Color(0.72, 0.56, 0.22) if r >= 2 else Color(0.75, 0.75, 0.78),
-		"female": id in ["ba_tam_ben", "hai_nguyet"],
-	}
+	var ao: Color = [Color(0.34, 0.24, 0.14), Color(0.11, 0.19, 0.38), Color(0.24, 0.10, 0.29), Color(0.40, 0.06, 0.05)][r]
+	var de := {"khan": Color(0.70, 0.50, 0.16) if r >= 2 else Color(0.48, 0.10, 0.09), "vien": Color(0.83, 0.62, 0.26) if r >= 2 else Color(0.74, 0.74, 0.72)}
+	de["khoac" if r >= 2 else "ghi_le"] = ao
+	return {"ma": "player_khoac" if r >= 2 else ("player" if r == 1 else "chieu_mo"), "de": de, "female": id in ["ba_tam_ben", "hai_nguyet"], "hair_style": "nu_bim" if id == "ba_tam_ben" else ("nu_buoc" if id == "hai_nguyet" else "")}
