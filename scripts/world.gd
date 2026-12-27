@@ -413,6 +413,7 @@ func _setup_input() -> void:
 	_add_key("crouch", KEY_C)
 	_add_key("block", KEY_Q)
 	_add_key("leave_helm", KEY_R)
+	_add_key("blade", KEY_R)       # cùng phím R: cầm lái thì rời lái, đi bộ thì rút / tra kiếm
 	_add_key("board", KEY_G)
 	_add_key("plant", KEY_G)       # cùng phím G: cầm lái thì áp mạn, đi bộ trên tàu địch thì gài thuốc nổ
 	_add_key("mortar", KEY_T)
@@ -1200,12 +1201,10 @@ func equip_weapon(id: String) -> void:
 	if Weapons.GUNS.has(id):
 		if id != Game.gun:
 			Game.gun = id
-			# Đổi súng không bỏ qua được thời gian nạp.
-			character.reload_full = maxf(character.reload_t, 1.2)
-			character.reload_t = character.reload_full
+			character.gun_changed()
 	else:
 		Game.melee = id
-	character.human.set_arms(Game.melee, Game.gun)
+	character.human.change_arms(Game.melee, Game.gun)
 	Sfx.play("sword_swing", character.global_position, -10.0)
 
 
@@ -6121,6 +6120,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle_combat()
 	elif hud.modal == "" and not _dead and mode == Mode.FOOT and (event.is_action_pressed("weapon_melee") or event.is_action_pressed("weapon_gun")):
 		cycle_weapon(event.is_action_pressed("weapon_gun"))
+	elif hud.modal == "" and not _dead and mode == Mode.FOOT and event.is_action_pressed("blade") and gun_at.x < 0 and not stern_at and swivel_at < 0:
+		character.toggle_blade()
 	elif hud.modal == "" and not _dead and mode == Mode.FOOT and event.is_action_pressed("heal"):
 		var why := character.use_heal()
 		if why.strip_edges() != "":
@@ -6164,13 +6165,13 @@ func _foot_attack() -> void:
 		return
 	var ch := character
 	if ch.aiming:
-		ch.shoot()
+		ch.trigger()
 	elif _drop_target != null and is_instance_valid(_drop_target):
 		_do_drop()
 	elif _stealth_target != null and is_instance_valid(_stealth_target):
 		ch.stealth_kill(_stealth_target)
 	else:
-		ch.attack()
+		ch.slash()
 
 
 # ---------- Kịch bản kiểm thử (chỉ chạy khi đặt biến môi trường GM_SCENE) ----------
@@ -8761,6 +8762,8 @@ func _run_scenario() -> void:
 			await load("res://scripts/coast_test.gd").run(self)
 		"dondich":
 			await load("res://tools/dondich_test.gd").run(self)
+		"dongtac":
+			await (load("res://tools/dongtac_test.gd") as Script).call("run", self)
 		"juice":
 			await load("res://scripts/juice_test.gd").run(self)
 			get_tree().quit()

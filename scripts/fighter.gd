@@ -23,7 +23,17 @@ var max_hp := 80.0
 var display_name := "Hải tặc"
 var human: Human
 var ship: Ship = null
-var has_pistol := false
+## Có mang súng: súng thấy được trên người. Một nửa số đó đeo súng dài, chia sẵn từ đầu (không đổi súng trước mắt).
+var has_pistol := false:
+	set(on):
+		has_pistol = on
+		if human != null:
+			human.set_show_gun(on)
+			if on:
+				human.set_arms(human.melee_id, _own_gun())
+var _loaded := true             # súng đang có đạn; bắn xong phải nạp tay (_reload_step) mới bắn được phát nữa
+var _load_left := 0.0           # còn nạp chừng này giây nữa
+var _sway_t := randf() * 0.5
 var state := "idle"          # idle | lure (đi xem chỗ có tiếng / xác) | combat | search | dead
 var meter := 0.0             # mức phát hiện người chơi 0..1
 var home := Vector3.ZERO
@@ -128,11 +138,23 @@ static func spawn(w: Node, parent: Node3D, pos: Vector3, team_name: String, outf
 	f.home = pos
 	f.human = Human.create(outfit, randi() & 0xffff)
 	f.add_child(f.human)
+	f.human.show_gun = false            # mặc định không súng; nơi dựng người đặt has_pistol
+	f.human.pistol_at = "nguc" if randi() % 3 > 0 else "that_lung"
 	f.human.set_arms(Weapons.random_melee(randi()), "sung_ngan")
 	f.rotation.y = randf() * TAU
 	f._wait = randf() * 4.0
 	(w.get("combatants") as Array).append(f)
 	return f
+
+
+func _own_gun() -> String:
+	return "sung_truong" if has_pistol and get_instance_id() % 2 == 0 else "sung_ngan"
+
+
+## Trả lại súng riêng sau khi thôi giữ súng dài của tàu.
+func _gun_back() -> void:
+	human.set_arms(human.melee_id, _own_gun())
+	human.set_show_gun(has_pistol)
 
 
 func space_key() -> int:
@@ -685,7 +707,9 @@ func order_cross(to_ship: Ship, rail: Vector3, dest: Vector3) -> void:
 	_cross = {"ship": to_ship, "rail": rail, "dest": dest, "tries": 0, "hp": hp}
 	muster = true
 	shooter = false
-	human.set_arms(human.melee_id, "sung_ngan")
+	_drop_load()
+	human.set_weapon("none", false, true)
+	_gun_back()
 	route = _route_from_here(rail)
 	_route_stuck = 0.0
 
@@ -769,6 +793,8 @@ func hop_to(new_ship: Ship, dest: Vector3) -> void:
 	var dh := dest.y - from.y
 	var flat := Vector2(dest.x - from.x, dest.z - from.z)
 	rotation.y = atan2(flat.x, flat.y)
+	_drop_load()
+	human.set_weapon("none", false, true)      # trèo, đu dây cần cả hai tay
 	trav = {"kind": "hop", "from": from, "to": dest, "t": 0.0, "dur": 0.85}
 	var p: Dictionary = new_ship.prof
 	var side := signf(from.x) if absf(from.x) > 0.05 else 1.0
@@ -922,6 +948,7 @@ func _fall_dead(delta: float) -> void:
 func guard_against(from: Node) -> void:
 	if _atk_t >= 0.0 or _stagger > 0.0 or not trav.is_empty():
 		return
+	human.set_weapon("sword", human.armed_now() != "sword")
 	human.restart("u2/Sword_Block", 0.05, 1.6)
 	var to: Vector3 = (from.call("space_pos") as Vector3) - position
 	rotation.y = atan2(to.x, to.z)
@@ -1001,14 +1028,13 @@ func surrender() -> void:
 	state = "surrender"
 	team = "surrendered"
 	shooter = false
-	human.set_arms(human.melee_id, "sung_ngan")
 	dc = null
 	route = []
 	_cross = {}
 	_atk_t = -1.0
 	_aim_t = -1.0
 	meter = 0.0
-	human.set_weapon("none")
+	human.drop_weapon(true)       # quăng vũ khí xuống sàn
 
 
 ## Ra lan can phía tàu kia mà bắn.
@@ -1016,6 +1042,7 @@ func take_rail(at: Vector3, yaw_out: float) -> void:
 	_release_spot()
 	_forget_repair()
 	human.set_arms(human.melee_id, "sung_truong")
+	human.set_show_gun(true)
 	shooter = true
 	rail_yaw = yaw_out
 	route = _route_from_here(at)
@@ -1025,7 +1052,9 @@ func take_rail(at: Vector3, yaw_out: float) -> void:
 ## Thôi bắn, về trạm.
 func leave_rail() -> void:
 	shooter = false
-	human.set_arms(human.melee_id, "sung_ngan")
+	_drop_load()
+	human.set_weapon("none", false, true)
+	_gun_back()
 	if job == "station" and not muster:
 		route = _route_from_here(station_pos())
 
@@ -1034,12 +1063,16 @@ func leave_rail() -> void:
 func shoot_across(target: Node3D, hit: bool) -> void:
 	var to: Vector3 = (get_parent() as Node3D).to_local(target.global_position) - position
 	rotation.y = atan2(to.x, to.z)
+	_drop_load()
 	human.set_arms(human.melee_id, "sung_truong")
-	human.set_weapon("pistol")
+	human.set_weapon("pistol", true)
+	human.set_lock(false)
 	human.aim_pitch(clampf(atan2(to.y, Vector2(to.x, to.z).length()), -0.6, 0.6))
 	human.kick()
 	human.restart(Human.A_PISTOL_SHOOT, 0.05)
 	_shoot_anim = 0.5
+	_loaded = false
+	_load_left = clampf(musket_t - 0.9, 2.4, float(Weapons.GUNS["sung_truong"].reload))
 	musket_shots += 1
 	var dir := (target.global_position - global_position).normalized()
 	FX.pistol_smoke(world, human.muzzle_position(), dir)
@@ -1061,7 +1094,27 @@ func _shooter_step(delta: float) -> void:
 		return
 	_turn(rail_yaw, -6.0, delta)
 	human.set_weapon("pistol")
+	if not _loaded:
+		human.play(Human.A_IDLE, 0.25)
+		_reload_step(delta)
+		return
 	human.play(Human.A_PISTOL_AIM, 0.2)
+
+
+## Nạp đạn bằng tay (ở xa camera thì chỉ tính giờ).
+func _reload_step(delta: float) -> void:
+	if human.armed_now() == "pistol" and not human.swapping() and not human.reloading():
+		human.start_reload(_load_left)
+	_load_left -= delta
+	if _load_left <= 0.0:
+		_loaded = true
+		human.set_lock(true)
+
+
+## Ngừng nạp giữa chừng (bị áp sát, trúng đòn); lúc yên lại nạp tiếp phần còn thiếu.
+func _drop_load() -> void:
+	if human != null and human.reloading():
+		human.act.cancel(0.12)
 
 
 # ---------- Nhận biết ----------
@@ -1150,7 +1203,7 @@ func fall_asleep(time: float) -> void:
 	meter = 0.0
 	_atk_t = -1.0
 	_aim_t = -1.0
-	human.set_weapon("none")
+	human.drop_weapon(true)
 	human.restart(Human.A_DEATH, 0.2, 0.8)
 
 
@@ -1159,6 +1212,7 @@ func wake() -> void:
 		return
 	sleep_t = 0.0
 	state = "idle"
+	human.recover_weapon()
 	# Tỉnh dậy còn phải lồm cồm bò dậy.
 	_stagger = GETUP_T
 	human.restart("u2/LayToIdle", 0.2)
@@ -1197,7 +1251,11 @@ func alert(target: Node, spread := true) -> void:
 	state = "combat"
 	meter = 1.0
 	_target = target
-	human.set_weapon("sword")
+	# Có súng nạp sẵn mà địch còn ngoài tầm chém thì với súng trước, không rút kiếm rồi lại đổi.
+	if has_pistol and _loaded and _shoot_cd < 1.0 and target is Node3D and global_position.distance_to((target as Node3D).global_position) > 7.0:
+		human.set_weapon("pistol")
+	else:
+		human.set_weapon("sword")
 	if not _alerted_sound:
 		_alerted_sound = true
 		Sfx.play("alert", global_position, -4.0)
@@ -1219,7 +1277,8 @@ func try_parry(attacker: Node, finisher: bool) -> bool:
 	_parry_cd = 1.6
 	_aim_t = -1.0
 	_stagger = 0.45
-	human.set_weapon("sword")
+	_drop_load()
+	human.set_weapon("sword", human.armed_now() != "sword")
 	human.restart("u2/Sword_Block", 0.05, 1.6)
 	var at := global_transform * Vector3(0, 1.3, 0.55)
 	Sfx.play("sword_clash", at)
@@ -1235,6 +1294,7 @@ func knock_down() -> void:
 	_aim_t = -1.0
 	_stagger = KNOCK_T + GETUP_T
 	_getup = true
+	_drop_load()
 	human.restart("u2/Hit_Knockback", 0.08)
 	_lay(LayBody.DOWN)
 
@@ -1266,6 +1326,7 @@ func stagger(time := 0.8) -> void:
 	_stagger = time
 	_atk_t = -1.0
 	_aim_t = -1.0
+	_drop_load()
 	human.restart(Human.A_HIT, 0.05)
 
 
@@ -1327,7 +1388,8 @@ func _start_lying() -> void:
 	_bed_t = 0.0
 	_bed_from = position
 	_bed_yaw = rotation.y
-	human.set_weapon("none")
+	human.set_weapon("none", true)
+	human.wear_gear(false)
 	human.lie_down(BED_LIE_T)
 	# Người khác ngã gần đó tính chỗ này là có người nằm.
 	var pts: Array = []
@@ -1359,6 +1421,7 @@ func get_up(st: Dictionary) -> void:
 	var stand: Vector3 = station.pos
 	var lying := _bed_t >= 0.0
 	_bed_t = -1.0
+	human.wear_gear(true)
 	station = st
 	if has_meta("lay"):
 		remove_meta("lay")
@@ -1438,7 +1501,7 @@ func _die(kind: String) -> void:
 		remove_meta("lay")
 	state = "dead"
 	meter = 0.0
-	human.set_weapon("none")
+	human.drop_weapon()
 	if not abed:
 		human.restart(Human.A_DEATH, 0.1, 1.3)
 	Sfx.play("stealth_kill" if kind == "stealth" else "death", global_position, -3.0)
@@ -1490,6 +1553,10 @@ func _physics_process(delta: float) -> void:
 	human.anim.active = not far
 	# Người ở xa không vẽ: mỗi người hơn chục mảnh (mũ, mặt, vũ khí) nên rất tốn khi cả đội tàu cùng hiện.
 	visible = global_position.distance_to(focus) < 170.0
+	_sway_t -= delta
+	if _sway_t <= 0.0:
+		_sway_t = 0.5
+		human.sway_near()
 	# Người giữ trạm trên tàu vẫn làm việc khi ở xa (nạp pháo, kéo buồm), chỉ không chạy hoạt cảnh.
 	if far and state == "idle" and job != "station" and job != "follow":
 		return
@@ -1710,9 +1777,12 @@ func _combat(delta: float) -> void:
 		if _aim_t >= 1.1:
 			_aim_t = -1.0
 			_shoot_cd = randf_range(5.0, 8.0)
+			human.set_weapon("pistol", true)
 			human.restart(Human.A_PISTOL_SHOOT, 0.05)
-			human.set_weapon("pistol")
 			human.kick()
+			human.set_lock(false)
+			_loaded = false
+			_load_left = float(Weapons.GUNS[human.gun_id].reload)
 			FX.pistol_smoke(world, human.muzzle_position(), global_transform.basis * Vector3(0, 0, 1))
 			var aim_at: Vector3 = (_target as Node3D).global_position + Vector3(0, 1.1, 0)
 			Sfx.play("pistol", global_position, 2.0)
@@ -1729,15 +1799,27 @@ func _combat(delta: float) -> void:
 				_target.call("hurt", 22.0, self, "pistol")
 			_stagger = 0.6
 		return
-	if has_pistol and _shoot_cd <= 0.0 and dist > 5.0 and dist < 22.0 and (ship == null or open_line(ship.prof, position, tp)):
-		# Một nửa lính có súng mang súng trường.
-		if get_instance_id() % 2 == 0:
-			human.set_arms(human.melee_id, "sung_truong")
-		_aim_t = 0.0
+	# Súng rỗng mà địch còn xa: vừa tiến chậm vừa nạp (nạp xong trong lúc chờ _shoot_cd nên số phát bắn không đổi).
+	if has_pistol and not _loaded and dist < 24.0 and dist > (4.5 if human.reloading() else 6.5):
 		human.set_weapon("pistol")
+		_face(dir, delta)
+		if dist > 9.0 and ship == null:
+			var on := _via(tp) - position
+			on.y = 0.0
+			_step(on.normalized(), WALK, delta)
+			human.gait(Human.A_WALK, WALK)
+		else:
+			human.play(Human.A_IDLE, 0.2)
+		_reload_step(delta)
+		return
+	_drop_load()
+	if has_pistol and _loaded and _shoot_cd <= 0.0 and dist > 5.0 and dist < 22.0 and (ship == null or open_line(ship.prof, position, tp)):
+		_aim_t = 0.0
+		human.set_weapon("pistol", false, true)
 		return
 	if dist > 1.75 or dy > REACH_Y:
-		human.set_weapon("sword")
+		if not (human.weapon == "pistol" and has_pistol and _loaded and _shoot_cd < 1.0 and dist > 7.0):
+			human.set_weapon("sword", false, dist < 6.0)
 		if ship != null:
 			_chase_on_ship(tp, delta)
 		elif dist > 1.2:
@@ -1751,10 +1833,10 @@ func _combat(delta: float) -> void:
 			human.play(Human.A_SWORD_IDLE)
 	else:
 		_face(dir, delta)
-		if _atk_cd <= 0.0 and bool(world.call("take_attack_slot", self, _target)):
+		human.set_weapon("sword", false, true)
+		if _atk_cd <= 0.0 and human.armed_now() == "sword" and bool(world.call("take_attack_slot", self, _target)):
 			_atk_t = 0.0
 			_atk_hit = false
-			human.set_weapon("sword")
 			var swing: String = ["Sword_Attack", "u2/Sword_Regular_C"][randi() % 2]
 			# Lưỡi tới đúng lúc tính sát thương (HIT_AT), khỏi "chém xong mới đau".
 			human.restart(swing, 0.12, float(Human.STRIKE[swing]) / HIT_AT)

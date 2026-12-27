@@ -55,7 +55,8 @@ func setup(outfit: String, display: String, r: String, l: Array) -> void:
 	human.play(Human.A_IDLE, 0.0)
 	human.anim.seek(randf() * 2.0)
 	if r == "guard":
-		human.set_weapon("sword")
+		human.set_show_gun(false)
+		human.set_arms("kiem_dai", "sung_ngan")
 	var label := Label3D.new()
 	label.text = tr(display)   # display_name giữ tiếng Việt (hash chọn ngoại hình), chỉ dịch lúc hiện
 	label.font_size = 44

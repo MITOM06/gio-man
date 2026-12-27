@@ -105,10 +105,11 @@ var body: MeshInstance3D
 var weapon := "none"
 var melee_id := "kiem_cong"
 var gun_id := "sung_ngan"
-var _sword: Node3D
-var _pistol: Node3D
-var _back: Node3D              # súng dài đeo sau lưng khi không cầm
-var _hand_r: BoneAttachment3D
+var rig: ArmsRig               # vũ khí đeo trên người và trên tay (null = người này không mang gì)
+var act: HumanAct              # động tác tay đang diễn (null = chưa từng cần)
+var carry := "hong"            # chỗ đeo kiếm dài / rìu: "hong" | "lung"
+var pistol_at := "nguc"        # chỗ đeo súng ngắn: "nguc" | "that_lung"
+var show_gun := true           # false: không mang súng (khỏi hiện bao súng)
 var _aim: AimPose
 var _cur := ""
 var _wound := 0.0
@@ -210,7 +211,6 @@ func _build(o: Dictionary) -> void:
 	if lib != null and not anim.has_animation_library("u2"):
 		anim.add_animation_library("u2", lib)
 	_build_head()
-	_build_weapons()
 	play(A_IDLE, 0.0)
 	set_process(false)   # chỉ bật khi đang chuyển vào / ra dáng leo
 
@@ -527,80 +527,281 @@ static func _tricorn_trim() -> ArrayMesh:
 	return st.commit()
 
 
-func _build_weapons() -> void:
-	_hand_r = BoneAttachment3D.new()
-	_hand_r.bone_name = "DEF-hand.R"
-	skeleton.add_child(_hand_r)
-	_make_melee()
-	_make_gun()
-	set_weapon("none")
+## Vũ khí trên người, dựng khi cần (dân thường không mang gì thì không tốn). Chỗ đeo: bảng trong ArmsRig.
+func arms() -> ArmsRig:
+	if rig == null:
+		rig = ArmsRig.new(self)
+		_sync_rig()
+	return rig
 
 
-func _make_melee() -> void:
-	if _sword != null:
-		_sword.get_parent().get_parent().queue_free()
-	# Kiếm đặt theo toạ độ tư thế T (chuôi nằm ngang lòng bàn tay phải).
-	var h := _holder("DEF-hand.R")
-	_sword = Weapons.build_melee(melee_id)
-	_sword.position = Vector3(-0.805, 1.425, -0.035)
-	h.add_child(_sword)
-
-
-func _make_gun() -> void:
-	if _pistol != null:
-		_pistol.queue_free()
-	if _back != null:
-		_back.get_parent().get_parent().queue_free()
-		_back = null
-	# Súng đặt theo số đo trong dáng ngắm: báng nằm trong nắm tay, nòng hướng thẳng tới.
-	_pistol = Weapons.build_gun(gun_id)
-	_pistol.transform = AimPose.grip_in_hand()
-	_hand_r.add_child(_pistol)
-	if bool(Weapons.GUNS[gun_id].two):
-		var h := _holder("DEF-spine.003")
-		_back = Weapons.build_gun(gun_id)
-		var along := Vector3(0.50, 0.86, 0.0).normalized()      # nòng chếch lên vai trái
-		var out := Vector3(0, 0, -1)
-		_back.transform = Transform3D(Basis(out.cross(along), out, along), Vector3(0.0, 1.27, -0.17) - along * 0.22)
-		h.add_child(_back)
-		if _aim == null:
-			_aim = AimPose.new()
-			skeleton.add_child(_aim)
-			_order_modifiers()
+func _sync_rig() -> void:
+	rig.slot = carry
+	rig.gun_slot = pistol_at
+	rig.carry_gun = show_gun
+	rig.refresh()
+	if bool(Weapons.GUNS[gun_id].two) and _aim == null:
+		_aim = AimPose.new()
+		skeleton.add_child(_aim)
+		order_modifiers()
 	if _aim != null:
-		_aim.fore = _pistol.get_meta("fore", Vector3.ZERO)
+		_aim.fore = Weapons.GUN_POINTS[gun_id].fore
 
 
-## Thứ tự đè dáng: thân trên → cầm súng hai tay → leo.
-func _order_modifiers() -> void:
+## Bộ diễn động tác tay (mở rương, nạp đạn, cạy khoá...), dựng khi cần.
+func acts() -> HumanAct:
+	if act == null:
+		act = HumanAct.new(self)
+	return act
+
+
+## Thứ tự đè dáng: thân trên → cầm súng hai tay → leo → động tác tay (chạm vật nên phải tính sau cùng).
+func order_modifiers() -> void:
 	if _upper != null:
 		skeleton.move_child(_upper, -1)
 	if _aim != null:
 		skeleton.move_child(_aim, -1)
 	if _climb != null:
 		skeleton.move_child(_climb, -1)
+	if act != null:
+		skeleton.move_child(act.pose, -1)
 
 
-## Đổi loại vũ khí đang mang (id trong Weapons).
+## Đổi loại vũ khí đang mang (id trong Weapons) và chỗ đeo.
 func set_arms(melee: String, gun: String) -> void:
-	if melee != melee_id and Weapons.MELEE.has(melee):
+	if Weapons.MELEE.has(melee):
 		melee_id = melee
-		_make_melee()
-	if gun != gun_id and Weapons.GUNS.has(gun):
+	if Weapons.GUNS.has(gun):
 		gun_id = gun
-		_make_gun()
-	set_weapon(weapon)
+	if rig == null:
+		arms()
+	else:
+		_sync_rig()
 
 
-## kind: "none" | "sword" | "pistol" (khẩu súng đang mang, ngắn hay dài).
-func set_weapon(kind: String) -> void:
+## Như set_arms nhưng món đang cầm trên tay thì cất đi rồi mới lấy món mới ra (không biến hình trong tay).
+func change_arms(melee: String, gun: String) -> void:
+	var in_hand := rig != null and (rig.gun_at != "" and gun != gun_id or rig.melee_at != "" and melee != melee_id)
+	if not in_hand or not HumanAct.near(self):
+		_next_arms = []
+		set_arms(melee, gun)
+		return
+	_next_arms = [melee, gun]
+	if act != null and act.busy() and not swapping():
+		act.cancel(0.12)
+	_hurry = true
+	_swap_step()
+
+
+var _next_arms: Array = []
+
+
+## Người này có mang súng thấy được không (lính không súng thì khỏi hiện bao súng).
+func set_show_gun(on: bool) -> void:
+	if on != show_gun:
+		show_gun = on
+		if rig != null:
+			_sync_rig()
+
+
+## kind: "none" | "sword" | "pistol" (khẩu súng đang mang, ngắn hay dài). Ở gần camera thì tay thật sự đưa tới chuôi,
+## kéo ra / tra vào; ở xa hoặc instant = true thì đổi ngay. fast: rút vội (đang đánh, sắp leo, sắp nhảy xuống nước).
+func set_weapon(kind: String, instant := false, fast := false) -> void:
+	if kind == weapon and (rig == null or not instant or armed_now() == kind):
+		return
 	weapon = kind
-	_sword.visible = kind == "sword"
-	_pistol.visible = kind == "pistol"
-	if _back != null:
-		_back.visible = kind != "pistol"
+	if rig == null and kind == "none":
+		return
+	arms()
+	if instant or not HumanAct.near(self) or (act == null and HumanAct.crowded()):
+		swap_now()
+		return
+	_hurry = fast
+	_swap_step()
+
+
+var _hurry := false
+
+
+## Món đang thật sự nằm trong tay phải: "none" | "sword" | "pistol".
+func armed_now() -> String:
+	if rig == null:
+		return "none"
+	return "pistol" if rig.gun_at in ["R", "free"] else ("sword" if rig.melee_at == "R" else "none")
+
+
+## Đang rút / tra dở (chưa đánh / bắn được).
+func swapping() -> bool:
+	return act != null and str(act.def.get("kind", "")) == "swap"
+
+
+## Đổi thẳng sang món cần cầm, bỏ qua động tác.
+func swap_now() -> void:
+	if act != null and swapping():
+		var d := act.def
+		d["fin"] = Callable()
+		act.cancel(0.05)
+	if not _next_arms.is_empty():
+		var n := _next_arms
+		_next_arms = []
+		set_arms(n[0], n[1])
+	arms().hold_melee("R" if weapon == "sword" else "")
+	rig.hold_gun("R" if weapon == "pistol" else "")
+	_aim_want()
+
+
+func _aim_want() -> void:
 	if _aim != null:
-		_aim.want = 1.0 if kind == "pistol" and bool(Weapons.GUNS[gun_id].two) else 0.0
+		_aim.want = 1.0 if rig != null and rig.gun_at == "R" and bool(Weapons.GUNS[gun_id].two) else 0.0
+
+
+## Một bước chuyển từ món đang cầm tới món cần cầm; xong bước này tự xét bước sau (cất súng → rút kiếm...).
+func _swap_step() -> void:
+	if swapping():
+		return            # bước đang diễn xong sẽ tự gọi lại
+	var want := weapon if _next_arms.is_empty() else "none"
+	if not _next_arms.is_empty() and rig.gun_at == "" and rig.melee_at == "":
+		var n := _next_arms
+		_next_arms = []
+		set_arms(n[0], n[1])
+		want = weapon
+	var d := {}
+	var two := bool(Weapons.GUNS[gun_id].two)
+	if rig.gun_at != "" and want != "pistol":
+		d = ActDefs.stow_gun(self)
+	elif want == "pistol" and rig.gun_at == "":
+		if rig.melee_at == "R":
+			d = ActDefs.sheathe(self, true) if two else ActDefs.swap_hand(self, "L")
+		else:
+			d = ActDefs.draw_gun(self)
+	elif want == "sword" and rig.melee_at != "R":
+		d = ActDefs.draw(self) if rig.melee_at == "" else ActDefs.swap_hand(self, "R")
+	elif want == "none" and rig.melee_at != "":
+		d = ActDefs.sheathe(self, _hurry) if rig.melee_at == "R" else ActDefs.swap_hand(self, "R")
+	_aim_want()
+	if d.is_empty():
+		return
+	d["kind"] = "swap"
+	acts().start(d, _swap_step)
+	if _hurry:
+		act.speed = 1.5
+
+
+## Bị đánh / leo / bơi: bỏ dở mọi động tác tay, vũ khí về đúng chỗ ngay.
+func drop_act() -> void:
+	if act != null and act.busy():
+		act.cancel(0.10)
+	if rig != null and armed_now() != weapon:
+		swap_now()
+
+
+## Nạp đạn khẩu súng đang cầm trong dur giây (NPC: tự chạy hết; người chơi tự đẩy tiến độ, xem PlayerCharacter._do_load).
+## Trả về false khi ở xa camera hoặc đã đủ người diễn: nơi gọi cứ tính giờ.
+func start_reload(dur: float) -> bool:
+	if not HumanAct.near(self) or HumanAct.crowded() or armed_now() != "pistol":
+		return false
+	if arms().melee_at == "L":
+		stow_left()              # nạp đạn cần cả hai tay: tra kiếm vào vỏ trước, nơi gọi sẽ gọi lại
+		return false
+	acts().start(ActDefs.load_gun(self, dur))
+	act.speed = 1.0 / maxf(0.5, dur)
+	return true
+
+
+func reloading() -> bool:
+	return act != null and act.name() == "reload"
+
+
+## Gọi thưa: người đeo vỏ kiếm ở sát camera thì vỏ lắc theo bước và né đùi; ở xa thì thôi, khỏi tốn.
+func sway_near() -> void:
+	if rig == null:
+		return
+	var on := false
+	if carry == "hong" and is_visible_in_tree():
+		var cam := get_viewport().get_camera_3d()
+		on = cam != null and cam.global_position.distance_squared_to(global_position) < SWAY_R * SWAY_R
+	if on or act != null and act.sway_on:
+		acts().sway(on)
+
+
+const SWAY_R := 11.0
+
+
+## Tay trái tra kiếm vào vỏ (tay phải đang cầm súng, sắp phải nạp đạn bằng hai tay).
+func stow_left() -> void:
+	if rig == null or rig.melee_at != "L" or swapping():
+		return
+	var d := ActDefs.sheathe_left(self)
+	d["kind"] = "swap"
+	acts().start(d, _swap_step)
+
+
+## Ngã xuống chết: món đang cầm rời tay, rơi nằm ngang trên sàn cạnh người (là con của nút cha, mất theo người đó).
+## loose = người còn sống (đầu hàng, ngất): món nằm lại trên sàn dù người đi chỗ khác.
+func drop_weapon(loose := false) -> void:
+	var was := armed_now()
+	if act != null:
+		act.cancel(0.12)
+		act.look = Vector3.INF
+	weapon = "none"
+	if rig == null or was == "none" and rig.melee_at == "":
+		return
+	var gun_out := rig.gun_at != ""
+	var near := HumanAct.near(self)
+	for m: MeshInstance3D in [rig.gun if gun_out else null, rig.melee if rig.melee_at != "" else null]:
+		if m == null or not near or get_parent() == null:
+			continue
+		var fall := MeshInstance3D.new()
+		fall.mesh = m.mesh
+		fall.visibility_range_end = 45.0
+		var floor_of: Node = get_parent().get_parent() if loose and get_parent() is Fighter else self
+		floor_of.add_child(fall)
+		fall.global_transform = m.global_transform
+		_fallen.append(fall)
+		if floor_of != self:
+			tree_exiting.connect(fall.queue_free)
+		var a := fall.transform.orthonormalized()
+		# Nằm bẹp: trục dày (X của món) quay lên trời, lưỡi / nòng nằm ngang theo hướng đang chĩa.
+		var z := Vector3(a.basis.z.x, 0, a.basis.z.z)
+		z = z.normalized() if z.length() > 0.05 else Vector3.BACK
+		var base := Vector3.ZERO if floor_of == self else (get_parent() as Node3D).position
+		var out := Vector3(a.origin.x - base.x, 0, a.origin.z - base.z)
+		var to := Transform3D(Basis(Vector3.UP, z.cross(Vector3.UP), z), base + out + out.normalized() * 0.22 + Vector3(0, 0.03, 0))
+		var qa := a.basis.get_rotation_quaternion()
+		var qb := to.basis.get_rotation_quaternion()
+		var tw := fall.create_tween()
+		tw.tween_method(func(k: float) -> void:
+			var p := a.origin.lerp(to.origin, k)
+			p.y = lerpf(a.origin.y, to.origin.y, k * k)
+			fall.transform = Transform3D(Basis(qa.slerp(qb, k)), p), 0.0, 1.0, 0.42)
+	rig.hold_gun("")
+	rig.hold_melee("")
+	rig.lose(was == "pistol" or gun_out, was == "sword")
+
+
+var _fallen: Array = []
+
+
+## Nhặt lại món đã rơi (tỉnh dậy sau khi ngất): vũ khí về lại chỗ đeo.
+func recover_weapon() -> void:
+	for n: Variant in _fallen:
+		if is_instance_valid(n):
+			(n as Node).queue_free()
+	_fallen.clear()
+	if rig != null:
+		rig.lose(false, false)
+
+
+## Lên giường thì tháo dây đeo, vỏ kiếm, súng (khỏi cấn, khỏi lún vào nệm); dậy thì đeo lại.
+func wear_gear(on: bool) -> void:
+	if rig != null and rig.gear != null:
+		rig.gear.visible = on
+
+
+## Lên cò / que thông trên khẩu súng đang cầm (chỉ hình).
+func set_lock(cocked: bool, rod := false) -> void:
+	if rig != null:
+		rig.set_lock(cocked, rod)
 
 
 ## Phát súng: tay giật lại (súng dài).
@@ -617,7 +818,7 @@ func aim_pitch(p: float) -> void:
 
 ## Đầu nòng súng trong toạ độ toàn cục (để tạo khói, đạn).
 func muzzle_position() -> Vector3:
-	return _pistol.global_transform * (_pistol.get_meta("muzzle", Vector3(0, 0, 0.25)) as Vector3)
+	return arms().gun.global_transform * (Weapons.GUN_POINTS[gun_id].muzzle as Vector3)
 
 
 func play(a: String, blend := 0.18, speed := 1.0) -> void:
@@ -798,7 +999,7 @@ func set_upper(anim_name: String, weight := 1.0, pitch := 0.0, time := -1.0) -> 
 		_upper = UpperBody.new()
 		skeleton.add_child(_upper)
 		# Dáng cầm súng và dáng leo phải chạy sau, đè lên thân trên.
-		_order_modifiers()
+		order_modifiers()
 	if anim_name != _upper_name:
 		_upper_name = anim_name
 		_upper.anim = anim.get_animation(anim_name)
