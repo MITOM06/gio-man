@@ -253,9 +253,17 @@ func p_sung() -> void:
 		press("sprint", false)
 		press("move_fwd", false)
 		ok(left1 > 0.0 and left0 - left1 < 0.3, id + "_chay_thi_ngung_nap", "%.2f -> %.2f" % [left0, left1])
+		_calm()
 		await film("sung_%s_nap_tiep" % id, left1 + 3.0, Callable(), 0.2)
 		ok(ch.reload_t <= 0.0 and h.armed_now() == "none", id + "_dung_lai_nap_not_roi_cat")
 	w.equip_weapon("sung_ngan")
+
+
+## Bắn giữa phố thì lính kéo tới; địch ở sát thì (đúng luật) chưa cúi xuống nạp, nên dọn đi trước khi xem nạp nốt.
+func _calm() -> void:
+	for f_v: Variant in (w.combatants as Array).duplicate():
+		if is_instance_valid(f_v) and f_v is Fighter and (f_v as Fighter).team == "enemy":
+			_drop(f_v)
 
 
 # ---------- Lính ----------
@@ -601,8 +609,10 @@ func p_pho() -> void:
 
 ## Lòng bàn tay phải (toàn cục).
 func _palm_r() -> Vector3:
-	var sk := ch.human.skeleton
-	return sk.global_transform * sk.get_bone_global_pose(sk.find_bone("DEF-hand.R")) * Vector3(-0.03, 0.085, 0)
+	var a := ch.human.act       # đọc thẳng xương ngoài lượt tính dáng thì chỉ thấy animation gốc, chưa có IK
+	if a == null or not a._solved:
+		return Vector3.INF
+	return ch.human.skeleton.global_transform * (a._chest * a._hand_r) * Vector3(-HumanAct.PALM, HumanAct.WRIST, 0)
 
 
 func _press_f(want: String, tag: String, label: String, secs: float, step := 0.2, each := Callable()) -> bool:
@@ -681,3 +691,64 @@ func p_cua() -> void:
 	if await _press_f("door", "cua_khoang", "that_cua", 2.4, 0.1, touch):
 		ok(near[0] < 0.12, "tay_cham_tay_nam", "%.3f m" % near[0])
 		ok(s.door_wanted("cabin") != was, "cua_mo")
+
+
+## Giá của lớp động tác giữa trận áp mạn đông nhất: đo mỗi khung mô phỏng (chạy --headless --fixed-fps 60), xen kẽ
+## bật / tắt lớp động tác trong cùng một trận nên máy bận hay rảnh cũng so được.
+func p_tai() -> void:
+	Game.current = "long_vuong"
+	w.refresh_player_ship()
+	w._enter_sail()
+	for e_v: Variant in (w.enemies as Array).duplicate():
+		(e_v as Node).queue_free()
+	w.enemies.clear()
+	var sh: Ship = w.player_ship
+	sh.global_position = Vector3(600, 0, -1200)
+	sh.rotation.y = 0.0
+	sh.anchored = false
+	var foe: Ship = w.spawn_boss("suong_ma")
+	foe.global_position = sh.global_position + Vector3(sh.half_beam + foe.half_beam + 6.0, 0, 0)
+	foe.rotation.y = 0.0
+	foe.hp = foe.max_hp * 0.3
+	await wait(1.0)
+	w._board_opt = w._find_board_target()
+	if w._board_opt == null:
+		ok(false, "ap_man")
+		return
+	w._start_boarding(w._board_opt)
+	await wait(4.0)
+	var near0 := HumanAct.NEAR
+	var sway0 := Human.SWAY_R
+	var sum := {true: 0.0, false: 0.0}
+	var worst := {true: 0.0, false: 0.0}
+	for r in 10:
+		var with := r % 2 == 0
+		HumanAct.NEAR = near0 if with else 0.0
+		Human.SWAY_R = sway0 if with else 0.0
+		if not with:
+			for f_v: Variant in w.combatants:
+				if is_instance_valid(f_v) and f_v is Fighter and (f_v as Fighter).human.act != null:
+					var h := (f_v as Fighter).human
+					h.swap_now()
+					h.drop_act()
+					h.acts().sway(false)
+		await wait(0.6)
+		var busy := 0
+		var awake := 0
+		var all: Array[float] = []
+		for i in 60:
+			var t0 := Time.get_ticks_usec()
+			await get_tree().process_frame
+			var ms := (Time.get_ticks_usec() - t0) / 1000.0
+			sum[with] += ms
+			all.append(ms)
+			worst[with] = maxf(worst[with], ms)
+		all.sort()
+		for f_v: Variant in w.combatants:
+			if is_instance_valid(f_v) and f_v is Fighter and (f_v as Fighter).human.act != null:
+				busy += int((f_v as Fighter).human.act.busy())
+				awake += int((f_v as Fighter).human.act.pose.active)
+		print("DONGTAC tai luot=", r, " dong_tac=", with, " nguoi=", w.combatants.size(), " dien=", busy, " thuc=", awake, " ms/khung giua=%.2f" % all[30])  # no-tr
+	HumanAct.NEAR = near0
+	Human.SWAY_R = sway0
+	print("DONGTAC tai ms/khung bat=%.2f tat=%.2f  lau nhat bat=%.1f tat=%.1f" % [sum[true] / 300.0, sum[false] / 300.0, worst[true], worst[false]])  # no-tr

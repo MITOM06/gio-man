@@ -13,6 +13,8 @@ var act: HumanAct
 var rest := {}                            # tên -> global rest (theo tỉ lệ người này)
 var l1 := {}
 var l2 := {}
+var _arm := {}                            # "L" / "R" -> [vai, cánh tay, cẳng tay, bàn tay (chỉ số xương), ba rest, hai độ dài, rel]
+var _fing := {}                           # "L" / "R" -> [[xương, rest, trục gập, độ gập]...] tính một lần cho mỗi người
 
 
 static func bone(sk: Skeleton3D, n: String) -> int:
@@ -31,6 +33,11 @@ func setup(sk: Skeleton3D) -> void:
 		l2["arm" + s] = (rest["forearm" + s] as Transform3D).origin.distance_to((rest["hand" + s] as Transform3D).origin)
 		l1["leg" + s] = (rest["thigh" + s] as Transform3D).origin.distance_to((rest["shin" + s] as Transform3D).origin)
 		l2["leg" + s] = (rest["shin" + s] as Transform3D).origin.distance_to((rest["foot" + s] as Transform3D).origin)
+		var fr: Transform3D = rest["forearm" + s]
+		var hr: Transform3D = rest["hand" + s]
+		_arm[s] = [bone(sk, "DEF-shoulder." + s), bone(sk, "DEF-upper_arm." + s), bone(sk, "DEF-forearm." + s), bone(sk, "DEF-hand." + s),
+			(rest["upper_arm" + s] as Transform3D).basis, fr.basis, l1["arm" + s], l2["arm" + s],
+			(fr.basis.inverse() * hr.basis).orthonormalized().inverse()]
 
 
 func _process(delta: float) -> void:
@@ -63,14 +70,12 @@ static func hand_basis(side: String, fingers: Vector3, palm: Vector3) -> Basis:
 func reach(sk: Skeleton3D, s: String, target: Transform3D, w: float, pole: Vector3) -> void:
 	if w <= 0.001:
 		return
-	var ua_i := bone(sk, "DEF-upper_arm." + s)
-	var fa_i := bone(sk, "DEF-forearm." + s)
-	var hd_i := bone(sk, "DEF-hand." + s)
-	var ua_rest: Transform3D = rest["upper_arm" + s]
-	var fa_rest: Transform3D = rest["forearm" + s]
-	var hd_rest: Transform3D = rest["hand" + s]
-	var a: float = l1["arm" + s]
-	var b: float = l2["arm" + s]
+	var arr: Array = _arm[s]
+	var ua_i: int = arr[1]
+	var fa_i: int = arr[2]
+	var hd_i: int = arr[3]
+	var a: float = arr[6]
+	var b: float = arr[7]
 	var ua := sk.get_bone_global_pose(ua_i)
 	var fa0 := sk.get_bone_global_pose(fa_i)
 	var hd0 := sk.get_bone_global_pose(hd_i)
@@ -79,7 +84,7 @@ func reach(sk: Skeleton3D, s: String, target: Transform3D, w: float, pole: Vecto
 	# Với quá xa thì đưa vai ra trước (tối đa vài cm) trước khi duỗi thẳng tay.
 	var need := sh.distance_to(aim) - (a + b) * 0.985
 	if need > 0.0:
-		var sb := bone(sk, "DEF-shoulder." + s)
+		var sb: int = arr[0]
 		var sg := sk.get_bone_global_pose(sb)
 		var arm := ua.origin - sg.origin
 		var to := (aim - sg.origin).normalized() * arm.length()
@@ -97,14 +102,13 @@ func reach(sk: Skeleton3D, s: String, target: Transform3D, w: float, pole: Vecto
 		pl = pole0.normalized().lerp(pl, w)
 	var elbow := ClimbPose._knee(sh, aim, a, b, pl)
 	var hinge := (elbow - sh).cross(aim - elbow)
-	ua.basis = ua.basis.orthonormalized().slerp(ClimbPose._aim_hinge(ua_rest.basis, elbow - sh, hinge), w)
+	ua.basis = ua.basis.orthonormalized().slerp(ClimbPose._aim_hinge(arr[4], elbow - sh, hinge), w)
 	ua.basis = ClimbPose._aim(ua.basis, elbow - sh)
 	sk.set_bone_global_pose(ua_i, ua)
-	var fb := fa0.basis.orthonormalized().slerp(ClimbPose._aim_hinge(fa_rest.basis, aim - elbow, hinge), w)
+	var fb := fa0.basis.orthonormalized().slerp(ClimbPose._aim_hinge(arr[5], aim - elbow, hinge), w)
 	fb = ClimbPose._aim(fb, aim - elbow)
 	# Cẳng tay xoay theo một phần độ vặn của bàn tay, cổ tay không bị vặn như khăn ướt.
-	var rel := (fa_rest.basis.inverse() * hd_rest.basis).orthonormalized()
-	var q := (fb.inverse() * hb * rel.inverse()).orthonormalized().get_rotation_quaternion()
+	var q := (fb.inverse() * hb * (arr[8] as Basis)).orthonormalized().get_rotation_quaternion()
 	var tw := 2.0 * atan2(q.y, q.w)
 	tw = wrapf(tw, -PI, PI)
 	fb = fb * Basis(Vector3.UP, clampf(tw * 0.5, -1.3, 1.3) * w)
@@ -116,8 +120,16 @@ func reach(sk: Skeleton3D, s: String, target: Transform3D, w: float, pole: Vecto
 func curl(sk: Skeleton3D, s: String, amount: float, w: float) -> void:
 	if w <= 0.01:
 		return
-	for fi in 5:
-		var f: String = FINGERS[fi]
+	if not _fing.has(s):
+		_fing[s] = _fingers(sk, s)
+	for r: Array in _fing[s]:
+		var want := Quaternion(r[2] as Vector3, float(r[3]) * amount) * (r[1] as Quaternion)
+		sk.set_bone_pose_rotation(r[0], want if w > 0.995 else sk.get_bone_pose_rotation(r[0]).slerp(want, w))
+
+
+func _fingers(sk: Skeleton3D, s: String) -> Array:
+	var out := []
+	for f: String in FINGERS:
 		for k in 3:
 			var bi := bone(sk, "DEF-%s.0%d.%s" % [f, k + 1, s])
 			if bi < 0:
@@ -128,9 +140,8 @@ func curl(sk: Skeleton3D, s: String, amount: float, w: float) -> void:
 			var hx: Vector3 = (rest["hand" + s] as Transform3D).basis.x * (1.0 if s == "L" else -1.0)
 			var fy := sk.get_bone_global_rest(bi).basis.y.normalized()
 			var ax := (pr.inverse() * fy.cross(hx)).normalized()
-			var amt: float = CURL[k] * amount * (0.45 if f == "thumb" else 1.0)
-			var want := Quaternion(ax, amt) * lr
-			sk.set_bone_pose_rotation(bi, sk.get_bone_pose_rotation(bi).slerp(want, w))
+			out.append([bi, lr, ax, float(CURL[k]) * (0.45 if f == "thumb" else 1.0)])
+	return out
 
 
 ## Chân: giữ bàn chân ở target (gót), gối gập theo pole.
