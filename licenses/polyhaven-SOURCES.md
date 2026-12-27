@@ -48,3 +48,20 @@ Lớp mặt đất `assets/nature/ground/<lớp>_c.webp` (màu, alpha = độ ca
 | dirt | dirt_floor | https://polyhaven.com/a/dirt_floor |
 | snow | snow_02 | https://polyhaven.com/a/snow_02 |
 | lava | dark_rock | https://polyhaven.com/a/dark_rock |
+
+Cây, bụi, dừa `assets/nature/trees/` (`tree.py`, `palm.py`), thảm thực vật `assets/nature/cover/` (`cover.py`), đá `assets/nature/rocks/` (`rock.py`):
+
+| File trong repo | Tài nguyên gốc (https://polyhaven.com/a/<tên>) |
+|---|---|
+| la_rong, la_nghieng, la_tron, phuong | island_tree_01, island_tree_02, tree_small_02, jacaranda_tree |
+| linh_sam_a/b, thong_a/b | fir_tree_01, pine_sapling_medium |
+| bui_a, bui_b, bui_d | searsia_burchellii, searsia_lucida, othonna_cerarioides |
+| dua_a/b/c, dua_* | hình dựng bằng code (`palm.py`); vỏ: palm_tree_bark; gân lá: grass_medium_02 |
+| tham_c | grass_medium_01, grass_medium_02, grass_bermuda_01, fern_02, calathea_orbifolia_01, celandine_01, periwinkle_plant, flower_gazania, dandelion_01, nettle_plant, weed_plant_02 |
+| tham_duong_xi_*, tham_la_to, tham_mon, tham_canh_* | fern_02, calathea_orbifolia_01, anthurium_botany_01, dry_branches_medium_01 |
+| tham_ngo, tham_lua | hình dựng bằng code (`crop.py`); phiến lá: grass_medium_02 |
+| da_lon_a/b/e/f, da_cao_*, da_nho_*, da_tho_* | rock_moss_set_01, rock_moss_set_02 |
+| da_lon_c, da_lon_d | namaqualand_boulder_03, namaqualand_boulder_04 |
+| da_vach_a/b/c | coastal_cliff_02, namaqualand_cliff_02, namaqualand_cliff_01 |
+| da_bo_a/b | coast_land_rocks_02, coast_rocks_05 |
+| da_goc_a/b, da_khuc | tree_stump_01, tree_stump_02, dead_tree_trunk_02 |

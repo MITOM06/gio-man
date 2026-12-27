@@ -246,17 +246,20 @@ def components(nv, f):
     return connected_components(g, directed=False)[1]
 
 
-def simplify(v, f, uv, n, target, uvw=0.5, nw=0.3, lock_border=False, err=1.0):
+def simplify(v, f, uv, n, target, uvw=0.5, nw=0.3, err=1.0, prune=False):
     """Giảm lưới bằng meshoptimizer, giữ đường nối UV. Trả (v, n, uv, f) đã nén đỉnh."""
     import meshoptimizer as mo
-    ext = float((v.max(0) - v.min(0)).max())
+    from meshoptimizer._loader import lib as ml
+    fn = ml.meshopt_simplifyWithAttributes
+    P, S, F = ctypes.c_void_p, ctypes.c_size_t, ctypes.c_float
+    fn.argtypes, fn.restype = [P, P, S, P, S, S, P, S, P, S, P, S, F, ctypes.c_uint, P], S
     idx = np.ascontiguousarray(f.reshape(-1), np.uint32)
+    vv = np.ascontiguousarray(v, np.float32)
     at = np.ascontiguousarray(np.concatenate([uv, n], 1), np.float32)
+    w = np.array([uvw, uvw, nw, nw, nw], np.float32)
     dst = np.zeros_like(idx)
-    cnt = mo.simplify_with_attributes(dst, idx, np.ascontiguousarray(v, np.float32), at, np.array([uvw, uvw, nw, nw, nw], np.float32),
-                                      target_index_count=int(target) * 3, target_error=err)
-    g = dst[:cnt].reshape(-1, 3)
-    return compact(v, n, uv, g)
+    c = fn(_p(dst), _p(idx), len(idx), _p(vv), len(vv), 12, _p(at), 20, _p(w), 5, None, int(target) * 3, err, mo.SIMPLIFY_PRUNE if prune else 0, None)
+    return compact(v, n, uv, dst[:c].reshape(-1, 3))
 
 
 def compact(v, n, uv, g, *more):
