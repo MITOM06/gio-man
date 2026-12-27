@@ -93,7 +93,7 @@ func run(world: Node) -> void:
 		await _panel("shop")
 		hud.close_modal()
 	var pp: Node = hud.get("_port")
-	for tab: String in ["market", "crew", "prisoners", "ship", "arms", "gear", "fleet", "paint", "home"]:
+	for tab: String in ["market", "crew", "prisoners", "ship", "arms", "gear", "outfit", "fleet", "paint", "home"]:
 		if not _want("tabs"):
 			break
 		hud.close_modal()

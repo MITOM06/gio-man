@@ -484,7 +484,7 @@ func _scene_surrender() -> void:
 		var to := _deck(_foe, -_side * hw * (0.3 if i % 2 == 0 else 0.48), z)
 		if i >= 4:
 			to = _deck(_foe, _side * hw * 0.2, z0 + (2.9 if i == 4 else -2.9))
-		var h := _actor("player" if i == 2 else _crew_outfit(i), from, mid, "sword")
+		var h := _actor(Wardrobe.look() if i == 2 else _crew_outfit(i), from, mid, "sword")
 		crew.append([h, [from, to], 0.1 * i, mid])
 	_tick = func(t: float) -> void:
 		for c: Array in crew:
@@ -617,7 +617,7 @@ func _scene_burn() -> void:
 	for i in 5:
 		var start := _deck(_foe, -_side * 0.3 * i, zf + (i - 2) * 0.9)
 		var goal := _deck(_ship, -_side * 0.4 * (i % 3), zs + (i - 2) * 1.2)
-		var h := _actor("player" if i == 4 else _crew_outfit(i), start, rail_f)
+		var h := _actor(Wardrobe.look() if i == 4 else _crew_outfit(i), start, rail_f)
 		men.append([h, [start, rail_f + out * 0.6, rail_f + up, rail_s + up, rail_s - out * 0.7, goal], 0.35 * i])
 	var fires: Array = []
 	var hwf := ShipLayout.deck_half_width(_foe.prof, zf)
@@ -664,7 +664,7 @@ func _scene_fleet() -> void:
 	var outfit: Dictionary = Human.resolve_outfit(_crew_outfit(0), 3)
 	outfit["hat"] = "none"
 	var chosen := _actor(outfit, at, lead_at)
-	var lead := _actor(Human.resolve_outfit("player", -1), lead_at, at)
+	var lead := _actor(Wardrobe.look(), lead_at, at)
 	var others: Array = []
 	for i in 6:
 		# Đứng vòng phía sau (bên kia so với máy quay), không chắn cảnh trao mũ.

@@ -592,7 +592,7 @@ func _build_boat() -> void:
 	_bilge.visible = false
 	_bilge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	boat.add_child(_bilge)
-	_hunter = Human.create("player")
+	_hunter = Human.create(Wardrobe.look())
 	_hunter.position = Vector3(0, Whaleboat.BOW_Y, -2.55)
 	_hunter.rotation.y = PI
 	boat.add_child(_hunter)

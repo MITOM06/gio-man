@@ -324,6 +324,8 @@ var maps_dug := 0
 var home: Dictionary = {}         # công trình ở căn cứ (scripts/home.gd)
 var paint: Dictionary = {"hull": "goc", "stripe": "goc", "sail": "goc", "flag": "goc"}   # trang trí tàu đang dùng (scripts/paint.gd)
 var paint_owned: Array = []       # món trang trí đã mua, dạng "hull:do_tham"
+var outfit := "goc"               # trang phục đang mặc (Wardrobe.LIST)
+var outfits_owned: Array = []     # trang phục đã mua
 var bottles: Array = []           # chai thư đã nhặt (id, scripts/bottles.gd)
 var bottle_arcs: Array = []       # bộ thư đã nhận thưởng ("all" = đủ 16)
 var bottle_hints: Array = []      # chai đã nghe tin đồn ở quán (khoanh trên hải đồ)
@@ -456,7 +458,7 @@ func save_data() -> Dictionary:
 		"chests": chests_opened, "last_port": last_port, "sunk": sunk_count, "notoriety": notoriety, "forts": forts, "res": res, "ship_upgrades": ship_upgrades, "gear": gear, "day_count": day_count, "hints": hints,
 		"discovered": discovered, "viewpoints": viewpoints, "wrecks": wrecks, "day_time": day_time, "quests": quests, "weather": weather,
 		"crew": crew, "crew_seq": crew_seq, "prisoners": prisoners, "morale": morale, "crew_boost": crew_boost, "arms": arms_owned, "melee": melee, "gun": gun, "wear": wear, "mates": mates, "shards": shards, "mate": mate, "fleet": fleet, "legends": legends, "map_pieces": map_pieces, "map_spot": map_spot, "maps_dug": maps_dug, "home": home,
-		"paint": paint, "paint_owned": paint_owned,
+		"paint": paint, "paint_owned": paint_owned, "outfit": outfit, "outfits_owned": outfits_owned,
 		"bottles": bottles, "bottle_arcs": bottle_arcs, "bottle_hints": bottle_hints,
 		"charges": charges, "ruins": ruins, "frost": frost, "north": north, "town": town, "burglary": burglary, "tavern": tavern, "kit": kit, "kit_tool": kit_tool,
 		"places": places, "sail_tear": sail_tear, "guns_broken": guns_broken, "gun_fix": gun_fix, "sleep_ready": sleep_ready,
@@ -577,6 +579,10 @@ func apply_save(d: Dictionary) -> void:
 	for ps: String in Paint.SLOTS:
 		if not Paint.owns(ps, str(paint[ps])):
 			paint[ps] = "goc"
+	outfits_owned = Wardrobe.clean(d.get("outfits_owned", []))
+	outfit = str(d.get("outfit", Wardrobe.START))
+	if not Wardrobe.LIST.has(outfit) or not Wardrobe.owns(outfit):
+		outfit = Wardrobe.START
 	map_pieces = int(d.get("map_pieces", 0))
 	var ms: Variant = d.get("map_spot", {})
 	map_spot = ms if ms is Dictionary and (ms as Dictionary).has("isl") else {}

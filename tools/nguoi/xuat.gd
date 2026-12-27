@@ -3,6 +3,7 @@ extends SceneTree
 ##   than/<kiểu>-<dáng>.res   ArrayMesh thân + quần áo đứng gần (có LOD)
 ##   xa/<kiểu>-<dáng>.res     ArrayMesh thân nhìn từ xa (vài trăm đỉnh)
 ##   dau/<tên>.res            mảng đỉnh đầu, tóc, râu, mũ (Resource chỉ có metadata: ghép lại lúc chạy, xem HumanBody)
+## Xong thì chạy tiếp va_ong.gd (ống quần bỏ trong ủng của kiểu "tho").
 ## Chạy: tools/run.sh 600 <log> --headless --path . -s res://tools/nguoi/xuat.gd [-- than dau]
 
 const RA := "res://assets/nguoi/"

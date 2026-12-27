@@ -326,7 +326,9 @@ Bối cảnh (luật chung cho mọi công trình về sau):
 - [x] AK1 Người thật: dáng và mặt người thường, da, mắt, tóc, vải có thớ và nếp
 - [x] AK2 Động tác: kiếm treo bên hông hoặc sau lưng, bấm mới rút; bắn xong có động tác nạp; mở rương, cạy khoá
 - [x] AK3 Quân phục hoàng gia mỗi nước một kiểu
-- [ ] AK4 Mua trang phục: bậc từ cơ bản (viền trắng) tới huyền thoại (viền vàng), mỗi bộ tăng một chỉ số
+- [x] AK4 Mua trang phục: bậc từ cơ bản (viền trắng) tới huyền thoại (viền vàng), mỗi bộ tăng một chỉ số
+  Bảng cảng có mục Trang phục: 14 bộ, 5 bậc (trắng, lục, lam, tím, vàng), mặc thử trên người thật trước khi mua. Mỗi bộ tăng một trong tám thứ: máu, sức chạy, nạp súng, cận chiến, súng, nín thở, khó bị thấy, giá chợ. Mua bằng vàng và vải / da; bộ đã mua thay lại miễn phí ở mọi cảng. Bộ đang mặc hiện cả trong cảnh phim, xuồng đổ bộ và lúc săn cá lớn. Hạn chế: chỉ thay đồ được ở cảng.
+  Sửa kèm: quần thợ đóng tàu lòi gai vải trên cổ ủng (`tools/nguoi/va_ong.gd`)
 
 ## Giai đoạn AL — tàu (Khang giao 27/12)
 - [x] AL1 Thêm loại tàu

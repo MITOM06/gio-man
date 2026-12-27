@@ -368,8 +368,20 @@ func _mac() -> void:
 ## Thay đồ lúc đang chơi, giữ nguyên con người (mặt, da, tóc, râu). ma: mã trong HumanOutfit.BO hoặc dict như create().
 ## bac 0..4: viền mép theo bậc trang phục (HumanOutfit.BAC: trắng .. vàng); -1 = viền của chính bộ đồ.
 func set_outfit(ma: Variant, seed_v := 0, bac := -1) -> void:
-	var cu: Dictionary = outfit["look"]
-	var o: Dictionary = resolve_outfit(ma, seed_v, 1 if female() else 0)
+	wear_look(redress(outfit, ma, seed_v, bac))
+
+
+## Mặc một bộ đã chọn sẵn mọi thứ (kết quả của resolve_outfit / redress).
+func wear_look(o: Dictionary) -> void:
+	outfit = o
+	_mac()
+	_dat_tay()
+
+
+## Cùng người trong bộ `who` nhưng mặc đồ khác → dict tự đủ. Tham số như set_outfit.
+static func redress(who: Dictionary, ma: Variant, seed_v := 0, bac := -1) -> Dictionary:
+	var cu: Dictionary = who["look"]
+	var o: Dictionary = resolve_outfit(ma, seed_v, 1 if bool(who.get("female", false)) else 0)
 	var lk: Dictionary = (o["look"] as Dictionary).duplicate(true)
 	var k := HumanBody.kieu(str(lk["k"]))
 	if (k["dang"] as Array).has(HumanBody.dang_cua(str(cu["mat"]))):
@@ -390,11 +402,9 @@ func set_outfit(ma: Variant, seed_v := 0, bac := -1) -> void:
 			var c: Color = lk["so"][i]
 			lk["so"][i] = Color(c.r, c.g, c.b, maxf(c.a, 0.12 + 0.04 * bac))
 	for key: String in ["skin", "hair", "beard", "hair_style"]:
-		o[key] = outfit.get(key)
+		o[key] = who.get(key)
 	o["look"] = lk
-	outfit = o
-	_mac()
-	_dat_tay()
+	return o
 
 
 ## Bóng người (world tắt khi đứng xa).

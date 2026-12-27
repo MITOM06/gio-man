@@ -48,14 +48,14 @@ const GEAR := {
 const GEAR_ORDER := ["mau", "sung", "lan", "nhom", "ao_ca", "lao", "ao_thu", "tui_dan", "bao_kiem"]
 
 
-## Hệ số thời gian nạp súng theo Túi đạn da.
+## Hệ số thời gian nạp súng theo Túi đạn da và trang phục đang mặc.
 static func reload_mult() -> float:
-	return 1.0 - 0.12 * level("gear", "tui_dan")
+	return (1.0 - 0.12 * level("gear", "tui_dan")) * Wardrobe.mult("nap", false)
 
 
-## Hệ số sát thương cận chiến theo Bao kiếm da rắn.
+## Hệ số sát thương cận chiến theo Bao kiếm da rắn và trang phục đang mặc.
 static func melee_mult() -> float:
-	return 1.0 + 0.10 * level("gear", "bao_kiem")
+	return (1.0 + 0.10 * level("gear", "bao_kiem")) * Wardrobe.mult("chem")
 
 
 ## Tên hàng đã dịch theo ngôn ngữ đang chơi.
@@ -221,7 +221,7 @@ static func price(id: String, port_index: int, sell: bool) -> int:
 	var h := hash(str(port_index) + id + str(day))
 	var swing := 0.7 + float(h % 1000) / 1000.0 * 0.7          # 0,7 .. 1,4 theo cảng, theo ngày
 	var p := base * swing
-	return maxi(1, int(round(p * (0.8 if sell else 1.15))))
+	return maxi(1, int(round(p * (0.8 if sell else 1.15 * Wardrobe.mult("gia", false)))))
 
 
 ## Tỉ lệ áp lên thông số tàu người chơi theo nâng cấp.

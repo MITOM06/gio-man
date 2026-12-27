@@ -1,6 +1,6 @@
 class_name PortPanel
 extends PanelContainer
-## Bảng cảng: chợ (mua bán hàng hoá), nâng cấp tàu, trang bị nhân vật, trang trí tàu.
+## Bảng cảng: chợ (mua bán hàng hoá), nâng cấp tàu, trang bị và trang phục nhân vật, trang trí tàu.
 
 signal closed
 
@@ -18,7 +18,8 @@ var _cargo: Label
 var _tab := "market"
 var _tab_buttons := {}
 var _pick := {}                # tab Trang trí: bộ sơn / buồm / cờ đang xem thử (chưa mua)
-var _prev_pivot: Node3D        # tàu xem thử trong khung bên trái
+var _suit := ""                # tab Trang phục: bộ đang xem thử
+var _prev_pivot: Node3D        # tàu / người xem thử trong khung bên trái
 var _prev_yaw := 0.6
 static var _icons := {}
 
@@ -48,12 +49,15 @@ func _ready() -> void:
 	top.add_child(_cargo)
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 2)
-	for t: Array in [["market", "Chợ"], ["crew", "Thuỷ thủ"], ["prisoners", "Tù binh"], ["ship", "Nâng cấp tàu"], ["ammo", "Đạn pháo"], ["arms", "Vũ khí"], ["gear", "Trang bị"], ["fleet", "Hạm đội"], ["paint", "Trang trí"]]:
+	for t: Array in [["market", "Chợ"], ["crew", "Thuỷ thủ"], ["prisoners", "Tù binh"], ["ship", "Nâng cấp tàu"], ["ammo", "Đạn pháo"], ["arms", "Vũ khí"], ["gear", "Trang bị"], ["outfit", "Trang phục"], ["fleet", "Hạm đội"], ["paint", "Trang trí"]]:
 		var b := SettingsPanel.button(tr(str(t[1]), &"tab" if t[0] == "crew" else &""), 18)   # "Thuỷ thủ" tab = "Crew", khác người "Sailor"
 		var id: String = t[0]
 		b.pressed.connect(func() -> void:
 			if id == "paint" and _tab != "paint":
 				_pick = Game.paint.duplicate()
+			if id == "outfit" and _tab != "outfit":
+				_suit = Game.outfit
+				_prev_yaw = 0.35
 			_tab = id
 			refresh())
 		_tab_buttons[id] = b
@@ -85,6 +89,9 @@ func open(index: int, name_: String, tab := "market", ashore_ := true) -> void:
 	port_name = name_
 	_tab = tab
 	_pick = Game.paint.duplicate()
+	_suit = Game.outfit
+	if tab == "outfit":
+		_prev_yaw = 0.35
 	visible = true
 	refresh()
 
@@ -173,6 +180,8 @@ func refresh() -> void:
 	match _tab:
 		"paint":
 			_build_paint()
+		"outfit":
+			_build_outfits()
 		"home":
 			_body.add_child(SettingsPanel.label(tr("Căn cứ của bạn. Công trình hiện ra trên đảo theo cấp."), 15))
 			var waiting := Home.chest()
@@ -392,12 +401,7 @@ func refresh() -> void:
 				var c := Economy.cost(_tab, id)
 				b.disabled = lv >= mx or not Economy.can_pay(c)
 				if lv < mx and b.disabled:
-					var lack := {}
-					for k: String in c:
-						var have_k := Game.gold if k == "gold" else int(Game.res.get(k, 0))
-						if have_k < int(c[k]):
-							lack[k] = int(c[k]) - have_k
-					b.set_meta("why", tr("Còn thiếu: %s") % Economy.cost_text(lack))
+					b.set_meta("why", _lack(c))
 				var block := Economy.upgrade_block(_tab, id)
 				if block != "":
 					b.disabled = true
@@ -459,6 +463,145 @@ func _short(price: int) -> String:
 
 
 # ---------- Trang trí tàu ----------
+
+## Còn thiếu bao nhiêu để trả giá c.
+func _lack(c: Dictionary) -> String:
+	var lack := {}
+	for k: String in c:
+		var have := Game.gold if k == "gold" else int(Game.res.get(k, 0))
+		if have < int(c[k]):
+			lack[k] = int(c[k]) - have
+	return tr("Còn thiếu: %s") % Economy.cost_text(lack)
+
+
+# ---------- Trang phục (AK4) ----------
+
+## Trái: người thật mặc thử, xoay chậm. Phải: mỗi hàng một bậc, viền thẻ mang màu bậc.
+func _build_outfits() -> void:
+	if not Wardrobe.LIST.has(_suit):
+		_suit = Game.outfit
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 18)
+	_body.add_child(h)
+	var left := VBoxContainer.new()
+	left.custom_minimum_size = Vector2(300, 0)
+	left.add_theme_constant_override("separation", 6)
+	h.add_child(left)
+	_suit_preview(left)
+	var rank: Dictionary = Wardrobe.TIERS[Wardrobe.tier(_suit)]
+	left.add_child(SettingsPanel.label(tr(str(Wardrobe.LIST[_suit]["name"])), 21, rank["color"], "bold"))
+	left.add_child(SettingsPanel.label("%s  ·  %s" % [tr(str(rank["name"])), Wardrobe.stat_text(_suit)], 15))
+	var mine := Wardrobe.owns(_suit)
+	var on := Game.outfit == _suit
+	var ok := mine or Economy.can_pay(Wardrobe.cost(_suit))
+	if not ok:
+		left.add_child(SettingsPanel.label(_lack(Wardrobe.cost(_suit)), 15, UIStyle.RED, "medium"))
+	var b := SettingsPanel.button(tr("Đang mặc") if on else (tr("Mặc bộ này") if mine else tr("Mua và mặc")), 17)
+	b.disabled = on or not ok
+	b.pressed.connect(suit_wear)
+	left.add_child(b)
+
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	h.add_child(grid)
+	for t in Wardrobe.TIERS.size():
+		var lb := SettingsPanel.label(tr(str(Wardrobe.TIERS[t]["name"])), 15, Wardrobe.TIERS[t]["color"], "bold")
+		lb.custom_minimum_size = Vector2(92, 0)
+		lb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		grid.add_child(lb)
+		var ids := Wardrobe.ORDER.filter(func(id: String) -> bool: return Wardrobe.tier(id) == t)
+		for i in 3:
+			grid.add_child(_suit_card(ids[i]) if i < ids.size() else Control.new())
+
+
+func _suit_card(id: String) -> Button:
+	var col: Color = Wardrobe.TIERS[Wardrobe.tier(id)]["color"]
+	var picked := id == _suit
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(204, 80)
+	for st: String in ["normal", "hover", "pressed"]:
+		var bg := UIStyle.HOVER if picked or st == "hover" else UIStyle.RAISED
+		b.add_theme_stylebox_override(st, UIStyle.box(bg, Color(col, 1.0 if picked else 0.45), 2 if picked else 1, 8.0))
+	var v := VBoxContainer.new()
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 1)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(v)
+	var state := tr("Đang mặc") if Game.outfit == id else (tr("Đã có") if Wardrobe.owns(id) else Economy.cost_text(Wardrobe.cost(id)))
+	for line: Array in [[tr(str(Wardrobe.LIST[id]["name"])), 16, col, "bold"], [Wardrobe.stat_text(id), 13, CREAM, "body"], [state, 13, UIStyle.GREEN if Wardrobe.owns(id) else UIStyle.MUTED, "medium"]]:
+		var l := SettingsPanel.label(line[0], line[1], line[2], line[3])
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(l)
+	b.pressed.connect(func() -> void: suit_pick(id))
+	return b
+
+
+## Chọn một bộ để xem thử (dùng cả cho kịch bản kiểm thử).
+func suit_pick(id: String) -> void:
+	if Wardrobe.LIST.has(id):
+		_suit = id
+		refresh()
+
+
+## Mua bộ đang xem thử (nếu chưa có) rồi mặc luôn.
+func suit_wear() -> void:
+	var had := Wardrobe.owns(_suit)
+	var err := Wardrobe.wear(_suit)
+	if err != "":
+		Game.say(err)
+	else:
+		if not had:
+			Sfx.play("coin")
+		if world != null:
+			world.call("apply_gear")
+	refresh()
+
+
+## Người chơi mặc bộ đang chọn, đứng trước phông tối.
+func _suit_preview(parent: Control) -> void:
+	var box := SubViewportContainer.new()
+	box.custom_minimum_size = Vector2(300, 372)
+	box.stretch = true
+	parent.add_child(box)
+	var vp := SubViewport.new()
+	vp.own_world_3d = true
+	vp.msaa_3d = Viewport.MSAA_4X
+	vp.size = Vector2i(300, 372)
+	box.add_child(vp)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.17, 0.20, 0.22)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.72, 0.80, 0.90)
+	env.ambient_light_energy = 0.55
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_white = 6.0
+	var we := WorldEnvironment.new()
+	we.environment = env
+	vp.add_child(we)
+	for li: Array in [[Vector3(-32, 32, 0), Color(1.0, 0.93, 0.82), 1.5], [Vector3(-15, -150, 0), Color(0.62, 0.76, 1.0), 0.9]]:
+		var sun := DirectionalLight3D.new()
+		sun.rotation_degrees = li[0]
+		sun.light_color = li[1]
+		sun.light_energy = li[2]
+		vp.add_child(sun)
+	_prev_pivot = Node3D.new()
+	_prev_pivot.rotation.y = _prev_yaw
+	vp.add_child(_prev_pivot)
+	var me := Human.create(Wardrobe.look(_suit))
+	_prev_pivot.add_child(me)
+	me.play(Human.A_IDLE)
+	var cam := Camera3D.new()
+	cam.fov = 26.0
+	cam.position = Vector3(0, 1.02, 4.7)
+	cam.rotation_degrees = Vector3(-1.0, 0, 0)
+	vp.add_child(cam)
+	cam.current = true
+
 
 func _build_paint() -> void:
 	if _pick.is_empty():

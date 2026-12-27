@@ -1110,9 +1110,12 @@ func refresh_player_ship() -> void:
 
 ## Áp trang bị nhân vật (máu tối đa...).
 func apply_gear() -> void:
-	var mh := 100.0 + 25.0 * Economy.level("gear", "mau") + 20.0 * Economy.level("gear", "ao_ca") + 15.0 * Economy.level("gear", "ao_thu") + Temple.hp_bonus()
+	var mh := 100.0 + 25.0 * Economy.level("gear", "mau") + 20.0 * Economy.level("gear", "ao_ca") + 15.0 * Economy.level("gear", "ao_thu") + Temple.hp_bonus() + Wardrobe.value("mau")
 	character.hp = character.hp / character.max_hp * mh
 	character.max_hp = mh
+	var want := Wardrobe.look()
+	if str(character.human.outfit["look"]["ma"]) != str(want["look"]["ma"]):
+		character.human.wear_look(want)
 	character.human.set_wear(Game.wear)
 	character.human.set_arms(Game.melee, Game.gun)
 
@@ -6648,7 +6651,7 @@ func _i18n_tour() -> void:
 	scan.call("land")
 	var port_name := str(islands[0].def["port"])
 	var pp: Node = hud.get("_port")
-	for tab: String in ["market", "crew", "prisoners", "ship", "ammo", "arms", "gear", "fleet", "paint", "home"]:
+	for tab: String in ["market", "crew", "prisoners", "ship", "ammo", "arms", "gear", "outfit", "fleet", "paint", "home"]:
 		hud.close_modal()
 		pp.call("open", 0, port_name, tab, true)
 		hud.set("modal", "port")
@@ -8755,6 +8758,8 @@ func _run_scenario() -> void:
 			await load("res://tools/dondich_test.gd").run(self)
 		"dongtac":
 			await (load("res://tools/dongtac_test.gd") as Script).call("run", self)
+		"trangphuc":
+			await (load("res://tools/trangphuc_test.gd") as Script).call("run", self)
 		"leo":
 			await (load("res://tools/leo_test.gd") as Script).call("run", self)
 		"juice":

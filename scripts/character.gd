@@ -146,7 +146,7 @@ func _ready() -> void:
 	cs.position.y = 0.9
 	add_child(cs)
 
-	human = Human.create("player")
+	human = Human.create(Wardrobe.look())
 	add_child(human)
 	human.acts().sway(true)
 	deed = HandDeed.new(self)
@@ -188,9 +188,10 @@ func space_pos() -> Vector3:
 func visibility() -> float:
 	if hidden:
 		return 0.0
+	var k := Wardrobe.mult("kin", false)
 	if crouching:
-		return 0.1 if in_bush else 0.5
-	return 1.25 if _sprinting else 1.0
+		return (0.1 if in_bush else 0.5) * k
+	return (1.25 if _sprinting else 1.0) * k
 
 
 ## Bán kính tiếng động (mét).
@@ -773,7 +774,7 @@ func shoot() -> void:
 		if spread > 0.0:
 			d = d.rotated(camera.global_transform.basis.x, randf_range(-spread, spread)).rotated(Vector3.UP, randf_range(-spread, spread))
 		# Camera đứng sau lưng vài mét nên cộng thêm vào tầm.
-		var end: Vector3 = world.call("player_shot", camera.global_position, d.normalized(), float(gun.dmg), float(gun.range) + 2.0)
+		var end: Vector3 = world.call("player_shot", camera.global_position, d.normalized(), float(gun.dmg) * Wardrobe.mult("sung"), float(gun.range) + 2.0)
 		FX.tracer(world, human.muzzle_position(), end)
 
 
@@ -1539,7 +1540,7 @@ func _do_swim(delta: float, ix: float, iy: float, move: Vector3, blocked: bool) 
 	if underwater and bool(world.call("in_air_pocket", global_position + Vector3(0, 1.62, 0))):
 		breath = minf(1.0, breath + delta * 0.35)      # túi khí dưới tàu úp (AH12)
 	elif underwater:
-		breath -= delta / (BREATH_TIME * (1.0 + 0.5 * Economy.level("gear", "lan")))
+		breath -= delta / (BREATH_TIME * (1.0 + 0.5 * Economy.level("gear", "lan")) * Wardrobe.mult("lan"))
 		if breath <= 0.0:
 			breath = 0.0
 			hp -= 14.0 * delta
@@ -2335,7 +2336,7 @@ func spend(cost: float) -> void:
 ## Chạy nước rút thì hao; ngừng gắng sức một nhịp thì hồi, đứng yên hồi nhanh hơn.
 func _do_stamina(delta: float) -> void:
 	if _sprinting:
-		spend(delta / SPRINT_TIME)
+		spend(delta / (SPRINT_TIME * Wardrobe.mult("suc")))
 		return
 	_rest_t += delta
 	if _rest_t > 0.8:

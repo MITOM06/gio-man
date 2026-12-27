@@ -28,7 +28,7 @@ const NI_DEN := Color(0.085, 0.08, 0.08)
 const VANG_KIM := Color(0.83, 0.62, 0.26)
 const BAC_KIM := Color(0.78, 0.78, 0.76)
 
-## Viền theo bậc trang phục (cửa hàng trang phục dùng sau): trắng, lục, lam, tím, vàng.
+## Viền theo bậc trang phục (tiệm trang phục, Wardrobe.LIST): trắng, lục, lam, tím, vàng.
 const BAC := [Color(0.86, 0.85, 0.80), Color(0.22, 0.46, 0.24), Color(0.16, 0.32, 0.66), Color(0.44, 0.18, 0.56), Color(0.86, 0.62, 0.20)]
 
 const BO := {
@@ -37,6 +37,31 @@ const BO := {
 		"v": {"ghi_le": "len"}, "vien": {"ghi_le": 0.10}, "cu": 0.25, "ban": 0.10, "mu": "ba_goc", "rau": 0.0, "nang": 0.85},
 	"player_khoac": {"k": "truong", "m": {"so_mi": Color(0.84, 0.81, 0.72), "ghi_le": Color(0.34, 0.24, 0.14), "khoac": Color(0.10, 0.15, 0.27), "ve": Color(0.52, 0.10, 0.09), "khan": Color(0.52, 0.09, 0.08), "quan": Color(0.20, 0.17, 0.15), "giay": Color(0.19, 0.12, 0.075), "mu": NI_DEN, "vien": VANG_KIM, "lot": Color(0.40, 0.10, 0.09)},
 		"vien": {"khoac": 0.10, "ve": 0.12}, "cu": 0.2, "ban": 0.08, "mu": "ba_goc", "rau": 0.0, "nang": 0.85},
+	# Tiệm trang phục (Wardrobe.LIST): màu viền do bậc quyết định, bề rộng viền tối thiểu cũng theo bậc.
+	"player_boong": {"k": "tt_gile", "m": {"so_mi": Color(0.80, 0.80, 0.76), "ghi_le": Color(0.17, 0.23, 0.34), "quan": Color(0.70, 0.66, 0.56), "tat": LANH, "giay": DA_NAU, "day": DA_NAU, "khan": Color(0.52, 0.10, 0.09), "mu": Color(0.52, 0.10, 0.09)},
+		"v": {"so_mi": "soc", "quan": "bo", "vien": "lanh"}, "cu": 0.3, "ban": 0.12, "mu": "khan_dau", "rau": 0.0, "nang": 0.85},
+	"player_tho": {"k": "tho", "m": {"so_mi": Color(0.62, 0.55, 0.42), "ghi_le": Color(0.30, 0.20, 0.13), "quan": Color(0.27, 0.27, 0.28), "day": Color(0.32, 0.20, 0.12), "giay": Color(0.17, 0.11, 0.07), "khan": Color(0.60, 0.54, 0.42), "mu": Color(0.30, 0.26, 0.22)},
+		"v": {"vien": "lanh"}, "cu": 0.35, "ban": 0.2, "mu": "mu_len", "rau": 0.0, "nang": 0.85},
+	"player_san": {"k": "dan_khoac", "m": {"so_mi": LANH, "ghi_le": Color(0.42, 0.29, 0.16), "khoac": Color(0.23, 0.26, 0.15), "quan": Color(0.33, 0.25, 0.17), "tat": Color(0.44, 0.40, 0.32), "giay": DA_NAU, "day": DA_NAU, "khan": Color(0.60, 0.52, 0.34), "mu": Color(0.22, 0.16, 0.11), "lot": Color(0.36, 0.28, 0.18)},
+		"v": {"khoac": "da_san", "ghi_le": "da_san"}, "cu": 0.3, "ban": 0.12, "mu": "tron", "rau": 0.0, "nang": 0.85},
+	"player_lan": {"k": "cuop_xan", "m": {"so_mi": Color(0.76, 0.78, 0.74), "ghi_le": Color(0.13, 0.33, 0.33), "khoac": Color(0.13, 0.33, 0.33), "quan": Color(0.62, 0.56, 0.44), "day": Color(0.14, 0.34, 0.34), "khan": Color(0.14, 0.38, 0.38), "mu": Color(0.14, 0.38, 0.38)},
+		"v": {"so_mi": "lanh", "quan": "bo"}, "cu": 0.35, "ban": 0.05, "mu": "khan_dau", "rau": 0.0, "nang": 1.0},
+	"player_buon": {"k": "dan_khoac", "m": {"so_mi": LANH_TRANG, "ghi_le": Color(0.56, 0.42, 0.18), "khoac": Color(0.33, 0.17, 0.10), "quan": Color(0.23, 0.19, 0.16), "tat": LANH_TRANG, "giay": DA_DEN, "khan": LANH_TRANG, "mu": NI_DEN, "lot": Color(0.48, 0.36, 0.18)},
+		"v": {"ghi_le": "gam", "khoac": "len"}, "cu": 0.08, "ban": 0.04, "mu": "ba_goc", "rau": 0.0, "nang": 0.7},
+	"player_tuan": {"k": "linh", "m": {"so_mi": LANH_TRANG, "ghi_le": Color(0.82, 0.79, 0.70), "khoac": Color(0.11, 0.19, 0.27), "ve": Color(0.68, 0.70, 0.70), "quan": Color(0.74, 0.71, 0.62), "tat": Color(0.13, 0.12, 0.12), "giay": DA_DEN, "day": DA_NAU, "lot": Color(0.68, 0.70, 0.70), "mu": NI_DEN},
+		"cu": 0.08, "ban": 0.05, "mu": "ba_goc", "rau": 0.0, "nang": 0.75},
+	"player_dem": {"k": "cuop_gile", "m": {"so_mi": Color(0.105, 0.11, 0.125), "ghi_le": Color(0.055, 0.06, 0.07), "quan": Color(0.075, 0.075, 0.085), "giay": Color(0.05, 0.045, 0.04), "day": Color(0.10, 0.07, 0.05), "khan": Color(0.07, 0.08, 0.11), "mu": Color(0.06, 0.065, 0.08)},
+		"v": {"ghi_le": "da_san"}, "cu": 0.15, "ban": 0.05, "mu": "khan_dau", "rau": 0.0, "nang": 0.7},
+	"player_kiem": {"k": "cuop_khoac", "m": {"so_mi": LANH_TRANG, "ghi_le": Color(0.13, 0.11, 0.11), "khoac": Color(0.36, 0.07, 0.07), "ve": Color(0.12, 0.10, 0.10), "quan": Color(0.12, 0.11, 0.11), "giay": DA_DEN, "day": DA_DEN, "khan": Color(0.12, 0.10, 0.10), "mu": NI_DEN, "lot": Color(0.12, 0.10, 0.10)},
+		"v": {"khoac": "len"}, "cu": 0.1, "ban": 0.05, "mu": "ba_goc", "rau": 0.0, "nang": 0.8},
+	"player_long_ky": {"k": "ngu_lam", "m": {"so_mi": LANH_TRANG, "ghi_le": Color(0.78, 0.68, 0.44), "khoac": Color(0.11, 0.20, 0.15), "ve": Color(0.78, 0.68, 0.44), "quan": Color(0.80, 0.76, 0.66), "giay": DA_DEN, "day": DA_DEN, "lot": Color(0.78, 0.68, 0.44), "mu": Color(0.09, 0.08, 0.07)},
+		"cu": 0.05, "ban": 0.03, "mu": "mu_chop", "rau": 0.0, "nang": 0.7},
+	"player_quy_toc": {"k": "thong_doc", "m": {"so_mi": LANH_TRANG, "ghi_le": Color(0.76, 0.72, 0.62), "khoac": Color(0.23, 0.07, 0.17), "ve": Color(0.76, 0.72, 0.62), "quan": Color(0.23, 0.07, 0.17), "tat": LANH_TRANG, "giay": DA_DEN, "lot": Color(0.76, 0.72, 0.62), "mu": NI_DEN, "khan": LANH_TRANG},
+		"v": {"khoac": "nhung", "ghi_le": "gam", "ve": "gam"}, "cu": 0.0, "ban": 0.0, "mu": "ba_goc", "rau": 0.0, "nang": 0.5},
+	"player_do_doc": {"k": "si_quan", "m": {"so_mi": LANH_TRANG, "ghi_le": Color(0.88, 0.86, 0.79), "khoac": Color(0.035, 0.05, 0.13), "ve": Color(0.88, 0.86, 0.79), "quan": Color(0.88, 0.86, 0.79), "giay": DA_DEN, "day": Color(0.62, 0.45, 0.14), "lot": Color(0.55, 0.06, 0.07), "mu": NI_DEN},
+		"v": {"khoac": "nhung"}, "vien": {"khoac": 0.40, "ve": 0.34, "ghi_le": 0.22}, "cu": 0.0, "ban": 0.0, "mu": "hai_goc", "rau": 0.0, "nang": 0.6},
+	"player_chua_bien": {"k": "truong", "m": {"so_mi": Color(0.10, 0.09, 0.09), "ghi_le": Color(0.42, 0.05, 0.05), "khoac": Color(0.06, 0.055, 0.06), "ve": Color(0.42, 0.05, 0.05), "khan": Color(0.46, 0.05, 0.05), "quan": Color(0.08, 0.075, 0.075), "giay": DA_DEN, "day": Color(0.16, 0.10, 0.06), "mu": NI_DEN, "lot": Color(0.42, 0.05, 0.05)},
+		"v": {"khoac": "nhung", "ghi_le": "gam"}, "vien": {"khoac": 0.36, "ve": 0.30, "ghi_le": 0.20}, "cu": 0.05, "ban": 0.03, "mu": "ba_goc", "rau": 0.0, "nang": 0.85},
 	"sailor": {"k": ["tt_xan", "tt_ho", "tt_gile", "dan_ao", "tt_ngan"], "nu": ["nu_bien", "nu_ngan"],
 		"m": {"so_mi": [LANH, Color(0.86, 0.84, 0.78), Color(0.36, 0.44, 0.56), Color(0.60, 0.50, 0.34), Color(0.52, 0.28, 0.22), Color(0.66, 0.66, 0.64), Color(0.26, 0.32, 0.44)], "ghi_le": [Color(0.32, 0.21, 0.13), Color(0.16, 0.20, 0.28), Color(0.34, 0.12, 0.10), Color(0.24, 0.28, 0.20)],
 			"khoac": [Color(0.16, 0.22, 0.34), Color(0.30, 0.22, 0.15), Color(0.26, 0.28, 0.28)], "ve": [Color(0.16, 0.22, 0.34), Color(0.30, 0.22, 0.15)], "quan": [Color(0.72, 0.68, 0.58), Color(0.34, 0.36, 0.40), Color(0.40, 0.32, 0.23), Color(0.24, 0.24, 0.25), Color(0.52, 0.48, 0.40)],

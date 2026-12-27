@@ -1286,3 +1286,95 @@ msgstr "After a shot you reload while standing or walking; running or striking p
 
 msgid "Đang mở rương, nhặt đồ... mà bước đi hoặc bị đánh thì bỏ dở, chưa được gì"
 msgstr "Walk off or get hit while opening a chest or picking something up and you drop it, gaining nothing"
+
+# Tiệm trang phục (AK4)
+msgid "Trang phục"
+msgstr "Outfits"
+
+msgid "Đang mặc"
+msgstr "Wearing"
+
+msgid "Mặc bộ này"
+msgstr "Wear this"
+
+msgid "Mua và mặc"
+msgstr "Buy and wear"
+
+msgid "Cơ bản"
+msgstr "Basic"
+
+msgid "Khá"
+msgstr "Fine"
+
+msgid "+%d máu"
+msgstr "+%d health"
+
+msgid "Chạy nhanh bền hơn %d%%"
+msgstr "Sprint %d%% longer"
+
+msgid "Nạp súng nhanh hơn %d%%"
+msgstr "Reload guns %d%% faster"
+
+msgid "+%d%% sát thương cận chiến"
+msgstr "+%d%% melee damage"
+
+msgid "+%d%% sát thương súng"
+msgstr "+%d%% gun damage"
+
+msgid "Nín thở lâu hơn %d%%"
+msgstr "Hold breath %d%% longer"
+
+msgid "Khó bị nhìn thấy hơn %d%%"
+msgstr "%d%% harder to spot"
+
+msgid "Mua hàng ở chợ rẻ hơn %d%%"
+msgstr "Market goods %d%% cheaper"
+
+msgid "Đồ đi biển cũ"
+msgstr "Old Sea Clothes"
+
+msgid "Đồ thuỷ thủ"
+msgstr "Sailor's Slops"
+
+msgid "Đồ thợ đóng tàu"
+msgstr "Shipwright's Apron"
+
+msgid "Áo thợ săn"
+msgstr "Hunter's Coat"
+
+msgid "Đồ mò ngọc trai"
+msgstr "Pearl Diver's Shirt"
+
+msgid "Áo lái buôn"
+msgstr "Trader's Coat"
+
+msgid "Áo lính tuần biển"
+msgstr "Coast Guard Coat"
+
+msgid "Áo đạo chích"
+msgstr "Burglar's Blacks"
+
+msgid "Áo kiếm khách"
+msgstr "Duellist's Coat"
+
+msgid "Áo khoác thuyền trưởng"
+msgstr "Captain's Coat"
+
+msgid "Áo long kỵ binh"
+msgstr "Dragoon's Coat"
+
+msgid "Áo nhung quý tộc"
+msgstr "Noble's Velvet"
+
+msgid "Lễ phục đô đốc"
+msgstr "Admiral's Full Dress"
+
+msgid "Áo chúa biển"
+msgstr "Sea Lord's Coat"
+
+msgid "Không tăng chỉ số nào"
+msgstr "No bonus"
+
+msgid "Không có bộ này."
+msgstr "No such outfit."
+

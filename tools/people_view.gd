@@ -4,7 +4,7 @@ extends Node3D
 ## Nhiều ảnh:  godot res://tools/people_view.tscn -- <thư mục>/ "tên|góc|nhóm|animation|thời điểm|cầm" "tên|…" …
 ##   góc: front | back | side | quarter | head | bust | face (sát mặt người đứng giữa) | hand | feet | shoe; thêm "@8" = máy ảnh lùi 8 m
 ##        (xem lưới xa).
-##   nhóm: mix | crew | town | skins | few | duo | quan (quân ba nước, mỗi nước 5 cấp) | cuop (ba băng) | mat (nhiều khuôn mặt) | toc_m | toc_f | rau | mu |
+##   nhóm: mix | crew | town | skins | few | duo | quan (quân ba nước, mỗi nước 5 cấp) | cuop (ba băng) | mat (nhiều khuôn mặt) | toc_m | toc_f | rau | mu | tiem hoặc tiem:<id>,<id> (Wardrobe.LIST) |
 ##        "ma:<mã>,<mã>:f,<mã>:m:12" = bất kỳ bộ nào trong HumanOutfit.BO (f nữ, m nam, số cuối = seed).
 ##   animation: tên animation (Walk, Sprint, Sword_Attack, Swim_Fwd, Sitting_Idle…), climb_wall / climb_hang, helm, hoặc A+B = nửa thân trên B.
 ##   cầm: none | sword | pistol | mã súng / kiếm trong Weapons.
@@ -142,6 +142,9 @@ func _nhom(group: String) -> Array:
 		"mu":
 			for t: String in ["ba_goc", "hai_goc", "rom", "tron", "khan_dau", "mu_len", "mu_chop", "mu_long", "mu_tru", "mu_vai"]:
 				people.append([{"ma": "sailor" if t != "mu_vai" else "villager", "mu": t, "skin": people.size() % 3}, people.size() + 9, 1 if t == "mu_vai" else 0])
+		_ when group.begins_with("tiem"):
+			for id: String in (Wardrobe.ORDER if group == "tiem" else Array(group.substr(5).split(","))):
+				people.append([Wardrobe.look(id), 7, 0])
 		_ when group.begins_with("ma:"):
 			for m: String in group.substr(3).split(","):
 				var q := m.split(":")

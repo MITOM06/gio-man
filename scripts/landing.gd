@@ -946,7 +946,7 @@ func _start_row(kind: String, from: Vector3, dir: Vector3, used: int, looks: Arr
 	var sc: Vector3 = Game.boats(_ship.spec).scale
 	var seats := int(Game.boats(_ship.spec).seats)
 	var right := dir.cross(Vector3.UP)
-	var people: Array = [Human.resolve_outfit("player", -1)]
+	var people: Array = [Wardrobe.look()]
 	people.append_array(looks)
 	_rows = []
 	var run := 18.0
