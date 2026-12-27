@@ -183,6 +183,19 @@ def cung(v, A, f):
     return out
 
 
+def da_trong_tay(s, v, f, W, la_da, vis):
+    """Da nằm sâu trong ống tay (tia nhìn lọt qua cổ tay áo nên chưa bị bỏ): gập khuỷu là đâm ra ngoài vải."""
+    c = v[f].mean(1); bo = np.zeros(len(f), bool)
+    for S_ in "LR":
+        co, kh, va_ = (np.asarray(s.J[f"DEF-{q}.{S_}"]).reshape(-1)[:3] for q in ("hand", "forearm", "upper_arm"))
+        w = sum(W[:, i] for i, n in enumerate(N) if n.endswith("." + S_) and any(q in n for q in ("upper_arm", "forearm", "hand", "f_", "thumb")))[f].mean(1)
+        L = np.linalg.norm(kh - co); x = (c - co) @ (kh - co) / L; x = np.where(x > L, L + np.maximum((c - kh) @ (va_ - kh) / np.linalg.norm(va_ - kh), 0), x)
+        vai = ~la_da & (w > 0.6)
+        if vai.sum() > 60:
+            bo |= la_da & (w > 0.6) & (x > np.percentile(x[vai], 1) + 0.05) & (vis < 40)
+    return bo
+
+
 def ghep_ref(ten):
     """Ghép trên dáng tham chiếu: dict tĩnh (dùng chung mọi dáng)."""
     g, mon, pk, chan, ds = kieu.KIEU[ten]; s = May(g); ref = do.REF[g]
@@ -243,6 +256,7 @@ def ghep_ref(ten):
     if chan != "tran":
         noi &= ~(la_da & (y < 0.10))
     giu |= noi & ~(la_da & (vis == 0) & False)
+    giu &= ~da_trong_tay(s, va, fa, np.concatenate([D.a["W"], A["W"]]), la_da, vis)
     fa = fa[giu]; u, inv = np.unique(fa, return_inverse=True); fa = inv.reshape(-1, 3)
     R = dict(v=va[u], f=fa, h=np.unique(ha[u], return_inverse=True)[1], W=np.concatenate([D.a["W"], A["W"]])[u], uv=np.concatenate([D.a["uv"], A["uv"]])[u],
              kenh=np.concatenate([np.zeros(nd), A["kenh"]])[u].astype(int), vai=np.concatenate([np.zeros(nd), A["vai"]])[u].astype(int), tang=np.concatenate([np.zeros(nd), A["tang"]])[u].astype(int),
