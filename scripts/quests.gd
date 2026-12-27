@@ -673,7 +673,7 @@ func _check_ships(focus: Vector3) -> void:
 			continue
 		var prev: int = world.get("spawn_tier")
 		if q.has("tier"):
-			world.set("spawn_tier", clampi(int(q["tier"]), 0, Game.SHIPS.size() - 1))
+			world.set("spawn_tier", clampi(int(q["tier"]), 0, Game.TOP_TIER))
 		# Lấy đúng tàu vừa sinh: tàu buôn lớn kéo theo tàu hộ tống đứng cuối danh sách.
 		var e: Ship = world.call("_spawn_enemy", true, "", z)
 		world.set("spawn_tier", prev)
@@ -848,7 +848,7 @@ func desc_of(q: Dictionary) -> String:
 			"ship":
 				var sd := tr("Tàu %s đang chở hàng quý quanh vùng đánh dấu trên hải đồ. Đánh chìm hoặc áp mạn chiếm lấy.") % str(q.get("name", ""))
 				if q.has("tier"):
-					sd += " " + tr("Tàu cỡ %s.") % tr(str(Game.SHIPS[clampi(int(q["tier"]), 0, Game.SHIPS.size() - 1)]["name"]))
+					sd += " " + tr("Tàu cỡ %s.") % tr(str(Game.SHIPS[clampi(int(q["tier"]), 0, Game.TOP_TIER)]["name"]))
 				return sd
 			"treasure":
 				return tr("Tấm bản đồ chỉ một chỗ chôn rương trên %s. Tới gần dấu X rồi đào lên.") % isl

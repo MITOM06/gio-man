@@ -402,7 +402,7 @@ func _update_sails(delta: float) -> void:
 		if sail["kind"] == "square":
 			n.scale = Vector3(1.0, lerpf(0.05, 1.0, f), lerpf(0.3, 1.0, f))
 		else:
-			n.visible = f > 0.5
+			(n as GeometryInstance3D).set_instance_shader_parameter("furl", 1.0 - f)      # cuốn: vải dồn dần về cột / dây chằng
 		# Gió càng mạnh, neo đã nhổ thì buồm càng căng.
 		(n as GeometryInstance3D).set_instance_shader_parameter("fill", fill * (0.7 if anchored else 1.0))
 

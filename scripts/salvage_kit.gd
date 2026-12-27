@@ -133,8 +133,9 @@ static func mat(slime := 0.0, line := -10.0, wet := 1.0) -> ShaderMaterial:
 	var src := ShipBuilder._detail_mat() as ShaderMaterial
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/salvage.gdshader")
-	for p: String in ["grain", "grain_n", "noise"]:
-		m.set_shader_parameter(p, src.get_shader_parameter(p))
+	m.set_shader_parameter("noise", src.get_shader_parameter("noise"))
+	m.set_shader_parameter("grain", load("res://assets/polyhaven/hull_detail.jpg"))
+	m.set_shader_parameter("grain_n", load("res://assets/polyhaven/hull_normal.jpg"))
 	m.set_shader_parameter("caustic", DiveSite.caustic_tex())
 	m.set_shader_parameter("slime", slime)
 	m.set_shader_parameter("line", line)

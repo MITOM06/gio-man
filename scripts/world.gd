@@ -2202,10 +2202,7 @@ func spawn_boss(id: String) -> Ship:
 	if str(info.style) == "ghost" and weather != null:
 		weather.call("set_state", "fog", false)
 	var warn := ""
-	var mine := 0
-	for i2 in Game.SHIPS.size():
-		if str(Game.SHIPS[i2]["id"]) == Game.current:
-			mine = i2
+	var mine := Game.tier(Game.current)
 	if mine < int(info.tier) - 1:
 		warn = tr(" Tàu bạn còn nhỏ hơn nó nhiều: đánh không lại thì chạy.")
 	Game.say(tr("%s đang tới. %s%s") % [tr(str(info.name)), tr(str(info.rumor)), warn])
@@ -3530,7 +3527,7 @@ func _plan_enemy(near_player: bool, faction: String, at: Variant, nat_override: 
 	var nat: String = nat_override if nat_override != "" else str(who[1])
 	var pirate := fac == "pirate"
 	var navy := fac == "navy"
-	var t := spawn_tier if spawn_tier >= 0 else maxi(Nations.tier_at(pos, islands[0].position, fac), min_tier)
+	var t := spawn_tier if spawn_tier >= 0 else Nations.ship_for(fac, nat, maxi(Nations.tier_at(pos, islands[0].position, fac), min_tier))
 	var base: Dictionary = Game.SHIPS[t]
 	var s: Dictionary = base.duplicate()
 	s["hp"] = float(base["hp"]) * (1.0 if navy else (0.8 if pirate else 0.65))
@@ -3589,7 +3586,15 @@ func _enemy_ready(plan: Dictionary) -> Ship:
 	e.crew_max = sts.size()
 	e.crew_count = int(round(sts.size() * randf_range(0.75, 1.0)))
 	# Tàu buôn lớn thường đi thành đoàn có tàu tuần tra hộ tống.
-	if fac == "merchant" and int(plan["tier"]) >= 3 and randf() < 0.4 and enemies.size() < MAX_ENEMIES + 2:
+	# Galleon chở kho báu thì luôn có hai chiếc đi kèm (Game.SHIPS "escorts").
+	var guard := 0
+	if fac == "merchant":
+		guard = int((plan["spec"] as Dictionary).get("escorts", 0))
+		if guard == 0 and Game.grade_of(int(plan["tier"])) >= 3 and randf() < 0.4:
+			guard = 1
+	for k in guard:
+		if enemies.size() >= MAX_ENEMIES + 2:
+			break
 		var esc_nat := nat if nat != "" and Nations.LIST[nat]["kind"] == "nation" else ""
 		if plan.has("soon"):
 			_spawn_soon(false, "navy", e.global_position, esc_nat, -1, {"escort_of": e})
@@ -7386,7 +7391,7 @@ func _econ_broadside(ship_id: String, upg: int, home: int, fac: String, arena: V
 	Crew.hire(999, me.crew_max)
 	on_crew_hired()
 	Game.morale = 100.0
-	spawn_tier = Game.tier(ship_id)      # đo cân bằng: địch ngang cỡ
+	spawn_tier = Game.ship_index(ship_id)      # đo cân bằng: địch ngang cỡ
 	var foe := _spawn_enemy(true, fac)
 	spawn_tier = -1
 	if foe == null:
@@ -8440,7 +8445,7 @@ func _b2_cross(mine_id: String, foe_tier: int, tag: String) -> Dictionary:
 ## Trận AI đánh nhau không người chơi trên tàu ngang cỡ: tính giờ tới khi một bên hết người / đầu hàng.
 func _b2_long(ship_id: String) -> Dictionary:
 	await _b2_reset(ship_id)
-	var e: Ship = await _b2_foe(Game.tier(ship_id))
+	var e: Ship = await _b2_foe(Game.ship_index(ship_id))
 	_start_boarding(e)
 	# Người chơi đứng ngoài cuộc.
 	character.set_active(false)
@@ -8491,7 +8496,7 @@ func _test_boarding2() -> void:
 				for i in 40:
 					var e := _spawn_enemy(false, "pirate", home + Vector3(0, 0, -dist))
 					if e != null:
-						tiers.append(int(e.get_meta("tier")))
+						tiers.append(Game.grade_of(int(e.get_meta("tier"))))
 						enemies.erase(e)
 						e.free()
 				got.append(tiers)
@@ -8504,7 +8509,7 @@ func _test_boarding2() -> void:
 		ok.call(not near.is_empty() and int(near.max()) <= 2, "gan_cang_toan_tau_nho")
 		ok.call(not far.is_empty() and int(far.min()) >= 3 and int(far.max()) >= 6, "xa_cang_co_tau_lon")
 		var h := _spawn_enemy(false, "navy", home + Vector3(0, 0, -900), "", Nations.HUNTER_TIER[2])
-		ok.call(h != null and int(h.get_meta("tier")) >= Nations.HUNTER_TIER[2], "truy_na_cao_goi_tau_manh")
+		ok.call(h != null and Game.grade_of(int(h.get_meta("tier"))) >= Nations.HUNTER_TIER[2], "truy_na_cao_goi_tau_manh")
 
 	if run.call("climb"):
 		var up: Dictionary = await _b2_cross("thuyen_chai", 7, "leo")
@@ -10049,7 +10054,7 @@ func _run_scenario() -> void:
 			# A) gài trên boong rồi đu dây về tàu mình; B) gài trong kho thuốc súng (tàu đầy máu vẫn chìm nhanh);
 			# C) ở lại trên tàu khi nó chìm (phải rơi xuống nước, còn sống); D) chiếm tàu được thêm thùng; E) mua ở cảng.
 			_test_ship()
-			spawn_tier = Game.tier(Game.current)   # kịch bản này cần địch ngang cỡ tàu mình
+			spawn_tier = Game.ship_index(Game.current)   # kịch bản này cần địch ngang cỡ tàu mình
 			await _wait(0.5)
 			for e_v in enemies.duplicate():
 				(e_v as Node).queue_free()
@@ -10110,7 +10115,7 @@ func _run_scenario() -> void:
 			# --- B: kho thuốc súng ---
 			Game.charges = PowderKeg.MAX
 			var keep_tier := spawn_tier
-			spawn_tier = maxi(spawn_tier, Game.tier("manh_ho"))      # tàu địch cỡ có kho thuốc súng
+			spawn_tier = maxi(spawn_tier, Game.ship_index("manh_ho"))      # tàu địch cỡ có kho thuốc súng
 			var eb := await _charge_stage(1.0, "")
 			spawn_tier = keep_tier
 			var room_b := {}
@@ -14890,7 +14895,7 @@ func _run_scenario() -> void:
 				var a: Dictionary = quests.call("make_contract", "ship")
 				seed(100 + k)
 				(quests.get("_rng") as RandomNumberGenerator).seed = 100 + k
-				Game.current = str(Game.SHIPS[Game.SHIPS.size() - 1]["id"])
+				Game.current = str(Game.SHIPS[Game.TOP_TIER]["id"])
 				var b: Dictionary = quests.call("make_contract", "ship")
 				var zx := Vector3(float(a["zone"][0]), 0, float(a["zone"][1]))
 				if a["tier"] != b["tier"] or a["reward"] != b["reward"] or (zx.distance_to(home) < 1800.0 and int(a["tier"]) > 2):

@@ -65,7 +65,11 @@ static func res_name(id: String) -> String:
 
 static func level(kind: String, id: String) -> int:
 	var d: Dictionary = Game.upgrades if kind == "ship" else Game.gear
-	return int(d.get(id, 0))
+	var lv := int(d.get(id, 0))
+	# Ketch chở súng cối: khẩu cối cấp 1 đóng sẵn theo tàu.
+	if kind == "ship" and id == "coi" and lv == 0:
+		return int(Game.current_spec().get("mortar", 0))
+	return lv
 
 
 ## Chi phí lên cấp kế tiếp: {gold, go, sat, ...}.
@@ -150,13 +154,13 @@ const BRIBE_PER_STAR := 350      # hối lộ lính gác cảng xoá truy nã: v
 
 static func ship_loot(tier: int, faction: String) -> int:
 	var base: Dictionary = Game.SHIPS[clampi(tier, 0, Game.SHIPS.size() - 1)]
-	return int((LOOT_BASE + float(base["price"]) * LOOT_PRICE) * float(LOOT_FACTION.get(faction, 1.0)))
+	return int((LOOT_BASE + float(base["price"]) * LOOT_PRICE) * float(LOOT_FACTION.get(faction, 1.0)) * float(base.get("loot", 1.0)))
 
 
 # ---------- Kho hàng ----------
 
 static func capacity() -> int:
-	return 40 + Game.tier(Game.current) * 20 + level("ship", "kho") * 40
+	return 40 + Game.tier(Game.current) * 20 + level("ship", "kho") * 40 + int(Game.current_spec().get("cargo", 0))
 
 
 static func cargo() -> int:
@@ -185,6 +189,7 @@ static func loot_cargo(faction: String, tier: int, mult := 1.0) -> String:
 	var total := 0.0
 	for k: String in weights:
 		total += float(weights[k])
+	tier = Game.grade_of(tier)
 	var got_by: Dictionary = {}       # gộp theo loại hàng, khỏi in "7 đường, 7 đường" (no-tr)
 	var picks := 2 + tier / 2
 	for i in picks:

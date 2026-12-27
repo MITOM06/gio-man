@@ -96,7 +96,39 @@ static func tier_at(pos: Vector3, home: Vector3, fac: String) -> int:
 		t += 1
 		if band == 0:
 			t = mini(t, NEAR_NAVY_MAX)
-	return mini(t, Game.SHIPS.size() - 1)
+	return mini(t, Game.TOP_TIER)
+
+
+## Bộ tàu riêng của mỗi nước / mỗi băng (AL1): cỡ (0..8) -> các loại tàu hay dùng, chọn đều tay. Cỡ không ghi thì
+## dùng tàu gốc của cỡ đó. Nhìn dáng buồm từ xa là đoán được của ai: Đông Lam cutter và thuyền chiến hai tầng pháo,
+## Xích Thạch galleon chở vàng, Bạch Hải fluyt và tàu săn cá voi; Đầu Lâu chuộng tàu to, Rắn Lục tàu nhanh buồm
+## tam giác, Cá Nhám vớ được gì đi nấy, kể cả tàu hoả công.
+const FLEETS := {
+	"navy": {
+		"dong_lam": {1: ["cat_song"], 2: ["cat_song", "hai_yen"], 3: ["dieu_hau", "song_bac"], 7: ["thanh_tri", "hoang_long"], 8: ["thanh_tri"]},
+		"xich_thach": {3: ["song_bac", "sam_dem"], 8: ["long_vuong", "thanh_tri"]},
+		"bach_hai": {1: ["cat_song", "en_bien"], 3: ["dieu_hau", "sam_dem"], 7: ["thanh_tri", "than_phong"], 8: ["thanh_tri", "long_vuong"]},
+	},
+	"merchant": {
+		"dong_lam": {3: ["kinh_ngu", "song_bac"], 4: ["hai_thuong", "manh_ho"], 5: ["hai_thuong"], 6: ["dong_an"], 7: ["dong_an"], 8: ["dong_an"]},
+		"xich_thach": {4: ["hai_thuong", "manh_ho"], 6: ["dong_an", "than_phong"], 7: ["kho_vang"], 8: ["kho_vang"]},
+		"bach_hai": {2: ["hai_yen", "kinh_ngu"], 3: ["kinh_ngu"], 4: ["hai_thuong"], 5: ["hai_thuong"], 6: ["dong_an"], 7: ["dong_an", "hoang_long"], 8: ["dong_an"]},
+	},
+	"pirate": {
+		"dau_lau": {2: ["hai_yen", "duoc_troi"], 5: ["bao_tap", "manh_ho"], 7: ["hoang_long", "kho_vang"]},
+		"ran_luc": {1: ["cat_song", "en_bien"], 3: ["dieu_hau"], 4: ["mui_lao"], 5: ["mui_lao", "bao_tap"], 6: ["mui_lao", "than_phong"]},
+		"ca_nham": {2: ["duoc_troi", "hai_yen"], 3: ["sam_dem", "kinh_ngu"], 4: ["mui_lao", "hai_thuong"], 5: ["bao_tap", "hai_thuong"], 6: ["than_phong", "dong_an"]},
+	},
+}
+
+
+## Vị trí trong Game.SHIPS của con tàu cỡ grade mà phe này đưa ra biển.
+static func ship_for(fac: String, nat: String, grade: int) -> int:
+	var set_v: Dictionary = (FLEETS.get(fac, {}) as Dictionary).get(nat, {})
+	var ids: Array = set_v.get(grade, [])
+	if ids.is_empty():
+		return grade
+	return Game.ship_index(str(ids[randi() % ids.size()]))
 
 
 ## Chọn loại tàu + phe cho tàu sinh ra ở pos. kind: "" = tuỳ vùng, hoặc ép loại.
@@ -137,19 +169,19 @@ static func ship_colors(fac: String, nat: String) -> Dictionary:
 		"dong_lam":
 			if fac == "navy":
 				return {"hull": Color(0.09, 0.15, 0.32), "stripe": Color(0.86, 0.82, 0.64), "sail": Color(0.96, 0.96, 0.93)}
-			return {"stripe": Color(0.30, 0.48, 0.85)}
+			return {"stripe": Color(0.24, 0.33, 0.50)}
 		"xich_thach":
 			if fac == "navy":
 				return {"hull": Color(0.27, 0.07, 0.06), "stripe": Color(0.82, 0.63, 0.22), "sail": Color(0.94, 0.88, 0.76)}
-			return {"stripe": Color(0.80, 0.25, 0.18)}
+			return {"stripe": Color(0.52, 0.17, 0.12), "sail": Color(0.84, 0.74, 0.58)}
 		"bach_hai":
 			if fac == "navy":
 				return {"hull": Color(0.30, 0.30, 0.28), "stripe": Color(0.92, 0.92, 0.88), "sail": Color(0.97, 0.97, 0.95)}
-			return {"stripe": Color(0.40, 0.75, 0.52)}
+			return {"stripe": Color(0.33, 0.44, 0.35), "hull": Color(0.30, 0.215, 0.14)}
 		"ran_luc":
-			return {"hull": Color(0.06, 0.12, 0.07), "stripe": Color(0.16, 0.42, 0.18), "sail": Color(0.30, 0.34, 0.27)}
+			return {"hull": Color(0.06, 0.12, 0.07), "stripe": Color(0.17, 0.28, 0.17), "sail": Color(0.31, 0.33, 0.255)}
 		"ca_nham":
-			return {"hull": Color(0.17, 0.18, 0.19), "stripe": Color(0.56, 0.58, 0.61), "sail": Color(0.46, 0.46, 0.45)}
+			return {"hull": Color(0.17, 0.18, 0.19), "stripe": Color(0.47, 0.475, 0.47), "sail": Color(0.47, 0.455, 0.43)}
 	return {}
 
 

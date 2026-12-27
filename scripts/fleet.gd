@@ -50,7 +50,7 @@ static func expected_gold(e: Dictionary, mission: String) -> int:
 
 static func risk(e: Dictionary, mission: String) -> float:
 	# Tàu càng lớn càng khó mất.
-	return float(MISSIONS[mission].risk) * clampf(1.0 - int(e.tier) * 0.09, 0.3, 1.0)
+	return float(MISSIONS[mission].risk) * clampf(1.0 - Game.grade_of(int(e.tier)) * 0.09, 0.3, 1.0)
 
 
 static func sell_price(e: Dictionary) -> int:

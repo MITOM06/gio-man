@@ -116,7 +116,7 @@ static func _cargo(fac: String, tier: int, mult: float) -> float:
 		return float(_cargo_cache[key])
 	var keep_cur := Game.current
 	var keep_upg := Game.upgrades.duplicate()
-	Game.current = str(Game.SHIPS[Game.SHIPS.size() - 1]["id"])
+	Game.current = str(Game.SHIPS[Game.TOP_TIER]["id"])
 	Game.upgrades = {"kho": 3}
 	var tot := 0.0
 	var units := 0.0
@@ -152,7 +152,7 @@ static func _over_foes(pt: int, f: Callable) -> float:
 	var steps: Array = _wconst("ENEMY_TIER_STEPS")
 	var s := 0.0
 	for d: int in steps:
-		s += float(f.call(clampi(pt + d, 0, Game.SHIPS.size() - 1)))
+		s += float(f.call(clampi(pt + d, 0, Game.TOP_TIER)))
 	return s / steps.size()
 
 

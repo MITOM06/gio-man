@@ -291,7 +291,7 @@ func _job_shop() -> void:
 	if w._dead or w._land_island == null or not w._land_island.has_port:
 		return
 	if rng.randf() < 0.5:
-		w.shop_buy(Game.SHIPS[rng.randi() % Game.SHIPS.size()].id)
+		w.shop_buy(Game.shop_ships()[rng.randi() % Game.shop_ships().size()].id)
 		await _wait(0.5)
 	# Ghé cảng thì mua đầy kho đạn như người chơi (AB1), kẻo các lượt đánh sau hết đạn không còn bắn.
 	for kind: String in Ammo.ORDER:

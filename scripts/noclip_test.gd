@@ -422,7 +422,7 @@ func _life(id: String) -> void:
 func _battle(id: String) -> void:
 	seed(int(OS.get_environment("GM_SEED")) + 7)
 	await world._b2_reset(id)
-	var e: Ship = await world._b2_foe(Game.tier(id))
+	var e: Ship = await world._b2_foe(Game.ship_index(id))
 	world._start_boarding(e)
 	var ch: PlayerCharacter = world.character
 	ch.hp = 99999.0

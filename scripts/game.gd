@@ -90,7 +90,7 @@ const SHIPS := [
 		"length": 25.0, "beam": 6.8, "draft": 2.2, "freeboard": 3.3, "decks": 1, "masts": 2, "guns": 3,
 		"hp": 180.0, "speed": 19.5, "turn": 38.0, "reload": 4.0, "dmg": 10.0,
 		"hull": Color(0.16, 0.24, 0.30), "stripe": Color(0.86, 0.84, 0.78), "sail": Color(0.95, 0.94, 0.90),
-		"desc": "Nhanh nhất vùng biển này. Vỏ mỏng, đánh rồi chạy.",
+		"desc": "Buồm dọc, chạy ngược gió giỏi. Vỏ mỏng, đánh rồi chạy.",
 	},
 	{
 		"id": "hai_yen", "name": "Hải Yến", "cls": "Lugger · 2 cột buồm", "price": 3200,
@@ -141,7 +141,93 @@ const SHIPS := [
 		"hull": Color(0.08, 0.08, 0.10), "stripe": Color(0.92, 0.78, 0.30), "sail": Color(0.97, 0.94, 0.84),
 		"desc": "Ba mươi sáu khẩu pháo. Ai thấy cờ của nó là tự hạ buồm.",
 	},
+	# ---- AL1: tàu thêm sau, luôn nối ở CUỐI bảng: hạm đội, hợp đồng, phá hoại trong save cũ nhớ tàu bằng số thứ tự.
+	# grade = ngang cỡ tàu nào trong chín tàu đầu (0..8): chọn địch, chiến lợi phẩm, kho... tính theo cỡ này (grade_of).
+	# sea_only = xưởng không bán, chỉ gặp trên biển. form = dáng thân (ShipBuilder.profile), rig = cách dựng cột và buồm.
+	{
+		"id": "cat_song", "name": "Cắt Sóng", "cls": "Cutter · 1 cột buồm", "price": 2600, "grade": 1,
+		"length": 22.0, "beam": 7.0, "draft": 2.8, "freeboard": 3.25, "decks": 1, "masts": 1, "guns": 3,
+		"hp": 170.0, "speed": 22.5, "turn": 42.0, "reload": 3.8, "dmg": 10.0, "rig": "cutter",
+		"form": {"bluff": 0.86, "sf": 0.20, "sa": 0.12, "sw": 0.70, "qs": 0.78, "qh": 0.55, "rb": 0.6, "rs": 1.1, "sprit": 1.75},
+		"hull": Color(0.13, 0.13, 0.14), "stripe": Color(0.74, 0.62, 0.36), "sail": Color(0.94, 0.92, 0.86),
+		"desc": "Tàu hải quan: một cột, cánh buồm khổng lồ, nhanh nhất biển. Nhỏ quá, không chở nổi xuồng.",
+	},
+	{
+		"id": "sam_dem", "name": "Sấm Đêm", "cls": "Ketch chở súng cối · 2 cột buồm", "price": 7500, "grade": 3,
+		"length": 30.5, "beam": 9.0, "draft": 3.3, "freeboard": 4.0, "decks": 2, "masts": 2, "guns": 4,
+		"hp": 360.0, "speed": 15.5, "turn": 28.0, "reload": 4.6, "dmg": 11.0, "rig": "ketch", "mortar": 1,
+		"form": {"bluff": 0.52, "fore": 0.30, "sf": 0.17, "sa": 0.20, "sw": 0.74, "fe": -1.0, "fh": 0.0, "qs": 0.74, "qh": 1.3, "tum": 0.05},
+		"hull": Color(0.20, 0.17, 0.14), "stripe": Color(0.60, 0.24, 0.14), "sail": Color(0.88, 0.84, 0.74),
+		"desc": "Boong mũi bỏ trống để đặt súng cối, đóng sẵn từ xưởng. Đi chậm, nhưng pháo đài nào cũng ngán.",
+	},
+	{
+		"id": "dieu_hau", "name": "Diều Hâu", "cls": "Brigantine · 2 cột buồm", "price": 8500, "grade": 3,
+		"length": 34.5, "beam": 8.8, "draft": 3.2, "freeboard": 4.1, "decks": 2, "masts": 2, "guns": 6,
+		"hp": 340.0, "speed": 19.0, "turn": 31.0, "reload": 4.4, "dmg": 11.0, "rig": "brigantine",
+		"form": {"bluff": 0.80, "sf": 0.22, "sa": 0.16, "sw": 0.70, "qh": 1.2, "fh": 0.7, "sprit": 1.2},
+		"hull": Color(0.26, 0.17, 0.10), "stripe": Color(0.80, 0.74, 0.58), "sail": Color(0.93, 0.89, 0.78),
+		"desc": "Cột trước buồm vuông, cột sau buồm dọc: chạy ngược gió giỏi, rượt ai cũng kịp.",
+	},
+	{
+		"id": "hai_thuong", "name": "Hải Thương", "cls": "Fluyt · tàu buôn bụng phệ", "price": 9500, "grade": 4,
+		"length": 36.5, "beam": 11.4, "draft": 4.2, "freeboard": 4.6, "decks": 2, "masts": 3, "guns": 3,
+		"hp": 480.0, "speed": 14.0, "turn": 21.0, "reload": 5.0, "dmg": 11.0, "rig": "fluyt", "cargo": 160,
+		"form": {"bluff": 0.36, "fore": 0.24, "sf": 0.20, "sa": 0.34, "sw": 0.66, "tum": 0.20, "qs": 0.74, "qh": 1.7, "fh": 0.8, "rb": 0.9, "rs": 1.0, "sprit": 1.05},
+		"hull": Color(0.40, 0.28, 0.17), "stripe": Color(0.34, 0.42, 0.34), "sail": Color(0.90, 0.85, 0.72),
+		"desc": "Mạn phình như quả lê, hầm chứa thêm 160 món hàng. Ít pháo, nên đi có bạn.",
+	},
+	{
+		"id": "mui_lao", "name": "Mũi Lao", "cls": "Xebec · 3 cột buồm tam giác", "price": 14000, "grade": 4,
+		"length": 39.0, "beam": 9.0, "draft": 3.0, "freeboard": 4.0, "decks": 2, "masts": 3, "guns": 7,
+		"hp": 380.0, "speed": 20.5, "turn": 32.0, "reload": 4.2, "dmg": 11.0, "rig": "xebec", "oars": 9,
+		"form": {"bluff": 0.70, "fore": 0.42, "sf": 0.26, "sa": 0.22, "sw": 0.62, "fe": -1.0, "fh": 0.0, "qs": 0.76, "qh": 1.1, "rb": 4.2, "rs": 3.6, "sprit": 0.62},
+		"hull": Color(0.34, 0.20, 0.11), "stripe": Color(0.70, 0.30, 0.16), "sail": Color(0.92, 0.86, 0.72),
+		"desc": "Thân thon, ba buồm tam giác lớn, lặng gió thì chèo. Nhanh và lắm pháo, nhưng vỏ mỏng.",
+	},
+	{
+		"id": "kinh_ngu", "name": "Kình Ngư", "cls": "Tàu săn cá voi · 3 cột buồm", "price": 9000, "grade": 3, "sea_only": true,
+		"length": 35.5, "beam": 9.9, "draft": 3.8, "freeboard": 4.7, "decks": 2, "masts": 3, "guns": 2,
+		"hp": 440.0, "speed": 13.5, "turn": 22.0, "reload": 5.0, "dmg": 10.0, "rig": "bark", "whaler": true,
+		"form": {"bluff": 0.42, "fore": 0.27, "sf": 0.16, "sa": 0.12, "sw": 0.80, "tum": 0.06, "qh": 0.9, "fh": 0.7, "rb": 1.1, "rs": 0.8, "sprit": 1.0},
+		"hull": Color(0.11, 0.11, 0.11), "stripe": Color(0.78, 0.75, 0.66), "sail": Color(0.84, 0.79, 0.68),
+		"desc": "Lò nấu mỡ xây giữa boong, xuồng săn treo hai mạn. Cả tàu ám khói và mùi dầu cá.",
+	},
+	{
+		"id": "duoc_troi", "name": "Đuốc Trôi", "cls": "Tàu hoả công · 2 cột buồm", "price": 1500, "grade": 2, "sea_only": true, "fireship": true,
+		"length": 28.0, "beam": 7.8, "draft": 2.9, "freeboard": 3.6, "decks": 1, "masts": 2, "guns": 2,
+		"hp": 190.0, "speed": 21.5, "turn": 36.0, "reload": 5.0, "dmg": 10.0, "rig": "snow",
+		"form": {"bluff": 0.62, "sf": 0.19, "sa": 0.22, "sw": 0.72, "qh": 1.1},
+		"hull": Color(0.12, 0.10, 0.09), "stripe": Color(0.30, 0.16, 0.10), "sail": Color(0.50, 0.44, 0.36),
+		"desc": "Tàu cũ nhồi nhựa thông và thuốc súng, lao thẳng vào đối thủ rồi nổ. Bắn chìm nó từ xa.",
+	},
+	{
+		"id": "dong_an", "name": "Đông Ấn", "cls": "Tàu buôn viễn dương · 3 cột buồm", "price": 34000, "grade": 6, "sea_only": true,
+		"length": 52.5, "beam": 13.8, "draft": 5.4, "freeboard": 6.5, "decks": 3, "masts": 3, "guns": 10,
+		"hp": 900.0, "speed": 14.0, "turn": 17.0, "reload": 5.5, "dmg": 12.0, "rig": "ship", "loot": 1.2, "gallery": 2,
+		"form": {"bluff": 0.46, "fore": 0.30, "sf": 0.19, "sa": 0.27, "sw": 0.72, "tum": 0.11, "qs": 0.70, "qh": 2.4, "fh": 1.1, "sprit": 1.05},
+		"hull": Color(0.36, 0.25, 0.15), "stripe": Color(0.80, 0.68, 0.38), "sail": Color(0.94, 0.91, 0.82),
+		"desc": "Chở trà, lụa, hạt tiêu nửa vòng trái đất. Thân to, pháo thật, hầm đầy hàng quý.",
+	},
+	{
+		"id": "kho_vang", "name": "Kho Vàng", "cls": "Galleon chở kho báu · 4 cột buồm", "price": 60000, "grade": 7, "sea_only": true,
+		"length": 50.5, "beam": 14.4, "draft": 5.5, "freeboard": 6.8, "decks": 3, "masts": 4, "guns": 12,
+		"hp": 980.0, "speed": 12.5, "turn": 15.0, "reload": 5.8, "dmg": 13.0, "rig": "galleon", "loot": 1.6, "escorts": 2, "gallery": 2,
+		"form": {"bluff": 0.44, "fore": 0.28, "sf": 0.26, "sa": 0.44, "sw": 0.62, "tum": 0.17, "qs": 0.66, "qh": 2.6, "fe": 0.17, "fh": 1.9, "rb": 3.0, "rs": 2.6, "beak": 1.5, "sprit": 0.95},
+		"hull": Color(0.33, 0.19, 0.10), "stripe": Color(0.66, 0.46, 0.16), "sail": Color(0.93, 0.87, 0.72),
+		"desc": "Lầu đuôi cao như toà nhà, bốn cột buồm, hầm chất vàng của cả một thuộc địa. Không bao giờ đi một mình.",
+	},
+	{
+		"id": "thanh_tri", "name": "Thành Trì", "cls": "Thuyền chiến hai tầng pháo", "price": 80000, "grade": 8, "sea_only": true,
+		"length": 60.0, "beam": 15.6, "draft": 5.9, "freeboard": 8.2, "decks": 4, "masts": 3, "guns": 16,
+		"hp": 1350.0, "speed": 13.0, "turn": 14.5, "reload": 5.3, "dmg": 14.0, "rig": "line", "gallery": 2,
+		"form": {"bluff": 0.50, "fore": 0.32, "sf": 0.13, "sa": 0.19, "sw": 0.74, "tum": 0.12, "qh": 2.0, "fh": 0.9, "sprit": 1.05},
+		"hull": Color(0.10, 0.10, 0.11), "stripe": Color(0.84, 0.72, 0.42), "sail": Color(0.95, 0.94, 0.89),
+		"desc": "Hai dải pháo sơn vàng chạy suốt mạn. Xương sống của hạm đội hoàng gia.",
+	},
 ]
+
+## Cỡ lớn nhất (Long Vương). Mọi phép tính theo cỡ kẹp ở đây, không theo Game.SHIPS.size().
+const TOP_TIER := 8
 
 ## Tàu dài từ chừng này (m) mới chở được xuồng (đặt trên giá giữa boong). Thuyền Chài (18 m) không chở nổi.
 const BOAT_MIN_LENGTH := 25.0
@@ -272,11 +358,30 @@ func spec(id: String) -> Dictionary:
 	return SHIPS[0]
 
 
+## Cỡ 0..8 của một loại tàu (sức mạnh, sức chở). Muốn vị trí trong SHIPS thì dùng ship_index().
 func tier(id: String) -> int:
+	return grade_of(ship_index(id))
+
+
+## Vị trí trong SHIPS (thứ được lưu ở hạm đội, meta "tier" của tàu máy).
+func ship_index(id: String) -> int:
 	for i in SHIPS.size():
 		if SHIPS[i]["id"] == id:
 			return i
 	return 0
+
+
+## Cỡ 0..8 của tàu thứ i trong bảng. Chín tàu đầu trả về chính nó, nên gọi lại trên một cỡ vẫn đúng.
+static func grade_of(i: int) -> int:
+	i = clampi(i, 0, SHIPS.size() - 1)
+	return int((SHIPS[i] as Dictionary).get("grade", i))
+
+
+## Tàu xưởng có bán, xếp theo giá.
+static func shop_ships() -> Array:
+	var out: Array = SHIPS.filter(func(s: Dictionary) -> bool: return not bool(s.get("sea_only", false)))
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["price"]) < int(b["price"]))
+	return out
 
 
 func current_spec() -> Dictionary:
@@ -304,6 +409,8 @@ func buy_or_switch(id: String) -> String:
 	if id == current:
 		return tr("Bạn đang dùng thuyền này.")
 	if not owned.has(id):
+		if bool(s.get("sea_only", false)):
+			return tr("Xưởng không đóng loại tàu này.")
 		var price: int = s["price"]
 		if gold < price:
 			return tr("Không đủ vàng (thiếu %d).") % (price - gold)

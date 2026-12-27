@@ -6,6 +6,8 @@ const STEP := 0.25
 const EXPECT_DECKS := {
 	"thuyen_chai": 1, "en_bien": 1, "hai_yen": 1, "song_bac": 2, "manh_ho": 2,
 	"bao_tap": 2, "than_phong": 3, "hoang_long": 3, "long_vuong": 4,
+	"cat_song": 1, "sam_dem": 2, "dieu_hau": 2, "hai_thuong": 2, "mui_lao": 2,
+	"kinh_ngu": 2, "duoc_troi": 1, "dong_an": 3, "kho_vang": 3, "thanh_tri": 4,
 }
 
 
