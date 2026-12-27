@@ -65,3 +65,25 @@ Cây, bụi, dừa `assets/nature/trees/` (`tree.py`, `palm.py`), thảm thực 
 | da_vach_a/b/c | coastal_cliff_02, namaqualand_cliff_02, namaqualand_cliff_01 |
 | da_bo_a/b | coast_land_rocks_02, coast_rocks_05 |
 | da_goc_a/b, da_khuc | tree_stump_01, tree_stump_02, dead_tree_trunk_02 |
+
+## Đáy biển (ROADMAP AM3, tải 2026-12-27)
+
+Đồ trong `assets/sea/`. Tải bằng `tools/sea/fetch.py` vào `build/tai/` (không commit), gói bằng `tools/sea/tex.py` (texture),
+`tools/sea/relic.py` (vật chìm), rồi `tools/sea/build_res.gd` (lưới + LOD + khối va chạm).
+
+| File trong repo | Tài nguyên gốc (https://polyhaven.com/a/<tên>) |
+|---|---|
+| tuong_c/n | coral_stone_wall |
+| go_c/n | moss_wood |
+| phu_c/n (lớp rong rêu, hà bám) | coral_fort_wall_02, mossy_rock |
+| vun_c/n (vụn san hô, sỏi) | coral_mud_01 |
+| v_phao, v_nong | cannon_01 |
+| v_ruong, v_ruong_mo | treasure_chest |
+| v_thung, v_thung_vo | wine_barrel_01, wooden_barrels_01 |
+| v_hom_a, v_hom_b | wooden_crate_01, wooden_crate_02 |
+| v_chum, v_binh | ceramic_pot, planter_pot_clay |
+| v_ban, v_ngua, v_vua | marble_bust_01, horse_statue_01, gothic_statue |
+| v_oc | lambis_shell |
+
+San hô, bọt biển, hải quỳ, cỏ biển, tảo, sao biển, nhím (`coral.py`), đá ngầm, vòm, hang (`rockform.py`), cột, tường, neo, sườn tàu,
+chuông lặn (`relic.py`), vân nắng và gân cát (`tex.py`) là hình dựng bằng code của dự án, không lấy từ nguồn nào.
