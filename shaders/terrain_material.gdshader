@@ -1,118 +1,295 @@
 shader_type spatial;
 render_mode diffuse_burley;
 
-// Địa hình đảo: màu đỉnh (cát / cỏ / đá / đất đã tô sẵn) nhân với chi tiết ảnh chụp theo loại mặt đất.
-// Màu đỉnh là sRGB. Loại đất đoán từ màu: xanh lá = cỏ, xám ít bão hoà = đá, còn lại = cát / đất.
+// Mặt đất đảo, lục địa, đáy nông: mười lớp ảnh chụp chồng lên nhau theo độ cao, độ dốc, khoảng cách mép nước, tán cây.
+// Màu đỉnh (sRGB, alpha < 1 = đất nện) nói ở đó là gì (cát / cỏ / đá / đất / tuyết / tro) và giữ sắc riêng của từng vùng;
+// chỗ giáp nhau thì lớp nào nhô cao hơn (độ cao trong ảnh) thắng, nên mép là cát lấp kẽ cỏ, đá trồi khỏi đất chứ không mờ dần.
+// Ảnh do tools/nature/ground.py gói: <lớp>_c = màu + độ cao (alpha), <lớp>_n = pháp tuyến x, y + độ nhám.
+
+#include "res://shaders/ground_tone.gdshaderinc"
 
 uniform sampler2D noise_a : hint_default_white, filter_linear_mipmap, repeat_enable;
-uniform sampler2D sand_d : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D sand_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D grass_d : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D grass_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D rock_d : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D rock_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-// Lớp đất (đường đất, sân làng trên lục địa): trọng số = 1 - COLOR.a (mainland.gd ground_color).
-uniform sampler2D dirt_d : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D dirt_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+
+uniform sampler2D sand_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D sand_n : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D pebble_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D pebble_n : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grass_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grass_n : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D litter_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D litter_n : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_n : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D mossrock_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D mossrock_n : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D scree_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D scree_n : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D dirt_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D dirt_n : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D snow_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D snow_n : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D lava_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D lava_n : filter_linear_mipmap_anisotropic, repeat_enable;
 
 // Vệt nắng dưới nước (DiveSite.caustic_tex) cho đáy đảo, đáy lục địa và đáy biển khơi (scripts/sea_floor.gd).
 uniform sampler2D caustic : hint_default_black, filter_linear_mipmap, repeat_enable;
 
 varying vec3 wpos;
 varying vec3 wnrm;
-
-vec3 to_linear(vec3 c) {
-	return pow(max(c, vec3(0.0)), vec3(2.2));
-}
+varying float shade_k;      // tán cây che trên đầu (CUSTOM0.r, không có thì 0)
 
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	shade_k = CUSTOM0.r;
+}
+
+const mat2 ROT = mat2(vec2(0.829, 0.559), vec2(-0.559, 0.829));
+
+// Một lớp chiếu theo mặt phẳng p (mét). Gần lấy ảnh dày, xa lấy ảnh thưa đã xoay; mỗi cỡ còn nhân nhẹ sắc của cỡ kia cho khỏi lặp gạch.
+void lay(sampler2D ct, sampler2D nt, vec2 p, float s, float k, vec3 avg, out vec4 c, out vec3 n) {
+	vec4 a = texture(ct, p * s);
+	vec4 b = texture(ct, ROT * p * s * 0.19 + 0.37);
+	c.rgb = (mix(a.rgb * mix(vec3(1.0), b.rgb / avg, 0.40), b.rgb, k)) / avg;
+	c.a = mix(a.a * 0.75 + b.a * 0.25, b.a, k);
+	n = vec3(0.0);
+	if (k < 0.99) {
+		n += (texture(nt, p * s).xyz * vec3(2.0, 2.0, 1.0) - vec3(1.0, 1.0, 0.0)) * (1.0 - k);
+	}
+	if (k > 0.01) {
+		vec3 q = texture(nt, ROT * p * s * 0.19 + 0.37).xyz * vec3(2.0, 2.0, 1.0) - vec3(1.0, 1.0, 0.0);
+		n += vec3(vec2(q.x, -q.y) * ROT * vec2(1.0, -1.0), q.z) * k;
+	}
+}
+
+// Lớp mới (trọng số w, độ cao hn) đè lên lớp đang có (độ cao ho): chỗ nhô cao hơn thắng.
+float over(float w, float hn, float ho) {
+	return smoothstep(0.32, 0.68, w + (hn - ho) * 3.2 * w * (1.0 - w));
 }
 
 void fragment() {
 	vec3 c = COLOR.rgb;
+	vec3 lc = srgb_lin(c);
 	float mx = max(c.r, max(c.g, c.b));
 	float mn = min(c.r, min(c.g, c.b));
 	float sat = mx - mn;
-	float grassy = clamp((c.g - max(c.r, c.b)) * 8.0, 0.0, 1.0);
-	float rocky = (1.0 - grassy) * (1.0 - smoothstep(0.07, 0.16, sat)) * (1.0 - smoothstep(0.62, 0.78, mx));
-	// Đáy sâu bằng phẳng màu xám: bùn cát phủ từng mảng lên nền đá, không phải một tấm đá lặp hoa văn tới chân trời.
-	if (wpos.y < -8.0) {
-		float silt = texture(noise_a, wpos.xz * 0.031 + 0.23).r * 0.65 + texture(noise_a, wpos.xz * 0.009).r * 0.35;
-		rocky *= mix(1.0, smoothstep(0.50, 0.60, silt), smoothstep(0.80, 0.93, wnrm.y) * smoothstep(-8.0, -11.0, wpos.y));
-	}
-	// Vách dốc thì là đá dù màu gì.
-	rocky = max(rocky, smoothstep(0.72, 0.55, wnrm.y));
-	grassy *= 1.0 - rocky;
-	float sandy = clamp(1.0 - grassy - rocky, 0.0, 1.0);
-	float dirty = clamp(1.0 - COLOR.a, 0.0, 1.0) * (1.0 - smoothstep(0.72, 0.55, wnrm.y));
-	grassy *= 1.0 - dirty;
-	rocky *= 1.0 - dirty;
-	sandy *= 1.0 - dirty;
-
-	float macro = texture(noise_a, wpos.xz * 0.011).r;
-	float macro2 = texture(noise_a, wpos.xz * 0.047 + vec2(0.41, 0.17)).r;
+	float up = normalize(wnrm).y;
+	float y = wpos.y;
 	float dist = length(wpos - CAMERA_POSITION_WORLD);
-	// Gần thì thấy từng hạt; xa thì lấy mẫu thưa hơn cho khỏi lặp ô.
-	float far_k = smoothstep(18.0, 90.0, dist);
+	float k = smoothstep(16.0, 75.0, dist);
 
-	vec3 det = vec3(0.0);
-	vec3 nrm = vec3(0.0);
-	if (sandy > 0.001) {
-		vec3 d = mix(texture(sand_d, wpos.xz * 0.28).rgb, texture(sand_d, wpos.xz * 0.047).rgb, far_k) / 0.75;
-		det += mix(vec3(1.0), d, 0.85) * sandy;
-		nrm += texture(sand_n, wpos.xz * 0.28).rgb * sandy;
+	float big = texture(noise_a, wpos.xz * 0.0072).r;
+	float mid = texture(noise_a, wpos.xz * 0.031 + vec2(0.41, 0.17)).r;
+	float small = texture(noise_a, wpos.xz * 0.19 + vec2(0.13, 0.71)).r;
+	float jag = (mid - 0.5) * 0.9 + (small - 0.5) * 0.7;      // làm răng cưa mọi đường ranh
+
+	// ---- Ở đây là gì (đọc màu đỉnh) ----
+	float wsnow = smoothstep(0.015, 0.06, c.b - c.r) * smoothstep(0.52, 0.66, mx) * smoothstep(-1.2, -0.2, y);
+	float wice = smoothstep(0.17, 0.27, c.b - c.r) * smoothstep(-1.2, -0.2, y);
+	float wlava = smoothstep(0.36, 0.25, mx) * smoothstep(0.16, 0.08, sat);
+	float red = smoothstep(0.10, 0.20, c.r - c.g) * smoothstep(0.5, 0.4, mx);      // vệt đỏ quanh miệng núi lửa
+	wlava = max(wlava, red);
+	float wgrass = smoothstep(-0.045, 0.05, c.g - c.r) * smoothstep(0.03, 0.09, c.g - c.b) * (1.0 - wlava) * (1.0 - wsnow);
+	float grey = (1.0 - smoothstep(0.07, 0.14, sat)) * (1.0 - smoothstep(0.62, 0.78, mx)) * (1.0 - wlava);
+	// Đáy sâu bằng phẳng màu xám: bùn cát phủ từng mảng lên nền đá, không phải một tấm đá lặp hoa văn tới chân trời.
+	if (y < -8.0) {
+		float silt = texture(noise_a, wpos.xz * 0.031 + 0.23).r * 0.65 + texture(noise_a, wpos.xz * 0.009).r * 0.35;
+		grey *= mix(1.0, smoothstep(0.50, 0.60, silt), smoothstep(0.80, 0.93, up) * smoothstep(-8.0, -11.0, y));
+	} else {
+		grey *= max(smoothstep(0.95, 0.86, up), smoothstep(5.0, 11.0, y));      // cát sẫm ở chỗ thấp và phẳng vẫn là cát
 	}
-	if (grassy > 0.001) {
-		vec3 d = mix(texture(grass_d, wpos.xz * 0.36).rgb, texture(grass_d, wpos.xz * 0.061).rgb, far_k) / 0.75;
-		det += mix(vec3(1.0), d, 0.9) * grassy;
-		nrm += texture(grass_n, wpos.xz * 0.36).rgb * grassy;
-	}
-	if (rocky > 0.001) {
-		// Chiếu từ hai phía đứng để vách đá không bị kéo sọc.
-		vec2 ruv = abs(wnrm.x) > abs(wnrm.z) ? wpos.zy : wpos.xy;
-		ruv = mix(ruv, wpos.xz, smoothstep(0.78, 0.92, wnrm.y));
-		vec3 d = mix(texture(rock_d, ruv * 0.16).rgb, texture(rock_d, ruv * 0.037).rgb, far_k * 0.8) / 0.75;
-		det += d * rocky;
-		nrm += texture(rock_n, ruv * 0.16).rgb * rocky;
-	}
-	if (dirty > 0.001) {
-		// Ảnh đất chia cho màu trung bình của chính nó (mip nhỏ nhất) = chi tiết, tông màu vẫn theo màu đỉnh.
-		vec3 avg = max(textureLod(dirt_d, vec2(0.5), 12.0).rgb, vec3(0.05));
-		vec3 d = mix(texture(dirt_d, wpos.xz * 0.22).rgb, texture(dirt_d, wpos.xz * 0.05).rgb, far_k) / avg;
-		det += mix(vec3(1.0), d, 0.9) * dirty;
-		nrm += texture(dirt_n, wpos.xz * 0.22).rgb * dirty;
-	}
-	float rest = 1.0 - sandy - grassy - rocky - dirty;
-	if (rest > 0.001) {
-		det += vec3(1.0) * rest;
-		nrm += vec3(0.5, 0.5, 1.0) * rest;
+	// Vách dốc thì là đá dù màu gì; mép răng cưa theo nhiễu.
+	float wrock = max(grey, smoothstep(0.80, 0.66, up + jag * 0.10));
+	float wdirt = clamp(1.0 - COLOR.a, 0.0, 1.0);
+	wdirt = max(wdirt, smoothstep(0.065, 0.10, c.r - c.g) * smoothstep(0.72, 0.60, mx) * smoothstep(1.2, 2.2, y) * (1.0 - red) * (1.0 - wsnow));
+	wdirt *= 1.0 - smoothstep(0.80, 0.62, up);
+	// "Cát" ở cao hay trên dốc là sỏi vụn và đất trơ.
+	float wscree = max(smoothstep(5.5, 10.0, y + jag * 4.0), smoothstep(0.90, 0.80, up) * smoothstep(1.5, 3.0, y));
+	wscree = max(wscree, smoothstep(0.90, 0.80, up + jag * 0.10) * 0.75 * step(1.5, y));
+
+	// ---- Chồng lớp ----
+	vec4 t;
+	vec3 tn;
+	vec3 lin;
+	float hgt;
+	vec3 g = vec3(0.0);       // pháp tuyến lệch, không gian thế giới
+	float rough;
+
+	// 1. Nền: cát (kèm cát mịn ẩm ở thấp).
+	lay(sand_c, sand_n, wpos.xz, 0.34, k, vec3(0.419, 0.369, 0.309), t, tn);
+	vec3 stint = clamp(lc / vec3(0.736, 0.612, 0.362), vec3(0.10), vec3(1.25));
+	lin = t.rgb * mix(vec3(0.40, 0.345, 0.255) * mix(0.86, 1.08, big), vec3(0.40, 0.345, 0.255) * stint, 0.80);
+	hgt = t.a * 0.7;
+	g = vec3(tn.x, 0.0, -tn.y) * 0.9;
+	rough = mix(0.80, 1.0, tn.z);
+	float sandy = 1.0;
+
+	// 2. Sỏi vụn / đất trơ.
+	float w = wscree * (1.0 - wsnow);
+	if (w > 0.01) {
+		lay(scree_c, scree_n, wpos.xz, 0.36, k, vec3(0.164, 0.134, 0.099), t, tn);
+		float m = over(w, t.a, hgt);
+		lin = mix(lin, t.rgb * vec3(0.150, 0.122, 0.086) * mix(vec3(1.0), clamp(lc / vec3(0.19, 0.17, 0.12), vec3(0.5), vec3(1.6)), 0.45), m);
+		g = mix(g, vec3(tn.x, 0.0, -tn.y) * 1.1, m);
+		hgt = mix(hgt, t.a, m);
+		rough = mix(rough, mix(0.8, 1.0, tn.z), m);
+		sandy *= 1.0 - m;
 	}
 
-	vec3 lin = to_linear(c * det);
-	lin *= mix(0.84, 1.10, macro) * mix(0.92, 1.08, macro2);
-	// Cỏ ngả vàng úa từng mảng; cát có vệt ẩm sẫm hơn.
-	lin = mix(lin, lin * vec3(1.22, 1.03, 0.68), grassy * smoothstep(0.52, 0.8, macro2) * 0.45);
-	lin *= 1.0 - sandy * smoothstep(0.55, 0.8, macro2) * 0.12;
-	// Cát sát mép nước sẫm và bóng vì ướt.
-	float wet = sandy * (1.0 - smoothstep(0.1, 0.9, wpos.y));
+	// 3. Cỏ.
+	w = clamp(wgrass * 1.12 + jag * 0.55 * wgrass * (1.0 - wgrass) * 4.0, 0.0, 1.0);
+	float grassm = 0.0;
+	if (w > 0.01) {
+		lay(grass_c, grass_n, wpos.xz, 0.38, k, vec3(0.290, 0.251, 0.135), t, tn);
+		float m = over(w, t.a, hgt);
+		vec3 gl = dot(t.rgb, vec3(0.3, 0.5, 0.2)) * mix(vec3(1.0), t.rgb / max(dot(t.rgb, vec3(0.3, 0.5, 0.2)), 0.05), 0.55) * meadow(lc, big, mid);
+		lin = mix(lin, gl, m);
+		g = mix(g, vec3(tn.x, 0.0, -tn.y) * 1.25, m);
+		hgt = mix(hgt, t.a, m);
+		rough = mix(rough, 0.95, m);
+		sandy *= 1.0 - m;
+		grassm = m;
+	}
+
+	// 4. Lá mục dưới tán.
+	w = clamp(shade_k * 1.25 + jag * 0.9 * min(shade_k * 3.0, 1.0) - 0.08, 0.0, 1.0) * (1.0 - wsnow) * smoothstep(1.0, 2.2, y);
+	if (w > 0.01) {
+		lay(litter_c, litter_n, wpos.xz, 0.42, k, vec3(0.187, 0.115, 0.069), t, tn);
+		float m = over(w, t.a, hgt) * 0.92;
+		lin = mix(lin, t.rgb * mix(vec3(0.128, 0.096, 0.064), vec3(0.086, 0.080, 0.044), smoothstep(0.35, 0.7, mid)), m);
+		g = mix(g, vec3(tn.x, 0.0, -tn.y) * 1.2, m);
+		hgt = mix(hgt, t.a, m);
+		rough = mix(rough, 0.93, m);
+		sandy *= 1.0 - m;
+	}
+
+	// 5. Tro và dung nham nguội.
+	if (wlava > 0.01) {
+		lay(lava_c, lava_n, up > 0.75 ? wpos.xz : (abs(wnrm.x) > abs(wnrm.z) ? wpos.zy : wpos.xy), 0.21, k, vec3(0.015, 0.012, 0.010), t, tn);
+		float m = over(wlava, t.a, hgt);
+		lin = mix(lin, t.rgb * mix(vec3(0.034, 0.031, 0.029), vec3(0.120, 0.042, 0.024), red) * mix(0.75, 1.35, big), m);
+		g = mix(g, vec3(tn.x, 0.0, -tn.y) * 1.4, m);
+		hgt = mix(hgt, t.a, m);
+		rough = mix(rough, mix(0.72, 1.0, tn.z), m);
+		sandy *= 1.0 - m;
+	}
+
+	// 6. Đá: chiếu ba mặt, chỗ ẩm và mặt nghiêng vừa có rêu bám.
+	w = wrock * (1.0 - wlava * 0.85) * (1.0 - wsnow);
+	if (w > 0.01) {
+		vec3 an = pow(abs(normalize(wnrm + vec3(jag, 0.0, -jag) * 0.15)), vec3(5.0));
+		an /= an.x + an.y + an.z;
+		vec4 rc = vec4(0.0);
+		vec3 rg = vec3(0.0);
+		float rr = 0.0;
+		float ws = 0.0;
+		if (an.x > 0.12) {
+			lay(rock_c, rock_n, vec2(wpos.z, -y), 0.16, k * 0.85, vec3(0.200, 0.153, 0.119), t, tn);
+			rc += t * an.x; rg += vec3(0.0, tn.y, tn.x) * an.x; rr += tn.z * an.x; ws += an.x;
+		}
+		if (an.z > 0.12) {
+			lay(rock_c, rock_n, vec2(wpos.x, -y), 0.16, k * 0.85, vec3(0.200, 0.153, 0.119), t, tn);
+			rc += t * an.z; rg += vec3(tn.x, tn.y, 0.0) * an.z; rr += tn.z * an.z; ws += an.z;
+		}
+		if (an.y > 0.12) {
+			lay(mossrock_c, mossrock_n, wpos.xz, 0.17, k * 0.85, vec3(0.129, 0.092, 0.045), t, tn);
+			t.rgb = mix(vec3(dot(t.rgb, vec3(0.33))), t.rgb, 0.35);
+			rc += t * an.y; rg += vec3(tn.x, 0.0, -tn.y) * an.y; rr += tn.z * an.y; ws += an.y;
+		}
+		rc /= ws; rg /= ws; rr /= ws;
+		rc.rgb = mix(vec3(dot(rc.rgb, vec3(0.33))), rc.rgb, 0.55);
+		// Tầng đá nằm ngang và vệt nước chảy.
+		float strata = texture(noise_a, vec2((wpos.x + wpos.z) * 0.004, y * 0.045 + mid * 0.12)).r;
+		vec3 tone = mix(vec3(0.125, 0.112, 0.094), vec3(0.205, 0.187, 0.160), smoothstep(0.28, 0.72, strata * 0.7 + big * 0.3));
+		tone *= mix(vec3(1.0), clamp(lc / vec3(0.181, 0.164, 0.141), vec3(0.45), vec3(1.7)), 0.5 * grey);
+		float moss = smoothstep(0.42, 0.72, mid * 0.7 + rc.a * 0.3) * smoothstep(0.25, 0.6, up) * smoothstep(1.5, 5.0, y) * (1.0 - smoothstep(120.0, 220.0, y)) * (1.0 - smoothstep(0.0, 0.05, c.b - c.r));
+		vec3 rl = mix(rc.rgb * tone, vec3(rc.a * 0.6 + 0.5) * vec3(0.058, 0.066, 0.026), moss * 0.7);
+		float m = over(w, rc.a * 1.15, hgt);
+		lin = mix(lin, rl, m);
+		g = mix(g, rg * 1.7, m);
+		hgt = mix(hgt, rc.a, m);
+		rough = mix(rough, mix(0.72, 1.0, rr), m);
+		sandy *= 1.0 - m;
+	}
+
+	// 7. Đất nện: đường, sân.
+	w = clamp(wdirt + jag * 0.8 * wdirt * (1.0 - wdirt) * 4.0, 0.0, 1.0);
+	if (w > 0.01) {
+		lay(dirt_c, dirt_n, wpos.xz, 0.30, k, vec3(0.395, 0.244, 0.147), t, tn);
+		float m = over(w, t.a, hgt * 0.9);
+		t.rgb = mix(vec3(dot(t.rgb, vec3(0.33))), t.rgb, 0.6);
+		vec3 dt = vec3(0.175, 0.128, 0.084) * mix(vec3(1.0), clamp(lc / vec3(0.24, 0.15, 0.07), vec3(0.6), vec3(1.5)), 0.6) * mix(0.82, 1.10, mid);
+		lin = mix(lin, t.rgb * dt, m);
+		g = mix(g, vec3(tn.x, 0.0, -tn.y), m);
+		hgt = mix(hgt, t.a, m);
+		rough = mix(rough, 0.95, m);
+		sandy *= 1.0 - m;
+	}
+
+	// 8. Tuyết, băng.
+	float snowm = 0.0;
+	if (wsnow > 0.01) {
+		lay(snow_c, snow_n, wpos.xz, 0.27, k, vec3(0.379, 0.379, 0.385), t, tn);
+		snowm = over(wsnow * (1.0 - smoothstep(0.74, 0.60, up + jag * 0.08) * 0.8), t.a * 0.6 + 0.4, hgt);
+		vec3 sl = mix(vec3(1.0), t.rgb, 0.45) * vec3(0.56, 0.605, 0.67) * mix(vec3(1.0), clamp(lc / vec3(0.61, 0.66, 0.755), vec3(0.3), vec3(1.2)), 0.6);
+		sl = mix(sl, lc * mix(0.75, 1.1, t.a), wice);
+		lin = mix(lin, sl, snowm);
+		g = mix(g, vec3(tn.x, 0.0, -tn.y) * mix(0.7, 0.15, wice), snowm);
+		rough = mix(rough, mix(0.75, 0.16, wice), snowm);
+		sandy *= 1.0 - snowm;
+	}
+
+	// 9. Mép nước: đá cuội tụ từng dải, dải rong và mảnh vụn sóng đánh lên, cát ướt sẫm và bóng.
+	float shore = sandy * smoothstep(3.0, 1.2, y) * smoothstep(-3.5, -1.0, y);
+	float edge = y - 0.55 + jag * 0.55;                       // > 0: sóng không tới
+	if (shore > 0.01) {
+		float pw = shore * smoothstep(0.50, 0.66, mid * 0.55 + big * 0.45) * smoothstep(1.7, 0.7, y + jag * 0.6);
+		if (pw > 0.01 && k < 0.99) {
+			lay(pebble_c, pebble_n, wpos.xz, 0.5, k, vec3(0.223, 0.197, 0.169), t, tn);
+			float m = over(pw * 0.95, t.a * 1.3, hgt) * (1.0 - k);
+			lin = mix(lin, t.rgb * vec3(0.20, 0.182, 0.155), m);
+			g = mix(g, vec3(tn.x, 0.0, -tn.y) * 1.3, m);
+			rough = mix(rough, 0.75, m);
+		}
+		float line = 1.0 - smoothstep(0.0, 0.20, abs(edge - 0.52 - (big - 0.5) * 0.5));
+		float weed = line * smoothstep(0.42, 0.62, small * 0.6 + texture(noise_a, wpos.xz * 1.3).r * 0.4) * shore * (1.0 - smoothstep(40.0, 120.0, dist));
+		lin = mix(lin, vec3(0.055, 0.042, 0.022), weed * 0.85);
+		float line2 = 1.0 - smoothstep(0.0, 0.10, abs(edge - 0.10));
+		lin *= 1.0 - line2 * shore * 0.18;
+	}
+	float wet = sandy * (1.0 - smoothstep(-0.10, 0.28, edge)) * smoothstep(-6.0, -1.0, y);
+	float shine = sandy * (1.0 - smoothstep(-0.35, 0.02, edge));
+	// Đá sát mép nước cũng sẫm vì ướt, có vệt rong đen.
+	float wetrock = (1.0 - sandy) * (1.0 - snowm) * (1.0 - smoothstep(0.3, 1.5, y + jag * 0.8));
+	lin *= mix(1.0, 0.46, wet) * mix(1.0, 0.45, wetrock);
+	g *= 1.0 - shine * 0.7;
+
+	// Gợn mặt đất cỡ vài mét tới vài chục mét: lưới địa hình thưa (4 - 8 m) nên đồi trơn như nhựa nếu thiếu.
+	float landk = smoothstep(0.8, 2.5, y) * (1.0 - snowm * 0.6);
+	if (landk > 0.01) {
+		vec2 u1 = texture(grass_n, wpos.xz * 0.041).xy * 2.0 - 1.0;
+		vec2 u2 = texture(mossrock_n, ROT * wpos.xz * 0.0085).xy * 2.0 - 1.0;
+		vec2 u = (u1 * 0.30 + u2 * 0.42) * landk * mix(1.0, 0.45, wdirt);
+		g += vec3(u.x, 0.0, -u.y);
+	}
+	lin *= mix(0.88, 1.07, big) * mix(0.93, 1.05, mid);
+
+	vec3 wn = normalize(normalize(wnrm) + g * mix(1.0, 0.75, k));
 
 	// Gân cát dưới nước: sóng gợn chạy theo một hướng, bị nhiễu bẻ cong; mờ dần theo khoảng cách.
-	float uw = sandy * smoothstep(-0.5, -1.6, wpos.y) * (1.0 - smoothstep(25.0, 70.0, dist)) * (1.0 - 0.85 * smoothstep(9.0, 24.0, -wpos.y));
+	float uw = sandy * smoothstep(-0.5, -1.6, y) * (1.0 - smoothstep(25.0, 70.0, dist)) * (1.0 - 0.85 * smoothstep(9.0, 24.0, -y));
 	if (uw > 0.001) {
 		vec2 rd = normalize(vec2(0.83, 0.56));
 		float warp = texture(noise_a, wpos.xz * 0.013).r;
 		float ph = dot(wpos.xz, rd) * 2.3 + warp * 22.0;
 		float crest = sin(ph) + 0.35 * sin(ph * 2.0 + 0.8);
 		float slope_r = (cos(ph) + 0.7 * cos(ph * 2.0 + 0.8)) * 0.4 * uw;
-		vec3 wn = normalize(wnrm + vec3(rd.x, 0.0, rd.y) * slope_r);
-		NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
+		wn = normalize(wn + vec3(rd.x, 0.0, rd.y) * slope_r);
 		lin *= 1.0 + crest * 0.07 * uw;
 	}
 
 	// Dưới nước: lưới nắng trôi trên đáy (mờ dần tới ~26 m), đáy càng sâu càng tối và ngả xanh.
-	float dep = -wpos.y;
+	float dep = -y;
 	if (dep > 0.6 && dist < 110.0) {
 		float ck = smoothstep(0.6, 2.0, dep) * exp(-dep * 0.075) * smoothstep(0.2, 0.75, wnrm.y) * (1.0 - smoothstep(60.0, 110.0, dist));
 		float c1 = texture(caustic, wpos.xz * 0.050 + vec2(TIME * 0.011, TIME * 0.007)).r;
@@ -121,9 +298,11 @@ void fragment() {
 	}
 	lin *= mix(vec3(1.0), vec3(0.30, 0.46, 0.52), smoothstep(12.0, 48.0, dep));
 
-	ALBEDO = lin * (1.0 - wet * 0.35);
-	ROUGHNESS = mix(mix(0.96, 0.86, rocky), 0.42, wet);
-	SPECULAR = 0.3;
-	NORMAL_MAP = nrm;
-	NORMAL_MAP_DEPTH = (0.8 + rocky * 0.9) * (1.0 - far_k * 0.6);
+	ALBEDO = lin;
+	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
+	ROUGHNESS = mix(mix(rough, 0.55, max(wet * 0.8, wetrock)), 0.16, shine * smoothstep(-1.0, -0.2, y));
+	SPECULAR = mix(0.28, 0.5, max(shine, wetrock));
+	// Kẽ lõm của ảnh (độ cao thấp) và gầm tán cây nhận ít sáng trời hơn.
+	AO = mix(1.0, smoothstep(-0.15, 0.55, hgt), 0.45 * (1.0 - k)) * (1.0 - shade_k * 0.20);
+	AO_LIGHT_AFFECT = 0.25;
 }

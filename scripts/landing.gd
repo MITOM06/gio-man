@@ -160,11 +160,21 @@ func _landing_spot(shore: Vector3, dir: Vector3) -> Vector3:
 		if h - prev > 0.55:
 			return Vector3.INF      # vách
 		prev = h
+		if _rock_near(q):
+			return Vector3.INF
 		if h > 0.45:
 			var at := Vector3(q.x, h, q.z)
 			return at if unblock(at).distance_to(at) < 0.05 else Vector3.INF
 		t += 0.5
 	return Vector3.INF
+
+
+## Lòng bãi chỗ xuồng ủi vào có đá tảng chắn không (rộng cỡ nửa thân xuồng).
+func _rock_near(q: Vector3) -> bool:
+	for isl: Island in world.islands:
+		if isl.near(q, 2.0) and isl.obstacle_push(q.x, q.z, 1.4) != Vector2.ZERO:
+			return true
+	return false
 
 
 ## Đẩy một chỗ đứng ra khỏi vật đặc trên đảo (nhà, đá, thân cây).

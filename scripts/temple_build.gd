@@ -418,11 +418,11 @@ func rock(pos: Vector3, scale: Vector3, variant: int, solid := true) -> void:
 		_ob_circle(pos.x, pos.z, maxf(scale.x, scale.z) * 0.8, pos.y - scale.y, pos.y + scale.y)
 
 
-## Cây cổ thụ (mesh cây của lục địa): bản chi tiết khi gần, bản thô khi xa.
+## Cây cổ thụ (mesh cây của lục địa): bản gần, rồi bản vừa khi xa.
 func tree(x: float, z: float, s: float) -> void:
 	var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s), Vector3(x, -0.15, z))
 	var near := TreeMesh.for_model("tree_oak_dark")
-	var far := Island._merged(Mainland.NATURE + "tree_oak_dark.glb")
+	var far := VegLod.mesh(0, 4)
 	for e: Array in [[near, 0.0, 260.0], [far, 260.0, VIEW]]:
 		if e[0] == null:
 			continue
@@ -439,8 +439,6 @@ func tree(x: float, z: float, s: float) -> void:
 ## Bụi rậm nấp được (không va chạm, như bụi trên đảo).
 func bush(x: float, z: float, s: float) -> void:
 	var m := TreeMesh.for_model("plant_bushLarge")
-	if m == null:
-		m = Island._merged(Mainland.NATURE + "plant_bushLarge.glb")
 	for k in 3:
 		var a := TAU * k / 3.0 + x
 		var mi := MeshInstance3D.new()

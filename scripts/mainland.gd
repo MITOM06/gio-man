@@ -31,7 +31,6 @@ const FINE_R := 260.0            # ô cách camera dưới mức này thì dựn
 const SPLIT_R := 1100.0          # khối cách camera dưới mức này thì tách ô
 const HYST := 120.0
 const MAX_RUNNING := 8
-const TREE_NEAR := 230.0
 const TREE_MID := 700.0
 const TREE_FAR := 4500.0
 const DEEP_CUT := -12.0          # ô lưới sâu hơn mức này ở cả bốn góc thì bỏ, không vẽ
@@ -79,7 +78,7 @@ const SITES := [
 		"kind": "town", "layout": "tea", "chests": 0},
 ]
 
-## Loại cây / đá rải trên lục địa: [model Kenney Nature, có bản chi tiết gần (TreeMesh), cỡ min, cỡ max, bán kính va chạm].
+## Loại cây / đá rải trên lục địa: [tên cũ, true = cây (scripts/veg_lod.gd chọn loài: VEG_KIND), cỡ min, cỡ max, bán kính va chạm (cây: theo loài)].
 const VEG := [
 	["tree_default", true, 4.6, 7.0, 0.4],
 	["tree_oak_dark", true, 4.6, 7.4, 0.4],
@@ -87,6 +86,7 @@ const VEG := [
 	["plant_bushLarge", true, 3.0, 4.6, 0.0],
 	["rock_largeA", false, 2.6, 6.0, 1.6],
 ]
+const VEG_KIND := [VegLod.TREE, VegLod.OAK, VegLod.PALM, VegLod.BUSH]
 const NATURE := "res://assets/kenney_nature/"
 
 ## O2: thứ tự các điểm trên đường bộ dọc bờ (tây bắc -> đông nam), có rẽ vào làng trong đất liền.
@@ -121,8 +121,7 @@ var _done: Array = []            # job đã xong, chờ đưa vào cảnh
 var _focus := Vector2(INF, INF)
 var _last_focus := Vector2(INF, INF)
 var _tick := 0.0
-var _meshes: Array = []          # mesh thô cho từng loại cây (VEG)
-var _detail_meshes: Array = []   # mesh chi tiết (hoặc null)
+var _meshes: Array = []          # mesh cho loại không phải cây (đá), theo VEG
 var _shapes: Array = []          # shape va chạm cho từng loại (hoặc null)
 var _mat: Material
 var _outline := PackedVector2Array()
@@ -205,10 +204,11 @@ func setup(w: Node) -> void:
 	add_child(proxy)
 	proxy.position = Vector3(SW.x * COAST_U, 0.0, SW.y * COAST_U)
 	_mat = Island._terrain_mat()
+	VegLod.warm()
+	RockKit.warm()
 	for vg: Array in VEG:
 		var path := NATURE + str(vg[0]) + ".glb"
-		_meshes.append(Island._merged(path))
-		_detail_meshes.append(TreeMesh.for_model(str(vg[0])) if bool(vg[1]) else null)
+		_meshes.append(null if bool(vg[1]) else Island._merged(path))
 		var cr := float(vg[4])
 		if cr > 0.0:
 			var cyl := CylinderShape3D.new()
@@ -605,44 +605,48 @@ func ground_color(x: float, z: float, h: float, slope: float) -> Color:
 	return c
 
 
-## Cỏ (cho grass_field.gd): chỉ ở ô đang dựng lưới mịn, độ cao bám đúng mặt lưới.
-func grass_at(x: float, z: float) -> Dictionary:
+## Chỗ này mọc gì (scripts/grass_field.gd), như Island.cover_prep / cover_at nhưng đọc lưới lục địa.
+var _cov_feat: Array = []
+
+
+func cover_prep(gx: float, gz: float) -> void:
+	_cov_feat = []
+	var p := Vector2(gx, gz)
+	for f: Dictionary in _feat:
+		if p.distance_to(f["o"]) < float(f["r"]) + 13.0:
+			if f["isl"] != null:
+				(f["isl"] as Island).cover_prep(gx, gz)
+			_cov_feat.append(f)
+
+
+func cover_at(x: float, z: float) -> Color:
+	Island.cov_stone = 0.0
 	var k := Vector2i(int(floor(x / TILE)), int(floor(z / TILE)))
 	var t: Variant = _tiles.get(k)
 	if t == null or int(t["lvl"]) != 0 or (t["heights"] as PackedFloat32Array).is_empty():
-		return {}
+		return Color(-999.0, 0, 0, 0)
 	var lx := x - k.x * TILE
 	var lz := z - k.y * TILE
 	var h := _grid_h(t, lx, lz)
-	if h < 2.9:
-		return {}
-	# Màu lấy từ màu đỉnh lưới đã tính sẵn (gọi hàng nghìn lần mỗi lượt dựng cỏ, phải rẻ).
-	var n: int = t["n"]
-	var step: float = t["step"]
-	var fx := clampf(lx / step, 0.0, n - 0.001)
-	var fz := clampf(lz / step, 0.0, n - 0.001)
-	var i := int(fx)
-	var j := int(fz)
-	var cols: PackedColorArray = t["cols"]
-	var k0 := j * (n + 1) + i
-	var c := cols[k0].lerp(cols[k0 + 1], fx - i).lerp(cols[k0 + n + 1].lerp(cols[k0 + n + 2], fx - i), fz - j)
-	if c.g - maxf(c.r, c.b) < 0.07:
-		return {}
-	var slope := maxf(absf(_grid_h(t, lx + step, lz) - h), absf(_grid_h(t, lx, lz + step) - h)) / step
-	if slope > 0.55:
-		return {}
-	for f: Dictionary in _feat:
+	if h < 0.35:
+		return Color(h, 0, 0, 0)
+	for f: Dictionary in _cov_feat:
 		var o: Vector2 = f["o"]
-		var r: float = f["r"]
-		if (x - o.x) * (x - o.x) + (z - o.y) * (z - o.y) < r * r:
+		var d2 := (x - o.x) * (x - o.x) + (z - o.y) * (z - o.y)
+		if d2 < float(f["r"]) * float(f["r"]):
 			var isl: Island = f["isl"]
 			if isl == null:        # sân các nơi bên đường (waysides.gd): đất nện, không mọc cỏ
-				if (x - o.x) * (x - o.x) + (z - o.y) * (z - o.y) < Waysides.YARD * Waysides.YARD:
-					return {}
+				if d2 < Waysides.YARD * Waysides.YARD:
+					Island.cov_c = Color(0.5, 0.45, 0.35)
+					return Color(h, 0, 0, 0)
 				continue
-			if isl._is_blocked(Vector2(x - o.x, z - o.y), -0.3):
-				return {}
-	return {"h": h, "color": c}
+			for b: Array in isl._cov_near:
+				if Vector2(x - o.x, z - o.y).distance_to(b[0]) < float(b[1]) - 0.3:
+					Island.cov_c = Color(0.5, 0.45, 0.35)
+					return Color(h, 0, 0, 0)
+	var n: int = t["n"]
+	var step: float = t["step"]
+	return Island.cover_mix(h, t["cols"], t["shade"], n + 1, clampf(lx / step, 0.0, n - 0.001), clampf(lz / step, 0.0, n - 0.001), t["heights"], step)
 
 
 ## Đường bờ cho hải đồ (toàn cục XZ): dải bờ rồi vòng ra xa khép lại.
@@ -798,7 +802,7 @@ func _update(all: bool) -> void:
 			for ty in PER_SUPER:
 				for tx in PER_SUPER:
 					var tk := Vector2i(sk.x * PER_SUPER + tx, sk.y * PER_SUPER + ty)
-					_tiles[tk] = {"lvl": -1, "node": null, "veg": null, "det": null, "tree_body": RID(), "heights": PackedFloat32Array(), "n": 0, "step": 0.0, "super": sk}
+					_tiles[tk] = {"lvl": -1, "node": null, "veg": null, "det": null, "tree_body": RID(), "holds": [], "cliff_sh": [], "shade": PackedByteArray(), "heights": PackedFloat32Array(), "n": 0, "step": 0.0, "super": sk}
 		elif not split and s["split"]:
 			s["split"] = false
 			for ty in PER_SUPER:
@@ -936,6 +940,7 @@ func _build_grid(out: Dictionary, o: Vector2, size: float, n: int, skirt: float)
 		[range(0, V).map(func(j: int) -> int: return j * V), Vector3(-1, 0, 0)],
 		[range(0, V).map(func(j: int) -> int: return j * V + n), Vector3(1, 0, 0)],
 	]
+	var skirt_of := PackedInt32Array()       # đỉnh gốc của từng đỉnh váy
 	for e: Array in edges:
 		var ids: Array = e[0]
 		var outn: Vector3 = e[1]
@@ -944,6 +949,7 @@ func _build_grid(out: Dictionary, o: Vector2, size: float, n: int, skirt: float)
 			verts.append(verts[k2] - Vector3(0, skirt, 0))
 			norms.append(norms[k2])
 			cols.append(cols[k2])
+			skirt_of.append(k2)
 		# Chiều quấn: mặt trước theo chiều kim đồng hồ (như lưới địa hình), quay ra ngoài.
 		var t0: Vector3 = verts[ids[0]]
 		var t1: Vector3 = verts[ids[1]]
@@ -960,6 +966,7 @@ func _build_grid(out: Dictionary, o: Vector2, size: float, n: int, skirt: float)
 				idx.append_array(PackedInt32Array([ta, ba, tb, tb, ba, bb]))
 			else:
 				idx.append_array(PackedInt32Array([ta, tb, ba, tb, bb, ba]))
+	out["skirt"] = skirt_of
 	out["verts"] = verts
 	out["norms"] = norms
 	out["cols"] = cols
@@ -978,12 +985,10 @@ func _tile_veg(out: Dictionary, key: Vector2i, o: Vector2, detail: bool) -> void
 	rng.seed = hash(key) ^ 0x5eed
 	var tmp := {"heights": out["heights"], "n": out["n"], "step": out["step"]}
 	var half := TILE * 0.5
-	var coarse: Array = []
-	var near: Array = []        # [kind][sub] -> PackedFloat32Array
-	for k in VEG.size():
-		# Gom vào Array thường (kiểu tham chiếu); Packed*Array lấy ra từ Array là bản sao, append vào sẽ mất.
-		coarse.append([])
-		near.append([[], [], [], []])
+	var plants := {}            # loài (VegLod.SP) -> mảng 16 số / cây
+	var cliffs := RockKit.tile_cliffs(height, _cliff_ok, o, TILE, hash(key))
+	out["cliffs"] = cliffs
+	var rocks: Array = []       # 12 số / tảng
 	var solids := PackedFloat32Array()    # x, y, z, kind (toạ độ toàn cục) cho va chạm
 	for t in 1100:
 		var lx := rng.randf() * TILE
@@ -1018,25 +1023,60 @@ func _tile_veg(out: Dictionary, key: Vector2i, o: Vector2, detail: bool) -> void
 			continue
 		var vg: Array = VEG[kind]
 		var s := lerpf(float(vg[2]), float(vg[3]), sk) * (1.0 + (fk * 0.35 if kind < 2 else 0.0))
-		var cy := cos(yaw) * s
-		var sy := sin(yaw) * s
-		var y := h - (0.25 if kind != 4 else 0.35)
-		var px := lx - half
-		var pz := lz - half
-		var row := [cy, 0.0, sy, px, 0.0, s, 0.0, y, -sy, 0.0, cy, pz]
-		if detail and bool(vg[1]):
-			var sub := (1 if lx >= half else 0) + (2 if lz >= half else 0)
-			(near[kind][sub] as Array).append_array(row)
-		(coarse[kind] as Array).append_array(row)
-		if detail and float(vg[4]) > 0.0:
-			solids.append_array(PackedFloat32Array([x, h, z, kind]))
-	for k2 in VEG.size():
-		coarse[k2] = PackedFloat32Array(coarse[k2])
-		for sb in 4:
-			near[k2][sb] = PackedFloat32Array(near[k2][sb])
-	out["veg"] = coarse
-	out["veg_near"] = near if detail else []
+		var at := Vector3(lx - half, h - (0.12 if kind != 4 else 0.35), lz - half)
+		if RockKit.in_cliff(cliffs, x, z, 1.0):
+			continue
+		if kind == 4:
+			var cy := cos(yaw) * s
+			var sy := sin(yaw) * s
+			rocks.append_array([cy, 0.0, sy, at.x, 0.0, s, 0.0, at.y, -sy, 0.0, cy, at.z])
+			if detail:
+				solids.append_array(PackedFloat32Array([x, h, z, kind]))
+			continue
+		var sp := VegLod.pick(VEG_KIND[kind], x, z, h)
+		if not plants.has(sp):
+			plants[sp] = []
+		VegLod.put(plants[sp], sp, at, yaw, s, 0.0, 0.35)
+		if detail and kind != 3:
+			solids.append_array(PackedFloat32Array([x, h, z, 100.0 + VegLod.trunk_r(sp, s)]))
+	# Độ che tán: nền theo độ rậm của rừng, đậm thêm dưới từng cây.
+	var n: int = out["n"]
+	var st: float = out["step"]
+	var base := PackedFloat32Array()
+	base.resize((n + 1) * (n + 1))
+	for j in n + 1:
+		for i in n + 1:
+			base[j * (n + 1) + i] = _wood_shade(o.x + i * st, o.y + j * st, (out["heights"] as PackedFloat32Array)[j * (n + 1) + i])
+	out["shade"] = VegLod.canopy(plants, base, n + 1, st, st, half, half, 7.0)
+	var packed := {}
+	for sp2: int in plants:
+		packed[sp2] = PackedFloat32Array(plants[sp2])
+	out["plants"] = packed
+	out["veg"] = PackedFloat32Array(rocks)
 	out["solids"] = solids
+
+
+func _cliff_ok(x: float, z: float, r: float) -> bool:
+	return not _in_site(x, z, r) and road_at(x, z).x > ROAD_W + r + 6.0
+
+
+## Chỗ bám leo vách đá lục địa (world.hold_at).
+func hold_at(at: Vector3) -> bool:
+	var t: Variant = _tiles.get(Vector2i(int(floor(at.x / TILE)), int(floor(at.z / TILE))))
+	if t == null:
+		return false
+	for h: Array in t["holds"]:
+		var c: Vector3 = h[0]
+		if Vector2(at.x - c.x, at.z - c.z).length() <= float(h[1]) and at.y >= c.y - 0.5 and at.y <= c.y + float(h[2]):
+			return true
+	return false
+
+
+## Độ che nền của rừng (0..1) tại một điểm, liền mạch giữa các ô.
+func _wood_shade(x: float, z: float, h: float) -> float:
+	if h < 4.0 or h > 260.0 or _in_site(x, z, 0.0) or road_at(x, z).x < ROAD_W + 3.0:
+		return 0.0
+	return smoothstep(0.25, 0.85, _forest_k(x, z)) * 0.50
 
 
 ## Rừng thưa nhìn từ xa cho một khối 1024 m (chỉ cây thô, không bóng).
@@ -1047,8 +1087,8 @@ func _far_trees(out: Dictionary, o: Vector2) -> void:
 	rng.seed = hash(o) ^ 0x7e3
 	var tmp := {"heights": out["heights"], "n": out["n"], "step": out["step"]}
 	var half := SUPER * 0.5
-	var bufs := [[], [], []]
-	var cell := 24.0
+	var plants := {}
+	var cell := 17.0
 	var cells := int(SUPER / cell)
 	for cj in cells:
 		for ci in cells:
@@ -1077,11 +1117,22 @@ func _far_trees(out: Dictionary, o: Vector2) -> void:
 			var slope := maxf(absf(_grid_h(tmp, lx + step, lz) - h), absf(_grid_h(tmp, lx, lz + step) - h)) / step
 			if slope > 0.55:
 				continue
-			var s := lerpf(6.0, 9.0, sk) * (1.0 + fk * 0.3)
-			var cy := cos(yaw) * s
-			var sy := sin(yaw) * s
-			(bufs[kind] as Array).append_array([cy, 0.0, sy, lx - half, 0.0, s, 0.0, h - 0.4, -sy, 0.0, cy, lz - half])
-	out["far"] = [PackedFloat32Array(bufs[0]), PackedFloat32Array(bufs[1]), PackedFloat32Array(bufs[2])]
+			var s := lerpf(5.4, 8.4, sk) * (1.0 + fk * 0.35)
+			var sp := VegLod.pick(VEG_KIND[kind], x, z, h)
+			if not plants.has(sp):
+				plants[sp] = []
+			VegLod.put(plants[sp], sp, Vector3(lx - half, h - 0.4, lz - half), yaw, s, 0.0, 0.35)
+	for sp2: int in plants:
+		plants[sp2] = PackedFloat32Array(plants[sp2])
+	out["far"] = plants
+	var n: int = out["n"]
+	var st: float = out["step"]
+	var base := PackedFloat32Array()
+	base.resize((n + 1) * (n + 1))
+	for j in n + 1:
+		for i in n + 1:
+			base[j * (n + 1) + i] = _wood_shade(o.x + i * st, o.y + j * st, (out["heights"] as PackedFloat32Array)[j * (n + 1) + i])
+	out["shade"] = VegLod.canopy({}, base, n + 1, st, st, half, half)
 
 
 # ---------- Đưa vào cảnh (luồng chính) ----------
@@ -1095,8 +1146,12 @@ func _mesh_from(out: Dictionary) -> ArrayMesh:
 	arr[Mesh.ARRAY_NORMAL] = out["norms"]
 	arr[Mesh.ARRAY_COLOR] = out["cols"]
 	arr[Mesh.ARRAY_INDEX] = out["idx"]
+	var fmt := 0
+	if out.has("shade"):
+		arr[Mesh.ARRAY_CUSTOM0] = VegLod.with_skirt(out["shade"], out["skirt"])
+		fmt = VegLod.CUSTOM_FMT
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, fmt)
 	return mesh
 
 
@@ -1139,10 +1194,9 @@ func _apply(job: Dictionary) -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(mi)
 		if out.has("far"):
-			for k in 3:
-				var buf: PackedFloat32Array = out["far"][k]
-				if buf.size() >= 12:
-					root.add_child(_mm(_meshes[k], buf, Vector3.ZERO, TREE_MID, TREE_FAR, false))
+			for sp: int in out["far"]:
+				var far_mi := VegLod.add(root, Vector3.ZERO, sp, out["far"][sp], TREE_FAR, false)
+				far_mi.visibility_range_begin = TREE_MID
 		s["node"] = root
 		root.visible = not (s["split"] and s["shown"])
 	else:
@@ -1193,41 +1247,34 @@ func _apply(job: Dictionary) -> void:
 		t["node"] = root2
 		t["heights"] = out.get("heights", PackedFloat32Array())
 		t["cols"] = out.get("cols", PackedColorArray())
+		t["shade"] = out.get("shade", PackedByteArray())
 		t["n"] = int(out.get("n", 0))
 		t["step"] = float(out.get("step", 0.0))
 		t["lvl"] = lvl
-		if t["veg"] == null and out.has("veg"):
+		# Ô vừa lên lưới mịn: dựng lại cây theo độ cao mới cho gốc cây bám đất.
+		if t["veg"] != null and lvl == 0 and out.has("plants") and int((t["veg"] as Node).get_meta("lvl", 0)) != 0:
+			(t["veg"] as Node).queue_free()
+			t["veg"] = null
+		if t["veg"] == null and out.has("plants"):
 			var vroot := Node3D.new()
+			vroot.set_meta("lvl", lvl)
 			add_child(vroot)
 			vroot.position = cen
-			for k2 in VEG.size():
-				var buf2: PackedFloat32Array = out["veg"][k2]
-				if buf2.size() >= 12:
-					vroot.add_child(_mm(_meshes[k2], buf2, Vector3.ZERO, TREE_NEAR if bool(VEG[k2][1]) else 0.0, TREE_MID, k2 == 4))
 			vroot.visible = vis
+			for sp2: int in out["plants"]:
+				VegLod.add(vroot, Vector3.ZERO, sp2, out["plants"][sp2], TREE_MID)
+			var rb: PackedFloat32Array = out["veg"]
+			if rb.size() >= 12:
+				vroot.add_child(_mm(_meshes[4], rb, Vector3.ZERO, 0.0, TREE_MID, true))
+			for cl: Dictionary in out["cliffs"]:
+				vroot.add_child(RockKit.cliff_node(cl, cen, TREE_MID + 900.0))
 			t["veg"] = vroot
-		if lvl == 0 and out.has("veg_near") and not (out["veg_near"] as Array).is_empty():
-			var droot := Node3D.new()
-			add_child(droot)
-			droot.position = cen
-			for k3 in VEG.size():
-				if _detail_meshes[k3] == null:
-					continue
-				for sub in 4:
-					var buf3: PackedFloat32Array = out["veg_near"][k3][sub]
-					if buf3.size() < 12:
-						continue
-					# Mỗi ô con một nút, gốc đặt ở tâm ô con để tầm nhìn tính theo ô con.
-					var off := Vector3((sub % 2) * TILE * 0.5 - TILE * 0.25, 0.0, (sub / 2) * TILE * 0.5 - TILE * 0.25)
-					var shifted := buf3.duplicate()
-					for r in range(0, shifted.size(), 12):
-						shifted[r + 3] -= off.x
-						shifted[r + 11] -= off.z
-					droot.add_child(_mm(_detail_meshes[k3], shifted, off, 0.0, TREE_NEAR, k3 != 3))
-			droot.visible = vis
-			t["det"] = droot
+		t["holds"] = []
+		t["cliff_sh"] = []
+		if lvl == 0 and out.has("solids"):
 			var solids: PackedFloat32Array = out["solids"]
-			if solids.size() > 0:
+			var cliffs: Array = out["cliffs"]
+			if solids.size() > 0 or not cliffs.is_empty():
 				var body := PhysicsServer3D.body_create()
 				PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
 				PhysicsServer3D.body_set_space(body, get_world_3d().space)
@@ -1235,11 +1282,16 @@ func _apply(job: Dictionary) -> void:
 				PhysicsServer3D.body_set_collision_mask(body, 0)
 				PhysicsServer3D.body_attach_object_instance_id(body, root2.get_instance_id())
 				for r2 in range(0, solids.size(), 4):
-					var sh: Shape3D = _shapes[int(solids[r2 + 3])]
+					var sh: Shape3D = _shapes[int(solids[r2 + 3])] if solids[r2 + 3] < 100.0 else VegLod.trunk_shape(snappedf(solids[r2 + 3] - 100.0, 0.05))
 					if sh == null:
 						continue
 					var hh := (sh as CylinderShape3D).height
 					PhysicsServer3D.body_add_shape(body, sh.get_rid(), Transform3D(Basis(), Vector3(solids[r2], solids[r2 + 1] + hh * 0.5 - 0.3, solids[r2 + 2])))
+				for cl2: Dictionary in cliffs:
+					var csh := RockKit.cliff_shape(cl2["id"], cl2["k"])
+					(t["cliff_sh"] as Array).append(csh)          # giữ tham chiếu, không thì RID mất theo
+					PhysicsServer3D.body_add_shape(body, csh.get_rid(), Transform3D(Basis(Vector3.UP, float(cl2["yaw"])), cl2["at"]))
+					(t["holds"] as Array).append_array(RockKit.cliff_holds(cl2))
 				t["tree_body"] = body
 	stats["apply_ms_max"] = maxf(float(stats["apply_ms_max"]), (Time.get_ticks_usec() - t0) / 1000.0)
 

@@ -440,24 +440,26 @@ func ground_y(gx: float, gz: float) -> float:
 	return terrain.surface_height(gx - position.x, gz - position.z)
 
 
-## Cỏ (scripts/grass_field.gd): chỉ ở ô đang có lưới mịn, bám đúng mặt lưới.
-func grass_at(gx: float, gz: float) -> Dictionary:
-	if _grass_k <= 0.0:
-		return {}
+## Chỗ này mọc gì (scripts/grass_field.gd): như Island nhưng lưới đất do big_terrain.gd dựng dần.
+func cover_prep(_gx: float, _gz: float) -> void:
+	pass
+
+
+func cover_at(gx: float, gz: float) -> Color:
+	Island.cov_stone = 0.0
 	var x := gx - position.x
 	var z := gz - position.z
-	if not terrain.fine_at(x, z):
-		return {}
-	var h := terrain.surface_height(x, z)
-	if h < 2.9 or veg_blocked(x, z, 0.3, true):
-		return {}
-	var c := tcol(x, z, h, 0.0)
-	if c.g - maxf(c.r, c.b) < 0.07 or c.a < 0.6:
-		return {}
-	var slope := maxf(absf(terrain.surface_height(x + 4.0, z) - h), absf(terrain.surface_height(x, z + 4.0) - h)) / 4.0
-	if slope > 0.55:
-		return {}
-	return {"h": h, "color": c}
+	var r := terrain.cover_mix(x, z)
+	if r.r < 0.35:
+		Island.cov_stone = 0.0
+		return Color(r.r, 0, 0, 0)
+	if veg_blocked(x, z, 0.3, true):
+		Island.cov_stone = 0.0
+		return Color(r.r, 0, 0, 0)
+	if _grass_k <= 0.0:
+		r.g = 0.0
+		r.a = 0.0
+	return r
 
 
 ## Bán kính bờ ngoài theo một hướng (giải lặp, không dò từng mét): chỗ độ cao ~0,3.
@@ -598,6 +600,18 @@ func tcol(x: float, z: float, h: float, slope: float) -> Color:
 
 func _ground_color(x: float, z: float, h: float, slope: float) -> Color:
 	return tcol(x, z, h, slope)
+
+
+## Chỗ (cục bộ) có trống bán kính r cho một vách đá không (big_terrain.gd, luồng phụ).
+func cliff_ok(x: float, z: float, r: float) -> bool:
+	return not veg_blocked(x, z, r, true)
+
+
+## Độ che nền của rừng (0..1), liền mạch giữa các ô (big_terrain.gd). Gọi được từ luồng phụ.
+func wood_shade(x: float, z: float, h: float) -> float:
+	if _grass_k <= 0.0 or h < 4.0 or veg_blocked(x, z, 2.0, true):
+		return 0.0
+	return smoothstep(0.02, 0.32, _forest.get_noise_2d(x, z)) * 0.5
 
 
 ## Loại cây / đá (chỉ số trong Mainland.VEG: 0, 1 cây lá; 2 dừa; 3 bụi; 4 đá) cho một điểm thử, -1 = không.

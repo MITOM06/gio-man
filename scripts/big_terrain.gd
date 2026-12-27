@@ -18,12 +18,12 @@ const SPLIT_R := 1100.0
 const HYST := 120.0
 const MAX_RUNNING := 4
 const DEEP_CUT := -9.5           # ô lưới sâu hơn mức này ở cả bốn góc thì bỏ
-const TREE_NEAR := 230.0
 const TREE_MID := 700.0
 const TREE_FAR := 4500.0
 const WAKE_R := 7600.0           # camera cách mép đảo quá mức này thì chưa cần gì (tầm nhìn xa nhất 7 km)
 
 var isle: BigIsle
+var _org := Vector2.ZERO           # gốc đảo (toàn cục), chép sẵn: luồng phụ không được đọc position của nút
 var _supers := {}                # Vector2i -> {node, built, pending, split, shown}
 var _tiles := {}                 # Vector2i -> {lvl, node, veg, det, tree_body, heights, n, step, super}
 var _running := {}               # task id -> job
@@ -38,6 +38,7 @@ var stats := {"jobs": 0, "apply_ms_max": 0.0, "job_ms_max": 0.0}
 
 func setup(i: BigIsle) -> void:
 	isle = i
+	_org = Vector2(isle.position.x, isle.position.z)
 	name = "BigTerrain"
 	_mat = Island._terrain_mat()
 	var ext := isle.land_ext + Vector2(90.0, 90.0)
@@ -144,7 +145,7 @@ func _update(all: bool) -> void:
 			for ty in PER_SUPER:
 				for tx in PER_SUPER:
 					var tk := Vector2i(sk.x * PER_SUPER + tx, sk.y * PER_SUPER + ty)
-					_tiles[tk] = {"lvl": -1, "node": null, "veg": null, "det": null, "tree_body": RID(), "heights": PackedFloat32Array(), "n": 0, "step": 0.0, "super": sk}
+					_tiles[tk] = {"lvl": -1, "node": null, "veg": null, "det": null, "tree_body": RID(), "cliff_sh": [], "cols": PackedColorArray(), "shade": PackedByteArray(), "heights": PackedFloat32Array(), "n": 0, "step": 0.0, "super": sk}
 		elif not split and s["split"]:
 			s["split"] = false
 			for ty in PER_SUPER:
@@ -221,6 +222,19 @@ func surface_height(lx: float, lz: float) -> float:
 func fine_at(lx: float, lz: float) -> bool:
 	var t: Variant = _tiles.get(Vector2i(int(floor(lx / TILE)), int(floor(lz / TILE))))
 	return t != null and int(t["lvl"]) == 0
+
+
+## Chỗ này mọc gì (toạ độ cục bộ đảo, scripts/grass_field.gd): đọc lưới mịn đã dựng.
+func cover_mix(lx: float, lz: float) -> Color:
+	var k := Vector2i(int(floor(lx / TILE)), int(floor(lz / TILE)))
+	var t: Variant = _tiles.get(k)
+	if t == null or int(t["lvl"]) != 0 or (t["heights"] as PackedFloat32Array).is_empty():
+		return Color(-999.0, 0, 0, 0)
+	var n: int = t["n"]
+	var step: float = t["step"]
+	var x := lx - k.x * TILE
+	var z := lz - k.y * TILE
+	return Island.cover_mix(_grid_h(t, x, z), t["cols"], t["shade"], n + 1, clampf(x / step, 0.0, n - 0.001), clampf(z / step, 0.0, n - 0.001), t["heights"], step)
 
 
 static func _grid_h(t: Dictionary, lx: float, lz: float) -> float:
@@ -312,6 +326,7 @@ func _build_grid(out: Dictionary, o: Vector2, size: float, n: int, skirt: float)
 		[range(0, V).map(func(j: int) -> int: return j * V), Vector3(-1, 0, 0)],
 		[range(0, V).map(func(j: int) -> int: return j * V + n), Vector3(1, 0, 0)],
 	]
+	var skirt_of := PackedInt32Array()       # đỉnh gốc của từng đỉnh váy
 	for e: Array in edges:
 		var ids: Array = e[0]
 		var outn: Vector3 = e[1]
@@ -320,6 +335,7 @@ func _build_grid(out: Dictionary, o: Vector2, size: float, n: int, skirt: float)
 			verts.append(verts[k2] - Vector3(0, skirt, 0))
 			norms.append(norms[k2])
 			cols.append(cols[k2])
+			skirt_of.append(k2)
 		var t0: Vector3 = verts[ids[0]]
 		var t1: Vector3 = verts[ids[1]]
 		var b0: Vector3 = verts[base]
@@ -335,6 +351,7 @@ func _build_grid(out: Dictionary, o: Vector2, size: float, n: int, skirt: float)
 				idx.append_array(PackedInt32Array([ta, ba, tb, tb, ba, bb]))
 			else:
 				idx.append_array(PackedInt32Array([ta, tb, ba, tb, bb, ba]))
+	out["skirt"] = skirt_of
 	out["verts"] = verts
 	out["norms"] = norms
 	out["cols"] = cols
@@ -352,12 +369,10 @@ func _tile_veg(out: Dictionary, key: Vector2i, o: Vector2, detail: bool) -> void
 	rng.seed = hash(key) ^ (0x5eed + isle.seed_i)
 	var tmp := {"heights": out["heights"], "n": out["n"], "step": out["step"]}
 	var half := TILE * 0.5
-	var nk := Mainland.VEG.size()
-	var coarse: Array = []
-	var near: Array = []
-	for k in nk:
-		coarse.append([])
-		near.append([[], [], [], []])
+	var plants := {}            # loài (VegLod.SP) -> mảng 16 số / cây
+	var cliffs := RockKit.tile_cliffs(isle.th, isle.cliff_ok, o, TILE, hash(key) ^ isle.seed_i)
+	out["cliffs"] = cliffs
+	var rocks: Array = []       # 12 số / tảng
 	var solids := PackedFloat32Array()    # x, y, z, loại (cục bộ đảo)
 	var step: float = tmp["step"]
 	for t in isle.veg_n:
@@ -377,24 +392,34 @@ func _tile_veg(out: Dictionary, key: Vector2i, o: Vector2, detail: bool) -> void
 			continue
 		var vg: Array = Mainland.VEG[kind]
 		var s := lerpf(float(vg[2]), float(vg[3]), sk) * isle.veg_scale
-		var cy := cos(yaw) * s
-		var sy := sin(yaw) * s
-		var y := h - (0.25 if kind != 4 else 0.35)
-		var px := lx - half
-		var pz := lz - half
-		var row := [cy, 0.0, sy, px, 0.0, s, 0.0, y, -sy, 0.0, cy, pz]
-		if detail and bool(vg[1]):
-			var sub := (1 if lx >= half else 0) + (2 if lz >= half else 0)
-			(near[kind][sub] as Array).append_array(row)
-		(coarse[kind] as Array).append_array(row)
-		if detail and float(vg[4]) > 0.0:
-			solids.append_array(PackedFloat32Array([x, h, z, kind]))
-	for k2 in nk:
-		coarse[k2] = PackedFloat32Array(coarse[k2])
-		for sb in 4:
-			near[k2][sb] = PackedFloat32Array(near[k2][sb])
-	out["veg"] = coarse
-	out["veg_near"] = near if detail else []
+		var at := Vector3(lx - half, h - (0.12 if kind != 4 else 0.35), lz - half)
+		if RockKit.in_cliff(cliffs, x, z, 1.0):
+			continue
+		if kind == 4:
+			var cy := cos(yaw) * s
+			var sy := sin(yaw) * s
+			rocks.append_array([cy, 0.0, sy, at.x, 0.0, s, 0.0, at.y, -sy, 0.0, cy, at.z])
+			if detail:
+				solids.append_array(PackedFloat32Array([x, h, z, kind]))
+			continue
+		var sp := VegLod.pick(Mainland.VEG_KIND[kind], _org.x + x, _org.y + z, h)
+		if not plants.has(sp):
+			plants[sp] = []
+		VegLod.put(plants[sp], sp, at, yaw, s)
+		if detail and kind != 3:
+			solids.append_array(PackedFloat32Array([x, h, z, 100.0 + VegLod.trunk_r(sp, s)]))
+	var n: int = out["n"]
+	var base := PackedFloat32Array()
+	base.resize((n + 1) * (n + 1))
+	for j in n + 1:
+		for i in n + 1:
+			base[j * (n + 1) + i] = isle.wood_shade(o.x + i * step, o.y + j * step, (out["heights"] as PackedFloat32Array)[j * (n + 1) + i])
+	out["shade"] = VegLod.canopy(plants, base, n + 1, step, step, half, half, 7.0)
+	var packed := {}
+	for sp2: int in plants:
+		packed[sp2] = PackedFloat32Array(plants[sp2])
+	out["plants"] = packed
+	out["veg"] = PackedFloat32Array(rocks)
 	out["solids"] = solids
 
 
@@ -406,8 +431,8 @@ func _far_trees(out: Dictionary, o: Vector2) -> void:
 	rng.seed = hash(o) ^ (0x7e3 + isle.seed_i)
 	var tmp := {"heights": out["heights"], "n": out["n"], "step": out["step"]}
 	var half := SUPER * 0.5
-	var bufs := [[], [], []]
-	var cell := 24.0
+	var plants := {}
+	var cell := 17.0
 	var cells := int(SUPER / cell)
 	var step: float = tmp["step"]
 	for cj in cells:
@@ -426,11 +451,21 @@ func _far_trees(out: Dictionary, o: Vector2) -> void:
 			var kind := isle.veg_far(x, z, h, slope, roll)
 			if kind < 0 or kind > 2 or isle.veg_blocked(x, z, 3.0, false):
 				continue
-			var s := lerpf(6.0, 9.0, sk) * isle.veg_scale
-			var cy := cos(yaw) * s
-			var sy := sin(yaw) * s
-			(bufs[kind] as Array).append_array([cy, 0.0, sy, lx - half, 0.0, s, 0.0, h - 0.4, -sy, 0.0, cy, lz - half])
-	out["far"] = [PackedFloat32Array(bufs[0]), PackedFloat32Array(bufs[1]), PackedFloat32Array(bufs[2])]
+			var s := lerpf(5.4, 8.4, sk) * isle.veg_scale
+			var sp := VegLod.pick(Mainland.VEG_KIND[kind], _org.x + x, _org.y + z, h)
+			if not plants.has(sp):
+				plants[sp] = []
+			VegLod.put(plants[sp], sp, Vector3(lx - half, h - 0.4, lz - half), yaw, s)
+	for sp2: int in plants:
+		plants[sp2] = PackedFloat32Array(plants[sp2])
+	out["far"] = plants
+	var n: int = out["n"]
+	var base := PackedFloat32Array()
+	base.resize((n + 1) * (n + 1))
+	for j in n + 1:
+		for i in n + 1:
+			base[j * (n + 1) + i] = isle.wood_shade(o.x + i * step, o.y + j * step, (out["heights"] as PackedFloat32Array)[j * (n + 1) + i])
+	out["shade"] = VegLod.canopy({}, base, n + 1, step, step, half, half)
 
 
 # ---------- Đưa vào cảnh (luồng chính) ----------
@@ -444,8 +479,12 @@ func _mesh_from(out: Dictionary) -> ArrayMesh:
 	arr[Mesh.ARRAY_NORMAL] = out["norms"]
 	arr[Mesh.ARRAY_COLOR] = out["cols"]
 	arr[Mesh.ARRAY_INDEX] = out["idx"]
+	var fmt := 0
+	if out.has("shade"):
+		arr[Mesh.ARRAY_CUSTOM0] = VegLod.with_skirt(out["shade"], out["skirt"])
+		fmt = VegLod.CUSTOM_FMT
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, fmt)
 	return mesh
 
 
@@ -490,10 +529,9 @@ func _apply(job: Dictionary) -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(mi)
 		if out.has("far") and ml != null:
-			for k in 3:
-				var buf: PackedFloat32Array = out["far"][k]
-				if buf.size() >= 12:
-					root.add_child(_mm(ml._meshes[k], buf, Vector3.ZERO, TREE_MID, TREE_FAR, false))
+			for sp: int in out["far"]:
+				var far_mi := VegLod.add(root, Vector3.ZERO, sp, out["far"][sp], TREE_FAR, false)
+				far_mi.visibility_range_begin = TREE_MID
 		s["node"] = root
 		root.visible = not (s["split"] and s["shown"])
 	else:
@@ -544,43 +582,36 @@ func _apply(job: Dictionary) -> void:
 		root2.visible = vis
 		t["node"] = root2
 		t["heights"] = out.get("heights", PackedFloat32Array())
+		t["cols"] = out.get("cols", PackedColorArray())
+		t["shade"] = out.get("shade", PackedByteArray())
 		t["n"] = int(out.get("n", 0))
 		t["step"] = float(out.get("step", 0.0))
 		t["lvl"] = lvl
 		if ml == null:
 			return
-		var nk := Mainland.VEG.size()
-		if t["veg"] == null and out.has("veg"):
+		# Ô vừa lên lưới mịn: dựng lại cây theo độ cao mới cho gốc cây bám đất.
+		if t["veg"] != null and lvl == 0 and out.has("plants") and int((t["veg"] as Node).get_meta("lvl", 0)) != 0:
+			(t["veg"] as Node).queue_free()
+			t["veg"] = null
+		if t["veg"] == null and out.has("plants"):
 			var vroot := Node3D.new()
+			vroot.set_meta("lvl", lvl)
 			add_child(vroot)
 			vroot.position = cen
-			for k2 in nk:
-				var buf2: PackedFloat32Array = out["veg"][k2]
-				if buf2.size() >= 12:
-					vroot.add_child(_mm(ml._meshes[k2], buf2, Vector3.ZERO, TREE_NEAR if bool(Mainland.VEG[k2][1]) else 0.0, TREE_MID + 500.0, k2 == 4))
 			vroot.visible = vis
+			for sp2: int in out["plants"]:
+				VegLod.add(vroot, Vector3.ZERO, sp2, out["plants"][sp2], TREE_MID + 500.0)
+			var rb: PackedFloat32Array = out["veg"]
+			if rb.size() >= 12:
+				vroot.add_child(_mm(ml._meshes[4], rb, Vector3.ZERO, 0.0, TREE_MID + 500.0, true))
+			for cl: Dictionary in out["cliffs"]:
+				vroot.add_child(RockKit.cliff_node(cl, cen, TREE_MID + 900.0, "lava" if isle.theme == "volcano" else ""))
 			t["veg"] = vroot
-		if lvl == 0 and out.has("veg_near") and not (out["veg_near"] as Array).is_empty():
-			var droot := Node3D.new()
-			add_child(droot)
-			droot.position = cen
-			for k3 in nk:
-				if ml._detail_meshes[k3] == null:
-					continue
-				for sub in 4:
-					var buf3: PackedFloat32Array = out["veg_near"][k3][sub]
-					if buf3.size() < 12:
-						continue
-					var off := Vector3((sub % 2) * TILE * 0.5 - TILE * 0.25, 0.0, (sub / 2) * TILE * 0.5 - TILE * 0.25)
-					var shifted := buf3.duplicate()
-					for r in range(0, shifted.size(), 12):
-						shifted[r + 3] -= off.x
-						shifted[r + 11] -= off.z
-					droot.add_child(_mm(ml._detail_meshes[k3], shifted, off, 0.0, TREE_NEAR, k3 != 3))
-			droot.visible = vis
-			t["det"] = droot
+		t["cliff_sh"] = []
+		if lvl == 0 and out.has("solids"):
 			var solids: PackedFloat32Array = out["solids"]
-			if solids.size() > 0:
+			var cliffs: Array = out["cliffs"]
+			if solids.size() > 0 or not cliffs.is_empty():
 				var body := PhysicsServer3D.body_create()
 				PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
 				PhysicsServer3D.body_set_space(body, get_world_3d().space)
@@ -591,7 +622,7 @@ func _apply(job: Dictionary) -> void:
 				var note := not _noted.has(key)
 				_noted[key] = true
 				for r2 in range(0, solids.size(), 4):
-					var sh: Shape3D = ml._shapes[int(solids[r2 + 3])]
+					var sh: Shape3D = ml._shapes[int(solids[r2 + 3])] if solids[r2 + 3] < 100.0 else VegLod.trunk_shape(snappedf(solids[r2 + 3] - 100.0, 0.05))
 					if sh == null:
 						continue
 					var hh := (sh as CylinderShape3D).height
@@ -599,6 +630,19 @@ func _apply(job: Dictionary) -> void:
 					PhysicsServer3D.body_add_shape(body, sh.get_rid(), xf)
 					if note:
 						isle.note_tree(sh, xf)
+				for cl2: Dictionary in cliffs:
+					var csh := RockKit.cliff_shape(cl2["id"], cl2["k"])
+					(t["cliff_sh"] as Array).append(csh)          # giữ tham chiếu, không thì RID mất theo
+					var cxf := Transform3D(Basis(Vector3.UP, float(cl2["yaw"])), cl2["at"])
+					PhysicsServer3D.body_add_shape(body, csh.get_rid(), cxf)
+					if note:
+						var sz: Vector3 = cl2["size"]
+						var box := BoxShape3D.new()
+						box.size = Vector3(sz.x * 0.92, sz.y, sz.z * 0.8)
+						isle.note_tree(box, Transform3D(cxf.basis, cxf.origin + Vector3(0, sz.y * 0.5, 0)))
+						for hd: Array in RockKit.cliff_holds(cl2):
+							hd[0] = isle.position + (hd[0] as Vector3)
+							isle.holds.append(hd)
 				t["tree_body"] = body
 	stats["apply_ms_max"] = maxf(float(stats["apply_ms_max"]), (Time.get_ticks_usec() - t0) / 1000.0)
 

@@ -6,3 +6,5 @@ build/
 assets/kaykit/
 # Thư viện chặn giành màn hình khi chạy thử (dựng bằng tools/nofocus/build.sh)
 tools/nofocus/libnofocus.dylib
+
+__pycache__/

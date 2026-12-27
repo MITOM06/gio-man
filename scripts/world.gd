@@ -8667,6 +8667,8 @@ func _bow_point(sh: Ship, t: float, y: float) -> Vector3:
 func hold_at(at: Vector3) -> bool:
 	if inland != null and inland.hold_at(at):
 		return true
+	if mainland != null and mainland.hold_at(at):
+		return true
 	for isl: Island in islands:
 		if not isl.near(at, 5.0):
 			continue
@@ -8783,6 +8785,8 @@ func _run_scenario() -> void:
 			await (load("res://tools/frost_test.gd") as Script).call("run", self)
 		"fps2":
 			await (load("res://tools/fps2_test.gd") as Script).call("run", self)
+		"aj2":
+			await (load("res://tools/aj2_view.gd") as Script).call("run", self)
 		"khung":
 			await (load("res://tools/khung_test.gd") as Script).call("run", self)
 		"botoc":

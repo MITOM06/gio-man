@@ -519,6 +519,8 @@ func _mesh_height(x: float, z: float) -> float:
 # Thú hỏi theo ô nên rẻ; khối nằm cao hơn đầu thú (mái nhà, sàn tháp) thì bỏ qua.
 const OBS_CELL := 8.0
 const OBS_MARGIN := 1.0          # nới mỗi khối khi xếp vào ô (lớn hơn bán kính vòng thân thú lớn nhất)
+var _ground_job: Array = []      # lưới mặt đất chờ nạp (_finish_ground)
+var _plants := {}                # loài cây (VegLod.SP) -> mảng 16 số / cây, toạ độ cục bộ đảo
 var _obs_grid := {}              # Vector2i -> Array các khối
 var obstacles: Array = []        # toàn bộ khối (kịch bản thử đo độ lún); phần tử cuối = tên vật
 var _tag := ""                   # vật đang dựng, để kiểm hai vật khác nhau có chồng nhau không
@@ -664,25 +666,70 @@ func wood_at(gx: float, gz: float) -> float:
 	return _forest.get_noise_2d(gx - position.x, gz - position.z)
 
 
-## Chỗ này có mọc cỏ không (toạ độ toàn cục): {h, color} hoặc {} — cho scripts/grass_field.gd.
-func grass_at(gx: float, gz: float) -> Dictionary:
-	if biome == "snow" or biome == "ice":
-		return {}
+# ---------- Chỗ này mọc gì (scripts/grass_field.gd) ----------
+static var cov_c := Color()          # màu đất ở điểm vừa hỏi (cover_at)
+static var cov_stamp := 0          # tăng khi có nơi khác gọi cover_prep giữa chừng (grass_field.gd chuẩn bị lại)
+static var cov_stone := 0.0          # độ dày sỏi đá ở điểm đó
+var _cgrid := PackedColorArray()     # màu đỉnh lưới đất
+var _shade := PackedByteArray()      # độ che tán từng đỉnh (4 byte / đỉnh, lấy byte đầu)
+var _cov_near: Array = []
+
+
+## Lọc sẵn vật chắn quanh ô 16 m có tâm (gx, gz).
+func cover_prep(gx: float, gz: float) -> void:
+	var p := Vector2(gx - position.x, gz - position.z)
+	_cov_near = _blocked.filter(func(b: Array) -> bool: return p.distance_to(b[0]) < float(b[1]) + 13.0)
+
+
+## Tại điểm toàn cục: (độ cao, độ dày cỏ, độ che tán, cỏ bãi cát); kèm cov_c, cov_stone. Độ cao < -900 = đất chỗ này chưa dựng.
+func cover_at(gx: float, gz: float) -> Color:
+	cov_stone = 0.0
 	var x := gx - position.x
 	var z := gz - position.z
-	if _hgrid.is_empty() or absf(x) >= _hext.x or absf(z) >= _hext.y:
-		return {}
+	if _hgrid.is_empty():
+		return Color(-999.0, 0, 0, 0)
+	if absf(x) >= _hext.x or absf(z) >= _hext.y:
+		return Color(-50.0, 0, 0, 0)
 	var h := _mesh_height(x, z)
-	if h < 2.9 or _is_blocked(Vector2(x, z), -0.3):
-		return {}
-	var c := _ground_color(x, z, h, 0.0)
-	if c.g - maxf(c.r, c.b) < 0.07:
-		return {}
+	if h < 0.35 or biome == "snow" or biome == "ice" or _cgrid.is_empty():
+		return Color(h, 0, 0, 0)
+	for b: Array in _cov_near:
+		if Vector2(x, z).distance_to(b[0]) < float(b[1]) - 0.3:
+			cov_c = Color(0.5, 0.45, 0.35)
+			return Color(h, 0, 0, 0)
 	var step := _hext.x * 2.0 / _hn.x
-	var slope := maxf(absf(_mesh_height(x + step, z) - h), absf(_mesh_height(x, z + step) - h)) / step
-	if slope > 0.55:
-		return {}
-	return {"h": h, "color": c}
+	return cover_mix(h, _cgrid, _shade, _hn.x + 1, clampf((x + _hext.x) / step, 0.0, _hn.x - 0.001), clampf((z + _hext.y) / (_hext.y * 2.0 / _hn.y), 0.0, _hn.y - 0.001), _hgrid, step)
+
+
+## Chỗ này có cỏ không (toạ độ toàn cục): {h, color} hoặc {}. Cho thú ăn cỏ (scripts/wildlife.gd).
+func grass_at(gx: float, gz: float) -> Dictionary:
+	cov_stamp += 1
+	cover_prep(gx, gz)
+	var r := cover_at(gx, gz)
+	return {"h": r.r, "color": cov_c} if r.g > 0.35 else {}
+
+
+## Phần chung của đảo và lục địa: đọc lưới đỉnh (màu, tán, độ cao) ở toạ độ ô (fx, fz), suy ra mọc gì.
+static func cover_mix(h: float, cols: PackedColorArray, shade: PackedByteArray, w: int, fx: float, fz: float, hs: PackedFloat32Array, step: float) -> Color:
+	var i := int(fx)
+	var j := int(fz)
+	var u := fx - i
+	var v := fz - j
+	var k := j * w + i
+	var c := cols[k].lerp(cols[k + 1], u).lerp(cols[k + w].lerp(cols[k + w + 1], u), v)
+	cov_c = c
+	var slope := maxf(absf(hs[k + 1] - hs[k]), absf(hs[k + w] - hs[k])) / step
+	var sh := 0.0
+	if shade.size() >= (k + w + 2) * 4:
+		sh = lerpf(lerpf(shade[k * 4], shade[(k + 1) * 4], u), lerpf(shade[(k + w) * 4], shade[(k + w + 1) * 4], u), v) / 255.0
+	var steep := 1.0 - smoothstep(0.42, 0.66, slope)
+	var ground := smoothstep(0.55, 0.92, c.a)          # đất nện: đường, sân
+	var g := smoothstep(-0.02, 0.05, c.g - c.r) * smoothstep(0.03, 0.09, c.g - c.b) * steep * ground * smoothstep(1.8, 3.2, h)
+	var beach := 0.0
+	if c.r > 0.6 and h > 1.5 and h < 7.0:
+		beach = smoothstep(1.7, 2.9, h) * (1.0 - g) * steep * ground
+	cov_stone = ground * (0.55 * smoothstep(1.9, 0.8, h) + 0.45 * smoothstep(0.22, 0.42, slope) * (1.0 - g * 0.6) + 0.10 * sh)
+	return Color(h, g, sh * smoothstep(1.5, 3.0, h), beach)
 
 
 func _build_terrain() -> void:
@@ -728,6 +775,7 @@ func _build_terrain() -> void:
 			norms[k] = nrm
 			cols[k] = _ground_color(x, z, h, 1.0 - nrm.y)
 	_hgrid = heights
+	_cgrid = cols
 	_hn = Vector2i(nx, nz)
 	_hext = Vector2(ex, ez)
 	for j in nz:
@@ -746,11 +794,9 @@ func _build_terrain() -> void:
 	arr[Mesh.ARRAY_NORMAL] = norms
 	arr[Mesh.ARRAY_COLOR] = cols
 	arr[Mesh.ARRAY_INDEX] = idx
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var mi := MeshInstance3D.new()
 	mi.name = "Terrain"
-	mi.mesh = mesh
+	_ground_job = [mi, arr]          # nạp lưới sau khi rải cây (_finish_ground): đỉnh mang thêm độ che tán
 	mi.material_override = _terrain_mat()
 	# Ở xa chỉ vẽ lưới thô (1/16 số tam giác, dùng chung đỉnh) — bản đồ 16 đảo nên đảo xa rất nhiều.
 	var lod_d := bound + 1100.0
@@ -781,11 +827,9 @@ func _build_terrain() -> void:
 	arr2[Mesh.ARRAY_NORMAL] = cn
 	arr2[Mesh.ARRAY_COLOR] = cc
 	arr2[Mesh.ARRAY_INDEX] = cidx
-	var far_mesh := ArrayMesh.new()
-	far_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr2)
 	var far := MeshInstance3D.new()
 	far.name = "TerrainFar"
-	far.mesh = far_mesh
+	_ground_job.append_array([far, arr2, st4])
 	far.material_override = mi.material_override
 	far.visibility_range_begin = lod_d
 	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -802,17 +846,44 @@ func _build_terrain() -> void:
 	add_child(cs)
 
 
+## Nạp lưới mặt đất kèm độ che tán của cây vừa rải (đỉnh CUSTOM0.r): dưới cây là lá mục, đất tối hơn.
+func _finish_ground(plants: Dictionary) -> void:
+	if _ground_job.is_empty():
+		return
+	var w := _hn.x + 1
+	var base := PackedFloat32Array()
+	base.resize(w * (_hn.y + 1))
+	var shade := VegLod.canopy(plants, base, w, _hext.x * 2.0 / _hn.x, _hext.y * 2.0 / _hn.y, _hext.x, _hext.y)
+	_shade = shade
+	var arr: Array = _ground_job[1]
+	arr[Mesh.ARRAY_CUSTOM0] = shade
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, VegLod.CUSTOM_FMT)
+	(_ground_job[0] as MeshInstance3D).mesh = m
+	var st: int = _ground_job[4]
+	var arr2: Array = _ground_job[3]
+	var cw := _hn.x / st + 1
+	var sh2 := PackedByteArray()
+	sh2.resize((arr2[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 4)
+	for j in _hn.y / st + 1:
+		for i in cw:
+			sh2[(j * cw + i) * 4] = shade[(j * st * w + i * st) * 4]
+	arr2[Mesh.ARRAY_CUSTOM0] = sh2
+	var m2 := ArrayMesh.new()
+	m2.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr2, [], {}, VegLod.CUSTOM_FMT)
+	(_ground_job[2] as MeshInstance3D).mesh = m2
+	_ground_job = []
+
+
 static func _terrain_mat() -> ShaderMaterial:
 	if _mats.has("terrain"):
 		return _mats["terrain"]
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/terrain_material.gdshader")
 	m.set_shader_parameter("noise_a", _noise_tex(false))
-	for k: String in ["sand", "grass", "rock"]:
-		m.set_shader_parameter(k + "_d", load("res://assets/polyhaven/%s_detail.jpg" % k))
-		m.set_shader_parameter(k + "_n", load("res://assets/polyhaven/%s_normal.jpg" % k))
-	m.set_shader_parameter("dirt_d", load("res://assets/polyhaven/dirt_albedo.jpg"))
-	m.set_shader_parameter("dirt_n", load("res://assets/polyhaven/dirt_normal.jpg"))
+	for k: String in ["sand", "pebble", "grass", "litter", "rock", "mossrock", "scree", "dirt", "snow", "lava"]:
+		m.set_shader_parameter(k + "_c", load("res://assets/nature/ground/%s_c.webp" % k))
+		m.set_shader_parameter(k + "_n", load("res://assets/nature/ground/%s_n.jpg" % k))
 	m.set_shader_parameter("caustic", DiveSite.caustic_tex())
 	_mats["terrain"] = m
 	return m
@@ -1017,7 +1088,10 @@ static func _collect(n: Node, xf: Transform3D, out: Array) -> void:
 static func _pieces(path: String) -> Array:
 	if _piece_cache.has(path):
 		return _piece_cache[path]
-	var out: Array = []
+	var out: Array = RockKit.small(path.get_file().get_basename()) if path.begins_with(NATURE) else []
+	if not out.is_empty():
+		_piece_cache[path] = out
+		return out
 	var ps: PackedScene = scene(path)
 	if ps == null:
 		push_warning("Island: thiếu asset " + path)  # no-tr
@@ -1200,22 +1274,31 @@ static func _commit(sts: Dictionary, mats: Dictionary) -> ArrayMesh:
 
 ## Một model gộp thành một mesh duy nhất (dùng cho MultiMesh).
 static func _merged(path: String) -> ArrayMesh:
+	var scan := RockKit.for_model(path.get_file().get_basename())      # đá, gốc cây: bản quét ảnh
+	if scan == null:
+		scan = TreeMesh.for_model(path.get_file().get_basename())      # cây, bụi đứng riêng
+	if scan != null:
+		return scan
 	if _merged_cache.has(path):
 		return _merged_cache[path]
-	if path.get_file().begins_with("rock_small"):
-		# Đá nhỏ: tảng sần dựng bằng code + ảnh đá thật, thay khối góc cạnh của Kenney (cùng cỡ).
-		var rs := SurfaceTool.new()
-		rs.begin(Mesh.PRIMITIVE_TRIANGLES)
-		rs.append_from(GeoKit.rock_mesh(3 if path.contains("smallA") else 6), 0, Transform3D(Basis().scaled(Vector3.ONE * 0.17), Vector3(0, 0.02, 0)))
-		var rm := rs.commit()
-		rm.surface_set_material(0, GeoKit.rock_mat("rock_small", Color(0.62, 0.60, 0.56)))
-		_merged_cache[path] = rm
-		return rm
+	if path.get_file().begins_with("crops_"):
+		_merged_cache[path] = _crop_mesh("lua" if path.contains("wheat") else "ngo")
+		return _merged_cache[path]
 	var sts := {}
 	var mats := {}
 	_append(sts, mats, path, Transform3D.IDENTITY)
 	var m := _commit(sts, mats)
 	_merged_cache[path] = m
+	return m
+
+
+## Khóm ngô / đám lúa mì (tools/nature/crop.py), cỡ như model Kenney cũ.
+static func _crop_mesh(id: String) -> ArrayMesh:
+	var m: ArrayMesh = ResourceLoader.load("res://assets/nature/cover/tham_%s_0.res" % id, "", ResourceLoader.CACHE_MODE_IGNORE)
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/crop.gdshader")
+	mat.set_shader_parameter("tex", load("res://assets/nature/cover/tham_%s.webp" % id))
+	m.surface_set_material(0, mat)
 	return m
 
 
@@ -1242,53 +1325,68 @@ func _mm_add_slope(path: String, lpos: Vector3, yaw: float, s: float, half_w: fl
 	_mm_add_xf(path, xf)
 
 
-const TREE_NEAR := 230.0     # gần hơn mức này thì vẽ cây / bụi chi tiết, xa hơn vẽ model thô
 const TREE_CELL := 110.0
-## Cách hơn 230 m mấy model này nhìn như nhau (bản gần cũng dùng chung một mesh): vẽ chung một model thô cho đỡ node, đỡ lệnh vẽ.
-const FAR_SAME := {
-	"plant_bushDetailed": "plant_bush", "plant_bushSmall": "plant_bush", "plant_bushTriangle": "plant_bush",
-	"tree_palmDetailedTall": "tree_palmTall",
-}
+
+
+## Loài và bán kính thân (va chạm) của cây sẽ đứng ở điểm cục bộ này.
+func _tree_r(model: String, x: float, z: float, h: float, s: float) -> float:
+	return VegLod.trunk_r(VegLod.pick(VegLod.kind_of(model), position.x + x, position.z + z, h), s)
 
 
 func _flush_multimeshes() -> void:
-	var near_groups := {}
-	var far_groups := {}
 	for path: String in _mm:
 		var xfs: Array = _mm[path]
-		var mesh := _merged(path)
-		if mesh.get_surface_count() == 0:
-			continue
-		var small := path.contains("grass") or path.contains("flower") or path.contains("mushroom") or path.contains("plant_flat")
-		var near := TreeMesh.for_model(path.get_file().get_basename())
-		if near == null:
-			_add_multimesh(mesh, xfs, Vector3.ZERO, 0.0, radius + (260.0 if small else 2600.0), not small)
-			continue
-		# Cây chia theo ô để tầm nhìn tính theo từng cụm, không phải theo cả đảo. Nhiều model dùng chung
-		# một mesh chi tiết nên gom trước, khỏi tạo hàng nghìn node.
-		var bush := path.contains("plant_bush")
 		var base := path.get_file().get_basename()
-		if FAR_SAME.has(base):
-			mesh = _merged(path.replace(base, FAR_SAME[base]))
+		# Cỏ, hoa, nấm lẻ của Kenney: thảm thực vật quanh máy quay (grass_field.gd) mọc thay.
+		if base.begins_with("grass") or base.begins_with("flower") or base.begins_with("mushroom") or base.begins_with("plant_flat"):
+			continue
+		var kind := VegLod.kind_of(base)
+		if kind < 0:
+			var stony := RockKit.MAP.has(base)
+			var mesh := RockKit.mesh(RockKit.MAP[base], "lava" if biome == "volcano" else "") if stony else _merged(path)
+			if mesh.get_surface_count() == 0:
+				continue
+			if not stony:
+				_add_multimesh(mesh, xfs, Vector3.ZERO, 0.0, radius + 2600.0, true)
+				continue
+			# Đá chia ô: mức chi tiết tự động của Godot tính theo khoảng cách tới từng ô.
+			var by_cell := {}
+			for xf0: Transform3D in xfs:
+				# Tảng to trên sườn: hạ thêm cho phía chân dốc khỏi hở đáy.
+				if base.begins_with("rock_large") or base.begins_with("rock_tall"):
+					xf0.origin.y -= minf(_slope_at(xf0.origin.x, xf0.origin.z) * xf0.basis.y.length() * 0.22, 0.7)
+				var rc := Vector2i(floori(xf0.origin.x / TREE_CELL), floori(xf0.origin.z / TREE_CELL))
+				if not by_cell.has(rc):
+					by_cell[rc] = []
+				(by_cell[rc] as Array).append(xf0)
+			for rc2: Vector2i in by_cell:
+				_add_multimesh(mesh, by_cell[rc2], Vector3((rc2.x + 0.5) * TREE_CELL, 0, (rc2.y + 0.5) * TREE_CELL), 0.0, radius + (500.0 if base.begins_with("rock_small") else 2600.0), true)
+			continue
 		for xf: Transform3D in xfs:
-			var cell := Vector2i(int(floor(xf.origin.x / TREE_CELL)), int(floor(xf.origin.z / TREE_CELL)))
-			for job: Array in [[near_groups, near], [far_groups, mesh]]:
-				var key := [cell, job[1], bush]
-				var groups: Dictionary = job[0]
-				if not groups.has(key):
-					groups[key] = []
-				(groups[key] as Array).append(xf)
-	for near_case: bool in [true, false]:
-		var groups2: Dictionary = near_groups if near_case else far_groups
-		for key2: Array in groups2:
-			var cell2: Vector2i = key2[0]
-			var mid := Vector3((cell2.x + 0.5) * TREE_CELL, 0.0, (cell2.y + 0.5) * TREE_CELL)
-			var bush2: bool = key2[2]
-			if near_case:
-				_add_multimesh(key2[1], groups2[key2], mid, 0.0, TREE_NEAR, not bush2)
-			else:
-				_add_multimesh(key2[1], groups2[key2], mid, TREE_NEAR, radius + (500.0 if bush2 else 2600.0), false)
+			var sp := VegLod.pick(kind, position.x + xf.origin.x, position.z + xf.origin.z, xf.origin.y)
+			if not _plants.has(sp):
+				_plants[sp] = []
+			VegLod.put_xf(_plants[sp], sp, xf)
 	_mm.clear()
+	_finish_ground(_plants)
+	# Chia theo ô để tầm nhìn tính theo từng cụm, không phải theo cả đảo.
+	for sp2: int in _plants:
+		var all: Array = _plants[sp2]
+		var cells := {}
+		for i in range(0, all.size(), VegLod.N_FLOAT):
+			var c := Vector2i(floori(float(all[i + 3]) / TREE_CELL), floori(float(all[i + 11]) / TREE_CELL))
+			if not cells.has(c):
+				cells[c] = []
+			(cells[c] as Array).append_array(all.slice(i, i + VegLod.N_FLOAT))
+		var bush: bool = VegLod.SP[sp2].has("bush")
+		for c2: Vector2i in cells:
+			var mid := Vector3((c2.x + 0.5) * TREE_CELL, 0.0, (c2.y + 0.5) * TREE_CELL)
+			var buf := PackedFloat32Array(cells[c2])
+			for i2 in range(0, buf.size(), VegLod.N_FLOAT):
+				buf[i2 + 3] -= mid.x
+				buf[i2 + 11] -= mid.z
+			VegLod.add(self, mid, sp2, buf, radius + (500.0 if bush else 2900.0))
+	_plants.clear()
 
 
 func _add_multimesh(mesh: Mesh, xfs: Array, origin: Vector3, from: float, to: float, shadows: bool) -> void:
@@ -1696,46 +1794,11 @@ static func fort_tower_mesh() -> ArrayMesh:
 
 ## Đặt nhà tại vị trí cục bộ l2, mặt tiền quay về hướng yaw. Trả về false nếu đất quá dốc / quá sát nước.
 static var _ladder_meshes := {}
-static var _snow_pine: ArrayMesh = null
-
-
-## Cây thông phủ tuyết dựng bằng code: thân + ba tầng tán xanh sẫm, mỗi tầng đội một chóp trắng.
-static func _snow_pine_mesh() -> ArrayMesh:
-	if _snow_pine != null:
-		return _snow_pine
-	var cols := [Color(0.27, 0.18, 0.11), Color(0.11, 0.22, 0.17), Color(0.90, 0.93, 0.97)]
-	var sts: Array = []
-	for i in 3:
-		sts.append(SurfaceTool.new())
-	var cone := func(st: SurfaceTool, r: float, top_r: float, hh: float, y: float) -> void:
-		var cm := CylinderMesh.new()
-		cm.bottom_radius = r
-		cm.top_radius = top_r
-		cm.height = hh
-		cm.radial_segments = 8
-		cm.rings = 0
-		st.append_from(cm, 0, Transform3D(Basis(), Vector3(0, y + hh * 0.5, 0)))
-	cone.call(sts[0], 0.20, 0.14, 1.4, 0.0)
-	for tier: Array in [[1.55, 1.9, 1.0], [1.20, 1.7, 2.3], [0.85, 1.6, 3.5]]:
-		var r: float = tier[0]
-		var hh: float = tier[1]
-		var y: float = tier[2]
-		cone.call(sts[1], r, r * 0.42, hh * 0.58, y)
-		cone.call(sts[2], r * 0.50, 0.0, hh * 0.52, y + hh * 0.52)
-	var m := ArrayMesh.new()
-	for i in 3:
-		(sts[i] as SurfaceTool).commit(m)
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = cols[i]
-		mat.roughness = 0.95
-		m.surface_set_material(i, mat)
-	_snow_pine = m
-	return m
 
 
 ## Đảo tuyết: rừng thông và đá phủ tuyết. Mặt băng phẳng để trống.
 func _scatter_snow() -> void:
-	var pines: Array[Transform3D] = []
+	var n_pine := 0
 	var stones: Array[Transform3D] = []
 	var min_h := ICE_Y + 0.8 if biome == "ice" else 2.0
 	for t in int(radius * 14.0):
@@ -1749,18 +1812,21 @@ func _scatter_snow() -> void:
 			continue
 		var s := _rng.randf_range(0.8, 1.5)
 		var basis := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * s)
-		if pines.size() < int(radius * 1.5) and _forest.get_noise_2d(x, z) > -0.15 and clear_at(p2, 0.6):
+		if n_pine < int(radius * 1.5) and _forest.get_noise_2d(x, z) > -0.15 and clear_at(p2, 0.6):
 			tag("cay")
-			pines.append(Transform3D(basis, Vector3(x, h - 0.15, z)))
+			n_pine += 1
+			var sp := VegLod.pick(VegLod.TREE, position.x + x, position.z + z, h, true)
+			if not _plants.has(sp):
+				_plants[sp] = []
+			VegLod.put_xf(_plants[sp], sp, Transform3D(basis.scaled(Vector3.ONE * 3.6), Vector3(x, h - 0.15, z)), 1.0, 0.0)
 			_collide_cyl(Vector3(x, h - 0.2, z), 0.3, 3.0)
 		elif stones.size() < int(radius * 0.2) and _rng.randf() < 0.08 and clear_at(p2, 1.0):
 			tag("da")
-			stones.append(Transform3D(basis, Vector3(x, h - 0.15, z)))
+			stones.append(Transform3D(basis.scaled(Vector3.ONE * 2.1), Vector3(x, h - 0.15, z)))
 			_collide_cyl(Vector3(x, h - 0.3, z), 0.75, 1.2)
 			holds.append([position + Vector3(x, h - 0.3, z), 1.4, 1.8, false])
-	var stone := GeoKit.rock_mesh(3).duplicate() as ArrayMesh
-	stone.surface_set_material(0, GeoKit.rock_mat("rock_snow", Color(0.80, 0.84, 0.90)))
-	for set_v: Array in [[_snow_pine_mesh(), pines], [stone, stones]]:
+	var stone := RockKit.mesh("da_lon_b", "snow")
+	for set_v: Array in [[stone, stones]]:
 		var list: Array[Transform3D] = set_v[1]
 		if list.is_empty():
 			continue
@@ -1958,7 +2024,90 @@ func _home_prop(root: Node3D, model: String, l2: Vector2, yaw: float, s: float, 
 
 # ---------- Cây, đá, cỏ ----------
 
+## Vách đá quét ảnh áp vào các sườn dốc, đá tảng bờ biển ở chỗ bờ dốc. Bộ số ngẫu nhiên riêng, tránh nhà, đường, vật đã đặt.
+func _scatter_cliffs() -> void:
+	if _main or biome == "reef" or biome == "ice":
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(str(def.get("id", name)) + "_cliffs")
+	var kind := "snow" if biome == "snow" else ("lava" if biome == "volcano" else "")
+	var hf := func(x: float, z: float) -> float: return height_local(x, z)
+	var want := clampi(int(radius * 0.09), 4, 26)
+	var shore := clampi(int(radius * 0.05), 3, 14)
+	var sets := {}
+	var put: Array = []            # [tâm, bán kính] vách đã đặt
+	tag("vach")
+	for t in int(radius * 14.0):
+		if want <= 0 and shore <= 0:
+			break
+		var a := rng.randf() * TAU
+		var p := Vector2(cos(a), sin(a)) * sqrt(rng.randf()) * rim(a)
+		var r1 := rng.randf()
+		var r2 := rng.randf()
+		var h := height_local(p.x, p.y)
+		if shore > 0 and h > -0.3 and h < 0.9 and _slope_at(p.x, p.y) > 0.16:
+			var id := "da_bo_b" if r1 < 0.6 else "da_bo_a"
+			var rr := 2.6 if id == "da_bo_b" else 5.4
+			if _is_blocked(p, rr + 4.0) or not clear_at(p, rr) or put.any(func(e: Array) -> bool: return p.distance_to(e[0]) < rr + float(e[1])):
+				continue
+			var n := Vector3(height_local(p.x - 2.0, p.y) - height_local(p.x + 2.0, p.y), 4.0, height_local(p.x, p.y - 2.0) - height_local(p.x, p.y + 2.0)).normalized()
+			var b := Basis(Quaternion(Vector3.UP, n)) * Basis(Vector3.UP, r2 * TAU)
+			var at := Vector3(p.x, h - 0.22, p.y)
+			var k := lerpf(0.8, 1.25, r2)
+			_cliff_put(sets, id, Transform3D(b, at), Vector3.ONE * k)
+			var foot := CylinderShape3D.new()        # khối thô cho thú, dân, xuồng tìm bãi tránh ra
+			foot.radius = rr * 0.9 * k
+			foot.height = 1.5
+			_note_obstacle(foot, Transform3D(Basis(), at + Vector3(0, 0.6, 0)))
+			put.append([p, rr])
+			shore -= 1
+			continue
+		if want <= 0 or h < 1.5:
+			continue
+		var c := RockKit.fit_cliff(hf, p, r1, r2)
+		if c.is_empty():
+			continue
+		var sz: Vector3 = c["size"]
+		var side: Vector2 = c["side"]
+		var bad := false
+		for i in 5:
+			var q := p + side * sz.x * 0.25 * (i - 2)
+			if _is_blocked(q, sz.z * 0.5 + 3.0) or not clear_at(q, sz.z * 0.5 + 0.5):
+				bad = true
+				break
+			for rd: Array in _roads:
+				if _seg_dist(q, rd[0], rd[1]) < sz.z * 0.5 + 6.0:
+					bad = true
+			for e: Array in put:
+				if q.distance_to(e[0]) < sz.z * 0.4 + float(e[1]) * 0.75:
+					bad = true
+		if bad:
+			continue
+		put.append([p, sz.x * 0.5])
+		want -= 1
+		var yaw: float = c["yaw"]
+		var at2: Vector3 = c["at"]
+		_cliff_put(sets, c["id"], Transform3D(Basis(Vector3.UP, yaw), at2), c["k"])
+		var box := BoxShape3D.new()
+		box.size = Vector3(sz.x * 0.92, sz.y, sz.z * 0.8)
+		_note_obstacle(box, Transform3D(Basis(Vector3.UP, yaw), at2 + Vector3(0, sz.y * 0.5, 0)))
+		for hd: Array in RockKit.cliff_holds(c):
+			hd[0] = position + (hd[0] as Vector3)
+			holds.append(hd)
+	for key: String in sets:
+		for e2: Array in sets[key]:
+			_add_multimesh(RockKit.mesh(key, kind), [e2[0]], (e2[0] as Transform3D).origin, 0.0, radius + 2600.0, true)
+
+
+func _cliff_put(sets: Dictionary, id: String, xf: Transform3D, k: Vector3) -> void:
+	if not sets.has(id):
+		sets[id] = []
+	(sets[id] as Array).append([Transform3D(xf.basis * Basis.from_scale(k), xf.origin)])
+	_add_shape(RockKit.cliff_shape(id, k), xf)
+
+
 func _scatter_props() -> void:
+	_scatter_cliffs()
 	if biome == "snow" or biome == "ice":
 		_scatter_snow()
 		return
@@ -2016,20 +2165,22 @@ func _scatter_props() -> void:
 			if h > 1.3 and h < 9.0 and slope < 0.45 and n_palm < cap_palm:
 				var s := _rng.randf_range(5.0, 7.5)
 				var pm: String = palms[_rng.randi() % palms.size()]
-				if clear_at(p2, 0.35):
-					_mm_add(NATURE + pm + ".glb", Vector3(x, h - 0.15, z), yaw, s)
+				var trunk := _tree_r(pm, x, z, h - 0.12, s)
+				if clear_at(p2, maxf(0.35, trunk)):
+					_mm_add(NATURE + pm + ".glb", Vector3(x, h - 0.12, z), yaw, s)
 					tag("cay")
-					_collide_cyl(Vector3(x, h, z), 0.3, 3.0)
+					_collide_cyl(Vector3(x, h, z), trunk, 3.0)
 					n_palm += 1
 		elif roll < 0.42:
 			# Cây rừng mọc thành mảng phía trong
 			if h > 4.6 and slope < 0.5 and wood > -0.1 and n_tree < cap_tree:
 				var s2 := _rng.randf_range(4.2, 6.8) * (1.0 + maxf(wood, 0.0) * 0.5)
 				var tm: String = trees[_rng.randi() % trees.size()]
-				if clear_at(p2, 0.45):
+				var tr2 := _tree_r(tm, x, z, h - 0.1, s2)
+				if clear_at(p2, maxf(0.45, tr2)):
 					_mm_add(NATURE + tm + ".glb", Vector3(x, h - 0.1, z), yaw, s2)
 					tag("cay")
-					_collide_cyl(Vector3(x, h, z), 0.4, 3.0)
+					_collide_cyl(Vector3(x, h, z), tr2, 3.0)
 					n_tree += 1
 		elif roll < 0.47:
 			if n_rock < cap_rock and (h < 2.2 or slope > 0.12 or h > 12.0):
@@ -2103,16 +2254,20 @@ func _scatter_clumps(trees: Array, shrubs: Array, palms: Array, k_tree: float, k
 				continue
 			if forest and qh > 4.6:
 				var s := rng.randf_range(4.4, 7.2) * (1.0 + maxf(wood, 0.0) * 0.5)
-				_mm_add(NATURE + trees[rng.randi() % trees.size()] + ".glb", Vector3(q.x, qh - 0.1, q.y), rng.randf() * TAU, s)
+				var tm: String = trees[rng.randi() % trees.size()]
+				var trunk := _tree_r(tm, q.x, q.y, qh - 0.1, s)
+				if not clear_at(q, trunk):
+					continue
+				_mm_add(NATURE + tm + ".glb", Vector3(q.x, qh - 0.1, q.y), rng.randf() * TAU, s)
 				tag("cay")
-				_collide_cyl(Vector3(q.x, qh, q.y), 0.4, 3.0)
+				_collide_cyl(Vector3(q.x, qh, q.y), trunk, 3.0)
 				placed.append(q)
 				# Bụi thấp dưới tán, không va chạm.
 				if rng.randf() < 0.6:
 					var b := q + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(1.6, 3.2)
 					_mm_add(NATURE + shrubs[rng.randi() % shrubs.size()] + ".glb", Vector3(b.x, height_local(b.x, b.y) - 0.05, b.y), rng.randf() * TAU, rng.randf_range(2.8, 4.4))
 			elif shore and qh > 1.3 and qh < 9.0:
-				_mm_add(NATURE + palms[rng.randi() % palms.size()] + ".glb", Vector3(q.x, qh - 0.15, q.y), rng.randf() * TAU, rng.randf_range(4.8, 7.6))
+				_mm_add(NATURE + palms[rng.randi() % palms.size()] + ".glb", Vector3(q.x, qh - 0.12, q.y), rng.randf() * TAU, rng.randf_range(4.8, 7.6))
 				tag("cay")
 				_collide_cyl(Vector3(q.x, qh, q.y), 0.3, 3.0)
 				placed.append(q)
