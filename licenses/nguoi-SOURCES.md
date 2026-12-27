@@ -15,9 +15,8 @@ dựng lại bằng mã của mình trong `tools/nguoi/` (Python + numpy). **Kh�
 | Giày thấp | `makehuman_system_assets/clothes/shoes01` | nằm trong `than/` |
 | Ủng | `shoes01/culturalibre_male_boots` (ghi CC0; dựng lại từ bản gốc của Roachburn) | nằm trong `than/` |
 
-Quần áo, mũ, đai, cúc, cầu vai: **tự may bằng mã** (`tools/nguoi/do.py`, `phu.py`), không lấy từ gói nào. Script tải thêm vài gói
-không dùng tới (dress01, suits01, shirts01, pants01, skirts01, hats01, underwear04, eyebrows01, eyelashes01); trong `shoes01` có một
-món CC-BY (culturalibre_heroine_boots_4), không dùng.
+Quần áo, mũ, đai, cúc, cầu vai: **tự may bằng mã** (`tools/nguoi/do.py`, `phu.py`), không lấy từ gói nào. Trong gói `shoes01` có một món
+CC-BY (culturalibre_heroine_boots_4): không dùng.
 
 Gói lấy từ https://files.makehumancommunity.org/asset_packs/ (bản `*_cc0.zip`; từng món ghi "license": "CC0" trong file `packs/*.json`).
 

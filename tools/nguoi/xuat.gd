@@ -160,6 +160,7 @@ func _dau(ten: String) -> void:
 			u2 = _v2(o["uv2"])
 		else:
 			u2.resize(uv.size())
+			u2.fill(Vector2.ZERO)
 		r.set_meta("uv2", u2)
 	r.set_meta("uv", uv)
 	r.set_meta("c", _mau(c))

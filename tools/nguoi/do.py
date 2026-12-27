@@ -819,7 +819,7 @@ def quan_long(g):
 
 
 MON = {
-    "m_so_mi": lambda: so_mi("m"), "m_so_mi_xan": lambda: so_mi("m", xan=True), "m_so_mi_ho": lambda: so_mi("m", xan=False, ho=0.15, rong=1.15), "m_so_mi_ho_xan": lambda: so_mi("m", xan=True, ho=0.16),
+    "m_so_mi": lambda: so_mi("m"), "m_so_mi_xan": lambda: so_mi("m", xan=True), "m_so_mi_ho": lambda: so_mi("m", xan=False, ho=0.11, rong=1.15), "m_so_mi_ho_xan": lambda: so_mi("m", xan=True, ho=0.12),
     "m_quan_tum": lambda: quan_tum("m"), "m_quan_ong": lambda: quan_tum("m", rong=1.2, dai=1.60, loe=0.045, vai="bo", ten="quan_ong"),
     "m_quan_dai": lambda: quan_tum("m", rong=1.1, dai=1.80, loe=0.018, vai="bo", ten="quan_dai"),
     "m_tat": lambda: tat("m"), "f_tat": lambda: tat("f"),
@@ -827,7 +827,7 @@ MON = {
     "m_khoac_sq": lambda: ao_khoac("m", kieu="si_quan"), "m_khoac_linh": lambda: ao_khoac("m", kieu="linh", dai=0.62), "m_khoac_dan": lambda: ao_khoac("m", kieu="dan", dai=0.58),
     "m_ao_ngan": lambda: ao_ngan("m"),
     "f_ao_lot": ao_lot, "f_yem": yem, "f_vay": vay, "f_vay_rong": lambda: vay(rong=0.40, dai=0.05, vai="gam", nep=22), "f_khan_choang": khan_choang, "f_ao_ngan": lambda: ao_ngan("f"),
-    "f_so_mi_ho": lambda: so_mi("f", ho=0.10), "f_quan_tum": lambda: quan_tum("f"), "f_ghi_le_mo": lambda: ghi_le("f", mo=True, vai="da_san", dai=0.10), "f_ghi_le": lambda: ghi_le("f"),
+    "f_so_mi_ho": lambda: so_mi("f", ho=0.07), "f_quan_tum": lambda: quan_tum("f"), "f_ghi_le_mo": lambda: ghi_le("f", mo=True, vai="da_san", dai=0.10), "f_ghi_le": lambda: ghi_le("f"),
     "m_ao_long": lambda: ao_long("m"), "f_ao_long": lambda: ao_long("f"), "m_quan_long": lambda: quan_long("m"), "f_quan_long": lambda: quan_long("f"),
 }
 

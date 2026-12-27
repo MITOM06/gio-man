@@ -337,18 +337,27 @@ def xep_dinh(f):
     return od, m
 
 
+def hang_lop(R):
+    """Thứ tự lớp cho shader (0 da .. 15 ngoài cùng): lớp ngoài được kéo về phía máy ảnh vài mm nên không bị lớp trong lòi ra khi lưới rút bớt."""
+    r = R["lop"].astype(float).copy(); t = R["ten"]
+    r[np.isin(t, ("nut", "khoaL", "khoaR", "quaiL", "quaiR")) & (r < 1)] = 4.0
+    tay = sum(R["W"][:, i] for i, n in enumerate(N) if any(q in n for q in ("hand", "f_", "thumb")))
+    r = np.where(t == "da", 4.0 * smooth(0.97, 1.0, tay), r)
+    return np.clip(np.round(r), 0, 15).astype(int)
+
+
 def xuat_kieu(ten):
     g, mon, pk, chan, ds = kieu.KIEU[ten]
     R = ghep_ref(ten); L = lod(R); ox, LX = xa(R)
     od, mp = xep_dinh(R["f"])
-    bi, bw = bon(R["W"])
+    bi, bw = bon(R["W"]); hl = hang_lop(R)
     for dg in ds:
         v = chuyen(R, dg, g)
         if dg != do.REF[g]:
             v0 = v; v = xep_lop(v, R["f"], R["lop"].astype(int), R["h"], lan=1, tran=0.02, cd=R["cd"] | (R["kenh"] == 0)); v = cung(v, dict(v=v0, ten=R["ten"], lop=R["lop"]), R["f"])
         n = phap(v, R["f"], R["h"])
         q = R["gi"] >= 0; nd = da_cat(dg).a["n"][R["goc"][q]]; n[q] = nd / np.linalg.norm(nd, axis=1, keepdims=True)      # da: pháp tuyến của cả người (liền cổ)
-        col = lambda q: np.stack([R["kenh"][q], R["vai"][q], np.clip(R["ao"][q] * 255, 0, 255), R["lay"][q] * 255], 1).astype(np.uint8)
+        col = lambda q: np.stack([R["kenh"][q], R["vai"][q] + 16 * hl[q], np.clip(R["ao"][q] * 255, 0, 255), R["lay"][q] * 255], 1).astype(np.uint8)
         a = dict(v=v[od].astype("f4"), n=n[od].astype("f4"), uv=R["uv"][od].astype("f4"), uv2=np.stack([R["tang"][od], R["met"][od]], 1).astype("f4"), c=col(od), b=bi[od], w=bw[od], f0=mp[R["f"]].astype("i4"),
                  vx=v[ox].astype("f4"), nx=n[ox].astype("f4"), uvx=R["uv"][ox].astype("f4"), uv2x=np.stack([R["tang"][ox] * (R["kenh"][ox] == 0), R["met"][ox]], 1).astype("f4"), cx=col(ox), bx=bi[ox], wx=bw[ox])
         meta = dict(ten=ten, dang=dg, g=g, lod=[], lodx=[float(e) for e, _ in LX[1:]])

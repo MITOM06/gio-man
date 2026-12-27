@@ -14,8 +14,7 @@ OUT = os.path.join(ROOT, "build", "tai", "nguoi")
 UA = {"User-Agent": "asset-fetch/1.0"}
 MPFB = "https://codeload.github.com/makehumancommunity/mpfb2/tar.gz/refs/heads/master"
 PACK = "https://files.makehumancommunity.org/asset_packs/%s/%s_cc0.zip"
-PACKS = ["makehuman_system_assets", "skins01", "skins02", "bodyparts05", "eyebrows01", "eyelashes01", "shoes01",
-         "suits01", "dress01", "shirts01", "pants01", "skirts01", "hats01", "hair01", "underwear04"]
+PACKS = ["makehuman_system_assets", "skins01", "skins02", "bodyparts05", "shoes01", "hair01"]
 VAI = ["rough_linen", "hessian_230", "denim_fabric", "denim_fabric_03", "caban", "brown_leather", "fabric_leather_01",
        "fabric_leather_02", "velour_velvet", "poly_wool_herringbone", "cotton_jersey", "wool_boucle", "curly_teddy_natural",
        "leather_white", "fabric_pattern_07", "book_pattern", "dirty_carpet", "quatrefoil_jacquard_fabric", "gingham_check"]

@@ -42,12 +42,12 @@ def lam_mat():
         W = [1.0] * A.shape[1]; fs = []; e0 = 0
         for n_t in (6200, 2300, 800, 260):
             q, e = luoi.rut(m0.v, m0f, n_t, attrs=A, w=W, lock=lock if n_t > 300 else None, err=0.2); fs.append((e, q))
-        od, mp = ghep.xep_dinh(fs[0][1]); lv = [(e, mp[q]) for e, q in fs]
+        od, mp = ghep.xep_dinh(np.concatenate([q for _, q in fs])); lv = [(e, mp[q]) for e, q in fs]
         # Mắt: cầu thấp đa giác của MakeHuman.
         ec = mh.mhclo(AS + "eyes/low-poly/low-poly.mhclo"); eo = mh.obj(ec["obj_file"])
         key = eo["f"].reshape(-1) * 100000 + eo["ft"].reshape(-1); u, i, inv = np.unique(key, return_index=True, return_inverse=True); ei = eo["f"].reshape(-1)[i]; euv = eo["uv"][eo["ft"].reshape(-1)[i]]; ef = inv.reshape(-1, 3)
         # Lông mi.
-        lc = mh.mhclo(glob.glob(AS + "eyelashes/eyelashes0%d/*.mhclo" % (1 if g == "f" else 4))[0]); lo = mh.obj(lc["obj_file"])
+        lc = mh.mhclo(glob.glob(AS + "eyelashes/eyelashes01/*.mhclo")[0]); lo = mh.obj(lc["obj_file"])
         key = lo["f"].reshape(-1) * 100000 + lo["ft"].reshape(-1); u, i, inv = np.unique(key, return_index=True, return_inverse=True); li = lo["f"].reshape(-1)[i]; luv = lo["uv"][lo["ft"].reshape(-1)[i]]; lf = inv.reshape(-1, 3)
         for ten, F in than.KHUON_MAT.items():
             if ten[0] != g:
@@ -59,13 +59,17 @@ def lam_mat():
             m = base(fv, nn); v, n = m.v[od], m.a["n"][od]
             ev = mh.fit(ec, vv * 10) / 10 - J; en = luoi.normals(ev, eo["f"]); lv_ = mh.fit(lc, vv * 10) / 10 - J
             nv = len(od)
+            # Bỏ hàng lông mi dưới: nhìn thường gần như không thấy, dựng ra lại thành mắt búp bê.
+            tl = np.where(lv_[:, 0:1] > 0, ev[ev[:, 0] > 0].mean(0), ev[ev[:, 0] < 0].mean(0)); lf_ = lf[lv_[li][lf][:, :, 1].mean(1) > tl[li][lf][:, 0, 1] + 0.001]
             # Lông mi khép theo mí: lấy độ dời của da gần nhất.
             _, ni = cKDTree(vv[:than.NB] - J).query(lv_)
+            if g == "m":          # nam: mi ngắn hơn
+                lv_ = lv_ + (vv[ni] - J - lv_) * 0.45
             tam = np.where(ev[:, 0:1] > 0, ev[ev[:, 0] > 0].mean(0), ev[ev[:, 0] < 0].mean(0))
             a = dict(v=np.concatenate([loc(v), loc(ev[ei])]), n=np.concatenate([loc(n), loc(en[ei])]), uv=np.concatenate([m.a["uv"][od], euv]),
                      c1=np.concatenate([np.concatenate([loc(m.a["cp"][od]), np.zeros((nv, 1))], 1), np.concatenate([loc(tam[ei]), np.ones((len(ei), 1))], 1)]), c2=np.concatenate([np.concatenate([loc(m.a["nm"][od]), np.zeros((nv, 1))], 1), np.zeros((len(ei), 4))]),
                      c=np.concatenate([np.tile([0, 0, 255, 0], (nv, 1)), np.tile([K["mat"], 0, 255, 0], (len(ei), 1))]).astype("u1"),
-                     lv=loc(lv_[li]), ln=np.tile(loc(np.array([[0, 0.2, 1.0]])), (len(li), 1)), luv=luv, lc=loc((cp * k)[ni][li]), lf=lf.astype("i4"))
+                     lv=loc(lv_[li]), ln=np.tile(loc(np.array([[0, 0.2, 1.0]])), (len(li), 1)), luv=luv, lc=loc((cp * k)[ni][li]), lf=lf_.astype("i4"))
             # AO mặt: hốc mắt, dưới cằm, sau tai.
             tia = dung.Tia(fv, f[(h[f] > 0).all(1)]); ao = dung.ao(tia, m.v[od], m.a["n"][od], 80, 0.12, 0.002); a["c"][:nv, 2] = np.clip(ao * 255 * 1.08, 0, 255); a["c"][nv:, 2] = 200
             meta = dict(ten=ten, g=g, dang=F["dang"], tuoi=F["tuoi"], toi="african" in F["chung"], lod=[e for e, _ in lv[1:]])
@@ -170,7 +174,8 @@ def _ghi_toc(ten, v, uv, f, n, la, o, g, noi=0.0):
         print(ten, len(od), [(round(e, 4), len(q)) for e, q in fs], flush=True)
 
 
-VMU = lambda x, z: 0.079 + 0.27 * z            # mặt phẳng vành mũ
+Y_VANH = 0.060                               # cao độ vành mũ trên trục khớp đầu (mắt ở 0,039; đỉnh đầu 0,149)
+VMU = lambda x, z: Y_VANH + 0.27 * z            # mặt phẳng vành mũ
 
 
 def _duoi_mu(p):
@@ -217,7 +222,7 @@ def _m(rw, kenh, vai, tris=0, kin=True, ra=None, ten="mu"):
     return Manh(m, kenh, vai, tris=tris, ten=ten, mep=True)
 
 
-def ba_goc(cot=72, cao=0.100, rong=0.130, dung_=1.0, hai=False):
+def ba_goc(cot=72, cao=0.106, rong=0.130, dung_=1.0, hai=False):
     """Mũ ba góc (hoặc hai góc): vành rộng bẻ dựng ba phía."""
     c, th, r = vanh(cot, 0.013); o = [_m(_chom(c, th, r, cao, 2.8), "mu", "ni", ten="chom")]
     if hai:
@@ -244,7 +249,7 @@ def ba_goc(cot=72, cao=0.100, rong=0.130, dung_=1.0, hai=False):
     return o
 
 
-def rom(rong=0.115, cao=0.085, vai="rom", kenh="mu", ru=0.10):
+def rom(rong=0.115, cao=0.104, vai="rom", kenh="mu", ru=0.10):
     c, th, r = vanh(64, 0.012); o = [_m(_chom(c, th, r, cao, 5.0, 9), kenh, vai, ten="chom")]; rows = []
     for u in np.linspace(0, 1, 7):
         rows.append(diem(c, th, r + rong * u, -0.012 * u - ru * rong * u * u + 0.010 * u * np.sin(th * 2 + 0.6) + 0.004 * u * np.sin(th * 5)))
@@ -256,7 +261,7 @@ def rom(rong=0.115, cao=0.085, vai="rom", kenh="mu", ru=0.10):
 def _om(cot, day, y_tren=None, hang=10, nhau=None):
     """Vỏ ôm hộp sọ từ vành lên đỉnh, dày `day`."""
     P = _so(); rw = []; c = np.array([0.0, 0.006]); th = np.linspace(0, 2 * np.pi, cot, endpoint=False)
-    top = (P @ UP).max(); b0 = 0.079 * UP[1]
+    top = (P @ UP).max(); b0 = Y_VANH * UP[1]
     for t in np.linspace(0, 1, hang):
         h = (top - b0) * np.sin(t * np.pi / 2) * 0.985
         q = P[np.abs(P[:, 1] - VMU(P[:, 0], P[:, 2]) - h / UP[1]) < 0.007]; q = q[np.abs(q[:, 0]) < 0.082]; hh = q[ConvexHull(q[:, [0, 2]]).vertices][:, [0, 2]] if len(q) > 4 else np.array([[0, .002], [.002, 0], [-.002, 0], [0, -.002]]) + c
@@ -339,7 +344,7 @@ def mu_tru():
     rw.append(rw[0]); o.append(_m(rw, "vien", "long", ten="vien_long")); return o
 
 
-MU = {"ba_goc": ba_goc, "hai_goc": lambda: ba_goc(hai=True, cao=0.095), "rom": rom, "tron": lambda: rom(0.058, 0.088, "da_bong", "mu", -0.15), "khan_dau": khan_dau, "mu_len": mu_len, "mu_chop": mu_chop, "mu_long": mu_long, "mu_vai": mu_vai, "mu_tru": mu_tru}
+MU = {"ba_goc": ba_goc, "hai_goc": lambda: ba_goc(hai=True, cao=0.104), "rom": rom, "tron": lambda: rom(0.058, 0.106, "da_bong", "mu", -0.15), "khan_dau": khan_dau, "mu_len": mu_len, "mu_chop": mu_chop, "mu_long": mu_long, "mu_vai": mu_vai, "mu_tru": mu_tru}
 
 
 def lam_mu():

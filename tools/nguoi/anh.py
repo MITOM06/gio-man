@@ -75,6 +75,10 @@ def mat_na():
     tren = np.interp(Z, [0.0, 0.03, 0.06, 0.085, 0.10], [0.030, 0.018, -0.012, -0.026, -0.014]); moi = np.hypot(X / 0.027, (Y + 0.0345) / 0.0125)
     rau = sm(0.0, 0.014, tren - Y) * sm(-0.108, -0.084, Y) * sm(0.85, 1.25, moi) * sm(0.004, 0.018, Z) * (1 - 0.45 * np.exp(-((X - 0.036) / 0.008) ** 2 - ((Y + 0.045) / 0.013) ** 2)) * sm(0.0015, 0.005, X + np.maximum(-0.026 - Y, 0))
 
+    # Chân tóc: đường từ trán (cao) xuống thái dương, vòng sau tai tới gáy; mép lởm chởm theo sợi.
+    bien = np.interp(Z, [-0.11, -0.07, -0.03, 0.0, 0.020, 0.045, 0.075, 0.095, 0.115], [-0.055, -0.040, -0.012, 0.020, 0.034, 0.062, 0.084, 0.092, 0.096]) + 0.012 * np.exp(-((X - 0.045) / 0.014) ** 2) * sm(0.05, 0.08, Z)
+    chan = np.maximum(chan * sm(-0.004, 0.012, Y - bien), sm(-0.007, 0.010, Y - bien + (nh - 0.35) * 0.010)) * (0.80 + 0.20 * nh)
+
     def seo(a_, b_, r):          # sẹo: đoạn thẳng hơi cong trên mặt (hệ khớp đầu)
         a_, b_ = np.array(a_), np.array(b_); u = np.clip(((P - a_) @ (b_ - a_)) / ((b_ - a_) @ (b_ - a_)), 0, 1); c = a_ + (b_ - a_) * u[..., None]; d = np.linalg.norm(P - c, axis=2) + 0.0012 * np.sin(u * 9)
         return np.clip(1 - d / (r * (0.4 + 0.6 * np.sin(np.pi * np.clip(u, 0.06, 0.94)))), 0, 1)
