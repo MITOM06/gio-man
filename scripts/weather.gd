@@ -26,6 +26,7 @@ var cur: Dictionary = (PROFILE["clear"] as Dictionary).duplicate()
 var forced := false
 
 var _spell := 200.0
+var _next := ""                   # trời kế tiếp đã chốt trước (người trong quán đoán được)
 var _rain: GPUParticles3D
 var _rain_mat: ParticleProcessMaterial
 var _rain_snd: AudioStreamPlayer
@@ -68,6 +69,7 @@ func set_state(s: String, instant := false) -> void:
 	if not PROFILE.has(s):
 		return
 	state = s
+	_next = ""
 	_spell = _rng.randf_range(SPELL_MIN, SPELL_MAX)
 	if instant:
 		cur = (PROFILE[s] as Dictionary).duplicate()
@@ -77,6 +79,15 @@ func set_state(s: String, instant := false) -> void:
 func _save() -> void:
 	if "weather" in Game:
 		Game.set("weather", {"state": state, "t": _spell})
+
+
+## Trời sắp tới: [trạng thái, còn bao nhiêu giây]. Rỗng khi thời tiết đang bị ép.
+func forecast() -> Array:
+	if forced:
+		return []
+	if _next == "" or _next == state:
+		_next = _pick_next()
+	return [_next, _spell]
 
 
 func _pick_next() -> String:
@@ -208,7 +219,7 @@ func _process(delta: float) -> void:
 	if not forced:
 		_spell -= delta
 		if _spell <= 0.0:
-			set_state(_pick_next())
+			set_state(str(forecast()[0]))
 		elif Engine.get_process_frames() % 300 == 0:
 			_save()
 	var target: Dictionary = PROFILE[state]

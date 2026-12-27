@@ -332,6 +332,7 @@ var frost: Dictionary = {}        # tàu kẹt băng, đền tuyết: id -> [c�
 var north: Dictionary = {}        # trại du mục đã phát hiện: {"seen": [id]} (scripts/north_tribe.gd)
 var town: Dictionary = {}         # việc trong toà thị chính, nhà thờ, nhà hội theo ngày (scripts/halls.gd)
 var burglary: Dictionary = {}     # nhà đã trộm, cửa đã cạy / phá, bao đồ, que cạy (scripts/burglary.gd)
+var tavern: Dictionary = {}       # quán rượu: tiền xúc xắc trong ngày, trận đánh, tin nghe lỏm (scripts/tavern.gd)
 var charges := 1                  # thùng thuốc nổ gài tàu đang mang (scripts/powder_keg.gd, tối đa PowderKeg.MAX)
 var ammo: Dictionary = {}         # kho đạn của tàu: loại -> số viên (scripts/ammo.gd); rỗng = chưa cấp kho ban đầu
 
@@ -457,7 +458,7 @@ func save_data() -> Dictionary:
 		"crew": crew, "crew_seq": crew_seq, "prisoners": prisoners, "morale": morale, "crew_boost": crew_boost, "arms": arms_owned, "melee": melee, "gun": gun, "wear": wear, "mates": mates, "shards": shards, "mate": mate, "fleet": fleet, "legends": legends, "map_pieces": map_pieces, "map_spot": map_spot, "maps_dug": maps_dug, "home": home,
 		"paint": paint, "paint_owned": paint_owned,
 		"bottles": bottles, "bottle_arcs": bottle_arcs, "bottle_hints": bottle_hints,
-		"charges": charges, "ruins": ruins, "frost": frost, "north": north, "town": town, "burglary": burglary, "kit": kit, "kit_tool": kit_tool,
+		"charges": charges, "ruins": ruins, "frost": frost, "north": north, "town": town, "burglary": burglary, "tavern": tavern, "kit": kit, "kit_tool": kit_tool,
 		"places": places, "sail_tear": sail_tear, "guns_broken": guns_broken, "gun_fix": gun_fix, "sleep_ready": sleep_ready,
 		"ammo": Ammo.stock(),
 	}
@@ -594,6 +595,7 @@ func apply_save(d: Dictionary) -> void:
 	north = NorthTribe.clean_save(d.get("north", {}))
 	town = Halls.clean_save(d.get("town", {}))
 	burglary = Burglary.clean_save(d.get("burglary", {}))
+	tavern = Tavern.clean_save(d.get("tavern", {}))
 	kit = {}
 	var kv: Variant = d.get("kit", {})
 	if kv is Dictionary:

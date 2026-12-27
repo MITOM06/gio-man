@@ -17,7 +17,7 @@ OUT = os.path.join(ROOT, "assets", "house", "tex")
 SMALL = """brass_goblets brass_pan_01 brass_pot_02 carved_wooden_plate ceramic_vase_01 ceramic_vase_02
 tea_set_01 wooden_candlestick wooden_spoon wooden_cutting_board vintage_pocket_watch croissant food_apple_01
 yellow_onion wicker_basket_01 wicker_basket_02 wooden_lantern_01 wooden_stool_01 antique_ceramic_vase_01
-brass_candleholders brass_pot_01""".split()
+brass_candleholders brass_pot_01 dutch_ship_medium wooden_stool_02""".split()
 KIND = {"diff": "a", "nor_gl": "n", "arm": "o"}
 
 

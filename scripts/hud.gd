@@ -426,6 +426,11 @@ const HELP_ROWS := {
 		"Ra sát lan can, hướng ra ngoài + Space: nhảy qua lan can",
 		"G trên tàu địch: gài thuốc nổ (ngòi 10 giây, chạy khỏi tàu!)  ·  F trong kho thuốc súng: nổ tung cả tàu",
 		"Chạy / bơi vào mạn tàu: bám trèo lên",
+		"— Quán rượu ở cảng —",
+		"Tới quầy: F nói chuyện với chủ quán, G gọi rượu (hồi chút máu, uống nhiều thì chao đảo chừng hai phút)",
+		"Đứng sát bàn đang nói chuyện vài giây: nghe lỏm tin giá hàng, thời tiết, chai trôi, tàu hàng",
+		"Xúc xắc: hô xem cả hai cốc có ít nhất mấy con của một mặt; người sau hô cao hơn hoặc lật. Đủ số thì người hô thắng. Giữ Space: xem cốc mình",
+		"Tay không, chuột trái: đấm (giữ Q đỡ, đỡ đúng lúc đòn tới thì hắn loạng choạng)  ·  1: rút kiếm, thành chuyện truy nã",
 	],
 	"swim": [
 		"— Dưới nước —",

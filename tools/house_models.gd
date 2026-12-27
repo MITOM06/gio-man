@@ -71,6 +71,8 @@ const LIST := {
 	"bread": ["croissant", 400, {}],
 	"apple": ["food_apple_01", 240, {}],
 	"onion": ["yellow_onion", 240, {}],
+	"ship_model": ["dutch_ship_medium", 5000, {}],
+	"stool_log": ["wooden_stool_02", 900, {}],
 }
 const TEX_ALIAS := {"ArmChair_01": "Armchair_01"}
 
