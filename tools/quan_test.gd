@@ -170,6 +170,7 @@ static func _anh(w: Node) -> void:
 			"gac": [Vector3(3.2, 4.6, -2.6), Vector3(-1.2, 1.4, 2.6), 21.0, 72.0],
 			"bang": [Vector3(-0.9, 1.55, 3.3), Vector3(-2.7, 0.95, 1.6), 21.0, 62.0],
 			"lo": [Vector3(0.7, 1.55, 1.5), Vector3(3.6, 1.05, 0.85), 21.0, 65.0],
+			"lua": [Vector3(2.55, 1.05, 2.05), Vector3(3.75, 0.55, 0.95), 21.0, 60.0],
 		}
 		for k: String in views:
 			if goc != "" and not goc.split(",").has(k):
@@ -713,9 +714,13 @@ static func _danh(w: Node) -> void:
 	await w._wait(1.5)
 	for o: HallCrowd.Clerk in B.out:
 		var sc := T.crowd(L)._lay_score(o, T.crowd(L)._lp(o.global_position), o.rotation.y - T.crowd(L).xf.basis.get_euler().y, LayBody.DOWN, false)
-		print("  NAM ", T.crowd(L)._lp(o.global_position), " lech ", snappedf(sc, 0.01))   # no-tr
+		print("  NAM ", T.crowd(L)._lp(o.global_position), " lech ", snappedf(sc, 0.01), " luc chon ", o.get_meta("lay_s", []), " doan ", o.lay_to.is_empty())   # no-tr
 		lay = maxf(lay, sc)
 	_ok(lay < 0.12, "nam_khong_lan_do", lay)
+	var t0 := Time.get_ticks_usec()
+	for i in 5:
+		T.crowd(L).lay_in(w.character, (L["xf"] as Transform3D) * Vector3(-1.0 + 0.7 * i, 0, -0.6 + 0.4 * i), 0.7 * i, LayBody.DOWN)
+	print("TIM CHO NAM ", (Time.get_ticks_usec() - t0) / 5000.0, " ms")   # no-tr
 	_ok(_bot_clash <= 2, "danh_khong_lan_nhau", [_bot_clash, _bot_why])
 	w.test_speed = 4.0
 	await _until(w, func() -> bool: return B.out.all(func(o: Variant) -> bool: return not is_instance_valid(o) or (o as HallCrowd.Clerk).ko_t <= 0.0), 60.0)

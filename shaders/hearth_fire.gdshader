@@ -4,7 +4,7 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
 uniform float seed = 0.0;
-uniform float gain = 1.7;
+uniform float gain = 0.72;
 
 float h21(vec2 p) {
 	p = fract(p * vec2(123.34, 345.45));
