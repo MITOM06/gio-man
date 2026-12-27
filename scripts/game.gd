@@ -275,6 +275,7 @@ var hints: Array = []            # các gợi ý lần đầu đã hiện (id)
 var day_count := 0               # số ngày đã trôi qua trong game (giá chợ đổi theo ngày)
 var discovered: Array = []
 var viewpoints: Array = []
+var sighted: Array = []          # AN5: đảo mới nhìn thấy từ trên cao: có tên trên hải đồ, chưa ghé nên chưa đi nhanh tới được
 var wrecks: Array = []
 ## Lịch giả định: hành trình bắt đầu 1/3/1716, lúc hải tặc và hải quân hoàng gia đều đang thịnh.
 const START_DATE := [1, 3, 1716]
@@ -457,7 +458,7 @@ func save_data() -> Dictionary:
 	return {
 		"gold": gold, "owned": owned, "current": current, "hp_frac": hp_frac,
 		"chests": chests_opened, "last_port": last_port, "sunk": sunk_count, "notoriety": notoriety, "forts": forts, "res": res, "ship_upgrades": ship_upgrades, "gear": gear, "day_count": day_count, "hints": hints,
-		"discovered": discovered, "viewpoints": viewpoints, "wrecks": wrecks, "day_time": day_time, "quests": quests, "weather": weather,
+		"discovered": discovered, "viewpoints": viewpoints, "sighted": sighted, "wrecks": wrecks, "day_time": day_time, "quests": quests, "weather": weather,
 		"crew": crew, "crew_seq": crew_seq, "prisoners": prisoners, "morale": morale, "crew_boost": crew_boost, "arms": arms_owned, "melee": melee, "gun": gun, "wear": wear, "mates": mates, "shards": shards, "mate": mate, "fleet": fleet, "legends": legends, "map_pieces": map_pieces, "map_spot": map_spot, "maps_dug": maps_dug, "home": home,
 		"paint": paint, "paint_owned": paint_owned, "outfit": outfit, "outfits_owned": outfits_owned,
 		"bottles": bottles, "bottle_arcs": bottle_arcs, "bottle_hints": bottle_hints,
@@ -529,6 +530,7 @@ func apply_save(d: Dictionary) -> void:
 	hints = hv if hv is Array else []
 	discovered = d.get("discovered", [])
 	viewpoints = d.get("viewpoints", [])
+	sighted = d.get("sighted", [])
 	wrecks = d.get("wrecks", [])
 	day_time = float(d.get("day_time", 9.0))
 	sleep_ready = float(d.get("sleep_ready", 0.0))   # save cũ không có: ngủ được ngay

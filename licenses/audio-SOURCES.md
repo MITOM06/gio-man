@@ -92,4 +92,5 @@ Tất cả là CC0 (trang OpenGameArt ghi License: CC0; "Exploration Theme" có 
 | `music_island.ogg` | 134,4 s | `Exploration Theme.ogg` | Cleyton Kauffman | https://opengameart.org/content/exploration-theme | cân RMS −19 dB |
 | `music_dive.ogg` | 79,1 s | `deep_sea.mp3` | Umplix | https://opengameart.org/content/deep-sea | cân RMS −19 dB |
 | `music_shanty.ogg` | 34,2 s | `drunken sailor.wav` (trong "CC0 Scraps") | celestialghost8 | https://opengameart.org/content/cc0-scraps | cân RMS −19 dB; giai điệu dân ca thuỷ thủ (phạm vi công cộng) |
+| `crew_song.ogg` | 36,2 s | `Rocky Road` (có lời) và `Rocky Road Instrumental` (bản nghe thử mp3) | studioste | https://freesound.org/people/studioste/sounds/819244/ ; https://freesound.org/people/studioste/sounds/819232/ | CC0. Trừ hai bản để lấy riêng giọng hát, chép thành sáu giọng lệch nhau (`tools/build_crew_song.py`), mono; bài "The Rocky Road to Dublin", dân ca Ireland thế kỷ 19 (phạm vi công cộng) |
 | `music_sea2.ogg` | 16,0 s | `pirate_ship_in_game.ogg` | beardalaxy | https://opengameart.org/content/pirate-ship-theme-loop | cân RMS −19 dB |

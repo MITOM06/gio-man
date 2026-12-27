@@ -350,7 +350,10 @@ Bối cảnh (luật chung cho mọi công trình về sau):
   `scripts/plantation.gd`: 4 đồn điền (Cá Voi, Thạch Bàn, Mây Trắng, Sương Mù), mỗi nơi một nhà kho khoá, hai chuông báo động, hai ruộng ngô cao quá đầu cúi vào là khuất, 6 lính. Quản kho đeo chùm chìa bên hông: cúi sau lưng móc lấy, hoặc hạ rồi nhặt. Trong kho có 3 đống hàng (thuỷ thủ khuân xuống tàu, đầy hầm thì thôi) và một két tiền; vào tới két mà chuông chưa kêu thì thưởng 400 vàng. Đánh nhau 2 giây là có người chạy đi kéo chuông, kéo được thì 4 viện binh tới và tăng truy nã trên đảo có cảng; cắt dây hoặc hạ người đi kéo thì thôi. 5 ngày sau kho đầy lại
   Kèm theo: người trên đất gặp hàng rào hay dãy nhà chắn ngang thì dò đường vòng (`scripts/land_search.gd`), trước đây đứng cọ vào rào mãi. Hạn chế: chưa đo với cả tốp lính đuổi trong thành phố
 - [x] AN4 Quán rượu: trò chơi bàn, xúc xắc, ẩu đả, tin đồn
-- [ ] AN5 Điểm quan sát mở bản đồ; hang buôn lậu dưới nước (hang: xong ở AM3); đoàn tàu chở hàng có hộ tống; thuỷ thủ hát trên tàu
+- [x] AN5 Điểm quan sát mở bản đồ; hang buôn lậu dưới nước (hang: xong ở AM3); đoàn tàu chở hàng có hộ tống; thuỷ thủ hát trên tàu
+  Điểm quan sát: đứng trên tháp (3,2 km), hải đăng (4,2 km), chòi cột buồm (2,2 km) thì đảo trong tầm nhìn hiện hình và tên trên hải đồ, sương mù nhìn gần hơn; cảng mới thấy từ xa chưa đi nhanh tới được (`Game.sighted`). Leo tháp của đảo còn hiện các nơi trên đảo (làng, đồn điền, trại gỗ...) ở bản đồ nhỏ. `diemcao`
+  Đoàn tàu (`scripts/convoy.gd`): 2 tàu hàng nối đuôi, 2 tàu tuần tra kẹp hai bên, đi thẳng về một cảng, đi ngang người chơi ở 0,5 đến 1,2 km; 5 đến 9 phút một đoàn, dùng chung hạn mức 9 tàu. Bắn một chiếc thì cả đoàn hoảng, hộ tống quay ra đánh; mất tàu dẫn thì tàu hàng sau lên thay. Tàu hộ tống của tàu buôn lẻ trước đây chỉ có cái tên, sinh ra rồi mỗi chiếc đi một nơi: giờ cũng giữ chỗ cạnh tàu hàng. `doantau`
+  Thuỷ thủ hát (`scripts/crew_song.gd`): một người hát, cả nhóm hùa vào điệp khúc, lúc biển yên, ban ngày, tinh thần từ 50, từ 5 người; báo động là im. `hatthuyen`. Hạn chế: mới có một bài (chỉ tìm được một bản hát thật là CC0), người hát chưa nhép miệng, chưa ai nghe thử bằng tai
 
 ## Giai đoạn AP — mượt (Khang giao 27/12: tối ưu FPS, chống giật)
 - [ ] AP1 Che khuất, gộp khối xa, impostor, mức chi tiết theo khoảng cách

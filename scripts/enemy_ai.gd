@@ -14,6 +14,9 @@ var target: Ship = null     # tàu đang nhắm (người chơi hoặc tàu máy
 var grudge: Ship = null     # kẻ vừa bắn mình: coi là thù một lúc, dù cùng phe
 var grudge_t := 0.0
 var _scan_t := 0.0
+var lead: Ship = null       # AN5: đi theo tàu này, giữ chỗ `slot`
+var slot := Vector3.ZERO    # so với tàu dẫn: x sang phải, z lùi về sau (m)
+var course: Array = []      # tàu dẫn: các điểm phải qua
 const SEE_R := 700.0
 const ENGAGE_R := 430.0
 
@@ -88,7 +91,47 @@ func _steer_to(dir: Vector3) -> void:
 	ship.rudder = ship.helm_for(ang)
 
 
+## Chỗ trên mặt biển ứng với `at` trong đội hình của tàu dẫn.
+static func station(l: Ship, at: Vector3) -> Vector3:
+	var f := l.forward()
+	f.y = 0.0
+	f = f.normalized()
+	return l.global_position + f.cross(Vector3.UP) * at.x - f * at.z
+
+
+## AN5: bám chỗ trong đội hình. Còn xa thì chạy thẳng tới, gần thì đi song song với tàu dẫn, nới buồm cho vừa tốc độ.
+func _keep_station(p: Vector3) -> bool:
+	if lead == null:
+		return false
+	if not is_instance_valid(lead) or lead.sinking or lead.boarded:
+		lead = null
+		return false
+	var f := lead.forward()
+	f.y = 0.0
+	f = f.normalized()
+	var off := station(lead, slot) - p
+	off.y = 0.0
+	var ahead := off.dot(f)
+	var side := off - f * ahead
+	var dir := off.normalized() if ahead > 170.0 else (f * 90.0 + side).normalized()
+	# Đội hình đang xáo trộn (tàu dẫn bẻ lái, vừa đánh nhau xong): giãn ra khỏi tàu nào ở quá gần.
+	for o_v: Variant in world.get("enemies"):
+		if is_instance_valid(o_v) and o_v != ship:
+			var d := p - (o_v as Ship).global_position
+			d.y = 0.0
+			var room := 60.0 + ship.half_len * 0.5 + (o_v as Ship).half_len * 0.5
+			if d.length() < room and d.length() > 0.1:
+				dir += d.normalized() * (1.0 - d.length() / room) * 2.5
+	_steer_to(dir.normalized() if dir.length() > 0.05 else f)
+	var want := maxf(lead.speed + clampf(ahead * 0.05, -2.5, 5.0), 0.8)
+	var top := ship.max_speed()
+	ship.sail_level = 1 if want <= top * 0.5 else 2
+	ship.pace = clampf(want / (top * (0.5 if ship.sail_level == 1 else 1.0)), 0.2, 1.0)
+	return true
+
+
 func _physics_process(delta: float) -> void:
+	ship.pace = 1.0
 	if ship.sinking or ship.boarded:
 		return
 	aggro = maxf(0.0, aggro - delta)
@@ -124,6 +167,9 @@ func _physics_process(delta: float) -> void:
 		_scan()
 	var target_ok := is_instance_valid(target) and not target.sinking
 	if target_ok and target == world.get("player_ship") and not bool(world.call("player_ship_engaged")):
+		target_ok = false
+	# Tàu hộ tống không để bị nhử đi xa: cách tàu hàng quá thì bỏ đuổi, trừ kẻ vừa bắn vào đoàn.
+	if target_ok and is_instance_valid(lead) and ship.faction == "navy" and aggro <= 0.0 and grudge_t <= 0.0 and p.distance_to(lead.global_position) > 650.0:
 		target_ok = false
 	var dist := 99999.0
 	var to_p := Vector3.ZERO
@@ -166,7 +212,12 @@ func _physics_process(delta: float) -> void:
 			_steer_to(pick)
 			ship.sail_level = 1
 		_try_fire(target, dist)
-	else:
+	elif not _keep_station(p):
+		if not course.is_empty():
+			waypoint = course[0]
+			wp_timer = 60.0
+			if Vector2(waypoint.x - p.x, waypoint.z - p.z).length() < 140.0:
+				course.pop_front()
 		var to_w := waypoint - p
 		to_w.y = 0.0
 		if to_w.length() < 130.0 or wp_timer <= 0.0:

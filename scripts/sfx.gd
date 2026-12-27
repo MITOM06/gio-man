@@ -31,6 +31,7 @@ var _music_players: Array = []
 var _music_tweens: Array = [null, null]
 var _music_slot := 0
 var _music_name := ""
+var _song := false               # thuỷ thủ đang hát (CrewSong)
 var listener := Vector3.ZERO
 
 # ---------- Khẩu lệnh hô (audio/voice, xem licenses/voice-SOURCES.md) ----------
@@ -166,7 +167,18 @@ func music(track: String, fade := 1.5) -> void:
 	p.stream = s
 	p.volume_db = SILENT_DB
 	p.play()
-	_fade(_music_slot, MUSIC_DB, fade, false)
+	_fade(_music_slot, _music_level(), fade, false)
+
+
+## Thuỷ thủ đang hát thì nhạc nền lùi hẳn xuống, hát xong thì lên lại.
+func under_song(on: bool) -> void:
+	_song = on
+	if _music_name != "" and (_music_players[_music_slot] as AudioStreamPlayer).playing:
+		_fade(_music_slot, _music_level(), 1.2, false)
+
+
+func _music_level() -> float:
+	return MUSIC_DB - 22.0 if _song else MUSIC_DB
 
 
 func _find(n: String) -> AudioStream:

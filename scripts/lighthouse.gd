@@ -477,6 +477,8 @@ func on_top(id: String) -> void:
 	if not records.has(id):
 		return
 	Game.say(tr("%s: đứng trên phòng đèn nhìn được rất xa.") % title(records[id]))
+	if int(world.call("sight_from", records[id]["pos"], world.SIGHT_LIGHT)) > 0:
+		Game.save_game()
 
 
 func _process(delta: float) -> void:

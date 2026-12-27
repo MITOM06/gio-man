@@ -198,6 +198,9 @@ func _draw() -> void:
 		var col := Color(0.80, 0.74, 0.52) if known else Color(0.45, 0.47, 0.45, 0.8)
 		if known and isl.biome in ["snow", "ice"]:
 			col = Color(0.92, 0.95, 1.0)
+		var seen_far: bool = not known and Game.sighted.has(str(isl.def["id"]))
+		if seen_far:
+			col = Color(0.64, 0.61, 0.49, 0.9)
 		if pts.size() >= 3:
 			draw_colored_polygon(pts, col)
 		if isl.has_method("draw_map"):
@@ -208,7 +211,7 @@ func _draw() -> void:
 				_mark(c + pv, 5.0)
 				draw_circle(c + pv, 4.5, Color(1.0, 0.85, 0.2))
 				draw_arc(c + pv, 4.5, 0, TAU, 12, Color(0.2, 0.1, 0.0), 1.2)
-		if big and known and (isl.has_port or _on("ten")):
+		if big and (known or seen_far) and (isl.has_port or _on("ten")):
 			var lp := (Vector2(isl.position.x, isl.position.z) - origin) / scale_m
 			var label := tr(str(isl.def["port"]) if isl.has_port else str(isl.def["name"]))
 			if Nations.PORT_NATION.has(str(isl.def["id"])):
@@ -388,6 +391,14 @@ func _draw() -> void:
 			var tv := (Vector2(q3.x, q3.z) - origin) / scale_m
 			if absf(tv.x) < rad - 4.0 and absf(tv.y) < rad - 4.0:
 				draw_rect(Rect2(c + tv - Vector2(4, 4), Vector2(8, 8)), Color(0.4, 0.8, 1.0))
+		for q6: Vector3 in mk["sites"]:
+			var sv2 := (Vector2(q6.x, q6.z) - origin) / scale_m
+			if absf(sv2.x) < rad - 5.0 and absf(sv2.y) < rad - 5.0:
+				var h := c + sv2
+				var roof := PackedVector2Array([h + Vector2(-5, -1), h + Vector2(0, -6), h + Vector2(5, -1), h + Vector2(3.5, -1), h + Vector2(3.5, 4.5), h + Vector2(-3.5, 4.5), h + Vector2(-3.5, -1)])
+				draw_colored_polygon(roof, Color(0.98, 0.93, 0.80))
+				roof.append(roof[0])
+				draw_polyline(roof, Color(0.18, 0.12, 0.08), 1.0)
 		for q4: Vector3 in mk["chests"]:
 			var cv2 := (Vector2(q4.x, q4.z) - origin) / scale_m
 			if absf(cv2.x) < rad - 4.0 and absf(cv2.y) < rad - 4.0:

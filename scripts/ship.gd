@@ -16,6 +16,7 @@ var display_name := ""
 var max_hp := 100.0
 var hp := 100.0
 var sail_level := 0
+var pace := 1.0                 # đi trong đoàn: nới buồm cho vừa tốc độ tàu dẫn (EnemyAI)
 var rudder := 0.0          # -1 = trái, +1 = phải
 var speed := 0.0
 var anchored := false
@@ -319,7 +320,7 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		_sink_clear(delta)
 		return
-	var target: float = 0.0 if (anchored or boarded) else max_speed() * float(SAIL_FACTORS[sail_level])
+	var target: float = 0.0 if (anchored or boarded) else max_speed() * float(SAIL_FACTORS[sail_level]) * pace
 	# Tàu hỏng nặng thì chậm lại.
 	target *= lerpf(0.6, 1.0, clampf(hp / max_hp * 2.0, 0.0, 1.0))
 	# Buồm rách: hứng gió kém.

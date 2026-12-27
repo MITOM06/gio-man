@@ -193,6 +193,8 @@ var bottles: Node = null      # scripts/bottles.gd: chai thư trôi dạt (phím
 var mainland: Mainland        # lục địa tây nam (scripts/mainland.gd)
 var waysides: Waysides        # nơi đáng ghé bên đường trên lục địa (scripts/waysides.gd)
 var inland: Inland            # đường Thung Mây vào sâu đất liền + Đền Thuyền Đá (scripts/inland.gd, temple.gd)
+var crew_song: CrewSong       # AN5: thuỷ thủ hát trên tàu (scripts/crew_song.gd)
+var convoy: Convoy            # AN5: đoàn tàu chở hàng (scripts/convoy.gd)
 var lighthouses: Lighthouses  # hải đăng (scripts/lighthouse.gd)
 var ruins: Ruins              # công trình cổ để khám phá (scripts/ruins.gd)
 var frost: Frost              # tàu kẹt băng và đền trong tuyết (scripts/frost.gd)
@@ -351,6 +353,12 @@ func _ready() -> void:
 	lighthouses = Lighthouses.new()
 	add_child(lighthouses)
 	lighthouses.setup(self)
+	convoy = Convoy.new()
+	add_child(convoy)
+	convoy.setup(self)
+	crew_song = CrewSong.new()
+	add_child(crew_song)
+	crew_song.setup(self)
 	# Trước waysides: đường Thung Mây phải có trong Mainland thì các nơi ven đường mới tránh nó.
 	inland = Inland.new()
 	add_child(inland)
@@ -968,6 +976,11 @@ func on_player_died() -> void:
 	hud.fade(1.0, 3.0)
 
 
+const SIGHT_TOWER := 3200.0       # đứng trên tháp quan sát nhìn được chừng này mét
+const SIGHT_LIGHT := 4200.0       # hải đăng cao hơn
+const SIGHT_MAST := 2200.0        # chòi trên cột buồm
+
+
 func on_tower_top(extra: Dictionary) -> void:
 	if extra.has("lighthouse"):
 		lighthouses.on_top(str(extra.lighthouse))
@@ -981,17 +994,20 @@ func on_tower_top(extra: Dictionary) -> void:
 		return
 	var id := str(isl.def["id"])
 	if Game.viewpoints.has(id):
-		Game.say(tr("Từ đây thấy toàn bộ %s.") % tr(str(isl.def["name"])))
+		if sight_from(character.global_position, SIGHT_TOWER) == 0:
+			Game.say(tr("Từ đây thấy toàn bộ %s.") % tr(str(isl.def["name"])))
 		return
 	Game.viewpoints.append(id)
 	Game.add_gold(100)
 	Sfx.play("coin")
-	Game.say(tr("%s: đã đánh dấu rương và lính gác trên bản đồ. +100 vàng.") % tr(str(extra.get("name", "Tháp quan sát"))))
+	Game.say(tr("%s: đã đánh dấu rương, lính gác và các nơi trên đảo vào bản đồ. +100 vàng.") % tr(str(extra.get("name", "Tháp quan sát"))))
+	sight_from(character.global_position, SIGHT_TOWER)
 	Game.save_game()
 
 
 func on_mast_top() -> void:
 	Game.say(tr("Chòi quan sát: [F] leo xuống, [Space] lao xuống biển."))
+	sight_from(character.global_position, SIGHT_MAST)
 
 
 ## AF6: đạn súng tay không xuyên sàn, vách khoang, vỏ tàu: người trong hầm / trong phòng chỉ trúng khi người bắn ở
@@ -1080,7 +1096,7 @@ func player_shot(origin: Vector3, dir: Vector3, dmg: float, max_range := 140.0) 
 
 ## Dữ liệu cho bản đồ nhỏ khi ở trên bờ: lính gác gần và rương (nếu đã leo tháp quan sát).
 func land_markers() -> Dictionary:
-	var out := {"foes": [], "chests": [], "towers": []}
+	var out := {"foes": [], "chests": [], "towers": [], "sites": []}
 	if mode == Mode.FOOT and character.ship == null and character.level == "swim":
 		var site := _nearest_site(character.global_position, 30.0)
 		if site != null:
@@ -1104,9 +1120,36 @@ func land_markers() -> Dictionary:
 		for c: Dictionary in _land_island.chests:
 			if is_instance_valid(c["node"]):
 				(out["chests"] as Array).append((c["node"] as Node3D).global_position)
+		(out["sites"] as Array).append_array(_sites_on(_land_island))
 	for tw: Dictionary in island_list(_land_island, "towers"):
 		(out["towers"] as Array).append(tw["base"])
 	return out
+
+
+## Các nơi đáng ghé trên một đảo (làng, đồn điền, trại gỗ, lò gốm...).
+func _sites_on(isl: Island) -> Array:
+	var id := str(isl.def["id"])
+	return IsleSites.spots.keys().filter(func(k: String) -> bool: return str(IsleSites.SITES[k]["isl"]) == id).map(func(k: String) -> Vector3: return IsleSites.spots[k]["pos"])
+
+
+## AN5: từ trên cao nhìn ra các đảo chung quanh, ghi hình và tên vào hải đồ. Sương mù thì nhìn không xa.
+## Chưa ghé thì vẫn chưa tính là đã tới (chưa đi nhanh tới được). Trả về số đảo mới thấy.
+func sight_from(at: Vector3, r: float) -> int:
+	var far := r * lerpf(1.0, 0.4, clampf(float((weather.get("cur") as Dictionary).get("fog", 0.0)), 0.0, 1.0))
+	var names: Array = []
+	for isl: Island in islands:
+		var id := str(isl.def["id"])
+		if Game.discovered.has(id) or Game.sighted.has(id):
+			continue
+		if Vector2(isl.position.x - at.x, isl.position.z - at.z).length() - isl.bound > far:
+			continue
+		Game.sighted.append(id)
+		names.append(tr(str(isl.def["name"])))
+	if names.size() > 3:
+		Game.say(tr("Nhìn ra xa thấy %s và %d đảo nữa. Đã ghi vào hải đồ.") % [", ".join(names.slice(0, 3)), names.size() - 3])
+	elif not names.is_empty():
+		Game.say(tr("Nhìn ra xa thấy %s. Đã ghi vào hải đồ.") % ", ".join(names))
+	return names.size()
 
 
 # ---------- Tàu ----------
@@ -3540,7 +3583,7 @@ func _enemy_ready(plan: Dictionary) -> Ship:
 	# Tàu buôn lớn thường đi thành đoàn có tàu tuần tra hộ tống.
 	# Galleon chở kho báu thì luôn có hai chiếc đi kèm (Game.SHIPS "escorts").
 	var guard := 0
-	if fac == "merchant":
+	if fac == "merchant" and not plan.has("convoy"):
 		guard = int((plan["spec"] as Dictionary).get("escorts", 0))
 		if guard == 0 and Game.grade_of(int(plan["tier"])) >= 3 and randf() < 0.4:
 			guard = 1
@@ -3559,6 +3602,12 @@ func _enemy_ready(plan: Dictionary) -> Ship:
 
 func _mark_escort(esc: Ship, of: Ship) -> void:
 	esc.set_meta("escort_of", of)
+	var ai: Node = esc.get_meta("ai", null)
+	if ai != null and ai.get("lead") == null:
+		var x := Convoy.SIDE + of.half_beam + esc.half_beam
+		var taken := enemies.any(func(o: Variant) -> bool: return is_instance_valid(o) and o != esc and (o as Ship).get_meta("escort_of", null) == of)
+		ai.set("slot", Vector3(-x if taken else x, 0, 0))
+		ai.set("lead", of)
 	esc.display_name = tr("Hộ tống %s  ·  %s") % [tr(Nations.name_of(esc.nation)), tr(str(Game.SHIPS[int(esc.get_meta("tier", 0))]["name"]))]
 
 
@@ -3588,7 +3637,7 @@ func _pump_spawns() -> void:
 	var hull: Variant = plan.get("ship")
 	# Người chơi đã đi quá xa (hồi sinh, đi nhanh), tàu buôn cần hộ tống đã mất, hoặc việc tự thả tàu bị tắt: thôi.
 	if (plan["pos"] as Vector3).distance_to(focus_position()) > 2700.0 or (plan.has("escort_of") and not is_instance_valid(plan["escort_of"])) \
-			or (_spawn_t > SPAWN_EVERY and not plan.has("hunter")) or (plan.has("ship") and not is_instance_valid(hull)):
+			or (_spawn_t > SPAWN_EVERY and not plan.has("hunter") and not plan.has("convoy")) or (plan.has("ship") and not is_instance_valid(hull)):
 		_drop_spawn(plan)
 		_spawn_queue.pop_front()
 		return
@@ -3611,6 +3660,8 @@ func _pump_spawns() -> void:
 		var e := _enemy_ready(plan)
 		if plan.has("escort_of"):
 			_mark_escort(e, plan["escort_of"])
+		if plan.has("convoy"):
+			convoy.joined(e, plan)
 		if plan.has("hunter"):
 			Game.say(tr("Một tàu tuần tra đang tiến về phía bạn."))
 
@@ -3702,6 +3753,10 @@ func _on_enemy_damaged(ship: Ship, _amount: float) -> void:
 		return
 	if ship.faction == "merchant":
 		_add_notoriety(0.06, tr("bắn tàu buôn"))
+		if convoy.ships.has(ship):
+			for mate: Variant in convoy.ships:      # cả đoàn cùng hoảng, không chỉ chiếc trúng đạn
+				if is_instance_valid(mate) and (mate as Ship).faction == "merchant":
+					((mate as Ship).get_meta("ai") as Node).set("aggro", 70.0)
 	# Đụng vào đoàn tàu thì tàu hộ tống / tuần tra gần đó trở mặt.
 	for e_v in enemies:
 		if not is_instance_valid(e_v):
@@ -8836,6 +8891,12 @@ func _run_scenario() -> void:
 			await (load("res://tools/haguc_test.gd") as Script).call("run", self)
 		"tratron":
 			await (load("res://tools/tratron_test.gd") as Script).call("run", self)
+		"diemcao":
+			await (load("res://tools/diemcao_test.gd") as Script).call("run", self)
+		"hatthuyen":
+			await (load("res://tools/hatthuyen_test.gd") as Script).call("run", self)
+		"doantau":
+			await (load("res://tools/doantau_test.gd") as Script).call("run", self)
 		"dondien":
 			await (load("res://tools/dondien_test.gd") as Script).call("run", self)
 		"noidao":

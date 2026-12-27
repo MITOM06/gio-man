@@ -122,8 +122,14 @@ msgstr "%s only has room for %d men: %d sailors stay in port."
 msgid "%s đang tới. %s%s"
 msgstr "%s approaches. %s%s"
 
-msgid "%s: đã đánh dấu rương và lính gác trên bản đồ. +100 vàng."
-msgstr "%s: chests and guards marked on the map. +100 gold."
+msgid "%s: đã đánh dấu rương, lính gác và các nơi trên đảo vào bản đồ. +100 vàng."
+msgstr "%s: chests, guards and island sites marked on the map. +100 gold."
+
+msgid "Nhìn ra xa thấy %s và %d đảo nữa. Đã ghi vào hải đồ."
+msgstr "In the distance: %s and %d more islands. Added to the chart."
+
+msgid "Nhìn ra xa thấy %s. Đã ghi vào hải đồ."
+msgstr "In the distance: %s. Added to the chart."
 
 msgid "%s: giữ C để lặn xuống."
 msgstr "%s: hold C to dive."
@@ -2773,3 +2779,6 @@ msgstr "Lifting the keys · stay close behind him"
 
 msgid "Có kẻ đang chạy đi kéo chuông!"
 msgstr "Someone is running for the bell!"
+
+msgid "Người gác cột buồm báo: đoàn tàu hàng %s đi về phía %s, %d tàu hàng, %d tàu hộ tống."
+msgstr "Masthead lookout: %s merchant convoy bound for %s, %d cargo ships, %d escorts."
