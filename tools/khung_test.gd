@@ -3,6 +3,7 @@ extends RefCounted
 ## dựng ra để so trước / sau khi sửa cách dựng.
 ## GM_PART (nhiều phần cách nhau dấu phẩy):
 ##   tau      ngoài khơi, lần lượt 9 cỡ tàu x 3 lượt sinh tự nhiên (world._update_enemies), xoá sạch khuôn trước khi đo
+##   trum     tàu tướng và chiến hạm huyền thoại tự hiện ra lúc đang chơi (AP2)
 ##   dao      tàu tới gần từng đảo lớn (nhà cửa dựng dần) rồi chạy vào bến
 ##   len      như dao, rồi cập bến / đổ bộ (khung lúc rời tàu)
 ##   bo       như len, rồi đi dọc lối mòn 25 m/s, không dịch chuyển tức thì (người chơi đi thật thì gặp gì)
@@ -40,6 +41,8 @@ static func run(world: Node) -> void:
 		await _part_khuon()
 	if "tau" in parts:
 		await _part_tau()
+	if "trum" in parts:
+		await _part_trum()
 	if "dao" in parts or "len" in parts or "bo" in parts:
 		await _part_dao("len" in parts or "bo" in parts, "bo" in parts)
 	if "mesh" in parts:
@@ -109,6 +112,44 @@ static func _at_sea() -> void:
 
 
 # ---------- Sinh tàu ----------
+
+## Mỗi con tàu gặp lần đầu (khuôn chưa có). Đặt người chơi vào đúng tình huống rồi để game tự thả.
+static func _part_trum() -> void:
+	_at_sea()
+	Game.legends = []
+	await _wait(2.0)
+	for lap in 2:
+		_clear_foes()
+		w.set("general", null)
+		ShipBuilder._templates.clear()
+		await _wait(0.5)
+		_reset()
+		w.set("_general_t", 0.0)
+		var left := 10.0
+		while left > 0.0 and not is_instance_valid(w.get("general")):
+			await _wait(0.1)
+			left -= 0.1
+		await _wait(0.6)
+		print("KHUNG trum/tuong", lap, " ra=", is_instance_valid(w.get("general")), " sau ", snappedf(10.0 - left, 0.1), " s ", _stats(), " ", _top(3))
+	w.set("_general_t", 1e9)
+	for id: String in Legends.LIST:
+		_clear_foes()
+		(w.get("bosses") as Dictionary).clear()
+		ShipBuilder._templates.clear()
+		var ship: Ship = w.get("player_ship")
+		var to := (Vector3(600, 0, -1200) - Legends.lair(id)).normalized()
+		ship.global_position = Legends.lair(id) + to * (Legends.appear_r(id) + 60.0)
+		await _wait(3.0)
+		_reset()
+		ship.global_position = Legends.lair(id) + to * (Legends.appear_r(id) - 30.0)
+		var left := 10.0
+		while left > 0.0 and not (w.get("bosses") as Dictionary).has(id):
+			await _wait(0.1)
+			left -= 0.1
+		await _wait(0.6)
+		var b: Variant = (w.get("bosses") as Dictionary).get(id)
+		print("KHUNG trum/", id, " ra=", is_instance_valid(b), " sau ", snappedf(10.0 - left, 0.1), " s ", _stats(), " ", _top(3), "" if not is_instance_valid(b) else " hp=%d nguoi=%d/%d ten=%s" % [(b as Ship).max_hp, (b as Ship).crew_count, (b as Ship).crew_max, (b as Ship).display_name])
+
 
 static func _part_tau() -> void:
 	_at_sea()

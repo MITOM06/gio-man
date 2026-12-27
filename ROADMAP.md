@@ -358,6 +358,7 @@ Bối cảnh (luật chung cho mọi công trình về sau):
 ## Giai đoạn AP — mượt (Khang giao 27/12: tối ưu FPS, chống giật)
 - [ ] AP1 Che khuất, gộp khối xa, impostor, mức chi tiết theo khoảng cách
 - [ ] AP2 Nạp shader trước, dựng rải khung, tàu nhiệm vụ / trùm không dựng một khung
+  Xong phần tàu trùm: chiến hạm huyền thoại và tàu tướng dựng dần qua `_spawn_queue`. `khung GM_PART=trum`, 1080p, khung tệ nhất: huyền thoại 188-228 ms xuống 22-30 ms, tàu tướng 68-122 ms xuống 18 ms. Còn: khung 110-230 ms khi nhảy thẳng tới đảo lớn, lần đầu nhìn thấy mỗi nơi
 
 ## Lỗi nhỏ còn lại sau 0.54.0
 - [x] Bám tường rồi treo cứng, giữ S không xuống được (robot gặp ở Vọng Hải). Tường nhà ngang tầm sàn gác bị tính là vách đất vì `terrain_height` trả về cả sàn trong nhà: quanh các vách thử, 128 trên 281 lần bám là kẹt. Giờ chỉ tính đất đá thật, chỗ ngực áp vào phải có chỗ bám, giữ S mà hết chỗ bám thì buông xuống đất. Kịch bản `leo`: 157 lần bám, 0 kẹt

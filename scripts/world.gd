@@ -2145,14 +2145,25 @@ func _update_legends() -> void:
 			bosses.erase(id)
 			# Q1: bước cốt truyện "Mắt Bão mở" gọi Sương Ma ra lần nữa dù đã hạ (không thưởng lần hai).
 			if (not Legends.beaten(id) or quest_event("wants_legend", [id]) == true) and d < Legends.appear_r(id) and player_at_sea():
-				spawn_boss(id)
+				if not _spawn_queue.any(func(q: Dictionary) -> bool: return str(q.get("boss", "")) == id):
+					var plan := _boss_plan(id)
+					plan["soon"] = true
+					_spawn_queue.append(plan)      # AP2: tàu to nhất game, dựng dần chứ không dựng một khung
 		elif not s.sinking and not s.boarded and d > Legends.LEAVE and at.distance_to(s.global_position) > Legends.LEAVE:
 			enemies.erase(s)
 			bosses.erase(id)
 			s.queue_free()
 
 
+## Dựng xong ngay (kịch bản thử). Lúc chơi thì qua _spawn_queue.
 func spawn_boss(id: String) -> Ship:
+	var plan := _boss_plan(id)
+	_enemy_hull(plan)
+	_enemy_stations(plan)
+	return _boss_ready(plan)
+
+
+func _boss_plan(id: String) -> Dictionary:
 	var info: Dictionary = Legends.LIST[id]
 	var base: Dictionary = Game.SHIPS[int(info.tier)]
 	var spec: Dictionary = base.duplicate()
@@ -2160,39 +2171,28 @@ func spawn_boss(id: String) -> Ship:
 	spec["dmg"] = float(base["dmg"]) * float(info.dmg)
 	spec["speed"] = float(base["speed"]) * float(info.speed)
 	spec["reload"] = float(base["reload"]) * 0.9
-	var e := Ship.new()
-	add_child(e)
-	e.setup(spec, "pirate")
 	var p := Legends.lair(id)
 	for i in 30:
 		if is_open_sea(p, 200.0):
 			break
 		p += Vector3(randf_range(-250, 250), 0, randf_range(-250, 250))
-	e.global_position = p
-	e.rotation.y = randf() * TAU
+	return {"pos": p, "fac": "pirate", "nat": "", "tier": int(info.tier), "spec": spec, "fast": false, "boss": id}
+
+
+func _boss_ready(plan: Dictionary) -> Ship:
+	var id: String = plan["boss"]
+	var info: Dictionary = Legends.LIST[id]
+	var e: Ship = plan["ship"]
 	e.display_name = tr("Chiến hạm huyền thoại  ·  %s") % tr(str(info.name))
 	e.loot_gold = int(info.gold / Economy.CAPTURE_MULT)
 	e.ram_level = 3 if str(info.style) == "ram" else 0
 	UpgradeProps.mount(e, 0, mini(e.ram_level, 2))      # mũi sắt nhìn thấy được
-	e.damaged.connect(_on_enemy_damaged)
-	e.sunk.connect(_on_enemy_sunk)
-	e.set_meta("tier", int(info.tier))
 	e.set_meta("legend", id)
-	var ai := Node.new()
-	ai.set_script(BossAI)
-	ai.set("world", self)
-	ai.set("style", str(info.style))
-	e.add_child(ai)
-	e.set_meta("ai", ai)
 	enemies.append(e)
-	var sts := Crew.stations(e)
-	for i in sts.size():
-		(sts[i] as Dictionary)["idx"] = i
-	e.set_meta("stations", sts)
 	e.set_meta("spots", Crew.activity_spots(e))
 	e.set_meta("spot_claims", {})
-	e.crew_max = sts.size()
-	e.crew_count = sts.size()
+	e.crew_max = (e.get_meta("stations") as Array).size()
+	e.crew_count = e.crew_max
 	bosses[id] = e
 	if str(info.style) == "ghost" and weather != null:
 		weather.call("set_state", "fog", false)
@@ -2236,19 +2236,30 @@ func _update_general(delta: float) -> void:
 	_general_t -= delta
 	if _general_t <= 0.0:
 		_general_t = GENERAL_RESPAWN
-		spawn_general()
+		var who := _next_general("")
+		if who != "" and not _spawn_soon(true, "pirate", null, "", -1, {"general": who}):
+			_general_t = 20.0
 
 
-func spawn_general(id := "") -> Ship:
+func _next_general(id: String) -> String:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	var who := id if id != "" else Mates.next_general(rng)
+	return id if id != "" else Mates.next_general(rng)
+
+
+## Dựng xong ngay (kịch bản thử). Lúc chơi thì qua _spawn_soon.
+func spawn_general(id := "") -> Ship:
+	var who := _next_general(id)
 	if who == "":
 		return null
 	var e := _spawn_enemy(true, "pirate")
 	if e == null:
 		_general_t = 20.0
 		return null
+	return _make_general(e, who)
+
+
+func _make_general(e: Ship, who: String) -> Ship:
 	var r := int(Mates.info(who).r)
 	e.max_hp *= GENERAL_HP.x + GENERAL_HP.y * r
 	e.hp = e.max_hp
@@ -3554,8 +3565,10 @@ func _enemy_hull(plan: Dictionary) -> void:
 	e.speed = e.max_speed() * 0.5
 	e.set_meta("tier", t)
 	var ai := Node.new()
-	ai.set_script(EnemyAI)
+	ai.set_script(BossAI if plan.has("boss") else EnemyAI)
 	ai.set("world", self)
+	if plan.has("boss"):
+		ai.set("style", str(Legends.LIST[plan["boss"]].style))
 	e.add_child(ai)
 	e.sunk.connect(_on_enemy_sunk)
 	e.set_meta("ai", ai)
@@ -3637,7 +3650,7 @@ func _pump_spawns() -> void:
 	var hull: Variant = plan.get("ship")
 	# Người chơi đã đi quá xa (hồi sinh, đi nhanh), tàu buôn cần hộ tống đã mất, hoặc việc tự thả tàu bị tắt: thôi.
 	if (plan["pos"] as Vector3).distance_to(focus_position()) > 2700.0 or (plan.has("escort_of") and not is_instance_valid(plan["escort_of"])) \
-			or (_spawn_t > SPAWN_EVERY and not plan.has("hunter") and not plan.has("convoy")) or (plan.has("ship") and not is_instance_valid(hull)):
+			or (_spawn_t > SPAWN_EVERY and not ["hunter", "convoy", "general", "boss"].any(func(k: String) -> bool: return plan.has(k))) or (plan.has("ship") and not is_instance_valid(hull)):
 		_drop_spawn(plan)
 		_spawn_queue.pop_front()
 		return
@@ -3657,7 +3670,12 @@ func _pump_spawns() -> void:
 	else:
 		_spawn_queue.pop_front()
 		(hull as Ship).process_mode = Node.PROCESS_MODE_INHERIT
+		if plan.has("boss"):
+			_boss_ready(plan)
+			return
 		var e := _enemy_ready(plan)
+		if plan.has("general"):
+			_make_general(e, plan["general"])
 		if plan.has("escort_of"):
 			_mark_escort(e, plan["escort_of"])
 		if plan.has("convoy"):
