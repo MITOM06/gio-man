@@ -234,6 +234,8 @@ func _isles() -> void:
 	for isl2: Island in world.get("islands"):
 		for n: Node3D in isl2.npcs:
 			total_samples += 1
+			if world.get("halls").inn.keeps(n):
+				continue       # chủ quán rượu đứng trong nhà (AN4): GM_SCENE=quan xét riêng
 			var dep2 := isl2.obstacle_depth(n.global_position.x, n.global_position.z, BODY_R)
 			if dep2 > TOL and absf(n.global_position.y - isl2.ground_y(n.global_position.x, n.global_position.z)) < 0.8:
 				_hit("dân đứng trong khối", dep2, "%s %s %s" % [isl2.def.get("id", ""), n.get("role"), n.position])   # no-tr
