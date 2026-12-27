@@ -99,11 +99,18 @@ func _can_serve(c: Clerk, st: Dictionary) -> bool:
 
 
 func _go(c: Clerk, st: Dictionary) -> void:
+	c.set_meta("ket", 0)
 	super(c, st)
 	_no_way(c)
 
 
 func _repath(c: Clerk) -> void:
+	c.set_meta("ket", int(c.get_meta("ket", 0)) + 1)
+	if int(c.get_meta("ket")) > 5:
+		# Tìm lối mấy lần vẫn kẹt: thôi việc này, chọn việc khác.
+		c.way = []
+		_give_up(c)
+		return
 	# Người chơi đang đứng chắn thì tìm lối vòng qua họ.
 	var put: Array = []
 	var ch: Node3D = world.get("character")
@@ -113,7 +120,7 @@ func _repath(c: Clerk) -> void:
 		for dx in range(-3, 4):
 			for dz in range(-3, 4):
 				var q := cc + Vector2i(dx, dz)
-				if grid.is_in_boundsv(q) and not grid.is_point_solid(q) and grid.get_point_position(q).distance_to(p) < 0.62:
+				if grid.is_in_boundsv(q) and not grid.is_point_solid(q) and grid.get_point_position(q).distance_to(p) < 0.84:
 					grid.set_point_solid(q, true)
 					put.append(q)
 	super(c)
@@ -126,9 +133,13 @@ func _repath(c: Clerk) -> void:
 func _no_way(c: Clerk) -> void:
 	var to := xf * (c.st["stand"] as Vector3) - c.global_position
 	if c.way.is_empty() and Vector2(to.x, to.z).length() > 0.25:
-		_release(c)
-		c.state = "nghi"
-		c.stay = _rng.randf_range(0.8, 2.0)
+		_give_up(c)
+
+
+func _give_up(c: Clerk) -> void:
+	_release(c)
+	c.state = "nghi"
+	c.stay = _rng.randf_range(0.8, 2.0)
 
 
 # ---------- Ca, khay ----------
@@ -205,8 +216,25 @@ func _carry(c: Clerk) -> void:
 
 
 func _travel(c: Clerk, delta: float, ch: Node3D) -> void:
+	var was := c.stuck
 	super(c, delta, ch)
+	# Quệt góc bàn ghế (không phải người chơi chắn): nhích về giữa ô đang đứng rồi tìm lối lại ngay, khỏi đứng ngẩn ra.
+	if c.stuck > was and c.stuck < 1.6 and (ch == null or _lp(ch.global_position).distance_to(_lp(c.global_position)) > 0.85):
+		var mid := _gp(grid.get_point_position(_cell(_lp(c.global_position))))
+		mid.y = c.global_position.y
+		c.global_position = c.global_position.move_toward(mid, delta * 0.8)
+		if c.global_position.distance_to(mid) < 0.01:
+			c.stuck = 1.6
 	_carry(c)
+
+
+## Quán chật: dò đoạn thẳng dày hơn nhà dân, không thì lối đi cắt góc bàn rồi kẹt ở đó.
+func _open(a: Vector2, b: Vector2) -> bool:
+	var n := maxi(1, int(ceil(a.distance_to(b) / 0.03)))
+	for i in range(1, n):
+		if grid.is_point_solid(_cell(a.lerp(b, float(i) / n))):
+			return false
+	return true
 
 
 func _enter(c: Clerk, delta: float) -> void:
@@ -720,14 +748,23 @@ func lay_in(c: Node3D, pos: Vector3, yaw: float, pose: Array) -> Dictionary:
 	var fy := xf.basis.get_euler().y
 	var p0 := _lp(pos)
 	var best := {"score": 1e9}
-	for k in 8:
-		for i in (1 if k == 0 else 8):
-			var at := p0 + Vector2.from_angle(TAU * i / 8.0) * 0.28 * k
-			if k > 0 and (grid.is_point_solid(_cell(at)) or not _open(p0, at)):
+	# Chỉ xét đồ quanh đây: quán có gần bốn chục khối, thử cả trăm chỗ nằm.
+	var near: Array = []
+	for b: Rect2 in (kit as TavernKit.Rm).blocks:
+		if p0.distance_to(p0.clamp(b.position, b.end)) < 3.9:
+			near.append(b)
+	var p1 := p0
+	var fc := free_cell(p0)
+	if grid.is_point_solid(_cell(p0)) and fc.x >= 0:
+		p1 = grid.get_point_position(fc)      # đang sát ghế, bàn: dò từ ô trống cạnh đó
+	for k in 9:
+		for i in (1 if k == 0 else 12):
+			var at := p0 + Vector2.from_angle(TAU * i / 12.0) * 0.28 * k
+			if k > 0 and (grid.is_point_solid(_cell(at)) or not _open(p1, at)):
 				continue
 			for j in 16:
 				var w := yaw + PI * 0.125 * ((j + 1) / 2 * (1 if j % 2 == 1 else -1))
-				var s := _lay_score(c, at, w - fy, pose) + 0.012 * k + 0.002 * j
+				var s := _lay_score(c, at, w - fy, pose, true, near, float(best["score"])) + 0.012 * k + 0.002 * j
 				if s < float(best["score"]):
 					best = {"score": s, "at": at, "yaw": w}
 			if float(best["score"]) < 0.05 + 0.012 * k:
@@ -741,10 +778,10 @@ func lay_in(c: Node3D, pos: Vector3, yaw: float, pose: Array) -> Dictionary:
 	return {"pos": g, "yaw": best["yaw"], "score": best["score"], "pts": pts}
 
 
-func _lay_score(c: Node3D, at: Vector2, w: float, pose: Array, folk := true) -> float:
+func _lay_score(c: Node3D, at: Vector2, w: float, pose: Array, folk := true, near: Array = [], cap := 1e9) -> float:
 	var rm := kit as TavernKit.Rm
 	var sum := 0.0
-	var solid := 3.0 if folk else 1.0       # lúc chọn chỗ: thà sát người đang đứng (họ dạt ra) còn hơn lấn đồ, lấn người nằm
+	var solid := 8.0 if folk else 1.0       # lúc chọn chỗ: thà sát người đang đứng (họ dạt ra) còn hơn lấn đồ, lấn người nằm
 	for q: Array in pose:
 		var v := (q[0] as Vector3).rotated(Vector3.UP, w)
 		var p := at + Vector2(v.x, v.z)
@@ -752,7 +789,9 @@ func _lay_score(c: Node3D, at: Vector2, w: float, pose: Array, folk := true) -> 
 		sum += solid * (maxf(0.0, absf(p.x) + r - rm.hx) + maxf(0.0, absf(p.y) + r - rm.hz))
 		if fl > 0:
 			sum += solid * maxf(0.0, p.y + r - TavernKit.LZ)
-		for b: Rect2 in rm.blocks:
+		if sum >= cap:
+			return sum
+		for b: Rect2 in (near if folk else rm.blocks):
 			var d := p.distance_to(p.clamp(b.position, b.end))
 			if d < r:
 				sum += solid * (r - d + (0.1 if b.has_point(p) else 0.0))
@@ -773,6 +812,7 @@ func _relay(c: Clerk, pose: Array) -> void:
 	var r := lay_in(c, Vector3(c.global_position.x, xf.origin.y, c.global_position.z), c.rotation.y, pose)
 	c.lay_to = r
 	c.set_meta("lay", r["pts"])
+	c.set_meta("lay_s", [r["score"], _lp(r["pos"])])
 
 
 ## Hoạt cảnh bị hất ngã vốn cho sức nổ: cả người bay ngang tầm thắt lưng. Trong quán chỉ là một cú đấm, nên kéo người xuống
