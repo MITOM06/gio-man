@@ -6,6 +6,8 @@ extends RefCounted
 ##   gio <h> | troi <clear|cloudy|rain|storm|fog> | cho <giây> | chup <tên> | do <tên> (đo FPS)
 ##   env <thuộc tính> <giá trị> | bien <uniform> <giá trị> | bautroi <uniform> <giá trị> | gfx <GM_GFX>
 ##   cpu                thời gian CPU mỗi khung của trời, biển và bộ nhớ hình
+##   an <chuỗi> <1|0>   ẩn / hiện mọi vật có shader (hoặc "người" = da có xương) khớp chuỗi, để biết phần nào tốn GPU
+##   ngung <chuỗi> <1|0> dừng / chạy lại _process và _physics_process của node có script khớp chuỗi
 ##   soi <n>            in độ sáng trung bình 4x4 ô của khung hình, n lần cách nhau 0,25 giây
 
 const BO := """
@@ -223,6 +225,24 @@ static func _do(a: PackedStringArray) -> void:
 					c.resize(1, 1, Image.INTERPOLATE_TRILINEAR)
 					trace += "%d:%.3f " % [Time.get_ticks_msec() - t0, c.get_pixel(0, 0).get_luminance()]
 				print("NHAY ", i, " khung=", Engine.get_process_frames() - fr, " ", trace)
+		"an":
+			var n := 0
+			for g: GeometryInstance3D in w.find_children("*", "GeometryInstance3D", true, false):
+				if _has_shader(g, a[1]):
+					g.layers = 0 if a[2] == "1" else 1
+					n += 1
+			print("CANH an ", a[1], " ", n, " vật")
+			await _wait(0.4)
+		"ngung":
+			var m := 0
+			for q: Node in w.find_children("*", "Node", true, false):
+				var sc := q.get_script() as Script
+				if sc != null and a[1] in sc.resource_path:
+					q.set_process(a[2] != "1")
+					q.set_physics_process(a[2] != "1")
+					m += 1
+			print("CANH ngung ", a[1], " ", m, " node")
+			await _wait(0.4)
 		"soi":
 			for i in int(a[1]):
 				await _wait(0.25)
@@ -235,6 +255,27 @@ static func _do(a: PackedStringArray) -> void:
 						s += "%.3f " % img.get_pixel(x, y).srgb_to_linear().get_luminance()
 					s += "| "
 				print("SOI ", i, " ", s)
+
+
+static func _has_shader(g: GeometryInstance3D, key: String) -> bool:
+	var mi := g as MeshInstance3D
+	if key == "nguoi":
+		return mi != null and mi.skin != null
+	var mesh: Mesh = mi.mesh if mi != null else null
+	if g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh != null:
+		mesh = (g as MultiMeshInstance3D).multimesh.mesh
+	if mesh == null:
+		return false
+	for i in mesh.get_surface_count():
+		var mt: Material = g.material_override
+		if mt == null and mi != null:
+			mt = mi.get_active_material(i)
+		elif mt == null:
+			mt = mesh.surface_get_material(i)
+		var sm := mt as ShaderMaterial
+		if sm != null and sm.shader != null and key in sm.shader.resource_path or sm == null and key == "chuan":
+			return true
+	return false
 
 
 ## Đặt nhân vật / tàu vào chỗ cần chụp (nạp thế giới quanh đó), rồi đặt máy quay.
