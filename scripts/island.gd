@@ -122,6 +122,10 @@ var _main := false       # điểm trên bờ lục địa: không có địa h�
 var gates: Array = []
 var walk_pts: Array = []
 var walk_center := Vector2.ZERO
+## AM2: nhà dân vào trộm được (scripts/burglary.gd): {id, at (cục bộ), yaw, W, D, floors, brick, variant, city, col, core}.
+var homes: Array = []
+var _bare_homes: Array = []      # nhà lẻ mới dựng, chờ gom phần rời (HouseShell.put_cores)
+var _last_shape: Variant = null  # khối va chạm vừa thêm: số thứ tự trong _prop_body, hoặc node
 ## Công trình thêm (scripts/settlement.gd): [Vector2 cục bộ, bán kính]. Kho báu không chôn vào đây.
 var built_spots: Array = []
 ## Các cụm công trình đã dựng: [{kind, pos (toàn cục), dir}] (xóm chài, hải đăng, phế tích...).
@@ -1332,9 +1336,33 @@ func _add_shape(shape: Shape3D, xf: Transform3D) -> void:
 		cs.shape = shape
 		cs.transform = xf
 		add_child(cs)
+		_last_shape = cs
 		return
 	_shapes.append(shape)
 	PhysicsServer3D.body_add_shape(_prop_body_rid(), shape.get_rid(), xf)
+	_last_shape = PhysicsServer3D.body_get_shape_count(_prop_body) - 1
+
+
+## AM2: ghi một căn nhà dân vừa dựng (ngay sau _collide_box của thân nhà).
+func _note_home(at: Vector3, yaw: float, W: int, D: int, floors: int, brick: bool, variant: int, city: bool) -> Dictionary:
+	var h := {"id": "%s:%d:%d" % [str(def.get("id", "")), int(roundf(at.x)), int(roundf(at.z))], "at": at, "yaw": yaw, "W": W, "D": D,
+		"floors": floors, "brick": brick, "variant": variant, "city": city, "col": _last_shape, "core": []}
+	homes.append(h)
+	return h
+
+
+## AM2: bật / tắt khối va chạm đặc của một căn (tắt khi đã có tường thật với lỗ cửa).
+func home_solid(h: Dictionary, on: bool) -> void:
+	if h["col"] is int:
+		PhysicsServer3D.body_set_shape_disabled(_prop_body, int(h["col"]), not on)
+	elif is_instance_valid(h["col"]):
+		(h["col"] as CollisionShape3D).set_deferred("disabled", not on)
+
+
+func _flush_bare_homes() -> void:
+	if not _bare_homes.is_empty():
+		HouseShell.put_cores(self, _bare_homes, Vector3.ZERO, house_view + bound)
+		_bare_homes = []
 
 
 ## Ghi dấu chân (hình chữ nhật trên mặt phẳng XZ) của một collision để công trình sau không đè lên.
@@ -1545,66 +1573,31 @@ func _box(lpos: Vector3, size: Vector3, yaw: float, mat: Variant, solid := true)
 # ---------- Nhà (ghép từ Medieval Village MegaKit) ----------
 
 ## Dựng một căn nhà W x D mét (bội số 2), mái dốc dọc trục Z, mặt tiền có cửa ở +Z. Gốc toạ độ ở tâm nền.
-static func house_mesh(W: int, D: int, floors: int, brick_ground: bool, variant: int) -> ArrayMesh:
+static func house_mesh(W: int, D: int, floors: int, brick_ground: bool, variant: int, hollow := false) -> ArrayMesh:
 	var key := "%d_%d_%d_%s_%d" % [W, D, floors, brick_ground, variant]
-	if _house_cache.has(key):
-		return _house_cache[key]
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(key)
+	var ck := key + ("_rong" if hollow else "")      # hollow: bỏ cánh cửa, cánh cửa sổ, khối tối (HouseShell.put_cores lo)
+	if _house_cache.has(ck):
+		return _house_cache[ck]
 	var sts := {}
 	var mats := {}
 	var V := VILLAGE
+	for q: Array in HouseShell.plan(W, D, floors, brick_ground, variant):
+		var brick := brick_ground and int(q[0]) == 0
+		var xf := HouseShell.seg_xf(W, D, q)
+		var kind: String = q[3]
+		_append(sts, mats, V + ("Wall_UnevenBrick_" if brick else "Wall_Plaster_") + kind + ".gltf", xf)
+		if kind == "Door_Flat":
+			_append(sts, mats, V + ("DoorFrame_Flat_Brick" if brick else "DoorFrame_Flat_WoodDark") + ".gltf", xf)
+			if not hollow:
+				_append(sts, mats, V + (HouseShell.front_door(variant, false) if q[5] == "truoc" else "Door_1_Flat") + ".gltf", xf * Transform3D(Basis(), HouseShell.DOOR_AT))
+		elif kind.begins_with("Window"):
+			_append(sts, mats, HouseShell.window_part(false) if hollow and q[5] != "" else V + kind + "1.gltf", xf)
+			if q[4]:
+				_append(sts, mats, V + "WindowShutters_" + kind.trim_prefix("Window_") + "_Open.gltf", xf)
 	for f in floors:
-		var y := f * 3.0
-		var brick := brick_ground and f == 0
-		var wn := "Wall_UnevenBrick_" if brick else "Wall_Plaster_"
-		for side in 4:
-			var n: int = (W if side < 2 else D) / 2
-			for i in n:
-				var off := -n + 1.0 + 2.0 * i
-				var xf: Transform3D
-				match side:
-					0:
-						xf = Transform3D(Basis(), Vector3(off, y, D * 0.5))
-					1:
-						xf = Transform3D(Basis(Vector3.UP, PI), Vector3(-off, y, -D * 0.5))
-					2:
-						xf = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(W * 0.5, y, -off))
-					_:
-						xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-W * 0.5, y, off))
-				var kind := "Straight"
-				if f == 0 and side == 0 and i == n / 2:
-					kind = "Door_Flat"
-				else:
-					var r := rng.randf()
-					if r < 0.40:
-						kind = "Window_Wide_Flat"
-					elif r < 0.58:
-						kind = "Window_Wide_Round"
-					elif r < 0.70:
-						kind = "Window_Thin_Round"
-					elif r < 0.80 and not brick:
-						kind = "WoodGrid"
-				_append(sts, mats, V + wn + kind + ".gltf", xf)
-				match kind:
-					"Door_Flat":
-						_append(sts, mats, V + ("DoorFrame_Flat_Brick" if brick else "DoorFrame_Flat_WoodDark") + ".gltf", xf)
-						_append(sts, mats, V + ("Door_1_Flat" if variant % 2 == 0 else "Door_4_Flat") + ".gltf", xf * Transform3D(Basis(), Vector3(-0.51, 0.0, -0.08)))
-					"Window_Wide_Flat":
-						_append(sts, mats, V + "Window_Wide_Flat1.gltf", xf)
-						if rng.randf() < 0.6:
-							_append(sts, mats, V + "WindowShutters_Wide_Flat_Open.gltf", xf)
-					"Window_Wide_Round":
-						_append(sts, mats, V + "Window_Wide_Round1.gltf", xf)
-						if rng.randf() < 0.6:
-							_append(sts, mats, V + "WindowShutters_Wide_Round_Open.gltf", xf)
-					"Window_Thin_Round":
-						_append(sts, mats, V + "Window_Thin_Round1.gltf", xf)
-						if rng.randf() < 0.6:
-							_append(sts, mats, V + "WindowShutters_Thin_Round_Open.gltf", xf)
 		for cx: float in [-1.0, 1.0]:
 			for cz: float in [-1.0, 1.0]:
-				_append(sts, mats, V + "Corner_Exterior_Wood.gltf", Transform3D(Basis(), Vector3(cx * W * 0.5, y, cz * D * 0.5)))
+				_append(sts, mats, V + "Corner_Exterior_Wood.gltf", Transform3D(Basis(), Vector3(cx * W * 0.5, f * 3.0, cz * D * 0.5)))
 	var top := floors * 3.0
 	_append(sts, mats, V + "Roof_RoundTiles_%dx%d.gltf" % [W, D], Transform3D(Basis(), Vector3(0, top, 0)))
 	_append(sts, mats, V + "Roof_Front_Brick%d.gltf" % W, Transform3D(Basis(), Vector3(0, top, D * 0.5)))
@@ -1612,8 +1605,9 @@ static func house_mesh(W: int, D: int, floors: int, brick_ground: bool, variant:
 	if variant % 3 != 1:
 		_append(sts, mats, V + "Prop_Chimney.gltf", Transform3D(Basis(), Vector3(W * 0.24, top + W * 0.18, -D * 0.2)))
 	# Khối tối bên trong (để nhìn qua cửa sổ không thấy xuyên nhà).
-	_append_box(sts, mats, "inside", _mat(Color(0.05, 0.04, 0.04), 1.0),
-		Vector3(W - 0.7, top - 0.1, D - 0.7), Transform3D(Basis(), Vector3(0, top * 0.5, 0)))
+	if not hollow:
+		_append_box(sts, mats, "inside", _mat(Color(0.05, 0.04, 0.04), 1.0),
+			Vector3(W - 0.7, top - 0.1, D - 0.7), Transform3D(Basis(), Vector3(0, top * 0.5, 0)))
 	var mesh := _commit(sts, mats)
 	# Chi tiết dựng bằng code (I6): móng đá vát cạnh + gờ, bậc cửa, mái che cửa, bồn hoa dưới cửa sổ.
 	var b := GeoKit.Batch.new()
@@ -1645,7 +1639,7 @@ static func house_mesh(W: int, D: int, floors: int, brick_ground: bool, variant:
 			for k in 3:
 				b.model(NATURE + flowers[(i + k + f2) % flowers.size()] + ".glb", Transform3D(Basis(Vector3.UP, r2.randf() * TAU).scaled(Vector3.ONE * 1.3), Vector3(off - 0.35 + k * 0.35, y2 + 0.1, D * 0.5 + 0.28)))
 	b.commit(mesh)
-	_house_cache[key] = mesh
+	_house_cache[ck] = mesh
 	return mesh
 
 
@@ -1825,16 +1819,20 @@ func _house(l2: Vector2, yaw: float, W: int, D: int, floors: int, brick_ground: 
 		return false
 	# Mỗi căn một MeshInstance dùng chung mesh đã cache (không nhân bản dữ liệu đỉnh).
 	var mi := MeshInstance3D.new()
-	mi.mesh = house_mesh(W, D, floors, brick_ground, variant)
+	mi.mesh = house_mesh(W, D, floors, brick_ground, variant, true)
 	mi.position = Vector3(l2.x, hi + 0.05, l2.y)
 	mi.rotation.y = yaw
 	mi.visibility_range_end = house_view
 	add_child(mi)
 	var top := floors * 3.0
 	_collide_box(Vector3(l2.x, hi + (top - 1.5) * 0.5, l2.y), Vector3(W + 0.3, top + 1.5, D + 0.3), yaw)
+	if _bare_homes.is_empty():
+		_flush_bare_homes.call_deferred()
+	_bare_homes.append(_note_home(mi.position, yaw, W, D, floors, brick_ground, variant, false))
+	_home_steps(_bare_homes[-1])
 	# Một phần số nhà dựng thang bên hông: muốn lên mái phải đi thang, tường trơn không leo được.
-	if variant % 3 == 0:
-		_house_ladder(l2 + fx * (W * 0.5 + 0.2), yaw, hi, top)
+	if HouseShell.ladder(variant, false):
+		_house_ladder(l2 + fx * (W * 0.5 + 0.2) + fz * HouseShell.ladder_z(D), yaw, hi, top)
 	# Mái: lăng trụ tam giác dọc theo Z cục bộ (đầu hồi ở hai đầu Z), đứng / chạy được trên mái.
 	var rh := 0.57 * W + 1.45
 	var hw := W * 0.5 + 0.7
@@ -1847,6 +1845,29 @@ func _house(l2: Vector2, yaw: float, W: int, D: int, floors: int, brick_ground: 
 	roof.points = pts
 	_add_shape(roof, Transform3D(Basis(Vector3.UP, yaw), Vector3(l2.x, hi + 0.05, l2.y)))
 	return true
+
+
+## AM2: bậc đá trước cửa chính, cửa sau của một căn (đất trước cửa thấp hơn sàn): [[biến đổi trong khung nhà, cỡ]].
+func _step_boxes(h: Dictionary) -> Array:
+	var out: Array = []
+	for q: Array in HouseShell.plan(h["W"], h["D"], h["floors"], h["brick"], h["variant"], h["city"]):
+		if not q[5] in ["truoc", "sau"]:
+			continue
+		var fixed: bool = q[5] == "truoc" and not h["city"]      # house_mesh đã có sẵn hai bậc
+		var st := HouseShell.steps(self, h["at"], h["yaw"], HouseShell.seg_xf(h["W"], h["D"], q), 1.52 if fixed else 0.43, -0.16 if fixed else 0.07)
+		out.append_array(st["boxes"])
+		h["foot_" + str(q[5])] = Vector2(st["z"], st["y"])
+	return out
+
+
+func _home_steps(h: Dictionary) -> void:
+	var boxes := _step_boxes(h)
+	if boxes.is_empty():
+		return
+	var b := GeoKit.Batch.new(h["at"])
+	for sb: Array in boxes:
+		b.box(Settlement.m_stone(), sb[1], Transform3D(Basis(Vector3.UP, float(h["yaw"])), h["at"]) * (sb[0] as Transform3D), 0.03)
+	b.flush(self, "HomeSteps", 160.0, false)
 
 
 # ---------- Căn cứ của người chơi ----------
@@ -2281,6 +2302,8 @@ func _build_port() -> void:
 		var yaw := atan2(face.x, face.y)
 		if _house(hp2, yaw, int(lot[2]), int(lot[3]), int(lot[4]), bool(lot[5]), int(lot[6])):
 			built += 1
+			if float(lot[0]) == -36.0 or int(lot[6]) in [1, 2]:
+				homes.pop_back()      # quán rượu, xưởng tàu, kho hàng: không phải nhà dân
 			if float(lot[0]) == -36.0:
 				tavern_door = hp2 + face * (float(lot[3]) * 0.5 + 1.6)
 	houses_built = built
@@ -3571,6 +3594,7 @@ func _merge_house(lots: Array, l2: Vector2, yaw: float, W: int, D: int, floors: 
 	lots.append([at, yaw, W, D, floors, brick, variant])
 	var top := floors * 3.0
 	_collide_box(Vector3(l2.x, hi + (top - 1.5) * 0.5, l2.y), Vector3(W + 0.3, top + 1.5, D + 0.3), yaw)
+	(lots[-1] as Array).append(_note_home(at, yaw, W, D, floors, brick, variant, true))
 	var rh := 0.57 * W + 1.45
 	var hw := W * 0.5 + 0.7
 	var hd := D * 0.5 + 0.3
@@ -3755,6 +3779,14 @@ func _flush_city(lots: Array) -> void:
 			var xf := Transform3D(Basis(Vector3.UP, float(lot2[1])), (lot2[0] as Vector3) - mid)
 			_soup_add(near_acc, city_house_soup(int(lot2[2]), int(lot2[3]), int(lot2[4]), bool(lot2[5]), int(lot2[6])), xf)
 			_soup_add(far_acc, house_proxy_soup(int(lot2[2]), int(lot2[3]), int(lot2[4]), bool(lot2[5])), xf)
+			if int(lot2[4]) >= 2 and HouseShell.ladder(int(lot2[6]), true):
+				# AM2: thang bên hông cạnh cửa sổ lầu, nếu hông nhà còn thoáng.
+				var side := xf.basis * Vector3(int(lot2[2]) * 0.5 + 0.2, 0, HouseShell.ladder_z(int(lot2[3]))) + (lot2[0] as Vector3)
+				if clear_at(Vector2(side.x, side.z) + Vector2(xf.basis.x.x, xf.basis.x.z) * 0.62, 0.42):
+					_house_ladder(Vector2(side.x, side.z), float(lot2[1]), float((lot2[0] as Vector3).y) - 0.05, int(lot2[4]) * 3.0)
+			for sb: Array in _step_boxes(lot2[7]):
+				_soup_add(near_acc, _box_soup("foundation", Settlement.m_stone(), sb[1], sb[0]), xf)
+		HouseShell.put_cores(self, (cells[k2] as Array).map(func(q: Array) -> Dictionary: return q[7]), mid, CITY_NEAR + 12.0)
 		mids.append(mid)
 		accs.append(near_acc)
 		accs.append(far_acc)
@@ -3837,46 +3869,22 @@ static func city_house_soup(W: int, D: int, floors: int, brick_ground: bool, var
 	var key := "city_%d_%d_%d_%s_%d" % [W, D, floors, brick_ground, variant % 4]
 	if _soup_cache.has(key):
 		return _soup_cache[key]
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(key)
 	var acc := {}
 	var V := VILLAGE
+	for q: Array in HouseShell.plan(W, D, floors, brick_ground, variant, true):
+		var xf := HouseShell.seg_xf(W, D, q)
+		var kind: String = q[3]
+		_soup_add(acc, _piece_soup(V + ("Wall_UnevenBrick_" if brick_ground and int(q[0]) == 0 else "Wall_Plaster_") + kind + ".gltf"), xf)
+		if kind == "Door_Flat":
+			_soup_add(acc, _piece_soup(V + "DoorFrame_Flat_WoodDark.gltf"), xf)
+		elif kind == "Window_Wide_Flat":
+			_soup_add(acc, _piece_soup(HouseShell.window_part(false) if q[5] != "" else V + "Window_Wide_Flat1.gltf"), xf)
+			if q[4]:
+				_soup_add(acc, _piece_soup(V + "WindowShutters_Wide_Flat_Open.gltf"), xf)
 	for f in floors:
-		var y := f * 3.0
-		var brick := brick_ground and f == 0
-		var wn := "Wall_UnevenBrick_" if brick else "Wall_Plaster_"
-		for side in 4:
-			var n: int = (W if side < 2 else D) / 2
-			for i in n:
-				var off := -n + 1.0 + 2.0 * i
-				var xf: Transform3D
-				match side:
-					0:
-						xf = Transform3D(Basis(), Vector3(off, y, D * 0.5))
-					1:
-						xf = Transform3D(Basis(Vector3.UP, PI), Vector3(-off, y, -D * 0.5))
-					2:
-						xf = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(W * 0.5, y, -off))
-					_:
-						xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-W * 0.5, y, off))
-				var kind := "Straight"
-				if f == 0 and side == 0 and i == n / 2:
-					kind = "Door_Flat"
-				elif rng.randf() < (0.62 if side == 0 else 0.38):
-					kind = "Window_Wide_Flat"
-				elif not brick and rng.randf() < 0.3:
-					kind = "WoodGrid"
-				_soup_add(acc, _piece_soup(V + wn + kind + ".gltf"), xf)
-				if kind == "Door_Flat":
-					_soup_add(acc, _piece_soup(V + "DoorFrame_Flat_WoodDark.gltf"), xf)
-					_soup_add(acc, _piece_soup(V + "Door_1_Flat.gltf"), xf * Transform3D(Basis(), Vector3(-0.51, 0.0, -0.08)))
-				elif kind == "Window_Wide_Flat":
-					_soup_add(acc, _piece_soup(V + "Window_Wide_Flat1.gltf"), xf)
-					if side == 0 and rng.randf() < 0.5:
-						_soup_add(acc, _piece_soup(V + "WindowShutters_Wide_Flat_Open.gltf"), xf)
 		for cx: float in [-1.0, 1.0]:
 			for cz: float in [-1.0, 1.0]:
-				_soup_add(acc, _piece_soup(V + "Corner_Exterior_Wood.gltf"), Transform3D(Basis(), Vector3(cx * W * 0.5, y, cz * D * 0.5)))
+				_soup_add(acc, _piece_soup(V + "Corner_Exterior_Wood.gltf"), Transform3D(Basis(), Vector3(cx * W * 0.5, f * 3.0, cz * D * 0.5)))
 	var top := floors * 3.0
 	_soup_add(acc, _roof_soup(W, D, top, "roof_tile"), Transform3D.IDENTITY)
 	_soup_add(acc, _piece_soup(V + "Roof_Front_Brick%d.gltf" % W), Transform3D(Basis(), Vector3(0, top, D * 0.5)))
@@ -3885,8 +3893,6 @@ static func city_house_soup(W: int, D: int, floors: int, brick_ground: bool, var
 		_soup_add(acc, _piece_soup(V + "Prop_Chimney.gltf"), Transform3D(Basis(), Vector3(W * 0.24, top + W * 0.18, -D * 0.2)))
 	_soup_add(acc, _box_soup("foundation", Settlement.m_stone(),
 		Vector3(W + 0.7, 2.4, D + 0.7), Transform3D(Basis(), Vector3(0, -1.15, 0))), Transform3D.IDENTITY)
-	_soup_add(acc, _box_soup("inside", _mat(Color(0.05, 0.04, 0.04), 1.0),
-		Vector3(W - 0.7, top - 0.1, D - 0.7), Transform3D(Basis(), Vector3(0, top * 0.5, 0))), Transform3D.IDENTITY)
 	var soup := _soup_flatten(acc)
 	_soup_cache[key] = soup
 	return soup
