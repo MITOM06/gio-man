@@ -48,7 +48,7 @@ func _quality() -> void:
 
 ## Vành thứ i cách tâm r(i): bước vành = bước cung ở gần (ô gần vuông), xa quá 900 m thì vành thưa hẳn vì sóng ở đó chỉ còn là màu.
 func _build() -> void:
-	var per: int = [18, 24, 30][clampi(Settings.quality, 0, 2)]
+	var per: int = [16, 20, 26][clampi(Settings.quality, 0, 2)]
 	var ang := TAU / float(SECTORS * per)
 	mat.set_shader_parameter("cell0", ang * 1.25)
 	var rings := PackedFloat32Array([0.0, R0])

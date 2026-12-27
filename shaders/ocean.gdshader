@@ -7,7 +7,7 @@ render_mode world_vertex_coords, cull_disabled, ambient_light_disabled;
 
 uniform sampler2DArray wave_disp : filter_linear_mipmap, repeat_enable, hint_default_black;
 uniform sampler2DArray wave_slope : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_black;
-uniform sampler2DArray wave_slope2 : filter_linear_mipmap, repeat_enable, hint_default_black;   // cùng ảnh, lọc thường (rẻ) cho lớp nhỏ nhất
+uniform sampler2DArray wave_slope2 : filter_linear_mipmap, repeat_enable, hint_default_black;   // cùng ảnh, lọc thường (rẻ) cho hai lớp nhỏ
 uniform vec3 fft_size = vec3(47.0, 13.0, 3.7);
 uniform float fft_on = 1.0;
 uniform sampler2D foam_tex : filter_linear_mipmap, repeat_enable, hint_default_black;   // R ren bọt, G bọt vụn, B vệt theo gió
@@ -50,6 +50,7 @@ varying vec2 flat_xz;     // toạ độ trước khi gợn nhỏ xô ngang: tra
 varying float v_rough;    // bình phương độ dốc chưa thấy được ở cỡ điểm ảnh này (= alpha^2 của mặt nhám)
 varying float v_sun;
 varying float v_foam;
+varying float v_cloud;    // nắng còn lại dưới bóng mây (đổi chậm theo cây số nên tính ở đỉnh lưới là đủ)
 
 vec2 hemi_uv(vec3 d) {
 	d.y = max(d.y, 0.0);
@@ -114,6 +115,7 @@ void vertex() {
 	}
 	VERTEX.y += h * amp_scale + d.y;
 	wpos = VERTEX;
+	v_cloud = mix(1.0, 0.30, cloud_shade(p));
 	NORMAL = vec3(0.0, 1.0, 0.0);
 }
 
@@ -186,7 +188,7 @@ void fragment() {
 	float jac = 0.0;
 	vec4 s0 = texture(wave_slope, vec3(flat_xz / fft_size.x, 0.0), soft);
 	// Lớp giữa xoay đi một góc để ô lặp không trùng hàng với lớp lớn.
-	vec4 s1 = texture(wave_slope, vec3(flat_xz / fft_size.y, 1.0), soft);
+	vec4 s1 = texture(wave_slope2, vec3(flat_xz / fft_size.y, 1.0), soft);
 	vec4 s2 = texture(wave_slope2, vec3(flat_xz / fft_size.z, 2.0), soft);
 	g += (s0.xy + s1.xy + s2.xy) * small;
 	var += (max(s0.w - dot(s0.xy, s0.xy), 0.0) + max(s1.w - dot(s1.xy, s1.xy), 0.0) + max(s2.w - dot(s2.xy, s2.xy), 0.0)) * small * small;
@@ -202,8 +204,7 @@ void fragment() {
 	var += 0.0007;
 	v_rough = var;
 	v_foam = 0.0;
-	float cloud_k = mix(1.0, 0.30, cloud_shade(wpos.xz));
-	v_sun = sun_fix * cloud_k;
+	v_sun = sun_fix * v_cloud;
 
 	if (!FRONT_FACING) {
 		// ---- Từ dưới nước nhìn lên: trong vòng Snell thấy trời, ngoài vòng mặt nước soi lại lòng nước ----
@@ -352,11 +353,13 @@ void fragment() {
 
 	// ---- Lòng nước ----
 	float sun_up = max(sun_dir.y, 0.0);
-	vec3 sun_here = sun_rgb * cloud_k;
-	vec3 body = mix(shallow_color, deep_color, smoothstep(0.4, 6.5, vdepth));
+	vec3 sun_here = sun_rgb * v_cloud;
+	vec3 light_in = sky_avg + sun_here * sun_up * 0.9;
+	// Nước nông ngả ngọc là nhờ đáy CÁT hắt sáng lên; đá sẫm, xác tàu, đồ chìm lơ lửng thì không.
+	float sandy = smoothstep(0.03, 0.14, dot(bottom, vec3(0.3333)) / max(dot(light_in, vec3(0.3333)), 0.0001));
+	vec3 body = mix(shallow_color, deep_color, max(smoothstep(0.4, 6.5, vdepth), 0.85 * (1.0 - sandy) * step(vdepth, 6.5)));
 	body = mix(body, vec3(0.016, 0.034, 0.038), storm_amt * 0.6);
 	body = mix(body, vec3(0.055, 0.150, 0.150), churn * 0.40);     // bọt khí li ti trong lằn nước: sáng, ngả ngọc
-	vec3 light_in = sky_avg + sun_here * sun_up * 0.9;
 	// Nắng xuyên ngọn sóng: nhìn ngược nắng, chỗ sóng dựng mỏng thì ửng ngọc.
 	float hk = clamp(h / (1.0 * max(amp_scale, 0.5)), -1.0, 1.0);
 	float low = 1.0 - smoothstep(0.25, 0.9, sun_dir.y) * 0.8;
@@ -373,7 +376,7 @@ void fragment() {
 	vec3 r = reflect(-v, nw);
 	r.y = abs(r.y) + sig * 0.55;
 	r = normalize(r);
-	vec3 refl = textureLod(refl_tex, hemi_uv(r), clamp(3.2 + sig * 9.0, 0.0, 4.8)).rgb;
+	vec3 refl = textureLod(refl_tex, hemi_uv(r), clamp(3.0 + 1.3 * nv + sig * 9.0, 0.0, 4.8)).rgb;
 	if (ssr > 0.5 && storm_amt < 0.4 && fres > 0.05 && dist < 160.0) {
 		// Dò trên ảnh cảnh: bóng mạn tàu, cọc bến, vách đá. Trượt ra ngoài khung hoặc trúng vật ở trước thì lấy trời.
 		vec3 vr = normalize((VIEW_MATRIX * vec4(normalize(mix(r, reflect(-v, vec3(0.0, 1.0, 0.0)), 0.35)), 0.0)).xyz);
@@ -403,40 +406,54 @@ void fragment() {
 	refl *= hull_ao;
 
 	// ---- Bọt ----
+	// Tính LƯỢNG bọt trước, chỗ nào có mới đọc ảnh ren bọt: phần lớn mặt biển lúc êm không có bọt nào.
 	float t = wave_time;
-	float f1 = texture(foam_tex, wpos.xz * 0.110 + vec2(t * 0.010, -t * 0.007)).r;
-	float f2 = texture(foam_tex, wpos.xz * 0.37 + vec2(-t * 0.017, t * 0.012)).r;
-	float fine = texture(foam_tex, wpos.xz * 0.61 + vec2(t * 0.02, t * 0.016)).g;
-	float web = f1 * 0.62 + f2 * 0.38;
-	// Sóng bạc đầu: đỉnh con sóng lớn, nơi luồng gió mạnh và gợn nhỏ đang gấp lại.
-	float patchy = textureLod(wx_tex, wuv * vec2(0.011, 0.019) - vec2(t * 0.012, 0.0), 0.0).g;
 	float windy = smoothstep(0.12, 0.95, wind_amt) + storm_amt * 0.25;
-	float crest = smoothstep(0.30, 1.05, hk + jac * 0.5);
-	float cap = crest * smoothstep(0.90 - windy * 0.48, 1.12 - windy * 0.42, patchy * 0.72 + jac * 0.55);
-	float foam = lace(clamp(cap * 1.15, 0.0, 1.0), web * 0.75 + fine * 0.25) * 0.95;
-	// Bọt cũ tan mỏng thành màng ren ở sườn sau, và vệt dài theo gió khi trời nổi.
-	foam = max(foam, lace(clamp((jac * 0.40 + 0.34 * smoothstep(0.45, 0.95, patchy)) * windy * mix(0.55, 1.15, smoothstep(-0.8, 0.6, hk)), 0.0, 0.62), web) * 0.40);
-	if (wind_amt > 0.45) {
-		float streak = texture(foam_tex, wuv * vec2(0.010, 0.030) - vec2(t * 0.006, 0.0)).b;
-		foam = max(foam, streak * smoothstep(0.45, 1.0, wind_amt) * (0.22 + 0.45 * storm_amt) * smoothstep(0.35, 0.8, f1));
+	float a_cap = 0.0;
+	float a_old = 0.0;
+	if (windy > 0.03) {
+		// Sóng bạc đầu: đỉnh con sóng lớn, nơi luồng gió mạnh và gợn nhỏ đang gấp lại. Bọt cũ tan mỏng thành màng ren ở sườn sau.
+		float patchy = textureLod(wx_tex, wuv * vec2(0.011, 0.019) - vec2(t * 0.012, 0.0), 0.0).g;
+		float crest = smoothstep(0.30, 1.05, hk + jac * 0.5);
+		a_cap = clamp(crest * smoothstep(0.90 - windy * 0.48, 1.12 - windy * 0.42, patchy * 0.72 + jac * 0.55) * 1.15, 0.0, 0.74);     // chừa kẽ: phủ kín thì thành mảng xám phẳng
+		a_old = clamp((jac * 0.40 + 0.34 * smoothstep(0.45, 0.95, patchy)) * windy * mix(0.55, 1.15, smoothstep(-0.8, 0.6, hk)), 0.0, 0.62);
 	}
 	// Ven bờ: từng đợt sóng vỡ chạy vào bãi, để lại màng bọt loang.
 	float shore = 1.0 - smoothstep(0.0, 2.3, vdepth);
+	float a_shore = 0.0;
 	if (shore > 0.001) {
 		float sw = vdepth * 3.4 + t * 0.62 + wob * 2.6;
 		float front = pow(0.5 + 0.5 * sin(sw), 5.0);
 		float tail = 0.5 + 0.5 * sin(sw - 1.1);
-		float amt = shore * (0.25 + 0.75 * front) * 0.95 + (1.0 - smoothstep(0.0, 0.22, vdepth)) * 0.55 + shore * tail * 0.20;
-		foam = max(foam, lace(clamp(amt, 0.0, 1.0), web * 0.7 + fine * 0.3) * 0.9);
+		a_shore = clamp(shore * (0.25 + 0.75 * front) * 0.95 + (1.0 - smoothstep(0.0, 0.22, vdepth)) * 0.55 + shore * tail * 0.20, 0.0, 1.0);
 	}
-	foam = max(foam, lace(clamp(hull_foam * 1.25, 0.0, 1.0), web * 0.6 + fine * 0.4));
-	foam = max(foam, lace(clamp(wake, 0.0, 1.0), web * 0.7 + fine * 0.3) * 0.95);
-	// Ở xa mẫu ren nhỏ hơn điểm ảnh: lấy trung bình.
-	foam = clamp(foam, 0.0, 1.0);
+	float a_hull = clamp(hull_foam * 1.25, 0.0, 1.0);
+	float a_wake = clamp(wake, 0.0, 1.0);
+	float foam = 0.0;
+	float fine = 0.5;
+	float body_f = 0.5;     // chỗ dày chỗ mỏng trong đám bọt
+	if (max(max(max(a_cap, a_old), max(a_shore, a_hull)), a_wake) > 0.05 || wind_amt > 0.45) {
+		float px = log2(max(foot * float(textureSize(foam_tex, 0).x), 0.0001));
+		float f1 = textureLod(foam_tex, wpos.xz * 0.110 + vec2(t * 0.010, -t * 0.007), px - 3.18).r;
+		float f2 = textureLod(foam_tex, wpos.xz * 0.37 + vec2(-t * 0.017, t * 0.012), px - 1.43).r;
+		fine = textureLod(foam_tex, wpos.xz * 0.61 + vec2(t * 0.02, t * 0.016), px - 0.71).g;
+		float web = f1 * 0.62 + f2 * 0.38;
+		body_f = web * 0.6 + fine * 0.4;
+		foam = lace(a_cap, web * 0.75 + fine * 0.25) * 0.95;
+		foam = max(foam, lace(a_old, web) * 0.40);
+		if (wind_amt > 0.45) {
+			// Trời nổi: vệt bọt dài theo gió.
+			float streak = textureLod(foam_tex, wuv * vec2(0.010, 0.030) - vec2(t * 0.006, 0.0), px - 5.06).b;
+			foam = max(foam, streak * smoothstep(0.45, 1.0, wind_amt) * (0.22 + 0.45 * storm_amt) * smoothstep(0.35, 0.8, f1));
+		}
+		foam = max(foam, lace(a_shore, web * 0.7 + fine * 0.3) * 0.9);
+		foam = max(foam, lace(a_hull, web * 0.6 + fine * 0.4));
+		foam = clamp(max(foam, lace(a_wake, web * 0.7 + fine * 0.3) * 0.95), 0.0, 1.0);
+	}
 	v_foam = foam;
 
 	float opaque_k = 1.0 - dot(trans, vec3(0.3333));
-	ALBEDO = vec3(0.80, 0.84, 0.85) * foam * mix(0.75, 1.0, fine);
+	ALBEDO = vec3(0.80, 0.84, 0.85) * foam * mix(0.62, 1.05, smoothstep(0.15, 0.75, body_f));
 	vec3 water_col = bottom * trans + (body * light_in + sss) * opaque_k;
 	EMISSION = (water_col * (1.0 - fres) + refl * fres) * (1.0 - foam) + ALBEDO * sky_avg * 1.1;
 	ROUGHNESS = 0.3;
@@ -448,7 +465,9 @@ void fragment() {
 
 void light() {
 	float nl = max(dot(NORMAL, LIGHT), 0.0);
-	vec3 col = LIGHT_COLOR * ATTENUATION * (LIGHT_IS_DIRECTIONAL ? v_sun : 1.0);
+	// Đèn lồng giữa ban ngày chìm hẳn trong ánh trời, tối xuống mới thấy bóng đèn loang trên mặt nước.
+	float lum = dot(sky_avg, vec3(0.3333)) * 20.0;
+	vec3 col = LIGHT_COLOR * ATTENUATION * (LIGHT_IS_DIRECTIONAL ? v_sun : 1.0 / (1.0 + lum * lum));
 	DIFFUSE_LIGHT += col * nl / PI;
 	if (SPECULAR_AMOUNT > 0.0 && nl > 0.0) {
 		// Vệt nắng: phân bố độ dốc Beckmann với độ gồ ghề còn lại của điểm ảnh.

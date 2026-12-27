@@ -49,6 +49,9 @@ var sky_avg := Color(0.1, 0.18, 0.3)   # ánh trời trung bình (tuyến tính)
 var fog_light := Color(0.5, 0.6, 0.7)  # màu sương xa (tuyến tính)
 var busy := false                  # đang áp mạn: cả trăm người trên hai boong, trời vẽ thưa lại nhường máy
 var _beat := 0
+var _tr_key := Vector2(1e9, 0.0)
+var _tr_ground := Vector3.ONE
+var _tr_cloud := Vector3.ONE
 var fill := 1.0                    # nhân ánh nền khi trời tối dần
 var shade_here := 0.0              # mây đang che nắng chỗ người chơi 0..1
 var cover := 0.35
@@ -109,7 +112,7 @@ func pose(hour: float, delta: float, sun: DirectionalLight3D) -> void:
 	night = clampf((-a.x - 2.0) / 10.0, 0.0, 1.0)
 	moon_k = night
 	star = night
-	dim = lerpf(1.0, 0.36, storm)
+	dim = lerpf(1.0, 0.27, storm)
 	update(delta)
 	var by_moon := sun_energy < 0.004
 	sun.rotation_degrees = Vector3(-maxf(m.x, 8.0), m.y, 0.0) if by_moon else Vector3(-maxf(a.x, 1.5), a.y, 0.0)
@@ -275,7 +278,12 @@ func update(delta: float) -> void:
 	_haze = lerpf(1.5, 3.2, clampf(fog * 0.8 + rain * 0.3 + cloud * 0.15, 0.0, 1.0))
 	# Trời kín mây thì mắt mở thêm một phần, giông thì không (phải thấy tối sầm).
 	var gain: float = float(row[1]) * lerpf(1.0, 1.75, over) * dim
-	var tr := sun_trans(elev, _haze)
+	# Mặt trời nhích rất chậm: chỉ tính lại khi góc hoặc độ đục đổi thấy được (36 bước tích phân bằng GDScript mỗi khung là phí).
+	if absf(elev - _tr_key.x) > 0.04 or absf(_haze - _tr_key.y) > 0.01:
+		_tr_key = Vector2(elev, _haze)
+		_tr_ground = sun_trans(elev, _haze)
+		_tr_cloud = sun_trans(elev + 1.3, _haze * 0.55)
+	var tr := _tr_ground
 	var open := Vector3(tr.x, tr.y, tr.z) * (S0 / PI) * gain
 	var top := maxf(open.x, maxf(open.y, open.z))
 	sun_light = Color(open.x / top, open.y / top, open.z / top) if top > 1e-5 else Color(1, 0.5, 0.3)
@@ -331,11 +339,11 @@ func update(delta: float) -> void:
 	var by_moon := sun_open < 0.02 and moon_energy > 0.0
 	var ld := moon_dir if by_moon else sun_dir
 	# Ở cao độ mây nắng còn chiếu tới khi dưới đất đã tắt: nâng góc nhìn mặt trời thêm chừng 1,3 độ.
-	var ct := sun_trans(elev + 1.3, _haze * 0.55) * (S0 / PI) * gain
+	var ct := _tr_cloud * (S0 / PI) * gain
 	var lc := Vector3(0.62, 0.74, 0.95) * moon_energy * 0.8 if by_moon else ct
 	var frame := {"sun": sun_dir, "moon": moon_dir, "sky_i": sky_i, "moon_i": moon_energy * PI * 0.9, "night": nb, "haze": _haze, "jobs": []}
 	var light := {"ld": ld if ld.y > 0.02 else Vector3(ld.x, 0.02, ld.z).normalized(), "lc": lc,
-		"at": a * lerpf(1.0, 0.75, storm), "ab": gr * lerpf(1.0, 0.7, storm)}
+		"at": a * lerpf(1.0, 0.75, storm), "ab": (gr + a * Vector3(0.22, 0.27, 0.34)) * lerpf(1.0, 0.7, storm)}
 	var side := _px / TILE
 	var total := side * side
 	if delta <= 0.0 or absf(cloud + storm + rain * 0.3 - _drawn) > 0.25:

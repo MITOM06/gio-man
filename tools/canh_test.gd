@@ -2,9 +2,10 @@ extends RefCounted
 ## GM_SCENE=canh: chụp / đo đồ hoạ theo một danh sách lệnh (AJ1: ánh sáng, trời, biển), đủ giờ và thời tiết trong một lượt nạp.
 ## Chạy: GM_NOSAVE=1 GM_SCENE=canh GM_SHOT=<thư mục>/x.png GM_LENH=<file lệnh> tools/run.sh 300 <log> -w --resolution 1920x1080 --path .
 ## Không có GM_LENH thì chụp bộ mặc định (BO). Mỗi dòng một lệnh:
-##   o <chỗ>            khoi | thap | dinh | sau | boong | khoang | bai | bo | pho | hem | dao | xa | nuoc
+##   o <chỗ>            khoi | thap | dinh | sau | boong | khoang | bai | bo | pho | hem | dao | xa | nuoc | apman (GM_SHIP=long_vuong)
 ##   gio <h> | troi <clear|cloudy|rain|storm|fog> | cho <giây> | chup <tên> | do <tên> (đo FPS)
 ##   env <thuộc tính> <giá trị> | bien <uniform> <giá trị> | bautroi <uniform> <giá trị> | gfx <GM_GFX>
+##   cpu                thời gian CPU mỗi khung của trời, biển và bộ nhớ hình
 ##   soi <n>            in độ sáng trung bình 4x4 ô của khung hình, n lần cách nhau 0,25 giây
 
 const BO := """
@@ -176,6 +177,29 @@ static func _do(a: PackedStringArray) -> void:
 				(w.get("ocean") as Ocean).fft.frozen = a[2] == "1"
 			else:
 				(w.get("ocean") as Ocean).visible = a[2] != "1"
+		"cpu":       # thời gian CPU của phần trời, biển mỗi khung (micro giây)
+			var am: Atmos = w.get("atmos")
+			var oc: Ocean = w.get("ocean")
+			var f := {"troi": func() -> void: am.update(0.016), "bien": func() -> void: oc.follow(cam.global_position, [w.get("player_ship")]),
+				"ngay_dem": func() -> void: (w.get("daynight") as Node).call("_apply", 0.016), "song_100": func() -> void:
+					for i in 100:
+						Waves.height(i * 3.0, 5.0)}
+			for k2: String in f:
+				var c0 := Time.get_ticks_usec()
+				for i in 200:
+					(f[k2] as Callable).call()
+				print("CANH cpu ", k2, " ", (Time.get_ticks_usec() - c0) / 200, " us")
+			var c1 := Time.get_ticks_usec()
+			var o2 := Ocean.new()
+			w.add_child(o2)
+			var c2 := Time.get_ticks_usec()
+			var a2 := Atmos.new()
+			w.add_child(a2)
+			a2.build()
+			print("CANH cpu dung_canh bien=", (c2 - c1) / 1000, " ms troi=", (Time.get_ticks_usec() - c2) / 1000, " ms")
+			o2.queue_free()
+			a2.queue_free()
+			print("CANH bo_nho hinh=", int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0), " MB")
 		"goi":       # gọi hàm của daynight / weather / ocean: goi daynight ten_ham
 			(w.get(a[1]) as Node).call(a[2])
 		"nhay":
@@ -240,6 +264,23 @@ static func _go(s: String) -> void:
 			ch.local = Vector3(0, float(p.hold_y) if "hold_y" in p else 0.4, 1.0)
 			ch.camera.current = true
 			await _wait(1.5)
+		"apman":     # như kịch bản fps: hai tàu lớn áp mạn, cả trăm người đánh nhau; nhìn bằng máy quay của người chơi
+			w.call("_enter_sail")
+			ship.global_position = Vector3(600, 0, -1200)
+			ship.rotation.y = 0.0
+			ship.anchored = false
+			var foe: Ship = w.call("spawn_boss", "suong_ma")
+			_weather("clear")
+			foe.global_position = ship.global_position + Vector3(ship.half_beam + foe.half_beam + 6.0, 0, 0)
+			foe.rotation.y = ship.rotation.y
+			foe.hp = foe.max_hp * 0.3
+			await _wait(1.0)
+			var opt: Ship = w.call("_find_board_target")
+			if opt != null:
+				w.call("_start_boarding", opt)
+			cam.current = false
+			ch.camera.current = true
+			await _wait(6.0)
 		"pho", "hem":
 			var isl: Island = (w.get("islands") as Array)[0]
 			w.call("_do_land", {"type": "port", "island": isl})

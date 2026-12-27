@@ -161,7 +161,7 @@ func _apply(delta: float) -> void:
 		atmos.fog = float(cur.get("fog", 0.0))
 		atmos.wind = float(cur.get("wind", 0.2))
 		atmos.star = night * stars
-		atmos.dim = lerpf(1.0, 0.36, storm) * lerpf(1.0, 0.85, float(cur.get("rain", 0.0)))
+		atmos.dim = lerpf(1.0, 0.27, storm) * lerpf(1.0, 0.85, float(cur.get("rain", 0.0)))
 		var cam := world.get_viewport().get_camera_3d() if world.is_inside_tree() else null
 		if cam != null:
 			var cp := cam.global_position
