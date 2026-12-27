@@ -435,6 +435,22 @@ func buy_rumor() -> String:
 		return tr("Chỉ hỏi được chủ quán khi tàu đang cập cảng.")
 	if Game.gold < RUMOR_PRICE:
 		return tr("Không đủ vàng (cần %d).") % RUMOR_PRICE
+	var where := _reveal_near()
+	if where == "":
+		return tr("Chủ quán lắc đầu: \"Chai nào trôi dạt quanh đây thì cậu nhặt hết rồi.\"")
+	Game.add_gold(-RUMOR_PRICE)
+	Game.save_game()
+	return tr("Chủ quán ghé tai: \"Có người thấy một cái chai %s.\" Đã khoanh trên hải đồ.") % where
+
+
+## Nghe lỏm trong quán (scripts/tavern.gd): cùng loại tin, không mất tiền. "" = hết chai để kể.
+func overheard() -> String:
+	var where := _reveal_near()
+	return "" if where == "" else tr("Thề có biển, tôi thấy một cái chai %s. Ai rảnh mà vớt.") % where
+
+
+## Khoanh chai chưa nhặt gần nhất chưa ai kể, trả lời tả chỗ của nó.
+func _reveal_near() -> String:
 	var here: Vector3 = world.call("focus_position")
 	var best := ""
 	var bd := 1e12
@@ -447,10 +463,8 @@ func buy_rumor() -> String:
 			bd = d
 			best = id
 	if best == "":
-		return tr("Chủ quán lắc đầu: \"Chai nào trôi dạt quanh đây thì cậu nhặt hết rồi.\"")
-	Game.add_gold(-RUMOR_PRICE)
+		return ""
 	Game.bottle_hints.append(best)
-	Game.save_game()
 	var p: Vector3 = spots[best]
 	var where := ""
 	var isl: Island = world.call("_island_at", p)
@@ -458,7 +472,7 @@ func buy_rumor() -> String:
 		where = tr("dạt lên bãi %s, phía %s") % [tr(str(isl.def["name"])), Treasure.direction(p.x - isl.position.x, p.z - isl.position.z)]
 	else:
 		where = tr("trôi ngoài khơi, cách đây chừng %s m về phía %s") % [HUD.fmt(int(round(bd / 100.0)) * 100), Treasure.direction(p.x - here.x, p.z - here.z)]
-	return tr("Chủ quán ghé tai: \"Có người thấy một cái chai %s.\" Đã khoanh trên hải đồ.") % where
+	return where
 
 
 ## Tâm vòng khoanh (lệch khỏi chỗ thật một chút cho khỏi lộ).

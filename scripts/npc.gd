@@ -32,6 +32,8 @@ var _lay_from := Vector3.ZERO
 var _lay_yaw := 0.0
 var _lay_to: Dictionary = {}
 var _lay_k := 0.0
+var indoor_y := NAN            # người đứng trong nhà (chủ quán rượu): cao độ sàn, không xét khối nhà quanh mình
+var indoor: Crowd = null       # đám khách cùng phòng, để tìm chỗ nằm khi gục
 
 
 ## outfit = tên trang phục trong Human.OUTFITS (tên model cũ của KayKit được đổi sang trang phục tương ứng).
@@ -149,14 +151,14 @@ func _process(delta: float) -> void:
 	var np := position + dir * 1.3 * delta
 	# Không đi xuyên nhà, tường, quầy (R2, 15/12: dân đi dạo không xét va chạm, cứ thế lọt vào trong nhà / chân tháp
 	# chuông, người chơi đứng ngoài tường không tới gần nói chuyện được). Bước làm lún sâu thêm thì đứng lại, chọn hướng khác.
-	if _blocked_step(position, np):
+	if is_nan(indoor_y) and _blocked_step(position, np):
 		_back = false
 		_goal = position
 		_wait = randf_range(1.0, 3.0)
 		human.play(Human.A_IDLE)
 		return
 	position = np
-	position.y = float(_island.call("height_local", position.x, position.z))
+	position.y = float(_island.call("height_local", position.x, position.z)) if is_nan(indoor_y) else indoor_y
 	rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), 1.0 - exp(-6.0 * delta))
 	human.gait(Human.A_WALK, 1.3)
 
@@ -252,7 +254,8 @@ func _fall(w: Node, from: Vector3, knocked: bool) -> void:
 	if to.length() > 0.2:
 		rotation.y = atan2(to.x, to.z)      # quay mặt về phía đòn, ngã ngửa ra sau
 	if w != null and w.has_method("terrain_height"):
-		var r := Civilians.lay(w, self, isl, Civilians.crowd_of(w, isl), global_position, rotation.y, LayBody.DOWN if knocked else LayBody.DEAD)
+		var pose: Array = LayBody.DOWN if knocked else LayBody.DEAD
+		var r: Dictionary = (indoor as TavernCrowd).lay_in(self, global_position, rotation.y, pose) if is_instance_valid(indoor) else Civilians.lay(w, self, isl, Civilians.crowd_of(w, isl), global_position, rotation.y, pose)
 		set_meta("lay", r.pts)
 		_lay_from = global_position
 		_lay_yaw = rotation.y

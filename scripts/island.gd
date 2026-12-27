@@ -2432,7 +2432,7 @@ func _build_port() -> void:
 	# Lô đất: [dọc (ra biển +), ngang, rộng, sâu, tầng, tầng trệt gạch, biến thể, hướng mặt tiền]
 	# hướng: 0 = quay vào trục đường (theo dấu của "ngang"), 1 = quay ra biển.
 	var lots := [
-		[-36.0, 0.0, 6, 8, 2, true, 0, 1],      # quán rượu cuối đường
+		[-36.0, 0.0, 8, 8, 2, true, 38, 1],     # quán rượu cuối đường (vào được: scripts/tavern.gd)
 		[26.0, 15.0, 4, 8, 1, true, 1, 0],      # xưởng tàu sát bờ
 		[26.0, -15.0, 4, 8, 1, true, 2, 0],     # kho hàng
 		[10.0, 13.0, 6, 6, 2, false, 3, 0],
@@ -2458,7 +2458,9 @@ func _build_port() -> void:
 		if _house(hp2, yaw, int(lot[2]), int(lot[3]), int(lot[4]), bool(lot[5]), int(lot[6])):
 			built += 1
 			if float(lot[0]) == -36.0 or int(lot[6]) in [1, 2]:
-				homes.pop_back()      # quán rượu, xưởng tàu, kho hàng: không phải nhà dân
+				var h: Dictionary = homes.pop_back()      # quán rượu, xưởng tàu, kho hàng: không phải nhà dân
+				if float(lot[0]) == -36.0:
+					set_meta("inn", h)
 			if float(lot[0]) == -36.0:
 				tavern_door = hp2 + face * (float(lot[3]) * 0.5 + 1.6)
 	houses_built = built

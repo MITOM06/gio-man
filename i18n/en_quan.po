@@ -1,0 +1,195 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Thề có biển, tôi thấy một cái chai %s. Ai rảnh mà vớt."
+msgstr "Swear on the sea, I saw a bottle %s. Who has time to fish it out."
+
+msgid "Gã thuỷ thủ chột mắt"
+msgstr "One-eyed Sailor"
+
+msgid "Lão thợ săn cá voi"
+msgstr "Old Whaler"
+
+msgid "Tay lái buôn rượu"
+msgstr "Rum Trader"
+
+msgid "Gã pháo thủ giải ngũ"
+msgstr "Discharged Gunner"
+
+msgid "Lão thuyền trưởng cạn tàu"
+msgstr "Captain Without a Ship"
+
+msgid "[G] Gọi một ly rum (%d vàng)"
+msgstr "[G] Order a rum (%d gold)"
+
+msgid "Không đủ vàng: một ly %d vàng."
+msgstr "Not enough gold: a drink costs %d."
+
+msgid "Sàn nhà bắt đầu nghiêng như boong tàu. Uống nữa là ngã."
+msgstr "The floor is starting to roll like a deck. One more and you will fall over."
+
+msgid "Nghe lỏm: \"%s\""
+msgstr "Overheard: \"%s\""
+
+msgid "%s ở %s đang rẻ, %d vàng một phần. Chở sang %s bán được %d."
+msgstr "%s in %s is cheap, %d gold a load. Take it to %s and it sells for %d."
+
+msgid "chắc nội hôm nay"
+msgstr "most likely today"
+
+msgid "chừng mai mốt"
+msgstr "in a day or so"
+
+msgid "Đầu gối tôi nhức từ sáng, %s là có bão. Neo cho kỹ."
+msgstr "My knee has ached since morning, there will be a storm %s. Anchor well."
+
+msgid "Mây thấp quá, %s là mưa."
+msgstr "Clouds are low, there will be rain %s."
+
+msgid "Biển lặng mà ẩm thế này, %s sương mù kéo về, khó thấy đá ngầm."
+msgstr "Calm and damp like this, fog comes in %s and hides the reefs."
+
+msgid "Trời %s quang, ra khơi được."
+msgstr "The sky will be clear enough %s, good for sailing."
+
+msgid "Có tàu buôn chở nặng đang chờ gió phía %s đảo này, cách đây chừng %d m, hộ tống chẳng bao nhiêu."
+msgstr "A heavy-laden merchantman is waiting for wind to the %s of this island, about %d m out, with hardly any escort."
+
+msgid "Cột buồm phía trước: đúng con tàu hàng người ta kể trong quán."
+msgstr "Masts ahead: the very cargo ship they talked about in the tavern."
+
+msgid "[F] Mời hắn một ly cho yên (%d vàng)"
+msgstr "[F] Buy him a drink to settle it (%d gold)"
+
+msgid "Nhìn cái gì? Quán này không tiếp loại cướp cạn."
+msgstr "What are you looking at? This house does not serve land thieves."
+
+msgid "Ngươi giẫm lên giày ta. Xin lỗi mau."
+msgstr "You stepped on my boot. Say you are sorry."
+
+msgid "Bộ dạng này mà cũng đòi làm thuyền trưởng?"
+msgstr "And that is supposed to be a captain?"
+
+msgid "Gã say: \"%s\""
+msgstr "Drunk: \"%s\""
+
+msgid "Tay không: chuột trái đấm, giữ Q đỡ. Bỏ đi thì hắn thôi."
+msgstr "Bare hands: left click punches, hold Q to guard. Walk away and he lets it go."
+
+msgid "Gã say cười hềnh hệch, vỗ vai bạn rồi quay lại quầy."
+msgstr "The drunk guffaws, slaps your shoulder and goes back to the bar."
+
+msgid "Tay không: chuột trái đấm, giữ Q đỡ. Ra khỏi cửa là thôi."
+msgstr "Bare hands: left click punches, hold Q to guard. Leave by the door and it is over."
+
+msgid "Cả quán đập bàn hò reo. Tiền cá cược: +%d vàng, anh em trên tàu nghe chuyện cũng phấn chấn."
+msgstr "The whole tavern pounds the tables. Side bets: +%d gold, and your crew cheers up at the story."
+
+msgid "Cả quán đập bàn hò reo. Hôm nay hết người dám đặt cược vào bạn."
+msgstr "The whole tavern pounds the tables. Nobody dares bet on you again today."
+
+msgid "Tỉnh dậy trước cửa quán, đầu ong ong. Túi vơi mất %d vàng."
+msgstr "You wake outside the tavern, head ringing. Your purse is %d gold lighter."
+
+msgid "Khách quán"
+msgstr "Patron"
+
+msgid "[F] Ngồi chơi xúc xắc với %s"
+msgstr "[F] Sit down for dice with %s"
+
+msgid "Đặt bao nhiêu?"
+msgstr "How much?"
+
+msgid "Hết sạch tiền rồi. Mai quay lại."
+msgstr "Cleaned out. Come back tomorrow."
+
+msgid "Bằng nhau. Thả lại."
+msgstr "Even. Throw again."
+
+msgid "Cậu hô trước."
+msgstr "You call first."
+
+msgid "Ta hô trước."
+msgstr "I call first."
+
+msgid "Nói dối! Lật ra!"
+msgstr "Liar! Lift them!"
+
+msgid "%d con %d."
+msgstr "%d of %d."
+
+msgid "Đứng dậy"
+msgstr "Stand up"
+
+msgid "Hắn hết tiền rồi"
+msgstr "He is out of money"
+
+msgid "Bạn không đủ vàng"
+msgstr "You do not have enough gold"
+
+msgid "Mỗi người năm con giấu dưới cốc. Hô xem cả hai cốc có ít nhất mấy con của một mặt; người sau hô cao hơn, hoặc lật."
+msgstr "Five dice each, hidden under a cup. Call how many of one face both cups hold at least; the other calls higher, or lifts."
+
+msgid "tiền cược"
+msgstr "stake"
+
+msgid "chơi"
+msgstr "play"
+
+msgid "đứng dậy"
+msgstr "stand up"
+
+msgid "hắn còn %d · bạn có %d"
+msgstr "he has %d · you have %d"
+
+msgid "Ai thả cao hơn thì hô trước"
+msgstr "Higher throw calls first"
+
+msgid "Bạn hô"
+msgstr "You call"
+
+msgid "Hắn hô"
+msgstr "He calls"
+
+msgid "số con"
+msgstr "count"
+
+msgid "mặt"
+msgstr "face"
+
+msgid "hô"
+msgstr "call"
+
+msgid "phải cao hơn"
+msgstr "must be higher"
+
+msgid "lật cốc"
+msgstr "lift the cups"
+
+msgid "Có %d con %d, câu hô là %d."
+msgstr "There are %d of face %d, the call was %d."
+
+msgid "Bạn thắng %d vàng"
+msgstr "You win %d gold"
+
+msgid "Bạn mất %d vàng"
+msgstr "You lose %d gold"
+
+msgid "— Quán rượu ở cảng —"
+msgstr "— Port tavern —"
+
+msgid "Tới quầy: F nói chuyện với chủ quán, G gọi rượu (hồi chút máu, uống nhiều thì chao đảo chừng hai phút)"
+msgstr "At the bar: F talks to the keeper, G orders a drink (heals a little, too many and you sway for about two minutes)"
+
+msgid "Đứng sát bàn đang nói chuyện vài giây: nghe lỏm tin giá hàng, thời tiết, chai trôi, tàu hàng"
+msgstr "Stand by a talking table for a few seconds: overhear prices, weather, drifting bottles, cargo ships"
+
+msgid "Xúc xắc: hô xem cả hai cốc có ít nhất mấy con của một mặt; người sau hô cao hơn hoặc lật. Đủ số thì người hô thắng. Giữ Space: xem cốc mình"
+msgstr "Dice: call how many of one face both cups hold at least; the other calls higher or lifts. If there are enough, the caller wins. Hold Space: look under your cup"
+
+msgid "Tay không, chuột trái: đấm (giữ Q đỡ, đỡ đúng lúc đòn tới thì hắn loạng choạng)  ·  1: rút kiếm, thành chuyện truy nã"
+msgstr "Bare hands, left click: punch (hold Q to guard, guard right as the blow lands and he staggers)  ·  1: draw your blade, and it becomes a wanted matter"

@@ -8,6 +8,7 @@ const TURN_IN := 14.0            # dậy xem mà không thấy gì thì chừng 
 
 var home := {}
 var fl := 0
+var deaf := false                # nơi công cộng (quán rượu): bước chân người lạ không làm ai ngoái lại
 var _quilts := {}
 
 
@@ -210,7 +211,7 @@ func hear(p: Vector3, r: float, k: float) -> void:
 func _step(c0: Citizen, delta: float, ch: Node3D, on_land: bool) -> void:
 	var c := c0 as Clerk
 	if c.ko_t <= 0.0 and c.hit_t <= 0.0:
-		if ch != null and bool(ch.get("active")) and ch.get("ship") == null:
+		if not deaf and ch != null and bool(ch.get("active")) and ch.get("ship") == null:
 			var r := float(ch.call("noise"))
 			var d := c.global_position.distance_to(ch.global_position) + (4.0 if absf(c.global_position.y - ch.global_position.y) > 1.8 else 0.0)
 			if r > 0.0 and d < r * 1.15 and (halls as Burglary).here == home:

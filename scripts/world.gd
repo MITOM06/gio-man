@@ -763,7 +763,7 @@ func player_aboard() -> bool:
 
 
 func ui_blocked() -> bool:
-	return hud.modal != "" or _dead or swivel_at >= 0 or gun_at.x >= 0 or stern_at or halls != null and halls.homes.busy()
+	return hud.modal != "" or _dead or swivel_at >= 0 or gun_at.x >= 0 or stern_at or halls != null and (halls.homes.busy() or halls.inn.busy())
 
 
 var _foe_cache := {}
@@ -5092,6 +5092,8 @@ func _update_foot() -> void:
 		_stealth_target = _find_stealth_target()
 		if is_instance_valid(_land_island):
 			for n: Node3D in _land_island.npcs:
+				if halls.inn.keeps(n):
+					continue       # chủ quán đứng trong quán: scripts/tavern.gd lo
 				_add_opt(best, p.distance_to(n.global_position), 3.2, {"type": "npc", "npc": n, "text": tr("[F] Nói chuyện với %s") % tr(str(n.get("display_name")))})
 			for c: Dictionary in _land_island.chests:
 				var cn: Node3D = c["node"]
@@ -10294,6 +10296,10 @@ func _run_scenario() -> void:
 			# AM2: vào trộm nhà dân (tools/trom_test.gd, chia phần bằng GM_PART). In "TROM OK".
 			await (load("res://tools/trom_test.gd") as Script).call("run", self)
 			get_tree().quit()
+		"quan":
+			# AN4: vào quán rượu: khách, xúc xắc, uống, ẩu đả, tin đồn (tools/quan_test.gd, chia phần bằng GM_PART). In "QUAN OK".
+			await (load("res://tools/quan_test.gd") as Script).call("run", self)
+			get_tree().quit()
 		"hoply":
 			# AF6: các chỗ chưa hợp lý đã sửa (tools/hoply_test.gd, chia phần bằng GM_PART). In "HOPLY OK".
 			await (load("res://tools/hoply_test.gd") as Script).call("run", self)
@@ -11786,7 +11792,7 @@ func _run_scenario() -> void:
 			for n6: Node3D in isl6.npcs:
 				if str(n6.get("role")) == "tavern":
 					tav = n6
-			character.place(tav.global_position + Vector3(1.4, 0.3, 0.6), 0.0)
+			character.place(halls.inn.front_of(isl6) + Vector3(0, 0.1, 0), 0.0)
 			await _wait(0.6)
 			print("STORY ", quests.get("data")["story"], " active=", (quests.get("data")["active"] as Array).size())
 			_update_foot()

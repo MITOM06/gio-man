@@ -40,6 +40,7 @@ var live := {}                 # id -> {root, kit, crowd, ...}
 var stats := {}                # id -> {ms, peak, frames} (kịch bản thử)
 var inside := {}               # công trình người chơi đang đứng trong ({} = ngoài trời)
 var homes: Burglary            # AM2: nhà dân vào trộm được (scripts/burglary.gd)
+var inn: Tavern                   # quán rượu ở các cảng (AN4)
 var hiding := {}               # đang trốn trong toà giải tội: {e, from, yaw, cam, old, ui}
 var _jobs := {}                # id -> việc đang dựng
 var _tick := 0.0
@@ -85,6 +86,9 @@ func setup(w: Node) -> void:
 	homes = Burglary.new()
 	add_child(homes)
 	homes.setup(w, self)
+	inn = Tavern.new()
+	add_child(inn)
+	inn.setup(w, self)
 	for isl: Island in w.get("islands"):
 		for e0: Dictionary in isl.get_meta("halls", []):
 			var e := e0.duplicate(true)
@@ -820,7 +824,7 @@ func floor_at(p: Vector3, best: float) -> float:
 		var run: float = 0.38 * ceilf(ph / 0.17)
 		if l.z > pl.end.y and l.z < pl.end.y + run and absf(l.x) < float(e["sw"]) * 0.5:
 			return maxf(best, top - ph * (l.z - pl.end.y) / run)
-	return homes.floor_at(p, best)
+	return inn.floor_at(p, homes.floor_at(p, best))
 
 
 ## Tường nhà che tầm nhìn: một người trong, một người ngoài thì chỉ thấy nhau qua cửa đang mở.
@@ -835,7 +839,7 @@ func sight_clear(a: Vector3, b: Vector3) -> bool:
 			continue
 		if not _through_door(e, a, b):
 			return false
-	return homes.sight_clear(a, b)
+	return homes.sight_clear(a, b) and inn.sight_clear(a, b)
 
 
 func _through_door(e: Dictionary, a: Vector3, b: Vector3) -> bool:
@@ -876,12 +880,13 @@ func via(from: Vector3, to: Vector3) -> Vector3:
 		if l.z > zi and l.z < out_z - 0.4 and absf(l.x - dx) < 3.0:
 			return xf * Vector3(dx, 0, l.z)
 		return xf * Vector3(dx, 0, out_z)
-	return homes.via(from, to)
+	var q := homes.via(from, to)
+	return q if q != to else inn.via(from, to)
 
 
 ## Đang đứng trong nhà (mưa không rơi, tiếng phố nhỏ đi).
 func sheltered() -> bool:
-	return not inside.is_empty() or not homes.here.is_empty()
+	return not inside.is_empty() or not homes.here.is_empty() or not inn.here.is_empty()
 
 
 # ---------- Vật cản cho người máy ----------
@@ -908,7 +913,7 @@ func owns(p: Vector3) -> bool:
 	for e: Dictionary in places:
 		if p.distance_squared_to(e["c"]) < float(e["rad"]) * float(e["rad"]) and _on_plat(e, p):
 			return true
-	return homes.owns(p)
+	return homes.owns(p) or inn.owns(p)
 
 
 func _on_plat(e: Dictionary, p: Vector3) -> bool:
@@ -945,7 +950,7 @@ func push_out(at: Vector3) -> Vector3:
 				l.x += push.x
 				l.z += push.y
 		return (e["xf"] as Transform3D) * l
-	return homes.push_out(at)
+	return inn.push_out(homes.push_out(at))
 
 
 # ---------- Phím F ----------
@@ -955,6 +960,7 @@ func foot_options(p: Vector3) -> Array:
 	if not hiding.is_empty():
 		return [[-1.0, 99.0, {"type": "act", "text": tr("[F] Ra khỏi toà giải tội"), "call": leave_booth}]]
 	out.append_array(homes.foot_options(p))
+	out.append_array(inn.foot_options(p))
 	for e: Dictionary in places:
 		if p.distance_squared_to(e["c"]) > float(e["rad"]) * float(e["rad"]):
 			continue

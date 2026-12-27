@@ -66,6 +66,7 @@ var _dived := false            # đang lặn có chủ ý (xem _do_swim)
 var breath := 1.0             # lượng hơi còn lại 0..1
 var _dive: Dictionary = {}    # cú nhảy từ tàu xuống biển đang diễn ra
 
+var fists := Callable()        # hỏi trước khi rút kiếm: đang đánh tay không thì trả true (AN4)
 var pivot: Node3D
 var arm: SpringArm3D
 var camera: Camera3D
@@ -619,6 +620,8 @@ func look(dx: float, dy: float) -> void:
 func attack() -> void:
 	if not alive or _atk_t >= 0.0 or rolling or level in ["swim", "climb", "dive", "wall", "hull", "mantle", "swing"] or _act_t > 0.0:
 		return
+	if not armed and fists.is_valid() and fists.call():
+		return       # trong quán, tay không: đấm (scripts/tavern_brawl.gd)
 	armed = true
 	aiming = false
 	crouching = false
@@ -844,7 +847,7 @@ func _physics_process(delta: float) -> void:
 	var can_fight := level != "hold" or true
 	aiming = not blocked and Input.is_action_pressed("aim") and _atk_t < 0.0 and not rolling and can_fight
 	blocking = not blocked and Input.is_action_pressed("block") and not aiming and _atk_t < 0.0 and not rolling
-	if blocking:
+	if blocking and not has_meta("tay_khong"):
 		armed = true
 	if not blocked and Input.is_action_just_pressed("crouch") and level != "top":
 		crouching = not crouching
