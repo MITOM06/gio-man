@@ -868,9 +868,10 @@ func _hold_act(delta: float) -> void:
 		var tip := smoothstep(1.7, 2.1, t) * (1.0 - smoothstep(3.0, 3.4, t))
 		var at := Vector3(-0.12, 0.98, 0.50).lerp(Vector3(-0.040, 1.592, 0.232), up)
 		pose.use_l = false
-		pose.hand_r = g * (at + Vector3(-0.055, -0.015, -0.015))
-		pose.axis_r = g.basis * Vector3(0.25, 0.9, 0.1)
-		pose.fing_r = g.basis * Vector3(0.75, 0.0, 0.65)
+		# Đưa lên miệng: bàn tay vòng phía trước cốc, cổ tay ở dưới và ngoài, không thì cẳng tay che ngang mặt.
+		pose.hand_r = g * (at + Vector3(-0.055, -0.015, -0.015).lerp(Vector3(-0.042, -0.012, 0.022), up))
+		pose.axis_r = g.basis * Vector3(0.25, 0.9, 0.1).lerp(Vector3(0.1, 0.95, 0.1), up)
+		pose.fing_r = g.basis * Vector3(0.75, 0.0, 0.65).lerp(Vector3(0.85, 0.35, -0.05), up)
 		pose.lean = lerpf(0.34 * smoothstep(0.1, 0.8, t), -0.06, up)
 		prop.transform = Transform3D(Basis(Vector3.RIGHT, -0.95 * tip), at)
 		if t > 2.4 and not bool(_act["done"]):
@@ -889,8 +890,9 @@ func _hold_act(delta: float) -> void:
 		pose.use_l = true
 		for sx: float in [-1.0, 1.0]:
 			var h := g * (at + Vector3(sx * 0.085, -0.02, -0.02))
-			var ax := g.basis * Vector3(-sx * 0.3, 0.85, 0.3)
-			var fi := g.basis * Vector3(-sx * 0.55, -0.1, 0.8)
+			# Lúc cắn: ngón hướng lên và vào trong, ngón cái phía mình, cổ tay nằm dưới bánh cho khuỷu buông xuống.
+			var ax := g.basis * Vector3(-sx * 0.3, 0.85, 0.3).lerp(Vector3(-sx * 0.2, 0.5, -0.8), bite)
+			var fi := g.basis * Vector3(-sx * 0.55, -0.1, 0.8).lerp(Vector3(-sx * 0.6, 0.7, 0.3), bite)
 			if sx > 0.0:
 				pose.hand_l = h
 				pose.axis_l = ax
