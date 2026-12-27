@@ -808,11 +808,9 @@ static func _terrain_mat() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/terrain_material.gdshader")
 	m.set_shader_parameter("noise_a", _noise_tex(false))
-	for k: String in ["sand", "grass", "rock"]:
-		m.set_shader_parameter(k + "_d", load("res://assets/polyhaven/%s_detail.jpg" % k))
-		m.set_shader_parameter(k + "_n", load("res://assets/polyhaven/%s_normal.jpg" % k))
-	m.set_shader_parameter("dirt_d", load("res://assets/polyhaven/dirt_albedo.jpg"))
-	m.set_shader_parameter("dirt_n", load("res://assets/polyhaven/dirt_normal.jpg"))
+	for k: String in ["sand", "pebble", "grass", "litter", "rock", "mossrock", "scree", "dirt", "snow", "lava"]:
+		m.set_shader_parameter(k + "_c", load("res://assets/nature/ground/%s_c.webp" % k))
+		m.set_shader_parameter(k + "_n", load("res://assets/nature/ground/%s_n.jpg" % k))
 	m.set_shader_parameter("caustic", DiveSite.caustic_tex())
 	_mats["terrain"] = m
 	return m

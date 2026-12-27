@@ -28,3 +28,23 @@ Dùng qua `GeoKit.mat()` (`scripts/geo_kit.gd`) và `shaders/building_material.g
 | stone_wall_* | japanese_stone_wall | 1,9 m | https://polyhaven.com/a/japanese_stone_wall |
 | stone_old_* | rustic_stone_wall | 1,52 m | https://polyhaven.com/a/rustic_stone_wall |
 | thatch_* | thatch_roof_angled | 0,54 m | https://polyhaven.com/a/thatch_roof_angled |
+
+## Thiên nhiên (ROADMAP AJ2, tải 2026-12-27)
+
+Đất, đá, cây cỏ trong `assets/nature/`. Tải bằng `tools/nature/fetch.py` vào `build/tai/` (không commit), rồi các script trong
+`tools/nature/` gói lại: thu nhỏ, gộp màu + độ cao, nướng lá thành tấm, giảm lưới.
+
+Lớp mặt đất `assets/nature/ground/<lớp>_c.webp` (màu, alpha = độ cao) và `<lớp>_n.jpg` (pháp tuyến x, y, độ nhám), gói bằng `ground.py`:
+
+| Lớp | Tài nguyên gốc | Trang |
+|---|---|---|
+| sand | sandy_gravel | https://polyhaven.com/a/sandy_gravel |
+| pebble | ganges_river_pebbles | https://polyhaven.com/a/ganges_river_pebbles |
+| grass | forrest_ground_01 | https://polyhaven.com/a/forrest_ground_01 |
+| litter | forest_leaves_04 | https://polyhaven.com/a/forest_leaves_04 |
+| rock | rock_face_03 | https://polyhaven.com/a/rock_face_03 |
+| mossrock | aerial_rocks_04 | https://polyhaven.com/a/aerial_rocks_04 |
+| scree | rocks_ground_02 | https://polyhaven.com/a/rocks_ground_02 |
+| dirt | dirt_floor | https://polyhaven.com/a/dirt_floor |
+| snow | snow_02 | https://polyhaven.com/a/snow_02 |
+| lava | dark_rock | https://polyhaven.com/a/dark_rock |
