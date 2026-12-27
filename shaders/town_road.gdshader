@@ -24,6 +24,16 @@ void vertex() {
 	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
+// Bỏ mảng sáng tối, cao thấp cỡ nửa mét trở lên có sẵn trong ảnh (chia cho mức mip chỉ còn 8 ô): nhìn từ xa hay từ trên cao, chính
+// mảng đó lộ ra thành ô lặp 2 m. Mảng lớn để nhiễu theo toạ độ thế giới lo.
+vec4 even(sampler2D t, vec2 uv) {
+	vec4 c = texture(t, uv);
+	float l = log2(float(textureSize(t, 0).x)) - 3.0;
+	vec4 lo = textureLod(t, uv, l);
+	vec4 av = textureLod(t, uv, l + 3.0);
+	return vec4(c.rgb * clamp(av.rgb / max(lo.rgb, vec3(0.01)), vec3(0.55), vec3(1.8)), clamp(c.a + (av.a - lo.a) * 0.85, 0.0, 1.0));
+}
+
 const mat2 ROT = mat2(vec2(0.788, 0.616), vec2(-0.616, 0.788));
 
 void fragment() {
@@ -36,9 +46,9 @@ void fragment() {
 	float out_m = lat - UV2.x;                                   // > 0: ngoài phần lát đá
 
 	// ---- Đá: hai loại xen mảng, mỗi loại trộn hai bản xoay lệch cho khỏi lặp ô ----
-	vec4 c1 = texture(a_c, p * 0.50);
+	vec4 c1 = even(a_c, p * 0.50);
 	vec3 n1 = texture(a_n, p * 0.50).xyz;
-	vec4 c2 = texture(b_c, ROT * p * 0.60 + 0.23);
+	vec4 c2 = even(b_c, ROT * p * 0.60 + 0.23);
 	vec3 n2 = texture(b_n, ROT * p * 0.60 + 0.23).xyz;
 	vec2 q1 = n1.xy * 2.0 - 1.0;
 	vec2 q2 = n2.xy * 2.0 - 1.0;
