@@ -17,11 +17,11 @@ varying float high;
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz;
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	bool drop = false;                      // thân đổi mức ở giữa dải, lúc lá hai bản còn che
+	bool drop = false;                      // gần -> vừa: đổi ở giữa dải; vừa -> ảnh xa: giữ thân tới khi ảnh xa hiện đủ, cây không mất gốc
 	if (lod == 0) {
 		drop = near_k(root, CAMERA_POSITION_WORLD) <= 0.5;
 	} else if (lod == 1) {
-		drop = near_k(root, CAMERA_POSITION_WORLD) > 0.5 || mid_k(root, CAMERA_POSITION_WORLD) <= 0.5;
+		drop = near_k(root, CAMERA_POSITION_WORLD) > 0.5 || mid_k(root, CAMERA_POSITION_WORLD) <= 0.0;
 	}
 	snow = lod == 3 ? 0.0 : INSTANCE_CUSTOM.x;
 	high = w.y - root.y;
