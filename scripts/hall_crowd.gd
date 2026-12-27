@@ -331,7 +331,9 @@ func _travel(c: Clerk, delta: float, ch: Node3D) -> void:
 	var to := goal - c.global_position
 	to.y = 0.0
 	var dist := to.length()
-	if dist < (0.07 if c.way.size() == 1 else 0.18):
+	# Bỏ sớm một điểm góc chỉ khi từ đây đi thẳng tới điểm sau được. Không thì cắt vào góc bàn, khựng lại, dò ra đúng điểm
+	# góc đó rồi lại bỏ, đứng mãi một chỗ.
+	if dist < (0.07 if c.way.size() == 1 else (0.18 if dist < 0.03 or _open(_lp(c.global_position), _lp(c.way[1])) else 0.03)):
 		c.way.pop_front()
 		return
 	var dir := to / dist

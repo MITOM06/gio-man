@@ -266,7 +266,7 @@ static func _nguoi(w: Node) -> void:
 	var wait := ""
 	var t := 0.0
 	var worst := 0.0
-	while t < 200.0:
+	while t < 200.0 or (t < 500.0 and (served == 0 or cleared == 0)):      # người bưng đồ có lúc bị khách chắn lối khá lâu
 		await w.get_tree().physics_frame
 		t += w.get_physics_process_delta_time()
 		frames += 1

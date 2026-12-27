@@ -369,7 +369,7 @@ Bối cảnh (luật chung cho mọi công trình về sau):
 - [x] Bọt trắng rời khỏi mạn, mảng trắng ở đuôi tàu đứng yên: shader giờ dùng bề ngang thật ở mực nước của từng tàu (`Ocean.form_of`)
 - [x] Tiếng hô "Nhảy!" và sáu câu ra lệnh lúc đổ bộ (`order_*`), tiếng Việt và tiếng Anh
 - [x] Robot `playtest` lên Tháp Mỏm Đá, Đảo Rùa: gặp bảng đổ bộ thì chọn chỉ thả neo
-- [ ] Người bưng đồ trong quán rượu hay đứng khựng chừng 18 giây giữa đường rồi mới đi tiếp, 200 giây chỉ đưa được 1 đến 3 lượt (`quan GM_PART=nguoi`, có từ 0.54.0)
+- [x] Người bưng đồ trong quán rượu đứng khựng mãi giữa đường (có từ 0.54.0): bỏ sớm điểm góc rồi cắt vào góc bàn. Chung mã với mọi người trong nhà lớn (`HallCrowd._travel`). 200 giây trong game: trước đưa 1 đến 3 lượt, giờ 4 lượt và dọn 2 đến 3 lượt
 - [ ] Robot chơi 40 phút: số node 44k lên 52k rồi chững, xem lại nếu còn tăng
 
 Chạy thử nhiều phiên cùng lúc: `tools/run.sh` tự xếp hàng (từ 0.54.0 mỗi lượt ăn ~3,3 GB RAM: đặt `GM_SLOTS=3`; CPU <= 90%, còn RAM; CPU chạm 90 độ thì mọi phiên nghỉ tới khi còn 72 độ). Ghi sức khoẻ máy: `tools/may.sh` (cần `macmon`, cài bằng brew). Luật cho phiên AI: `docs/cho-ai.md`.
