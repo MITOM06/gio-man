@@ -137,6 +137,22 @@ func set_boat_mask(v: Vector4, size := Vector2.ONE, second := Vector4.ZERO) -> v
 	mat.set_shader_parameter("boat_mask2", second)
 
 
+## Dáng thân tàu ở mực nước cho shader biển (ship_form), đo một lần từ khuôn vỏ của từng tàu.
+static func form_of(s: Ship) -> Vector4:
+	if s.has_meta("water_form"):
+		return s.get_meta("water_form")
+	var p: Dictionary = s.prof
+	var at := func(t: float) -> float:
+		var z := lerpf(-s.half_len, s.half_len, t)
+		return ShipBuilder.half_breadth(p, ShipLayout.hull_t(p, Vector3(0.0, 0.0, z)), 0.0) / maxf(s.half_beam, 0.1)
+	var mid: float = maxf(at.call(0.5), 0.1)
+	# sin(0,2 / 0,38 * 90 độ) = 0,736: số mũ để mũi tàu đi qua đúng bề ngang ở 1/5 thân.
+	var bow := clampf(log(clampf(at.call(0.2) / mid, 0.05, 0.99)) / log(0.736), 0.4, 3.0)
+	var f := Vector4(mid, clampf(at.call(1.0) / mid, 0.05, 1.0), bow, 0.0)
+	s.set_meta("water_form", f)
+	return f
+
+
 ## Gọi mỗi frame: đặt lưới theo camera và cập nhật vệt nước của các tàu.
 func follow(cam_pos: Vector3, ships: Array, mask_hull := false) -> void:
 	var c := Vector3(cam_pos.x, 0.0, cam_pos.z)
@@ -151,6 +167,7 @@ func follow(cam_pos: Vector3, ships: Array, mask_hull := false) -> void:
 
 	var data := PackedVector4Array()
 	var dims := PackedVector4Array()
+	var forms := PackedVector4Array()
 	var count := 0
 	for s in ships:
 		if count >= 8:
@@ -163,10 +180,12 @@ func follow(cam_pos: Vector3, ships: Array, mask_hull := false) -> void:
 			continue
 		data.append(Vector4(p.x, p.z, s.rotation.y + s.visual.rotation.y, absf(s.speed)))
 		dims.append(Vector4(s.half_len, s.half_beam, 0.0, 0.0))
+		forms.append(form_of(s))
 		count += 1
 	while data.size() < 8:
 		data.append(Vector4.ZERO)
 		dims.append(Vector4.ZERO)
+		forms.append(Vector4(1.0, 0.5, 1.0, 0.0))
 
 	var beasts := PackedVector4Array()
 	for b: Node in get_tree().get_nodes_in_group("sea_beast"):
@@ -193,6 +212,7 @@ func follow(cam_pos: Vector3, ships: Array, mask_hull := false) -> void:
 	mat.set_shader_parameter("center", c)
 	mat.set_shader_parameter("ship_data", data)
 	mat.set_shader_parameter("ship_dims", dims)
+	mat.set_shader_parameter("ship_form", forms)
 	mat.set_shader_parameter("ship_count", count)
 	mat.set_shader_parameter("hull_mask", 1.0 if mask_hull else 0.0)
 	mat.set_shader_parameter("amp_scale", Waves.amp_scale)

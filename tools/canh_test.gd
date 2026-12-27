@@ -2,7 +2,7 @@ extends RefCounted
 ## GM_SCENE=canh: chụp / đo đồ hoạ theo một danh sách lệnh (AJ1: ánh sáng, trời, biển), đủ giờ và thời tiết trong một lượt nạp.
 ## Chạy: GM_NOSAVE=1 GM_SCENE=canh GM_SHOT=<thư mục>/x.png GM_LENH=<file lệnh> tools/run.sh 300 <log> -w --resolution 1920x1080 --path .
 ## Không có GM_LENH thì chụp bộ mặc định (BO). Mỗi dòng một lệnh:
-##   o <chỗ>            khoi | thap | dinh | sau | boong | khoang | bai | bo | pho | hem | dao | xa | nuoc | apman (GM_SHIP=long_vuong)
+##   o <chỗ>            khoi | thap | dinh | sau | duoi | mui | boong | khoang | bai | bo | pho | hem | dao | xa | nuoc | apman (GM_SHIP=long_vuong)
 ##   gio <h> | troi <clear|cloudy|rain|storm|fog> | cho <giây> | chup <tên> | do <tên> (đo FPS)
 ##   env <thuộc tính> <giá trị> | bien <uniform> <giá trị> | bautroi <uniform> <giá trị> | gfx <GM_GFX>
 ##   cpu                thời gian CPU mỗi khung của trời, biển và bộ nhớ hình
@@ -283,7 +283,7 @@ static func _go(s: String) -> void:
 	var ship: Ship = w.get("player_ship")
 	var ch: PlayerCharacter = w.get("character")
 	match s:
-		"khoi", "thap", "dinh", "sau", "boong":
+		"khoi", "thap", "dinh", "sau", "boong", "duoi", "mui":
 			w.call("_enter_sail")
 			ship.global_position = Vector3(600, 0, -1200)
 			ship.rotation.y = 0.6
@@ -375,6 +375,11 @@ static func _aim() -> void:
 			on_ship.call(Vector3(0.0, 24.0, 4.0), Vector3(0, 6.0, -90.0))
 		"sau":
 			on_ship.call(Vector3(14.0, 26.0, L + 40.0), Vector3(0, 0.0, L * 0.2))
+		"duoi":
+			# Sát đuôi / mũi, nhìn chéo xuống mép nước (tàu đang neo).
+			on_ship.call(Vector3(B + 9.0, 7.0, L + 9.0), Vector3(0, 0.0, L * 0.72))
+		"mui":
+			on_ship.call(Vector3(B + 9.0, 7.0, -L - 9.0), Vector3(0, 0.0, -L * 0.72))
 		"boong":
 			on_ship.call(Vector3(1.6, ship.prof.F + 2.4, L * 0.35), Vector3(-0.6, ship.prof.F + 0.4, -L * 0.4))
 		"pho":

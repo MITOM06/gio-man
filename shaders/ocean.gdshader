@@ -37,6 +37,7 @@ uniform float ssr = 0.0;                                 // mức Cao: soi bóng
 // Vệt nước sau tàu: xy = vị trí xz, z = hướng (rad), w = tốc độ.
 uniform vec4 ship_data[8];
 uniform vec4 ship_dims[8];
+uniform vec4 ship_form[8];            // dáng thân ở mực nước (Ocean.form_of): x = giữa tàu, y = đuôi, z = độ nhọn mũi
 uniform int ship_count = 0;
 uniform vec2 boat_size = vec2(1.0);   // cỡ xuồng so với xuồng săn: (bề ngang, chiều dài)
 uniform vec4 boat_mask = vec4(0.0);   // xuồng săn: xy = vị trí xz, z = hướng, w = 1 khi đang nổi
@@ -64,19 +65,28 @@ float cloud_shade(vec2 p) {
 	return smoothstep(1.0 - cloud_at.w + 0.04, 1.0 - cloud_at.w + 0.22, n);
 }
 
-// Khoảng cách (m) từ điểm p tới mép thân tàu thứ i: âm là nằm trong thân.
+// Dáng nhìn từ trên, rộng tay: chỉ để bỏ mặt nước trong khoang tàu mình (hull_mask).
 float hull_plan(float t, float low) {
 	float pl = t < 0.38 ? pow(sin(t / 0.38 * 1.5708), 0.75) : (t > 0.7 ? mix(1.0, 0.72, pow((t - 0.7) / 0.3, 2.0)) : 1.0);
 	return max(pl, low);
 }
 
+// Nửa bề ngang thật ở mực nước so với half_beam (đo ở mép boong): vỏ thắt vào phía dưới, lấy theo boong là viền bọt
+// nằm rời khỏi mạn, đuôi tàu đứng yên cũng có mảng trắng.
+float hull_line(int i, float t) {
+	vec4 f = ship_form[i];
+	float pl = t < 0.38 ? pow(sin(t / 0.38 * 1.5708), f.z) : (t > 0.7 ? mix(1.0, f.y, pow((t - 0.7) / 0.3, 1.8)) : 1.0);
+	return max(pl * f.x, 0.03);
+}
+
+// Khoảng cách (m) từ điểm p tới mép thân tàu thứ i: âm là nằm trong thân.
 float hull_dist(int i, vec2 p) {
 	vec2 rel = p - ship_data[i].xy;
 	float hd = ship_data[i].z;
 	float lz = -dot(rel, vec2(-sin(hd), -cos(hd)));
 	float lx = dot(rel, vec2(cos(hd), -sin(hd)));
 	float hl = ship_dims[i].x;
-	float dx = abs(lx) - ship_dims[i].y * hull_plan(clamp(0.5 + lz / (2.0 * hl), 0.0, 1.0), 0.12);
+	float dx = abs(lx) - ship_dims[i].y * hull_line(i, clamp(0.5 + lz / (2.0 * hl), 0.0, 1.0));
 	float dz = abs(lz) - hl;
 	return length(max(vec2(dx, dz), vec2(0.0))) + min(max(dx, dz), 0.0);
 }
