@@ -38,10 +38,14 @@ def lam_mat():
         # Bỏ mặt trong khoang miệng / mũi sâu: không thấy từ ngoài.
         vis = ghep.thay(m0.v, m0.f, None, np.zeros(len(m0.f), bool), so=64, xa=0.5)
         m0f = m0.f[vis > 0]
-        A = np.concatenate([m0.a["n"] * 0.012, m0.a["uv"] * 0.05, m0.a["cp"] * 2, m0.a["nm"] * 2], 1); lock = (np.abs(m0.a["h"]) < 1e-6).astype(np.uint8)
+        A = np.concatenate([m0.a["n"] * 0.028, m0.a["uv"] * 0.05, m0.a["cp"] * 2, m0.a["nm"] * 2], 1); lock = (np.abs(m0.a["h"]) < 1e-6).astype(np.uint8)
+        # Mép môi, mí mắt là mép hở (đã bỏ khoang miệng): khoá lại, kẻo rút lưới xong môi hé ra thấy lòng đầu.
+        _, han = np.unique(np.round(m0.v, 6), axis=0, return_inverse=True); han = han.reshape(-1); eb = np.sort(np.concatenate([han[m0f[:, [0, 1]]], han[m0f[:, [1, 2]]], han[m0f[:, [2, 0]]]]), 1)
+        eu, ec_ = np.unique(eb, axis=0, return_counts=True); hb = np.zeros(han.max() + 1, bool); hb[eu[ec_ == 1].reshape(-1)] = True
+        x, y, z = m0.v.T; mieng = hb[han] & (z > 0.03) & (m0.a["h"] > 0.03); print("đỉnh mép mặt", int(mieng.sum())); lock[mieng] = 1; lock_xa = mieng.astype(np.uint8)
         W = [1.0] * A.shape[1]; fs = []; e0 = 0
-        for n_t in (6200, 2300, 800, 260):
-            q, e = luoi.rut(m0.v, m0f, n_t, attrs=A, w=W, lock=lock if n_t > 300 else None, err=0.2); fs.append((e, q))
+        for n_t in (6200, 2800, 1000, 340):
+            q, e = luoi.rut(m0.v, m0f, n_t, attrs=A, w=W, lock=lock if n_t > 400 else lock_xa, err=0.2); fs.append((e if n_t > 6000 else max(e, {2800: 0.0016, 1000: 0.0058, 340: 0.016}[n_t]), q))
         od, mp = ghep.xep_dinh(np.concatenate([q for _, q in fs])); lv = [(e, mp[q]) for e, q in fs]
         # Mắt: cầu thấp đa giác của MakeHuman.
         ec = mh.mhclo(AS + "eyes/low-poly/low-poly.mhclo"); eo = mh.obj(ec["obj_file"])

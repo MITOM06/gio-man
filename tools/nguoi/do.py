@@ -395,7 +395,7 @@ def quan_tum(g, rong=1.0, dai=1.17, loe=0.0, kenh="quan", vai="len", ten="quan")
     if loe:
         day += loe * smooth(0.25, dai, c)
     else:
-        day *= 1 - 0.55 * smooth(0.8, dai, c)
+        day *= 1 - 0.72 * smooth(0.75, dai, c)
         day += (R[:, 2] < 0) * 0.010 * smooth(0.10, 0.0, np.abs(R[:, 1] - s.mc["hong"]))       # đũng sau rộng
     # Mặt trong đùi: hai ống không lấn nhau.
     n = pn(m)
@@ -548,11 +548,11 @@ def ao_khoac(g, dai=0.60, tay=1.80, kieu="si_quan"):
         loe = 0.085 * u + 0.055 * u * ben + 0.05 * u * np.maximum(-rn[:, 2], 0)
         xep = 0.012 * u * np.sin(np.arctan2(rn[:, 0], rn[:, 2]) * 14) * (0.35 + ben)
         p = p0 + rn * (loe + xep)[:, None]; p[:, 1] = yy
-        vt.append(p); ws.append(s.w_vay(p))
+        vt.append(p); ws.append(s.w_vay(p, 0.94, 0.92))
     m = keo(m, lp, vt, ws, tay=-1.0, chan=-1.0, aw=0.0, lw=1.0)
     # Hông: trọng số chuyển dần sang vạt.
     k = smooth(y_cat + 0.10, y_cat, m.a["R"][:, 1]) * (m.a["aw"] < 0.3)
-    m.a["W"] = m.a["W"] * (1 - k[:, None]) + s.w_vay(m.a["R"]) * k[:, None]
+    m.a["W"] = m.a["W"] * (1 - k[:, None]) + s.w_vay(m.a["R"], 0.94, 0.92) * k[:, None]
 
     def mep(y):
         """Mép trước: nửa khoảng hở theo độ cao."""
@@ -780,8 +780,10 @@ def vay(g="f", dai=0.075, rong=0.30, vai="len", nep=26):
     m.v[:, 1] = np.maximum(m.v[:, 1], 0.03)
     # Trọng số: thân váy theo hông, từ giữa đùi trở xuống theo hai chân, chuyển mềm trái phải.
     p = m.v; W = np.zeros((len(p), len(N)))
-    ben = smooth(-0.17, 0.17, p[:, 0]); L = smooth(s.mc["hong"] + 0.02, s.mc["hang"] - 0.18, p[:, 1]) * 0.80
-    kg = smooth(s.mc["goi"] + 0.10, 0.10, p[:, 1]) * 0.45
+    # Quanh đùi theo vừa phải (nặng hơn thì đùi xoay là váy thắt lại); xuống gấu theo cẳng chân, phía sau nhiều hơn để gót đá không xuyên vải.
+    ben = smooth(-0.20, 0.20, p[:, 0]); duoi = smooth(s.mc["goi"] + 0.16, 0.10, p[:, 1]); lui = smooth(0.06, -0.10, p[:, 2])
+    L = smooth(s.mc["hong"] + 0.02, s.mc["hang"] - 0.18, p[:, 1]) * (0.66 + (0.14 + 0.16 * lui) * duoi)
+    kg = duoi * (0.60 + 0.30 * lui)
     for S, b in (("L", ben), ("R", 1 - ben)):
         W[:, N.index("DEF-thigh." + S)] = L * b * (1 - kg); W[:, N.index("DEF-shin." + S)] = L * b * kg
     W[:, N.index("DEF-hips")] = 1 - L
@@ -847,7 +849,7 @@ def quan_long(g):
 
 MON = {
     "m_so_mi": lambda: so_mi("m"), "m_so_mi_xan": lambda: so_mi("m", xan=True), "m_so_mi_ho": lambda: so_mi("m", xan=False, ho=0.11, rong=1.15), "m_so_mi_ho_xan": lambda: so_mi("m", xan=True, ho=0.12),
-    "m_quan_tum": lambda: quan_tum("m", rong=1.35), "m_quan_ong": lambda: quan_tum("m", rong=1.9, dai=1.60, loe=0.045, vai="bo", ten="quan_ong"),
+    "m_quan_tum": lambda: quan_tum("m", rong=1.35), "m_quan_hep": lambda: quan_tum("m", rong=0.7, ten="quan_hep"), "m_quan_ong": lambda: quan_tum("m", rong=1.9, dai=1.60, loe=0.045, vai="bo", ten="quan_ong"),
     "m_quan_dai": lambda: quan_tum("m", rong=1.6, dai=1.80, loe=0.018, vai="bo", ten="quan_dai"),
     "m_tat": lambda: tat("m"), "f_tat": lambda: tat("f"),
     "m_ghi_le": lambda: ghi_le("m"), "m_ghi_le_mo": lambda: ghi_le("m", mo=True, vai="da_san", dai=0.12),
