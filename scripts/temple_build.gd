@@ -855,16 +855,17 @@ func _chapels() -> void:
 	for i in 3:
 		kit.bedroll(Vector3(-20.0 - i * 1.7, y, 86.2), Basis(Vector3.UP, 0.1 * i), i)
 	kit.stack(Vector2(-19.4, 98.2), 0.4)
-	if not T.has("dc:l1"):
-		var ch := Island.chest_node()
-		ch.position = Vector3(-24.4, y, 98.3)
-		ch.rotation.y = PI
-		T.root.add_child(ch)
-		T.parts["dc:l1"] = ch
+	var ch := Island.chest_node()
+	ch.position = Vector3(-24.4, y, 98.3)
+	ch.rotation.y = PI
+	T.root.add_child(ch)
+	T.parts["dc:l1"] = ch
+	if T.has("dc:l1"):
+		ChestAct.set_angle(ch, ChestAct.OPEN)
 	_col(Vector3(-24.4, y + 0.45, 98.3), Vector3(1.2, 0.9, 0.9))
 	_ob_circle(-24.4, 98.3, 0.8, y, y + 1.0)
 	act(Vector3(-24.4, y + 0.6, 97.2), 2.0, "[F] Mở rương nhỏ", func() -> void:
-		T.take_loot("dc:l1", 420, "Rương đồ tế của gian Trăng, bọn đào bới chưa kịp cạy: +%s vàng."), func() -> bool: return not T.has("dc:l1"))
+		T.take_loot("dc:l1", 420, "Rương đồ tế của gian Trăng, bọn đào bới chưa kịp cạy: +%s vàng."), func() -> bool: return not T.has("dc:l1"))["chest"] = ch
 	# Gian Gió (đông): tượng chiến binh đá trên rãnh trượt, phiến đá lõm (then dưới), vạch gió trên vách.
 	_glyph(bt, dark, "gio", Vector3(22.4, y + 3.0, 99.96), Basis(Vector3.UP, PI), 2.6)
 	sm.box(dark, Vector3(0.5, 0.02, 11.0), Transform3D(Basis(), Vector3(22.0, y + 0.012, 91.5)), 0.0)
@@ -1056,6 +1057,9 @@ func _ship() -> void:
 	chest.position = c + Vector3(-1.2, 1.3, -0.2)
 	chest.rotation.y = 0.0
 	T.root.add_child(chest)
+	T.parts["chest"] = chest
+	if T.has("dc:bau"):
+		ChestAct.set_angle(chest, ChestAct.OPEN)
 	_col(c + Vector3(-1.2, 1.75, -0.2), Vector3(1.2, 0.9, 0.9))
 	if not T.has("dc:bau"):
 		var glow := OmniLight3D.new()
@@ -1065,7 +1069,7 @@ func _ship() -> void:
 		glow.position = chest.position + Vector3(0, 1.2, 0)
 		T.root.add_child(glow)
 		T.parts["chest_glow"] = glow
-	act(c + Vector3(-1.2, 1.9, 0.7), 2.3, "[F] Mở rương trên Thuyền Đá", T.open_chest, func() -> bool: return not T.has("dc:bau"))
+	act(c + Vector3(-1.2, 1.9, 0.7), 2.3, "[F] Mở rương trên Thuyền Đá", T.open_chest, func() -> bool: return not T.has("dc:bau"))["chest"] = chest
 
 
 # ---------- Chỗ leo ----------
@@ -1087,15 +1091,16 @@ func _climbs() -> void:
 				bt.mesh(leaf, Transform3D(Basis(Vector3.RIGHT, k * 0.9 + i).scaled(Vector3(1.0, 1.9, 1.9)), q + Vector3(0.0, -0.3, 0.0)))
 			p = q
 	# Rương đồng nhỏ dưới phiến đá vỡ trên nóc gian Gió: phần thưởng cho người leo.
-	if not T.has("dc:l2"):
-		var ch := Island.chest_node()
-		ch.position = Vector3(24.6, top, 99.4)
-		ch.rotation.y = PI
-		ch.scale = Vector3.ONE * 0.8
-		T.root.add_child(ch)
-		T.parts["dc:l2"] = ch
+	var ch := Island.chest_node()
+	ch.position = Vector3(24.6, top, 99.4)
+	ch.rotation.y = PI
+	ch.scale = Vector3.ONE * 0.8
+	T.root.add_child(ch)
+	T.parts["dc:l2"] = ch
+	if T.has("dc:l2"):
+		ChestAct.set_angle(ch, ChestAct.OPEN)
 	_col(Vector3(24.6, top + 0.4, 99.4), Vector3(1.0, 0.8, 0.8))
 	act(Vector3(24.6, top + 0.5, 98.4), 2.0, "[F] Mở hòm đồng dưới phiến đá vỡ", func() -> void:
-		T.take_loot("dc:l2", 600, "Hòm đồng giấu trên nóc, chưa ai leo tới: +%s vàng và một mảnh giấy vẽ tay.", true), func() -> bool: return not T.has("dc:l2"))
+		T.take_loot("dc:l2", 600, "Hòm đồng giấu trên nóc, chưa ai leo tới: +%s vàng và một mảnh giấy vẽ tay.", true), func() -> bool: return not T.has("dc:l2"))["chest"] = ch
 	# Bậc đá nhỏ dưới ô cửa sổ phía trong gác đông để bước xuống cho êm.
 	box(blk, Vector3(1.0, 0.3, 2.6), Vector3(15.5, G + 0.15, 92.0), 0.0, true, 0.04)

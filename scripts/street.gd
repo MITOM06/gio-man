@@ -735,10 +735,10 @@ func foot_options(p: Vector3) -> Array:
 			"board":
 				var db := p.distance_to(xf * Vector3(0, 0, 0.9))
 				if db < 1.7:
-					out.append([db, 1.7, {"type": "act", "text": tr("[F] Đọc cáo thị"), "call": read_board}])
+					out.append([db, 1.7, {"type": "act", "text": tr("[F] Đọc cáo thị"), "call": read_board, "do": "doc", "pt": xf * Vector3(0, 1.45, 0)}])
 				var dw := p.distance_to(xf * Vector3(0.75, 0, 0.75))
 				if Game.notoriety >= 0.25 and dw < 1.1:
-					out.append([dw - 0.5, 1.1, {"type": "act", "text": tr("[F] Xé tờ truy nã của mình"), "call": tear_poster}])
+					out.append([dw - 0.5, 1.1, {"type": "act", "text": tr("[F] Xé tờ truy nã của mình"), "call": tear_poster, "do": "nhat", "pt": xf * Vector3(0.75, 1.35, 0.10), "prop": "to_giay"}])
 			"bell":
 				var dc := p.distance_to(xf * BELL_STAND)
 				if dc < 0.95:
@@ -747,7 +747,7 @@ func foot_options(p: Vector3) -> Array:
 				if live.has(n) and _keeper(n) != null:
 					var ds := p.distance_to(xf * Vector3(0, 0, 1.35))
 					if ds < 1.9:
-						out.append([ds, 1.9, {"type": "act", "text": tr("[F] Mua bánh nhân thịt (%d vàng)") % PIE, "call": buy_pie.bind(it)}])
+						out.append([ds, 1.9, {"type": "act", "text": tr("[F] Mua bánh nhân thịt (%d vàng)") % PIE, "call": buy_pie.bind(it), "do": "tien", "late": true, "pt": _keeper(n).global_position + Vector3(0, 1.1, 0)}])
 			"coach":
 				if live.has(n) and _keeper(n) != null:
 					var dx := minf(p.distance_to(xf * Vector3(1.35, 0, 0.7)), p.distance_to(_keeper(n).global_position) - 0.4)
@@ -985,8 +985,6 @@ func tear_poster() -> bool:
 	if Game.notoriety < 0.25:
 		return false
 	var ch: PlayerCharacter = world.get("character")
-	ch.human.restart(Human.A_INTERACT, 0.15)
-	ch.set("_act_t", 0.9)
 	Sfx.play("ui", null, -4.0, 0.7)
 	if _guard_sees(18.0):
 		world.call("_add_notoriety", 0.25, tr("xé cáo thị trước mặt lính"))

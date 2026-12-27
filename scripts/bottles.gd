@@ -353,7 +353,7 @@ func foot_option(p: Vector3) -> Dictionary:
 		var d := p.distance_to((it["node"] as Node3D).global_position)
 		if d < bd:
 			bd = d
-			best = {"type": "bottle", "id": it["id"], "dist": d, "text": tr("[F] Nhặt chai thư")}
+			best = {"type": "bottle", "id": it["id"], "dist": d, "text": tr("[F] Nhặt chai thư"), "pt": (it["node"] as Node3D).global_position}
 	return best
 
 

@@ -371,3 +371,297 @@ static func _scale(d: Dictionary, f: float) -> Dictionary:
 		if d.has(key2):
 			d[key2] = [float(d[key2][0]) * f, float(d[key2][1]) * f]
 	return d
+
+
+# ---------- Việc tay (HandDeed) ----------
+
+const REST_R := Vector3(-0.21, 0.99, 0.13)      # túi bên hông phải (khung hông)
+const F_BELT := Vector3(0.25, -0.88, 0.35)
+const P_BELT := Vector3(0.70, 0.0, -0.70)
+
+
+static func _stash(t: float) -> Array:
+	return k(t, "h", REST_R, F_BELT, P_BELT, 0.7, true)
+
+
+## Mở rương: quỳ, tay phải bật khoá, hai tay nâng mép nắp, nắp quay theo tay rồi tự ngả ra sau, tay phải thò vào vơ vàng,
+## tay trái vịn miệng rương, cất vào túi rồi đứng dậy. Khung "l" = nắp rương, khung "o" = giữa mép trước miệng rương.
+static func chest(h: Human, n: Node3D) -> Dictionary:
+	var sz := ChestAct.dims(n)
+	var s := n.global_basis.get_scale().x
+	var act := h.acts()
+	var wet := n.global_position.y < -2.0
+	var hold := deg_to_rad(38.0)              # tay theo nắp tới góc này rồi hất
+	var gx := minf(0.29, float(sz.w) * 0.27)
+	var rise: float = sz.get("rise", float(sz.d) * 0.5)
+	var lip := Vector3(0, sin(0.30) * rise, float(sz.d) * 0.5 * (1.0 + cos(0.30)) + 0.016)
+	var up := Vector3(0, 0.86, -0.50)
+	var to := Vector3(0, -0.30, -0.95)
+	var d := {"name": "chest", "dur": 3.05, "in": 0.06, "out": 0.2, "down": 0.55, "up": 2.42, "lid": ChestAct.lid(n)}
+	var a0 := ChestAct.angle(n)
+	d["tick"] = func(t: float) -> void:
+		if not is_instance_valid(n) or t < 0.80:
+			return
+		var a := 0.0
+		if t < 1.34:
+			a = -hold * smoothstep(0.80, 1.34, t) * (0.55 + 0.45 * smoothstep(0.80, 1.34, t))
+		elif t < 1.72:
+			var u := (t - 1.34) / 0.38
+			a = lerpf(-hold, ChestAct.OPEN, u * (1.25 - 0.25 * u))
+		else:
+			a = ChestAct.OPEN + exp(-(t - 1.72) * 9.0) * absf(sin((t - 1.72) * 16.0)) * 0.10
+		ChestAct.set_angle(n, minf(a, a0) if a0 < -0.05 else a)
+	var lock := k(0.58, "o", Vector3(0.01, -0.12 * s, -0.045), Vector3(0.35, 0.40, 0.85), Vector3(0.2, 0.1, 0.97), 0.55, true)
+	d["R"] = [a(0.0), lock, k(0.66, "o", Vector3(0.01, -0.06 * s, -0.05), Vector3(0.30, 0.60, 0.74), Vector3(0.1, -0.1, 0.98), 0.5, false),
+		k(0.80, "l", lip + Vector3(gx, 0, 0), up, to, 0.30, true), k(1.34, "l", lip + Vector3(gx, 0, 0), up, to, 0.30, true),
+		k(1.62, "o", Vector3(-0.22, 0.20, 0.02), Vector3(0.05, -0.10, 0.99), Vector3(0.1, -0.98, -0.1), 0.35),
+		k(1.92, "o", Vector3(-0.12, -0.15 * s, 0.30), Vector3(0.05, -0.62, 0.78), Vector3(0.0, -0.78, -0.62), 0.5, true),
+		k(2.08, "o", Vector3(-0.08, -0.17 * s, 0.32), Vector3(0.05, -0.62, 0.78), Vector3(0.0, -0.78, -0.62), 0.95, true),
+		k(2.26, "o", Vector3(-0.18, 0.14, 0.00), Vector3(0.10, -0.15, 0.98), Vector3(0.6, -0.75, 0.0), 0.95),
+		_stash(2.52), a(2.80)]
+	d["L"] = [a(0.0), k(0.80, "l", lip + Vector3(-gx, 0, 0), up, to, 0.30, true), k(1.34, "l", lip + Vector3(-gx, 0, 0), up, to, 0.30, true),
+		k(1.70, "o", Vector3(0.24, 0.012, 0.00), Vector3(-0.10, -0.12, 0.98), Vector3(0, -0.99, -0.12), 0.45, true),
+		k(2.24, "o", Vector3(0.24, 0.012, 0.00), Vector3(-0.10, -0.12, 0.98), Vector3(0, -0.99, -0.12), 0.45, true), a(2.62)]
+	if wet:
+		d["spine"] = [[0.0, 0, 0, 0], [0.6, 0.20, 0, 0], [1.3, 0.05, 0, 0], [1.95, 0.35, 0.15, 0], [2.6, 0.05, 0, 0], [3.05, 0, 0, 0]]
+	else:
+		# Dáng quỳ gốc gập người sát gối: dựng lưng lại (âm) cho đầu, mũ không chạm nắp.
+		d["spine"] = [[0.0, 0, 0, 0], [0.55, -0.36, 0.10, 0], [0.80, -0.42, 0, 0], [1.34, -0.44, 0, 0], [1.66, -0.30, 0, 0], [1.95, 0.20, 0.24, 0], [2.10, 0.20, 0.24, 0], [2.45, -0.30, -0.08, 0], [2.8, 0, 0, 0]]
+		d["hips"] = [[0.0, 0, 0, 0], [0.82, 0, 0, 0.02], [1.34, 0, 0.15, 0.10], [1.70, 0, 0.05, 0.08], [1.98, 0, 0.06, 0.12], [2.40, 0, 0, 0], [3.05, 0, 0, 0]]
+	d["head"] = [[0.0, 0, 0, 0], [0.55, 0.24, 0, 0], [1.34, 0.10, 0, 0], [1.75, 0.26, 0, 0], [2.10, 0.12, 0, 0], [2.6, 0, 0, 0]]
+	d["ev"] = [[0.58, func() -> void: Sfx.play("ui", n.global_position, -10.0, 0.6)],
+		[0.82, func() -> void:
+			ChestAct.fill(n)
+			Sfx.play("creak", n.global_position, -9.0, 1.5)],
+		[2.06, func() -> void:
+			act.prop("tui", "tui_tien", "R", _in_palm("R"))
+			ChestAct.empty(n)],
+		[2.07, "hit"],
+		[2.50, func() -> void: act.prop("tui", "", "", Transform3D.IDENTITY)]]
+	return d
+
+
+## Món nhỏ nằm gọn trong lòng tay (nắm từ trên).
+static func _in_palm(side: String, along := 0.075, out := 0.045) -> Transform3D:
+	var sg := 1.0 if side == "L" else -1.0
+	return Transform3D(Basis(Vector3(0, 0, 1), Vector3(sg, 0, 0), Vector3(0, 1, 0)).orthonormalized(), Vector3(sg * out, along, 0.0))
+
+
+## Que cầm giữa ngón cái và ngón trỏ, chĩa theo hướng ngón.
+static func _pinched(side: String) -> Transform3D:
+	var sg := 1.0 if side == "L" else -1.0
+	return Transform3D(Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0)), Vector3(sg * 0.022, 0.130, 0.018))
+
+
+const TIP := 0.170            # lòng tay → đầu que
+
+## Cạy khoá: quỳ, tay trái giữ thanh vặn, tay phải rà que, chốc chốc ghé tai nghe. Lặp trong [0.7, 5.2] tới khi HandDeed cho xoay ổ.
+static func lockpick(h: Human) -> Dictionary:
+	var act := h.acts()
+	var d := {"name": "lockpick", "dur": 6.9, "in": 0.08, "out": 0.2, "down": 0.55, "loop": [0.7, 5.2], "turn": 5.21, "up": 6.05}
+	var fr := Vector3(0.30, 0.10, 0.95).normalized()
+	var fl := Vector3(-0.46, 0.30, 0.84).normalized()
+	var pr := Vector3(0.80, -0.60, -0.20)
+	var pl := Vector3(-0.72, -0.62, -0.18)
+	var r0 := -fr * TIP
+	var l0 := Vector3(0, -0.016, 0) - fl * (TIP - 0.02)
+	var R: Array = [a(0.0), k(0.22, "h", REST_R, F_BELT, P_BELT, 0.8, true), k(0.60, "o", r0 + Vector3(0, 0, -0.05), fr, pr, 0.72), k(0.70, "o", r0, fr, pr, 0.72, true)]
+	# Rà từng lẫy: đẩy vào rút ra vài ly, xoay cổ tay.
+	var jig := [[1.05, 0.004, 0.006, 0.05], [1.30, -0.003, 0.012, -0.08], [1.62, 0.005, 0.004, 0.10], [1.95, 0.0, 0.014, -0.04], [2.4, 0.003, 0.009, 0.06], [3.1, 0.002, 0.012, -0.10],
+		[3.45, -0.004, 0.003, 0.08], [3.85, 0.004, 0.013, -0.02], [4.3, 0.0, 0.006, 0.12], [4.75, 0.004, 0.012, -0.06]]
+	for j: Array in jig:
+		var f := (fr + Vector3(0, float(j[3]) * 0.6, 0)).normalized()
+		R.append(k(j[0], "o", -f * TIP + Vector3(0, j[1], j[2]), f, pr.rotated(fr, j[3]), 0.72))
+	R.append(k(5.20, "o", r0, fr, pr, 0.72, true))
+	R.append(k(5.42, "o", r0, fr, pr.rotated(fr, 0.5), 0.72, true))
+	R.append(k(5.62, "o", r0 + Vector3(-0.02, 0.01, -0.07), fr, pr, 0.72))
+	R.append(k(5.95, "h", REST_R, F_BELT, P_BELT, 0.8, true))
+	R.append(a(6.35))
+	d["R"] = R
+	d["L"] = [a(0.0), k(0.24, "h", Vector3(0.21, 0.99, 0.13), Vector3(-0.25, -0.88, 0.35), Vector3(-0.7, 0, -0.7), 0.8, true), k(0.62, "o", l0, fl, pl, 0.75, true),
+		k(2.4, "o", l0, fl, pl.rotated(fl, 0.05), 0.75, true), k(5.20, "o", l0, fl, pl, 0.75, true), k(5.45, "o", l0 + Vector3(-0.01, -0.01, 0), fl, pl.rotated(fl, -0.75), 0.75, true),
+		k(5.66, "o", l0 + Vector3(0.03, -0.02, -0.07), fl, pl, 0.75), k(5.95, "h", Vector3(0.21, 0.99, 0.13), Vector3(-0.25, -0.88, 0.35), Vector3(-0.7, 0, -0.7), 0.8, true), a(6.35)]
+	var sp := -0.62
+	d["spine"] = [[0.0, 0, 0, 0], [0.6, sp, 0, 0], [1.9, sp + 0.02, 0.02, 0.0], [2.5, sp + 0.20, -0.08, 0.08], [3.3, sp + 0.20, -0.08, 0.08], [3.9, sp, 0, 0], [5.2, sp, 0, 0], [5.45, sp + 0.02, 0, 0], [6.05, sp + 0.1, 0, 0], [6.6, 0, 0, 0]]
+	d["head"] = [[0.0, 0, 0, 0], [0.7, 0.10, 0, 0], [1.9, 0.12, 0.05, 0.05], [2.5, 0.02, -0.80, 0.26], [3.3, 0.02, -0.80, 0.26], [3.9, 0.10, 0, 0], [5.2, 0.10, 0, 0], [6.0, 0, 0, 0]]
+	var ticks: Array = [[0.24, func() -> void:
+			act.prop("que", "que_cay", "R", _pinched("R"))
+			act.prop("do", "que_do", "L", _pinched("L"))]]
+	for t: float in [1.30, 1.95, 3.1, 3.85, 4.75]:
+		ticks.append([t, func() -> void: Sfx.play("ui", h.global_position, -19.0, randf_range(1.9, 2.5))])
+	ticks.append([5.40, func() -> void: Sfx.play("ui", h.global_position, -7.0, 0.55)])
+	ticks.append([5.44, "hit"])
+	ticks.append([5.94, func() -> void: act.drop_props()])
+	d["ev"] = ticks
+	return d
+
+
+## Các việc ngắn. y = độ cao của vật so với bàn chân: thấp thì tự khuỵu gối cúi lưng cho tay tới nơi.
+static func work(h: Human, id: String, y: float, o := {}) -> Dictionary:
+	var act := h.acts()
+	var low := clampf((0.92 - y) / 0.85, 0.0, 1.0)
+	var item := str(o.get("prop", ""))
+	var here := func() -> Vector3: return h.global_position
+	var d := {"name": id, "in": 0.06, "out": 0.16, "kind": "deed"}
+	var grab_f := Vector3(0.05, -0.80, 0.60).lerp(Vector3(0.05, -0.10, 0.99), 1.0 - low)
+	var grab_p := Vector3(0.15, -0.58, -0.80).lerp(Vector3(0.55, -0.83, 0.0), 1.0 - low)
+	match id:
+		"nhat":
+			var t0 := 0.34 + 0.16 * low
+			d["dur"] = t0 + 0.86
+			d["R"] = [a(0.0), k(t0, "o", Vector3(0, 0.02, 0), grab_f, grab_p, 0.35, true), k(t0 + 0.12, "o", Vector3(0, 0.02, 0), grab_f, grab_p, 0.92, true),
+				k(t0 + 0.34, "c", Vector3(-0.16, 1.14, 0.34), Vector3(0.25, 0.10, 0.96), Vector3(0.70, -0.70, 0.0), 0.92), _stash(t0 + 0.60), a(t0 + 0.86)]
+			d["hips"] = [[0.0, 0, 0, 0], [t0, 0, -0.46 * low, -0.10 * low], [t0 + 0.12, 0, -0.46 * low, -0.10 * low], [t0 + 0.55, 0, 0, 0]]
+			d["spine"] = [[0.0, 0, 0, 0], [t0, 0.08 + 0.80 * low, 0.20, 0], [t0 + 0.12, 0.08 + 0.80 * low, 0.20, 0], [t0 + 0.50, 0.04, -0.06, 0], [t0 + 0.86, 0, 0, 0]]
+			d["L"] = [a(0.0), k(t0, "c", Vector3(0.24, 1.02, 0.26), Vector3(-0.15, -0.85, 0.45), Vector3(-0.6, 0.0, -0.8), 0.5, true), a(t0 + 0.45)] if low > 0.3 else [a(0.0), a(1.0)]
+			d["ev"] = [[t0 + 0.08, func() -> void:
+					if item != "":
+						act.prop("mon", item, "R", _in_palm("R"))], [t0 + 0.09, "hit"], [t0 + 0.60, func() -> void: act.drop_props()]]
+		"cua":
+			d["dur"] = 0.86
+			var fh := Vector3(0.25, 0.05, 0.97)
+			d["R"] = [a(0.0), k(0.28, "o", Vector3(0, 0, -0.03), fh, Vector3(0.75, -0.65, 0.0), 0.35, true), k(0.36, "o", Vector3(0, -0.02, -0.03), fh, Vector3(0.55, -0.83, 0.0), 0.9, true),
+				k(0.54, "o", Vector3(-0.02, -0.02, 0.09), fh, Vector3(0.55, -0.83, 0.0), 0.9), a(0.86)]
+			d["spine"] = [[0.0, 0, 0, 0], [0.30, 0.06, 0.14, 0], [0.54, 0.14, 0.22, 0], [0.86, 0, 0, 0]]
+			d["ev"] = [[0.40, "hit"]]
+		"den":
+			d["dur"] = 1.25
+			var tip := Vector3(0.10, -0.12, 0.99).normalized()
+			d["R"] = [a(0.0), _stash(0.22), k(0.55, "o", -tip * 0.27, tip, Vector3(0.70, -0.70, 0.0), 0.8, true), k(0.86, "o", -tip * 0.265 + Vector3(0, 0.006, 0), tip, Vector3(0.70, -0.70, 0.0), 0.8, true),
+				k(1.02, "c", Vector3(-0.20, 1.10, 0.30), Vector3(0.1, 0.5, 0.85), Vector3(0.9, -0.3, 0.2), 0.8), a(1.25)]
+			# Tay trái che gió cho mồi lửa.
+			d["L"] = [a(0.0), k(0.58, "o", Vector3(0.10, -0.02, -0.06), Vector3(-0.25, 0.75, 0.60), Vector3(-0.85, 0.0, 0.5), 0.35, true), k(0.84, "o", Vector3(0.10, -0.02, -0.06), Vector3(-0.25, 0.75, 0.60), Vector3(-0.85, 0.0, 0.5), 0.35, true), a(1.15)]
+			d["hips"] = [[0.0, 0, 0, 0], [0.5, 0, -0.42 * low, -0.08 * low], [0.88, 0, -0.42 * low, -0.08 * low], [1.2, 0, 0, 0]]
+			d["spine"] = [[0.0, 0, 0, 0], [0.5, 0.10 + 0.6 * low, 0.05, 0], [0.88, 0.10 + 0.6 * low, 0.05, 0], [1.2, 0, 0, 0]]
+			d["ev"] = [[0.22, func() -> void: act.prop("moi", "da_lua", "R", _pinched("R"))], [0.74, "hit"], [1.04, func() -> void: act.drop_props()]]
+		"keo":
+			d["dur"] = 1.15
+			var fk := Vector3(0.2, 0.25, 0.95)
+			d["R"] = [a(0.0), k(0.30, "o", Vector3(-0.03, 0.02, -0.02), fk, Vector3(0.2, -0.95, 0.2), 0.95, true), k(0.40, "o", Vector3(-0.03, 0.02, -0.02), fk, Vector3(0.2, -0.95, 0.2), 0.95, true),
+				k(0.82, "o", Vector3(-0.03, -0.24, -0.14), Vector3(0.2, -0.1, 0.95), Vector3(0.2, -0.95, -0.1), 0.95, true), a(1.15)]
+			d["L"] = [a(0.0), k(0.33, "o", Vector3(0.05, 0.02, -0.02), Vector3(-0.2, 0.25, 0.95), Vector3(-0.2, -0.95, 0.2), 0.95, true), k(0.40, "o", Vector3(0.05, 0.02, -0.02), Vector3(-0.2, 0.25, 0.95), Vector3(-0.2, -0.95, 0.2), 0.95, true),
+				k(0.82, "o", Vector3(0.05, -0.24, -0.14), Vector3(-0.2, -0.1, 0.95), Vector3(-0.2, -0.95, -0.1), 0.95, true), a(1.15)]
+			d["hips"] = [[0.0, 0, 0, 0], [0.38, 0, -0.03, 0.02], [0.82, 0, -0.17, -0.12], [1.15, 0, 0, 0]]
+			d["spine"] = [[0.0, 0, 0, 0], [0.38, 0.12, 0, 0], [0.82, 0.20, 0, 0], [1.15, 0, 0, 0]]
+			d["ev"] = [[0.46, "hit"]]
+		"xoay":
+			d["dur"] = 1.2
+			var fx := Vector3(0.10, 0.75, 0.65)
+			d["R"] = [a(0.0), k(0.28, "o", Vector3(-0.17, 0.05, -0.02), fx, Vector3(0.1, -0.5, 0.86), 0.15, true), k(0.95, "o", Vector3(-0.05, 0.05, 0.02), fx, Vector3(0.3, -0.5, 0.80), 0.15, true), a(1.2)]
+			d["L"] = [a(0.0), k(0.28, "o", Vector3(0.17, -0.02, -0.02), fx * Vector3(-1, 1, 1), Vector3(-0.1, -0.5, 0.86), 0.15, true), k(0.95, "o", Vector3(0.27, -0.02, 0.02), fx * Vector3(-1, 1, 1), Vector3(0.1, -0.5, 0.86), 0.15, true), a(1.2)]
+			d["hips"] = [[0.0, 0, 0, 0], [0.3, 0, -0.05, -0.05], [0.9, 0, -0.08, 0.04], [1.2, 0, 0, 0]]
+			d["spine"] = [[0.0, 0, 0, 0], [0.3, 0.16, -0.10, 0], [0.9, 0.24, 0.16, 0], [1.2, 0, 0, 0]]
+			d["ev"] = [[0.32, "hit"]]
+		"go":
+			d["dur"] = 1.15
+			var fg := Vector3(0.15, 0.80, 0.55)
+			var pg := Vector3(0.1, -0.55, 0.83)
+			d["R"] = [a(0.0), k(0.28, "o", Vector3(0, 0, -0.10), fg, pg, 1.0), k(0.36, "o", Vector3(0, 0, -0.030), fg, pg, 1.0, true), k(0.46, "o", Vector3(0, 0, -0.10), fg, pg, 1.0), k(0.54, "o", Vector3(0, 0, -0.030), fg, pg, 1.0, true),
+				k(0.64, "o", Vector3(0, 0, -0.10), fg, pg, 1.0), k(0.72, "o", Vector3(0, 0, -0.030), fg, pg, 1.0, true), a(1.15)]
+			d["ev"] = []
+			for t: float in [0.36, 0.54, 0.72]:
+				(d.ev as Array).append([t, func() -> void: Sfx.play("barrel", here.call(), -9.0, 1.7)])
+			(d.ev as Array).append([0.76, "hit"])
+		"doc":
+			# Ngước nhìn, một tay dò theo dòng chữ.
+			d["dur"] = 1.0
+			var fd := Vector3(0.15, 0.55, 0.82)
+			d["R"] = [a(0.0), k(0.40, "o", Vector3(-0.10, 0.02, -0.30), fd, Vector3(0.3, -0.7, 0.6), 0.5, true), k(0.72, "o", Vector3(0.06, 0.00, -0.30), fd, Vector3(0.3, -0.7, 0.6), 0.5, true), a(1.0)] if y > 0.7 else [a(0.0), a(1.0)]
+			d["spine"] = [[0.0, 0, 0, 0], [0.35, 0.10 + 0.3 * low, 0.06, 0], [0.75, 0.10 + 0.3 * low, -0.02, 0], [1.0, 0, 0, 0]]
+			d["ev"] = [[0.45, "hit"]]
+		"tien":
+			d["dur"] = 1.15
+			d["R"] = [a(0.0), _stash(0.24), k(0.52, "c", Vector3(-0.10, 1.14, 0.50), Vector3(0.15, 0.05, 0.98), Vector3(0.25, 0.95, 0.0), 0.45, true), k(0.72, "c", Vector3(-0.10, 1.12, 0.51), Vector3(0.15, -0.05, 0.98), Vector3(0.25, 0.95, 0.0), 0.25, true), a(1.15)]
+			d["spine"] = [[0.0, 0, 0, 0], [0.24, 0.04, -0.10, 0], [0.55, 0.12, 0.12, 0], [1.15, 0, 0, 0]]
+			d["ev"] = [[0.24, func() -> void: act.prop("tui", "tui_tien", "R", _in_palm("R", 0.080, 0.050))], [0.64, "hit"], [0.68, func() -> void: act.drop_props()]]
+		"lam":
+			# Quỳ làm bằng hai tay (xẻ thịt, đặt thùng thuốc, lục xác).
+			d["dur"] = 2.05
+			d["down"] = 0.5
+			d["up"] = 1.50
+			var fl := Vector3(0.1, -0.60, 0.79)
+			var pl := Vector3(0.6, -0.65, -0.45)
+			var m := Vector3(-1, 1, 1)
+			d["R"] = [a(0.0), k(0.52, "o", Vector3(-0.09, 0.03, -0.04), fl, pl, 0.6, true), k(0.76, "o", Vector3(-0.15, 0.05, 0.03), fl, pl, 0.75), k(1.00, "o", Vector3(-0.05, 0.02, -0.05), fl, pl, 0.75), k(1.24, "o", Vector3(-0.13, 0.04, 0.02), fl, pl, 0.75, true), _stash(1.56), a(1.95)]
+			d["L"] = [a(0.0), k(0.52, "o", Vector3(0.10, 0.03, -0.02), fl * m, pl * m, 0.5, true), k(0.88, "o", Vector3(0.14, 0.04, 0.02), fl * m, pl * m, 0.7), k(1.24, "o", Vector3(0.09, 0.03, -0.02), fl * m, pl * m, 0.7, true), a(1.7)]
+			d["spine"] = [[0.0, 0, 0, 0], [0.5, 0.42, 0, 0], [0.85, 0.46, 0.08, 0], [1.24, 0.42, -0.04, 0], [1.7, 0, 0, 0]]
+			d["ev"] = [[1.10, "hit"]]
+		"dao":
+			d["dur"] = 2.75
+			d["down"] = 0.5
+			d["up"] = 2.20
+			var fs := Vector3(0.15, -0.72, 0.68)
+			var ps := Vector3(0.25, -0.55, -0.80)
+			var mm := Vector3(-1, 1, 1)
+			d["R"] = [a(0.0)]
+			d["L"] = [a(0.0)]
+			for i in 3:
+				var t := 0.52 + i * 0.46
+				(d.R as Array).append_array([k(t, "o", Vector3(-0.08, 0.03, 0.12), fs, ps, 0.25), k(t + 0.22, "o", Vector3(-0.17, 0.05, -0.14), fs, ps, 0.45)])
+				(d.L as Array).append_array([k(t + 0.04, "o", Vector3(0.08, 0.03, 0.11), fs * mm, ps * mm, 0.25), k(t + 0.26, "o", Vector3(0.17, 0.05, -0.13), fs * mm, ps * mm, 0.45)])
+			(d.R as Array).append_array([k(1.92, "o", Vector3(-0.03, 0.0, 0.05), fs, ps, 0.9, true), _stash(2.24), a(2.6)])
+			(d.L as Array).append(a(2.2))
+			d["spine"] = [[0.0, 0, 0, 0], [0.5, 0.50, 0, 0], [1.9, 0.52, 0.06, 0], [2.3, 0.05, 0, 0], [2.75, 0, 0, 0]]
+			d["ev"] = [[0.62, func() -> void: _dust(h)], [1.08, func() -> void: _dust(h)], [1.54, func() -> void: _dust(h)],
+				[1.90, func() -> void: act.prop("tui", "tui_tien", "R", _in_palm("R"))], [1.94, "hit"], [2.24, func() -> void: act.drop_props()]]
+		"uong":
+			d["dur"] = 1.9
+			d.merge(_drink(1.9), true)
+			(d.ev as Array).insert(0, [0.20, func() -> void: act.prop("chai", "chai", "R", _bottle())])
+			(d.ev as Array).append([1.05, "hit"])
+			(d.ev as Array).append([1.62, func() -> void: act.drop_props()])
+	return d
+
+
+static func _dust(h: Human) -> void:
+	var f := h.global_position + h.global_basis.z * 0.55
+	FX.burst(h.get_tree().current_scene if h.get_tree().current_scene is Node3D else h.get_parent(), f + Vector3(0, 0.05, 0), Color(0.62, 0.54, 0.40, 0.45), 5, Vector3.UP, 60.0, 0.5, 1.4, 0.7, 0.22, 1.6, Vector3(0, -3, 0))
+	Sfx.play("footstep3", f, -6.0, 0.7)
+
+
+## Chai nắm ngang thân: miệng chai chĩa về phía ngón cái.
+static func _bottle() -> Transform3D:
+	return Transform3D(Basis(Vector3(0, 1, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1)), Vector3(-0.050, 0.075, 0.02))
+
+
+## Uống trong dur giây: rút chai ở thắt lưng, đưa lên miệng, ngửa cổ dốc cạn, cất vỏ chai.
+static func _drink(dur: float) -> Dictionary:
+	var t1 := dur * 0.34
+	var t2 := dur * 0.78
+	var f0 := Vector3(0.80, 0.30, -0.10)
+	var p0 := Vector3(0.10, 0.10, -0.98)
+	var mouth := Vector3(-0.105, 1.555, 0.205)
+	return {"R": [a(0.0), _stash(0.20), k(t1, "H", mouth, f0, p0, 0.9, true), k(t1 + 0.22, "H", mouth + Vector3(0, 0.055, 0.0), Vector3(0.80, 0.20, 0.10), Vector3(0.10, -0.45, -0.88), 0.9, true),
+			k(t2, "H", mouth + Vector3(0, 0.085, 0.0), Vector3(0.80, 0.15, 0.20), Vector3(0.10, -0.62, -0.76), 0.9, true), _stash(minf(dur - 0.22, t2 + 0.30)), a(dur)],
+		"head": [[0.0, 0, 0, 0], [t1, -0.05, 0, 0], [t1 + 0.25, -0.34, 0, 0], [t2, -0.42, 0, 0], [t2 + 0.25, 0, 0, 0]],
+		"spine": [[0.0, 0, 0, 0], [t1, -0.03, 0, 0], [t2, -0.12, 0, 0], [dur, 0, 0, 0]], "ev": []}
+
+
+## Hồi máu (phím 4) trong đúng dur giây: "thuoc" uống cạn lọ, "bang" quỳ quấn băng quanh cẳng tay trái.
+static func heal(h: Human, id: String, dur: float) -> Dictionary:
+	var act := h.acts()
+	var d := {"name": "heal", "dur": dur, "in": 0.06, "out": 0.2}
+	if id != "bang":
+		d.merge(_drink(dur), true)
+		(d.ev as Array).append([0.20, func() -> void: act.prop("chai", "chai", "R", _bottle())])
+		(d.ev as Array).append([minf(dur - 0.22, dur * 0.78 + 0.30), func() -> void: act.drop_props()])
+		return d
+	var fa := Vector3(-0.80, 0.18, 0.56)      # cẳng tay trái gác ngang trước ngực, bàn tay nắm hờ
+	d["L"] = [a(0.0), k(0.28, "c", Vector3(-0.02, 1.13, 0.40), fa, Vector3(0.1, -0.9, 0.3), 0.7, true), k(dur - 0.25, "c", Vector3(-0.02, 1.13, 0.40), fa, Vector3(0.1, -0.9, 0.3), 0.7, true), a(dur)]
+	var mid := Vector3(0.155, 1.085, 0.265)
+	var ax := Vector3(-0.80, 0.18, 0.56).normalized()
+	var u := ax.cross(Vector3.UP).normalized()
+	var v := u.cross(ax).normalized()
+	var R: Array = [a(0.0), _stash(0.18)]
+	var n := 7
+	for i in n + 1:
+		var an := TAU * 2.0 * i / n
+		var off := u * cos(an) * 0.075 + v * sin(an) * 0.085
+		R.append(k(lerpf(0.36, dur - 0.32, i / float(n)), "c", mid + off + ax * lerpf(-0.05, 0.05, i / float(n)), Vector3(0.72, 0.10, 0.60), -off, 0.85))
+	R.append(a(dur))
+	d["R"] = R
+	d["head"] = [[0.0, 0, 0, 0], [0.3, 0.30, 0.22, 0], [dur - 0.3, 0.30, 0.22, 0], [dur, 0, 0, 0]]
+	# Dáng quỳ gốc gập sát đùi: dựng lưng lên, tay làm ngang ngực mới thấy được.
+	d["spine"] = [[0.0, 0, 0, 0], [0.55, -0.50, 0.05, 0], [dur - 0.35, -0.50, 0.05, 0], [dur, 0, 0, 0]]
+	d["ev"] = [[0.18, func() -> void: act.prop("bang", "cuon_bang", "R", _in_palm("R", 0.085, 0.040))], [dur - 0.24, func() -> void: act.drop_props()]]
+	return d

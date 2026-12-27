@@ -532,6 +532,8 @@ func arms() -> ArmsRig:
 	if rig == null:
 		rig = ArmsRig.new(self)
 		_sync_rig()
+		_sitting = str(_cur).contains("Sit")
+		rig.seat(1.0 if _sitting else 0.0)
 	return rig
 
 
@@ -717,14 +719,26 @@ func sway_near() -> void:
 	if rig == null:
 		return
 	var on := false
-	if carry == "hong" and is_visible_in_tree():
+	if (carry == "hong" or melee_id == "kiem_cong") and is_visible_in_tree():
 		var cam := get_viewport().get_camera_3d()
 		on = cam != null and cam.global_position.distance_squared_to(global_position) < SWAY_R * SWAY_R
 	if on or act != null and act.sway_on:
 		acts().sway(on)
 
 
-const SWAY_R := 11.0
+static var SWAY_R := 11.0      # Settings chỉnh theo mức đồ hoạ
+
+
+## Đổi chỗ đeo (hông / lưng, ngực / thắt lưng). Đang cầm trên tay thì vẫn cầm, chỉ vỏ và bao đổi chỗ.
+func set_wear(w: Dictionary) -> void:
+	carry = str(w.get("kiem", "hong"))
+	pistol_at = str(w.get("sung", "nguc"))
+	if rig != null:
+		if swapping():
+			swap_now()
+		rig.slot = carry
+		rig.gun_slot = pistol_at
+		rig.refresh()
 
 
 ## Tay trái tra kiếm vào vỏ (tay phải đang cầm súng, sắp phải nạp đạn bằng hai tay).
@@ -830,6 +844,25 @@ func play(a: String, blend := 0.18, speed := 1.0) -> void:
 	_cur = a
 	anim.play(a, blend)
 	anim.speed_scale = speed
+	if rig != null and a.contains("Sit") != _sitting:
+		_seat(not _sitting)
+
+
+var _sitting := false
+var _seat_tw: Tween = null
+
+
+## Ngồi xuống / đứng lên: vỏ kiếm bên hông ngả ra sau theo.
+func _seat(on: bool) -> void:
+	_sitting = on
+	if _seat_tw != null:
+		_seat_tw.kill()
+		_seat_tw = null
+	if not is_inside_tree() or not HumanAct.near(self):
+		rig.seat(1.0 if on else 0.0)
+		return
+	_seat_tw = create_tween()
+	_seat_tw.tween_method(rig.seat, rig.seated, 1.0 if on else 0.0, 0.35)
 
 
 ## Vết thương trên người theo phần máu đã mất (0 = lành, 1 = sắp chết).
@@ -858,6 +891,8 @@ func restart(a: String, blend := 0.1, speed := 1.0) -> void:
 	anim.stop()
 	anim.play(a, blend)
 	anim.speed_scale = speed
+	if rig != null and a.contains("Sit") != _sitting:
+		_seat(not _sitting)
 
 
 ## Nằm ngửa nghỉ (giường bệnh): chạy ngược động tác ngồi dậy trong dur giây rồi giữ tư thế nằm. dur = 0: nằm ngay.

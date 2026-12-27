@@ -172,6 +172,7 @@ static func _part(key: String, m: Material) -> MeshInstance3D:
 static func chest(slime := 0.0, line := -10.0) -> Node3D:
 	var n := Node3D.new()
 	n.name = "Chest"
+	n.set_meta("chest", {"w": CHEST_W, "d": CHEST_D, "h": CHEST_H})
 	var m := mat(slime, line)
 	n.add_child(_part("chest_body", m))
 	var lid := Node3D.new()

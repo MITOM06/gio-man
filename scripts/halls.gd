@@ -961,7 +961,7 @@ func foot_options(p: Vector3) -> Array:
 			if dist < DOOR_R and absf(l.y) < 1.5:
 				var on := float(d["want"]) > 0.5
 				var label := tr("[F] Khép cửa") if on else (tr("[F] Mở cửa · %s") % tr(str(NAMES.get(str(e["id"]), "")))) if not in_room(e, p) else tr("[F] Mở cửa")
-				out.append([dist + (0.8 if on else 0.0), DOOR_R + 0.8, {"type": "act", "text": label, "call": set_door.bind(e, not on, i)}])
+				out.append([dist + (0.8 if on else 0.0), DOOR_R + 0.8, {"type": "act", "text": label, "call": set_door.bind(e, not on, i), "do": "cua"}])
 		if not live.has(str(e["id"])) or not in_room(e, p):
 			continue
 		var L: Dictionary = live[str(e["id"])]
@@ -981,15 +981,15 @@ func foot_options(p: Vector3) -> Array:
 				continue
 			match k:
 				"nen":
-					out.append([dist, 1.3, {"type": "act", "text": tr("[F] Thắp một ngọn nến (%d vàng)") % CANDLE, "call": light_candle.bind(e)}])
+					out.append([dist, 1.3, {"type": "act", "text": tr("[F] Thắp một ngọn nến (%d vàng)") % CANDLE, "call": light_candle.bind(e), "do": "den"}])
 				"hom":
-					out.append([dist, 1.3, {"type": "act", "text": tr("[F] Bỏ tiền vào hòm quyên góp"), "call": open_gifts}])
+					out.append([dist, 1.3, {"type": "act", "text": tr("[F] Bỏ tiền vào hòm quyên góp"), "call": open_gifts, "do": "tien"}])
 				"toa":
 					out.append([dist, 1.3, {"type": "act", "text": tr("[F] Nấp vào toà giải tội"), "call": enter_booth.bind(e)}])
 				"bang":
-					out.append([dist, 1.3, {"type": "act", "text": tr("[F] Đọc bảng lệnh truy bắt"), "call": open_warrants}])
+					out.append([dist, 1.3, {"type": "act", "text": tr("[F] Đọc bảng lệnh truy bắt"), "call": open_warrants, "do": "doc"}])
 				"bang_gia":
-					out.append([dist, 1.3, {"type": "act", "text": tr("[F] Đọc bảng giá"), "call": price_news}])
+					out.append([dist, 1.3, {"type": "act", "text": tr("[F] Đọc bảng giá"), "call": price_news, "do": "doc"}])
 	return out
 
 

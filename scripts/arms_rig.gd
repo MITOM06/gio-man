@@ -32,6 +32,24 @@ const GUN_CARRY := {
 	"lung2": {"bone": "DEF-spine.003", "at": Vector3(-0.060, 0.130, -0.175), "dir": Vector3(0.16, -0.985, 0.0), "up": Vector3(-0.985, -0.16, 0.0), "push": Vector3(0, 0, -1), "gap": 0.038, "strap": true},
 }
 
+## Chỗ đeo người chơi tự chọn (mục Vũ khí ở cảng, bảng Cài đặt): loại → [[mã, tên], ...]; mã đầu là mặc định.
+const WEAR := {
+	"kiem": [["hong", "Bên hông trái"], ["lung", "Chéo sau lưng"]],
+	"sung": [["nguc", "Bao trên dây đeo ngực"], ["that_lung", "Giắt thắt lưng"]],
+}
+
+
+static func clean_wear(v: Variant) -> Dictionary:
+	var out := {}
+	for k: String in WEAR:
+		var got := str((v as Dictionary).get(k, "")) if v is Dictionary else ""
+		out[k] = WEAR[k][0][0]
+		for row: Array in WEAR[k]:
+			if row[0] == got:
+				out[k] = got
+	return out
+
+
 ## Khối bao của từng món để đo chỗ đeo: [đầu, cuối, bán kính] theo toạ độ của món.
 const SPAN := {
 	"kiem_cong": [[Vector3(0, 0, 0.09), Vector3(0, 0.03, 0.62), 0.012], [Vector3(0, -0.055, 0.06), Vector3(0, 0.040, 0.06), 0.020]],
@@ -71,6 +89,7 @@ var gone_gun := false          # món đã rơi mất (người chết): vỏ / 
 var gone_melee := false
 var cocked := true
 var rod_out := false
+var seated := 0.0              # 0 đứng .. 1 ngồi: vỏ kiếm bên hông ngả nằm ngang ra sau, khỏi đâm xuống ghế
 var _att := {}
 var _spec := {}
 
@@ -154,7 +173,24 @@ func refresh() -> void:
 		gear.skeleton = NodePath("..")
 	gear.mesh = g.mesh
 	gear.skin = g.skin
+	if seated > 0.0:
+		seat(seated)
 	_flags()
+
+
+const SEAT_DIR := Vector3(0.20, -0.06, -0.97)      # hướng vỏ lúc ngồi
+
+
+## Xoay chỗ cất của vỏ bên hông quanh miệng vỏ (đổi tư thế nghỉ của xương AK-melee nên không tốn gì mỗi khung).
+func seat(k: float) -> void:
+	seated = k
+	if b_melee < 0 or str(_spec.get("slot", "")) != "hong" or not str(_spec.get("melee", "")) in ["kiem_cong", "kiem_dai"]:
+		return
+	var turn := Basis(Quaternion.IDENTITY.slerp(Quaternion(rest_melee.basis.z.normalized(), SEAT_DIR.normalized()), k))
+	var mouth := rest_melee * Vector3(0, 0, 0.09)
+	var r := Transform3D(turn * rest_melee.basis, mouth - turn * rest_melee.basis * Vector3(0, 0, 0.09))
+	sk.set_bone_rest(b_melee, sk.get_bone_global_rest(sk.get_bone_parent(b_melee)).affine_inverse() * r)
+	sk.reset_bone_pose(b_melee)
 
 
 ## Tầm nhìn thấy đồ đeo (m); Settings chỉnh theo mức đồ hoạ.

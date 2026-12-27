@@ -27,6 +27,8 @@ var ship: Ship = null
 var has_pistol := false:
 	set(on):
 		has_pistol = on
+		if not on:
+			_aim_t = -1.0          # đang giơ súng mà bị tước súng thì thôi bắn
 		if human != null:
 			human.set_show_gun(on)
 			if on:
@@ -955,6 +957,9 @@ func guard_against(from: Node) -> void:
 	var at := global_transform * Vector3(0, 1.3, 0.55)
 	Sfx.play("sword_clash", at, -8.0)
 	FX.clang(world, at)
+	SwordFeel.jolt(human)
+	if from is Fighter:
+		SwordFeel.hitch((from as Fighter).human)
 
 
 ## Chạy tới dập lửa / bịt lỗ thủng, đứng cách tâm một bước.
@@ -1263,6 +1268,20 @@ func alert(target: Node, spread := true) -> void:
 		world.call("alert_near", self, 20.0, target)
 
 
+var _swing := ""
+
+
+## Sát camera: thêm đà, dồn trọng tâm, mắt nhìn đối thủ (SwordFeel).
+func _feel() -> void:
+	var fight := alive and state == "combat" and _stagger <= 0.0 and trav.is_empty()
+	if fight and _atk_t >= 0.0:
+		SwordFeel.strike(human, _atk_t / HIT_AT, _swing, 1.0)
+	else:
+		SwordFeel.rest(human)
+	var see: bool = fight and human.armed_now() == "sword" and _target != null and is_instance_valid(_target)
+	SwordFeel.eye(human, _target as Node3D if see else null)
+
+
 ## Đỡ nhát chém của người chơi: chỉ khi đang đánh, quay mặt về phía đó và không bận tay. Nhát thứ ba của combo không đỡ được.
 func try_parry(attacker: Node, finisher: bool) -> bool:
 	if not alive or finisher or team != "enemy" or state != "combat" or _stagger > 0.0 or _atk_t >= 0.0 or blind_t > 0.0 \
@@ -1280,6 +1299,7 @@ func try_parry(attacker: Node, finisher: bool) -> bool:
 	_drop_load()
 	human.set_weapon("sword", human.armed_now() != "sword")
 	human.restart("u2/Sword_Block", 0.05, 1.6)
+	SwordFeel.jolt(human)
 	var at := global_transform * Vector3(0, 1.3, 0.55)
 	Sfx.play("sword_clash", at)
 	FX.clang(world, at)
@@ -1557,6 +1577,8 @@ func _physics_process(delta: float) -> void:
 	if _sway_t <= 0.0:
 		_sway_t = 0.5
 		human.sway_near()
+	if human.act != null and human.act.sway_on:
+		_feel()
 	# Người giữ trạm trên tàu vẫn làm việc khi ở xa (nạp pháo, kéo buồm), chỉ không chạy hoạt cảnh.
 	if far and state == "idle" and job != "station" and job != "follow":
 		return
@@ -1766,6 +1788,7 @@ func _combat(delta: float) -> void:
 					(_target as Fighter).guard_against(self)
 				else:
 					_target.call("hurt", damage, self, "sword")
+					SwordFeel.hitch(human)
 		if _atk_t >= 1.15:
 			_atk_t = -1.0
 			_atk_cd = randf_range(0.5, 1.3)
@@ -1808,6 +1831,8 @@ func _combat(delta: float) -> void:
 			on.y = 0.0
 			_step(on.normalized(), WALK, delta)
 			human.gait(Human.A_WALK, WALK)
+		elif dist > 7.0 and ship != null:
+			_chase_on_ship(tp, delta, true)
 		else:
 			human.play(Human.A_IDLE, 0.2)
 		_reload_step(delta)
@@ -1838,6 +1863,7 @@ func _combat(delta: float) -> void:
 			_atk_t = 0.0
 			_atk_hit = false
 			var swing: String = ["Sword_Attack", "u2/Sword_Regular_C"][randi() % 2]
+			_swing = swing
 			# Lưỡi tới đúng lúc tính sát thương (HIT_AT), khỏi "chém xong mới đau".
 			human.restart(swing, 0.12, float(Human.STRIKE[swing]) / HIT_AT)
 		else:
@@ -1902,7 +1928,7 @@ func _scan_bodies(delta: float) -> void:
 
 
 ## Đuổi trên tàu: đi thẳng khi cùng mặt sàn và còn nhích được, không thì theo lộ trình qua cầu thang.
-func _chase_on_ship(tp: Vector3, delta: float) -> void:
+func _chase_on_ship(tp: Vector3, delta: float, slow := false) -> void:
 	_chase_t -= delta
 	if _chase_t <= 0.0:
 		_chase_t = 0.6
@@ -1959,19 +1985,20 @@ func _chase_on_ship(tp: Vector3, delta: float) -> void:
 	var to := goal - position
 	var climbs := absf(to.y) > 0.6
 	to.y = 0.0
+	var spd := WALK if slow else RUN      # slow: vừa đi vừa nạp đạn
 	if to.length() < 0.2:
-		human.play(Human.A_SWORD_IDLE)
+		human.play(Human.A_IDLE if slow else Human.A_SWORD_IDLE)
 		return
 	var before := position
-	_step(to.normalized(), RUN, delta, climbs or not _chase.is_empty())
-	var still := position.distance_to(before) < RUN * delta * 0.3
+	_step(to.normalized(), spd, delta, climbs or not _chase.is_empty())
+	var still := position.distance_to(before) < spd * delta * 0.3
 	_chase_stuck = _chase_stuck + delta if still else 0.0
 	_still_t = _still_t + delta if still else 0.0
 	# Bị chắn (đồng đội, góc đồ) thì đứng thủ thế, không chạy tại chỗ.
 	if _still_t > 0.25:
-		human.play(Human.A_SWORD_IDLE)
+		human.play(Human.A_IDLE if slow else Human.A_SWORD_IDLE)
 	else:
-		human.gait(Human.A_JOG, RUN)
+		human.gait(Human.A_WALK if slow else Human.A_JOG, spd)
 
 
 func _search(delta: float) -> void:

@@ -6,13 +6,13 @@ extends RefCounted
 ## Khung khoá của tay: [t, khung toạ độ, vị trí lòng bàn tay, hướng ngón, hướng lòng bàn tay, độ nắm, chốt?]
 ## Khung toạ độ:
 ##   a  theo animation (không đè)          c / h / H  toạ độ model lúc đứng nghỉ, đi theo ngực / hông / đầu
-##   s  toạ độ model                        o  vật ngoài (obj, toạ độ toàn cục)
+##   s  toạ độ model                        o  vật ngoài (obj, toạ độ toàn cục)    l  nắp rương (def.lid, toạ độ của nắp)
 ##   m  kiếm đang cất trong vỏ              p  đang kéo khỏi vỏ: vị trí = phần đã rút 0..1, lưỡi luôn đi qua miệng vỏ
 ##   w  đặt theo kiếm: ngón = hướng lưỡi, lòng = hướng cạnh sắc (toạ độ ngực)
 ##   g  súng ở chỗ đeo                      v  đặt theo súng: ngón = hướng nòng, lòng = phía trên súng (toạ độ ngực)
 ##   G  khẩu súng đang cầm (toạ độ súng)    q  que thông nòng (z dọc que, 0 = đầu loe)
 
-const NEAR := 24.0            # xa hơn thì đổi vũ khí thẳng, không diễn
+static var NEAR := 24.0            # xa hơn thì đổi vũ khí thẳng, không diễn
 const MAX_BUSY := 26          # nhiều người cùng rút kiếm một lúc: ngần này người gần nhất là đủ
 const WRIST := 0.072          # cổ tay → giữa lòng bàn tay, dọc ngón
 const PALM := 0.028           # xương → mặt lòng bàn tay
@@ -32,6 +32,8 @@ var look := Vector3.INF             # điểm nhìn (toàn cục)
 var sway_on := false                # vỏ kiếm lắc theo bước chạy
 var lean := Vector3.ZERO            # [gập, vặn, nghiêng] cộng thêm ngoài động tác (đánh kiếm)
 var hips_off := Vector3.ZERO        # dời hông, hai bàn chân giữ chỗ (nhún, dồn trọng tâm)
+
+var follow := 0.0                   # tốc độ bám của lean / hips_off (1/s); 0 = không ai đang dùng
 
 var _w := 0.0                 # trọng số cả động tác (mờ vào / ra)
 var _out := {}                # động tác vừa xong đang mờ dần
@@ -180,6 +182,30 @@ func sway(on: bool) -> void:
 		sway_on = on
 		if on:
 			_wake()
+		else:
+			lean = Vector3.ZERO
+			hips_off = Vector3.ZERO
+			look = Vector3.INF
+			follow = 0.0
+
+
+## Xô người một nhịp rồi tự lò xo về (đỡ đòn, bị đỡ).
+func jolt(l: Vector3, hv: Vector3) -> void:
+	_lean_now += l
+	_hips_now += hv
+
+
+## Giữ animation gần như đứng lại sec giây rồi trả tốc độ cũ. Đổi sang animation khác trong lúc đó thì thôi.
+func hold_anim(sec: float) -> void:
+	if _hold_t > 0.0:
+		return
+	_hold_t = sec
+	_hold_v = human.anim.speed_scale
+	human.anim.speed_scale = _hold_v * 0.08
+
+
+var _hold_t := 0.0
+var _hold_v := 1.0
 
 
 func tick(delta: float) -> void:
@@ -197,6 +223,8 @@ func tick(delta: float) -> void:
 					_fire(e[1])
 					if not busy():
 						break
+			if busy() and def.has("tick"):
+				(def.tick as Callable).call(t)
 			if busy() and lp.is_empty() and t >= float(def.dur):
 				t = float(def.dur)
 				_close(false)
@@ -210,7 +238,11 @@ func tick(delta: float) -> void:
 		_gun_soft = move_toward(_gun_soft, 0.0, delta / 0.15) if rig.gun_at == "R" else 0.0
 		if rig.gun_at == "R":
 			rig.gun.transform = ArmsRig.gun_in_hand().interpolate_with(_gun_from, _gun_soft * _gun_soft * (3.0 - 2.0 * _gun_soft))
-	var k := 1.0 - exp(-9.0 * delta)
+	if _hold_t > 0.0:
+		_hold_t -= delta
+		if _hold_t <= 0.0 and is_equal_approx(human.anim.speed_scale, _hold_v * 0.08):
+			human.anim.speed_scale = _hold_v
+	var k := 1.0 - exp(-(follow if follow > 0.0 else 8.0) * delta)
 	_lean_now = _lean_now.lerp(lean, k)
 	_hips_now = _hips_now.lerp(hips_off, k)
 	_tick_look(delta)
@@ -333,6 +365,9 @@ func solve(sk: Skeleton3D) -> void:
 		_settle_sheath(sk)
 	if rig.b_gun >= 0:
 		_gstow = sk.get_bone_global_pose(sk.get_bone_parent(rig.b_gun)) * sk.get_bone_rest(rig.b_gun)
+		if str(rig._spec.get("gun_slot", "")).begins_with("lung"):
+			_gstow = _lie_on_back(_gstow, _gstow.origin, rig.rest_gun * Vector3(0, 0, 0.55))
+			sk.set_bone_global_pose(rig.b_gun, _gstow)
 	if d.is_empty() or w <= 0.001:
 		_solved = false
 		return
@@ -454,6 +489,10 @@ func _key(sk: Skeleton3D, s: String, k: Array) -> Transform3D:
 			return _touch(s, _head, p, k[3], k[4])
 		"o":
 			return _touch(s, sk.global_transform.affine_inverse() * obj, p, k[3], k[4])
+		"l":
+			var ln: Variant = (def if busy() else _out).get("lid")
+			if is_instance_valid(ln):
+				return _touch(s, sk.global_transform.affine_inverse() * (ln as Node3D).global_transform, p, k[3], k[4])
 	return _touch(s, Transform3D.IDENTITY, p, k[3], k[4])
 
 
@@ -542,11 +581,20 @@ func _settle_sheath(sk: Skeleton3D) -> void:
 			var r := Basis(Vector3.RIGHT, _c_now.x) * Basis(Vector3.BACK, _c_now.z)
 			x = Transform3D(r * x.basis, piv + r * (x.origin - piv))
 		x = _clear_leg(sk, x, piv, b)
+	elif str(rig._spec.get("slot", "")) == "lung":
+		x = _lie_on_back(x, piv, rig.rest_melee * Vector3(0, 0, float(b.tip)))
 	_stow = x
 	if _sheath_back > 0.0:
 		var e := _sheath_back * _sheath_back * (3.0 - 2.0 * _sheath_back)
 		x = x * Transform3D.IDENTITY.interpolate_with(_sheath_from, e)
 	sk.set_bone_global_pose(rig.b_melee, x)
+
+
+## Đồ đeo chéo lưng buộc ở vai nhưng đầu dưới tựa vào thắt lưng: cúi người thì đầu dưới theo hông, không chổng ra sau.
+func _lie_on_back(x: Transform3D, piv: Vector3, low: Vector3) -> Transform3D:
+	var at := _chest * low
+	var r := ClimbPose._arc(at - piv, at.lerp(_hips * low, 0.62) - piv)
+	return Transform3D(r * x.basis, piv + r * (x.origin - piv))
 
 
 ## Đùi trái đưa ra sau / ra ngoài thì gạt vỏ ra, không để vỏ cắm vào chân; quỳ thấp thì mũi vỏ nâng khỏi mặt đất.

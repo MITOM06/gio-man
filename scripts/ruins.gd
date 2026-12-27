@@ -450,6 +450,7 @@ func foot_option(p: Vector3) -> Dictionary:
 			if d < rr and d < bd:
 				bd = d
 				best = {"type": "ruin", "site": id, "idx": i, "dist": d, "radius": rr, "text": _text(id, it)}
+				best.merge(HandDeed.item(it, p))
 	return best
 
 
@@ -574,7 +575,7 @@ func _open_chest(id: String, it: Dictionary) -> void:
 	_flag(id, "relic")
 	var n: Node3D = it.get("node")
 	if is_instance_valid(n):
-		n.queue_free()
+		ChestAct.spring(n, HandDeed.instant)      # rương rỗng nằm lại, nắp mở
 	var g := int(float(SITES[id]["gold"]) * (1.0 + Mates.bonus("loot")))
 	Game.add_gold(g)
 	Sfx.play("chest_open")
@@ -869,13 +870,15 @@ func _item(t: String, at: Vector3, extra := {}) -> Dictionary:
 
 ## Rương: Island.chest_node + ánh vàng. free = mở được không cần giải đố.
 func _chest(pos: Vector3, yaw: float, free := false) -> void:
-	if has_flag(_id, "chest"):
-		return
 	var n := Island.chest_node()
 	n.position = pos - Vector3(0, 0.05, 0)
 	n.rotation.y = yaw
 	n.scale = Vector3.ONE * 1.1
 	_root.add_child(n)
+	_cyl_col(pos, 0.5, 0.9)
+	if has_flag(_id, "chest"):
+		ChestAct.set_angle(n, ChestAct.OPEN)
+		return
 	var glow := OmniLight3D.new()
 	glow.light_color = Color(1.0, 0.82, 0.35)
 	glow.light_energy = 1.2

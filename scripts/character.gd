@@ -126,6 +126,7 @@ var _atk_hold := false           # nhát chém chờ tay phải cất súng, c�
 var loading := false             # đang diễn nạp đạn (đi chậm)
 var _load_k0 := -1.0             # nạp đạn: phần thời gian đã trôi lúc bắt đầu diễn (-1 = chưa diễn)
 var _load_a0 := 0.0
+var deed: HandDeed               # việc tay đang làm: mở rương, nhặt đồ, mở cửa, cạy khoá...
 var _load_wait := 0.0            # vừa bị ngắt: chờ yên chừng này mới cúi xuống nạp tiếp
 
 
@@ -147,6 +148,7 @@ func _ready() -> void:
 	human = Human.create("player")
 	add_child(human)
 	human.acts().sway(true)
+	deed = HandDeed.new(self)
 
 	pivot = Node3D.new()
 	pivot.position = Vector3(0, 1.55, 0)
@@ -214,6 +216,7 @@ func hurt(dmg: float, attacker: Node, kind: String) -> void:
 		if facing_dir().dot(to.normalized()) > 0.1:
 			Sfx.play("sword_clash", global_position)
 			attacker.call("stagger", 1.0)
+			SwordFeel.jolt(human)
 			FX.clang(world, global_position + Vector3(0, 1.3, 0) + to.normalized() * 0.55)
 			FX.hit_stop(0.08)
 			FX.kick(0.012, 0.022)
@@ -634,7 +637,7 @@ func look(dx: float, dy: float) -> void:
 
 ## Tay đang rảnh để rút / tra vũ khí.
 func can_arm() -> bool:
-	return alive and _down_t <= 0.0 and _heal_t <= 0.0 and work_anim == "" and level in ["land", "deck", "hold", "top"]
+	return alive and _down_t <= 0.0 and _heal_t <= 0.0 and work_anim == "" and not deed.on and level in ["land", "deck", "hold", "top"]
 
 
 ## Phím R: rút kiếm ra cầm sẵn / tra vào vỏ.
@@ -715,6 +718,27 @@ func _swing_anim() -> void:
 	human.restart(swing, 0.08, float(Human.STRIKE[swing]) / SWING_HIT * float(_blade().rate))
 
 
+## Đà, trọng tâm, mắt nhìn đối thủ lúc cầm kiếm (SwordFeel).
+func _sword_feel(delta: float) -> void:
+	if _atk_t >= 0.0 and not _atk_hold and alive:
+		SwordFeel.strike(human, _atk_t / SWING_HIT, COMBO[_combo], 0.0 if _moving else 1.0)
+	elif blocking and alive and human.armed_now() == "sword":
+		SwordFeel.brace(human, 0.0 if _moving else 1.0)
+	else:
+		SwordFeel.rest(human)
+	_eye_t -= delta
+	if _eye_t <= 0.0:
+		_eye_t = 0.2
+		_eye = _nearest_foe(8.0) as Node3D if alive and _down_t <= 0.0 and human.armed_now() == "sword" and level in ["land", "deck", "hold"] else null
+		if _eye is Fighter and (_eye as Fighter).state in ["surrender", "sleep"]:
+			_eye = null
+	SwordFeel.eye(human, _eye)
+
+
+var _eye: Node3D = null
+var _eye_t := 0.0
+
+
 func shoot() -> void:
 	if not alive or reload_t > 0.0 or not aiming or _act_t > 0.0 or level == "swim" or level == "dive":
 		return
@@ -776,6 +800,8 @@ func free_hands() -> void:
 func break_act() -> void:
 	loading = false
 	_load_wait = 0.6
+	if deed.on:
+		deed.stop()
 	if human.act != null and human.act.busy() and not human.swapping():
 		human.act.cancel(0.12)
 
@@ -925,6 +951,7 @@ func _physics_process(delta: float) -> void:
 	_down_t = maxf(0.0, _down_t - delta)
 	_block_t = _block_t + delta if blocking else 0.0
 	_lay_step(delta)
+	_sword_feel(delta)
 	if alive and _down_t <= 0.0 and has_meta("lay"):
 		remove_meta("lay")
 		_lay_to = {}
@@ -964,6 +991,15 @@ func _physics_process(delta: float) -> void:
 	if move.length() > 1.0:
 		move = move.normalized()
 
+	if deed.on:
+		if level in ["land", "deck", "hold", "top", "swim"]:
+			move = deed.steer(delta, not blocked)
+			ix = 0.0
+			iy = 0.0
+			blocked = blocked or deed.on
+		else:
+			deed.stop()
+
 	if level == "plunge":
 		_do_plunge(delta)
 		_apply_cam(delta)
@@ -995,6 +1031,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if level == "swim":
 		_do_swim(delta, ix, iy, move, blocked)
+		if deed.on and deed.acting and level == "swim":
+			deed.float_pose(delta)
 		_do_stamina(delta)
 		_apply_cam(delta)
 		return
@@ -1075,6 +1113,7 @@ func _physics_process(delta: float) -> void:
 					and civ.swing(self, float(_blade().reach), float(_blade().dmg) * Economy.melee_mult() * (0.7 if winded else 1.0)):
 				hit_any = true
 			if hit_any:
+				SwordFeel.hitch(human)
 				Sfx.play("sword_hit", global_position)
 				FX.hit_stop(0.065)
 				FX.kick(-0.018, 0.012)
@@ -1085,6 +1124,7 @@ func _physics_process(delta: float) -> void:
 				_combo_t = 0.0
 				human.set_upper("", 0.0)
 				human.restart(Human.A_SWORD_IDLE, 0.2)
+				SwordFeel.jolt(human, 1.2)
 				FX.kick(0.012, 0.022)
 		if _atk_t >= 0.72:
 			_atk_t = -1.0
@@ -1095,6 +1135,8 @@ func _physics_process(delta: float) -> void:
 		move = _roll_dir
 	elif crouching:
 		spd = CROUCH
+	elif deed.on:
+		spd = HandDeed.SPEED
 	elif aiming or blocking:
 		spd = WALK * (0.72 if aiming and bool(_gun().two) else 1.0)
 	elif loading:
@@ -2192,6 +2234,8 @@ func _update_anim() -> void:
 			human.restart(Human.A_JUMP_LAND, 0.06, 1.8)
 		_air_t = 0.0
 	_land_t = maxf(0.0, _land_t - dt)
+	if deed.acting:
+		return
 	if work_anim != "":
 		armed = false
 		human.set_weapon("none", false, true)
@@ -2296,7 +2340,9 @@ func use_heal() -> String:
 	blocking = false
 	free_hands()
 	human.set_upper("", 0.0)
-	human.restart("Fixing_Kneeling" if id == "bang" else "u2/Consume", 0.2, 1.0)
+	human.restart("Fixing_Kneeling" if id == "bang" else Human.A_IDLE, 0.2, 1.0)
+	human.swap_now()
+	human.acts().start(ActDefs.heal(human, id, _heal_t))
 	return ""
 
 

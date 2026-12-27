@@ -68,6 +68,11 @@ func shoot_from(views: Array) -> void:
 	cams.clear()
 	if out == "":
 		return
+	var own := OS.get_environment("GM_VIEW")        # góc riêng để soi gần: "độ,cao,xa,fov;..."
+	if own != "":
+		views = []
+		for v: String in own.split(";"):
+			views.append(Array(v.split_floats(",")))
 	for v: Array in views:
 		var sv := SubViewport.new()
 		sv.size = cell
@@ -315,3 +320,312 @@ func p_linh() -> void:
 				t[0] = tt, 0.2)
 		ok(g._loaded, gun + "_linh_nap", "%.1f s" % t[0])
 		_drop(g)
+
+
+# ---------- Rương, việc vặt, cạy khoá ----------
+
+func _chest_at(p: Vector3, yaw: float) -> Node3D:
+	var n := Island.chest_node()
+	n.scale = Vector3.ONE * 1.1
+	n.rotation.y = yaw
+	w.add_child(n)
+	n.global_position = p
+	return n
+
+
+func p_ruong() -> void:
+	shoot_from([[62.0, 0.75, 4.6, 27.0], [92.0, 0.75, 4.6, 27.0], [215.0, 0.75, 4.6, 27.0]])
+	var f := ch.facing_dir()
+	var floor_y := ch.global_position.y
+	var at := ch.global_position + f * 2.0
+	# Đứng trước mặt rương.
+	var n := _chest_at(Vector3(at.x, floor_y, at.z), ch.yaw + PI)
+	var got := [0]
+	var bump := func() -> void: got[0] += 1
+	ch.deed.start("ruong", {"node": n}, bump)
+	await film("ruong_mo", 4.2)
+	ok(got[0] == 1 and ChestAct.angle(n) < -1.6, "mo_ruong", "nắp %.2f" % ChestAct.angle(n))
+	ok(not ch.deed.on, "mo_ruong_xong_thi_thoi")
+	n.queue_free()
+	# Đứng sau lưng rương: phải đi vòng ra trước.
+	await wait(0.3)
+	at = ch.global_position + ch.facing_dir() * 1.5
+	n = _chest_at(Vector3(at.x, floor_y, at.z), ch.yaw)
+	ch.deed.start("ruong", {"node": n}, bump)
+	var t := 0.0
+	while ch.deed.on and not ch.deed.acting and t < 4.0:
+		await wait(0.05)
+		t += 0.05
+	var side := (ch.global_position - n.global_position).normalized().dot(n.global_basis.z.normalized())
+	ok(ch.deed.acting and side > 0.9, "di_vong_ra_truoc_ruong", "%.1f s" % t)
+	# Bị đánh giữa chừng: bỏ dở, chưa được vàng, nắp sập lại.
+	await wait(1.15)
+	ok(ChestAct.angle(n) < -0.2, "nap_dang_len_theo_tay", "%.2f" % ChestAct.angle(n))
+	ch.hurt(1.0, null, "sword")
+	ok(not ch.deed.on and got[0] == 1, "bi_danh_thi_ngat")
+	await film("ruong_bi_danh", 0.8)
+	ok(ChestAct.angle(n) > -0.05, "nap_sap_lai", "%.2f" % ChestAct.angle(n))
+	n.queue_free()
+
+
+func p_viec() -> void:
+	shoot_from([[20.0, 0.9, 4.6, 27.0], [100.0, 0.9, 4.6, 27.0]])
+	var only := OS.get_environment("GM_GUN")
+	for row: Array in [["nhat", 0.05, "tui_tien"], ["nhat", 0.85, "tui_tien"], ["cua", 1.0, ""], ["den", 1.0, ""], ["keo", 1.1, ""], ["xoay", 1.1, ""], ["go", 1.45, ""], ["doc", 1.4, ""], ["tien", 1.1, ""], ["lam", 0.2, ""], ["dao", 0.05, ""], ["uong", 1.0, ""]]:
+		if only != "" and row[0] != only:
+			continue
+		var got := [0]
+		var mark := MeshInstance3D.new()
+		var sp := SphereMesh.new()
+		sp.radius = 0.025
+		sp.height = 0.05
+		mark.mesh = sp
+		mark.material_override = GeoKit.flat("dt_mark", Color(1, 0.1, 0.1), 0.5)
+		w.add_child(mark)
+		var at := ch.global_position + ch.facing_dir() * 0.8 + Vector3(0, float(row[1]), 0)
+		mark.global_position = at
+		var opt := {"at": at}
+		if row[2] != "":
+			opt["prop"] = row[2]
+		ch.deed.start(row[0], opt, func() -> void: got[0] += 1)
+		await film("viec_%s_%d" % [row[0], int(float(row[1]) * 100.0)], 3.4 if row[0] == "dao" else (2.6 if row[0] in ["lam", "uong"] else 1.9))
+		ok(got[0] == 1 and not ch.deed.on, "viec_" + str(row[0]))
+		mark.queue_free()
+		await wait(0.25)
+
+
+func p_hoi() -> void:
+	shoot_from([[-25.0, 0.95, 4.2, 27.0], [35.0, 0.95, 4.2, 27.0]])
+	Game.kit["bang"] = 3
+	Game.kit["thuoc"] = 0
+	ch.hp = ch.max_hp * 0.8
+	var why := ch.use_heal()
+	await film("hoi_bang", 2.0)
+	ok(why == "" and Game.kit["bang"] == 2, "bang_bo", why)
+	Game.kit["bang"] = 0
+	Game.kit["thuoc"] = 2
+	ch.hp = ch.max_hp * 0.3
+	ch.use_heal()
+	await film("hoi_thuoc", 3.4, Callable(), 0.2)
+	ok(Game.kit["thuoc"] == 1, "uong_thuoc")
+
+
+func p_khoa() -> void:
+	shoot_from([[70.0, 0.80, 3.4, 27.0], [92.0, 0.75, 4.2, 27.0], [208.0, 1.15, 3.0, 27.0]])
+	# Một cánh cửa giả.
+	var f := ch.facing_dir()
+	var door := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1.0, 2.0, 0.06)
+	door.mesh = bm
+	door.material_override = GeoKit.flat("dt_door", Color(0.32, 0.22, 0.14), 0.9)
+	w.add_child(door)
+	door.rotation.y = ch.yaw
+	door.global_position = ch.global_position + f * 1.6 + Vector3(0, 1.0, 0)
+	var lock := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.03
+	cm.bottom_radius = 0.03
+	cm.height = 0.012
+	lock.mesh = cm
+	lock.material_override = GeoKit.flat("dt_lock", Color(0.7, 0.55, 0.25), 0.4, 0.8)
+	w.add_child(lock)
+	var at := door.global_position + Vector3(0, -0.02, 0) - f * 0.036 + f.cross(Vector3.UP) * 0.38
+	lock.global_position = at
+	lock.global_basis = Basis(Quaternion(Vector3.UP, -f))
+	var r := {"done": 0, "stop": 0}
+	ch.deed.pick_lock(at, -f, 3.0, func() -> void: r.done += 1, func() -> void: r.stop += 1)
+	await wait(2.2)
+	var p0 := ch.deed.progress
+	await film("khoa_cay", 4.6, Callable(), 0.2)
+	ok(p0 > 0.05 and p0 < 1.0, "tien_do_tang", "%.2f" % p0)
+	ok(r.done == 1 and r.stop == 0 and not ch.deed.on, "cay_xong")
+	await wait(0.4)
+	ch.deed.pick_lock(at, -f, 3.0, func() -> void: r.done += 1, func() -> void: r.stop += 1)
+	await wait(2.0)
+	ch.deed.stop()
+	ok(r.done == 1 and r.stop == 1 and not ch.deed.on, "bo_do_duoc")
+	await wait(0.4)
+	door.queue_free()
+	lock.queue_free()
+
+
+# ---------- Đấu kiếm, chỗ đeo, phố ----------
+
+func p_danh() -> void:
+	shoot_from([[30.0, 1.0, 5.2, 27.0], [88.0, 1.0, 5.2, 27.0], [205.0, 1.0, 5.2, 27.0]])
+	ch.max_hp = 1e6
+	ch.hp = 1e6
+	var f := _foe(ch.global_position + ch.facing_dir() * 1.7, "pirate")
+	f.has_pistol = false
+	f.hp = 1e5
+	f.max_hp = 1e5
+	f.alert(ch, false)
+	ch.toggle_blade()
+	await wait(0.7)
+	Fighter.parry_chance = 0.0
+	f._atk_cd = 9.0
+	var y0 := [9.0]
+	var hp0 := f.hp
+	await film("danh_combo", 2.3, func(_t: float) -> void:
+		f._atk_cd = 9.0
+		y0[0] = minf(y0[0], ch.human.act._hips_now.y)
+		ch.stamina = 1.0
+		if ch._atk_t < 0.0:
+			ch.attack())
+	ok(f.hp < hp0 - 60.0, "chem_trung", "máu -%d" % int(hp0 - f.hp))
+	ok(y0[0] < -0.02, "don_trong_tam", "hông %.3f m" % y0[0])
+	ok(ch.human.act.look.distance_to(f.global_position + Vector3(0, 1.5, 0)) < 1.0, "mat_nhin_doi_thu")
+	await wait(0.8)
+	ok(ch.human.act._hips_now.length() < 0.01 and ch.human.act._lean_now.length() < 0.02, "het_don_thi_ve_dang")
+	# Đỡ đòn của địch.
+	press("block")
+	f._atk_cd = 0.0
+	await film("danh_do", 2.3, func(_t: float) -> void: f._atk_cd = minf(f._atk_cd, 0.05))
+	press("block", false)
+	ok(ch.hp > 1e6 - 40.0, "do_duoc", "mất %d" % int(1e6 - ch.hp))
+	Fighter.parry_chance = 0.25
+	_drop(f)
+
+
+func p_deo() -> void:
+	ok(ArmsRig.clean_wear(null) == {"kiem": "hong", "sung": "nguc"} and ArmsRig.clean_wear({"kiem": 3, "sung": "that_lung", "x": 1}) == {"kiem": "hong", "sung": "that_lung"}, "loc_cho_deo_trong_file_luu")
+	shoot_from([[14.0, 1.1, 4.4, 27.0], [92.0, 1.1, 4.4, 27.0], [195.0, 1.1, 4.4, 27.0]])
+	var h := ch.human
+	for row: Array in [["kiem_dai", "lung", "that_lung"], ["riu", "lung", "that_lung"], ["kiem_dai", "hong", "nguc"]]:
+		w.set_wear("kiem", row[1])
+		w.set_wear("sung", row[2])
+		h.set_arms(row[0], "sung_ngan")
+		Game.melee = row[0]
+		ok(h.rig.slot == row[1], "deo_%s_%s" % [row[0], row[1]])
+		await wait(0.3)
+		if ch.armed:
+			ch.toggle_blade()
+			await wait(1.2)
+		ch.toggle_blade()
+		await film("deo_%s_%s_rut" % [row[0], row[1]], 0.8)
+		ok(h.armed_now() == "sword", "rut_%s_%s" % [row[0], row[1]])
+		ch.toggle_blade()
+		await film("deo_%s_%s_tra" % [row[0], row[1]], 1.1)
+		ok(h.armed_now() == "none", "tra_%s_%s" % [row[0], row[1]])
+	w.set_wear("sung", "that_lung")
+	await wait(0.2)
+	press("aim")
+	await film("deo_sung_that_lung", 0.9)
+	press("aim", false)
+	await wait(0.8)
+	# Lưu rồi nạp lại (không ghi file): chỗ đeo còn nguyên; save cũ chưa có trường này thì về mặc định.
+	w.set_wear("kiem", "lung")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(Game.save_data()))
+	w.set_wear("kiem", "hong")
+	Game.apply_save(d)
+	ok(Game.wear == {"kiem": "lung", "sung": "that_lung"}, "luu_nap_cho_deo")
+	d.erase("wear")
+	Game.apply_save(d)
+	ok(Game.wear == ArmsRig.clean_wear(null), "save_cu_ve_mac_dinh")
+
+
+func p_pho() -> void:
+	shoot_from([[20.0, 1.0, 7.0, 34.0], [90.0, 1.0, 7.0, 34.0]])
+	var cr: Crowd = null
+	for c_v: Crowd in w.crowds:
+		if c_v.isl == w.islands[0]:
+			cr = c_v
+	await wait(0.6)
+	var who: Crowd.Citizen = null
+	var gd: Crowd.Citizen = null
+	for c: Crowd.Citizen in cr.people:
+		if c.kind == "walker" and who == null and cr._on_pier(c.global_position.x, c.global_position.z) == false:
+			who = c
+		if c.kind == "guard" and gd == null:
+			gd = c
+	Game.notoriety = 0.0
+	var spot := func(c: Crowd.Citizen, d: float) -> void:
+		var dir := Vector3(sin(c.rotation.y), 0, cos(c.rotation.y))
+		var p := c.global_position + dir * d
+		ch.place(Vector3(p.x, cr.ground_y(p.x, p.z) + 0.1, p.z), atan2(-dir.x, -dir.z))
+	spot.call(who, 2.4)
+	await wait(0.4)
+	ok(who.wary <= 0.0, "tay_khong_thi_dan_khong_so")
+	ch.toggle_blade()
+	on = who
+	var d0 := who.global_position.distance_to(ch.global_position)
+	await film("pho_dan_lui", 2.3, Callable(), 0.2)
+	var d1 := who.global_position.distance_to(ch.global_position)
+	ok(who.wary > 0.0 and d1 > minf(d0 + 0.5, 3.6), "dan_lui_ra", "%.1f → %.1f m" % [d0, d1])
+	spot.call(gd, 6.0)
+	BladeFear._warn_ms = -99999
+	on = gd
+	await film("pho_linh_nhac", 4.4, Callable(), 0.4)
+	ok(BladeFear._warn_ms > 0 and is_instance_valid(gd), "linh_nhac_cat_kiem")
+	ch.toggle_blade()
+	await wait(1.5)
+	ok(gd.wary <= 0.0 and Game.notoriety == 0.0 and cr.guards_fighting.is_empty(), "cat_kiem_thi_thoi_khong_truy_na")
+	on = ch
+
+
+# ---------- Vật thật trong game (đi qua phím F) ----------
+
+func _press_f(want: String, tag: String, label: String, secs: float, step := 0.2) -> bool:
+	w._update_foot()
+	var got := str(w._foot_opt.get("type", "không"))
+	ok(got == want, tag + "_nut_F", got)  # no-tr
+	if got != want:
+		return false
+	w._interact()
+	ok(ch.deed.on, tag + "_co_dien")
+	await film(label, secs, Callable(), step)
+	return true
+
+
+func p_that() -> void:
+	shoot_from([[60.0, 0.8, 4.8, 30.0], [150.0, 0.8, 4.8, 30.0]])
+	# Rương trên đảo.
+	var isl: Island = null
+	for i: Island in w.islands:
+		if isl == null and not i.chests.is_empty() and not i.deferred:
+			isl = i
+	var c: Dictionary = isl.chests[0]
+	var n: Node3D = c["node"]
+	w._land_island = isl
+	var p := n.global_position + n.global_basis.z.normalized() * 1.6 + n.global_basis.x.normalized() * 0.5
+	ch.place(isl.surface_point(p.x - isl.global_position.x, p.z - isl.global_position.z) + Vector3(0, 0.2, 0), 0.0)
+	await wait(0.6)
+	w._land_island = isl
+	var g0 := Game.gold
+	if await _press_f("chest", "ruong_dao", "that_ruong_dao", 4.6):
+		ok(Game.gold > g0 and is_instance_valid(n) and ChestAct.angle(n) < -1.6 and Game.chests_opened.has(c["id"]), "ruong_dao_xong", "+%d" % (Game.gold - g0))
+		w._update_foot()
+		ok(str(w._foot_opt.get("type", "")) != "chest", "ruong_da_mo_thi_het_nut_F")
+	# Rương dưới đáy biển.
+	for site: Node in w.dive_sites:
+		var chs: Array = site.get("chests")
+		if chs.is_empty():
+			continue
+		var cn: Node3D = chs[0]["node"]
+		var side := cn.global_basis.z.normalized()
+		var at := cn.global_position + side * 1.7 + Vector3(0, 0.4, 0)
+		ch.enter_water(Vector3(at.x, -1.0, at.z), 0.0)
+		press("crouch")
+		await wait(0.4)
+		ch.global_position = at
+		await wait(0.5)
+		g0 = Game.gold
+		ok(ch.level == "swim" and ch.underwater, "dang_lan")
+		if await _press_f("sea_chest", "ruong_bien", "that_ruong_bien", 4.6):
+			ok(Game.gold > g0 and ChestAct.angle(cn) < -1.6, "ruong_bien_xong", "+%d" % (Game.gold - g0))
+			ok(ch.level == "swim" and not ch.deed.on, "lan_tiep_duoc")
+		press("crouch", false)
+		break
+	# Cửa khoang thuyền trưởng.
+	var s: Ship = w.player_ship
+	var cb := ShipLayout.cabin(s.prof)
+	if cb.is_empty():
+		print("DONGTAC thuyền này không có khoang, bỏ qua cửa")  # no-tr
+		return
+	var zq := float(cb.z0) - 1.1
+	w._enter_deck(Vector3(0.3, ShipLayout.floor_y(s.prof, 0.3, zq), zq), 0.0)
+	await wait(0.8)
+	var was := s.door_wanted("cabin")
+	if await _press_f("door", "cua_khoang", "that_cua", 2.0, 0.1):
+		ok(s.door_wanted("cabin") != was, "cua_mo")
