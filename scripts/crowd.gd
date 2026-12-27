@@ -843,7 +843,6 @@ func hit(c: Citizen, dmg: float, from: Vector3, kind: String) -> String:
 	var dir := c.global_position - from
 	dir.y = 0.0
 	FX.blood(world, at, dir)
-	FX.flash_body(c.human)
 	if kind == "sword":
 		FX.impact(world, at - dir.normalized() * 0.3, -dir)
 	c.human.anim.active = true

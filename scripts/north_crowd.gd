@@ -1069,7 +1069,6 @@ func _knock(c: Folk, from: Vector3) -> void:
 	var dir := c.global_position - from
 	dir.y = 0.0
 	FX.blood(world, c.global_position + Vector3(0, 1.2, 0), dir)
-	FX.flash_body(c.human)
 	c.human.anim.active = true
 	c.human.set_wounds(1.0)
 	_hide_tools(c)

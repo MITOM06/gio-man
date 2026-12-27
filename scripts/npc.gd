@@ -212,7 +212,6 @@ func civ_hit(w: Node, dmg: float, from: Vector3, kind: String, essential: bool) 
 	var dir := global_position - from
 	dir.y = 0.0
 	FX.blood(w, at, dir)
-	FX.flash_body(human)
 	if kind == "sword":
 		FX.impact(w, at - dir.normalized() * 0.3, -dir)
 	hp -= dmg

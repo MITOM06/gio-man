@@ -1490,8 +1490,6 @@ func _hit_fx(attacker: Node, kind: String) -> void:
 	var dir := (global_position - from.global_position) if from != null else Vector3.ZERO
 	dir.y = 0.0
 	FX.blood(world, at, dir)
-	if kind != "fire":
-		FX.flash_body(human)
 	if kind == "sword":
 		FX.impact(world, at - dir.normalized() * 0.3, -dir)
 
@@ -1543,7 +1541,17 @@ func _update_rod() -> void:
 			_rod.update_line()
 
 
+const HALF_R := 26.0      # xa chỗ đang nhìn hơn chừng này thì tính cách khung, khung sau bù giờ khung trước
+var _owed := 0.0
+var _far_off := false
+
+
 func _physics_process(delta: float) -> void:
+	if _far_off and trav.is_empty() and (Engine.get_physics_frames() + get_instance_id()) % 2 == 0:
+		_owed += delta
+		return
+	delta += _owed
+	_owed = 0.0
 	_update_rod()
 	load_wounds()
 	if not alive:
@@ -1565,11 +1573,14 @@ func _physics_process(delta: float) -> void:
 		visible = global_position.distance_to(at) < 170.0
 		_do_trav(delta)
 		return
-	if ship != null and state == "idle":
-		_keep_apart(delta)
+	# Tính 1/3 số khung cho nhẹ (như _separate), bù bằng quãng dịch gấp ba.
+	if ship != null and state == "idle" and (Engine.get_physics_frames() + get_instance_id()) % 3 == 0:
+		_keep_apart(delta * 3.0)
 	# Ở xa người chơi thì đứng yên cho nhẹ máy.
 	var focus: Vector3 = world.call("focus_position")
-	var far := global_position.distance_to(focus) > 90.0
+	var off := global_position.distance_to(focus)
+	var far := off > 90.0
+	_far_off = off > HALF_R
 	human.anim.active = not far
 	# Người ở xa không vẽ: mỗi người hơn chục mảnh (mũ, mặt, vũ khí) nên rất tốn khi cả đội tàu cùng hiện.
 	visible = global_position.distance_to(focus) < 170.0
