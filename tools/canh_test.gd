@@ -200,6 +200,8 @@ static func _do(a: PackedStringArray) -> void:
 			o2.queue_free()
 			a2.queue_free()
 			print("CANH bo_nho hinh=", int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0), " MB")
+		"vatly":     # bước vật lý tốn ở đâu: bấm giờ từng nhóm node, thêm giá từng hàm của người đang đánh (micro giây / người)
+			await _physics_cost()
 		"goi":       # gọi hàm của daynight / weather / ocean: goi daynight ten_ham
 			(w.get(a[1]) as Node).call(a[2])
 		"nhay":
@@ -368,3 +370,69 @@ static func _aim() -> void:
 		"nuoc":
 			cam.global_position = ch.global_position + Vector3(0, 1.0, 5.0)
 			cam.look_at(ch.global_position + Vector3(0, 1.6, -14.0))
+
+
+static func _physics_cost() -> void:
+	var men: Array[Fighter] = []
+	var st := {}
+	for f_v: Variant in w.get("combatants"):
+		if is_instance_valid(f_v) and f_v is Fighter:
+			men.append(f_v)
+			var k := (str(f_v.state) if f_v.alive else "chet") + ("" if f_v.visible else "_an")
+			st[k] = int(st.get(k, 0)) + 1
+	print("CANH vatly nguoi=", men.size(), " ", st)
+	# Mọi node đang chạy _physics_process, gom theo script.
+	var groups := {}
+	for n: Node in w.get_tree().root.find_children("*", "", true, false):
+		if n.is_physics_processing() and n.get_script() != null:
+			var k2 := str((n.get_script() as Script).resource_path.get_file())
+			(groups.get_or_add(k2, []) as Array).append(n)
+	print("CANH vatly vat_dong=%d cap_cham=%d" % [Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS), Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS)])
+	# Tắt bước vật lý tự động, tự gọi từng node và bấm giờ: số của Godot (TIME_PHYSICS_PROCESS) là mức cao nhất trong giây, không phải trung bình.
+	_phys_on(groups, false)
+	var sum := {}
+	var top := {}
+	var worst := 0.0
+	var all := 0.0
+	const STEPS := 240
+	for i in STEPS:
+		await w.get_tree().physics_frame
+		var step := 0.0
+		for g: String in groups:
+			var t0 := Time.get_ticks_usec()
+			for n_v: Variant in groups[g]:
+				if is_instance_valid(n_v) and (n_v as Node).is_inside_tree():
+					(n_v as Node).call("_physics_process", 1.0 / 60.0)
+			var ms := (Time.get_ticks_usec() - t0) / 1000.0
+			sum[g] = float(sum.get(g, 0.0)) + ms
+			top[g] = maxf(float(top.get(g, 0.0)), ms)
+			step += ms
+		all += step
+		worst = maxf(worst, step)
+	print("CANH vatly tong=%.2f ms (cao nhat %.2f)" % [all / STEPS, worst])
+	for g: String in groups:
+		if float(sum[g]) / STEPS > 0.02 or float(top[g]) > 1.0:
+			print("CANH vatly %s x%d=%.2f ms (cao nhat %.2f)" % [g, (groups[g] as Array).size(), float(sum[g]) / STEPS, float(top[g])])
+	_phys_on(groups, true)
+	for fn: String in ["_keep_apart", "_separate", "_combat", "_foes", "_physics_process"]:
+		var t := 0
+		var c := 0
+		for f: Fighter in men:
+			if not is_instance_valid(f) or not f.alive or f.state != "combat":
+				continue
+			var t0 := Time.get_ticks_usec()
+			for i in 20:
+				if fn == "_foes":
+					f.call(fn)
+				else:
+					f.call(fn, 0.0)
+			t += Time.get_ticks_usec() - t0
+			c += 20
+		print("CANH vatly ham %s=%.1f us (%d nguoi)" % [fn, float(t) / maxi(c, 1), c / 20])
+
+
+static func _phys_on(groups: Dictionary, on: bool) -> void:
+	for g: String in groups:
+		for n_v: Variant in groups[g]:
+			if is_instance_valid(n_v):
+				(n_v as Node).set_physics_process(on)
