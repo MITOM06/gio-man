@@ -15,9 +15,6 @@ static func run(world: Node) -> void:
 	for e_v: Variant in (w.get("enemies") as Array).duplicate():
 		(e_v as Node).queue_free()
 	(w.get("enemies") as Array).clear()
-	if OS.get_environment("GM_QUAL") != "":
-		Settings.quality = int(OS.get_environment("GM_QUAL"))      # 0 thấp, 1 vừa, 2 cao (chỉ trong lượt này)
-		Settings.apply()
 	var h := OS.get_environment("GM_H")
 	(w.get("daynight") as Node).call("set_hour", float(h) if h != "" else 10.0)
 	(w.get("weather") as Node).call("set_state", "clear", true)
@@ -38,18 +35,35 @@ static func run(world: Node) -> void:
 			["ldia_nui", _v_main.bind(1500.0)], ["ldia_bien", _v_main.bind(-260.0)], ["tuyet", _v_wood.bind("tuyet_son", 1.65)],
 			["tuyet_xa", _v_sea.bind("thong_trang", 120.0, 6.0)], ["san_ho", _v_beach.bind("vanh_ngoc", 0.4)], ["nui_lua", _v_meadow.bind("hoa_son")],
 			["can_canh", _v_close.bind("suong_mu")], ["vach_da", _v_scan.bind(["da_vach_a", "da_vach_b", "da_vach_c"], 1.35, 0)], ["vach_da_2", _v_scan.bind(["da_vach_b"], 1.2, 1)],
-			["vach_da_3", _v_scan.bind(["da_vach_c"], 1.4, 2)], ["bo_da", _v_scan.bind(["da_bo_a", "da_bo_b"], 1.6, 0)], ["ruong", _v_crop], ["rap", _v_trample.bind("suong_mu")]]:
-		if not want.is_empty() and not str(v[0]) in want:
-			continue
-		await (v[1] as Callable).call()
-		await _wait(3.5)
-		print("AJ2 ", v[0], " ", await w._measure(), " mem=", int(OS.get_static_memory_usage() / 1048576.0), "MB vram=",
-			int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0), "MB tex=", int(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0), "MB")
-		await w._shot(str(v[0]))
-		if OS.get_environment("GM_AJ2_OFF") != "":
-			await _parts(str(v[0]))
+			["vach_da_3", _v_scan.bind(["da_vach_c"], 1.4, 2)], ["bo_da", _v_scan.bind(["da_bo_a", "da_bo_b"], 1.6, 0)], ["ruong", _v_crop], ["rap", _v_trample.bind("suong_mu")], ["do_nho", _v_small.bind("suong_mu")]]:
+		var qs: Array = [-1] if want.is_empty() or str(v[0]) in want else []
+		for q in 3:
+			if "%s@%d" % [v[0], q] in want:      # "rung@0" = góc rung ở mức đồ hoạ Thấp (1 Vừa, 2 Cao)
+				qs.append(q)
+		for q2: int in qs:
+			await _one(v, q2)
 	print("AJ2 OK")
 	w.get_tree().quit()
+
+
+## Một góc: đứng vào chỗ, đợi yên, đo, chụp. q < 0: giữ mức đồ hoạ đang có.
+static func _one(v: Array, q: int) -> void:
+	var name := str(v[0])
+	var was := Settings.quality
+	if q >= 0:
+		name += "_q%d" % q
+		Settings.quality = q                   # chỉ đổi trong lượt này, không ghi ra đĩa
+		Settings.apply()
+	await (v[1] as Callable).call()
+	await _wait(3.5)
+	print("AJ2 ", name, " ", await w._measure(), " mem=", int(OS.get_static_memory_usage() / 1048576.0), "MB vram=",
+		int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0), "MB tex=", int(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0), "MB")
+	await w._shot(name)
+	if OS.get_environment("GM_AJ2_OFF") != "":
+		await _parts(name)
+	if q >= 0:
+		Settings.quality = was
+		Settings.apply()
 
 
 ## GM_AJ2_OFF=1: tắt lần lượt từng phần để biết phần nào tốn GPU (ms mỗi khung).
@@ -326,6 +340,24 @@ static func _v_main(s: float) -> void:
 
 
 ## Sát đất: chất lượng cỏ, đất, thân cây khi nhìn từ 1 m.
+## Bày mấy món đồ nhỏ thay model Kenney (củi, hoa, chum, bí) thành một hàng để soi hình, cỡ và mặt lưới.
+static func _v_small(id: String) -> void:
+	await _v_close(id)
+	var f := -cam.global_basis.z
+	f = Vector3(f.x, 0.0, f.z).normalized()
+	var o := cam.global_position + f * 2.6
+	var names := ["log_stackLarge", "log_stack", "pot_large", "pot_small", "crop_pumpkin", "flower_redA", "flower_yellowA", "flower_purpleA"]
+	for i in names.size():
+		var mi := MeshInstance3D.new()
+		mi.mesh = Island._merged(Island.NATURE + str(names[i]) + ".glb")
+		mi.scale = Vector3.ONE * (1.4 if i < 2 else 1.3)
+		w.add_child(mi)
+		var q := o + f.cross(Vector3.UP) * ((i - 3.5) * 0.62)
+		mi.global_position = Vector3(q.x, o.y - 0.75, q.z)
+	cam.global_position.y = o.y + 0.15
+	cam.look_at(o + Vector3.DOWN * 0.55)
+
+
 static func _v_close(id: String) -> void:
 	await _v_wood(id, 1.65)
 	var p := cam.global_position

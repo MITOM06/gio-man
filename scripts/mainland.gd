@@ -205,6 +205,7 @@ func setup(w: Node) -> void:
 	proxy.position = Vector3(SW.x * COAST_U, 0.0, SW.y * COAST_U)
 	_mat = Island._terrain_mat()
 	VegLod.warm()
+	RockKit.warm()
 	for vg: Array in VEG:
 		var path := NATURE + str(vg[0]) + ".glb"
 		_meshes.append(null if bool(vg[1]) else Island._merged(path))

@@ -1088,7 +1088,10 @@ static func _collect(n: Node, xf: Transform3D, out: Array) -> void:
 static func _pieces(path: String) -> Array:
 	if _piece_cache.has(path):
 		return _piece_cache[path]
-	var out: Array = []
+	var out: Array = RockKit.small(path.get_file().get_basename()) if path.begins_with(NATURE) else []
+	if not out.is_empty():
+		_piece_cache[path] = out
+		return out
 	var ps: PackedScene = scene(path)
 	if ps == null:
 		push_warning("Island: thiếu asset " + path)  # no-tr
