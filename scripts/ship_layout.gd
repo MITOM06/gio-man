@@ -772,7 +772,9 @@ static func walk(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vector3, d
 
 
 static func _walk(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vector3, d: Vector2, below_ok: bool, stairs_ok := true, crew := false) -> Vector3:
-	var on_stair := not stair_at(p, from).is_empty()
+	var st := stair_at(p, from)
+	var on_stair := not st.is_empty()
+	var st_i := int(st.get("i", 0))
 	stairs_ok = stairs_ok or on_stair
 	var cur_deck := deck_of(p, from)
 	for c: Vector2 in [Vector2(from.x + d.x, from.z + d.y), Vector2(from.x + d.x, from.z), Vector2(from.x, from.z + d.y)]:
@@ -788,9 +790,9 @@ static func _walk(p: Dictionary, deck_ob: Array, hold_ob: Array, from: Vector3, 
 		if _door_blocks(p, from, to) or _cabin_wall_blocks(p, from, to):
 			continue
 		var to_st := stair_at(p, to)
-		if not crew and int(to_st.get("i", 0)) == 1 and int(stair_at(p, from).get("i", 0)) != 1:
+		if not crew and int(to_st.get("i", 0)) == 1 and st_i != 1:
 			continue
-		if _coaming_blocks(p, from, to, on_stair and int(stair_at(p, from).get("i", 0)) == 1, int(to_st.get("i", 0)) == 1):
+		if _coaming_blocks(p, from, to, on_stair and st_i == 1, int(to_st.get("i", 0)) == 1):
 			continue
 		var i := deck_of(p, to)
 		if not to_st.is_empty():
