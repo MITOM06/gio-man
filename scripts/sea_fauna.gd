@@ -982,7 +982,7 @@ class Critter extends Node3D:
 					t = rng.randf_range(7.0, 15.0)
 					if prey != null:
 						state = "strike"
-						t = 9.0
+						t = 14.0          # đàn xa nhất 38 m: 22 m đầu bơi 3 m/s rồi mới lao, 9 giây là bỏ cuộc giữa đường
 					else:
 						_wander(26.0, 2.5, 8.0)
 			"strike":

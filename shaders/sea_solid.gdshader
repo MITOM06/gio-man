@@ -16,6 +16,7 @@ uniform float bump = 1.6;
 uniform bool obj = false;
 uniform vec3 alt = vec3(0.060, 0.034, 0.022);     // màu chất liệu phụ (sắt gỉ, dây) theo COLOR.a
 uniform bool vcol = true;                         // lưới có màu đỉnh AO hay không
+uniform vec3 lit = vec3(0.0);                      // ánh đèn dội quanh vách trong hang (chỗ COLOR.a), thay cho ánh trời không lọt vào
 uniform float dry = 0.0;                          // trong hang trên mặt nước: ướt lấp loáng, không rêu nắng
 uniform float shore = 0.0;                        // khối nhô khỏi mặt biển: viền rong, hà ở mép nước, rêu trên cao
 
@@ -82,7 +83,7 @@ void fragment() {
 		float wet = 1.0 - smoothstep(0.5, 1.7, y);
 		c *= mix(1.0, 0.45, wet);
 		c = mix(c, vec3(0.030, 0.036, 0.014), smoothstep(0.35, -0.5, y) * 0.55);
-		c *= mix(1.0, 0.55, inside);
+		c *= mix(1.0, 0.80, inside);
 		rough = mix(rough, 0.35, max(wet, inside * 0.55));
 	}
 	vec3 gw = obj ? bx * g.x + by * g.y + bz * g.z : g;
@@ -94,4 +95,10 @@ void fragment() {
 	SPECULAR = 0.3;
 	AO = mix(0.35, 1.0, vc.r);
 	AO_LIGHT_AFFECT = 0.35;
+	if (shore > 0.0 && vc.a > 0.01) {
+		// Trong lòng đá: không có ánh trời, đèn vẫn soi đủ.
+		AO *= 1.0 - 0.95 * vc.a;
+		AO_LIGHT_AFFECT = 0.0;
+		EMISSION = ALBEDO * lit * vc.a * vc.r * smoothstep(-2.5, 1.0, wpos.y);
+	}
 }

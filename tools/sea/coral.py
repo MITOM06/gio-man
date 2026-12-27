@@ -423,7 +423,7 @@ def co_bien(seed, h=0.7, n=26, w0=0.0055, spread=0.36):
     return m
 
 
-def tham_co(seed, h=0.62, n=24, w0=0.011, spread=0.80):
+def tham_co(seed, h=0.66, n=84, w0=0.0125, spread=1.0):
     """Mảnh thảm cỏ biển rẻ tiền: lá dẹt hai cột đỉnh, trải rộng, dùng rải kín cả đồng cỏ."""
     g = R(seed)
     s = Soup()

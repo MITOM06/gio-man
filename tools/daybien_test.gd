@@ -414,6 +414,9 @@ static func _chase(cam: Camera3D, rng: RandomNumberGenerator) -> void:
 			if small.is_empty():
 				continue
 			c.t = 0.0
+			var gap := INF
+			for s0: SeaFauna.School in small:
+				gap = minf(gap, s0.position.distance_to(c.position))
 			var struck := false
 			var fear := 0.0
 			for i in 60:
@@ -424,7 +427,7 @@ static func _chase(cam: Camera3D, rng: RandomNumberGenerator) -> void:
 					fear = maxf(fear, c.prey.panic)
 				if struck and fear > 0.5:
 					break
-			ok(struck and fear > 0.5, "cá săn rượt đàn nhỏ (lao vào %s, đàn hoảng %.2f)" % [struck, fear])
+			ok(struck and fear > 0.5, "cá săn rượt đàn nhỏ (đàn gần nhất cách %.0f m, lao vào %s, đàn hoảng %.2f)" % [gap, struck, fear])
 			return
 	ok(false, "không tìm được chỗ có cá săn cạnh đàn nhỏ")
 

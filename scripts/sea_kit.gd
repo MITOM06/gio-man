@@ -161,7 +161,7 @@ static func solid_mat(kind: String) -> ShaderMaterial:
 		"da_tho_sau": p = {"vcol": false, "growth": 0.45, "tone": Vector3(0.145, 0.148, 0.148), "silt": 0.8}
 		"da_lanh": p = {"growth": 0.80, "tone": Vector3(0.175, 0.172, 0.160), "silt": 0.35}
 		"da_sau": p = {"growth": 0.45, "tone": Vector3(0.145, 0.148, 0.148), "silt": 0.8}
-		"hang": p = {"shore": 1.0, "growth": 0.9, "scale": 0.20, "silt": 0.5}
+		"hang": p = {"alt": Vector3(0.185, 0.165, 0.140), "lit": Vector3(0.20, 0.155, 0.105), "shore": 1.0, "growth": 0.9, "scale": 0.20, "silt": 0.5}
 		"tuong":
 			base = DIR + "tuong"
 			p = {"avg": Vector3(0.286, 0.234, 0.177), "tone": Vector3(0.235, 0.205, 0.160), "keep": 0.8, "scale": 0.45, "obj": true, "growth": 0.72, "bump": 1.3}
@@ -194,8 +194,10 @@ static func thing_mat(id: String, dry := false) -> ShaderMaterial:
 	var tint := Vector3.ONE if dry else Vector3.ONE * 1.35
 	if skin in ["v_hom_a", "v_hom_b", "v_thung", "v_thung_vo"] and not dry:
 		tint = Vector3(0.95, 0.93, 0.88)
+	if skin in ["v_ban", "v_ngua", "v_vua"] and not dry:
+		tint = Vector3(0.60, 0.58, 0.50)          # đá tượng ngâm lâu năm: xỉn, rêu và hà phủ gần kín
 	m.set_shader_parameter("tint", tint)
-	m.set_shader_parameter("growth", 0.0 if dry else (0.0 if skin == "v_oc" else 0.62))
+	m.set_shader_parameter("growth", 0.0 if dry else (0.0 if skin == "v_oc" else (0.95 if skin in ["v_ban", "v_ngua", "v_vua"] else 0.62)))
 	m.set_shader_parameter("fade", 0.0 if dry or skin == "v_oc" else 0.35)
 	m.set_shader_parameter("silt", 0.0 if dry else 0.55)
 	_mat[key] = m

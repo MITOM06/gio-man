@@ -18,9 +18,11 @@ const MOUTH2 := Vector3(-25.0, -5.5, 8.2)
 ## Tim hai hầm (cục bộ): kẹt mép đá thì người được nước đẩy dần về phía này.
 const PATH := [Vector3(1.0, -2.2, 4.0), Vector3(1.5, -5.0, 9.0), Vector3(1.0, -6.8, 14.0), Vector3(-1.0, -7.2, 19.0), Vector3(-2.5, -7.4, 27.0),
 	Vector3(-8.5, -1.8, 3.0), Vector3(-13.0, -3.8, 4.5), Vector3(-17.5, -4.9, 5.5), Vector3(-23.0, -5.4, 7.5)]
+const POOL := Rect2(-14.5, -5.0, 29.0, 16.0)   # khung mặt nước trong lòng hang (cục bộ x, z), mép lẫn vào đá
 const LIVE := 70.0                # gần chừng này mới bày đồ trong kho, đèn, đầu dò
 
 static var all: Array = []
+static var step_ms := 0.0         # bước bày kho lâu nhất (ms), cho kịch bản đọc
 
 var def: Dictionary
 var world: Node
@@ -35,11 +37,18 @@ var _top := PackedFloat32Array()
 var _low := PackedFloat32Array()
 var _roof := PackedFloat32Array()
 var _inside: Node3D
+var _items: Array = []            # các bước bày kho, tính sẵn lúc dựng thế giới
+var _todo: Array = []             # bước còn lại: mỗi khung một bước
 var _lamps: Array = []
 var _near := false                # người chơi ở gần: được coi lòng hang là chỗ đi được (tàu thì luôn thấy đá đặc)
+var _pool: ShaderMaterial = null  # mặt nước ao trong hang
+var _blue: StandardMaterial3D
+var _doors: Array = []            # màn màu nước ở hai cửa hầm, chỉ hiện khi mắt ở trên mặt ao
+var _masked := false              # đang khoét mặt biển chung trong lòng hang
 var _t := 0.0
 var _last := Vector3.ZERO
 var _jam := 0.0
+var _free := 0.0                 # vừa gỡ kẹt: tạm thôi nâng người lên mặt túi khí
 
 
 ## Chỗ đặt từng hang, tính từ hình đảo (đảo đổi dáng thì hang tự dời theo). Gọi trước SeaFloor.setup.
@@ -111,6 +120,8 @@ func _ready() -> void:
 	cs.shape = SeaKit.shape(form)
 	body.add_child(cs)
 	add_child(body)
+	_layout()
+	process_priority = 50              # sau world: mặt nạ nước đặt ở đây là lần đặt cuối của khung
 
 
 # ---------- Hỏi độ cao ----------
@@ -171,10 +182,12 @@ func _physics_process(delta: float) -> void:
 	var b := ch as CharacterBody3D
 	var l := _inv * b.global_position
 	var q := l - POCKET
-	if absf(q.x) < 1.3 and absf(q.z) < 1.3 and q.y > -1.30 and q.y < 1.0:
-		b.global_position.y = lerpf(b.global_position.y, position.y + POCKET.y - 1.30, 1.0 - exp(-10.0 * delta))
+	_free -= delta
+	if _free <= 0.0 and absf(q.x) < 1.3 and absf(q.z) < 1.3 and q.y > -1.30 and q.y < 1.0 and not Input.is_action_pressed("crouch"):
+		# Có va chạm: đẩy thẳng vị trí thì đầu bị ấn lút vào mép đá quanh túi khí, kẹt cứng.
+		b.move_and_collide(Vector3(0, (position.y + POCKET.y - 1.30 - b.global_position.y) * (1.0 - exp(-10.0 * delta)), 0))
 	var n := b.get_slide_collision_count()
-	if n < 2 or b.global_position.distance_to(_last) > 0.003:
+	if n < 1 or b.global_position.distance_to(_last) > 0.003:
 		_last = b.global_position
 		_jam = 0.0
 		return
@@ -183,11 +196,14 @@ func _physics_process(delta: float) -> void:
 	for i in n:
 		for j in i:
 			worst = minf(worst, b.get_slide_collision(i).get_normal().dot(b.get_slide_collision(j).get_normal()))
-	if worst > -0.15:
+	# Kẹp giữa hai mặt đá thì gỡ ngay; chỉ vướng một mép mà cứ bơi mãi không nhích (trong hầm) thì chờ lâu hơn một chút.
+	var pushing := l.y < -1.5 and ["move_fwd", "move_back", "move_left", "move_right"].any(func(k: String) -> bool: return Input.is_action_pressed(k))
+	if worst > -0.15 and not pushing:
 		return
 	_jam += delta
-	if _jam < 0.25:
+	if _jam < (0.25 if worst <= -0.15 else 0.6):
 		return
+	_free = 0.8
 	var mid := l + Vector3(0, 0.9, 0)
 	var to: Vector3 = PATH[0]
 	for c: Vector3 in PATH:
@@ -199,6 +215,12 @@ func _physics_process(delta: float) -> void:
 # ---------- Trong kho ----------
 
 func _process(delta: float) -> void:
+	if not _todo.is_empty():
+		var t0 := Time.get_ticks_usec()
+		(_todo.pop_front() as Callable).call()
+		step_ms = maxf(step_ms, (Time.get_ticks_usec() - t0) / 1000.0)
+	if _inside != null:
+		_water()
 	_t -= delta
 	if _t > 0.0:
 		return
@@ -207,11 +229,17 @@ func _process(delta: float) -> void:
 	var d := f.distance_to(position)
 	_near = d < LIVE
 	if _near and _inside == null:
-		_furnish()
+		_inside = Node3D.new()
+		_inside.name = "Kho"
+		add_child(_inside)
+		_todo = _items.duplicate()
 	elif _inside != null and d > LIVE * 2.0:
 		_inside.queue_free()
 		_inside = null
 		_lamps.clear()
+		_todo.clear()
+		_pool = null
+		_doors.clear()
 		chest = {}
 	if _near:
 		var t := Time.get_ticks_msec() * 0.001
@@ -239,10 +267,8 @@ func _walk(a: Vector3, b: Vector3) -> bool:
 	return true
 
 
-func _furnish() -> void:
-	_inside = Node3D.new()
-	_inside.name = "Kho"
-	add_child(_inside)
+## Chọn chỗ cho rương, hàng, đèn (chỉ tính, chưa sinh node): kết quả là các bước trong _items.
+func _layout() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(def["seed"])
 	# Chỗ sát vách (dựa lưng vào đá) và chỗ trống giữa nền.
@@ -291,12 +317,12 @@ func _furnish() -> void:
 				continue
 		used.append(p)
 		if n == 0:
-			_put_chest(p, float(w[1]))
+			_items.append(_put_chest.bind(p, float(w[1])))
 		else:
 			var id: String = ["v_hom_a", "v_thung", "v_hom_b", "v_thung", "v_hom_a", "v_chum", "v_hom_b", "v_thung"][n % 8]
-			var h := _put(id, p, float(w[1]) + rng.randf_range(-0.35, 0.35))
+			_items.append(_put.bind(id, p, float(w[1]) + rng.randf_range(-0.35, 0.35), 1.0))
 			if id.begins_with("v_hom") and rng.randf() < 0.55:
-				_put("v_hom_b" if id == "v_hom_a" else "v_hom_a", p + Vector3(0, h, 0), float(w[1]) + rng.randf_range(-0.3, 0.3), 0.8)
+				_items.append(_put.bind("v_hom_b" if id == "v_hom_a" else "v_hom_a", p + Vector3(0, _height(id), 0), float(w[1]) + rng.randf_range(-0.3, 0.3), 0.8))
 		n += 1
 		if n >= 22:
 			break
@@ -313,41 +339,55 @@ func _furnish() -> void:
 			far = s
 			best = m
 	if best != Vector3.INF and far > 1.8:
-		_put("v_hom_a", best, rng.randf() * TAU, 0.9)
-		_put("v_thung", best + Vector3(1.0, 0, 0.35), 0.0, 0.8)
-		_lantern(best + Vector3(0, _height("v_hom_a") * 0.9, 0), 1.5, 9.0)
+		_items.append(_put.bind("v_hom_a", best, rng.randf() * TAU, 0.9))
+		_items.append(_put.bind("v_thung", best + Vector3(1.0, 0, 0.35), 0.0, 0.8))
+		_items.append(_lantern.bind(best + Vector3(0, _height("v_hom_a") * 0.9, 0), 4.6, 13.0))
 	else:
 		best = Vector3(0, 2.7, -5.0)
-	for q3: Array in [[Vector3(-6.5, 0, -5.0), 1.1], [Vector3(7.0, 0, -4.5), 1.1]]:
+	for q3: Array in [[Vector3(-6.5, 0, -5.0), 3.8], [Vector3(7.0, 0, -4.5), 3.8], [Vector3(0.5, 0, -10.0), 3.2]]:
 		var lp: Vector3 = q3[0]
 		if _dry(lp.x, lp.z):
 			lp.y = _floor(lp.x, lp.z)
-			_lantern(lp, q3[1], 8.0)
+			_items.append(_lantern.bind(lp, q3[1], 12.0))
 	# Đèn mờ soi mặt ao: từ dưới hầm nhìn lên thấy ánh vàng mà lần theo.
-	_glow(Vector3(1.0, 2.6, 4.5), 0.9, 10.0, 9.0)
+	_items.append(_glow.bind(Vector3(1.0, 2.6, 4.5), 2.6, 12.0, 9.0))
 	# Dấu vết dưới nước: thùng hòm rơi trước miệng hầm, neo cũ
 	for q4: Array in [["v_hom_b", 1.8, 2.0, 0.5], ["v_thung", -2.6, 2.6, 1.1], ["v_neo", 4.5, 5.0, 2.0]]:
-		var g := to_global(MOUTH + Vector3(q4[1], 0, q4[2]))
-		g.y = (world.get("sea_floor") as SeaFloor).at(g.x, g.z)
-		var th := SeaKit.thing(q4[0], Transform3D(Basis(Vector3.UP, q4[3]) * Basis(Vector3.RIGHT, 0.18), to_local(g) + Vector3(0, -0.05, 0)))
-		_inside.add_child(th)
-	# Mặt nước của túi khí giữa hầm
-	var pk := MeshInstance3D.new()
-	pk.name = "AirPocket"
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(3.0, 3.0)
-	pm.subdivide_width = 10
-	pm.subdivide_depth = 10
-	pk.mesh = pm
-	pk.material_override = SeaLife.shader_mat("air_pocket", "res://shaders/air_pocket.gdshader")
-	pk.position = POCKET
-	pk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	pk.visibility_range_end = 40.0
-	_inside.add_child(pk)
+		_items.append(_drop.bind(q4[0], MOUTH + Vector3(q4[1], 0, q4[2]), q4[3]))
+	_items.append(_water_and_dark)
+
+
+func _drop(id: String, l: Vector3, yaw: float) -> void:
+	var g := to_global(l)
+	g.y = (world.get("sea_floor") as SeaFloor).at(g.x, g.z)
+	_inside.add_child(SeaKit.thing(id, Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, 0.18), to_local(g) + Vector3(0, -0.05, 0))))
+
+
+func _water_and_dark() -> void:
+	# Mặt nước của túi khí giữa hầm, và của ao trong lòng hang
+	_sheet(Rect2(-1.5, -1.5, 3.0, 3.0), POCKET, 14.0)
+	_pool = _sheet(POOL, Vector3.ZERO, 60.0)
+	# Đứng trong hang nhìn xuống ao: cửa hầm hắt lên màu nước ngoài khơi (mắt ở trên cạn nên không có sương nước che trời bên ngoài).
+	_blue = StandardMaterial3D.new()
+	_blue.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_blue.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_doors.clear()
+	for q: Array in [[Vector3(0.9, -6.8, 14.2), 0.0], [Vector3(-15.8, -4.6, 5.1), PI * 0.5]]:
+		var qm := QuadMesh.new()
+		qm.size = Vector2(6.0, 6.0)
+		var dr := MeshInstance3D.new()
+		dr.mesh = qm
+		dr.material_override = _blue
+		dr.position = q[0]
+		dr.rotation.y = q[1]
+		dr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		dr.visible = false
+		_inside.add_child(dr)
+		_doors.append(dr)
 	# Trong lòng đá tối: ánh sáng nền do đầu dò quyết định, không lấy trời bên ngoài.
 	var pr := ReflectionProbe.new()
-	pr.position = Vector3(0, 3.4, -1.0)
-	pr.size = Vector3(28.0, 10.4, 21.0)
+	pr.position = Vector3(0, 3.4, 0.0)
+	pr.size = Vector3(32.0, 10.4, 27.0)
 	pr.interior = true
 	pr.box_projection = true
 	pr.enable_shadows = false
@@ -356,9 +396,52 @@ func _furnish() -> void:
 	pr.intensity = 0.6
 	pr.blend_distance = 1.0
 	pr.ambient_mode = ReflectionProbe.AMBIENT_COLOR
-	pr.ambient_color = Color(0.20, 0.21, 0.22)
-	pr.ambient_color_energy = 0.42
+	pr.ambient_color = Color(0.40, 0.31, 0.21)
+	pr.ambient_color_energy = 0.55
 	_inside.add_child(pr)
+
+
+func _sheet(r: Rect2, at: Vector3, reach: float) -> ShaderMaterial:
+	var pm := PlaneMesh.new()
+	pm.size = r.size
+	pm.center_offset = Vector3(r.get_center().x, 0, r.get_center().y)
+	pm.subdivide_width = 6
+	pm.subdivide_depth = 6
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/cave_water.gdshader")
+	m.set_shader_parameter("box", Vector4(r.position.x, r.position.y, r.size.x, r.size.y))
+	var mi := MeshInstance3D.new()
+	mi.mesh = pm
+	mi.material_override = m
+	mi.position = at
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.extra_cull_margin = 3.0
+	mi.visibility_range_end = reach
+	_inside.add_child(mi)
+	return m
+
+
+## Mặt ao nhấp nhô theo sóng ngoài khơi; mắt ở trong lòng hang thì khoét mặt biển chung ở đó đi.
+func _water() -> void:
+	if _pool != null:
+		var h: Array = []
+		for q: Vector2 in [POOL.position, Vector2(POOL.end.x, POOL.position.y), Vector2(POOL.position.x, POOL.end.y), POOL.end]:
+			var g := to_global(Vector3(q.x, 0, q.y))
+			h.append(Waves.height(g.x, g.z))
+		_pool.set_shader_parameter("lift", Vector4(h[0], h[1], h[2], h[3]))
+	var cam := get_viewport().get_camera_3d()
+	var on := _pool != null and cam != null and inside(cam.global_position)
+	if on or _masked:
+		var o := world.get("ocean") as Ocean
+		var c := to_global(Vector3(POOL.get_center().x, 0, POOL.get_center().y))
+		o.set_boat_mask(Vector4(c.x, c.z, global_rotation.y, 1.0) if on else Vector4.ZERO, Vector2(POOL.size.x * 0.62, POOL.size.y * 0.21))
+		_masked = on
+	var up := on and cam.global_position.y > Waves.height(cam.global_position.x, cam.global_position.z) - 0.05
+	for dr: MeshInstance3D in _doors:
+		dr.visible = up
+	if up:
+		var a: Color = (world.get("atmos") as Atmos).sky_avg
+		_blue.albedo_color = Color(a.r * 0.03, a.g * 0.34, a.b * 0.32).linear_to_srgb()
 
 
 static func _shuffle(a: Array, rng: RandomNumberGenerator) -> void:
@@ -373,11 +456,10 @@ static func _height(id: String) -> float:
 	return SeaKit.mesh(id).get_aabb().end.y
 
 
-func _put(id: String, p: Vector3, yaw: float, k := 1.0) -> float:
+func _put(id: String, p: Vector3, yaw: float, k: float) -> void:
 	var th := SeaKit.thing(id, Transform3D(Basis(Vector3.UP, yaw), p - Vector3(0, 0.02, 0)), k, true, 0, true)
 	(th.get_child(0) as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_inside.add_child(th)
-	return _height(id) * k
 
 
 func _put_chest(p: Vector3, yaw: float) -> void:
@@ -438,7 +520,7 @@ func _glow(p: Vector3, energy: float, reach: float, ph: float) -> void:
 	l.light_color = Color(1.0, 0.72, 0.42)
 	l.light_energy = energy
 	l.omni_range = reach
-	l.omni_attenuation = 1.3
+	l.omni_attenuation = 1.1
 	l.shadow_enabled = _lamps.is_empty()
 	l.distance_fade_enabled = true
 	l.distance_fade_begin = 45.0

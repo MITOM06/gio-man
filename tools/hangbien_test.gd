@@ -32,6 +32,7 @@ static func run(world: Node) -> void:
 	for c: SmugglerCave in SmugglerCave.all:
 		await _one(c)
 	(w.sea_floor as SeaFloor).force = false
+	ok(SmugglerCave.step_ms < 20.0, "bày kho: bước lâu nhất %.1f ms (mỗi khung một bước)" % SmugglerCave.step_ms)
 	print("HANGBIEN OK" if bad.is_empty() else "HANGBIEN FAIL: %d lỗi" % bad.size())
 	for b: String in bad:
 		print("  - ", b)

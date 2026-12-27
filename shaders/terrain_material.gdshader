@@ -311,8 +311,9 @@ void fragment() {
 			hgt = mix(hgt, t.a, m);
 			sandy *= 1.0 - m * 0.9;
 		}
-		// Bùn lẫn rễ và lá mục dưới thảm cỏ, rừng tảo.
-		lin = mix(lin, lin * vec3(0.50, 0.50, 0.42), clamp(soil * (0.6 + 0.8 * small), 0.0, 1.0) * wk);
+		// Bùn lẫn rễ và lá mục dưới thảm cỏ, rừng tảo; nhìn xa thì chính là màu của thảm lá đã thưa bớt.
+		float mat_k = clamp(soil * (0.55 + 0.8 * small) * mix(1.0, 1.45, smoothstep(8.0, 34.0, dist)), 0.0, 1.0) * wk;
+		lin = mix(lin, vec3(0.040, 0.074, 0.018) * (0.55 + 0.9 * small) * mix(1.0, 1.35, smoothstep(8.0, 34.0, dist)), mat_k);
 		// Gân cát: hai cỡ (nông gân nhỏ sát nhau, sâu gân lớn thưa), đọng vụn tối ở rãnh.
 		float rk = sandy * wk * nk;
 		if (rk > 0.01) {

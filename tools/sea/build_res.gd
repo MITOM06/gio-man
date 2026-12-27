@@ -31,7 +31,7 @@ func _init() -> void:
 		else:
 			var im := ImporterMesh.new()
 			for s2: Array in surfs:
-				im.add_surface(Mesh.PRIMITIVE_TRIANGLES, s2[1], [], {}, null, s2[0])
+				im.add_surface(Mesh.PRIMITIVE_TRIANGLES, s2[1], [], _thin(s2[1]) if nm == "co_bien_c" else {}, null, s2[0])
 			if not CARD.any(func(c: String) -> bool: return nm.begins_with(c)):
 				im.generate_lods(60.0, 60.0, [])
 			var m := im.get_mesh()
@@ -112,4 +112,16 @@ func read_bin(path: String) -> Array:
 			arr[Mesh.ARRAY_TANGENT] = fa.get_buffer(nv * 16).to_float32_array()
 		arr[Mesh.ARRAY_INDEX] = fa.get_buffer(ni * 4).to_int32_array()
 		out.append([name, arr])
+	return out
+
+
+## Thảm cỏ: mức xa bớt lá (mỗi lá 6 tam giác), chừa lá cách đều. Ngưỡng = cỡ cạnh ứng với ~22 m và ~45 m ở màn 1080p.
+func _thin(arr: Array) -> Dictionary:
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var out := {}
+	for q: Array in [[0.030, 2], [0.062, 4]]:
+		var part := PackedInt32Array()
+		for b in range(0, idx.size() / 18, int(q[1])):
+			part.append_array(idx.slice(b * 18, b * 18 + 18))
+		out[q[0]] = part
 	return out

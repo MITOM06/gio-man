@@ -13,17 +13,17 @@ const HARD_MIN := 0.42           # san hô cứng từ bán kính này trở lê
 
 ## Loại còn vẽ bằng sea_prop (màu đỉnh sRGB): loại -> [vật liệu, tầm nhìn (m)]
 const KINDS := {
-	"shell": ["coral", 30.0], "clam": ["coral", 60.0], "pen": ["glow", 90.0], "worms": ["glow", 84.0], "bulb": ["glow", 90.0], "smoker": ["coral", 100.0],
+	"shell": ["coral", 30.0], "pen": ["glow", 90.0], "worms": ["glow", 84.0], "bulb": ["glow", 90.0], "smoker": ["coral", 100.0],
 	"shade": ["shade", 34.0],
 }
 
 ## Bán kính quầng tối sát chân (m, ở cỡ 1) của loại cũ; loại trong SeaKit xem SeaKit.KIT.
-const SHADE := {"clam": 0.80, "pen": 0.30, "worms": 0.60, "bulb": 0.25, "smoker": 1.30, "kelp": 0.55}
+const SHADE := {"pen": 0.30, "worms": 0.60, "bulb": 0.25, "smoker": 1.30, "kelp": 0.55}
 
 const PAL := {
-	"clam": [Color(0.78, 0.74, 0.66)], "shell": [Color(0.86, 0.78, 0.68), Color(0.80, 0.66, 0.58), Color(0.74, 0.70, 0.62)],
-	"pen": [Color(0.30, 0.80, 1.0), Color(0.52, 0.44, 1.0), Color(0.24, 1.0, 0.76)],
-	"bulb": [Color(0.26, 0.92, 1.0), Color(0.90, 0.46, 1.0), Color(0.40, 1.0, 0.62)],
+	"shell": [Color(0.86, 0.78, 0.68), Color(0.80, 0.66, 0.58), Color(0.74, 0.70, 0.62)],
+	"pen": [Color(0.50, 0.68, 0.74), Color(0.62, 0.50, 0.68), Color(0.54, 0.72, 0.56)],
+	"bulb": [Color(0.42, 0.78, 0.84), Color(0.76, 0.52, 0.78), Color(0.52, 0.82, 0.60)],
 	"worms": [Color(1.0, 1.0, 1.0)],
 }
 
@@ -545,8 +545,16 @@ static func _drop(bed: Bed, id: String, lx: float, lz: float, yaw: float, sink :
 		bs = bs * Basis(Vector3.RIGHT, lay)
 		lift = b.size.z * 0.5 * k * absf(sin(lay))
 	var xf := Transform3D(bs, c + n * (lift - sink))
-	bed.thing(id, k, xf)
 	var bb := SeaKit.mesh(id).get_aabb()
+	if lay == 0.0 and maxf(bb.size.x, bb.size.z) * k > 1.2:
+		# Vật dài nằm trên đáy gợn: hạ xuống tới khi không góc chân nào hở (bộ sườn tàu chỉ tính dọc sống).
+		var wide := 0.0 if id.begins_with("v_suon") else 0.46
+		var gap := 0.0
+		for i in 9:
+			var q := xf * (Vector3(bb.get_center().x + (i % 3 - 1) * wide * bb.size.x, minf(bb.position.y, 0.0) if wide > 0.0 else 0.0, bb.get_center().z + (i / 3 - 1) * 0.42 * bb.size.z) * k)
+			gap = maxf(gap, q.y - bed.h(clampf(q.x + SeaFloor.TILE * 0.5, 0.0, SeaFloor.TILE), clampf(q.z + SeaFloor.TILE * 0.5, 0.0, SeaFloor.TILE)))
+		xf.origin.y -= minf(gap, 0.9)
+	bed.thing(id, k, xf)
 	bed.shade(lx, lz, maxf(bb.size.x, bb.size.z) * 0.55 * k, 0.72)
 	if id.begins_with("v_cot") or id.begins_with("v_tuong") or id.begins_with("v_suon") or id in ["v_cong", "v_ong", "v_buom", "v_thap_canh", "v_chuong", "v_neo"]:
 		_overgrow(bed, id, k, xf, 0.30)
@@ -653,7 +661,7 @@ static func _reef(bed: Bed, lx: float, lz: float) -> void:
 			bed.put(pk[0], Transform3D(Basis(x, up, x.cross(up)).scaled_local(Vector3.ONE * ks), p - up * 0.08), pk[1])
 	if rng.randf() < 0.35:
 		var q2 := _ring(rng, lx, lz, s * 1.2, 7.0)
-		bed.plant("clam", q2.x, q2.y, rng.randf_range(0.8, 1.3), 0.06)
+		bed.plant("sponge", q2.x, q2.y, rng.randf_range(1.1, 1.8), 0.06)
 	_bits(bed, lx, lz, 9.0, 3, ["star", "shell", "conch", "urchin"])
 
 
@@ -827,7 +835,7 @@ static func _carpet(bed: Bed) -> void:
 ## Một khoảnh cỏ biển kín.
 static func _lawn(bed: Bed, lx: float, lz: float) -> void:
 	bed.plant("grass", lx, lz, _size("grass", bed.rng), 0.02, 0.05)
-	for i in 3 if SeaKit.dens > 0.9 else 1:
+	for i in 1 if SeaKit.dens > 0.9 else 0:
 		bed.plant("grass", lx + bed.rng.randf_range(-0.8, 0.8), lz + bed.rng.randf_range(-0.8, 0.8), _size("grass", bed.rng), 0.02, 0.05)
 
 
@@ -964,7 +972,7 @@ static func mat(key: String) -> Material:
 	if key == "glow":
 		m.set_shader_parameter("sway", 0.7)
 		m.set_shader_parameter("speed", 0.6)
-		m.set_shader_parameter("glow", 2.6)
+		m.set_shader_parameter("glow", 1.2)
 	_mats[key] = m
 	return m
 
@@ -999,7 +1007,6 @@ static func _make(kind: String) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	match kind:
-		"clam": _clam(st)
 		"pen": _pen(st)
 		"worms": _worms(st)
 		"bulb": _bulb(st)
@@ -1045,38 +1052,6 @@ static func _arm(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, r0: float,
 
 
 ## Trai khổng lồ: hai mảnh vỏ gợn sóng hé miệng, mép áo xanh tím.
-static func _clam(st: SurfaceTool) -> void:
-	for side: float in [1.0, -1.0]:
-		var n := 24
-		var m := 6
-		var g: Array = []
-		for i in n + 1:
-			var a := lerpf(-1.5, 1.5, i / float(n))
-			var row: Array = []
-			for j in m + 1:
-				var t := j / float(m)
-				var rib := 0.05 * sin(a * 9.0) * t
-				var r := 0.55 * t * (1.0 + rib)
-				row.append(Vector3(sin(a) * r, 0.05 + 0.42 * pow(t, 0.8) + rib * 0.5, side * (0.05 + 0.26 * sin(t * PI * 0.62) * cos(a * 0.7) + 0.04 * sin(a * 9.0) * t)))
-			g.append(row)
-		for i2 in n:
-			for j2 in m:
-				var k := 0.55 + 0.45 * j2 / float(m) + 0.12 * sin(i2 * 1.6)
-				for v: Vector3 in [g[i2][j2], g[i2 + 1][j2], g[i2 + 1][j2 + 1], g[i2][j2], g[i2 + 1][j2 + 1], g[i2][j2 + 1]]:
-					st.set_color(Color(k, k, k * 0.96))
-					st.add_vertex(v)
-		# Áo trai: dải thịt gợn trong miệng.
-		for i3 in n:
-			var p0: Vector3 = g[i3][m]
-			var p1: Vector3 = g[i3 + 1][m]
-			var q0 := Vector3(p0.x * 0.8, p0.y - 0.06, p0.z * 0.15)
-			var q1 := Vector3(p1.x * 0.8, p1.y - 0.06, p1.z * 0.15)
-			for e: Array in [[p0, 0], [p1, 0], [q1, 1], [p0, 0], [q1, 1], [q0, 1]]:
-				st.set_color(Color(0.20, 0.55, 0.85) if e[1] == 0 else Color(0.34, 0.16, 0.52))
-				st.add_vertex(e[0])
-	st.generate_normals()
-
-
 ## Bút biển: cuống mảnh, hai hàng lông toả sáng.
 static func _pen(st: SurfaceTool) -> void:
 	_arm(st, Vector3(0, -0.1, 0), Vector3(0.0, 0.6, 0), Vector3(0.12, 1.3, 0), 0.035, 0.012, Color(0.35, 0.3, 0.36, 0.05), Color(0.8, 0.8, 0.8, 0.5), 7, 6)
