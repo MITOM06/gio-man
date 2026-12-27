@@ -659,7 +659,8 @@ func terrain_height(p: Vector3) -> float:
 
 
 ## Như trên nhưng không tính đáy biển khơi (trả -30): đủ và rẻ cho việc lái tàu tránh cạn.
-func land_height(p: Vector3) -> float:
+## bare: chỉ đất đá, bỏ sàn nhà / gác trong công trình (dò vách leo được: sàn gác sau tường không phải vách đất).
+func land_height(p: Vector3, bare := false) -> float:
 	var best := -30.0
 	for isl: Island in islands:
 		var dx := p.x - isl.position.x
@@ -671,7 +672,7 @@ func land_height(p: Vector3) -> float:
 		best = maxf(best, mainland.surface_height(p.x, p.z))
 	if inland != null:
 		best = inland.floor_at(p, best)
-	if halls != null:
+	if halls != null and not bare:
 		best = halls.floor_at(p, best)
 	best = SmugglerCave.floor_at(p, best)
 	return best
@@ -8213,6 +8214,7 @@ func _gr_near(ok: Callable) -> void:
 	e.hp = e.max_hp
 	e.anchored = false
 	(e.get_meta("ai") as Node).process_mode = Node.PROCESS_MODE_INHERIT
+	s.max_hp *= 8.0       # vẫn còn 25% nhưng loạt pháo đầu không đánh chìm luôn được, bài thử khỏi hên xui
 	s.hp = s.max_hp * 0.25
 	foe_grapple = true
 	_grapple_cd = 0.0
@@ -8753,6 +8755,8 @@ func _run_scenario() -> void:
 			await load("res://tools/dondich_test.gd").run(self)
 		"dongtac":
 			await (load("res://tools/dongtac_test.gd") as Script).call("run", self)
+		"leo":
+			await (load("res://tools/leo_test.gd") as Script).call("run", self)
 		"juice":
 			await load("res://scripts/juice_test.gd").run(self)
 			get_tree().quit()

@@ -1593,6 +1593,10 @@ func _ray(a: Vector3, b: Vector3) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(q)
 
 
+## Còn cách đất chừng này mà hết chỗ bám thì buông tay xuống luôn (m).
+const LET_GO := 2.4
+
+
 ## Mặt đủ dốc để leo (không đứng được).
 static func _climbable(n: Vector3) -> bool:
 	return n.y < 0.5 and n.y > -0.3
@@ -1615,7 +1619,7 @@ func wall_ahead() -> bool:
 ## Chỗ này có chỗ bám không: vách đất / đá tự nhiên, đá tảng, thang. Tường nhà trơn, thùng, rào thì không.
 func _holdable(at: Vector3, n: Vector3) -> bool:
 	var inside := at - Vector3(n.x, 0, n.z).normalized() * 0.25
-	if absf(float(world.call("terrain_height", inside)) - at.y) < 0.8:
+	if absf(float(world.call("land_height", inside, true)) - at.y) < 0.8:
 		return true
 	return bool(world.call("hold_at", at))
 
@@ -1636,6 +1640,12 @@ func _try_wall_start(dir: Vector3, in_air: bool) -> bool:
 		if dir.dot(-nh) < 0.45:
 			continue
 		var hp: Vector3 = hit["position"]
+		var y := base.y if not in_air else hp.y - hgt + 0.1
+		# Bám rồi thì ngực áp vào chỗ thấp hơn tay: chỗ đó trơn thì không bám, không thì treo cứng, lên xuống đều không được.
+		var chest := Vector3(hp.x, y + 1.1, hp.z)
+		var ch := _ray(chest + nh * 0.6, chest - nh * 0.9)
+		if not ch.is_empty() and _climbable(ch["normal"]) and not _holdable(ch["position"], ch["normal"]):
+			continue
 		_wall_n = nh
 		level = "wall"
 		collision_layer = 0
@@ -1645,7 +1655,6 @@ func _try_wall_start(dir: Vector3, in_air: bool) -> bool:
 		aiming = false
 		crouching = false
 		free_hands()
-		var y := base.y if not in_air else hp.y - hgt + 0.1
 		global_position = Vector3(hp.x, y, hp.z) + nh * 0.34
 		yaw = atan2(-nh.x, -nh.z)
 		# Đang chạy nhanh lao vào tường thì chạy thẳng lên vài bước (như parkour).
@@ -1687,9 +1696,17 @@ func _do_wall(delta: float, ix: float, iy: float, blocked: bool) -> void:
 	# Bám theo bề mặt ở tầm ngực.
 	var chest := want + Vector3(0, 1.1, 0)
 	var hit := _ray(chest + n * 0.6, chest - n * 0.9)
-	if not hit.is_empty() and _climbable(hit["normal"]) and not _holdable(hit["position"], hit["normal"]):
+	var grip := not hit.is_empty() and _climbable(hit["normal"])
+	var smooth := grip and not _holdable(hit["position"], hit["normal"])
+	if iy < 0.0 and (smooth or not grip):
+		# Leo xuống mà hết chỗ bám: đất ngay dưới chân thì buông tay đứng xuống, còn cao thì bám yên (C / Space để nhảy ra).
+		var under := _ray(pos + Vector3(0, 0.4, 0) + n * 0.2, pos + Vector3(0, -LET_GO, 0) + n * 0.2)
+		if not under.is_empty() and (under["normal"] as Vector3).y > 0.6:
+			_drop_off(n * 0.6)
+			return
+	if smooth:
 		moving = false      # hết chỗ bám về phía đó: đứng yên tại chỗ
-	elif not hit.is_empty() and _climbable(hit["normal"]):
+	elif grip:
 		var nn: Vector3 = hit["normal"]
 		nn = Vector3(nn.x, 0, nn.z).normalized()
 		_wall_n = n.lerp(nn, 0.35).normalized()
