@@ -6,15 +6,27 @@ const STEP := 0.25
 const EXPECT_DECKS := {
 	"thuyen_chai": 1, "en_bien": 1, "hai_yen": 1, "song_bac": 2, "manh_ho": 2,
 	"bao_tap": 2, "than_phong": 3, "hoang_long": 3, "long_vuong": 4,
+	"cat_song": 1, "sam_dem": 2, "dieu_hau": 2, "hai_thuong": 2, "mui_lao": 2,
+	"kinh_ngu": 2, "duoc_troi": 1, "dong_an": 3, "kho_vang": 3, "thanh_tri": 4,
 }
+
+
+const FACTIONS := ["player", "pirate@dau_lau", "pirate@ran_luc", "pirate@ca_nham", "navy@dong_lam", "merchant@bach_hai"]
 
 
 func _ready() -> void:
 	var fails: Array = []
+	var sizes := {}
 	for spec: Dictionary in Game.SHIPS:
-		var err := _check(spec)
-		if err != "":
-			fails.append("%s: %s" % [spec["id"], err])
+		# Mỗi phe bày boong một kiểu (scripts/deck_clutter.gd): kiểu nào cũng phải đi lại được khắp tàu.
+		for fac: String in FACTIONS:
+			var err := _check(spec, fac)
+			if err != "":
+				fails.append("%s (%s): %s" % [spec["id"], fac, err])
+		var key := Vector4(spec["length"], spec["beam"], spec["freeboard"], spec["draft"])
+		if sizes.has(key):
+			fails.append("%s trùng cỡ với %s (ShipLayout nhớ theo cỡ)" % [spec["id"], sizes[key]])
+		sizes[key] = spec["id"]
 	for f: String in fails:
 		print("LAYOUT FAIL ", f)
 	if fails.is_empty():
@@ -26,7 +38,7 @@ func _key(v: Vector3) -> Vector3i:
 	return Vector3i(roundi(v.x / STEP), roundi(v.y / 0.35), roundi(v.z / STEP))
 
 
-func _flood(p: Dictionary, deck_ob: Array, hold_ob: Array, start: Vector3) -> Dictionary:
+func _flood(p: Dictionary, deck_ob: Array, hold_ob: Array, start: Vector3, deck_only := false) -> Dictionary:
 	var seen := {_key(start): start}
 	var queue: Array = [start]
 	var head := 0
@@ -42,6 +54,8 @@ func _flood(p: Dictionary, deck_ob: Array, hold_ob: Array, start: Vector3) -> Di
 			if absf(to.y - at.y) > 0.6 and not ledge:
 				bad = "đổi cao %.2f m tại %s -> %s" % [to.y - at.y, at, to]
 				continue
+			if deck_only and (ShipLayout.deck_of(p, to) != 0 or ShipLayout.in_cabin(p, to)):
+				continue
 			var k := _key(to)
 			if not seen.has(k):
 				seen[k] = to
@@ -49,11 +63,57 @@ func _flood(p: Dictionary, deck_ob: Array, hold_ob: Array, start: Vector3) -> Di
 	return {"nodes": seen.values(), "bad": bad}
 
 
-func _check(spec: Dictionary) -> String:
+## Tổ pháo trên boong phải bước tới được cả hai bên đuôi khẩu của mình (xuồng, đồ bày kê sát quá là thành hốc kín).
+func _gun_posts(foot: Array, nodes: Array) -> String:
+	for f: Dictionary in foot:
+		if int(f.l) != 0 or not str(f.n).begins_with("phao") or str(f.n).begins_with("phao_duoi"):
+			continue
+		var sx := signf((f.lo as Vector3).x + (f.hi as Vector3).x)
+		var x: float = (f.lo.x if sx > 0.0 else f.hi.x) - 0.41 * sx
+		for dz: float in [-0.45, 0.45]:
+			var z: float = (f.lo.z + f.hi.z) * 0.5 + dz
+			if not nodes.any(func(v: Vector3) -> bool: return Vector2(v.x - x, v.z - z).length() < 0.5):
+				return "tổ pháo %s không tới được chỗ đứng (%.2f, %.2f)" % [f.n, x, z]
+	return ""
+
+
+## Đồ bày không được quây kín góc nào to: mọi chỗ đứng được trên boong phải nối với phần đã đi tới.
+func _free_share(p: Dictionary, deck_ob: Array, nodes: Array) -> String:
+	var got := {}
+	for v: Vector3 in nodes:
+		got[Vector2i(roundi(v.x / 0.3), roundi(v.z / 0.3))] = true
+	var rng := ShipLayout.deck_range(p)
+	var miss := 0
+	var all := 0
+	var at := Vector3.ZERO
+	var z := ShipLayout.z_of(p, rng.x) + 0.3
+	while z < ShipLayout.z_of(p, rng.y) - 0.3:
+		var hw := ShipLayout.deck_half_width(p, z)
+		var x := -hw + 0.1
+		while x < hw - 0.1:
+			var q := Vector3(x, ShipLayout.floor_y(p, x, z), z)
+			if not ShipLayout.in_hole(p, x, z) and ShipLayout.is_clear(p, deck_ob, q) and ShipLayout.stair_at(p, q).is_empty():
+				all += 1
+				var c := Vector2i(roundi(x / 0.3), roundi(z / 0.3))
+				var near := false
+				for i in range(-1, 2):
+					for j in range(-1, 2):
+						near = near or got.has(c + Vector2i(i, j))
+				if not near:
+					miss += 1
+					at = q
+			x += 0.3
+		z += 0.3
+	if miss > all * 0.06:      # khe hở sau khẩu pháo, sau thùng sát mạn: người không lọt vào
+		return "%d/%d chỗ trên boong không tới được, vd %s" % [miss, all, at]
+	return ""
+
+
+func _check(spec: Dictionary, fac: String) -> String:
 	var n: int = int(spec.get("decks", 0))
 	if n != int(EXPECT_DECKS[spec["id"]]):
 		return "decks = %d, cần %d" % [n, EXPECT_DECKS[spec["id"]]]
-	var built := ShipBuilder.build(spec, "player")
+	var built := ShipBuilder.build(spec, fac)
 	var p: Dictionary = built["profile"]
 	var deck_ob: Array = ShipLayout.masts(p, int(spec["masts"])).duplicate()
 	for ob: Dictionary in built["obstacles_deck"]:
@@ -72,7 +132,9 @@ func _check(spec: Dictionary) -> String:
 	var zt: float = float(s0.z_top) - signf(float(s0.z_bot) - float(s0.z_top)) * 0.5
 	var xm: float = (float(s0.x0) + float(s0.x1)) * 0.5
 	var start := Vector3(xm, ShipLayout.floor_y(p, xm, zt), zt)
-	var res := _flood(p, deck_ob, hold_ob, start)
+	# Khoang dưới giống nhau ở mọi phe: chỉ xét kỹ một lần (tàu người chơi), phe khác chỉ xét mặt boong.
+	var deck_only := fac != "player"
+	var res := _flood(p, deck_ob, hold_ob, start, deck_only)
 	if res.bad != "":
 		return res.bad
 	var nodes: Array = res.nodes
@@ -89,12 +151,17 @@ func _check(spec: Dictionary) -> String:
 			stern = v
 	var tip := ShipBuilder.z_at(p, 0.0, ShipBuilder.deck_y(p, 0.0))
 	var tail := ShipBuilder.z_at(p, 1.0, ShipBuilder.deck_y(p, 1.0))
-	print("ENDS ", spec["id"], " mũi còn ", snappedf(bow.z - tip, 0.01), " m, đuôi còn ", snappedf(tail - stern.z, 0.01), " m")  # no-tr
+	print("ENDS ", spec["id"], " ", fac, " mũi còn ", snappedf(bow.z - tip, 0.01), " m, đuôi còn ", snappedf(tail - stern.z, 0.01), " m")  # no-tr
 	# Phải ra được tới sát chỗ mạn chụm ở mũi và sát lan can đuôi.
 	# Mũi: xà mũi (bowsprit) chui lên giữa boong rồi tì lên sống mũi; deck_range đã lùi về chỗ còn đủ đứng hai bên nó,
 	# nên so với mép deck_range (và chặn trên 2,2 m tính từ sống mũi để deck_range có lùi quá cũng lộ ra).
 	if bow.z - ShipLayout.z_of(p, ShipLayout.deck_range(p).x) > 0.4 or bow.z - tip > 2.2 or tail - stern.z > 0.6:
 		return "không ra tận đầu tàu: mũi còn %.2f m, đuôi còn %.2f m" % [bow.z - tip, tail - stern.z]
+	var shut := _gun_posts(built["footprints"], nodes)
+	if shut != "":
+		return shut
+	if deck_only:
+		return _free_share(p, deck_ob, nodes)
 	var deepest := start
 	var reached := {}
 	for v: Vector3 in nodes:

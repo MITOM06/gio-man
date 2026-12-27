@@ -77,7 +77,7 @@ static func fore_stair_len(p: Dictionary) -> float:
 
 ## Cầu thang nằm hai bên mạn: từ |x| = stair_inner ra tới lan can. Ở giữa là vách có cửa.
 static func stair_inner(p: Dictionary, t: float) -> float:
-	return float(p.B) * 0.5 * ShipBuilder.plan(t) * 0.45
+	return float(p.B) * 0.5 * ShipBuilder.plan(p, t) * 0.45
 
 
 ## Trạm vỏ tàu (t) có mép boong nằm đúng tại z. Mũi và đuôi vát ra ngoài (ShipBuilder.z_at) nên ở hai đầu
@@ -141,7 +141,7 @@ static var _range_cache := {}
 ## Khoảng đi được trên boong, tính theo z / L + 0.5 (mũi vát ra trước nên đầu mũi âm, đuôi quá 1):
 ## tới sát chỗ hai mạn chụm lại ở mũi và sát lan can đuôi.
 static func deck_range(p: Dictionary) -> Vector2:
-	var key := Vector4(p.L, p.B, p.F, p.D)      # mọi thông số khác của vỏ suy ra từ L (ShipBuilder.profile); hàm này chạy mỗi bước chân trên boong
+	var key := Vector4(p.L, p.B, p.F, p.D)      # mỗi loại tàu một bộ số riêng (ShipBuilder.profile, layout_check kiểm trùng); hàm này chạy mỗi bước chân trên boong
 	var hit: Variant = _range_cache.get(key)
 	if hit != null:
 		return hit
@@ -150,7 +150,7 @@ static func deck_range(p: Dictionary) -> Vector2:
 	# = 0,55 m chỗ đứng + bán kính xà + khe hở. Ngược công thức ShipBuilder.plan.
 	var sprit_r := (0.12 + L * 0.006) * 0.8
 	var k := clampf((0.55 + sprit_r + 0.15) / (float(p.B) * 0.5), 0.0, 1.0)
-	var tb := 0.38 * asin(pow(k, 1.0 / 0.75)) / (PI * 0.5)
+	var tb := ShipBuilder.plan_t(p, k)
 	var front := ShipBuilder.z_at(p, tb, ShipBuilder.deck_y(p, tb))
 	var back := ShipBuilder.z_at(p, 1.0, ShipBuilder.deck_y(p, 1.0)) - 0.35
 	_range_cache[key] = Vector2(front / L + 0.5, back / L + 0.5)
@@ -694,7 +694,7 @@ static func bowsprit(p: Dictionary) -> Dictionary:
 	var dir := Vector3(0.0, sin(BOWSPRIT_STEEVE), -cos(BOWSPRIT_STEEVE))
 	var at_front := Vector3(0.0, rest, front)
 	return {"heel": out - dir * (0.7 / sin(BOWSPRIT_STEEVE)), "out": out, "dir": dir, "r": r, "front": front, "rest": rest,
-		"cap": at_front + dir * (L * 0.23), "tip": at_front + dir * (L * 0.36)}
+		"cap": at_front + dir * (L * 0.23 * float(p.sprit)), "tip": at_front + dir * (L * 0.36 * float(p.sprit))}
 
 
 ## Miệng hai khẩu pháo đuôi (cục bộ tàu), bắn về phía sau qua lỗ pháo ở vách đuôi. [] nếu tàu nhỏ.
@@ -974,7 +974,7 @@ static func _hull_need(p: Dictionary, y: float, z: float, r: float, below_deck: 
 static func _hull_clear(p: Dictionary, l: Vector3, r: float, below_deck: bool, sx: float) -> Array:
 	if absf(l.x) > float(p.B) * 0.5 + r + 0.2:
 		return []
-	if l.y < -float(p.D) - r or l.y > float(p.F) * 1.2 + float(p.qh) + float(p.bul) + r:
+	if l.y < -float(p.D) - r or l.y > float(p.F) * (1.0 + maxf(p.sf, p.sa)) + maxf(p.qh, p.fh) + float(p.bul) + r:
 		return []
 	var need := _hull_need(p, l.y, l.z, r, below_deck)
 	if need < 0.0 or absf(l.x) >= need:

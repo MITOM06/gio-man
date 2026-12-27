@@ -2133,10 +2133,7 @@ func spawn_boss(id: String) -> Ship:
 	if str(info.style) == "ghost" and weather != null:
 		weather.call("set_state", "fog", false)
 	var warn := ""
-	var mine := 0
-	for i2 in Game.SHIPS.size():
-		if str(Game.SHIPS[i2]["id"]) == Game.current:
-			mine = i2
+	var mine := Game.tier(Game.current)
 	if mine < int(info.tier) - 1:
 		warn = tr(" Tàu bạn còn nhỏ hơn nó nhiều: đánh không lại thì chạy.")
 	Game.say(tr("%s đang tới. %s%s") % [tr(str(info.name)), tr(str(info.rumor)), warn])
@@ -3461,7 +3458,7 @@ func _plan_enemy(near_player: bool, faction: String, at: Variant, nat_override: 
 	var nat: String = nat_override if nat_override != "" else str(who[1])
 	var pirate := fac == "pirate"
 	var navy := fac == "navy"
-	var t := spawn_tier if spawn_tier >= 0 else maxi(Nations.tier_at(pos, islands[0].position, fac), min_tier)
+	var t := spawn_tier if spawn_tier >= 0 else Nations.ship_for(fac, nat, maxi(Nations.tier_at(pos, islands[0].position, fac), min_tier))
 	var base: Dictionary = Game.SHIPS[t]
 	var s: Dictionary = base.duplicate()
 	s["hp"] = float(base["hp"]) * (1.0 if navy else (0.8 if pirate else 0.65))
@@ -3520,7 +3517,15 @@ func _enemy_ready(plan: Dictionary) -> Ship:
 	e.crew_max = sts.size()
 	e.crew_count = int(round(sts.size() * randf_range(0.75, 1.0)))
 	# Tàu buôn lớn thường đi thành đoàn có tàu tuần tra hộ tống.
-	if fac == "merchant" and int(plan["tier"]) >= 3 and randf() < 0.4 and enemies.size() < MAX_ENEMIES + 2:
+	# Galleon chở kho báu thì luôn có hai chiếc đi kèm (Game.SHIPS "escorts").
+	var guard := 0
+	if fac == "merchant":
+		guard = int((plan["spec"] as Dictionary).get("escorts", 0))
+		if guard == 0 and Game.grade_of(int(plan["tier"])) >= 3 and randf() < 0.4:
+			guard = 1
+	for k in guard:
+		if enemies.size() >= MAX_ENEMIES + 2:
+			break
 		var esc_nat := nat if nat != "" and Nations.LIST[nat]["kind"] == "nation" else ""
 		if plan.has("soon"):
 			_spawn_soon(false, "navy", e.global_position, esc_nat, -1, {"escort_of": e})
@@ -4523,6 +4528,9 @@ func _process(delta: float) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if hud.modal != "" else Input.MOUSE_MODE_CAPTURED
 	Sfx.listener = focus_position()
 	GeoKit.pump()
+	if Engine.get_process_frames() % 30 == 0:
+		# Cửa sổ và đèn tàu sáng dần lúc nhá nhem, cùng ngưỡng với đèn bão trong daynight.gd (sun_e < 0,8; hệ số nắng 1,6).
+		ShipBuilder.set_night(clampf(1.0 - float(sky_base.sun) / 1.28, 0.0, 1.0))
 	_whistle_cd = maxf(0.0, _whistle_cd - delta)
 	combatants = combatants.filter(func(c: Variant) -> bool: return is_instance_valid(c))
 
@@ -6209,7 +6217,7 @@ func _test_mortarshow() -> void:
 	Game.upgrades.erase("coi")
 	refresh_player_ship()
 	await _wait(0.3)
-	mok.call(count.call() == 0, "chua_mua_khong_co")
+	mok.call(count.call() == int(player_ship.spec.get("mortar", 0)), "chua_mua_khong_co")      # tàu súng cối có sẵn khẩu của nó
 	# Đường đi trên boong trước khi có cối: chỗ nào tới được thì mua cối rồi vẫn phải tới được.
 	var before: Array = _mortar_routes()
 	Game.add_gold(99999)
@@ -6227,7 +6235,7 @@ func _test_mortarshow() -> void:
 	Game.current = id
 	_spawn_player_ship(player_ship.global_transform)
 	await _wait(0.3)
-	mok.call(count.call() == 1 and int((Game.ship_upgrades.get(id, {}) as Dictionary).get("coi", 0)) == 1, "dung_lai_van_con")
+	mok.call(count.call() >= 1 and int((Game.ship_upgrades.get(id, {}) as Dictionary).get("coi", 0)) == 1 + int(player_ship.spec.get("mortar", 0)), "dung_lai_van_con")
 	Economy.buy_upgrade("ship", "coi")
 	Economy.buy_upgrade("ship", "coi")
 	refresh_player_ship()
@@ -6270,7 +6278,7 @@ func _test_mortarshow() -> void:
 		var taken: bool = s.obstacles.any(func(o: Dictionary) -> bool: return Vector2((goals[i] as Vector3).x - float(o.get("x", 0.0)), (goals[i] as Vector3).z - float(o.z)).length() < float(o.r) + 0.4)
 		if before[i] and not after[i] and not taken:
 			routes = false
-			print("MORTARSHOW mất đường số ", i)  # no-tr
+			print("MORTARSHOW mất đường số ", i, " ", goals[i], " vật gần: ", s.obstacles.filter(func(o2: Dictionary) -> bool: return Vector2((goals[i] as Vector3).x - float(o2.get("x", 0.0)), (goals[i] as Vector3).z - float(o2.z)).length() < 2.0))  # no-tr
 	mok.call(routes and before.count(true) >= 3, "khong_chan_loi_%d" % before.count(true))
 	# Đi thẳng vào cối bằng phím: bị chặn, không xuyên qua.
 	var m0: Node3D = mortars[0]
@@ -6357,7 +6365,10 @@ func _mortar_routes() -> Array:
 	var from := ShipLayout.gangway(p, 1.0) - Vector3(0.45, 0, 0)
 	var out: Array = []
 	for g: Vector3 in _mortar_goals():
-		out.append(not _ship_path(from, func(v: Vector3) -> bool: return Vector2(v.x - g.x, v.z - g.z).length() < 0.4 and absf(v.y - g.y) < 0.8).is_empty())
+		var path := _ship_path(from, func(v: Vector3) -> bool: return Vector2(v.x - g.x, v.z - g.z).length() < 0.4 and absf(v.y - g.y) < 0.8)
+		if OS.get_environment("GM_TRACE") != "":
+			print("  MORTAR đường tới ", g, " hết ở ", path.back() if not path.is_empty() else "-", " vật cản ", player_ship.obstacles.size())  # no-tr
+		out.append(not path.is_empty())
 	return out
 
 
@@ -7058,7 +7069,7 @@ func _bigmap_test() -> void:
 	var home_port: Island = islands[0]
 	var from := home_port.mooring.origin + Vector3(home_port.port_dir.x, 0, home_port.port_dir.y) * 40.0
 	var draft := 0.0
-	for sd: Dictionary in Game.SHIPS:
+	for sd: Dictionary in Game.shop_ships():
 		draft = maxf(draft, float(sd["draft"]))
 	for isl: Island in islands:
 		var id := str(isl.def["id"])
@@ -7311,7 +7322,7 @@ func _duel(ship_id: String, upg: int, boss_id: String, arena: Vector3) -> Dictio
 				me.fire(side, lead, 2.0)
 				shots += 1
 		if OS.get_environment("GM_TRACE") != "" and int(t * 10.0) % 100 == 0:
-			print("  t=", int(t), " dist=", int(dist), " d=", snappedf(d, 0.01), " shots=", shots, " me=", int(me.hp), " boss=", int(boss.hp), " loaded=", me.guns_ready(0), me.guns_ready(1), " combat=", in_combat)
+			print("  t=", int(t), " dist=", int(dist), " d=", snappedf(d, 0.01), " shots=", shots, " me=", int(me.hp), " boss=", int(boss.hp), " loaded=", me.guns_ready(0), me.guns_ready(1), " combat=", in_combat, " v=", snappedf(me.speed, 0.1), "/", snappedf(boss.speed, 0.1), " at=", Vector2i(int(p.x), int(p.z)), " goc=", snappedf(fwd.signed_angle_to(want, Vector3.UP), 0.01), " ne=", snappedf(avoid, 0.1))
 	if result == "lose":
 		# Chờ tàu mới hồi sinh xong, kẻo trận sau bị cái hồi sinh trễ đè lên.
 		for k in 300:
@@ -7351,7 +7362,7 @@ func _econ_broadside(ship_id: String, upg: int, home: int, fac: String, arena: V
 	Crew.hire(999, me.crew_max)
 	on_crew_hired()
 	Game.morale = 100.0
-	spawn_tier = Game.tier(ship_id)      # đo cân bằng: địch ngang cỡ
+	spawn_tier = Game.ship_index(ship_id)      # đo cân bằng: địch ngang cỡ
 	var foe := _spawn_enemy(true, fac)
 	spawn_tier = -1
 	if foe == null:
@@ -8405,7 +8416,7 @@ func _b2_cross(mine_id: String, foe_tier: int, tag: String) -> Dictionary:
 ## Trận AI đánh nhau không người chơi trên tàu ngang cỡ: tính giờ tới khi một bên hết người / đầu hàng.
 func _b2_long(ship_id: String) -> Dictionary:
 	await _b2_reset(ship_id)
-	var e: Ship = await _b2_foe(Game.tier(ship_id))
+	var e: Ship = await _b2_foe(Game.ship_index(ship_id))
 	_start_boarding(e)
 	# Người chơi đứng ngoài cuộc.
 	character.set_active(false)
@@ -8456,7 +8467,7 @@ func _test_boarding2() -> void:
 				for i in 40:
 					var e := _spawn_enemy(false, "pirate", home + Vector3(0, 0, -dist))
 					if e != null:
-						tiers.append(int(e.get_meta("tier")))
+						tiers.append(Game.grade_of(int(e.get_meta("tier"))))
 						enemies.erase(e)
 						e.free()
 				got.append(tiers)
@@ -8469,7 +8480,7 @@ func _test_boarding2() -> void:
 		ok.call(not near.is_empty() and int(near.max()) <= 2, "gan_cang_toan_tau_nho")
 		ok.call(not far.is_empty() and int(far.min()) >= 3 and int(far.max()) >= 6, "xa_cang_co_tau_lon")
 		var h := _spawn_enemy(false, "navy", home + Vector3(0, 0, -900), "", Nations.HUNTER_TIER[2])
-		ok.call(h != null and int(h.get_meta("tier")) >= Nations.HUNTER_TIER[2], "truy_na_cao_goi_tau_manh")
+		ok.call(h != null and Game.grade_of(int(h.get_meta("tier"))) >= Nations.HUNTER_TIER[2], "truy_na_cao_goi_tau_manh")
 
 	if run.call("climb"):
 		var up: Dictionary = await _b2_cross("thuyen_chai", 7, "leo")
@@ -10024,7 +10035,7 @@ func _run_scenario() -> void:
 			# A) gài trên boong rồi đu dây về tàu mình; B) gài trong kho thuốc súng (tàu đầy máu vẫn chìm nhanh);
 			# C) ở lại trên tàu khi nó chìm (phải rơi xuống nước, còn sống); D) chiếm tàu được thêm thùng; E) mua ở cảng.
 			_test_ship()
-			spawn_tier = Game.tier(Game.current)   # kịch bản này cần địch ngang cỡ tàu mình
+			spawn_tier = Game.ship_index(Game.current)   # kịch bản này cần địch ngang cỡ tàu mình
 			await _wait(0.5)
 			for e_v in enemies.duplicate():
 				(e_v as Node).queue_free()
@@ -10085,7 +10096,7 @@ func _run_scenario() -> void:
 			# --- B: kho thuốc súng ---
 			Game.charges = PowderKeg.MAX
 			var keep_tier := spawn_tier
-			spawn_tier = maxi(spawn_tier, Game.tier("manh_ho"))      # tàu địch cỡ có kho thuốc súng
+			spawn_tier = maxi(spawn_tier, Game.ship_index("manh_ho"))      # tàu địch cỡ có kho thuốc súng
 			var eb := await _charge_stage(1.0, "")
 			spawn_tier = keep_tier
 			var room_b := {}
@@ -10298,6 +10309,18 @@ func _run_scenario() -> void:
 		"ae46":
 			# AE4-AE6: bơi không chém; tàu đã chiếm / đang áp mạn không tự nổ (tools/ae46_test.gd). In "AE46 OK".
 			await (load("res://tools/ae46_test.gd") as Script).call("run", self)
+			get_tree().quit()
+		"alshot":
+			# AL1/AL2/AJ4: ảnh tàu trong cảnh chơi thật kèm số lượt vẽ, tam giác (tools/alshot_test.gd, -w, GM_SHOT). In "ALSHOT OK".
+			await (load("res://tools/alshot_test.gd") as Script).call("run", self)
+			get_tree().quit()
+		"tautour":
+			# AL1: crew + decks cho mọi loại tàu trong một lượt (tools/tautour_test.gd, GM_SHIPS=id,...). In "TAUTOUR OK".
+			await (load("res://tools/tautour_test.gd") as Script).call("run", self)
+			get_tree().quit()
+		"tauhoa":
+			# AL1: tàu hoả công lao vào nổ, mái chèo xebec (tools/tauhoa_test.gd). In "TAUHOA OK".
+			await (load("res://tools/tauhoa_test.gd") as Script).call("run", self)
 			get_tree().quit()
 		"ahtau":
 			# AH1-AH6: tầm bắn gần, đâm nhau, mảnh nổ, đạn lạc vào tàu đã chiếm, tự chọn mục tiêu, F trên boong (tools/ahtau_test.gd). In "AHTAU OK".
@@ -13890,6 +13913,9 @@ func _run_scenario() -> void:
 				if cand.length() < 4300.0 and is_open_sea(cand, 650.0):
 					arena = cand
 					break
+			var fixed := OS.get_environment("GM_ARENA").split(",", false)      # "x,z": đấu đúng một chỗ
+			if fixed.size() == 2:
+				arena = Vector3(float(fixed[0]), 0, float(fixed[1]))
 			print("DUEL arena=", arena)
 			var cfgs := OS.get_environment("GM_DUEL")
 			if cfgs == "":
@@ -14535,6 +14561,7 @@ func _run_scenario() -> void:
 				var fb: Fighter = c_v
 				if str(fb.station.kind) != "top" and not Crew._standable(s9.prof, s9.obstacles, s9.built.get("obstacles_hold", []), fb.position):
 					bad += 1
+					print("  BAD ", fb.station.kind, " đứng ", fb.position, " trạm ", fb.station.pos, " đường ", fb.route.size())  # no-tr
 			print("STATIONS bad_spots=", bad)
 			var kinds := {}
 			for c_v in s9.crew:
@@ -14567,7 +14594,7 @@ func _run_scenario() -> void:
 			while who != null and not who.at_station() and t9 < 40.0:
 				await _wait(0.5)
 				t9 += 0.5
-			print("REPLACE arrived=", who != null and who.at_station(), " after ", t9, "s dist=", who.position.distance_to(spot) if who else -1.0)
+			print("REPLACE arrived=", who != null and who.at_station(), " after ", t9, "s dist=", who.position.distance_to(spot) if who else -1.0, " at=", who.position if who else spot, " spot=", spot)
 			# Cho cả tàu đổi trạm: mỗi người đi tới trạm của người khác (mọi tầng), đếm lần kẹt.
 			Fighter.route_snaps = 0
 			var people: Array = s9.crew.filter(func(c: Fighter) -> bool: return c.alive and str(c.station.kind) != "top")
@@ -14871,7 +14898,7 @@ func _run_scenario() -> void:
 				var a: Dictionary = quests.call("make_contract", "ship")
 				seed(100 + k)
 				(quests.get("_rng") as RandomNumberGenerator).seed = 100 + k
-				Game.current = str(Game.SHIPS[Game.SHIPS.size() - 1]["id"])
+				Game.current = str(Game.SHIPS[Game.TOP_TIER]["id"])
 				var b: Dictionary = quests.call("make_contract", "ship")
 				var zx := Vector3(float(a["zone"][0]), 0, float(a["zone"][1]))
 				if a["tier"] != b["tier"] or a["reward"] != b["reward"] or (zx.distance_to(home) < 1800.0 and int(a["tier"]) > 2):

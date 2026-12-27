@@ -96,6 +96,18 @@ static func _standable(p: Dictionary, deck_ob: Array, hold_ob: Array, at: Vector
 		and ShipLayout.stair_at(p, at).is_empty() and not ShipLayout.in_hole(p, at.x, at.z)
 
 
+## Cầu thang hai bên mạn lên boong lái / boong mũi: lối đi chung, không ai đứng tựa hay ngồi nghỉ giữa bậc.
+static func _on_side_stairs(p: Dictionary, at: Vector3) -> bool:
+	if ShipLayout.deck_of(p, at) != 0:
+		return false
+	var t := ShipLayout.t_of(p, at.z)
+	if absf(at.x) < ShipLayout.stair_inner(p, t) - 0.2:
+		return false
+	var L: float = p.L
+	return (t < float(p.qs) and t > float(p.qs) - ShipLayout.stair_len(p) / L) \
+		or (float(p.fe) > 0.0 and t > float(p.fe) and t < float(p.fe) + ShipLayout.fore_stair_len(p) / L)
+
+
 ## Mặt sàn tại (x, z) của tầng i.
 static func _floor(p: Dictionary, i: int, x: float, z: float) -> float:
 	return ShipLayout.floor_y(p, x, z) if i == 0 else ShipLayout.level_y(p, i)
@@ -110,6 +122,8 @@ static func stations(s: Ship) -> Array:
 	var out: Array = []
 	out.append({"kind": "helm", "pos": ShipLayout.wheel_stand(p), "level": 0, "yaw": PI, "gun": -1})
 	var ml: Array = s.built["muzzles_l"]
+	var by_l: Array = []      # chỗ đã có người ở mạn trái / mạn phải
+	var by_r: Array = []
 	for g in ml.size():
 		var m: Vector3 = ml[g]
 		var lv := ShipLayout.deck_of(p, m - Vector3(0, 0.5, 0))
@@ -126,6 +140,10 @@ static func stations(s: Ship) -> Array:
 			var at_r := Vector3(-at.x, _floor(p, lv, -at.x, zr), zr)
 			if not _standable(p, deck_ob, hold_ob, at_r):
 				at_r = ShipLayout.free_near(p, deck_ob if lv == 0 else hold_ob, Vector3(x * -0.85, _floor(p, lv, x * -0.85, zr), zr))
+			at = _apart(p, deck_ob, hold_ob, at, by_l)
+			at_r = _apart(p, deck_ob, hold_ob, at_r, by_r)
+			by_l.append(at)
+			by_r.append(at_r)
 			out.append({"kind": "gun", "pos": at, "pos_r": at_r, "level": lv, "yaw": -PI * 0.5, "gun": g})
 	for m: Dictionary in s.mast_list:
 		var z: float = float(m.z) + float(m.r) + 0.9
@@ -165,6 +183,29 @@ static func stations(s: Ship) -> Array:
 	for at3: Vector3 in spots:
 		out.append({"kind": "reserve", "pos": at3, "level": ShipLayout.deck_of(p, at3), "yaw": randf() * TAU, "gun": -1})
 	return out
+
+
+## Hai người không đứng chồng lên nhau: né cầu thang, né vật cản hay làm hai trạm pháo rơi vào cùng một điểm. Chỗ `at` đã
+## có ai trong `taken` thì lấy chỗ trống gần nhất đi thẳng tới được; chật quá thì đành để nguyên.
+static func _apart(p: Dictionary, deck_ob: Array, hold_ob: Array, at: Vector3, taken: Array) -> Vector3:
+	var clash := func(v: Vector3) -> bool:
+		return taken.any(func(q: Vector3) -> bool: return absf(q.y - v.y) < 1.0 and Vector2(q.x - v.x, q.z - v.z).length() < 0.6)
+	if not clash.call(at):
+		return at
+	var lv := ShipLayout.deck_of(p, at)
+	for r: float in [0.65, 0.85, 1.1, 1.4]:
+		for k in 12:
+			var step := Vector2.from_angle(TAU * k / 12.0) * r
+			var v := Vector3(at.x + step.x, _floor(p, lv, at.x + step.x, at.z + step.y), at.z + step.y)
+			if clash.call(v) or absf(v.y - at.y) > 0.3 or _out_of_pocket(p, lv, v.x, v.z) != v.z or _on_side_stairs(p, v):
+				continue
+			var free := true
+			for i in range(1, 5):
+				var m := at.lerp(v, i / 4.0)
+				free = free and _standable(p, deck_ob, hold_ob, Vector3(m.x, _floor(p, lv, m.x, m.z), m.z))
+			if free:
+				return v
+	return at
 
 
 ## Chỗ nằm kẹt giữa miệng cầu thang và vách tàu không có lối vào: dời ra quá đầu thang.
@@ -535,7 +576,7 @@ static func activity_spots(s: Ship) -> Array:
 	var hold_ob: Array = s.built.get("obstacles_hold", [])
 	var out: Array = []
 	var add := func(act: String, at: Vector3, yaw: float, anim: String, group := -1) -> void:
-		if _standable(p, deck_ob, hold_ob, at) and not _shut_in(s, at):
+		if _standable(p, deck_ob, hold_ob, at) and not _shut_in(s, at) and not _on_side_stairs(p, at):
 			out.append({"act": act, "pos": at, "yaw": yaw, "anim": anim, "level": ShipLayout.deck_of(p, at), "group": group})
 	var on_deck := func(x: float, z: float) -> Vector3:
 		return Vector3(x, ShipLayout.floor_y(p, x, z), z)

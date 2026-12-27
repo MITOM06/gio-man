@@ -123,6 +123,21 @@ const DOOR_SPEED := 3.2
 const DOOR_SWING := 1.48
 
 
+## Tầm nhìn (m) của đồ bày, món vụn, bệ pháo, xuồng và dây buồm theo mức đồ hoạ Thấp / Vừa / Cao.
+const DETAIL_REACH := {"Props": [80.0, 140.0, 200.0], "Fine": [60.0, 110.0, 170.0], "Guns": [70.0, 120.0, 180.0],
+	"DeckBoat0": [100.0, 170.0, 260.0], "DeckBoat1": [100.0, 170.0, 260.0], "Ropes": [180.0, 300.0, 420.0]}
+
+
+func _fit_detail() -> void:
+	if not is_instance_valid(visual):
+		return
+	var q := clampi(Settings.quality, 0, 2)
+	for nm: String in DETAIL_REACH:
+		var n := visual.get_node_or_null(nm) as GeometryInstance3D
+		if n != null:
+			n.visibility_range_end = DETAIL_REACH[nm][q]
+
+
 func setup(s: Dictionary, fac: String, nat := "") -> void:
 	add_to_group("ships")
 	spec = s
@@ -140,6 +155,8 @@ func setup(s: Dictionary, fac: String, nat := "") -> void:
 	built = ShipBuilder.build(s, fac if nat == "" else fac + "@" + nat)
 	visual = built["root"]
 	add_child(visual)
+	_fit_detail()
+	Settings.changed.connect(_fit_detail)
 	prof = built["profile"]
 	mast_list = ShipLayout.masts(prof, int(s["masts"]))
 	for id: String in ShipLayout.doors(prof):
@@ -307,6 +324,7 @@ func _physics_process(delta: float) -> void:
 	target *= lerpf(0.6, 1.0, clampf(hp / max_hp * 2.0, 0.0, 1.0))
 	# Buồm rách: hứng gió kém.
 	target *= ShipDamage.speed_factor(sail_tear)
+	target *= lerpf(1.0, OAR_PUSH, _oar_row)
 	if slow_t > 0.0:
 		slow_t = maxf(0.0, slow_t - delta)
 		target *= 0.55
@@ -382,8 +400,28 @@ func _update_wheel(delta: float) -> void:
 		w.rotation.z = -wheel_angle
 
 
+## Xebec có mái chèo dài: chạy nửa buồm hoặc quay trở thì ra chèo, căng hết buồm / neo / áp mạn thì kéo chèo vào.
+const OAR_PUSH := 1.18           # nửa buồm + chèo: nhanh thêm chừng này
+var _oar_row := 0.0
+var _oar_ph := 0.0
+
+
+func _update_oars(delta: float) -> void:
+	var o := visual.get_node_or_null("Oars") as MeshInstance3D
+	if o == null:
+		return
+	var out := not (sinking or anchored or boarded) and sail_level == 1
+	_oar_row = move_toward(_oar_row, 1.0 if out else 0.0, delta * 0.5)
+	o.visible = _oar_row > 0.01
+	if o.visible:
+		_oar_ph = fposmod(_oar_ph + delta * (1.5 + 0.10 * absf(speed)), TAU)
+		o.set_instance_shader_parameter("row", smoothstep(0.0, 1.0, _oar_row))
+		o.set_instance_shader_parameter("phase", _oar_ph)
+
+
 func _process(delta: float) -> void:
 	_update_sails(delta)
+	_update_oars(delta)
 	_update_wheel(delta)
 	# Đồ đạc và đèn dưới boong chỉ cần khi camera ở gần.
 	var cam := get_viewport().get_camera_3d()
@@ -423,7 +461,7 @@ func _update_sails(delta: float) -> void:
 		if sail["kind"] == "square":
 			n.scale = Vector3(1.0, lerpf(0.05, 1.0, f), lerpf(0.3, 1.0, f))
 		else:
-			n.visible = f > 0.5
+			(n as GeometryInstance3D).set_instance_shader_parameter("furl", 1.0 - f)      # cuốn: vải dồn dần về cột / dây chằng
 		# Gió càng mạnh, neo đã nhổ thì buồm càng căng.
 		(n as GeometryInstance3D).set_instance_shader_parameter("fill", fill * (0.7 if anchored else 1.0))
 

@@ -1363,7 +1363,7 @@ func refresh_shop() -> void:
 		cost = ShipDamage.port_cost(ps)
 	_repair_btn.text = tr("Tàu còn nguyên vẹn") if cost <= 0 else tr("Sửa tàu  ·  %s vàng") % fmt(cost)
 	_repair_btn.disabled = cost <= 0 or Game.gold < cost
-	for s: Dictionary in Game.SHIPS:
+	for s: Dictionary in Game.shop_ships():
 		var row := PanelContainer.new()
 		var is_cur: bool = s["id"] == Game.current
 		row.add_theme_stylebox_override("panel", UIStyle.card(UIStyle.BRASS if is_cur else Color(0, 0, 0, 0)))

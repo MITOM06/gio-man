@@ -38,7 +38,10 @@ func _beds() -> void:
 		if only != "" and not only.split(",").has(str(spec.id)):
 			continue
 		if str(spec.id) != Game.current:
-			world.shop_buy(str(spec.id))
+			if bool(spec.get("sea_only", false)):      # xưởng không bán: đặt thẳng
+				await world._b2_reset(str(spec.id))
+			else:
+				world.shop_buy(str(spec.id))
 		await _wait(0.3)
 		var s: Ship = world.player_ship
 		var p: Dictionary = s.prof

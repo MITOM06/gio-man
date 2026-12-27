@@ -819,3 +819,104 @@ msgstr "Everyone's back aboard."
 
 msgid "Đã về tàu, mất %d người."
 msgstr "Back aboard. %d lost."
+
+# Tàu mới (AL1)
+
+msgid "Tàu hoả công đang lao tới! Nó chở đầy dầu hắc và thuốc súng, bắn chìm hoặc né đi."
+msgstr "Fire ship bearing down! It's packed with tar and gunpowder. Sink it or get out of the way."
+
+msgid "Buồm dọc, chạy ngược gió giỏi. Vỏ mỏng, đánh rồi chạy."
+msgstr "Fore-and-aft sails, good to windward. Thin hull: hit and run."
+
+msgid "Cắt Sóng"
+msgstr "Cắt Sóng"
+
+msgid "Cutter · 1 cột buồm"
+msgstr "Cutter · 1 mast"
+
+msgid "Tàu hải quan: một cột, cánh buồm khổng lồ, nhanh nhất biển. Nhỏ quá, không chở nổi xuồng."
+msgstr "A revenue cutter: one mast, one enormous sail, the fastest thing afloat. Too small to carry a boat."
+
+msgid "Sấm Đêm"
+msgstr "Sấm Đêm"
+
+msgid "Ketch chở súng cối · 2 cột buồm"
+msgstr "Bomb ketch · 2 masts"
+
+msgid "Boong mũi bỏ trống để đặt súng cối, đóng sẵn từ xưởng. Đi chậm, nhưng pháo đài nào cũng ngán."
+msgstr "The foredeck is left clear for a mortar, fitted at the yard. Slow, but every fort dreads it."
+
+msgid "Diều Hâu"
+msgstr "Diều Hâu"
+
+msgid "Brigantine · 2 cột buồm"
+msgstr "Brigantine · 2 masts"
+
+msgid "Cột trước buồm vuông, cột sau buồm dọc: chạy ngược gió giỏi, rượt ai cũng kịp."
+msgstr "Square sails forward, fore-and-aft behind: good to windward and hard to outrun."
+
+msgid "Hải Thương"
+msgstr "Hải Thương"
+
+msgid "Fluyt · tàu buôn bụng phệ"
+msgstr "Fluyt · round-bellied trader"
+
+msgid "Mạn phình như quả lê, hầm chứa thêm 160 món hàng. Ít pháo, nên đi có bạn."
+msgstr "Pear-shaped sides and room for 160 more goods in the hold. Few guns, so don't sail alone."
+
+msgid "Mũi Lao"
+msgstr "Mũi Lao"
+
+msgid "Xebec · 3 cột buồm tam giác"
+msgstr "Xebec · 3 lateen masts"
+
+msgid "Thân thon, ba buồm tam giác lớn. Đi nửa buồm thì ra chèo cho nhanh. Lắm pháo, nhưng vỏ mỏng."
+msgstr "A slim hull under three great lateen sails. At half sail the crew runs out the oars. Plenty of guns, but a thin hull."
+
+msgid "Kình Ngư"
+msgstr "Kình Ngư"
+
+msgid "Tàu săn cá voi · 3 cột buồm"
+msgstr "Whaler · 3 masts"
+
+msgid "Lò nấu mỡ xây ngay trên boong, xuồng săn gác trên giàn. Cả tàu ám khói và mùi dầu cá."
+msgstr "Brick tryworks on deck and whaleboats on the skids. The whole ship reeks of smoke and whale oil."
+
+msgid "Đuốc Trôi"
+msgstr "Đuốc Trôi"
+
+msgid "Tàu hoả công · 2 cột buồm"
+msgstr "Fire ship · 2 masts"
+
+msgid "Tàu cũ nhồi nhựa thông và thuốc súng, lao thẳng vào đối thủ rồi nổ. Bắn chìm nó từ xa."
+msgstr "An old hull stuffed with pitch and gunpowder that runs straight at its target and blows up. Sink it from a distance."
+
+msgid "Đông Ấn"
+msgstr "Đông Ấn"
+
+msgid "Tàu buôn viễn dương · 3 cột buồm"
+msgstr "Ocean trader · 3 masts"
+
+msgid "Chở trà, lụa, hạt tiêu nửa vòng trái đất. Thân to, pháo thật, hầm đầy hàng quý."
+msgstr "Hauls tea, silk and pepper halfway round the world. Big hull, real guns, a hold full of riches."
+
+msgid "Kho Vàng"
+msgstr "Kho Vàng"
+
+msgid "Galleon chở kho báu · 4 cột buồm"
+msgstr "Treasure galleon · 4 masts"
+
+msgid "Lầu đuôi cao như toà nhà, bốn cột buồm, hầm chất vàng của cả một thuộc địa. Không bao giờ đi một mình."
+msgstr "A sterncastle as tall as a house, four masts and a whole colony's gold in the hold. Never sails alone."
+
+msgid "Thành Trì"
+msgstr "Thành Trì"
+
+msgid "Thuyền chiến hai tầng pháo"
+msgstr "Two-decker ship of the line"
+
+msgid "Hai dải pháo sơn vàng chạy suốt mạn. Xương sống của hạm đội hoàng gia."
+msgstr "Two yellow-painted gun bands run the length of her sides. The backbone of the royal fleet."
+
+msgid "Xưởng không đóng loại tàu này."
+msgstr "The shipyard doesn't build this type."
