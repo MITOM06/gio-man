@@ -812,7 +812,7 @@ func _relay(c: Clerk, pose: Array) -> void:
 	var r := lay_in(c, Vector3(c.global_position.x, xf.origin.y, c.global_position.z), c.rotation.y, pose)
 	c.lay_to = r
 	c.set_meta("lay", r["pts"])
-	c.set_meta("lay_s", [r["score"], _lp(r["pos"])])
+	c.kind = "talker"      # bodies.gd: đứng yên tại chỗ; để "walker" thì chính các điểm thân đang nằm của mình đẩy mình trôi đi
 
 
 ## Hoạt cảnh bị hất ngã vốn cho sức nổ: cả người bay ngang tầm thắt lưng. Trong quán chỉ là một cú đấm, nên kéo người xuống

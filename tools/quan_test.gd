@@ -714,7 +714,7 @@ static func _danh(w: Node) -> void:
 	await w._wait(1.5)
 	for o: HallCrowd.Clerk in B.out:
 		var sc := T.crowd(L)._lay_score(o, T.crowd(L)._lp(o.global_position), o.rotation.y - T.crowd(L).xf.basis.get_euler().y, LayBody.DOWN, false)
-		print("  NAM ", T.crowd(L)._lp(o.global_position), " lech ", snappedf(sc, 0.01), " luc chon ", o.get_meta("lay_s", []), " doan ", o.lay_to.is_empty())   # no-tr
+		print("  NAM ", T.crowd(L)._lp(o.global_position), " lech ", snappedf(sc, 0.01), " troi ", snappedf(((o.get_meta("lay") as Array)[0][0] as Vector3).distance_to(o.global_transform * (LayBody.DOWN[0][0] as Vector3)), 0.01))   # no-tr
 		lay = maxf(lay, sc)
 	_ok(lay < 0.12, "nam_khong_lan_do", lay)
 	var t0 := Time.get_ticks_usec()
