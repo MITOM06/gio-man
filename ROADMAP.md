@@ -354,7 +354,9 @@ Bối cảnh (luật chung cho mọi công trình về sau):
 ## Lỗi nhỏ còn lại sau 0.54.0
 - [x] Bám tường rồi treo cứng, giữ S không xuống được (robot gặp ở Vọng Hải). Tường nhà ngang tầm sàn gác bị tính là vách đất vì `terrain_height` trả về cả sàn trong nhà: quanh các vách thử, 128 trên 281 lần bám là kẹt. Giờ chỉ tính đất đá thật, chỗ ngực áp vào phải có chỗ bám, giữ S mà hết chỗ bám thì buông xuống đất. Kịch bản `leo`: 157 lần bám, 0 kẹt
 - [x] Lính chạy tại chỗ cạnh cột buồm lúc áp mạn (`cat_song`): kẹp giữa cột và cọc nắp hầm, mỗi ba khung giật 1 cm nên tưởng còn đi được. Xét tốc độ trung bình, dò đường vòng ngay lần đầu. `playfix GM_FOE=cat_song` 8 trên 8 đạt
-- [x] Thuỷ thủ tàu lớn không tìm được đường lên boong lái (`SNAP`): boong lái `hoang_long` cao hơn boong chính 1,23 m nên bị coi là khác tầng; và đang dò đường mà phải đánh thì sau đó không dò lại. `boarding2` tàu lớn: 7 lần nhấc người còn 0
+- [x] Thuỷ thủ tàu lớn không tìm được đường lên boong lái (`SNAP`): boong lái `hoang_long` cao hơn boong chính 1,23 m nên bị coi là khác tầng; và đang dò đường mà phải đánh thì sau đó không dò lại. `boarding2` tàu lớn trước 7 lần nhấc người một lượt; giờ phần lớn lượt là 0–3, đều ở thang hầm. Hạn chế: thỉnh thoảng một pháo thủ kẹt giữa thùng hàng và mạn, đứng đó tới hết trận
+- [x] Trận áp mạn tàu lớn có lúc giằng co 5–8 phút (có từ trước 0.54, chừng 1 trên 4 trận). Ba chỗ: viện binh giữ tàu của địch không bao giờ rời hầm mà vẫn tính là còn quân; hai bên đổi tàu cho nhau thì không ai quay lại; chỗ đứng ở lan can rơi vào kẽ bịt kín giữa pháo và thùng. Sau khi sửa: 42 trận, dài nhất 238 giây
+- [x] Thuỷ thủ `hoang_long` không về được trạm vì đồng đội đứng chắn (dò đường chỉ biết đồ đạc): giờ bỏ qua điểm có người đứng, men quanh người. `crew`: từ không xong sau 60 giây còn 15 giây
 - [x] Bọt trắng rời khỏi mạn, mảng trắng ở đuôi tàu đứng yên: shader giờ dùng bề ngang thật ở mực nước của từng tàu (`Ocean.form_of`)
 - [x] Tiếng hô "Nhảy!" và sáu câu ra lệnh lúc đổ bộ (`order_*`), tiếng Việt và tiếng Anh
 - [x] Robot `playtest` lên Tháp Mỏm Đá, Đảo Rùa: gặp bảng đổ bộ thì chọn chỉ thả neo

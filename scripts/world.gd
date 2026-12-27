@@ -2298,7 +2298,7 @@ var _invaded := 0                # số địch đã nhảy sang tàu mình ở 
 func _rail_spot(s: Ship, side: float, k: int) -> Vector3:
 	var z := ShipLayout.z_of(s.prof, 0.24 + fmod(k * 0.137, 0.46))
 	var x := side * (ShipLayout.deck_half_width(s.prof, z) - 0.4)
-	return ShipLayout.free_near(s.prof, s.obstacles, Vector3(x, ShipLayout.floor_y(s.prof, x, z), z))
+	return ShipLayout.rail_near(s.prof, s.obstacles, Vector3(x, ShipLayout.floor_y(s.prof, x, z), z))
 
 
 ## Tàu đang trong tầm súng: tàu đang áp mạn, hoặc tàu địch thù địch gần nhất dưới 60 m.

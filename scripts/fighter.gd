@@ -314,6 +314,17 @@ func _follow_route(delta: float) -> void:
 		return
 	# Đường vòng quanh đồ (các điểm sát nhau): phải tới gần hẳn mới sang điểm kế, không thì cắt góc rồi vướng.
 	var dense := route.size() > 1 and goal.distance_to(route[1]) < 0.5
+	# Đồng đội đang đứng đúng điểm đó: giữa đường thì bỏ qua điểm ấy, điểm cuối thì đứng ngay cạnh. Dò đường chỉ biết đồ
+	# đạc, nên không xét thì cứ bị đẩy ra rồi dò lại đúng lối cũ mãi.
+	if _route_stuck > 0.3 and to.length() < APART + 0.25 and _mate_at(goal, 0.3) != null:
+		if route.size() > 1 and _same_floor(route[1]):
+			route.pop_front()
+			return
+		if route.size() == 1:
+			route = []
+			_route_stuck = 0.0
+			_around_goal = Vector3.INF
+			return
 	if to.length() < (0.08 if dense else 0.3):
 		route.pop_front()
 		_route_stuck = 0.0
@@ -339,7 +350,18 @@ func _follow_route(delta: float) -> void:
 		return
 	_queue_t = maxf(0.0, _queue_t - delta * 0.5)
 	# Chỉ bước lên cầu thang khi điểm kế ở tầng khác.
-	_step(to.normalized(), minf(spd, to.length() / maxf(delta, 0.001)) if dense else spd, delta, other_level)
+	var dir := to.normalized()
+	var by := _mate_at(position + dir * APART * 0.7, APART) if _route_stuck > 0.15 else null
+	if by != null:
+		# Đồng đội đứng chắn: men quanh người đó, bên này vướng thì sang bên kia.
+		var off := (by.position - position) * Vector3(1, 0, 1)
+		dir = (off.normalized().cross(Vector3.UP) * _slide_side + dir * 0.3).normalized()
+		var was := position
+		_step(dir, spd, delta, false)
+		if position.distance_to(was) < spd * delta * 0.3:
+			_slide_side = -_slide_side
+	else:
+		_step(dir, minf(spd, to.length() / maxf(delta, 0.001)) if dense else spd, delta, other_level)
 	var walk_anim := "u2/Walk_Carry" if carrying else Human.A_WALK
 	human.gait(Human.A_JOG if urgent else walk_anim, spd)
 	var left := Vector2(goal.x - position.x, goal.z - position.z).length()
@@ -359,6 +381,19 @@ func _follow_route(delta: float) -> void:
 			return
 		if _route_stuck > 2.5:
 			_no_way(goal)
+
+
+## Đồng đội còn sống đang đứng yên (không đi đâu) trong vòng r quanh điểm q, null nếu không có.
+func _mate_at(q: Vector3, r: float) -> Fighter:
+	for o_v: Variant in ship.crew:
+		if not is_instance_valid(o_v) or o_v == self:
+			continue
+		var o := o_v as Fighter
+		var op := o.position
+		if absf(op.x - q.x) < r and absf(op.z - q.z) < r and absf(op.y - q.y) < 0.8 and o.alive and o.route.is_empty() and o.trav.is_empty() \
+				and Vector2(op.x - q.x, op.z - q.z).length() < r:
+			return o
+	return null
 
 
 ## Điểm q ở cùng mặt sàn, đi bộ tới được không qua thang miệng hầm. Boong lái, boong mũi tàu lớn cao hơn boong chính hơn
@@ -1741,6 +1776,8 @@ func _idle(delta: float) -> void:
 			(world.get("landing") as Landing).follow(self, delta)
 		"sit":
 			human.play(Human.A_SIT)
+		"boarder" when not route.is_empty():
+			_follow_route(delta)      # viện binh từ hầm lên giữ tàu
 		_:
 			human.play(Human.A_IDLE)
 

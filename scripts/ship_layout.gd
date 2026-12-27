@@ -423,6 +423,28 @@ static func free_near(p: Dictionary, list: Array, at: Vector3) -> Vector3:
 	return Vector3(at.x, y, at.z)
 
 
+## Chỗ đứng sát lan can boong chính gần điểm at, có lối trống từ phía giữa boong ra tới nơi. free_near chỉ biết chỗ đó
+## trống: kẽ giữa bệ pháo và thùng hàng cũng trống nhưng không ai vào được.
+static func rail_near(p: Dictionary, list: Array, at: Vector3) -> Vector3:
+	var sg := signf(at.x)
+	var rng := deck_range(p)
+	for k in 25:
+		var z := at.z + 0.1 * ceilf(k * 0.5) * (1.0 if k % 2 == 1 else -1.0) * 2.0
+		var t := z / float(p.L) + 0.5
+		if t < rng.x or t > rng.y:
+			continue
+		var x := deck_half_width(p, z) - 0.4
+		var ok := true
+		for j in 12:
+			var xi := sg * (x - 0.15 * j)
+			if not is_clear(p, list, Vector3(xi, floor_y(p, xi, z), z)):
+				ok = false
+				break
+		if ok:
+			return Vector3(sg * x, floor_y(p, sg * x, z), z)
+	return free_near(p, list, at)
+
+
 # =====================================================================
 # Các tầng dưới boong. Tầng 0 = boong chính, tầng i = sàn ở F - 2,8*i.
 # =====================================================================

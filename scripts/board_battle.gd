@@ -177,7 +177,11 @@ func update(delta: float) -> void:
 		_quiet = 0.0
 		var a := _alive_on(foes, foe)
 		var b := _alive_on(mine.crew, mine)
-		if a.size() >= b.size():
+		if a.is_empty() and not _alive_on(foes, mine).is_empty():
+			# Hai bên đổi tàu cho nhau: quân mình bên tàu địch quay về đánh nốt.
+			for c_v in _alive_on(mine.crew, foe):
+				_send(c_v, mine, side)
+		elif a.size() >= b.size():
 			for i in a.size():
 				_send(a[i], mine, side)
 		else:
@@ -236,7 +240,7 @@ func _send(f_v: Variant, to_ship: Ship, to_side: float) -> void:
 		z = from.visual.to_local(at).z + randf_range(-1.6, 1.6)
 		z = clampf(z, ShipLayout.z_of(from.prof, rng.x + 0.05), ShipLayout.z_of(from.prof, rng.y - 0.05))
 	var x := to_side * (ShipLayout.deck_half_width(from.prof, z) - 0.4)
-	var rail := ShipLayout.free_near(from.prof, from.obstacles, Vector3(x, ShipLayout.floor_y(from.prof, x, z), z))
+	var rail := ShipLayout.rail_near(from.prof, from.obstacles, Vector3(x, ShipLayout.floor_y(from.prof, x, z), z))
 	f.order_cross(to_ship, rail, world.call("_land_spot", to_ship, -to_side, z))
 
 
@@ -304,23 +308,23 @@ func _spent() -> bool:
 	return true
 
 
-## Có ai đang sang tàu, hay hai phe đang cùng ở một boong.
+## Có ai đang sang tàu / đang từ hầm lên, hay hai phe đang cùng ở một chỗ đánh được nhau (người dưới hầm thì không).
 func _contact() -> bool:
-	for s: Ship in [mine, foe]:
-		var here_foe := false
-		var here_mine := false
-		for f_v in foes:
-			if is_instance_valid(f_v) and (f_v as Fighter).alive:
-				if (f_v as Fighter).crossing():
-					return true
-				here_foe = here_foe or (f_v as Fighter).ship == s
-		for c_v in mine.crew:
-			if is_instance_valid(c_v) and (c_v as Fighter).alive:
-				if (c_v as Fighter).crossing():
-					return true
-				here_mine = here_mine or ((c_v as Fighter).ship == s and str((c_v as Fighter).station.get("kind", "")) not in ["top", "helm", "sick"])
-		var ch: Node = world.get("character")
-		here_mine = here_mine or (bool(ch.get("alive")) and ch.get("ship") == s and str(ch.get("level")) == "deck")
-		if here_foe and here_mine:
-			return true
-	return false
+	var at := {}
+	for f_v in foes:
+		if is_instance_valid(f_v) and (f_v as Fighter).alive and (f_v as Fighter).state != "surrender":
+			if _moving(f_v):
+				return true
+			at[(f_v as Fighter).space_key()] = true
+	for c_v in mine.crew:
+		if is_instance_valid(c_v) and (c_v as Fighter).alive:
+			if _moving(c_v):
+				return true
+			if at.has((c_v as Fighter).space_key()) and str((c_v as Fighter).station.get("kind", "")) not in ["top", "helm", "sick"]:
+				return true
+	var ch: Node = world.get("character")
+	return bool(ch.get("alive")) and ch.get("ship") in [mine, foe] and str(ch.get("level")) == "deck" and at.has((ch.get("ship") as Ship).get_instance_id())
+
+
+func _moving(f: Fighter) -> bool:
+	return f.crossing() or f.muster and not f.route.is_empty()
