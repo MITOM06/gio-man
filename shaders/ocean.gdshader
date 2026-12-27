@@ -360,6 +360,8 @@ void fragment() {
 	vec3 body = mix(shallow_color, deep_color, max(smoothstep(0.4, 6.5, vdepth), 0.85 * (1.0 - sandy) * step(vdepth, 6.5)));
 	body = mix(body, vec3(0.016, 0.034, 0.038), storm_amt * 0.6);
 	body = mix(body, vec3(0.055, 0.150, 0.150), churn * 0.40);     // bọt khí li ti trong lằn nước: sáng, ngả ngọc
+	// Đá ngầm sâu vài mét: nước trước nó đã hắt sáng, nên không thể tối hơn vùng nước sâu bên cạnh (kẻo thành mảng sẫm sắc cạnh in trên mặt biển).
+	bottom = max(bottom, body * light_in * 0.92 * smoothstep(1.2, 4.0, vdepth));
 	// Nắng xuyên ngọn sóng: nhìn ngược nắng, chỗ sóng dựng mỏng thì ửng ngọc.
 	float hk = clamp(h / (1.0 * max(amp_scale, 0.5)), -1.0, 1.0);
 	float low = 1.0 - smoothstep(0.25, 0.9, sun_dir.y) * 0.8;
