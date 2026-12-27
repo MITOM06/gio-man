@@ -12,7 +12,7 @@ extends RefCounted
 ## In từng mục "TROM <tên> ok=..." rồi "TROM OK" / "TROM FAIL [...]".
 
 ## Số phép kiểm ít nhất của từng phần: phần nào chết giữa chừng vì lỗi script thì phải báo hỏng, không được im.
-const LEAST := {"khop": 3, "nguoi": 2, "cay": 9, "vao_ra": 7, "lay": 7, "thay": 7, "dem": 4, "lau": 4, "luu": 5}
+const LEAST := {"khop": 4, "nguoi": 3, "cay": 10, "vao_ra": 8, "lay": 8, "thay": 8, "dem": 5, "lau": 5, "luu": 6}
 
 static var bad: Array = []
 static var _n := 0
@@ -62,6 +62,10 @@ static func run(w: Node) -> void:
 		print("PHAN ", part)   # no-tr
 		_n = 0
 		await (load("res://tools/trom_test.gd") as Script).call("_" + part, w)
+		var B := _burg(w)
+		var stray := B.get_children().filter(func(n: Node) -> bool: return n.has_meta("home") and not n.is_queued_for_deletion()).size() - B.live.size() - B._jobs.values().filter(func(J: Dictionary) -> bool: return J.has("L")).size()
+		if part in ALL:
+			_ok(stray == 0, part + " khong_sot_nha", stray)   # no-tr
 		if _n < int(LEAST.get(part, 0)):
 			_ok(false, part + " chay_het", "%d/%d phep kiem" % [_n, LEAST[part]])   # no-tr
 	print("TROM OK" if bad.is_empty() else "TROM FAIL %s" % str(bad))   # no-tr
@@ -686,6 +690,11 @@ static func _dem(w: Node) -> void:
 	var q := _home(w, func(h: Dictionary) -> bool: return int(h["floors"]) == 1 and int(h["D"]) >= 6)
 	var L := await _at(w, q, "truoc", 1.4, null)
 	B._free(L["id"])
+	# Đang dựng dở mà bị gọi dựng lại (kịch bản và _scan cùng nhắm một nhà): không được để sót căn vô hình chắn cửa.
+	B._start_job(q[0], q[1])
+	for i in 60:
+		if B._jobs.has(q[1]["id"]):
+			B._step_job(q[1]["id"])
 	# Ép có người ngủ.
 	B._start_job(q[0], q[1])
 	B._step_job(q[1]["id"])
@@ -714,6 +723,10 @@ static func _dem(w: Node) -> void:
 			print("  di ", (L["inv"] as Transform3D) * ch.global_position, " toi ", (L["inv"] as Transform3D) * v, " dich ", row["bed"]["stand"], " v=", ch.velocity.length())   # no-tr
 	await w._wait(1.5)
 	if OS.get_environment("GM_DBG") != "":
+		for cr: Crowd in w.crowds:
+			for p: Variant in cr.people:
+				if is_instance_valid(p) and (p as Node3D).global_position.distance_to(ch.global_position) < 3.0:
+					print("  gan: ", p.kind, " hien=", p.visible, " dam_dong=", cr.name, " hien=", cr.visible, " cach=", snappedf((p as Node3D).global_position.distance_to(ch.global_position), 0.01))   # no-tr
 		print("  dem hp=", ch.hp, " song=", ch.alive, " linh=", w.crowds.map(func(cr: Crowd) -> int: return cr.guards_fighting.size() if "guards_fighting" in cr else -1), " nha=", B.live.keys(), " cho=", (L["inv"] as Transform3D) * ch.global_position)   # no-tr
 	_ok(c.state == "ngu" and Game.notoriety == 0.0, "dem di_khom_khong_thuc", "cach %.1f m, muc %.2f" % [ch.global_position.distance_to(c.global_position), float(c.get_meta("wake"))])   # no-tr
 	if OS.get_environment("GM_SHOT") != "":

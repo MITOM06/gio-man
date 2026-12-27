@@ -188,6 +188,8 @@ func _scan() -> void:
 
 
 func _start_job(isl: Island, h: Dictionary) -> void:
+	if _jobs.has(h["id"]):
+		_drop_job(h["id"])       # đang dựng dở: bỏ hẳn, kẻo sót một căn vô hình mà cửa vẫn chắn lối
 	_jobs[h["id"]] = {"isl": isl, "h": h, "xf": frame_of(isl, h), "i": 0, "ms": 0.0, "peak": 0.0}
 
 
@@ -224,6 +226,7 @@ func _piece(J: Dictionary) -> bool:
 		var h: Dictionary = J["h"]
 		var root := Node3D.new()
 		root.name = "Home_" + str(h["id"]).replace(":", "_").replace("-", "m")
+		root.set_meta("home", h["id"])
 		root.visible = false
 		add_child(root)
 		root.global_transform = J["xf"]
