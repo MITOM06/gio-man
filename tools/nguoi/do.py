@@ -242,6 +242,32 @@ def _ao(g, lan, y_duoi, tay, ha_co=0.0, them=None):
     return s, m
 
 
+def ru_thang(s, m, eo):
+    """Thân áo rộng: từ chỗ nhô nhất của ngực / bả vai vải rủ gần thẳng xuống lưng quần, không ôm theo người."""
+    v = m.v.copy(); th = np.arctan2(v[:, 0], v[:, 2]); than_ = m.a["aw"] < 0.45; nc = s.mc["vai"]
+    ng = np.linspace(-np.pi, np.pi, 73); r = np.hypot(v[:, 0], v[:, 2]); tren = than_ & (v[:, 1] < nc - 0.04) & (v[:, 1] > eo + 0.10)
+    i = np.clip(((th + np.pi) / (2 * np.pi) * 72).astype(int), 0, 71); R = np.zeros(72); Y = np.full(72, eo + 0.2)
+    for k in range(72):
+        q = np.nonzero(tren & (i == k))[0]
+        if len(q):
+            j = q[np.argmax(r[q])]; R[k] = r[j]; Y[k] = v[j, 1]
+    for _ in range(4):
+        R = (np.roll(R, 1) + 2 * R + np.roll(R, -1)) / 4; Y = (np.roll(Y, 1) + 2 * Y + np.roll(Y, -1)) / 4
+    c = np.append(R, R[0]); yc = np.append(Y, Y[0]); goc = np.append(np.arange(72), 72) / 72 * 2 * np.pi - np.pi + np.pi / 72
+    rt = np.interp(th, goc, c); yt = np.interp(th, goc, yc); t = np.clip((yt - v[:, 1]) / np.maximum(yt - eo, 0.05), 0, 1)
+    dich = rt * (1 - 0.13 * t ** 1.5); k = smooth(0.0, 0.25, t) * smooth(eo - 0.015, eo + 0.05, v[:, 1]) * smooth(0.45, 0.10, m.a["aw"])
+    nd = np.maximum(r, dich); f = 1 + (nd / np.maximum(r, 1e-4) - 1) * k
+    v[:, 0] *= f; v[:, 2] *= f
+    v = muot(v, m.f, 60, 0.5, smooth(0.30, 0.10, m.a["aw"]) * smooth(eo - 0.01, eo + 0.03, v[:, 1]) * smooth(nc + 0.01, nc - 0.05, v[:, 1]))      # xoá vết núm vú, rốn
+    # Nếp rút: túm ở lưng quần, nhạt dần lên ngực; thưa và lệch để không đều như lò xo.
+    len_ = 0.35 + 0.65 * (0.5 + 0.5 * np.sin(th * 5 + 0.7)) * (0.5 + 0.5 * np.sin(th * 3 - 1.1))
+    y = (v[:, 1] - eo) / 0.30
+    a = 0.0085 * smooth(0.40, 0.10, m.a["aw"]) * smooth(-0.06, 0.12, y) * np.clip(1 - y / (0.35 + 0.75 * len_), 0, 1) ** 0.8
+    f = 1 + a * (np.sin(th * 19 + 1.6 * np.sin(th * 3 + 0.4) + y * 1.2) + 0.55 * np.sin(th * 31 + 2.0 * np.sin(th * 2) - y * 1.8)) / np.maximum(np.hypot(v[:, 0], v[:, 2]), 0.05)
+    v[:, 0] *= f; v[:, 2] *= f
+    return v
+
+
 def so_mi(g, xan=False, ho=0.0, rong=1.0):
     """Sơ mi vải lanh: thân rộng nhét trong quần, tay phồng túm cổ tay (xan: xắn lên quá khuỷu). ho: xẻ ngực (m)."""
     tay = 1.02 if xan else 1.90
@@ -257,6 +283,7 @@ def so_mi(g, xan=False, ho=0.0, rong=1.0):
     day = 0.018 * rong * (1 - a) + a * (0.012 + 0.016 * rong * np.sin(np.clip(dai, 0, 1) * np.pi * 0.78 + 0.25))
     day *= np.clip((co - m.a["R"][:, 1] + 0.02) / 0.09, 0.2, 1)
     m = phong(m, sd, day, it=6)
+    m.v = ru_thang(s, m, eo); m.a["nghi"] = m.v.copy()
 
     def ghim(q):
         R, n, goc = q.a["R"], q.a["n"], q.a["goc"]
@@ -269,7 +296,7 @@ def so_mi(g, xan=False, ho=0.0, rong=1.0):
         return (np.concatenate([nk, cu, e]), np.concatenate([goc[nk] + n[nk] * 0.005, goc[cu] + n[cu] * (0.010 if xan else 0.005), goc[e] + n[e] * 0.008]),
                 np.concatenate([np.ones(len(nk)), np.ones(len(cu)), np.full(len(e), 0.3)]))
     gi = lambda q: np.where(q.a["aw"] > 0.4, 1.03 if xan else 1.04, 1.02)
-    m = tha2(m, sd, ghim, gian=gi, its=4, grav=4.0, uon=(0.05, 0.035))
+    m = tha2(m, sd, ghim, gian=gi, its=4, grav=4.0, uon=(0.05, 0.035), giu=lambda q: 0.022 * smooth(0.35, 0.05, q.a["aw"]))
     m = cat(m, m.v[:, 1] - (eo - 0.045))
     out = [Manh(m, "so_mi", "lanh", lop=1, tris=2600, ten="so_mi")]
     # Cổ tay / vạt xắn: dải vải quấn quanh.
@@ -820,8 +847,8 @@ def quan_long(g):
 
 MON = {
     "m_so_mi": lambda: so_mi("m"), "m_so_mi_xan": lambda: so_mi("m", xan=True), "m_so_mi_ho": lambda: so_mi("m", xan=False, ho=0.11, rong=1.15), "m_so_mi_ho_xan": lambda: so_mi("m", xan=True, ho=0.12),
-    "m_quan_tum": lambda: quan_tum("m"), "m_quan_ong": lambda: quan_tum("m", rong=1.2, dai=1.60, loe=0.045, vai="bo", ten="quan_ong"),
-    "m_quan_dai": lambda: quan_tum("m", rong=1.1, dai=1.80, loe=0.018, vai="bo", ten="quan_dai"),
+    "m_quan_tum": lambda: quan_tum("m", rong=1.35), "m_quan_ong": lambda: quan_tum("m", rong=1.9, dai=1.60, loe=0.045, vai="bo", ten="quan_ong"),
+    "m_quan_dai": lambda: quan_tum("m", rong=1.6, dai=1.80, loe=0.018, vai="bo", ten="quan_dai"),
     "m_tat": lambda: tat("m"), "f_tat": lambda: tat("f"),
     "m_ghi_le": lambda: ghi_le("m"), "m_ghi_le_mo": lambda: ghi_le("m", mo=True, vai="da_san", dai=0.12),
     "m_khoac_sq": lambda: ao_khoac("m", kieu="si_quan"), "m_khoac_linh": lambda: ao_khoac("m", kieu="linh", dai=0.62), "m_khoac_dan": lambda: ao_khoac("m", kieu="dan", dai=0.58),

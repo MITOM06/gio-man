@@ -366,6 +366,9 @@ def tha(m, sdf, off=0.004, L=None, gian=1.0, steps=360, its=5, uon=0.12, keo=0.9
     u, _, _ = edges(f)
     A = sparse.coo_matrix((np.ones(2 * len(u)), (np.concatenate([u[:, 0], u[:, 1]]), np.concatenate([u[:, 1], u[:, 0]]))), (n, n)).tocsr()
     A2 = (A @ A + A).tocsr()
+    if tu > 0:          # chỗ lưới gốc dày hơn tầm tự va chạm (núm vú, rốn): lúc may đã gần nhau thì không đẩy nhau
+        q = cKDTree(r).query_pairs(tu * 1.8, output_type="ndarray")
+        A2 = (A2 + sparse.coo_matrix((np.ones(2 * len(q)), (np.concatenate([q[:, 0], q[:, 1]]), np.concatenate([q[:, 1], q[:, 0]]))), (n, n)).tocsr()).tocsr()
     gv = np.tile([0.0, -grav, 0.0], (n, 1)) if np.isscalar(grav) else np.asarray(grav, float)
     offs = np.full(n, off, float) if np.isscalar(off) else np.asarray(off, float)
     return _sim(x, np.zeros_like(x), np.ones(n), E.astype(np.int64), LE, keo, B.astype(np.int64), LB, kb, sdf.g, sdf.o, sdf.h, offs, pin, kp, tgt,
