@@ -36,7 +36,8 @@
 - Mọi lượt Godot đi qua `tools/run.sh <giây> <log> <tham số>`: im tiếng, không giành màn hình, tự xếp hàng theo CPU / RAM / nhiệt. Mỗi phiên tối đa **2 lượt cùng lúc**, trong đó 1 lượt có cửa sổ (`-w --resolution 1920x1080`). Đợi lâu là đang xếp hàng, đừng mở thêm. Chỉ dừng tiến trình do mình mở, theo PID.
 - Kịch bản: `GM_NOSAVE=1 GM_SCENE=<tên>` (danh sách trong `scripts/world.gd`, hàm `_run_scenario`). Gõ sai tên thì game thoát im lặng: không có dòng OK / FAIL nghĩa là CHƯA chạy. Kịch bản mới để file riêng trong `tools/` và gọi qua một dòng trong `_run_scenario`; muốn không có địch thì đặt cả `_spawn_t = 1e9`.
 - Chia kịch bản thành phần độc lập ngắn (chừng 1 phút) và chạy hai phần cùng lúc, đừng chạy một mạch dài.
-- Đo FPS: chỉ khi thật cần kết luận, `GM_EXCLUSIVE=1`, xen kẽ trước / sau, vì nó bắt mọi phiên khác đợi.
+- **Phiên con không đo FPS và không dùng `GM_EXCLUSIVE=1`** (27/12: 6 phiên cùng đo làm cả máy đứng chờ, CPU còn 26–32%). Người gộp đo một lần sau khi gộp. Muốn tự kiểm giá của thay đổi thì so số lượt vẽ, số tam giác, bộ nhớ hình (`Performance.get_monitor`) và thời gian từng bước ở bản không cửa sổ; chỗ nào nghi nặng thì ghi vào báo cáo để người gộp đo đúng cảnh đó.
+- Gom nhiều góc chụp vào một lượt chạy có cửa sổ, đừng mở mỗi ảnh một lượt: cửa sổ xếp hàng theo thứ tự, mỗi lúc một cái (RAM trống từ 45% thì hai).
 - **Tự xem ảnh**: thay đổi nhìn thấy được thì chụp ảnh trước / sau cùng góc (`GM_SHOT`), mở ra xem, tự chê, sửa. Ảnh để lại cho người soát ở `/Users/khang/projects/personal/gio-man/build/work/<mã việc>/`.
 - Trước khi báo xong: kịch bản `auto` ra `AUTO OK`, `res://tools/layout_check.tscn` ra `LAYOUT OK` nếu đụng tàu, các kịch bản liên quan tới mảng mình, `MISSING 0`, không `SCRIPT ERROR`. Không chạy cả bộ `tools/suite.sh` (người gộp chạy).
 
