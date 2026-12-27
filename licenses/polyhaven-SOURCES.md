@@ -65,3 +65,38 @@ Cây, bụi, dừa `assets/nature/trees/` (`tree.py`, `palm.py`), thảm thực 
 | da_vach_a/b/c | coastal_cliff_02, namaqualand_cliff_02, namaqualand_cliff_01 |
 | da_bo_a/b | coast_land_rocks_02, coast_rocks_05 |
 | da_goc_a/b, da_khuc | tree_stump_01, tree_stump_02, dead_tree_trunk_02 |
+
+## Nhà cửa, mặt phố, đồ vật (ROADMAP AJ3, tải 2026-12-27)
+
+Trong `assets/town/`. Tải bằng `tools/town/fetch.py` vào `build/tai/` (không commit), gói bằng `tools/town/pack.py` (chất liệu:
+`<tên>_c.webp` = màu + độ cao hoặc mặt nạ sơn, `<tên>_n.jpg` = pháp tuyến x, y + độ nhám) và `tools/town/props.py` + `build_props.gd`
+(đồ vật: giảm lưới, dồn mọi món vào một atlas `do_c.webp` / `do_n.jpg`, lưới ở `do/<tên>.res`).
+
+| Chất liệu | Tài nguyên gốc | Dùng cho |
+|---|---|---|
+| voi | https://polyhaven.com/a/painted_plaster_wall | vôi trát nhuộm được, gốm |
+| voi_nut | https://polyhaven.com/a/peeling_painted_wall | vôi nứt, bong sơn |
+| voi_troc | https://polyhaven.com/a/white_rough_plaster | vôi tróc lộ nền |
+| gach | https://polyhaven.com/a/church_bricks_03 | gạch |
+| gach_cu | https://polyhaven.com/a/red_brick_plaster_patch_02 | gạch sau lớp vôi |
+| da_ran | https://polyhaven.com/a/coral_stone_wall | đá san hô sau lớp vôi |
+| da_khoi | https://polyhaven.com/a/medieval_blocks_05 | đá hộc xây vữa |
+| da_cu | https://polyhaven.com/a/castle_wall_slates | đá cũ |
+| da_deo | https://polyhaven.com/a/sandstone_blocks_05 | đá đẽo, móng, gờ |
+| ngoi_ong | https://polyhaven.com/a/clay_roof_tiles_02 | ngói ống |
+| ngoi_am | https://polyhaven.com/a/roof_09 | ngói bản |
+| ngoi_go | https://polyhaven.com/a/roof_slates_02 | ván lợp |
+| go_tho | https://polyhaven.com/a/rough_wood | khung gỗ |
+| go_van | https://polyhaven.com/a/wood_planks_grey | ván |
+| go_son | https://polyhaven.com/a/distressed_painted_planks | ván sơn bong |
+| go_op | https://polyhaven.com/a/brown_planks_05 | ván ốp ngang |
+| lat_tron | https://polyhaven.com/a/cobblestone_floor_08 | đá cuội lát đường |
+| lat_reu | https://polyhaven.com/a/cobblestone_floor_04 | đá cuội rêu |
+| lat_da | https://polyhaven.com/a/rock_tile_floor | đá phiến lát |
+| dat_soi | https://polyhaven.com/a/rocky_trail | đất lẫn sỏi |
+| vai | https://polyhaven.com/a/rough_linen | vải bạt |
+| bao | https://polyhaven.com/a/hessian_230 | bao đay |
+| rom | https://polyhaven.com/a/thatch_roof_angled | mái rạ |
+| dat_bun | https://polyhaven.com/a/brown_mud_dry | đất bùn khô |
+
+Đồ vật (`do/<tên>.res`, chung atlas): thung = [wine_barrel_01](https://polyhaven.com/a/wine_barrel_01), hom_dai = [wooden_crate_02](https://polyhaven.com/a/wooden_crate_02), phao = [cannon_01](https://polyhaven.com/a/cannon_01), cua_thanh = [large_castle_door](https://polyhaven.com/a/large_castle_door), hom = [wooden_crate_01](https://polyhaven.com/a/wooden_crate_01), ban = [WoodenTable_01](https://polyhaven.com/a/WoodenTable_01), ban_cao = [wooden_table_02](https://polyhaven.com/a/wooden_table_02), xo = [wooden_bucket_01](https://polyhaven.com/a/wooden_bucket_01), chau_go = [wooden_bucket_02](https://polyhaven.com/a/wooden_bucket_02), gio = [wicker_basket_01](https://polyhaven.com/a/wicker_basket_01), den = [wooden_lantern_01](https://polyhaven.com/a/wooden_lantern_01), ghe = [wooden_stool_01](https://polyhaven.com/a/wooden_stool_01), ghe_thap = [wooden_stool_02](https://polyhaven.com/a/wooden_stool_02), ghe_dai = [painted_wooden_bench](https://polyhaven.com/a/painted_wooden_bench), xeng = [rusted_spade_01](https://polyhaven.com/a/rusted_spade_01), cuoc_chim = [picke_dirty_01](https://polyhaven.com/a/picke_dirty_01), bep_lua = [stone_fire_pit](https://polyhaven.com/a/stone_fire_pit), chum = [ceramic_pot](https://polyhaven.com/a/ceramic_pot), chau_dat = [planter_pot_clay](https://polyhaven.com/a/planter_pot_clay), riu = [hatchet](https://polyhaven.com/a/hatchet), e_to = [bench_vice_01](https://polyhaven.com/a/bench_vice_01), bua = [cross_pein_hammer](https://polyhaven.com/a/cross_pein_hammer), cua_tay = [handsaw_wood](https://polyhaven.com/a/handsaw_wood), tao = [food_apple_01](https://polyhaven.com/a/food_apple_01), chanh_xanh = [food_lime_01](https://polyhaven.com/a/food_lime_01), chanh = [lemon](https://polyhaven.com/a/lemon), khoai = [sweet_potato](https://polyhaven.com/a/sweet_potato), hanh = [yellow_onion](https://polyhaven.com/a/yellow_onion), luu = [food_pomegranate_01](https://polyhaven.com/a/food_pomegranate_01), chuoi = [bananas](https://polyhaven.com/a/bananas).
