@@ -10,9 +10,9 @@ enum { TREE, OAK, PALM, BUSH }
 const DIR := "res://assets/nature/trees/"
 ## Loài: tên file, bộ ảnh lá, vỏ (dừa dùng chung một bộ), h / r = cao, bán kính tán (đơn vị mô hình), t = bán kính thân ở tầm ngực, k = tỉ lệ thêm.
 const SP := [
-	{"n": "la_rong", "h": 1.40, "r": 0.7102, "t": 0.062, "k": 1.0, "branch": true},
-	{"n": "la_nghieng", "h": 1.40, "r": 1.2917, "t": 0.080, "k": 0.92, "branch": true},
-	{"n": "la_tron", "h": 1.40, "r": 0.8831, "t": 0.032, "k": 1.12, "branch": true},
+	{"n": "la_rong", "h": 1.40, "r": 0.7102, "t": 0.062, "k": 1.0, "branch": true, "fine": true},
+	{"n": "la_nghieng", "h": 1.40, "r": 1.2917, "t": 0.080, "k": 0.92, "branch": true, "fine": true},
+	{"n": "la_tron", "h": 1.40, "r": 0.8831, "t": 0.032, "k": 1.12, "branch": true, "fine": true},
 	{"n": "phuong", "h": 1.40, "r": 0.8963, "t": 0.085, "k": 1.35, "branch": true, "cov": 0.10},
 	{"n": "linh_sam_a", "h": 1.40, "r": 0.2453, "t": 0.022, "k": 2.1, "branch": true, "back": 0.35, "cov": 0.14},
 	{"n": "linh_sam_b", "h": 1.40, "r": 0.3017, "t": 0.030, "k": 1.7, "branch": true, "back": 0.35, "cov": 0.14},
@@ -129,6 +129,7 @@ static func _mat(sp: int, lod: int) -> Array:
 	leaf.set_shader_parameter("lod", lod)
 	leaf.set_shader_parameter("back", float(d.get("back", 0.75)))
 	leaf.set_shader_parameter("cov", float(d.get("cov", 0.30)))
+	leaf.set_shader_parameter("fine", bool(d.get("fine", false)) and (lod == 0 or lod == 3))
 	var tint := float(d.get("tint", 1.0))
 	leaf.set_shader_parameter("tint", Vector3(tint, tint, tint))
 	var wood := ShaderMaterial.new()

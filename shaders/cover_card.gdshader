@@ -67,10 +67,10 @@ void vertex() {
 		vec3 n;
 		float h = ground_h(p, n);
 		vec3 base = vec3(p.x, h - 0.025, p.y);
-		if (beach) {
-			// Nhìn từ trên cao xuống, khóm cỏ thưa lộ hình chữ thập của các tấm: mờ dần đi.
-			k *= 1.0 - smoothstep(0.42, 0.75, (CAMERA_POSITION_WORLD.y - h) / max(distance(base, CAMERA_POSITION_WORLD), 0.1)) * smoothstep(9.0, 18.0, d);
-		}
+		// Nhìn dốc từ trên cao xuống, tấm cỏ lộ thành que, thành chữ thập: hạ dần vào nền (cùng màu).
+		float far = distance(base, CAMERA_POSITION_WORLD);
+		float steep = smoothstep(0.42, 0.75, (CAMERA_POSITION_WORLD.y - h) / max(far, 0.1));
+		k *= 1.0 - steep * (beach ? smoothstep(9.0, 18.0, d) : smoothstep(14.0, 26.0, far));
 		// Cỏ thấp dần ở mép đám và ở vòng xa cho lẫn vào nền
 		float tall = mix(0.62, 1.15, smoothstep(0.25, 0.7, mid)) * mix(0.6, 1.0, smoothstep(0.1, 0.6, beach ? 1.0 : g.a)) * mix(1.0, 0.72, smoothstep(30.0, 85.0, d));
 		vec3 q = vec3(VERTEX.x * sz.x * grow, VERTEX.y * sz.y * mix(1.0, grow, 0.45) * tall, VERTEX.z * sz.x * grow) * s * k;

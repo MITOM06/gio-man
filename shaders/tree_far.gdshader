@@ -58,12 +58,14 @@ void vertex() {
 }
 
 void fragment() {
-	float n = ign(FRAGCOORD.xy);
+	// Hiện dần từng mảng tán (ô nhỏ trên tấm ảnh), hai khung hướng nhìn cũng đổi theo mảng trong một góc hẹp.
+	vec2 cell = floor(UV * vec2(26.0, 30.0) + 0.35 * sin(UV.yx * 41.0));
+	float n = hash2(cell + inst.y * 17.0);
 	if (n < fade) {
 		discard;
 	}
-	float n2 = fract(n * 7.13 + 0.37);
-	float col = n2 < smoothstep(0.25, 0.75, fr.w) ? fr.y : fr.x;
+	float n2 = hash2(cell * 1.7 + 5.3);
+	float col = n2 < smoothstep(0.40, 0.60, fr.w) ? fr.y : fr.x;
 	vec2 uv = (vec2(col, fr.z) + clamp(UV, 0.004, 0.996)) * vec2(0.125, 1.0 / 3.0);
 	vec2 dx = dFdx(UV) * vec2(0.125, 0.3333);
 	vec2 dy = dFdy(UV) * vec2(0.125, 0.3333);

@@ -15,6 +15,9 @@ static func run(world: Node) -> void:
 	for e_v: Variant in (w.get("enemies") as Array).duplicate():
 		(e_v as Node).queue_free()
 	(w.get("enemies") as Array).clear()
+	if OS.get_environment("GM_QUAL") != "":
+		Settings.quality = int(OS.get_environment("GM_QUAL"))      # 0 thấp, 1 vừa, 2 cao (chỉ trong lượt này)
+		Settings.apply()
 	var h := OS.get_environment("GM_H")
 	(w.get("daynight") as Node).call("set_hour", float(h) if h != "" else 10.0)
 	(w.get("weather") as Node).call("set_state", "clear", true)

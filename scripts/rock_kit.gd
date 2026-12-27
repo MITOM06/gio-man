@@ -111,14 +111,16 @@ static func fit_cliff(hf: Callable, p: Vector2, r1: float, r2: float) -> Diction
 		var lo := INF
 		var hi := -INF
 		var back := INF
+		var behind := INF            # đất phía sau lưng vách: sát đỉnh đồi thì lưng hở lộ ra bên kia
 		for i in 5:
 			var o := p + side * hw * (i - 2) * 0.5
 			var f := float(hf.call(o.x + down.x * hd * 0.8, o.y + down.y * hd * 0.8))
 			lo = minf(lo, f)
 			hi = maxf(hi, f)
 			back = minf(back, float(hf.call(o.x - down.x * hd, o.y - down.y * hd)))
+			behind = minf(behind, minf(float(hf.call(o.x - down.x * (hd + 4.0), o.y - down.y * (hd + 4.0))), float(hf.call(o.x - down.x * (hd + 10.0), o.y - down.y * (hd + 10.0)))))
 		var tall := back - lo
-		if hi - lo > tall * 0.45 or lo < 0.4:
+		if hi - lo > tall * 0.45 or lo < 0.4 or behind < back + 0.5:
 			continue
 		var ky := (tall + 0.9) / float(c["h"])
 		if ky < k * 0.55 or ky > k * 1.7:

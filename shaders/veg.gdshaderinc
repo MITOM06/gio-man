@@ -1,13 +1,10 @@
-// Dùng chung cho cây, bụi (scripts/veg_lod.gd): đổi mức chi tiết bằng chấm tan (dither) theo khoảng cách, gió.
+// Dùng chung cho cây, bụi (scripts/veg_lod.gd): đổi mức chi tiết theo khoảng cách, gió.
+// Hai mức thay nhau từng cụm lá một (ngưỡng = sắc riêng của cụm), không chấm tan theo điểm ảnh: tán không lộ hoa văn ca-rô.
 // Bản gần, bản vừa chỉ có quanh điểm gom lod_c (bán kính lod_r.z, lod_r.w); ngoài đó luôn là ảnh thế xa.
 
 uniform vec3 lod_c = vec3(1e9);                         // tâm lần gom gần nhất
 uniform vec4 lod_r = vec4(36.0, 90.0, 46.0, 100.0);     // gần -> vừa, vừa -> ảnh xa, bán kính gom bản gần, bản vừa
 uniform float wind = 0.25;
-
-float ign(vec2 p) {
-	return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
-}
 
 float hash2(vec2 p) {
 	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
@@ -20,7 +17,7 @@ float near_k(vec3 root, vec3 cam) {
 
 // Phần bản vừa trở vào (1 = chưa tới tầm ảnh xa)
 float mid_k(vec3 root, vec3 cam) {
-	return (1.0 - smoothstep(lod_r.y - 14.0, lod_r.y, distance(root, cam))) * step(distance(root.xz, lod_c.xz), lod_r.w);
+	return (1.0 - smoothstep(lod_r.y - 7.0, lod_r.y, distance(root, cam))) * step(distance(root.xz, lod_c.xz), lod_r.w);
 }
 
 // Gió: cả cây ngả theo cơn, cành đu, lá rung. w = vị trí thế giới, h = cao so gốc (m), k = độ mềm của cành (0 thân, 1 đầu cành)

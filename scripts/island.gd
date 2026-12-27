@@ -2162,20 +2162,22 @@ func _scatter_props() -> void:
 			if h > 1.3 and h < 9.0 and slope < 0.45 and n_palm < cap_palm:
 				var s := _rng.randf_range(5.0, 7.5)
 				var pm: String = palms[_rng.randi() % palms.size()]
-				if clear_at(p2, 0.35):
+				var trunk := _tree_r(pm, x, z, h - 0.12, s)
+				if clear_at(p2, maxf(0.35, trunk)):
 					_mm_add(NATURE + pm + ".glb", Vector3(x, h - 0.12, z), yaw, s)
 					tag("cay")
-					_collide_cyl(Vector3(x, h, z), _tree_r(pm, x, z, h, s), 3.0)
+					_collide_cyl(Vector3(x, h, z), trunk, 3.0)
 					n_palm += 1
 		elif roll < 0.42:
 			# Cây rừng mọc thành mảng phía trong
 			if h > 4.6 and slope < 0.5 and wood > -0.1 and n_tree < cap_tree:
 				var s2 := _rng.randf_range(4.2, 6.8) * (1.0 + maxf(wood, 0.0) * 0.5)
 				var tm: String = trees[_rng.randi() % trees.size()]
-				if clear_at(p2, 0.45):
+				var tr2 := _tree_r(tm, x, z, h - 0.1, s2)
+				if clear_at(p2, maxf(0.45, tr2)):
 					_mm_add(NATURE + tm + ".glb", Vector3(x, h - 0.1, z), yaw, s2)
 					tag("cay")
-					_collide_cyl(Vector3(x, h, z), _tree_r(tm, x, z, h - 0.1, s2), 3.0)
+					_collide_cyl(Vector3(x, h, z), tr2, 3.0)
 					n_tree += 1
 		elif roll < 0.47:
 			if n_rock < cap_rock and (h < 2.2 or slope > 0.12 or h > 12.0):
@@ -2250,9 +2252,12 @@ func _scatter_clumps(trees: Array, shrubs: Array, palms: Array, k_tree: float, k
 			if forest and qh > 4.6:
 				var s := rng.randf_range(4.4, 7.2) * (1.0 + maxf(wood, 0.0) * 0.5)
 				var tm: String = trees[rng.randi() % trees.size()]
+				var trunk := _tree_r(tm, q.x, q.y, qh - 0.1, s)
+				if not clear_at(q, trunk):
+					continue
 				_mm_add(NATURE + tm + ".glb", Vector3(q.x, qh - 0.1, q.y), rng.randf() * TAU, s)
 				tag("cay")
-				_collide_cyl(Vector3(q.x, qh, q.y), _tree_r(tm, q.x, q.y, qh - 0.1, s), 3.0)
+				_collide_cyl(Vector3(q.x, qh, q.y), trunk, 3.0)
 				placed.append(q)
 				# Bụi thấp dưới tán, không va chạm.
 				if rng.randf() < 0.6:

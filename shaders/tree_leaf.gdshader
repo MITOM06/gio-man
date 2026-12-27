@@ -13,24 +13,20 @@ uniform vec3 tint = vec3(1.0);
 uniform float back = 0.75;
 uniform float cov = 0.30;         // bù độ phủ khi mip xa; loài lá li ti để thấp cho tán còn thủng
 
-varying float fade_a;
-varying float fade_b;
+uniform bool fine = false;         // bản gần lấy hàng ô thứ ba của tấm (cụm to, lá nhỏ hơn) cho lá đúng cỡ trên cây cao
+
 varying float occ;
 varying vec4 inst;       // x tuyết, y sắc cây, z úa
 
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz;
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	fade_a = 1.0;
-	fade_b = 1.0;
 	bool drop = false;
+	float own = COLOR.a * 0.99;            // ngưỡng riêng của cụm lá: bản gần nhường chỗ cho bản vừa từng cụm một
 	if (lod == 0) {
-		fade_a = near_k(root, CAMERA_POSITION_WORLD);
-		drop = fade_a <= 0.0;
+		drop = own >= near_k(root, CAMERA_POSITION_WORLD);
 	} else if (lod == 1) {
-		fade_b = 1.0 - near_k(root, CAMERA_POSITION_WORLD);
-		fade_a = mid_k(root, CAMERA_POSITION_WORLD);
-		drop = fade_a <= 0.0 || fade_b <= 0.0;
+		drop = own < near_k(root, CAMERA_POSITION_WORLD) || own >= mid_k(root, CAMERA_POSITION_WORLD);
 	}
 	else if (lod == 2) {
 		// Bản đổ bóng: thưa bớt và thu vào một chút, nắng lọt qua tán thành đốm, lá ngoài rìa không tự che mình tối om.
@@ -40,6 +36,9 @@ void vertex() {
 	inst = lod == 3 ? vec4(0.0, hash2(root.xz), 0.2, 0.0) : INSTANCE_CUSTOM;
 	inst.w = COLOR.a;
 	occ = COLOR.r;
+	if (fine) {
+		UV.y = (fract(clamp(UV.y * 3.0, 0.0, 2.9999)) + 2.0) / 3.0;
+	}
 	vec3 d = sway(w, root, max(w.y - root.y, 0.0), COLOR.g, TIME);
 	VERTEX += (inverse(mat3(MODEL_MATRIX)) * d);
 	if (drop) {
@@ -48,12 +47,6 @@ void vertex() {
 }
 
 void fragment() {
-	if (lod < 2) {
-		float n = ign(FRAGCOORD.xy);
-		if (n >= fade_a || 1.0 - n > fade_b) {
-			discard;
-		}
-	}
 	vec4 t = texture(tex, UV, -0.5);
 	float lv = max(textureQueryLod(tex, UV).y - 0.5, 0.0);
 	ALPHA = t.a * (1.0 + lv * cov);

@@ -11,24 +11,17 @@ uniform sampler2D branch : source_color, filter_linear_mipmap_anisotropic, repea
 uniform int lod = 3;
 uniform vec3 tint = vec3(1.0);
 
-varying float fade_a;
-varying float fade_b;
 varying float snow;
 varying float high;
 
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz;
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	fade_a = 1.0;
-	fade_b = 1.0;
-	bool drop = false;
+	bool drop = false;                      // thân đổi mức ở giữa dải, lúc lá hai bản còn che
 	if (lod == 0) {
-		fade_a = near_k(root, CAMERA_POSITION_WORLD);
-		drop = fade_a <= 0.0;
+		drop = near_k(root, CAMERA_POSITION_WORLD) <= 0.5;
 	} else if (lod == 1) {
-		fade_b = 1.0 - near_k(root, CAMERA_POSITION_WORLD);
-		fade_a = mid_k(root, CAMERA_POSITION_WORLD);
-		drop = fade_a <= 0.0 || fade_b <= 0.0;
+		drop = near_k(root, CAMERA_POSITION_WORLD) > 0.5 || mid_k(root, CAMERA_POSITION_WORLD) <= 0.5;
 	}
 	snow = lod == 3 ? 0.0 : INSTANCE_CUSTOM.x;
 	high = w.y - root.y;
@@ -39,12 +32,6 @@ void vertex() {
 }
 
 void fragment() {
-	if (lod < 2) {
-		float n = ign(FRAGCOORD.xy);
-		if (n >= fade_a || 1.0 - n > fade_b) {
-			discard;
-		}
-	}
 	vec3 c;
 	if (COLOR.b > 0.5) {
 		c = texture(branch, UV).rgb;
