@@ -171,7 +171,7 @@ static func _hole(s: Ship) -> void:
 	var cut := func(v: Vector3) -> float:
 		var d := v - c
 		return Vector3(d.x * 0.6, d.y, d.z * 0.75).length() - r - _jag(d.z, d.y) * 0.45
-	for nm: String in ["Hull", "Deck", "Detail", "Fine"]:
+	for nm: String in ["Hull", "Deck", "Detail", "Guns", "Fine"]:
 		var mi := s.visual.get_node_or_null(nm) as MeshInstance3D
 		if mi == null or not (mi.mesh is ArrayMesh):
 			continue

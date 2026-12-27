@@ -134,6 +134,8 @@ func _ships() -> void:
 				var b: Dictionary = all[j]
 				if int(a.l) != int(b.l) or str(a.n) == str(b.n) and str(a.n) in ["tay_vin", "go_ham_ben", "mieng_ham"]:
 					continue
+				if str(a.n).begins_with("xuong") and str(a.n).get_slice("_", 0) == str(b.n).get_slice("_", 0):
+					continue            # ba hộp của cùng một chiếc xuồng gối lên nhau
 				var pair := [_kind(a), _kind(b)]
 				pair.sort()
 				if pair in [["go_ham_ben", "go_ham_cuoi"], ["go_ham_ben", "mieng_ham"], ["go_ham_cuoi", "mieng_ham"], ["gia_day_ben", "gia_day_sau"], ["gia_day_ben", "gia_day_ben"],

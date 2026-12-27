@@ -23,7 +23,7 @@ func _look() -> void:
 	cam.far = 3000.0
 	world.add_child(cam)
 	var ids := OS.get_environment("GM_SHIPS")
-	for spec: Dictionary in Game.SHIPS:
+	for spec: Dictionary in Game.shop_ships():
 		if ids != "" and not ids.split(",").has(str(spec.id)):
 			continue
 		if str(spec.id) != Game.current:
@@ -54,7 +54,7 @@ func _ground_probe() -> void:
 		if str(i.def["id"]) == "hoang_hon":
 			isl = i
 	Game.add_gold(999999)
-	for spec: Dictionary in Game.SHIPS:
+	for spec: Dictionary in Game.shop_ships():
 		if str(spec.id) != Game.current:
 			world.shop_buy(str(spec.id))
 		await _wait(0.3)

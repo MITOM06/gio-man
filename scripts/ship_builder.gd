@@ -1733,7 +1733,8 @@ static func boat_node(cx: Dictionary, sc: Vector3) -> MeshInstance3D:
 	var wb := MeshInstance3D.new()
 	wb.mesh = Whaleboat.mesh(true)
 	wb.scale = sc
-	wb.visibility_range_end = 450.0
+	wb.visibility_range_end = 260.0
+	wb.visibility_range_end_margin = 20.0
 	var shabby: bool = cx.col.shabby
 	for i in wb.mesh.get_surface_count():
 		var m := wb.mesh.surface_get_material(i) as StandardMaterial3D
@@ -1775,6 +1776,7 @@ static func _build_boats(cx: Dictionary) -> void:
 		wb.name = "DeckBoat%d" % i
 		wb.position = Vector3(at.x, keel + 0.34 * sc.y, at.y)
 		(cx.root as Node3D).add_child(wb)
+		cx.out.get_or_add("deck_boats", []).append(Transform3D(Basis.from_scale(sc), wb.position))
 		# Giá đỡ: hai đà ngang dưới sống và hai nêm chèn mỗi đà.
 		for dz: float in [-1.9 * sc.z, 1.9 * sc.z]:
 			var z := at.y + dz
@@ -1782,11 +1784,12 @@ static func _build_boats(cx: Dictionary) -> void:
 			g.box(Vector3(at.x, (fy + keel) * 0.5, z), Vector3(1.5 * sc.x, keel - fy, 0.18), col.wale)
 			for sx: float in [-1.0, 1.0]:
 				g.box(Vector3(at.x + 0.62 * sc.x * sx, keel + 0.09 * sc.y, z), Vector3(0.22 * sc.x, 0.30 * sc.y, 0.16), col.wale.darkened(0.15))
-		# Vật cản theo dáng xuồng: khúc giữa đủ bề ngang, hai đầu thon.
+		# Vật cản theo dáng xuồng: khúc giữa đủ bề ngang, hai đầu thon (kéo vào tận giữa: hai hộp chỉ chạm nhau
+		# thì người ép sát mối nối bị đẩy qua đẩy lại rồi lọt vào lòng xuồng).
 		var top := keel + 1.55 * sc.y
 		var mid := 2.4 * sc.z
-		for part: Array in [["xuong%d" % i, -mid, mid, 1.22], ["xuong%d_mui" % i, -half_len, -mid, 0.9],
-				["xuong%d_lai" % i, mid, half_len, 0.9]]:
+		for part: Array in [["xuong%d" % i, -mid, mid, 1.22], ["xuong%d_mui" % i, -half_len, 0.0, 0.9],
+				["xuong%d_lai" % i, 0.0, half_len, 0.9]]:
 			var hw: float = float(part[3]) * sc.x
 			_foot(cx, str(part[0]), 0, Vector3(at.x - hw, y_lo, at.y + float(part[1])), Vector3(at.x + hw, top, at.y + float(part[2])))
 
@@ -1958,7 +1961,6 @@ static func _build_guns(cx: Dictionary) -> void:
 	var col: Dictionary = cx.col
 	var spec: Dictionary = cx.spec
 	var out: Dictionary = cx.out
-	var g: Geo = cx.det
 	var L: float = p.L
 	var n: int = spec["guns"]
 	var upper: int = n if n <= 8 else int(ceil(n * 0.5))
@@ -2000,8 +2002,8 @@ static func _build_guns(cx: Dictionary) -> void:
 		var hx: float = half_breadth(p, t, y)
 		for sx: float in [-1.0, 1.0]:
 			(out["barrels_l" if sx < 0.0 else "barrels_r"] as Array).append(barrels.size())
-			_deck_gun(g, hx, yd, y, z, sx, wood, null, barrels)
-			_gun_ropes(g, hx, yd, y, z, sx)
+			_deck_gun(cx.gun, hx, yd, y, z, sx, wood, null, barrels)
+			_gun_ropes(cx.gun, hx, yd, y, z, sx)
 			_foot(cx, "phao%d%s" % [i, "l" if sx < 0.0 else "r"], 0, Vector3((hx - 1.54) * sx, yd, z - 0.37), Vector3(hx * sx, y + 0.2, z + 0.37))
 			_port(cx, hx, y, z, sx, true)
 			var mz := Vector3((hx + 0.75) * sx, y, z)
@@ -3169,7 +3171,7 @@ static func _begin_job(spec: Dictionary, faction: String) -> Dictionary:
 	}
 	var cx := {
 		"p": p, "col": col, "spec": spec, "faction": faction, "root": root, "out": out, "hold": hold,
-		"det": Geo.new(), "fine": Geo.new(), "glass": Geo.new(), "kit": Kit.new(), "rope": Ropes.new(),
+		"det": Geo.new(), "gun": Geo.new(), "fine": Geo.new(), "glass": Geo.new(), "kit": Kit.new(), "rope": Ropes.new(),
 		"hold_det": Geo.new(), "hold_glass": Geo.new(), "hold_kit": Kit.new(),
 		"sc": clampf(L / 30.0, 0.72, 1.35),
 		"mast_r": 0.12 + L * 0.006,
@@ -3215,10 +3217,13 @@ static func _finish_deck(cx: Dictionary) -> void:
 
 	root.add_child((cx.det as Geo).node("Detail", _detail_mat(cx.col.age)))
 	root.add_child((cx.glass as Geo).node("Glass", _glass_mat(), false))
+	# Bệ và dây hãm pháo boong trên (nòng ở "Barrels"): mạn tàu che, chừng 20–27 nghìn tam giác mỗi tàu nên xa thì thôi vẽ.
+	if (cx.gun as Geo).v.size() > 0:
+		_near(root, (cx.gun as Geo).node("Guns", _detail_mat(cx.col.age)), 180.0)
 	if (cx.kit as Kit).v.size() > 0:
-		_near(root, (cx.kit as Kit).node("Props"), 260.0)
+		_near(root, (cx.kit as Kit).node("Props"), 200.0)
 	if (cx.fine as Geo).v.size() > 0:
-		_near(root, (cx.fine as Geo).node("Fine", _detail_mat(cx.col.age)), 220.0)
+		_near(root, (cx.fine as Geo).node("Fine", _detail_mat(cx.col.age)), 170.0)
 	var ropes := (cx.rope as Ropes).node("Ropes")
 	ropes.visibility_range_end = 420.0
 	ropes.visibility_range_end_margin = 40.0

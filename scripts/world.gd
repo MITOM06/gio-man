@@ -6252,7 +6252,7 @@ func _test_mortarshow() -> void:
 	Game.upgrades.erase("coi")
 	refresh_player_ship()
 	await _wait(0.3)
-	mok.call(count.call() == 0, "chua_mua_khong_co")
+	mok.call(count.call() == int(player_ship.spec.get("mortar", 0)), "chua_mua_khong_co")      # tàu súng cối có sẵn khẩu của nó
 	# Đường đi trên boong trước khi có cối: chỗ nào tới được thì mua cối rồi vẫn phải tới được.
 	var before: Array = _mortar_routes()
 	Game.add_gold(99999)
@@ -6270,7 +6270,7 @@ func _test_mortarshow() -> void:
 	Game.current = id
 	_spawn_player_ship(player_ship.global_transform)
 	await _wait(0.3)
-	mok.call(count.call() == 1 and int((Game.ship_upgrades.get(id, {}) as Dictionary).get("coi", 0)) == 1, "dung_lai_van_con")
+	mok.call(count.call() >= 1 and int((Game.ship_upgrades.get(id, {}) as Dictionary).get("coi", 0)) == 1 + int(player_ship.spec.get("mortar", 0)), "dung_lai_van_con")
 	Economy.buy_upgrade("ship", "coi")
 	Economy.buy_upgrade("ship", "coi")
 	refresh_player_ship()
@@ -6313,7 +6313,7 @@ func _test_mortarshow() -> void:
 		var taken: bool = s.obstacles.any(func(o: Dictionary) -> bool: return Vector2((goals[i] as Vector3).x - float(o.get("x", 0.0)), (goals[i] as Vector3).z - float(o.z)).length() < float(o.r) + 0.4)
 		if before[i] and not after[i] and not taken:
 			routes = false
-			print("MORTARSHOW mất đường số ", i)  # no-tr
+			print("MORTARSHOW mất đường số ", i, " ", goals[i], " vật gần: ", s.obstacles.filter(func(o2: Dictionary) -> bool: return Vector2((goals[i] as Vector3).x - float(o2.get("x", 0.0)), (goals[i] as Vector3).z - float(o2.z)).length() < 2.0))  # no-tr
 	mok.call(routes and before.count(true) >= 3, "khong_chan_loi_%d" % before.count(true))
 	# Đi thẳng vào cối bằng phím: bị chặn, không xuyên qua.
 	var m0: Node3D = mortars[0]
@@ -6400,7 +6400,10 @@ func _mortar_routes() -> Array:
 	var from := ShipLayout.gangway(p, 1.0) - Vector3(0.45, 0, 0)
 	var out: Array = []
 	for g: Vector3 in _mortar_goals():
-		out.append(not _ship_path(from, func(v: Vector3) -> bool: return Vector2(v.x - g.x, v.z - g.z).length() < 0.4 and absf(v.y - g.y) < 0.8).is_empty())
+		var path := _ship_path(from, func(v: Vector3) -> bool: return Vector2(v.x - g.x, v.z - g.z).length() < 0.4 and absf(v.y - g.y) < 0.8)
+		if OS.get_environment("GM_TRACE") != "":
+			print("  MORTAR đường tới ", g, " hết ở ", path.back() if not path.is_empty() else "-", " vật cản ", player_ship.obstacles.size())  # no-tr
+		out.append(not path.is_empty())
 	return out
 
 
@@ -7101,7 +7104,7 @@ func _bigmap_test() -> void:
 	var home_port: Island = islands[0]
 	var from := home_port.mooring.origin + Vector3(home_port.port_dir.x, 0, home_port.port_dir.y) * 40.0
 	var draft := 0.0
-	for sd: Dictionary in Game.SHIPS:
+	for sd: Dictionary in Game.shop_ships():
 		draft = maxf(draft, float(sd["draft"]))
 	for isl: Island in islands:
 		var id := str(isl.def["id"])
@@ -7354,7 +7357,7 @@ func _duel(ship_id: String, upg: int, boss_id: String, arena: Vector3) -> Dictio
 				me.fire(side, lead, 2.0)
 				shots += 1
 		if OS.get_environment("GM_TRACE") != "" and int(t * 10.0) % 100 == 0:
-			print("  t=", int(t), " dist=", int(dist), " d=", snappedf(d, 0.01), " shots=", shots, " me=", int(me.hp), " boss=", int(boss.hp), " loaded=", me.guns_ready(0), me.guns_ready(1), " combat=", in_combat)
+			print("  t=", int(t), " dist=", int(dist), " d=", snappedf(d, 0.01), " shots=", shots, " me=", int(me.hp), " boss=", int(boss.hp), " loaded=", me.guns_ready(0), me.guns_ready(1), " combat=", in_combat, " v=", snappedf(me.speed, 0.1), "/", snappedf(boss.speed, 0.1), " at=", Vector2i(int(p.x), int(p.z)), " goc=", snappedf(fwd.signed_angle_to(want, Vector3.UP), 0.01), " ne=", snappedf(avoid, 0.1))
 	if result == "lose":
 		# Chờ tàu mới hồi sinh xong, kẻo trận sau bị cái hồi sinh trễ đè lên.
 		for k in 300:
@@ -10331,6 +10334,10 @@ func _run_scenario() -> void:
 		"ae46":
 			# AE4-AE6: bơi không chém; tàu đã chiếm / đang áp mạn không tự nổ (tools/ae46_test.gd). In "AE46 OK".
 			await (load("res://tools/ae46_test.gd") as Script).call("run", self)
+			get_tree().quit()
+		"alshot":
+			# AL1/AL2/AJ4: ảnh tàu trong cảnh chơi thật kèm số lượt vẽ, tam giác (tools/alshot_test.gd, -w, GM_SHOT). In "ALSHOT OK".
+			await (load("res://tools/alshot_test.gd") as Script).call("run", self)
 			get_tree().quit()
 		"tautour":
 			# AL1: crew + decks cho mọi loại tàu trong một lượt (tools/tautour_test.gd, GM_SHIPS=id,...). In "TAUTOUR OK".
@@ -13927,6 +13934,9 @@ func _run_scenario() -> void:
 				if cand.length() < 4300.0 and is_open_sea(cand, 650.0):
 					arena = cand
 					break
+			var fixed := OS.get_environment("GM_ARENA").split(",", false)      # "x,z": đấu đúng một chỗ
+			if fixed.size() == 2:
+				arena = Vector3(float(fixed[0]), 0, float(fixed[1]))
 			print("DUEL arena=", arena)
 			var cfgs := OS.get_environment("GM_DUEL")
 			if cfgs == "":

@@ -123,8 +123,9 @@ const DOOR_SPEED := 3.2
 const DOOR_SWING := 1.48
 
 
-## Tầm nhìn (m) của đồ bày, món vụn và dây buồm theo mức đồ hoạ Thấp / Vừa / Cao.
-const DETAIL_REACH := {"Props": [80.0, 160.0, 260.0], "Fine": [60.0, 130.0, 220.0], "Ropes": [180.0, 300.0, 420.0]}
+## Tầm nhìn (m) của đồ bày, món vụn, bệ pháo, xuồng và dây buồm theo mức đồ hoạ Thấp / Vừa / Cao.
+const DETAIL_REACH := {"Props": [80.0, 140.0, 200.0], "Fine": [60.0, 110.0, 170.0], "Guns": [70.0, 120.0, 180.0],
+	"DeckBoat0": [100.0, 170.0, 260.0], "DeckBoat1": [100.0, 170.0, 260.0], "Ropes": [180.0, 300.0, 420.0]}
 
 
 func _fit_detail() -> void:

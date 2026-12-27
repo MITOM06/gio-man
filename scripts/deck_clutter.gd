@@ -238,6 +238,8 @@ static func _furnish(cx: Dictionary, acts: Array) -> void:
 		return
 	if bool((cx.spec as Dictionary).get("whaler", false)):
 		_run(acts, [_harpoons, _oil_casks, _rope_mess, _harpoons, _oil_casks], 6)
+	if not fac.begins_with("player") and fac != "":
+		acts.append(_boat_load.bind(fac.get_slice("@", 0).get_slice("~", 0), nat))
 	match fac.get_slice("@", 0).get_slice("~", 0):
 		"pirate":
 			_pirate(acts, nat, L)
@@ -498,6 +500,75 @@ static func _heap(cx: Dictionary, s: Spots, nat: String) -> void:
 		return Vector3(x + 0.02 * sin(z * 15.0 + r0) * (1.0 - y), y + 0.018 * sin(x * 13.0 + z * 9.0 + r0), z + 0.03 * sin(x * 14.0 + r0) * (1.0 - y)), rag)
 	var c: Vector3 = at.at
 	ShipBuilder._foot(cx, "dong_do", 0, c + Vector3(-0.60, 0, -0.95), c + Vector3(0.60, 1.0, 0.95))
+
+
+## Xuồng gác trên boong tàu máy: cướp biển quăng đồ cướp được vào lòng xuồng, tàu buôn và hải quân phủ bạt chằng dây.
+## (Tàu mình để trống: xuồng còn hạ xuống nước.) Đồ nằm trong khối cản sẵn có của xuồng nên không lấn lối đi.
+static func _boat_load(cx: Dictionary, s: Spots, fac: String, nat: String) -> void:
+	var g: Geo = cx.det
+	var n := 0
+	for b: Transform3D in cx.out.get("deck_boats", []):
+		n += 1
+		var sc := b.basis.get_scale()
+		var r0 := s.rng.randf() * 9.0
+		if fac != "pirate":
+			# Bạt căng qua sống dây giữa, mép trùm quá be xuồng, dây chằng luồn dưới bụng.
+			var tarp: Color = Color(0.50, 0.48, 0.41) if fac == "navy" else [Color(0.43, 0.38, 0.28), Color(0.28, 0.29, 0.22), Color(0.36, 0.29, 0.21)][s.rng.randi() % 3]
+			_cloth(g, b, 26, 12, func(u: float, v: float) -> Vector3:
+				var z := lerpf(-3.62, 2.86, u)
+				var a := (v - 0.5) * 2.0
+				var hw := Whaleboat.half(z) + 0.07
+				var e := clampf(absf(a) / 0.84, 0.0, 1.0)
+				var y := Whaleboat.sheer(z) + 0.21 + 0.15 * (1.0 - pow(e, 1.5)) - 0.03 * absf(sin(z * 2.42 + 0.4)) * (1.0 - e)      # trên đầu cọc chèo
+				var drop := clampf((absf(a) - 0.84) / 0.16, 0.0, 1.0)
+				y -= drop * (0.36 + 0.03 * sin(z * 5.0 + r0))
+				return Vector3(signf(a) * (hw * e + 0.03 * drop + 0.02 * drop * sin(z * 11.0 + r0)), y, z), tarp)
+			for k in 5:
+				var z := lerpf(-2.9, 2.3, k / 4.0)
+				var hw := Whaleboat.half(z) + 0.12
+				var y := Whaleboat.sheer(z)
+				ShipBuilder._curve(g, [b * Vector3(-hw * 0.72, y - 0.52, z), b * Vector3(-hw, y - 0.14, z), b * Vector3(-hw, y + 0.21, z), b * Vector3(0, y + 0.38, z), b * Vector3(hw, y + 0.21, z), b * Vector3(hw, y - 0.14, z), b * Vector3(hw * 0.72, y - 0.52, z)], 0.013, 0.013, ShipBuilder.C_HEMP, 5, 3)
+			continue
+		var f := Transform3D(Basis.IDENTITY, b.origin)
+		var m := sc.y
+		var turn := n % 2 == 0      # chiếc thứ hai xếp khác đi
+		var kegs := [-1.02, 1.80] if turn else [0.40, 1.80]
+		for z: float in kegs:
+			_put(cx, f, "barrel", Vector3(-0.30 * sc.x, (Whaleboat.FLOOR_Y + 0.33) * m, z * sc.z), 0.0, 0.52 * m, _tint(s, 0.68), Vector3(PI * 0.5, 0, 0))
+		_put(cx, f, "crate", Vector3(0.36 * sc.x, Whaleboat.FLOOR_Y * m, kegs[0] * sc.z), 0.12, 0.62 * m, _tint(s, 0.66))
+		_put(cx, f, "sack", Vector3(0.40 * sc.x, Whaleboat.FLOOR_Y * m, 1.80 * sc.z), 1.1, 0.85 * m, _tint(s, 0.72))
+		_put(cx, f, "sack", Vector3(0.12 * sc.x, Whaleboat.SEAT_Y * m, 1.18 * sc.z), 2.3, 0.80 * m, _tint(s, 0.66), Vector3(0, 0, 0.10))
+		_put(cx, f, "sack_low", Vector3(-0.42 * sc.x, Whaleboat.SEAT_Y * m, 1.16 * sc.z), 0.4, 0.80 * m, _tint(s, 0.74))
+		_put(cx, f, "coil_loose", Vector3(-0.18 * sc.x, Whaleboat.BOW_Y * m, -2.55 * sc.z), 0.8, 0.85 * m, _tint(s, 0.66))
+		match nat:
+			"ca_nham":
+				_put(cx, f, "net", Vector3(0.0, Whaleboat.SEAT_Y * m, -0.42 * sc.z), PI * 0.5, 0.80 * m, _tint(s, 0.72))
+			"ran_luc":
+				_put(cx, f, "basket", Vector3(-0.42 * sc.x, Whaleboat.SEAT_Y * m, -0.36 * sc.z), 0.3, 0.95 * m, _tint(s, 0.75))
+				_put(cx, f, "sack_low", Vector3(0.36 * sc.x, Whaleboat.SEAT_Y * m, -0.34 * sc.z), 1.9, 0.85 * m, _tint(s, 0.70))
+			_:
+				_put(cx, f, "crate", Vector3(-0.34 * sc.x, Whaleboat.SEAT_Y * m, -0.34 * sc.z), -0.25, 0.50 * m, _tint(s, 0.70))
+				_put(cx, f, "bottle", Vector3(0.24 * sc.x, Whaleboat.SEAT_Y * m, -0.30 * sc.z), 0.0, 0.34)
+		# Sào, xà buồm gãy gác dọc trên ván ngồi, mỗi cây một nẻo.
+		for k in 3:
+			var x0 := (0.66 - 0.13 * k) * sc.x * (-1.0 if turn else 1.0)
+			var y := (Whaleboat.SEAT_Y + 0.05 + 0.02 * k) * m
+			var a := f * Vector3(x0, y, (-1.75 - 0.2 * k) * sc.z)
+			var e := f * Vector3(x0 - 0.10 * k * sc.x, y + 0.02 * k, (2.52 - 0.5 * k) * sc.z)
+			g.cyl(a, e, 0.045 * m, 0.032 * m, _wood(s).darkened(0.12), 7, true)
+		# Buồm rách vắt qua be xuồng, một góc thõng ra ngoài.
+		var side := 1.0 if turn else -1.0
+		var rag: Color = (cx.col.sail as Color).darkened(0.18)
+		_cloth(g, b, 14, 12, func(u: float, v: float) -> Vector3:
+			var z := lerpf(-2.05, -0.62, u) + 0.05 * sin(v * 9.0 + r0)
+			var hw := Whaleboat.half(z)
+			var top := Whaleboat.sheer(z) + 0.05
+			var t := v * 1.75
+			var fold := 0.030 * sin(z * 13.0 + r0) + 0.018 * sin(z * 27.0 + v * 5.0)
+			if t < 1.0:      # trong lòng xuồng: võng từ ván ngồi lên be
+				return Vector3(side * lerpf(-0.10, hw, t), lerpf(Whaleboat.SEAT_Y + 0.05, top, smoothstep(0.25, 1.0, t)) + absf(fold) * 1.6, z)
+			var d := t - 1.0
+			return Vector3(side * (hw + 0.075 + absf(fold)), top - d * (0.62 + 0.16 * sin(z * 4.0 + r0)), z), rag)
 
 
 ## Chỗ đánh bạc: thùng úp kê ván, bát, chai, xúc xắc, ngồi trên xô úp và hòm nhỏ.
