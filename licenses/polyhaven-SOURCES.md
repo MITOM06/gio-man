@@ -157,3 +157,26 @@ Trong `assets/town/`. Tải bằng `tools/town/fetch.py` vào `build/tai/` (khô
 | vo_cay | https://polyhaven.com/a/bark_brown_02 | khúc gỗ còn vỏ |
 
 Đồ vật (`do/<tên>.res`, chung atlas): thung = [wine_barrel_01](https://polyhaven.com/a/wine_barrel_01), hom_dai = [wooden_crate_02](https://polyhaven.com/a/wooden_crate_02), phao = [cannon_01](https://polyhaven.com/a/cannon_01), cua_thanh = [large_castle_door](https://polyhaven.com/a/large_castle_door), hom = [wooden_crate_01](https://polyhaven.com/a/wooden_crate_01), ban = [WoodenTable_01](https://polyhaven.com/a/WoodenTable_01), ban_cao = [wooden_table_02](https://polyhaven.com/a/wooden_table_02), xo = [wooden_bucket_01](https://polyhaven.com/a/wooden_bucket_01), chau_go = [wooden_bucket_02](https://polyhaven.com/a/wooden_bucket_02), gio = [wicker_basket_01](https://polyhaven.com/a/wicker_basket_01), den = [wooden_lantern_01](https://polyhaven.com/a/wooden_lantern_01), ghe = [wooden_stool_01](https://polyhaven.com/a/wooden_stool_01), ghe_thap = [wooden_stool_02](https://polyhaven.com/a/wooden_stool_02), ghe_dai = [painted_wooden_bench](https://polyhaven.com/a/painted_wooden_bench), xeng = [rusted_spade_01](https://polyhaven.com/a/rusted_spade_01), cuoc_chim = [picke_dirty_01](https://polyhaven.com/a/picke_dirty_01), bep_lua = [stone_fire_pit](https://polyhaven.com/a/stone_fire_pit), chum = [ceramic_pot](https://polyhaven.com/a/ceramic_pot), chau_dat = [planter_pot_clay](https://polyhaven.com/a/planter_pot_clay), riu = [hatchet](https://polyhaven.com/a/hatchet), e_to = [bench_vice_01](https://polyhaven.com/a/bench_vice_01), bua = [cross_pein_hammer](https://polyhaven.com/a/cross_pein_hammer), cua_tay = [handsaw_wood](https://polyhaven.com/a/handsaw_wood), tao = [food_apple_01](https://polyhaven.com/a/food_apple_01), chanh_xanh = [food_lime_01](https://polyhaven.com/a/food_lime_01), chanh = [lemon](https://polyhaven.com/a/lemon), khoai = [sweet_potato](https://polyhaven.com/a/sweet_potato), hanh = [yellow_onion](https://polyhaven.com/a/yellow_onion), luu = [food_pomegranate_01](https://polyhaven.com/a/food_pomegranate_01), chuoi = [bananas](https://polyhaven.com/a/bananas).
+
+
+## Đáy biển (ROADMAP AM3, tải 2026-12-27)
+
+Đồ trong `assets/sea/`. Tải bằng `tools/sea/fetch.py` vào `build/tai/` (không commit), gói bằng `tools/sea/tex.py` (texture),
+`tools/sea/relic.py` (vật chìm), rồi `tools/sea/build_res.gd` (lưới + LOD + khối va chạm).
+
+| File trong repo | Tài nguyên gốc (https://polyhaven.com/a/<tên>) |
+|---|---|
+| tuong_c/n | coral_stone_wall |
+| go_c/n | moss_wood |
+| phu_c/n (lớp rong rêu, hà bám) | coral_fort_wall_02, mossy_rock |
+| vun_c/n (vụn san hô, sỏi) | coral_mud_01 |
+| v_phao, v_nong | cannon_01 |
+| v_ruong, v_ruong_mo | treasure_chest |
+| v_thung, v_thung_vo | wine_barrel_01, wooden_barrels_01 |
+| v_hom_a, v_hom_b | wooden_crate_01, wooden_crate_02 |
+| v_chum, v_binh | ceramic_pot, planter_pot_clay |
+| v_ban, v_ngua, v_vua | marble_bust_01, horse_statue_01, gothic_statue |
+| v_oc | lambis_shell |
+
+San hô, bọt biển, hải quỳ, cỏ biển, tảo, sao biển, nhím (`coral.py`), đá ngầm, vòm, hang (`rockform.py`), cột, tường, neo, sườn tàu,
+chuông lặn (`relic.py`), vân nắng và gân cát (`tex.py`) là hình dựng bằng code của dự án, không lấy từ nguồn nào.

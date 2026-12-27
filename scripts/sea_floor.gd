@@ -51,7 +51,8 @@ var _running := {}
 var _done: Array = []
 var _idle := 0.0
 var _tick := 0.0
-var _rids: Array = []
+var _steps: Array = []           # [ô, việc nhỏ]: đưa cây đá của ô vào cảnh, mỗi khung một ít
+var _quality := -1
 
 var _n_base := _noise(7101, 1.0 / 2300.0, 2)
 var _n_shelf := _noise(7102, 1.0 / 900.0, 1)
@@ -104,11 +105,26 @@ func setup(w: Node, site_defs: Array) -> void:
 	fauna = SeaFauna.new()
 	fauna.floor_ref = self
 	add_child(fauna)
+	var light := SeaLight.new()
+	light.floor_ref = self
+	add_child(light)
 	# Dựng sẵn mọi mesh cây, đá, sinh vật ngay lúc nạp: lần đầu nhảy xuống nước không khựng.
 	var t0 := Time.get_ticks_usec()
-	while SeaFlora.warm_one() or SeaCreatures.warm_one():
+	_check_quality()
+	while SeaKit.warm_one() or SeaFlora.warm_one() or SeaCreatures.warm_one():
 		pass
 	stats["warm_ms"] = (Time.get_ticks_usec() - t0) / 1000.0
+
+
+## Mức đồ hoạ đổi thì mật độ và tầm nhìn cây đổi theo; ô đang có dựng lại.
+func _check_quality() -> void:
+	var q := clampi(Settings.quality, 0, 2)
+	if q == _quality:
+		return
+	_quality = q
+	SeaKit.set_level([0.45, 0.72, 1.0][q], [0.65, 0.82, 1.0][q])
+	if not _tiles.is_empty():
+		clear_all()
 
 
 # ---------- Độ cao chuẩn ----------
@@ -314,9 +330,7 @@ func _process(delta: float) -> void:
 		return
 	if not _wanted(cam):
 		if active:
-			active = false
-			visible = false
-			fauna.set_on(false)
+			_show(false)
 			_idle = 0.0
 		elif not _tiles.is_empty() or not _running.is_empty():
 			_collect()
@@ -325,29 +339,52 @@ func _process(delta: float) -> void:
 				clear_all()
 		return
 	if not active:
-		active = true
-		visible = true
-		fauna.set_on(true)
+		_check_quality()
+		_show(true)
 	_tick -= delta
 	var f := _focus if force else Vector2(cam.global_position.x, cam.global_position.z)
 	if _tick <= 0.0:
 		_tick = 0.12
 		_update(f, DEEP_VIEW if cam.global_position.y < -18.0 else VIEW)
 	_collect()
-	# Tối đa ~2 ms mỗi khung cho việc đưa ô vào cảnh.
+	# Tối đa ~2 ms mỗi khung cho việc đưa ô vào cảnh: mặt đáy trước, cây đá sau.
 	var t0 := Time.get_ticks_usec()
-	while not _done.is_empty():
+	while not _done.is_empty() and Time.get_ticks_usec() - t0 < 2000:
 		_apply(_done.pop_front())
-		if Time.get_ticks_usec() - t0 > 2000:
-			break
+	_work(2000 - (Time.get_ticks_usec() - t0))
+
+
+## Chạy các việc nhỏ đang chờ trong chừng us micro giây.
+func _work(us: int) -> void:
+	var t0 := Time.get_ticks_usec()
+	var n := 0
+	while n < _steps.size() and Time.get_ticks_usec() - t0 < us:
+		var e: Array = _steps[n]
+		n += 1
+		if _tiles.has(e[0]) and is_same(_tiles[e[0]], e[1]):
+			var t1 := Time.get_ticks_usec()
+			(e[2] as Callable).call()
+			stats["step_ms_max"] = maxf(float(stats.get("step_ms_max", 0.0)), (Time.get_ticks_usec() - t1) / 1000.0)
+	if n > 0:
+		_steps = _steps.slice(n)
+
+
+## Hiện / giấu cả đáy biển (cây đá vẽ thẳng qua RenderingServer nên không theo visible của nút).
+func _show(on: bool) -> void:
+	active = on
+	visible = on
+	fauna.set_on(on)
+	for t: Dictionary in _tiles.values():
+		t["on"] = on
+		for r: RID in t.get("rids", []):
+			RenderingServer.instance_set_visible(r, on)
 
 
 ## Dựng ngay mọi ô quanh pos (chặn luồng chính): chỉ cho kịch bản thử.
 func prepare(pos: Vector3) -> void:
 	force = true
-	active = true
-	visible = true
-	fauna.set_on(true)
+	_check_quality()
+	_show(true)
 	var f := Vector2(pos.x, pos.z)
 	_focus = f
 	for i in 80:
@@ -360,6 +397,7 @@ func prepare(pos: Vector3) -> void:
 		_running.clear()
 		while not _done.is_empty():
 			_apply(_done.pop_front())
+	_work(100000000)
 
 
 func clear_all() -> void:
@@ -367,6 +405,7 @@ func clear_all() -> void:
 		WorkerThreadPool.wait_for_task_completion(tid)
 	_running.clear()
 	_done.clear()
+	_steps.clear()
 	for k: Vector2i in _tiles.keys():
 		_free_tile(k)
 
@@ -488,7 +527,8 @@ func _run_job(job: Dictionary) -> void:
 	var cold := float(reg["cold"])
 	var bio := PackedVector2Array()
 	bio.resize(V * V)
-	var ymin := 0.0
+	var bedk := PackedByteArray()          # CUSTOM0 cho shader đất: g vụn san hô, b sỏi đá, a bùn thực vật
+	bedk.resize(V * V * 4)
 	for j in V:
 		for i in V:
 			var k := j * V + i
@@ -508,7 +548,12 @@ func _run_job(job: Dictionary) -> void:
 			norms[k] = nrm
 			bio[k] = biome(x, z, h, cold)
 			cols[k] = _color(bio[k], h, 1.0 - nrm.y, cv[b], x, z)
-			ymin = minf(ymin, y)
+			var bi := int(bio[k].x)
+			var bw := bio[k].y * (1.0 - cv[b])
+			var slope := 1.0 - nrm.y
+			bedk[k * 4 + 1] = int(255.0 * clampf((0.85 if bi == REEF else (0.25 if bi == ROCK else 0.0)) * bw, 0.0, 1.0))
+			bedk[k * 4 + 2] = int(255.0 * clampf((0.75 if bi == ROCK else (0.70 if bi == COLD else (0.45 if bi == KELP else 0.0))) * bw + smoothstep(0.04, 0.12, slope) * 0.7, 0.0, 1.0))
+			bedk[k * 4 + 3] = int(255.0 * clampf((0.75 if bi == GRASS else (0.55 if bi == KELP else 0.0)) * bw, 0.0, 1.0))
 	var idx := PackedInt32Array()
 	for j in N:
 		for i in N:
@@ -521,6 +566,7 @@ func _run_job(job: Dictionary) -> void:
 	job["verts"] = verts
 	job["norms"] = norms
 	job["cols"] = cols
+	job["bed"] = bedk
 	job["idx"] = idx
 	job["heights"] = heights
 	var plan := SeaFlora.plan(self, key, o, heights, bio, reg)
@@ -570,7 +616,7 @@ func _apply(job: Dictionary) -> void:
 	root.name = "F_%d_%d" % [key.x, key.y]
 	root.position = Vector3((key.x + 0.5) * TILE, 0.0, (key.y + 0.5) * TILE)
 	add_child(root)
-	var tile := {"node": root, "body": RID(), "plan": job["plan"], "heights": job["heights"]}
+	var tile := {"node": root, "body": RID(), "plan": job["plan"], "heights": job["heights"], "on": visible}
 	_tiles[key] = tile
 	tile["cells"] = job["cells"]
 	for c: Vector2i in job["cells"]:
@@ -583,9 +629,10 @@ func _apply(job: Dictionary) -> void:
 		arr[Mesh.ARRAY_VERTEX] = job["verts"]
 		arr[Mesh.ARRAY_NORMAL] = job["norms"]
 		arr[Mesh.ARRAY_COLOR] = job["cols"]
+		arr[Mesh.ARRAY_CUSTOM0] = job["bed"]
 		arr[Mesh.ARRAY_INDEX] = job["idx"]
 		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, VegLod.CUSTOM_FMT)
 		var mi := MeshInstance3D.new()
 		mi.name = "Floor"
 		mi.mesh = mesh
@@ -612,7 +659,8 @@ func _apply(job: Dictionary) -> void:
 		cs.scale = Vector3.ONE * STEP
 		sb.add_child(cs)
 		root.add_child(sb)
-	SeaFlora.build(root, job["plan"], tile)
+	for st: Callable in SeaFlora.steps(root, job["plan"], tile):
+		_steps.append([key, tile, st])
 	fauna.add_tile(key, job["plan"])
 	stats["tiles"] = int(stats["tiles"]) + 1
 	stats["job_ms_sum"] = float(stats["job_ms_sum"]) + float(job["ms"])
@@ -623,6 +671,8 @@ func _apply(job: Dictionary) -> void:
 func _free_tile(k: Vector2i) -> void:
 	var t: Dictionary = _tiles[k]
 	fauna.drop_tile(k)
+	for r: RID in t.get("rids", []):
+		RenderingServer.free_rid(r)
 	(t["node"] as Node).queue_free()
 	if (t["body"] as RID).is_valid():
 		PhysicsServer3D.free_rid(t["body"])

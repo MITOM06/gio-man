@@ -236,8 +236,8 @@ static func _floor() -> void:
 	var plants := 0
 	var empty := 0
 	for t: Dictionary in fl._tiles.values():
-		for mm: Node in (t["node"] as Node).find_children("*", "MultiMeshInstance3D", true, false):
-			var cnt := (mm as MultiMeshInstance3D).multimesh.instance_count
+		for key: String in t["plan"]["mm"]:
+			var cnt := (t["plan"]["mm"][key] as PackedFloat32Array).size() / 16
 			plants += cnt
 			empty += int(cnt == 0)
 	ok(plants > 300 and empty == 0, "có cây, đá thật trên đáy (%d cây đá, %d cụm rỗng)" % [plants, empty])
@@ -414,6 +414,9 @@ static func _chase(cam: Camera3D, rng: RandomNumberGenerator) -> void:
 			if small.is_empty():
 				continue
 			c.t = 0.0
+			var gap := INF
+			for s0: SeaFauna.School in small:
+				gap = minf(gap, s0.position.distance_to(c.position))
 			var struck := false
 			var fear := 0.0
 			for i in 60:
@@ -424,7 +427,7 @@ static func _chase(cam: Camera3D, rng: RandomNumberGenerator) -> void:
 					fear = maxf(fear, c.prey.panic)
 				if struck and fear > 0.5:
 					break
-			ok(struck and fear > 0.5, "cá săn rượt đàn nhỏ (lao vào %s, đàn hoảng %.2f)" % [struck, fear])
+			ok(struck and fear > 0.5, "cá săn rượt đàn nhỏ (đàn gần nhất cách %.0f m, lao vào %s, đàn hoảng %.2f)" % [gap, struck, fear])
 			return
 	ok(false, "không tìm được chỗ có cá săn cạnh đàn nhỏ")
 

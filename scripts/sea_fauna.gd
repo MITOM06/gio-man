@@ -341,7 +341,7 @@ class School extends Node3D:
 		var cols: Array = sp["cols"]
 		var buf := PackedFloat32Array()
 		for i in n:
-			var c: Color = cols[rng.randi() % cols.size()]
+			var c := SeaFauna.real(cols[rng.randi() % cols.size()])
 			c.v = clampf(c.v * rng.randf_range(0.88, 1.08), 0.0, 1.0)
 			var sz := rng.randf()
 			var cu := Color(rng.randf(), rng.randf(), rng.randf(), rng.randf())
@@ -527,11 +527,16 @@ class School extends Node3D:
 		return w
 
 
+## Màu cá ngoài đời trầm hơn bảng màu gốc: bớt rực, bớt sáng.
+static func real(c: Color) -> Color:
+	return Color.from_hsv(c.h, c.s * 0.80, c.v * 0.84, c.a)
+
+
 ## Tham số da cá (shaders/fish_skin.gdshaderinc).
 static func skin(mat: ShaderMaterial, d: Dictionary) -> void:
 	mat.set_shader_parameter("pattern", int(d.get("pat", 0)))
-	mat.set_shader_parameter("col_b", d.get("b", Color.BLACK))
-	mat.set_shader_parameter("fin_col", d.get("fin", Color(0.6, 0.6, 0.6)))
+	mat.set_shader_parameter("col_b", d.get("b", Color.BLACK) if d.has("glow") else real(d.get("b", Color.BLACK)))
+	mat.set_shader_parameter("fin_col", real(d.get("fin", Color(0.6, 0.6, 0.6))))
 	mat.set_shader_parameter("fin_mix", 0.65)
 	mat.set_shader_parameter("counter", float(d.get("counter", 0.5)))
 	mat.set_shader_parameter("shine", float(d.get("shine", 0.15)))
@@ -977,7 +982,7 @@ class Critter extends Node3D:
 					t = rng.randf_range(7.0, 15.0)
 					if prey != null:
 						state = "strike"
-						t = 9.0
+						t = 14.0          # đàn xa nhất 38 m: 22 m đầu bơi 3 m/s rồi mới lao, 9 giây là bỏ cuộc giữa đường
 					else:
 						_wander(26.0, 2.5, 8.0)
 			"strike":

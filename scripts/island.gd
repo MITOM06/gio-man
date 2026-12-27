@@ -893,6 +893,8 @@ static func _terrain_mat() -> ShaderMaterial:
 		m.set_shader_parameter(k + "_c", load("res://assets/nature/ground/%s_c.webp" % k))
 		m.set_shader_parameter(k + "_n", load("res://assets/nature/ground/%s_n.jpg" % k))
 	m.set_shader_parameter("caustic", DiveSite.caustic_tex())
+	for k2: Array in [["ripple", "van_gan_cat.png"], ["rubble_c", "vun_c.webp"], ["rubble_n", "vun_n.jpg"], ["grow_c", "phu_c.webp"], ["grow_n", "phu_n.jpg"]]:
+		m.set_shader_parameter(k2[0], load("res://assets/sea/" + k2[1]))
 	_mats["terrain"] = m
 	return m
 

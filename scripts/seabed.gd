@@ -61,10 +61,31 @@ func _plan() -> Array:
 
 
 func _planned() -> void:
+	_strew()
 	_cand = []
 	_patches = []
 	isl.set_meta("seabed", self)
 	set_process(true)
+
+
+## Đá con rải lẻ khắp thềm nông quanh bờ (AM3). Cỏ, tảo, san hô nhỏ ở đây do SeaFlora._shore trồng theo ô quanh người lặn.
+func _strew() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([str(isl.def["id"]), "am3"])
+	for c: Array in _cand:
+		for i in 2:
+			var p: Vector2 = (c[0] as Vector2) + Vector2(rng.randf_range(-6.0, 6.0), rng.randf_range(-6.0, 6.0))
+			var h := _h(p.x, p.y)
+			if h > -1.15 or h < -9.9 or _excluded(p):
+				continue
+			var s := minf(rng.randf_range(0.25, 1.5), (-0.6 - h) / 0.8)
+			s = floorf(s / SeaFlora.ROCK_STEP) * SeaFlora.ROCK_STEP
+			if s < 0.25:
+				continue
+			var cell := Vector2i(int(floor(p.x / CELL)), int(floor(p.y / CELL)))
+			if not _rocks.has(cell):
+				_rocks[cell] = []
+			(_rocks[cell] as Array).append([rng.randi() % 8, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s), Vector3(p.x, h - 0.15 * s, p.y))])
 
 
 func _h(x: float, z: float) -> float:
@@ -128,13 +149,15 @@ func _pick_patches() -> void:
 
 ## Cụm san hô từ số `from`, tối đa PATCH_STEP cụm.
 func _patches_from(from: int) -> void:
-	var kinds := ["brain", "brain", "stag", "stag", "tube", "fan", "anemone", "table", "table"]
+	var cold := str(isl.def.get("kind", "")) in ["snow", "ice"]
+	var kinds: Array = ["brown", "brown", "brown", "red", "red", "finger", "anemone", "urchin", "soft"] if cold \
+		else ["brain", "brain", "brain", "stag", "stag", "horn", "leaf", "tube", "fan", "fan", "whip", "finger", "anemone", "table", "brown", "red"]
 	for pc: Vector2 in _patches.slice(from, from + PATCH_STEP):
 		var depth := -_h(pc.x, pc.y)
 		spots.append(isl.position + Vector3(pc.x, -depth, pc.y))
-		for k in _rng.randi_range(12, 22):
+		for k in int(_rng.randi_range(26, 44) * SeaKit.dens):
 			var a2 := _rng.randf() * TAU
-			var r2 := sqrt(_rng.randf()) * 6.5
+			var r2 := sqrt(_rng.randf()) * 8.0
 			var x := pc.x + cos(a2) * r2
 			var z := pc.y + sin(a2) * r2
 			var h2 := _h(x, z)
@@ -181,7 +204,8 @@ func _patches_from(from: int) -> void:
 			var s3 := _rng.randf_range(0.6, 2.0)
 			if h3 + s3 * 0.7 > -0.6:
 				s3 = (-0.6 - h3) / 0.7
-			if s3 < 0.3:
+			s3 = floorf(s3 / SeaFlora.ROCK_STEP) * SeaFlora.ROCK_STEP
+			if s3 < 0.25:
 				continue
 			var cell3 := Vector2i(int(floor(q3.x / CELL)), int(floor(q3.y / CELL)))
 			if not _rocks.has(cell3):
@@ -270,21 +294,6 @@ func materialize(budget := 1000000) -> bool:
 		_pending = _buckets.keys()
 		_rest = _rocks.keys() + _fish
 	var buckets := _buckets
-	# Dựng MultiMesh theo ô
-	var meshes := {
-		"brain": DiveSite._cached("brain", Callable(DiveSite, "_brain_coral")),
-		"stag": DiveSite._cached("stag", Callable(DiveSite, "_stag_coral")),
-		"tube": DiveSite._cached("tube", Callable(DiveSite, "_tube_coral")),
-		"fan": DiveSite._cached("fan", Callable(DiveSite, "_fan_coral")),
-		"anemone": DiveSite._cached("anemone", Callable(DiveSite, "_anemone")),
-		"star": DiveSite._cached("star", Callable(DiveSite, "_starfish")),
-		"weed": SeaFlora.mesh("tuft"),
-		"table": _cached("table", _table_coral),
-		"shell": _cached("shell", _scallop),
-		"conch": _cached("conch", _conch),
-		"kelp": SeaFlora.mesh("kelp"),
-	}
-	var coral_mat := SeaLife.vcol_mat("coral", 0.8)
 	var n_done := 0
 	while not _pending.is_empty() and n_done < budget:
 		n_done += 1
@@ -294,31 +303,40 @@ func materialize(budget := 1000000) -> bool:
 		node.position = mid
 		_content.add_child(node)
 		var d: Dictionary = buckets[cell]
+		var hard: Array = []
 		for kind: String in d:
-			var list: Array = d[kind]
-			var mat: Material = coral_mat
-			if kind == "anemone":
-				mat = DiveSite._anemone_mat()
-			elif kind == "weed":
-				mat = SeaFlora.mat("grass")
-			elif kind == "kelp":
-				mat = SeaFlora.mat("kelp")
+			var list: Array = []
+			for e: Array in d[kind]:
+				var xf: Transform3D = e[0]
+				list.append(Transform3D(xf.basis, xf.origin - mid))
+			if kind != "shell":
+				hard.append_array(SeaKit.hard_balls(kind, list))
+				SeaKit.scatter(node, "tuft" if kind == "weed" else kind, list, hash([cell, kind]), CELL * 0.45)
+				continue
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_colors = true
-			mm.mesh = meshes[kind]
+			mm.mesh = SeaFlora.mesh(kind)
 			mm.instance_count = list.size()
 			for i in list.size():
-				var xf: Transform3D = list[i][0]
-				mm.set_instance_transform(i, Transform3D(xf.basis, xf.origin - mid))
-				mm.set_instance_color(i, list[i][1])
+				mm.set_instance_transform(i, list[i])
+				mm.set_instance_color(i, d[kind][i][1])
 			var mmi := MultiMeshInstance3D.new()
 			mmi.multimesh = mm
-			mmi.material_override = mat
+			mmi.material_override = SeaFlora.mat("coral")
+			mmi.layers = 2
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mmi.visibility_range_end = VIS * (0.6 if kind in ["shell", "conch", "star", "weed"] else 1.0)
-			mmi.visibility_range_end_margin = 8.0
+			mmi.visibility_range_end = VIS * 0.6
 			node.add_child(mmi)
+		if not hard.is_empty():
+			var hb := StaticBody3D.new()
+			hb.collision_mask = 0
+			for q: Array in hard:
+				var hs := CollisionShape3D.new()
+				hs.shape = SeaKit.ball(float(q[1]))
+				hs.position = q[0]
+				hb.add_child(hs)
+			node.add_child(hb)
 	while not _rest.is_empty() and n_done < budget:
 		n_done += 1
 		var e0: Variant = _rest.pop_front()
@@ -326,10 +344,22 @@ func materialize(budget := 1000000) -> bool:
 			var cell2: Vector2i = e0
 			var rb := GeoKit.Batch.new(Vector3((cell2.x + 0.5) * CELL, 0, (cell2.y + 0.5) * CELL))
 			for e: Array in _rocks[cell2]:
-				rb.mesh(GeoKit.rock_mesh(int(e[0])), e[1], _rock_mat())
-			var mi := rb.flush(_content, "Rocks", VIS, false)
+				rb.mesh(GeoKit.rock_mesh(int(e[0])), e[1], SeaKit.solid_mat("da_tho"))
+			var mi := rb.flush(_content, "Rocks", VIS + 30.0, false)
 			if mi != null:
-				mi.material_overlay = DiveSite.moss_mat()
+				mi.layers = 2
+			# Đá là vật cứng (khối lồi dùng chung với đáy biển khơi).
+			var body := StaticBody3D.new()
+			body.collision_mask = 0
+			for e2: Array in _rocks[cell2]:
+				var rx: Transform3D = e2[1]
+				if rx.basis.x.length() < 0.45:
+					continue
+				var cs := CollisionShape3D.new()
+				cs.shape = SeaFlora._rock_shape(int(e2[0]) % 8, rx.basis.x.length())
+				cs.transform = Transform3D(rx.basis.orthonormalized(), rx.origin)
+				body.add_child(cs)
+			_content.add_child(body)
 		else:
 			var f: Array = e0
 			var sc := FishSchool.create(f[0], f[1], f[2], f[3], f[4])
@@ -342,84 +372,15 @@ func materialize(budget := 1000000) -> bool:
 
 
 func _pal(kind: String) -> Color:
-	var key := kind
-	match kind:
-		"table":
-			key = "brain"
-		"shell", "conch":
-			return [Color(0.95, 0.88, 0.78), Color(0.92, 0.72, 0.62), Color(0.86, 0.80, 0.68), Color(0.98, 0.84, 0.70)][_rng.randi() % 4]
-	var list: Array = DiveSite.PAL[key]
-	var c: Color = list[_rng.randi() % list.size()]
-	if kind == "table":
-		c = c.lerp(Color(0.70, 0.62, 0.48), 0.35)
-	c.h = fposmod(c.h + _rng.randf_range(-0.05, 0.05), 1.0)
-	c.v = clampf(c.v * _rng.randf_range(0.82, 1.06), 0.0, 1.0)
-	return c
-
-
-static func _rock_mat() -> Material:
-	return GeoKit.rock_mat("seabed_rock", Color(0.66, 0.70, 0.64))
+	if kind != "shell":
+		return Color.WHITE           # cây có sắc riêng trong SeaKit
+	return [Color(0.86, 0.78, 0.68), Color(0.80, 0.66, 0.58), Color(0.74, 0.70, 0.62)][_rng.randi() % 3]
 
 
 static func _cached(key: String, maker: Callable) -> ArrayMesh:
 	if not _mesh_cache.has(key):
 		_mesh_cache[key] = maker.call()
 	return _mesh_cache[key]
-
-
-## San hô bàn: thân ngắn đỡ 2–3 tầng phiến xoè có bề dày, mép gợn sóng cong lên, gân toả từ tâm.
-static func _table_coral() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 77
-	DiveSite._tube(st, Vector3(0, -0.05, 0), Vector3(0.04, 0.3, 0.02), 0.1, 0.07, Color(0.45, 0.45, 0.45), Color(0.6, 0.6, 0.6), 7)
-	var tiers := [[Vector3(0.0, 0.3, 0.0), 0.62], [Vector3(0.18, 0.42, -0.1), 0.42], [Vector3(-0.2, 0.5, 0.14), 0.3]]
-	for t: Array in tiers:
-		var c: Vector3 = t[0]
-		var R: float = t[1]
-		if c.x != 0.0:
-			DiveSite._tube(st, Vector3(c.x * 0.4, 0.22, c.z * 0.4), c, 0.05, 0.04, Color(0.5, 0.5, 0.5), Color(0.62, 0.62, 0.62), 5)
-		var rings := 4
-		var seg := 22
-		var ph := rng.randf() * TAU
-		var top: Array = []
-		var bot: Array = []
-		for i in rings + 1:
-			var f := float(i) / rings
-			var rr := 0.05 + R * f
-			var rowt: Array = []
-			var rowb: Array = []
-			for j in seg:
-				var a := TAU * j / seg
-				var wob := 1.0 + 0.16 * sin(a * 3.0 + ph) + 0.08 * sin(a * 7.0 + ph * 2.0)
-				var lift := f * f * 0.09 + 0.03 * sin(a * 5.0 + ph) * f
-				var p := c + Vector3(cos(a) * rr * wob, lift, sin(a) * rr * wob)
-				rowt.append(p)
-				rowb.append(p - Vector3(0, 0.035 * (1.0 - f * 0.6), 0))
-			top.append(rowt)
-			bot.append(rowb)
-		for i in rings:
-			for j in seg:
-				var j2 := (j + 1) % seg
-				var ka := 0.62 + 0.38 * float(i) / rings
-				var kb := 0.62 + 0.38 * float(i + 1) / rings
-				if j % 3 == 0:
-					ka *= 0.85
-				for q: Array in [[top[i][j], ka], [top[i + 1][j2], kb], [top[i][j2], ka], [top[i][j], ka], [top[i + 1][j], kb], [top[i + 1][j2], kb]]:
-					st.set_color(Color(q[1], q[1], q[1]))
-					st.add_vertex(q[0])
-				for q2: Array in [[bot[i][j], 0.35], [bot[i][j2], 0.35], [bot[i + 1][j2], 0.4], [bot[i][j], 0.35], [bot[i + 1][j2], 0.4], [bot[i + 1][j], 0.4]]:
-					st.set_color(Color(q2[1], q2[1], q2[1]))
-					st.add_vertex(q2[0])
-		# Mép dày
-		for j in seg:
-			var j2 := (j + 1) % seg
-			for q3: Vector3 in [top[rings][j], bot[rings][j2], bot[rings][j], top[rings][j], top[rings][j2], bot[rings][j2]]:
-				st.set_color(Color(1, 1, 1))
-				st.add_vertex(q3)
-	st.generate_normals()
-	return st.commit()
 
 
 ## Vỏ sò quạt: các gân toả ra, hơi vồng.
@@ -443,24 +404,6 @@ static func _scallop() -> ArrayMesh:
 	return st.commit()
 
 
-## Ốc xoắn: chuỗi ống thu nhỏ dần theo đường xoắn.
-static func _conch() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var prev := Vector3.ZERO
-	var n := 14
-	for i in n + 1:
-		var t := float(i) / n
-		var ang := t * TAU * 1.6
-		var rr := 0.07 * (1.0 - t * 0.8)
-		var p := Vector3(cos(ang) * rr * 0.6, 0.04 + t * 0.12, sin(ang) * rr * 0.6 + t * 0.06)
-		if i > 0:
-			var k := 0.65 + 0.35 * float(i % 2)
-			DiveSite._tube(st, prev, p, 0.065 * (1.0 - (t - 1.0 / n) * 0.85), 0.065 * (1.0 - t * 0.85), Color(k, k, k), Color(k * 0.9, k * 0.9, k * 0.9), 6)
-		prev = p
-	return st.commit()
-
-
 func _process(delta: float) -> void:
 	_check -= delta
 	if _check > 0.0:
@@ -476,7 +419,7 @@ func _process(delta: float) -> void:
 		show = cp.y < SHOW_Y and d < isl.bound * 1.2 + 90.0
 	if (near or show) and not _made:
 		# Dựng dần khi tới gần (2 ô mỗi khung hình), trước khi người chơi kịp xuống nước.
-		if not materialize(1000000 if show else 2):
+		if not materialize(4 if show else 2):
 			_check = 0.0
 	if show != _content.visible:
 		_content.visible = show
