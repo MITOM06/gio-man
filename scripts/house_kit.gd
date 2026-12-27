@@ -43,6 +43,7 @@ const FILES := ["apple armchair barrel_wine basket_tall basket bed_gothic board 
 	"lantern mirror nightstand_blue nightstand_dark onion pan plate_china plate_wood pot_low pot_tall rocker",
 	"settle shelf_red shelf_worn side_table sofa spinning_wheel spoon stool_white stool sugar table_blue",
 	"table_low table_round teapot tub vase_blue vase_white watch"]      # mô hình trong assets/house, nạp trước ở luồng phụ
+const PAINTINGS := 8
 const FLOORS := ["herringbone_parquet", "old_wooden_floor_02", "terracotta_floor_tiles", "dark_paneled_wood", "rough_linen", "floral_jacquard", "beige_wall_001"]
 
 static var _mats := {}
@@ -137,6 +138,8 @@ static func warm() -> bool:
 		for n: String in FLOORS:
 			for k: String in ["_a.jpg", "_n.jpg", "_o.jpg"]:
 				_want.append(T + n + k)
+		for i in PAINTINGS:
+			_want.append(T + "tranh_%d_a.jpg" % i)
 		for q: String in _want:
 			ResourceLoader.load_threaded_request(q)
 	for i in 2:
@@ -1566,14 +1569,22 @@ static func _picture(r: Rm) -> void:
 		r.model_at("frame_b", f, Vector3(0, 1.62, 0.014), 0.0, Vector3.ONE, false)
 		return
 	r.model_at("frame_a", f, Vector3(0, 1.60, 0.014), 0.0, Vector3.ONE, false)
-	# Tranh sơn dầu: trời chiều, biển, một cánh buồm.
-	var k := r.rng.randi() % 3
-	f.sbox(GeoKit.flat("am2_troi%d" % k, [Color(0.55, 0.50, 0.42), Color(0.42, 0.48, 0.52), Color(0.60, 0.42, 0.30)][k], 0.5), Vector3(0.53, 0.24, 0.004), Vector3(0, 1.675, 0.018))
-	f.sbox(GeoKit.flat("am2_bien%d" % k, [Color(0.14, 0.20, 0.20), Color(0.12, 0.18, 0.24), Color(0.20, 0.16, 0.14)][k], 0.4), Vector3(0.53, 0.16, 0.004), Vector3(0, 1.475, 0.018))
-	var x := r.rng.randf_range(-0.12, 0.12)
-	f.sbox(mt("ink"), Vector3(0.12, 0.022, 0.002), Vector3(x, 1.548, 0.022))
-	f.sbox(mt("linen"), Vector3(0.045, 0.085, 0.002), Vector3(x - 0.02, 1.605, 0.022), Basis(Vector3.BACK, 0.08))
-	f.sbox(mt("linen"), Vector3(0.035, 0.07, 0.002), Vector3(x + 0.03, 1.598, 0.022), Basis(Vector3.BACK, 0.08))
+	# Tranh sơn dầu thật thế kỷ 17-18 (The Met, CC0), lồng sau khung.
+	var g := TownProps.Geo.new()
+	var n := Vector3(0, 0, 1)
+	g.quad(Vector3(-0.265, 1.795, 0.019), Vector3(0.265, 1.795, 0.019), Vector3(0.265, 1.395, 0.019), Vector3(-0.265, 1.395, 0.019), n, n, n, n, Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1))
+	f.put(_canvas(r.rng.randi() % PAINTINGS), g)
+
+
+static func _canvas(i: int) -> Material:
+	var key := "tranh%d" % i
+	if not _mats.has(key):
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = load(T + "tranh_%d_a.jpg" % i)
+		m.roughness = 0.42
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		_mats[key] = m
+	return _mats[key]
 
 
 static func _mirror(r: Rm) -> void:

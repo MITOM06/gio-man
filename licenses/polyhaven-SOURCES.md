@@ -54,3 +54,19 @@ Trang của mỗi món: `https://polyhaven.com/a/<tên gốc>`.
 | basket, basket_tall, bucket, tub | wicker_basket_01, wicker_basket_02, wooden_bucket_01, wooden_bucket_02 |
 | spoon, board, watch, bread, apple, onion | wooden_spoon, wooden_cutting_board, vintage_pocket_watch, croissant, food_apple_01, yellow_onion |
 | tex/tex_* | worn_planks, old_wooden_floor_02, herringbone_parquet, terracotta_floor_tiles, rough_linen, quatrefoil_jacquard_fabric, floral_jacquard, dark_paneled_wood, beige_wall_001 |
+
+## Tranh treo trong nhà dân (`assets/house/tex/tex_tranh_*`, ROADMAP AM2, tải 2026-12-27)
+
+Ảnh Open Access của **The Metropolitan Museum of Art**, **CC0 1.0** (https://www.metmuseum.org/about-the-met/policies-and-documents/open-access),
+tải bằng `tools/fetch_house_paintings.py` (script kiểm `isPublicDomain` của từng bức), cắt về 4:3 và thu còn 512 px.
+
+| File trong repo | Tác phẩm | Trang |
+|---|---|---|
+| tranh_0 | Jan van de Cappelle, A State Yacht and Other Craft in Calm Water (ca. 1660) | https://www.metmuseum.org/art/collection/search/435842 |
+| tranh_1 | Salomon van Ruysdael, Marine (1650) | https://www.metmuseum.org/art/collection/search/437587 |
+| tranh_2 | Jacob van Ruisdael, Wheat Fields (ca. 1670) | https://www.metmuseum.org/art/collection/search/437549 |
+| tranh_3 | Jan van Goyen, Sandy Road with a Farmhouse (1627) | https://www.metmuseum.org/art/collection/search/436555 |
+| tranh_4 | Meyndert Hobbema, Entrance to a Village (ca. 1665) | https://www.metmuseum.org/art/collection/search/436652 |
+| tranh_5 | Henri Joseph van Blarenberghe, The Outer Harbor of Brest (1773) | https://www.metmuseum.org/art/collection/search/435673 |
+| tranh_6 | Francesco Guardi, Venice from the Bacino di San Marco (ca. 1765–75) | https://www.metmuseum.org/art/collection/search/436596 |
+| tranh_7 | Panfilo Nuvolone, Still Life of Grapes and Peaches (ca. 1617) | https://www.metmuseum.org/art/collection/search/816519 |
