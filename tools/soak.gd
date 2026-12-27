@@ -569,7 +569,7 @@ func _job_quest() -> void:
 		await _wait(0.8)
 		for n: Node3D in isl.npcs:
 			if str(n.get("role")) == "tavern":
-				w.character.place(n.global_position + Vector3(1.6, 0.5, 0), 0.0)
+				w.character.place(w.halls.inn.front_of(isl) + Vector3(0, 0.1, 0), 0.0)
 				await _wait(0.5)
 				w._interact()
 				await _wait(0.4)

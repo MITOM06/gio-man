@@ -592,7 +592,15 @@ func talk_to(n: Node3D, label: String) -> bool:
 	if n == null:
 		note("không có người %s" % label)
 		return false
-	await walk_to(n.global_position, 50.0, false, 1.8, label)
+	if w.halls.inn.keeps(n):
+		# Chủ quán đứng trong quán (AN4): đi tới trước cửa rồi vào tới quầy.
+		var isl := n.get_parent() as Island
+		var fr: Transform3D = w.halls.inn.frame_of(isl, w.halls.inn.inn_of(isl))
+		await walk_to(fr * Vector3(1.0, 0, 7.5), 50.0, false, 1.0, label)
+		await walk_to(fr * Vector3(1.0, 0, 2.6), 15.0, false, 0.5, label)
+		await walk_to(fr * TavernKit.ORDER, 15.0, false, 0.6, label)
+	else:
+		await walk_to(n.global_position, 50.0, false, 1.8, label)
 	# Người đi lại (dân, lái buôn): bám theo tới khi có lời nhắc nói chuyện.
 	var t := 0.0
 	var best_d := INF
