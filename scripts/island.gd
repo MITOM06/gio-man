@@ -3847,8 +3847,7 @@ func _flush_city(lots: Array) -> void:
 		var near := MeshInstance3D.new()
 		near.name = "CityNear"
 		near.position = mids[c]
-		near.visibility_range_end = CITY_NEAR
-		near.visibility_range_end_margin = 10.0
+		near.visibility_range_end = CITY_NEAR       # không margin: xem HouseSkin.place
 		add_child(near)
 		var far := MeshInstance3D.new()
 		far.name = "CityFar"
@@ -3860,7 +3859,6 @@ func _flush_city(lots: Array) -> void:
 			far.mesh = meshes[c * 2 + 1]
 		far.position = mids[c]
 		far.visibility_range_begin = CITY_NEAR
-		far.visibility_range_begin_margin = 10.0
 		far.visibility_range_end = 2600.0
 		far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(far)

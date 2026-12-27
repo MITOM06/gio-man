@@ -233,7 +233,9 @@ void fragment() {
 			lin *= mix(1.0, mix(0.74, 1.20, n1 * 0.6 + n2 * 0.4), yard);
 			lay(scree_c, scree_n, wpos.xz, 0.52, k, vec3(0.164, 0.134, 0.099), t, tn);
 			float gv = over(yard * smoothstep(0.44, 0.66, n1 * 0.6 + n2 * 0.4) * 0.85, t.a, hgt);
-			lin = mix(lin, t.rgb * vec3(0.165, 0.138, 0.104), gv);
+			// Viên sỏi vôi trong ảnh sáng gấp 3-4 lần nền: nén lại, không thì sân lấm tấm trắng như rác.
+			vec3 sc = t.rgb / (1.0 + 0.55 * max(dot(t.rgb, vec3(0.333)) - 1.0, 0.0));
+			lin = mix(lin, sc * vec3(0.160, 0.134, 0.101), gv);
 			g = mix(g, vec3(tn.x, 0.0, -tn.y) * 1.2, gv);
 			hgt = mix(hgt, t.a, gv);
 			float weed = yard * smoothstep(0.54, 0.70, big * 0.40 + n1 * 0.20 + small * 0.40);

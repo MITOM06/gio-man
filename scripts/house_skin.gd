@@ -918,9 +918,8 @@ static func place(isl: Island, at: Vector3, yaw: float, W: int, D: int, floors: 
 		mi.position = at
 		mi.rotation.y = yaw
 		mi.visibility_range_begin = e[1]
-		mi.visibility_range_begin_margin = 0.0 if e[1] == 0.0 else 4.0
+		# Không đặt margin ở mốc đổi mức: đó là ngưỡng trễ, camera nhảy tới giữa dải trễ thì cả hai mức cùng ẩn (mất vỏ nhà).
 		mi.visibility_range_end = e[2]
-		mi.visibility_range_end_margin = 4.0
 		if int(e[0]) == XA:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		isl.add_child(mi)
