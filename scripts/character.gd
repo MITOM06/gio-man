@@ -2210,6 +2210,8 @@ func _apply_cam(delta: float) -> void:
 		want_y = 1.6 if aiming else 1.75
 		want_x = 0.45 if aiming else 0.0
 		want_len = _indoor_len(want_y, want_x, 1.6 if aiming else 3.2)
+	elif ship == null and level == "land" and world.get("halls") != null and not (world.get("halls") as Halls).homes.here.is_empty():
+		want_len = minf(want_len, 3.0)      # trong nhà dân: phòng hẹp, đứng gần lại cho thấy phòng
 	elif ship != null and level in ["deck", "top", "climb"] and cam_pitch > 0.0:
 		want_len = minf(want_len, _deck_len(want_y, want_x, want_len))
 	pivot.position = pivot.position.lerp(Vector3(0, want_y, 0), k)

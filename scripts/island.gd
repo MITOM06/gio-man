@@ -122,6 +122,10 @@ var _main := false       # điểm trên bờ lục địa: không có địa h�
 var gates: Array = []
 var walk_pts: Array = []
 var walk_center := Vector2.ZERO
+## AM2: nhà dân vào trộm được (scripts/burglary.gd): {id, at (cục bộ), yaw, W, D, floors, brick, variant, city, col, core}.
+var homes: Array = []
+var _bare_homes: Array = []      # nhà lẻ mới dựng, chờ gom phần rời (HouseShell.put_cores)
+var _last_shape: Variant = null  # khối va chạm vừa thêm: số thứ tự trong _prop_body, hoặc node
 ## Công trình thêm (scripts/settlement.gd): [Vector2 cục bộ, bán kính]. Kho báu không chôn vào đây.
 var built_spots: Array = []
 ## Các cụm công trình đã dựng: [{kind, pos (toàn cục), dir}] (xóm chài, hải đăng, phế tích...).
@@ -1266,13 +1270,6 @@ static func _append(sts: Dictionary, mats: Dictionary, path: String, xf: Transfo
 			(sts[key] as Parts).add(Parts.source(mesh, s), xf * (e[1] as Transform3D))
 
 
-static func _append_box(sts: Dictionary, mats: Dictionary, key: String, mat: Material, size: Vector3, xf: Transform3D) -> void:
-	if not sts.has(key):
-		sts[key] = Parts.new()
-		mats[key] = mat
-	(sts[key] as Parts).add(Parts.box(size), xf)
-
-
 static func _commit(sts: Dictionary, mats: Dictionary) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	for key: String in sts:
@@ -1288,8 +1285,8 @@ static func _merged(path: String) -> ArrayMesh:
 		scan = TreeMesh.for_model(path.get_file().get_basename())      # cây, bụi đứng riêng
 	if scan != null:
 		return scan
-	if TownKit.has(path):
-		return TownKit.mesh(path)
+	if TownKit.has(path) or path.begins_with("am2:cua_"):
+		return TownKit.mesh(path.trim_prefix("am2:cua_"))
 	if _merged_cache.has(path):
 		return _merged_cache[path]
 	if path.get_file().begins_with("crops_"):
@@ -1441,9 +1438,33 @@ func _add_shape(shape: Shape3D, xf: Transform3D) -> void:
 		cs.shape = shape
 		cs.transform = xf
 		add_child(cs)
+		_last_shape = cs
 		return
 	_shapes.append(shape)
 	PhysicsServer3D.body_add_shape(_prop_body_rid(), shape.get_rid(), xf)
+	_last_shape = PhysicsServer3D.body_get_shape_count(_prop_body) - 1
+
+
+## AM2: ghi một căn nhà dân vừa dựng (ngay sau _collide_box của thân nhà).
+func _note_home(at: Vector3, yaw: float, W: int, D: int, floors: int, brick: bool, variant: int, city: bool) -> Dictionary:
+	var h := {"id": "%s:%d:%d" % [str(def.get("id", "")), int(roundf(at.x)), int(roundf(at.z))], "at": at, "yaw": yaw, "W": W, "D": D,
+		"floors": floors, "brick": brick, "variant": variant, "city": city, "col": _last_shape, "core": []}
+	homes.append(h)
+	return h
+
+
+## AM2: bật / tắt khối va chạm đặc của một căn (tắt khi đã có tường thật với lỗ cửa).
+func home_solid(h: Dictionary, on: bool) -> void:
+	if h["col"] is int:
+		PhysicsServer3D.body_set_shape_disabled(_prop_body, int(h["col"]), not on)
+	elif is_instance_valid(h["col"]):
+		(h["col"] as CollisionShape3D).set_deferred("disabled", not on)
+
+
+func _flush_bare_homes() -> void:
+	if not _bare_homes.is_empty():
+		HouseShell.put_cores(self, _bare_homes, Vector3.ZERO, house_view + bound)
+		_bare_homes = []
 
 
 ## Ghi dấu chân (hình chữ nhật trên mặt phẳng XZ) của một collision để công trình sau không đè lên.
@@ -1774,12 +1795,17 @@ func _house(l2: Vector2, yaw: float, W: int, D: int, floors: int, brick_ground: 
 	if lo < 1.3 or hi - lo > 1.9:
 		return false
 	# Mỗi căn ba mức gần / vừa / xa, dùng chung mesh đã cache (không nhân bản dữ liệu đỉnh).
-	HouseSkin.place(self, Vector3(l2.x, hi + 0.05, l2.y), yaw, W, D, floors, brick_ground, variant, house_view)
+	var at := Vector3(l2.x, hi + 0.05, l2.y)
+	HouseSkin.place(self, at, yaw, W, D, floors, brick_ground, variant, house_view)
 	var top := floors * 3.0
 	_collide_box(Vector3(l2.x, hi + (top - 1.5) * 0.5, l2.y), Vector3(W + 0.3, top + 1.5, D + 0.3), yaw)
+	if _bare_homes.is_empty():
+		_flush_bare_homes.call_deferred()
+	_bare_homes.append(_note_home(at, yaw, W, D, floors, brick_ground, variant, false))
+	_home_steps(_bare_homes[-1])
 	# Một phần số nhà dựng thang bên hông: muốn lên mái phải đi thang, tường trơn không leo được.
-	if variant % 3 == 0:
-		_house_ladder(l2 + fx * (W * 0.5 + 0.2), yaw, hi, top)
+	if HouseShell.ladder(variant, false):
+		_house_ladder(l2 + fx * (W * 0.5 + 0.2) + fz * HouseShell.ladder_z(D), yaw, hi, top)
 	# Mái: lăng trụ tam giác dọc theo Z cục bộ (đầu hồi ở hai đầu Z), đứng / chạy được trên mái.
 	var rh := 0.57 * W + 1.45
 	var hw := W * 0.5 + 0.7
@@ -1792,6 +1818,29 @@ func _house(l2: Vector2, yaw: float, W: int, D: int, floors: int, brick_ground: 
 	roof.points = pts
 	_add_shape(roof, Transform3D(Basis(Vector3.UP, yaw), Vector3(l2.x, hi + 0.05, l2.y)))
 	return true
+
+
+## AM2: bậc đá trước cửa chính, cửa sau của một căn (đất trước cửa thấp hơn sàn): [[biến đổi trong khung nhà, cỡ]].
+func _step_boxes(h: Dictionary) -> Array:
+	var out: Array = []
+	for q: Array in HouseShell.plan(h["W"], h["D"], h["floors"], h["brick"], h["variant"], h["city"]):
+		if not q[5] in ["truoc", "sau"]:
+			continue
+		var fixed: bool = q[5] == "truoc" and not h["city"]      # house_mesh đã có sẵn hai bậc
+		var st := HouseShell.steps(self, h["at"], h["yaw"], HouseShell.seg_xf(h["W"], h["D"], q), 1.52 if fixed else 0.43, -0.16 if fixed else 0.07)
+		out.append_array(st["boxes"])
+		h["foot_" + str(q[5])] = Vector2(st["z"], st["y"])
+	return out
+
+
+func _home_steps(h: Dictionary) -> void:
+	var boxes := _step_boxes(h)
+	if boxes.is_empty():
+		return
+	var b := GeoKit.Batch.new(h["at"])
+	for sb: Array in boxes:
+		b.box(Settlement.m_stone(), sb[1], Transform3D(Basis(Vector3.UP, float(h["yaw"])), h["at"]) * (sb[0] as Transform3D), 0.03)
+	b.flush(self, "HomeSteps", 160.0, false)
 
 
 # ---------- Căn cứ của người chơi ----------
@@ -2301,6 +2350,8 @@ func _build_port() -> void:
 		var yaw := atan2(face.x, face.y)
 		if _house(hp2, yaw, int(lot[2]), int(lot[3]), int(lot[4]), bool(lot[5]), int(lot[6])):
 			built += 1
+			if float(lot[0]) == -36.0 or int(lot[6]) in [1, 2]:
+				homes.pop_back()      # quán rượu, xưởng tàu, kho hàng: không phải nhà dân
 			if float(lot[0]) == -36.0:
 				tavern_door = hp2 + face * (float(lot[3]) * 0.5 + 1.6)
 	houses_built = built
@@ -3591,6 +3642,7 @@ func _merge_house(lots: Array, l2: Vector2, yaw: float, W: int, D: int, floors: 
 	lots.append([at, yaw, W, D, floors, brick, variant])
 	var top := floors * 3.0
 	_collide_box(Vector3(l2.x, hi + (top - 1.5) * 0.5, l2.y), Vector3(W + 0.3, top + 1.5, D + 0.3), yaw)
+	(lots[-1] as Array).append(_note_home(at, yaw, W, D, floors, brick, variant, true))
 	var rh := 0.57 * W + 1.45
 	var hw := W * 0.5 + 0.7
 	var hd := D * 0.5 + 0.3
@@ -3628,27 +3680,6 @@ static func _soup_from_arrays(arr: Array, xf: Transform3D, key: String, m: Mater
 		uv = a[Mesh.ARRAY_TEX_UV]
 	uv.resize(verts.size())
 	return [key, m, xf * verts, Transform3D(xf.basis.orthonormalized(), Vector3.ZERO) * nrm, uv]
-
-
-## Soup của một model (đọc GPU một lần rồi giữ lại). Khoá vật liệu như _append.
-static func _piece_soup(path: String) -> Array:
-	if _soup_cache.has(path):
-		return _soup_cache[path]
-	var out: Array = []
-	for e: Array in _pieces(path):
-		var mesh: Mesh = e[0]
-		for s in mesh.get_surface_count():
-			var m: Material = mesh.surface_get_material(s)
-			var key := "mat%d" % s
-			if m != null and m.resource_name != "":
-				key = m.resource_name
-				m = _village_remap(m)
-				if path.begins_with(NATURE) and NATURE_MATS.has(key):
-					m = _nature_mat(key)
-					key = "nat_" + key
-			out.append(_soup_from_arrays(mesh.surface_get_arrays(s), e[1], key, m))
-	_soup_cache[path] = out
-	return out
 
 
 static func _box_soup(key: String, mat: Material, size: Vector3, xf: Transform3D) -> Array:
@@ -3796,8 +3827,16 @@ func _flush_city(lots: Array) -> void:
 			var gp := position + (lot2[0] as Vector3)
 			var st := HouseSkin.style_at(row, gp, bool(lot2[5]))
 			var num := HouseSkin.tag_at(row, gp)
-			HouseSkin.add(near_acc, xf, int(lot2[2]), int(lot2[3]), int(lot2[4]), bool(lot2[5]), int(lot2[6]), true, st, num, HouseSkin.PHO, HouseSkin.hollow())
+			HouseSkin.add(near_acc, xf, int(lot2[2]), int(lot2[3]), int(lot2[4]), bool(lot2[5]), int(lot2[6]), true, st, num, HouseSkin.PHO, true)
 			HouseSkin.add_far(far_acc, xf, int(lot2[2]), int(lot2[3]), int(lot2[4]), bool(lot2[5]), int(lot2[6]), true, st, num)
+			if int(lot2[4]) >= 2 and HouseShell.ladder(int(lot2[6]), true):
+				# AM2: thang bên hông cạnh cửa sổ lầu, nếu hông nhà còn thoáng.
+				var side := xf.basis * Vector3(int(lot2[2]) * 0.5 + 0.2, 0, HouseShell.ladder_z(int(lot2[3]))) + (lot2[0] as Vector3)
+				if clear_at(Vector2(side.x, side.z) + Vector2(xf.basis.x.x, xf.basis.x.z) * 0.62, 0.42):
+					_house_ladder(Vector2(side.x, side.z), float(lot2[1]), float((lot2[0] as Vector3).y) - 0.05, int(lot2[4]) * 3.0)
+			for sb: Array in _step_boxes(lot2[7]):
+				_soup_add(near_acc, _box_soup("foundation", Settlement.m_stone(), sb[1], sb[0]), xf)
+		HouseShell.put_cores(self, (cells[k2] as Array).map(func(q: Array) -> Dictionary: return q[7]), mid, CITY_NEAR + 12.0)
 		mids.append(mid)
 		accs.append(near_acc)
 		accs.append(far_acc)

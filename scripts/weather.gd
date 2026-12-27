@@ -356,7 +356,7 @@ func shade() -> Dictionary:
 	var rain := float(cur["rain"])
 	return {
 		"sun": lerpf(1.0, 0.28, clampf(cloud * 0.45 + rain * 0.3 + storm * 0.35 + fog * 0.3, 0.0, 1.0)),
-		"fog": fog * 0.011 * (1.0 - storm * 0.6) + rain * 0.0012 + storm * 0.0020,
+		"fog": Atmos.fog_add(fog, rain, storm),
 		"vision": lerpf(1.0, 0.5, fog) * lerpf(1.0, 0.82, rain),
 		"stars": 1.0 - clampf(cloud * 1.3 + fog, 0.0, 1.0),
 	}

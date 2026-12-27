@@ -203,6 +203,7 @@ func refresh() -> void:
 				_row(tr("%s  ·  cấp %d/%d") % [tr(str(Home.BUILDINGS[bid]["name"])), lv, Home.MAX_LEVEL], tr(str(Home.BUILDINGS[bid]["desc"])), [b])
 		"market":
 			_body.add_child(SettingsPanel.label(tr("Giá đổi theo từng cảng và từng ngày. Mua rẻ chỗ này, bán đắt chỗ khác."), 15))
+			_loot_rows()
 			for id: String in Economy.RES_ORDER:
 				var have := int(Game.res.get(id, 0))
 				var buy_p := Economy.price(id, port_index, false)
@@ -217,6 +218,7 @@ func refresh() -> void:
 					refresh())
 				var b2 := SettingsPanel.button(tr("Bán 5 · %d") % (sell_p * 5), 16)
 				b2.disabled = have < 5
+				b2.set_meta("why", tr("Chưa đủ 5 để bán") if have > 0 else "")
 				b2.pressed.connect(func() -> void:
 					Game.res[id] = int(Game.res.get(id, 0)) - 5
 					Game.add_gold(sell_p * 5)
@@ -406,6 +408,37 @@ func refresh() -> void:
 				if lv < mx:
 					sub += "  ·  " + tr("giá: %s") % tr(Economy.cost_text(c))
 				_row(tr(str(tbl[id]["name"])), sub, [b])
+
+
+## Đồ lấy trong nhà dân: người mua đồ cũ trả giá (tại đảo có chủ mất đồ thì bị ép giá), và que cạy khoá.
+func _loot_rows() -> void:
+	var here := ""
+	if world != null and port_index >= 0 and port_index < (world.get("islands") as Array).size():
+		here = str((world.get("islands")[port_index] as Island).def["id"])
+	var bag := {}
+	for q: Array in Burglary.book()["sack"]:
+		var k := "%s:%s" % [q[0], "" if q[1] == here else "x"]
+		bag[k] = [q[0], q[1], int((bag.get(k, ["", "", 0]) as Array)[2]) + 1]
+	if not bag.is_empty():
+		var parts: Array = []
+		for k: String in bag:
+			parts.append("%s ×%d" % [tr(str(Burglary.ITEMS[bag[k][0]]["name"])), bag[k][2]])
+		var b := SettingsPanel.button(tr("Bán hết · %d") % Burglary.sack_value(here), 16)
+		b.pressed.connect(func() -> void:
+			Burglary.sell(here)
+			Sfx.play("coin")
+			refresh())
+		_row(tr("Người mua đồ cũ"), "%s. %s" % [", ".join(parts), tr("Đồ lấy ở chính đảo này chỉ được trả sáu phần mười giá.")], [b])
+	var have := int(Burglary.book()["picks"])
+	var b1 := SettingsPanel.button(tr("Mua 1 · %d") % Burglary.PICK_PRICE, 16)
+	b1.disabled = have >= Burglary.PICK_MAX or Game.gold < Burglary.PICK_PRICE
+	b1.set_meta("why", tr("Túi đã đầy") if have >= Burglary.PICK_MAX else _short(Burglary.PICK_PRICE))
+	b1.pressed.connect(func() -> void:
+		Game.add_gold(-Burglary.PICK_PRICE)
+		Burglary.book()["picks"] = have + 1
+		Sfx.play("coin")
+		refresh())
+	_row(tr("Que cạy khoá  ·  có %d/%d") % [have, Burglary.PICK_MAX], tr("Dùng để mở cửa và rương khoá. Vặn sai chỗ lâu thì que gãy."), [b1])
 
 
 func _short(price: int) -> String:

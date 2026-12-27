@@ -50,8 +50,6 @@ const DOOR_H := 2.2
 const EAVE := 0.7            # mái chìa ngang (như khối va chạm)
 
 static var _part := {}       # mảnh đã dựng: khoá -> soup
-static var _am2: GDScript = null
-static var _am2_seen := false
 
 
 # ---------- Hàng màu, kiểu mặt tiền, các đoạn tường ----------
@@ -80,80 +78,9 @@ static func style_at(row: int, at: Vector3, brick: bool) -> int:
 	return DA if brick and st == VOI and h % 3 == 0 else st
 
 
-static func _house_shell() -> GDScript:
-	if not _am2_seen:
-		_am2_seen = true
-		if ResourceLoader.exists("res://scripts/house_shell.gd"):
-			_am2 = load("res://scripts/house_shell.gd")
-	return _am2
-
-
-## Có ruột nhà vào được (AM2) thì cánh cửa, cánh cửa sổ ở lối vào do HouseShell.put_cores đặt, vỏ để trống chỗ đó.
-static func hollow() -> bool:
-	return _house_shell() != null
-
-
-## Các đoạn tường [tầng, mặt (0 trước, 1 sau, 2 +X, 3 -X), thứ tự, kiểu, có cánh chớp, lối vào]. Có HouseShell thì đọc chung
-## một nguồn với ruột nhà; không thì tính y như bản cũ trong island.gd.
+## Các đoạn tường [tầng, mặt (0 trước, 1 sau, 2 +X, 3 -X), thứ tự, kiểu, có cánh chớp, lối vào]: chung một nguồn với ruột nhà.
 static func plan(W: int, D: int, floors: int, brick: bool, variant: int, city: bool) -> Array:
-	var am2 := _house_shell()
-	if am2 != null:
-		return am2.call("plan", W, D, floors, brick, variant, city)
-	if city:
-		variant %= 4
-	var key := ("city_" if city else "") + "%d_%d_%d_%s_%d" % [W, D, floors, brick, variant]
-	if _part.has("plan" + key):
-		return _part["plan" + key]
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(key)
-	var out: Array = []
-	for f in floors:
-		var bare := brick and f == 0
-		for side in 4:
-			var n: int = (W if side < 2 else D) / 2
-			for i in n:
-				var kind := "Straight"
-				var shut := false
-				if f == 0 and side == 0 and i == n / 2:
-					out.append([f, side, i, "Door_Flat", false, "truoc"])
-					continue
-				if city:
-					if rng.randf() < (0.62 if side == 0 else 0.38):
-						kind = "Window_Wide_Flat"
-					elif not bare and rng.randf() < 0.3:
-						kind = "WoodGrid"
-					if kind == "Window_Wide_Flat" and side == 0:
-						shut = rng.randf() < 0.5
-				else:
-					var r := rng.randf()
-					if r < 0.40:
-						kind = "Window_Wide_Flat"
-					elif r < 0.58:
-						kind = "Window_Wide_Round"
-					elif r < 0.70:
-						kind = "Window_Thin_Round"
-					elif r < 0.80 and not bare:
-						kind = "WoodGrid"
-					if kind.begins_with("Window"):
-						shut = rng.randf() < 0.6
-				out.append([f, side, i, kind, shut, ""])
-	_part["plan" + key] = out
-	return out
-
-
-static func _seg_xf(W: int, D: int, q: Array) -> Transform3D:
-	var side := int(q[1])
-	var n: int = (W if side < 2 else D) / 2
-	var off := -n + 1.0 + 2.0 * int(q[2])
-	var y := int(q[0]) * 3.0
-	match side:
-		0:
-			return Transform3D(Basis(), Vector3(off, y, D * 0.5))
-		1:
-			return Transform3D(Basis(Vector3.UP, PI), Vector3(-off, y, -D * 0.5))
-		2:
-			return Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(W * 0.5, y, -off))
-	return Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-W * 0.5, y, off))
+	return HouseShell.plan(W, D, floors, brick, variant, city)
 
 
 # ---------- Vật liệu ----------
@@ -888,7 +815,7 @@ static func add(acc: Dictionary, xf: Transform3D, W: int, D: int, floors: int, b
 		var kind := str(q[3])
 		var balc := side == 0 and f == 1 and i == nd / 2 and st in [VOI, DA] and WIN.has(kind) and kind != "Window_Thin_Round"
 		var s := _seg(kind, st, f, f == floors - 1, brick and f == 0, bool(q[4]) and not balc, open and q[5] != "", (i + side + f) % 2, balc, lod)
-		put(acc, s, xf * _seg_xf(W, D, q), Vector2(i * 1.0 + side * 5.5, f * 1.5), tag)
+		put(acc, s, xf * HouseShell.seg_xf(W, D, q), Vector2(i * 1.0 + side * 5.5, f * 1.5), tag)
 	var chim := variant % 4 % 3 == 0 if city else variant % 3 != 1
 	put(acc, _body(W, D, floors, st, brick, chim, not city, lod), xf, Vector2.ZERO, tag)
 	put(acc, _roof(W, D, _roof_key(st), lod), xf * Transform3D(Basis(), Vector3(0, floors * 3.0, 0)), Vector2.ZERO, tag)
@@ -909,7 +836,7 @@ static func add_far(acc: Dictionary, xf: Transform3D, W: int, D: int, floors: in
 			var y1 := (f + 1) * 3.0 + (knee if f == floors - 1 else 0.0)
 			for side in 4:
 				var w := hx if side < 2 else hz
-				var g := _seg_xf(W, D, [0, side, 0])
+				var g := HouseShell.seg_xf(W, D, [0, side, 0])
 				g.origin = Vector3(0, 0, hz if side == 0 else -hz) if side < 2 else Vector3(hx if side == 2 else -hx, 0, 0)
 				var p := [Vector3(-w, f * 3.0, 0), Vector3(w, f * 3.0, 0), Vector3(w, y1, 0), Vector3(-w, y1, 0)]
 				t.quad(wk, p.map(func(v: Vector3) -> Vector3: return g * v), g.basis.z, p.map(func(v: Vector3) -> Vector2: return Vector2(v.x, v.y) * 0.5))
@@ -918,7 +845,7 @@ static func add_far(acc: Dictionary, xf: Transform3D, W: int, D: int, floors: in
 			t.quad(_wall_key(st, floors, false), [a[0], a[1], a[2], a[2]], Vector3(0, 0, sz), [Vector2(-hx, top) * 0.5, Vector2(hx, top) * 0.5, Vector2(0, top + yr) * 0.5, Vector2(0, top + yr) * 0.5])
 		for q: Array in plan(W, D, floors, brick, variant, city):
 			var kind := str(q[3])
-			var g2 := _seg_xf(W, D, q)
+			var g2 := HouseShell.seg_xf(W, D, q)
 			if WIN.has(kind) or kind == "Door_Flat":
 				var hw: float = WIN[kind][0] if WIN.has(kind) else 0.6
 				var lo: float = WIN[kind][1] if WIN.has(kind) else 0.05
@@ -963,7 +890,7 @@ static func _flowers(m: ArrayMesh, W: int, D: int, floors: int, brick: bool, var
 		if int(q[1]) != 0 or not WIN.has(q[3]) or rng.randf() < 0.6 or (int(q[0]) == 1 and int(q[2]) == W / 4 and st in [VOI, DA]):
 			continue
 		var w: float = float(WIN[q[3]][0]) * 2.0 + 0.10
-		var c := _seg_xf(W, D, q).origin + Vector3(0.0, 0.83, 0.20)
+		var c := HouseShell.seg_xf(W, D, q).origin + Vector3(0.0, 0.83, 0.20)
 		b.box(Settlement.m_dark(), Vector3(w, 0.20, 0.22), Transform3D(Basis(), c), 0.015)
 		b.box(GeoKit.mat("dirt", Color(0.40, 0.33, 0.27)), Vector3(w - 0.06, 0.03, 0.17), Transform3D(Basis(), c + Vector3(0, 0.09, 0)), 0.0)
 		for k in 3:
@@ -980,7 +907,6 @@ const MID_END := 125.0
 static func place(isl: Island, at: Vector3, yaw: float, W: int, D: int, floors: int, brick: bool, variant: int, view: float) -> void:
 	var row := row_of(isl.def)
 	var st := style_at(row, isl.position + at, brick)
-	var open := hollow()
 	# Mức đồ hoạ Thấp / Vừa: đổi sang bản nhẹ sớm hơn.
 	var q := clampi(Settings.quality, 0, 2)
 	var n_end: float = [22.0, 34.0, NEAR_END][q]
@@ -988,7 +914,7 @@ static func place(isl: Island, at: Vector3, yaw: float, W: int, D: int, floors: 
 	for e: Array in [[GAN, 0.0, n_end], [PHO, n_end, m_end], [XA, m_end, view]]:
 		var mi := MeshInstance3D.new()
 		mi.name = ["NhaGan", "NhaVua", "NhaXa"][int(e[0])]
-		mi.mesh = mesh(W, D, floors, brick, variant, row, st, int(e[0]), open)
+		mi.mesh = mesh(W, D, floors, brick, variant, row, st, int(e[0]), true)
 		mi.position = at
 		mi.rotation.y = yaw
 		mi.visibility_range_begin = e[1]
@@ -1016,7 +942,7 @@ static func tower() -> ArrayMesh:
 				var key := "tow_%s_%d" % [kind, f]
 				if not _part.has(key):
 					_part[key] = _tower_seg(kind, f)
-				put(acc, _part[key], _seg_xf(4, 4, [f, side, i]), Vector2(i * 1.0 + side * 2.0, f * 1.5), 0.31)
+				put(acc, _part[key], HouseShell.seg_xf(4, 4, [f, side, i]), Vector2(i * 1.0 + side * 2.0, f * 1.5), 0.31)
 	var t := Tb.new()
 	t.box("da", Vector3(4.8, 3.0, 4.8), Transform3D(Basis(), Vector3(0, -1.45, 0)), 0.1)
 	t.box("da_deo", Vector3(4.5, 0.35, 4.5), Transform3D(Basis(), Vector3(0, 0.1, 0)), 0.06)

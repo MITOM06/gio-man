@@ -184,7 +184,7 @@ func _apply(delta: float) -> void:
 		base["avg"] = atmos.sky_avg
 		base["fog_color"] = atmos.fog_light.linear_to_srgb()
 	base["fog_density"] = 0.00024 + fog_d
-	base["fog_sky"] = clampf(float(cur.get("fog", 0.0)) * 1.2 * (1.0 - storm * 0.6) + float(cur.get("rain", 0.0)) * 0.25, 0.0, 1.0)
+	base["fog_sky"] = Atmos.fog_sky(float(cur.get("fog", 0.0)), float(cur.get("rain", 0.0)), storm)
 	base["aerial"] = Atmos.aerial(float(cur.get("fog", 0.0)), float(cur.get("rain", 0.0)), storm)
 	world.set("vision_scale", lerpf(1.0, NIGHT_VISION, night) * vision)
 

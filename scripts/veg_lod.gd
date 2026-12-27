@@ -8,19 +8,20 @@ extends Node3D
 
 enum { TREE, OAK, PALM, BUSH }
 const DIR := "res://assets/nature/trees/"
-## Loài: tên file, bộ ảnh lá, vỏ (dừa dùng chung một bộ), h / r = cao, bán kính tán (đơn vị mô hình), t = bán kính thân ở tầm ngực, k = tỉ lệ thêm.
+## Loài: tên file, bộ ảnh lá, vỏ (dừa dùng chung một bộ), h / r = cao, bán kính tán (đơn vị mô hình), t = bán kính thân ở tầm ngực, k = tỉ lệ thêm,
+## hue = kéo sắc lá (tuyến tính): ảnh quét ngả ô-liu, lá vùng nhiệt đới đang mùa phải xanh hơn. Bản gần và ảnh xa nhân cùng một số.
 const SP := [
-	{"n": "la_rong", "h": 1.40, "r": 0.7102, "t": 0.062, "k": 1.0, "branch": true, "fine": true},
-	{"n": "la_nghieng", "h": 1.40, "r": 1.2917, "t": 0.080, "k": 0.92, "branch": true, "fine": true},
+	{"n": "la_rong", "hue": Vector3(0.76, 0.98, 0.80), "h": 1.40, "r": 0.7102, "t": 0.062, "k": 1.0, "branch": true, "fine": true},
+	{"n": "la_nghieng", "hue": Vector3(0.74, 0.97, 0.80), "h": 1.40, "r": 1.2917, "t": 0.080, "k": 0.92, "branch": true, "fine": true},
 	{"n": "la_tron", "h": 1.40, "r": 0.8831, "t": 0.032, "k": 1.12, "branch": true, "fine": true},
-	{"n": "phuong", "h": 1.40, "r": 0.8963, "t": 0.085, "k": 1.35, "branch": true, "cov": 0.10},
+	{"n": "phuong", "hue": Vector3(0.80, 1.0, 0.82), "h": 1.40, "r": 0.8963, "t": 0.085, "k": 1.35, "branch": true, "cov": 0.10},
 	{"n": "linh_sam_a", "h": 1.40, "r": 0.2453, "t": 0.022, "k": 2.1, "branch": true, "back": 0.35, "cov": 0.14},
 	{"n": "linh_sam_b", "h": 1.40, "r": 0.3017, "t": 0.030, "k": 1.7, "branch": true, "back": 0.35, "cov": 0.14},
 	{"n": "thong_a", "h": 1.40, "r": 0.3209, "t": 0.018, "k": 1.6, "branch": true, "back": 0.35, "cov": 0.14},
 	{"n": "thong_b", "h": 1.40, "r": 0.4405, "t": 0.022, "k": 1.25, "branch": true, "back": 0.35, "cov": 0.14},
-	{"n": "dua_a", "tex": "dua", "h": 1.4684, "r": 0.8324, "t": 0.030, "k": 1.08, "back": 0.42},
-	{"n": "dua_b", "tex": "dua", "h": 1.379, "r": 1.0424, "t": 0.030, "k": 1.05, "back": 0.42},
-	{"n": "dua_c", "tex": "dua", "h": 1.2438, "r": 0.789, "t": 0.033, "k": 1.0, "back": 0.42},
+	{"n": "dua_a", "hue": Vector3(0.68, 1.0, 0.66), "tex": "dua", "h": 1.4684, "r": 0.8324, "t": 0.030, "k": 1.08, "back": 0.42},
+	{"n": "dua_b", "hue": Vector3(0.68, 1.0, 0.66), "tex": "dua", "h": 1.379, "r": 1.0424, "t": 0.030, "k": 1.05, "back": 0.42},
+	{"n": "dua_c", "hue": Vector3(0.68, 1.0, 0.66), "tex": "dua", "h": 1.2438, "r": 0.789, "t": 0.033, "k": 1.0, "back": 0.42},
 	{"n": "bui_a", "h": 0.4437, "r": 0.2764, "t": 0.0, "k": 1.0, "bush": true, "alone": 0},
 	{"n": "bui_b", "h": 0.7301, "r": 0.345, "t": 0.0, "k": 0.72, "bush": true},
 	{"n": "bui_d", "h": 1.0765, "r": 0.3675, "t": 0.0, "k": 0.56, "bush": true, "tint": 0.62, "back": 0.45},
@@ -131,7 +132,7 @@ static func _mat(sp: int, lod: int) -> Array:
 	leaf.set_shader_parameter("cov", float(d.get("cov", 0.30)))
 	leaf.set_shader_parameter("fine", bool(d.get("fine", false)) and (lod == 0 or lod == 3))
 	var tint := float(d.get("tint", 1.0))
-	leaf.set_shader_parameter("tint", Vector3(tint, tint, tint))
+	leaf.set_shader_parameter("tint", (d.get("hue", Vector3.ONE) as Vector3) * tint)
 	var wood := ShaderMaterial.new()
 	wood.shader = load("res://shaders/tree_wood.gdshader")
 	wood.set_shader_parameter("lod", lod)
@@ -182,6 +183,7 @@ static func far_mesh(sp: int) -> ArrayMesh:
 	mat.set_shader_parameter("tree_h", float(d["h"]))
 	mat.set_shader_parameter("tree_r", r)
 	mat.set_shader_parameter("back", float(d.get("back", 0.75)))
+	mat.set_shader_parameter("tint", d.get("hue", Vector3.ONE))
 	mat.set_shader_parameter("gain", (0.56 if d.has("tex") else 0.70) * float(d.get("tint", 1.0)))
 	m.surface_set_material(0, mat)
 	_all_mats.append(mat)

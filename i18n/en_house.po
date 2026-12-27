@@ -1,0 +1,169 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Đồ ăn"
+msgstr "Food"
+
+msgid "Chai rượu vang"
+msgstr "Bottle of Wine"
+
+msgid "Cốc thiếc"
+msgstr "Pewter Mug"
+
+msgid "Xấp vải lanh"
+msgstr "Bolt of Linen"
+
+msgid "Đĩa sứ"
+msgstr "Porcelain Plate"
+
+msgid "Bình sứ men lam"
+msgstr "Blue-glazed Vase"
+
+msgid "Cuộn lụa"
+msgstr "Roll of Silk"
+
+msgid "Cốc bạc chân cao"
+msgstr "Silver Goblet"
+
+msgid "Chân nến bạc"
+msgstr "Silver Candlestick"
+
+msgid "Nhẫn vàng"
+msgstr "Gold Ring"
+
+msgid "Đồng hồ quả quýt"
+msgstr "Pocket Watch"
+
+msgid "Hộp nữ trang"
+msgstr "Jewel Box"
+
+msgid "Tiền lẻ"
+msgstr "Loose Change"
+
+msgid "Lá thư"
+msgstr "Letter"
+
+msgid "Chìa khoá"
+msgstr "Key"
+
+msgid "Mảnh bản đồ"
+msgstr "Map Piece"
+
+msgid "rương"
+msgstr "the chest"
+
+msgid "rương sắt"
+msgstr "the iron chest"
+
+msgid "ngăn kéo"
+msgstr "the drawers"
+
+msgid "tủ"
+msgstr "the cupboard"
+
+msgid "kệ"
+msgstr "the shelf"
+
+msgid "dưới gối"
+msgstr "under the pillow"
+
+msgid "giỏ"
+msgstr "the basket"
+
+msgid "chồng vải"
+msgstr "the pile of cloth"
+
+msgid "Anh đi chuyến hàng này chừng một tuần. Nhớ khoá cửa trước, cửa sau thì để cho thằng nhỏ."
+msgstr "I will be gone about a week on this run. Lock the front door; leave the back one for the boy."
+
+msgid "Bà chủ quán bảo dạo này trộm hay trèo cửa sổ phía sau. Tối nhớ cài then."
+msgstr "The landlady says thieves have been climbing in at back windows. Bolt them at night."
+
+msgid "Tiền công tháng này tôi để dưới gối, đừng cất trong rương như lần trước."
+msgstr "I left this month's wages under the pillow. Do not put them in the chest like last time."
+
+msgid "Cha xứ hỏi thăm mẹ. Chủ nhật cả nhà mình đi lễ, tới trưa mới về."
+msgstr "The priest asked after Mother. On Sunday we are all at Mass and will not be back before noon."
+
+msgid "trộm nhà dân"
+msgstr "burglary"
+
+msgid "“Trộm! Có trộm! Lính đâu!”"
+msgstr "“Thief! There's a thief! Guards!”"
+
+msgid "[F] Cạy khoá  ·  [G] Phá cửa"
+msgstr "[F] Pick the lock  ·  [G] Force the door"
+
+msgid "[F] Trèo ra cửa sổ"
+msgstr "[F] Climb out of the window"
+
+msgid "[F] Nậy then cửa sổ"
+msgstr "[F] Lever the window latch"
+
+msgid "[F] Trèo vào cửa sổ"
+msgstr "[F] Climb in at the window"
+
+msgid "[F] Cạy %s"
+msgstr "[F] Pick the lock of %s"
+
+msgid "[F] Lục %s"
+msgstr "[F] Search %s"
+
+msgid "[F] Lấy %s"
+msgstr "[F] Take the %s"
+
+msgid "Hết que cạy. Chợ ở cảng có bán."
+msgstr "No lockpicks left. The port market sells them."
+
+msgid "Que cạy cuối cùng đã gãy."
+msgstr "The last lockpick has snapped."
+
+msgid "Trống trơn."
+msgstr "Empty."
+
+msgid "Bao đồ đã đầy. Đem ra chợ ở cảng bán bớt."
+msgstr "The sack is full. Sell some of it at a port market."
+
+msgid "Tiền lẻ: +%d vàng"
+msgstr "Loose change: +%d gold"
+
+msgid "Lấy được: %s"
+msgstr "Taken: %s"
+
+msgid "Không ghi gì thêm."
+msgstr "Nothing more is written."
+
+msgid "Chìa khoá cửa trước của một căn nhà cách đây chừng %d bước về hướng %s."
+msgstr "The front door key of a house about %d paces from here, to the %s."
+
+msgid "Nhà cách đây chừng %d bước về hướng %s: phía sau không cài then, tới hết ngày mai."
+msgstr "A house about %d paces from here, to the %s: the back is left unbolted until the end of tomorrow."
+
+msgid "Chủ nhà"
+msgstr "Householder"
+
+msgid "Rê chuột tìm chỗ rung  ·  giữ chuột trái xoay khoá  ·  [F] thôi"
+msgstr "Move the mouse to feel for the pin  ·  hold left button to turn  ·  [F] stop"
+
+msgid "que cạy: %d"
+msgstr "lockpicks: %d"
+
+msgid "Người mua đồ cũ"
+msgstr "Dealer in second-hand goods"
+
+msgid "Đồ lấy ở chính đảo này chỉ được trả sáu phần mười giá."
+msgstr "Goods taken on this very island fetch only six tenths of the price."
+
+msgid "Túi đã đầy"
+msgstr "The pouch is full"
+
+msgid "Que cạy khoá  ·  có %d/%d"
+msgstr "Lockpicks  ·  %d/%d"
+
+msgid "Dùng để mở cửa và rương khoá. Vặn sai chỗ lâu thì que gãy."
+msgstr "Opens locked doors and chests. Force it in the wrong place for long and it snaps."
+

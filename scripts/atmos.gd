@@ -119,9 +119,9 @@ func pose(hour: float, delta: float, sun: DirectionalLight3D) -> void:
 	sun.light_energy = moon_energy if by_moon else sun_energy
 	sun.light_color = Color(0.7, 0.8, 1.0) if by_moon else sun_light.linear_to_srgb()
 	env.fog_light_color = fog_light.linear_to_srgb()
-	env.fog_density = 0.00024 + fog * 0.011 + rain * 0.0012 + storm * 0.0020
+	env.fog_density = 0.00024 + fog_add(fog, rain, storm)
 	env.fog_aerial_perspective = aerial(fog, rain, storm)
-	env.fog_sky_affect = clampf(fog * 1.2 + rain * 0.25, 0.0, 1.0)
+	env.fog_sky_affect = fog_sky(fog, rain, storm)
 
 
 ## Bầu trời + môi trường dùng chung cho game và menu.
@@ -254,6 +254,16 @@ static func _row(elev: float) -> Array:
 	return TABLE[TABLE.size() - 1]
 
 
+## Mật độ sương thêm vào theo thời tiết. Giông thì gió xé tan sương: xa mờ vì mưa, còn con sóng và mạn tàu gần phải sắc.
+static func fog_add(fog_k: float, rain_k: float, storm_k: float) -> float:
+	return fog_k * 0.011 * (1.0 - storm_k * 0.75) + rain_k * 0.0012 + storm_k * 0.0002
+
+
+## Sương phủ lên bầu trời bao nhiêu (0..1).
+static func fog_sky(fog_k: float, rain_k: float, storm_k: float) -> float:
+	return clampf((fog_k * 1.2 + rain_k * 0.25) * (1.0 - storm_k * 0.75), 0.0, 1.0)
+
+
 ## Mây tích che bao nhiêu phần nắng tại một điểm trên mặt đất (0..1); cùng công thức coverage() trong may.glsl.
 func cloud_shade(at: Vector2) -> float:
 	if _wx_img == null or cover <= 0.01:
@@ -313,6 +323,7 @@ func update(delta: float) -> void:
 	var fx := a * 1.15 + open * (veil * 0.10)
 	var fl := (fx.x + fx.y + fx.z) / 3.0
 	fx = fx.lerp(Vector3(fl * 0.97, fl, fl * 1.03), clampf(fog + rain * 0.6 + storm * 0.6, 0.0, 0.9))
+	fx = fx.lerp(fx * Vector3(0.60, 0.68, 0.74), storm)            # màn mưa giông: xám xanh, tối hơn trời
 	fog_light = Color(fx.x, fx.y, fx.z)
 
 	# Mắt quen tối: hoàng hôn và đêm chỗ khuất nắng / khuất trăng vẫn lờ mờ thấy.

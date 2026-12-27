@@ -111,6 +111,15 @@ void sky() {
 				col = mix(col, col * 0.2 + face, (1.0 - smoothstep(0.92, 1.0, r2)) * ca);
 			}
 		}
+		if (murk.a > 0.01) {
+			// Giông: bụng mây sẫm hẳn trên đầu, kẽ mỏng và dải sát chân trời còn sáng. Chỉ đổi cái mắt nhìn thấy, ánh trời rọi
+			// xuống boong giữ nguyên nên tàu vẫn nổi trên nền mây tối.
+			float st = murk.a / 0.9;
+			float ref = max(dot(murk.rgb, vec3(0.3333)), 0.00001);
+			float k = dot(c.rgb, vec3(0.3333)) / ref;
+			float dark = pow(clamp(k * 1.05, 0.0, 1.6), 1.4) * mix(0.80, 0.34, smoothstep(0.02, 0.30, d.y));
+			c.rgb = mix(c.rgb, vec3(0.90, 0.99, 1.10) * ref * dark, st);
+		}
 		COLOR = col * c.a + c.rgb;
 	}
 }

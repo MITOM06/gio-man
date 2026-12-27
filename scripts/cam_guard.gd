@@ -13,6 +13,7 @@ const SKIP := ["Rigging", "Ropes", "Ladders", "Flag"]
 
 static var _tm := {}            # id mesh -> TriangleMesh (null = không có tam giác đáng kể)
 static var _tm_max := 64        # đông tới chừng này mục thì bỏ mục của mesh đã huỷ (tàu chìm, đổi cảnh)
+static var _parts := {}         # id phần nhìn của tàu -> [khung quét, [MeshInstance3D]]
 static var _land := {}          # id đảo -> [[AABB toàn cục, MeshInstance3D], ...] (đảo đứng yên, quét một lần)
 
 
@@ -66,9 +67,21 @@ static func _ship_meshes(node: Node3D, from: Vector3, len: float) -> Array:
 
 
 static func _collect(n: Node, out: Array, depth: int) -> void:
-	var list: Array = []
-	_solids(n, list, depth)
-	for mi: MeshInstance3D in list:
+	# Danh sách phần tàu gần như không đổi: quét cây node lại mỗi 1/4 giây là đủ, chỗ đứng (biến đổi) thì vẫn lấy mỗi lần.
+	var id := n.get_instance_id()
+	var now := Engine.get_physics_frames()
+	var had: Array = _parts.get(id, [])
+	if had.is_empty() or now - int(had[0]) >= 15 or now < int(had[0]):
+		var fresh: Array = []
+		_solids(n, fresh, depth)
+		had = [now, fresh]
+		if _parts.size() > 12:
+			_parts.clear()
+		_parts[id] = had
+	for m_v: Variant in had[1]:
+		if not is_instance_valid(m_v) or not (m_v as MeshInstance3D).is_inside_tree() or not (m_v as MeshInstance3D).visible:
+			continue
+		var mi := m_v as MeshInstance3D
 		var tm := _trimesh(mi.mesh)
 		if tm != null:
 			var xf := mi.global_transform

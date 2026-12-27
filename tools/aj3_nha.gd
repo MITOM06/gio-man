@@ -172,7 +172,7 @@ func _do() -> void:
 	i = 0
 	var sc := {"bucket": 3.0, "campfire-pit": 5.0, "campfire-fishing-stand": 5.0, "structure-canvas": 5.0, "workbench": 4.2, "workbench-anvil": 4.0, "resource-planks": 4.0, "tool-shovel": 4.0, "signpost": 5.0, "fish": 2.6, "fish-large": 2.4}
 	for nm: String in TownKit.OLD:
-		var path := (Island.VILLAGE + nm + ".gltf") if nm.begins_with("Prop_") else ((Island.SURVIVAL if sc.has(nm) else Island.KIT) + nm + ".glb")
+		var path := (Island.VILLAGE + nm + ".gltf") if nm.begins_with("Prop_") or nm.begins_with("Door_") else ((Island.SURVIVAL if sc.has(nm) else Island.KIT) + nm + ".glb")
 		if nm == "statue_column":
 			path = Island.NATURE + nm + ".glb"
 		var at := o2 + Vector3((i % 6) * 5.0, 0, -(i / 6) * 9.0)

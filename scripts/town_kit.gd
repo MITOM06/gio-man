@@ -14,7 +14,7 @@ const OLD := {
 	"boat-row-small": [1.0], "boat-row-large": [1.0], "structure-platform-small": [1.0],
 	"fish": [0.38], "fish-large": [0.42], "bucket": [0.36], "campfire-pit": [0.20], "campfire-fishing-stand": [0.20],
 	"structure-canvas": [0.20], "workbench": [0.24], "workbench-anvil": [0.25], "resource-planks": [0.25],
-	"tool-shovel": [0.26], "signpost": [0.20], "ship-wreck": [1.0], "statue_column": [1.0], "Prop_Wagon": [1.0], "Prop_WoodenFence_Single": [1.0],
+	"tool-shovel": [0.26], "signpost": [0.20], "Door_1_Flat": [1.0], "Door_4_Flat": [1.0], "ship-wreck": [1.0], "statue_column": [1.0], "Prop_Wagon": [1.0], "Prop_WoodenFence_Single": [1.0],
 }
 
 static var _mesh := {}
@@ -260,6 +260,8 @@ static func _build(b: GeoKit.Batch, nm: String, variant: int) -> void:
 			_wreck(b, rng)
 		"Prop_Wagon":
 			wagon(b, rng)
+		"Door_1_Flat", "Door_4_Flat":
+			door_leaf(b, nm == "Door_4_Flat")
 		"Prop_WoodenFence_Single":
 			b.box(_beam(), Vector3(0.12, 1.12, 0.12), Transform3D(Basis(Vector3.UP, 0.12), Vector3(-0.99, 0.40, 0)), 0.02)
 			for i in 2:
@@ -503,6 +505,26 @@ static func bench(b: GeoKit.Batch, rng: RandomNumberGenerator, anvil: bool) -> v
 	put(b, "bua", Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.BACK, 0.9), Vector3(0.30, 0.91, 0.1)))
 	put(b, "gio", at(Vector3(-0.32, 0.895, 0.12), 0.3))
 	put(b, "ghe", at(Vector3(0.35, 0, 0.62), rng.randf() * TAU))
+
+
+## Cánh cửa nhà dân mở được (AM2: HouseShell.DOOR_AT, bản lề ở x = 0, cánh về +X): ván sơn, nẹp, bản lề sắt, vòng kéo.
+static func door_leaf(b: GeoKit.Batch, braced: bool) -> void:
+	var son := HouseSkin.mat("son")
+	var iron := Settlement.m_iron()
+	for i in 5:
+		b.box(son, Vector3(0.218, 2.09, 0.045), Transform3D(Basis(), Vector3(0.066 + i * 0.222, 1.085, -0.03 + 0.002 * (i % 2))), 0.006)
+	for y: float in [0.32, 1.08, 1.86]:
+		b.box(son, Vector3(1.04, 0.14, 0.026), Transform3D(Basis(), Vector3(0.51, y, 0.004)), 0.007)
+	if braced:
+		for e: Array in [[0.70, 1.0], [1.47, -1.0]]:
+			b.box(son, Vector3(1.16, 0.11, 0.022), Transform3D(Basis(Vector3.BACK, float(e[1]) * 0.55), Vector3(0.51, e[0], 0.0)), 0.006)
+	for y2: float in [0.32, 1.86]:
+		b.box(iron, Vector3(0.74, 0.042, 0.008), Transform3D(Basis(), Vector3(0.33, y2, 0.021)), 0.0)
+	for z: float in [0.024, -0.062]:
+		b.box(iron, Vector3(0.075, 0.20, 0.010), Transform3D(Basis(), Vector3(0.94, 1.02, z)), 0.0)
+		b.box(iron, Vector3(0.022, 0.13, 0.022), Transform3D(Basis(), Vector3(0.94, 1.02, z * 1.0 + signf(z) * 0.03)), 0.006)
+		for s: float in [-1.0, 1.0]:
+			b.box(iron, Vector3(0.018, 0.018, 0.035), Transform3D(Basis(), Vector3(0.94, 1.02 + s * 0.058, z + signf(z) * 0.016)), 0.0)
 
 
 ## Bánh xe gỗ tám nan bán kính r, trục dọc X, tâm c.
