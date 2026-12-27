@@ -59,7 +59,7 @@ static func m_wood() -> Material:
 
 
 static func m_dark() -> Material:
-	return GeoKit.mat("wood_planks", Color(0.34, 0.24, 0.16))
+	return GeoKit.mat("beam", Color(0.52, 0.42, 0.32))
 
 
 static func m_old() -> Material:
@@ -101,7 +101,7 @@ static func m_rope() -> Material:
 
 static func m_canvas(i: int) -> Material:
 	var cols := [Color(0.66, 0.18, 0.13), Color(0.88, 0.82, 0.68), Color(0.22, 0.34, 0.52), Color(0.74, 0.56, 0.22)]
-	return GeoKit.flat("canvas_%d" % i, cols[i % cols.size()], 0.95, 0.0, 0.0, true)
+	return GeoKit.mat("cloth", cols[i % cols.size()], 1.0, 0.0, true)
 
 
 static func m_roof_metal() -> Material:
@@ -259,18 +259,27 @@ func lamp(b: GeoKit.Batch, p: Vector2, y := -999.0, yaw := 0.0) -> void:
 	var bs := Basis(Vector3.UP, yaw)
 	var base := Vector3(p.x, g, p.y)
 	b.box(m_stone(), Vector3(0.46, 0.4, 0.46), Transform3D(bs, base + Vector3(0, 0.1, 0)), 0.05)
-	b.box(m_dark(), Vector3(0.17, 3.0, 0.17), Transform3D(bs, base + Vector3(0, 1.75, 0)), 0.03)
+	b.box(GeoKit.mat("beam", Color(0.60, 0.50, 0.40)), Vector3(0.15, 3.0, 0.15), Transform3D(bs, base + Vector3(0, 1.75, 0)), 0.025)
 	var arm_end := base + bs * Vector3(0.55, 3.05, 0)
-	b.beam(m_iron(), base + Vector3(0, 3.1, 0), arm_end, 0.05, 0.06)
-	b.beam(m_iron(), base + Vector3(0, 2.75, 0), base + bs * Vector3(0.35, 3.05, 0), 0.04, 0.04)
-	var lc := arm_end - Vector3(0, 0.33, 0)
-	b.box(m_glass(), Vector3(0.24, 0.32, 0.24), Transform3D(bs, lc), 0.02)
+	b.beam(m_iron(), base + Vector3(0, 3.08, 0), arm_end + bs * Vector3(0.05, 0.03, 0), 0.030, 0.045)
+	# Tay chống uốn cong bằng sắt rèn, vòng treo.
+	var pr := base + Vector3(0, 2.62, 0)
+	for i in 5:
+		var t := (i + 1) / 5.0
+		var q := base + bs * Vector3(0.44 * sin(t * PI * 0.5), 0, 0) + Vector3(0, 2.62 + 0.43 * (1.0 - cos(t * PI * 0.5)), 0)
+		b.beam(m_iron(), pr, q, 0.022, 0.030)
+		pr = q
+	b.cyl(m_iron(), arm_end, arm_end - Vector3(0, 0.12, 0), 0.010, 0.010, 6, false)
+	# Lồng đèn: đáy, bốn nẹp nghiêng, chóp có lỗ thoát khói, ngọn nến phát sáng sau kính.
+	var lc := arm_end - Vector3(0, 0.38, 0)
+	b.box(m_glass(), Vector3(0.085, 0.17, 0.085), Transform3D(bs, lc - Vector3(0, 0.04, 0)), 0.02)
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
-			b.box(m_iron(), Vector3(0.03, 0.36, 0.03), Transform3D(bs, lc + bs * Vector3(0.13 * sx, 0, 0.13 * sz)), 0.0)
-	b.box(m_iron(), Vector3(0.32, 0.05, 0.32), Transform3D(bs, lc + Vector3(0, 0.19, 0)), 0.015)
-	b.box(m_iron(), Vector3(0.18, 0.08, 0.18), Transform3D(bs, lc + Vector3(0, 0.25, 0)), 0.02)
-	b.box(m_iron(), Vector3(0.28, 0.04, 0.28), Transform3D(bs, lc - Vector3(0, 0.18, 0)), 0.01)
+			b.beam(m_iron(), lc + bs * Vector3(0.085 * sx, -0.16, 0.085 * sz), lc + bs * Vector3(0.125 * sx, 0.15, 0.125 * sz), 0.016, 0.016)
+	b.box(m_iron(), Vector3(0.21, 0.03, 0.21), Transform3D(bs, lc - Vector3(0, 0.17, 0)), 0.008)
+	b.box(m_iron(), Vector3(0.29, 0.022, 0.29), Transform3D(bs, lc + Vector3(0, 0.16, 0)), 0.006)
+	b.cyl(m_iron(), lc + Vector3(0, 0.165, 0), lc + Vector3(0, 0.25, 0), 0.155, 0.045, 8)
+	b.cyl(m_iron(), lc + Vector3(0, 0.24, 0), lc + Vector3(0, 0.285, 0), 0.05, 0.05, 8)
 	isl._collide_cyl(base, 0.18, 3.0)
 
 
@@ -278,35 +287,23 @@ func lamp(b: GeoKit.Batch, p: Vector2, y := -999.0, yaw := 0.0) -> void:
 func stall(b: GeoKit.Batch, s: GeoKit.Batch, c: Vector2, yaw: float, canvas: int, goods: String) -> void:
 	isl.tag("stall")
 	var f := Frame.new(Vector3(c.x, _h(c), c.y), yaw)
-	var dark := m_dark()
-	for sx: float in [-1.2, 1.2]:
-		b.box(dark, Vector3(0.12, 2.5, 0.12), f.xf(sx, 1.25, 0.75), 0.02)
-		b.box(dark, Vector3(0.12, 2.1, 0.12), f.xf(sx, 1.05, -0.75), 0.02)
-	b.box(m_wood(), Vector3(2.5, 0.08, 0.9), f.xf(0, 0.95, 0.35), 0.02)
-	b.box(m_wood(), Vector3(2.5, 0.85, 0.06), f.xf(0, 0.5, 0.78), 0.015)
-	b.box(m_wood(), Vector3(2.3, 0.06, 0.8), f.xf(0, 0.35, 0.3), 0.01)
-	# Mái vải: hai tấm dốc ra trước, mép trước rủ xuống (diềm).
-	var cv := m_canvas(canvas)
-	b.beam(cv, f.p(0, 2.18, -0.95), f.p(0, 2.55, 0.05), 2.8, 0.03, 0.0)
-	b.beam(cv, f.p(0, 2.55, 0.05), f.p(0, 2.35, 1.05), 2.8, 0.03, 0.0)
-	for i in 7:
-		var x := -1.2 + i * 0.4
-		b.box(cv, Vector3(0.36, 0.22, 0.02), f.xf(x, 2.24, 1.06, Basis(Vector3.RIGHT, 0.08)), 0.0)
-	b.box(m_canvas(1), Vector3(2.8, 0.05, 0.05), f.xf(0, 2.56, 0.05), 0.0)
+	var root := f.xf(0, 0, 0)
+	# Khung, mái vải, quầy (AJ3): dựng quanh gốc rồi chép vào bộ gom của khu.
+	TownKit.add_batch(b, TownKit.stall_frame(canvas), root)
 	match goods:
 		"fish":
 			for i in 7:
-				s.model(Island.SURVIVAL + "fish.glb", Transform3D(f.bs * Basis(Vector3.UP, rng.randf_range(-0.4, 0.4)).scaled(Vector3.ONE * 2.6), f.p(-1.0 + i * 0.33, 1.0, 0.35 + rng.randf_range(-0.12, 0.12))))
-			s.model(Island.SURVIVAL + "bucket.glb", Transform3D(f.bs.scaled(Vector3.ONE * 4.0), f.p(1.6, 0.0, 0.6)))
-			s.model(Island.SURVIVAL + "fish-large.glb", Transform3D(f.bs.scaled(Vector3.ONE * 2.4), f.p(0.6, 0.38, 0.3)))
+				TownKit.fish(s, root * Transform3D(Basis(Vector3.UP, rng.randf_range(-0.4, 0.4)) * Basis(Vector3.BACK, PI * 0.5), Vector3(-1.0 + i * 0.33, 0.985, 0.35 + rng.randf_range(-0.12, 0.12))), 0.46)
+			TownKit.put(s, "xo", root * TownKit.at(Vector3(1.6, 0.0, 0.6), 0.4))
+			TownKit.put(s, "chau_go", root * TownKit.at(Vector3(-1.75, 0.0, 0.3), 1.1, 1.2))
+			for i in 3:
+				TownKit.fish(s, root * Transform3D(Basis(Vector3.UP, 0.7 + i * 0.5) * Basis(Vector3.BACK, PI * 0.5), Vector3(-1.75, 0.34 + i * 0.03, 0.3)), 0.6)
 		"pots":
-			for i in 3:
-				s.model(Island.NATURE + "pot_small.glb", Transform3D(f.bs.scaled(Vector3.ONE * 2.6), f.p(-0.9 + i * 0.8, 0.99, 0.35)))
-			s.model(Island.NATURE + "pot_large.glb", Transform3D(f.bs.scaled(Vector3.ONE * 2.8), f.p(1.7, 0.0, 0.2)))
+			TownKit.add_batch(s, TownKit.pots(), root)
 		_:
-			for i in 3:
-				s.model(Island.NATURE + "crop_pumpkin.glb", Transform3D(f.bs.scaled(Vector3.ONE * 2.2), f.p(-0.8 + i * 0.75, 0.99, 0.35)))
-			s.model(Island.KIT + "crate.glb", Transform3D(f.bs.scaled(Vector3.ONE * 0.8), f.p(1.75, 0.0, 0.1)))
+			TownKit.greens(s, root * Transform3D(Basis(), Vector3(0, 0.95, 0.35)), 2.3, hash(Vector2i(c)))
+			TownKit.put(s, "gio", root * TownKit.at(Vector3(1.72, 0.0, 0.1), 0.4, 1.7))
+			TownKit.sack(s, root * Transform3D(Basis(Vector3.UP, 0.5), Vector3(-1.75, 0.0, 0.2)), 1.0)
 	_cbox(f.xf(0, 0.55, 0.3), Vector3(2.6, 1.1, 1.1))
 
 

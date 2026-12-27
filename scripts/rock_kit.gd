@@ -215,17 +215,17 @@ static func small(name: String) -> Array:
 	match name:
 		"pot_large":
 			return [[_lathe([Vector2(0.17, 0.0), Vector2(0.235, 0.05), Vector2(0.262, 0.12), Vector2(0.258, 0.17), Vector2(0.282, 0.185), Vector2(0.282, 0.2),
-				Vector2(0.245, 0.2), Vector2(0.235, 0.15), Vector2(0.20, 0.07), Vector2(0.0, 0.055)], 24, 0.0, GeoKit.mat("plaster", Color(0.56, 0.38, 0.28))), Transform3D.IDENTITY]]
+				Vector2(0.245, 0.2), Vector2(0.235, 0.15), Vector2(0.20, 0.07), Vector2(0.0, 0.055)], 24, 0.0, GeoKit.mat("clay", Color(0.56, 0.38, 0.28))), Transform3D.IDENTITY]]
 		"pot_small":
 			return [[_lathe([Vector2(0.085, 0.0), Vector2(0.128, 0.04), Vector2(0.158, 0.10), Vector2(0.150, 0.155), Vector2(0.105, 0.20), Vector2(0.088, 0.225),
-				Vector2(0.108, 0.262), Vector2(0.100, 0.268), Vector2(0.076, 0.23), Vector2(0.0, 0.20)], 20, 0.0, GeoKit.mat("plaster", Color(0.50, 0.34, 0.25))), Transform3D.IDENTITY]]
+				Vector2(0.108, 0.262), Vector2(0.100, 0.268), Vector2(0.076, 0.23), Vector2(0.0, 0.20)], 20, 0.0, GeoKit.mat("clay", Color(0.50, 0.34, 0.25))), Transform3D.IDENTITY]]
 		"crop_pumpkin":
 			var body: Array = []
 			for i in 11:
 				var a := PI * i / 10.0
 				body.append(Vector2(0.222 * pow(sin(a), 0.75) if i > 0 and i < 10 else 0.0, 0.135 - 0.135 * cos(a) - 0.030 * pow(absf(cos(a)), 6.0) * signf(-cos(a))))
-			return [[_lathe(body, 40, 0.11, GeoKit.mat("plaster", Color(0.72, 0.44, 0.18))), Transform3D.IDENTITY],
-				[_lathe([Vector2(0.040, 0.0), Vector2(0.022, 0.03), Vector2(0.019, 0.075), Vector2(0.026, 0.09), Vector2(0.0, 0.092)], 7, 0.0, GeoKit.mat("plaster", Color(0.34, 0.32, 0.17))),
+			return [[_lathe(body, 40, 0.11, GeoKit.mat("clay", Color(0.72, 0.44, 0.18))), Transform3D.IDENTITY],
+				[_lathe([Vector2(0.040, 0.0), Vector2(0.022, 0.03), Vector2(0.019, 0.075), Vector2(0.026, 0.09), Vector2(0.0, 0.092)], 7, 0.0, GeoKit.mat("clay", Color(0.34, 0.32, 0.17))),
 					Transform3D(Basis(Vector3.BACK, 0.22), Vector3(0.0, 0.232, 0.0))]]
 	return []
 
@@ -278,7 +278,7 @@ static func _log(k: int) -> ArrayMesh:
 				cap.add_vertex(q)
 	side.generate_tangents()
 	side.set_material(_mat["cui"])
-	cap.set_material(GeoKit.mat("plaster", Color(0.62, 0.50, 0.35)))
+	cap.set_material(GeoKit.mat("clay", Color(0.62, 0.50, 0.35)))
 	_mesh[key] = cap.commit(side.commit())
 	return _mesh[key]
 

@@ -174,7 +174,7 @@ class B:
 				var b2 := uv[i + 1]
 				uv[i + 1] = uv[i + 2]
 				uv[i + 2] = b2
-		b._add("p%d" % m.get_instance_id(), m, [v, n, uv], xf, true)
+		b._add("p%d" % m.get_instance_id(), m, [v, n, uv], xf, 1)
 		if solid:
 			var sh := ConcavePolygonShape3D.new()
 			sh.backface_collision = true

@@ -471,15 +471,19 @@ func _ground_color(x: float, z: float, h: float, slope: float) -> Color:
 	c = c.lerp(grass.lerp(grass2, smoothstep(8.0, 30.0, h)), gmix)
 	c = c.lerp(rock, smoothstep(0.16, 0.34, slope))
 	var p2 := Vector2(x, z)
+	var dw := 0.0      # đất nện trong phố, trên đường: alpha < 1 -> shader phủ lớp đất lẫn sỏi, cỏ mọc chỗ ít người đi (AJ3)
 	if has_port:
-		var dt := p2.distance_to(town_center)
-		c = c.lerp(earth, smoothstep(TOWN_R * 0.72, TOWN_R * 0.45, dt) * 0.92)
+		dw = smoothstep(TOWN_R * 0.72, TOWN_R * 0.45, p2.distance_to(town_center)) * 0.92
+		c = c.lerp(earth, dw)
 	for rd: Array in _roads:
-		c = c.lerp(dirt, smoothstep(float(rd[2]) if rd.size() > 2 else 7.0, 2.0, _seg_dist(p2, rd[0], rd[1])) * 0.85)
+		var wd := smoothstep(float(rd[2]) if rd.size() > 2 else 7.0, 2.0, _seg_dist(p2, rd[0], rd[1])) * 0.85
+		c = c.lerp(dirt, wd)
+		dw = maxf(dw, wd)
 	if biome == "snow" or biome == "ice":
 		return _camp_ground(_snow_color(h, slope, p2), p2)
 	if biome != "":
 		c = _biome_color(c, h, slope, p2)
+	c.a = 1.0 - dw
 	return _camp_ground(c, p2)
 
 
@@ -1111,6 +1115,8 @@ static func _pieces(path: String) -> Array:
 	if _piece_cache.has(path):
 		return _piece_cache[path]
 	var out: Array = RockKit.small(path.get_file().get_basename()) if path.begins_with(NATURE) else []
+	if TownKit.has(path):
+		out = [[TownKit.mesh(path), Transform3D.IDENTITY]]      # đồ vật phố: bản quét ảnh / dựng bằng code (AJ3)
 	if not out.is_empty():
 		_piece_cache[path] = out
 		return out
@@ -1126,12 +1132,15 @@ static func _pieces(path: String) -> Array:
 
 
 ## Vật liệu bộ village (Quaternius) đổi sang ảnh chụp CC0 (ROADMAP O4b): vôi, đá chân tường,
-## gạch, ngói. Viền gỗ / đá viền (ảnh "trim sheet") giữ nguyên. Số mét / 1 đơn vị UV đo trên model.
+## gạch, ngói; AJ3: cả viền gỗ, đá viền. Số mét / 1 đơn vị UV đo trên model (0 = phủ ba mặt).
 const VILLAGE_PHOTO := {
 	"MI_Plaster": ["plaster", Color(0.98, 0.95, 0.90), 2.2],
 	"MI_UnevenBrick": ["stone_old", Color(0.98, 0.96, 0.92), 2.05],
 	"MI_Brick": ["brick", Color(1.0, 1.0, 1.0), 2.05],
-	"MI_RoundTiles": ["roof_tile", Color(1.1, 1.03, 0.98), 4.1],
+	"MI_RoundTiles": ["roof_tile", Color(1.0, 1.0, 1.0), 4.1],
+	"MI_WoodTrim": ["beam", Color(0.62, 0.52, 0.41), 3.0],
+	"MI_WoodTrim_Wear": ["beam", Color(0.74, 0.66, 0.55), 3.0],
+	"MI_RockTrim": ["stone_wall", Color(0.95, 0.92, 0.86), 0.0],
 }
 
 
@@ -1279,13 +1288,6 @@ static func _append(sts: Dictionary, mats: Dictionary, path: String, xf: Transfo
 			(sts[key] as Parts).add(Parts.source(mesh, s), xf * (e[1] as Transform3D))
 
 
-static func _append_box(sts: Dictionary, mats: Dictionary, key: String, mat: Material, size: Vector3, xf: Transform3D) -> void:
-	if not sts.has(key):
-		sts[key] = Parts.new()
-		mats[key] = mat
-	(sts[key] as Parts).add(Parts.box(size), xf)
-
-
 static func _commit(sts: Dictionary, mats: Dictionary) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	for key: String in sts:
@@ -1301,6 +1303,8 @@ static func _merged(path: String) -> ArrayMesh:
 		scan = TreeMesh.for_model(path.get_file().get_basename())      # cây, bụi đứng riêng
 	if scan != null:
 		return scan
+	if TownKit.has(path) or path.begins_with("am2:cua_"):
+		return TownKit.mesh(path.trim_prefix("am2:cua_"))
 	if _merged_cache.has(path):
 		return _merged_cache[path]
 	if path.get_file().begins_with("crops_"):
@@ -1608,10 +1612,10 @@ func _place(path: String, lpos: Vector3, yaw: float, s: float, collide_r := 0.0,
 		if collide_r > 0.0:
 			_collide_cyl(lpos, collide_r, collide_h)
 		return mi
-	var ps: PackedScene = scene(path)
-	if ps == null:
+	# Hòm đứng riêng một chỗ (có va chạm, không có gì xếp lên trên): thỉnh thoảng là chồng hòm dài hoặc sọt quả.
+	var n := prop_node(path, posmod(hash(Vector2i(lpos.x * 4.0, lpos.z * 4.0)), 3) if collide_h > 0.0 and path == KIT + "crate.glb" else 0)
+	if n == null:
 		return null
-	var n: Node3D = ps.instantiate()
 	n.position = lpos
 	n.rotation.y = yaw
 	n.scale = Vector3.ONE * s
@@ -1619,6 +1623,18 @@ func _place(path: String, lpos: Vector3, yaw: float, s: float, collide_r := 0.0,
 	if collide_r > 0.0:
 		_collide_cyl(lpos, collide_r, collide_h)
 	return n
+
+
+## Một món đồ đứng riêng theo tên model cũ: bản của TownKit nếu có, không thì model gốc.
+func prop_node(path: String, variant := 0) -> Node3D:
+	var nm := path.get_file().get_basename()
+	if nm.begins_with("flag-") and path.begins_with(KIT):
+		var nat := str(Nations.PORT_NATION.get(str(def.get("id", "")), ""))
+		return TownKit.flag(nm, "player" if nm.contains("pirate") else ("navy@" + nat if nat != "" else "merchant"))
+	if TownKit.has(path):
+		return TownKit.node(path, variant)
+	var ps: PackedScene = scene(path)
+	return ps.instantiate() if ps != null else null
 
 
 func _add_prop(model: String, lpos: Vector3, yaw: float, s: float, collide_r := 0.0, collide_h := 0.0) -> Node3D:
@@ -1668,8 +1684,8 @@ static func _plank_mat(key: String, tint: Color) -> StandardMaterial3D:
 	return m
 
 
-static func _wood_mat() -> StandardMaterial3D:
-	return _plank_mat("wood", Color(0.52, 0.38, 0.24))
+static func _wood_mat() -> Material:
+	return GeoKit.mat("wood_planks", Color(0.56, 0.47, 0.37))
 
 
 func _box(lpos: Vector3, size: Vector3, yaw: float, mat: Variant, solid := true) -> MeshInstance3D:
@@ -1689,119 +1705,14 @@ func _box(lpos: Vector3, size: Vector3, yaw: float, mat: Variant, solid := true)
 # ---------- Nhà (ghép từ Medieval Village MegaKit) ----------
 
 ## Dựng một căn nhà W x D mét (bội số 2), mái dốc dọc trục Z, mặt tiền có cửa ở +Z. Gốc toạ độ ở tâm nền.
+## Vỏ ngoài do scripts/house_skin.gd dựng (AJ3). hollow = chừa trống cửa, cửa sổ vào được (AM2 đặt cánh mở được).
 static func house_mesh(W: int, D: int, floors: int, brick_ground: bool, variant: int, hollow := false) -> ArrayMesh:
-	var key := "%d_%d_%d_%s_%d" % [W, D, floors, brick_ground, variant]
-	var ck := key + ("_rong" if hollow else "")      # hollow: bỏ cánh cửa, cánh cửa sổ, khối tối (HouseShell.put_cores lo)
-	if _house_cache.has(ck):
-		return _house_cache[ck]
-	var sts := {}
-	var mats := {}
-	var V := VILLAGE
-	for q: Array in HouseShell.plan(W, D, floors, brick_ground, variant):
-		var brick := brick_ground and int(q[0]) == 0
-		var xf := HouseShell.seg_xf(W, D, q)
-		var kind: String = q[3]
-		_append(sts, mats, V + ("Wall_UnevenBrick_" if brick else "Wall_Plaster_") + kind + ".gltf", xf)
-		if kind == "Door_Flat":
-			_append(sts, mats, V + ("DoorFrame_Flat_Brick" if brick else "DoorFrame_Flat_WoodDark") + ".gltf", xf)
-			if not hollow:
-				_append(sts, mats, V + (HouseShell.front_door(variant, false) if q[5] == "truoc" else "Door_1_Flat") + ".gltf", xf * Transform3D(Basis(), HouseShell.DOOR_AT))
-		elif kind.begins_with("Window"):
-			_append(sts, mats, HouseShell.window_part(false) if hollow and q[5] != "" else V + kind + "1.gltf", xf)
-			if q[4]:
-				_append(sts, mats, V + "WindowShutters_" + kind.trim_prefix("Window_") + "_Open.gltf", xf)
-	for f in floors:
-		for cx: float in [-1.0, 1.0]:
-			for cz: float in [-1.0, 1.0]:
-				_append(sts, mats, V + "Corner_Exterior_Wood.gltf", Transform3D(Basis(), Vector3(cx * W * 0.5, f * 3.0, cz * D * 0.5)))
-	var top := floors * 3.0
-	_append(sts, mats, V + "Roof_RoundTiles_%dx%d.gltf" % [W, D], Transform3D(Basis(), Vector3(0, top, 0)))
-	_append(sts, mats, V + "Roof_Front_Brick%d.gltf" % W, Transform3D(Basis(), Vector3(0, top, D * 0.5)))
-	_append(sts, mats, V + "Roof_Front_Brick%d.gltf" % W, Transform3D(Basis(Vector3.UP, PI), Vector3(0, top, -D * 0.5)))
-	if variant % 3 != 1:
-		_append(sts, mats, V + "Prop_Chimney.gltf", Transform3D(Basis(), Vector3(W * 0.24, top + W * 0.18, -D * 0.2)))
-	# Khối tối bên trong (để nhìn qua cửa sổ không thấy xuyên nhà).
-	if not hollow:
-		_append_box(sts, mats, "inside", _mat(Color(0.05, 0.04, 0.04), 1.0),
-			Vector3(W - 0.7, top - 0.1, D - 0.7), Transform3D(Basis(), Vector3(0, top * 0.5, 0)))
-	var mesh := _commit(sts, mats)
-	# Chi tiết dựng bằng code (I6): móng đá vát cạnh + gờ, bậc cửa, mái che cửa, bồn hoa dưới cửa sổ.
-	var b := GeoKit.Batch.new()
-	var stone := Settlement.m_stone()
-	var dark := Settlement.m_dark()
-	b.box(stone, Vector3(W + 0.7, 2.4, D + 0.7), Transform3D(Basis(), Vector3(0, -1.15, 0)), 0.12)
-	b.box(stone, Vector3(W + 0.86, 0.14, D + 0.86), Transform3D(Basis(), Vector3(0, 0.0, 0)), 0.05)
-	var nd: int = W / 2
-	var door_x := -nd + 1.0 + 2.0 * (nd / 2)
-	b.box(stone, Vector3(1.5, 0.22, 0.75), Transform3D(Basis(), Vector3(door_x, -0.06, D * 0.5 + 0.72)), 0.05)
-	b.box(stone, Vector3(1.8, 0.2, 0.55), Transform3D(Basis(), Vector3(door_x, -0.26, D * 0.5 + 1.25)), 0.05)
-	var hood_y := 2.75
-	var hood := Transform3D(Basis(Vector3.RIGHT, 0.32), Vector3(door_x, hood_y, D * 0.5 + 0.5))
-	b.box(GeoKit.mat("roof_tile"), Vector3(1.8, 0.08, 0.95), hood, 0.02)
-	b.box(dark, Vector3(1.9, 0.12, 0.12), Transform3D(Basis(), Vector3(door_x, hood_y - 0.17, D * 0.5 + 0.93)), 0.02)
-	for sx: float in [-0.75, 0.75]:
-		b.beam(dark, Vector3(door_x + sx, hood_y - 0.75, D * 0.5 + 0.08), Vector3(door_x + sx, hood_y - 0.12, D * 0.5 + 0.85), 0.08, 0.1)
-	var r2 := RandomNumberGenerator.new()
-	r2.seed = hash(key + "_box")
-	var flowers := ["flower_redA", "flower_yellowA", "flower_purpleA", "flower_redB"]
-	for f2 in floors:
-		for i in nd:
-			var off := -nd + 1.0 + 2.0 * i
-			if (f2 == 0 and i == nd / 2) or r2.randf() < 0.55:
-				continue
-			var y2 := f2 * 3.0 + 0.92
-			b.box(dark, Vector3(1.15, 0.24, 0.26), Transform3D(Basis(), Vector3(off, y2, D * 0.5 + 0.28)), 0.03)
-			b.box(Island._mat(Color(0.20, 0.14, 0.09), 1.0), Vector3(1.05, 0.04, 0.2), Transform3D(Basis(), Vector3(off, y2 + 0.11, D * 0.5 + 0.28)), 0.0)
-			for k in 3:
-				b.model(NATURE + flowers[(i + k + f2) % flowers.size()] + ".glb", Transform3D(Basis(Vector3.UP, r2.randf() * TAU).scaled(Vector3.ONE * 1.3), Vector3(off - 0.35 + k * 0.35, y2 + 0.1, D * 0.5 + 0.28)))
-	b.commit(mesh)
-	_house_cache[ck] = mesh
-	return mesh
+	return HouseSkin.mesh(W, D, floors, brick_ground, variant, 0, variant % 5, HouseSkin.GAN, hollow)
 
 
 ## Tháp đá 4 x 4 m cao 4 tầng, mái chóp ngói. Cửa ở +Z.
 static func fort_tower_mesh() -> ArrayMesh:
-	if _house_cache.has("fort"):
-		return _house_cache["fort"]
-	var sts := {}
-	var mats := {}
-	var V := VILLAGE
-	for f in 4:
-		var y := f * 3.0
-		for side in 4:
-			for i in 2:
-				var off := -1.0 + 2.0 * i
-				var xf: Transform3D
-				match side:
-					0:
-						xf = Transform3D(Basis(), Vector3(off, y, 2.0))
-					1:
-						xf = Transform3D(Basis(Vector3.UP, PI), Vector3(-off, y, -2.0))
-					2:
-						xf = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(2.0, y, -off))
-					_:
-						xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-2.0, y, off))
-				var kind := "Straight"
-				if f == 0 and side == 0 and i == 1:
-					kind = "Door_Round"
-				elif f >= 1 and i == (f + side) % 2:
-					kind = "Window_Thin_Round"
-				_append(sts, mats, V + "Wall_UnevenBrick_" + kind + ".gltf", xf)
-				if kind == "Door_Round":
-					_append(sts, mats, V + "DoorFrame_Round_Brick.gltf", xf)
-					_append(sts, mats, V + "Door_1_Round.gltf", xf * Transform3D(Basis(), Vector3(-0.51, 0.0, -0.08)))
-				elif kind == "Window_Thin_Round":
-					_append(sts, mats, V + "Window_Thin_Round1.gltf", xf)
-		for cx: float in [-1.0, 1.0]:
-			for cz: float in [-1.0, 1.0]:
-				_append(sts, mats, V + "Corner_Exterior_Wood.gltf", Transform3D(Basis(), Vector3(cx * 2.0, y, cz * 2.0)))
-	_append(sts, mats, V + "Roof_Tower_RoundTiles.gltf", Transform3D(Basis(), Vector3(0, 12.0, 0)))
-	_append_box(sts, mats, "foundation", Settlement.m_stone(),
-		Vector3(4.8, 3.0, 4.8), Transform3D(Basis(), Vector3(0, -1.45, 0)))
-	_append_box(sts, mats, "inside", _mat(Color(0.05, 0.04, 0.04), 1.0), Vector3(3.3, 11.9, 3.3), Transform3D(Basis(), Vector3(0, 6.0, 0)))
-	var mesh := _commit(sts, mats)
-	_house_cache["fort"] = mesh
-	return mesh
+	return HouseSkin.tower()
 
 
 ## Đặt nhà tại vị trí cục bộ l2, mặt tiền quay về hướng yaw. Trả về false nếu đất quá dốc / quá sát nước.
@@ -1901,18 +1812,14 @@ func _house(l2: Vector2, yaw: float, W: int, D: int, floors: int, brick_ground: 
 			hi = maxf(hi, h)
 	if lo < 1.3 or hi - lo > 1.9:
 		return false
-	# Mỗi căn một MeshInstance dùng chung mesh đã cache (không nhân bản dữ liệu đỉnh).
-	var mi := MeshInstance3D.new()
-	mi.mesh = house_mesh(W, D, floors, brick_ground, variant, true)
-	mi.position = Vector3(l2.x, hi + 0.05, l2.y)
-	mi.rotation.y = yaw
-	mi.visibility_range_end = house_view
-	add_child(mi)
+	# Mỗi căn ba mức gần / vừa / xa, dùng chung mesh đã cache (không nhân bản dữ liệu đỉnh).
+	var at := Vector3(l2.x, hi + 0.05, l2.y)
+	HouseSkin.place(self, at, yaw, W, D, floors, brick_ground, variant, house_view)
 	var top := floors * 3.0
 	_collide_box(Vector3(l2.x, hi + (top - 1.5) * 0.5, l2.y), Vector3(W + 0.3, top + 1.5, D + 0.3), yaw)
 	if _bare_homes.is_empty():
 		_flush_bare_homes.call_deferred()
-	_bare_homes.append(_note_home(mi.position, yaw, W, D, floors, brick_ground, variant, false))
+	_bare_homes.append(_note_home(at, yaw, W, D, floors, brick_ground, variant, false))
 	_home_steps(_bare_homes[-1])
 	# Một phần số nhà dựng thang bên hông: muốn lên mái phải đi thang, tường trơn không leo được.
 	if HouseShell.ladder(variant, false):
@@ -2023,16 +1930,13 @@ func build_home() -> void:
 		var yaw := atan2(out.x, out.y)
 		var mid := out * ((from + to) * 0.5)
 		var deck := MeshInstance3D.new()
-		var plank := BoxMesh.new()
-		plank.size = Vector3(4.0, 0.35, to - from)
-		deck.mesh = plank
-		deck.material_override = _wood_mat()
+		deck.mesh = TownKit.deck(Vector3(4.0, 0.35, to - from))
 		deck.position = Vector3(mid.x, PIER_Y - 0.2, mid.y)
 		deck.rotation.y = yaw
 		root.add_child(deck)
 		var dc := CollisionShape3D.new()
 		var db := BoxShape3D.new()
-		db.size = plank.size
+		db.size = Vector3(4.0, 0.35, to - from)
 		dc.shape = db
 		dc.position = deck.position
 		dc.rotation.y = yaw
@@ -2054,7 +1958,7 @@ func build_home() -> void:
 
 
 func _home_prop(root: Node3D, model: String, l2: Vector2, yaw: float, s: float, y := -999.0) -> void:
-	var n := kit(model)
+	var n := prop_node(KIT + model + ".glb")
 	n.position = Vector3(l2.x, height_local(l2.x, l2.y) if y < -900.0 else y, l2.y)
 	n.rotation.y = yaw
 	n.scale = Vector3.ONE * s
@@ -2367,23 +2271,11 @@ func _lamp(l2: Vector2) -> void:
 		sb.isl = self
 		sb.lamp(_town_batch, l2, -999.0, _rng_free_yaw(l2))
 		return
-	var g := _lp(l2)
-	_box(g + Vector3(0, 1.5, 0), Vector3(0.16, 3.0, 0.16), 0.0, _wood_mat(), false)
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.34, 0.42, 0.34)
-	mi.mesh = bm
-	if not _mats.has("lamp"):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(1.0, 0.85, 0.5)
-		m.emission_enabled = true
-		m.emission = Color(1.0, 0.78, 0.4)
-		m.emission_energy_multiplier = 1.6
-		_mats["lamp"] = m
-	mi.material_override = _mats["lamp"]
-	mi.position = g + Vector3(0, 3.15, 0)
-	add_child(mi)
-	_collide_cyl(g, 0.15, 3.0)
+	var bt := GeoKit.Batch.new(_lp(l2))
+	var one := Settlement.new()
+	one.isl = self
+	one.lamp(bt, l2, -999.0, _rng_free_yaw(l2))
+	bt.flush(self, "Den", 260.0, true)
 
 
 ## Hướng tay đèn (không dùng _rng để khỏi xê dịch thứ tự ngẫu nhiên): quay về phía tâm thị trấn.
@@ -2395,12 +2287,13 @@ func _rng_free_yaw(l2: Vector2) -> float:
 func _stall(l2: Vector2, yaw: float, goods: String) -> void:
 	tag("stall")
 	var g := _lp(l2)
-	_place(SURVIVAL + "structure-canvas.glb", g, yaw, 5.0)
+	var mi := MeshInstance3D.new()
+	mi.mesh = TownKit.stall(goods, posmod(hash(Vector2i(l2)), 4))
+	mi.position = g
+	mi.rotation.y = yaw
+	mi.visibility_range_end = 420.0
+	add_child(mi)
 	_collide_box(g + Vector3(0, 0.6, 0), Vector3(2.4, 1.2, 1.2), yaw)
-	_place(SURVIVAL + "workbench.glb", g, yaw, 4.2)
-	var fx := Vector3(cos(yaw), 0, -sin(yaw))
-	_place(NATURE + goods + ".glb", g + fx * 0.9 + Vector3(0, 0.02, 0.5), yaw, 3.0)
-	_place(KIT + "crate.glb", g - fx * 1.7, yaw + 0.3, 0.9)
 
 
 func _fence_line(a: Vector2, b: Vector2) -> void:
@@ -2732,42 +2625,39 @@ func _quay_clear(p: Vector2, r: float) -> bool:
 func _road_strip(pts: Array, width: float) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var prev_l := Vector3.ZERO
-	var prev_r := Vector3.ZERO
-	var have := false
+	# Mặt cắt ngang: lề trái, phần lát đá, lề phải: [ngang tính từ tim đường, cao hơn mặt đất]. Lề (AJ3) là đất có vệt bánh xe, sỏi,
+	# thấp dần về mép rồi tan vào đất trong shader.
+	var hw := width * 0.5
+	var cut := [[-hw - ROAD_SIDE, 0.015], [-hw, 0.075], [-hw, 0.09], [hw, 0.09], [hw, 0.075], [hw + ROAD_SIDE, 0.015]]
+	var prev: Array = []
 	var dist := 0.0
 	for i in pts.size() - 1:
 		var a: Vector2 = pts[i]
 		var b: Vector2 = pts[i + 1]
 		var dir := (b - a).normalized()
 		var nrm := Vector2(-dir.y, dir.x)
-		_strips.append([a, b, width * 0.5])
+		_strips.append([a, b, hw])
 		var steps := int(ceil(a.distance_to(b) / 1.5))
 		for s in steps + 1:
 			var p := a.lerp(b, s / float(steps))
-			var l := _lp(p + nrm * width * 0.5, 0.09)
-			var r := _lp(p - nrm * width * 0.5, 0.09)
-			if have:
-				var seg := prev_l.distance_to(l)
-				# UV theo mét * 0.5 (quy ước GeoKit) + UV2.x = 1 để shader phủ ảnh theo UV.
-				var u0 := dist * 0.5
-				var u1 := (dist + seg) * 0.5
-				var wv := width * 0.5
-				for q: Array in [[prev_l, Vector2(0, u0)], [r, Vector2(wv, u1)], [l, Vector2(0, u1)], [prev_l, Vector2(0, u0)], [prev_r, Vector2(wv, u0)], [r, Vector2(wv, u1)]]:
-					st.set_normal(Vector3.UP)
-					st.set_uv(q[1])
-					st.set_uv2(Vector2.RIGHT)
-					st.add_vertex(q[0])
+			var row: Array = []
+			for e: Array in cut:
+				row.append(_lp(p - nrm * float(e[0]), float(e[1])))
+			if not prev.is_empty():
+				var seg := (prev[2] as Vector3).distance_to(row[2])
+				for k: int in [0, 2, 4]:
+					var x0 := float(cut[k][0])
+					var x1 := float(cut[k + 1][0])
+					for q: Array in [[prev[k], x0, dist], [row[k + 1], x1, dist + seg], [row[k], x0, dist + seg], [prev[k], x0, dist], [prev[k + 1], x1, dist], [row[k + 1], x1, dist + seg]]:
+						st.set_normal(Vector3.UP)
+						st.set_uv(Vector2(q[1], q[2]))
+						st.set_uv2(Vector2(hw, 0.0))
+						st.add_vertex(q[0])
 				dist += seg
-			prev_l = l
-			prev_r = r
-			have = true
-	st.generate_tangents()
+			prev = row
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
-	if not _mats.has("cobble"):
-		_mats["cobble"] = _cobble_mat()
-	mi.material_override = _mats["cobble"]
+	mi.material_override = _cobble_mat()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
@@ -3127,10 +3017,20 @@ func _place_chests() -> void:
 
 # ---------- Lửa trại, đường lát, vật liệu phụ ----------
 
-## Đá lát quảng trường / phố: ảnh chụp CC0 (GeoKit.mat "stone_paving"). Mesh đường và sân có
-## UV theo mét + dấu UV2 nên chỉ lấy mẫu một lần (triplanar tốn gấp ba trên mảng đất lớn).
+const ROAD_SIDE := 2.1      # bề rộng lề đất mỗi bên đường lát đá (m)
+
+
+## Đá cuội lát quảng trường / phố: ảnh quét CC0 theo toạ độ thế giới (shaders/town_road.gdshader), mép tan vào đất.
 static func _cobble_mat() -> Material:
-	return GeoKit.mat("stone_paving", Color(0.84, 0.80, 0.74))
+	if not _mats.has("cobble"):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/town_road.gdshader")
+		for e: Array in [["a", "lat_tron"], ["b", "lat_reu"], ["d", "dat_soi"]]:
+			m.set_shader_parameter(e[0] + "_c", load(GeoKit.TOWN + e[1] + "_c.webp"))
+			m.set_shader_parameter(e[0] + "_n", load(GeoKit.TOWN + e[1] + "_n.jpg"))
+		m.set_shader_parameter("noise_a", _noise_tex(false))
+		_mats["cobble"] = m
+	return _mats["cobble"]
 
 
 static func _soft_dot() -> GradientTexture2D:
@@ -3300,18 +3200,18 @@ func _process(_delta: float) -> void:
 func _plaza(c: Vector2, r: float) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rings := 6
-	var segs := 28
+	var rings := maxi(6, int(r / 2.0))
+	var segs := maxi(28, int(r * 2.4))
 	var pts: Array = []
-	for i in rings + 1:
+	for i in rings + 2:      # vành cuối: lề đất tan vào mặt đất
 		var row: Array = []
-		var rr := r * i / float(rings)
+		var rr := r * i / float(rings) if i <= rings else r + ROAD_SIDE
 		for j in segs:
 			var a := TAU * j / float(segs)
 			var q := c + Vector2(cos(a), sin(a)) * rr
-			row.append(_lp(q, 0.1))
+			row.append(_lp(q, 0.1 if i < rings else (0.09 if i == rings else 0.015)))
 		pts.append(row)
-	for i in rings:
+	for i in rings + 1:
 		for j in segs:
 			var j2 := (j + 1) % segs
 			var a0: Vector3 = pts[i][j]
@@ -3320,21 +3220,14 @@ func _plaza(c: Vector2, r: float) -> void:
 			var b1: Vector3 = pts[i + 1][j2]
 			for v: Vector3 in [a0, b0, b1, a0, b1, a1]:
 				st.set_normal(Vector3.UP)
-				st.set_uv(Vector2(v.x, v.z) * 0.5)
-				st.set_uv2(Vector2.RIGHT)
+				st.set_uv(Vector2(Vector2(v.x, v.z).distance_to(c), 0.0))
+				st.set_uv2(Vector2(r, 1.0))
 				st.add_vertex(v)
-	st.generate_tangents()
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
-	mi.material_override = _cobble_mat_cached()
+	mi.material_override = _cobble_mat()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
-
-
-func _cobble_mat_cached() -> Material:
-	if not _mats.has("cobble"):
-		_mats["cobble"] = _cobble_mat()
-	return _mats["cobble"]
 
 
 # ---------- Kiểu đảo đặc biệt: núi lửa, rạn đá ngầm, phế tích, hang, pháo đài ----------
@@ -3809,50 +3702,28 @@ static func _soup_from_arrays(arr: Array, xf: Transform3D, key: String, m: Mater
 	return [key, m, xf * verts, Transform3D(xf.basis.orthonormalized(), Vector3.ZERO) * nrm, uv]
 
 
-## Soup của một model (đọc GPU một lần rồi giữ lại). Khoá vật liệu như _append.
-static func _piece_soup(path: String) -> Array:
-	if _soup_cache.has(path):
-		return _soup_cache[path]
-	var out: Array = []
-	for e: Array in _pieces(path):
-		var mesh: Mesh = e[0]
-		for s in mesh.get_surface_count():
-			var m: Material = mesh.surface_get_material(s)
-			var key := "mat%d" % s
-			if m != null and m.resource_name != "":
-				key = m.resource_name
-				m = _village_remap(m)
-				if path.begins_with(NATURE) and NATURE_MATS.has(key):
-					m = _nature_mat(key)
-					key = "nat_" + key
-			out.append(_soup_from_arrays(mesh.surface_get_arrays(s), e[1], key, m))
-	_soup_cache[path] = out
-	return out
-
-
-## Hộp không vát, UV theo mét * 0.5 (quy ước GeoKit) cho vật liệu GeoKit.mat(..., uv_m = 2).
-static func _mbox_soup(key: String, mat: Material, size: Vector3, xf: Transform3D) -> Array:
-	var src := GeoKit.box_arrays(size, 0.0)
-	return [[key, mat, xf * (src[0] as PackedVector3Array), Transform3D(xf.basis.orthonormalized(), Vector3.ZERO) * (src[1] as PackedVector3Array), src[2]]]
-
-
 static func _box_soup(key: String, mat: Material, size: Vector3, xf: Transform3D) -> Array:
 	var bm := BoxMesh.new()
 	bm.size = size
 	return [_soup_from_arrays(bm.get_mesh_arrays(), xf, key, mat)]
 
 
-## Thêm soup vào bộ gom acc (khoá -> [Material, [mảng đỉnh...], [pháp tuyến...], [uv...]]).
+## Thêm soup vào bộ gom acc (khoá -> [Material, [mảng đỉnh...], [pháp tuyến...], [uv...], [uv2...], [màu...]]).
+## uv2, màu (AJ3, vật liệu shaders/town_*) có thể thiếu, nhưng một khoá thì hoặc mọi soup đều có, hoặc đều không.
 static func _soup_add(acc: Dictionary, soup: Array, xf: Transform3D) -> void:
 	var rot := Transform3D(xf.basis.orthonormalized(), Vector3.ZERO)
 	for sf: Array in soup:
 		var key: String = sf[0]
 		if not acc.has(key):
-			acc[key] = [sf[1], [], [], []]
+			acc[key] = [sf[1], [], [], [], [], []]
 		var a: Array = acc[key]
 		(a[1] as Array).append(xf * (sf[2] as PackedVector3Array))
 		(a[2] as Array).append(rot * (sf[3] as PackedVector3Array))
 		(a[3] as Array).append(sf[4])
+		if sf.size() > 5:
+			(a[4] as Array).append(sf[5])
+		if sf.size() > 6:
+			(a[5] as Array).append(sf[6])
 
 
 ## Gộp bộ gom thành danh sách bề mặt (soup), để dùng lại như một model.
@@ -3869,8 +3740,33 @@ static func _soup_flatten(acc: Dictionary) -> Array:
 			n.append_array(c2)
 		for c3: PackedVector2Array in e[3]:
 			uv.append_array(c3)
-		out.append([key, e[0], v, n, uv])
+		var sf := [key, e[0], v, n, uv]
+		if not (e[4] as Array).is_empty():
+			var uv2 := PackedVector2Array()
+			for c4: PackedVector2Array in e[4]:
+				uv2.append_array(c4)
+			sf.append(uv2)
+			if not (e[5] as Array).is_empty():
+				var col := PackedColorArray()
+				for c5: PackedColorArray in e[5]:
+					col.append_array(c5)
+				sf.append(col)
+		out.append(sf)
 	return out
+
+
+## Mảng mặt mesh từ một soup.
+static func _soup_arrays(sf: Array) -> Array:
+	var arr: Array = []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = sf[2]
+	arr[Mesh.ARRAY_NORMAL] = sf[3]
+	arr[Mesh.ARRAY_TEX_UV] = sf[4]
+	if sf.size() > 5:
+		arr[Mesh.ARRAY_TEX_UV2] = sf[5]
+	if sf.size() > 6:
+		arr[Mesh.ARRAY_COLOR] = sf[6]
+	return arr
 
 
 ## Dựng ArrayMesh từ bộ gom: mỗi vật liệu một bề mặt, gộp đỉnh trùng, tính tangent cho normal map.
@@ -3888,19 +3784,15 @@ static func _soup_commit_many(accs: Array) -> Array:
 		for sf: Array in _soup_flatten(accs[i]):
 			if (sf[2] as PackedVector3Array).is_empty():
 				continue
-			var arr: Array = []
-			arr.resize(Mesh.ARRAY_MAX)
-			arr[Mesh.ARRAY_VERTEX] = sf[2]
-			arr[Mesh.ARRAY_NORMAL] = sf[3]
-			arr[Mesh.ARRAY_TEX_UV] = sf[4]
-			jobs.append([i, sf[1], arr])
+			jobs.append([i, sf[1], _soup_arrays(sf), GeoKit.needs_tangent(sf[1])])
 	if jobs.is_empty():
 		return meshes
 	var task := WorkerThreadPool.add_group_task(func(j: int) -> void:
 		var st := SurfaceTool.new()
 		st.create_from_arrays(jobs[j][2])
 		st.index()
-		st.generate_tangents()
+		if jobs[j][3]:
+			st.generate_tangents()
 		jobs[j][2] = st.commit_to_arrays(), jobs.size())
 	WorkerThreadPool.wait_for_group_task_completion(task)
 	for job: Array in jobs:
@@ -3913,19 +3805,18 @@ static func _soup_commit_many(accs: Array) -> Array:
 ## Như _soup_commit nhưng tính ở luồng phụ rồi gắn vào `mi` sau (GeoKit.async_jobs / finish_job).
 static func _soup_later(mi: MeshInstance3D, acc: Dictionary) -> void:
 	var job := {"mi": mi, "out": []}
+	var tans := {}
+	for key: String in acc:
+		tans[key] = GeoKit.needs_tangent(acc[key][0])
 	job["id"] = WorkerThreadPool.add_task(func() -> void:
 		for sf: Array in _soup_flatten(acc):
 			if (sf[2] as PackedVector3Array).is_empty():
 				continue
-			var arr: Array = []
-			arr.resize(Mesh.ARRAY_MAX)
-			arr[Mesh.ARRAY_VERTEX] = sf[2]
-			arr[Mesh.ARRAY_NORMAL] = sf[3]
-			arr[Mesh.ARRAY_TEX_UV] = sf[4]
 			var st := SurfaceTool.new()
-			st.create_from_arrays(arr)
+			st.create_from_arrays(_soup_arrays(sf))
 			st.index()
-			st.generate_tangents()
+			if tans[sf[0]]:
+				st.generate_tangents()
 			(job["out"] as Array).append([st.commit_to_arrays(), sf[1]]), false, "city_soup")
 	(GeoKit.async_jobs as Array).append(job)
 
@@ -3946,14 +3837,18 @@ func _flush_city(lots: Array) -> void:
 		(cells[k] as Array).append(lot)
 	var mids: Array = []
 	var accs: Array = []
+	var row := HouseSkin.row_of(def)
 	for k2: Vector2i in cells:
 		var mid := Vector3((k2.x + 0.5) * CITY_CELL, 0.0, (k2.y + 0.5) * CITY_CELL)
 		var near_acc := {}
 		var far_acc := {}
 		for lot2: Array in cells[k2]:
 			var xf := Transform3D(Basis(Vector3.UP, float(lot2[1])), (lot2[0] as Vector3) - mid)
-			_soup_add(near_acc, city_house_soup(int(lot2[2]), int(lot2[3]), int(lot2[4]), bool(lot2[5]), int(lot2[6])), xf)
-			_soup_add(far_acc, house_proxy_soup(int(lot2[2]), int(lot2[3]), int(lot2[4]), bool(lot2[5])), xf)
+			var gp := position + (lot2[0] as Vector3)
+			var st := HouseSkin.style_at(row, gp, bool(lot2[5]))
+			var num := HouseSkin.tag_at(row, gp)
+			HouseSkin.add(near_acc, xf, int(lot2[2]), int(lot2[3]), int(lot2[4]), bool(lot2[5]), int(lot2[6]), true, st, num, HouseSkin.PHO, true)
+			HouseSkin.add_far(far_acc, xf, int(lot2[2]), int(lot2[3]), int(lot2[4]), bool(lot2[5]), int(lot2[6]), true, st, num)
 			if int(lot2[4]) >= 2 and HouseShell.ladder(int(lot2[6]), true):
 				# AM2: thang bên hông cạnh cửa sổ lầu, nếu hông nhà còn thoáng.
 				var side := xf.basis * Vector3(int(lot2[2]) * 0.5 + 0.2, 0, HouseShell.ladder_z(int(lot2[3]))) + (lot2[0] as Vector3)
@@ -3972,8 +3867,7 @@ func _flush_city(lots: Array) -> void:
 		var near := MeshInstance3D.new()
 		near.name = "CityNear"
 		near.position = mids[c]
-		near.visibility_range_end = CITY_NEAR
-		near.visibility_range_end_margin = 10.0
+		near.visibility_range_end = CITY_NEAR       # không margin: xem HouseSkin.place
 		add_child(near)
 		var far := MeshInstance3D.new()
 		far.name = "CityFar"
@@ -3985,128 +3879,14 @@ func _flush_city(lots: Array) -> void:
 			far.mesh = meshes[c * 2 + 1]
 		far.position = mids[c]
 		far.visibility_range_begin = CITY_NEAR
-		far.visibility_range_begin_margin = 10.0
 		far.visibility_range_end = 2600.0
 		far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(far)
 
 
-## Mái ngói phẳng (lăng trụ tam giác, ảnh ngói lặp lại) thay cho mái ngói 3D: nhẹ hơn ~3 nghìn tam giác / căn.
-## Mái ngói: ảnh chụp ngói đất nung (GeoKit "roof_tile"), UV của _roof_soup tính theo mét * 0.5.
+## Mái ngói phẳng: ảnh ngói đất nung (GeoKit "roof_tile"), UV tính theo mét * 0.5.
 static func _roof_tile_mat() -> Material:
 	return GeoKit.mat("roof_tile", Color(1.1, 1.01, 0.95), 1.0, 2.0, true)
-
-
-## Hai mái dốc của nhà W x D (đỉnh mái theo trục Z), cùng dáng với khối va chạm mái. Trả về soup.
-static func _roof_far_mat() -> StandardMaterial3D:
-	if _mats.has("roof_far"):
-		return _mats["roof_far"]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.66, 0.30, 0.20)
-	m.roughness = 0.9
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_mats["roof_far"] = m
-	return m
-
-
-static func _roof_soup(W: int, D: int, top: float, key: String) -> Array:
-	var hw := W * 0.5 + 0.55
-	var hd := D * 0.5 + 0.35
-	var y0 := top - 0.35
-	var y1 := top + 0.57 * W + 1.3
-	var slope := Vector2(hw, y1 - y0).length()
-	var v := PackedVector3Array()
-	var n := PackedVector3Array()
-	var uv := PackedVector2Array()
-	for sx: float in [-1.0, 1.0]:
-		var nn := Vector3(sx * (y1 - y0), hw, 0.0).normalized()
-		var quad := [[Vector3(0.0, y1, -hd), Vector2(-hd, 0.0)], [Vector3(sx * hw, y0, -hd), Vector2(-hd, slope)], [Vector3(sx * hw, y0, hd), Vector2(hd, slope)],
-			[Vector3(0.0, y1, -hd), Vector2(-hd, 0.0)], [Vector3(sx * hw, y0, hd), Vector2(hd, slope)], [Vector3(0.0, y1, hd), Vector2(hd, 0.0)]]
-		# Mặt trước (chiều kim đồng hồ trong Godot) hướng ra ngoài, để vật liệu hai mặt không lật
-		# pháp tuyến vào trong (mái tối sẫm) khi nhìn từ trên.
-		for t in 2:
-			var p0: Vector3 = quad[t * 3][0]
-			var p1: Vector3 = quad[t * 3 + 1][0]
-			var p2: Vector3 = quad[t * 3 + 2][0]
-			if (p1 - p0).cross(p2 - p0).dot(nn) > 0.0:
-				var tmp: Array = quad[t * 3 + 1]
-				quad[t * 3 + 1] = quad[t * 3 + 2]
-				quad[t * 3 + 2] = tmp
-		for q: Array in quad:
-			v.append(q[0])
-			n.append(nn)
-			uv.append((q[1] as Vector2) * 0.5)   # mét * 0.5 (quy ước GeoKit)
-	return [[key, _roof_far_mat() if key == "far_roof" else _roof_tile_mat(), v, n, uv]]
-
-
-## Nhà thủ phủ bản nhẹ: cửa gỗ đơn giản, ít ô cửa sổ hơn, mái ngói phẳng. Cùng cỡ với house_mesh.
-static func city_house_soup(W: int, D: int, floors: int, brick_ground: bool, variant: int) -> Array:
-	var key := "city_%d_%d_%d_%s_%d" % [W, D, floors, brick_ground, variant % 4]
-	if _soup_cache.has(key):
-		return _soup_cache[key]
-	var acc := {}
-	var V := VILLAGE
-	for q: Array in HouseShell.plan(W, D, floors, brick_ground, variant, true):
-		var xf := HouseShell.seg_xf(W, D, q)
-		var kind: String = q[3]
-		_soup_add(acc, _piece_soup(V + ("Wall_UnevenBrick_" if brick_ground and int(q[0]) == 0 else "Wall_Plaster_") + kind + ".gltf"), xf)
-		if kind == "Door_Flat":
-			_soup_add(acc, _piece_soup(V + "DoorFrame_Flat_WoodDark.gltf"), xf)
-		elif kind == "Window_Wide_Flat":
-			_soup_add(acc, _piece_soup(HouseShell.window_part(false) if q[5] != "" else V + "Window_Wide_Flat1.gltf"), xf)
-			if q[4]:
-				_soup_add(acc, _piece_soup(V + "WindowShutters_Wide_Flat_Open.gltf"), xf)
-	for f in floors:
-		for cx: float in [-1.0, 1.0]:
-			for cz: float in [-1.0, 1.0]:
-				_soup_add(acc, _piece_soup(V + "Corner_Exterior_Wood.gltf"), Transform3D(Basis(), Vector3(cx * W * 0.5, f * 3.0, cz * D * 0.5)))
-	var top := floors * 3.0
-	_soup_add(acc, _roof_soup(W, D, top, "roof_tile"), Transform3D.IDENTITY)
-	_soup_add(acc, _piece_soup(V + "Roof_Front_Brick%d.gltf" % W), Transform3D(Basis(), Vector3(0, top, D * 0.5)))
-	_soup_add(acc, _piece_soup(V + "Roof_Front_Brick%d.gltf" % W), Transform3D(Basis(Vector3.UP, PI), Vector3(0, top, -D * 0.5)))
-	if variant % 3 == 0:
-		_soup_add(acc, _piece_soup(V + "Prop_Chimney.gltf"), Transform3D(Basis(), Vector3(W * 0.24, top + W * 0.18, -D * 0.2)))
-	_soup_add(acc, _box_soup("foundation", Settlement.m_stone(),
-		Vector3(W + 0.7, 2.4, D + 0.7), Transform3D(Basis(), Vector3(0, -1.15, 0))), Transform3D.IDENTITY)
-	var soup := _soup_flatten(acc)
-	_soup_cache[key] = soup
-	return soup
-
-
-## Khối giản lược của một căn nhà (nhìn từ xa): thân nhà + đầu hồi + mái, vài chục tam giác.
-static func house_proxy_soup(W: int, D: int, floors: int, brick: bool) -> Array:
-	var key := "proxy_%d_%d_%d_%s" % [W, D, floors, brick]
-	if _soup_cache.has(key):
-		return _soup_cache[key]
-	var top := floors * 3.0
-	# Cùng ảnh chụp với nhà ở gần (VILLAGE_PHOTO, móng Settlement.m_stone); hộp UV theo mét -> uv_m = 2.
-	var plaster := GeoKit.mat("plaster", VILLAGE_PHOTO["MI_Plaster"][1], 1.0, 2.0)
-	var stone := GeoKit.mat("stone_old", VILLAGE_PHOTO["MI_UnevenBrick"][1], 1.0, 2.0)
-	var found := GeoKit.mat("stone_wall", Color(1.0, 0.96, 0.90), 1.0, 2.0)
-	var acc := {}
-	if brick:
-		_soup_add(acc, _mbox_soup("far_stone", stone, Vector3(W, 3.0, D), Transform3D(Basis(), Vector3(0, 1.5, 0))), Transform3D.IDENTITY)
-		if floors > 1:
-			_soup_add(acc, _mbox_soup("far_plaster", plaster, Vector3(W, top - 3.0, D), Transform3D(Basis(), Vector3(0, 3.0 + (top - 3.0) * 0.5, 0))), Transform3D.IDENTITY)
-	else:
-		_soup_add(acc, _mbox_soup("far_plaster", plaster, Vector3(W, top, D), Transform3D(Basis(), Vector3(0, top * 0.5, 0))), Transform3D.IDENTITY)
-	_soup_add(acc, _mbox_soup("far_found", found, Vector3(W + 0.7, 2.4, D + 0.7), Transform3D(Basis(), Vector3(0, -1.15, 0))), Transform3D.IDENTITY)
-	# Hai đầu hồi tam giác, cả hai chiều quấn (khỏi phải đoán mặt trước).
-	var gv := PackedVector3Array()
-	var gn := PackedVector3Array()
-	var guv := PackedVector2Array()
-	var y1 := top + 0.57 * W + 1.3
-	for sz: float in [-1.0, 1.0]:
-		var tri := [Vector3(-W * 0.5, top, sz * D * 0.5), Vector3(W * 0.5, top, sz * D * 0.5), Vector3(0, y1 - 0.3, sz * D * 0.5)]
-		for p: Vector3 in [tri[0], tri[2], tri[1], tri[0], tri[1], tri[2]]:
-			gv.append(p)
-			gn.append(Vector3(0, 0, sz))
-			guv.append(Vector2(p.x, p.y) * 0.5)
-	_soup_add(acc, [["far_plaster", plaster, gv, gn, guv]], Transform3D.IDENTITY)
-	_soup_add(acc, _roof_soup(W, D, top, "far_roof"), Transform3D.IDENTITY)
-	var soup := _soup_flatten(acc)
-	_soup_cache[key] = soup
-	return soup
 
 
 ## Một đoạn tường thành đá từ a tới b (toạ độ cục bộ), bám địa hình theo từng khúc ~10 m, có lỗ châu mai.
@@ -4257,7 +4037,7 @@ func _build_city() -> void:
 		var o0 := shore_r - 10.0
 		var o1 := shore_r + 26.0
 		var mid := out * ((o0 + o1) * 0.5) + side * (40.0 * sx5)
-		_box(Vector3(mid.x, PIER_Y - 0.2, mid.y), Vector3(4.0, 0.4, o1 - o0), yaw_out, wood)
+		_box(Vector3(mid.x, PIER_Y - 0.2, mid.y), Vector3(4.0, 0.4, o1 - o0), yaw_out, wood).mesh = TownKit.deck(Vector3(4.0, 0.4, o1 - o0))
 		var kk := o0 + 6.0
 		while kk <= o1:
 			for px: float in [-1.0, 1.0]:
@@ -4318,7 +4098,7 @@ func _build_village() -> void:
 	var p0 := shore - 10.0
 	var p1 := shore + 24.0
 	var mid := dir * ((p0 + p1) * 0.5) + side * 12.0
-	_box(Vector3(mid.x, PIER_Y - 0.2, mid.y), Vector3(3.0, 0.4, p1 - p0), yaw_out, wood)
+	_box(Vector3(mid.x, PIER_Y - 0.2, mid.y), Vector3(3.0, 0.4, p1 - p0), yaw_out, wood).mesh = TownKit.deck(Vector3(3.0, 0.4, p1 - p0))
 	var k := p0 + 5.0
 	while k <= p1:
 		for sx: float in [-1.0, 1.0]:

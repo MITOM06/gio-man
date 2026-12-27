@@ -293,7 +293,7 @@ static func _slab(b: GeoKit.Batch, m: Material, p: PackedVector3Array) -> void:
 				st.set_uv(Vector2(v.x, v.z))
 				st.add_vertex(v)
 	var arr := st.commit_to_arrays()
-	b._add("p%d" % m.get_instance_id(), m, [arr[Mesh.ARRAY_VERTEX], arr[Mesh.ARRAY_NORMAL], arr[Mesh.ARRAY_TEX_UV]], Transform3D.IDENTITY, true)
+	b._add("p%d" % m.get_instance_id(), m, [arr[Mesh.ARRAY_VERTEX], arr[Mesh.ARRAY_NORMAL], arr[Mesh.ARRAY_TEX_UV]], Transform3D.IDENTITY, 1)
 
 
 static func _cone() -> ArrayMesh:

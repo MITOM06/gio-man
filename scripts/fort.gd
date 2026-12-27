@@ -6,7 +6,6 @@ extends Node3D
 ## Hệ toạ độ cục bộ: gốc = tâm sân, +Z = hướng nhìn ra biển.
 
 const Cannonball := preload("res://scripts/cannonball.gd")
-const VILLAGE := "res://assets/village/"
 const WALL_H := 7.5
 const WALL_T := 2.4
 const GUN_RANGE := 450.0
@@ -47,8 +46,6 @@ class WallBody extends StaticBody3D:
 		fort.call("_wall_hit", amount, pos, attacker)
 
 
-static var _stone: StandardMaterial3D
-static var _dark: StandardMaterial3D
 
 var world: Node
 var island: Node3D
@@ -67,25 +64,8 @@ var _ever_spawned := false
 var _rng := RandomNumberGenerator.new()
 
 
-static func _stone_mat() -> StandardMaterial3D:
-	if _stone == null:
-		_stone = StandardMaterial3D.new()
-		_stone.albedo_color = Color(0.78, 0.76, 0.72)
-		_stone.roughness = 0.95
-		var t: Texture2D = load(VILLAGE + "T_UnevenBrick_BaseColor.png")
-		if t != null:
-			_stone.albedo_texture = t
-		var nm: Texture2D = load(VILLAGE + "T_UnevenBrick_Normal.png")
-		if nm != null:
-			_stone.normal_enabled = true
-			_stone.normal_texture = nm
-		_stone.uv1_triplanar = true
-		_stone.uv1_world_triplanar = true
-		_stone.uv1_scale = Vector3.ONE * 0.28
-		_dark = StandardMaterial3D.new()
-		_dark.albedo_color = Color(0.22, 0.20, 0.18)
-		_dark.roughness = 1.0
-	return _stone
+static func _stone_mat() -> Material:
+	return GeoKit.mat("stone_rubble")
 
 
 ## site = {"pos": Vector3 toàn cục (mặt sân), "yaw": float, "radius": float}

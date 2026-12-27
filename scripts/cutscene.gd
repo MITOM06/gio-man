@@ -598,7 +598,7 @@ func _cargo(parent: Node3D, kind: String, i: int) -> Node3D:
 		for k in 3:
 			_box(load, Vector3((k - 1) * 0.17, 0.12 + 0.03 * (k % 2), 0.0), Vector3(0.14, 0.09, 1.5), Color(0.55, 0.38, 0.20), Basis(Vector3.UP, PI * 0.5))
 	else:
-		var item := Island.kit("crate" if i % 2 == 0 else "barrel")
+		var item := TownKit.wrap("crate" if i % 2 == 0 else "barrel")
 		item.scale = Vector3.ONE * 0.55
 		load.add_child(item)
 	return load

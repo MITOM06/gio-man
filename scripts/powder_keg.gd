@@ -59,7 +59,7 @@ static func near_powder(p: Dictionary, lp: Vector3) -> bool:
 
 
 func _ready() -> void:
-	_model = Island.kit("barrel")
+	_model = TownKit.wrap("barrel")
 	_model.scale = Vector3.ONE * 0.58
 	add_child(_model)
 	_top = _top_of(_model) + 0.02

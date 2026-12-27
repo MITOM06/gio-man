@@ -18,7 +18,9 @@ static func inner(tint: Color) -> Material:
 	var key := "af3_in_" + tint.to_html()
 	if not Island._mats.has(key):
 		var m := GeoKit.mat("plaster", tint).duplicate() as ShaderMaterial
-		m.set_shader_parameter("contrast", 0.16)
+		m.set_shader_parameter("gain", 0.9)
+		m.set_shader_parameter("age", 0.0)
+		m.set_shader_parameter("moss", 0.0)
 		m.set_shader_parameter("macro_amount", 0.07)
 		m.set_shader_parameter("normal_depth", 0.45)
 		Island._mats[key] = m
