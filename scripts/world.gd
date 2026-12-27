@@ -10332,6 +10332,14 @@ func _run_scenario() -> void:
 			# AE4-AE6: bơi không chém; tàu đã chiếm / đang áp mạn không tự nổ (tools/ae46_test.gd). In "AE46 OK".
 			await (load("res://tools/ae46_test.gd") as Script).call("run", self)
 			get_tree().quit()
+		"tautour":
+			# AL1: crew + decks cho mọi loại tàu trong một lượt (tools/tautour_test.gd, GM_SHIPS=id,...). In "TAUTOUR OK".
+			await (load("res://tools/tautour_test.gd") as Script).call("run", self)
+			get_tree().quit()
+		"tauhoa":
+			# AL1: tàu hoả công lao vào nổ, mái chèo xebec (tools/tauhoa_test.gd). In "TAUHOA OK".
+			await (load("res://tools/tauhoa_test.gd") as Script).call("run", self)
+			get_tree().quit()
 		"ahtau":
 			# AH1-AH6: tầm bắn gần, đâm nhau, mảnh nổ, đạn lạc vào tàu đã chiếm, tự chọn mục tiêu, F trên boong (tools/ahtau_test.gd). In "AHTAU OK".
 			await (load("res://tools/ahtau_test.gd") as Script).call("run", self)
@@ -14562,6 +14570,7 @@ func _run_scenario() -> void:
 				var fb: Fighter = c_v
 				if str(fb.station.kind) != "top" and not Crew._standable(s9.prof, s9.obstacles, s9.built.get("obstacles_hold", []), fb.position):
 					bad += 1
+					print("  BAD ", fb.station.kind, " đứng ", fb.position, " trạm ", fb.station.pos, " đường ", fb.route.size())  # no-tr
 			print("STATIONS bad_spots=", bad)
 			var kinds := {}
 			for c_v in s9.crew:
@@ -14594,7 +14603,7 @@ func _run_scenario() -> void:
 			while who != null and not who.at_station() and t9 < 40.0:
 				await _wait(0.5)
 				t9 += 0.5
-			print("REPLACE arrived=", who != null and who.at_station(), " after ", t9, "s dist=", who.position.distance_to(spot) if who else -1.0)
+			print("REPLACE arrived=", who != null and who.at_station(), " after ", t9, "s dist=", who.position.distance_to(spot) if who else -1.0, " at=", who.position if who else spot, " spot=", spot)
 			# Cho cả tàu đổi trạm: mỗi người đi tới trạm của người khác (mọi tầng), đếm lần kẹt.
 			Fighter.route_snaps = 0
 			var people: Array = s9.crew.filter(func(c: Fighter) -> bool: return c.alive and str(c.station.kind) != "top")

@@ -96,6 +96,18 @@ static func _standable(p: Dictionary, deck_ob: Array, hold_ob: Array, at: Vector
 		and ShipLayout.stair_at(p, at).is_empty() and not ShipLayout.in_hole(p, at.x, at.z)
 
 
+## Cầu thang hai bên mạn lên boong lái / boong mũi: lối đi chung, không ai đứng tựa hay ngồi nghỉ giữa bậc.
+static func _on_side_stairs(p: Dictionary, at: Vector3) -> bool:
+	if ShipLayout.deck_of(p, at) != 0:
+		return false
+	var t := ShipLayout.t_of(p, at.z)
+	if absf(at.x) < ShipLayout.stair_inner(p, t) - 0.2:
+		return false
+	var L: float = p.L
+	return (t < float(p.qs) and t > float(p.qs) - ShipLayout.stair_len(p) / L) \
+		or (float(p.fe) > 0.0 and t > float(p.fe) and t < float(p.fe) + ShipLayout.fore_stair_len(p) / L)
+
+
 ## Mặt sàn tại (x, z) của tầng i.
 static func _floor(p: Dictionary, i: int, x: float, z: float) -> float:
 	return ShipLayout.floor_y(p, x, z) if i == 0 else ShipLayout.level_y(p, i)
@@ -535,7 +547,7 @@ static func activity_spots(s: Ship) -> Array:
 	var hold_ob: Array = s.built.get("obstacles_hold", [])
 	var out: Array = []
 	var add := func(act: String, at: Vector3, yaw: float, anim: String, group := -1) -> void:
-		if _standable(p, deck_ob, hold_ob, at) and not _shut_in(s, at):
+		if _standable(p, deck_ob, hold_ob, at) and not _shut_in(s, at) and not _on_side_stairs(p, at):
 			out.append({"act": act, "pos": at, "yaw": yaw, "anim": anim, "level": ShipLayout.deck_of(p, at), "group": group})
 	var on_deck := func(x: float, z: float) -> Vector3:
 		return Vector3(x, ShipLayout.floor_y(p, x, z), z)

@@ -123,6 +123,20 @@ const DOOR_SPEED := 3.2
 const DOOR_SWING := 1.48
 
 
+## Tầm nhìn (m) của đồ bày, món vụn và dây buồm theo mức đồ hoạ Thấp / Vừa / Cao.
+const DETAIL_REACH := {"Props": [80.0, 160.0, 260.0], "Fine": [60.0, 130.0, 220.0], "Ropes": [180.0, 300.0, 420.0]}
+
+
+func _fit_detail() -> void:
+	if not is_instance_valid(visual):
+		return
+	var q := clampi(Settings.quality, 0, 2)
+	for nm: String in DETAIL_REACH:
+		var n := visual.get_node_or_null(nm) as GeometryInstance3D
+		if n != null:
+			n.visibility_range_end = DETAIL_REACH[nm][q]
+
+
 func setup(s: Dictionary, fac: String, nat := "") -> void:
 	add_to_group("ships")
 	spec = s
@@ -140,6 +154,8 @@ func setup(s: Dictionary, fac: String, nat := "") -> void:
 	built = ShipBuilder.build(s, fac if nat == "" else fac + "@" + nat)
 	visual = built["root"]
 	add_child(visual)
+	_fit_detail()
+	Settings.changed.connect(_fit_detail)
 	prof = built["profile"]
 	mast_list = ShipLayout.masts(prof, int(s["masts"]))
 	for id: String in ShipLayout.doors(prof):

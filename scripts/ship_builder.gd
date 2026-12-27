@@ -670,8 +670,13 @@ static func sheer(p: Dictionary, t: float) -> float:
 	return float(p.F) * float(p.sf if t < 0.5 else p.sa) * pow(absf(2.0 * t - 1.0), 2.2)
 
 
+## Cao độ mép boong chính, không tính bậc lầu lái / boong mũi.
+static func main_y(p: Dictionary, t: float) -> float:
+	return p.F + sheer(p, t)
+
+
 static func deck_y(p: Dictionary, t: float) -> float:
-	var y: float = p.F + sheer(p, t)
+	var y := main_y(p, t)
 	if t >= p.qs:
 		y += p.qh
 	elif t <= p.fe:
@@ -715,6 +720,10 @@ static func half_breadth(p: Dictionary, t: float, y: float) -> float:
 	var dy := deck_y(p, t)
 	if y >= dy:
 		return wd * (1.0 - (0.05 + 0.6 * float(p.tum)) * (y - dy) / p.bul)
+	# Dáng mặt cắt tính theo boong chính: qua bậc lầu lái, boong mũi thân tàu vẫn liền một mặt, không gãy khúc.
+	dy = main_y(p, t)
+	if y >= dy:
+		return wd
 	var ky := keel_y(p, t)
 	var s := clampf((y - ky) / (dy - ky), 0.0, 1.0)
 	var w := wd * pow(sin(s * PI * 0.5), _shape(t))
@@ -748,7 +757,8 @@ static func _hp(p: Dictionary, t: float, y: float, sx: float) -> Vector3:
 static func _rows(p: Dictionary, t: float) -> Array:
 	var ky := keel_y(p, t)
 	var dy := deck_y(p, t)
-	return [ky, ky * 0.8, ky * 0.55, ky * 0.25, 0.0, 0.24, lerpf(0.24, dy * 0.5, 0.5), dy * 0.5, dy * 0.75, dy - 0.25, dy, dy + p.bul]
+	var my := main_y(p, t)
+	return [ky, ky * 0.8, ky * 0.55, ky * 0.25, 0.0, 0.24, lerpf(0.24, my * 0.5, 0.5), my * 0.5, my * 0.75, my - 0.6 if dy - my < 0.3 else my, dy - 0.25, dy, dy + p.bul]
 
 
 static func _stations(p: Dictionary) -> Array:
@@ -777,7 +787,7 @@ static func _build_hull(root: Node3D, p: Dictionary, col: Dictionary) -> void:
 	var sd := SurfaceTool.new()
 	sd.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# Mỗi dải nằm giữa hai hàng của _rows. Alpha: 1 = sơn, 0 = gỗ quét dầu.
-	var bands: Array = [col.bottom, col.bottom, col.bottom, col.bottom, col.boot, col.hull, col.hull, col.hull_b, col.hull_b, col.wale, col.stripe]
+	var bands: Array = [col.bottom, col.bottom, col.bottom, col.bottom, col.boot, col.hull, col.hull, col.hull_b, col.hull_b, col.hull_b, col.wale, col.stripe]
 	bands = bands.map(func(c: Color) -> Color: return Color(c.r, c.g, c.b, 1.0 if absf(c.a - M_PAINT) < 0.01 else 0.0))
 	var nb := bands.size()
 	var ts := _stations(p)
@@ -944,7 +954,7 @@ static func _build_hull_trim(cx: Dictionary) -> void:
 	_rail(g, p, func(t: float) -> float: return deck_y(p, t) + bul - 0.05, 0.045, 0.02, 0.04, col.cap)
 	_rail(g, p, func(t: float) -> float: return deck_y(p, t) - 0.13, 0.08, 0.02, 0.10, col.wale)
 	_rail(g, p, func(t: float) -> float: return deck_y(p, t) + 0.03, 0.045, 0.02, 0.035, col.trim)
-	_rail(g, p, func(t: float) -> float: return deck_y(p, t) * 0.5, 0.05, 0.02, 0.06, col.wale, 0.03, 1.0)
+	_rail(g, p, func(t: float) -> float: return main_y(p, t) * 0.5, 0.05, 0.02, 0.06, col.wale, 0.03, 1.0)
 	# Hai đai gỗ dày (wales) ôm thân ngay trên mớn nước, sơn hắc ín: nét đặc trưng tàu thế kỷ 18.
 	var black := mat_of((col.wale as Color).lerp(C_TAR, 0.6), M_WOOD)
 	var F: float = p.F
@@ -1708,9 +1718,9 @@ const BOAT_SPOTS := {
 	"en_bien": [Vector2(-0.62, -2.5)], "hai_yen": [Vector2(-0.7, -2.7)], "song_bac": [Vector2(-0.8, -3.6)],
 	"manh_ho": [Vector2(0.0, 3.3)], "bao_tap": [Vector2(0.0, 3.6)], "than_phong": [Vector2(0.0, 4.2)],
 	"hoang_long": [Vector2(-1.45, 5.0), Vector2(1.45, 5.0)], "long_vuong": [Vector2(-1.7, 6.0), Vector2(1.7, 6.0)],
-	"sam_dem": [Vector2(-1.2, -4.3)], "dieu_hau": [Vector2(-1.2, -2.5)], "hai_thuong": [Vector2(-1.2, -5.0)],
-	"mui_lao": [Vector2(0.0, 4.5)], "kinh_ngu": [Vector2(-1.45, -4.6)], "duoc_troi": [Vector2(-1.0, -0.6)],
-	"dong_an": [Vector2(-1.45, 4.5), Vector2(1.45, 4.5)], "kho_vang": [Vector2(-0.15, -6.0), Vector2(-2.5, -6.0)],
+	"sam_dem": [Vector2(-1.0, -5.9)], "dieu_hau": [Vector2(-0.85, -2.5)], "hai_thuong": [Vector2(-1.2, -5.0)],
+	"mui_lao": [Vector2(0.0, 4.1)], "kinh_ngu": [Vector2(-1.75, -4.6)], "duoc_troi": [Vector2(-0.95, -1.95)],
+	"dong_an": [Vector2(-1.45, 4.5), Vector2(1.45, 4.5)], "kho_vang": [Vector2(-0.15, -7.25), Vector2(-2.5, -7.25)],
 	"thanh_tri": [Vector2(-1.7, 5.5), Vector2(1.7, 5.5)],
 }
 
@@ -3178,7 +3188,7 @@ static func _begin_job(spec: Dictionary, faction: String) -> Dictionary:
 	steps.append_array(_hold_steps(cx))
 	steps.append(_build_cabin.bind(cx))
 	steps.append(ShipSpecial.build.bind(cx))
-	steps.append(DeckClutter.build.bind(cx))
+	steps.append_array(DeckClutter.steps(cx))
 	steps.append(_finish_deck.bind(cx))
 	steps.append(_finish_hold.bind(cx))
 	steps.append(_ladder_mesh.bind(p, _ladder_key(spec)))

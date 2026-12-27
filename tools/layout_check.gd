@@ -63,6 +63,20 @@ func _flood(p: Dictionary, deck_ob: Array, hold_ob: Array, start: Vector3, deck_
 	return {"nodes": seen.values(), "bad": bad}
 
 
+## Tổ pháo trên boong phải bước tới được cả hai bên đuôi khẩu của mình (xuồng, đồ bày kê sát quá là thành hốc kín).
+func _gun_posts(foot: Array, nodes: Array) -> String:
+	for f: Dictionary in foot:
+		if int(f.l) != 0 or not str(f.n).begins_with("phao") or str(f.n).begins_with("phao_duoi"):
+			continue
+		var sx := signf((f.lo as Vector3).x + (f.hi as Vector3).x)
+		var x: float = (f.lo.x if sx > 0.0 else f.hi.x) - 0.41 * sx
+		for dz: float in [-0.45, 0.45]:
+			var z: float = (f.lo.z + f.hi.z) * 0.5 + dz
+			if not nodes.any(func(v: Vector3) -> bool: return Vector2(v.x - x, v.z - z).length() < 0.5):
+				return "tổ pháo %s không tới được chỗ đứng (%.2f, %.2f)" % [f.n, x, z]
+	return ""
+
+
 ## Đồ bày không được quây kín góc nào to: mọi chỗ đứng được trên boong phải nối với phần đã đi tới.
 func _free_share(p: Dictionary, deck_ob: Array, nodes: Array) -> String:
 	var got := {}
@@ -143,6 +157,9 @@ func _check(spec: Dictionary, fac: String) -> String:
 	# nên so với mép deck_range (và chặn trên 2,2 m tính từ sống mũi để deck_range có lùi quá cũng lộ ra).
 	if bow.z - ShipLayout.z_of(p, ShipLayout.deck_range(p).x) > 0.4 or bow.z - tip > 2.2 or tail - stern.z > 0.6:
 		return "không ra tận đầu tàu: mũi còn %.2f m, đuôi còn %.2f m" % [bow.z - tip, tail - stern.z]
+	var shut := _gun_posts(built["footprints"], nodes)
+	if shut != "":
+		return shut
 	if deck_only:
 		return _free_share(p, deck_ob, nodes)
 	var deepest := start

@@ -94,11 +94,13 @@ func _one(dir: String, item: String) -> void:
 	_cam.fov = 50.0
 	match view:
 		"side":
-			target = o + Vector3(0, L * 0.36, 0)
-			_cam.position = target + Vector3(L * 2.1, -L * 0.16, 0)
+			var top: float = (first.mast_top as Vector3).y
+			target = o + Vector3(0, top * 0.44, -L * 0.04)
+			_cam.position = target + Vector3(maxf(L * 1.2, top * 1.35), -top * 0.30, 0)
 		"q":
-			target = o + Vector3(0, L * 0.42, 0)
-			_cam.position = target + Vector3(L * 1.35, -L * 0.20, L * 1.1)
+			var top: float = (first.mast_top as Vector3).y
+			target = o + Vector3(0, top * 0.46, -L * 0.04)
+			_cam.position = target + Vector3(0.78, -0.16, 0.62) * maxf(L * 1.15, top * 1.4)
 		"bow":
 			target = o + Vector3(0, L * 0.42, -L * 0.1)
 			_cam.position = target + Vector3(L * 1.25, -L * 0.20, -L * 1.2)

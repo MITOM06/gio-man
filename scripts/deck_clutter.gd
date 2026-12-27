@@ -12,7 +12,7 @@ const Kit := ShipBuilder.Kit
 const LANE := 0.86      # lối đi còn lại cạnh một món (người cần 0,6 m)
 
 const WOODS := [Color(0.36, 0.26, 0.16), Color(0.29, 0.20, 0.125), Color(0.42, 0.32, 0.21)]
-const RAGS := [Color(0.44, 0.38, 0.29), Color(0.30, 0.31, 0.32), Color(0.40, 0.17, 0.13), Color(0.24, 0.29, 0.36), Color(0.36, 0.33, 0.24), Color(0.52, 0.47, 0.38)]
+const RAGS := [Color(0.44, 0.38, 0.29), Color(0.30, 0.31, 0.32), Color(0.27, 0.125, 0.10), Color(0.24, 0.29, 0.36), Color(0.36, 0.33, 0.24), Color(0.52, 0.47, 0.38)]
 
 
 ## Tìm chỗ đặt đồ trên boong. Mọi hình coi như chữ nhật (x, z).
@@ -22,6 +22,7 @@ class Spots extends RefCounted:
 	var rng := RandomNumberGenerator.new()
 	var keep: Array = []        # [x, z, r]: chỗ người đứng / đi qua, không món nào lấn vào
 	var solid: Array = []       # [x0, z0, x1, z1]
+	var full: Array = []        # [w, d, t0, t1] đã tìm khắp mạn mà không còn chỗ: món bằng hoặc to hơn khỏi tìm lại
 	var zone: Array = []        # như solid nhưng là lối đi (cầu thang): cấm đè, không tính khe
 
 	func _init(c: Dictionary) -> void:
@@ -81,43 +82,77 @@ class Spots extends RefCounted:
 		for mz: Vector3 in c.out.get("stern_muzzles", []):
 			keep.append([mz.x + 0.75 * signf(mz.x), mz.z - 2.0, 0.7])
 
+		for k: Array in keep:
+			_file(_keep_z, k, k[1] - k[2], k[1] + k[2])
+		for q: Array in solid:
+			_file(_solid_z, q, q[1] - LANE, q[3] + LANE)
+		_hw_z0 = -float(p.L) * 0.5 - 1.0
+		for i in int((float(p.L) + 2.0) / 0.25) + 2:
+			_hw.append(ShipLayout.deck_half_width(p, _hw_z0 + i * 0.25))
+
+	## Sổ tra theo mét dọc tàu: mỗi chỗ thử chỉ so với vật quanh đó, không phải cả trăm vật trên boong (dò một chỗ từng
+	## mất tới 84 ms lúc máy bận, giật khung khi tàu địch hiện ra).
+	var _keep_z := {}
+	var _solid_z := {}
+	var _hw := PackedFloat32Array()
+	var _hw_z0 := 0.0
+
+	func _file(book: Dictionary, q: Array, z0: float, z1: float) -> void:
+		for c in range(floori(z0), floori(z1) + 1):
+			if not book.has(c):
+				book[c] = []
+			(book[c] as Array).append(q)
+
+	## deck_half_width tra bảng.
+	func hw_at(z: float) -> float:
+		var u := clampf((z - _hw_z0) / 0.25, 0.0, _hw.size() - 1.001)
+		var i := int(u)
+		return lerpf(_hw[i], _hw[i + 1], u - i)
+
 	func y_at(x: float, z: float) -> float:
 		return ShipLayout.floor_y(p, x, z)
 
 	## by: vật mà món này được kê sát vào (không đòi lối đi ở giữa).
 	func _ok(x: float, z: float, hx: float, hz: float, lane: bool, by: Array = []) -> bool:
 		var r := [x - hx, z - hz, x + hx, z + hz]
-		for k: Array in keep:
-			var dx := maxf(maxf(r[0] - k[0], k[0] - r[2]), 0.0)
-			var dz := maxf(maxf(r[1] - k[1], k[1] - r[3]), 0.0)
-			if dx * dx + dz * dz < k[2] * k[2]:
-				return false
 		for q: Array in zone:
 			if r[0] < q[2] and r[2] > q[0] and r[1] < q[3] and r[3] > q[1]:
 				return false
+		var edge := hw_at(z) - 0.3
+		for c in range(floori(r[1]), floori(r[3]) + 1):
+			for k: Array in _keep_z.get(c, []):
+				var dx := maxf(maxf(r[0] - k[0], k[0] - r[2]), 0.0)
+				var dz := maxf(maxf(r[1] - k[1], k[1] - r[3]), 0.0)
+				if dx * dx + dz * dz < k[2] * k[2]:
+					return false
+			for q: Array in _solid_z.get(c, []):
+				var gx := maxf(r[0] - q[2], q[0] - r[2])
+				var gz := maxf(r[1] - q[3], q[1] - r[3])
+				if gx < 0.03 and gz < 0.03:
+					return false
+				if not lane or q in by:
+					continue
+				# Hai món cách nhau một khe người không lọt nhưng trông như lối đi: thuỷ thủ kẹt vào đó.
+				if gz < 0.35 and gx >= 0.03 and gx < LANE:
+					return false
+				if gx < 0.35 and gz >= 0.12 and gz < 0.66 and absf(x) + hx < edge:
+					return false
 		var y := y_at(x, z)
 		for e: Vector2 in [Vector2(-hx, -hz), Vector2(hx, -hz), Vector2(-hx, hz), Vector2(hx, hz)]:
 			if absf(y_at(x + e.x, z + e.y) - y) > 0.16:
 				return false
-		for q: Array in solid:
-			var gx := maxf(r[0] - q[2], q[0] - r[2])
-			var gz := maxf(r[1] - q[3], q[1] - r[3])
-			if gx < 0.03 and gz < 0.03:
-				return false
-			if not lane or q in by:
-				continue
-			# Hai món cách nhau một khe người không lọt nhưng trông như lối đi: thuỷ thủ kẹt vào đó.
-			if gz < 0.35 and gx >= 0.03 and gx < LANE:
-				return false
-			if gx < 0.35 and gz >= 0.12 and gz < 0.66 and absf(x) + hx < ShipLayout.deck_half_width(p, z) - 0.3:
-				return false
 		return true
 
 	func take(x: float, z: float, hx: float, hz: float) -> void:
-		solid.append([x - hx, z - hz, x + hx, z + hz])
+		var q := [x - hx, z - hz, x + hx, z + hz]
+		solid.append(q)
+		_file(_solid_z, q, q[1] - LANE, q[3] + LANE)
 
 	## Chỗ áp mạn cho món dài w (dọc tàu), sâu d (ngang), trong khoảng trạm t0..t1. {} nếu hết chỗ.
 	func side(w: float, d: float, t0 := 0.10, t1 := 0.985) -> Dictionary:
+		for q: Array in full:
+			if w >= q[0] and d >= q[1] and t0 >= q[2] and t1 <= q[3]:
+				return {}
 		var n := maxi(int(float(p.L) * (t1 - t0) / 0.11), 40)
 		n += 1 if n % 2 == 0 else 0
 		var hop := 23 if n % 23 != 0 else 19
@@ -129,13 +164,14 @@ class Spots extends RefCounted:
 			var sx := 1.0 if i % 2 == 0 else -1.0
 			var hw := INF
 			for e: float in [-0.5, 0.0, 0.5]:
-				hw = minf(hw, ShipLayout.deck_half_width(p, z + w * e))
+				hw = minf(hw, hw_at(z + w * e))
 			var x := (hw + 0.24 - d * 0.5) * sx      # deck_half_width đã trừ 0,35 m từ mặt trong mạn
 			if absf(x) - d * 0.5 < 0.75:
 				continue
 			if _ok(x, z, d * 0.5, w * 0.5, true):
 				take(x, z, d * 0.5, w * 0.5)
 				return {"at": Vector3(x, y_at(x, z), z), "sx": sx, "yaw": -PI * 0.5 * sx}
+		full.append([w, d, t0, t1])
 		return {}
 
 	## Kê sát hông xuồng, tời, thành miệng hầm: phía kia vẫn còn lối đi.
@@ -152,7 +188,7 @@ class Spots extends RefCounted:
 			var z := lerpf(f.lo.z + w * 0.5, f.hi.z - w * 0.5, rng.randf())
 			var edge: float = f.hi.x if sx > 0.0 else f.lo.x
 			var x := edge + (0.05 + d * 0.5) * sx
-			if f.hi.z - f.lo.z < w or ShipLayout.deck_half_width(p, z) - absf(x) - d * 0.5 < LANE:
+			if f.hi.z - f.lo.z < w or hw_at(z) - absf(x) - d * 0.5 < LANE:
 				continue
 			var by: Array = solid.filter(func(q: Array) -> bool: return q[0] >= f.lo.x - 0.6 and q[2] <= f.hi.x + 0.6 and q[1] <= f.hi.z + 1.3 and q[3] >= f.lo.z - 1.3)
 			if _ok(x, z, d * 0.5, w * 0.5, true, by):
@@ -166,7 +202,7 @@ class Spots extends RefCounted:
 			var t := lerpf(t0, t1, fmod(0.37 + i * 0.618, 1.0))
 			var z := ShipLayout.z_of(p, t)
 			for x: float in [0.0, 0.5, -0.5, 1.0, -1.0]:
-				if ShipLayout.deck_half_width(p, z) - absf(x) - d * 0.5 < LANE:
+				if hw_at(z) - absf(x) - d * 0.5 < LANE:
 					continue
 				if _ok(x, z, d * 0.5, w * 0.5, true):
 					take(x, z, d * 0.5, w * 0.5)
@@ -174,40 +210,51 @@ class Spots extends RefCounted:
 		return {}
 
 
-static func build(cx: Dictionary) -> void:
+static func steps(cx: Dictionary) -> Array:
+	var acts: Array = []
+	_furnish(cx, acts)
+	# Hộp giữ sổ chỗ trống, chung cho mọi bước; không cất trong cx vì Spots giữ cx (thành vòng, không giải phóng được).
+	var box := {}
+	return [_step.bind(cx, box, Callable())] + acts.map(func(a: Callable) -> Callable: return _step.bind(cx, box, a))
+
+
+static func _step(cx: Dictionary, box: Dictionary, act: Callable) -> void:
+	if not box.has("s"):
+		box["s"] = Spots.new(cx)       # bước đầu chỉ làm việc này: pháo, xuồng, cột đã nằm đúng chỗ
+		return
 	var det: Geo = cx.det
 	cx.det = cx.fine      # nút "Fine", tắt khi ở xa
-	_furnish(cx)
+	act.call(cx, box["s"])
 	cx.det = det
 
 
-static func _furnish(cx: Dictionary) -> void:
+## Ghi vào acts mọi việc bày biện theo phe, mỗi việc nhận (cx, Spots).
+static func _furnish(cx: Dictionary, acts: Array) -> void:
 	var fac: String = str(cx.faction)
 	var nat := fac.get_slice("@", 1) if fac.contains("@") else ""
-	var s := Spots.new(cx)
 	var L: float = (cx.p as Dictionary).L
 	if bool((cx.spec as Dictionary).get("fireship", false)):
-		_fireship(cx, s, L)
+		_fireship(acts, L)
 		return
 	if bool((cx.spec as Dictionary).get("whaler", false)):
-		_run(cx, s, [_harpoons, _oil_casks, _rope_mess, _harpoons, _oil_casks], 6)
+		_run(acts, [_harpoons, _oil_casks, _rope_mess, _harpoons, _oil_casks], 6)
 	match fac.get_slice("@", 0).get_slice("~", 0):
 		"pirate":
-			_pirate(cx, s, nat, L)
+			_pirate(acts, nat, L)
 		"navy":
-			_navy(cx, s, L)
+			_navy(acts, L)
 		"merchant":
-			_merchant(cx, s, L)
+			_merchant(acts, L)
 		_:
-			_player(cx, s, L)
+			_player(acts, L)
 
 
-static func _run(cx: Dictionary, s: Spots, list: Array, n: int) -> void:
+static func _run(acts: Array, list: Array, n: int) -> void:
 	for i in n:
-		(list[i % list.size()] as Callable).call(cx, s)
+		acts.append(list[i % list.size()])
 
 
-static func _pirate(cx: Dictionary, s: Spots, nat: String, L: float) -> void:
+static func _pirate(acts: Array, nat: String, L: float) -> void:
 	var list: Array = []
 	match nat:
 		"ran_luc":
@@ -217,50 +264,48 @@ static func _pirate(cx: Dictionary, s: Spots, nat: String, L: float) -> void:
 		_:
 			list = [_rum, _cage, _barrels_mess, _bones, _chest, _arms_tub, _crates_mess, _rope_mess, _hammock, _sacks, _rag_heap]
 	# Giữa boong trước (khó tìm chỗ nhất), rồi các cụm lớn áp mạn, rồi món nhỏ nhét giữa hai khẩu pháo.
-	_heap(cx, s, nat)
-	_gaming(cx, s)
+	acts.append(_heap.bind(nat))
+	acts.append(_gaming)
 	if L >= 32.0:
-		_heap(cx, s, nat)
+		acts.append(_heap.bind(nat))
 	if L >= 44.0:
-		_heap(cx, s, nat)
-	_run(cx, s, list, int(L * 0.36))
-	for i in int(L * 0.14):
-		_small(cx, s, nat, true)
-	for i in int(L * 0.42):
-		_small(cx, s, nat)
-	_floor_mess(cx, s, int(L * 0.55))
-	_scorch(cx, s, int(L * 0.16))
-	_litter(cx, s, int(L * 0.7), nat)
-	_washing(cx, s, 2 if L < 30.0 else 3)
-	_stern_trophy(cx, nat)
-	_rail_junk(cx, s, int(L * 0.14))
+		acts.append(_heap.bind(nat))
+	_run(acts, list, int(L * 0.36))
+	_run(acts, [_small.bind(nat, true)], int(L * 0.14))
+	_run(acts, [_small.bind(nat)], int(L * 0.42))
+	acts.append(_floor_mess.bind(int(L * 0.55)))
+	acts.append(_scorch.bind(int(L * 0.16)))
+	acts.append(_litter.bind(int(L * 0.7), nat))
+	acts.append(_washing.bind(2 if L < 30.0 else 3))
+	acts.append(_stern_trophy.bind(nat).unbind(1))
+	acts.append(_rail_junk.bind(int(L * 0.14)))
 
 
 ## Tàu hoả công: dầu hắc, bó củi khô, thùng thuốc súng chất kín boong, hắc ín loang lổ.
-static func _fireship(cx: Dictionary, s: Spots, L: float) -> void:
-	_brush(cx, s, true)
-	_brush(cx, s, true)
-	_run(cx, s, [_tar_casks, _brush.bind(false), _powder_kegs, _tar_casks, _brush.bind(false), _rag_heap], int(L * 0.5))
-	_scorch(cx, s, int(L * 0.4))
+static func _fireship(acts: Array, L: float) -> void:
+	_run(acts, [_brush.bind(true)], 2)
+	_run(acts, [_tar_casks, _brush.bind(false), _powder_kegs, _tar_casks, _brush.bind(false), _rag_heap], int(L * 0.5))
+	acts.append(_scorch.bind(int(L * 0.4)))
 
 
-static func _navy(cx: Dictionary, s: Spots, L: float) -> void:
-	_run(cx, s, [_flemish, _shot_rack, _flemish, _arms_rack, _flemish, _shot_rack], int(L * 0.24))
-	_fire_buckets(cx)
+static func _navy(acts: Array, L: float) -> void:
+	_run(acts, [_flemish, _shot_rack, _flemish, _arms_rack, _flemish, _shot_rack], int(L * 0.24))
+	acts.append(_fire_buckets.unbind(1))
 	if L >= 25.0:
-		_hammock_nets(cx)
+		acts.append(_hammock_nets.unbind(1))
 
 
-static func _merchant(cx: Dictionary, s: Spots, L: float) -> void:
-	for i in (1 if L < 33.0 else 2):
-		_cargo(cx, s, true)
-	_run(cx, s, [_cargo.bind(false), _barrel_row, _crates, _coop, _sacks, _spars, _flemish], int(L * 0.20))
-	_fire_buckets(cx)
+static func _merchant(acts: Array, L: float) -> void:
+	_run(acts, [_cargo.bind(true)], 1 if L < 33.0 else (2 if L < 45.0 else 3))
+	_run(acts, [_stowed.bind(true)], int(L * 0.10))
+	_run(acts, [_cargo.bind(false), _barrel_row, _crates, _coop, _sacks, _spars, _flemish], int(L * 0.24))
+	_run(acts, [_stowed.bind(false)], int(L * 0.30))
+	acts.append(_fire_buckets.unbind(1))
 
 
-static func _player(cx: Dictionary, s: Spots, L: float) -> void:
-	_run(cx, s, [_flemish, _shot_rack, _barrel_row, _spars, _flemish, _crates], int(L * 0.13))
-	_fire_buckets(cx)
+static func _player(acts: Array, L: float) -> void:
+	_run(acts, [_flemish, _shot_rack, _barrel_row, _spars, _flemish, _crates], int(L * 0.13))
+	acts.append(_fire_buckets.unbind(1))
 
 
 # =====================================================================
@@ -1130,7 +1175,7 @@ static func _hammock_nets(cx: Dictionary) -> void:
 	if float(p.fe) > 0.0:
 		stop.append([ShipLayout.z_of(p, p.fe), 0.5])
 	var z := ShipLayout.z_of(p, 0.17)
-	var roll := Color(0.70, 0.66, 0.55, ShipBuilder.M_CLOTH)
+	var roll := Color(0.55, 0.51, 0.42, ShipBuilder.M_CLOTH)
 	var k := 0
 	while z < ShipLayout.z_of(p, 0.95):
 		var hit := false
@@ -1144,14 +1189,49 @@ static func _hammock_nets(cx: Dictionary) -> void:
 			var x := ShipBuilder.half_breadth(p, t, y) - 0.045
 			for sx: float in [-1.0, 1.0]:
 				var a := Vector3(x * sx, y + 0.02, z)
-				var tone := roll.darkened(0.10 * fmod(k * 0.618, 1.0))
-				g.lathe(a, Vector3(0.10 * sin(k * 2.0), 1, 0.12 * sin(k * 1.3)), [Vector2(0, 0), Vector2(0.075, 0.02), Vector2(0.095, 0.12), Vector2(0.09, 0.30), Vector2(0.06, 0.40), Vector2(0, 0.42)], tone, 8)
+				var tone := roll.darkened(0.22 * fmod(k * 0.618, 1.0))
+				g.lathe(a, Vector3(0.05 * sin(k * 2.0), 1, 0.22 + 0.05 * sin(k * 1.3)), [Vector2(0, 0), Vector2(0.075, 0.02), Vector2(0.095, 0.12), Vector2(0.09, 0.30), Vector2(0.06, 0.40), Vector2(0, 0.42)], tone, 8)
 				if k % 6 == 0:
 					g.cyl(Vector3((x + 0.12) * sx, y - 0.02, z - 0.1), Vector3((x + 0.13) * sx, y + 0.42, z - 0.1), 0.012, 0.012, ShipBuilder.C_IRON, 5)
-				g.box(Vector3((x + 0.125) * sx, y + 0.40, z), Vector3(0.02, 0.02, 0.235), ShipBuilder.C_HEMP)
-				g.box(Vector3((x + 0.125) * sx, y + 0.20, z), Vector3(0.012, 0.012, 0.235), ShipBuilder.C_HEMP)
-		z += 0.225
+				g.box(Vector3((x + 0.125) * sx, y + 0.40, z), Vector3(0.02, 0.02, 0.180), ShipBuilder.C_HEMP)
+				g.box(Vector3((x + 0.125) * sx, y + 0.20, z), Vector3(0.012, 0.012, 0.180), ShipBuilder.C_HEMP)
+		z += 0.172
 		k += 1
+
+
+## Kiện hàng nhỏ xếp ngay ngắn: giữa hai khẩu pháo, hoặc sát hông xuồng (mid).
+static func _stowed(cx: Dictionary, s: Spots, mid: bool) -> void:
+	var at := s.against(1.10, 0.72) if mid else s.side(0.84, 0.72)
+	if at.is_empty():
+		return
+	var f := _frame(at)
+	var w := 1.10 if mid else 0.84
+	var h := 0.85
+	match s.rng.randi() % 5:
+		0:
+			_put(cx, f, "barrel", Vector3(0, 0, -0.01), s.rng.randf() * 6.0, 0.58, _tint(s, 0.95))
+		1:
+			_put(cx, f, "crate", Vector3(0, 0, -0.01), 0.0, 0.52, _tint(s, 0.95))
+			_put(cx, f, "crate", Vector3(0, 0.41, -0.01), PI, 0.46, _tint(s, 0.95))
+		2:
+			_put(cx, f, "sack", Vector3(-0.14, 0, -0.03), 0.5, 0.85, _tint(s, 0.95))
+			_put(cx, f, "sack_low", Vector3(0.22, 0, 0.04), 2.0, 0.75, _tint(s, 0.95))
+			h = 0.6
+		3:
+			# Kiện vải bố đai dây.
+			var g: Geo = cx.det
+			var c := Color(0.43, 0.37, 0.27, ShipBuilder.M_CLOTH)
+			for k in 2:
+				var y := 0.20 + 0.36 * k
+				g.box(f * Vector3(0, y, -0.01), Vector3(0.72, 0.35, 0.52), c.darkened(0.10 * k), f.basis)
+				for e: float in [-0.20, 0.20]:
+					g.box(f * Vector3(e, y, -0.01), Vector3(0.028, 0.365, 0.535), ShipBuilder.C_HEMP, f.basis)
+			h = 0.76
+		_:
+			_put(cx, f, "basket", Vector3(-0.13, 0, 0), 0.3, 0.85, _tint(s, 0.95))
+			_put(cx, f, "bucket", Vector3(0.25, 0, 0.04), 1.5, 0.75, _tint(s, 0.95))
+			h = 0.5
+	_block(cx, "kien_hang", at, w, 0.72, h)
 
 
 ## Đống hàng phủ bạt chằng dây. big = giữa boong.
@@ -1160,6 +1240,10 @@ static func _cargo(cx: Dictionary, s: Spots, big: bool) -> void:
 	var d := 1.5 if big else 0.98
 	var h := s.rng.randf_range(0.95, 1.2) if big else s.rng.randf_range(0.8, 1.0)
 	var at := s.centre(w, d) if big else s.side(w, d)
+	if at.is_empty() and big:      # tàu có xuồng choán giữa: đống nhỏ hơn, tìm cả boong mũi và boong lái
+		w = 1.55
+		d = 1.2
+		at = s.centre(w, d, 0.12, 0.93)
 	if at.is_empty():
 		return
 	var f := _frame(at)
