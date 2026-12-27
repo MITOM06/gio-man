@@ -354,5 +354,7 @@ Bối cảnh (luật chung cho mọi công trình về sau):
 - [ ] Tàu lớn: một thuỷ thủ đứng ở (0,77; 7,01; -2,82) không tìm được đường lên boong lái, có từ 0.53.0 (`SNAP` trong log `boarding2`, `grapple`)
 - [ ] Bọt trắng cạnh đuôi tàu đang đứng yên (`ocean.gdshader` lấy bề ngang đuôi rộng hơn thân thật)
 - [ ] Câu hô "Nhảy!" chưa có file tiếng (`audio/voice/jump.wav`)
+- [ ] Vọng Hải, chỗ (-7010; 3; 552) cạnh gác chuông: robot chơi thử bám tường cách đất 1,1 m, giữ S 15 giây không xuống được (chưa thử bằng tay)
+- [ ] Robot `playtest` chạy trọn 40 phút không lỗi script, nhưng lên Tháp Mỏm Đá thì vẫn ở chế độ lái (kịch bản `ruins` đọc bia được: sửa robot); số node 44k lên 52k rồi chững, xem lại nếu còn tăng
 
 Chạy thử nhiều phiên cùng lúc: `tools/run.sh` tự xếp hàng (từ 0.54.0 mỗi lượt ăn ~3,3 GB RAM: đặt `GM_SLOTS=3`; CPU <= 90%, còn RAM; CPU chạm 90 độ thì mọi phiên nghỉ tới khi còn 72 độ). Ghi sức khoẻ máy: `tools/may.sh` (cần `macmon`, cài bằng brew). Luật cho phiên AI: `docs/cho-ai.md`.
