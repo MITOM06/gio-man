@@ -2,7 +2,7 @@
 
 Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Silicon). Dựng bằng **Godot 4.7** + GDScript, code 100% do AI viết.
 
-Bản hiện tại: **0.48.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
+Bản hiện tại: **0.54.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
 
 | | |
 |---|---|
@@ -233,6 +233,15 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 
 ## Lịch sử bản
 
+- **0.54** — đồ hoạ như ngoài đời, đợt 1:
+  - **Cảnh:** ánh sáng, mây, sóng, cây, cỏ, đất, đá làm lại bằng ảnh quét; nhà cửa năm kiểu thuộc địa (vữa, khung gỗ, gạch, ván, đá), đường đá cuội, đồ vật trên phố; gỗ và buồm tàu có vết dùng.
+  - **Người:** hình người, mặt, tóc, vải thật; quân phục riêng cho lính ba nước và băng cướp; bỏ loé trắng khi trúng đòn.
+  - **Động tác:** kiếm đeo hông hoặc lưng, bấm R mới rút; bắn xong nạp đạn từng bước; mở rương, cạy khoá bằng hai tay.
+  - **Tàu:** thêm 10 loại (có tàu hoả công, tàu chở súng cối, xebec có mái chèo); tàu cướp biển boong bừa bộn, màu tối.
+  - **Trộm nhà dân:** cạy cửa hoặc trèo cửa sổ vào lấy đồ, chủ nhà có thể thức giấc.
+  - **Đáy biển:** san hô, tảo, đá, xác tàu, tàn tích dày hơn; 3 hang buôn lậu có lối vào dưới nước và túi khí.
+  - **Quán rượu vào được:** gieo xúc xắc, uống rượu, ẩu đả, nghe lỏm tin.
+- **0.49 – 0.53** — xem các giai đoạn AA đến AH trong [ROADMAP.md](ROADMAP.md).
 - **0.46** — làm mượt cái đã có: người trên boong giữ thăng bằng khi tàu lắc; bơi gấp tốn sức, rơi trên 8 m thì ngã, lao xuống biển nước bắn tung; phố bến đảo cảng có người; chữ hải đồ không đè biểu tượng; mở game có màn chờ và dựng đảo nhanh hơn ~1,8 giây; đứng sát pháo quay ra mạn thì F đứng pháo; lính bị chắn không chạy tại chỗ. 0.47.3: hết đứng hình khi đổ bộ (dò đường có trần thời gian, trận ~110 người từ ~11 lên ~53 FPS); người sống đi qua xác được.
 - **0.48** — vùng bản đồ hình chữ nhật (35 × 27 km), đảo trở lại dáng tự nhiên; Băng Hải ở cực bắc (đảo tuyết, mặt biển đóng băng đi bộ được, tuyết rơi); hải đồ có nút ẩn / hiện từng lớp; chỉ leo được chỗ có chỗ bám (thang mạn tàu, thang nhà, vách đá), không đu lên đồ thấp.
 - **0.45** — chơi thật hơn:
