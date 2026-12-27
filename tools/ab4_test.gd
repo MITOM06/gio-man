@@ -200,6 +200,7 @@ static func run(w: Node) -> void:
 	var ess := func(n: Node3D) -> bool: return civ != null and n != null and bool(civ.call("is_essential", n))
 	ok.call(ess.call(tav) and ess.call(wright) and ess.call(bell) and not ess.call(folk), "nguoi_giu_viec_duoc_danh_dau",
 		"quán %s, thợ %s, gác chuông %s, dân %s" % [ess.call(tav), ess.call(wright), ess.call(bell), ess.call(folk)])
+	tav = wright      # chủ quán nay đứng sau quầy trong nhà (AN4): đánh thử thợ đóng tàu, cũng là người giữ việc
 	tav.set("hp", 5.0)
 	_put(w, cr, isl, tav, 1.3)
 	await w._wait(0.3)

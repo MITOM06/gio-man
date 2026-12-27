@@ -453,6 +453,10 @@ func _no_way(goal: Vector3) -> void:
 	if route.size() == 1 and Vector2(goal.x - position.x, goal.z - position.z).length() < 0.9 and absf(goal.y - position.y) < 0.6:
 		route = []
 		return
+	# Điểm trung gian rơi vào hốc không tới được (sau bệ pháo tàu nhỏ): bỏ nó, dò thẳng tới điểm kế cùng tầng.
+	if route.size() > 1 and absf((route[1] as Vector3).y - position.y) < 0.6 and ShipLayout.stair_at(ship.prof, goal).is_empty():
+		route.pop_front()
+		return
 	route_snaps += 1
 	if OS.has_environment("GM_SCENE"):
 		print("  SNAP lv", ShipLayout.deck_of(ship.prof, position), " ", position, " -> ", goal, " stair=", not ShipLayout.stair_at(ship.prof, position).is_empty())

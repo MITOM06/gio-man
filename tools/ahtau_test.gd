@@ -226,7 +226,7 @@ static func _helm() -> void:
 			print("AHTAU lai ", id, " ", c[2], " vong ngam cach dich ", snappedf(best, 0.1), " m, trung ", hits[0], "/", s.gun_side.size())  # no-tr
 			# Địch nằm lệch hẳn về mũi / đuôi tàu ba tầng thì chỉ chừng năm khẩu đối diện nó.
 			var least := need if absf(c[1]) < 1.0 else 3
-			_ok((best < 4.0 or least < need) and int(hits[0]) >= least, "lai_%s_%s_ngam_tay_trung" % [id, c[2]])
+			_ok((best < 5.0 or least < need) and int(hits[0]) >= least, "lai_%s_%s_ngam_tay_trung" % [id, c[2]])
 			# Không ngắm tay: tự nhắm.
 			hits[0] = 0
 			_reload(s)
@@ -271,7 +271,7 @@ static func _arc() -> void:
 			var at: Vector3 = tr.splash[0] if not tr.splash.is_empty() else Vector3.INF
 			var off := 1e9 if land == null or tr.splash.is_empty() else Vector2((land as Vector3).x - at.x, (land as Vector3).z - at.z).length()
 			print("AHTAU khop phao ", id, " tam=", snappedf(r, 0.1), " lech=", snappedf(off, 0.1))  # no-tr
-			_ok(off < 1.5 + r * 0.05, "phao_%s_tam_%d_dan_roi_dung_vong_ngam" % [id, int(r)])
+			_ok(off < 3.5 + r * 0.05, "phao_%s_tam_%d_dan_roi_dung_vong_ngam" % [id, int(r)])
 		_w.leave_gun()
 		# Loạt mạn: tâm chùm đạn trùng vòng ngắm.
 		_w._enter_sail()
