@@ -1247,3 +1247,42 @@ msgstr "Recovery corner: %d mats free"
 
 msgid "Tàu nhỏ quá, mũi không đặt được súng đuổi (cần tàu từ Sóng Bạc)."
 msgstr "This ship is too small for bow chasers (needs Sóng Bạc or larger)."
+
+msgid "Bên hông trái"
+msgstr "At the left hip"
+
+msgid "Chéo sau lưng"
+msgstr "Slung across the back"
+
+msgid "Bao trên dây đeo ngực"
+msgstr "Holster on the chest strap"
+
+msgid "Giắt thắt lưng"
+msgstr "Tucked in the belt"
+
+msgid "Lính: “Tra kiếm vào vỏ đi, thuyền trưởng. Giữa phố không ai rút gươm.”"
+msgstr "Guard: “Sheathe that blade, captain. Nobody draws steel in the middle of town.”"
+
+msgid "Lính: “Ta nhắc lần nữa: cất thanh kiếm đó đi.”"
+msgstr "Guard: “I'll say it once more: put that sword away.”"
+
+msgid "Chỗ đeo kiếm dài, rìu"
+msgstr "Longsword and axe are worn"
+
+msgid "Chỗ đeo súng ngắn"
+msgstr "Pistol is worn"
+
+msgid "Kiếm cong luôn ở hông, dao luôn ở thắt lưng."
+msgstr "The cutlass always hangs at the hip, the dagger at the belt."
+
+msgid "Súng loe và súng trường luôn đeo chéo lưng."
+msgstr "Blunderbuss and musket are always slung on the back."
+
+msgid "R: rút / tra kiếm  ·  chuột trái khi kiếm còn trong vỏ: rút ra, bấm tiếp là chém"
+msgstr "R: draw / sheathe  ·  left click with the sword sheathed: draw it, click again to strike"
+
+msgid "Bắn xong tự nạp đạn khi đứng hoặc đi chậm; chạy, chém thì ngừng, lát sau nạp tiếp"
+msgstr "After a shot you reload while standing or walking; running or striking pauses it, then you carry on"
+
+msgid "Đang mở rương, nhặt đồ... mà bước đi hoặc bị đánh thì bỏ dở, chưa được gì"
+msgstr "Walk off or get hit while opening a chest or picking something up and you drop it, gaining nothing"

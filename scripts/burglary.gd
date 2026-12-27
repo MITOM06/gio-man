@@ -1041,7 +1041,7 @@ func _household(L: Dictionary) -> Array:
 		for b: Dictionary in r.beds:
 			beds.append([r.fl, b])
 	beds.reverse()             # ngủ trên lầu trước
-	var folk := [Halls.FOLK, Halls.TRADER, Halls.COAT][rk] as Dictionary
+	var folk: Variant = [Halls.FOLK, Halls.TRADER, Halls.COAT][rk]      # mã bộ đồ trong HumanOutfit
 	for i in adults + (1 if kid else 0):
 		var small := i == adults
 		var row := {"job": "ngoi", "jobs": ["ngoi", "bep", "viet", "dung"] if not small else ["choi"], "fit": folk if not small else "villager", "seed": (q / 7 + i * 13) % 60, "fem": (q / 3 + i) % 2 if not small else -1,
@@ -1260,13 +1260,28 @@ func busy() -> bool:
 	return not _act.is_empty()
 
 
-## CHỖ NỐI ĐỘNG TÁC (AM4): dáng quỳ một gối trước ổ khoá, hai tay cầm que cạy. `lock_at`: ổ khoá (toạ độ thế giới), `sweep`: que
-## nghiêng -1..1, `turn`: ổ đã xoay 0..1. Gọi mỗi khung hình khi đang cạy; on = false là đứng dậy. Tạm dùng hoạt cảnh quỳ có sẵn.
-func kneel_pick(ch: PlayerCharacter, on: bool, _lock_at := Vector3.ZERO, _sweep := 0.0, _turn := 0.0) -> void:
-	if on:
-		ch.work_anim = "Fixing_Kneeling"
-	elif ch.work_anim == "Fixing_Kneeling":
-		ch.work_anim = ""
+## Dáng quỳ một gối trước ổ khoá, hai tay hai que (HandDeed "cay"). `lock_at`: ổ khoá (toạ độ thế giới), `sweep`: que nghiêng
+## -1..1, `turn`: ổ đã xoay 0..1. Gọi mỗi khung hình khi đang cạy; on = false: bỏ dở, còn đã mở được thì tay xoay nốt rồi tự
+## đứng dậy. Không diễn được (kịch bản thử, chỗ đứng bị vướng) thì dùng hoạt cảnh quỳ có sẵn.
+func kneel_pick(ch: PlayerCharacter, on: bool, lock_at := Vector3.ZERO, sweep := 0.0, turn := 0.0) -> void:
+	var deed := ch.deed
+	if not on:
+		if deed.on and deed.kind == "cay" and deed.progress < 1.0:
+			deed.stop()
+		if ch.work_anim == HandDeed.KNEEL:
+			ch.work_anim = ""
+		return
+	if not deed.on and not _act.has("tay"):
+		_act["tay"] = true
+		if not HandDeed.instant:
+			ch.work_anim = ""
+			var out: Vector3 = _act.get("normal", ch.global_position - lock_at)
+			if deed.pick_lock(lock_at, Vector3(out.x, 0, out.z).normalized(), 1e6):
+				deed.rate = 0.0
+	if deed.on:
+		deed.twist = sweep * 0.30 + turn * 0.35
+	elif ch.work_anim == "" and not (deed.progress >= 1.0 and deed.kind == "cay"):
+		ch.work_anim = HandDeed.KNEEL
 
 
 ## Bắt đầu một việc mất `dur` giây tại chỗ, quay mặt về `at`.
@@ -1310,9 +1325,11 @@ func _step_act(delta: float) -> void:
 		_step_climb(a, t)
 		return
 	var to := (a["at"] as Vector3) - _ch.global_position
-	if Vector2(to.x, to.z).length() > 0.1:
+	if _ch.deed.on:
+		pass                      # HandDeed tự lo chỗ đứng và hướng mặt
+	elif Vector2(to.x, to.z).length() > 0.1:
 		_ch.yaw = lerp_angle(_ch.yaw, atan2(to.x, to.z), 1.0 - exp(-9.0 * delta))
-	if a.has("slide"):
+	if a.has("slide") and not _ch.deed.on:
 		# Nhích vào đúng chỗ đứng (dưới nửa mét), không nhảy cóc.
 		var g: Vector3 = a["slide"]
 		var d := Vector3(g.x - _ch.global_position.x, 0, g.z - _ch.global_position.z)
@@ -1461,7 +1478,7 @@ func _pick_at(L: Dictionary, at: Vector3, lv: int, stand: Vector3, done: Callabl
 	if int(book()["picks"]) <= 0:
 		Game.say(tr("Hết que cạy. Chợ ở cảng có bán."))
 		return
-	_begin(L, "cay", 1e9, "Fixing_Kneeling", at, done, {"slide": stand, "tick": _pick_tick})
+	_begin(L, "cay", 1e9, HandDeed.KNEEL if HandDeed.instant else "", at, done, {"slide": stand, "normal": stand - at, "tick": _pick_tick})
 	Sfx.play("climb", at, -16.0, 1.5)
 	lock = Lockpick.new()
 	lock.picks_left = func() -> int: return int(book()["picks"])
@@ -1475,7 +1492,8 @@ func _pick_at(L: Dictionary, at: Vector3, lv: int, stand: Vector3, done: Callabl
 			Game.say(tr("Que cạy cuối cùng đã gãy."))
 			_stop_act.call_deferred()
 		elif not _act.is_empty():
-			_act["dur"] = float(_act["t"]) + 0.25)
+			_ch.deed.progress = 1.0          # tay xoay nốt ổ khoá rồi đứng dậy
+			_act["dur"] = float(_act["t"]) + (0.25 if HandDeed.instant else 0.6))
 	(world.get("hud") as Node).add_child(lock)
 
 

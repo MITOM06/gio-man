@@ -59,6 +59,12 @@ func _ready() -> void:
 		Settings.aa_mode = i
 		Settings.apply())
 	_check(v, "Hiện đầy đủ thông số trên màn hình", Settings.hud_full, func(x: bool) -> void: Settings.hud_full = x)
+	var w := get_tree().current_scene
+	if w != null and w.has_method("set_wear"):       # đang trong hành trình: chỗ đeo vũ khí, nhớ theo file lưu
+		for wk: String in ArmsRig.WEAR:
+			var rows: Array = ArmsRig.WEAR[wk]
+			_option(v, "Chỗ đeo kiếm dài, rìu" if wk == "kiem" else "Chỗ đeo súng ngắn", rows.map(func(r: Array) -> String: return tr(str(r[1]))),
+				0 if str(Game.wear[wk]) == str(rows[0][0]) else 1, func(i: int) -> void: w.call("set_wear", wk, str(rows[i][0])))
 	_check(v, "Toàn màn hình", Settings.fullscreen, func(x: bool) -> void: Settings.fullscreen = x)
 	_option(v, "Ngôn ngữ", Settings.LANG_NAMES, Settings.LANGS.find(Settings.lang), func(i: int) -> void:
 		Settings.lang = Settings.LANGS[i])

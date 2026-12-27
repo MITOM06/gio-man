@@ -319,7 +319,7 @@ func _build(it: Dictionary) -> void:
 
 
 const COOK := {"shirt": Color(0.90, 0.88, 0.82), "vest": Color(0.80, 0.78, 0.72), "sash": Color(0.86, 0.84, 0.78), "trousers": Color(0.30, 0.24, 0.20), "boots": Color(0.20, 0.14, 0.10), "tall_boots": false, "sleeves": false, "hat": "none"}
-const DRIVER := {"shirt": Color(0.72, 0.68, 0.58), "vest": Color(0.24, 0.17, 0.12), "sash": Color(0.40, 0.12, 0.10), "trousers": Color(0.22, 0.20, 0.18), "boots": Color(0.09, 0.07, 0.06), "tall_boots": true, "sleeves": true, "hat": "tricorn", "hat_color": Color(0.12, 0.10, 0.09)}
+const DRIVER := "phu_xe"
 
 
 ## Một người đứng quầy / phu xe: dùng chung bộ máy người trong nhà (HallCrowd), sân đi lại là khoảng nhỏ quanh món đồ.
@@ -735,10 +735,10 @@ func foot_options(p: Vector3) -> Array:
 			"board":
 				var db := p.distance_to(xf * Vector3(0, 0, 0.9))
 				if db < 1.7:
-					out.append([db, 1.7, {"type": "act", "text": tr("[F] Đọc cáo thị"), "call": read_board}])
+					out.append([db, 1.7, {"type": "act", "text": tr("[F] Đọc cáo thị"), "call": read_board, "do": "doc", "pt": xf * Vector3(0, 1.45, 0)}])
 				var dw := p.distance_to(xf * Vector3(0.75, 0, 0.75))
 				if Game.notoriety >= 0.25 and dw < 1.1:
-					out.append([dw - 0.5, 1.1, {"type": "act", "text": tr("[F] Xé tờ truy nã của mình"), "call": tear_poster}])
+					out.append([dw - 0.5, 1.1, {"type": "act", "text": tr("[F] Xé tờ truy nã của mình"), "call": tear_poster, "do": "nhat", "pt": xf * Vector3(0.75, 1.35, 0.10), "prop": "to_giay"}])
 			"bell":
 				var dc := p.distance_to(xf * BELL_STAND)
 				if dc < 0.95:
@@ -747,7 +747,7 @@ func foot_options(p: Vector3) -> Array:
 				if live.has(n) and _keeper(n) != null:
 					var ds := p.distance_to(xf * Vector3(0, 0, 1.35))
 					if ds < 1.9:
-						out.append([ds, 1.9, {"type": "act", "text": tr("[F] Mua bánh nhân thịt (%d vàng)") % PIE, "call": buy_pie.bind(it)}])
+						out.append([ds, 1.9, {"type": "act", "text": tr("[F] Mua bánh nhân thịt (%d vàng)") % PIE, "call": buy_pie.bind(it), "do": "tien", "late": true, "pt": _keeper(n).global_position + Vector3(0, 1.1, 0)}])
 			"coach":
 				if live.has(n) and _keeper(n) != null:
 					var dx := minf(p.distance_to(xf * Vector3(1.35, 0, 0.7)), p.distance_to(_keeper(n).global_position) - 0.4)
@@ -866,7 +866,7 @@ func _hold_act(delta: float) -> void:
 		# Nhúng cốc vào thùng nước trên miệng giếng, nâng lên, ngửa cổ uống, hạ xuống.
 		var up := smoothstep(1.0, 1.7, t) * (1.0 - smoothstep(3.3, 3.9, t))
 		var tip := smoothstep(1.7, 2.1, t) * (1.0 - smoothstep(3.0, 3.4, t))
-		var at := Vector3(-0.12, 0.98, 0.50).lerp(Vector3(-0.015, 1.545, 0.175), up)
+		var at := Vector3(-0.12, 0.98, 0.50).lerp(Vector3(-0.040, 1.592, 0.232), up)
 		pose.use_l = false
 		pose.hand_r = g * (at + Vector3(-0.055, -0.015, -0.015))
 		pose.axis_r = g.basis * Vector3(0.25, 0.9, 0.1)
@@ -885,7 +885,7 @@ func _hold_act(delta: float) -> void:
 		var bite := 0.0
 		for b: float in [0.9, 2.3, 3.7]:
 			bite = maxf(bite, smoothstep(b, b + 0.35, t) * (1.0 - smoothstep(b + 0.65, b + 1.0, t)))
-		var at := Vector3(0.0, 1.27, 0.27).lerp(Vector3(0.0, 1.535, 0.185), bite)
+		var at := Vector3(-0.02, 1.30, 0.30).lerp(Vector3(-0.035, 1.575, 0.288), bite)
 		pose.use_l = true
 		for sx: float in [-1.0, 1.0]:
 			var h := g * (at + Vector3(sx * 0.085, -0.02, -0.02))
@@ -985,8 +985,6 @@ func tear_poster() -> bool:
 	if Game.notoriety < 0.25:
 		return false
 	var ch: PlayerCharacter = world.get("character")
-	ch.human.restart(Human.A_INTERACT, 0.15)
-	ch.set("_act_t", 0.9)
 	Sfx.play("ui", null, -4.0, 0.7)
 	if _guard_sees(18.0):
 		world.call("_add_notoriety", 0.25, tr("xé cáo thị trước mặt lính"))

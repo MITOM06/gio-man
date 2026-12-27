@@ -260,7 +260,7 @@ func _below_spots() -> Array:
 
 func _spawn(at: Vector3) -> Fighter:
 	var pirate := foe.faction == "pirate"
-	var f := Fighter.spawn(world, foe.visual, at, "enemy", Crew.outfit(foe.faction, randi()), foe)
+	var f := Fighter.spawn(world, foe.visual, at, "enemy", Crew.outfit(foe.faction, randi() & 0xffff, foe.nation), foe)
 	f.display_name = Loc.t("Hải tặc") if pirate else (Loc.t("Lính tuần tra") if foe.faction == "navy" else Loc.t("Thuỷ thủ tàu buôn"))
 	f.hp = 85.0 if pirate else 55.0
 	f.max_hp = f.hp

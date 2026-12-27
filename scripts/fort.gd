@@ -466,7 +466,7 @@ func _update_sentries(dist: float) -> void:
 			t.sentry.position = t.post
 			t.sentry.rotation.y = t.post_yaw
 			t.sentry.play(Human.A_IDLE, 0.0)
-			t.sentry.set_weapon("sword")
+			t.sentry.set_arms("kiem_cong", "sung_truong")
 			t.sentry_col.disabled = false
 		elif has and (not want or not t.alive):
 			t.sentry.queue_free()
@@ -800,7 +800,7 @@ func _court_point(r_frac: float, a: float) -> Vector3:
 
 func _spawn_guards() -> void:
 	_ever_spawned = true
-	commander = Fighter.spawn(world, world, _court_point(0.15, 0.3), "enemy", "guard")
+	commander = Fighter.spawn(world, world, _court_point(0.15, 0.3), "enemy", HumanOutfit.quan("", "si_quan"))
 	commander.display_name = tr("Chỉ huy %s") % _short_name()
 	commander.hp = 240.0
 	commander.max_hp = 240.0

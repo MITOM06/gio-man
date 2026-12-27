@@ -48,7 +48,6 @@ static var _tracer_mesh: ArrayMesh
 static var _flame_mat: ShaderMaterial
 static var _flame_quad: QuadMesh
 static var _coin_mesh: CylinderMesh
-static var _hit_mat: StandardMaterial3D
 
 
 static func _init_shared() -> void:
@@ -210,10 +209,6 @@ static func _prewarm_juice() -> void:
 	gold.emission_enabled = true
 	gold.emission = Color(0.55, 0.36, 0.05)
 	_coin_mesh.material = gold
-	_hit_mat = StandardMaterial3D.new()
-	_hit_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_hit_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_hit_mat.albedo_color = Color(1.0, 0.86, 0.74, 0.32)
 
 
 ## Vẽ thử mọi vật liệu hiệu ứng vài khung (rất nhỏ, ngay trước camera) lúc vào game: lần nổ đầu tiên
@@ -291,7 +286,6 @@ static func release() -> void:
 	_flame_mat = null
 	_flame_quad = null
 	_coin_mesh = null
-	_hit_mat = null
 	_shakes.clear()
 	Splinters.release()
 	WreckDebris.release()
@@ -1006,29 +1000,6 @@ static func _lick_tex() -> ImageTexture:
 
 
 # ---------- Juice: cận chiến ----------
-
-## Loé trắng cả người trúng đòn (~0,1 giây).
-static func flash_body(body: Node3D) -> void:
-	if not juice or body == null or not body.is_inside_tree():
-		return
-	prewarm()
-	if _cam_dist(body, body.global_position) > 40.0:
-		return
-	var meshes := body.find_children("*", "MeshInstance3D", true, false)
-	for m: Node in meshes:
-		(m as MeshInstance3D).material_overlay = _hit_mat
-	juice_count["flash"] = int(juice_count.get("flash", 0)) + 1
-	# Tween gắn vào thân người: người bị xoá thì tween mất theo.
-	var tw := body.create_tween()
-	tw.tween_interval(0.09)
-	tw.tween_callback(_unflash.bind(body))
-
-
-static func _unflash(body: Node3D) -> void:
-	for m: Node in body.find_children("*", "MeshInstance3D", true, false):
-		if (m as MeshInstance3D).material_overlay == _hit_mat:
-			(m as MeshInstance3D).material_overlay = null
-
 
 ## Chớp tại điểm chạm của lưỡi kiếm.
 static func impact(parent: Node, pos: Vector3, dir: Vector3) -> void:

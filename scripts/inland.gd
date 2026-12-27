@@ -691,9 +691,9 @@ func foot_options(p: Vector3) -> Array:
 			else:
 				out.append([p.distance_to(n.global_position), 3.0, {"type": "npc", "npc": n, "text": txt}])
 		for it: Dictionary in L["items"]:
-			out.append([p.distance_to(xf * (it.at as Vector3)), 2.2, {"type": "act", "text": tr(str(it.text)), "call": take.bind(it)}])
+			out.append([p.distance_to(xf * (it.at as Vector3)), 2.2, {"type": "act", "text": tr(str(it.text)), "call": take.bind(it), "do": "nhat", "pt": HandDeed._of(it, world.get("character")), "prop": "tui_tien"}])
 		for a: Dictionary in L["acts"]:
-			out.append([p.distance_to(xf * (a.at as Vector3)), float(a.r), {"type": "act", "text": tr(str(a.text)), "call": a["fn"]}])
+			out.append([p.distance_to(xf * (a.at as Vector3)), float(a.r), {"type": "act", "text": tr(str(a.text)), "call": a["fn"], "do": HandDeed.verb(str(a.text)), "pt": xf * (a.at as Vector3)}])
 	return out
 
 

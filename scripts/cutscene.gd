@@ -412,7 +412,7 @@ func _actor(outfit: Variant, at: Vector3, face: Vector3, weapon := "none") -> Hu
 	_stage.add_child(h)
 	h.global_position = at
 	_turn(h, face - at)
-	h.set_weapon(weapon)
+	h.set_weapon(weapon, true)
 	h.play(Human.A_SWORD_IDLE if weapon == "sword" else Human.A_IDLE, 0.0)
 	h.anim.seek(randf())
 	return h
@@ -455,7 +455,7 @@ func _crew_outfit(i: int) -> Variant:
 
 func _foe_outfit(i: int) -> Variant:
 	var list: Array = _foe.crew.filter(func(c: Variant) -> bool: return is_instance_valid(c))
-	return Crew.outfit(_foe.faction, i * 31 + 5) if list.is_empty() else (list[i % list.size()] as Fighter).human.outfit
+	return Crew.outfit(_foe.faction, i * 31 + 5, _foe.nation) if list.is_empty() else (list[i % list.size()] as Fighter).human.outfit
 
 
 # ---------- Các cảnh ----------
@@ -498,7 +498,8 @@ func _scene_surrender() -> void:
 				continue
 			var blade: Node3D = blades[i]
 			if not blade.visible:
-				f.set_weapon("none")
+				f.set_weapon("none", true)
+				f.arms().lose(false, true)      # kiếm rơi xuống sàn (blade), vỏ để trống
 				blade.visible = true
 				Sfx.play("hit", f.global_position, -12.0)
 			var fwd := f.global_basis.z
@@ -673,12 +674,9 @@ func _scene_fleet() -> void:
 		others.append(_actor(_crew_outfit(i + 1), p, at))
 	var hat := Node3D.new()
 	_stage.add_child(hat)
-	for part: Array in [[Human._tricorn_crown(), Color(0.07, 0.06, 0.06)], [Human._tricorn_trim(), Color(0.85, 0.66, 0.24)]]:
-		var mi := MeshInstance3D.new()
-		mi.mesh = part[0]
-		mi.material_override = Human.flat(part[1], 0.6)
-		mi.position = -Human.HAT_CENTRE
-		hat.add_child(mi)
+	var mu := HumanBody.mu_roi("ba_goc", HumanOutfit.may("player", 0, false))
+	mu.position = Vector3(0, -0.15, -0.02)      # gốc lưới mũ ở khớp đầu người đội; `worn` bên dưới là khớp đầu + (0, 0,15, 0,02)
+	hat.add_child(mu)
 	var head := func() -> Vector3:
 		var sk := chosen.skeleton
 		return sk.global_transform * sk.get_bone_global_pose(sk.find_bone("DEF-head")).origin

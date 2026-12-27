@@ -1,64 +1,33 @@
 class_name HumanBody
 extends RefCounted
-## Thân người có da / mặt / mắt / tóc: Quaternius Universal Base Characters (CC0, bản miễn phí chỉ có dáng "Superhero").
-## Bộ UBC cùng cấu trúc xương với Universal Animation Library nhưng tên xương kiểu Unreal và tỉ lệ khác
-## (nam cao 1,81 m, chân dài hơn; nữ tay ngắn hơn ~10 cm). Cách ghép:
-## - Xương UAL1 giữ nguyên HƯỚNG lúc đứng nghỉ (animation UAL chỉ đặt góc xoay nên chạy đúng như cũ),
-##   còn VỊ TRÍ khớp dời về chỗ khớp của UBC ("rest lai"). Vị trí hông trong animation nhân motion_scale
-##   cho chân dài / ngắn hơn vẫn chạm đất.
-## - Mesh UBC buộc lại vào xương UAL1, bind pose = nghịch đảo rest lai → lúc đứng nghỉ mesh y như bản gốc.
-## - Mắt, lông mày, tóc, râu chỉ bám xương đầu → chép ra mesh tĩnh để Human gộp với mũ thành một mesh.
-## - Toạ độ lúc đứng nghỉ (tư thế chữ T) của từng đỉnh ghi vào CUSTOM0 để shader tô quần áo theo vùng.
-## - Quần áo rộng (O5b): đỉnh chỗ có vải được dời ra dáng áo / quần rộng lúc đứng nghỉ (HumanCloth); mỗi kiểu
-##   (tay dài / ngắn, ủng / giày, cổ chữ V, thắt lưng) một mesh dùng chung theo giới, xem body_mesh().
+## Kho hình người (AK1): lưới thân + quần áo, khuôn mặt, tóc, râu, mũ dựng sẵn từ dữ liệu CC0 của MakeHuman
+## (xem tools/nguoi/ và licenses/nguoi-SOURCES.md), bộ xương theo từng dáng người, bảng màu dùng chung cho mọi vật liệu.
+##
+## Mỗi người: 1 lưới thân có xương (gần) + 1 lưới thân vài trăm đỉnh (xa) + 1 lưới đầu (mặt + mũ) + 1 lưới tóc (tóc + râu + lông mi).
+## Lưới và vật liệu dùng chung; khác biệt từng người nằm ở một hàng 32 điểm ảnh trong bảng màu (ảnh 32 × HANG_MAX).
+##
+## Bộ xương "nghỉ lai": giữ nguyên hướng xương của UAL (animation chạy đúng), chỉ dời vị trí khớp theo từng dáng người.
 
-const DIR := "res://assets/ubc/"
-const BODY_FILE := {"m": "Superhero_Male_FullBody.gltf", "f": "Superhero_Female_FullBody.gltf"}
-const HAIR_FILE := {
-	"buzzed": "Hair_Buzzed", "parted": "Hair_SimpleParted", "beard": "Hair_Beard",
-	"long": "Hair_Long", "buns": "Hair_Buns", "buzzed_f": "Hair_BuzzedFemale",
-}
-## Kiểu tóc theo giới (tóc UBC dựng sẵn cho đầu nam hoặc nữ, không dùng chéo được).
-const HAIR_STYLES := {"m": ["parted", "buzzed", "parted", "none"], "f": ["long", "buns", "long"]}
-## Loại vân trong shader đầu: 0 màu trơn (mũ), 1 tóc kiểu 1, 2 tóc kiểu 2, 3 mắt, 4 mũ rơm.
-const K_FLAT := 0
-const K_HAIR1 := 1
-const K_HAIR2 := 2
-const K_EYE := 3
-const K_STRAW := 4      # mũ rơm (UV.x vành → chóp, UV.y góc)
-
-const HumanCloth := preload("res://scripts/human_cloth.gd")
-const BODY_SHADER := "res://shaders/human_body.gdshader"
-## Số vòng làm mượt thân dưới quần áo (càng nhiều càng bớt cơ bắp, thân gầy đi một chút).
-const SMOOTH_ITER := 20
-const HEAD_SHADER := "res://shaders/human_body_head.gdshader"
+const DIR := "res://assets/nguoi/"
+const HANG_MAX := 1024
+const COT := 32
 
 static var _ual_global: Array = []     # rest toàn cục của bộ xương UAL1 gốc (chưa dời khớp)
 static var _ual_names: Array = []
-static var _data := {}                  # "m" / "f" → Dictionary
-static var _head_mat: ShaderMaterial
+static var _bang_du_lieu := {}         # dang.json
+static var _dang := {}                 # "m_thuong" → {local, skin, motion, g}
+static var _luoi := {}                 # "than/linh-m_thuong" → ArrayMesh
+static var _manh := {}                 # mảng đỉnh đầu / tóc / mũ đã nạp
+static var _dau := {}                  # khoá → lưới đầu / lưới tóc đã gộp
+static var _vl := {}                   # vật liệu
+static var _bang_anh: Image
+static var _bang: ImageTexture
+static var _hang := {}                 # khoá hàng → số hàng
+static var _hang_ke := 0
+static var _bang_ban := false
 
 
-## Tên xương UBC (Unreal) → tên xương UAL1 (Rigify). Xương *_leaf (đầu ngón) gộp về đốt cuối.
-static func ue_to_def(n: String) -> String:
-	if Human.UAL2_BONES.has(n):
-		return Human.UAL2_BONES[n]
-	var parts := n.split("_")
-	# index_04_leaf_l, ball_leaf_l → đốt trước nó.
-	if parts.size() >= 3 and parts[parts.size() - 2] == "leaf":
-		if parts[0] == "ball":
-			return Human.UAL2_BONES["ball_" + parts[parts.size() - 1]]
-		return ue_to_def("%s_03_%s" % [parts[0], parts[parts.size() - 1]])
-	if parts.size() == 3 and parts[0] in ["index", "middle", "ring", "pinky", "thumb"]:
-		var side := parts[2].to_upper()
-		var k := int(parts[1])
-		if parts[0] == "thumb":
-			return "DEF-thumb.0%d.%s" % [k, side]
-		return "DEF-f_%s.0%d.%s" % [parts[0], k, side]
-	return ""
-
-
-## Rest toàn cục gốc của UAL1 (để đặt vũ khí / mũ theo toạ độ cũ). sk = bộ xương vừa tạo, chưa sửa.
+## Rest toàn cục gốc của UAL1 (để đặt vũ khí theo toạ độ cũ). sk = bộ xương vừa tạo, chưa sửa.
 static func remember_ual(sk: Skeleton3D) -> void:
 	if not _ual_global.is_empty():
 		return
@@ -71,118 +40,45 @@ static func ual_global_rest(bone: int) -> Transform3D:
 	return _ual_global[bone]
 
 
-## Dữ liệu dùng chung theo giới ("m" / "f"): rest lai, mesh thân, skin, phần đầu, vật liệu.
-static func data(g: String, sk: Skeleton3D) -> Dictionary:
+static func bang() -> Dictionary:
+	if _bang_du_lieu.is_empty():
+		_bang_du_lieu = (load(DIR + "dang.json") as JSON).data
+	return _bang_du_lieu
+
+
+static func _t12(a: Array) -> Transform3D:
+	return Transform3D(Basis(Vector3(a[0], a[1], a[2]), Vector3(a[3], a[4], a[5]), Vector3(a[6], a[7], a[8])), Vector3(a[9], a[10], a[11]))
+
+
+## Bộ xương của một dáng người: rest cục bộ từng xương, Skin, tỉ lệ bước.
+static func dang(ten: String, sk: Skeleton3D) -> Dictionary:
 	remember_ual(sk)
-	if _data.has(g):
-		return _data[g]
-	var inst: Node = (load(DIR + BODY_FILE[g]) as PackedScene).instantiate()
-	var usk := inst.find_child("Skeleton3D", true, false) as Skeleton3D
-	var n := _ual_global.size()
-	# --- Rest lai: hướng của UAL1, vị trí khớp của UBC ---
-	var glob: Array = []
-	var local: Array = []
-	for i in n:
-		var ue := -1
-		for j in usk.get_bone_count():
-			if ue_to_def(usk.get_bone_name(j)) == _ual_names[i] and not usk.get_bone_name(j).contains("leaf"):
-				ue = j
-				break
-		var ug: Transform3D = _ual_global[i]
-		var pos := usk.get_bone_global_rest(ue).origin if ue >= 0 else ug.origin
-		var gh := Transform3D(ug.basis, pos)
-		glob.append(gh)
-		var p := sk.get_bone_parent(i)
-		local.append((glob[p] as Transform3D).affine_inverse() * gh if p >= 0 else gh)
-	var hips := sk.find_bone("DEF-hips")
-	var d := {
-		"global": glob, "local": local,
-		"motion": (glob[hips] as Transform3D).origin.y / (_ual_global[hips] as Transform3D).origin.y,
-		"parts": {},
-	}
-	# --- Mốc cơ thể (toạ độ đứng nghỉ) cho shader quần áo ---
-	var y := func(b: String) -> float: return (glob[sk.find_bone(b)] as Transform3D).origin.y
-	var x := func(b: String) -> float: return absf((glob[sk.find_bone(b)] as Transform3D).origin.x)
-	var land := {
-		"waist": y.call("DEF-hips") + 0.07,
-		"sash_h": 0.105,
-		"collar": y.call("DEF-neck") - 0.005,
-		"shoulder_x": x.call("DEF-upper_arm.L") - 0.03,
-		"armpit_y": y.call("DEF-spine.003") - 0.03,
-		"elbow_x": x.call("DEF-forearm.L"),
-		"wrist_x": x.call("DEF-hand.L") - 0.012,
-		"knee": y.call("DEF-shin.L"),
-		"ankle": y.call("DEF-foot.L"),
-	}
-	d["land"] = land
-	# --- Mesh thân: đổi chỉ số xương sang UAL1, thêm toạ độ đứng nghỉ vào CUSTOM0 ---
+	if _dang.has(ten):
+		return _dang[ten]
+	var b := bang()
+	var names: Array = b["xuong"]
+	var e: Dictionary = b["dang"][ten]
+	var glob: Array = _ual_global.duplicate()
 	var skin := Skin.new()
-	for i in n:
-		skin.add_named_bind(_ual_names[i], (glob[i] as Transform3D).affine_inverse())
-	d["skin"] = skin
-	for c in usk.get_children():
-		var mi := c as MeshInstance3D
-		if mi == null:
-			continue
-		var remap := PackedInt32Array()
-		for b in mi.skin.get_bind_count():
-			remap.append(_ual_names.find(ue_to_def(str(mi.skin.get_bind_name(b)))))
-		var a := mi.mesh.surface_get_arrays(0)
-		var mat := mi.mesh.surface_get_material(0)
-		var mname := mat.resource_name if mat != null else ""
-		if mname.begins_with("MI_Superhero"):
-			d["base"] = _body_base(a, remap, land)
-			HumanCloth.add_landmarks(land, d["base"]["wpos"], g == "f")
-			var top := 0.0
-			for p: Vector3 in (d["base"]["v"] as PackedVector3Array):
-				top = maxf(top, p.y)
-			d["top"] = top
-		elif mname == "MI_Eyes":
-			d["parts"]["eyes"] = _part(a, K_EYE)
-		else:
-			d["parts"]["brows"] = _part(a, K_HAIR2 if mname == "MI_Hair_2" else K_HAIR1)
-	inst.free()
-	# --- Tóc, râu (chỉ bám xương đầu) ---
-	for style: String in HAIR_FILE:
-		var file: String = HAIR_FILE[style]
-		var female_hair := style in ["long", "buns", "buzzed_f"]
-		if female_hair != (g == "f"):
-			continue
-		var hi: Node = (load(DIR + file + ".gltf") as PackedScene).instantiate()
-		var hm := hi.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
-		var hmat := hm.mesh.surface_get_material(0)
-		d["parts"][style] = _part(hm.mesh.surface_get_arrays(0), K_HAIR2 if hmat != null and hmat.resource_name == "MI_Hair_2" else K_HAIR1)
-		hi.free()
-	var mats: Array = []
-	for tone: String in ["light", "dark"]:
-		var sm := ShaderMaterial.new()
-		sm.shader = load(BODY_SHADER)
-		sm.set_shader_parameter("skin_albedo", load(DIR + "body_%s_%s.jpg" % [g, tone]))
-		sm.set_shader_parameter("skin_normal", load(DIR + "body_%s_normal.jpg" % g))
-		sm.set_shader_parameter("skin_rough", load(DIR + "body_%s_rough.jpg" % g))
-		for k: String in land:
-			sm.set_shader_parameter(k, land[k])
-		mats.append(sm)
-	d["mats"] = mats
-	d["variants"] = {}
-	d["female"] = g == "f"
-	_data[g] = d
-	return d
+	for i in names.size():
+		var bi := sk.find_bone(names[i])
+		if bi >= 0:
+			glob[bi] = _t12(e["H"][i])
+		skin.add_named_bind(names[i], _t12(e["G"][i]).affine_inverse())
+	var local: Array = []
+	for i in glob.size():
+		var p := sk.get_bone_parent(i)
+		local.append((glob[p] as Transform3D).affine_inverse() * (glob[i] as Transform3D) if p >= 0 else glob[i])
+	_dang[ten] = {"ten": ten, "local": local, "global": glob, "skin": skin, "motion": float(e["motion"]), "female": str(e["g"]) == "f"}
+	return _dang[ten]
 
 
-## Mesh thân đã mặc đồ theo kiểu (dùng chung cho mọi người cùng giới, cùng kiểu).
-## flags: sleeves (tay dài), boots (ủng cao), neck (cổ chữ V), sash (thắt lưng).
-static func body_mesh(d: Dictionary, flags: Dictionary) -> ArrayMesh:
-	var f := flags.duplicate()
-	f["female"] = d["female"]
-	var key := "%d%d%d%d" % [int(f.get("sleeves", true)), int(f.get("boots", false)), int(f.get("neck", false)), int(f.get("sash", true))]
-	var vs: Dictionary = d["variants"]
-	if not vs.has(key):
-		vs[key] = HumanCloth.build(d["base"], d["land"], f)
-	return vs[key]
+## Dữ liệu dáng người tham chiếu theo giới ("m" / "f").
+static func data(g: String, sk: Skeleton3D) -> Dictionary:
+	return dang("f_thuong" if g == "f" else "m_thuong", sk)
 
 
-## Áp rest lai lên bộ xương UAL1 của một người.
+## Áp bộ xương của một dáng lên người.
 static func apply(sk: Skeleton3D, d: Dictionary) -> void:
 	var local: Array = d["local"]
 	for i in local.size():
@@ -191,210 +87,289 @@ static func apply(sk: Skeleton3D, d: Dictionary) -> void:
 	sk.motion_scale = d["motion"]
 
 
-## Thân đã làm mượt (chưa mặc đồ): mảng theo đỉnh + đỉnh hàn (trùng vị trí ở đường nối UV) + láng giềng.
-static func _body_base(a: Array, remap: PackedInt32Array, land: Dictionary) -> Dictionary:
-	var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]
-	for k in bones.size():
-		bones[k] = maxi(0, remap[bones[k]])
-	var sm := _smooth_body(a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_NORMAL], a[Mesh.ARRAY_TANGENT], a[Mesh.ARRAY_INDEX], land)
-	sm["uv"] = a[Mesh.ARRAY_TEX_UV]
-	sm["bones"] = bones
-	sm["weights"] = a[Mesh.ARRAY_WEIGHTS]
-	sm["idx"] = a[Mesh.ARRAY_INDEX]
-	return sm
+# ---------- Chọn dáng, khuôn mặt ----------
+
+static func kieu(k: String) -> Dictionary:
+	var t: Dictionary = bang()["kieu"]
+	return t.get(k, t["dan_ao"])
 
 
-## Bớt cơ bắp "siêu anh hùng" ở chỗ có quần áo che: làm mượt vị trí + pháp tuyến (Laplace, hàn đỉnh trùng
-## vị trí ở đường nối UV để không nứt). Mặt, cổ, bàn tay, bàn chân giữ nguyên.
-static func _smooth_body(v: PackedVector3Array, nrm: PackedVector3Array, tan: PackedFloat32Array, idx: PackedInt32Array, land: Dictionary) -> Dictionary:
-	var weld := {}
-	var wid := PackedInt32Array()
-	wid.resize(v.size())
-	var wpos := PackedVector3Array()
-	for k in v.size():
-		var key := Vector3i(roundi(v[k].x * 2000.0), roundi(v[k].y * 2000.0), roundi(v[k].z * 2000.0))
-		if not weld.has(key):
-			weld[key] = wpos.size()
-			wpos.append(v[k])
-		wid[k] = weld[key]
-	var nw := wpos.size()
-	# Trọng số làm mượt theo vùng (toạ độ đứng nghỉ).
-	var collar: float = land["collar"]
-	var wrist: float = land["wrist_x"]
-	var ankle: float = land["ankle"]
-	var elbow: float = land["elbow_x"]
-	var mask := PackedFloat32Array()
-	mask.resize(nw)
-	for i in nw:
-		var p := wpos[i]
-		var ax := absf(p.x)
-		var m := 1.0
-		if ax > float(land["shoulder_x"]) and p.y > float(land["armpit_y"]):
-			m = 1.0 - smoothstep(elbow - 0.05, wrist - 0.04, ax) * 0.75
-			m *= 1.0 - smoothstep(wrist - 0.05, wrist - 0.02, ax)
-		else:
-			m *= 1.0 - smoothstep(collar - 0.10, collar - 0.03, p.y)
-			# Bàn chân luôn đi giày / ủng: mượt bớt ngón chân, giữ đế (mặt dưới) phẳng.
-			m *= lerpf(0.6, 1.0, smoothstep(ankle + 0.03, ankle + 0.09, p.y))
-		mask[i] = m
-	# Láng giềng dạng nén (CSR) cho vòng lặp nhanh.
-	var sets: Array = []
-	sets.resize(nw)
-	for i in nw:
-		sets[i] = {}
-	for t in range(0, idx.size(), 3):
-		for e in 3:
-			var a0 := wid[idx[t + e]]
-			var b0 := wid[idx[t + (e + 1) % 3]]
-			(sets[a0] as Dictionary)[b0] = true
-			(sets[b0] as Dictionary)[a0] = true
-	var off := PackedInt32Array()
-	off.resize(nw + 1)
-	var flat := PackedInt32Array()
-	for i in nw:
-		off[i] = flat.size()
-		for j: int in (sets[i] as Dictionary):
-			flat.append(j)
-	off[nw] = flat.size()
-	var lam := PackedFloat32Array()
-	lam.resize(nw)
-	var active := PackedInt32Array()
-	for i in nw:
-		lam[i] = 0.55 * mask[i]
-		if mask[i] > 0.001 and off[i + 1] > off[i]:
-			active.append(i)
-	for it in SMOOTH_ITER:
-		var nxt := wpos.duplicate()
-		for i in active:
-			var c := Vector3.ZERO
-			for q in range(off[i], off[i + 1]):
-				c += wpos[flat[q]]
-			nxt[i] = wpos[i].lerp(c / float(off[i + 1] - off[i]), lam[i])
-		wpos = nxt
-	# Thêm nhiều vòng riêng cho bàn chân: ngón chân sâu, mượt ít thì giày vẫn lộ ngón.
-	var feet := PackedInt32Array()
-	for i in active:
-		if wpos[i].y < ankle + 0.05:
-			feet.append(i)
-	for it in 40:
-		var nxt2 := wpos.duplicate()
-		for i in feet:
-			var c2 := Vector3.ZERO
-			for q in range(off[i], off[i + 1]):
-				c2 += wpos[flat[q]]
-			var tgt := c2 / float(off[i + 1] - off[i])
-			tgt.y = maxf(tgt.y, wpos[i].y - 0.002)   # không kéo xuống dưới đế
-			nxt2[i] = wpos[i].lerp(tgt, 0.6)
-		wpos = nxt2
-	# Pháp tuyến mới theo mặt (cộng theo diện tích), trộn với pháp tuyến gốc theo trọng số.
-	var wn := PackedVector3Array()
-	wn.resize(nw)
-	for t in range(0, idx.size(), 3):
-		var pa := wpos[wid[idx[t]]]
-		var fn := (wpos[wid[idx[t + 1]]] - pa).cross(wpos[wid[idx[t + 2]]] - pa)
-		for e in 3:
-			wn[wid[idx[t + e]]] += fn
-	var ov := PackedVector3Array()
-	ov.resize(v.size())
-	var on := PackedVector3Array()
-	on.resize(v.size())
-	var ot := tan.duplicate()
-	for k in v.size():
-		var i := wid[k]
-		ov[k] = wpos[i]
-		var n0 := nrm[k]
-		var n1 := wn[i].normalized()
-		if n1.dot(n0) < 0.0:
-			n1 = -n1
-		var nn := n0.slerp(n1, mask[i]).normalized() if n1.length() > 0.5 else n0
-		on[k] = nn
-		var tt := Vector3(tan[k * 4], tan[k * 4 + 1], tan[k * 4 + 2])
-		tt = (tt - nn * nn.dot(tt)).normalized()
-		ot[k * 4] = tt.x
-		ot[k * 4 + 1] = tt.y
-		ot[k * 4 + 2] = tt.z
-	return {"v": ov, "n": on, "t": ot, "wid": wid, "wpos": wpos, "off": off, "flat": flat}
+## Khuôn mặt hợp với kiểu quần áo (mỗi mặt đi với một dáng người). chung: "trang" | "lai" | "den".
+static func chon_mat(k: String, nu: bool, chung: String, rng: RandomNumberGenerator) -> String:
+	var ds: Array = kieu(k)["dang"]
+	var mats: Dictionary = bang()["mat"]
+	var hop: Array = []
+	for lan in 2:
+		for m: String in mats:
+			var e: Dictionary = mats[m]
+			if m.begins_with("f") != nu or not ds.has(e["dang"]) or m == "m00":
+				continue
+			if lan == 1 or str(e["chung"]) == chung:
+				hop.append(m)
+		if not hop.is_empty():
+			break
+	return hop[rng.randi() % hop.size()]
 
 
-## Phần đầu tĩnh (toạ độ model lúc đứng nghỉ).
-static func _part(a: Array, kind: int) -> Dictionary:
-	var idx: Variant = a[Mesh.ARRAY_INDEX]
-	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-	var box := AABB(v[0], Vector3.ZERO)
-	for p in v:
-		box = box.expand(p)
-	return {
-		"v": v, "n": a[Mesh.ARRAY_NORMAL], "t": a[Mesh.ARRAY_TANGENT], "uv": a[Mesh.ARRAY_TEX_UV],
-		"i": idx if idx != null else PackedInt32Array(range(v.size())), "kind": kind, "aabb": box,
-	}
+static func co_mat(m: String) -> bool:
+	return (bang()["mat"] as Dictionary).has(m)
 
 
-static func head_material() -> ShaderMaterial:
-	if _head_mat == null:
-		_head_mat = ShaderMaterial.new()
-		_head_mat.shader = load(HEAD_SHADER)
-		_head_mat.set_shader_parameter("hair1", load(DIR + "hair1_albedo.jpg"))
-		_head_mat.set_shader_parameter("hair1_n", load(DIR + "hair1_normal.jpg"))
-		_head_mat.set_shader_parameter("hair2", load(DIR + "hair2_albedo.jpg"))
-		_head_mat.set_shader_parameter("hair2_n", load(DIR + "hair2_normal.jpg"))
-		_head_mat.set_shader_parameter("eye", load(DIR + "eye_brown.jpg"))
-	return _head_mat
+static func chung(m: String) -> String:
+	return str(bang()["mat"][m]["chung"])
 
 
-## Bộ gộp mesh đầu: thêm từng phần (đã đổi sang toạ độ đích), commit một lần.
-class HeadBuilder:
+static func tuoi(m: String) -> float:
+	return float(bang()["mat"][m]["tuoi"])
+
+
+static func dang_cua(m: String) -> String:
+	return str(bang()["mat"][m]["dang"])
+
+
+# ---------- Lưới ----------
+
+static func luoi(k: String, dg: String, xa: bool) -> ArrayMesh:
+	var p := ("xa/" if xa else "than/") + k + "-" + dg
+	var m: ArrayMesh = _luoi.get(p)
+	if m == null:
+		m = load(DIR + p + ".res") as ArrayMesh
+		_luoi[p] = m
+	return m
+
+
+static func _doc(ten: String) -> Resource:
+	var r: Resource = _manh.get(ten)
+	if r == null:
+		r = load(DIR + "dau/" + ten + ".res")
+		_manh[ten] = r
+	return r
+
+
+## Gộp nhiều mảnh thành một mặt lưới, giữ LOD từng mức.
+class Gop:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
-	var t := PackedFloat32Array()
-	var c := PackedColorArray()
 	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
-	var idx := PackedInt32Array()
+	var c := PackedColorArray()
+	var c0 := PackedFloat32Array()
+	var c1 := PackedFloat32Array()
+	var muc: Array[PackedInt32Array] = []
+	var sai: Array[float] = []
 
-	## Phần có sẵn UV / tangent (mắt, tóc). push = đẩy đỉnh ra theo pháp tuyến (khăn trùm lên tóc).
-	func add_part(p: Dictionary, col: Color, rough: float, xf := Transform3D.IDENTITY, kind := -1, push := 0.0) -> void:
-		var base := v.size()
-		var pv: PackedVector3Array = p["v"]
-		var pn: PackedVector3Array = p["n"]
-		var pt: PackedFloat32Array = p["t"] if p["t"] != null else PackedFloat32Array()
-		var puv: PackedVector2Array = p["uv"] if p["uv"] != null else PackedVector2Array()
-		var k: int = p["kind"] if kind < 0 else kind
-		for i in pv.size():
-			var nn := (xf.basis * pn[i]).normalized()
-			v.append(xf * pv[i] + nn * push)
-			n.append(nn)
-			if pt.size() >= (i + 1) * 4:
-				var tt := (xf.basis * Vector3(pt[i * 4], pt[i * 4 + 1], pt[i * 4 + 2])).normalized()
-				t.append_array([tt.x, tt.y, tt.z, pt[i * 4 + 3]])
-			else:
-				var tt2 := nn.cross(Vector3.UP if absf(nn.y) < 0.9 else Vector3.RIGHT).normalized()
-				t.append_array([tt2.x, tt2.y, tt2.z, 1.0])
-			c.append(col)
-			uv.append(puv[i] if i < puv.size() else Vector2.ZERO)
-			uv2.append(Vector2(k, rough))
-		for i2 in (p["i"] as PackedInt32Array):
-			idx.append(base + i2)
+	## Nối thêm số 0 cho đủ n phần tử (resize() để nguyên rác trong bộ nhớ).
+	static func _khong(a: PackedFloat32Array, n: int) -> PackedFloat32Array:
+		var z := PackedFloat32Array()
+		z.resize(maxi(n - a.size(), 0))
+		z.fill(0.0)
+		a.append_array(z)
+		return a
 
-	## Mesh tự dựng (mũ): màu trơn, hoặc kind khác kèm UV của mesh (mũ rơm).
-	func add_mesh(mesh: Mesh, col: Color, rough: float, xf: Transform3D, kind := K_FLAT) -> void:
-		for si in mesh.get_surface_count():
-			var a := mesh.surface_get_arrays(si)
-			var vv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-			var ii: Variant = a[Mesh.ARRAY_INDEX]
-			add_part({"v": vv, "n": a[Mesh.ARRAY_NORMAL], "t": null, "uv": a[Mesh.ARRAY_TEX_UV] if kind != K_FLAT else null,
-				"i": ii if ii != null and (ii as PackedInt32Array).size() > 0 else PackedInt32Array(range(vv.size())), "kind": kind},
-				col, rough, xf)
+	func them(r: Resource, fs: Array) -> void:
+		var o := v.size()
+		var het := o + (r.get_meta("v") as PackedVector3Array).size()
+		v.append_array(r.get_meta("v"))
+		n.append_array(r.get_meta("n"))
+		uv.append_array(r.get_meta("uv"))
+		uv2.append_array(r.get_meta("uv2"))
+		c.append_array(r.get_meta("c"))
+		if r.has_meta("c1"):
+			c0.append_array(r.get_meta("c1"))
+		c0 = _khong(c0, het * 4)
+		if r.has_meta("c2"):
+			c1.append_array(r.get_meta("c2"))
+		c1 = _khong(c1, het * 4)
+		_mat(fs, r.get_meta("lod"), o)
 
-	func commit() -> ArrayMesh:
-		var a: Array = []
+	func _mat(fs: Array, lod: PackedFloat32Array, o: int) -> void:
+		var co := muc.size()
+		while muc.size() < fs.size():
+			muc.append(muc[co - 1].duplicate() if co > 0 else PackedInt32Array())
+			sai.append(sai[co - 1] if co > 0 else 0.0)
+		var doi: Array = []
+		for j in fs.size():
+			var f: PackedInt32Array = fs[j]
+			if o > 0:
+				f = f.duplicate()
+				for q in f.size():
+					f[q] += o
+			doi.append(f)
+		for i in muc.size():
+			var j := mini(i, fs.size() - 1)
+			muc[i].append_array(doi[j])
+			if j > 0:
+				sai[i] = maxf(sai[i], lod[j - 1])
+
+	func mi(e: Dictionary, lop: float) -> void:
+		var o := v.size()
+		var k := (e["v"] as PackedVector3Array).size()
+		v.append_array(e["v"])
+		n.append_array(e["n"])
+		uv.append_array(e["uv"])
+		var u := PackedVector2Array()
+		u.resize(k)
+		u.fill(Vector2(lop, 0))
+		uv2.append_array(u)
+		var m := PackedColorArray()
+		m.resize(k)
+		m.fill(Color(12.0 / 255.0, 0, 1, 0))
+		c.append_array(m)
+		c0 = _khong(c0, (o + k) * 4)
+		c1 = _khong(c1, (o + k) * 4)
+		var lc: PackedVector3Array = e["c1"]
+		for i in k:
+			c0[(o + i) * 4] = lc[i].x
+			c0[(o + i) * 4 + 1] = lc[i].y
+			c0[(o + i) * 4 + 2] = lc[i].z
+		var f: PackedInt32Array = (e["f"] as PackedInt32Array).duplicate()
+		for q in f.size():
+			f[q] += o
+		if muc.is_empty():
+			muc.append(PackedInt32Array())
+			sai.append(0.0)
+		for i in mini(2, muc.size()):      # xa thì bỏ lông mi
+			muc[i].append_array(f)
+
+	func xong() -> ArrayMesh:
+		var a := []
 		a.resize(Mesh.ARRAY_MAX)
 		a[Mesh.ARRAY_VERTEX] = v
 		a[Mesh.ARRAY_NORMAL] = n
-		a[Mesh.ARRAY_TANGENT] = t
-		a[Mesh.ARRAY_COLOR] = c
 		a[Mesh.ARRAY_TEX_UV] = uv
 		a[Mesh.ARRAY_TEX_UV2] = uv2
-		a[Mesh.ARRAY_INDEX] = idx
+		a[Mesh.ARRAY_COLOR] = c
+		a[Mesh.ARRAY_CUSTOM0] = c0
+		a[Mesh.ARRAY_CUSTOM1] = c1
+		a[Mesh.ARRAY_INDEX] = muc[0]
+		var lods := {}
+		var e := 0.0
+		for i in range(1, muc.size()):
+			if muc[i].is_empty():
+				continue
+			e = maxf(sai[i], e + 0.0004)
+			lods[e] = muc[i]
 		var m := ArrayMesh.new()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], lods,
+			(Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
 		return m
+
+
+## Đầu của một người: [mặt + mũ, tóc + râu + lông mi]. Cùng khuôn mặt / tóc / râu / mũ thì dùng lại lưới đã gộp.
+static func dau(mat: String, toc: String, rau: String, mu: String) -> Array:
+	var kd := mat + "|" + mu
+	var kt := "%s|%s|%s|%d" % [mat, toc, rau, int(mu != "")]
+	if not _dau.has(kd):
+		var g := Gop.new()
+		var r := _doc(mat)
+		g.them(r, r.get_meta("f"))
+		if mu != "":
+			var q := _doc("mu_" + mu)
+			g.them(q, q.get_meta("f"))
+		_dau[kd] = g.xong()
+	if not _dau.has(kt):
+		var g := Gop.new()
+		if toc != "":
+			var r := _doc("toc_" + toc)
+			g.them(r, r.get_meta("m") if mu != "" else r.get_meta("f"))
+		if rau != "":
+			var r := _doc("rau_%s-%s" % [rau, mat])
+			g.them(r, r.get_meta("f"))
+		g.mi(_doc(mat).get_meta("mi"), 19.0)
+		_dau[kt] = g.xong()
+	return [_dau[kd], _dau[kt]]
+
+
+## Chiếc mũ rời (chưa ai đội), gốc toạ độ ở khớp đầu của người đội.
+static func mu_roi(mu: String, look: Dictionary) -> MeshInstance3D:
+	var kd := "|" + mu
+	if not _dau.has(kd):
+		var g := Gop.new()
+		var q := _doc("mu_" + mu)
+		g.them(q, q.get_meta("f"))
+		_dau[kd] = g.xong()
+	var mi := MeshInstance3D.new()
+	mi.mesh = _dau[kd]
+	mi.material_override = vat_lieu("dau")
+	mi.set_instance_shader_parameter("hang", float(hang(look)))
+	mi.basis = _t12(bang()["dang"]["m_thuong"]["H"][(bang()["xuong"] as Array).find("DEF-head")]).basis
+	return mi
+
+
+# ---------- Vật liệu ----------
+
+const SHADER := {"than": "res://shaders/human_body.gdshader", "rach": "res://shaders/human_body_rach.gdshader", "xa": "res://shaders/human_body_xa.gdshader",
+	"dau": "res://shaders/human_body_head.gdshader", "toc": "res://shaders/human_hair.gdshader"}
+
+
+## ten: khoá trong SHADER.
+static func vat_lieu(ten: String) -> ShaderMaterial:
+	if _vl.has(ten):
+		return _vl[ten]
+	var m := ShaderMaterial.new()
+	m.shader = load(SHADER[ten])
+	m.set_shader_parameter("bang", _anh_bang())
+	if ten == "toc":
+		m.set_shader_parameter("toc_anh", load(DIR + "anh/toc.png"))
+	else:
+		m.set_shader_parameter("da_anh", load(DIR + "anh/da.jpg"))
+		m.set_shader_parameter("da_nm", load(DIR + "anh/da_nm.png"))
+		m.set_shader_parameter("vai_anh", load(DIR + "anh/vai.png"))
+	if ten == "than" or ten == "rach":
+		m.set_shader_parameter("nep_anh", load(DIR + "anh/nep.png"))
+	if ten == "dau":
+		m.set_shader_parameter("mat_na", load(DIR + "anh/mat_na.png"))
+		m.set_shader_parameter("mat_anh", load(DIR + "anh/mat.png"))
+	_vl[ten] = m
+	return m
+
+
+# ---------- Bảng màu ----------
+
+static func _anh_bang() -> ImageTexture:
+	if _bang == null:
+		_bang_anh = Image.create_empty(COT, HANG_MAX, false, Image.FORMAT_RGBA8)
+		_bang = ImageTexture.create_from_image(_bang_anh)
+	return _bang
+
+
+## Hàng trong bảng màu cho bộ {mau, vai, so}; giống hệt thì dùng chung một hàng.
+static func hang(look: Dictionary) -> int:
+	_anh_bang()
+	var mau: Array = look["mau"]
+	var vai: Array = look["vai"]
+	var so: Array = look["so"]
+	var b := PackedByteArray()
+	b.resize(COT * 4)
+	for i in 16:
+		var c: Color = mau[i]
+		b[i * 4] = c.r8
+		b[i * 4 + 1] = c.g8
+		b[i * 4 + 2] = c.b8
+		b[i * 4 + 3] = int(vai[i])
+		var q: Color = so[i]
+		b[64 + i * 4] = q.r8
+		b[64 + i * 4 + 1] = q.g8
+		b[64 + i * 4 + 2] = q.b8
+		b[64 + i * 4 + 3] = q.a8
+	var k := b.hex_encode()
+	if _hang.has(k):
+		return _hang[k]
+	var r := _hang_ke % HANG_MAX      # đầy thì quay vòng: đè lên hàng cũ nhất (người đó đã đi khuất từ lâu)
+	_hang_ke += 1
+	if _hang_ke > HANG_MAX:
+		for cu: String in _hang:
+			if _hang[cu] == r:
+				_hang.erase(cu)
+				break
+	_hang[k] = r
+	_bang_anh.blit_rect(Image.create_from_data(COT, 1, false, Image.FORMAT_RGBA8, b), Rect2i(0, 0, COT, 1), Vector2i(0, r))
+	if not _bang_ban:
+		_bang_ban = true
+		_gui_bang.call_deferred()
+	return r
+
+
+static func _gui_bang() -> void:
+	_bang_ban = false
+	_bang.update(_bang_anh)

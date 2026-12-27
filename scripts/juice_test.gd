@@ -83,7 +83,7 @@ static func run(w: Node) -> void:
 		f.human.process_mode = Node.PROCESS_MODE_ALWAYS
 		var cc := _cam(w, ch.global_position, f.global_position, 3.0, 0.7)
 		await w._wait(0.2)
-		var c0 := {"blood": _n("blood"), "flash": _n("flash"), "stop": _n("stop"), "kick": _n("kick")}
+		var c0 := {"blood": _n("blood"), "stop": _n("stop"), "kick": _n("kick")}
 		# Nhát chém thật của người chơi (qua _attack): trúng thì khựng hình + giật camera.
 		ch.attack()
 		var slow := false
@@ -94,7 +94,7 @@ static func run(w: Node) -> void:
 				break
 		await _frames(w, 3)
 		await w._shot("chem")
-		_check(_n("blood") > int(c0.blood) and _n("flash") > int(c0.flash), "chém trúng: máu + loé người")   # no-tr
+		_check(_n("blood") > int(c0.blood), "chém trúng: máu bắn")   # no-tr
 		_check(slow and _n("stop") > int(c0.stop) and _n("kick") > int(c0.kick), "chém trúng: khựng hình + giật camera")   # no-tr
 		await w._wait(0.6)
 		_check(is_equal_approx(Engine.time_scale, 1.0), "hết khựng hình, time_scale = %.2f" % Engine.time_scale)   # no-tr

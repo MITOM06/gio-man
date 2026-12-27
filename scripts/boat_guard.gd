@@ -115,7 +115,7 @@ func _die(kind: String) -> void:
 	state = "dead"
 	aiming = false
 	loot = 0                  # chìm theo xác, không ai lục được
-	human.set_weapon("none")
+	human.drop_weapon()
 	human.anim.active = true
 	if pose != null:
 		pose.weight = 0.0
@@ -158,8 +158,11 @@ func _physics_process(delta: float) -> void:
 		if stand_k > 0.5:
 			human.set_weapon("pistol")
 			if _shot_t <= 0.0:
-				human.play(Human.A_PISTOL_AIM, 0.25)
+				human.play(Human.A_PISTOL_AIM if _loaded else Human.A_IDLE, 0.25)
+				if not _loaded:
+					_reload_step(delta)      # xong trước nhịp bắn sau (Sabotage: 4–6,5 s)
 			return
+		_drop_load()
 		human.set_weapon("none")
 	human.play(Human.A_SIT, 0.3)
 
@@ -179,6 +182,9 @@ func fire(at: Vector3) -> void:
 	human.kick()
 	human.restart(Human.A_PISTOL_SHOOT, 0.05)
 	_shot_t = 0.6
+	human.set_lock(false)
+	_loaded = false
+	_load_left = 3.0
 	FX.pistol_smoke(world, from, dir)
 	FX.tracer(world, from, at)
 	Sfx.play("pistol", from, -3.0)

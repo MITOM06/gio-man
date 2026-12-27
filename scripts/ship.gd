@@ -219,6 +219,27 @@ func door_wanted(id: String) -> bool:
 	return doors.has(id) and bool(doors[id].want)
 
 
+## Tay nắm cửa nhìn từ chỗ from (toàn cục), cho HandDeed "cua": điểm nắm, hướng cánh cửa quay ra phía người đứng; cửa quay về
+## phía người thì đứng né ra ngoài tầm quét của cánh. Đang mở (sắp khép) thì đứng nguyên chỗ mà với tay kéo.
+func door_grip(id: String, from: Vector3) -> Dictionary:
+	var rows: Array = (built.get("door_nodes", {}) as Dictionary).get(id, [])
+	if rows.is_empty() or not is_instance_valid(rows[0][0]) or not (rows[0][0] as Node3D).has_meta("knob"):
+		return {}
+	var n: Node3D = rows[0][0]
+	var kn: Vector3 = n.get_meta("knob")
+	var side := 1.0 if n.to_local(from).z >= kn.z else -1.0
+	var out := {"pt": n.to_global(kn + Vector3(0, 0, side * 0.065))}
+	if door_wanted(id):
+		out["stay"] = true
+		out["pull"] = true
+		return out
+	out["normal"] = n.global_basis.z * side
+	if -signf(float(rows[0][1]) * kn.x) == side:
+		out["pull"] = true
+		out["shift"] = n.global_basis.x * signf(kn.x) * 0.42
+	return out
+
+
 ## Cánh cửa đứng quay quanh trục Y; nắp hầm (leaf[2] == "x") lật quanh bản lề nằm ngang (trục X).
 ## Hình theo "vis" (cảnh phim lên / xuống hầm tự đặt), còn chặn đi theo "open".
 func _pose_door(id: String) -> void:

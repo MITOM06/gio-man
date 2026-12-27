@@ -50,12 +50,13 @@ func setup(outfit: String, display: String, r: String, l: Array) -> void:
 			fem = 1
 	if display.contains(" gái"):  # no-tr
 		fem = 1
-	human = Human.create(o, hash(display + str(global_position if is_inside_tree() else position)) & 0xffff, fem)
+	human = Human.create(HumanOutfit.linh_o(self) if o == "guard" else o, hash(display + str(global_position if is_inside_tree() else position)) & 0xffff, fem)
 	add_child(human)
 	human.play(Human.A_IDLE, 0.0)
 	human.anim.seek(randf() * 2.0)
 	if r == "guard":
-		human.set_weapon("sword")
+		human.set_show_gun(false)
+		human.set_arms("kiem_dai", "sung_ngan")
 	var label := Label3D.new()
 	label.text = tr(display)   # display_name giữ tiếng Việt (hash chọn ngoại hình), chỉ dịch lúc hiện
 	label.font_size = 44
@@ -121,7 +122,10 @@ func _process(delta: float) -> void:
 		if d < 5.0 and d > 0.3:
 			near = true
 			rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), 1.0 - exp(-5.0 * delta))
-			human.play(Human.A_TALK if d < 3.0 else Human.A_IDLE)
+			if BladeFear.bare(look_target):
+				_wary(to / d, d, delta)
+			else:
+				human.play(Human.A_TALK if d < 3.0 else Human.A_IDLE)
 	elif look_target != null:
 		# Người chơi đang lái tàu (nhân vật ẩn): xét theo camera.
 		var cam := get_viewport().get_camera_3d()
@@ -161,6 +165,28 @@ func _process(delta: float) -> void:
 	human.gait(Human.A_WALK, 1.3)
 
 
+## Người chơi cầm kiếm trần đứng gần: lính nhắc cất đi, dân thường lùi ra, người giữ việc đứng yên dè chừng.
+func _wary(dir: Vector3, d: float, delta: float) -> void:
+	if role == "guard":
+		if BladeFear.warn(self, look_target):
+			human.play(Human.A_TALK, 0.2)
+			_wait = 3.0
+		_wait -= delta
+		if _wait <= 0.0:
+			human.play(Human.A_IDLE, 0.25)
+		return
+	if role == "villager" and d < BladeFear.ROOM and _island != null and _island.has_method("height_local"):
+		var np := position - dir * BladeFear.BACK_V * delta
+		var h := float(_island.call("height_local", np.x, np.z))
+		if not _blocked_step(position, np) and absf(h - position.y) < 0.4 and h > 0.5:
+			position = Vector3(np.x, h, np.z)
+			human.gait(Human.A_WALK, -BladeFear.BACK_V, 0.2)
+			_back = true
+			_goal = _home
+			return
+	human.play(Human.A_IDLE, 0.25)
+
+
 ## Bước từ a tới b (toạ độ cục bộ của đảo) có lún vào chướng ngại của đảo hơn chỗ đang đứng không.
 func _blocked_step(a: Vector3, b: Vector3) -> bool:
 	var isl := _island as Island
@@ -186,7 +212,6 @@ func civ_hit(w: Node, dmg: float, from: Vector3, kind: String, essential: bool) 
 	var dir := global_position - from
 	dir.y = 0.0
 	FX.blood(w, at, dir)
-	FX.flash_body(human)
 	if kind == "sword":
 		FX.impact(w, at - dir.normalized() * 0.3, -dir)
 	hp -= dmg

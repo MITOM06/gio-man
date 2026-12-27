@@ -47,18 +47,21 @@ Mở `/Applications/Gió Mặn.app` → màn hình bắt đầu (Tiếp tục / 
 |---|---|
 | W A S D, Shift, Space | chạy, nước rút, nhảy |
 | C (bấm) | cúi lén / đứng dậy; cúi trong bụi rậm thì lính gần như không thấy |
+| R | rút kiếm / tra kiếm vào vỏ. Lúc thường tay không, kiếm nằm trong vỏ, súng trong bao; yên một lúc thì tự tra (tự tay bấm R rút thì cầm mãi). Cầm kiếm trần giữa phố thì dân dè chừng, lính tuần nhắc cất đi (không tính truy nã) |
+| Chuột trái khi kiếm còn trong vỏ | rút kiếm (khoảng nửa giây), bấm tiếp là chém liền; địch đã áp sát thì rút chém luôn một nhịp |
 | Chuột trái | chém, bấm liền ra combo ba nhát (lính đỡ được hai nhát đầu, nhát cuối thì không); đứng sau lưng lính chưa phát hiện thì thành hạ gục lén |
 | F / chuột trái khi đứng cao hơn lính 2–12 m (mái, tháp, đang bám vách) | lao xuống hạ gục, không mất máu vì rơi; hai tên đứng sát nhau thì hạ cả hai |
 | T | huýt sáo: tên gần nhất trong 18 m đi tới chỗ vừa huýt (nhớ lẩn đi trước khi nó tới) |
 | 3 / E (đi bộ) | đổi / dùng đồ ném: tiêu ngủ (40 giây), tiêu phát cuồng (15 giây), đạn khói (che 8 giây), dao ném. Mua ở cảng, mục Vũ khí |
 | Q (giữ) | đỡ đòn kiếm từ phía trước |
 | Space khi đang cầm kiếm và di chuyển | lăn né |
-| Chuột phải (giữ) + chuột trái | ngắm và bắn súng đang mang |
+| Chuột phải (giữ) + chuột trái | lấy súng từ chỗ đeo ra ngắm, bắn. Bắn xong tự nạp từng bước (cắn giấy, đổ thuốc, bỏ đạn, thông nòng, kéo cò) khi đứng hoặc đi chậm; chạy, chém, bị đánh thì ngừng rồi nạp tiếp phần còn lại |
 | 1 / 2 | đổi món cận chiến / đổi súng (trong số đã có) |
 | X | ăn thịt thú (hồi máu); đứng ở bếp tàu thì nấu thịt cho anh em |
 | L | xem thư trong chai đã nhặt |
 | Y (trên bờ, có anh em đi theo) | hô lệnh: 1 đi theo, 2 đứng yên, 3 tấn công chỗ đang nhìn (chuột trái chốt, Esc / chuột phải thôi), 4 tản ra chạy trốn, 5 quay về xuồng, 6 bảo vệ thuyền trưởng |
 | F ở bánh lái, gần bờ | bảng **đổ bộ** (tàu chạy chậm, bờ trong 300 m): ← → chọn số người, Enter đổ bộ, 1 đi một mình (tự chèo), 2 chỉ thả neo. Xuồng lớn chở tối đa 7 người, từ người thứ 8 hạ xuồng thứ hai |
+| F (mở rương, nhặt đồ, thắp đèn, kéo cần...) | có động tác thật; đồ chỉ về tay lúc tay chạm vật, bước đi hoặc bị đánh trước đó thì bỏ dở |
 | F | nói chuyện, mở rương, hạ gục lén, cầm lái, leo dây / leo thang tháp / thang mạn, xuống / lên hầm, mở / đóng cửa khoang thuyền trưởng, ngủ (giường thuyền trưởng), kiểm kho, phát rượu (bếp), tù binh (buồng giam) |
 
 | Leo trèo và lên xuống tàu (không dịch chuyển, đều là động tác) | |
@@ -97,7 +100,7 @@ Chung: `M` hải đồ (bấm vào cảng đã ghé để đi nhanh khi đang c�
 
 - **Đồ hoạ:** gỗ tàu, cát, cỏ, đá dùng texture ảnh chụp; bầu trời có mây trôi theo gió, sao đêm, mây bão; mặt biển ánh nắng xuyên đỉnh sóng, bọt sát mạn; thân tàu ướt và bám rêu ở mớn nước; cây, dừa, bụi có tán lá thật ở gần; thảm cỏ quanh chân (tắt ở mức đồ hoạ Thấp). Từ 0.32: tone mapping ACES, nắng có khối và bóng mềm 4 tầng, sương tán xạ phía mặt trời; biển phản chiếu trời theo góc nhìn, nước ven bờ trong thấy đáy và ngả xanh ngọc, sóng bạc đầu theo gió, vệt nước và sóng xoè sau đuôi tàu; công trình trên bờ (đá lát, kè, hải đăng, tường vôi, gạch, mái ngói, mái rơm) dùng vật liệu ảnh chụp theo kích thước thật.
 - **Biển:** hải đồ tròn bán kính 9,5 km (từ 0.31, trước là 6,1 km), 26 đảo; 10 cảng (7 trên đảo, 3 trên lục địa), 2 pháo đài, đảo núi lửa, phế tích trong rừng, hang, rạn đá ngầm; 12 điểm lặn. Hải tặc (cờ đen) tấn công khi thấy, tàu buôn (cờ xanh) bị bắn thì chạy, tàu tuần tra (cờ trắng) săn bạn khi bị truy nã; tàu buôn lớn đi thành đoàn có hộ tống.
-- **Vũ khí:** mang một món cận chiến và một khẩu súng; mua ở bảng cảng, mục **Vũ khí**. Kiếm cong, dao găm (nhanh, tầm ngắn), rìu đổ bộ (chậm, rất đau, 600 vàng), kiếm dài (tầm xa nhất, 900); súng ngắn, súng loe (bắn chùm, cận chiến, 1200), súng trường kíp (hai tay, xa và đau, nạp 5 giây, 1800). Súng dài không cầm thì đeo chéo lưng. Lính và thuỷ thủ cầm đủ loại; xạ thủ bắn qua mạn dùng súng trường.
+- **Vũ khí:** mang một món cận chiến và một khẩu súng; mua ở bảng cảng, mục **Vũ khí**. Kiếm cong, dao găm (nhanh, tầm ngắn), rìu đổ bộ (chậm, rất đau, 600 vàng), kiếm dài (tầm xa nhất, 900); súng ngắn, súng loe (bắn chùm, cận chiến, 1200), súng trường kíp (hai tay, xa và đau, nạp 5 giây, 1800). Súng dài không cầm thì đeo chéo lưng; kiếm dài và rìu đeo hông hoặc lưng, súng ngắn đeo ngực hoặc giắt thắt lưng tuỳ chọn (cùng mục đó hoặc bảng Cài đặt, nhớ theo file lưu). Lính và thuỷ thủ cầm đủ loại; xạ thủ bắn qua mạn dùng súng trường.
 - **Chế độ chiến đấu và khẩu lệnh:** vào trận thì chuông tàu đổ hồi, thuỷ thủ bỏ việc về trạm, nhạc đổi; khi lái có tiếng hô khẩu lệnh (căng / hạ buồm, nhổ / thả neo, khai hoả, cháy, thủng, áp mạn…). Giọng tạo bằng Piper, ghi công ở `licenses/voice-SOURCES.md`.
 - **Chiến lợi phẩm:** chiếm được tàu thì ngoài vàng và hàng còn chọn thêm một: vá thân +45% / vét thêm (+30% vàng) / phao tin đắm (truy nã giảm một sao) / gửi tàu về hạm đội. Bấm Esc coi như chọn vá.
 - **Chiến hạm huyền thoại** (dấu đầu lâu đỏ trên hải đồ): Bạch Cốt (lao húc), Hỏa Long Đỏ (rải thùng nổ, nã cối), Sương Ma (giữ cự ly, bắn rất trúng, kéo theo sương). Lại gần hang thì xuất hiện; hạ một lần được 8.000–16.000 vàng và đủ mảnh một thuyền phó Huyền thoại.
@@ -185,8 +188,10 @@ GM_NOSAVE=1 GM_SCENE=battle GM_SHOT=/tmp/b.png tools/run.sh 45 /tmp/b.log -w --r
 | `scripts/ship_builder.gd` | dựng hình tàu (thân, boong, khoang, cột, dây, buồm) từ bảng thông số |
 | `scripts/ship_layout.gd` | bố trí tàu dùng chung cho dựng hình và di chuyển: mặt boong, các tầng, cầu thang, khoang, vách, đường leo, giới hạn camera |
 | `scripts/ship.gd`, `cannonball.gd`, `enemy_ai.gd` | tàu, đạn pháo, AI tàu địch |
-| `scripts/human.gd` | người: model + animation, sơn quần áo theo khớp xương, mũ, mũ rơm, kiếm, súng |
-| `scripts/human_body.gd`, `human_cloth.gd` | thân người UBC trên bộ xương UAL; quần áo rộng (dời đỉnh thân ra dáng vải lúc đứng nghỉ, mỗi kiểu đồ một mesh dùng chung) |
+| `scripts/human.gd` | người: animation, chọn khuôn mặt / tóc / da, thay trang phục lúc đang chơi (`set_outfit`), độ nắm bàn tay, chớp mắt, mấp máy môi, kiếm, súng |
+| `scripts/human_outfit.gd` | bảng trang phục: mỗi bộ đồ một mã (kiểu cắt, màu, vải, độ cũ, mũ); quân phục ba nước, ba băng cướp, dân cảng |
+| `scripts/human_body.gd` | kho lưới người dựng sẵn (`assets/nguoi/`), bộ xương theo dáng người, vật liệu dùng chung, bảng màu từng người |
+| `tools/nguoi/` | bộ công cụ Python dựng người từ dữ liệu CC0: dáng, mặt, tóc, may quần áo, ghép kiểu, xuất cho Godot (thứ tự chạy ở đầu `dung.py`) |
 | `scripts/character.gd` | người chơi: đi trên bờ (vật lý), trên boong / khoang / chòi (công thức), leo, đánh, bắn |
 | `scripts/fighter.gd` | lính gác và thuỷ thủ do máy điều khiển: tuần tra, phát hiện, đấu kiếm, bắn súng |
 | `scripts/island.gd` | địa hình đảo, thị trấn, trại hải tặc, tháp, bụi rậm, rương |
@@ -196,6 +201,10 @@ GM_NOSAVE=1 GM_SCENE=battle GM_SHOT=/tmp/b.png tools/run.sh 45 /tmp/b.log -w --r
 | `scripts/ocean.gd`, `waves.gd`, `shaders/` | mặt biển, sóng, bầu trời, thân tàu, buồm, cờ, lá, cỏ |
 | `scripts/mates.gd`, `mate_panel.gd` | thuyền phó: danh sách, sức, mảnh, bảng giao diện |
 | `scripts/weapons.gd`, `aim_pose.gd` | danh mục và hình vũ khí, dáng cầm súng hai tay |
+| `scripts/arms_rig.gd`, `worn_gear.gd`, `arms_mesh.gd` | chỗ đeo vũ khí (bảng `CARRY` / `GUN_CARRY`: xương + độ lệch), vỏ, bao, dây đeo |
+| `scripts/human_act.gd`, `act_pose.gd`, `act_defs.gd` | máy diễn động tác tay theo mốc (IK hai tay chồng lên animation) và bảng các động tác: rút / tra, nạp đạn, mở rương, cạy khoá, nhặt, uống... |
+| `scripts/hand_deed.gd`, `chest_act.gd` | việc tay của người chơi (`ch.deed.start(...)`, `ch.deed.pick_lock(...)`), rương có nắp mở |
+| `scripts/sword_feel.gd`, `blade_fear.gd` | đà và trọng tâm khi đánh kiếm; dân, lính thấy kiếm trần giữa phố |
 | `scripts/tree_mesh.gd`, `grass_field.gd` | cây / dừa / bụi nhìn gần, thảm cỏ quanh camera |
 | `scripts/sfx.gd`, `audio/` | âm thanh và nhạc |
 
@@ -205,14 +214,14 @@ Robot chơi thử ngẫu nhiên (đánh, áp mạn, cập bến, mua bán, săn 
 
 Robot chơi dài theo cốt truyện (~40 phút game, ~4 phút máy): `GM_SCENE=playtest` (`tools/playtest.gd`; chạy `--headless --fixed-fps 30`). Ra khơi, đánh và áp mạn, dò Đảo Rùa, cập Kim Sa / Vọng Hải / Lam Hải, đi bộ đường đất lục địa, Tháp Mỏm Đá, Vòng Đá Ba Gió, trùm, săn, lặn, ngủ, và lưu / nạp lại thật (thoát ra menu, nạp file) khi không có `GM_NOSAVE` (đặt `HOME` là thư mục tạm). Mỗi giây soát: người rơi xuyên đất / bay / kẹt nước, tàu mắc cạn / kẹt, vàng và hàng âm, chết ngoài trận; đếm node (nghi rò rỉ), lỗi SCRIPT ERROR / "previously freed", FPS. Cuối log có `PT BAD` (lỗi) và `PT note` (chỗ robot phải lách). Chạy một phần: `GM_PT_LEGS=start,scout`; gỡ lỗi đường đi bộ: `GM_PT_PROBE="x,z,tx,tz"`.
 
-Kịch bản thử: `grapple` (móc câu áp mạn hai chiều; `GM_PART=low,high,raid,near`), `stealth`, `mainland`, `shore`, `seabed`, `charge`, `paint`, `bottles`, `wildlife`, `econ` (vàng / giờ từng nguồn), `swimhull`, `sinkstraight`, `cabin`, `hatchdoor`, `gundeck`, `fxshow` (`GM_FXPART=muzzle|hits|boom|big|ball`), `fxbench`, `nations`, `duel` (robot đấu trùm, `GM_DUEL`), `swivel`, `storm`, `home`, `treasure`, `legends`, `fleet`, `h2`, `h1`, `mates`, `combat` (chế độ chiến đấu + khẩu lệnh), `rowback`, `hire`, `arms` (mọi vũ khí), `handling` (đo cảm giác lái), `ai_sail` (tàu địch tự chạy), `helm_cam`, `gfx` (6 góc máy cố định + FPS để so đồ hoạ; `GM_WX=storm` để xem giông), `course` (người lái đi vòng mọi cảng; chạy `--headless --fixed-fps 20` cho nhanh), `morale`, `surrender`, `fire`, `repair` (vá thân tới 40%), `sailtear` (buồm rách / vá buồm), `gunbreak` (pháo hỏng / sửa pháo), `muskets`, `life`, `guns`, `crew`, `decks`, `gangway`, `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `parkour`, `hunt`, `fort`, `crowd`, `ambience`, `weapons`, `economy`, `quest`, `story2` (đi hết hồi 2 cốt truyện, in `STORY2 OK`), `weather`, `perf`, `fps` (đo FPS bốn cảnh nặng), `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
+Kịch bản thử: `dongtac` (động tác tay, `GM_PART=kiem,sung,linh,ruong,viec,hoi,khoa,danh,deo,pho`; có cửa sổ + `--fixed-fps 60` + `GM_FILM=<thư mục>` thì chụp mỗi 0,1 s từ nhiều phía), `grapple` (móc câu áp mạn hai chiều; `GM_PART=low,high,raid,near`), `stealth`, `mainland`, `shore`, `seabed`, `charge`, `paint`, `bottles`, `wildlife`, `econ` (vàng / giờ từng nguồn), `swimhull`, `sinkstraight`, `cabin`, `hatchdoor`, `gundeck`, `fxshow` (`GM_FXPART=muzzle|hits|boom|big|ball`), `fxbench`, `nations`, `duel` (robot đấu trùm, `GM_DUEL`), `swivel`, `storm`, `home`, `treasure`, `legends`, `fleet`, `h2`, `h1`, `mates`, `combat` (chế độ chiến đấu + khẩu lệnh), `rowback`, `hire`, `arms` (mọi vũ khí), `handling` (đo cảm giác lái), `ai_sail` (tàu địch tự chạy), `helm_cam`, `gfx` (6 góc máy cố định + FPS để so đồ hoạ; `GM_WX=storm` để xem giông), `course` (người lái đi vòng mọi cảng; chạy `--headless --fixed-fps 20` cho nhanh), `morale`, `surrender`, `fire`, `repair` (vá thân tới 40%), `sailtear` (buồm rách / vá buồm), `gunbreak` (pháo hỏng / sửa pháo), `muskets`, `life`, `guns`, `crew`, `decks`, `gangway`, `sail`, `battle`, `port`, `shop`, `map`, `help`, `deck`, `camp`, `board`, `dive`, `parkour`, `hunt`, `fort`, `crowd`, `ambience`, `weapons`, `economy`, `quest`, `story2` (đi hết hồi 2 cốt truyện, in `STORY2 OK`), `weather`, `perf`, `fps` (đo FPS bốn cảnh nặng), `auto` (cuối `scripts/world.gd`); đặt `GM_SHIP=<id thuyền>` để thử với thuyền khác. Xem riêng từng phần: `tools/showcase.tscn` (tàu), `tools/island_view.tscn` (đảo), `tools/human_view.tscn` (người), `tools/audio_check.tscn` (âm thanh).
 
 Lưu ý khi build: tên file bên trong `.app` phải không dấu. Tên có dấu làm chữ ký báo `sealed resource is missing or invalid`; `tools/build_app.sh` đã xử lý bằng cách ghi tên hiển thị vào `Info.plist` rồi ký lại.
 
 ## Asset bên ngoài (CC0, riêng phông chữ Alegreya Sans / Alegreya SC theo OFL; giấy phép trong `licenses/`)
 
 - Người và animation: **Quaternius Universal Animation Library** và **Universal Animation Library 2** (bản Standard).
-- Thân người có da, mặt, mắt, tóc, râu, lông mày: **Quaternius Universal Base Characters** (bản Standard miễn phí, chỉ có dáng "Superhero" nam / nữ; `assets/ubc/`, texture thu về 1K, glTF bỏ ảnh nhúng). Thân được làm mượt chỗ có quần áo cho bớt cơ bắp. Quần áo rộng như vải thật (O5b, `scripts/human_cloth.gd`): đỉnh thân chỗ có vải được dời ra dáng áo / quần rộng ngay lúc đứng nghỉ rồi để skinning kéo theo xương — thân áo rủ thẳng từ ngực / bả vai (nữ không lộ dáng ngực), tay áo và ống quần ống tròn nở dần, đáy quần thấp, vạt áo buông dưới thắt lưng, gấu / miệng tay lượn vào trong tô tối như lòng vải, giày mũi tròn; không thêm tam giác hay draw call (mỗi kiểu tay dài / ngắn, ủng / giày, cổ chữ V, thắt lưng một mesh dùng chung theo giới). Màu và vùng vải tô bằng shader (`shaders/human_body.gdshader`); tóc / mắt / mũ / nón lá (vòng nan tre, gân lá, quai) gộp một mesh (`shaders/human_body_head.gdshader`). Khoảng một nửa dân thị trấn (dân thường, quán rượu) và ~30% lái buôn là nữ, NPC tên "Bà / Cô…" là nữ; thuỷ thủ, hải tặc, lính giữ nam. Xem cả hàng: `tools/people_view.tscn` (góc `front|back|side|quarter|head|feet|shoe`, nhóm `mix|crew|town|skins|few|duo`, thêm tên animation + thời điểm để xem dáng chạy / đánh / leo, vd `-- out.png quarter few Sprint 0.3`).
+- Thân người, khuôn mặt, da, mắt, tóc, râu, giày: dữ liệu **MakeHuman** (CC0; chỉ dùng dữ liệu, không dùng mã), quần áo và mũ tự may bằng mã trong `tools/nguoi/`, ảnh vải của **Poly Haven**. Nguồn từng món: `licenses/nguoi-SOURCES.md`. (`assets/ubc/` là thân người cũ, không còn dùng.)
 - Nhà trong thị trấn: **Quaternius Medieval Village MegaKit**.
 - Cây, đá, lều, rào, sạp chợ: **Kenney Nature Kit**, **Kenney Survival Kit**.
 - Thùng, rương, tháp, xuồng, cờ: **Kenney Pirate Kit**.

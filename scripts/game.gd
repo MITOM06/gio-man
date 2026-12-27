@@ -226,6 +226,7 @@ var kit := {"bang": 3}  # đồ hồi máu + đồ lén lút đang mang: id -> s
 var kit_tool := ""     # món đang chọn (phím 3)
 var melee := "kiem_cong"         # đang mang
 var gun := "sung_ngan"
+var wear := {"kiem": "hong", "sung": "nguc"}      # chỗ đeo kiếm dài / rìu và súng ngắn (ArmsRig.WEAR)
 var mates: Dictionary = {}       # thuyền phó đã chiêu mộ: id -> {lv, star} (scripts/mates.gd)
 var shards: Dictionary = {}      # mảnh thuyền phó: id -> số mảnh
 var mate := ""                   # đang mang
@@ -346,7 +347,7 @@ func save_data() -> Dictionary:
 		"gold": gold, "owned": owned, "current": current, "hp_frac": hp_frac,
 		"chests": chests_opened, "last_port": last_port, "sunk": sunk_count, "notoriety": notoriety, "forts": forts, "res": res, "ship_upgrades": ship_upgrades, "gear": gear, "day_count": day_count, "hints": hints,
 		"discovered": discovered, "viewpoints": viewpoints, "wrecks": wrecks, "day_time": day_time, "quests": quests, "weather": weather,
-		"crew": crew, "crew_seq": crew_seq, "prisoners": prisoners, "morale": morale, "crew_boost": crew_boost, "arms": arms_owned, "melee": melee, "gun": gun, "mates": mates, "shards": shards, "mate": mate, "fleet": fleet, "legends": legends, "map_pieces": map_pieces, "map_spot": map_spot, "maps_dug": maps_dug, "home": home,
+		"crew": crew, "crew_seq": crew_seq, "prisoners": prisoners, "morale": morale, "crew_boost": crew_boost, "arms": arms_owned, "melee": melee, "gun": gun, "wear": wear, "mates": mates, "shards": shards, "mate": mate, "fleet": fleet, "legends": legends, "map_pieces": map_pieces, "map_spot": map_spot, "maps_dug": maps_dug, "home": home,
 		"paint": paint, "paint_owned": paint_owned,
 		"bottles": bottles, "bottle_arcs": bottle_arcs, "bottle_hints": bottle_hints,
 		"charges": charges, "ruins": ruins, "frost": frost, "north": north, "town": town, "burglary": burglary, "kit": kit, "kit_tool": kit_tool,
@@ -512,6 +513,7 @@ func apply_save(d: Dictionary) -> void:
 		melee = "kiem_cong"
 	if not Weapons.GUNS.has(gun) or not arms_owned.has(gun):
 		gun = "sung_ngan"
+	wear = ArmsRig.clean_wear(d.get("wear", null))
 	if not owned.has(current):
 		current = "thuyen_chai"
 	ammo = Ammo.clean(d.get("ammo", null))   # save cũ chưa có đạn: để rỗng, Ammo.stock() cấp kho theo tàu đang dùng
