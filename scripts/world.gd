@@ -763,7 +763,7 @@ func player_aboard() -> bool:
 
 
 func ui_blocked() -> bool:
-	return hud.modal != "" or _dead or swivel_at >= 0 or gun_at.x >= 0 or stern_at
+	return hud.modal != "" or _dead or swivel_at >= 0 or gun_at.x >= 0 or stern_at or halls != null and halls.homes.busy()
 
 
 var _foe_cache := {}
@@ -5144,6 +5144,9 @@ func _update_foot() -> void:
 		if not _gangway.is_empty():
 			var foot_g: Vector3 = player_ship.visual.to_global(_gangway.foot)
 			_add_opt(best, p.distance_to(foot_g), 2.2, {"type": "gang_up", "text": tr("[F] Leo thang lên tàu")})
+	elif ch.ship == null and ch.level == "wall":
+		for wo: Array in halls.homes.wall_options(ch.global_position):      # thang bên hông nhà, cạnh cửa sổ lầu
+			_add_opt(best, float(wo[0]), float(wo[1]), wo[2])
 	elif ch.ship == null and ch.level == "swim":
 		var p2 := ch.global_position
 		var lo2: Dictionary = landing.foot_option(p2 + Vector3(0, 1.0, 0))
@@ -5249,7 +5252,7 @@ func _update_foot() -> void:
 		hud.set_prompt(tr("W / S: leo lên / xuống"))
 	elif ch.level == "hull":
 		hud.set_prompt(tr("W / S: leo thang  ·  Space: nhảy ra  ·  C: buông tay"))
-	elif ch.level == "wall":
+	elif ch.level == "wall" and _foot_opt.is_empty():
 		hud.set_prompt(tr("W A S D: leo  ·  Space + W: bật lên  ·  Space: nhảy ra  ·  C: buông tay"))
 	elif _foot_opt.is_empty() and ch.level == "swim" and not nearby_ships(ch.global_position, 8.0).is_empty():
 		hud.set_prompt(tr("Bơi tới thang gỗ bên mạn tàu để leo lên"))
@@ -10286,6 +10289,10 @@ func _run_scenario() -> void:
 		"halls":
 			# AF3: vào nhà lớn, việc làm trong nhà, vật ngoài phố (tools/hall_test.gd, chia phần bằng GM_PART). In "HALLS OK".
 			await (load("res://tools/hall_test.gd") as Script).call("run", self)
+			get_tree().quit()
+		"trom":
+			# AM2: vào trộm nhà dân (tools/trom_test.gd, chia phần bằng GM_PART). In "TROM OK".
+			await (load("res://tools/trom_test.gd") as Script).call("run", self)
 			get_tree().quit()
 		"hoply":
 			# AF6: các chỗ chưa hợp lý đã sửa (tools/hoply_test.gd, chia phần bằng GM_PART). In "HOPLY OK".
