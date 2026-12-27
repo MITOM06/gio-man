@@ -174,6 +174,7 @@ var _env: Environment
 var atmos: Atmos               # trời, mây, màu nắng (scripts/atmos.gd)
 var _sun: DirectionalLight3D
 var _water_k := 0.0             # 0 = camera trên mặt nước, 1 = dưới nước
+var _hold_k := 0.0              # 1 = đang ở khoang dưới
 var _site_hint := 0.0
 ## Ánh sáng nền (trên mặt nước). Chu kỳ ngày đêm (scripts/daynight.gd) ghi vào đây; cảnh dưới nước pha từ đây.
 var sky_base := {"sun": 1.25, "sun_color": Color(1.0, 0.96, 0.88), "fog_color": Color(0.66, 0.80, 0.92), "fog_density": 0.00028}
@@ -4562,6 +4563,8 @@ func _process(delta: float) -> void:
 		for e_s: Variant in enemies:
 			if e_s != below_on:
 				ships.append(e_s)
+		ocean.busy = not _boarding.is_empty()
+		atmos.busy = ocean.busy
 		ocean.follow(cam.global_position, ships, mode == Mode.FOOT and character.level == "hold" and not gun_aim_view)
 	_update_presence()
 	_update_room()
@@ -4630,7 +4633,10 @@ func _update_underwater(delta: float, cam: Camera3D) -> void:
 	# Ánh sáng nền lấy từ trời; dưới nước đổi sang màu nước (ambient_light_energy chỉ nhân vào màu này, không vào phần trời).
 	var wet := Color(avg.r * 0.35, avg.g * 1.15, avg.b * 1.1) * lerpf(1.6, 0.55, deep)
 	_env.ambient_light_sky_contribution = lerpf(0.8, 0.0, k)
-	_env.ambient_light_color = (avg * (1.0 + 0.9 * atmos.night)).lerp(wet, k).linear_to_srgb()
+	# Trong khoang kín, đèn hắt qua lại giữa các vách gỗ: thêm chút ánh ấm cho vách khuất đèn khỏi đen kịt ban đêm.
+	var in_hold := mode == Mode.FOOT and character.ship != null and character.level == "hold"
+	_hold_k = move_toward(_hold_k, 1.0 if in_hold else 0.0, delta * 1.5)
+	_env.ambient_light_color = (avg * atmos.fill + Color(0.22, 0.14, 0.08) * _hold_k).lerp(wet, k).linear_to_srgb()
 	_sun.light_energy = lerpf(sun_e, sun_e * lerpf(0.64, 0.24, deep), k)
 	_sun.light_color = (sky_base["sun_color"] as Color).lerp(Color(0.55, 0.85, 0.95), k)
 	hud.set_water_tint(k, deep)

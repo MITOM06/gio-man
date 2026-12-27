@@ -11,6 +11,13 @@ var mat: ShaderMaterial
 var fft: SeaFFT
 var _parts: Array[MeshInstance3D] = []
 var _lift := 1.0
+## Đang áp mạn: gợn nhỏ tính cách khung, bỏ soi bóng, nhường máy cho cả trăm người trên boong.
+var busy := false:
+	set(v):
+		if v != busy:
+			busy = v
+			_quality()
+var _inland := false                    # người chơi ở sâu trong đất liền
 var _lit := false             # đã có Atmos cấp trời
 
 
@@ -36,7 +43,7 @@ func _exit_tree() -> void:
 
 
 func _quality() -> void:
-	mat.set_shader_parameter("ssr", 1.0 if Settings.quality >= 2 else 0.0)
+	mat.set_shader_parameter("ssr", 1.0 if Settings.quality >= 2 and not busy else 0.0)
 
 
 ## Vành thứ i cách tâm r(i): bước vành = bước cung ở gần (ô gần vuông), xa quá 900 m thì vành thưa hẳn vì sóng ở đó chỉ còn là màu.
@@ -60,7 +67,9 @@ func _build() -> void:
 			for j in per + 1:
 				var a := (s * per + j) * ang
 				v.append(Vector3(cos(a) * rings[i], 0.0, sin(a) * rings[i]))
-		for i in rings.size() - 1:
+		# Vành ngoài trước, vành trong sau: mặt nước là vật trong suốt nên không che nhau bằng depth, tam giác nào vẽ sau thì đè lên.
+		# Camera luôn ở tâm lưới nên thứ tự này cho đỉnh sóng gần che sóng xa.
+		for i in range(rings.size() - 2, -1, -1):
 			for j in per:
 				var a0 := i * (per + 1) + j
 				var b0 := a0 + per + 1
@@ -118,6 +127,7 @@ func light(at: Atmos, lamp: DirectionalLight3D) -> void:
 	mat.set_shader_parameter("sky_avg", Vector3(at.sky_avg.r, at.sky_avg.g, at.sky_avg.b))
 	mat.set_shader_parameter("cloud_at", Vector4(at.wind_uv.x, at.wind_uv.y, Atmos.WX_KM, at.cover if by_sun else 0.0))
 	mat.set_shader_parameter("refl_tex", at.refl)
+	_inland = at.over_land > 0.6
 
 
 ## Bỏ mặt nước trong lòng xuồng săn: (x, z, hướng, bật).
@@ -137,7 +147,7 @@ func follow(cam_pos: Vector3, ships: Array, mask_hull := false) -> void:
 	# Gió càng to gợn càng dựng: lặng 0,15 .. bão 1.
 	var w := clampf(Waves.wind, 0.05, 1.2)
 	fft.gain = Vector4(lerpf(0.38, 1.05, w), lerpf(0.55, 1.05, w), lerpf(0.72, 1.0, w), 0.0)
-	fft.step(Waves.time)
+	fft.step(Waves.time, _inland or busy)
 
 	var data := PackedVector4Array()
 	var dims := PackedVector4Array()

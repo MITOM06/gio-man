@@ -17,6 +17,7 @@ uniform vec3 moon_disc = vec3(0.0);
 uniform float star_alpha = 0.0;
 uniform vec3 ground = vec3(0.1);      // sáng hắt từ dưới lên (đất / biển), chỉ vào ánh sáng nền
 uniform float amb_gain = 1.0;
+uniform vec4 murk = vec4(0.0);        // giông: kẽ mây cũng xám (rgb), a = bao nhiêu
 
 vec2 hemi_uv(vec3 d) {
 	vec2 q = d.xz / (abs(d.x) + d.y + abs(d.z));
@@ -78,7 +79,7 @@ void sky() {
 	vec3 d = EYEDIR;
 	float el = asin(clamp(d.y, -1.0, 1.0));
 	vec2 duv = vec2(SKY_COORDS.x, 0.5 + 0.5 * sqrt(max(el, 0.0015) / (0.5 * PI)));
-	vec3 col = textureLod(dome, duv, 0.0).rgb;
+	vec3 col = mix(textureLod(dome, duv, 0.0).rgb, murk.rgb, murk.a);
 	vec3 up = normalize(vec3(d.x, max(d.y, 0.0005), d.z));
 	vec4 c = clouds(up, AT_CUBEMAP_PASS);
 	if (AT_CUBEMAP_PASS) {

@@ -7,9 +7,10 @@ render_mode world_vertex_coords, cull_disabled, ambient_light_disabled;
 
 uniform sampler2DArray wave_disp : filter_linear_mipmap, repeat_enable, hint_default_black;
 uniform sampler2DArray wave_slope : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_black;
+uniform sampler2DArray wave_slope2 : filter_linear_mipmap, repeat_enable, hint_default_black;   // cùng ảnh, lọc thường (rẻ) cho lớp nhỏ nhất
 uniform vec3 fft_size = vec3(47.0, 13.0, 3.7);
 uniform float fft_on = 1.0;
-uniform sampler2D foam_tex : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_black;   // R ren bọt, G bọt vụn, B vệt theo gió
+uniform sampler2D foam_tex : filter_linear_mipmap, repeat_enable, hint_default_black;   // R ren bọt, G bọt vụn, B vệt theo gió
 uniform sampler2D wx_tex : filter_linear_mipmap, repeat_enable, hint_default_black;
 uniform sampler2D refl_tex : filter_linear_mipmap, repeat_disable, hint_default_black;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
@@ -186,7 +187,7 @@ void fragment() {
 	vec4 s0 = texture(wave_slope, vec3(flat_xz / fft_size.x, 0.0), soft);
 	// Lớp giữa xoay đi một góc để ô lặp không trùng hàng với lớp lớn.
 	vec4 s1 = texture(wave_slope, vec3(flat_xz / fft_size.y, 1.0), soft);
-	vec4 s2 = texture(wave_slope, vec3(flat_xz / fft_size.z, 2.0), soft);
+	vec4 s2 = texture(wave_slope2, vec3(flat_xz / fft_size.z, 2.0), soft);
 	g += (s0.xy + s1.xy + s2.xy) * small;
 	var += (max(s0.w - dot(s0.xy, s0.xy), 0.0) + max(s1.w - dot(s1.xy, s1.xy), 0.0) + max(s2.w - dot(s2.xy, s2.xy), 0.0)) * small * small;
 	jac = s0.z * 0.75 + s1.z * 0.5;
@@ -201,7 +202,8 @@ void fragment() {
 	var += 0.0007;
 	v_rough = var;
 	v_foam = 0.0;
-	v_sun = sun_fix * mix(1.0, 0.30, cloud_shade(wpos.xz));
+	float cloud_k = mix(1.0, 0.30, cloud_shade(wpos.xz));
+	v_sun = sun_fix * cloud_k;
 
 	if (!FRONT_FACING) {
 		// ---- Từ dưới nước nhìn lên: trong vòng Snell thấy trời, ngoài vòng mặt nước soi lại lòng nước ----
@@ -237,6 +239,8 @@ void fragment() {
 	float hull_foam = 0.0;
 	float hull_near = 0.0;
 	float hull_ao = 1.0;
+	vec3 bot = (INV_VIEW_MATRIX * vec4(view.xyz, 1.0)).xyz;    // điểm nhìn thấy sau mặt nước
+	float on_hull = 0.0;                                       // 1 = điểm đó là thân tàu chìm, không phải đáy nông
 	float wob = textureLod(foam_tex, wpos.xz * 0.045 + vec2(wave_time * 0.013, -wave_time * 0.009), 2.0).g;
 	float wake = 0.0;
 	float churn = 0.0;
@@ -255,6 +259,13 @@ void fragment() {
 		float lz = -dot(rel, vec2(-sin(hd), -cos(hd)));
 		float lx = dot(rel, vec2(cos(hd), -sin(hd)));
 		float sp = clamp(ship_data[i].w / 12.0, 0.0, 1.0);
+		if (on_hull < 0.5 && water_depth < 60.0 && abs(lz) < hl + 60.0 && abs(lx) < hb + 60.0 && hull_dist(i, bot.xz) < 1.5) {
+			on_hull = 1.0;
+		}
+		// Ngoài vùng sát mạn và ngoài nêm sóng sau tàu thì con tàu này không ảnh hưởng gì tới điểm này.
+		if (lz < -hl - 14.0 || abs(lx) > hb + 14.0 + max(lz + hl, 0.0) * 0.60) {
+			continue;
+		}
 		if (abs(lz) < hl + 12.0 && abs(lx) < hb + 12.0) {
 			float d0 = hull_dist(i, wpos.xz);
 			hull_near = max(hull_near, 1.0 - smoothstep(4.0, 9.0, d0));
@@ -269,7 +280,7 @@ void fragment() {
 		}
 		// Lằn nước sau lái: nước bọt khí cuộn lên, loe rất chậm; bọt tan dần còn mặt nước lì hơn chung quanh.
 		float bh = max(lz - hl * 0.8, 0.0);
-		float mean = (textureLod(foam_tex, vec2(lz * 0.006, hd) + ship_data[i].xy * 0.0004, 1.0).g - 0.5) * min(bh * 0.05, 3.0);
+		float mean = (textureLod(foam_tex, vec2(lz * 0.006, hd) + ship_data[i].xy * 0.0004, 4.0).g - 0.5) * min(bh * 0.05, 3.0);
 		float width = hb * (0.55 + 0.25 * sp) + bh * 0.055;
 		float core = step(0.0, lz - hl * 0.8) * (1.0 - smoothstep(width * 0.15, width * 1.15, abs(lx + mean)));
 		wake = max(wake, core * sp * (exp(-bh / (6.0 + 13.0 * sp)) * 0.72 + 0.42 * exp(-bh / (70.0 * sp + 6.0))));
@@ -317,7 +328,7 @@ void fragment() {
 	float rfade = smoothstep(0.0, 0.08, min(edge.x, edge.y));
 	vec3 nflat = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	vec2 ruv = SCREEN_UV + (NORMAL.xy - nflat.xy) * 0.10 * rfade * clamp(water_depth / 2.5, 0.0, 1.0) / (1.0 + dist * 0.06);
-	float rd = texture(depth_tex, ruv).x;
+	float rd = textureLod(depth_tex, ruv, 0.0).x;
 	vec4 rview = INV_PROJECTION_MATRIX * vec4(ruv * 2.0 - 1.0, rd, 1.0);
 	rview.xyz /= rview.w;
 	float rdiff = -rview.z + VERTEX.z;
@@ -328,16 +339,20 @@ void fragment() {
 	float path = mix(max(rdiff, 0.0), 100.0, hull_near);
 	path = path * (1.0 + 1.2 * beast_near) + 0.35 * beast_near;
 	float slant = clamp(abs(to_cam.y) / max(dist, 0.001) + 0.08, 0.0, 1.0);
-	// Độ sâu thẳng đứng: từ mặt nước tới đáy nhìn thấy ở điểm ảnh này.
-	float vdepth = min(water_depth, 100.0) >= 99.0 ? 100.0 : max(wpos.y - (INV_VIEW_MATRIX * vec4(view.xyz, 1.0)).y, 0.0);
+	// Độ sâu thẳng đứng: từ mặt nước tới đáy nhìn thấy ở điểm ảnh này. Nhìn sượt qua cả quãng nước dài (đỉnh sóng che trước bãi
+	// đảo xa) thì cũng là nước sâu.
+	float vdepth = on_hull > 0.5 || water_depth >= 99.0 ? 100.0 : max(max(wpos.y - bot.y, 0.0), water_depth * 0.05);
 	vec3 trans = exp(-absorb * path * (1.0 + storm_amt)) * (1.0 - 0.3 * beast_near);
 	// Đáy sâu quá vài mét thì coi như không thấy (đáy đảo có mép lưới bậc thang ở ~10 m sâu).
-	trans *= 1.0 - smoothstep(3.0, 7.5, path * slant);
-	vec3 bottom = texture(screen_tex, ruv).rgb;
+	trans *= 1.0 - smoothstep(1.8, 6.5, path * slant);
+	vec3 bottom = vec3(0.0);
+	if (path * slant < 6.5) {
+		bottom = textureLod(screen_tex, ruv, 0.0).rgb;
+	}
 
 	// ---- Lòng nước ----
 	float sun_up = max(sun_dir.y, 0.0);
-	vec3 sun_here = sun_rgb * mix(1.0, 0.30, cloud_shade(wpos.xz));
+	vec3 sun_here = sun_rgb * cloud_k;
 	vec3 body = mix(shallow_color, deep_color, smoothstep(0.4, 6.5, vdepth));
 	body = mix(body, vec3(0.016, 0.034, 0.038), storm_amt * 0.6);
 	body = mix(body, vec3(0.055, 0.150, 0.150), churn * 0.40);     // bọt khí li ti trong lằn nước: sáng, ngả ngọc
@@ -358,8 +373,8 @@ void fragment() {
 	vec3 r = reflect(-v, nw);
 	r.y = abs(r.y) + sig * 0.55;
 	r = normalize(r);
-	vec3 refl = textureLod(refl_tex, hemi_uv(r), clamp(0.8 + sig * 16.0, 0.0, 4.5)).rgb;
-	if (ssr > 0.5 && fres > 0.03 && dist < 220.0) {
+	vec3 refl = textureLod(refl_tex, hemi_uv(r), clamp(3.2 + sig * 9.0, 0.0, 4.8)).rgb;
+	if (ssr > 0.5 && storm_amt < 0.4 && fres > 0.05 && dist < 160.0) {
 		// Dò trên ảnh cảnh: bóng mạn tàu, cọc bến, vách đá. Trượt ra ngoài khung hoặc trúng vật ở trước thì lấy trời.
 		vec3 vr = normalize((VIEW_MATRIX * vec4(normalize(mix(r, reflect(-v, vec3(0.0, 1.0, 0.0)), 0.35)), 0.0)).xyz);
 		float st = 0.5 + dist * 0.035;
@@ -377,7 +392,7 @@ void fragment() {
 				if (gap < st * 1.6 + 0.4 && sd > 0.0) {
 					vec2 ed = smoothstep(vec2(0.0), vec2(0.08), min(suv, 1.0 - suv));
 					vec3 hit = (INV_VIEW_MATRIX * vec4(sv.xyz / sv.w, 1.0)).xyz;
-					refl = mix(refl, textureLod(screen_tex, suv, 0.0).rgb, ed.x * ed.y * smoothstep(-0.1, 0.5, hit.y) * (1.0 - smoothstep(140.0, 220.0, dist)));
+					refl = mix(refl, textureLod(screen_tex, suv, 0.0).rgb, ed.x * ed.y * smoothstep(-0.1, 0.5, hit.y) * (1.0 - smoothstep(100.0, 160.0, dist)) * smoothstep(0.05, 0.09, fres));
 				}
 				break;
 			}
@@ -401,8 +416,10 @@ void fragment() {
 	float foam = lace(clamp(cap * 1.15, 0.0, 1.0), web * 0.75 + fine * 0.25) * 0.95;
 	// Bọt cũ tan mỏng thành màng ren ở sườn sau, và vệt dài theo gió khi trời nổi.
 	foam = max(foam, lace(clamp((jac * 0.40 + 0.34 * smoothstep(0.45, 0.95, patchy)) * windy * mix(0.55, 1.15, smoothstep(-0.8, 0.6, hk)), 0.0, 0.62), web) * 0.40);
-	float streak = texture(foam_tex, wuv * vec2(0.010, 0.030) - vec2(t * 0.006, 0.0)).b;
-	foam = max(foam, streak * smoothstep(0.45, 1.0, wind_amt) * (0.22 + 0.45 * storm_amt) * smoothstep(0.35, 0.8, f1));
+	if (wind_amt > 0.45) {
+		float streak = texture(foam_tex, wuv * vec2(0.010, 0.030) - vec2(t * 0.006, 0.0)).b;
+		foam = max(foam, streak * smoothstep(0.45, 1.0, wind_amt) * (0.22 + 0.45 * storm_amt) * smoothstep(0.35, 0.8, f1));
+	}
 	// Ven bờ: từng đợt sóng vỡ chạy vào bãi, để lại màng bọt loang.
 	float shore = 1.0 - smoothstep(0.0, 2.3, vdepth);
 	if (shore > 0.001) {

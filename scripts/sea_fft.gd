@@ -18,6 +18,7 @@ var gain := Vector4(0.5, 0.8, 0.9, 0.0)   # độ cao từng lớp so với bi�
 var foam_at := Vector4(0.35, 0.2, 0.0, 0.0)
 var _rt := {}
 var _t := 0.0
+var _odd := false
 
 
 func _init() -> void:
@@ -37,11 +38,16 @@ func release() -> void:
 func bind(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("wave_disp", disp)
 	m.set_shader_parameter("wave_slope", slope)
+	m.set_shader_parameter("wave_slope2", slope)
 	m.set_shader_parameter("fft_size", Vector3(SIZE[0], SIZE[1], SIZE[2]))
 
 
-func step(time: float) -> void:
+## far: người chơi ở sâu trong đất liền, gợn sóng ngoài kia chỉ còn vài điểm ảnh -> tính cách khung.
+func step(time: float, far := false) -> void:
 	if not ok or frozen:
+		return
+	_odd = not _odd
+	if far and _odd:
 		return
 	var dt := clampf(time - _t, 0.0, 0.1)
 	_t = time
@@ -112,7 +118,9 @@ func _rt_init() -> void:
 			v.append(rd.texture_create_shared_from_slice(RDTextureView.new(), t, 0, m, 1, SLICE_ARRAY))
 		views.append_array(v)
 		for m2 in range(1, MIPS):
-			(_rt["mipset"] as Array).append([_uset(rd, "mip", [v[m2]], [sm, v[m2 - 1]]), N >> m2])
+			(_rt["mipset"] as Array).append([_uset(rd, "mip", [v[m2]], [sm, v[m2 - 1]]), N >> m2, m2])
+	# Cùng một cỡ thì ảnh độ dời và ảnh độ dốc tính song song: xếp cạnh nhau để chỉ chờ nhau một lần mỗi cỡ.
+	(_rt["mipset"] as Array).sort_custom(func(p: Array, q: Array) -> bool: return p[2] < q[2])
 	_rt["views"] = views
 	_rt["s_buoc"] = _uset(rd, "buoc", [h0, a, b])
 	_rt["s_fft"] = _uset(rd, "fft", [a, b])
@@ -141,12 +149,13 @@ func _rt_free() -> void:
 	_rt = {}
 
 
-func _run(rd: RenderingDevice, l: int, name_: String, uset: RID, pc: PackedByteArray, gx: int, gy: int) -> void:
+func _run(rd: RenderingDevice, l: int, name_: String, uset: RID, pc: PackedByteArray, gx: int, gy: int, wait := true) -> void:
 	rd.compute_list_bind_compute_pipeline(l, _rt[name_ + "_p"])
 	rd.compute_list_bind_uniform_set(l, uset, 0)
 	rd.compute_list_set_push_constant(l, pc, pc.size())
 	rd.compute_list_dispatch(l, gx, gy, 3)
-	rd.compute_list_add_barrier(l)
+	if wait:
+		rd.compute_list_add_barrier(l)
 
 
 func _rt_step(time: float, dt: float, g: Vector4, th: Vector4) -> void:
@@ -158,7 +167,9 @@ func _rt_step(time: float, dt: float, g: Vector4, th: Vector4) -> void:
 	_run(rd, l, "fft", _rt["s_fft"], PackedInt32Array([0, 0, 0, 0]).to_byte_array(), 1, N)
 	_run(rd, l, "fft", _rt["s_fft"], PackedInt32Array([1, 0, 0, 0]).to_byte_array(), 1, N)
 	_run(rd, l, "ghep", _rt["s_ghep"], PackedFloat32Array([g.x, g.y, g.z, 0, th.x, th.y, th.z, 0, dt, 0.35, 0, 0]).to_byte_array(), N / 8, N / 8)
+	var i := 0
 	for m: Array in _rt["mipset"]:
 		var k := ceili(int(m[1]) / 8.0)
-		_run(rd, l, "mip", m[0], PackedFloat32Array([0, 0, 0, 0]).to_byte_array(), k, k)
+		i += 1
+		_run(rd, l, "mip", m[0], PackedFloat32Array([0, 0, 0, 0]).to_byte_array(), k, k, i % 2 == 0)
 	rd.compute_list_end()

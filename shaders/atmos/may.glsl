@@ -135,9 +135,11 @@ void main() {
 			miss = 0;
 			// Đi về phía nguồn sáng xem bị che bao nhiêu.
 			float od = 0.0;
-			float s = 0.035;
+			float s = u.cover.z > 0.5 ? 0.16 : 0.035;
 			vec3 lp = p;
-			for (int k = 0; k < 6; k++) {
+			// Giông: mây dày kín, vài bước là hết sáng, nên bước dài hơn và chỉ ba bước.
+			int K = u.cover.z > 0.5 ? 3 : 6;
+			for (int k = 0; k < K; k++) {
 				lp += u.sun_dir.xyz * s;
 				float lh = (lp.y + dot(lp.xz, lp.xz) / (2.0 * RG) - h0) / th;
 				if (lh > 1.0 || lh < 0.0) {

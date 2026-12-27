@@ -10,6 +10,7 @@ extends Node
 ## Mọi cường độ đã NHÂN SẴN độ phơi sáng (gain): mắt quen dần với hoàng hôn, đêm vẫn nhìn được, còn đèn đuốc trong game giữ số cũ.
 
 const TILE := 192
+const SNAP_S := 2.2         # vẽ xong một ảnh mây trong chừng này giây (gió trôi đã dời ảnh nên không thấy giật)
 const S0 := 7.4                    # nắng ngoài khí quyển, đơn vị light_energy x PI
 const SKY_K := 1.55                # trời sáng hơn mô hình (hơi ẩm biển, ánh hắt qua lại giữa mây và nước)
 const WX_KM := 17.0                # một ô ảnh thời tiết phủ bao nhiêu km
@@ -46,6 +47,9 @@ var sun_open := 2.0                # nắng khi không bị đám mây nào che 
 var moon_energy := 0.0
 var sky_avg := Color(0.1, 0.18, 0.3)   # ánh trời trung bình (tuyến tính)
 var fog_light := Color(0.5, 0.6, 0.7)  # màu sương xa (tuyến tính)
+var busy := false                  # đang áp mạn: cả trăm người trên hai boong, trời vẽ thưa lại nhường máy
+var _beat := 0
+var fill := 1.0                    # nhân ánh nền khi trời tối dần
 var shade_here := 0.0              # mây đang che nắng chỗ người chơi 0..1
 var cover := 0.35
 var wind_uv := Vector2.ZERO        # mây tích đã trôi bao nhiêu ô ảnh
@@ -152,7 +156,7 @@ func build() -> Environment:
 	env.glow_hdr_threshold = 1.4
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	env.ssao_enabled = true
-	env.ssao_radius = 1.3
+	env.ssao_radius = 1.0          # 1,3 trở lên tốn thêm ở thị trấn và áp mạn
 	env.ssao_intensity = 2.2
 	env.ssao_power = 1.4
 	env.ssao_detail = 0.0
@@ -303,8 +307,10 @@ func update(delta: float) -> void:
 	fx = fx.lerp(Vector3(fl * 0.97, fl, fl * 1.03), clampf(fog + rain * 0.6 + storm * 0.6, 0.0, 0.9))
 	fog_light = Color(fx.x, fx.y, fx.z)
 
+	# Mắt quen tối: hoàng hôn và đêm chỗ khuất nắng / khuất trăng vẫn lờ mờ thấy.
+	fill = 1.0 + 0.9 * night + 0.7 * (1.0 - night) * (1.0 - smoothstep(4.0, 22.0, elev))
 	if env != null:
-		env.ambient_light_color = _to_srgb(a * (1.0 + 0.9 * night))
+		env.ambient_light_color = _to_srgb(a * fill)
 		env.ambient_light_energy = 1.0
 	var gsun := Vector3(open.x, open.y, open.z) * veil * lerpf(1.0, 0.4, shade_here * (1.0 - over)) * maxf(sin(deg_to_rad(maxf(elev, 0.0))), 0.0)
 	var land := (gsun + a) * Vector3(0.30, 0.255, 0.17)
@@ -317,7 +323,8 @@ func update(delta: float) -> void:
 	mat.set_shader_parameter("moon_dir", moon_dir)
 	mat.set_shader_parameter("moon_disc", Vector3(1.0, 0.95, 0.86) * 1.5 * clampf(moon_k * 1.5, 0.0, 1.0) * smoothstep(-1.0, 2.0, melev))
 	mat.set_shader_parameter("star_alpha", star)
-	mat.set_shader_parameter("amb_gain", 1.0 + 0.9 * night)      # đêm mắt quen tối: chỗ khuất trăng vẫn lờ mờ thấy
+	mat.set_shader_parameter("amb_gain", fill)
+	mat.set_shader_parameter("murk", Vector4(a.x, a.y, a.z, clampf(storm * 0.9, 0.0, 0.9)))
 
 	if not ready_gpu or frozen:
 		return
@@ -343,7 +350,7 @@ func update(delta: float) -> void:
 		if _full == 0:
 			_kick_radiance()
 	else:
-		_tile_acc += float(total) * minf(delta, 0.05) / 1.1
+		_tile_acc += float(total) * minf(delta, 0.05) / (SNAP_S * (2.0 if busy else 1.0))
 		var n := mini(int(_tile_acc), 4)
 		_tile_acc -= n
 		if n > 0 and _tile == 0:
@@ -362,6 +369,12 @@ func update(delta: float) -> void:
 	var sa: Vector2 = (wind_uv - _snap[_ia]) * WX_KM
 	var sb: Vector2 = (wind_uv - _snap[_ib]) * WX_KM
 	mat.set_shader_parameter("shift", Vector4(sa.x, sa.y, sb.x, sb.y))
+	# Vòm trời và ảnh phản chiếu đổi rất chậm: mỗi thứ ba khung tính một lần, lệch nhịp nhau (đo đầy tải 27/12: bớt ~0,3 ms mỗi khung).
+	_beat += 1
+	var all := _full > 0 or not (frame["jobs"] as Array).is_empty() and int(((frame["jobs"] as Array)[0] as Dictionary)["size"]) > TILE
+	var beat := _beat % (6 if busy else 3)
+	frame["dome"] = all or beat == 0
+	frame["ref"] = all or beat == 1
 	RenderingServer.call_on_render_thread(_rt_frame.bind(frame))
 
 
@@ -379,7 +392,7 @@ func _begin_snap(i: int, light := {}) -> void:
 	_shot.merge({"i": i, "seed": _count % 64, "snap": wind_uv, "ci": _ci_uv,
 		"cover": Vector4(cover, lerpf(0.34, 0.75, cloud) * (1.0 - storm), storm, lerpf(1.15, 0.75, maxf(storm, rain * 0.6))),
 		"shape": Vector4(lerpf(1.3, 3.0, storm), WX_KM, 0.42, lerpf(42.0, 16.0, smoothstep(0.5, 1.0, cloud))),
-		"steps": [24, 32, 40][clampi(Settings.quality, 0, 2)], "haze_km": lerpf(34.0, 12.0, clampf(fog + rain * 0.5, 0.0, 1.0))})
+		"steps": [24, 32, 40][clampi(Settings.quality, 0, 2)] * lerpf(1.0, 0.5, storm), "haze_km": lerpf(34.0, 12.0, clampf(fog + rain * 0.5, 0.0, 1.0))})
 
 
 func _swap() -> void:
@@ -561,7 +574,8 @@ func _rt_frame(f: Dictionary) -> void:
 	var s: Vector3 = f["sun"]
 	var m: Vector3 = f["moon"]
 	var n: Vector3 = f["night"]
-	_rt_run(rd, l, "vom_troi", _rt["s_dome"], PackedFloat32Array([s.x, s.y, s.z, f["sky_i"], m.x, m.y, m.z, f["moon_i"], n.x, n.y, n.z, hz, 1, 1, 1, 0]), 256, 128)
+	if f["dome"]:
+		_rt_run(rd, l, "vom_troi", _rt["s_dome"], PackedFloat32Array([s.x, s.y, s.z, f["sky_i"], m.x, m.y, m.z, f["moon_i"], n.x, n.y, n.z, hz, 1, 1, 1, 0]), 256, 128)
 	for j: Dictionary in jobs:
 		var pc := PackedInt32Array([(j["at"] as Vector2i).x, (j["at"] as Vector2i).y, int(j0["seed"]), 0]).to_byte_array()
 		rd.compute_list_bind_compute_pipeline(l, _rt["may_p"])
@@ -569,6 +583,9 @@ func _rt_frame(f: Dictionary) -> void:
 		rd.compute_list_set_push_constant(l, pc, pc.size())
 		var g := ceili(int(j["size"]) / 8.0)
 		rd.compute_list_dispatch(l, g, g, 1)
+	if not f["ref"]:
+		rd.compute_list_end()
+		return
 	rd.compute_list_add_barrier(l)
 	var key := int(f["a"]) * 4 + int(f["b"])
 	var refs: Dictionary = _rt["s_ref"]
