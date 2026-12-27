@@ -39,6 +39,7 @@ SETS = {
     "vai": ("rough_linen", 512, 0.5, 1.0, 0, "phang"),
     "bao": ("hessian_230", 512, 0.9, 1.0, 0, ""),
     "rom": ("thatch_roof_angled", 1024, 0.9, 1.0, 0, "xam"),
+    "vo_cay": ("bark_brown_02", 1024, 0.85, 1.0, 0, "xam"),
     "dat_bun": ("brown_mud_dry", 1024, 0.75, 1.1, 0, ""),
 }
 

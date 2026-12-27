@@ -9,7 +9,7 @@ static var _cpu := {}          # khoá -> [đỉnh, pháp tuyến, uv] (đã b�
 ## AF5: khác null thì flush() để luồng phụ tính tiếp tuyến / gộp đỉnh (phần nặng nhất), mesh gắn sau bằng finish_job().
 ## Chỉ scripts/big_isle.gd đặt, trong đúng một bước dựng dần, để tàu tới gần đảo lớn không bị khựng.
 static var async_jobs: Variant = null
-static var _flag_cache := {}   # số đỉnh * 2 + (1 nếu UV theo mét) -> PackedVector2Array cho UV2
+static var _flag_cache := {}   # số đỉnh * 4 + cờ (0, 1 = UV theo mét, 2 = thêm: thớ gỗ dọc v) -> PackedVector2Array cho UV2
 # AG2: lúc dựng thế giới, tính tangent + gộp đỉnh của Batch.flush chạy ở luồng phụ (xem defer_begin).
 static var _defer := false
 static var _jobs: Array = []   # [ArrayMesh, [[mã việc, Material, mảng vào -> mảng mặt đã tính], ...]]
@@ -30,9 +30,9 @@ class Batch:
 	func _off(xf: Transform3D) -> Transform3D:
 		return Transform3D(xf.basis, xf.origin - origin)
 
-	## `metric` = UV của hình tính theo mét (hộp, dầm, ống của GeoKit): ghi UV2.x = 1 để
-	## shaders/building_material.gdshader phủ ảnh theo UV thay vì triplanar.
-	func _add(key: String, mat: Material, src: Array, xf: Transform3D, metric := false) -> void:
+	## `metric` = UV của hình tính theo mét (hộp, dầm, ống của GeoKit): ghi UV2.x = 1 (2 nếu thớ gỗ chạy dọc v) để
+	## shaders/town_material.gdshaderinc phủ ảnh theo UV thay vì triplanar. src[3] = cờ có sẵn từng đỉnh.
+	func _add(key: String, mat: Material, src: Array, xf: Transform3D, metric := 0) -> void:
 		if not chunks.has(key):
 			chunks[key] = [PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), PackedVector2Array()]
 			mats[key] = mat
@@ -46,8 +46,13 @@ class Batch:
 		var sv: PackedVector3Array = src[0]
 		v.append_array(o * sv)
 		n.append_array(Transform3D(o.basis.orthonormalized(), Vector3.ZERO) * (src[1] as PackedVector3Array))
-		uv.append_array(src[2])
-		uv2.append_array(GeoKit._flags(sv.size(), metric))
+		if metric > 0:
+			# Mỗi khối lấy một chỗ khác trên ảnh, khỏi thấy cả dãy ván / cọc giống hệt nhau.
+			var at := xf.origin
+			uv.append_array(Transform2D(0.0, Vector2(sin(at.x * 7.13 + at.z * 3.7 + at.y), sin(at.z * 5.31 - at.x * 2.9 + at.y * 4.1))) * (src[2] as PackedVector2Array))
+		else:
+			uv.append_array(src[2])
+		uv2.append_array(src[3] if src.size() > 3 else GeoKit._flags(sv.size(), metric))
 		ch[0] = v
 		ch[1] = n
 		ch[2] = uv
@@ -55,7 +60,7 @@ class Batch:
 
 	## Hộp kích thước `size`, vát cạnh `bevel` m (xf chỉ gồm xoay + dời).
 	func box(mat: Material, size: Vector3, xf: Transform3D, bevel := 0.04) -> void:
-		_add("p%d" % mat.get_instance_id(), mat, GeoKit.box_arrays(size, bevel), xf, true)
+		_add("p%d" % mat.get_instance_id(), mat, GeoKit.box_arrays(size, bevel), xf, 1)
 
 	## Dầm tiết diện w x h nối a -> b.
 	func beam(mat: Material, a: Vector3, b: Vector3, w: float, h: float, bevel := 0.025, up := Vector3.UP) -> void:
@@ -68,7 +73,7 @@ class Batch:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		GeoKit.tube(st, a, b, r0, r1, seg, caps)
 		var arr := st.commit_to_arrays()
-		_add("p%d" % mat.get_instance_id(), mat, [arr[Mesh.ARRAY_VERTEX], arr[Mesh.ARRAY_NORMAL], arr[Mesh.ARRAY_TEX_UV]], Transform3D.IDENTITY, true)
+		_add("p%d" % mat.get_instance_id(), mat, [arr[Mesh.ARRAY_VERTEX], arr[Mesh.ARRAY_NORMAL], arr[Mesh.ARRAY_TEX_UV]], Transform3D.IDENTITY, 2)
 
 	## Mọi mặt của một Mesh có sẵn, gộp theo vật liệu của từng mặt.
 	func mesh(m: Mesh, xf: Transform3D, mat_override: Material = null) -> void:
@@ -117,7 +122,7 @@ class Batch:
 			arr[Mesh.ARRAY_NORMAL] = ch[1]
 			arr[Mesh.ARRAY_TEX_UV] = ch[2]
 			arr[Mesh.ARRAY_TEX_UV2] = ch[3]
-			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, GeoKit._surface_arrays(arr))
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, GeoKit._surface_arrays(arr, GeoKit.needs_tangent(mats[key])))
 			out.surface_set_material(out.get_surface_count() - 1, mats[key])
 		return out
 
@@ -137,7 +142,8 @@ class Batch:
 			arr[Mesh.ARRAY_TEX_UV] = ch[2]
 			arr[Mesh.ARRAY_TEX_UV2] = ch[3]
 			var part: Array = [0, mats[key], arr]
-			part[0] = WorkerThreadPool.add_task(func() -> void: part[2] = GeoKit._surface_arrays(part[2]))
+			var tan := GeoKit.needs_tangent(mats[key])
+			part[0] = WorkerThreadPool.add_task(func() -> void: part[2] = GeoKit._surface_arrays(part[2], tan))
 			parts.append(part)
 		GeoKit._jobs.append([out, parts])
 		GeoKit._collect(false)
@@ -152,7 +158,10 @@ class Batch:
 		if GeoKit.async_jobs == null:
 			mi.mesh = _commit_later() if GeoKit._defer else commit()
 		else:
-			var job := {"chunks": chunks, "mats": mats, "mi": mi, "out": []}
+			var tans := {}
+			for key: String in mats:
+				tans[key] = GeoKit.needs_tangent(mats[key])
+			var job := {"chunks": chunks, "mats": mats, "tans": tans, "mi": mi, "out": []}
 			job["id"] = WorkerThreadPool.add_task(GeoKit._job_arrays.bind(job), false, "geo_batch")
 			(GeoKit.async_jobs as Array).append(job)
 			chunks = {}
@@ -170,12 +179,19 @@ class Batch:
 
 ## Mảng của một mặt mesh từ đỉnh rời: tính tangent (cho normal map) rồi gộp đỉnh trùng. Chỉ tính toán trên mảng,
 ## không đụng tới GPU hay cây node, nên chạy được ở luồng phụ.
-static func _surface_arrays(arr: Array) -> Array:
+static func _surface_arrays(arr: Array, tangents := true) -> Array:
 	var st := SurfaceTool.new()
 	st.create_from_arrays(arr)
-	st.generate_tangents()
+	if tangents:
+		st.generate_tangents()
 	st.index()
 	return st.commit_to_arrays()
+
+
+## Vật liệu nhà phố (shaders/town_*) tự tính tiếp tuyến trong shader: mesh của nó khỏi mang tangent (dựng nhanh gần gấp đôi).
+static func needs_tangent(m: Material) -> bool:
+	var sm := m as ShaderMaterial
+	return sm == null or sm.shader == null or not sm.shader.resource_path.begins_with("res://shaders/town_")
 
 
 ## AG2: từ đây tới defer_end(), Batch.flush() trả về node ngay còn mesh được tính ở luồng phụ (tính tangent
@@ -240,11 +256,7 @@ static func _job_arrays(job: Dictionary) -> void:
 		arr[Mesh.ARRAY_NORMAL] = ch[1]
 		arr[Mesh.ARRAY_TEX_UV] = ch[2]
 		arr[Mesh.ARRAY_TEX_UV2] = ch[3]
-		var st := SurfaceTool.new()
-		st.create_from_arrays(arr)
-		st.generate_tangents()
-		st.index()
-		(job["out"] as Array).append([st.commit_to_arrays(), job["mats"][key]])
+		(job["out"] as Array).append([_surface_arrays(arr, job["tans"][key]), job["mats"][key]])
 
 
 ## Luồng chính: đợi việc xong (nếu chưa) rồi gắn mesh vào nút.
@@ -258,14 +270,14 @@ static func finish_job(job: Dictionary) -> void:
 		(job["mi"] as MeshInstance3D).mesh = am
 
 
-## Mảng UV2 dài `n`: (1, 0) nếu UV của hình tính theo mét, (0, 0) nếu không (có cache theo cỡ).
-static func _flags(n: int, metric: bool) -> PackedVector2Array:
-	var k := n * 2 + (1 if metric else 0)
+## Mảng UV2 dài `n`: (metric, 0). 0 = UV thường, 1 = UV theo mét, 2 = theo mét và thớ gỗ dọc v (có cache theo cỡ).
+static func _flags(n: int, metric: int) -> PackedVector2Array:
+	var k := n * 4 + metric
 	if not _flag_cache.has(k):
 		var a := PackedVector2Array()
 		a.resize(n)
-		if metric:
-			a.fill(Vector2.RIGHT)
+		if metric > 0:
+			a.fill(Vector2(metric, 0.0))
 		_flag_cache[k] = a
 	return _flag_cache[k]
 
@@ -316,7 +328,15 @@ static func box_arrays(size: Vector3, bevel: float) -> Array:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_bevel_box_raw(st, sz, bv, Transform3D.IDENTITY)
 	var arr := st.commit_to_arrays()
-	var out := [arr[Mesh.ARRAY_VERTEX], arr[Mesh.ARRAY_NORMAL], arr[Mesh.ARRAY_TEX_UV]]
+	# Cờ thớ gỗ: mặt nào có cạnh dài chạy theo v (xem _uv_for) thì ghi 2.
+	var nrm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var fl := PackedVector2Array()
+	fl.resize(nrm.size())
+	for i in nrm.size():
+		var an := nrm[i].abs()
+		var tall := sz.y > sz.z if an.x >= an.y and an.x >= an.z else (sz.z > sz.x if an.y >= an.z else sz.y > sz.x)
+		fl[i] = Vector2(2.0 if tall else 1.0, 0.0)
+	var out := [arr[Mesh.ARRAY_VERTEX], nrm, arr[Mesh.ARRAY_TEX_UV], fl]
 	_cpu[key] = out
 	return out
 
@@ -546,55 +566,71 @@ static func flat(key: String, c: Color, rough := 0.85, metal := 0.0, emit := 0.0
 
 # ---------- Vật liệu ảnh chụp cho công trình (ROADMAP O4b) ----------
 
-const PH := "res://assets/polyhaven/"
+const TOWN := "res://assets/town/"
 
-## Bộ vật liệu dùng chung: tên -> {ảnh, mét / ô ảnh, độ sâu normal, ...}. Ảnh là ảnh chụp CC0
-## (nguồn: licenses/polyhaven-SOURCES.md). `orm` = có ảnh AO / độ nhám / kim loại.
+## Bộ vật liệu dùng chung, ảnh quét CC0 gói bởi tools/town/pack.py (nguồn: licenses/polyhaven-SOURCES.md).
+## tile = mét / ô ảnh; gain = bù sáng để `tint` trắng cho ra màu thật; grain = gỗ, thớ theo cạnh dài; paint = lớp sơn bong;
+## untile = trộn hai bản lệch nhau cho hết lặp ô; roof = sẫm nhạt từng viên ngói; under = lớp xây lộ ra dưới vôi bong.
 const MATS := {
-	"plaster": {"tex": "plaster", "tile": 1.2, "nd": 0.7, "macro": 0.10, "contrast": 0.6},   # tường vôi / trát (trắng, nhuộm được)
-	"brick": {"tex": "brick", "tile": 2.0, "nd": 1.0},                         # gạch đỏ xây
-	"roof_tile": {"tex": "roof_tile", "tile": 3.4, "nd": 1.2, "macro": 0.2},   # ngói đất nung (ảnh 2,5 m; phóng to cho mái xa đỡ rối)
-	"wood_old": {"tex": "hull", "tile": 1.8, "nd": 1.0, "orm": false, "rough": 0.88, "tint": Color(0.78, 0.70, 0.62)},   # ván gỗ cũ bạc màu
-	"wood_planks": {"tex": "deck", "tile": 2.4, "nd": 1.0, "orm": false, "rough": 0.86, "tint": Color(0.52, 0.38, 0.24)},  # ván sàn / cầu
-	"stone_paving": {"tex": "stone_paving", "tile": 2.0, "nd": 1.0, "macro": 0.22},   # đá lát mặt bến, sân
-	"stone_wall": {"tex": "stone_wall", "tile": 1.9, "nd": 1.1},               # đá xây khối (kè, móng, chân tháp)
-	"stone_old": {"tex": "stone_old", "tile": 1.5, "nd": 1.2, "macro": 0.2},   # đá xây cũ, sẫm (phế tích, tường cổ)
-	"dirt": {"tex": "dirt", "tile": 2.1, "nd": 0.8},                           # đất nện / đường mòn
-	"thatch": {"tex": "thatch", "tile": 1.1, "nd": 1.3, "macro": 0.22, "tint": Color(1.45, 1.22, 0.86)},   # mái rơm / lá (ảnh rơm cũ xám, nhuộm vàng)
+	"plaster": {"tex": "voi", "tile": 2.0, "nd": 0.8, "macro": 0.16, "gain": 0.74, "age": 0.55, "under": "da_ran"},      # tường vôi trát (nhuộm được)
+	"clay": {"tex": "voi", "tile": 0.9, "nd": 0.5, "macro": 0.2, "gain": 0.74},                             # gốm mộc, vỏ quả (không bong tróc)
+	"brick": {"tex": "gach", "tile": 2.2, "nd": 1.0, "gain": 1.25, "macro": 0.22},
+	"roof_tile": {"tex": "ngoi_ong", "tile": 3.2, "nd": 1.35, "gain": 1.55, "roof": 1.0, "macro": 0.22},     # ngói ống (âm dương tròn)
+	"roof_pan": {"tex": "ngoi_am", "tile": 2.6, "nd": 1.3, "gain": 1.25, "roof": 1.0, "macro": 0.2},         # ngói bản
+	"roof_shingle": {"tex": "ngoi_go", "tile": 2.6, "nd": 1.2, "gain": 0.9, "roof": 1.0, "macro": 0.2, "tint": Color(0.86, 0.82, 0.76)},   # ván lợp
+	"wood_old": {"tex": "go_tho", "tile": 1.0, "nd": 1.1, "gain": 1.75, "grain": 1.0, "tint": Color(0.80, 0.74, 0.67)},    # gỗ thô bạc màu
+	"wood_planks": {"tex": "go_van", "tile": 1.5, "nd": 1.1, "gain": 1.28, "grain": 1.0, "tint": Color(0.60, 0.51, 0.41)}, # ván sàn / cầu
+	"wood_paint": {"tex": "go_son", "tile": 1.6, "nd": 0.9, "grain": 1.0, "paint": 1.0},                     # ván sơn bong
+	"beam": {"tex": "go_tho", "tile": 0.9, "nd": 1.3, "gain": 1.7, "grain": 1.0},                            # khung gỗ đẽo
+	"siding": {"tex": "go_op", "tile": 1.35, "nd": 1.2, "gain": 3.1, "macro": 0.18},                         # ván ốp ngang chồng mí
+	"stone_paving": {"tex": "lat_da", "tile": 2.0, "nd": 1.0, "macro": 0.30, "gain": 0.82, "tint": Color(1.0, 0.95, 0.88), "untile": 1.0},
+	"stone_wall": {"tex": "da_deo", "tile": 2.6, "nd": 1.0, "gain": 0.80, "macro": 0.24, "untile": 1.0},     # đá đẽo (kè, móng, gờ)
+	"stone_rubble": {"tex": "da_khoi", "tile": 2.3, "nd": 1.15, "gain": 1.25, "macro": 0.22, "untile": 1.0}, # đá hộc xây vữa
+	"stone_old": {"tex": "da_cu", "tile": 2.4, "nd": 1.2, "gain": 1.05, "macro": 0.26, "untile": 1.0, "moss": 0.7},
+	"cobble": {"tex": "lat_tron", "tile": 2.0, "nd": 1.1, "macro": 0.24, "untile": 1.0},                     # đá cuội lát đường
+	"cobble_moss": {"tex": "lat_reu", "tile": 1.6, "nd": 1.1, "macro": 0.24, "untile": 1.0},
+	"dirt": {"tex": "dat_soi", "tile": 2.0, "nd": 0.9, "gain": 1.45, "untile": 1.0},
+	"mud": {"tex": "dat_bun", "tile": 1.4, "nd": 1.0, "gain": 1.2, "untile": 1.0},
+	"bark": {"tex": "vo_cay", "tile": 0.9, "nd": 1.5, "gain": 0.62, "grain": 1.0, "macro": 0.24, "tint": Color(0.82, 0.76, 0.68)},      # khúc gỗ còn vỏ
+	"thatch": {"tex": "rom", "tile": 1.1, "nd": 1.4, "gain": 0.85, "macro": 0.3, "tint": Color(0.86, 0.76, 0.58)},
+	"cloth": {"tex": "vai", "tile": 0.30, "nd": 0.6, "gain": 1.5, "macro": 0.14},
+	"sack": {"tex": "bao", "tile": 0.32, "nd": 0.8, "gain": 1.2, "macro": 0.2},
 }
 
 
-## Vật liệu ảnh chụp dùng chung cho công trình. `name` là một khoá của MATS:
-## plaster, brick, roof_tile, wood_old, wood_planks, stone_paving, stone_wall, stone_old, dirt, thatch.
+## Vật liệu ảnh quét dùng chung cho công trình. `name` là một khoá của MATS.
 ## `tint` nhân với màu ảnh (trắng = màu gốc; vôi trắng nhuộm đỏ / vàng / xanh tuỳ nơi).
 ## `scale` > 1 phóng to vân (gạch to hơn), < 1 thu nhỏ. Có cache theo (tên, tint, scale, uv_m).
 ## Phủ theo kích thước thật trên hộp / dầm / ống của GeoKit.Batch, triplanar trên hình khác.
 ## `uv_m` > 0: dùng UV có sẵn của model (uv_m mét cho 1 đơn vị UV) thay cho triplanar.
 ## `two_sided`: không bỏ mặt sau (mái nhìn từ dưới hiên).
 static func mat(name: String, tint := Color(-1, -1, -1), scale := 1.0, uv_m := 0.0, two_sided := false) -> ShaderMaterial:
+	var key := "geo_%s_%s_%.2f_%.2f_%s" % [name, tint.to_html() if tint.r >= 0.0 else "goc", scale, uv_m, two_sided]
+	if not Island._mats.has(key):
+		Island._mats[key] = make(name, tint, scale, uv_m, two_sided)
+	return Island._mats[key]
+
+
+## Như mat() nhưng luôn tạo mới (người gọi đặt thêm tham số riêng rồi tự giữ).
+static func make(name: String, tint := Color(-1, -1, -1), scale := 1.0, uv_m := 0.0, two_sided := false) -> ShaderMaterial:
 	var def: Dictionary = MATS.get(name, MATS["plaster"])
-	var tc: Color = def.get("tint", Color.WHITE) if tint.r < 0.0 else tint
-	var key := "geo_%s_%s_%.2f_%.2f_%s" % [name, tc.to_html(), scale, uv_m, two_sided]
-	if Island._mats.has(key):
-		return Island._mats[key]
 	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/building_material_2s.gdshader" if two_sided else "res://shaders/building_material.gdshader")
+	var plaster := def.has("under")
+	m.shader = load("res://shaders/town_plaster.gdshader" if plaster else ("res://shaders/town_material_2s.gdshader" if two_sided else "res://shaders/town_material.gdshader"))
 	var tex: String = def["tex"]
-	var has_orm: bool = def.get("orm", true)
-	if has_orm:
-		m.set_shader_parameter("albedo_tex", load(PH + tex + "_albedo.jpg"))
-		m.set_shader_parameter("orm_tex", load(PH + tex + "_orm.jpg"))
-	else:
-		m.set_shader_parameter("albedo_tex", load(PH + tex + "_detail.jpg"))
-	m.set_shader_parameter("normal_tex", load(PH + tex + "_normal.jpg"))
+	m.set_shader_parameter("c_tex", load(TOWN + tex + "_c.webp"))
+	m.set_shader_parameter("n_tex", load(TOWN + tex + "_n.jpg"))
+	if plaster:
+		for e: Array in [["crack", "voi_nut"], ["peel", "voi_troc"], ["under", def["under"]]]:
+			m.set_shader_parameter(e[0] + "_c", load(TOWN + e[1] + "_c.webp"))
+			m.set_shader_parameter(e[0] + "_n", load(TOWN + e[1] + "_n.jpg"))
 	m.set_shader_parameter("noise_a", Island._noise_tex(false))
-	m.set_shader_parameter("tint", tc)
+	m.set_shader_parameter("tint", def.get("tint", Color.WHITE) if tint.r < 0.0 else tint)
 	m.set_shader_parameter("tile_m", float(def["tile"]) * scale)
 	m.set_shader_parameter("normal_depth", float(def.get("nd", 1.0)))
-	m.set_shader_parameter("use_orm", 1.0 if has_orm else 0.0)
-	m.set_shader_parameter("rough_base", float(def.get("rough", 0.9)))
 	m.set_shader_parameter("macro_amount", float(def.get("macro", 0.16)))
-	m.set_shader_parameter("contrast", float(def.get("contrast", 1.0)))
 	m.set_shader_parameter("uv_m", uv_m)
-	Island._mats[key] = m
+	for k: String in ["gain", "grain", "paint", "untile", "roof", "moss", "age"]:
+		if def.has(k):
+			m.set_shader_parameter(k, float(def[k]))
 	return m

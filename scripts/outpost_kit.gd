@@ -36,19 +36,19 @@ func flush(tag_name: String) -> void:
 # ---------- Vật liệu ----------
 
 static func m_bark() -> Material:
-	return Island._nature_mat("woodBark")
+	return GeoKit.mat("bark")
 
 
 static func m_cut() -> Material:
-	return Island._nature_mat("wood")
+	return GeoKit.mat("beam", Color(0.86, 0.72, 0.54))
 
 
 static func m_timber() -> Material:
-	return GeoKit.mat("wood_planks", Color(0.36, 0.26, 0.17))
+	return GeoKit.mat("beam", Color(0.60, 0.50, 0.40))
 
 
 static func m_plank() -> Material:
-	return GeoKit.mat("wood_planks", Color(0.56, 0.43, 0.29))
+	return GeoKit.mat("wood_planks", Color(0.58, 0.49, 0.39))
 
 
 static func m_dirt() -> Material:
@@ -61,7 +61,7 @@ static func m_wicker() -> Material:
 
 static func m_cloth(i: int) -> Material:
 	var cols := [Color(0.74, 0.68, 0.54), Color(0.55, 0.47, 0.35), Color(0.42, 0.20, 0.16), Color(0.62, 0.60, 0.52)]
-	return GeoKit.flat("outpost_cloth_%d" % (i % 4), cols[i % 4], 0.97, 0.0, 0.0, true)
+	return GeoKit.mat("cloth", cols[i % 4], 1.0, 0.0, true)
 
 
 static func m_gun() -> Material:

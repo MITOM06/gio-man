@@ -224,6 +224,33 @@ void fragment() {
 		hgt = mix(hgt, t.a, m);
 		rough = mix(rough, 0.95, m);
 		sandy *= 1.0 - m;
+		// Sân phố, trại, đường làng (alpha màu đỉnh): sỏi vãi từng đám, chỗ dẫm mòn sáng, chỗ trũng ẩm sẫm và nhẵn, cỏ dại
+		// sót lại nơi ít người đi. Không có thì cả phố là một tấm đất trơn như bãi cát.
+		float yard = m * smoothstep(0.25, 0.75, 1.0 - COLOR.a) * smoothstep(1.0, 1.8, y);
+		if (yard > 0.01) {
+			float n1 = texture(noise_a, wpos.xz * 0.057 + vec2(0.63, 0.29)).r;
+			float n2 = texture(noise_a, wpos.xz * 0.46 + vec2(0.11, 0.87)).r;
+			lin *= mix(1.0, mix(0.74, 1.20, n1 * 0.6 + n2 * 0.4), yard);
+			lay(scree_c, scree_n, wpos.xz, 0.52, k, vec3(0.164, 0.134, 0.099), t, tn);
+			float gv = over(yard * smoothstep(0.44, 0.66, n1 * 0.6 + n2 * 0.4) * 0.85, t.a, hgt);
+			lin = mix(lin, t.rgb * vec3(0.165, 0.138, 0.104), gv);
+			g = mix(g, vec3(tn.x, 0.0, -tn.y) * 1.2, gv);
+			hgt = mix(hgt, t.a, gv);
+			float weed = yard * smoothstep(0.54, 0.70, big * 0.40 + n1 * 0.20 + small * 0.40);
+			if (weed > 0.01) {
+				lay(grass_c, grass_n, wpos.xz, 0.55, k, vec3(0.290, 0.251, 0.135), t, tn);
+				float gm = over(weed * 0.75, t.a, hgt);
+				lin = mix(lin, dot(t.rgb, vec3(0.3, 0.5, 0.2)) * vec3(0.098, 0.112, 0.046) * mix(0.8, 1.25, mid), gm);
+				g = mix(g, vec3(tn.x, 0.0, -tn.y) * 1.2, gm);
+			}
+			float damp = yard * smoothstep(0.62, 0.76, mid * 0.65 + big * 0.35 - (hgt - 0.5) * 0.08);
+			lin *= mix(1.0, 0.58, damp);
+			rough = mix(rough, 0.72, damp);
+			float pool = damp * smoothstep(0.76, 0.82, mid * 0.65 + big * 0.35 - (hgt - 0.5) * 0.22);
+			lin = mix(lin, vec3(0.040, 0.036, 0.029), pool * 0.7);
+			rough = mix(rough, 0.14, pool);
+			g *= 1.0 - pool;
+		}
 	}
 
 	// 8. Tuyết, băng.

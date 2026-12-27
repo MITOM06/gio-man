@@ -204,6 +204,10 @@ func _apply(delta: float) -> void:
 	var glass := Settlement.m_glass() as StandardMaterial3D
 	if glass != null:
 		glass.emission_energy_multiplier = lerpf(0.08, 4.0, dusk)
+	# Cửa sổ nhà phố sáng đèn khi trời tối (AJ3).
+	var panes: ShaderMaterial = Island._mats.get("hs_cua_so")
+	if panes != null:
+		panes.set_shader_parameter("lit", smoothstep(0.25, 0.9, dusk) * 1.6)
 	# Đèn bão trên các tàu (ShipBuilder._build_lamps).
 	for n: Node in get_tree().get_nodes_in_group("ship_lamp"):
 		var sl := n as OmniLight3D

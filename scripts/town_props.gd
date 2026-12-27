@@ -69,7 +69,7 @@ static func mat(kind: String) -> Material:
 		"hole":
 			return GeoKit.flat("o4c_hole", Color(0.03, 0.025, 0.02), 1.0)
 		"glass":
-			return GeoKit.flat("o4c_glass", Color(0.16, 0.22, 0.30), 0.15, 0.4)
+			return GeoKit.flat("o4c_glass", Color(0.035, 0.042, 0.048), 0.09)
 		"brine":
 			return GeoKit.flat("o4c_brine", Color(0.46, 0.58, 0.62), 0.03, 0.45)
 		"water":
@@ -87,11 +87,11 @@ static func mat(kind: String) -> Material:
 		"leaf":
 			return Island._nature_mat("leafsGreen")
 		"bark":
-			return Island._nature_mat("woodBarkDark")
+			return GeoKit.mat("bark", Color(0.62, 0.56, 0.50))
 		"rope":
 			return Settlement.m_rope()
 		"cloth_red":
-			return GeoKit.flat("o4c_cloth_red", Color(0.66, 0.12, 0.08), 0.9, 0.0, 0.0, true)
+			return GeoKit.mat("cloth", Color(0.62, 0.13, 0.09), 1.0, 0.0, true)
 		"cloth_yellow":
 			return GeoKit.flat("o4c_cloth_yel", Color(0.84, 0.64, 0.18), 0.9, 0.0, 0.0, true)
 	return Settlement.m_stone()
@@ -350,7 +350,7 @@ static func paving(bt: GeoKit.Batch, I: Island, c: Vector2, yaw: float, W: float
 		for j in nz:
 			var q := c + fx * (-W * 0.5 + (i + 0.5) * W / nx) + fz * (-D * 0.5 + (j + 0.5) * D / nz)
 			var y := I.height_local(q.x, q.y)
-			bt.box(m, Vector3(W / nx - 0.06, 0.3, D / nz - 0.06), Transform3D(Basis(Vector3.UP, yaw), Vector3(q.x, y - 0.02, q.y)), 0.04)
+			bt.box(m, Vector3(W / nx - 0.015, 0.3, D / nz - 0.015), Transform3D(Basis(Vector3.UP, yaw), Vector3(q.x, y - 0.02, q.y)), 0.02)
 
 
 # ---------- Bình amphora, vò hai quai, bình rót, bát ----------
@@ -426,8 +426,8 @@ static func woodpile(I: Island, bt: GeoKit.Batch, at: Vector2, yaw: float, L: fl
 	var y := ground_min(I, at, yaw, depth, L)
 	var base := Vector3(at.x, y, at.y)
 	# Củi chẻ: phần lớn thấy vỏ nâu, vài khúc lộ mặt gỗ chẻ sáng (trước toàn wood_old xám, nhìn như đá).
-	var bark := Island._nature_mat("woodBark")
-	var split := Island._nature_mat("wood") if Island.NATURE_MATS.has("wood") else mat("wood")
+	var bark := OutpostKit.m_bark()
+	var split := OutpostKit.m_cut()
 	var la := log_arrays()
 	var nrow := maxi(2, int(L / 0.22))
 	for ly in layers:
@@ -912,9 +912,13 @@ static func flag_pole(I: Island, bt: GeoKit.Batch, at: Vector2, yaw: float, ht :
 	var pb := base + Vector3(0, 1.35, 0)
 	bt.cyl(mat("wood_dark"), pb, pb + Vector3(0, ht, 0), 0.17, 0.09, 10, true)
 	bt.cyl(mat("bronze"), pb + Vector3(0, ht, 0), pb + Vector3(0, ht + 0.5, 0), 0.14, 0.0, 8, true)
-	var fc := pb + Vector3(0, ht - 1.0, 0) + bs * Vector3(1.3, 0, 0)
-	bt.box(mat("cloth_red"), Vector3(2.5, 1.6, 0.04), Transform3D(bs * Basis(Vector3.UP, 0.12), fc), 0.0)
-	bt.box(mat("cloth_yellow"), Vector3(0.7, 0.7, 0.05), Transform3D(bs * Basis(Vector3.UP, 0.12), fc), 0.0)
+	# Vải cờ bay thật (shader cờ), màu nước giữ nơi này.
+	var nat := str(Nations.PORT_NATION.get(str(I.def.get("id", "")), ""))
+	var fl := TownKit.cloth_flag("navy@" + nat if nat != "" else "merchant", 2.5, 1.6)
+	fl.position = pb + Vector3(0, ht - 0.2, 0) + bs * Vector3(0.10, 0, 0)
+	fl.rotation.y = yaw + PI * 0.5
+	fl.visibility_range_end = 700.0
+	I.add_child(fl)
 	I._collide_box(base + Vector3(0, 0.6, 0), Vector3(3.4, 1.6, 3.4), yaw)
 	I._collide_cyl(pb, 0.2, ht)
 

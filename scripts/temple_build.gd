@@ -378,7 +378,7 @@ func talud(m: Material, x0: float, x1: float, z0: float, z1: float, y: float, h:
 			vs.append(p)
 			ns.append(n)
 			uvs.append(Vector2(p.dot(ua), p.dot(va)) * 0.5)
-	bt._add("p%d" % m.get_instance_id(), m, [vs, ns, uvs], Transform3D.IDENTITY, true)
+	bt._add("p%d" % m.get_instance_id(), m, [vs, ns, uvs], Transform3D.IDENTITY, 1)
 	var top := y + h
 	if band > 0.0:
 		bt.box(band_m if band_m != null else blk, Vector3(x1 - x0 - inset * 2.0 + 0.5, band, z1 - z0 - inset * 2.0 + 0.5), Transform3D(Basis(), Vector3(mid.x, top + band * 0.5, mid.z)), 0.05)

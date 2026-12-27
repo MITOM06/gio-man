@@ -28,7 +28,7 @@ func _ready() -> void:
 			(mine[i] as FireBarrel)._gone = true
 			(mine[i] as Node).queue_free()
 	add_to_group(GROUP)
-	var b := Island.kit("barrel")
+	var b := TownKit.wrap("barrel")
 	b.scale = Vector3.ONE * 1.9
 	add_child(b)
 	_light = OmniLight3D.new()
