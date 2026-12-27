@@ -201,6 +201,9 @@ def ghep_ref(ten):
         P.append(dict(v=m.v[vm], f=f2, W=W, uv=uv, lop=np.full(k, q.lop), kenh=np.full(k, q.kenh), vai=np.full(k, q.vai), hai=np.full(k, q.hai), tang=np.zeros(k, int), met=np.full(k, met), ten=np.full(k, q.ten), mep=np.full(k, q.mep)))
     o = np.cumsum([0] + [len(p["v"]) for p in P])
     A = {k: np.concatenate([p[k] for p in P]) for k in P[0] if k != "f"}; f = np.concatenate([p["f"] + o[i] for i, p in enumerate(P)])
+    # Khăn thắt lưng đi cùng dây da chéo thì sang kênh khăn (khác màu dây da).
+    if (A["ten"] == "day_cheo").any() and not (A["kenh"] == do.K["khan"]).any():
+        A["kenh"] = np.where(np.isin(A["ten"], ("khan_that", "nut_khan", "duoi")), do.K["khan"], A["kenh"])
     # Bỏ cổ sơ mi khi đã có khăn cổ hoặc áo khoác phủ ngoài.
     co_khoac = np.isin(A["ten"], ("khoac", "ao_ngan")).any(); co_gile = np.isin(A["ten"], ("ghi_le", "yem")).any()
     if co_khoac or (A["ten"] == "khan_co").any():
@@ -344,6 +347,7 @@ def xuat_kieu(ten):
         if dg != do.REF[g]:
             v0 = v; v = xep_lop(v, R["f"], R["lop"].astype(int), R["h"], lan=1, tran=0.02, cd=R["cd"] | (R["kenh"] == 0)); v = cung(v, dict(v=v0, ten=R["ten"], lop=R["lop"]), R["f"])
         n = phap(v, R["f"], R["h"])
+        q = R["gi"] >= 0; nd = da_cat(dg).a["n"][R["goc"][q]]; n[q] = nd / np.linalg.norm(nd, axis=1, keepdims=True)      # da: pháp tuyến của cả người (liền cổ)
         col = lambda q: np.stack([R["kenh"][q], R["vai"][q], np.clip(R["ao"][q] * 255, 0, 255), R["lay"][q] * 255], 1).astype(np.uint8)
         a = dict(v=v[od].astype("f4"), n=n[od].astype("f4"), uv=R["uv"][od].astype("f4"), uv2=np.stack([R["tang"][od], R["met"][od]], 1).astype("f4"), c=col(od), b=bi[od], w=bw[od], f0=mp[R["f"]].astype("i4"),
                  vx=v[ox].astype("f4"), nx=n[ox].astype("f4"), uvx=R["uv"][ox].astype("f4"), uv2x=np.stack([R["tang"][ox] * (R["kenh"][ox] == 0), R["met"][ox]], 1).astype("f4"), cx=col(ox), bx=bi[ox], wx=bw[ox])
@@ -377,6 +381,17 @@ def xem(R, p, v=None, goc=((0.9, 1.2, 3.4), (-2.2, 1.3, -2.6)), f=None, size=(42
     return ims
 
 
+def xuat_dang():
+    """Bộ xương từng dáng cho Godot: nghỉ (H), buộc (G), tỉ lệ bước; toạ độ Basis theo cột."""
+    o = {}; t12 = lambda M: [round(float(x), 6) for x in M[:3, :4].T.reshape(-1)]
+    for d in than.DANG:
+        D = than.dang(d); o[d] = dict(g=D["g"], motion=float(D["motion"]), H=[t12(np.asarray(M)) for M in D["H"]], G=[t12(np.asarray(M)) for M in D["G"]])
+    m = {k: dict(dang=F["dang"], tuoi=F["tuoi"], chung="den" if "african" in F["chung"] and "caucasian" not in F["chung"] else ("lai" if len(F["chung"]) > 1 and "african" in F["chung"] else "trang")) for k, F in than.KHUON_MAT.items()}
+    p = os.path.join(mh.ROOT, "assets", "nguoi", "dang.json"); os.makedirs(os.path.dirname(p), exist_ok=True); json.dump(dict(xuong=N, dang=o, mat=m, kieu={k: dict(g=e[0], dang=list(e[4]), chan=e[3]) for k, e in kieu.KIEU.items()}), open(p, "w"), separators=(",", ":")); print("dang.json", {k: v["chung"] for k, v in m.items()})
+
+
 def main(names):
+    if names == ["dang"]:
+        return xuat_dang()
     for t in names or list(kieu.KIEU):
         xuat_kieu(t)

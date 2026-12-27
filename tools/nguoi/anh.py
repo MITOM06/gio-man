@@ -150,6 +150,50 @@ def mat():
     cot([Image.open(E + n + "_eye.png").convert("RGB").resize((512, 512), Image.LANCZOS) for n in ("brown", "brownlight", "blue", "grey", "green", "deepblue")], os.path.join(RA, "mat.png"))
 
 
+def nhap():
+    """Ghi tệp .import (mảng ảnh nén VRAM chất lượng cao, có mipmap); Godot tự điền phần còn lại."""
+    for f, n in (("da.jpg", len(DA)), ("mat_na.png", 6), ("vai.png", len(V)), ("nep.png", len(ghep.TANG)), ("toc.png", 20), ("mat.png", 6)):
+        p = os.path.join(RA, f); w, h = Image.open(p).size; k = h // w; assert k * w == h, (f, w, h)
+        open(p + ".import", "w").write(f"""[remap]
+
+importer="2d_array_texture"
+type="CompressedTexture2DArray"
+
+[deps]
+
+source_file="res://assets/nguoi/anh/{f}"
+
+[params]
+
+compress/mode=2
+compress/high_quality=true
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+slices/horizontal=1
+slices/vertical={k}
+"""); print(f, k, "lớp")
+    open(os.path.join(RA, "da_nm.png.import"), "w").write("""[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+
+[deps]
+
+source_file="res://assets/nguoi/anh/da_nm.png"
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/normal_map=1
+mipmaps/generate=true
+detect_3d/compress_to=1
+""")
+
+
 if __name__ == "__main__":
-    for a in sys.argv[1:] or ["da", "mat_na", "vai", "nep", "toc", "mat"]:
+    for a in sys.argv[1:] or ["da", "mat_na", "vai", "nep", "toc", "mat", "nhap"]:
         globals()[a]()
