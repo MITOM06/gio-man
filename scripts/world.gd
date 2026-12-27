@@ -8723,7 +8723,8 @@ func _test_climb_house(isl: Island) -> void:
 func _run_scenario() -> void:
 	var scene := OS.get_environment("GM_SCENE")
 	print("SCENARIO ", scene)
-	HandDeed.instant = scene != "dongtac"      # kịch bản cũ gọi _interact() rồi xem kết quả ngay
+	# Kịch bản cũ gọi _interact() rồi xem kết quả ngay; GM_THAT=1 để chạy chúng với động tác thật.
+	HandDeed.instant = scene != "dongtac" and OS.get_environment("GM_THAT") == ""
 	hud.set_help(scene == "help")
 	match scene:
 		"phaocang":

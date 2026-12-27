@@ -39,6 +39,7 @@ var node: Node3D = null       # rương
 var progress := 0.0           # cạy khoá: 0..1
 var rate := 1.0               # cạy khoá: 1 = chạy đều theo dur, 0 = dừng chờ (trò cạy tự đẩy progress)
 var acting := false           # đã tới nơi, đang diễn
+var twist := 0.0              # cạy khoá: hai tay nghiêng quanh ổ khoá (rad), trò cạy đặt theo que
 
 var _at := Vector3.ZERO       # điểm trên vật (cục bộ tàu nếu ở trên tàu)
 var _stand := Vector3.ZERO
@@ -129,6 +130,7 @@ func start(k: String, opt: Dictionary, on_hit := Callable(), on_done := Callable
 	acting = false
 	progress = 0.0
 	rate = 1.0
+	twist = 0.0
 	ch.crouching = false
 	ch.free_hands()
 	on = true
@@ -268,7 +270,7 @@ func _kneels() -> bool:
 ## Khung "o" của động tác: gốc ở điểm trên vật, +Z = hướng người nhìn, +X = bên trái người.
 func _frame() -> Transform3D:
 	var g := _g()
-	return Transform3D(g.basis.orthonormalized() * Basis(Vector3.UP, _face), g * _at)
+	return Transform3D(g.basis.orthonormalized() * Basis(Vector3.UP, _face) * Basis(Vector3(0, 0, 1), twist), g * _at)
 
 
 func _on_event(e: Variant) -> void:

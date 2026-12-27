@@ -409,7 +409,7 @@ static func _cay(w: Node) -> void:
 	_ok(opts.any(func(o: Array) -> bool: return str(o[2]["text"]).contains("[G]")), "cay loi_nhac", opts.map(func(o: Array) -> String: return o[2]["text"]))
 	B.pick(L, e)
 	await w._wait(0.5)
-	_ok(B.lock != null and w.ui_blocked() and w.character.work_anim != "", "cay bat_dau", "chot=%d" % B.lock.pins())   # no-tr
+	_ok(B.lock != null and w.ui_blocked() and (w.character.work_anim != "" or w.character.deed.on), "cay bat_dau", "chot=%d" % B.lock.pins())   # no-tr
 	await _work_lock(w, false)
 	_ok(int(B.book()["picks"]) == 2 and B.lock != null, "cay gay_que", B.book()["picks"])
 	await _work_lock(w)
@@ -906,7 +906,7 @@ static func _anh(w: Node) -> void:
 	e["st"] = "khoa"
 	e["want"] = 0.0
 	B.pick(L, e)
-	await w._wait(1.2)
+	await w._wait(2.4)
 	B.lock.angle = B.lock.target
 	B.lock.holding = true
 	await w._wait(0.3)
@@ -914,6 +914,8 @@ static func _anh(w: Node) -> void:
 	var cam := _cam(w)
 	_look(cam, L, e, Vector3(1.7, 1.2, 1.6), Vector3(0.1, 0.8, 0.3))
 	await w._shot("3_cay_ngang")
+	_look(cam, L, e, Vector3(-0.5, 1.35, 1.15), Vector3(0.35, 0.95, 0.1))
+	await w._shot("3_cay_tay")
 	B._stop_act()
 	e["st"] = "mo"
 	B.set_entry(L, e, true)
