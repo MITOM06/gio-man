@@ -28,3 +28,29 @@ Dùng qua `GeoKit.mat()` (`scripts/geo_kit.gd`) và `shaders/building_material.g
 | stone_wall_* | japanese_stone_wall | 1,9 m | https://polyhaven.com/a/japanese_stone_wall |
 | stone_old_* | rustic_stone_wall | 1,52 m | https://polyhaven.com/a/rustic_stone_wall |
 | thatch_* | thatch_roof_angled | 0,54 m | https://polyhaven.com/a/thatch_roof_angled |
+
+## Đồ nội thất nhà dân (`assets/house/`, ROADMAP AM2, tải 2026-12-27)
+
+Mô hình và ảnh 1K của Poly Haven, **CC0 1.0**. Tải bằng `tools/fetch_house_assets.py` (kiểm md5 theo danh mục của họ), ảnh thu nhỏ
+bằng `tools/house_textures.py` (đồ nhỏ 512 px), lưới giảm bằng `tools/house_models.gd` (bộ LOD của Godot) rồi ghi thành `.res`.
+Trang của mỗi món: `https://polyhaven.com/a/<tên gốc>`.
+
+| File trong repo | Tài nguyên gốc |
+|---|---|
+| bed_gothic, cabinet_gothic, commode | GothicBed_01, GothicCabinet_01, GothicCommode_01 |
+| armchair, chair_green, sofa, rocker | ArmChair_01, GreenChair_01, Sofa_01, Rockingchair_01 |
+| console, nightstand_dark, table_low | ClassicConsole_01, ClassicNightstand_01, WoodenTable_01 |
+| clock_tall, hutch, mirror | vintage_grandfather_clock_01, vintage_cabinet_01, ornate_mirror_01 |
+| chair_carved, cupboard_low | gallinera_chair, gallinera_table |
+| frame_a, frame_b, bust | fancy_picture_frame_01, fancy_picture_frame_02, marble_bust_01 |
+| table_round, side_table, stool | round_wooden_table_01, side_table_tall_01, wooden_stool_01 |
+| settle, cabinet_white, dresser_blue, chair_blue, nightstand_blue, shelf_red, stool_white, table_blue | painted_wooden_bench, _cabinet, _cabinet_02, _chair_02, _nightstand, _shelves, _stool, _table |
+| shelf_worn, spinning_wheel | wooden_bookshelf_worn, spinning_wheel_01 |
+| candle_one, candle_three, candle_big, candle_wood, lantern | brass_candleholders (3 món), wooden_candlestick, wooden_lantern_01 |
+| goblet, pan, pot_tall, pot_low, plate_wood | brass_goblets, brass_pan_01, brass_pot_01, brass_pot_02, carved_wooden_plate |
+| vase_white, jar_white, vase_blue | ceramic_vase_01, ceramic_vase_02, antique_ceramic_vase_01 |
+| teapot, cup, plate_china, sugar | tea_set_01 (tách món) |
+| chest_iron, chest_wood, barrel_wine | treasure_chest, wooden_crate_01, wine_barrel_01 |
+| basket, basket_tall, bucket, tub | wicker_basket_01, wicker_basket_02, wooden_bucket_01, wooden_bucket_02 |
+| spoon, board, watch, bread, apple, onion | wooden_spoon, wooden_cutting_board, vintage_pocket_watch, croissant, food_apple_01, yellow_onion |
+| tex/tex_* | worn_planks, old_wooden_floor_02, herringbone_parquet, terracotta_floor_tiles, rough_linen, quatrefoil_jacquard_fabric, floral_jacquard, dark_paneled_wood, beige_wall_001 |
