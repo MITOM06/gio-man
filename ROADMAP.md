@@ -373,6 +373,9 @@ Bối cảnh (luật chung cho mọi công trình về sau):
 - [x] Tiếng hô "Nhảy!" và sáu câu ra lệnh lúc đổ bộ (`order_*`), tiếng Việt và tiếng Anh
 - [x] Robot `playtest` lên Tháp Mỏm Đá, Đảo Rùa: gặp bảng đổ bộ thì chọn chỉ thả neo
 - [x] Người bưng đồ trong quán rượu đứng khựng mãi giữa đường (có từ 0.54.0): bỏ sớm điểm góc rồi cắt vào góc bàn. Chung mã với mọi người trong nhà lớn (`HallCrowd._travel`). 200 giây trong game: trước đưa 1 đến 3 lượt, giờ 4 lượt và dọn 2 đến 3 lượt
+- [x] Thuỷ thủ kẹt mãi trong lối hẹp trên tàu nhỏ (`en_bien`, có từ trước 0.56): hai pháo thủ có trạm ngay trong lối 0,4 m giữa bệ pháo và miệng hầm, họ vào chỗ thì người phía mũi bị nhốt, có khi là người phải về cầm lái. Giờ người đi xin đường, người đứng chắn bước ra chỗ trống rồi về trạm (`scripts/give_way.gd`). `tautour GM_SHIPS=en_bien`: đổi trạm cả tàu, trước 35 trên 42 lượt có người kẹt, giờ 0 trên 18
+- [x] Thuỷ thủ xuống hầm không được trên `hai_yen` (cùng dịp): người lo buồm đứng cạnh miệng thang đẩy lệch người sắp xuống, mã tính lệch 0,3 m vẫn là tới nên đi dọc boong rồi quay lại mãi. Giờ phải đặt chân đúng miệng thang, vướng người thì xin đường. Trước 6 trên 12 lượt kẹt, giờ 0 trên 18
+- [x] Thuỷ thủ bị nhấc thẳng tới trạm (`SNAP`) trên `long_vuong` và `manh_ho`: gọi đi việc khác lúc đang ở giữa cầu thang thì lộ trình chỉ ngang qua thành thang; đứng lệch trong khe giữa hai bệ pháo thì không lách ra được; cùng một đích chỉ dò đường vòng một lần. `ahtau` trước 13 đến 18 lần nhấc một lượt, giờ 0 trong 3 lượt; `tauhoa` trước 4 đến 12, giờ 0
 - [ ] Robot chơi 40 phút: số node 44k lên 52k rồi chững, xem lại nếu còn tăng
 
 Chạy thử nhiều phiên cùng lúc: `tools/run.sh` tự xếp hàng (từ 0.54.0 mỗi lượt ăn ~3,3 GB RAM: đặt `GM_SLOTS=3`; CPU <= 90%, còn RAM; CPU chạm 90 độ thì mọi phiên nghỉ tới khi còn 72 độ). Ghi sức khoẻ máy: `tools/may.sh` (cần `macmon`, cài bằng brew). Luật cho phiên AI: `docs/cho-ai.md`.

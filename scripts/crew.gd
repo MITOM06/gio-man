@@ -538,24 +538,38 @@ static func _level_route_raw(p: Dictionary, a: Vector3, b: Vector3, i: int) -> A
 	return out
 
 
+## [đầu trên, chân] của một cầu thang: chỗ đặt chân ngoài thang 0,7 m.
+static func _stair_ends(p: Dictionary, st: Dictionary) -> Array:
+	var dz := signf(float(st.z_bot) - float(st.z_top))
+	var xm: float = (float(st.x0) + float(st.x1)) * 0.5
+	var i: int = st.i
+	return [Vector3(xm, ShipLayout.floor_y(p, xm, float(st.z_top) - dz * 0.7) if i == 1 else ShipLayout.level_y(p, i - 1), float(st.z_top) - dz * 0.7),
+		Vector3(xm, ShipLayout.level_y(p, i), float(st.z_bot) + dz * 0.7)]
+
+
 ## Chuỗi điểm từ a tới b (cục bộ, mọi tầng). Điểm cuối là b.
 static func route(p: Dictionary, a: Vector3, b: Vector3) -> Array:
 	var out: Array = []
 	var cur := a
 	var lv := ShipLayout.deck_of(p, a)
 	var goal := ShipLayout.deck_of(p, b)
+	# Đang ở giữa cầu thang (bị gọi đi việc khác lúc đang lên xuống): đi nốt ra đầu thang đã, đừng chỉ ngang qua thành thang.
+	var on := ShipLayout.stair_at(p, a)
+	if not on.is_empty() and absf(a.y - ShipLayout._ramp_y(p, on, a.x, a.z)) < 0.35:
+		var k: int = on.i
+		var ends := _stair_ends(p, on)
+		cur = ends[1] if goal >= k else ends[0]
+		lv = k if goal >= k else k - 1
+		out.append(cur)
 	var guard := 0
 	while lv != goal and guard < 8:
 		guard += 1
 		var down := goal > lv
 		var st: Dictionary = ShipLayout.stairs(p)[lv if down else lv - 1]
-		var dz := signf(float(st.z_bot) - float(st.z_top))
-		var xm: float = (float(st.x0) + float(st.x1)) * 0.5
 		var i: int = st.i
-		var top := Vector3(xm, ShipLayout.floor_y(p, xm, float(st.z_top) - dz * 0.7) if i == 1 else ShipLayout.level_y(p, i - 1), float(st.z_top) - dz * 0.7)
-		var bot := Vector3(xm, ShipLayout.level_y(p, i), float(st.z_bot) + dz * 0.7)
-		var enter := top if down else bot
-		var leave := bot if down else top
+		var ends := _stair_ends(p, st)
+		var enter: Vector3 = ends[0] if down else ends[1]
+		var leave: Vector3 = ends[1] if down else ends[0]
 		out.append_array(_level_route(p, cur, enter, lv))
 		out.append(leave)
 		cur = leave

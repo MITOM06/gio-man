@@ -90,6 +90,13 @@ var _way_chase := false          # đang dò cho lúc đuổi đánh (_chase_on_
 var _way_k := 0
 var _way_near: Array = []        # không tới được đích thì đây là đường tới chỗ gần đích nhất
 var _hold_t := 0.0               # không có lối: đứng chờ chừng này rồi mới dò lại
+var _away := false              # đang tránh ra cho _aside đi qua (GiveWay); cờ riêng vì _aside có thể đã bị huỷ
+var _aside: Fighter = null
+static var way_asks := 0        # số lần có người nhường lối (kiểm thử đọc)
+var _aside_t := 0.0
+var _asked: Array = []          # những người đang tránh ra cho mình
+var _ask_t := 0.0               # vừa xin đường xong thì chờ chừng này mới xin lại
+var _wait_t := 0.0
 var _queue_t := 0.0            # đã đứng chờ người phía trước bao lâu
 var _route_goal := Vector3.INF
 var _route_best := INF
@@ -102,8 +109,12 @@ var berserk_t := 0.0          # > 0: phát cuồng, đánh chính đồng bọn
 var blind_t := 0.0            # > 0: sặc khói, không thấy gì
 var _pocket: Array = []          # lần dò cuối cho thấy đang bị nhốt trong hốc này (DeckSearch.pocket)
 var _squeeze := Vector3.INF      # đang nghiêng người lách qua khe tới đây
+var _squeeze_via := Vector3.INF  # nhích vào giữa khe trước đã
 var _squeeze_n := 0
 var _around_goal := Vector3.INF   # điểm đã thử tìm đường vòng (khỏi tìm lại mãi)
+var _around_at := Vector3.INF     # đứng ở đâu lúc dò
+var _around_t := 0.0             # dò lần trước cách đây bao lâu
+var _around_n := 0
 var _wounds_loaded := false    # thuỷ thủ mình: đã lấy lại máu từ bản ghi chưa
 var fresh := true              # vừa dựng (trạm xá đặt thẳng vào giường, khỏi đi bộ)
 var _bed_t := -1.0             # trạm xá: >= 0 = đang ngả người / đã nằm trên giường
@@ -175,7 +186,7 @@ func space_key() -> int:
 
 ## Đang đứng đúng trạm (đã đi tới nơi).
 func at_station() -> bool:
-	return job == "station" and alive and route.is_empty() and not station.is_empty() and spot.is_empty() and dc == null
+	return job == "station" and alive and route.is_empty() and not _away and not station.is_empty() and spot.is_empty() and dc == null
 
 
 ## Pháo thủ và người dự bị được đi sinh hoạt khi tàu không báo động.
@@ -268,6 +279,7 @@ func assign(st: Dictionary) -> void:
 	_forget_repair()
 	station = st
 	route = []
+	_away = false
 	if str(st.kind) == "top":
 		return
 	if str(st.kind) == "gun":
@@ -285,6 +297,7 @@ func station_pos() -> Vector3:
 ## Lên boong chính (áp mạn): đi tới điểm to rồi đánh, không về trạm nữa.
 func muster_to(to: Vector3) -> void:
 	muster = true
+	_away = false
 	route = Crew.route(ship.prof, position, to)
 	_route_stuck = 0.0
 
@@ -299,6 +312,10 @@ func _follow_route(delta: float) -> void:
 		_squeeze_step(delta)
 		return
 	if _search_way(goal):
+		return
+	_ask_t = maxf(0.0, _ask_t - delta)
+	_around_t += delta
+	if _wait_for_way(delta):
 		return
 	# Điểm trung gian rơi vào chỗ có đồ (vòng cầu thang sát bệ pháo): dời ra chỗ trống sát đó.
 	if route.size() > 1 and absf(goal.y - position.y) < 0.5 and absf((route[1] as Vector3).y - goal.y) < 0.5 and ShipLayout.stair_at(ship.prof, goal).is_empty():
@@ -328,7 +345,10 @@ func _follow_route(delta: float) -> void:
 			_route_stuck = 0.0
 			_around_goal = Vector3.INF
 			return
-	if to.length() < (0.08 if dense else 0.3):
+	# Đầu thang: phải đặt chân đúng miệng thang rồi mới nhắm xuống tầng dưới. Có người đứng cạnh đẩy lệch ra mà vẫn tính là
+	# tới thì sẽ đi thẳng dọc boong ngoài thành hầm, rồi quay lại, mãi không xuống được.
+	var mouth := route.size() > 1 and not other_level and _route_stuck < 2.0 and not _same_floor(route[1])
+	if to.length() < (0.08 if dense else (0.12 if mouth else 0.3)):
 		route.pop_front()
 		_route_stuck = 0.0
 		_squeeze_n = 0
@@ -379,9 +399,23 @@ func _follow_route(delta: float) -> void:
 		_route_stuck = 0.0
 	else:
 		_route_stuck += delta
+		# Đồng đội đứng trạm ngay trong lối hẹp: xin đường trước, không ai chắn thì mới dò lối khác.
+		if _route_stuck > 0.6 and _ask_t <= 0.0 and not muster:
+			_ask_t = 1.5
+			_asked = GiveWay.ask(self)
+			if not _asked.is_empty():
+				_wait_t = 0.0
+				_route_stuck = 0.0
+				return
 		# Đồ đạc chắn lối: tìm đường vòng một lần cho mỗi điểm đến (dò rải ra vài khung, _search_way lo).
-		if _route_stuck > 0.6 and not other_level and _around_goal != goal:
+		# Đã đi khỏi chỗ dò lần trước rồi mà lại vướng thì là vật khác chắn: dò lại từ đây. Cùng chỗ cùng đích thì dò lại vài
+		# lần: giữa chừng bị gọi đi chữa cháy rồi quay về là lối cũ đã mất.
+		var fresh := _around_goal != goal or position.distance_to(_around_at) > 0.35
+		if _route_stuck > 0.6 and not other_level and (fresh or (_around_t > 2.0 and _around_n < 3)):
+			_around_n = 0 if fresh else _around_n + 1
+			_around_t = 0.0
 			_around_goal = goal
+			_around_at = position
 			_way_k = 0
 			_way = DeckSearch.new(ship, position, goal, _own_ship())
 			_way_goal = goal
@@ -418,6 +452,54 @@ func _same_floor(q: Vector3) -> bool:
 	var p: Dictionary = ship.prof
 	return ShipLayout.deck_of(p, q) == 0 and ShipLayout.deck_of(p, position) == 0 \
 			and not ShipLayout.in_cabin(p, q) and not ShipLayout.in_cabin(p, position)
+
+
+## Đang đứng trạm mà rời vài giây được (tay lái và người trên chòi thì không).
+func can_give_way() -> bool:
+	return at_station() and not muster and not str(station.get("kind", "")) in ["helm", "mate", "top"]
+
+
+func on_own_ship() -> bool:
+	return _own_ship()
+
+
+## Tránh ra cho who đi qua, theo lối way (GiveWay.ask gọi).
+func step_aside(who: Fighter, way: Array) -> void:
+	way_asks += 1
+	_away = true
+	_aside = who
+	_aside_t = 0.0
+	route = way
+	_route_stuck = 0.0
+
+
+## Đang đứng né: còn đợi thì true. Người kia qua hẳn (hoặc quá lâu) thì về trạm.
+func _aside_wait(delta: float) -> bool:
+	_aside_t += delta
+	var home := station_pos()
+	if _aside_t < 8.0 and is_instance_valid(_aside) and _aside.alive and _aside.ship == ship and not _aside.route.is_empty():
+		var way := GiveWay.ahead(_aside, 3.0)
+		if GiveWay.near(home, way, Bodies.MIN_D + 0.05) or GiveWay.near(position, way, Bodies.MIN_D + 0.3):
+			human.play(Human.A_IDLE)
+			return true
+	_away = false
+	route = _route_from_here(home)
+	return false
+
+
+## Người mình vừa xin đường còn đang bước ra khỏi lối: đứng đợi, đừng dồn lên lưng họ.
+func _wait_for_way(delta: float) -> bool:
+	if _asked.is_empty():
+		return false
+	_wait_t += delta
+	var way := GiveWay.ahead(self, 1.5)
+	for o_v: Variant in _asked:
+		if _wait_t < 5.0 and is_instance_valid(o_v) and (o_v as Fighter)._away and (o_v as Fighter)._aside == self and (o_v as Fighter).alive \
+				and GiveWay.near((o_v as Fighter).position, way, Bodies.MIN_D):
+			human.play(Human.A_IDLE)
+			return true
+	_asked = []
+	return false
 
 
 ## Đang trên tàu phe mình (được qua thang miệng hầm).
@@ -469,23 +551,63 @@ func _squeeze_out() -> Vector3:
 	var p: Dictionary = ship.prof
 	var hold: Array = ship.built.get("obstacles_hold", [])
 	var list: Array = ship.obstacles if ShipLayout.deck_of(p, position) == 0 and not ShipLayout.in_cabin(p, position) else hold
+	_squeeze_via = Vector3.INF
+	var out := _squeeze_line(p, list, hold, position)
+	if out != Vector3.INF:
+		return out
+	# Đứng lệch một bên khe (giữa hai bệ pháo sát mạn) thì đi thẳng hướng nào cũng chạm: nhích vào giữa khe đã.
+	for r: float in [0.05, 0.1, 0.15, 0.2]:
+		for i in 16:
+			var c := position + Vector3(sin(TAU * i / 16.0), 0.0, cos(TAU * i / 16.0)) * r
+			if ShipLayout.room_around(p, list, c) < SQUEEZE_R or not Crew._standable(p, ship.obstacles, hold, c):
+				continue
+			out = _squeeze_line(p, list, hold, c)
+			if out != Vector3.INF:
+				_squeeze_via = c
+				return out
+	return Vector3.INF
+
+
+## Từ at đi thẳng một hướng tới chỗ đứng được ngoài hốc, cả quãng không gần vật nào hơn SQUEEZE_R.
+func _squeeze_line(p: Dictionary, list: Array, hold: Array, at: Vector3) -> Vector3:
 	for k in range(2, 13):
 		for i in 16:
 			var d := Vector3(sin(TAU * i / 16.0), 0.0, cos(TAU * i / 16.0)) * 0.1 * k
-			var q := position + d
+			var q := at + d
 			if _pocket.any(func(n: Vector3) -> bool: return n.distance_to(q) < 0.25) or not Crew._standable(p, ship.obstacles, hold, q):
 				continue
 			var ok := true
 			for j in range(1, k * 2 + 1):
-				if ShipLayout.room_around(p, list, position + d * (j / (k * 2.0))) < SQUEEZE_R:
+				if ShipLayout.room_around(p, list, at + d * (j / (k * 2.0))) < SQUEEZE_R:
 					ok = false
 					break
-			if ok:
+			if ok and _opens_out(at, q):
 				return q
 	return Vector3.INF
 
 
+## Từ q đi bộ thường ra tiếp được, càng lúc càng xa hốc: đúng là lối ra (chỗ sát be tàu cũng "đứng được" mà không đi đâu nữa).
+func _opens_out(at: Vector3, q: Vector3) -> bool:
+	for i in 8:
+		var want := q + Vector3(sin(TAU * i / 8.0), 0.0, cos(TAU * i / 8.0)) * 0.5
+		if want.distance_to(at) < q.distance_to(at) + 0.1:
+			continue
+		var c := q
+		for k in ceili(0.5 / DeckSearch.HOP) + 1:
+			c = ShipLayout.walk(ship.prof, ship.obstacles, ship.built.get("obstacles_hold", []), c, Vector2(want.x - c.x, want.z - c.z).limit_length(DeckSearch.HOP), _own_ship(), false, true)
+		if Vector2(want.x - c.x, want.z - c.z).length() < 0.1:
+			return true
+	return false
+
+
 func _squeeze_step(delta: float) -> void:
+	if _squeeze_via != Vector3.INF:
+		var v := (_squeeze_via - position) * Vector3(1, 0, 1)
+		if v.length() > 0.02 and v.length() < 0.4:
+			_put(position + v.limit_length(WALK * 0.4 * delta))
+			human.gait(Human.A_WALK, WALK * 0.4)
+			return
+		_squeeze_via = Vector3.INF
 	var d := _squeeze - position
 	var gone := absf(d.y) > 0.5
 	d.y = 0.0
@@ -564,6 +686,7 @@ func _station_idle(delta: float) -> void:
 		_repair_step(delta)
 		return
 	if dc != null:
+		_away = false
 		# Đồ đạc chắn lối thì đứng ngay đó mà làm, không cần chui tới đúng điểm.
 		# (Dập ngòi thuốc nổ thì phải tới tận thùng.)
 		if route.size() == 1 and position.distance_to(dc.pos) < 3.6 and str(dc.type) != "fuse":
@@ -585,6 +708,8 @@ func _station_idle(delta: float) -> void:
 		route = _route_from_here(station_pos())
 	if not route.is_empty():
 		_follow_route(delta)
+		return
+	if _away and _aside_wait(delta):
 		return
 	if str(station.get("kind", "")) in ["helm", "mate"] and position.distance_to(ShipLayout.wheel_stand(ship.prof)) < 0.3:
 		rotation.y = PI

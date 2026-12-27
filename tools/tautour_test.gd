@@ -58,19 +58,22 @@ static func _crew(w: Node, id: String) -> void:
 		await w._wait(0.5)
 		t += 0.5
 	_ok(who != null and who.at_station(), id + ":the_cho", "%.1f giây" % t if who == null else "%.1f giây, đứng %s, trạm %s" % [t, who.position, who.station.pos])  # no-tr
-	Fighter.route_snaps = 0
-	var people: Array = (all.call() as Array).filter(func(c: Fighter) -> bool: return str(c.station.kind) != "top")
-	var sts: Array = people.map(func(c: Fighter) -> Dictionary: return c.station)
-	for k in people.size():
-		(people[k] as Fighter).assign(sts[(k + people.size() / 2) % people.size()])
-	t = 0.0
-	var moving: Array = people
-	while not moving.is_empty() and t < 60.0:
-		await w._wait(0.5)
-		t += 0.5
-		moving = people.filter(func(c: Variant) -> bool: return is_instance_valid(c) and not (c as Fighter).route.is_empty())
-	_ok(moving.is_empty() and Fighter.route_snaps == 0, id + ":doi_tram", "%.1f giây, kẹt %d, bị nhấc %d / %d người %s" % [t, moving.size(), Fighter.route_snaps, people.size(),  # no-tr
-		moving.map(func(c: Fighter) -> String: return "%s->%s" % [c.position.snappedf(0.01), (c.station.pos as Vector3).snappedf(0.01)])])
+	# Đổi trạm chéo cả tàu. Chọn GM_SHIPS thì đổi 6 lượt: chỗ kẹt trong lối hẹp chỉ lộ ra tuỳ ai về trạm trước.
+	for turn in (1 if OS.get_environment("GM_SHIPS") == "" else 6):
+		Fighter.route_snaps = 0
+		Fighter.way_asks = 0
+		var people: Array = (all.call() as Array).filter(func(c: Fighter) -> bool: return str(c.station.kind) != "top")
+		var sts: Array = people.map(func(c: Fighter) -> Dictionary: return c.station)
+		for k in people.size():
+			(people[k] as Fighter).assign(sts[(k + people.size() / 2) % people.size()])
+		t = 0.0
+		var moving: Array = people
+		while not moving.is_empty() and t < 60.0:
+			await w._wait(0.5)
+			t += 0.5
+			moving = people.filter(func(c: Variant) -> bool: return is_instance_valid(c) and not (c as Fighter).at_station())
+		_ok(moving.is_empty() and Fighter.route_snaps == 0, id + ":doi_tram", "%.1f giây, kẹt %d, bị nhấc %d / %d người, nhường lối %d %s" % [t, moving.size(), Fighter.route_snaps, people.size(), Fighter.way_asks,  # no-tr
+			moving.map(func(c: Fighter) -> String: return "%s->%s" % [c.position.snappedf(0.01), (c.station.pos as Vector3).snappedf(0.01)])])
 
 
 static func _rooms(w: Node, id: String) -> void:

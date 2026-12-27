@@ -3605,7 +3605,7 @@ func _mark_escort(esc: Ship, of: Ship) -> void:
 	var ai: Node = esc.get_meta("ai", null)
 	if ai != null and ai.get("lead") == null:
 		var x := Convoy.SIDE + of.half_beam + esc.half_beam
-		var taken := enemies.any(func(o: Variant) -> bool: return is_instance_valid(o) and o != esc and (o as Ship).get_meta("escort_of", null) == of)
+		var taken := enemies.any(func(o: Variant) -> bool: return is_instance_valid(o) and o != esc and (o as Ship).has_meta("escort_of") and (o as Ship).get_meta("escort_of") == of)
 		ai.set("slot", Vector3(-x if taken else x, 0, 0))
 		ai.set("lead", of)
 	esc.display_name = tr("Hộ tống %s  ·  %s") % [tr(Nations.name_of(esc.nation)), tr(str(Game.SHIPS[int(esc.get_meta("tier", 0))]["name"]))]
@@ -14279,6 +14279,13 @@ func _run_scenario() -> void:
 			_test_ship()
 			await _wait(0.5)
 			var sr := player_ship
+			for e_v in enemies.duplicate():      # tàu lạ đi ngang bắn vào thì máu thân không còn là do thợ vá
+				(e_v as Node).queue_free()
+			enemies.clear()
+			_spawn_queue.clear()
+			_general_t = 1e9
+			_sea_t = 1e9
+			_spawn_t = 1e9
 			sr.global_position = Vector3(600, 0, -300)
 			Crew.hire(999, sr.crew_max)
 			_spawn_player_crew(sr)
