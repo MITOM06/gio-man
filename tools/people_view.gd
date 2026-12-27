@@ -69,6 +69,8 @@ func _ready() -> void:
 
 ## "do": đo thời gian dựng người (lần đầu mỗi kiểu phải nạp lưới, lần sau dùng lại) và bộ nhớ.
 func _do() -> void:
+	for i in 8:          # bộ đệm khung hình, bóng đổ cấp xong đã
+		await get_tree().process_frame
 	var m0 := [Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED), Performance.get_monitor(Performance.MEMORY_STATIC)]
 	var ma: Array = HumanOutfit.BO.keys()
 	for vong in 3:

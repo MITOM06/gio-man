@@ -33,7 +33,7 @@ void fragment() {
 	vec4 c = texelFetch(bang, ivec2(12, int(hang + 0.5)), 0);
 	vec3 m = c.rgb * c.rgb * (c.rgb * 0.305306 + 0.682171) + c.rgb * 0.0125;
 	b_mi = step(LOP_MI, UV2.x);
-	m *= mix(0.35, 1.65, t.r);
+	m *= mix(0.50, 1.40, t.r);
 	m = mix(m, vec3(0.012, 0.009, 0.007), b_mi);
 	// Hướng sợi: chiều V của ảnh tóc.
 	vec3 a = dFdx(VERTEX);
@@ -42,6 +42,10 @@ void fragment() {
 	vec2 v = dFdy(UV);
 	vec3 s = b * u.x - a * v.x;
 	soi = dot(s, s) > 1e-24 ? normalize(s) : vec3(0.0, 1.0, 0.0);
+	// Mỗi thẻ tóc nằm một hướng: kéo về chiều rủ chung cho vệt sáng liền mảng, không loang từng ô.
+	vec3 ru = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+	ru -= NORMAL * dot(ru, NORMAL);
+	soi = normalize(mix(soi * (dot(soi, ru) < 0.0 ? -1.0 : 1.0), normalize(ru + vec3(1e-4)), 0.65));
 	NORMAL = normalize(FRONT_FACING ? NORMAL : -NORMAL);
 	ALBEDO = m * mix(0.45, 1.0, COLOR.b);
 	ROUGHNESS = 0.62;
@@ -63,6 +67,6 @@ void light() {
 		float s1 = pow(sqrt(max(1.0 - a * a, 0.0)), 90.0);
 		float s2 = pow(sqrt(max(1.0 - b * b, 0.0)), 22.0);
 		float k = clamp(nl * 2.0 + 0.3, 0.0, 1.0);
-		SPECULAR_LIGHT += (vec3(0.045) * s1 + ALBEDO * 0.55 * s2) * k * ATTENUATION * LIGHT_COLOR / PI * SPECULAR_AMOUNT;
+		SPECULAR_LIGHT += (vec3(0.045) * s1 + ALBEDO * 0.32 * s2) * k * ATTENUATION * LIGHT_COLOR / PI * SPECULAR_AMOUNT;
 	}
 }
