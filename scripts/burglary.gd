@@ -1041,7 +1041,7 @@ func _household(L: Dictionary) -> Array:
 		for b: Dictionary in r.beds:
 			beds.append([r.fl, b])
 	beds.reverse()             # ngủ trên lầu trước
-	var folk := [Halls.FOLK, Halls.TRADER, Halls.COAT][rk] as Dictionary
+	var folk: Variant = [Halls.FOLK, Halls.TRADER, Halls.COAT][rk]      # mã bộ đồ trong HumanOutfit
 	for i in adults + (1 if kid else 0):
 		var small := i == adults
 		var row := {"job": "ngoi", "jobs": ["ngoi", "bep", "viet", "dung"] if not small else ["choi"], "fit": folk if not small else "villager", "seed": (q / 7 + i * 13) % 60, "fem": (q / 3 + i) % 2 if not small else -1,
