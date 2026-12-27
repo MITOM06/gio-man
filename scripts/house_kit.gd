@@ -574,7 +574,18 @@ static func steps(r: Rm) -> Array:
 		list.append("tham")
 	for k: String in list:
 		out.append(_item.bind(r, k))
+	out.append(_last_candle.bind(r))
 	return out
+
+
+## Phòng nào chưa có ngọn đèn nào thì treo một chân nến, khỏi có người thức mà ngồi trong tối.
+static func _last_candle(r: Rm) -> void:
+	if not r.lights.is_empty():
+		return
+	var f := r.hang(0.26, 1.60, 2.25)
+	if f != null:
+		HallKit.sconce(f, 1.82)
+		f.light(Vector3(0, 1.98, 0.30), 0.8, 4.6)
 
 
 static func _item(r: Rm, k: String) -> void:

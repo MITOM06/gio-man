@@ -12,7 +12,7 @@ extends RefCounted
 ## In từng mục "TROM <tên> ok=..." rồi "TROM OK" / "TROM FAIL [...]".
 
 ## Số phép kiểm ít nhất của từng phần: phần nào chết giữa chừng vì lỗi script thì phải báo hỏng, không được im.
-const LEAST := {"khop": 2, "nguoi": 2, "cay": 9, "vao_ra": 7, "lay": 7, "thay": 7, "dem": 4, "lau": 4, "luu": 5}
+const LEAST := {"khop": 3, "nguoi": 2, "cay": 9, "vao_ra": 7, "lay": 7, "thay": 7, "dem": 4, "lau": 4, "luu": 5}
 
 static var bad: Array = []
 static var _n := 0
@@ -277,6 +277,8 @@ static func _khop(w: Node) -> void:
 	var hold := [0, 0, 0]
 	var tight: Array = []
 	var peak := 0.0
+	var rooms := 0
+	var unlit := 0
 	_quiet(w)
 	for isl: Island in w.islands:
 		for i in range(0, isl.homes.size(), 4):
@@ -296,6 +298,8 @@ static func _khop(w: Node) -> void:
 			for r: HouseKit.Rm in L["rooms"]:
 				themes[r.theme] = int(themes.get(r.theme, 0)) + 1
 				beds += r.beds.size()
+				rooms += 1
+				unlit += 1 if r.lights.is_empty() else 0
 				if not r.joined([]):
 					tight.append("%s tang %d loi tac" % [h["id"], r.fl])   # no-tr
 				for a in r.blocks.size():
@@ -321,6 +325,7 @@ static func _khop(w: Node) -> void:
 		print("  ", t)
 	_ok(tight.size() <= n / 50, "khop bo_tri", "%d loi / %d nha" % [tight.size(), n])   # no-tr
 	_ok(themes.size() >= 12, "khop so_kieu", themes.size())
+	_ok(unlit <= rooms / 30, "khop co_den", "%d / %d phong khong co ngon den nao" % [unlit, rooms])   # no-tr
 
 
 static func _nguoi(w: Node) -> void:
