@@ -3,6 +3,7 @@ extends RefCounted
 ##   do    = in số nhà từng nơi, bậc cửa.
 ##   vo    = chụp vỏ nhà ngoài phố.
 ##   khop  = dựng rất nhiều nhà: đồ đạc không đè nhau, lối đi thông, giá trị đồ trong nhà.
+##   nguoi = người trong nhà đi lại không lẫn vào nhau, không lẫn vào đồ.
 ##   cay   = cạy khoá, gãy que, phá cửa, cửa sửa hôm sau.        vao_ra = đi qua cửa, trèo cửa sổ, lính vào nhà.
 ##   lay   = lấy đồ, lục tủ, bán ở chợ, đồ có lại sau vài ngày.   thay = có người thấy / không ai thấy.
 ##   dem   = người ngủ: đi khom không thức, chạy thì thức.        lau  = lên lầu bằng thang trong nhà, thang bên hông.
@@ -10,10 +11,15 @@ extends RefCounted
 ##   kieu  = chụp ruột nhà từng kiểu phòng (GM_KIEU: chỉ vài kiểu, ngăn bằng dấu phẩy; GM_GIO: giờ).
 ## In từng mục "TROM <tên> ok=..." rồi "TROM OK" / "TROM FAIL [...]".
 
+## Số phép kiểm ít nhất của từng phần: phần nào chết giữa chừng vì lỗi script thì phải báo hỏng, không được im.
+const LEAST := {"khop": 2, "nguoi": 2, "cay": 9, "vao_ra": 7, "lay": 7, "thay": 7, "dem": 4, "lau": 4, "luu": 5}
+
 static var bad: Array = []
+static var _n := 0
 
 
 static func _ok(c: bool, tag: String, info: Variant = "") -> void:
+	_n += 1
 	print("TROM ", tag, " ok=", c, ("  (" + str(info) + ")") if str(info) != "" else "")   # no-tr
 	if not c:
 		bad.append(tag)
@@ -49,12 +55,15 @@ static func run(w: Node) -> void:
 		return
 	await _begin(w, w.islands[0])
 	var want := OS.get_environment("GM_PART")
-	const ALL := ["khop", "cay", "vao_ra", "lay", "thay", "dem", "lau", "luu"]
+	const ALL := ["khop", "nguoi", "cay", "vao_ra", "lay", "thay", "dem", "lau", "luu"]
 	for part: String in ALL + ["do", "vo", "kieu", "anh", "fps"]:
 		if not (part in ALL if want == "" else want.split(",").has(part)):
 			continue
 		print("PHAN ", part)   # no-tr
+		_n = 0
 		await (load("res://tools/trom_test.gd") as Script).call("_" + part, w)
+		if _n < int(LEAST.get(part, 0)):
+			_ok(false, part + " chay_het", "%d/%d phep kiem" % [_n, LEAST[part]])   # no-tr
 	print("TROM OK" if bad.is_empty() else "TROM FAIL %s" % str(bad))   # no-tr
 
 
@@ -155,7 +164,6 @@ static func _kieu(w: Node) -> void:
 		var n := {"cho": r.stations.size(), "luc": r.holds.size(), "giuong": r.beds.size(), "de": r.tops.size()}
 		print("KIEU ", th, " ", h["id"], " ", h["W"], "x", h["D"], "x", h["floors"], " muc=", L["rank"], " tang=", f, " ", n, " ", B.stats[L["id"]], " do=", (L["loot"] as Array).map(func(e: Dictionary) -> String: return e["id"]))   # no-tr
 		await w._wait(0.8)
-		B.here = L
 		cam.fov = 82.0
 		var y := f * 3.0
 		var k := 0
@@ -164,12 +172,18 @@ static func _kieu(w: Node) -> void:
 			var c := r.grid.get_point_position(r.near_cell(Vector2(sg * r.hx, sg * r.hz), 16))
 			cam.global_position = xf * Vector3(c.x, y + 1.72, c.y)
 			cam.look_at(xf * Vector3(-sg * r.hx * 0.75, y + 0.75, -sg * r.hz * 0.75))
-			await w._wait(0.5)
+			# Người chơi đứng ngay chỗ máy ảnh (ẩn) thì đèn, bóng và mắt quen tối mới đúng như lúc chơi.
+			w.character.place(xf * Vector3(c.x, y + 0.05, c.y), 0.0)
+			w.character.visible = false
+			w.character.hidden = true
+			await w._wait(2.4 if k == 0 else 0.6)
 			await w._shot("%s_%d" % [th, k])
 			k += 1
 		B._free(L["id"])
 	cam.queue_free()
 	w.hud.visible = true
+	w.character.visible = true
+	w.character.hidden = false
 	w.character.camera.current = true
 
 
@@ -232,6 +246,12 @@ static func _quiet(w: Node) -> void:
 	B._hot = {}
 	B._seen.clear()
 	B.log_.clear()
+	# Phần trước để lại lính đang đánh thì phần này hỏng oan (người chơi mất máu, chết giữa chừng).
+	for cr: Crowd in w.crowds:
+		for f: Variant in cr.guards_fighting.duplicate():
+			if is_instance_valid(f):
+				cr._restore_guard(f)
+	w.character.hp = w.character.max_hp
 
 
 ## Dọn người quanh phố ra xa (kịch bản cần không ai thấy).
@@ -301,6 +321,48 @@ static func _khop(w: Node) -> void:
 		print("  ", t)
 	_ok(tight.size() <= n / 50, "khop bo_tri", "%d loi / %d nha" % [tight.size(), n])   # no-tr
 	_ok(themes.size() >= 12, "khop so_kieu", themes.size())
+
+
+static func _nguoi(w: Node) -> void:
+	var B := _burg(w)
+	_quiet(w)
+	_clear_street(w, true)
+	var worst := 0.0
+	var wi := ""
+	var pair := 9.0
+	var pi := ""
+	var walked := 0
+	for skip in [0, 3, 7, 12, 18, 25]:
+		var q := _home(w, func(h: Dictionary) -> bool: return int(h["W"]) * int(h["D"]) >= 24, skip)
+		var L := await _at(w, q, "", 0.0, [{"f": 0, "row": _row(0)}, {"f": 0, "row": _row(1)}, {"f": 0, "row": _row(0, false, true)}])
+		var cr: HomeCrowd = L["crowds"][0]
+		var r: HouseKit.Rm = L["rooms"][0]
+		Engine.time_scale = 4.0
+		for i in 160:
+			await w._wait(0.2)
+			for a in cr.people.size():
+				var c: HallCrowd.Clerk = cr.people[a]
+				c.stay = minf(c.stay, 2.0)      # đổi việc luôn tay cho nhiều lượt đi
+				var l := (L["inv"] as Transform3D) * c.global_position
+				if c.state == "di":
+					walked += 1
+					for b: Rect2 in r.blocks:
+						var c2 := b.get_center()
+						var push := Island._ob_push([1, c2.x, c2.y, b.size.x * 0.5, b.size.y * 0.5, 0.0], Vector2(l.x, l.z), 0.2).length()
+						if push > worst:
+							worst = push
+							wi = "%s %s %s" % [L["id"], c.job, l]
+				for b2 in range(a + 1, cr.people.size()):
+					var o: HallCrowd.Clerk = cr.people[b2]
+					var d := c.global_position.distance_to(o.global_position)
+					if d < pair:
+						pair = d
+						pi = "%s %s %s / %s %s" % [L["id"], c.job, c.state, o.job, o.state]
+		Engine.time_scale = 1.0
+		B._free(L["id"])
+	_ok(walked > 60 and worst < 0.06, "nguoi khong_lan_do", "%.3f %s, %d mau di" % [worst, wi, walked])   # no-tr
+	_ok(pair > 0.38, "nguoi khong_lan_nguoi", "%.2f %s" % [pair, pi])
+	_clear_street(w, false)
 
 
 # ---------- Cạy, phá ----------
@@ -646,6 +708,8 @@ static func _dem(w: Node) -> void:
 		if OS.get_environment("GM_DBG") != "":
 			print("  di ", (L["inv"] as Transform3D) * ch.global_position, " toi ", (L["inv"] as Transform3D) * v, " dich ", row["bed"]["stand"], " v=", ch.velocity.length())   # no-tr
 	await w._wait(1.5)
+	if OS.get_environment("GM_DBG") != "":
+		print("  dem hp=", ch.hp, " song=", ch.alive, " linh=", w.crowds.map(func(cr: Crowd) -> int: return cr.guards_fighting.size() if "guards_fighting" in cr else -1), " nha=", B.live.keys(), " cho=", (L["inv"] as Transform3D) * ch.global_position)   # no-tr
 	_ok(c.state == "ngu" and Game.notoriety == 0.0, "dem di_khom_khong_thuc", "cach %.1f m, muc %.2f" % [ch.global_position.distance_to(c.global_position), float(c.get_meta("wake"))])   # no-tr
 	if OS.get_environment("GM_SHOT") != "":
 		await w._shot("ngu")

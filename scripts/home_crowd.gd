@@ -13,15 +13,81 @@ var _quilts := {}
 
 func begin(w: Node, mgr: Node, e: Dictionary, r: HallKit.R, g: AStarGrid2D, roster: Array) -> void:
 	super(w, mgr, e, r, g, roster)
-	if roster.any(func(q: Dictionary) -> bool: return bool(q.get("kid", false))):
-		# Trẻ con chạy chơi giữa vài chỗ trống trong phòng.
-		var rm := r as HouseKit.Rm
-		for i in 4:
-			var c := free_cell(Vector2(_rng.randf_range(-rm.hx, rm.hx), _rng.randf_range(-rm.hz, rm.hz)) * 0.8, 20)
-			if c.x < 0:
-				continue
-			var p := grid.get_point_position(c)
-			stations.append({"kind": "dung", "job": "choi", "pos": Vector3(p.x, 0, p.y), "stand": Vector3(p.x, 0, p.y), "yaw": _rng.randf() * TAU, "user": null})
+	# Chỗ bước ra khỏi ghế phải là sàn trống đủ thân người.
+	for st: Dictionary in stations:
+		var sp: Vector3 = st["stand"]
+		var c0 := free_cell(Vector2(sp.x, sp.z), 5)
+		if c0.x >= 0 and grid.is_point_solid(_cell(Vector2(sp.x, sp.z))):
+			var q0 := grid.get_point_position(c0)
+			st["stand"] = Vector3(q0.x, sp.y, q0.y)
+	# Mỗi người còn thức có thêm vài chỗ đứng trống, cách xa các chỗ khác, để không ai phải đứng trùng chỗ ai.
+	for row: Dictionary in roster:
+		if row.has("bed"):
+			continue
+		var kid := bool(row.get("kid", false))
+		for i in 3 if kid else 1:
+			_add_spot(r as HouseKit.Rm, "choi" if kid else "dung")
+
+
+func _add_spot(rm: HouseKit.Rm, job: String) -> void:
+	for t in 24:
+		var p := Vector2(_rng.randf_range(-rm.hx, rm.hx), _rng.randf_range(-rm.hz, rm.hz)) * 0.86
+		if grid.is_point_solid(_cell(p)):
+			continue
+		var ok := true
+		for st: Dictionary in stations:
+			for k: String in ["pos", "stand"]:
+				if Vector2((st[k] as Vector3).x, (st[k] as Vector3).z).distance_to(p) < 0.85:
+					ok = false
+		if ok:
+			stations.append({"kind": "dung", "job": job, "pos": Vector3(p.x, 0, p.y), "stand": Vector3(p.x, 0, p.y), "yaw": _rng.randf() * TAU, "user": null})
+			return
+
+
+## Phòng nhỏ: mỗi lúc chỉ một người đi, đường đi vòng qua chỗ người khác đang đứng, ngồi.
+func _someone_moving(c: Clerk) -> bool:
+	for o_v: Variant in people:
+		if o_v != c and is_instance_valid(o_v) and (o_v as Clerk).state in ["di", "vao", "ra", "day", "nghe", "nam"]:
+			return true
+	return false
+
+
+func path(a: Vector2, b: Vector2) -> Array:
+	var put: Array = []
+	for o_v: Variant in people:
+		var o := o_v as Clerk
+		if not is_instance_valid(o) or o.state == "ngu":
+			continue
+		var p := _lp(o.global_position)
+		if p.distance_to(a) < 0.05 or p.distance_to(b) < 0.05:
+			continue
+		var cc := _cell(p)
+		for dx in range(-3, 4):
+			for dz in range(-3, 4):
+				var q := cc + Vector2i(dx, dz)
+				if grid.is_in_boundsv(q) and not grid.is_point_solid(q) and grid.get_point_position(q).distance_to(p) < 0.46:
+					grid.set_point_solid(q, true)
+					put.append(q)
+	var out := super(a, b)
+	for q: Vector2i in put:
+		grid.set_point_solid(q, false)
+	return out
+
+
+func _choose(c: Clerk) -> Dictionary:
+	# Vừa chạy ra ngoài phố thì đứng yên ngoài đó. Lúc mới dựng (chưa ready_done) thì chưa ai có chỗ, cứ chọn.
+	if ready_done and (_someone_moving(c) or (halls as Burglary).floor_of(home, c.global_position) < 0):
+		return {}
+	var at := _lp(c.global_position)
+	if c.st.has("stand"):
+		at = Vector2((c.st["stand"] as Vector3).x, (c.st["stand"] as Vector3).z)
+	for t in 4:
+		var st := super(c)
+		if st.is_empty() or not ready_done:
+			return st
+		if not path(at, Vector2((st["stand"] as Vector3).x, (st["stand"] as Vector3).z)).is_empty():
+			return st
+	return {}
 
 
 func _spawn(row: Dictionary) -> Clerk:
@@ -320,12 +386,6 @@ func _flee(c0: Citizen, src: Vector3, t: float) -> bool:
 		g.y = ground_y(g.x, g.z)
 		c.way.append(g)
 	return true
-
-
-func _choose(c: Clerk) -> Dictionary:
-	var st := super(c)
-	# Vừa chạy ra ngoài phố: đi vào nhà lại bằng cửa trước đã.
-	return st if (halls as Burglary).floor_of(home, c.global_position) >= 0 else {}
 
 
 func hit(c0: Citizen, dmg: float, from: Vector3, kind: String) -> String:

@@ -805,8 +805,8 @@ func _day_light(L: Dictionary) -> void:
 	L["lit"] = up and day < 0.6
 	for i in (L["probes"] as Array).size():
 		var pr: ReflectionProbe = L["probes"][i]
-		pr.ambient_color = Color(0.26, 0.25, 0.30).lerp(Color(0.66, 0.63, 0.58), day)
-		pr.ambient_color_energy = lerpf(0.32, 1.05, day)
+		pr.ambient_color = Color(0.29, 0.31, 0.40).lerp(Color(0.66, 0.63, 0.58), day)
+		pr.ambient_color_energy = lerpf(lerpf(0.32, 0.95, float(L.get("eye", 0.0))), 1.05, day)
 	for n: Node3D in L["flames"]:
 		n.visible = L["lit"] or n is GPUParticles3D and up
 
@@ -820,7 +820,11 @@ func awake(L: Dictionary) -> bool:
 
 func _animate(L: Dictionary, _delta: float) -> void:
 	L["lt"] = float(L.get("lt", 0.0)) - _delta
-	if float(L["lt"]) <= 0.0:
+	# Mắt quen tối: vào nhà tối chừng hai giây thì nhìn ra đồ đạc; đứng ngoài phố thì trong nhà vẫn tối om.
+	var eye0 := float(L.get("eye", 0.0))
+	var eye := move_toward(eye0, 1.0 if here == L else 0.0, _delta * 0.5)
+	L["eye"] = eye
+	if float(L["lt"]) <= 0.0 or eye != eye0:
 		L["lt"] = 1.0
 		_day_light(L)
 	var inside := here == L

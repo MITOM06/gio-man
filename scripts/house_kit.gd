@@ -1010,6 +1010,9 @@ static func _bedding(f: HallKit.F, w: float, d: float, y: float, col: String, pi
 
 static func _note_bed(r: Rm, f: HallKit.F, y: float, x: float) -> void:
 	var go: Vector2 = r.pts["_dung"]
+	var gc := r.near_cell(go, 5)
+	if gc.x >= 0 and r.grid.is_point_solid(Vector2i(((go - r.grid.offset) / CELL).round())):
+		go = r.grid.get_point_position(gc)
 	r.beds.append({"lie": f.p(Vector3(x, y + 0.12, 0.14)), "yaw": f.yaw, "stand": Vector3(go.x, 0, go.y), "user": null, "f": f, "y": y})
 
 

@@ -116,7 +116,7 @@ func _break() -> void:
 
 
 func _draw() -> void:
-	var c := Vector2(size.x * 0.5, size.y * 0.74)
+	var c := Vector2(size.x * 0.5, size.y * 0.80)
 	var ink := Color(0, 0, 0, 0.55)
 	draw_circle(c, R + 7.0, Color(0.05, 0.06, 0.07, 0.42))
 	draw_arc(c, R, 0.0, TAU, 48, ink, 5.0, true)
@@ -143,5 +143,5 @@ func _draw() -> void:
 		draw_circle(p, 3.2, UIStyle.BRASS if i < pin else Color(0.4, 0.42, 0.42, 0.7))
 	var f := UIStyle.font("body")
 	var t := tr("Rê chuột tìm chỗ rung  ·  giữ chuột trái xoay khoá  ·  [F] thôi") + "   " + tr("que cạy: %d") % int(picks_left.call())
-	draw_string_outline(f, Vector2(c.x - 500.0, c.y + R + 50.0), t, HORIZONTAL_ALIGNMENT_CENTER, 1000.0, 15, 4, Color(0, 0, 0, 0.8))
-	draw_string(f, Vector2(c.x - 500.0, c.y + R + 50.0), t, HORIZONTAL_ALIGNMENT_CENTER, 1000.0, 15, UIStyle.BONE)
+	draw_string_outline(f, Vector2(c.x - 500.0, c.y + R + 50.0), t, HORIZONTAL_ALIGNMENT_CENTER, 1000.0, 18, 7, Color(0, 0, 0, 0.75))
+	draw_string(f, Vector2(c.x - 500.0, c.y + R + 50.0), t, HORIZONTAL_ALIGNMENT_CENTER, 1000.0, 18, UIStyle.BONE)
