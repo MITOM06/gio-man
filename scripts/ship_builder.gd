@@ -1729,7 +1729,8 @@ static var _boat_mats := {}
 
 
 ## Xuồng gác trên tàu: gỗ của xuồng săn nhưng trầm lại cho hợp boong; tàu cướp biển thì sẫm và bạc hẳn.
-static func boat_node(cx: Dictionary, sc: Vector3) -> MeshInstance3D:
+## pale = vỏ quét vôi trắng ngà như xuồng săn cá voi thật (gác cao trên giàn, nhìn xa phải ra chiếc xuồng).
+static func boat_node(cx: Dictionary, sc: Vector3, pale := false) -> MeshInstance3D:
 	var wb := MeshInstance3D.new()
 	wb.mesh = Whaleboat.mesh(true)
 	wb.scale = sc
@@ -1740,13 +1741,16 @@ static func boat_node(cx: Dictionary, sc: Vector3) -> MeshInstance3D:
 		var m := wb.mesh.surface_get_material(i) as StandardMaterial3D
 		if m == null:
 			continue
-		var key := "%d_%s" % [m.get_instance_id(), shabby]
+		var key := "%d_%s_%s" % [m.get_instance_id(), shabby, pale]
 		if not _boat_mats.has(key):
 			var d := m.duplicate() as StandardMaterial3D
 			var c := m.albedo_color
 			var grey := Color(c.v, c.v * 0.92, c.v * 0.80)
 			c = c.lerp(grey, 0.55 if shabby else 0.25)
 			d.albedo_color = c.darkened(0.55 if shabby else 0.30)
+			if pale and c.v > 0.12:
+				var k := 0.55 if shabby else 0.78
+				d.albedo_color = d.albedo_color.lerp(Color(0.66, 0.63, 0.55), k)
 			d.roughness = 0.9
 			_boat_mats[key] = d
 		wb.set_surface_override_material(i, _boat_mats[key])

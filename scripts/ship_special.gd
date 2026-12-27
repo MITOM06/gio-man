@@ -71,7 +71,7 @@ static func _skids(cx: Dictionary) -> void:
 	var sc := Vector3(0.58, 0.62, 0.62)
 	for i in 2:
 		var sx := -1.0 if i == 0 else 1.0
-		var wb := ShipBuilder.boat_node(cx, sc)
+		var wb := ShipBuilder.boat_node(cx, sc, true)
 		wb.name = "SkidBoat%d" % i
 		wb.position = Vector3(0.80 * sx, top + 0.18 + 0.34 * sc.y, (float(zs[0]) + float(zs[1])) * 0.5)
 		(cx.root as Node3D).add_child(wb)
