@@ -113,6 +113,11 @@ func apply() -> void:
 				"metalfx_s": Viewport.SCALING_3D_MODE_METALFX_SPATIAL, "metalfx_t": Viewport.SCALING_3D_MODE_METALFX_TEMPORAL}.get(str(force["up"]), vp.scaling_3d_mode)
 		if force.has("taa"):
 			vp.use_taa = bool(force["taa"])
+	# Đồ đeo và động tác tay (vỏ kiếm lắc, rút kiếm, nạp đạn từng bước): Thấp chỉ diễn cho người sát camera.
+	var ql := clampi(quality, 0, 2)
+	ArmsRig.gear_range = [32.0, 48.0, 60.0][ql]
+	HumanAct.NEAR = [12.0, 18.0, 24.0][ql]
+	Human.SWAY_R = [0.0, 7.0, 11.0][ql]
 	if OS.get_environment("GM_SCENE") == "":
 		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != want:

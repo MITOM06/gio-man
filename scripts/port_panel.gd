@@ -339,6 +339,19 @@ func refresh() -> void:
 			_row(tr("Thùng thuốc nổ gài tàu  ·  có %d/%d") % [kg, PowderKeg.MAX],
 				tr("Đứng trên tàu địch bấm G: châm ngòi %d giây rồi nổ dây chuyền trên boong. Gài trong kho thuốc súng của nó (F) thì cả tàu nổ tung.\nChiếm được tàu địch cũng lấy thêm một thùng.") % int(PowderKeg.FUSE), [kb1, kb2])
 			_gadget_rows()
+			for wk: String in ArmsRig.WEAR:
+				var wb: Array = []
+				for row: Array in ArmsRig.WEAR[wk]:
+					var at := str(row[0])
+					var b := SettingsPanel.button(tr(str(row[1])), 16)
+					b.disabled = str(Game.wear[wk]) == at
+					b.pressed.connect(func() -> void:
+						world.call("set_wear", wk, at)
+						Game.save_game()
+						refresh())
+					wb.append(b)
+				_row(tr("Chỗ đeo kiếm dài, rìu") if wk == "kiem" else tr("Chỗ đeo súng ngắn"),
+					tr("Kiếm cong luôn ở hông, dao luôn ở thắt lưng.") if wk == "kiem" else tr("Súng loe và súng trường luôn đeo chéo lưng."), wb)
 			for id: String in Weapons.MELEE_ORDER + Weapons.GUN_ORDER:
 				var info := Weapons.info(id)
 				var is_gun := Weapons.GUNS.has(id)
