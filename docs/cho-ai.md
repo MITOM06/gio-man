@@ -24,6 +24,8 @@
 
 ## Cách làm
 - Làm trong worktree được giao, không `cd` sang thư mục gốc hay worktree khác. Lần đầu: `cp -Rc /Users/khang/projects/personal/gio-man/.godot .` (bản sao APFS, không tốn đĩa), `cp /Users/khang/projects/personal/gio-man/tools/nofocus/libnofocus.dylib tools/nofocus/`, rồi `godot --headless --audio-driver Dummy --path . --import`.
+- Cần bản cũ để so trước / sau: dùng chung một bản gốc do phiên chính chỉ đường dẫn, **chỉ đọc và chạy**. Phải thêm kịch bản đo hay sửa gì thì tạo bản riêng trong thư mục của mã việc mình; trước khi giải nén hay chép vào đâu thì `ls` xem thư mục đã có chưa (27/12: hai phiên giải nén đè lên cùng một bản gốc).
+- Ổ đĩa có hạn (27/12 còn 16 GB): chép thư mục lớn bằng `cp -Rc`, tải chất liệu đúng cỡ cần dùng, không xoá thứ gì không phải do mình tạo.
 - Class mới (`class_name`) hoặc file asset mới: chạy lại `--import`. Commit kèm `.uid` và `.import`.
 - `git add` từng file, không `git add -A`. Commit nhỏ, thông điệp tiếng Việt, dòng cuối `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`. **Không push, không gộp vào main**, không bump số bản, không build app. Không `git stash`.
 - Chữ hiện cho người chơi phải bọc `tr()` (static: `Loc.t()`) và có bản dịch trong `i18n/en_*.po`; `python3 tools/i18n_check.py` ra `MISSING 0` (print nội bộ thêm `# no-tr`; chuỗi tiếng Việt trong ngoặc kép ở chú thích cũng bị tính).
