@@ -1048,6 +1048,7 @@ func _make_boat(q: Dictionary, k: int, s: Dictionary) -> Dictionary:
 		f.pose = legs
 		f.human.skeleton.add_child(legs)
 		f.human.set_weapon("none")
+		f.human.set_show_gun(n == 2)
 		men.append(f)
 		if n < 2:
 			var zr: float = float(Whaleboat.ROW_Z[n]) + Whaleboat.LOCK_DZ

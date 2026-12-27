@@ -412,7 +412,7 @@ func _actor(outfit: Variant, at: Vector3, face: Vector3, weapon := "none") -> Hu
 	_stage.add_child(h)
 	h.global_position = at
 	_turn(h, face - at)
-	h.set_weapon(weapon)
+	h.set_weapon(weapon, true)
 	h.play(Human.A_SWORD_IDLE if weapon == "sword" else Human.A_IDLE, 0.0)
 	h.anim.seek(randf())
 	return h
@@ -498,7 +498,8 @@ func _scene_surrender() -> void:
 				continue
 			var blade: Node3D = blades[i]
 			if not blade.visible:
-				f.set_weapon("none")
+				f.set_weapon("none", true)
+				f.arms().lose(false, true)      # kiếm rơi xuống sàn (blade), vỏ để trống
 				blade.visible = true
 				Sfx.play("hit", f.global_position, -12.0)
 			var fwd := f.global_basis.z

@@ -466,7 +466,7 @@ func _update_sentries(dist: float) -> void:
 			t.sentry.position = t.post
 			t.sentry.rotation.y = t.post_yaw
 			t.sentry.play(Human.A_IDLE, 0.0)
-			t.sentry.set_weapon("sword")
+			t.sentry.set_arms("kiem_cong", "sung_truong")
 			t.sentry_col.disabled = false
 		elif has and (not want or not t.alive):
 			t.sentry.queue_free()

@@ -1010,27 +1010,40 @@ static func kit(model: String) -> Node3D:
 static func chest_node() -> Node3D:
 	var n := Node3D.new()
 	n.name = "Chest"
+	n.set_meta("chest", {"w": 1.16, "d": 0.78, "h": 0.58})
+	chest_mesh()
 	var mi := MeshInstance3D.new()
-	mi.mesh = chest_mesh()
+	mi.mesh = _house_cache["chest"]
 	n.add_child(mi)
+	# Nắp là nút riêng, bản lề ở mép sau miệng rương (scripts/chest_act.gd quay nó).
+	var lid := MeshInstance3D.new()
+	lid.name = "Lid"
+	lid.mesh = _house_cache["chest_lid"]
+	lid.position = Vector3(0, 0.58, -0.39)
+	n.add_child(lid)
 	return n
 
 
-static func chest_mesh() -> ArrayMesh:
+static func chest_mesh() -> void:
 	if _house_cache.has("chest"):
-		return _house_cache["chest"]
+		return
 	var b := GeoKit.Batch.new()
+	var l := GeoKit.Batch.new()
+	var hinge := Transform3D(Basis(), Vector3(0, -0.58, 0.39))      # hình nắp vẽ theo toạ độ rương rồi dời gốc về bản lề
 	var wood := _plank_mat("chest_wood", Color(0.50, 0.31, 0.17))
 	var iron := GeoKit.flat("iron", Color(0.12, 0.12, 0.13), 0.5, 0.65)
 	var gold := GeoKit.flat("chest_gold", Color(0.86, 0.64, 0.26), 0.35, 0.9)
 	var W := 1.16
 	var D := 0.78
 	var H := 0.58
-	# Thân: 3 tấm ván mỗi mặt (khe nhỏ), đáy, gờ chân.
+	# Thân rỗng: bốn vách, mỗi vách 3 tấm ván (khe nhỏ), đáy, gờ chân.
+	const T := 0.05
 	for i in 3:
 		var y := 0.06 + (i + 0.5) * (H - 0.06) / 3.0
 		var th := (H - 0.06) / 3.0 - 0.012
-		b.box(wood, Vector3(W, th, D), Transform3D(Basis(), Vector3(0, y, 0)), 0.018)
+		for sz: float in [-1.0, 1.0]:
+			b.box(wood, Vector3(W, th, T), Transform3D(Basis(), Vector3(0, y, sz * (D - T) * 0.5)), 0.012)
+			b.box(wood, Vector3(T, th, D - T * 2.0 + 0.004), Transform3D(Basis(), Vector3(sz * (W - T) * 0.5, y, 0)), 0.012)
 	b.box(wood, Vector3(W + 0.06, 0.07, D + 0.06), Transform3D(Basis(), Vector3(0, 0.035, 0)), 0.02)
 	# Nắp vòm: nửa trụ dọc trục X ghép từ các thanh ván.
 	var R := D * 0.5
@@ -1043,16 +1056,17 @@ static func chest_mesh() -> ArrayMesh:
 		var pb := Vector3(0, H + sin(a1) * R, cos(a1) * R)
 		var nrm := Vector3(0, sin(am), cos(am))
 		var xf := Transform3D(Basis(Vector3.RIGHT, nrm, Vector3.RIGHT.cross(nrm)), (pa + pb) * 0.5 - nrm * 0.03)
-		b.box(wood, Vector3(W, 0.06, pa.distance_to(pb) + 0.012), xf, 0.012)
+		l.box(wood, Vector3(W, 0.06, pa.distance_to(pb) + 0.012), hinge * xf, 0.012)
 	# Hai đầu nắp (bán nguyệt) ghép từ các nan dọc.
 	for sx: float in [-1.0, 1.0]:
 		for k in 5:
 			var z := -R + (k + 0.5) * (2.0 * R / 5.0)
 			var hh := sqrt(maxf(R * R - z * z, 0.0)) - 0.02
-			b.box(wood, Vector3(0.05, hh, 2.0 * R / 5.0 - 0.01), Transform3D(Basis(), Vector3(sx * (W * 0.5 - 0.025), H + hh * 0.5, z)), 0.008)
+			l.box(wood, Vector3(0.05, hh, 2.0 * R / 5.0 - 0.01), hinge * Transform3D(Basis(), Vector3(sx * (W * 0.5 - 0.025), H + hh * 0.5, z)), 0.008)
 	# Đai sắt quanh thân và vòng qua nắp
 	for bx: float in [-0.42, 0.42]:
-		b.box(iron, Vector3(0.07, H - 0.02, D + 0.03), Transform3D(Basis(), Vector3(bx, H * 0.5 + 0.02, 0)), 0.01)
+		for sz: float in [-1.0, 1.0]:
+			b.box(iron, Vector3(0.07, H - 0.02, 0.022), Transform3D(Basis(), Vector3(bx, H * 0.5 + 0.02, sz * (D * 0.5 + 0.006))), 0.006)
 		for i in segs:
 			var a0 := PI * i / segs
 			var a1 := PI * (i + 1) / segs
@@ -1060,23 +1074,27 @@ static func chest_mesh() -> ArrayMesh:
 			var pa := Vector3(bx, H + sin(a0) * (R + 0.012), cos(a0) * (R + 0.012))
 			var pb := Vector3(bx, H + sin(a1) * (R + 0.012), cos(a1) * (R + 0.012))
 			var nrm := Vector3(0, sin(am), cos(am))
-			b.box(iron, Vector3(0.075, 0.025, pa.distance_to(pb) + 0.02), Transform3D(Basis(Vector3.RIGHT, nrm, Vector3.RIGHT.cross(nrm)), (pa + pb) * 0.5), 0.006)
-	# Nẹp mép nắp + ke góc
-	b.box(iron, Vector3(W + 0.03, 0.05, D + 0.03), Transform3D(Basis(), Vector3(0, H + 0.005, 0)), 0.01)
+			l.box(iron, Vector3(0.075, 0.025, pa.distance_to(pb) + 0.02), hinge * Transform3D(Basis(Vector3.RIGHT, nrm, Vector3.RIGHT.cross(nrm)), (pa + pb) * 0.5), 0.006)
+	# Nẹp mép (khung rỗng): một vòng trên miệng thân, một vòng dưới nắp.
+	for part: Array in [[b, -0.0125, Transform3D.IDENTITY], [l, 0.0135, hinge]]:
+		for sz: float in [-1.0, 1.0]:
+			(part[0] as GeoKit.Batch).box(iron, Vector3(W + 0.03, 0.025, 0.045), (part[2] as Transform3D) * Transform3D(Basis(), Vector3(0, H + float(part[1]), sz * (D * 0.5 - 0.0075))), 0.006)
+			(part[0] as GeoKit.Batch).box(iron, Vector3(0.045, 0.025, D - 0.06), (part[2] as Transform3D) * Transform3D(Basis(), Vector3(sz * (W * 0.5 - 0.0075), H + float(part[1]), 0)), 0.006)
+	# Ke góc (chữ L ôm ngoài, không choán lòng rương)
 	for sx2: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
-			b.box(iron, Vector3(0.12, 0.16, 0.12), Transform3D(Basis(), Vector3(sx2 * (W * 0.5 - 0.045), 0.12, sz * (D * 0.5 - 0.045))), 0.015)
-			b.box(iron, Vector3(0.12, 0.12, 0.12), Transform3D(Basis(), Vector3(sx2 * (W * 0.5 - 0.045), H - 0.06, sz * (D * 0.5 - 0.045))), 0.015)
+			for q: Array in [[0.12, 0.16], [H - 0.09, 0.12]]:
+				b.box(iron, Vector3(0.12, q[1], 0.022), Transform3D(Basis(), Vector3(sx2 * (W * 0.5 - 0.045), q[0], sz * (D * 0.5 + 0.006))), 0.006)
+				b.box(iron, Vector3(0.022, q[1], 0.12), Transform3D(Basis(), Vector3(sx2 * (W * 0.5 + 0.006), q[0], sz * (D * 0.5 - 0.045))), 0.006)
 		# Quai hai bên
 		b.cyl(iron, Vector3(sx2 * (W * 0.5 + 0.03), H * 0.62, -0.13), Vector3(sx2 * (W * 0.5 + 0.08), H * 0.5, 0.0), 0.018, 0.018, 5)
 		b.cyl(iron, Vector3(sx2 * (W * 0.5 + 0.08), H * 0.5, 0.0), Vector3(sx2 * (W * 0.5 + 0.03), H * 0.62, 0.13), 0.018, 0.018, 5)
-	# Khoá đồng phía trước (+Z)
-	b.box(gold, Vector3(0.15, 0.17, 0.035), Transform3D(Basis(), Vector3(0, H - 0.07, D * 0.5 + 0.018)), 0.012)
-	b.box(gold, Vector3(0.06, 0.13, 0.025), Transform3D(Basis(Vector3.RIGHT, -0.25), Vector3(0, H + 0.07, D * 0.5 + 0.02)), 0.008)
-	b.box(GeoKit.flat("win_dark", Color(0.06, 0.06, 0.08), 0.3), Vector3(0.03, 0.06, 0.01), Transform3D(Basis(), Vector3(0, H - 0.08, D * 0.5 + 0.038)), 0.0)
-	var mesh := b.commit()
-	_house_cache["chest"] = mesh
-	return mesh
+	# Khoá đồng phía trước (+Z); lưỡi gà theo nắp
+	b.box(gold, Vector3(0.15, 0.15, 0.035), Transform3D(Basis(), Vector3(0, H - 0.105, D * 0.5 + 0.018)), 0.012)
+	l.box(gold, Vector3(0.06, 0.13, 0.025), hinge * Transform3D(Basis(Vector3.RIGHT, -0.25), Vector3(0, H + 0.07, D * 0.5 + 0.02)), 0.008)
+	b.box(GeoKit.flat("win_dark", Color(0.06, 0.06, 0.08), 0.3), Vector3(0.03, 0.06, 0.01), Transform3D(Basis(), Vector3(0, H - 0.10, D * 0.5 + 0.038)), 0.0)
+	_house_cache["chest"] = b.commit()
+	_house_cache["chest_lid"] = l.commit()
 
 
 static func _collect(n: Node, xf: Transform3D, out: Array) -> void:
@@ -3059,14 +3077,16 @@ func _camp_goods(k: OutpostKit, c: Vector2, g: Vector2, sd: Vector2) -> void:
 
 func _add_chest(l2: Vector2, cid: String, yaw: float, y_at := -1000.0) -> void:
 	tag("add_chest")
-	if Game.chests_opened.has(cid):
-		return
 	var h := height_local(l2.x, l2.y) if y_at < -999.0 else y_at
 	var n := kit("chest")
 	n.position = Vector3(l2.x, h - 0.05, l2.y)
 	n.rotation.y = yaw
 	n.scale = Vector3.ONE * 1.1
 	add_child(n)
+	_collide_box(Vector3(l2.x, h + 0.4, l2.y), Vector3(1.24, 0.95, 0.88), yaw)
+	if Game.chests_opened.has(cid):
+		ChestAct.set_angle(n, ChestAct.OPEN)      # đã lấy từ trước: rương rỗng, nắp mở
+		return
 	var glow := OmniLight3D.new()
 	glow.light_color = Color(1.0, 0.82, 0.35)
 	glow.light_energy = 1.6

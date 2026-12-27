@@ -24,6 +24,7 @@ const PANIC_R := 28.0
 const OUTFITS := ["villager", "villager", "sailor", "merchant", "villager", "tavern", "shipwright"]
 const FLEE_SPEED := 4.6
 const GUARD_LINES := ["Đi đứng cho đàng hoàng, thuyền trưởng.", "Có lệnh truy nã thì liệu mà tránh mặt bọn ta."]
+const GUARD_BLADE := "kiem_cong"
 const REFILL_MS := 90000    # người chơi đi khỏi và đã chừng này từ lần có người chết: người mới tới thay
 
 var world: Node
@@ -78,6 +79,7 @@ class Citizen extends Node3D:
 	var dead := false
 	var hit_t := 0.0               # vừa trúng đòn: khựng lại rồi mới chạy
 	var back := false              # hết hoảng: đang đi về chỗ đứng / ngồi cũ
+	var wary := 0.0                # đang dè chừng người cầm kiếm trần (scripts/blade_fear.gd)
 	var alarm_t := 0.0             # lính tuần: đang chạy tới chỗ có tiếng súng
 	var dead_t := 0.0
 	var lay_from := Vector3.ZERO   # đang đổ người vào chỗ nằm (LayBody)
@@ -420,7 +422,7 @@ func _spawn_people() -> void:
 		gd.patrol = route
 		gd.patrol_i = (i * 2 + 1) % route.size()
 		gd.speed = 1.25
-		gd.human.set_weapon("sword")
+		_arm_guard(gd)
 		isl.npcs.append(gd)
 
 
@@ -512,6 +514,7 @@ func _process(delta: float) -> void:
 		return
 	visible = true
 	_watch_player(ch, on_land, tc_g)
+	_bare = on_land and BladeFear.bare(ch)
 	for c_v in people:
 		if not is_instance_valid(c_v):
 			continue
@@ -529,6 +532,9 @@ func _process(delta: float) -> void:
 		_step(c, delta, ch, on_land)
 	_update_corpses(delta)
 	_update_guards(delta, ch, on_land)
+
+
+var _bare := false             # người chơi đang cầm kiếm trần trên bờ
 
 
 func _face_to(c: Citizen, dir: Vector3, delta: float, rate := 8.0) -> void:
@@ -599,6 +605,8 @@ func _step(c: Citizen, delta: float, ch: Node3D, on_land: bool) -> void:
 		return
 	if c.back:
 		_step_back(c, delta, ch, on_land)
+		return
+	if (_bare or c.wary > 0.0) and ch != null and BladeFear.step(self, c, delta, ch, _bare):
 		return
 	match c.kind:
 		"walker", "kid":
@@ -980,7 +988,8 @@ func _turn_hostile(c: Citizen, ch: Node3D) -> Fighter:
 	f.max_hp = 110.0
 	f.damage = 16.0
 	f.loot = 30
-	f.has_pistol = _rng.randf() < 0.4
+	f.has_pistol = c.human.show_gun
+	f.human.set_arms(GUARD_BLADE, "sung_truong")
 	f.points = c.patrol.map(func(i: int) -> Vector3: return nodes[i])
 	f.set_meta("crowd_patrol", c.patrol)
 	f.alert(ch)
@@ -1000,6 +1009,12 @@ func _restore_guard(f: Fighter) -> void:
 	_make_guard(pos, patrol, ["Lần này tha cho ngươi."])
 
 
+## Lính tuần: kiếm trong vỏ bên hông, bốn trên mười người đeo súng dài sau lưng (đúng những người sẽ bắn khi bị chọc giận).
+func _arm_guard(gd: Citizen) -> void:
+	gd.human.show_gun = _rng.randf() < 0.4
+	gd.human.set_arms(GUARD_BLADE, "sung_truong")
+
+
 func _make_guard(pos: Vector3, patrol: Array, lines: Array) -> Citizen:
 	var gd := _new_citizen("guard", "guard", pos)
 	gd.at = _nearest_node(pos)
@@ -1008,6 +1023,6 @@ func _make_guard(pos: Vector3, patrol: Array, lines: Array) -> Citizen:
 	gd.lines = lines
 	gd.patrol = patrol
 	gd.speed = 1.25
-	gd.human.set_weapon("sword")
+	_arm_guard(gd)
 	isl.npcs.append(gd)
 	return gd

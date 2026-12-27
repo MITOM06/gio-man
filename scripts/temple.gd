@@ -609,7 +609,8 @@ func foot_options(p: Vector3) -> Array:
 		var cond: Callable = a.get("cond", Callable())
 		if cond.is_valid() and not bool(cond.call()):
 			continue
-		out.append([d, float(a["r"]), {"type": "act", "text": tr(str(a["text"])), "call": a["fn"]}])
+		out.append([d, float(a["r"]), {"type": "act", "text": tr(str(a["text"])), "call": a["fn"],
+			"do": "ruong" if a.has("chest") else HandDeed.verb(str(a["text"])), "node": a.get("chest"), "pt": to_g(a["at"])}])
 	return out
 
 
@@ -766,6 +767,8 @@ func open_chest() -> void:
 	Mates.add_shards(SHARD_MATE, SHARDS)
 	Sfx.play("chest_open")
 	Sfx.play("coin")
+	if ChestAct.is_chest(parts.get("chest")):
+		ChestAct.spring(parts["chest"], HandDeed.instant)
 	var glow: Node3D = parts.get("chest_glow")
 	if is_instance_valid(glow):
 		glow.queue_free()
@@ -800,7 +803,9 @@ func take_loot(key: String, gold: int, say: String, map_piece := false) -> void:
 	if map_piece:
 		world.call("maybe_map_piece", 1.0)
 	var n: Variant = parts.get(key)
-	if n is Node and is_instance_valid(n):
+	if ChestAct.is_chest(n):
+		ChestAct.spring(n, HandDeed.instant)
+	elif n is Node and is_instance_valid(n):
 		(n as Node).queue_free()
 
 

@@ -30,6 +30,9 @@ const RELOAD := 2.6
 const SWIM := 2.7
 const SWIM_FAST := 4.4
 const BREATH_TIME := 45.0
+const CALM_T := 8.0            # rút kiếm vì đánh nhau: yên chừng này thì tự tra (tự tay rút bằng R thì cầm tới khi tra)
+const CUT_R := 4.2             # kẻ đang đánh mình ở gần chừng này: bấm chém là rút chém luôn một nhịp
+const LOAD_CLEAR := 3.5        # có kẻ đánh nhau gần hơn chừng này thì chưa cúi xuống nạp đạn (trừ khi vẫn giữ ngắm)
 
 var world: Node
 var active := false
@@ -116,6 +119,15 @@ var _barrel := 0                 # súng hai nòng: đã bắn nòng thứ nhấ
 var _hull_tt := 0.5              # vị trí dọc thân tàu đang bám (0 = mũi, 1 = đuôi)
 var _swing: Dictionary = {}      # đang đu dây sang tàu khác
 var _rope: MeshInstance3D = null
+var by_hand := false             # kiếm rút bằng phím R: không tự tra khi yên
+var _slash_q := false            # bấm chém trong lúc đang rút: rút xong chém liền
+var _shot_q := false             # bấm bắn trong lúc tay đang lấy súng
+var _atk_hold := false           # nhát chém chờ tay phải cất súng, cầm lại kiếm
+var loading := false             # đang diễn nạp đạn (đi chậm)
+var _load_k0 := -1.0             # nạp đạn: phần thời gian đã trôi lúc bắt đầu diễn (-1 = chưa diễn)
+var _load_a0 := 0.0
+var deed: HandDeed               # việc tay đang làm: mở rương, nhặt đồ, mở cửa, cạy khoá...
+var _load_wait := 0.0            # vừa bị ngắt: chờ yên chừng này mới cúi xuống nạp tiếp
 
 
 func _ready() -> void:
@@ -135,6 +147,8 @@ func _ready() -> void:
 
 	human = Human.create("player")
 	add_child(human)
+	human.acts().sway(true)
+	deed = HandDeed.new(self)
 
 	pivot = Node3D.new()
 	pivot.position = Vector3(0, 1.55, 0)
@@ -202,12 +216,14 @@ func hurt(dmg: float, attacker: Node, kind: String) -> void:
 		if facing_dir().dot(to.normalized()) > 0.1:
 			Sfx.play("sword_clash", global_position)
 			attacker.call("stagger", 1.0)
+			SwordFeel.jolt(human)
 			FX.clang(world, global_position + Vector3(0, 1.3, 0) + to.normalized() * 0.55)
 			FX.hit_stop(0.08)
 			FX.kick(0.012, 0.022)
 			return
 	hp -= dmg
 	_regen_cd = 7.0
+	break_act()
 	if _heal_t > 0.0:
 		# Bị đánh giữa chừng: bỏ dở, món đồ còn nguyên.
 		_heal_t = 0.0
@@ -217,7 +233,7 @@ func hurt(dmg: float, attacker: Node, kind: String) -> void:
 	if hp <= 0.0:
 		hp = 0.0
 		alive = false
-		human.set_weapon("none")
+		human.drop_weapon()
 		human.restart(Human.A_DEATH, 0.1, 1.2)
 		_lay(LayBody.DEAD)
 		world.call("on_player_died")
@@ -266,7 +282,8 @@ func _knock_down() -> void:
 	_act_t = _down_t
 	_atk_t = -1.0
 	rolling = false
-	human.set_weapon("none")
+	break_act()
+	human.set_weapon("none", false, true)
 	human.set_upper("", 0.0)
 	human.restart("u2/Hit_Knockback", 0.08)
 	_lay(LayBody.DOWN)
@@ -385,7 +402,9 @@ func revive() -> void:
 	human.position = Vector3.ZERO
 	_atk_t = -1.0
 	_act_t = 0.0
-	human.set_weapon("none")
+	by_hand = false
+	human.drop_act()
+	human.set_weapon("none", true)
 	human.play(Human.A_IDLE, 0.0)
 
 
@@ -419,7 +438,7 @@ func enter_water(pos: Vector3, look_yaw := 0.0, keep_cam := false) -> void:
 	rolling = false
 	climb = {}
 	_dive = {}
-	human.set_weapon("none")
+	free_hands()
 	if not keep_cam:
 		cam_yaw = look_yaw
 		cam_pitch = -0.2
@@ -543,7 +562,7 @@ func start_climb(a: Vector3, b: Vector3, kind: String, from_top := false, extra 
 	armed = false
 	aiming = false
 	crouching = false
-	human.set_weapon("none")
+	free_hands()
 	var flat := b - a
 	flat.y = 0.0
 	if flat.length() > 0.05:
@@ -564,7 +583,7 @@ func start_sprit() -> void:
 	aiming = false
 	crouching = false
 	rolling = false
-	human.set_weapon("none")
+	free_hands()
 	Game.say(Loc.t("Xà mũi hẹp: W/S đi, A/D giữ thăng bằng."))
 
 
@@ -616,21 +635,77 @@ func look(dx: float, dy: float) -> void:
 
 # ---------- Hành động ----------
 
+## Tay đang rảnh để rút / tra vũ khí.
+func can_arm() -> bool:
+	return alive and _down_t <= 0.0 and _heal_t <= 0.0 and work_anim == "" and not deed.on and level in ["land", "deck", "hold", "top"]
+
+
+## Phím R: rút kiếm ra cầm sẵn / tra vào vỏ.
+func toggle_blade() -> void:
+	if not can_arm() or _atk_t >= 0.0 or rolling:
+		return
+	break_act()
+	armed = not armed
+	by_hand = armed
+	if armed:
+		crouching = false
+	_calm_t = 0.0
+
+
+## Có kẻ đang đánh nhau với mình trong tầm r.
+func foe_fighting(r: float) -> bool:
+	for c_v in world.call("foes_of", self):
+		if is_instance_valid(c_v) and (not (c_v is Fighter) or (c_v as Fighter).state == "combat") \
+				and space_pos().distance_to((c_v as Node).call("space_pos")) < r:
+			return true
+	return false
+
+
+## Chuột trái khi không ngắm: kiếm còn trong vỏ thì rút (kẻ địch áp sát thì rút chém luôn một nhịp), đang cầm thì chém.
+## Bấm tiếp trong lúc đang rút: rút xong là chém.
+func slash() -> void:
+	if not can_arm():
+		attack()
+	elif human.armed_now() == "sword" and not human.swapping() or foe_fighting(CUT_R):
+		attack()
+	elif human.weapon == "sword" and human.swapping():
+		_slash_q = true
+	elif _act_t <= 0.0 and not rolling:
+		break_act()
+		armed = true
+		crouching = false
+		_calm_t = 0.0
+		human.set_weapon("sword")
+
+
+## Chuột trái khi đang ngắm: súng chưa lên tới tay thì đợi, vừa lên là nổ.
+func trigger() -> void:
+	if human.armed_now() == "pistol" and not human.swapping():
+		shoot()
+	elif reload_t <= 0.0:
+		_shot_q = true
+
+
 func attack() -> void:
 	if not alive or _atk_t >= 0.0 or rolling or level in ["swim", "climb", "dive", "wall", "hull", "mantle", "swing"] or _act_t > 0.0:
 		return
+	break_act()
 	armed = true
 	aiming = false
 	crouching = false
 	_calm_t = 0.0
 	_atk_t = 0.0
 	_atk_hit = false
+	_slash_q = false
 	_combo = (_combo + 1) % COMBO.size() if _combo_t > 0.0 else 0
 	_combo_t = 1.15
 	spend(SWING_COST)
-	human.set_weapon("sword")
-	var swing := COMBO[_combo]
-	human.restart(swing, 0.08, float(Human.STRIKE[swing]) / SWING_HIT * float(_blade().rate))
+	# Kiếm còn trong vỏ: tay kéo kiếm ra ngay trong đà vung (lưỡi ra khỏi vỏ trước lúc chạm). Đang cầm súng: cất súng đã.
+	_atk_hold = human.armed_now() == "pistol"
+	human.set_weapon("sword", false, true)
+	if human.swapping():
+		human.act.speed = 1.9
+	_swing_anim()
 	# Tự xoay về phía kẻ địch gần nhất.
 	var foe := _nearest_foe(3.6)
 	if foe != null:
@@ -638,9 +713,38 @@ func attack() -> void:
 		yaw = atan2(to.x, to.z)
 
 
+func _swing_anim() -> void:
+	var swing := COMBO[_combo]
+	human.restart(swing, 0.08, float(Human.STRIKE[swing]) / SWING_HIT * float(_blade().rate))
+
+
+## Đà, trọng tâm, mắt nhìn đối thủ lúc cầm kiếm (SwordFeel).
+func _sword_feel(delta: float) -> void:
+	if _atk_t >= 0.0 and not _atk_hold and alive:
+		SwordFeel.strike(human, _atk_t / SWING_HIT, COMBO[_combo], 0.0 if _moving else 1.0)
+	elif blocking and alive and human.armed_now() == "sword":
+		SwordFeel.brace(human, 0.0 if _moving else 1.0)
+	else:
+		SwordFeel.rest(human)
+	_eye_t -= delta
+	if _eye_t <= 0.0:
+		_eye_t = 0.2
+		_eye = _nearest_foe(8.0) as Node3D if alive and _down_t <= 0.0 and human.armed_now() == "sword" and level in ["land", "deck", "hold"] else null
+		if _eye is Fighter and (_eye as Fighter).state in ["surrender", "sleep"]:
+			_eye = null
+	SwordFeel.eye(human, _eye)
+
+
+var _eye: Node3D = null
+var _eye_t := 0.0
+
+
 func shoot() -> void:
 	if not alive or reload_t > 0.0 or not aiming or _act_t > 0.0 or level == "swim" or level == "dive":
 		return
+	if human.armed_now() != "pistol":
+		human.set_weapon("pistol", true)       # gọi thẳng từ mã (kịch bản): khỏi đợi động tác lấy súng
+	_shot_q = false
 	var gun := _gun()
 	if Game.gun == "sung_ngan" and Economy.level("gear", "sung") >= 1 and _barrel == 0:
 		_barrel = 1
@@ -649,7 +753,11 @@ func shoot() -> void:
 		_barrel = 0
 		reload_full = float(gun.reload) * Economy.reload_mult()
 	reload_t = reload_full
+	_load_k0 = -1.0
+	_load_a0 = 0.0
+	_load_wait = 0.0
 	_act_t = 0.45
+	human.set_lock(false)
 	human.restart(Human.A_PISTOL_SHOOT, 0.03)
 	human.kick()
 	var dir := -camera.global_transform.basis.z
@@ -664,6 +772,86 @@ func shoot() -> void:
 		# Camera đứng sau lưng vài mét nên cộng thêm vào tầm.
 		var end: Vector3 = world.call("player_shot", camera.global_position, d.normalized(), float(gun.dmg), float(gun.range) + 2.0)
 		FX.tracer(world, human.muzzle_position(), end)
+
+
+## Đổi súng: khẩu mới phải lên cò (hoặc nạp nốt phần còn thiếu) rồi mới bắn được.
+func gun_changed() -> void:
+	break_act()
+	# Đổi súng không bỏ qua được thời gian nạp.
+	reload_full = maxf(reload_t, 1.2)
+	reload_t = reload_full
+	_load_k0 = -1.0
+	_load_a0 = 0.87 if reload_full < 1.25 else 0.0
+	_barrel = 0
+
+
+## Cần rảnh cả hai tay (leo, bơi, đu dây, băng bó...): tra kiếm / cất súng thật nhanh, việc đang làm dở thì bỏ.
+func free_hands() -> void:
+	armed = false
+	aiming = false
+	by_hand = false
+	_slash_q = false
+	_shot_q = false
+	break_act()
+	human.set_weapon("none", false, true)
+
+
+## Bỏ dở việc tay đang làm (nạp đạn, mở rương, cạy khoá). Rút / tra vũ khí thì cứ làm nốt.
+func break_act() -> void:
+	loading = false
+	_load_wait = 0.6
+	if deed.on:
+		deed.stop()
+	if human.act != null and human.act.busy() and not human.swapping():
+		human.act.cancel(0.12)
+
+
+## Nạp đạn bằng tay: chỉ tính giờ khi thật sự đang nạp. Đứng yên hoặc đi chậm thì tự nạp; chạy, lăn, chém, đỡ, bị đánh thì
+## ngừng, yên lại thì làm tiếp từ chỗ dở. Giữ ngắm khi súng rỗng là ưu tiên nạp dù địch ở gần.
+func _do_load(delta: float, moving: bool) -> void:
+	if reload_t <= 0.0:
+		loading = false
+		return
+	if _load_k0 < 0.0 and _act_t > 0.0 and aiming:
+		reload_t = maxf(0.0, reload_t - delta)        # súng còn đang giật: tính vào thời gian nạp như cũ
+		if reload_t <= 0.0:
+			human.set_lock(true)
+		return
+	if not _on_floor or rolling or _atk_t >= 0.0 or blocking or _sprinting or _act_t > 0.0 or not can_arm():
+		if loading:
+			break_act()
+		_load_wait = 0.6
+		return
+	if not loading:
+		_load_wait = maxf(0.0, _load_wait - delta)
+		if not aiming and (_load_wait > 0.0 or armed or moving and _load_k0 >= 0.0 or foe_fighting(LOAD_CLEAR)):
+			return
+		loading = true
+	if human.weapon != "pistol" or human.armed_now() != "pistol" or human.swapping():
+		return                                          # _update_anim đang cho tay lấy súng
+	if human.arms().melee_at == "L":
+		armed = false
+		human.stow_left()
+		return
+	var k := 1.0 - reload_t / reload_full
+	if _load_k0 < 0.0:
+		_load_k0 = k
+	var act := human.acts()
+	var at := _load_a0 + (1.0 - _load_a0) * (k - _load_k0) / maxf(0.01, 1.0 - _load_k0)
+	if act.name() != "reload":
+		act.start(ActDefs.load_gun(human, reload_full))
+		act.paused = true
+		if at > 0.01:
+			act.def["in"] = 0.22
+			act.mute = true
+			act.seek(at)
+			act.mute = false
+	reload_t = maxf(0.0, reload_t - delta)
+	act.seek(at + (1.0 - _load_a0) * delta / (reload_full * maxf(0.01, 1.0 - _load_k0)))
+	if reload_t <= 0.0:
+		act.seek(1.0)
+		act.paused = false
+		loading = false
 
 
 func _blade() -> Dictionary:
@@ -694,7 +882,8 @@ func drop_kill(targets: Array) -> void:
 	crouching = false
 	rolling = false
 	_atk_t = -1.0
-	human.set_weapon("sword")
+	break_act()
+	human.set_weapon("sword", false, true)
 	human.rotation = Vector3(0, yaw, 0)
 	human.position = Vector3.ZERO
 	human.restart(Human.A_SWORD_ATTACK, 0.1, 0.9)
@@ -730,7 +919,10 @@ func stealth_kill(target: Node) -> void:
 	yaw = atan2(to.x, to.z)
 	_act_t = 0.7
 	crouching = false
-	human.set_weapon("sword")
+	break_act()
+	human.set_weapon("sword", false, true)
+	if human.swapping():
+		human.act.speed = 2.2
 	human.restart(Human.A_SWORD_ATTACK, 0.05, 2.4)
 	target.call("hurt", 9999.0, self, "stealth")
 
@@ -754,12 +946,12 @@ func _nearest_foe(max_d: float) -> Node:
 func _physics_process(delta: float) -> void:
 	if not active:
 		return
-	reload_t = maxf(0.0, reload_t - delta)
 	_act_t = maxf(0.0, _act_t - delta)
 	_combo_t = maxf(0.0, _combo_t - delta)
 	_down_t = maxf(0.0, _down_t - delta)
 	_block_t = _block_t + delta if blocking else 0.0
 	_lay_step(delta)
+	_sword_feel(delta)
 	if alive and _down_t <= 0.0 and has_meta("lay"):
 		remove_meta("lay")
 		_lay_to = {}
@@ -799,6 +991,15 @@ func _physics_process(delta: float) -> void:
 	if move.length() > 1.0:
 		move = move.normalized()
 
+	if deed.on:
+		if level in ["land", "deck", "hold", "top", "swim"]:
+			move = deed.steer(delta, not blocked)
+			ix = 0.0
+			iy = 0.0
+			blocked = blocked or deed.on
+		else:
+			deed.stop()
+
 	if level == "plunge":
 		_do_plunge(delta)
 		_apply_cam(delta)
@@ -830,6 +1031,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if level == "swim":
 		_do_swim(delta, ix, iy, move, blocked)
+		if deed.on and deed.acting and level == "swim":
+			deed.float_pose(delta)
 		_do_stamina(delta)
 		_apply_cam(delta)
 		return
@@ -846,12 +1049,24 @@ func _physics_process(delta: float) -> void:
 	blocking = not blocked and Input.is_action_pressed("block") and not aiming and _atk_t < 0.0 and not rolling
 	if blocking:
 		armed = true
+		_calm_t = 0.0
 	if not blocked and Input.is_action_just_pressed("crouch") and level != "top":
 		crouching = not crouching
 		if crouching:
 			armed = false
+			by_hand = false
 	_sprinting = not blocked and Input.is_action_pressed("sprint") and move.length() > 0.2 and not crouching and not aiming and not blocking and level != "hold" and not winded
 	_do_stamina(delta)
+	_do_load(delta, move.length() > 0.1)
+	if _shot_q:
+		if not aiming or reload_t > 0.0:
+			_shot_q = false
+		elif human.armed_now() == "pistol" and not human.swapping():
+			shoot()
+	if _slash_q and not human.swapping():
+		_slash_q = false
+		if armed:
+			attack()
 
 	# Lăn né: Space khi đang cầm kiếm và di chuyển.
 	if not blocked and Input.is_action_just_pressed("jump") and armed and move.length() > 0.2 and not rolling and _atk_t < 0.0 and _on_floor and not winded and not _rail_outward(move):
@@ -867,7 +1082,11 @@ func _physics_process(delta: float) -> void:
 			rolling = false
 
 	# Đòn chém đang ra.
-	if _atk_t >= 0.0:
+	if _atk_hold:
+		_atk_hold = _atk_t >= 0.0 and human.armed_now() != "sword"
+		if not _atk_hold and _atk_t >= 0.0:
+			_swing_anim()
+	if _atk_t >= 0.0 and not _atk_hold:
 		_atk_t += delta * float(_blade().rate) * (0.7 if winded else 1.0)     # đuối sức thì chém chậm
 		if not _atk_hit and _atk_t >= SWING_HIT:
 			_atk_hit = true
@@ -894,6 +1113,7 @@ func _physics_process(delta: float) -> void:
 					and civ.swing(self, float(_blade().reach), float(_blade().dmg) * Economy.melee_mult() * (0.7 if winded else 1.0)):
 				hit_any = true
 			if hit_any:
+				SwordFeel.hitch(human)
 				Sfx.play("sword_hit", global_position)
 				FX.hit_stop(0.065)
 				FX.kick(-0.018, 0.012)
@@ -904,6 +1124,7 @@ func _physics_process(delta: float) -> void:
 				_combo_t = 0.0
 				human.set_upper("", 0.0)
 				human.restart(Human.A_SWORD_IDLE, 0.2)
+				SwordFeel.jolt(human, 1.2)
 				FX.kick(0.012, 0.022)
 		if _atk_t >= 0.72:
 			_atk_t = -1.0
@@ -914,8 +1135,12 @@ func _physics_process(delta: float) -> void:
 		move = _roll_dir
 	elif crouching:
 		spd = CROUCH
+	elif deed.on:
+		spd = HandDeed.SPEED
 	elif aiming or blocking:
 		spd = WALK * (0.72 if aiming and bool(_gun().two) else 1.0)
+	elif loading:
+		spd = WALK
 	elif _sprinting:
 		spd = SPRINT
 	if _atk_t >= 0.0 or _act_t > 0.0:
@@ -950,7 +1175,7 @@ func _physics_process(delta: float) -> void:
 		_calm_t += delta
 		if _nearest_foe(14.0) != null:
 			_calm_t = 0.0
-		if _calm_t > 4.0:
+		if _calm_t > CALM_T and not by_hand:
 			armed = false
 	_update_anim()
 	_apply_cam(delta)
@@ -1019,7 +1244,7 @@ func _move_land(delta: float, move: Vector3, spd: float, blocked: bool) -> void:
 		velocity.y = 0.0
 		armed = false
 		crouching = false
-		human.set_weapon("none")
+		free_hands()
 		# Lao từ trên cao xuống thì nước bắn tung, càng cao càng mạnh.
 		var drop_w := _fall_top - p.y
 		Sfx.play("splash", p, -4.0 + clampf(drop_w * 0.8, 0.0, 8.0))
@@ -1327,7 +1552,7 @@ func _do_swim(delta: float, ix: float, iy: float, move: Vector3, blocked: bool) 
 	# Đang bơi / lặn thì không đánh được (AE4): đòn vung dở từ trên cạn cũng bỏ.
 	if _atk_t >= 0.0:
 		_atk_t = -1.0
-		human.set_weapon("none")
+		free_hands()
 		armed = false
 
 	# Hình: thân nằm ngang khi bơi, chúi theo hướng lặn.
@@ -1416,7 +1641,7 @@ func _try_wall_start(dir: Vector3, in_air: bool) -> bool:
 		armed = false
 		aiming = false
 		crouching = false
-		human.set_weapon("none")
+		free_hands()
 		var y := base.y if not in_air else hp.y - hgt + 0.1
 		global_position = Vector3(hp.x, y, hp.z) + nh * 0.34
 		yaw = atan2(-nh.x, -nh.z)
@@ -1688,7 +1913,7 @@ func _start_hull(s: Ship, t: float, y: float, side: float) -> void:
 	armed = false
 	aiming = false
 	crouching = false
-	human.set_weapon("none")
+	free_hands()
 	Sfx.play("climb", global_position, -4.0)
 
 
@@ -1814,7 +2039,7 @@ func _cross_to(other: Ship, side: float) -> void:
 	collision_mask = 0
 	level = "swing"
 	armed = false
-	human.set_weapon("none")
+	free_hands()
 	var grab := other.visual.to_global(grab_l)
 	var flat := grab - start
 	flat.y = 0.0
@@ -2009,8 +2234,11 @@ func _update_anim() -> void:
 			human.restart(Human.A_JUMP_LAND, 0.06, 1.8)
 		_air_t = 0.0
 	_land_t = maxf(0.0, _land_t - dt)
+	if deed.acting:
+		return
 	if work_anim != "":
-		human.set_weapon("none")
+		armed = false
+		human.set_weapon("none", false, true)
 		human.play(work_anim, 0.2)
 		return
 	var aim_pitch := clampf(cam_pitch, -0.7, 0.7)
@@ -2032,7 +2260,7 @@ func _update_anim() -> void:
 		return
 	if rolling or _act_t > 0.0:
 		return
-	human.set_weapon("pistol" if aiming else ("sword" if armed else "none"))
+	human.set_weapon("pistol" if aiming or loading else ("sword" if armed else "none"), false, blocking or aiming and armed)
 	if aiming:
 		_play_legs()
 		human.set_upper(Human.A_PISTOL_AIM, 1.0, aim_pitch)
@@ -2110,9 +2338,11 @@ func use_heal() -> String:
 	_act_t = _heal_t
 	aiming = false
 	blocking = false
-	human.set_weapon("none")
+	free_hands()
 	human.set_upper("", 0.0)
-	human.restart("Fixing_Kneeling" if id == "bang" else "u2/Consume", 0.2, 1.0)
+	human.restart("Fixing_Kneeling" if id == "bang" else Human.A_IDLE, 0.2, 1.0)
+	human.swap_now()
+	human.acts().start(ActDefs.heal(human, id, _heal_t))
 	return ""
 
 
@@ -2130,7 +2360,7 @@ func throw_item(at: Vector3, blowpipe: bool) -> float:
 	if Vector2(to.x, to.z).length() > 0.3:
 		yaw = atan2(to.x, to.z)
 		human.rotation = Vector3(0, yaw, 0)
-	human.set_weapon("none")
+	free_hands()
 	human.set_upper("", 0.0)
 	if blowpipe:
 		_act_t = 0.5

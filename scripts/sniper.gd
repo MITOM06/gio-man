@@ -45,10 +45,9 @@ func setup() -> void:
 	max_hp = hp
 	has_pistol = false
 	human.set_arms(human.melee_id, "sung_truong")
-	human.set_weapon("pistol")
-	for gun: Node3D in [human.get("_pistol"), human.get("_back")]:
-		if gun is GeometryInstance3D:
-			(gun as GeometryInstance3D).visibility_range_end = 220.0
+	human.set_show_gun(true)
+	human.set_weapon("pistol", true)
+	human.arms().gun.visibility_range_end = 220.0
 	var q := SphereMesh.new()
 	q.radius = 0.09
 	q.height = 0.18
@@ -76,6 +75,7 @@ func alert(_target: Node, _spread := true) -> void:
 func stagger(time := 0.8) -> void:
 	_stab_t = -1.0
 	reload_t = maxf(reload_t, time + 0.6)
+	_drop_load()
 	_drop_aim()
 	human.restart(Human.A_HIT, 0.05)
 
@@ -189,7 +189,8 @@ func _melee(delta: float) -> bool:
 	_drop_aim()
 	var to: Vector3 = (pl.call("space_pos") as Vector3) - position
 	rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), 1.0 - exp(-10.0 * delta))
-	human.set_weapon("sword")
+	_drop_load()
+	human.set_weapon("sword", false, true)
 	if _stab_t < 0.0:
 		_stab_t = 0.0
 		human.restart(Human.A_SWORD_ATTACK, 0.08, 1.2)
@@ -211,6 +212,10 @@ func _hold_watch(delta: float) -> void:
 	rotation.y = lerp_angle(rotation.y, float(station.yaw), 1.0 - exp(-3.0 * delta))
 	human.aim_pitch(-0.12)
 	human.set_weapon("pistol")
+	if not _loaded:
+		human.play(Human.A_IDLE, 0.25)
+		_reload_step(delta)
+		return
 	human.play(Human.A_PISTOL_AIM, 0.25)
 
 
@@ -335,6 +340,8 @@ func _aim_step(delta: float) -> void:
 	_move_on_top(yaw, delta)
 	rotation.y = lerp_angle(rotation.y, yaw, 1.0 - exp(-8.0 * delta))
 	human.aim_pitch(clampf(atan2(to.y, Vector2(to.x, to.z).length()), -0.95, 0.5))
+	_drop_load()
+	_loaded = true
 	human.set_weapon("pistol")
 	human.play(Human.A_PISTOL_AIM, 0.15)
 	aim_t += delta
@@ -371,6 +378,9 @@ func _fire() -> void:
 	# Trận đổ bộ kéo vài phút: bắn thưa hơn, không thì xạ thủ trên chòi một mình quét hết quân.
 	if not (world.get("_boarding") as Dictionary).is_empty():
 		reload_t *= 2.5
+	_loaded = false
+	_load_left = minf(reload_t - 1.2, float(Weapons.GUNS[human.gun_id].reload) + 0.8)
+	human.set_lock(false)
 	human.kick()
 	human.restart(Human.A_PISTOL_SHOOT, 0.05)
 	var dir := (at - muzzle).normalized()

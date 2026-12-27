@@ -1010,6 +1010,7 @@ static func _door_leaf(cx: Dictionary, nm: String, hinge: Vector3, w: float, h: 
 	var pv := Node3D.new()
 	pv.name = nm
 	pv.position = hinge
+	pv.set_meta("knob", Vector3((w - 0.11) * ext, h * 0.47, zc))      # tay nắm, cho động tác mở cửa
 	pv.add_child(g.node("Leaf", _detail_mat()))
 	(cx.root as Node3D).add_child(pv)
 

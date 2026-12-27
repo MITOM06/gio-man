@@ -388,7 +388,9 @@ func abandon(q: Dictionary) -> void:
 func _despawn(id: String) -> void:
 	if _spawned.has(id):
 		var n: Variant = _spawned[id]
-		if is_instance_valid(n) and n is Node3D and not (n is Fighter) and not (n is Ship):
+		if ChestAct.is_chest(n) and ChestAct.angle(n) < -1.0:
+			ChestAct.leave(n)          # vừa lấy xong: rương mở nằm lại tới khi người chơi đi xa
+		elif is_instance_valid(n) and n is Node3D and not (n is Fighter) and not (n is Ship):
 			(n as Node3D).queue_free()
 		_spawned.erase(id)
 
@@ -617,7 +619,7 @@ func foot_option(p: Vector3) -> Dictionary:
 		var tp := _v3(q.get("pos", []))
 		var d := Vector2(p.x - tp.x, p.z - tp.z).length()
 		if d < 3.2 and absf(p.y - tp.y) < 3.0:
-			return {"type": "quest", "quest": q, "dist": d, "radius": 3.2, "text": tr("[F] Đào kho báu")}
+			return {"type": "quest", "quest": q, "dist": d, "radius": 3.2, "text": tr("[F] Đào kho báu"), "node": _spawned.get(str(q["id"]))}
 	return {}
 
 

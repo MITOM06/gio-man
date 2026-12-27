@@ -262,6 +262,7 @@ func foot_option(p: Vector3) -> Dictionary:
 				continue
 			bd = d
 			best = {"type": "frost", "site": id, "idx": i, "dist": d, "radius": rr, "text": _text(id, it)}
+			best.merge(HandDeed.item(it, p))
 	return best
 
 
@@ -393,7 +394,9 @@ func _take(id: String, it: Dictionary) -> void:
 	_flag(id, "chest")
 	_flag(id, "relic")
 	var n: Node3D = it.get("node")
-	if is_instance_valid(n):
+	if ChestAct.is_chest(n):
+		ChestAct.spring(n, HandDeed.instant)
+	elif is_instance_valid(n):
 		n.queue_free()
 	var s: Dictionary = PLACES[id]
 	var g := int(float(s["gold"]) * (1.0 + Mates.bonus("loot")))
@@ -713,8 +716,6 @@ func _note(pos: Vector3, k: int, stand: Vector3) -> void:
 
 
 func _fchest(pos: Vector3, yaw: float, stand: Vector3, locked := false) -> void:
-	if fhas(_id, "chest"):
-		return
 	var n := Island.chest_node()
 	n.position = pos
 	n.rotation.y = yaw
@@ -730,6 +731,9 @@ func _fchest(pos: Vector3, yaw: float, stand: Vector3, locked := false) -> void:
 	cs.position.y = 0.35
 	body.add_child(cs)
 	n.add_child(body)
+	if fhas(_id, "chest"):
+		ChestAct.set_angle(n, ChestAct.OPEN)
+		return
 	var glow := OmniLight3D.new()
 	glow.light_color = Color(1.0, 0.82, 0.35)
 	glow.light_energy = 1.0

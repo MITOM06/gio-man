@@ -413,6 +413,7 @@ func _setup_input() -> void:
 	_add_key("crouch", KEY_C)
 	_add_key("block", KEY_Q)
 	_add_key("leave_helm", KEY_R)
+	_add_key("blade", KEY_R)       # cùng phím R: cầm lái thì rời lái, đi bộ thì rút / tra kiếm
 	_add_key("board", KEY_G)
 	_add_key("plant", KEY_G)       # cùng phím G: cầm lái thì áp mạn, đi bộ trên tàu địch thì gài thuốc nổ
 	_add_key("mortar", KEY_T)
@@ -1105,7 +1106,14 @@ func apply_gear() -> void:
 	var mh := 100.0 + 25.0 * Economy.level("gear", "mau") + 20.0 * Economy.level("gear", "ao_ca") + 15.0 * Economy.level("gear", "ao_thu") + Temple.hp_bonus()
 	character.hp = character.hp / character.max_hp * mh
 	character.max_hp = mh
+	character.human.set_wear(Game.wear)
 	character.human.set_arms(Game.melee, Game.gun)
+
+
+## Đổi chỗ đeo vũ khí của mình (ArmsRig.WEAR).
+func set_wear(kind: String, at: String) -> void:
+	Game.wear[kind] = at
+	character.human.set_wear(Game.wear)
 
 
 ## Phím 1 / 2: đổi sang món kế tiếp trong số vũ khí đã có.
@@ -1124,12 +1132,10 @@ func equip_weapon(id: String) -> void:
 	if Weapons.GUNS.has(id):
 		if id != Game.gun:
 			Game.gun = id
-			# Đổi súng không bỏ qua được thời gian nạp.
-			character.reload_full = maxf(character.reload_t, 1.2)
-			character.reload_t = character.reload_full
+			character.gun_changed()
 	else:
 		Game.melee = id
-	character.human.set_arms(Game.melee, Game.gun)
+	character.human.change_arms(Game.melee, Game.gun)
 	Sfx.play("sword_swing", character.global_position, -10.0)
 
 
@@ -1268,6 +1274,7 @@ func _update_helm_view() -> void:
 	if not _helm_man.visible:
 		_helm_man.visible = true
 		_helm_man.position = ShipLayout.wheel_stand(s.prof)
+		_helm_man.set_wear(Game.wear)
 		_helm_man.set_arms(character.human.melee_id, character.human.gun_id)
 		_update_helmsman(s)
 		# Ai đang đứng ở bánh thì dạt ra ngay, khỏi chồng lên nhau.
@@ -3720,7 +3727,12 @@ func _guard_talk(n: Node) -> bool:
 			Game.save_game()
 		else:
 			Game.say(tr("Không đủ %s vàng để hối lộ.") % HUD.fmt(price))
-	hud.show_dialogue(str(n.get("display_name")), lines, cb)
+	# Chìa túi tiền ra, người lính cầm thì lệnh mới xoá.
+	hud.show_dialogue(str(n.get("display_name")), lines, func() -> void:
+		if Game.gold < price or not is_instance_valid(n):
+			cb.call()
+		else:
+			character.deed.start("tien", {"at": (n as Node3D).global_position + Vector3(0, 1.1, 0)}, cb))
 	return true
 
 
@@ -5050,7 +5062,7 @@ func _update_foot() -> void:
 	_stealth_target = null
 	_drop_target = null
 	var ch := character
-	if not ch.alive:
+	if not ch.alive or ch.deed.on:      # tay đang bận mở rương, nhặt đồ...: khỏi mời bấm gì
 		hud.set_prompt("")
 		return
 	if swivel_at >= 0:
@@ -5228,7 +5240,9 @@ func _update_foot() -> void:
 				var dd2 := lp.distance_to(dc - Vector3(0, 1.0, 0))
 				var opened := s.door_wanted(id)
 				var what := tr("cửa khoang thuyền trưởng")
-				_add_opt(best, dd2 - 0.3, 1.7, {"type": "door", "id": id, "text": "[F] %s %s" % [tr("Đóng") if opened else tr("Mở"), what]})
+				var dop := {"type": "door", "id": id, "text": "[F] %s %s" % [tr("Đóng") if opened else tr("Mở"), what]}
+				dop.merge(s.door_grip(id, ch.global_position))
+				_add_opt(best, dd2 - 0.3, 1.7, dop)
 			if s == player_ship and ShipLayout.in_cabin(pr, lp) and lp.distance_to(s.built.get("cabin_bed", Vector3.ZERO)) < 1.9:
 				_add_opt(best, 0.0, 2.2, rest.option(s.built.get("cabin_bed", Vector3.ZERO), true))
 			# Hải đồ trải trên bàn trong phòng thuyền trưởng: đứng sát bàn bấm F mở xem.
@@ -5365,8 +5379,20 @@ func _interact() -> void:
 	if _stealth_target != null and is_instance_valid(_stealth_target):
 		character.stealth_kill(_stealth_target)
 		return
-	if _foot_opt.is_empty():
+	if _foot_opt.is_empty() or character.deed.on:
 		return
+	var opt := _foot_opt
+	var g := HandDeed.for_option(self, opt)
+	if g.is_empty():
+		_interact_do(opt)
+	elif g.has("late"):
+		character.deed.start(str(g["k"]), g, Callable(), _interact_do.bind(opt))      # làm xong động tác mới tới (việc sau có dáng riêng)
+	else:
+		character.deed.start(str(g["k"]), g, _interact_do.bind(opt))      # kết quả tính lúc tay chạm vật
+
+
+func _interact_do(opt: Dictionary) -> void:
+	_foot_opt = opt
 	var ch := character
 	match str(_foot_opt["type"]):
 		"dobo":
@@ -5405,8 +5431,8 @@ func _interact() -> void:
 			Game.chests_opened.append(c["id"])
 			quest_event("on_chest_opened", [c["id"]])
 			maybe_map_piece(0.35)
-			(c["node"] as Node3D).queue_free()
-			_land_island.chests.erase(c)
+			if is_instance_valid(_land_island):
+				_land_island.chests.erase(c)      # rương mở nằm lại, không biến mất trước mắt
 			Sfx.play("chest_open")
 			Sfx.play("coin")
 			var cargo3 := Economy.loot_cargo("pirate", 1, 0.8)
@@ -5462,13 +5488,15 @@ func _interact() -> void:
 		"plant_powder":
 			plant_keg()
 		"relight":
-			relight_keg(_foot_opt["keg"])
+			if is_instance_valid(_foot_opt["keg"]):
+				relight_keg(_foot_opt["keg"])
 		"boat_pull":
 			quest_event("pull_down", [_foot_opt])
 		"feast":
 			feast()
 		"skin":
-			wildlife.loot(_foot_opt["animal"])
+			if is_instance_valid(_foot_opt["animal"]):
+				wildlife.loot(_foot_opt["animal"])
 		"cargo":
 			Sfx.play("chest_open")
 			Game.say(tr("Kho hàng: %d / %d chỗ. %s") % [Economy.cargo(), Economy.capacity(), _cargo_list()])
@@ -5489,7 +5517,6 @@ func _interact() -> void:
 			Game.add_gold(g3)
 			Game.chests_opened.append(c3["id"])
 			quest_event("on_chest_opened", [c3["id"]])
-			SalvageKit.open_chest(c3["node"])
 			((_foot_opt["site"] as Node).get("chests") as Array).erase(c3)
 			Sfx.play("chest_open")
 			Sfx.play("coin")
@@ -6058,6 +6085,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle_combat()
 	elif hud.modal == "" and not _dead and mode == Mode.FOOT and (event.is_action_pressed("weapon_melee") or event.is_action_pressed("weapon_gun")):
 		cycle_weapon(event.is_action_pressed("weapon_gun"))
+	elif hud.modal == "" and not _dead and mode == Mode.FOOT and event.is_action_pressed("blade") and gun_at.x < 0 and not stern_at and swivel_at < 0:
+		character.toggle_blade()
 	elif hud.modal == "" and not _dead and mode == Mode.FOOT and event.is_action_pressed("heal"):
 		var why := character.use_heal()
 		if why.strip_edges() != "":
@@ -6101,13 +6130,13 @@ func _foot_attack() -> void:
 		return
 	var ch := character
 	if ch.aiming:
-		ch.shoot()
+		ch.trigger()
 	elif _drop_target != null and is_instance_valid(_drop_target):
 		_do_drop()
 	elif _stealth_target != null and is_instance_valid(_stealth_target):
 		ch.stealth_kill(_stealth_target)
 	else:
-		ch.attack()
+		ch.slash()
 
 
 # ---------- Kịch bản kiểm thử (chỉ chạy khi đặt biến môi trường GM_SCENE) ----------
@@ -8694,12 +8723,15 @@ func _test_climb_house(isl: Island) -> void:
 func _run_scenario() -> void:
 	var scene := OS.get_environment("GM_SCENE")
 	print("SCENARIO ", scene)
+	HandDeed.instant = scene != "dongtac"      # kịch bản cũ gọi _interact() rồi xem kết quả ngay
 	hud.set_help(scene == "help")
 	match scene:
 		"phaocang":
 			await load("res://scripts/coast_test.gd").run(self)
 		"dondich":
 			await load("res://tools/dondich_test.gd").run(self)
+		"dongtac":
+			await (load("res://tools/dongtac_test.gd") as Script).call("run", self)
 		"juice":
 			await load("res://scripts/juice_test.gd").run(self)
 			get_tree().quit()
