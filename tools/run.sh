@@ -43,7 +43,8 @@ acquire() {
 hot() {
   command -v macmon >/dev/null || return 1
   local t=$(macmon pipe -s 1 -i 300 2>/dev/null | sed -E 's/.*"cpu_temp_avg":([0-9]+).*/\1/')
-  [[ "$t" == <-> ]] || return 1
+  # Đo trượt (hiếm, ~1%): giữ nguyên trạng thái cũ, đang nghỉ thì nghỉ tiếp.
+  if ! [[ "$t" == <-> ]]; then [ -e $sdir/nong ]; return; fi
   if (( t >= ${GM_TEMP_MAX:-90} )); then touch $sdir/nong; return 0; fi
   if [ -e $sdir/nong ]; then
     (( t > ${GM_TEMP_OK:-72} )) && return 0

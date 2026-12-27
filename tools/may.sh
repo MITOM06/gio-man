@@ -8,6 +8,7 @@ for i in {1..$(( mins * 2 ))}; do
 import json,sys
 d=json.loads(sys.stdin.readline()); t=d.get("temp",{}); m=d.get("memory",{})
 print("%.0f,%.0f,%.0f,%.1f,%s,%.1f" % (t.get("cpu_temp_avg",0), t.get("gpu_temp_avg",0), 100*d.get("cpu_active_ratio",0), d.get("all_power",0), "RAM", m.get("swap_usage",0)/2**30))' 2>/dev/null)
+  [ -n "$line" ] || line=",,,,RAM,"      # macmon trượt một nhịp: vẫn giữ đủ cột
   ram=$(memory_pressure 2>/dev/null | awk '/free percentage/{print int($5)}')
   n=$(pgrep -x godot | wc -l | tr -d ' ')
   rest=$([ -e /tmp/gioman-slots/nong ] && echo 1 || echo 0)
