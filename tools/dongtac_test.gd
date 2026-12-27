@@ -693,6 +693,32 @@ func p_cua() -> void:
 		ok(s.door_wanted("cabin") != was, "cua_mo")
 
 
+## Cửa hai cánh của nhà lớn (toà thị chính, nhà thờ...): từ ngoài nắm vòng sắt đẩy vào, từ trong nắm vòng kéo ra.
+func p_cuanha() -> void:
+	shoot_from([[140.0, 1.1, 2.8, 40.0], [215.0, 1.1, 2.8, 40.0]])
+	var e: Dictionary = (w.halls as Halls).places[0]
+	var d: Dictionary = e["doors"][0]
+	var xf: Transform3D = e["xf"]
+	for side: float in [1.0, -1.0]:
+		var at := xf * Vector3(float(d["x"]) + 0.25, 0.3, float(d["zi"]) + side * 1.7)
+		var to := xf.basis.z * -side
+		ch.place(at, atan2(to.x, to.z))
+		await wait(1.2)
+		var near := [9.0]
+		var touch := func(_t: float) -> void:
+			if float(d["a"]) < 0.03:
+				var l: Vector3 = (e["inv"] as Transform3D) * ch.global_position
+				near[0] = minf(near[0], _palm_r().distance_to((w.halls as Halls)._grip(e, d, l, false).pt))
+		var tag := "nha_ngoai" if side > 0.0 else "nha_trong"
+		if await _press_f("act", tag, "that_" + tag, 2.4, 0.1, touch):
+			ok(near[0] < 0.12, tag + "_tay_cham_vong", "%.3f m" % near[0])
+			ok(float(d["want"]) > 0.5, tag + "_mo")
+		await wait(1.0)
+		(w.halls as Halls).set_door(e, false)
+		ch.place(xf * Vector3(float(d["x"]), 0.3, float(d["zi"]) + side * 4.0), 0.0)
+		await wait(2.0)
+
+
 ## Giá của lớp động tác giữa trận áp mạn đông nhất: đo mỗi khung mô phỏng (chạy --headless --fixed-fps 60), xen kẽ
 ## bật / tắt lớp động tác trong cùng một trận nên máy bận hay rảnh cũng so được.
 func p_tai() -> void:
