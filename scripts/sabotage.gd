@@ -1032,7 +1032,7 @@ func _make_boat(q: Dictionary, k: int, s: Dictionary) -> Dictionary:
 	var men: Array = []
 	for n in 3:
 		var at := Vector3(0, sit_y, float(Whaleboat.ROW_Z[n]) * sc.z + 0.3) if n < 2 else Vector3(0, sit_y, -1.7 * sc.z - 0.3)
-		var f := Fighter.spawn(world, root, at, "enemy", Crew.outfit(fac, int(q.get("seed", 0)) * 13 + k * 5 + n), null, BoatGuard.new()) as BoatGuard
+		var f := Fighter.spawn(world, root, at, "enemy", Crew.outfit(fac, int(q.get("seed", 0)) * 13 + k * 5 + n, str(q.get("nat", ""))), null, BoatGuard.new()) as BoatGuard
 		f.sab = self
 		f.qid = str(q["id"])
 		f.seat = n

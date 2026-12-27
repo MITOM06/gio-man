@@ -231,7 +231,7 @@ func _build() -> void:
 func _new_citizen(outfit: String, kind: String, pos: Vector3, scale_k := 1.0) -> Citizen:
 	var c := Citizen.new()
 	c.kind = kind
-	c.human = Human.create(outfit, _rng.randi() % 10)
+	c.human = Human.create(outfit, _rng.randi() & 0xffff)
 	c.human.scale = Vector3.ONE * scale_k
 	c.add_child(c.human)
 	add_child(c)
@@ -344,7 +344,7 @@ func _spawn_people() -> void:
 		# Làng: thêm trẻ con chạy chơi, không có chợ / cầu tàu / quán / phu / lính tuần.
 		for i2 in 3:
 			var n5 := _rand_node()
-			var kid := _new_citizen("villager", "kid", nodes[n5], 0.64)
+			var kid := _new_citizen("tre_em", "kid", nodes[n5], 0.64)
 			kid.at = n5
 			kid.speed = 3.3
 		return
@@ -378,7 +378,7 @@ func _spawn_people() -> void:
 	# Trẻ con.
 	for i in 3:
 		var n4 := _rand_node()
-		var k := _new_citizen("villager", "kid", nodes[n4], 0.64)
+		var k := _new_citizen("tre_em", "kid", nodes[n4], 0.64)
 		k.at = n4
 		k.speed = 3.3
 	# Phu khuân vác: từ cầu tàu vào kho.
@@ -412,7 +412,7 @@ func _spawn_people() -> void:
 		# Nút đường có khi sát cột đèn: đứng lệch ra một chút, không thì vai lún vào cột.
 		var stand: Vector3 = nodes[start]
 		var off := isl.obstacle_push(stand.x, stand.z, 0.25)
-		var gd := _new_citizen("guard", "guard", stand + Vector3(off.x, 0.0, off.y))
+		var gd := _new_citizen(HumanOutfit.linh_o(isl), "guard", stand + Vector3(off.x, 0.0, off.y))
 		gd.at = start
 		gd.role = "guard"
 		gd.display_name = "Lính tuần"
@@ -974,7 +974,7 @@ func _turn_hostile(c: Citizen, ch: Node3D) -> Fighter:
 	var pos := c.global_position
 	isl.npcs.erase(c)
 	people.erase(c)
-	var f := Fighter.spawn(world, world as Node3D, pos, "enemy", "guard")
+	var f := Fighter.spawn(world, world as Node3D, pos, "enemy", HumanOutfit.linh_o(isl))
 	f.display_name = "Lính cảng"
 	f.hp = 110.0
 	f.max_hp = 110.0
@@ -1001,7 +1001,7 @@ func _restore_guard(f: Fighter) -> void:
 
 
 func _make_guard(pos: Vector3, patrol: Array, lines: Array) -> Citizen:
-	var gd := _new_citizen("guard", "guard", pos)
+	var gd := _new_citizen(HumanOutfit.linh_o(isl), "guard", pos)
 	gd.at = _nearest_node(pos)
 	gd.role = "guard"
 	gd.display_name = "Lính tuần"

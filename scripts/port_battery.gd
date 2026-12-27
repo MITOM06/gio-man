@@ -130,7 +130,7 @@ func _build() -> void:
 		var gk := OutpostKit.new().setup(isl, pivot, func(_q: Vector2) -> float: return 0.0, Vector3.ZERO, i)
 		gk.cannon_shape(Vector3(0, 0.03, 0), 0.0)
 		gk.flush("PortCannon")
-		var man := Human.create("guard", int(isl.def["seed"]) * 7 + i, 0)
+		var man := Human.create(HumanOutfit.linh_o(isl), int(isl.def["seed"]) * 7 + i, 0)
 		pivot.add_child(man)
 		man.position = Vector3(0.82, 0.03, -0.78)
 		man.rotation.y = PI          # model nhìn về -Z, nòng chĩa +Z

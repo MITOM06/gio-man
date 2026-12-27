@@ -319,7 +319,7 @@ func _build(it: Dictionary) -> void:
 
 
 const COOK := {"shirt": Color(0.90, 0.88, 0.82), "vest": Color(0.80, 0.78, 0.72), "sash": Color(0.86, 0.84, 0.78), "trousers": Color(0.30, 0.24, 0.20), "boots": Color(0.20, 0.14, 0.10), "tall_boots": false, "sleeves": false, "hat": "none"}
-const DRIVER := {"shirt": Color(0.72, 0.68, 0.58), "vest": Color(0.24, 0.17, 0.12), "sash": Color(0.40, 0.12, 0.10), "trousers": Color(0.22, 0.20, 0.18), "boots": Color(0.09, 0.07, 0.06), "tall_boots": true, "sleeves": true, "hat": "tricorn", "hat_color": Color(0.12, 0.10, 0.09)}
+const DRIVER := "phu_xe"
 
 
 ## Một người đứng quầy / phu xe: dùng chung bộ máy người trong nhà (HallCrowd), sân đi lại là khoảng nhỏ quanh món đồ.

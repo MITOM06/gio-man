@@ -2969,7 +2969,7 @@ func _spawn_ship_crew(e: Ship) -> void:
 	for i in mini(e.crew_count, sts.size()):
 		var st: Dictionary = sts[i]
 		var captain := str(st.kind) == "helm"
-		var outfit: Variant = ("pirate_captain" if pirate else "merchant") if captain else Crew.outfit(e.faction, rng.randi())
+		var outfit: Variant = Crew.captain_outfit(e.faction, rng.randi() & 0xffff, e.nation) if captain else Crew.outfit(e.faction, rng.randi() & 0xffff, e.nation)
 		var top := str(st.kind) == "top"
 		if top and outfit is Dictionary:
 			# Xạ thủ địch mặc áo đỏ, khăn đỏ cho dễ nhận từ xa.
@@ -3695,8 +3695,7 @@ func _update_human_lod(delta: float) -> void:
 			h.visible = show
 		# Bóng người chỉ đáng vẽ khi đứng gần.
 		var shadow := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d < 40.0 or h == character.human else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if h.body != null and h.body.cast_shadow != shadow:
-			h.body.cast_shadow = shadow
+		h.set_shadow(shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
 		# Hoạt cảnh cập nhật thưa dần theo khoảng cách (người chơi luôn đủ nhịp).
 		if h != character.human:
 			h.tick_every = 1 if d < 14.0 else (2 if d < 35.0 else 4)
@@ -7512,7 +7511,7 @@ func _new_sniper_if_none(s: Ship) -> void:
 	if not _tops(s).is_empty():
 		return
 	var st: Dictionary = (s.get_meta("stations") as Array).filter(func(q: Dictionary) -> bool: return str(q.kind) == "top")[0]
-	var nf := Fighter.spawn(self, s.visual, st.pos, "enemy", "guard", s, Sniper.new()) as Sniper
+	var nf := Fighter.spawn(self, s.visual, st.pos, "enemy", HumanOutfit.quan(s.nation, "linh"), s, Sniper.new()) as Sniper
 	nf.job = "station"
 	nf.assign(st)
 	nf.setup()

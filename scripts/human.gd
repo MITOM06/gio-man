@@ -1,10 +1,11 @@
 class_name Human
 extends Node3D
-## Người có tỉ lệ thật: bộ xương + animation của Quaternius Universal Animation Library (CC0), thân có da / mặt /
-## mắt / tóc của Quaternius Universal Base Characters (CC0, xem HumanBody). Quần áo rộng: đỉnh thân dời ra dáng vải
-## lúc đứng nghỉ (HumanCloth), màu / vùng vải tô bằng shader (shaders/human_body.gdshader); mắt, lông mày, tóc, râu,
-## mũ gộp thành một mesh gắn xương đầu.
+## Người có tỉ lệ thật: bộ xương + animation của Quaternius Universal Animation Library (CC0); thân, mặt, tóc, quần áo
+## dựng từ dữ liệu CC0 của MakeHuman (AK1, xem HumanBody và tools/nguoi/). Mỗi bộ trang phục là một mã trong HumanOutfit.
 ## Model nhìn về +Z cục bộ.
+##
+## Đổi đồ lúc đang chơi: human.set_outfit("si_quan_dong_lam"). Xem trước: tools/people_view.tscn, hoặc đặt một Human
+## trong SubViewport rồi gọi set_outfit.
 
 const SCENE_PATH := "res://assets/ual/AnimationLibrary_Godot_Standard.gltf"
 
@@ -66,33 +67,17 @@ const UAL2_BONES := {
 	"thigh_r": "DEF-thigh.R", "calf_r": "DEF-shin.R", "foot_r": "DEF-foot.R", "ball_r": "DEF-toe.R",
 }
 
+## Tông da: 0, 1 sáng; 2 ngăm; 3, 4 sẫm.
 const SKINS := [Color(0.93, 0.76, 0.62), Color(0.85, 0.65, 0.48), Color(0.72, 0.52, 0.36), Color(0.52, 0.36, 0.25), Color(0.38, 0.26, 0.19)]
-## Tông da trên texture UBC: [texture tối?, hệ số nhân] theo chỉ số SKINS.
-const SKIN_TONES := [[false, Color(1.04, 1.0, 0.97)], [false, Color(0.96, 0.90, 0.84)], [false, Color(0.84, 0.74, 0.64)], [true, Color(1.06, 1.02, 0.98)], [true, Color(0.84, 0.80, 0.78)]]
-const HAIRS := [Color(0.10, 0.08, 0.07), Color(0.25, 0.16, 0.09), Color(0.45, 0.30, 0.15), Color(0.62, 0.60, 0.58), Color(0.55, 0.20, 0.10)]
+const HAIRS := [Color(0.165, 0.140, 0.125), Color(0.27, 0.185, 0.12), Color(0.45, 0.32, 0.19), Color(0.58, 0.56, 0.53), Color(0.43, 0.19, 0.09)]
 ## Tỉ lệ nữ theo trang phục (dân thị trấn). Thuỷ thủ, hải tặc, lính: nam.
-const FEMALE_CHANCE := {"villager": 0.5, "tavern": 0.5, "merchant": 0.3}
-## Nữ (AH15): áo sơ mi vải lanh, áo chẽn (bodice) màu, quần vải nâu / lam / rêu.
-const FEMALE_SHIRTS := [Color(0.92, 0.90, 0.83), Color(0.88, 0.84, 0.74), Color(0.80, 0.84, 0.88), Color(0.86, 0.76, 0.66), Color(0.72, 0.76, 0.66), Color(0.90, 0.86, 0.70)]
-const FEMALE_TROUSERS := [Color(0.34, 0.24, 0.17), Color(0.25, 0.27, 0.31), Color(0.32, 0.32, 0.22), Color(0.44, 0.34, 0.24)]
-const FEMALE_BODICES := [Color(0.40, 0.14, 0.13), Color(0.20, 0.30, 0.24), Color(0.20, 0.24, 0.38), Color(0.36, 0.24, 0.15)]
-## Dải ruy băng quanh mũ rơm.
-const STRAW_BANDS := [Color(0.46, 0.12, 0.11), Color(0.14, 0.20, 0.34), Color(0.20, 0.13, 0.09), Color(0.20, 0.30, 0.20)]
+const FEMALE_CHANCE := {"villager": 0.5, "tavern": 0.5, "merchant": 0.3, "ngheo": 0.4, "tre_em": 0.5}
+## Kiểu tóc theo giới (tên lưới trong assets/nguoi/dau/toc_*), lặp lại = gặp nhiều hơn; "" = trọc.
+const HAIR_STYLES := {"m": ["buoc", "buoc", "buoc", "ngan1", "ngan2", "chai", "ngan3", "roi", "dai", "lon", ""], "f": ["nu_bui", "nu_bim", "nu_bim2", "nu_vong", "nu_buoc", "nu_bui", "nu_dai"]}
 
-## Trang phục mẫu. hat: none | tricorn | bandana | straw.
-const OUTFITS := {
-	"player": {"shirt": Color(0.90, 0.88, 0.80), "vest": Color(0.16, 0.20, 0.30), "sash": Color(0.62, 0.10, 0.10), "trousers": Color(0.20, 0.17, 0.15), "boots": Color(0.13, 0.09, 0.06), "tall_boots": true, "sleeves": true, "hat": "tricorn", "hat_color": Color(0.10, 0.09, 0.09), "trim": Color(0.72, 0.56, 0.22), "skin": 1, "hair": 1, "beard": false, "hair_style": "parted", "female": false},
-	"sailor": {"shirt": Color(0.85, 0.84, 0.78), "vest": null, "sash": Color(0.20, 0.30, 0.50), "trousers": Color(0.30, 0.34, 0.42), "boots": Color(0.16, 0.11, 0.07), "tall_boots": false, "sleeves": false, "hat": "bandana", "hat_color": Color(0.65, 0.12, 0.10)},
-	"pirate": {"shirt": Color(0.28, 0.24, 0.22), "vest": Color(0.36, 0.08, 0.08), "sash": Color(0.10, 0.10, 0.10), "trousers": Color(0.14, 0.13, 0.12), "boots": Color(0.10, 0.08, 0.06), "tall_boots": true, "sleeves": false, "hat": "bandana", "hat_color": Color(0.08, 0.08, 0.08)},
-	"pirate_captain": {"shirt": Color(0.20, 0.18, 0.18), "vest": Color(0.45, 0.06, 0.06), "sash": Color(0.75, 0.60, 0.20), "trousers": Color(0.10, 0.10, 0.10), "boots": Color(0.08, 0.06, 0.05), "tall_boots": true, "sleeves": true, "hat": "tricorn", "hat_color": Color(0.05, 0.05, 0.05), "trim": Color(0.72, 0.56, 0.22), "beard": true},
-	"guard": {"shirt": Color(0.16, 0.26, 0.52), "vest": Color(0.90, 0.88, 0.82), "sash": Color(0.85, 0.80, 0.70), "trousers": Color(0.88, 0.86, 0.80), "boots": Color(0.08, 0.07, 0.06), "tall_boots": true, "sleeves": true, "hat": "tricorn", "hat_color": Color(0.08, 0.08, 0.10)},
-	"merchant": {"shirt": Color(0.86, 0.82, 0.70), "vest": Color(0.25, 0.40, 0.30), "sash": Color(0.50, 0.38, 0.20), "trousers": Color(0.35, 0.28, 0.20), "boots": Color(0.20, 0.14, 0.09), "tall_boots": false, "sleeves": true, "hat": "straw", "hat_color": Color(0.80, 0.70, 0.42)},
-	"shipwright": {"shirt": Color(0.70, 0.62, 0.48), "vest": Color(0.36, 0.25, 0.16), "sash": Color(0.25, 0.18, 0.12), "trousers": Color(0.30, 0.26, 0.22), "boots": Color(0.18, 0.12, 0.08), "tall_boots": false, "sleeves": false, "hat": "none", "beard": true},
-	"tavern": {"shirt": Color(0.88, 0.86, 0.80), "vest": Color(0.42, 0.14, 0.14), "sash": Color(0.85, 0.82, 0.74), "trousers": Color(0.22, 0.20, 0.20), "boots": Color(0.14, 0.10, 0.07), "tall_boots": false, "sleeves": true, "hat": "none"},
-	"villager": {"shirt": Color(0.80, 0.74, 0.60), "vest": null, "sash": Color(0.50, 0.30, 0.18), "trousers": Color(0.38, 0.30, 0.22), "boots": Color(0.22, 0.15, 0.10), "tall_boots": false, "sleeves": true, "hat": "straw", "hat_color": Color(0.82, 0.72, 0.45)},
-	# Bộ tộc Sao Bắc (AH16): áo da lông dài có mũ trùm; màu và kiểu khác nhau, xem HumanFur.VARIANTS.
-	"north": {"shirt": Color(0.55, 0.41, 0.27), "vest": Color(0.86, 0.82, 0.74), "sash": Color(0.26, 0.15, 0.10), "trousers": Color(0.42, 0.33, 0.25), "boots": Color(0.50, 0.40, 0.30), "tall_boots": true, "sleeves": true, "hat": "none", "open_neck": false, "sash_on": false, "hair_style": "none", "fur": {"hood": "len", "yoke": 1.0, "furry": 0.0}},
-}
+## Tên trang phục dùng trong mã game → mã bộ đồ (HumanOutfit.BO). Gọi thẳng mã cũng được.
+const OUTFITS := {"player": "player", "sailor": "sailor", "pirate": "cuop_dau_lau", "pirate_captain": "truong_dau_lau", "guard": "linh_dong_lam",
+	"merchant": "merchant", "shipwright": "shipwright", "tavern": "tavern", "villager": "villager", "north": "north"}
 
 static var _scene: PackedScene
 static var _mats := {}
@@ -101,8 +86,20 @@ static var _ual2_lib: AnimationLibrary
 var outfit: Dictionary = {}
 var skeleton: Skeleton3D
 var anim: AnimationPlayer
-var body: MeshInstance3D
-var weapon := "none"
+var body: MeshInstance3D          # thân + quần áo nhìn gần
+var _xa: MeshInstance3D           # thân nhìn từ xa
+var _mat_mu: MeshInstance3D       # mặt + mũ
+var _toc: MeshInstance3D          # tóc, râu, lông mi
+var _tay_r := -1.0                # độ nắm bàn tay đang đặt (0 duỗi .. 1 nắm chặt)
+var _tay_l := -1.0
+var _dang_noi := false
+var _nham := false
+var _lui := 0.0                   # tốc độ đi đã báo cho shader (vạt áo, váy, tóc tạt theo)
+var weapon := "none":
+	set(v):
+		weapon = v
+		if _tay_r >= 0.0:
+			_dat_tay()
 var melee_id := "kiem_cong"
 var gun_id := "sung_ngan"
 var _sword: Node3D
@@ -138,46 +135,134 @@ static func create(outfit_name: Variant, seed_v := -1, female := -1) -> Human:
 	return h
 
 
+## Chọn sẵn mọi thứ của một người (khuôn mặt, tóc, da, từng màu áo) → dict tự đủ: đưa lại vào create() ra đúng người đó.
 static func resolve_outfit(outfit_name: Variant, seed_v := -1, female := -1) -> Dictionary:
-	var o: Dictionary
-	if outfit_name is Dictionary:
-		o = (outfit_name as Dictionary).duplicate()
-	else:
-		o = (OUTFITS.get(str(outfit_name), OUTFITS["villager"]) as Dictionary).duplicate()
+	var o: Dictionary = (outfit_name as Dictionary).duplicate() if outfit_name is Dictionary else {"ma": OUTFITS.get(str(outfit_name), str(outfit_name))}
+	var s := seed_v if seed_v >= 0 else randi() & 0xffffff
 	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_v if seed_v >= 0 else randi()
+	rng.seed = s
+	if o.has("look"):
+		# Người đã chọn sẵn: chỉ nhận chỗ nơi gọi vừa sửa (bỏ mũ, đổi màu áo).
+		if str(o.get("hat", "")) == "none" or o.get("shirt") is Color:
+			var lk: Dictionary = (o["look"] as Dictionary).duplicate(true)
+			if str(o.get("hat", "")) == "none":
+				lk["mu"] = ""
+			if o.get("shirt") is Color:
+				lk["mau"][1] = o["shirt"]
+				o.erase("shirt")
+			o["look"] = lk
+		return o
 	if female >= 0:
 		o["female"] = female == 1
 	elif not o.has("female"):
 		o["female"] = outfit_name is String and rng.randf() < float(FEMALE_CHANCE.get(outfit_name, 0.0))
-	var fem: bool = o["female"]
-	if not o.has("skin"):
-		o["skin"] = rng.randi() % SKINS.size()
-	if not o.has("hair"):
-		# Phần lớn tóc đen / nâu sẫm.
-		o["hair"] = rng.randi() % HAIRS.size() if rng.randf() < 0.45 else rng.randi() % 2
-	if not o.has("beard"):
-		o["beard"] = rng.randf() < 0.35
-	if fem:
-		o["beard"] = false
-	if not o.has("hair_style"):
-		var styles: Array = HumanBody.HAIR_STYLES["f" if fem else "m"]
-		o["hair_style"] = styles[rng.randi() % styles.size()]
-	if fem and outfit_name is String and FEMALE_CHANCE.has(outfit_name):
-		# Sơ mi tay dài sơ vin trong áo chẽn, có thắt lưng; quán rượu và lái buôn giữ màu áo ghi-lê của mình.
-		o["shirt"] = FEMALE_SHIRTS[rng.randi() % FEMALE_SHIRTS.size()]
-		o["trousers"] = FEMALE_TROUSERS[rng.randi() % FEMALE_TROUSERS.size()]
-		if o.get("vest") == null and rng.randf() < 0.7:
-			o["vest"] = FEMALE_BODICES[rng.randi() % FEMALE_BODICES.size()]
-		o["sash"] = Color(0.26, 0.17, 0.10)
-		o["sleeves"] = true
-		o["tall_boots"] = false
-		o["boots"] = Color(0.24, 0.17, 0.11)
-	if seed_v >= 0 or not (outfit_name is String and outfit_name == "player"):
-		# Lệch màu áo một chút để đám đông không giống hệt nhau.
-		var shirt: Color = o["shirt"]
-		o["shirt"] = shirt.lerp(Color(rng.randf(), rng.randf(), rng.randf()), 0.10)
+	var nu: bool = o["female"]
+	var lk: Dictionary
+	if o.has("ma"):
+		lk = HumanOutfit.may(str(o["ma"]), s, nu)
+		if o.has("mu"):
+			lk["mu"] = str(o["mu"])
+		if str(o.get("hat", "")) == "none":
+			lk["mu"] = ""
+		if o.get("shirt") is Color:
+			(o.get_or_add("de", {}) as Dictionary)["so_mi"] = o["shirt"]
+	else:
+		var c := HumanOutfit.tu_cu(o, nu)
+		lk = HumanOutfit.may(str(c["ma"]), s, nu)
+		lk["k"] = c["k"]
+		lk["mu"] = c["mu"]
+		o["de"] = c["de"]
+		lk["rau"] = 0.35
+	for t: String in (o.get("de", {}) as Dictionary):
+		lk["mau"][HumanOutfit.KENH.find(t)] = o["de"][t]
+	o["look"] = lk
+	_nguoi(o, rng)
 	return o
+
+
+## Phần "con người" của một bộ đồ đã chọn: khuôn mặt, da, tóc, râu, mắt, sẹo. Ghi vào o["look"].
+static func _nguoi(o: Dictionary, rng: RandomNumberGenerator) -> void:
+	var lk: Dictionary = o["look"]
+	var nu: bool = o["female"]
+	var ma := str(lk["ma"])
+	var chinh := ma.begins_with("player") and not nu and not o.has("hair_style")
+	if chinh:
+		o["skin"] = 1
+		o["hair"] = 1
+	if not o.has("skin"):
+		var r := rng.randf()
+		o["skin"] = 0 if r < 0.24 else (1 if r < 0.54 else (2 if r < 0.70 else (3 if r < 0.86 else 4)))
+	var skin := int(o["skin"]) % SKINS.size()
+	var chung := "den" if skin >= 3 else ("lai" if skin == 2 and rng.randf() < 0.5 else "trang")
+	var ep := "m00" if chinh else str(o.get("mat", lk.get("mat0", "")))
+	if ep != "" and HumanBody.co_mat(ep):
+		chung = HumanBody.chung(ep)
+		o["skin"] = skin if chung == "trang" and skin < 3 else (1 if chung == "trang" else (2 if chung == "lai" else maxi(skin, 3)))
+		skin = o["skin"]
+	var m := ep if ep != "" and HumanBody.co_mat(ep) else HumanBody.chon_mat(str(lk["k"]), nu, chung, rng)
+	var tuoi := HumanBody.tuoi(m)
+	lk["mat"] = m
+	# --- Da ---
+	var lop := 0
+	var mul := Vector3.ONE
+	if chung == "den":
+		lop = 8 if nu else 4
+		mul = Vector3(1.14, 1.10, 1.06) if skin == 3 else Vector3(0.84, 0.81, 0.79)
+	elif chung == "lai":
+		lop = 9 if nu else 1
+		mul = Vector3(0.92, 0.88, 0.84) if nu else Vector3(0.72, 0.60, 0.49)
+	else:
+		if nu:
+			lop = 7 if tuoi > 0.8 else (6 if tuoi > 0.62 else (5 if rng.randf() < 0.6 else 10))
+		else:
+			lop = 2 if tuoi > 0.8 else (1 if tuoi > 0.62 else (0 if rng.randf() < 0.6 else 3))
+		mul = [Vector3(1.03, 1.0, 0.98), Vector3(0.96, 0.92, 0.88), Vector3(0.78, 0.67, 0.56)][skin]
+	var nang := float(lk["nang"]) * rng.randf_range(0.6, 1.0)
+	if chung != "den":
+		mul *= Vector3.ONE.lerp(Vector3(0.84, 0.72, 0.60), nang)
+	mul *= rng.randf_range(0.95, 1.05)
+	lk["mau"][0] = Color(clampf(mul.x * 0.5, 0, 1), clampf(mul.y * 0.5, 0, 1), clampf(mul.z * 0.5, 0, 1)).linear_to_srgb()
+	lk["vai"][0] = lop
+	lk["so"][0] = Color(0.25 + 0.75 * nang if chung == "trang" else 0.2, float((lk["so"][5] as Color).g) * 0.55, 0, 0)
+	# --- Tóc, râu ---
+	if not o.has("hair"):
+		o["hair"] = 3 if tuoi > 0.8 and rng.randf() < 0.8 else ([0, 0, 1, 1, 1, 2, 2, 4][rng.randi() % 8] if chung == "trang" else (0 if rng.randf() < 0.7 else 1))
+	var toc := str(o.get("hair_style", lk["toc"]))
+	if chinh:
+		toc = "buoc"
+	elif not ResourceLoader.exists(HumanBody.DIR + "dau/toc_" + toc + ".res"):
+		var ds: Array = HAIR_STYLES["f" if nu else "m"]
+		toc = ds[rng.randi() % ds.size()]
+		if chung == "den":
+			toc = (["nu_xoan", "nu_bui", "nu_bim"] if nu else ["xoan", "xoan", "ngan1", ""])[rng.randi() % (3 if nu else 4)]
+		if tuoi > 0.8 and not nu and rng.randf() < 0.4:
+			toc = ""
+	lk["toc"] = toc
+	o["hair_style"] = toc
+	var gia := toc == "gia"
+	var c: Color = HAIRS[int(o["hair"]) % HAIRS.size()]
+	c = c.lerp(Color(0.5, 0.47, 0.43), maxf(tuoi - 0.62, 0.0) * 0.8) * rng.randf_range(0.85, 1.2)
+	var tre := tuoi < 0.45
+	if not o.has("beard"):
+		o["beard"] = not nu and not tre and rng.randf() < float(lk["rau"])
+	var rau := ""
+	if bool(o["beard"]) and not nu and not chinh:
+		if ma.begins_with("linh") or ma.begins_with("ngu_lam") or ma.begins_with("si_quan"):
+			rau = "ria"
+		else:
+			rau = ["ngan", "ngan", "xom", "ria", "dai"][rng.randi() % 5]
+	lk["rau"] = rau
+	lk["mau"][12] = Color(0.80, 0.78, 0.74) if gia else c
+	var lun := 0.0 if nu or tre else ((0.6 if chinh else rng.randf_range(0.1, 0.75)) if rau == "" else 0.6)
+	if gia or ma.begins_with("si_quan") or ma.begins_with("thong_doc") or ma.begins_with("ngu_lam"):
+		lun = minf(lun, 0.12)
+	var may := (4 + rng.randi() % 2) if nu else (0 if chinh else rng.randi() % 4)
+	var seo := 0.0
+	if not nu and rng.randf() < (0.4 if ma.begins_with("cuop") or ma.begins_with("truong") else (0.15 if ma == "sailor" else 0.04)):
+		seo = rng.randf_range(0.6, 1.0)
+	lk["so"][12] = Color8(may, int(lun * 255.0), 0 if toc == "" else (90 if gia else 235), int(seo * 255.0))
+	# --- Mắt ---
+	lk["vai"][15] = rng.randi() % 2 if chung != "trang" else (2 if chinh else [0, 0, 1, 1, 2, 2, 3, 4, 5][rng.randi() % 9])
 
 
 static func flat(c: Color, rough := 0.7, metal := 0.0) -> StandardMaterial3D:
@@ -202,6 +287,7 @@ func _build(o: Dictionary) -> void:
 	skeleton = inst.find_child("Skeleton3D", true, false) as Skeleton3D
 	anim = inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	body = inst.find_child("Mannequin", true, false) as MeshInstance3D
+	_soan_ngon(anim, skeleton)
 	_dress()
 	for n: String in [A_SWORD_IDLE, A_PISTOL_AIM]:
 		if anim.has_animation(n):
@@ -209,7 +295,6 @@ func _build(o: Dictionary) -> void:
 	var lib := _ual2_library()
 	if lib != null and not anim.has_animation_library("u2"):
 		anim.add_animation_library("u2", lib)
-	_build_head()
 	_build_weapons()
 	play(A_IDLE, 0.0)
 	set_process(false)   # chỉ bật khi đang chuyển vào / ra dáng leo
@@ -219,42 +304,275 @@ func female() -> bool:
 	return bool(outfit.get("female", false))
 
 
-## Thân UBC: dời khớp xương theo giới, gắn mesh da, đặt màu quần áo riêng người này.
+const KHUNG := AABB(Vector3(-1.9, -0.6, -1.9), Vector3(3.8, 3.1, 3.8))   # tay chân vung rộng, lúc nằm dài người
+## Khoảng cách (m) đổi sang lưới thân xa, và thôi vẽ thẻ tóc, theo mức đồ hoạ Thấp / Vừa / Cao.
+const TAM_GAN := [11.0, 16.0, 22.0]
+const TAM_TOC := [16.0, 28.0, 42.0]
+
+
+## Khớp xương theo dáng người, lưới thân gần / xa, đầu, tóc.
 func _dress() -> void:
-	var g := "f" if female() else "m"
-	var d := HumanBody.data(g, skeleton)
-	HumanBody.apply(skeleton, d)
-	anim.clear_caches()
-	var vest_v: Variant = outfit.get("vest")
-	# Cổ áo hở chữ V cho nam không mặc ghi-lê; nữ cổ tròn.
-	var open_neck: bool = outfit.get("open_neck", vest_v == null and outfit.get("hat") != "tricorn" and not female())
-	var sash: bool = outfit.get("sash_on", true)
-	var sleeves: bool = outfit.get("sleeves", true)
-	var tall: bool = outfit.get("tall_boots", false)
-	body.mesh = HumanBody.body_mesh(d, {"sleeves": sleeves, "boots": tall, "neck": open_neck, "sash": sash})
+	var tr_ := body.get_parent()
+	_xa = MeshInstance3D.new()
+	_xa.name = "NguoiXa"
+	tr_.add_child(_xa)
+	_xa.skeleton = _xa.get_path_to(skeleton)
+	body.skeleton = body.get_path_to(skeleton)
+	var ba := BoneAttachment3D.new()
+	ba.bone_name = "DEF-head"
+	skeleton.add_child(ba)
+	_mat_mu = MeshInstance3D.new()
+	_toc = MeshInstance3D.new()
+	_toc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ba.add_child(_mat_mu)
+	ba.add_child(_toc)
+	for mi: MeshInstance3D in [body, _xa]:
+		mi.custom_aabb = KHUNG
+	var hat := randf()
+	for mi: MeshInstance3D in [body, _xa, _mat_mu, _toc]:
+		mi.set_instance_shader_parameter("hat", hat)
+	_mac()
+	set_quality(_muc_do_hoa())
+
+
+func _mac() -> void:
+	var lk: Dictionary = outfit["look"]
+	var dg := HumanBody.dang_cua(str(lk["mat"]))
+	var d := HumanBody.dang(dg, skeleton)
+	if str(_model.get_meta("dang", "")) != dg:
+		_model.set_meta("dang", dg)
+		HumanBody.apply(skeleton, d)
+		anim.clear_caches()
+		_tay_r = -1.0
+		_tay_l = -1.0
+	var k := str(lk["k"])
+	_model.position.y = -0.022 if str(HumanBody.kieu(k)["chan"]) == "tran" else 0.0      # xương dựng cho người đi giày, chân trần thì hạ bằng đế giày
+	body.mesh = HumanBody.luoi(k, dg, false)
 	body.skin = d["skin"]
-	var tone: Array = SKIN_TONES[int(outfit["skin"]) % SKIN_TONES.size()]
-	body.material_override = (d["mats"] as Array)[1 if tone[0] else 0]
-	var lin := func(c: Color) -> Vector3:
-		var l := c.srgb_to_linear()
-		return Vector3(l.r, l.g, l.b)
-	var shirt: Color = outfit["shirt"]
-	var vest: Variant = outfit.get("vest")
-	body.set_instance_shader_parameter("c_shirt", lin.call(shirt))
-	if vest != null:
-		var lv: Vector3 = lin.call(vest)
-		body.set_instance_shader_parameter("c_vest", Vector4(lv.x, lv.y, lv.z, 1.0))
-	else:
-		body.set_instance_shader_parameter("c_vest", Vector4.ZERO)
-	body.set_instance_shader_parameter("c_sash", lin.call(outfit["sash"]))
-	body.set_instance_shader_parameter("c_trousers", lin.call(outfit["trousers"]))
-	body.set_instance_shader_parameter("c_boots", lin.call(outfit["boots"]))
-	var m: Color = tone[1]
-	body.set_instance_shader_parameter("skin_mul", Vector3(m.r, m.g, m.b))
-	body.set_instance_shader_parameter("cut", Vector4(1.0 if sleeves else 0.0, 1.0 if tall else 0.0,
-		1.0 if open_neck else 0.0, 1.0 if sash else 0.0))
-	if outfit.has("fur"):
-		HumanFur.dress(self, d)      # áo da lông của bộ tộc phương bắc (scripts/human_fur.gd)
+	body.material_override = HumanBody.vat_lieu("rach" if bool(lk["rach"]) else "than")
+	_xa.mesh = HumanBody.luoi(k, dg, true)
+	_xa.skin = d["skin"]
+	_xa.material_override = HumanBody.vat_lieu("xa")
+	var dau := HumanBody.dau(str(lk["mat"]), str(lk["toc"]), str(lk["rau"]), str(lk["mu"]))
+	_mat_mu.mesh = dau[0]
+	_mat_mu.material_override = HumanBody.vat_lieu("dau")
+	_toc.mesh = dau[1]
+	_toc.material_override = HumanBody.vat_lieu("toc")
+	var h := float(HumanBody.hang(lk))
+	for mi: MeshInstance3D in [body, _xa, _mat_mu, _toc]:
+		mi.set_instance_shader_parameter("hang", h)
+
+
+## Thay đồ lúc đang chơi, giữ nguyên con người (mặt, da, tóc, râu). ma: mã trong HumanOutfit.BO hoặc dict như create().
+## bac 0..4: viền mép theo bậc trang phục (HumanOutfit.BAC: trắng .. vàng); -1 = viền của chính bộ đồ.
+func set_outfit(ma: Variant, seed_v := 0, bac := -1) -> void:
+	var cu: Dictionary = outfit["look"]
+	var o: Dictionary = resolve_outfit(ma, seed_v, 1 if female() else 0)
+	var lk: Dictionary = (o["look"] as Dictionary).duplicate(true)
+	var k := HumanBody.kieu(str(lk["k"]))
+	if (k["dang"] as Array).has(HumanBody.dang_cua(str(cu["mat"]))):
+		lk["mat"] = cu["mat"]
+	if str(lk["toc"]) != "gia" or str(cu["toc"]) == "gia":
+		lk["toc"] = cu["toc"]
+		lk["mau"][12] = cu["mau"][12]
+	lk["rau"] = cu["rau"]
+	for i: int in [0, 15]:
+		lk["mau"][i] = cu["mau"][i]
+		lk["vai"][i] = cu["vai"][i]
+	lk["so"][12] = cu["so"][12]
+	lk["so"][0] = cu["so"][0]
+	if bac >= 0:
+		lk["mau"][11] = HumanOutfit.BAC[mini(bac, 4)]
+		lk["vai"][11] = 12 if bac >= 4 else 1
+		for i: int in [2, 3, 4]:
+			var c: Color = lk["so"][i]
+			lk["so"][i] = Color(c.r, c.g, c.b, maxf(c.a, 0.12 + 0.04 * bac))
+	for key: String in ["skin", "hair", "beard", "hair_style"]:
+		o[key] = outfit.get(key)
+	o["look"] = lk
+	outfit = o
+	_mac()
+	_dat_tay()
+
+
+## Bóng người (world tắt khi đứng xa).
+func set_shadow(on: bool) -> void:
+	var v := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if body.cast_shadow != v:
+		body.cast_shadow = v
+		_xa.cast_shadow = v
+		_mat_mu.cast_shadow = v
+
+
+## Khoảng cách đổi lưới theo mức đồ hoạ (0 thấp, 1 vừa, 2 cao).
+func set_quality(q: int) -> void:
+	body.visibility_range_end = TAM_GAN[q]
+	_xa.visibility_range_begin = TAM_GAN[q]
+	_toc.visibility_range_end = TAM_TOC[q]
+
+
+static func _muc_do_hoa() -> int:
+	var t := Engine.get_main_loop() as SceneTree
+	var st := t.root.get_node_or_null("Settings") if t != null else null
+	if st == null:
+		return 2
+	if not st.has_meta("nguoi"):
+		st.set_meta("nguoi", true)
+		(st as Node).connect("changed", func() -> void: t.call_group("humans", "set_quality", clampi(int(st.get("quality")), 0, 2)))
+	return clampi(int(st.get("quality")), 0, 2)
+
+
+## Vạt áo khoác, váy, tóc dài tạt ngược hướng đi (m/s).
+func _dat_lui(v: float) -> void:
+	v = snappedf(v, 0.5)
+	if v != _lui:
+		_lui = v
+		body.set_instance_shader_parameter("lui", v)
+		_toc.set_instance_shader_parameter("lui", v)
+
+
+## Mấp máy môi khi nói. Các animation nói chuyện tự bật; lời thoại đứng yên thì nơi gọi bật / tắt.
+func set_talking(on: bool) -> void:
+	if on != _dang_noi:
+		_dang_noi = on
+		_mat_mu.set_instance_shader_parameter("noi", 1.0 if on else 0.0)
+		_toc.set_instance_shader_parameter("noi", 1.0 if on else 0.0)
+
+
+## Nhắm mắt (ngủ, ngất, chết).
+func set_eyes_closed(on: bool) -> void:
+	if on != _nham:
+		_nham = on
+		_mat_mu.set_instance_shader_parameter("nham_mat", 1.0 if on else 0.0)
+		_toc.set_instance_shader_parameter("nham_mat", 1.0 if on else 0.0)
+
+
+# ---------- Bàn tay ----------
+# Animation gốc để bàn tay nắm cứng: bỏ hẳn rãnh ngón tay (nhẹ 30 rãnh mỗi người), ngón đặt theo độ nắm: đứng không thì
+# khum tự nhiên, cầm kiếm / súng thì nắm, đấm thì siết.
+
+const NGON := ["f_index", "f_middle", "f_ring", "f_pinky", "thumb"]
+const KHUM := {"f_index": 0.72, "f_middle": 0.95, "f_ring": 1.10, "f_pinky": 1.22, "thumb": 0.80}
+static var _ngon := {}      # "R" / "L" → [[chỉ số xương, hệ số khum, góc duỗi, góc nắm], ...]
+
+
+static func _soan_ngon(ap: AnimationPlayer, sk: Skeleton3D) -> void:
+	if not _ngon.is_empty():
+		return
+	var kiem := ap.get_animation(A_SWORD_IDLE)
+	var dam := ap.get_animation(A_PUNCH)
+	for s: String in ["R", "L"]:
+		var ds: Array = []
+		for f: String in NGON:
+			for k in [1, 2, 3]:
+				var n := "DEF-%s.0%d.%s" % [f, k, s]
+				var bi := sk.find_bone(n)
+				if bi < 0:
+					continue
+				var duoi := sk.get_bone_rest(bi).basis.get_rotation_quaternion()
+				var a: Animation = kiem if s == "R" else dam
+				var t := a.find_track(NodePath("Rig/Skeleton3D:" + n), Animation.TYPE_ROTATION_3D) if a != null else -1
+				ds.append([bi, float(KHUM[f]), duoi, a.rotation_track_interpolate(t, 0.0) if t >= 0 else duoi])
+		_ngon[s] = ds
+	for an: StringName in ap.get_animation_list():
+		_bo_ngon(ap.get_animation(an))
+	for an: String in [A_IDLE, A_TALK]:
+		if ap.has_animation(an):
+			_khep_chan(ap.get_animation(an), sk)
+
+
+## Dáng đứng nghỉ gốc dang chân như sắp đánh nhau. Khép hai cổ chân lại gần bề ngang hông: xoay đùi quanh khớp háng, bàn chân
+## giữ nguyên hướng (đế vẫn phẳng), hông nâng bù cho chân thẳng ra. Tính một lần trên dáng người tham chiếu.
+static func _khep_chan(a: Animation, sk: Skeleton3D) -> void:
+	var d := HumanBody.dang("m_thuong", sk)
+	var loc: Array = d["local"]
+	var td := func(b: String, ty: int) -> int: return a.find_track(NodePath("Rig/Skeleton3D:" + b), ty)
+	var hr: int = td.call("DEF-hips", Animation.TYPE_ROTATION_3D)
+	var hp: int = td.call("DEF-hips", Animation.TYPE_POSITION_3D)
+	var tr_ := {}
+	for s: String in ["L", "R"]:
+		for b: String in ["thigh", "shin", "foot"]:
+			var n := "DEF-%s.%s" % [b, s]
+			tr_[b + s] = [td.call(n, Animation.TYPE_ROTATION_3D), sk.find_bone(n)]
+			if int(tr_[b + s][0]) < 0:
+				return
+	if hr < 0 or hp < 0:
+		return
+	var n_ := maxi(int(a.length * 15.0), 2)
+	var ra := {"hp": [], "thighL": [], "thighR": [], "footL": [], "footR": []}
+	for i in n_ + 1:
+		var t := a.length * i / n_
+		var goc := a.position_track_interpolate(hp, t)
+		var hong := Transform3D(Basis(a.rotation_track_interpolate(hr, t)), goc * float(d["motion"]))
+		var bu := 0.0
+		for s: String in ["L", "R"]:
+			var g := hong
+			var khop := {}
+			for b: String in ["thigh", "shin", "foot"]:
+				g = g * Transform3D(Basis(a.rotation_track_interpolate(tr_[b + s][0], t)), (loc[tr_[b + s][1]] as Transform3D).origin)
+				khop[b] = g
+			var p: Vector3 = (khop["thigh"] as Transform3D).origin
+			var r: Vector3 = (khop["foot"] as Transform3D).origin - p
+			var x := p.x + r.x
+			var tx := signf(x) * (0.085 + 0.30 * maxf(absf(x) - 0.085, 0.0)) if absf(x) > 0.085 else x
+			var dai := Vector2(r.x, r.y).length()
+			var ry := -sqrt(maxf(dai * dai - (tx - p.x) * (tx - p.x), 0.0))
+			var xoay := Basis(Vector3.BACK, atan2(ry, tx - p.x) - atan2(r.y, r.x))
+			bu += (r.y - ry) * 0.5
+			ra["thigh" + s].append((hong.basis.inverse() * xoay * (khop["thigh"] as Transform3D).basis).get_rotation_quaternion())
+			ra["foot" + s].append(((xoay * (khop["shin"] as Transform3D).basis).inverse() * (khop["foot"] as Transform3D).basis).get_rotation_quaternion())
+		ra["hp"].append(goc + Vector3(0, bu / float(d["motion"]), 0))
+	for k: String in ra:
+		var ti: int = hp if k == "hp" else tr_[k][0]
+		for i in range(a.track_get_key_count(ti) - 1, -1, -1):
+			a.track_remove_key(ti, i)
+		for i in n_ + 1:
+			if k == "hp":
+				a.position_track_insert_key(ti, a.length * i / n_, ra[k][i])
+			else:
+				a.rotation_track_insert_key(ti, a.length * i / n_, ra[k][i])
+
+
+static func _bo_ngon(a: Animation) -> void:
+	for i in range(a.get_track_count() - 1, -1, -1):
+		var p := str(a.track_get_path(i))
+		if p.contains(":DEF-f_") or p.contains(":DEF-thumb"):
+			a.remove_track(i)
+
+
+func _nam(s: String, k: float) -> void:
+	for e: Array in _ngon[s]:
+		var w := k if k >= 0.9 else clampf(k * float(e[1]), 0.0, 1.0)
+		skeleton.set_bone_pose_rotation(e[0], (e[2] as Quaternion).slerp(e[3], w))
+
+
+## Độ nắm hai bàn tay theo động tác và đồ đang cầm.
+func _dat_tay() -> void:
+	var a := _upper_name if _upper_target > 0.0 else _cur
+	var r := 0.34
+	var l := 0.30
+	if a.begins_with("Punch"):
+		r = 1.0
+		l = 1.0
+	elif a.begins_with("Swim"):
+		r = 0.10
+		l = 0.10
+	elif a in [A_DRIVE, A_PUSH, A_PICKUP, "u2/Walk_Carry", "u2/Consume", A_CHEST_OPEN, A_MANTLE, "u2/OverhandThrow"]:
+		r = 0.55
+		l = 0.55
+	elif a in [A_SPRINT, A_JOG, A_JUMP, A_JUMP_START]:
+		r = 0.50
+		l = 0.50
+	if weapon != "none":
+		r = 1.0
+		if weapon == "pistol" and bool(Weapons.GUNS[gun_id].two):
+			l = 0.62
+	if r != _tay_r:
+		_tay_r = r
+		_nam("R", r)
+	if l != _tay_l:
+		_tay_l = l
+		_nam("L", l)
 
 
 ## Nút gắn vào xương nhưng dùng toạ độ model lúc đứng nghỉ (T-pose) cho dễ đặt đồ.
@@ -294,237 +612,6 @@ static func _boxm(size: Vector3) -> BoxMesh:
 	var m := BoxMesh.new()
 	m.size = size
 	return m
-
-
-static var _head_cache := {}
-
-
-## Mesh gộp trên đầu: mắt, lông mày, tóc, râu (UBC) + mũ / khăn → MỘT mesh, một draw call, không đổ bóng
-## (thân đã đổ bóng cả đầu). Cùng giới / tóc / mũ thì dùng lại mesh đã gộp.
-func _build_head() -> void:
-	var g := "f" if female() else "m"
-	var d := HumanBody.data(g, skeleton)
-	var hat := str(outfit.get("hat", "none"))
-	var style := str(outfit.get("hair_style", "none"))
-	if hat == "straw" and style == "buns":
-		style = "long"        # búi tóc đâm qua vành mũ rơm
-	var beard := bool(outfit.get("beard", false)) and g == "m"
-	var key := var_to_str([g, style, beard, int(outfit["hair"]) % HAIRS.size(), hat, outfit.get("hat_color"), outfit.get("trim")]).md5_text()
-	var merged: ArrayMesh = _head_cache.get(key, null)
-	if merged == null:
-		var parts: Dictionary = d["parts"]
-		var hair: Color = HAIRS[int(outfit["hair"]) % HAIRS.size()]
-		var hb := HumanBody.HeadBuilder.new()
-		hb.add_part(parts["eyes"], Color.WHITE, 0.2)
-		hb.add_part(parts["brows"], hair.darkened(0.25), 0.8)
-		var hc: Color = outfit.get("hat_color", Color(0.1, 0.1, 0.1))
-		var top: float = d["top"]
-		var hair_part: Variant = parts.get(style)
-		if hair_part != null:
-			top = maxf(top, ((hair_part as Dictionary)["aabb"] as AABB).end.y - 0.012)
-		if hat == "bandana":
-			# Khăn trùm: dáng tóc cạo sát phồng ra vài mm, tô màu khăn; nút buộc sau gáy.
-			var cap: Dictionary = parts["buzzed" if g == "m" else "buzzed_f"]
-			hb.add_part(cap, hc, 0.9, Transform3D.IDENTITY, HumanBody.K_FLAT, 0.007 if g == "m" else 0.012)
-			if g == "f" and hair_part != null:
-				hb.add_part(hair_part, hair, 0.7)
-			var cb: AABB = cap["aabb"]
-			var knot := Transform3D(Basis.from_euler(Vector3(0.4, 0.3, 0)), Vector3(0.02, cb.position.y + 0.06, cb.position.z - 0.006))
-			hb.add_mesh(_boxm(Vector3(0.05, 0.035, 0.06)), hc, 0.9, knot)
-		elif hair_part != null:
-			hb.add_part(hair_part, hair, 0.7)
-		if beard:
-			hb.add_part(parts["beard"], hair, 0.8)
-		var head_z := (skeleton.get_bone_global_rest(skeleton.find_bone("DEF-head")) as Transform3D).origin.z
-		match hat:
-			"tricorn":
-				# Vành mũ thấp hơn đỉnh đầu ~4 cm.
-				var xf := Transform3D(Basis(), Vector3(0, top - 0.04 - HAT_CENTRE.y, head_z + 0.002 - HAT_CENTRE.z))
-				hb.add_mesh(_tricorn_crown(), hc, 0.85, xf)
-				hb.add_mesh(_tricorn_trim(), outfit.get("trim", hc.lightened(0.22)), 0.5, xf)
-			"straw":
-				var sxf := Transform3D(Basis(Vector3.RIGHT, -0.05), Vector3(0, top - 0.048, head_z + 0.006))
-				hb.add_mesh(_straw_hat(), hc, 0.9, sxf, HumanBody.K_STRAW)
-				hb.add_mesh(_straw_band(), outfit.get("trim", STRAW_BANDS[absi(hash(style + g)) % STRAW_BANDS.size()]), 0.75, sxf)
-		merged = hb.commit()
-		_head_cache[key] = merged
-	var h := _holder("DEF-head", true)
-	var one := MeshInstance3D.new()
-	one.mesh = merged
-	one.material_override = HumanBody.head_material()
-	one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	one.visibility_range_end = 90.0     # xa hơn thì mặt / tóc chỉ vài điểm ảnh: bớt một draw call mỗi người
-	h.add_child(one)
-
-
-## Mũ rơm kiểu Âu: vành rộng hơi võng trước sau và hếch nhẹ hai bên, chóp tròn; gốc toạ độ ở tâm vành trong.
-## UV.x = 0 ở mép vành → 0,5 ở chân chóp → 1 ở đỉnh, UV.y = góc / 2π (shader đầu vẽ các vòng bện rơm theo UV, xem
-## shaders/human_body_head.gdshader).
-const STRAW_RX := 0.106
-const STRAW_RZ := 0.121
-## Vòng chóp mũ: [tỉ lệ bán kính, cao].
-const STRAW_CROWN := [[1.0, 0.0], [0.985, 0.034], [0.95, 0.064], [0.82, 0.088], [0.48, 0.102], [0.0, 0.106]]
-static var _straw_mesh: ArrayMesh
-static var _straw_band_mesh: ArrayMesh
-
-
-## Điểm trên vành: f = 0 ở chân chóp, 1 ở mép ngoài.
-static func _straw_brim(a: float, f: float) -> Vector3:
-	return Vector3(sin(a) * lerpf(STRAW_RX, 0.208, f), -0.004 * f - f * f * 0.014 * cos(2.0 * a), cos(a) * lerpf(STRAW_RZ, 0.216, f))
-
-
-static func _straw_hat() -> ArrayMesh:
-	if _straw_mesh != null:
-		return _straw_mesh
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	const SEG := 28
-	const BR := 3
-	var cp := func(a: float, k: int) -> Vector3:
-		return Vector3(sin(a) * STRAW_RX * float(STRAW_CROWN[k][0]), float(STRAW_CROWN[k][1]), cos(a) * STRAW_RZ * float(STRAW_CROWN[k][0]))
-	for i in SEG:
-		var a := TAU * i / SEG
-		var b := TAU * (i + 1) / SEG
-		var ua := float(i) / SEG
-		var ub := float(i + 1) / SEG
-		for k in BR:
-			var f0 := 1.0 - float(k) / BR
-			var f1 := 1.0 - float(k + 1) / BR
-			var t0 := (1.0 - f0) * 0.5
-			var t1 := (1.0 - f1) * 0.5
-			_two_sided_uv(st, [_straw_brim(a, f0), _straw_brim(b, f1), _straw_brim(a, f1)], [Vector2(t0, ua), Vector2(t1, ub), Vector2(t1, ua)])
-			_two_sided_uv(st, [_straw_brim(a, f0), _straw_brim(b, f0), _straw_brim(b, f1)], [Vector2(t0, ua), Vector2(t0, ub), Vector2(t1, ub)])
-		# Mép vành dày (dải đứng hẹp, UV.x = 0: shader tô sẫm như viền may).
-		var up := Vector3(0, 0.004, 0)
-		var dn := Vector3(0, -0.005, 0)
-		var ea := _straw_brim(a, 1.008)
-		var eb := _straw_brim(b, 1.008)
-		_two_sided_uv(st, [ea + dn, eb + dn, eb + up], [Vector2(0, ua), Vector2(0, ub), Vector2(0, ub)])
-		_two_sided_uv(st, [ea + dn, eb + up, ea + up], [Vector2(0, ua), Vector2(0, ub), Vector2(0, ua)])
-		st.set_smooth_group(2)
-		var nk := STRAW_CROWN.size() - 1
-		for k in nk:
-			var t0 := 0.5 + 0.5 * k / nk
-			var t1 := 0.5 + 0.5 * (k + 1) / nk
-			if k < nk - 1:
-				for e: Array in [[a, k, t0, ua], [b, k + 1, t1, ub], [a, k + 1, t1, ua]]:
-					st.set_uv(Vector2(e[2], e[3]))
-					st.add_vertex(cp.call(e[0], e[1]))
-			for e: Array in [[a, k, t0, ua], [b, k, t0, ub], [b, k + 1, t1, ub]]:
-				st.set_uv(Vector2(e[2], e[3]))
-				st.add_vertex(cp.call(e[0], e[1]))
-	st.generate_normals()
-	_straw_mesh = st.commit()
-	return _straw_mesh
-
-
-## Dải ruy băng ôm chân chóp, đuôi nơ ngắn thả trên vành phía sau.
-static func _straw_band() -> ArrayMesh:
-	if _straw_band_mesh != null:
-		return _straw_band_mesh
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	const SEG := 20
-	var p := func(a: float, y: float) -> Vector3: return Vector3(sin(a) * (STRAW_RX + 0.0025), y, cos(a) * (STRAW_RZ + 0.0025))
-	for i in SEG:
-		var a := TAU * i / SEG
-		var b := TAU * (i + 1) / SEG
-		_two_sided(st, [p.call(a, -0.001), p.call(b, 0.026), p.call(a, 0.026)])
-		_two_sided(st, [p.call(a, -0.001), p.call(b, -0.001), p.call(b, 0.026)])
-	for s: float in [-1.0, 1.0]:
-		var q0 := Vector3(s * 0.004, 0.012, -STRAW_RZ - 0.004)
-		var q1 := Vector3(s * 0.03, 0.006, -0.196)
-		var w := Vector3(0.011, 0, s * 0.002)
-		_two_sided(st, [q0 - w * 0.6, q0 + w * 0.6, q1 + w])
-		_two_sided(st, [q0 - w * 0.6, q1 + w, q1 - w])
-	st.generate_normals()
-	_straw_band_mesh = st.commit()
-	return _straw_band_mesh
-
-
-static func _two_sided_uv(st: SurfaceTool, tri: Array, uvs: Array) -> void:
-	st.set_smooth_group(0)
-	for k in 3:
-		st.set_uv(uvs[k])
-		st.add_vertex(tri[k])
-	st.set_smooth_group(1)
-	for k in [0, 2, 1]:
-		st.set_uv(uvs[k])
-		st.add_vertex(tri[k])
-
-
-# ---------- Mũ ba góc ----------
-# Toạ độ model lúc đứng nghỉ, +z là phía mặt. Ba góc ở 0°, ±120°; giữa các góc vành bẻ lên.
-
-const HAT_SEG := 36
-const HAT_CENTRE := Vector3(0, 1.772, -0.010)
-
-
-static func _brim(a: float) -> Vector2:
-	var corner := pow((cos(3.0 * a) + 1.0) * 0.5, 1.6)        # 1 ở góc, 0 giữa cạnh
-	return Vector2(lerpf(0.128, 0.196, corner), lerpf(0.062, -0.004, corner))   # (bán kính, độ nâng)
-
-
-static func _brim_point(a: float, rad: float, y: float) -> Vector3:
-	return HAT_CENTRE + Vector3(sin(a) * rad, y, cos(a) * rad)
-
-
-## Tam giác hai mặt (mỗi mặt một nhóm pháp tuyến riêng để không triệt tiêu nhau).
-static func _two_sided(st: SurfaceTool, tri: Array) -> void:
-	st.set_smooth_group(0)
-	for v: Vector3 in tri:
-		st.add_vertex(v)
-	st.set_smooth_group(1)
-	for i in [0, 2, 1]:
-		st.add_vertex(tri[i])
-
-
-static func _tricorn_crown() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in HAT_SEG:
-		var a := TAU * i / HAT_SEG
-		var b := TAU * (i + 1) / HAT_SEG
-		var ra: Array = []
-		var rb: Array = []
-		for pair: Array in [[a, ra], [b, rb]]:
-			var br := _brim(pair[0])
-			var ring: Array = pair[1]
-			ring.append(_brim_point(pair[0], 0.100, 0.0))
-			ring.append(_brim_point(pair[0], lerpf(0.100, br.x, 0.65), br.y * 0.22 - 0.004))
-			ring.append(_brim_point(pair[0], br.x, br.y))
-		for r in 2:
-			_two_sided(st, [ra[r], ra[r + 1], rb[r + 1]])
-			_two_sided(st, [ra[r], rb[r + 1], rb[r]])
-		# Chóp tròn.
-		for k in 4:
-			var t0 := float(k) / 4.0 * PI * 0.5
-			var t1 := float(k + 1) / 4.0 * PI * 0.5
-			var p := func(ang: float, t: float) -> Vector3:
-				return HAT_CENTRE + Vector3(sin(ang) * 0.100 * cos(t), 0.071 * sin(t), cos(ang) * 0.106 * cos(t))
-			_two_sided(st, [p.call(a, t0), p.call(b, t1), p.call(a, t1)])
-			_two_sided(st, [p.call(a, t0), p.call(b, t0), p.call(b, t1)])
-	st.generate_normals()
-	return st.commit()
-
-
-## Dải viền dọc mép vành.
-static func _tricorn_trim() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in HAT_SEG:
-		var a := TAU * i / HAT_SEG
-		var b := TAU * (i + 1) / HAT_SEG
-		var pa := _brim(a)
-		var pb := _brim(b)
-		var a0 := _brim_point(a, pa.x + 0.002, pa.y - 0.005)
-		var a1 := _brim_point(a, pa.x + 0.002, pa.y + 0.006)
-		var b0 := _brim_point(b, pb.x + 0.002, pb.y - 0.005)
-		var b1 := _brim_point(b, pb.x + 0.002, pb.y + 0.006)
-		_two_sided(st, [a0, a1, b1])
-		_two_sided(st, [a0, b1, b0])
-	st.generate_normals()
-	return st.commit()
 
 
 func _build_weapons() -> void:
@@ -629,6 +716,16 @@ func play(a: String, blend := 0.18, speed := 1.0) -> void:
 	_cur = a
 	anim.play(a, blend)
 	anim.speed_scale = speed
+	_doi_dang()
+
+
+## Vừa đổi động tác: bàn tay, miệng, mắt theo.
+func _doi_dang() -> void:
+	_dat_tay()
+	if _lui != 0.0 and not STRIDE.has(_cur):
+		_dat_lui(0.0)
+	set_talking(_cur == A_TALK or _cur == "Sitting_Talking")
+	set_eyes_closed(_cur == A_DEATH)
 
 
 ## Vết thương trên người theo phần máu đã mất (0 = lành, 1 = sắp chết).
@@ -636,7 +733,8 @@ func set_wounds(missing: float) -> void:
 	var k := snappedf(clampf(missing / 0.9, 0.0, 1.0), 0.05)
 	if k != _wound and body != null:
 		_wound = k
-		body.set_instance_shader_parameter("wound", k)
+		for mi: MeshInstance3D in [body, _xa, _mat_mu]:
+			mi.set_instance_shader_parameter("wound", k)
 
 
 func wounds() -> float:
@@ -647,6 +745,7 @@ func wounds() -> float:
 func gait(a: String, ground_speed: float, blend := 0.15) -> void:
 	var k := clampf(absf(ground_speed) / float(STRIDE.get(a, absf(ground_speed))), 0.45, 2.6)
 	play(a, blend, -k if ground_speed < 0.0 else k)
+	_dat_lui(ground_speed)
 
 
 ## Phát lại từ đầu dù đang phát đúng animation đó (dùng cho đòn đánh, phát bắn).
@@ -657,6 +756,7 @@ func restart(a: String, blend := 0.1, speed := 1.0) -> void:
 	anim.stop()
 	anim.play(a, blend)
 	anim.speed_scale = speed
+	_doi_dang()
 
 
 ## Nằm ngửa nghỉ (giường bệnh): chạy ngược động tác ngồi dậy trong dur giây rồi giữ tư thế nằm. dur = 0: nằm ngay.
@@ -666,6 +766,8 @@ func lie_down(dur: float) -> void:
 	if not anim.has_animation(A_LIE):
 		return
 	_cur = A_LIE
+	_doi_dang()
+	set_eyes_closed(true)
 	anim.stop()
 	anim.speed_scale = 1.0
 	if dur <= 0.0:
@@ -720,6 +822,7 @@ static func _ual2_library() -> AnimationLibrary:
 			var nm := str(an_name)
 			if nm.ends_with("_Loop"):
 				dst.loop_mode = Animation.LOOP_LINEAR
+			_bo_ngon(dst)
 			lib.add_animation(nm, dst)
 	inst.free()
 	_ual2_lib = lib
@@ -799,6 +902,8 @@ func set_upper(anim_name: String, weight := 1.0, pitch := 0.0, time := -1.0) -> 
 		skeleton.add_child(_upper)
 		# Dáng cầm súng và dáng leo phải chạy sau, đè lên thân trên.
 		_order_modifiers()
+	if anim_name != _upper_name or _upper_target <= 0.0:
+		_dat_tay.call_deferred()
 	if anim_name != _upper_name:
 		_upper_name = anim_name
 		_upper.anim = anim.get_animation(anim_name)
@@ -825,6 +930,7 @@ func _process(delta: float) -> void:
 		# Nơi gọi phải gọi set_upper mỗi khung hình; ngừng gọi (vd chuyển sang bơi, leo) thì tự trả về toàn thân.
 		if _upper_target > 0.0 and Time.get_ticks_msec() - _upper_touch > 150:
 			_upper_target = 0.0
+			_dat_tay()
 		_upper.weight = move_toward(_upper.weight, _upper_target, delta / 0.15)
 		if _upper_auto and _upper.anim != null:
 			_upper.time += delta
