@@ -9,6 +9,7 @@ uniform float speed = 1.0;
 uniform float glow = 0.0;
 uniform float rough = 0.85;
 uniform float back = 0.0;          // ánh sáng xuyên qua lá mỏng
+uniform float far = 0.0;
 
 #include "res://shaders/sea_light.gdshaderinc"
 
@@ -18,6 +19,7 @@ varying float seed;
 
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
+	VERTEX *= sea_far(o, CAMERA_POSITION_WORLD, far);
 	seed = fract(sin(dot(o.xz, vec2(12.9898, 78.233))) * 43758.5453);
 	if (sway > 0.0) {
 		float k = VERTEX.y * VERTEX.y * 0.08 * sway;

@@ -206,7 +206,10 @@ class B:
 			cs.resize((q[2] as Array).size())
 			cs.fill(Color.WHITE)
 			var mmi := s._multimesh(q[0], q[1], q[2], cs)
-			mmi.material_overlay = DiveSite.moss_stone()
+			if q[1] is ShaderMaterial:
+				mmi.layers = 2             # vật liệu dưới nước đã tự có lớp bám và vân nắng
+			else:
+				mmi.material_overlay = DiveSite.moss_stone()
 		s.set_box(xf, lo, hi)
 
 
@@ -418,7 +421,7 @@ static func _temple(site: DiveSite) -> void:
 	o.chest(Vector3(0.0, top - 0.02 + 0.1, -4.25), 0.0)
 	for i7 in 9:
 		var ap := Vector3(o.rng.randf_range(-2.7, 2.7), top + 0.13, o.rng.randf_range(0.3, 3.4))
-		o.model(SeaFlora.mesh("amphora"), Transform3D(Basis(Vector3.UP, o.rng.randf() * TAU) * Basis(Vector3.RIGHT, 1.45), ap), _clay())
+		o.model(SeaKit.mesh("v_binh_dai"), Transform3D(Basis(Vector3.UP, o.rng.randf() * TAU) * Basis(Vector3.RIGHT, 1.45), ap), SeaKit.solid_mat("gom"))
 	o.door(Vector3(0, top + 1.6, 14.5), Vector3(0, top + 1.6, 0.0))
 	o.door(Vector3(0.0, top + 2.4, -13.6), Vector3(0.7, top + 2.3, -3.9))
 	o.done()
@@ -1218,7 +1221,7 @@ static func _crane(o: B, p: Vector3) -> void:
 
 static func _cave(site: DiveSite) -> void:
 	var o := B.new(site, float(site.def.get("yaw", 0.0)), _base_y(site, 14.0))
-	var m := SeaFlora.rock_mat()
+	var m := SeaKit.solid_mat("da_tho")
 	# Đường hang: vòng cung hai cửa, phình thành phòng tròn ở giữa.
 	var path: Array = []
 	for i in 13:
@@ -1273,9 +1276,11 @@ static func _cave(site: DiveSite) -> void:
 			var q4 := pp + Vector3(0, 0, s4 * (float(wide.call(t4)) - 0.15))
 			q4.y = o.floor_at(q4.x, q4.z)
 			xs.append(o.xf * Transform3D(Basis(Vector3.UP, o.rng.randf() * TAU) * Basis.from_scale(Vector3.ONE * float(sg[2]) * o.rng.randf_range(0.7, 1.3)), q4))
-			var pal: Array = SeaFlora.PAL.get(sg[0], DiveSite.PAL.get(sg[0], [Color.WHITE]))
-			cs.append(pal[k % pal.size()])
-		o.s._multimesh(SeaFlora.mesh(sg[0]), SeaFlora.mat(str(SeaFlora.KINDS[sg[0]][0])), xs, cs)
+			cs.append((SeaFlora.PAL["bulb"] as Array)[k % 3])
+		if sg[0] == "bulb":
+			o.s._multimesh(SeaFlora.mesh("bulb"), SeaFlora.mat("glow"), xs, cs)
+		else:
+			SeaKit.scatter(o.s._content, sg[0], xs, hash([o.s.name, sg[0]]), o.s.radius)
 	for l: Vector3 in [Vector3(mid.x - 5.5, gy + 1.3, mid.z - 0.8), Vector3(mid.x + 5.5, gy + 1.3, mid.z - 0.8)]:
 		var li := OmniLight3D.new()
 		li.light_color = Color(0.35, 0.85, 1.0)
@@ -1295,7 +1300,6 @@ static func _cave(site: DiveSite) -> void:
 static func _crust(o: B, n: int) -> void:
 	var kinds := ["stag", "brain", "fan", "tube", "soft", "table", "sponge"]
 	var xs := {}
-	var cs := {}
 	var rocks: Array = []
 	for c: Node in o.s.get_children():
 		var sh := c as CollisionShape3D
@@ -1320,14 +1324,12 @@ static func _crust(o: B, n: int) -> void:
 		var kd: String = kinds[o.rng.randi() % kinds.size()]
 		if not xs.has(kd):
 			xs[kd] = []
-			cs[kd] = []
 		var up := ((best - r.transform.origin).normalized() + Vector3.UP * 1.1).normalized()
 		var x := up.cross(Vector3(cos(i), 0, sin(i))).normalized()
 		(xs[kd] as Array).append(Transform3D(Basis(x, up, x.cross(up)).scaled_local(Vector3.ONE * o.rng.randf_range(0.7, 1.7)), best - up * 0.12))
-		var pal: Array = SeaFlora.PAL.get(kd, DiveSite.PAL.get(kd if kd != "table" else "brain", [Color.WHITE]))
-		(cs[kd] as Array).append(pal[o.rng.randi() % pal.size()])
+		o.rng.randi()
 	for kd2: String in xs:
-		o.s._multimesh(SeaFlora.mesh(kd2), SeaFlora.mat(str(SeaFlora.KINDS[kd2][0])), xs[kd2], cs[kd2])
+		SeaKit.scatter(o.s._content, kd2, xs[kd2], hash([o.s.name, kd2]), o.s.radius)
 
 
 # ================= BÃI XƯƠNG CÁ VOI =================
@@ -1540,7 +1542,9 @@ static func _warship(site: DiveSite) -> void:
 	for i2 in 6:
 		var p := Vector3(o.rng.randf_range(-6.0, 6.0), 0, o.rng.randf_range(-3.5, 3.5))
 		p.y = o.floor_at(p.x, p.z)
-		o.model(SeaFlora.mesh("cannon"), Transform3D(Basis(Vector3.UP, o.rng.randf() * TAU), p), GeoKit.flat("sea_iron", Color(0.20, 0.15, 0.12), 0.8, 0.3))
+		var gt := Transform3D(Basis(Vector3.UP, o.rng.randf() * TAU), p + Vector3(0, 0.12, 0))
+		o.model(SeaKit.mesh("v_nong"), gt, SeaKit.thing_mat("v_nong"))
+		o.shape(SeaKit.shape("v_nong"), gt)
 	var wd := GeoKit.old_wood_mat("sunk_oak", Color(0.36, 0.27, 0.18), 0.7)
 	for q2: Array in [[Vector3(7.0, 0, -8.0), Vector3(15.0, 0, 4.0), 0.34], [Vector3(-8.0, 0, 8.0), Vector3(-15.0, 0, -5.0), 0.30], [Vector3(-7.0, 0, 13.0), Vector3(-2.0, 0, 20.5), 0.22]]:
 		var a: Vector3 = q2[0]
@@ -1554,7 +1558,8 @@ static func _warship(site: DiveSite) -> void:
 		_cargo(o, ["barrel", "planks", "barrel", "bale"][i3 % 4], c, o.rng.randf() * TAU)
 	var an := Vector3(-9.5, 0, -14.0)
 	an.y = o.floor_at(an.x, an.z)
-	o.model(SeaFlora.mesh("anchor"), Transform3D(Basis(Vector3.UP, 1.0) * Basis.from_scale(Vector3.ONE * 1.5), an), GeoKit.flat("sea_iron", Color(0.20, 0.15, 0.12), 0.8, 0.3))
+	o.model(SeaKit.mesh("v_neo"), Transform3D(Basis(Vector3.UP, 1.0) * Basis.from_scale(Vector3.ONE * 1.2), an), SeaKit.mat_of("v_neo"))
+	o.shape(SeaKit.shape("v_neo", 1.2), Transform3D(Basis(Vector3.UP, 1.0), an))
 	o.chest(Vector3(1.2, o.floor_at(1.2, 0.4) + 0.08, 0.4), 0.3)
 	o.door(Vector3(-9.0, 2.0, 0.5), Vector3(-0.6, 2.0, 0.5))
 	o.done()

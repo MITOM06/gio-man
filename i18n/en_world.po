@@ -1030,6 +1030,15 @@ msgstr "Wreck of the Hoàng Yến"
 msgid "Túi khí dưới lòng tàu úp: ngoi đầu lên đây là thở được."
 msgstr "An air pocket under the capsized hull: put your head up here to breathe."
 
+msgid "Vòm hang còn đọng không khí: ngoi đầu lên đây là thở được."
+msgstr "Air is trapped under the cave roof: put your head up here to breathe."
+
+msgid "[F] Mở rương của bọn buôn lậu"
+msgstr "[F] Open the smugglers' chest"
+
+msgid "Kho hàng lậu: +%s vàng%s."
+msgstr "Smugglers' cache: +%s gold%s."
+
 msgid "Đền Thần Biển"
 msgstr "Temple of the Sea God"
 

@@ -7,6 +7,7 @@ render_mode diffuse_burley;
 // Ảnh do tools/nature/ground.py gói: <lớp>_c = màu + độ cao (alpha), <lớp>_n = pháp tuyến x, y + độ nhám.
 
 #include "res://shaders/ground_tone.gdshaderinc"
+#include "res://shaders/sea_light.gdshaderinc"
 
 uniform sampler2D noise_a : hint_default_white, filter_linear_mipmap, repeat_enable;
 
@@ -31,17 +32,23 @@ uniform sampler2D snow_n : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D lava_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D lava_n : filter_linear_mipmap_anisotropic, repeat_enable;
 
-// Vệt nắng dưới nước (DiveSite.caustic_tex) cho đáy đảo, đáy lục địa và đáy biển khơi (scripts/sea_floor.gd).
-uniform sampler2D caustic : hint_default_black, filter_linear_mipmap, repeat_enable;
+// Dưới nước (đáy đảo, đáy lục địa, đáy biển khơi scripts/sea_floor.gd): gân cát, vụn san hô, lớp tảo bám đá (tools/sea/tex.py).
+uniform sampler2D ripple : filter_linear_mipmap_anisotropic, repeat_enable;                    // R, G pháp tuyến, B độ cao
+uniform sampler2D rubble_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rubble_n : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grow_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grow_n : filter_linear_mipmap_anisotropic, repeat_enable;
 
 varying vec3 wpos;
 varying vec3 wnrm;
 varying float shade_k;      // tán cây che trên đầu (CUSTOM0.r, không có thì 0)
+varying vec3 bed_k;         // đáy biển khơi (CUSTOM0.gba): vụn san hô, sỏi đá, bùn thực vật
 
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	shade_k = CUSTOM0.r;
+	bed_k = CUSTOM0.gba;
 }
 
 const mat2 ROT = mat2(vec2(0.829, 0.559), vec2(-0.559, 0.829));
@@ -276,27 +283,63 @@ void fragment() {
 
 	vec3 wn = normalize(normalize(wnrm) + g * mix(1.0, 0.75, k));
 
-	// Gân cát dưới nước: sóng gợn chạy theo một hướng, bị nhiễu bẻ cong; mờ dần theo khoảng cách.
-	float uw = sandy * smoothstep(-0.5, -1.6, y) * (1.0 - smoothstep(25.0, 70.0, dist)) * (1.0 - 0.85 * smoothstep(9.0, 24.0, -y));
-	if (uw > 0.001) {
-		vec2 rd = normalize(vec2(0.83, 0.56));
-		float warp = texture(noise_a, wpos.xz * 0.013).r;
-		float ph = dot(wpos.xz, rd) * 2.3 + warp * 22.0;
-		float crest = sin(ph) + 0.35 * sin(ph * 2.0 + 0.8);
-		float slope_r = (cos(ph) + 0.7 * cos(ph * 2.0 + 0.8)) * 0.4 * uw;
-		wn = normalize(wn + vec3(rd.x, 0.0, rd.y) * slope_r);
-		lin *= 1.0 + crest * 0.07 * uw;
-	}
-
-	// Dưới nước: lưới nắng trôi trên đáy (mờ dần tới ~26 m), đáy càng sâu càng tối và ngả xanh.
+	// ---- Dưới nước ----
 	float dep = -y;
-	if (dep > 0.6 && dist < 110.0) {
-		float ck = smoothstep(0.6, 2.0, dep) * exp(-dep * 0.075) * smoothstep(0.2, 0.75, wnrm.y) * (1.0 - smoothstep(60.0, 110.0, dist));
-		float c1 = texture(caustic, wpos.xz * 0.050 + vec2(TIME * 0.011, TIME * 0.007)).r;
-		float c2 = texture(caustic, wpos.xz * 0.063 + vec2(-TIME * 0.009, TIME * 0.012)).r;
-		lin *= 1.0 + (min(c1, c2) * 5.5 + c1 * c2 * 2.0) * ck;
+	if (dep > 0.4) {
+		float wk = smoothstep(0.4, 1.8, dep);
+		float nk = 1.0 - smoothstep(18.0, 60.0, dist);
+		vec3 bg = vec3(0.0);
+		// Đáy đảo không có CUSTOM0: vụn và sỏi tự tụ theo nhiễu; đáy khơi thì theo sinh cảnh.
+		float patchy = mid * 0.55 + big * 0.45;
+		float rub = clamp(bed_k.x + smoothstep(0.54, 0.70, patchy) * 0.55 * smoothstep(1.0, 3.0, dep), 0.0, 1.0);
+		float peb = clamp(bed_k.y + smoothstep(0.40, 0.28, patchy) * 0.50, 0.0, 1.0);
+		float soil = bed_k.z;
+		// Vụn san hô, vỏ sò gãy.
+		if (rub > 0.02 && sandy > 0.01) {
+			lay(rubble_c, rubble_n, wpos.xz, 0.55, k, vec3(0.30), t, tn);
+			float m = over(clamp(rub + jag * 0.5 * rub * (1.0 - rub) * 4.0, 0.0, 1.0), t.a, hgt) * wk * sandy;
+			lin = mix(lin, t.rgb * vec3(0.300, 0.262, 0.205) * mix(0.80, 1.12, small), m);
+			bg += vec3(tn.x, 0.0, -tn.y) * 1.5 * m;
+			hgt = mix(hgt, t.a, m);
+			sandy *= 1.0 - m * 0.85;
+		}
+		if (peb > 0.02 && sandy > 0.01) {
+			lay(pebble_c, pebble_n, wpos.xz, 0.45, k, vec3(0.223, 0.197, 0.169), t, tn);
+			float m = over(clamp(peb + jag * 0.7 * peb * (1.0 - peb) * 4.0, 0.0, 1.0), t.a * 1.2, hgt) * wk * sandy;
+			lin = mix(lin, t.rgb * vec3(0.190, 0.170, 0.140), m);
+			bg += vec3(tn.x, 0.0, -tn.y) * 1.5 * m;
+			hgt = mix(hgt, t.a, m);
+			sandy *= 1.0 - m * 0.9;
+		}
+		// Bùn lẫn rễ và lá mục dưới thảm cỏ, rừng tảo.
+		lin = mix(lin, lin * vec3(0.50, 0.50, 0.42), clamp(soil * (0.6 + 0.8 * small), 0.0, 1.0) * wk);
+		// Gân cát: hai cỡ (nông gân nhỏ sát nhau, sâu gân lớn thưa), đọng vụn tối ở rãnh.
+		float rk = sandy * wk * nk;
+		if (rk > 0.01) {
+			float s1 = mix(0.62, 0.26, smoothstep(5.0, 16.0, dep));
+			mat2 rr = mat2(vec2(0.94, 0.34), vec2(-0.34, 0.94));
+			vec2 rp = rr * wpos.xz + vec2((mid - 0.5) * 0.4, (big - 0.5) * 2.2);
+			vec3 rt = texture(ripple, rp * s1).xyz;
+			float gone = smoothstep(0.30, 0.52, big * 0.5 + mid * 0.5) * (1.0 - 0.75 * smoothstep(17.0, 34.0, dep));
+			vec2 rn = transpose(rr) * (rt.xy - 0.5) * 2.0;
+			bg += vec3(rn.x, 0.0, rn.y) * 0.95 * rk * gone;
+			lin *= 1.0 + (rt.z - 0.5) * 0.30 * rk * gone;
+		}
+		// Đá chìm: tảo, tảo san hô hồng, hà phủ loang lổ.
+		float rocky = clamp(1.0 - sandy, 0.0, 1.0) * wrock * wk;
+		if (rocky > 0.02) {
+			vec2 q = up > 0.6 ? wpos.xz : (abs(wnrm.x) > abs(wnrm.z) ? wpos.zy : wpos.xy);
+			vec4 gc = texture(grow_c, q * 0.40);
+			vec2 gn = texture(grow_n, q * 0.40).xy - 0.5;
+			float m = smoothstep(0.30, 0.60, (0.35 + 0.5 * big + 0.4 * (small - 0.5) + (gc.a - hgt) * 0.4) * mix(1.1, 0.45, smoothstep(26.0, 46.0, dep))) * rocky;
+			lin = mix(lin, gc.rgb, m * 0.9);
+			bg += (up > 0.6 ? vec3(gn.x, 0.0, -gn.y) : vec3(gn.x, gn.y, 0.0)) * 1.8 * m;
+			// Cát đọng trên mặt ngửa của đá.
+			lin = mix(lin, vec3(0.30, 0.262, 0.195), rocky * smoothstep(0.90, 0.985, up + jag * 0.05) * 0.55);
+		}
+		wn = normalize(wn + bg);
+		lin = sea_light(lin, wpos, wn.y, dist);
 	}
-	lin *= mix(vec3(1.0), vec3(0.30, 0.46, 0.52), smoothstep(12.0, 48.0, dep));
 
 	ALBEDO = lin;
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);

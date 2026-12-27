@@ -460,7 +460,9 @@ func _setup_env() -> void:
 func _build_sea_life() -> void:
 	sea_floor = SeaFloor.new()
 	add_child(sea_floor)
-	sea_floor.setup(self, DIVE_SITES)
+	var caves := SmugglerCave.place_all(self)
+	sea_floor.setup(self, DIVE_SITES + caves)
+	SmugglerCave.build_all(self, caves)
 	if ResourceLoader.exists("res://scripts/dive_site.gd"):
 		var site_script: Script = load("res://scripts/dive_site.gd")
 		for d: Dictionary in DIVE_SITES:
@@ -495,6 +497,9 @@ func _nearest_site(p: Vector3, extra := 0.0) -> Node3D:
 
 ## Đầu người bơi ở p có đang trong túi khí dưới nước không (AH12: lòng tàu úp).
 func in_air_pocket(p: Vector3) -> bool:
+	if SmugglerCave.air_at(p):
+		hint("cave_pocket", tr("Vòm hang còn đọng không khí: ngoi đầu lên đây là thở được."))
+		return true
 	if not DiveSite.air_at(dive_sites, p):
 		return false
 	hint("air_pocket", tr("Túi khí dưới lòng tàu úp: ngoi đầu lên đây là thở được."))
@@ -667,6 +672,7 @@ func land_height(p: Vector3) -> float:
 		best = inland.floor_at(p, best)
 	if halls != null:
 		best = halls.floor_at(p, best)
+	best = SmugglerCave.floor_at(p, best)
 	return best
 
 
@@ -4622,23 +4628,23 @@ func _update_underwater(delta: float, cam: Camera3D) -> void:
 	_water_k = move_toward(_water_k, 1.0 if below > 0.05 else 0.0, delta * 6.0)
 	var k := _water_k
 	var deep := clampf(below / 26.0, 0.0, 1.0)
-	_env.fog_density = lerpf(float(sky_base["fog_density"]), lerpf(0.028, 0.05, deep), k)
+	_env.fog_density = lerpf(float(sky_base["fog_density"]), lerpf(0.026, 0.040, deep), k)
 	# Màu nước theo ánh trời lúc đó: trưa xanh ngọc, hoàng hôn trầm, đêm gần như đen.
 	var avg: Color = sky_base.get("avg", Color(0.1, 0.18, 0.3))
-	var murk := Color(avg.r * 0.035, avg.g * 0.36, avg.b * 0.28) * lerpf(1.0, 0.17, deep)
+	var murk := Color(avg.r * 0.035, avg.g * 0.36, avg.b * 0.30) * lerpf(1.0, 0.36, deep)
 	_env.fog_light_color = (sky_base["fog_color"] as Color).lerp(murk.linear_to_srgb(), k)
 	_env.fog_aerial_perspective = lerpf(float(sky_base.get("aerial", 1.0)), 0.0, k)
 	_env.fog_sky_affect = lerpf(float(sky_base.get("fog_sky", 0.0)), 1.0, k)
 	var sun_e: float = sky_base["sun"]
 	# Ánh sáng nền lấy từ trời; dưới nước đổi sang màu nước (ambient_light_energy chỉ nhân vào màu này, không vào phần trời).
-	var wet := Color(avg.r * 0.35, avg.g * 1.15, avg.b * 1.1) * lerpf(1.6, 0.55, deep)
+	var wet := Color(avg.r * 0.95, avg.g * 1.15, avg.b * 1.1) * lerpf(1.7, 1.05, deep)      # shader dưới nước tự lọc màu theo độ sâu
 	_env.ambient_light_sky_contribution = lerpf(0.8, 0.0, k)
 	# Trong khoang kín, đèn hắt qua lại giữa các vách gỗ: thêm chút ánh ấm cho vách khuất đèn khỏi đen kịt ban đêm.
 	var in_hold := mode == Mode.FOOT and character.ship != null and character.level == "hold"
 	_hold_k = move_toward(_hold_k, 1.0 if in_hold else 0.0, delta * 1.5)
 	_env.ambient_light_color = (avg * atmos.fill + Color(0.22, 0.14, 0.08) * _hold_k).lerp(wet, k).linear_to_srgb()
-	_sun.light_energy = lerpf(sun_e, sun_e * lerpf(0.64, 0.24, deep), k)
-	_sun.light_color = (sky_base["sun_color"] as Color).lerp(Color(0.55, 0.85, 0.95), k)
+	_sun.light_energy = lerpf(sun_e, sun_e * lerpf(0.72, 0.42, deep), k)
+	_sun.light_color = (sky_base["sun_color"] as Color).lerp(Color(0.80, 0.95, 1.0), k)
 	hud.set_water_tint(k, deep)
 
 
@@ -5124,6 +5130,8 @@ func _update_foot() -> void:
 				_add_opt(best, float(io[0]), float(io[1]), io[2])
 		for ho: Array in halls.foot_options(p):
 			_add_opt(best, float(ho[0]), float(ho[1]), ho[2])
+		for co: Array in SmugglerCave.foot_options(p):
+			_add_opt(best, float(co[0]), float(co[1]), co[2])
 		for so: Array in street.foot_options(p):
 			_add_opt(best, float(so[0]), float(so[1]), so[2])
 		var ro := ruins.foot_option(p)
@@ -10279,6 +10287,12 @@ func _run_scenario() -> void:
 			# AH12–AH14: đáy biển kín hải đồ, sinh vật, chỗ lặn nhiều kiểu, hàng trôi (tools/daybien_test.gd, GM_PART=1..4). In "DAYBIEN OK".
 			await (load("res://tools/daybien_test.gd") as Script).call("run", self)
 			get_tree().quit()
+		"bienanh":
+			# AM3: ảnh đáy biển ở góc cố định để so trước / sau (tools/bienanh_test.gd; cần -w, GM_SHOT, GM_CAMS).
+			await (load("res://tools/bienanh_test.gd") as Script).call("run", self)
+		"hangbien":
+			# AM3: hang buôn lậu dưới nước, bơi thật vào ra (tools/hangbien_test.gd). In "HANGBIEN OK".
+			await (load("res://tools/hangbien_test.gd") as Script).call("run", self)
 		"phatau":
 			# AF2: nhiệm vụ lén phá ba tàu neo (tools/sabotage_test.gd, chia phần bằng GM_PART=a|b|c). In "PHATAU OK".
 			await (load("res://tools/sabotage_test.gd") as Script).call("run", self)

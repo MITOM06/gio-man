@@ -236,8 +236,8 @@ static func _floor() -> void:
 	var plants := 0
 	var empty := 0
 	for t: Dictionary in fl._tiles.values():
-		for mm: Node in (t["node"] as Node).find_children("*", "MultiMeshInstance3D", true, false):
-			var cnt := (mm as MultiMeshInstance3D).multimesh.instance_count
+		for key: String in t["plan"]["mm"]:
+			var cnt := (t["plan"]["mm"][key] as PackedFloat32Array).size() / 16
 			plants += cnt
 			empty += int(cnt == 0)
 	ok(plants > 300 and empty == 0, "có cây, đá thật trên đáy (%d cây đá, %d cụm rỗng)" % [plants, empty])

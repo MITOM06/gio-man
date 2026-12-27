@@ -3,6 +3,7 @@ render_mode cull_disabled, depth_draw_never, blend_mix;
 
 // Bầy sứa: chuông co bóp, xúc tu kéo theo sau, trôi lên xuống chậm. UV = (0 chuông .. 1 chóp xúc tu, lệch pha).
 uniform float glow = 0.35;
+global uniform vec4 sea_sun;      // w = nắng dưới nước; đêm thì sứa sáng nhẹ lên
 uniform float drift = 1.6;
 
 varying vec4 vc;
@@ -32,7 +33,8 @@ void fragment() {
 	float rim = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
 	vec3 c = pow(max(vc.rgb, vec3(0.0)), vec3(2.2));
 	ALBEDO = c;
-	EMISSION = c * glow * (0.35 + rim * rim * 1.6);
+	float night = 1.0 - smoothstep(0.08, 0.4, sea_sun.w);
+	EMISSION = mix(c, vec3(0.16, 0.62, 0.80), night * 0.45) * glow * (0.35 + rim * rim * 1.6) * (1.0 + night * 0.9);
 	ALPHA = clamp(vc.a * (0.22 + rim * 0.75), 0.0, 0.92);
 	ROUGHNESS = 0.2;
 	SPECULAR = 0.6;
