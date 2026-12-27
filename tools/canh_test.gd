@@ -1,0 +1,329 @@
+extends RefCounted
+## GM_SCENE=canh: chụp / đo đồ hoạ theo một danh sách lệnh (AJ1: ánh sáng, trời, biển), đủ giờ và thời tiết trong một lượt nạp.
+## Chạy: GM_NOSAVE=1 GM_SCENE=canh GM_SHOT=<thư mục>/x.png GM_LENH=<file lệnh> tools/run.sh 300 <log> -w --resolution 1920x1080 --path .
+## Không có GM_LENH thì chụp bộ mặc định (BO). Mỗi dòng một lệnh:
+##   o <chỗ>            khoi | thap | dinh | sau | boong | khoang | bai | bo | pho | hem | dao | xa | nuoc
+##   gio <h> | troi <clear|cloudy|rain|storm|fog> | cho <giây> | chup <tên> | do <tên> (đo FPS)
+##   env <thuộc tính> <giá trị> | bien <uniform> <giá trị> | bautroi <uniform> <giá trị> | gfx <GM_GFX>
+##   soi <n>            in độ sáng trung bình 4x4 ô của khung hình, n lần cách nhau 0,25 giây
+
+const BO := """
+o khoi
+gio 10
+chup khoi_10
+o thap
+chup thap_10
+o sau
+chup sau_10
+gio 13
+chup sau_13
+o khoi
+gio 6
+chup khoi_06
+gio 17.67
+chup khoi_1740
+o thap
+chup thap_1740
+gio 22
+chup thap_22
+o khoi
+chup khoi_22
+gio 13
+troi rain
+chup khoi_mua
+troi storm
+chup khoi_bao
+o thap
+chup thap_bao
+troi fog
+gio 7
+chup khoi_suong
+troi clear
+gio 10
+o boong
+chup boong_10
+gio 17.67
+chup boong_1740
+gio 22
+chup boong_22
+gio 13
+troi storm
+chup boong_bao
+troi clear
+o khoang
+chup khoang_13
+o pho
+chup pho_13
+gio 10
+chup pho_10
+gio 6
+chup pho_06
+gio 17.67
+chup pho_1740
+gio 22
+chup pho_22
+gio 13
+troi rain
+chup pho_mua
+troi clear
+gio 10
+o hem
+chup hem_10
+o bai
+chup bai_10
+gio 17.67
+chup bai_1740
+gio 10
+o bo
+chup bo_10
+o dao
+chup dao_10
+o xa
+chup xa_10
+o nuoc
+chup nuoc_10
+"""
+
+static var w: Node
+static var cam: Camera3D
+static var spot := ""
+
+
+static func _wait(s: float) -> void:
+	await w.get_tree().create_timer(s).timeout
+
+
+static func run(world: Node) -> void:
+	w = world
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	for k: String in ["_general_t", "_sea_t", "_spawn_t"]:
+		w.set(k, 1e9)
+	w.call("_test_ship")
+	await _wait(0.5)
+	for e_v: Variant in (w.get("enemies") as Array).duplicate():
+		(e_v as Node).queue_free()
+	(w.get("enemies") as Array).clear()
+	(w.get("weather") as Node).set("forced", true)
+	_weather("clear")
+	(w.get("daynight") as Node).call("set_hour", 10.0)
+	(w.get("hud") as CanvasLayer).visible = false
+	cam = Camera3D.new()
+	cam.far = 7000.0
+	cam.near = 0.2
+	cam.fov = 60.0
+	w.add_child(cam)
+	var src := BO
+	var f := OS.get_environment("GM_LENH")
+	if f != "":
+		src = FileAccess.get_file_as_string(f)
+	for line: String in src.split("\n", false):
+		var a := line.strip_edges().split(" ", false)
+		if a.is_empty() or a[0].begins_with("#"):
+			continue
+		await _do(a)
+	print("CANH OK")
+	w.get_tree().quit()
+
+
+static func _weather(s: String) -> void:
+	(w.get("weather") as Node).call("set_state", s, true)
+
+
+static func _do(a: PackedStringArray) -> void:
+	match a[0]:
+		"o":
+			spot = a[1]
+			await _go(spot)
+		"gio":
+			(w.get("daynight") as Node).call("set_hour", float(a[1]))
+			await _wait(0.6)
+			_aim()
+		"troi":
+			_weather(a[1])
+			await _wait(1.0)
+		"cho":
+			await _wait(float(a[1]))
+		"chup":
+			await _wait(0.5)
+			_aim()
+			await _wait(0.4)
+			await w.call("_shot", a[1])
+		"do":
+			await _wait(0.5)
+			_aim()
+			print("CANH do ", a[1], " ", await w.call("_measure"))
+		"env":
+			(w.get("_env") as Environment).set(a[1], str_to_var(" ".join(a.slice(2))))
+		"bien", "bautroi":
+			var v: Variant = str_to_var(" ".join(a.slice(2)))
+			if a[0] == "bautroi":
+				((w.get("_env") as Environment).sky.sky_material as ShaderMaterial).set_shader_parameter(a[1], v)
+			else:
+				var oc: Ocean = w.get("ocean")
+				oc.mat.set_shader_parameter(a[1], v)
+		"gfx":
+			OS.set_environment("GM_GFX", a[1] if a.size() > 1 else "")
+			Settings.apply()
+			await _wait(0.6)
+		"muc":
+			Settings.quality = int(a[1])
+			Settings.apply()
+			await _wait(0.6)
+		"tat":       # ngừng phần compute để đo giá: tat troi 1 | tat song 1 | tat bien 1 (ẩn mặt biển)
+			if a[1] == "troi":
+				(w.get("atmos") as Atmos).frozen = a[2] == "1"
+			elif a[1] == "song":
+				(w.get("ocean") as Ocean).fft.frozen = a[2] == "1"
+			else:
+				(w.get("ocean") as Ocean).visible = a[2] != "1"
+		"goi":       # gọi hàm của daynight / weather / ocean: goi daynight ten_ham
+			(w.get(a[1]) as Node).call(a[2])
+		"nhay":
+			# Nhảy đêm -> ngày n lần, đo sau bao lâu bóng đổ trong phố (góc dưới trái khung) có ánh trời trở lại.
+			var dn: Node = w.get("daynight")
+			for i in int(a[1]):
+				dn.call("set_hour", 22.0)
+				await _wait(randf_range(0.1, 2.5))
+				dn.call("set_hour", 10.0)
+				var t0 := Time.get_ticks_msec()
+				var fr := Engine.get_process_frames()
+				var trace := ""
+				for k in 14:
+					await _wait([0.02, 0.05, 0.05, 0.1, 0.1, 0.2, 0.3, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5][k])
+					await RenderingServer.frame_post_draw
+					var im := w.get_viewport().get_texture().get_image()
+					var sz := im.get_size()
+					var c := im.get_region(Rect2i(int(sz.x * 0.05), int(sz.y * 0.88), int(sz.x * 0.09), int(sz.y * 0.08)))
+					c.resize(1, 1, Image.INTERPOLATE_TRILINEAR)
+					trace += "%d:%.3f " % [Time.get_ticks_msec() - t0, c.get_pixel(0, 0).get_luminance()]
+				print("NHAY ", i, " khung=", Engine.get_process_frames() - fr, " ", trace)
+		"soi":
+			for i in int(a[1]):
+				await _wait(0.25)
+				await RenderingServer.frame_post_draw
+				var img := w.get_viewport().get_texture().get_image()
+				img.resize(6, 4, Image.INTERPOLATE_TRILINEAR)
+				var s := ""
+				for y in 4:
+					for x in 6:
+						s += "%.3f " % img.get_pixel(x, y).srgb_to_linear().get_luminance()
+					s += "| "
+				print("SOI ", i, " ", s)
+
+
+## Đặt nhân vật / tàu vào chỗ cần chụp (nạp thế giới quanh đó), rồi đặt máy quay.
+static func _go(s: String) -> void:
+	var ship: Ship = w.get("player_ship")
+	var ch: PlayerCharacter = w.get("character")
+	match s:
+		"khoi", "thap", "dinh", "sau", "boong":
+			w.call("_enter_sail")
+			ship.global_position = Vector3(600, 0, -1200)
+			ship.rotation.y = 0.6
+			ship.anchored = s != "sau"
+			ship.sail_level = 2
+			ship.sail_target = 2
+			if s != "sau":
+				ship.speed = 0.0
+			cam.current = true
+			await _wait(8.0 if s == "sau" else 1.5)
+		"khoang":
+			w.call("_enter_sail")
+			ship.global_position = Vector3(600, 0, -1200)
+			ship.anchored = true
+			ship.speed = 0.0
+			cam.current = false
+			var p := ship.prof
+			w.call("_enter_deck", ShipLayout.gangway(p, 1.0), 0.0)
+			await _wait(0.5)
+			ch.level = "hold"
+			ch.local = Vector3(0, float(p.hold_y) if "hold_y" in p else 0.4, 1.0)
+			ch.camera.current = true
+			await _wait(1.5)
+		"pho", "hem":
+			var isl: Island = (w.get("islands") as Array)[0]
+			w.call("_do_land", {"type": "port", "island": isl})
+			await _wait(3.0)
+			var tc := isl.surface_point(isl.town_center.x, isl.town_center.y)
+			var sd := Vector3(isl.port_dir.x, 0, isl.port_dir.y)
+			ch.place(tc + sd * 26.0 + Vector3(0, 0.4, 0), atan2(sd.x, sd.z))
+			cam.current = true
+			await _wait(3.0)
+		"bai", "bo", "dao", "xa":
+			var isl2: Island = (w.get("islands") as Array)[4]
+			if ch.level != "land":
+				w.call("_do_land", {"type": "port", "island": (w.get("islands") as Array)[0]})
+				await _wait(1.0)
+			var od := Vector3(cos(0.7), 0, sin(0.7))
+			var at := isl2.position + od * (isl2.extent(Vector2(od.x, od.z)) - 14.0)
+			at.y = float(w.call("terrain_height", at))
+			ch.place(at + Vector3(0, 0.5, 0), 0.0)
+			cam.current = true
+			await _wait(4.0)
+		"nuoc":
+			var dv: Dictionary = w.get("DIVE_SITES")[0]
+			ship.global_position = Vector3(float(dv["x"]) + 26.0, 0, float(dv["z"]) - 20.0)
+			ship.anchored = true
+			var q := Vector3(float(dv["x"]), -9.0, float(dv["z"]) + 16.0)
+			ch.enter_water(q, 0.0)
+			ch.global_position = q
+			ch.breath = 1.0
+			cam.current = true
+			await _wait(5.0)
+	_aim()
+
+
+static func _aim() -> void:
+	var ship: Ship = w.get("player_ship")
+	var ch: PlayerCharacter = w.get("character")
+	var L := ship.half_len
+	var B := ship.half_beam
+	var on_ship := func(off: Vector3, aim: Vector3) -> void:
+		cam.global_position = ship.global_position + ship.global_transform.basis * off
+		cam.look_at(ship.global_position + ship.global_transform.basis * aim)
+	match spot:
+		"khoi":
+			on_ship.call(Vector3(B + 34.0, 11.0, 30.0), Vector3(0, 7.0, -6.0))
+		"thap":
+			# Nhìn là là mặt nước như người bơi / ngồi xuồng.
+			on_ship.call(Vector3(-B - 26.0, 2.6, 24.0), Vector3(0, 5.0, -20.0))
+		"dinh":
+			on_ship.call(Vector3(0.0, 24.0, 4.0), Vector3(0, 6.0, -90.0))
+		"sau":
+			on_ship.call(Vector3(14.0, 26.0, L + 40.0), Vector3(0, 0.0, L * 0.2))
+		"boong":
+			on_ship.call(Vector3(1.6, ship.prof.F + 2.4, L * 0.35), Vector3(-0.6, ship.prof.F + 0.4, -L * 0.4))
+		"pho":
+			var isl: Island = (w.get("islands") as Array)[0]
+			var tc := isl.surface_point(isl.town_center.x, isl.town_center.y)
+			var sd := Vector3(isl.port_dir.x, 0, isl.port_dir.y)
+			cam.global_position = tc + sd * 34.0 + Vector3(0, 6.0, 0)
+			cam.look_at(tc + Vector3(0, 1.5, 0))
+		"hem":
+			var isl3: Island = (w.get("islands") as Array)[0]
+			var tc3 := isl3.surface_point(isl3.town_center.x, isl3.town_center.y)
+			var sd3 := Vector3(isl3.port_dir.x, 0, isl3.port_dir.y)
+			cam.global_position = tc3 - sd3 * 6.0 + Vector3(0, 1.8, 0)
+			cam.look_at(tc3 + sd3 * 40.0 + Vector3(0, 2.5, 0))
+		"bai", "bo", "dao", "xa":
+			var isl2: Island = (w.get("islands") as Array)[4]
+			var od := Vector3(cos(0.7), 0, sin(0.7))
+			var side := Vector3(-od.z, 0, od.x)
+			var e := isl2.extent(Vector2(od.x, od.z))
+			var rim := isl2.position + od * e
+			if spot == "bai":
+				cam.global_position = rim - od * 10.0 + Vector3(0, float(w.call("terrain_height", rim - od * 10.0)) + 1.8, 0)
+				cam.look_at(rim + side * 26.0 + od * 12.0 + Vector3(0, 0.4, 0))
+			elif spot == "bo":
+				cam.global_position = rim + od * 18.0 + Vector3(0, 24.0, 0) - side * 30.0
+				cam.look_at(rim + side * 14.0 - od * 2.0)
+			elif spot == "xa":
+				cam.global_position = isl2.position + od * (e + 140.0) + Vector3(0, 14.0, 0)
+				cam.look_at(isl2.position + Vector3(0, 14.0, 0))
+			else:
+				var c := isl2.position + od * e * 0.55
+				cam.global_position = c + Vector3(0, float(w.call("terrain_height", c)) + 2.4, 0)
+				cam.look_at(isl2.position + Vector3(0, float(w.call("terrain_height", isl2.position)) + 4.0, 0))
+		"nuoc":
+			cam.global_position = ch.global_position + Vector3(0, 1.0, 5.0)
+			cam.look_at(ch.global_position + Vector3(0, 1.6, -14.0))

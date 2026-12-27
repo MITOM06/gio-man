@@ -2,9 +2,13 @@ extends Node3D
 ## Màn hình bắt đầu: biển, một con tàu bập bềnh, camera bay vòng; Tiếp tục / Chơi mới / Cài đặt / Thoát.
 ## Chạy kịch bản thử (GM_SCENE) thì vào thẳng game.
 
+const MENU_HOUR := 17.72        # nắng xế, trời sắp hoàng hôn
+
 var _cam: Camera3D
 var _ship: Node3D
 var _ocean: Ocean
+var _atmos: Atmos
+var _sun: DirectionalLight3D
 var _t := 0.0
 var _main: VBoxContainer
 var _confirm: PanelContainer
@@ -18,32 +22,18 @@ func _ready() -> void:
 		return
 	get_window().title = "Gió Mặn"   # no-tr  (tên game)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
-	var sky := Sky.new()
-	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color(0.20, 0.30, 0.55)
-	sm.sky_horizon_color = Color(0.95, 0.66, 0.42)
-	sm.ground_horizon_color = Color(0.95, 0.66, 0.42)
-	sm.ground_bottom_color = Color(0.05, 0.12, 0.22)
-	sky.sky_material = sm
-	env.sky = sky
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.fog_enabled = true
-	env.fog_light_color = Color(0.95, 0.66, 0.42)
-	env.fog_density = 0.0006
-	env.glow_enabled = true
+	_atmos = Atmos.new()
+	add_child(_atmos)
+	var env := _atmos.build()
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-12.0, 120.0, 0.0)
-	sun.light_color = Color(1.0, 0.75, 0.5)
-	sun.light_energy = 1.1
-	sun.shadow_enabled = true
-	add_child(sun)
-	Settings.apply_env(env, sun)
+	_sun = Atmos.make_sun()
+	add_child(_sun)
+	Settings.apply_env(env, _sun)
+	_atmos.cloud = 0.22
+	_atmos.wind = 0.3
+	_atmos.pose(MENU_HOUR, 0.0, _sun)
 	_ocean = Ocean.new()
 	add_child(_ocean)
 	var spec: Dictionary = Game.spec("than_phong")
@@ -51,7 +41,7 @@ func _ready() -> void:
 	_ship = b["root"]
 	add_child(_ship)
 	_cam = Camera3D.new()
-	_cam.far = 6000.0
+	_cam.far = 40000.0
 	_cam.fov = 55.0
 	add_child(_cam)
 	_cam.current = true
@@ -294,6 +284,8 @@ func _process(delta: float) -> void:
 	var target := Vector3(0, 9, 0)
 	_cam.position = Vector3(sin(a) * 70.0, 14.0 + sin(_t * 0.2) * 3.0, cos(a) * 70.0)
 	_cam.look_at(target)
+	_atmos.pose(MENU_HOUR, delta, _sun)
+	_ocean.light(_atmos, _sun)
 	_ocean.follow(_cam.global_position, [])
 	var p := Vector3.ZERO
 	_ship.position.y = Waves.height(p.x, p.z) * 0.8

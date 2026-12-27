@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cbtjymbag2y5f"
+path="res://.godot/imported/pho.glsl-d76bb9ce3af3c8bc839f6970e22eadea.res"
+
+[deps]
+
+source_file="res://shaders/bien/pho.glsl"
+dest_files=["res://.godot/imported/pho.glsl-d76bb9ce3af3c8bc839f6970e22eadea.res"]
+
+[params]
+

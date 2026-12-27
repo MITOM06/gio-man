@@ -1,12 +1,15 @@
 extends Node
 ## Sóng biển: một công thức dùng chung cho shader (GPU) và độ nổi của tàu (CPU). (autoload: Waves)
 
+## Sáu con sóng toả quanh hướng gió, bước sóng so le nhau: chồng lên thành từng đợt cao thấp, nhìn xa không thành sọc đều.
 const DEFS := [
 	# hướng x, hướng z, bước sóng (m), biên độ (m)
-	[1.0, 0.3, 74.0, 0.50],
-	[0.6, 0.8, 43.0, 0.30],
-	[-0.4, 1.0, 24.0, 0.16],
-	[0.9, -0.5, 13.0, 0.07],
+	[1.0, 0.3, 74.0, 0.40],
+	[0.84, 0.62, 58.0, 0.29],
+	[0.55, 0.83, 43.0, 0.23],
+	[1.0, -0.22, 33.0, 0.15],
+	[-0.25, 1.0, 24.0, 0.12],
+	[0.9, -0.55, 15.0, 0.06],
 ]
 
 var time := 0.0
@@ -45,12 +48,14 @@ func main_dir() -> Vector2:
 
 func height(x: float, z: float) -> float:
 	var h := 0.0
-	for i in 4:
+	for i in _a.size():
 		h += _a[i] * sin(_k[i] * (_dx[i] * x + _dz[i] * z - _c[i] * time))
 	return h * amp_scale
 
 
 func apply_to(mat: ShaderMaterial) -> void:
-	for i in 4:
-		mat.set_shader_parameter("wave%d" % i, Vector4(_dx[i], _dz[i], _k[i], _a[i]))
-	mat.set_shader_parameter("wave_c", Vector4(_c[0], _c[1], _c[2], _c[3]))
+	var w := PackedVector4Array()
+	for i in _a.size():
+		w.append(Vector4(_dx[i], _dz[i], _k[i], _a[i]))
+	mat.set_shader_parameter("waves", w)
+	mat.set_shader_parameter("wave_c", _c)

@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://sawdmgdkorer"
+path="res://.godot/imported/gop_troi.glsl-ccdcca9f416f60d904218ca7abbf26ba.res"
+
+[deps]
+
+source_file="res://shaders/atmos/gop_troi.glsl"
+dest_files=["res://.godot/imported/gop_troi.glsl-ccdcca9f416f60d904218ca7abbf26ba.res"]
+
+[params]
+

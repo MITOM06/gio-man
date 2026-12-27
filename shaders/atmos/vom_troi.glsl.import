@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://b4hshbt4tymnd"
+path="res://.godot/imported/vom_troi.glsl-ad6c3ffce4452023c8ba6b2da944057a.res"
+
+[deps]
+
+source_file="res://shaders/atmos/vom_troi.glsl"
+dest_files=["res://.godot/imported/vom_troi.glsl-ad6c3ffce4452023c8ba6b2da944057a.res"]
+
+[params]
+

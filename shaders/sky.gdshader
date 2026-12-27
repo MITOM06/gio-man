@@ -1,79 +1,115 @@
 shader_type sky;
 
-// Bầu trời: dải màu theo giờ (daynight.gd đặt), mặt trời, hai lớp mây được nắng chiếu, sao đêm.
-// Mây lấy từ một ảnh nhiễu nên rẻ; mặt biển phản chiếu bầu trời này qua bản đồ phản xạ của Godot.
+// Bầu trời: vòm trời khí quyển + mây có khối do compute vẽ sẵn (scripts/atmos.gd), ở đây chỉ ghép lại rồi thêm đĩa mặt trời,
+// trăng, sao. Ảnh mây vẽ xong mất chừng một giây nên trộn hai ảnh gần nhất và dời theo gió cho mây trôi liền mạch.
 
-uniform vec3 top_color : source_color = vec3(0.16, 0.38, 0.72);
-uniform vec3 horizon_color : source_color = vec3(0.66, 0.80, 0.92);
-uniform vec3 ground_color : source_color = vec3(0.05, 0.16, 0.28);
-uniform float energy = 1.0;
+uniform sampler2D dome : filter_linear, repeat_enable, hint_default_black;
+uniform sampler2D cloud_a : filter_linear, repeat_disable, hint_default_transparent;
+uniform sampler2D cloud_b : filter_linear, repeat_disable, hint_default_transparent;
+uniform sampler2D wx_tex : filter_linear_mipmap, repeat_enable, hint_default_black;
+uniform float blend = 1.0;
+uniform vec4 shift = vec4(0.0);       // xy: gió đã dời ảnh a bao nhiêu km, zw: ảnh b
+uniform float map_px = 1536.0;
 uniform vec3 sun_dir = vec3(0.3, 0.7, 0.4);
-uniform vec3 sun_color : source_color = vec3(1.0, 0.96, 0.88);
-uniform float sun_power = 1.0;       // 0 khi mặt trời lặn hoặc bị mây che
-uniform float cloud_cover = 0.38;    // 0 quang .. 1 phủ kín
-uniform float storm = 0.0;
-uniform vec2 cloud_shift = vec2(0.0);
-uniform sampler2D cloud_noise : repeat_enable, filter_linear_mipmap;
+uniform vec3 sun_disc = vec3(30.0);
+uniform vec3 moon_dir = vec3(-0.3, 0.7, 0.4);
+uniform vec3 moon_disc = vec3(0.0);
 uniform float star_alpha = 0.0;
+uniform vec3 ground = vec3(0.1);      // sáng hắt từ dưới lên (đất / biển), chỉ vào ánh sáng nền
+uniform float amb_gain = 1.0;
 
-float cloud_density(vec2 uv, float cover) {
-	float big = texture(cloud_noise, uv * 0.23 + cloud_shift).r;
-	float mid = texture(cloud_noise, uv * 0.71 + cloud_shift * 1.7 + vec2(0.37, 0.11)).r;
-	float fine = texture(cloud_noise, uv * 2.3 + cloud_shift * 2.6 + vec2(0.71, 0.53)).r;
-	float n = big * 0.60 + mid * 0.28 + fine * 0.12;
-	float edge = mix(0.72, 0.18, cover);
-	return smoothstep(edge, edge + 0.20, n);
+vec2 hemi_uv(vec3 d) {
+	vec2 q = d.xz / (abs(d.x) + d.y + abs(d.z));
+	return vec2(q.x + q.y, q.x - q.y) * 0.5 + 0.5;
 }
 
-// Sao: mỗi ô trên vòm trời nhiều nhất một chấm nhỏ, đậm nhạt khác nhau.
-float star_field(vec3 dir) {
-	vec3 p = dir * 210.0;
-	vec3 cell = floor(p);
-	float h = fract(sin(dot(cell, vec3(127.1, 311.7, 74.7))) * 43758.5453);
-	if (h < 0.965) {
-		return 0.0;
+// Nội suy bậc ba bằng 4 lần đọc: ảnh mây thưa hơn màn hình nên nội suy thường lộ ô hình thoi.
+vec4 cubic(sampler2D t, vec2 uv, float n) {
+	vec2 p = uv * n - 0.5;
+	vec2 f = fract(p);
+	p -= f;
+	vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0;
+	vec2 w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0;
+	vec2 w3 = f * f * f / 6.0;
+	vec2 w2 = 1.0 - w0 - w1 - w3;
+	vec2 g0 = w0 + w1;
+	vec2 g1 = w2 + w3;
+	vec2 a = (p - 0.5 + w1 / g0) / n + 0.0;
+	vec2 b = (p + 1.5 + w3 / g1) / n + 0.0;
+	return (textureLod(t, vec2(a.x, a.y), 0.0) * g0.x + textureLod(t, vec2(b.x, a.y), 0.0) * g1.x) * g0.y
+		+ (textureLod(t, vec2(a.x, b.y), 0.0) * g0.x + textureLod(t, vec2(b.x, b.y), 0.0) * g1.x) * g1.y;
+}
+
+vec3 drift(vec3 d, vec2 km) {
+	float k = 1.7 / max(d.y, 0.03);
+	return normalize(vec3(d.x * k + km.x, d.y * k, d.z * k + km.y));
+}
+
+vec4 clouds(vec3 d, bool cheap) {
+	vec2 ua = hemi_uv(drift(d, shift.xy));
+	vec2 ub = hemi_uv(drift(d, shift.zw));
+	if (cheap) {
+		return mix(textureLod(cloud_a, ua, 0.0), textureLod(cloud_b, ub, 0.0), blend);
 	}
-	vec3 jitter = vec3(fract(h * 17.0), fract(h * 113.0), fract(h * 431.0)) * 0.5 + 0.25;
-	return smoothstep(0.22, 0.04, length(p - cell - jitter)) * (0.35 + 2.2 * pow(fract(h * 53.0), 3.0));
+	return mix(cubic(cloud_a, ua, map_px), cubic(cloud_b, ub, map_px), blend);
+}
+
+float hash3(vec3 p) {
+	p = fract(p * 0.1031);
+	p += dot(p, p.zyx + 31.32);
+	return fract((p.x + p.y) * p.z);
+}
+
+// Sao: mỗi ô trên vòm trời nhiều nhất một chấm; phần lớn mờ, vài ngôi rất sáng, hơi khác màu nhau.
+vec3 stars(vec3 dir) {
+	vec3 p = dir * 230.0;
+	vec3 c = floor(p);
+	float h = hash3(c);
+	if (h < 0.955) {
+		return vec3(0.0);
+	}
+	vec3 j = vec3(fract(h * 171.0), fract(h * 1131.0), fract(h * 4310.0)) * 0.5 + 0.25;
+	float m = pow(fract(h * 531.0), 5.0) * 2.6 + 0.10;
+	vec3 tint = mix(vec3(1.0, 0.86, 0.70), vec3(0.76, 0.87, 1.0), fract(h * 77.0));
+	return tint * m * smoothstep(0.30, 0.02, length(p - c - j));
 }
 
 void sky() {
-	float up = EYEDIR.y;
-	vec3 col = mix(horizon_color, top_color, pow(clamp(up, 0.0, 1.0), 0.45));
-	if (up < 0.0) {
-		col = mix(horizon_color, ground_color, pow(clamp(-up * 3.0, 0.0, 1.0), 0.6));
-	}
-
-	float sd = max(dot(EYEDIR, sun_dir), 0.0);
-	// Quầng sáng quanh mặt trời, rồi đĩa mặt trời.
-	col += sun_color * sun_power * (pow(sd, 6.0) * 0.12 + pow(sd, 80.0) * 0.35);
-	col += sun_color * sun_power * smoothstep(0.99955, 0.99985, sd) * 12.0;
-
-	if (up > 0.004) {
-		if (star_alpha > 0.001 && !AT_CUBEMAP_PASS) {
-			col += vec3(0.85, 0.90, 1.0) * star_field(EYEDIR) * star_alpha * smoothstep(0.0, 0.12, up);
-		}
-
-		vec2 uv = EYEDIR.xz / (up + 0.16) * 0.55;
-		float d = cloud_density(uv, cloud_cover);
-		if (d > 0.001) {
-			// Lấy thêm một mẫu lệch về phía mặt trời: chỗ phía nắng ít mây thì sáng, nhiều mây thì tối.
-			vec2 toward = sun_dir.xz * 0.09;
-			float shade = cloud_density(uv + toward, cloud_cover);
-			float lit = clamp(1.0 - shade * 0.75, 0.0, 1.0);
-			float lum = dot(horizon_color, vec3(0.299, 0.587, 0.114));
-			vec3 base = mix(horizon_color, top_color, 0.35) * 0.85;
-			vec3 bright = vec3(lum) * 0.62 + sun_color * (0.25 + 0.75 * clamp(sun_power, 0.0, 1.0)) * 0.52 * clamp(lum * 1.6, 0.0, 1.0);
-			vec3 cc = mix(base, bright, lit);
-			// Viền mây sáng lên khi nhìn về phía mặt trời.
-			cc += sun_color * sun_power * pow(sd, 9.0) * (1.0 - d) * 0.9;
-			// Bão: mây đen cuộn thành tảng, chỗ dày chỗ mỏng.
-			if (storm > 0.001) {
-				float roll = texture(cloud_noise, uv * 0.47 + cloud_shift * 2.2 + vec2(0.19, 0.63)).r;
-				cc = mix(cc, cc * vec3(0.36, 0.39, 0.45) * mix(0.45, 1.9, smoothstep(0.32, 0.68, roll)), storm);
+	vec3 d = EYEDIR;
+	float el = asin(clamp(d.y, -1.0, 1.0));
+	vec2 duv = vec2(SKY_COORDS.x, 0.5 + 0.5 * sqrt(max(el, 0.0015) / (0.5 * PI)));
+	vec3 col = textureLod(dome, duv, 0.0).rgb;
+	vec3 up = normalize(vec3(d.x, max(d.y, 0.0005), d.z));
+	vec4 c = clouds(up, AT_CUBEMAP_PASS);
+	if (AT_CUBEMAP_PASS) {
+		col = col * c.a + c.rgb;
+		// Nửa dưới bản đồ ánh sáng: sát chân trời vẫn là màu trời (sương xa lấy màu ở đây), sâu hơn là ánh hắt của đất / biển.
+		col = mix(col, ground, smoothstep(0.02, 0.30, -d.y));
+		COLOR = col * amb_gain;
+	} else {
+		if (d.y > -0.004) {
+			if (star_alpha > 0.001) {
+				float band = 1.0 - abs(dot(d, normalize(vec3(0.55, 0.42, -0.72))));
+				float dust = texture(wx_tex, d.xz * 0.55 + d.y * 0.3).a;
+				float milk = pow(band, 7.0) * (0.35 + 0.9 * dust) * 0.030;
+				col += (stars(d) * 0.55 + vec3(0.80, 0.86, 1.0) * milk) * star_alpha * smoothstep(0.0, 0.25, d.y);
 			}
-			col = mix(col, cc, d * smoothstep(0.004, 0.16, up));
+			float ca = c.a * c.a;
+			float sd = dot(d, sun_dir);
+			if (sd > 0.999) {
+				float r = acos(min(sd, 1.0)) / 0.0062;
+				col += sun_disc * ca * (1.0 - smoothstep(0.86, 1.0, r)) * (0.55 + 0.45 * sqrt(max(1.0 - r * r, 0.0)));
+			}
+			float md = dot(d, moon_dir);
+			if (md > 0.9995 && moon_disc.b > 0.0) {
+				vec3 mx = normalize(cross(vec3(0.0, 1.0, 0.0), moon_dir));
+				vec2 q = vec2(dot(d, mx), dot(d, cross(moon_dir, mx))) / 0.0145;
+				float r2 = dot(q, q);
+				float sea = texture(wx_tex, q * 0.085 + vec2(0.21, 0.63)).a * 0.7 + texture(wx_tex, q * 0.3 + 0.4).g * 0.3;
+				vec3 face = moon_disc * mix(0.42, 1.0, smoothstep(0.25, 0.75, sea)) * (0.7 + 0.3 * sqrt(max(1.0 - r2, 0.0)));
+				col = mix(col, col * 0.2 + face, (1.0 - smoothstep(0.92, 1.0, r2)) * ca);
+			}
 		}
+		COLOR = col * c.a + c.rgb;
 	}
-	COLOR = col * energy;
 }

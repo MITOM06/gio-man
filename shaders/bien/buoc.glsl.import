@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://6hdwtwqd0i7h"
+path="res://.godot/imported/buoc.glsl-f32a99363599de76e8914fc68104b852.res"
+
+[deps]
+
+source_file="res://shaders/bien/buoc.glsl"
+dest_files=["res://.godot/imported/buoc.glsl-f32a99363599de76e8914fc68104b852.res"]
+
+[params]
+

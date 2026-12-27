@@ -171,13 +171,12 @@ var landing: Landing             # scripts/landing.gd: đổ bộ lên bờ bằ
 var wildlife: Wildlife = null   # scripts/wildlife.gd: thú hoang trên đảo
 var forts: Array = []           # các Fort (scripts/fort.gd), dựng từ Island.fort_site
 var _env: Environment
+var atmos: Atmos               # trời, mây, màu nắng (scripts/atmos.gd)
 var _sun: DirectionalLight3D
 var _water_k := 0.0             # 0 = camera trên mặt nước, 1 = dưới nước
 var _site_hint := 0.0
-## Sương phủ lên bầu trời bao nhiêu (trên mặt nước); dưới nước thì phủ hết.
-const FOG_SKY_AFFECT := 0.2
 ## Ánh sáng nền (trên mặt nước). Chu kỳ ngày đêm (scripts/daynight.gd) ghi vào đây; cảnh dưới nước pha từ đây.
-var sky_base := {"sun": 1.25, "sun_color": Color(1.0, 0.96, 0.88), "ambient": 0.9, "fog_color": Color(0.66, 0.80, 0.92), "fog_density": 0.00028}
+var sky_base := {"sun": 1.25, "sun_color": Color(1.0, 0.96, 0.88), "fog_color": Color(0.66, 0.80, 0.92), "fog_density": 0.00028}
 ## Hệ số tầm nhìn của lính gác (đêm tối thì nhỏ hơn 1).
 var vision_scale := 1.0
 var quests: Node = null       # scripts/quests.gd (nếu có)
@@ -444,91 +443,15 @@ func _exit_tree() -> void:
 
 
 func _setup_env() -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
-	var sky := Sky.new()
-	var sm := ShaderMaterial.new()
-	sm.shader = load("res://shaders/sky.gdshader")
-	var cn := FastNoiseLite.new()
-	cn.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	cn.frequency = 0.010
-	cn.fractal_octaves = 5
-	cn.fractal_gain = 0.55
-	cn.seed = 77
-	var ct := NoiseTexture2D.new()
-	ct.width = 512
-	ct.height = 512
-	ct.seamless = true
-	ct.generate_mipmaps = true
-	ct.noise = cn
-	sm.set_shader_parameter("cloud_noise", ct)
-	sky.sky_material = sm
-	# Mây trôi làm bản đồ phản xạ phải tính lại: chia ra nhiều khung, độ phân giải vừa đủ.
-	sky.radiance_size = Sky.RADIANCE_SIZE_128
-	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.9
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	# Tone mapping ACES: tương phản và màu như phim chụp, nắng gắt cuộn mềm chứ không cháy trắng.
-	# (Đã thử AgX: chân thật về lý thuyết nhưng trời hoàng hôn xám đục, cả cảnh nhạt; Filmic cũ phẳng, "nhựa".)
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.0
-	env.tonemap_white = 6.0
-	# Sương: mỏng theo khoảng cách (không mờ gần), nhìn về phía mặt trời thì hơi nước sáng lên; bầu trời chỉ
-	# nhạt đi một phần để giữ dải màu. (Sương theo độ cao của Godot không tính theo khoảng cách — mặt nước
-	# ngay dưới chân cũng mờ — nên không dùng.)
-	env.fog_enabled = true
-	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	env.fog_light_color = Color(0.66, 0.80, 0.92)
-	env.fog_density = 0.00028
-	env.fog_sun_scatter = 0.18
-	env.fog_aerial_perspective = 0.5
-	env.fog_sky_affect = FOG_SKY_AFFECT
-	# Ánh sáng chói (mặt trời, đèn, lửa, bọt dưới nắng) mới loá; phần còn lại giữ nét.
-	env.glow_enabled = true
-	env.glow_intensity = 0.35
-	env.glow_strength = 1.0
-	env.glow_bloom = 0.02
-	env.glow_hdr_threshold = 1.1
-	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
-	# Che sáng góc khuất (chân tường, gầm mái, giữa các tấm ván) và ánh dội màu giữa các mặt gần nhau.
-	env.ssao_enabled = true
-	env.ssao_radius = 1.0   # 1.6 đẹp hơn chút nhưng tốn FPS ở thị trấn (đo 14/12)
-	env.ssao_intensity = 1.8
-	env.ssao_power = 1.4
-	env.ssao_detail = 0.0
-	env.ssao_light_affect = 0.15
-	env.ssil_radius = 4.0
-	env.ssil_intensity = 0.7
-	# Sương thể tích: chỉ bật khi thử (GM_GFX=vol=1). Đã thử 14/12: cả cảnh xám mờ, gần cũng mờ, không đẹp hơn.
-	env.volumetric_fog_density = 0.003
-	env.volumetric_fog_anisotropy = 0.55
-	env.volumetric_fog_length = 220.0
-	env.volumetric_fog_detail_spread = 3.0
+	atmos = Atmos.new()
+	add_child(atmos)
+	_env = atmos.build()
 	var we := WorldEnvironment.new()
-	we.environment = env
+	we.environment = _env
 	add_child(we)
-	_env = env
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-46.0, 38.0, 0.0)
-	sun.light_color = Color(1.0, 0.96, 0.88)
-	sun.light_energy = 1.25
-	# Mặt trời to ~0,5°: mép bóng mềm dần theo khoảng cách tới vật che (cột buồm đổ bóng xa thì nhoè).
-	sun.light_angular_distance = 0.5
-	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_split_1 = 0.06
-	sun.directional_shadow_split_2 = 0.16
-	sun.directional_shadow_split_3 = 0.42
-	sun.directional_shadow_blend_splits = true
-	sun.directional_shadow_fade_start = 0.75
-	sun.shadow_bias = 0.04
-	sun.shadow_normal_bias = 1.2
-	sun.directional_shadow_max_distance = 380.0
-	add_child(sun)
-	_sun = sun
-	Settings.apply_env(env, sun)
+	_sun = Atmos.make_sun()
+	add_child(_sun)
+	Settings.apply_env(_env, _sun)
 	Settings.changed.connect(func() -> void: Settings.apply_env(_env, _sun))
 
 
@@ -4697,12 +4620,17 @@ func _update_underwater(delta: float, cam: Camera3D) -> void:
 	var k := _water_k
 	var deep := clampf(below / 26.0, 0.0, 1.0)
 	_env.fog_density = lerpf(float(sky_base["fog_density"]), lerpf(0.028, 0.05, deep), k)
-	_env.fog_light_color = (sky_base["fog_color"] as Color).lerp(Color(0.05, 0.30, 0.38).lerp(Color(0.01, 0.10, 0.17), deep), k)
-	_env.fog_aerial_perspective = lerpf(0.5, 0.0, k)
-	_env.fog_sky_affect = lerpf(FOG_SKY_AFFECT, 1.0, k)
-	var amb: float = sky_base["ambient"]
+	# Màu nước theo ánh trời lúc đó: trưa xanh ngọc, hoàng hôn trầm, đêm gần như đen.
+	var avg: Color = sky_base.get("avg", Color(0.1, 0.18, 0.3))
+	var murk := Color(avg.r * 0.035, avg.g * 0.36, avg.b * 0.28) * lerpf(1.0, 0.17, deep)
+	_env.fog_light_color = (sky_base["fog_color"] as Color).lerp(murk.linear_to_srgb(), k)
+	_env.fog_aerial_perspective = lerpf(float(sky_base.get("aerial", 1.0)), 0.0, k)
+	_env.fog_sky_affect = lerpf(float(sky_base.get("fog_sky", 0.0)), 1.0, k)
 	var sun_e: float = sky_base["sun"]
-	_env.ambient_light_energy = lerpf(amb, amb * lerpf(0.83, 0.45, deep), k)
+	# Ánh sáng nền lấy từ trời; dưới nước đổi sang màu nước (ambient_light_energy chỉ nhân vào màu này, không vào phần trời).
+	var wet := Color(avg.r * 0.35, avg.g * 1.15, avg.b * 1.1) * lerpf(1.6, 0.55, deep)
+	_env.ambient_light_sky_contribution = lerpf(0.8, 0.0, k)
+	_env.ambient_light_color = (avg * (1.0 + 0.9 * atmos.night)).lerp(wet, k).linear_to_srgb()
 	_sun.light_energy = lerpf(sun_e, sun_e * lerpf(0.64, 0.24, deep), k)
 	_sun.light_color = (sky_base["sun_color"] as Color).lerp(Color(0.55, 0.85, 0.95), k)
 	hud.set_water_tint(k, deep)
@@ -8783,6 +8711,8 @@ func _run_scenario() -> void:
 			await (load("res://tools/frost_test.gd") as Script).call("run", self)
 		"fps2":
 			await (load("res://tools/fps2_test.gd") as Script).call("run", self)
+		"canh":
+			await (load("res://tools/canh_test.gd") as Script).call("run", self)
 		"khung":
 			await (load("res://tools/khung_test.gd") as Script).call("run", self)
 		"botoc":

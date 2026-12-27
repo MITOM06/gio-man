@@ -1,36 +1,19 @@
 extends Node
 ## Chu kỳ ngày đêm: xoay mặt trời / mặt trăng, đổi màu trời, sương, ánh sáng nền, đèn thị trấn.
 ## Ghi giá trị nền vào world.sky_base (cảnh dưới nước pha từ đó) và world.vision_scale (đêm lính khó thấy hơn).
+## Màu trời, nắng, trăng, mây do scripts/atmos.gd tính theo góc mặt trời; ở đây lo giờ giấc, vị trí, đèn đuốc.
 ## Tạo bởi world.gd: setup(world, env, sun).
 
 const DAY_SECONDS := 960.0          # một ngày trong game = 16 phút thật
 const NIGHT_VISION := 0.55
-## Cân nắng / ánh sáng nền cho tone mapping ACES: nắng mạnh hơn, nền (trời hắt xuống) yếu hơn để có bóng
-## khối rõ thay vì ánh sáng đều bẹt. Chỉ áp lên đèn thật; bầu trời và mặt biển vẫn đọc mốc gốc trong KEYS.
-const SUN_GAIN := 1.6
-const AMB_GAIN := 0.75
-
-## Mốc màu theo giờ: [giờ, trời đỉnh, chân trời, nắng (năng lượng), màu nắng, ánh sáng nền, sương, độ sáng bầu trời]
-const KEYS := [
-	[0.0, Color(0.015, 0.025, 0.07), Color(0.05, 0.08, 0.15), 0.0, Color(0.6, 0.7, 1.0), 0.44, Color(0.05, 0.08, 0.15), 0.35],
-	[4.6, Color(0.03, 0.05, 0.13), Color(0.12, 0.12, 0.22), 0.0, Color(0.9, 0.6, 0.5), 0.45, Color(0.10, 0.11, 0.20), 0.40],
-	[5.8, Color(0.13, 0.22, 0.44), Color(0.96, 0.60, 0.40), 0.35, Color(1.0, 0.60, 0.38), 0.52, Color(0.66, 0.54, 0.48), 0.75],
-	[7.2, Color(0.18, 0.36, 0.66), Color(0.86, 0.76, 0.66), 0.95, Color(1.0, 0.86, 0.70), 0.78, Color(0.72, 0.74, 0.78), 0.95],
-	[9.0, Color(0.16, 0.38, 0.72), Color(0.66, 0.80, 0.92), 1.25, Color(1.0, 0.96, 0.88), 0.90, Color(0.66, 0.80, 0.92), 1.0],
-	[16.0, Color(0.16, 0.38, 0.72), Color(0.66, 0.80, 0.92), 1.25, Color(1.0, 0.96, 0.88), 0.90, Color(0.66, 0.80, 0.92), 1.0],
-	[17.6, Color(0.20, 0.38, 0.68), Color(1.0, 0.80, 0.56), 0.95, Color(1.0, 0.74, 0.46), 0.75, Color(0.86, 0.76, 0.64), 0.95],
-	[18.6, Color(0.14, 0.22, 0.44), Color(1.0, 0.54, 0.28), 0.45, Color(1.0, 0.50, 0.26), 0.55, Color(0.72, 0.50, 0.38), 0.75],
-	[19.6, Color(0.05, 0.06, 0.16), Color(0.30, 0.18, 0.26), 0.0, Color(0.9, 0.5, 0.4), 0.38, Color(0.16, 0.12, 0.20), 0.45],
-	[21.0, Color(0.015, 0.025, 0.07), Color(0.05, 0.08, 0.15), 0.0, Color(0.6, 0.7, 1.0), 0.44, Color(0.05, 0.08, 0.15), 0.35],
-	[24.0, Color(0.015, 0.025, 0.07), Color(0.05, 0.08, 0.15), 0.0, Color(0.6, 0.7, 1.0), 0.44, Color(0.05, 0.08, 0.15), 0.35],
-]
+## Độ sáng ban ngày theo giờ (0 đêm .. 1,25 trưa): chỉ để tính lúc nào là đêm, lúc nào thắp đèn, lính nhìn xa tới đâu.
+const DAYLIGHT := [[0.0, 0.0], [4.6, 0.0], [5.8, 0.35], [7.2, 0.95], [9.0, 1.25], [16.0, 1.25], [17.6, 0.95], [18.6, 0.45], [19.6, 0.0], [24.0, 0.0]]
 
 var world: Node
 var env: Environment
 var sun: DirectionalLight3D
 var moon: DirectionalLight3D
-var sky_mat: ShaderMaterial
-var _cloud_shift := Vector2.ZERO
+var atmos: Atmos
 var hour := 9.0
 var night := 0.0                    # 0 = ban ngày, 1 = đêm hẳn
 var _lamps: Array = []              # OmniLight3D thêm vào đèn đường thị trấn
@@ -43,14 +26,15 @@ func setup(w: Node, e: Environment, s: DirectionalLight3D) -> void:
 	world = w
 	env = e
 	sun = s
-	sky_mat = env.sky.sky_material as ShaderMaterial
+	atmos = world.get("atmos")
 	hour = fposmod(Game.day_time, 24.0)
 	var forced := OS.get_environment("GM_HOUR")
 	if forced != "":
 		hour = float(forced)
 	moon = DirectionalLight3D.new()
-	moon.light_color = Color(0.62, 0.72, 1.0)
+	moon.light_color = Color(0.70, 0.80, 1.0)
 	moon.light_energy = 0.0
+	moon.light_angular_distance = 0.5 if Settings.quality >= 2 else 0.0
 	moon.shadow_enabled = Settings.quality >= 1
 	moon.directional_shadow_max_distance = 220.0
 	moon.visible = false
@@ -79,35 +63,33 @@ func collect_isle(isl: Node) -> void:
 	for n: Node in isl.find_children("*", "OmniLight3D", true, false):
 		var l := n as OmniLight3D
 		_fires.append([l, l.light_energy])
-	if _lamp_mat == null:
-		return
-	for n2: Node in isl.get_children():
-		if n2 is MeshInstance3D and (n2 as MeshInstance3D).material_override == _lamp_mat:
-			var lamp := OmniLight3D.new()
-			lamp.light_color = Color(1.0, 0.74, 0.40)
-			lamp.light_energy = 0.0
-			lamp.omni_range = 10.0
-			lamp.shadow_enabled = false
-			lamp.position = Vector3(0, -0.2, 0)
-			lamp.visible = false
-			n2.add_child(lamp)
-			_lamps.append(lamp)
+	# Đèn đường gộp chung một mesh với phố nên không có node riêng: tìm theo khối va chạm mang nhãn lamp (chân cột).
+	for ob: Array in isl.get("obstacles"):
+		if not str(ob[ob.size() - 1]).begins_with("lamp"):
+			continue
+		var at := Vector2(float(ob[1]), float(ob[2]))
+		var lamp := OmniLight3D.new()
+		lamp.light_color = Color(1.0, 0.66, 0.32)
+		lamp.light_energy = 0.0
+		lamp.omni_range = 13.0
+		lamp.omni_attenuation = 1.3
+		lamp.shadow_enabled = false
+		lamp.distance_fade_enabled = true
+		lamp.distance_fade_begin = 90.0
+		lamp.distance_fade_length = 40.0
+		lamp.position = Vector3(at.x, float(isl.call("height_local", at.x, at.y)) + 2.7, at.y)
+		lamp.visible = false
+		isl.add_child(lamp)
+		_lamps.append(lamp)
 
 
-static func _sample(h: float) -> Array:
-	for i in KEYS.size() - 1:
-		var a: Array = KEYS[i]
-		var b: Array = KEYS[i + 1]
+static func daylight(h: float) -> float:
+	for i in DAYLIGHT.size() - 1:
+		var a: Array = DAYLIGHT[i]
+		var b: Array = DAYLIGHT[i + 1]
 		if h >= float(a[0]) and h <= float(b[0]):
-			var k := smoothstep(float(a[0]), float(b[0]), h)
-			var out: Array = [h]
-			for j in range(1, a.size()):
-				if a[j] is Color:
-					out.append((a[j] as Color).lerp(b[j], k))
-				else:
-					out.append(lerpf(float(a[j]), float(b[j]), k))
-			return out
-	return KEYS[0]
+			return lerpf(float(a[1]), float(b[1]), smoothstep(float(a[0]), float(b[0]), h))
+	return 0.0
 
 
 static func period_name(h: float) -> String:
@@ -142,120 +124,86 @@ func _process(delta: float) -> void:
 	_apply(delta)
 
 
-func _apply(_delta: float) -> void:
-	var c := _sample(hour)
-	var top: Color = c[1]
-	var hor: Color = c[2]
-	var sun_e: float = c[3]
-	var sun_c: Color = c[4]
-	var amb: float = c[5]
-	var fog: Color = c[6]
-	var sky_e: float = c[7]
+func _apply(delta: float) -> void:
+	var raw_sun := daylight(hour)
+	var sun_e := raw_sun
 	var fog_d := 0.0
 	var vision := 1.0
 	var stars := 1.0
+	var cur := {}
 	# Thời tiết (scripts/weather.gd) làm tối trời, dày sương, giảm tầm nhìn.
 	var wx: Variant = world.get("weather")
 	if wx != null and (wx as Node).has_method("shade"):
-		var o: Array = wx.call("shade", top, hor, sun_e, amb, fog, 0.0, sky_e)
-		top = o[0]
-		hor = o[1]
-		sun_e = o[2]
-		amb = o[3]
-		fog = o[4]
-		fog_d = o[5]
-		sky_e = o[6]
-		vision = o[7]
-		stars = o[8]
+		cur = (wx as Node).get("cur")
+		var o: Dictionary = wx.call("shade")
+		sun_e *= float(o["sun"])
+		fog_d = o["fog"]
+		vision = o["vision"]
+		stars = o["stars"]
 
-	# Mặt trời mọc 6h ở phía đông, lặn 18h ở phía tây; đỉnh cao 68°.
-	var day_k := (hour - 6.0) / 12.0
-	var elev := sin(day_k * PI) * 68.0
-	var az := 120.0 - day_k * 150.0
-	sun.rotation_degrees = Vector3(-maxf(elev, -10.0), az, 0.0)
-	sun.visible = elev > -6.0
-	# Mặt trăng đi ngược 12 tiếng.
-	var mk := fposmod(hour - 18.0, 24.0) / 12.0
-	var melev := sin(clampf(mk, 0.0, 1.0) * PI) * 55.0
-	moon.rotation_degrees = Vector3(-maxf(melev, 8.0), 120.0 - mk * 150.0, 0.0)
-	var raw_sun: float = (_sample(hour)[3] as float)
+	# Đèn chiếu không hạ thấp hơn 1,5° (bóng dài vô tận); màu trời vẫn theo góc thật.
+	var at_sun := Atmos.sun_angles(hour)
+	var at_moon := Atmos.moon_angles(hour)
+	sun.rotation_degrees = Vector3(-maxf(at_sun.x, 1.5), at_sun.y, 0.0)
+	moon.rotation_degrees = Vector3(-maxf(at_moon.x, 8.0), at_moon.y, 0.0)
 	night = clampf(1.0 - raw_sun / 0.45, 0.0, 1.0) if raw_sun < 0.45 else 0.0
-	moon.light_energy = 0.52 * night
-	moon.visible = night > 0.02
-	sun.shadow_enabled = Settings.quality >= 1 and (not moon.visible or sun_e > 0.2)
-	moon.shadow_enabled = Settings.quality >= 1
 
-	if sky_mat != null:
-		var cloud := 0.0
-		var storm := 0.0
-		var wind := 0.2
-		if wx != null:
-			var cur: Dictionary = (wx as Node).get("cur")
-			cloud = float(cur.get("cloud", 0.0))
-			storm = float(cur.get("storm", 0.0))
-			wind = float(cur.get("wind", 0.2))
-		_cloud_shift += Vector2(0.0011, 0.0005) * (0.5 + wind * 2.0) * _delta
-		var by_moon := moon.visible and sun_e < 0.05
-		sky_mat.set_shader_parameter("top_color", top)
-		sky_mat.set_shader_parameter("horizon_color", hor)
-		# Nửa dưới bầu trời (biển phản chiếu khi sóng nghiêng, ánh dội từ mặt biển lên) gần màu chân trời,
-		# không tối đen, kẻo mặt biển xa lốm đốm vệt sẫm.
-		sky_mat.set_shader_parameter("ground_color", hor.lerp(top, 0.3) * 0.8)
-		sky_mat.set_shader_parameter("energy", sky_e)
-		sky_mat.set_shader_parameter("sun_dir", (moon if by_moon else sun).global_transform.basis.z)
-		sky_mat.set_shader_parameter("sun_color", moon.light_color if by_moon else sun_c)
-		sky_mat.set_shader_parameter("sun_power", (0.16 * night if by_moon else clampf(sun_e / 1.1, 0.0, 1.0)) * (1.0 - cloud * 0.8))
-		sky_mat.set_shader_parameter("cloud_cover", lerpf(0.34, 0.96, cloud))
-		sky_mat.set_shader_parameter("storm", storm)
-		sky_mat.set_shader_parameter("cloud_shift", _cloud_shift)
-		sky_mat.set_shader_parameter("star_alpha", night * 0.95 * stars)
+	var cloud := float(cur.get("cloud", 0.0))
+	var storm := float(cur.get("storm", 0.0))
+	if atmos != null:
+		atmos.sun_dir = Atmos.dir_from_elev(at_sun.x, at_sun.y)
+		atmos.moon_dir = moon.global_transform.basis.z
+		atmos.moon_k = smoothstep(0.25, 1.0, night)
+		atmos.night = night
+		atmos.cloud = cloud
+		atmos.storm = storm
+		atmos.rain = float(cur.get("rain", 0.0))
+		atmos.fog = float(cur.get("fog", 0.0))
+		atmos.wind = float(cur.get("wind", 0.2))
+		atmos.star = night * stars
+		atmos.dim = lerpf(1.0, 0.36, storm) * lerpf(1.0, 0.85, float(cur.get("rain", 0.0)))
+		var cam := world.get_viewport().get_camera_3d() if world.is_inside_tree() else null
+		if cam != null:
+			var cp := cam.global_position
+			atmos.center = Vector2(cp.x, cp.z)
+			var land := 1.0 if cp.y < 80.0 and world.has_method("terrain_height") and float(world.call("terrain_height", cp)) > 0.3 else 0.0
+			atmos.over_land = land if delta <= 0.0 else move_toward(atmos.over_land, land, delta * 0.6)
+		atmos.update(delta)
+		sun.visible = atmos.sun_energy > 0.004
+		sun.shadow_enabled = Settings.quality >= 1 and sun.visible
+		moon.light_energy = atmos.moon_energy
+		# Giông đêm vẫn phải nhìn được boong.
+		moon.light_energy += 0.16 * night * storm
+		moon.visible = moon.light_energy > 0.004 and not sun.visible
+		moon.shadow_enabled = Settings.quality >= 1
 
 	var base: Dictionary = world.get("sky_base")
-	base["sun"] = sun_e * SUN_GAIN
-	base["sun_color"] = sun_c
-	# Giông đêm vẫn phải nhìn được boong: chân trời còn chút sáng lọt qua mây.
-	var murk := 0.0
-	if wx != null:
-		murk = night * float((wx as Node).get("cur").get("storm", 0.0))
-	moon.light_energy += 0.75 * murk
-	sky_e *= 1.0 + 1.3 * murk
-	if sky_mat != null:
-		sky_mat.set_shader_parameter("energy", sky_e)
-	base["ambient"] = maxf(amb * AMB_GAIN, 0.9 * murk)
-	base["fog_color"] = fog
-	base["fog_density"] = lerpf(0.00028, 0.00045, night) + fog_d
+	if atmos != null:
+		base["sun"] = atmos.sun_energy
+		base["sun_color"] = atmos.sun_light.linear_to_srgb()
+		base["avg"] = atmos.sky_avg
+		base["fog_color"] = atmos.fog_light.linear_to_srgb()
+	base["fog_density"] = 0.00024 + fog_d
+	base["fog_sky"] = clampf(float(cur.get("fog", 0.0)) * 1.2 * (1.0 - storm * 0.6) + float(cur.get("rain", 0.0)) * 0.25, 0.0, 1.0)
+	base["aerial"] = Atmos.aerial(float(cur.get("fog", 0.0)), float(cur.get("rain", 0.0)), storm)
 	world.set("vision_scale", lerpf(1.0, NIGHT_VISION, night) * vision)
 
-	# Mặt biển phản chiếu bầu trời (màu, mây, quầng nắng) và nhận ánh sáng nền theo giờ.
 	var oc: Variant = world.get("ocean")
-	if oc != null:
-		for m: Variant in [oc.get("mat"), oc.get("far_mat")]:
-			if m is ShaderMaterial:
-				var om := m as ShaderMaterial
-				om.set_shader_parameter("sky_top", top)
-				om.set_shader_parameter("sky_hor", hor)
-				om.set_shader_parameter("sky_energy", sky_e)
-				om.set_shader_parameter("amb_energy", amb * AMB_GAIN)
-				# Đêm (không còn nắng): mặt biển lấy trăng làm nguồn sáng phản chiếu, thành vệt trăng.
-				var lit_by_moon := moon.visible and sun_e < 0.05
-				om.set_shader_parameter("sun_dir", (moon if lit_by_moon else sun).global_transform.basis.z)
-				om.set_shader_parameter("sun_color", moon.light_color if lit_by_moon else sun_c)
-				om.set_shader_parameter("sun_power", 0.45 * night if lit_by_moon else clampf(sun_e / 1.1, 0.0, 1.0))
-				om.set_shader_parameter("night_amt", night)
-				if sky_mat != null:
-					om.set_shader_parameter("cloud_cover", sky_mat.get_shader_parameter("cloud_cover"))
-					om.set_shader_parameter("cloud_shift", _cloud_shift)
-					if om.get_shader_parameter("cloud_noise") == null:
-						om.set_shader_parameter("cloud_noise", sky_mat.get_shader_parameter("cloud_noise"))
+	if oc != null and atmos != null and (oc as Node).has_method("light"):
+		oc.call("light", atmos, moon if moon.visible else sun)
 
 	# Đèn: đèn đường bật khi trời tối dần, lửa trại sáng hơn về đêm.
 	var dusk := clampf(1.0 - sun_e / 0.8, 0.0, 1.0)   # trời bão / sương tối thì đèn cũng bật
 	var lamps_on := dusk > 0.05
 	for l: OmniLight3D in _lamps:
 		l.visible = lamps_on
-		l.light_energy = 1.8 * dusk
+		l.light_energy = 2.4 * dusk
 	if _lamp_mat != null:
 		_lamp_mat.emission_energy_multiplier = lerpf(0.4, 3.2, dusk)
+	# Kính đèn đường: ban ngày tắt, chỉ còn mảnh kính ngả vàng.
+	var glass := Settlement.m_glass() as StandardMaterial3D
+	if glass != null:
+		glass.emission_energy_multiplier = lerpf(0.08, 4.0, dusk)
 	# Đèn bão trên các tàu (ShipBuilder._build_lamps).
 	for n: Node in get_tree().get_nodes_in_group("ship_lamp"):
 		var sl := n as OmniLight3D
