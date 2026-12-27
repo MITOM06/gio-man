@@ -8667,6 +8667,8 @@ func _bow_point(sh: Ship, t: float, y: float) -> Vector3:
 func hold_at(at: Vector3) -> bool:
 	if inland != null and inland.hold_at(at):
 		return true
+	if mainland != null and mainland.hold_at(at):
+		return true
 	for isl: Island in islands:
 		if not isl.near(at, 5.0):
 			continue

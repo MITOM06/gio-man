@@ -34,7 +34,8 @@ static func run(world: Node) -> void:
 			["dao_lon", _v_sea.bind("dai_ngan", 300.0, 8.0)], ["dao_do", _v_meadow.bind("chu_sa")], ["ldia_rung", _v_main.bind(420.0)],
 			["ldia_nui", _v_main.bind(1500.0)], ["ldia_bien", _v_main.bind(-260.0)], ["tuyet", _v_wood.bind("tuyet_son", 1.65)],
 			["tuyet_xa", _v_sea.bind("thong_trang", 120.0, 6.0)], ["san_ho", _v_beach.bind("vanh_ngoc", 0.4)], ["nui_lua", _v_meadow.bind("hoa_son")],
-			["can_canh", _v_close.bind("suong_mu")]]:
+			["can_canh", _v_close.bind("suong_mu")], ["vach_da", _v_scan.bind(["da_vach_a", "da_vach_b", "da_vach_c"], 1.35, 0)], ["vach_da_2", _v_scan.bind(["da_vach_b"], 1.2, 1)],
+			["vach_da_3", _v_scan.bind(["da_vach_c"], 1.4, 2)], ["bo_da", _v_scan.bind(["da_bo_a", "da_bo_b"], 1.6, 0)], ["ruong", _v_crop], ["rap", _v_trample.bind("suong_mu")]]:
 		if not want.is_empty() and not str(v[0]) in want:
 			continue
 		await (v[1] as Callable).call()
@@ -42,8 +43,68 @@ static func run(world: Node) -> void:
 		print("AJ2 ", v[0], " ", await w._measure(), " mem=", int(OS.get_static_memory_usage() / 1048576.0), "MB vram=",
 			int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0), "MB tex=", int(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0), "MB")
 		await w._shot(str(v[0]))
+		if OS.get_environment("GM_AJ2_OFF") != "":
+			await _parts(str(v[0]))
 	print("AJ2 OK")
 	w.get_tree().quit()
+
+
+## GM_AJ2_OFF=1: tắt lần lượt từng phần để biết phần nào tốn GPU (ms mỗi khung).
+static func _parts(v: String) -> void:
+	var gf: Node3D = w.find_child("GrassField", true, false)
+	var vl: Node3D = w.find_child("VegLod", true, false)
+	var sun: DirectionalLight3D = w.find_children("*", "DirectionalLight3D", true, false)[0]
+	var ms := func() -> String:
+		await _wait(0.4)
+		var n := Engine.get_frames_drawn()
+		var t := Time.get_ticks_usec()
+		await _wait(1.5)
+		return "%.2f (%dk tam giác, %d lượt vẽ)" % [(Time.get_ticks_usec() - t) / 1000.0 / maxf(Engine.get_frames_drawn() - n, 1),
+			int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000), int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))]
+	var out := "AJ2 tốn %s: đủ %s" % [v, await ms.call()]
+	gf.set_process(false)
+	out += "  dừng tính cỏ %s" % await ms.call()
+	vl.set_process(false)
+	out += "  dừng gom cây %s" % await ms.call()
+	gf.visible = false
+	out += "  bỏ cỏ %s" % await ms.call()
+	for lod in 3:
+		for c: Node in vl.get_children():
+			if c is MultiMeshInstance3D and (c as MultiMeshInstance3D).multimesh.mesh in range(VegLod.SP.size()).map(func(sp: int) -> Mesh: return VegLod.mesh(sp, lod)):
+				(c as MultiMeshInstance3D).layers = 0
+		out += "  bỏ thêm %s %s" % [["cây gần", "cây vừa", "bóng cây"][lod], await ms.call()]
+	var rocks: Array = []
+	var ids: Array = Array(DirAccess.get_files_at(RockKit.DIR)).filter(func(f: String) -> bool: return f.ends_with(".res") and not f.contains("_col") and not f.contains("tho")).map(func(f: String) -> String: return f.get_basename())
+	var ms_rock: Array = []
+	for id: String in ids:
+		for kind: String in ["", "snow", "lava"]:
+			if RockKit._mesh.has(id + kind):
+				ms_rock.append(RockKit.mesh(id, kind))
+	for g: Node in w.find_children("*", "GeometryInstance3D", true, false):
+		var gm: Mesh = (g as MultiMeshInstance3D).multimesh.mesh if g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh != null else ((g as MeshInstance3D).mesh if g is MeshInstance3D else null)
+		if gm != null and gm in ms_rock and (g as Node3D).visible:
+			(g as Node3D).visible = false
+			rocks.append(g)
+	out += "  bỏ đá %s" % await ms.call()
+	var fars: Array = []
+	for g2: Node in w.find_children("*", "MultiMeshInstance3D", true, false):
+		if (g2 as MultiMeshInstance3D).multimesh != null and (g2 as MultiMeshInstance3D).multimesh.mesh in VegLod._far.values() and (g2 as Node3D).visible:
+			(g2 as Node3D).visible = false
+			fars.append(g2)
+	out += "  bỏ cây xa %s" % await ms.call()
+	sun.shadow_enabled = false
+	out += "  bỏ mọi bóng %s" % await ms.call()
+	sun.shadow_enabled = true
+	for c2: Node in vl.get_children():
+		if c2 is MultiMeshInstance3D:
+			(c2 as MultiMeshInstance3D).layers = 1
+	for r: Node3D in rocks + fars:
+		r.visible = true
+	gf.visible = true
+	gf.set_process(true)
+	vl.set_process(true)
+	print(out)
+	print("AJ2 cỏ: hàng đợi ", gf.get("_queue").size(), " đang tính ", not gf.get("_job").is_empty(), " ", gf.get("stats"), "  cây: ", vl.get("stats"), " đợi ", vl.get("_queue").size(), " tác vụ ", vl.get("_task"))
 
 
 static func _wait(s: float) -> void:
@@ -126,6 +187,70 @@ static func _v_meadow(id: String) -> void:
 	await _ready_isle(i, spot)
 	spot.y = _h(spot)
 	_put(spot + Vector3(0, 1.9, 4.5), spot + Vector3(0, 0.9, -6.0))
+
+
+## Đứng trước một vách / tảng bờ quét ảnh (vật thứ n trên các đảo), cách nó k lần bề ngang.
+static func _v_scan(ids: Array, k: float, n: int) -> void:
+	var found: Array = []
+	for i: Island in w.get("islands"):
+		for c: Node in i.find_children("*", "GeometryInstance3D", true, false):
+			var ms: Mesh = null
+			var xfs: Array = []
+			if c is MultiMeshInstance3D and (c as MultiMeshInstance3D).multimesh != null:
+				ms = (c as MultiMeshInstance3D).multimesh.mesh
+			elif c is MeshInstance3D:
+				ms = (c as MeshInstance3D).mesh
+			if ms == null or not ids.any(func(id: String) -> bool: return ms == RockKit.mesh(id)):
+				continue
+			if c is MultiMeshInstance3D:
+				var mm := (c as MultiMeshInstance3D).multimesh
+				for j in mm.instance_count:
+					xfs.append((c as Node3D).global_transform * mm.get_instance_transform(j))
+			else:
+				xfs.append((c as Node3D).global_transform)
+			for xf: Transform3D in xfs:
+				found.append([xf, ms.get_aabb().size, i.def["id"]])
+	print("AJ2 scan ", ids, " có ", found.size())
+	if found.is_empty():
+		return
+	var e: Array = found[(n * 7) % found.size()]
+	var x: Transform3D = e[0]
+	var sz: Vector3 = (e[1] as Vector3) * x.basis.get_scale()
+	var f := x.basis.z
+	f.y = 0.0
+	f = f.normalized()
+	var at := x.origin + f * (sz.z * 0.5 + maxf(sz.x, 6.0) * k * 0.6) + f.cross(Vector3.UP) * sz.x * 0.25
+	at.y = maxf(_h(at), 0.6) + 1.7
+	print("AJ2 scan ở ", e[2], " ", x.origin, " cỡ ", sz)
+	_put(at, x.origin + Vector3(0, sz.y * 0.45, 0))
+
+
+## Người chơi đứng giữa đám cỏ: cỏ quanh chân phải rạp ra.
+static func _v_trample(id: String) -> void:
+	await _v_close(id)
+	var ch: PlayerCharacter = w.get("character")
+	var f := -cam.global_transform.basis.z
+	var p := cam.global_position + Vector3(f.x, 0, f.z).normalized() * 2.6
+	p.y = _h(p)
+	ch.global_position = p
+	ch.visible = true
+	cam.look_at(p + Vector3(0, 0.5, 0))
+
+
+static func _v_crop() -> void:
+	for i: Island in w.get("islands"):
+		for c: Node in i.find_children("*", "MultiMeshInstance3D", true, false):
+			var mm := (c as MultiMeshInstance3D).multimesh
+			if mm == null or not mm.mesh == Island._merged(Island.NATURE + "crops_cornStageD.glb"):
+				continue
+			var a := (c as Node3D).global_transform * mm.get_instance_transform(0).origin
+			var b := (c as Node3D).global_transform * mm.get_instance_transform(mm.instance_count - 1).origin
+			var d := (b - a) * Vector3(1, 0, 1)
+			var at := a - d.normalized() * 6.0
+			at.y = _h(at) + 1.7
+			_put(at, (a + b) * 0.5 + Vector3(0, 1.0, 0))
+			print("AJ2 ruong ở ", i.def["id"], " ", a)
+			return
 
 
 static func _v_beach(id: String, ang: float) -> void:

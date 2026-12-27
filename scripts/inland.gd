@@ -581,11 +581,10 @@ func _shrine() -> void:
 	_loot("dl_mieu_0", k.p3(Vector2(-8.6, -8.2), 0.3), "[F] Nhặt vật trong hốc rễ cây", 160, "Trong hốc rễ có gói vải dầu ai giấu rồi quên: +%s vàng.")
 
 
-## Một cây to (model Kenney Nature đã có trong repo), dùng lại mesh gộp sẵn của Mainland.
+## Một cây to đứng riêng (lưới quét ảnh của VegLod).
 func _tree(base: Vector3, scale_k: float) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var near := TreeMesh.for_model("tree_oak_dark")
-	mi.mesh = near if near != null else Island._merged(Mainland.NATURE + "tree_oak_dark.glb")
+	mi.mesh = TreeMesh.for_model("tree_oak_dark")
 	mi.transform = Transform3D(Basis(Vector3.UP, 1.3).scaled(Vector3.ONE * scale_k), base)
 	mi.visibility_range_end = 600.0
 	return mi

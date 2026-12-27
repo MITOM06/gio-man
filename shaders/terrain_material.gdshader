@@ -156,7 +156,7 @@ void fragment() {
 	if (w > 0.01) {
 		lay(litter_c, litter_n, wpos.xz, 0.42, k, vec3(0.187, 0.115, 0.069), t, tn);
 		float m = over(w, t.a, hgt) * 0.92;
-		lin = mix(lin, t.rgb * mix(vec3(0.088, 0.062, 0.038), vec3(0.060, 0.056, 0.026), smoothstep(0.35, 0.7, mid)), m);
+		lin = mix(lin, t.rgb * mix(vec3(0.128, 0.096, 0.064), vec3(0.086, 0.080, 0.044), smoothstep(0.35, 0.7, mid)), m);
 		g = mix(g, vec3(tn.x, 0.0, -tn.y) * 1.2, m);
 		hgt = mix(hgt, t.a, m);
 		rough = mix(rough, 0.93, m);
@@ -303,6 +303,6 @@ void fragment() {
 	ROUGHNESS = mix(mix(rough, 0.55, max(wet * 0.8, wetrock)), 0.16, shine * smoothstep(-1.0, -0.2, y));
 	SPECULAR = mix(0.28, 0.5, max(shine, wetrock));
 	// Kẽ lõm của ảnh (độ cao thấp) và gầm tán cây nhận ít sáng trời hơn.
-	AO = mix(1.0, smoothstep(-0.15, 0.55, hgt), 0.45 * (1.0 - k)) * (1.0 - shade_k * 0.35);
+	AO = mix(1.0, smoothstep(-0.15, 0.55, hgt), 0.45 * (1.0 - k)) * (1.0 - shade_k * 0.20);
 	AO_LIGHT_AFFECT = 0.25;
 }

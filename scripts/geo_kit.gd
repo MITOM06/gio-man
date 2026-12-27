@@ -475,78 +475,19 @@ static func tube(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float, 
 				_tri(st, cc, cc + d0 * rr, cc + d1 * rr, cn, Vector2.ZERO, Vector2(cos(a0), sin(a0)) * rr * 0.5, Vector2(cos(a1), sin(a1)) * rr * 0.5)
 
 
-## Tảng đá sần: cầu chia nhỏ, đẩy lồi lõm bằng nhiễu, đáy bẹt. Bán kính ~1 m; có cache theo biến thể.
+const THO_N := 8
+
+
+## Tảng đá thô dáng thật (giảm lưới từ đá quét, assets/nature/rocks/da_tho_*). Bán kính ~1 m, đáy chìm ~0,3 m; tám dáng xoay vòng theo biến thể.
 ## small = lưới thưa (1/3 số tam giác) cho sỏi vài cm đến chục cm rải trên đất.
 static func rock_mesh(variant: int, small := false) -> ArrayMesh:
-	var key := variant + (100000 if small else 0)
+	var key := posmod(variant, THO_N) + (100000 if small else 0)
 	if _rock_cache.has(key):
 		return _rock_cache[key]
-	var n := FastNoiseLite.new()
-	n.seed = 900 + variant * 37
-	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	n.frequency = 0.9
-	n.fractal_octaves = 3
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4000 + variant
-	var stretch := Vector3(rng.randf_range(0.9, 1.35), rng.randf_range(0.55, 0.85), rng.randf_range(0.8, 1.15))
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var lat := 5 if small else 9
-	var lon := 8 if small else 14
-	var grid: Array = []
-	for i in lat + 1:
-		var th := PI * i / float(lat) - PI * 0.5
-		var row: Array = []
-		for j in lon:
-			var ph := TAU * j / float(lon)
-			var d := Vector3(cos(th) * cos(ph), sin(th), cos(th) * sin(ph))
-			var r := 1.0 + n.get_noise_3dv(d * 1.7) * 0.32
-			# Mặt phẳng vỡ: vài mặt cắt dứt khoát cho ra dáng đá chứ không phải khoai tây.
-			var p := d * r
-			for k in 3:
-				var cn := Vector3(cos(k * 2.1 + variant), 0.35 * k - 0.2, sin(k * 2.1 + variant)).normalized()
-				var lim := 0.78 + 0.08 * k
-				var over := p.dot(cn) - lim
-				if over > 0.0:
-					p -= cn * over * 0.85
-			p *= stretch
-			if p.y < -0.18:
-				p.y = -0.18 + (p.y + 0.18) * 0.25
-			row.append(p)
-		grid.append(row)
-	for i in lat:
-		for j in lon:
-			var j2 := (j + 1) % lon
-			var a: Vector3 = grid[i][j]
-			var b: Vector3 = grid[i][j2]
-			var c: Vector3 = grid[i + 1][j2]
-			var d2: Vector3 = grid[i + 1][j]
-			for tri: Array in [[a, b, c], [a, c, d2]]:
-				for v: Vector3 in tri:
-					st.set_uv(Vector2(v.x + v.z, v.y) * 0.5)
-					st.add_vertex(v)
-	st.generate_normals()
-	st.generate_tangents()
-	var arrs := st.commit_to_arrays()
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrs)
+	var m: ArrayMesh = load("res://assets/nature/rocks/da_tho_%d%s.res" % [posmod(variant, THO_N), "_s" if small else ""])
 	_rock_cache[key] = m
-	# Bản CPU (bỏ chỉ số) cho Batch, khỏi đọc ngược từ GPU.
-	var idx: PackedInt32Array = arrs[Mesh.ARRAY_INDEX] if arrs[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
-	var v: PackedVector3Array = arrs[Mesh.ARRAY_VERTEX]
-	var nn: PackedVector3Array = arrs[Mesh.ARRAY_NORMAL]
-	var uv: PackedVector2Array = arrs[Mesh.ARRAY_TEX_UV]
-	if idx.is_empty():
-		_cpu["%d:0" % m.get_instance_id()] = [v, nn, uv]
-	else:
-		var v2 := PackedVector3Array()
-		var n2 := PackedVector3Array()
-		var uv2 := PackedVector2Array()
-		for k in idx:
-			v2.append(v[k])
-			n2.append(nn[k])
-			uv2.append(uv[k])
-		_cpu["%d:0" % m.get_instance_id()] = [v2, n2, uv2]
+	# Bản CPU (không chỉ số) cho Batch, khỏi đọc ngược từ GPU.
+	_cpu["%d:0" % m.get_instance_id()] = m.get_meta("cpu")
 	return m
 
 
