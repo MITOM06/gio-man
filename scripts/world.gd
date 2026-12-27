@@ -13962,6 +13962,8 @@ func _run_scenario() -> void:
 				while t < 90.0 and is_instance_valid(a) and is_instance_valid(b) and not a.sinking and not b.sinking:
 					await _wait(1.0)
 					t += 1.0
+					if not is_instance_valid(a) or not is_instance_valid(b):
+						break
 					closest = minf(closest, a.global_position.distance_to(b.global_position))
 				var da: float = 1.0 - a.hp / a.max_hp if is_instance_valid(a) else 1.0
 				var db: float = 1.0 - b.hp / b.max_hp if is_instance_valid(b) else 1.0
