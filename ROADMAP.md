@@ -319,7 +319,7 @@ Bối cảnh (luật chung cho mọi công trình về sau):
 ## Giai đoạn AJ — đồ hoạ như ngoài đời (Khang giao 27/12: "hiện tại như hoạt hình", game được nặng tới 5 GB)
 - [x] AJ1 Ánh sáng, màu, trời, biển: phơi sáng và màu như ảnh chụp, bóng có ánh trời, mây có khối, biển sóng thật (không lốm đốm)
 - [x] AJ2 Cây, cỏ, đất, đá: cây và đá quét ảnh, đất nhiều lớp, cỏ dày, hết đồi nhẵn xanh neon
-- [ ] AJ3 Nhà cửa, đồ vật: vật liệu quét ảnh, vết cũ, đồ đạc thật trên phố
+- [x] AJ3 Nhà cửa, đồ vật: vật liệu quét ảnh, vết cũ, đồ đạc thật trên phố
 - [x] AJ4 Tàu: gỗ, buồm, dây, sắt có vết dùng
 
 ## Giai đoạn AK — người, trang phục, động tác (Khang giao 27/12)
@@ -335,15 +335,15 @@ Bối cảnh (luật chung cho mọi công trình về sau):
 ## Giai đoạn AM — bản đồ dày hơn (Khang giao 27/12)
 - [ ] AM1 Thêm công trình, làng, trại, tàn tích trên các đảo và lục địa đang có
 - [x] AM2 Nhà dân: cạy cửa vào trong cướp đồ
-- [ ] AM3 Dưới biển thêm chi tiết
+- [x] AM3 Dưới biển thêm chi tiết
 - [ ] AM4 Mở rộng bản đồ (sau khi xong các phần trên)
 
 ## Giai đoạn AN — còn thiếu so với game cướp biển thế giới mở (Khang giao 27/12: xem lại AC4)
 - [ ] AN1 Lén lút giữa đám đông: đi lẫn vào nhóm người, nấp xe rơm, móc túi, nghe lén, bám theo
 - [ ] AN2 Hạ gục từ trên cao, từ mép tường, từ chỗ nấp; ống thổi phi tiêu (ngủ / hoá điên)
 - [ ] AN3 Đồn điền và kho hàng: lấy chìa khoá, mở kho, chuông báo động
-- [ ] AN4 Quán rượu: trò chơi bàn, xúc xắc, ẩu đả, tin đồn
-- [ ] AN5 Điểm quan sát mở bản đồ; hang buôn lậu dưới nước; đoàn tàu chở hàng có hộ tống; thuỷ thủ hát trên tàu
+- [x] AN4 Quán rượu: trò chơi bàn, xúc xắc, ẩu đả, tin đồn
+- [ ] AN5 Điểm quan sát mở bản đồ; hang buôn lậu dưới nước (hang: xong ở AM3); đoàn tàu chở hàng có hộ tống; thuỷ thủ hát trên tàu
 
 ## Giai đoạn AP — mượt (Khang giao 27/12: tối ưu FPS, chống giật)
 - [ ] AP1 Che khuất, gộp khối xa, impostor, mức chi tiết theo khoảng cách
