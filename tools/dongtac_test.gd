@@ -100,6 +100,8 @@ func _aim() -> void:
 	var h := _human()
 	if h == null:
 		return
+	if not cams.is_empty():
+		h.visible = true          # camera của game áp sát tường thì tự ẩn nhân vật; quay phim vẫn phải thấy
 	var yaw := h.global_rotation.y
 	for sv in cams:
 		var cam := sv.get_child(0) as Camera3D
@@ -525,6 +527,37 @@ func p_deo() -> void:
 	ok(Game.wear == ArmsRig.clean_wear(null), "save_cu_ve_mac_dinh")
 
 
+## Ngồi mà vẫn đeo kiếm: vỏ ngả nằm ra sau, không đâm xuống ghế / đất.
+func p_ngoi() -> void:
+	shoot_from([[60.0, 0.8, 4.0, 27.0], [100.0, 0.8, 4.0, 27.0], [200.0, 0.8, 4.0, 27.0]])
+	var h := ch.human
+	ch.set_physics_process(false)
+	for id: String in ["kiem_cong", "kiem_dai"]:
+		h.set_arms(id, "sung_ngan")
+		h.play(Human.A_SIT, 0.3)
+		await film("ngoi_%s" % id, 1.1)
+		ok(h.rig.seated > 0.95, "vo_nga_%s" % id)
+		h.play(Human.A_IDLE, 0.2)
+		await wait(0.6)
+		ok(h.rig.seated < 0.05, "vo_dung_%s" % id)
+	ch.set_physics_process(true)
+
+
+## Đang cầm kiếm trần mà xuống nước: tự tra vào vỏ rồi mới bơi.
+func p_boi() -> void:
+	shoot_from([[60.0, 1.0, 4.6, 30.0], [150.0, 1.0, 4.6, 30.0]])
+	if ch.human.armed_now() != "sword":
+		ch.toggle_blade()
+		await wait(1.0)
+	ok(ch.human.armed_now() == "sword", "cam_kiem_truoc_khi_xuong_nuoc")
+	var isl: Island = w.islands[0]
+	var sea := Vector3(isl.port_dir.x, 0, isl.port_dir.y)
+	var at := isl.global_position + sea * (isl.extent(isl.port_dir) + 40.0)
+	ch.enter_water(Vector3(at.x, 0.0, at.z), 0.0)
+	await film("boi_tra_kiem", 1.1)
+	ok(ch.level == "swim" and ch.human.armed_now() == "none" and not ch.armed, "boi_tay_khong")
+
+
 func p_pho() -> void:
 	shoot_from([[20.0, 1.0, 7.0, 34.0], [90.0, 1.0, 7.0, 34.0]])
 	var cr: Crowd = null
@@ -566,7 +599,13 @@ func p_pho() -> void:
 
 # ---------- Vật thật trong game (đi qua phím F) ----------
 
-func _press_f(want: String, tag: String, label: String, secs: float, step := 0.2) -> bool:
+## Lòng bàn tay phải (toàn cục).
+func _palm_r() -> Vector3:
+	var sk := ch.human.skeleton
+	return sk.global_transform * sk.get_bone_global_pose(sk.find_bone("DEF-hand.R")) * Vector3(-0.03, 0.085, 0)
+
+
+func _press_f(want: String, tag: String, label: String, secs: float, step := 0.2, each := Callable()) -> bool:
 	w._update_foot()
 	var got := str(w._foot_opt.get("type", "không"))
 	ok(got == want, tag + "_nut_F", got)  # no-tr
@@ -574,7 +613,7 @@ func _press_f(want: String, tag: String, label: String, secs: float, step := 0.2
 		return false
 	w._interact()
 	ok(ch.deed.on, tag + "_co_dien")
-	await film(label, secs, Callable(), step)
+	await film(label, secs, each, step)
 	return true
 
 
@@ -617,7 +656,15 @@ func p_that() -> void:
 			ok(ch.level == "swim" and not ch.deed.on, "lan_tiep_duoc")
 		press("crouch", false)
 		break
-	# Cửa khoang thuyền trưởng.
+	await p_cua()
+
+
+func p_cua() -> void:
+	shoot_from([[140.0, 1.1, 2.6, 40.0], [215.0, 1.1, 2.6, 40.0]])
+	# Cửa khoang thuyền trưởng (thuyền nhỏ không có khoang).
+	Game.current = "long_vuong"
+	w.refresh_player_ship()
+	await wait(1.0)
 	var s: Ship = w.player_ship
 	var cb := ShipLayout.cabin(s.prof)
 	if cb.is_empty():
@@ -627,5 +674,10 @@ func p_that() -> void:
 	w._enter_deck(Vector3(0.3, ShipLayout.floor_y(s.prof, 0.3, zq), zq), 0.0)
 	await wait(0.8)
 	var was := s.door_wanted("cabin")
-	if await _press_f("door", "cua_khoang", "that_cua", 2.0, 0.1):
+	var near := [9.0]
+	var touch := func(_t: float) -> void:
+		if s.doors["cabin"].open < 0.05:      # tàu dập dềnh: hỏi lại chỗ tay nắm từng khung
+			near[0] = minf(near[0], _palm_r().distance_to(s.door_grip("cabin", ch.global_position).pt))
+	if await _press_f("door", "cua_khoang", "that_cua", 2.4, 0.1, touch):
+		ok(near[0] < 0.12, "tay_cham_tay_nam", "%.3f m" % near[0])
 		ok(s.door_wanted("cabin") != was, "cua_mo")

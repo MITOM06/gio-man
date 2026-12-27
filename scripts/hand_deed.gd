@@ -111,7 +111,9 @@ func start(k: String, opt: Dictionary, on_hit := Callable(), on_done := Callable
 		dir = -_front
 	_face = atan2(dir.x, dir.z)
 	_stand = Vector3(_at.x, here.y, _at.z) - dir * float(w.dist)
-	if not bool(w.walk):
+	if opt.has("shift"):
+		_stand += inv.basis * (opt.shift as Vector3)
+	if not bool(w.walk) or opt.has("stay"):
 		_stand = here
 		# Vật ở xa tay (bảng treo cao, người đứng đối diện): làm về hướng đó, tay chỉ với tới tầm của mình.
 		if to.length() > float(w.dist):
@@ -381,7 +383,7 @@ static func for_option(world: Node, o: Dictionary) -> Dictionary:
 		"bottle":
 			return {"k": "nhat", "at": o["pt"], "prop": "chai"} if o.has("pt") else {}
 		"door":
-			return {"k": "cua", "at": o["pt"]} if o.has("pt") else {}
+			return _door(o) if o.has("pt") else {}
 		"skin":
 			return {"k": "lam", "at": (o["animal"] as Node3D).global_position + Vector3(0, 0.25, 0)}
 		"plant_powder":
@@ -397,6 +399,8 @@ static func for_option(world: Node, o: Dictionary) -> Dictionary:
 				return {"k": "ruong", "node": node_v} if ChestAct.is_chest(node_v) else {}
 			if str(act.get("do", "")) == "":
 				return {}
+			if str(act["do"]) == "cua" and act.has("pt"):
+				return _door(act)
 			var r := {"k": act["do"]}
 			if act.has("pt"):
 				r["at"] = act["pt"]
@@ -406,6 +410,14 @@ static func for_option(world: Node, o: Dictionary) -> Dictionary:
 				r["late"] = true
 			return r
 	return {}
+
+
+static func _door(o: Dictionary) -> Dictionary:
+	var r := {"k": "cua", "at": o["pt"]}
+	for k: String in ["normal", "shift", "stay", "pull"]:
+		if o.has(k):
+			r[k] = o[k]
+	return r
 
 
 static func _of(it: Dictionary, c: Node3D) -> Vector3:

@@ -520,8 +520,9 @@ static func work(h: Human, id: String, y: float, o := {}) -> Dictionary:
 		"cua":
 			d["dur"] = 0.86
 			var fh := Vector3(0.25, 0.05, 0.97)
+			var push := -0.15 if o.has("pull") else 0.09      # cánh quay về phía mình thì kéo, quay đi thì đẩy
 			d["R"] = [a(0.0), k(0.28, "o", Vector3(0, 0, -0.03), fh, Vector3(0.75, -0.65, 0.0), 0.35, true), k(0.36, "o", Vector3(0, -0.02, -0.03), fh, Vector3(0.55, -0.83, 0.0), 0.9, true),
-				k(0.54, "o", Vector3(-0.02, -0.02, 0.09), fh, Vector3(0.55, -0.83, 0.0), 0.9), a(0.86)]
+				k(0.54, "o", Vector3(-0.02, -0.02, push), fh, Vector3(0.55, -0.83, 0.0), 0.9), a(0.86)]
 			d["spine"] = [[0.0, 0, 0, 0], [0.30, 0.06, 0.14, 0], [0.54, 0.14, 0.22, 0], [0.86, 0, 0, 0]]
 			d["ev"] = [[0.40, "hit"]]
 		"den":
@@ -647,8 +648,8 @@ static func heal(h: Human, id: String, dur: float) -> Dictionary:
 		(d.ev as Array).append([minf(dur - 0.22, dur * 0.78 + 0.30), func() -> void: act.drop_props()])
 		return d
 	var fa := Vector3(-0.80, 0.18, 0.56)      # cẳng tay trái gác ngang trước ngực, bàn tay nắm hờ
-	d["L"] = [a(0.0), k(0.28, "c", Vector3(-0.02, 1.13, 0.40), fa, Vector3(0.1, -0.9, 0.3), 0.7, true), k(dur - 0.25, "c", Vector3(-0.02, 1.13, 0.40), fa, Vector3(0.1, -0.9, 0.3), 0.7, true), a(dur)]
-	var mid := Vector3(0.155, 1.085, 0.265)
+	d["L"] = [a(0.0), k(0.28, "c", Vector3(-0.02, 1.24, 0.37), fa, Vector3(0.1, -0.9, 0.3), 0.7, true), k(dur - 0.25, "c", Vector3(-0.02, 1.24, 0.37), fa, Vector3(0.1, -0.9, 0.3), 0.7, true), a(dur)]
+	var mid := Vector3(0.155, 1.195, 0.235)
 	var ax := Vector3(-0.80, 0.18, 0.56).normalized()
 	var u := ax.cross(Vector3.UP).normalized()
 	var v := u.cross(ax).normalized()
@@ -660,8 +661,8 @@ static func heal(h: Human, id: String, dur: float) -> Dictionary:
 		R.append(k(lerpf(0.36, dur - 0.32, i / float(n)), "c", mid + off + ax * lerpf(-0.05, 0.05, i / float(n)), Vector3(0.72, 0.10, 0.60), -off, 0.85))
 	R.append(a(dur))
 	d["R"] = R
-	d["head"] = [[0.0, 0, 0, 0], [0.3, 0.30, 0.22, 0], [dur - 0.3, 0.30, 0.22, 0], [dur, 0, 0, 0]]
+	d["head"] = [[0.0, 0, 0, 0], [0.3, 0.10, 0.18, 0], [dur - 0.3, 0.10, 0.18, 0], [dur, 0, 0, 0]]
 	# Dáng quỳ gốc gập sát đùi: dựng lưng lên, tay làm ngang ngực mới thấy được.
-	d["spine"] = [[0.0, 0, 0, 0], [0.55, -0.50, 0.05, 0], [dur - 0.35, -0.50, 0.05, 0], [dur, 0, 0, 0]]
+	d["spine"] = [[0.0, 0, 0, 0], [0.55, -0.80, 0.05, 0], [dur - 0.35, -0.80, 0.05, 0], [dur, 0, 0, 0]]
 	d["ev"] = [[0.18, func() -> void: act.prop("bang", "cuon_bang", "R", _in_palm("R", 0.085, 0.040))], [dur - 0.24, func() -> void: act.drop_props()]]
 	return d

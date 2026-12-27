@@ -5303,7 +5303,9 @@ func _update_foot() -> void:
 				var dd2 := lp.distance_to(dc - Vector3(0, 1.0, 0))
 				var opened := s.door_wanted(id)
 				var what := tr("cửa khoang thuyền trưởng")
-				_add_opt(best, dd2 - 0.3, 1.7, {"type": "door", "id": id, "pt": s.visual.to_global(dc + Vector3(0, 0.05, 0)), "text": "[F] %s %s" % [tr("Đóng") if opened else tr("Mở"), what]})
+				var dop := {"type": "door", "id": id, "text": "[F] %s %s" % [tr("Đóng") if opened else tr("Mở"), what]}
+				dop.merge(s.door_grip(id, ch.global_position))
+				_add_opt(best, dd2 - 0.3, 1.7, dop)
 			if s == player_ship and ShipLayout.in_cabin(pr, lp) and lp.distance_to(s.built.get("cabin_bed", Vector3.ZERO)) < 1.9:
 				_add_opt(best, 0.0, 2.2, rest.option(s.built.get("cabin_bed", Vector3.ZERO), true))
 			# Hải đồ trải trên bàn trong phòng thuyền trưởng: đứng sát bàn bấm F mở xem.

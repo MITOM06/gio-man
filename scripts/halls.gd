@@ -226,6 +226,25 @@ func _chased(e: Dictionary, d: Dictionary, delta: float) -> void:
 				return
 
 
+## Vòng tay nắm gần chỗ đứng l (cục bộ nhà) nhất, cho HandDeed "cua" (cửa mở vào trong; xem Ship.door_grip).
+func _grip(e: Dictionary, d: Dictionary, l: Vector3, on: bool) -> Dictionary:
+	var side := 1.0 if l.z > float(d["zi"]) else -1.0
+	var at := Vector3.INF
+	for lf: Array in d["leaf"]:
+		var ring := (lf[0] as Node3D).global_transform * Vector3(-float(lf[1]) * (float(d["w"]) * 0.5 - 0.122), 1.05, 0.04 + side * 0.05)
+		var from: Vector3 = (e["xf"] as Transform3D) * l
+		if at == Vector3.INF or ring.distance_squared_to(from) < at.distance_squared_to(from):
+			at = ring
+	if at == Vector3.INF:
+		return {}
+	if on:
+		return {"pt": at, "stay": true, "pull": true}
+	var out := {"pt": at, "normal": (e["xf"] as Transform3D).basis.z * side}
+	if side < 0.0:
+		out["pull"] = true
+	return out
+
+
 func _set_leaf(d: Dictionary) -> void:
 	var k := smoothstep(0.0, 1.0, float(d["a"]))
 	for l: Array in d["leaf"]:
@@ -961,7 +980,9 @@ func foot_options(p: Vector3) -> Array:
 			if dist < DOOR_R and absf(l.y) < 1.5:
 				var on := float(d["want"]) > 0.5
 				var label := tr("[F] Khép cửa") if on else (tr("[F] Mở cửa · %s") % tr(str(NAMES.get(str(e["id"]), "")))) if not in_room(e, p) else tr("[F] Mở cửa")
-				out.append([dist + (0.8 if on else 0.0), DOOR_R + 0.8, {"type": "act", "text": label, "call": set_door.bind(e, not on, i), "do": "cua"}])
+				var opt := {"type": "act", "text": label, "call": set_door.bind(e, not on, i), "do": "cua"}
+				opt.merge(_grip(e, d, l, on))
+				out.append([dist + (0.8 if on else 0.0), DOOR_R + 0.8, opt])
 		if not live.has(str(e["id"])) or not in_room(e, p):
 			continue
 		var L: Dictionary = live[str(e["id"])]
