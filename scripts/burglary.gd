@@ -190,6 +190,8 @@ func _scan() -> void:
 func _start_job(isl: Island, h: Dictionary) -> void:
 	if _jobs.has(h["id"]):
 		_drop_job(h["id"])       # đang dựng dở: bỏ hẳn, kẻo sót một căn vô hình mà cửa vẫn chắn lối
+	if live.has(h["id"]):
+		_free(h["id"])
 	_jobs[h["id"]] = {"isl": isl, "h": h, "xf": frame_of(isl, h), "i": 0, "ms": 0.0, "peak": 0.0}
 
 

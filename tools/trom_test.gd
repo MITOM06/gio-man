@@ -225,6 +225,9 @@ static func _at(w: Node, q: Array, k: String, d: float, roster: Variant = []) ->
 		B._start_job(isl, h)
 		B._step_job(h["id"])
 		B._jobs[h["id"]]["L"]["roster"] = roster
+	var fp: Vector3 = w.focus_position()
+	if not B.on_foot() or fp.distance_to(xf.origin) > 16.0:
+		print("  LAC CHO: mode=", w.mode, " active=", w.character.active, " song=", w.character.alive, " muc=", w.character.level, " tau=", w.character.ship, " chet=", w._dead, " nguoi=", w.character.global_position, " nhin=", fp, " nha=", xf.origin)   # no-tr
 	var L := B.build_now(isl, h)
 	var e := B.entry(L, k)
 	if e.is_empty():
