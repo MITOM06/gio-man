@@ -2566,3 +2566,15 @@ msgstr "[F] Search the salt cart"
 
 msgid "Túi tiền công kẹp dưới sàn xe: +%s vàng."
 msgstr "A purse of wages wedged under the cart bed: +%s gold."
+
+msgid "[F] hoặc chuột trái: Kéo ngã khỏi mép"
+msgstr "[F] or left mouse: Pull off the ledge"
+
+msgid "[F] hoặc chuột trái: Kéo ngã qua lan can"
+msgstr "[F] or left mouse: Pull over the rail"
+
+msgid "[F] hoặc chuột trái: Kéo vào bụi"
+msgstr "[F] or left mouse: Pull into the bush"
+
+msgid "Bám mép vách, lan can tàu hoặc cúi trong bụi + F: kéo lính ngã xuống, kéo vào bụi"
+msgstr "Hang from a ledge or ship's rail, or crouch in a bush + F: pull a guard down, or into the bush"

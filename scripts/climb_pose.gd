@@ -15,6 +15,8 @@ const HANG_Y := 2.12
 var mode := "wall"
 var phase := 0.0
 var weight := 0.0
+var yank := 0.0         # 0..1: một tay với lên mép túm người rồi giật ra ngoài (scripts/silent_kill.gd)
+var yank_side := "R"
 
 var _ready_bones := false
 var _b := {}            # tên → chỉ số xương
@@ -140,6 +142,8 @@ func _apply() -> void:
 	# Thân: hông, cột sống, đầu.
 	var lean := 0.0 if hang else 0.02
 	var sway := 0.05 * sin(ph) if not hang else 0.0
+	if yank > 0.0:
+		sway += (0.5 if yank_side == "L" else -0.5) * sin(clampf((yank - 0.25) / 0.75, 0.0, 1.0) * PI)
 	var swing := 0.06 * sin(ph * 0.5) if hang else 0.0
 	var hip_y := (1.05 + 0.006 * sin(ph * 2.0)) if hang else (1.00 + 0.035 * sin(ph * 2.0))
 	# Thân lùi xa tường để đầu và mũ không chạm tường.
@@ -174,6 +178,16 @@ func _apply() -> void:
 			var c := sin(ph + off)
 			reach = maxf(0.0, cos(ph + off))      # tay đang vươn lên thì rời tường một chút
 			hand_t = Vector3(s * 0.24, 1.97 + 0.11 * c, WALL_Z - 0.08 - 0.07 * reach)
+		if yank > 0.0 and side == yank_side:
+			reach = 1.0 if yank < 0.25 or yank > 0.7 else 0.0
+			var up := Vector3(s * 0.30, 2.36, WALL_Z + 0.06)
+			var out_p := Vector3(s * 0.66, 1.72, -0.34)
+			if yank < 0.3:
+				hand_t = hand_t.lerp(up, smoothstep(0.0, 0.3, yank))
+			elif yank < 0.65:
+				hand_t = up.lerp(out_p, smoothstep(0.3, 0.65, yank)) + Vector3(s * 0.12, 0.10, -0.12) * sin((yank - 0.3) / 0.35 * PI)
+			else:
+				hand_t = out_p.lerp(hand_t, smoothstep(0.65, 1.0, yank))
 		var clav := _child(chest, "DEF-shoulder." + side)
 		# Nhún vai lên khi vươn tay.
 		clav.basis = Basis(Vector3.BACK, s * 0.32) * clav.basis

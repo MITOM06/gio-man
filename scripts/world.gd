@@ -160,6 +160,8 @@ var rest: Rest                  # ngủ (AC6-AC8) và tự lưu ngầm
 ## Kịch bản thử tua nhanh (robot chơi thử): _process đặt Engine.time_scale bằng số này; bảng tạm dừng / cài đặt vẫn đứng hình.
 var test_speed := 1.0
 var _stealth_target: Fighter = null
+var silent: SilentKill          # AN2: kéo ngã khỏi mép, kéo vào bụi
+var _pull := {}
 var _drop_target: Fighter = null   # lính ở dưới, lao xuống hạ được (T1)
 var _whistle_cd := 0.0
 var screen_fx: CanvasLayer          # viền đỏ / mũi chỉ hướng khi trúng đòn (V1)
@@ -299,6 +301,8 @@ func _ready() -> void:
 	add_child(character)
 	combatants.append(character)
 	add_child(Bodies.new(self))   # người không đi xuyên qua nhau (U2)
+	silent = SilentKill.new(self)
+	add_child(silent)
 	civ = Civilians.new(self)
 	add_child(civ)
 	apply_gear()
@@ -4891,6 +4895,18 @@ func _solid_between(a: Vector3, b: Vector3) -> bool:
 	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
+## AN2: đang mời kéo ai ngã thì kéo.
+func _do_pull() -> bool:
+	if _pull.is_empty() or not is_instance_valid(_pull["f"]):
+		return false
+	var t := _pull
+	_pull = {}
+	_stealth_target = null
+	_drop_target = null
+	silent.go(t)
+	return true
+
+
 ## Lao xuống: hạ mục tiêu, tên đứng sát nó (chưa vào trận) cũng bị hạ.
 func _do_drop() -> void:
 	var list: Array = [_drop_target]
@@ -5014,9 +5030,11 @@ func use_tool(aim := Vector3.ZERO) -> void:
 ## Huýt sáo (T2): chỉ tên gần nhất trong 18 m, chưa vào trận, đi tới xem.
 func _whistle() -> void:
 	var ch := character
-	if _whistle_cd > 0.0 or mode != Mode.FOOT or ch.ship != null or ch.level != "land" or not ch.alive or ui_blocked():
+	if _whistle_cd > 0.0 or mode != Mode.FOOT or ch.ship != null or not ch.level in ["land", "wall"] or not ch.alive or ui_blocked():
 		return
 	_whistle_cd = 2.0
+	# Bám dưới mép mà huýt: lính tới đúng mép phía trên.
+	var call_at := silent.lure_spot()
 	Sfx.play("whistle", ch.global_position, 0.0)
 	var best: Fighter = null
 	var bd := 18.0
@@ -5028,7 +5046,7 @@ func _whistle() -> void:
 			bd = f.global_position.distance_to(ch.global_position)
 			best = f
 	if best != null:
-		best.lure(ch.global_position)
+		best.lure(call_at)
 
 
 func on_body_found(seer: Fighter, body: Fighter) -> void:
@@ -5078,6 +5096,7 @@ func _update_foot() -> void:
 	_foot_opt = {}
 	_stealth_target = null
 	_drop_target = null
+	_pull = {}
 	var ch := character
 	if not ch.alive or ch.deed.on:      # tay đang bận mở rương, nhặt đồ...: khỏi mời bấm gì
 		hud.set_prompt("")
@@ -5277,8 +5296,11 @@ func _update_foot() -> void:
 	if _foot_opt.is_empty() and ch.level == "deck" and ch.ship == player_ship and not ShipLayout.in_cabin(player_ship.prof, ch.local):
 		_foot_opt = deck_anywhere()
 	_drop_target = _find_drop_target()
+	_pull = silent.find()
 	if ui_blocked():
 		hud.set_prompt("")
+	elif not _pull.is_empty():
+		hud.set_prompt(str(_pull["text"]))
 	elif _drop_target != null:
 		hud.set_prompt(tr("[F] hoặc chuột trái: Lao xuống hạ gục"))
 	elif _stealth_target != null:
@@ -5393,6 +5415,8 @@ func _interact() -> void:
 				hunt.call("start", hz)
 			elif not (hunt.call("blocked_zone") as Dictionary).is_empty():
 				Game.say("Tàu nhỏ quá, không chở được xuồng săn.")
+		return
+	if _do_pull():
 		return
 	if _drop_target != null and is_instance_valid(_drop_target):
 		_do_drop()
@@ -6152,6 +6176,8 @@ func _foot_attack() -> void:
 	var ch := character
 	if ch.aiming:
 		ch.trigger()
+	elif _do_pull():
+		pass
 	elif _drop_target != null and is_instance_valid(_drop_target):
 		_do_drop()
 	elif _stealth_target != null and is_instance_valid(_stealth_target):
@@ -8762,6 +8788,8 @@ func _run_scenario() -> void:
 			await (load("res://tools/trangphuc_test.gd") as Script).call("run", self)
 		"leo":
 			await (load("res://tools/leo_test.gd") as Script).call("run", self)
+		"haguc":
+			await (load("res://tools/haguc_test.gd") as Script).call("run", self)
 		"noidao":
 			await (load("res://tools/noidao_test.gd") as Script).call("run", self)
 		"juice":

@@ -1133,6 +1133,14 @@ static func _ual2_library() -> AnimationLibrary:
 ##   wall: tay bám quanh y ≈ 1,86–2,08; hang: tay bám ở y = ClimbPose.HANG_Y (2,12).
 ##   mantle: lúc progress = 0 tay đặt trên mép cao ≈ 1,06 m, cách 0,41 m phía trước (animation tại chỗ,
 ##   nơi gọi tự dời nhân vật lên và tới trước theo progress).
+func set_yank(k: float, side := "") -> void:
+	if _climb == null:
+		return
+	_climb.yank = k
+	if side != "":
+		_climb.yank_side = side
+
+
 func set_climb(mode: String, phase: float, progress := 0.0) -> void:
 	if _climb == null:
 		_climb = ClimbPose.new()

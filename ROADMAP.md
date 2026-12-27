@@ -343,7 +343,8 @@ Bối cảnh (luật chung cho mọi công trình về sau):
 
 ## Giai đoạn AN — còn thiếu so với game cướp biển thế giới mở (Khang giao 27/12: xem lại AC4)
 - [ ] AN1 Lén lút giữa đám đông: đi lẫn vào nhóm người, nấp xe rơm, móc túi, nghe lén, bám theo
-- [ ] AN2 Hạ gục từ trên cao, từ mép tường, từ chỗ nấp; ống thổi phi tiêu (ngủ / hoá điên)
+- [x] AN2 Hạ gục từ trên cao, từ mép tường, từ chỗ nấp; ống thổi phi tiêu (ngủ / hoá điên)
+  Lao từ trên cao và ống tiêu đã có từ trước (T1, T3). Thêm (`scripts/silent_kill.gd`): bám dưới mép vách kéo lính ngã xuống; bám lan can tàu địch kéo thuỷ thủ ngã xuống biển; cúi trong bụi kéo lính vào, xác khuất trong bụi nên đồng bọn không thấy. Bám vách mà huýt sáo thì lính tới đúng mép trên đầu. Kịch bản `haguc`
 - [ ] AN3 Đồn điền và kho hàng: lấy chìa khoá, mở kho, chuông báo động
 - [x] AN4 Quán rượu: trò chơi bàn, xúc xắc, ẩu đả, tin đồn
 - [ ] AN5 Điểm quan sát mở bản đồ; hang buôn lậu dưới nước (hang: xong ở AM3); đoàn tàu chở hàng có hộ tống; thuỷ thủ hát trên tàu

@@ -23,6 +23,7 @@ var max_hp := 80.0
 var display_name := "Hải tặc"
 var human: Human
 var ship: Ship = null
+var flung := false             # đang bị kéo ngã khỏi mép / vào bụi: scripts/silent_kill.gd lo chuyển động
 ## Có mang súng: súng thấy được trên người. Một nửa số đó đeo súng dài, chia sẵn từ đầu (không đổi súng trước mắt).
 var has_pistol := false:
 	set(on):
@@ -1598,6 +1599,8 @@ var _far_off := false
 
 
 func _physics_process(delta: float) -> void:
+	if flung:
+		return
 	if _far_off and trav.is_empty() and (Engine.get_physics_frames() + get_instance_id()) % 2 == 0:
 		_owed += delta
 		return

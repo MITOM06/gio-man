@@ -113,6 +113,7 @@ var _jam_t := 0.0                # move_and_slide không nhích được tí nà
 var _jam_n := 0                  # kẹt liên tiếp mấy lần quanh một chỗ: lần sau thử nhấc sang chỗ khác
 var _jam_at := Vector3.INF
 var _climb_phase := 0.0
+var _yank_t := -1.0            # đang kéo người khỏi mép: 0..1
 var _mantle: Dictionary = {}
 var _hull_side := 1.0
 var _boost := 0.0                # lực bật lên khi nhảy trên tường
@@ -1017,6 +1018,11 @@ func _physics_process(delta: float) -> void:
 		_apply_cam(delta)
 		return
 	_wall_cd = maxf(0.0, _wall_cd - delta)
+	if _yank_t >= 0.0:
+		_do_yank(delta)
+		ix = 0.0
+		iy = 0.0
+		blocked = true
 	if level == "wall":
 		_do_wall(delta, ix, iy, blocked)
 		_apply_cam(delta)
@@ -1757,6 +1763,23 @@ func _drop_off(vel: Vector3) -> void:
 	_fall_top = global_position.y
 	_wall_cd = 0.35
 	_set_pose("")
+
+
+## Một tay với lên mép kéo người đứng trên ngã ra ngoài (scripts/silent_kill.gd). side > 0: sang bên phải mình.
+func yank(side: float) -> void:
+	_yank_t = 0.0
+	_act_t = 1.1
+	_set_pose("wall" if level == "wall" else "hang")
+	human.set_yank(0.001, "R" if side > 0.0 else "L")
+
+
+func _do_yank(delta: float) -> void:
+	if _yank_t < 0.0:
+		return
+	_yank_t += delta / 1.1
+	human.set_yank(clampf(_yank_t, 0.001, 1.0) if _yank_t < 1.0 else 0.0)
+	if _yank_t >= 1.0:
+		_yank_t = -1.0
 
 
 func _wall_pose(moving: bool) -> void:
