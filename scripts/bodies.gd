@@ -12,6 +12,7 @@ const DY := 1.2              # chênh cao hơn thì coi như khác tầng
 const NEAR_R := 60.0         # chỉ xét quanh chỗ đang nhìn
 const MAX_PUSH := 0.12       # m mỗi bước vật lý
 const GHOST_T := 1.2
+const AROUND: Array[Vector2i] = [Vector2i(-1, -1), Vector2i(-1, 0), Vector2i(-1, 1), Vector2i(0, -1), Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, -1), Vector2i(1, 0), Vector2i(1, 1)]
 
 const FREE := 0
 const PLAYER := 1
@@ -95,9 +96,10 @@ func _solve(list: Array, grids: Dictionary) -> bool:
 			continue
 		var g: Dictionary = grids[a.space]
 		var c := Vector2i(floori(a.pos.x), floori(a.pos.z))
-		for dx in [-1, 0, 1]:
-			for dz in [-1, 0, 1]:
-				for j: int in g.get(c + Vector2i(dx, dz), []):
+		for off: Vector2i in AROUND:
+			var near: Variant = g.get(c + off)
+			if near != null:
+				for j: int in near:
 					if j <= i:
 						continue
 					var b: Body = list[j]

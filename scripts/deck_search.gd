@@ -4,19 +4,24 @@ extends RefCounted
 ## đã kẹt nên không tốn gì lúc đi bình thường.
 ## AF6: dò rải ra nhiều khung. Trước đây mỗi lần dò bị cắt ở 5 ms, máy bận thì chỉ quét được hơn một mét quanh chân:
 ## khe giữa xuồng cứu sinh và miệng hầm không bao giờ dò ra lối, người ta bị nhấc xuyên qua đồ.
+## AJ: mọi lần dò trên một con tàu dùng chung lưới gắn theo tàu và nhớ ô nào sang được ô nào (_hops): boong không đổi thì
+## lần sau chỉ tra bảng. Trước đây mỗi người đi thử lại từng bước 6 cm, lúc áp mạn riêng việc này tốn 3 ms mỗi bước vật lý.
 
 const STEP := 0.3
 const MAX_NODES := 2500
 const FINE_STEP := 0.15          # khe hẹp mà lưới thô bỏ sót
 const FINE_NODES := 6000
 const HOP := 0.06               # dài một bước thử, cỡ bước đi thật mỗi khung
+const LYING_R := 0.45            # quanh đầu, ngực, hông, chân người nằm
+const LYING_COST := 1.2
 const NEAR := 0.1                # tới cách đích chừng này là tới hẳn
-const FRAME_USEC := 3000         # cả tàu dùng chung chừng này µs mỗi khung vật lý
+const FRAME_USEC := 1200         # cả tàu dùng chung chừng này µs mỗi khung vật lý
 const DIRS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
 
 static var free_run := false     # kiểm thử: dò một mạch, không chia khung
 static var _frame := -1
 static var _left := 0
+static var _memo := {}           # id tàu -> {"key": chữ ký boong, "p": prof, "hops": {}} (hops: Vector4i(ô, tầng cao, hướng) -> chỗ tới, INF = không qua được)
 
 var whole := false               # dò một mạch trong một lần gọi step (lúc dựng tàu)
 var done := false
@@ -32,8 +37,10 @@ var _max: int
 var _nodes: Array
 var _parent: Array = [-1]
 var _cost: Array = [0.0]
-var _seen := {Vector2i.ZERO: 0}
-var _cells: Array = [Vector2i.ZERO]
+var _seen := {}
+var _cells: Array = []
+var _hops: Dictionary
+var _dead := {}                  # ô nằm đè lên người đang nằm: đi qua thì tính đắt thêm, còn lối khác thì vòng qua
 var _open: Array = [0]           # sắp theo điểm, rẻ nhất nằm cuối (_keys giữ -điểm để bsearch)
 var _keys: Array = [0.0]
 var _best := 0
@@ -51,6 +58,11 @@ func _init(s: Ship, from: Vector3, to: Vector3, below_ok: bool, fine := false) -
 	_grid = FINE_STEP if fine else STEP
 	_max = FINE_NODES if fine else MAX_NODES
 	_nodes = [from]
+	var c0 := Vector2i(roundi(from.x / _grid), roundi(from.z / _grid))
+	_cells = [c0]
+	_seen[c0] = 0
+	_hops = _memo_of(s)
+	_mark_lying(s)
 	_start_d = Vector2(to.x - from.x, to.z - from.z).length()
 	_best_d = _start_d
 
@@ -78,22 +90,22 @@ func step() -> bool:
 			var cell: Vector2i = _cells[cur] + d
 			if _seen.has(cell):
 				continue
-			var want := Vector2(_from.x, _from.z) + Vector2(cell) * _grid
+			var want := Vector2(cell) * _grid
 			var move := want - Vector2(at.x, at.z)
-			var q := _hop(at, want)
-			# Bị chặn hoặc bị đẩy lệch xa khỏi ô muốn tới thì coi như ô đó không đi được từ đây.
-			if Vector2(q.x, q.z).distance_to(want) > _grid * 0.4:
+			var q := _edge(cur, at, cell, want)
+			if q == Vector3.INF:
 				continue
 			_seen[cell] = _nodes.size()
 			var dd := g.distance_to(Vector2(q.x, q.z))
-			var key := -(float(_cost[cur]) + move.length() + dd)
+			var cost: float = float(_cost[cur]) + move.length() + (LYING_COST if _dead.has(cell) and absf(float(_dead[cell]) - q.y) < 0.8 else 0.0)
+			var key := -(cost + dd)
 			var slot := _keys.bsearch(key)
 			_keys.insert(slot, key)
 			_open.insert(slot, _nodes.size())
 			_cells.append(cell)
 			_nodes.append(q)
 			_parent.append(cur)
-			_cost.append(float(_cost[cur]) + move.length())
+			_cost.append(cost)
 			# Đứng ngay dưới chân đích nhưng khác bậc boong thì chưa phải là tới.
 			if dd < _best_d and absf(q.y - goal.y) < 0.6:
 				_best_d = dd
@@ -105,6 +117,77 @@ func step() -> bool:
 	_left -= Time.get_ticks_usec() - t0
 	done = true
 	return true
+
+
+## Lưới giờ chung cho cả tàu nên ai cũng ra cùng một lối: lối đó có xác thì cả đám giẫm lên. Đánh dấu để dò vòng qua.
+func _mark_lying(s: Ship) -> void:
+	var k := ceili(LYING_R / _grid)
+	for c: Variant in s.crew:
+		if not is_instance_valid(c) or not (c as Node).has_meta("lay"):
+			continue
+		var pts: Array = (c as Node).get_meta("lay")
+		for i in pts.size():
+			var at: Vector3 = pts[i][0]
+			var mid := Vector2i(roundi(at.x / _grid), roundi(at.z / _grid))
+			for x in range(-k, k + 1):
+				for z in range(-k, k + 1):
+					var cell := mid + Vector2i(x, z)
+					if (Vector2(cell) * _grid).distance_to(Vector2(at.x, at.z)) < LYING_R:
+						_dead[cell] = (c as Node3D).position.y
+
+
+## Từ nút cur (đang ở at) sang ô cell: chỗ đứng được, INF nếu bị chặn hoặc bị đẩy lệch xa khỏi ô muốn tới. Nút đầu là
+## chỗ người đang đứng, lệch lưới, nên không nhớ. Mỗi ô có đúng một chỗ đứng chung cho mọi lần dò: đi tới lệch chỗ đó thì
+## phải bước thử được nốt sang, nhờ vậy bảng nhớ luôn là lối đã đi thử thật.
+func _edge(cur: int, at: Vector3, cell: Vector2i, want: Vector2) -> Vector3:
+	var key := Vector4i.ZERO
+	if cur > 0:
+		var c: Vector2i = _cells[cur]
+		key = Vector4i(c.x, c.y, _band(at.y), (cell.x - c.x + 1) * 3 + cell.y - c.y + 1)
+		var known: Variant = _hops.get(key)
+		if known != null:
+			return known
+	var q := _hop(at, want)
+	if Vector2(q.x, q.z).distance_to(want) > _grid * 0.4:
+		q = Vector3.INF
+	else:
+		var spot := Vector4i(cell.x, cell.y, _band(q.y), -1)
+		var home: Variant = _hops.get(spot)
+		if home == null:
+			_hops[spot] = q
+		elif not q.is_equal_approx(home):
+			var h: Vector3 = home
+			q = h if _hop(q, Vector2(h.x, h.z)).distance_to(h) < 0.03 else Vector3.INF
+	if cur > 0:
+		_hops[key] = q
+		# Sang được mà không đổi bậc thì về cũng được: nhớ luôn chiều ngược (nấc cao thì chỉ nhảy xuống được, phải thử riêng).
+		if q != Vector3.INF and absf(q.y - at.y) < 0.05:
+			var c2: Vector2i = _cells[cur]
+			_hops[Vector4i(cell.x, cell.y, _band(q.y), (c2.x - cell.x + 1) * 3 + c2.y - cell.y + 1)] = at
+	return q
+
+
+## Tầng cao (nấc 25 cm) kèm kiểu dò, để ô trên boong lái không lẫn với ô trong cabin ngay bên dưới.
+func _band(y: float) -> int:
+	return roundi(y * 4.0) * 4 + (2 if _below else 0) + (1 if _grid < STEP else 0)
+
+
+## Bảng nhớ của tàu s; boong có thêm bớt đồ, cửa đóng mở hay tàu đổi khuôn thì bỏ bảng cũ.
+static func _memo_of(s: Ship) -> Dictionary:
+	var k := [s.obstacles.hash(), (s.built.get("obstacles_hold", []) as Array).hash()]
+	if s.prof.has("doors"):
+		for id: String in ShipLayout.doors(s.prof):
+			k.append(ShipLayout.door_open(s.prof, id))
+	var sid := s.get_instance_id()
+	var m: Dictionary = _memo.get(sid, {})
+	if m.is_empty() or m.key != k or not is_same(m.p, s.prof):
+		if _memo.size() > 6:
+			for i: int in _memo.keys():
+				if not is_instance_id_valid(i):
+					_memo.erase(i)
+		m = {"key": k, "p": s.prof, "hops": {}}
+		_memo[sid] = m
+	return m.hops
 
 
 ## Từ nút i bước tới được đúng đích: thêm đích làm nút cuối.
