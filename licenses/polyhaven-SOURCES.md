@@ -91,6 +91,17 @@ Trang của mỗi món: `https://polyhaven.com/a/<tên gốc>`.
 | spoon, board, watch, bread, apple, onion | wooden_spoon, wooden_cutting_board, vintage_pocket_watch, croissant, food_apple_01, yellow_onion |
 | tex/tex_* | worn_planks, old_wooden_floor_02, herringbone_parquet, terracotta_floor_tiles, rough_linen, quatrefoil_jacquard_fabric, floral_jacquard, dark_paneled_wood, beige_wall_001 |
 
+## Quán rượu (`assets/tavern/tex/`, `assets/house/`, ROADMAP AN4, tải 2026-12-27)
+
+Ảnh 1K và mô hình của Poly Haven, **CC0 1.0**. Tải bằng `tools/fetch_tavern_assets.py` (kiểm md5 theo danh mục của họ), nén lại bằng `sips`.
+Trang của mỗi món: `https://polyhaven.com/a/<tên gốc>`.
+
+| File trong repo | Tài nguyên gốc |
+|---|---|
+| assets/house/ship_model.res | dutch_ship_medium |
+| assets/house/stool_log.res | wooden_stool_02 |
+| assets/tavern/tex/*_a/_n/_o.jpg | wood_table_worn, rough_wood, medieval_red_brick, red_brick_plaster_patch_02, rough_plaster_brick_04, plastered_wall_03, old_wood_floor, weathered_brown_planks (tên file = tên gốc) |
+
 ## Tranh treo trong nhà dân (`assets/house/tex/tex_tranh_*`, ROADMAP AM2, tải 2026-12-27)
 
 Ảnh Open Access của **The Metropolitan Museum of Art**, **CC0 1.0** (https://www.metmuseum.org/about-the-met/policies-and-documents/open-access),
