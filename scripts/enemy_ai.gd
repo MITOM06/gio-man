@@ -133,10 +133,12 @@ func _physics_process(delta: float) -> void:
 		dist = to_p.length()
 
 	var merchant := ship.faction == "merchant"
-	var weak := ship.hp < ship.max_hp * 0.25
+	var weak := ship.hp < ship.max_hp * 0.25 and not bool(ship.spec.get("fireship", false))
 	var fleeing := target_ok and ((not merchant and weak and dist < SEE_R) or (merchant and dist < SEE_R + 200.0))
 	var engaging := target_ok and not merchant and not weak and dist < ENGAGE_R
 
+	if engaging and _fire_run(to_p.normalized(), dist):
+		return
 	if fleeing:
 		_steer_to(-to_p.normalized())
 		ship.sail_level = 2
@@ -171,6 +173,48 @@ func _physics_process(delta: float) -> void:
 			_pick_waypoint()
 		_steer_to(to_w.normalized())
 		ship.sail_level = 1
+
+
+# ---------- Tàu hoả công (Game.SHIPS "fireship") ----------
+
+const LIGHT_R := 95.0            # khoảng cách hai mép thân thì châm lửa
+const BURST_R := 5.0             # còn chừng này thì nổ
+var _lit := -1.0                 # >= 0: đã châm lửa được bấy nhiêu giây
+var _hailed := false
+
+
+## Lao thẳng vào mục tiêu, tới gần thì châm lửa, áp sát thì nổ tung. Bắn chìm nó từ xa thì thôi. false = không phải tàu hoả công.
+func _fire_run(dir: Vector3, dist: float) -> bool:
+	if not bool(ship.spec.get("fireship", false)) or ship.has_meta("doomed"):
+		return false
+	var lead := target.global_position + target.velocity * clampf(dist / maxf(ship.max_speed(), 1.0), 0.0, 6.0) - ship.global_position
+	lead.y = 0.0
+	_steer_to(lead.normalized() if lead.length() > 1.0 else dir)
+	ship.sail_level = 2
+	var local := target.to_local(ship.global_position)
+	var gap := Vector2(maxf(absf(local.x) - target.half_beam, 0.0), maxf(absf(local.z) - target.half_len, 0.0)).length() - ship.half_beam
+	if target == world.get("player_ship") and not _hailed and dist < 320.0:
+		_hailed = true
+		Game.say(tr("Tàu hoả công đang lao tới! Nó chở đầy dầu hắc và thuốc súng, bắn chìm hoặc né đi."))
+	if _lit < 0.0:
+		if gap < LIGHT_R:
+			_lit = 0.0
+			for t: float in [0.30, 0.52, 0.72]:
+				var z := ShipLayout.z_of(ship.prof, t)
+				ship.add_hazard("fire", ShipLayout.off_hole(ship.prof, Vector3(0.6, ShipLayout.floor_y(ship.prof, 0.6, z), z)), 0)
+		return true
+	_lit += get_physics_process_delta_time()
+	if gap < BURST_R or _lit > 45.0:
+		var at := ship.global_position + Vector3.UP * 3.0
+		FX.explosion(ship.get_parent(), at + dir * ship.half_len * 0.4, 1.6)
+		Blast.splash(world, ship, at, FIRE_POWER)
+		ship.set_meta("no_splash", true)
+		ship.hp = 0.0
+		ship.call("_start_sinking")
+	return true
+
+
+const FIRE_POWER := 2.0
 
 
 func _try_fire(player: Ship, dist: float) -> void:

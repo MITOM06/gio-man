@@ -286,6 +286,7 @@ func _physics_process(delta: float) -> void:
 	target *= lerpf(0.6, 1.0, clampf(hp / max_hp * 2.0, 0.0, 1.0))
 	# Buồm rách: hứng gió kém.
 	target *= ShipDamage.speed_factor(sail_tear)
+	target *= lerpf(1.0, OAR_PUSH, _oar_row)
 	if slow_t > 0.0:
 		slow_t = maxf(0.0, slow_t - delta)
 		target *= 0.55
@@ -361,8 +362,28 @@ func _update_wheel(delta: float) -> void:
 		w.rotation.z = -wheel_angle
 
 
+## Xebec có mái chèo dài: chạy nửa buồm hoặc quay trở thì ra chèo, căng hết buồm / neo / áp mạn thì kéo chèo vào.
+const OAR_PUSH := 1.18           # nửa buồm + chèo: nhanh thêm chừng này
+var _oar_row := 0.0
+var _oar_ph := 0.0
+
+
+func _update_oars(delta: float) -> void:
+	var o := visual.get_node_or_null("Oars") as MeshInstance3D
+	if o == null:
+		return
+	var out := not (sinking or anchored or boarded) and sail_level == 1
+	_oar_row = move_toward(_oar_row, 1.0 if out else 0.0, delta * 0.5)
+	o.visible = _oar_row > 0.01
+	if o.visible:
+		_oar_ph = fposmod(_oar_ph + delta * (1.5 + 0.10 * absf(speed)), TAU)
+		o.set_instance_shader_parameter("row", smoothstep(0.0, 1.0, _oar_row))
+		o.set_instance_shader_parameter("phase", _oar_ph)
+
+
 func _process(delta: float) -> void:
 	_update_sails(delta)
+	_update_oars(delta)
 	_update_wheel(delta)
 	# Đồ đạc và đèn dưới boong chỉ cần khi camera ở gần.
 	var cam := get_viewport().get_camera_3d()

@@ -4593,6 +4593,9 @@ func _process(delta: float) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if hud.modal != "" else Input.MOUSE_MODE_CAPTURED
 	Sfx.listener = focus_position()
 	GeoKit.pump()
+	if Engine.get_process_frames() % 30 == 0:
+		# Cửa sổ và đèn tàu sáng dần lúc nhá nhem, cùng ngưỡng với đèn bão trong daynight.gd (sun_e < 0,8; hệ số nắng 1,6).
+		ShipBuilder.set_night(clampf(1.0 - float(sky_base.sun) / 1.28, 0.0, 1.0))
 	_whistle_cd = maxf(0.0, _whistle_cd - delta)
 	combatants = combatants.filter(func(c: Variant) -> bool: return is_instance_valid(c))
 

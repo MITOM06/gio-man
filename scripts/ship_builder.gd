@@ -430,7 +430,7 @@ static func _kit_part(model: String) -> Dictionary:
 	if _props == null:
 		_props = load("res://assets/ship/props.res")
 	if not _props.parts.has(model):
-		push_error("không có đồ vật: " + model)
+		push_error("không có đồ vật: " + model)      # no-tr
 		return {}
 	return _props.parts[model]
 
@@ -1708,7 +1708,38 @@ const BOAT_SPOTS := {
 	"en_bien": [Vector2(-0.62, -2.5)], "hai_yen": [Vector2(-0.7, -2.7)], "song_bac": [Vector2(-0.8, -3.6)],
 	"manh_ho": [Vector2(0.0, 3.3)], "bao_tap": [Vector2(0.0, 3.6)], "than_phong": [Vector2(0.0, 4.2)],
 	"hoang_long": [Vector2(-1.45, 5.0), Vector2(1.45, 5.0)], "long_vuong": [Vector2(-1.7, 6.0), Vector2(1.7, 6.0)],
+	"sam_dem": [Vector2(-1.2, -4.3)], "dieu_hau": [Vector2(-1.2, -2.5)], "hai_thuong": [Vector2(-1.2, -5.0)],
+	"mui_lao": [Vector2(0.0, 4.5)], "kinh_ngu": [Vector2(-1.45, -4.6)], "duoc_troi": [Vector2(-1.0, -0.6)],
+	"dong_an": [Vector2(-1.45, 4.5), Vector2(1.45, 4.5)], "kho_vang": [Vector2(-0.15, -6.0), Vector2(-2.5, -6.0)],
+	"thanh_tri": [Vector2(-1.7, 5.5), Vector2(1.7, 5.5)],
 }
+
+
+static var _boat_mats := {}
+
+
+## Xuồng gác trên tàu: gỗ của xuồng săn nhưng trầm lại cho hợp boong; tàu cướp biển thì sẫm và bạc hẳn.
+static func boat_node(cx: Dictionary, sc: Vector3) -> MeshInstance3D:
+	var wb := MeshInstance3D.new()
+	wb.mesh = Whaleboat.mesh(true)
+	wb.scale = sc
+	wb.visibility_range_end = 450.0
+	var shabby: bool = cx.col.shabby
+	for i in wb.mesh.get_surface_count():
+		var m := wb.mesh.surface_get_material(i) as StandardMaterial3D
+		if m == null:
+			continue
+		var key := "%d_%s" % [m.get_instance_id(), shabby]
+		if not _boat_mats.has(key):
+			var d := m.duplicate() as StandardMaterial3D
+			var c := m.albedo_color
+			var grey := Color(c.v, c.v * 0.92, c.v * 0.80)
+			c = c.lerp(grey, 0.55 if shabby else 0.25)
+			d.albedo_color = c.darkened(0.55 if shabby else 0.30)
+			d.roughness = 0.9
+			_boat_mats[key] = d
+		wb.set_surface_override_material(i, _boat_mats[key])
+	return wb
 
 
 ## Xuồng nằm trên giá giữa boong (cùng thân gỗ với xuồng săn, whaleboat.gd). Nút "DeckBoat<i>" để ẩn khi
@@ -1730,11 +1761,9 @@ static func _build_boats(cx: Dictionary) -> void:
 			y_lo = minf(y_lo, y)
 			y_hi = maxf(y_hi, y)
 		var keel := y_hi + 0.10
-		var wb := MeshInstance3D.new()
+		var wb := boat_node(cx, sc)
 		wb.name = "DeckBoat%d" % i
-		wb.mesh = Whaleboat.mesh(true)
-		wb.transform = Transform3D(Basis.from_scale(sc), Vector3(at.x, keel + 0.34 * sc.y, at.y))
-		wb.visibility_range_end = 450.0
+		wb.position = Vector3(at.x, keel + 0.34 * sc.y, at.y)
 		(cx.root as Node3D).add_child(wb)
 		# Giá đỡ: hai đà ngang dưới sống và hai nêm chèn mỗi đà.
 		for dz: float in [-1.9 * sc.z, 1.9 * sc.z]:
@@ -2063,12 +2092,15 @@ static func _build_low_guns(cx: Dictionary, low: Array, wood: Color) -> void:
 
 
 ## Một nòng pháo gang đúc (gốc ở mặt vỏ tàu, nòng chĩa theo +X): núm đuôi, vành đế, các đai gờ, miệng loe, lòng nòng.
-static func _barrel_geo(g: Geo) -> void:
-	var prof := [Vector2(0.0, -1.52), Vector2(0.045, -1.51), Vector2(0.062, -1.47), Vector2(0.045, -1.43), Vector2(0.032, -1.40), Vector2(0.06, -1.375), Vector2(0.13, -1.36), Vector2(0.165, -1.33),
+## Dáng nòng pháo tiện: (bán kính, vị trí dọc nòng), miệng nòng ở 0,60.
+const GUN_PROF := [Vector2(0.0, -1.52), Vector2(0.045, -1.51), Vector2(0.062, -1.47), Vector2(0.045, -1.43), Vector2(0.032, -1.40), Vector2(0.06, -1.375), Vector2(0.13, -1.36), Vector2(0.165, -1.33),
 		Vector2(0.200, -1.32), Vector2(0.200, -1.275), Vector2(0.182, -1.265), Vector2(0.176, -0.90), Vector2(0.186, -0.89), Vector2(0.186, -0.855), Vector2(0.168, -0.845), Vector2(0.158, -0.50),
 		Vector2(0.167, -0.49), Vector2(0.167, -0.455), Vector2(0.146, -0.445), Vector2(0.118, 0.26), Vector2(0.127, 0.27), Vector2(0.127, 0.295), Vector2(0.116, 0.305), Vector2(0.120, 0.42),
 		Vector2(0.150, 0.52), Vector2(0.156, 0.56), Vector2(0.142, 0.60), Vector2(0.074, 0.602), Vector2(0.070, 0.50)]
-	g.lathe(Vector3.ZERO, Vector3.RIGHT, prof, mat_of(Color(0.115, 0.112, 0.11), M_IRON), 14)
+
+
+static func _barrel_geo(g: Geo) -> void:
+	g.lathe(Vector3.ZERO, Vector3.RIGHT, GUN_PROF, mat_of(Color(0.115, 0.112, 0.11), M_IRON), 14)
 	g.cyl(Vector3(0.50, 0, 0), Vector3(0.505, 0, 0), 0.071, 0.071, C_VOID, 12, true)
 	g.box(Vector3(-1.10, 0.19, 0), Vector3(0.12, 0.03, 0.07), C_IRON)      # lỗ mồi
 	for sz: float in [1.0, -1.0]:
@@ -3127,7 +3159,7 @@ static func _begin_job(spec: Dictionary, faction: String) -> Dictionary:
 	}
 	var cx := {
 		"p": p, "col": col, "spec": spec, "faction": faction, "root": root, "out": out, "hold": hold,
-		"det": Geo.new(), "glass": Geo.new(), "kit": Kit.new(), "rope": Ropes.new(),
+		"det": Geo.new(), "fine": Geo.new(), "glass": Geo.new(), "kit": Kit.new(), "rope": Ropes.new(),
 		"hold_det": Geo.new(), "hold_glass": Geo.new(), "hold_kit": Kit.new(),
 		"sc": clampf(L / 30.0, 0.72, 1.35),
 		"mast_r": 0.12 + L * 0.006,
@@ -3145,10 +3177,19 @@ static func _begin_job(spec: Dictionary, faction: String) -> Dictionary:
 	steps.append(_build_lamps.bind(cx))
 	steps.append_array(_hold_steps(cx))
 	steps.append(_build_cabin.bind(cx))
+	steps.append(ShipSpecial.build.bind(cx))
+	steps.append(DeckClutter.build.bind(cx))
 	steps.append(_finish_deck.bind(cx))
 	steps.append(_finish_hold.bind(cx))
 	steps.append(_ladder_mesh.bind(p, _ladder_key(spec)))
 	return {"cx": cx, "out": out, "steps": steps, "i": 0}
+
+
+## Đồ bày trên boong: từ xa mạn tàu che gần hết, thôi vẽ.
+static func _near(root: Node3D, n: MeshInstance3D, reach: float) -> void:
+	n.visibility_range_end = reach
+	n.visibility_range_end_margin = 20.0
+	root.add_child(n)
 
 
 ## Gộp mọi hình phần trên boong thành nút.
@@ -3165,7 +3206,9 @@ static func _finish_deck(cx: Dictionary) -> void:
 	root.add_child((cx.det as Geo).node("Detail", _detail_mat(cx.col.age)))
 	root.add_child((cx.glass as Geo).node("Glass", _glass_mat(), false))
 	if (cx.kit as Kit).v.size() > 0:
-		root.add_child((cx.kit as Kit).node("Props"))
+		_near(root, (cx.kit as Kit).node("Props"), 260.0)
+	if (cx.fine as Geo).v.size() > 0:
+		_near(root, (cx.fine as Geo).node("Fine", _detail_mat(cx.col.age)), 220.0)
 	var ropes := (cx.rope as Ropes).node("Ropes")
 	ropes.visibility_range_end = 420.0
 	ropes.visibility_range_end_margin = 40.0

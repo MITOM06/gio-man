@@ -1462,7 +1462,7 @@ static func _warship(site: DiveSite) -> void:
 		var prof: Dictionary = built["profile"]
 		for s: Dictionary in built["sails"]:
 			(s["node"] as Node3D).queue_free()
-		for nm: String in ["Ropes", "Rigging", "Flag", "Wheel"]:
+		for nm: String in ["Ropes", "Rigging", "Flag", "Wheel", "Fine", "Props"]:
 			var dn := root.get_node_or_null(nm)
 			if dn != null:
 				dn.queue_free()

@@ -315,7 +315,7 @@ func _break_masts(spec: Dictionary, p: Dictionary, side: float) -> void:
 				best = i
 		return c.y < float(cuts[best])
 	# Dây chằng, thang dây mục hết (để lại sẽ thành bậc thang lơ lửng).
-	for nm2: String in ["Ropes", "Rigging"]:
+	for nm2: String in ["Ropes", "Rigging", "Fine", "Props", "Oars"]:      # đồ bày trên boong đã trôi mất
 		var rn := wreck.get_node_or_null(nm2) as Node3D
 		if rn != null:
 			rn.visible = false

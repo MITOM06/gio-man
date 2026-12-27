@@ -127,6 +127,16 @@ func _one(dir: String, item: String) -> void:
 			_cam.position = Vector3(o.x + B * 0.16, ShipLayout.floor_y(p, 0, z) + 1.7, z)
 			target = Vector3(o.x - B * 0.10, _cam.position.y - 0.45, z - 6.0)
 			_cam.fov = 70.0
+		"rail", "raill":      # đứng giữa boong nhìn sang mạn phải / trái
+			var z := L * 0.12
+			for q: String in opt:
+				if q.begins_with("z"):
+					z = float(q.substr(1))
+			var sx := 1.0 if view == "rail" else -1.0
+			var hw := ShipLayout.deck_half_width(p, z)
+			_cam.position = Vector3(o.x + (hw - 4.6) * sx, ShipLayout.floor_y(p, 0, z) + 1.9, z)
+			target = Vector3(o.x + hw * sx, _cam.position.y - 1.35, z)
+			_cam.fov = 75.0
 		"helm":
 			target = o + ShipLayout.helm_pos(p) + Vector3(0, 0.9, -1.0)
 			_cam.position = o + ShipLayout.helm_pos(p) + Vector3(1.4, 2.0, 2.0)
@@ -173,6 +183,13 @@ func _one(dir: String, item: String) -> void:
 	# Trong game khoang chỉ hiện (cùng đèn của nó) khi có người ở dưới.
 	(first.hold as Node3D).visible = view in ["hold", "hold2", "cabin"]
 	for n: Node in holder.get_children():
+		if n.has_node("Oars"):
+			var oars := n.get_node("Oars") as MeshInstance3D
+			oars.visible = opt.has("oar") or opt.has("row")
+			oars.set_instance_shader_parameter("row", 1.0)
+			oars.set_instance_shader_parameter("phase", 4.4)
+		if n.has_node("HatchDark"):
+			(n.get_node("HatchDark") as Node3D).visible = not (first.hold as Node3D).visible
 		if n != first.root:
 			(n.get_node("Hold") as Node3D).visible = false
 	_cam.look_at(target)

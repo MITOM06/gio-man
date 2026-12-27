@@ -9,7 +9,7 @@ extends RefCounted
 
 const RADIUS := 0.2             # khoảng hở quanh camera (near plane 0.12, fov 65)
 const MIN_AREA := 0.02          # tam giác nhỏ hơn chừng này (m²) không chắn camera
-const SKIP := ["Rigging", "Ropes", "Ladders", "Flag"]
+const SKIP := ["Rigging", "Ropes", "Ladders", "Flag", "Oars", "Fine"]
 
 static var _tm := {}            # id mesh -> TriangleMesh (null = không có tam giác đáng kể)
 static var _tm_max := 64        # đông tới chừng này mục thì bỏ mục của mesh đã huỷ (tàu chìm, đổi cảnh)

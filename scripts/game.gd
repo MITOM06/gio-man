@@ -182,7 +182,7 @@ const SHIPS := [
 		"hp": 380.0, "speed": 20.5, "turn": 32.0, "reload": 4.2, "dmg": 11.0, "rig": "xebec", "oars": 9,
 		"form": {"bluff": 0.70, "fore": 0.42, "sf": 0.26, "sa": 0.22, "sw": 0.62, "fe": -1.0, "fh": 0.0, "qs": 0.76, "qh": 1.1, "rb": 4.2, "rs": 3.6, "sprit": 0.62},
 		"hull": Color(0.34, 0.20, 0.11), "stripe": Color(0.70, 0.30, 0.16), "sail": Color(0.92, 0.86, 0.72),
-		"desc": "Thân thon, ba buồm tam giác lớn, lặng gió thì chèo. Nhanh và lắm pháo, nhưng vỏ mỏng.",
+		"desc": "Thân thon, ba buồm tam giác lớn. Đi nửa buồm thì ra chèo cho nhanh. Lắm pháo, nhưng vỏ mỏng.",
 	},
 	{
 		"id": "kinh_ngu", "name": "Kình Ngư", "cls": "Tàu săn cá voi · 3 cột buồm", "price": 9000, "grade": 3, "sea_only": true,
@@ -190,7 +190,7 @@ const SHIPS := [
 		"hp": 440.0, "speed": 13.5, "turn": 22.0, "reload": 5.0, "dmg": 10.0, "rig": "bark", "whaler": true,
 		"form": {"bluff": 0.42, "fore": 0.27, "sf": 0.16, "sa": 0.12, "sw": 0.80, "tum": 0.06, "qh": 0.9, "fh": 0.7, "rb": 1.1, "rs": 0.8, "sprit": 1.0},
 		"hull": Color(0.11, 0.11, 0.11), "stripe": Color(0.78, 0.75, 0.66), "sail": Color(0.84, 0.79, 0.68),
-		"desc": "Lò nấu mỡ xây giữa boong, xuồng săn treo hai mạn. Cả tàu ám khói và mùi dầu cá.",
+		"desc": "Lò nấu mỡ xây ngay trên boong, xuồng săn gác trên giàn. Cả tàu ám khói và mùi dầu cá.",
 	},
 	{
 		"id": "duoc_troi", "name": "Đuốc Trôi", "cls": "Tàu hoả công · 2 cột buồm", "price": 1500, "grade": 2, "sea_only": true, "fireship": true,

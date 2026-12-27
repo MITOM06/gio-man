@@ -23,7 +23,7 @@ void fragment() {
 	float grime = smoothstep(0.72 - age * 0.50, 0.98 - age * 0.38, n1 * 0.75 + n2 * 0.45);
 	c = mix(c, c * vec3(0.50, 0.46, 0.42), grime * (0.35 + 0.5 * age));
 	c = mix(c, vec3(dot(c, vec3(0.33))) * vec3(1.03, 1.0, 0.94), 0.36 + 0.20 * age);
-	float spill = smoothstep(0.80 - age * 0.12, 0.84 - age * 0.10, texture(noise, UV * 0.23 + vec2(0.7, 0.1)).r) * step(0.45, age);
+	float spill = smoothstep(0.77 - age * 0.12, 0.87 - age * 0.10, texture(noise, UV * 0.23 + vec2(0.7, 0.1)).r) * step(0.45, age);
 	c = mix(c, vec3(0.10, 0.075, 0.055) * (0.6 + 0.6 * b.col.r), spill * 0.62);
 	c *= 1.0 + b.lip * 0.07;
 	c = mix(c, vec3(0.05, 0.043, 0.037), b.seam * 0.90);
@@ -35,8 +35,8 @@ void fragment() {
 	c = mix(c, c * 0.62, plug * 0.75);
 
 	ALBEDO = pow(max(c, vec3(0.0)), vec3(2.2));
-	ROUGHNESS = mix(0.80 - 0.14 * grime, 0.45, spill * 0.8);
-	SPECULAR = 0.35;
+	ROUGHNESS = 0.82 - 0.06 * grime - 0.06 * spill;      // vết loang đã khô: bóng lên thì ngược nắng thành mảng trắng
+	SPECULAR = 0.35 - 0.15 * spill;
 	NORMAL = bump(n, VERTEX, q, b.nrm, 0.9);
 	AO = 1.0 - 0.5 * b.seam;
 	AO_LIGHT_AFFECT = 0.35;

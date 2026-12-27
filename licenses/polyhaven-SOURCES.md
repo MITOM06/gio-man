@@ -36,10 +36,10 @@ xử lý và đóng gói bằng `tools/ship_assets.gd`. Dùng qua `scripts/ship_
 
 | File trong repo | Tài nguyên gốc | Trang |
 |---|---|---|
-| board_* (8 hàng ván vỏ) | weathered_brown_planks, brown_planks_03 | https://polyhaven.com/a/weathered_brown_planks , https://polyhaven.com/a/brown_planks_03 |
-| deck_* (8 hàng ván boong) | weathered_brown_planks, brown_planks_03 | như trên |
+| board_* (8 hàng ván vỏ) | weathered_brown_planks | https://polyhaven.com/a/weathered_brown_planks |
+| deck_* (8 hàng ván boong) | brown_planks_03 | https://polyhaven.com/a/brown_planks_03 |
 | spar_* (cột, xà) | rough_wood | https://polyhaven.com/a/rough_wood |
-| masks.png (sơn tróc, gỉ, hà) | wood_peeling_paint_weathered, rust_coarse_01; kênh hà vẽ bằng code | https://polyhaven.com/a/wood_peeling_paint_weathered , https://polyhaven.com/a/rust_coarse_01 |
+| masks.png (sơn tróc, gỉ, hà) | wood_peeling_paint_weathered, rusty_metal_04; kênh hà vẽ bằng code | https://polyhaven.com/a/wood_peeling_paint_weathered , https://polyhaven.com/a/rusty_metal_04 |
 | canvas_* (vải buồm) | rough_linen | https://polyhaven.com/a/rough_linen |
-| iron_* (gang, sắt rèn) | rusty_metal_04 | https://polyhaven.com/a/rusty_metal_04 |
+| iron_* (gang, sắt rèn) | rust_coarse_01 | https://polyhaven.com/a/rust_coarse_01 |
 | props.res, props_* | wine_barrel_01, wooden_barrels_01, wooden_crate_01, wooden_crate_02, wooden_bucket_01, wooden_bucket_02, wooden_lantern_01, wicker_basket_01, wooden_bowl_01, lion_head (giảm lưới); rương, dây cuộn, lưới, bao, sọ, xương, chai dựng bằng code | https://polyhaven.com/a/wine_barrel_01 (các tên khác: thay đuôi địa chỉ) |

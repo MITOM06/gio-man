@@ -97,7 +97,7 @@ static func _split_children(s: Ship, parent: Node3D, xf: Transform3D, fore: Node
 			_split_children(s, c, here, fore, aft, z0, cut)
 			continue
 		var mi := c as MeshInstance3D
-		if mi != null and mi.mesh is ArrayMesh and not (mi in sails) and mi != s.built.get("wheel") and not str(mi.name).begins_with("DeckBoat") and mi.get_child_count() == 0:
+		if mi != null and mi.mesh is ArrayMesh and not (mi in sails) and mi != s.built.get("wheel") and not str(mi.name).begins_with("DeckBoat") and not str(mi.name).begins_with("SkidBoat") and mi.get_child_count() == 0:
 			var box := here * mi.mesh.get_aabb()
 			if box.position.z < z0 + 1.4 and box.end.z > z0 - 1.4:
 				if not mi.visible:
@@ -171,7 +171,7 @@ static func _hole(s: Ship) -> void:
 	var cut := func(v: Vector3) -> float:
 		var d := v - c
 		return Vector3(d.x * 0.6, d.y, d.z * 0.75).length() - r - _jag(d.z, d.y) * 0.45
-	for nm: String in ["Hull", "Deck", "Detail"]:
+	for nm: String in ["Hull", "Deck", "Detail", "Fine"]:
 		var mi := s.visual.get_node_or_null(nm) as MeshInstance3D
 		if mi == null or not (mi.mesh is ArrayMesh):
 			continue

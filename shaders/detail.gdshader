@@ -67,8 +67,9 @@ void fragment() {
 		// Sắt: tôi đen, gỉ ở chỗ đọng nước.
 		vec3 t = texture(iron_a, uv * 1.3).rgb * 2.0;
 		float r = texture(masks, uv * 0.9 + 0.31).g;
-		float rust = smoothstep(0.62 - 0.34 * age, 0.95 - 0.25 * age, r * 0.7 + n1 * 0.6);
-		col = mix(c * t * 1.15, vec3(0.30, 0.145, 0.07) * t, rust * 0.85);
+		float rust = smoothstep(0.62 - 0.22 * age, 1.0 - 0.18 * age, r * 0.7 + n1 * 0.6);
+		vec3 tg = mix(vec3(dot(t, vec3(0.33))), t, 0.45);
+		col = mix(c * tg * 1.15, vec3(0.170, 0.095, 0.058) * tg, rust * 0.80);
 		rough = mix(0.46 + 0.2 * n1, 0.92, rust);
 		metal = mix(0.80, 0.10, rust);
 		nt = texture(iron_n, uv * 1.3).rgb;
