@@ -866,7 +866,7 @@ func _hold_act(delta: float) -> void:
 		# Nhúng cốc vào thùng nước trên miệng giếng, nâng lên, ngửa cổ uống, hạ xuống.
 		var up := smoothstep(1.0, 1.7, t) * (1.0 - smoothstep(3.3, 3.9, t))
 		var tip := smoothstep(1.7, 2.1, t) * (1.0 - smoothstep(3.0, 3.4, t))
-		var at := Vector3(-0.12, 0.98, 0.50).lerp(Vector3(-0.015, 1.545, 0.175), up)
+		var at := Vector3(-0.12, 0.98, 0.50).lerp(Vector3(-0.035, 1.625, 0.195), up)
 		pose.use_l = false
 		pose.hand_r = g * (at + Vector3(-0.055, -0.015, -0.015))
 		pose.axis_r = g.basis * Vector3(0.25, 0.9, 0.1)
@@ -885,7 +885,7 @@ func _hold_act(delta: float) -> void:
 		var bite := 0.0
 		for b: float in [0.9, 2.3, 3.7]:
 			bite = maxf(bite, smoothstep(b, b + 0.35, t) * (1.0 - smoothstep(b + 0.65, b + 1.0, t)))
-		var at := Vector3(0.0, 1.27, 0.27).lerp(Vector3(0.0, 1.535, 0.185), bite)
+		var at := Vector3(-0.02, 1.30, 0.30).lerp(Vector3(-0.035, 1.595, 0.250), bite)
 		pose.use_l = true
 		for sx: float in [-1.0, 1.0]:
 			var h := g * (at + Vector3(sx * 0.085, -0.02, -0.02))

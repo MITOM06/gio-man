@@ -226,7 +226,9 @@ static func _nguoi(o: Dictionary, rng: RandomNumberGenerator) -> void:
 	lk["so"][0] = Color(0.25 + 0.75 * nang if chung == "trang" else 0.2, float((lk["so"][5] as Color).g) * 0.55, 0, 0)
 	# --- Tóc, râu ---
 	if not o.has("hair"):
-		o["hair"] = 3 if tuoi > 0.8 and rng.randf() < 0.8 else ([0, 0, 1, 1, 1, 2, 2, 4][rng.randi() % 8] if chung == "trang" else (0 if rng.randf() < 0.7 else 1))
+		o["hair"] = 3 if tuoi > 0.8 and rng.randf() < 0.8 else ([0, 0, 1, 1, 1, 2, 2, 4][rng.randi() % 8] if chung == "trang" else (0 if chung == "den" or rng.randf() < 0.7 else 1))
+	if chung == "den" and not int(o["hair"]) % HAIRS.size() in [0, 3]:      # da đen: tóc râu đen hoặc bạc, dù bộ đồ xin màu khác
+		o["hair"] = 0
 	var toc := str(o.get("hair_style", lk["toc"]))
 	if chinh:
 		toc = "buoc"
@@ -481,8 +483,8 @@ static func _soan_ngon(ap: AnimationPlayer, sk: Skeleton3D) -> void:
 			_khep_chan(ap.get_animation(an), sk)
 
 
-## Dáng đứng nghỉ gốc dang chân như sắp đánh nhau. Khép hai cổ chân lại gần bề ngang hông: xoay đùi quanh khớp háng, bàn chân
-## giữ nguyên hướng (đế vẫn phẳng), hông nâng bù cho chân thẳng ra. Tính một lần trên dáng người tham chiếu.
+## Dáng đứng nghỉ gốc dang chân, xoạc trước sau như sắp đánh nhau. Đưa hai bàn chân về gần dưới hông, bớt xoè, gối gần thẳng:
+## giải hai khớp háng, gối cho từng khung; đế giày vẫn phẳng, vẫn đúng độ cao. Tính một lần trên dáng người tham chiếu.
 static func _khep_chan(a: Animation, sk: Skeleton3D) -> void:
 	var d := HumanBody.dang("m_thuong", sk)
 	var loc: Array = d["local"]
@@ -498,30 +500,78 @@ static func _khep_chan(a: Animation, sk: Skeleton3D) -> void:
 				return
 	if hr < 0 or hp < 0:
 		return
+	# Hông nằm trong hệ của xương gốc (trục đứng của nó là Z), phải đưa ra hệ của người rồi mới tính.
+	var cha := sk.get_bone_parent(sk.find_bone("DEF-hips"))
+	var goc: Transform3D = d["global"][cha] if cha >= 0 else Transform3D.IDENTITY
+	var mo := float(d["motion"])
 	var n_ := maxi(int(a.length * 15.0), 2)
-	var ra := {"hp": [], "thighL": [], "thighR": [], "footL": [], "footR": []}
+	var khung: Array = []
+	var bu := 1.0
 	for i in n_ + 1:
 		var t := a.length * i / n_
-		var goc := a.position_track_interpolate(hp, t)
-		var hong := Transform3D(Basis(a.rotation_track_interpolate(hr, t)), goc * float(d["motion"]))
-		var bu := 0.0
+		var hong := goc * Transform3D(Basis(a.rotation_track_interpolate(hr, t)), a.position_track_interpolate(hp, t) * mo)
+		var kh := {"hong": hong}
 		for s: String in ["L", "R"]:
 			var g := hong
-			var khop := {}
 			for b: String in ["thigh", "shin", "foot"]:
 				g = g * Transform3D(Basis(a.rotation_track_interpolate(tr_[b + s][0], t)), (loc[tr_[b + s][1]] as Transform3D).origin)
-				khop[b] = g
-			var p: Vector3 = (khop["thigh"] as Transform3D).origin
-			var r: Vector3 = (khop["foot"] as Transform3D).origin - p
-			var x := p.x + r.x
-			var tx := signf(x) * (0.085 + 0.30 * maxf(absf(x) - 0.085, 0.0)) if absf(x) > 0.085 else x
-			var dai := Vector2(r.x, r.y).length()
-			var ry := -sqrt(maxf(dai * dai - (tx - p.x) * (tx - p.x), 0.0))
-			var xoay := Basis(Vector3.BACK, atan2(ry, tx - p.x) - atan2(r.y, r.x))
-			bu += (r.y - ry) * 0.5
-			ra["thigh" + s].append((hong.basis.inverse() * xoay * (khop["thigh"] as Transform3D).basis).get_rotation_quaternion())
-			ra["foot" + s].append(((xoay * (khop["shin"] as Transform3D).basis).inverse() * (khop["foot"] as Transform3D).basis).get_rotation_quaternion())
-		ra["hp"].append(goc + Vector3(0, bu / float(d["motion"]), 0))
+				kh[b + s] = g
+		var giua: float = ((kh["footL"] as Transform3D).origin.z + (kh["footR"] as Transform3D).origin.z) * 0.5
+		for s: String in ["L", "R"]:
+			var p: Vector3 = (kh["thigh" + s] as Transform3D).origin
+			var k: Vector3 = (kh["shin" + s] as Transform3D).origin
+			var f: Vector3 = (kh["foot" + s] as Transform3D).origin
+			var x := absf(f.x)
+			var dich := Vector3(signf(f.x) * (minf(x, 0.095) + 0.25 * maxf(x - 0.095, 0.0)), f.y, giua + 0.30 * (f.z - giua))
+			kh["dich" + s] = dich
+			var voi := 0.994 * (p.distance_to(k) + k.distance_to(f))
+			bu = minf(bu, sqrt(maxf(voi * voi - Vector2(dich.x - p.x, dich.z - p.z).length_squared(), 0.0)) - (p.y - f.y))
+		khung.append(kh)
+	var ngon: Vector3 = (loc[sk.find_bone("DEF-toe.L")] as Transform3D).origin
+	var ra := {"hp": [], "thighL": [], "thighR": [], "shinL": [], "shinR": [], "footL": [], "footR": []}
+	# Ngực người thật dài hơn con rối gốc nên đầu chúi tới: ngả lưng lại một chút, cổ gập bù cho mắt vẫn nhìn ngang.
+	var lung: Array = ["DEF-spine.002", "DEF-spine.003", "DEF-neck"].map(func(n: String) -> int: return td.call(n, Animation.TYPE_ROTATION_3D))
+	if not lung.has(-1):
+		tr_["lung"] = [lung[0], 0]
+		tr_["co"] = [lung[2], 0]
+		ra["lung"] = []
+		ra["co"] = []
+	var nga := Basis(Vector3.RIGHT, -0.12)
+	var that_lung := (loc[sk.find_bone("DEF-spine.001")] as Transform3D).basis
+	for i in n_ + 1:
+		var kh: Dictionary = khung[i]
+		var hong: Transform3D = kh["hong"]
+		for s: String in ["L", "R"]:
+			var dui: Transform3D = kh["thigh" + s]
+			var cang: Transform3D = kh["shin" + s]
+			var ban: Transform3D = kh["foot" + s]
+			var a1 := cang.origin - dui.origin
+			var a2 := ban.origin - cang.origin
+			var r: Vector3 = kh["dich" + s] - (dui.origin + Vector3(0, bu, 0))
+			var l1 := a1.length()
+			var l2 := a2.length()
+			var truc := a1.cross(a2)
+			truc = truc.normalized() if truc.length() > 1e-5 else dui.basis.x.normalized()
+			var gap := acos(clampf((r.length_squared() - l1 * l1 - l2 * l2) / (2.0 * l1 * l2), -1.0, 1.0)) - a1.angle_to(a2)
+			var go := Basis(truc, gap)
+			var dua := Basis(Quaternion((a1 + go * a2).normalized(), r.normalized()))
+			var mui := ban.basis * ngon
+			var xoe := atan2(mui.x, mui.z)
+			var them := clampf(xoe * 0.45, -0.26, 0.26) - xoe
+			var xoay := Basis(-r.normalized(), them) * dua
+			var dui_m := xoay * dui.basis
+			var cang_m := xoay * go * cang.basis
+			ra["thigh" + s].append((hong.basis.inverse() * dui_m).get_rotation_quaternion())
+			ra["shin" + s].append((dui_m.inverse() * cang_m).get_rotation_quaternion())
+			ra["foot" + s].append((cang_m.inverse() * Basis(Vector3.UP, them) * ban.basis).get_rotation_quaternion())
+		var t := a.length * i / n_
+		if ra.has("lung"):
+			var g := hong.basis * that_lung
+			var q: Array = lung.map(func(k: int) -> Quaternion: return a.rotation_track_interpolate(k, t))
+			ra["lung"].append((g.inverse() * nga * g * Basis(q[0])).get_rotation_quaternion())
+			g = g * Basis(q[0]) * Basis(q[1])
+			ra["co"].append((g.inverse() * nga.inverse() * g * Basis(q[2])).get_rotation_quaternion())
+		ra["hp"].append(a.position_track_interpolate(hp, t) + goc.basis.inverse() * Vector3(0, bu / mo, 0))
 	for k: String in ra:
 		var ti: int = hp if k == "hp" else tr_[k][0]
 		for i in range(a.track_get_key_count(ti) - 1, -1, -1):
