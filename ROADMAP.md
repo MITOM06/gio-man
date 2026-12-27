@@ -350,11 +350,12 @@ Bối cảnh (luật chung cho mọi công trình về sau):
 - [ ] AP2 Nạp shader trước, dựng rải khung, tàu nhiệm vụ / trùm không dựng một khung
 
 ## Lỗi nhỏ còn lại sau 0.54.0
-- [ ] Áp mạn trên tàu nhỏ `cat_song`: thỉnh thoảng một lính chạy tại chỗ khoảng 1 giây cạnh cột buồm (`GM_SCENE=playfix GM_FOE=cat_song`)
-- [ ] Tàu lớn: một thuỷ thủ đứng ở (0,77; 7,01; -2,82) không tìm được đường lên boong lái, có từ 0.53.0 (`SNAP` trong log `boarding2`, `grapple`)
-- [ ] Bọt trắng cạnh đuôi tàu đang đứng yên (`ocean.gdshader` lấy bề ngang đuôi rộng hơn thân thật)
-- [ ] Câu hô "Nhảy!" chưa có file tiếng (`audio/voice/jump.wav`)
-- [ ] Vọng Hải, chỗ (-7010; 3; 552) cạnh gác chuông: robot chơi thử bám tường cách đất 1,1 m, giữ S 15 giây không xuống được (chưa thử bằng tay)
-- [ ] Robot `playtest` chạy trọn 40 phút không lỗi script, nhưng lên Tháp Mỏm Đá thì vẫn ở chế độ lái (kịch bản `ruins` đọc bia được: sửa robot); số node 44k lên 52k rồi chững, xem lại nếu còn tăng
+- [x] Bám tường rồi treo cứng, giữ S không xuống được (robot gặp ở Vọng Hải). Tường nhà ngang tầm sàn gác bị tính là vách đất vì `terrain_height` trả về cả sàn trong nhà: quanh các vách thử, 128 trên 281 lần bám là kẹt. Giờ chỉ tính đất đá thật, chỗ ngực áp vào phải có chỗ bám, giữ S mà hết chỗ bám thì buông xuống đất. Kịch bản `leo`: 157 lần bám, 0 kẹt
+- [x] Lính chạy tại chỗ cạnh cột buồm lúc áp mạn (`cat_song`): kẹp giữa cột và cọc nắp hầm, mỗi ba khung giật 1 cm nên tưởng còn đi được. Xét tốc độ trung bình, dò đường vòng ngay lần đầu. `playfix GM_FOE=cat_song` 8 trên 8 đạt
+- [x] Thuỷ thủ tàu lớn không tìm được đường lên boong lái (`SNAP`): boong lái `hoang_long` cao hơn boong chính 1,23 m nên bị coi là khác tầng; và đang dò đường mà phải đánh thì sau đó không dò lại. `boarding2` tàu lớn: 7 lần nhấc người còn 0
+- [x] Bọt trắng rời khỏi mạn, mảng trắng ở đuôi tàu đứng yên: shader giờ dùng bề ngang thật ở mực nước của từng tàu (`Ocean.form_of`)
+- [x] Tiếng hô "Nhảy!" và sáu câu ra lệnh lúc đổ bộ (`order_*`), tiếng Việt và tiếng Anh
+- [x] Robot `playtest` lên Tháp Mỏm Đá, Đảo Rùa: gặp bảng đổ bộ thì chọn chỉ thả neo
+- [ ] Robot chơi 40 phút: số node 44k lên 52k rồi chững, xem lại nếu còn tăng
 
 Chạy thử nhiều phiên cùng lúc: `tools/run.sh` tự xếp hàng (từ 0.54.0 mỗi lượt ăn ~3,3 GB RAM: đặt `GM_SLOTS=3`; CPU <= 90%, còn RAM; CPU chạm 90 độ thì mọi phiên nghỉ tới khi còn 72 độ). Ghi sức khoẻ máy: `tools/may.sh` (cần `macmon`, cài bằng brew). Luật cho phiên AI: `docs/cho-ai.md`.

@@ -1106,6 +1106,14 @@ func _leg_board() -> void:
 		w._enter_sail()
 
 
+## Bấm F thả neo. Gặp bảng "Đổ bộ" (chở quân lên bờ) thì chọn đi một mình như trước: neo lại, ra boong rồi tự bơi vào.
+func _leave_alone(opt: Dictionary) -> void:
+	w._interact()
+	if w.mode == 0:
+		w._land_opt = opt
+		w.landing.anchor_only()
+
+
 ## Bước 2 cốt truyện: leo tháp quan sát trên Đảo Rùa (lên bằng bãi biển, bơi vào bờ).
 func _leg_scout() -> void:
 	var rua := _isl("rua")
@@ -1128,7 +1136,7 @@ func _leg_scout() -> void:
 	var opt: Dictionary = await approach_land(base, "Đảo Rùa")
 	if str(opt.get("type", "")) != "beach":
 		return
-	w._interact()
+	_leave_alone(opt)
 	await _wait(0.6)
 	# Nhảy xuống biển, bơi vào bờ, đi tới chân tháp.
 	allow_swim = true
@@ -1406,7 +1414,7 @@ func _leg_tower_ruin() -> void:
 	if opt.is_empty():
 		return
 	w._land_opt = opt
-	w._interact()
+	_leave_alone(opt)
 	await _wait(0.6)
 	allow_swim = true
 	var side := signf(s.to_local(opt.point).x)
