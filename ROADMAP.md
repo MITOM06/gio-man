@@ -317,24 +317,24 @@ Bối cảnh (luật chung cho mọi công trình về sau):
 - [x] AH16 Phương bắc có bộ tộc du mục sống trong nhà lều (làm cho giống thật): trang phục riêng, thuyền kiểu riêng khác tàu mình, có thuyền săn cá, công trình riêng
 
 ## Giai đoạn AJ — đồ hoạ như ngoài đời (Khang giao 27/12: "hiện tại như hoạt hình", game được nặng tới 5 GB)
-- [ ] AJ1 Ánh sáng, màu, trời, biển: phơi sáng và màu như ảnh chụp, bóng có ánh trời, mây có khối, biển sóng thật (không lốm đốm)
-- [ ] AJ2 Cây, cỏ, đất, đá: cây và đá quét ảnh, đất nhiều lớp, cỏ dày, hết đồi nhẵn xanh neon
+- [x] AJ1 Ánh sáng, màu, trời, biển: phơi sáng và màu như ảnh chụp, bóng có ánh trời, mây có khối, biển sóng thật (không lốm đốm)
+- [x] AJ2 Cây, cỏ, đất, đá: cây và đá quét ảnh, đất nhiều lớp, cỏ dày, hết đồi nhẵn xanh neon
 - [ ] AJ3 Nhà cửa, đồ vật: vật liệu quét ảnh, vết cũ, đồ đạc thật trên phố
-- [ ] AJ4 Tàu: gỗ, buồm, dây, sắt có vết dùng
+- [x] AJ4 Tàu: gỗ, buồm, dây, sắt có vết dùng
 
 ## Giai đoạn AK — người, trang phục, động tác (Khang giao 27/12)
-- [ ] AK1 Người thật: dáng và mặt người thường, da, mắt, tóc, vải có thớ và nếp
-- [ ] AK2 Động tác: kiếm treo bên hông hoặc sau lưng, bấm mới rút; bắn xong có động tác nạp; mở rương, cạy khoá
-- [ ] AK3 Quân phục hoàng gia mỗi nước một kiểu
+- [x] AK1 Người thật: dáng và mặt người thường, da, mắt, tóc, vải có thớ và nếp
+- [x] AK2 Động tác: kiếm treo bên hông hoặc sau lưng, bấm mới rút; bắn xong có động tác nạp; mở rương, cạy khoá
+- [x] AK3 Quân phục hoàng gia mỗi nước một kiểu
 - [ ] AK4 Mua trang phục: bậc từ cơ bản (viền trắng) tới huyền thoại (viền vàng), mỗi bộ tăng một chỉ số
 
 ## Giai đoạn AL — tàu (Khang giao 27/12)
-- [ ] AL1 Thêm loại tàu
-- [ ] AL2 Tàu cướp biển: boong bừa bộn, màu tối hơn
+- [x] AL1 Thêm loại tàu
+- [x] AL2 Tàu cướp biển: boong bừa bộn, màu tối hơn
 
 ## Giai đoạn AM — bản đồ dày hơn (Khang giao 27/12)
 - [ ] AM1 Thêm công trình, làng, trại, tàn tích trên các đảo và lục địa đang có
-- [ ] AM2 Nhà dân: cạy cửa vào trong cướp đồ
+- [x] AM2 Nhà dân: cạy cửa vào trong cướp đồ
 - [ ] AM3 Dưới biển thêm chi tiết
 - [ ] AM4 Mở rộng bản đồ (sau khi xong các phần trên)
 
