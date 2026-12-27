@@ -1,0 +1,30 @@
+[remap]
+
+importer="2d_array_texture"
+type="CompressedTexture2DArray"
+uid="uid://4pyja73me1g5"
+path.bptc="res://.godot/imported/mat.png-8a8eff5c09ed871e912b3390027bba1b.bptc.ctexarray"
+path.astc="res://.godot/imported/mat.png-8a8eff5c09ed871e912b3390027bba1b.astc.ctexarray"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/nguoi/anh/mat.png"
+dest_files=["res://.godot/imported/mat.png-8a8eff5c09ed871e912b3390027bba1b.bptc.ctexarray", "res://.godot/imported/mat.png-8a8eff5c09ed871e912b3390027bba1b.astc.ctexarray"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=true
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+slices/horizontal=1
+slices/vertical=6
