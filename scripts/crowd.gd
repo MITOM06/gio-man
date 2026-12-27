@@ -79,6 +79,7 @@ class Citizen extends Node3D:
 	var dead := false
 	var hit_t := 0.0               # vừa trúng đòn: khựng lại rồi mới chạy
 	var back := false              # hết hoảng: đang đi về chỗ đứng / ngồi cũ
+	var wary := 0.0                # đang dè chừng người cầm kiếm trần (scripts/blade_fear.gd)
 	var alarm_t := 0.0             # lính tuần: đang chạy tới chỗ có tiếng súng
 	var dead_t := 0.0
 	var lay_from := Vector3.ZERO   # đang đổ người vào chỗ nằm (LayBody)
@@ -513,6 +514,7 @@ func _process(delta: float) -> void:
 		return
 	visible = true
 	_watch_player(ch, on_land, tc_g)
+	_bare = on_land and BladeFear.bare(ch)
 	for c_v in people:
 		if not is_instance_valid(c_v):
 			continue
@@ -530,6 +532,9 @@ func _process(delta: float) -> void:
 		_step(c, delta, ch, on_land)
 	_update_corpses(delta)
 	_update_guards(delta, ch, on_land)
+
+
+var _bare := false             # người chơi đang cầm kiếm trần trên bờ
 
 
 func _face_to(c: Citizen, dir: Vector3, delta: float, rate := 8.0) -> void:
@@ -600,6 +605,8 @@ func _step(c: Citizen, delta: float, ch: Node3D, on_land: bool) -> void:
 		return
 	if c.back:
 		_step_back(c, delta, ch, on_land)
+		return
+	if (_bare or c.wary > 0.0) and ch != null and BladeFear.step(self, c, delta, ch, _bare):
 		return
 	match c.kind:
 		"walker", "kid":
