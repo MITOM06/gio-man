@@ -218,6 +218,7 @@ func refresh() -> void:
 					refresh())
 				var b2 := SettingsPanel.button(tr("Bán 5 · %d") % (sell_p * 5), 16)
 				b2.disabled = have < 5
+				b2.set_meta("why", tr("Chưa đủ 5 để bán") if have > 0 else "")
 				b2.pressed.connect(func() -> void:
 					Game.res[id] = int(Game.res.get(id, 0)) - 5
 					Game.add_gold(sell_p * 5)

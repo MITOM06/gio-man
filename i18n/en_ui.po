@@ -870,6 +870,9 @@ msgstr "Sinking soon"
 msgid "Hòm đang trống"
 msgstr "The chest is empty"
 
+msgid "Chưa đủ 5 để bán"
+msgstr "Need 5 to sell"
+
 msgid "Kho đầy"
 msgstr "Hold is full"
 
