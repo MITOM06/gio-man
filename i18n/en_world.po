@@ -2281,3 +2281,288 @@ msgstr "Climb on"
 
 msgid "Đang bị đuổi đánh, phu xe không dám cho lên."
 msgstr "You are being chased. The coachman does not dare take you."
+
+msgid "Làng Mây Trắng"
+msgstr "White Cloud Village"
+
+msgid "Làng Đồi Sao"
+msgstr "Star Hill Village"
+
+msgid "Làng Chân Trời"
+msgstr "Horizon Village"
+
+msgid "Cối xay Bình Minh"
+msgstr "Bình Minh Windmill"
+
+msgid "Cối xay Thạch Bàn"
+msgstr "Thạch Bàn Windmill"
+
+msgid "Cối xay Ngọc Bích"
+msgstr "Ngọc Bích Windmill"
+
+msgid "Nhà nguyện Ba Mỏm"
+msgstr "Ba Mỏm Chapel"
+
+msgid "Nhà nguyện Hải Yến"
+msgstr "Hải Yến Chapel"
+
+msgid "Nhà nguyện Gió Bấc"
+msgstr "Gió Bấc Chapel"
+
+msgid "Trại gỗ Cá Voi"
+msgstr "Cá Voi Logging Camp"
+
+msgid "Trại gỗ Cột Buồm"
+msgstr "Cột Buồm Logging Camp"
+
+msgid "Vườn cam San Hô"
+msgstr "San Hô Orange Grove"
+
+msgid "Vườn cam Hoàng Hôn"
+msgstr "Hoàng Hôn Orange Grove"
+
+msgid "Lò gốm Gành Hến"
+msgstr "Gành Hến Pottery"
+
+msgid "Ruộng muối Chim Én"
+msgstr "Chim Én Salt Works"
+
+msgid "Ruộng muối Dừa Xiêm"
+msgstr "Dừa Xiêm Salt Works"
+
+msgid "Nhà nguyện Ghềnh Đá"
+msgstr "Rocky Falls Chapel"
+
+msgid "Cối xay Đồi Gió"
+msgstr "Windy Hill Windmill"
+
+msgid "Trại gỗ Bãi Dài"
+msgstr "Long Beach Logging Camp"
+
+msgid "Ông thợ xay"
+msgstr "Old Miller"
+
+msgid "Gió lên thì cối chạy, gió lặng thì tôi ngủ. Nghề này hơn đi biển ở chỗ đó."
+msgstr "When the wind blows, the mill turns. When it drops, I sleep. That's where this trade beats the sea."
+
+msgid "Bột ở đây chở xuống cảng làm bánh cho thuỷ thủ. Bánh cứng, nhưng để được cả tháng."
+msgstr "Our flour goes down to port for ship's biscuit. Hard as wood, but it keeps for a month."
+
+msgid "Chị gặt lúa"
+msgstr "Reaper"
+
+msgid "Đứng dưới cánh cối nhìn lên thì chóng mặt, chứ nó quay cao lắm, chẳng đụng tới ai."
+msgstr "Look up at the sails and your head spins, but they turn well above anyone's hat."
+
+msgid "Bó lúa phải dựng cho khô rồi mới đập. Mưa xuống một trận là mất cả công."
+msgstr "Sheaves have to stand and dry before threshing. One good rain and the work is lost."
+
+msgid "[F] Lục bao bột"
+msgstr "[F] Search the flour sacks"
+
+msgid "Trong bao bột giấu một gói tiền: +%s vàng."
+msgstr "A packet of coin hidden in the flour: +%s gold."
+
+msgid "[F] Nhấc đá cối cũ"
+msgstr "[F] Lift the old millstone"
+
+msgid "Dưới thớt cối cũ có hũ tiền của đời thợ trước: +%s vàng."
+msgstr "Under the old millstone, the last miller's money jar: +%s gold."
+
+msgid "Ông giữ nghĩa địa"
+msgstr "Graveyard Keeper"
+
+msgid "Bão giật mất mái từ hồi tôi còn nhỏ. Chuông thì người ta gỡ xuống đúc thành đạn pháo rồi."
+msgstr "A storm took the roof when I was a boy. The bell they took down and cast into cannonballs."
+
+msgid "Ở đây phần nhiều là mộ người đi biển. Có mộ chỉ chôn cái mũ, vì người không về."
+msgstr "Sailors' graves, most of them. Some hold only a hat, because the man never came home."
+
+msgid "[F] Tìm quanh bàn thờ đá"
+msgstr "[F] Search around the stone altar"
+
+msgid "Sau phiến đá bàn thờ là hộp tiền công đức giấu từ mùa bão năm ấy: +%s vàng."
+msgstr "Behind the altar slab, the alms box hidden the year of the storm: +%s gold."
+
+msgid "[F] Xem bó hoa khô"
+msgstr "[F] Look at the dried flowers"
+
+msgid "Dưới bó hoa có ai để lại mấy đồng bạc cho người đã khuất: +%s vàng."
+msgstr "Someone left a few coins for the dead under the flowers: +%s gold."
+
+msgid "Bác thợ xẻ"
+msgstr "Sawyer"
+
+msgid "Một người đứng trên, một người đứng dưới, kéo từ sáng tới trưa mới xong một khúc. Mùn cưa rơi hết vào mắt đứa đứng dưới."
+msgstr "One man above, one below, and it takes from dawn to noon to get through a log. The man below gets all the sawdust in his eyes."
+
+msgid "Gỗ thẳng thế này chỉ để làm cột buồm. Khúc cong mới dành cho sườn tàu."
+msgstr "Timber this straight is for masts only. The crooked pieces go into ships' ribs."
+
+msgid "Anh tiều phu"
+msgstr "Woodcutter"
+
+msgid "Nghe tiếng rắc thì nhìn lên trước đã, rồi hẵng chạy. Chạy bừa là chạy đúng vào chỗ cây đổ."
+msgstr "When you hear the crack, look up first, then run. Run blind and you run right where the tree falls."
+
+msgid "Chủ tàu xuống tận đây chọn cột buồm. Họ gõ vào thân, nghe tiếng là biết ruột đặc hay rỗng."
+msgstr "Shipowners come here in person to choose a mast. They knock on the trunk and the sound tells them if the heart is sound."
+
+msgid "[F] Lục xe gỗ"
+msgstr "[F] Search the timber cart"
+
+msgid "Dưới tấm bạt trên xe có túi tiền công chưa phát: +%s vàng."
+msgstr "A purse of unpaid wages under the canvas: +%s gold."
+
+msgid "[F] Thò tay vào kẽ đống gỗ"
+msgstr "[F] Reach into the log pile"
+
+msgid "Ai đó giấu tiền trong kẽ đống gỗ: +%s vàng."
+msgstr "Somebody hid money between the logs: +%s gold."
+
+msgid "Bà trưởng làng"
+msgstr "Village Elder"
+
+msgid "Ông trưởng làng"
+msgstr "Village Elder"
+
+msgid "Làng ở trên cao cho hải tặc ngại leo. Dưới bãi chúng muốn làm gì thì làm."
+msgstr "We built up here so pirates would dread the climb. The beach they can have."
+
+msgid "Mây phủ kín đảo thì đốt đèn cả ban ngày. Đứng ngoài biển nhìn vào tưởng đảo bốc khói."
+msgstr "When cloud covers the island we burn lamps by day. From the sea it looks like the place is smoking."
+
+msgid "Cậu chăn dê"
+msgstr "Goatherd Boy"
+
+msgid "Dê nhà cháu leo được cả vách đá, còn cháu thì không."
+msgstr "Our goats can climb the cliffs. I can't."
+
+msgid "Trại trên đảo toàn người dữ. Cháu thấy họ khiêng rương vào đó."
+msgstr "The men in the island camp are bad ones. I saw them carry a chest in."
+
+msgid "Tổ tiên tôi dựng nhà theo ngôi sao mọc sớm nhất. Cửa nào cũng nhìn về phía nó."
+msgstr "My forefathers set the houses by the first star of evening. Every door looks toward it."
+
+msgid "Đi biển về đêm cứ nhắm sao mà lái, thấy đèn làng là tới."
+msgstr "Coming home at night, steer by that star. When you see our lamps, you've arrived."
+
+msgid "Cô thợ dệt"
+msgstr "Weaver"
+
+msgid "Vải ở đây dày, may buồm nhỏ được. Buồm lớn thì phải xuống cảng mà đặt."
+msgstr "Our cloth is thick enough for a small sail. For a big one, order down at the port."
+
+msgid "Qua khỏi đảo này là hết hải đồ. Người đi thì có, người về kể lại thì hiếm."
+msgstr "Past this island the charts end. Men do go. Few come back to tell of it."
+
+msgid "Mỗi nhà ở đây đều có một người đi biển. Tối nào giếng làng cũng đông, vì ai cũng ra ngóng."
+msgstr "Every house here has someone at sea. The well is crowded each evening, because we all come out to watch for them."
+
+msgid "Bà bán cá khô"
+msgstr "Dried Fish Seller"
+
+msgid "Cá phơi gió đảo này để nửa năm không hỏng. Thuyền trưởng nào đi xa cũng ghé."
+msgstr "Fish dried in this island's wind keeps half a year. Every captain bound far off stops here."
+
+msgid "Người gánh nước"
+msgstr "Water Carrier"
+
+msgid "Giếng này chưa cạn bao giờ. Mùa khô cả đảo lên đây lấy nước."
+msgstr "This well has never run dry. In the dry season the whole island climbs up here for water."
+
+msgid "Anh đi biển về"
+msgstr "Sailor Home from Sea"
+
+msgid "Trên bờ được nửa tháng là tôi nhớ tiếng sóng. Vợ tôi bảo tôi dở hơi."
+msgstr "Two weeks ashore and I miss the sound of the waves. My wife says I'm cracked."
+
+msgid "[F] Lục xe hàng"
+msgstr "[F] Search the cart"
+
+msgid "Dưới đáy xe có túi tiền lẻ ai bỏ quên: +%s vàng."
+msgstr "A forgotten bag of small change in the bottom of the cart: +%s gold."
+
+msgid "[F] Xem hòm công đức"
+msgstr "[F] Look at the alms box"
+
+msgid "Hòm công đức trước nhà nguyện không khoá: +%s vàng."
+msgstr "The alms box outside the chapel isn't locked: +%s gold."
+
+msgid "Bà chủ vườn"
+msgstr "Grove Owner"
+
+msgid "Cam chua mới giữ được răng cho thuỷ thủ. Cam ngọt để dành cho thuyền trưởng."
+msgstr "It's the sour oranges that save a sailor's teeth. The sweet ones are for captains."
+
+msgid "Đi biển hai tháng mà không có quả tươi thì lợi chảy máu, răng lung lay. Mua một sọt mà mang theo."
+msgstr "Two months at sea without fresh fruit and your gums bleed and your teeth go loose. Take a crate with you."
+
+msgid "Anh hái cam"
+msgstr "Orange Picker"
+
+msgid "Hái buổi sáng quả mới chắc. Để trưa nắng gắt là vỏ mềm, chở đi dập hết."
+msgstr "Pick in the morning while they're firm. By noon the skins go soft and they bruise on the road."
+
+msgid "[F] Lục xe cam"
+msgstr "[F] Search the orange cart"
+
+msgid "Dưới lớp cam có túi tiền bán chợ: +%s vàng."
+msgstr "The market takings, under a layer of oranges: +%s gold."
+
+msgid "[F] Bới gốc cam"
+msgstr "[F] Dig under the orange tree"
+
+msgid "Hũ tiền chôn dưới gốc cam: +%s vàng."
+msgstr "A money jar buried under the tree: +%s gold."
+
+msgid "Đất Gành Hến lẫn vỏ hến nghiền, nung lên trắng hơn đất nơi khác."
+msgstr "Gành Hến clay has crushed clam shell in it. It fires whiter than any other."
+
+msgid "Lò phải canh ba ngày ba đêm. Ngủ quên một giấc là nứt cả mẻ."
+msgstr "The kiln needs watching three days and three nights. Nod off once and the whole batch cracks."
+
+msgid "Chú đốt lò"
+msgstr "Kiln Stoker"
+
+msgid "Nhìn màu lửa mà biết nóng hay nguội. Đỏ sẫm là còn sớm, vàng rơm thì bịt cửa lò."
+msgstr "You read the heat by its colour. Dark red is too early. Straw yellow, and you seal the door."
+
+msgid "[F] Lục xe chở gốm"
+msgstr "[F] Search the pottery cart"
+
+msgid "Trong cái bình lót rơm có tiền bán hàng: +%s vàng."
+msgstr "The sales money is in a straw-packed jar: +%s gold."
+
+msgid "[F] Lật đống củi"
+msgstr "[F] Look behind the woodpile"
+
+msgid "Sau đống củi có gói vải bọc mấy đồng vàng: +%s vàng."
+msgstr "A few gold coins wrapped in cloth behind the woodpile: +%s gold."
+
+msgid "Bác diêm dân"
+msgstr "Salt Farmer"
+
+msgid "Nước biển vào ruộng, nắng làm nốt phần còn lại. Mưa một trận là coi như chưa làm gì."
+msgstr "Let the sea into the pans and the sun does the rest. One rain and you've done nothing at all."
+
+msgid "Không có muối thì thịt cá trên tàu thối hết trong một tuần. Nhớ điều đó khi trả giá."
+msgstr "Without salt, a ship's meat and fish rot within a week. Remember that when you haggle."
+
+msgid "Cô gánh muối"
+msgstr "Salt Carrier"
+
+msgid "Đi trên bờ ruộng thôi nhé. Giẫm xuống là muối lẫn bùn, phải bỏ."
+msgstr "Keep to the banks, please. Step in a pan and the salt turns to mud and we throw it out."
+
+msgid "[F] Lục bao muối"
+msgstr "[F] Search the salt sacks"
+
+msgid "Trong bao muối có gói tiền giấu cho khỏi ẩm: +%s vàng."
+msgstr "A packet of coin kept dry in the salt: +%s gold."
+
+msgid "[F] Lục xe muối"
+msgstr "[F] Search the salt cart"
+
+msgid "Túi tiền công kẹp dưới sàn xe: +%s vàng."
+msgstr "A purse of wages wedged under the cart bed: +%s gold."

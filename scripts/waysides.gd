@@ -5,6 +5,7 @@ extends Node3D
 ## có người để hỏi chuyện và vài thứ để nhặt (mỗi thứ một lần, lưu ở Game.places).
 ## Chỗ đặt chọn lúc vào game; hình khối, người dựng khi tới gần (LOAD_R), huỷ khi đi xa (FREE_R).
 ## Toạ độ cục bộ mỗi nơi: gốc = tâm sân, +Z = hướng ra đường.
+## AM1: các nơi mới trên đảo (IsleSites.spots) đã dựng hình cùng đảo; ở đây chỉ lo người, đồ nhặt, biển tên, hải đồ.
 
 const LOAD_R := 420.0
 const FREE_R := 560.0
@@ -19,6 +20,9 @@ const SITES := {
 	"tram_gac": {"name": "Trạm gác Đèo Gió", "leg": 1},
 	"cho_duong": {"name": "Chợ ven đường Ba Ngả", "leg": 7},
 	"don_do": {"name": "Đồn cổ đổ nát", "leg": 8},
+	"nha_nguyen_da": {"name": "Nhà nguyện Ghềnh Đá", "leg": 2, "kind": "nha_nguyen"},      # AM1: dựng bằng scripts/isle_sites.gd
+	"coi_xay_dc": {"name": "Cối xay Đồi Gió", "leg": 4, "kind": "coi_xay"},
+	"trai_go_bd": {"name": "Trại gỗ Bãi Dài", "leg": 6, "kind": "trai_go"},
 }
 
 var world: Node
@@ -95,8 +99,9 @@ func _process(delta: float) -> void:
 	_tick = 0.3
 	var p: Vector3 = world.call("focus_position")
 	var built := false
-	for id: String in spots:
-		var sp: Vector3 = spots[id]["pos"]
+	var every := all_spots()
+	for id: String in every:
+		var sp: Vector3 = every[id]["pos"]
 		var d := Vector2(p.x - sp.x, p.z - sp.z).length()
 		if d < LOAD_R and not _live.has(id) and not built:
 			build(id)
@@ -106,15 +111,25 @@ func _process(delta: float) -> void:
 			_live.erase(id)
 		if d < 45.0 and not Game.places.has(id) and not bool(world.call("player_aboard")):
 			Game.places.append(id)
-			Game.say(tr("Đã tới %s. Ghi lên hải đồ.") % tr(str(SITES[id]["name"])))
+			Game.say(tr("Đã tới %s. Ghi lên hải đồ.") % tr(title(id)))
 			Sfx.play("bell", null, -12.0)
 			Game.save_game()
 
 
+## Mọi nơi: ven đường trên lục địa và trên đảo.
+func all_spots() -> Dictionary:
+	return spots.merged(IsleSites.spots)
+
+
+static func title(id: String) -> String:
+	return str((SITES[id] if SITES.has(id) else IsleSites.SITES[id])["name"])
+
+
 func build(id: String) -> void:
-	if _live.has(id) or not spots.has(id):
+	var sp: Dictionary = all_spots().get(id, {})
+	if _live.has(id) or sp.is_empty():
 		return
-	var sp: Dictionary = spots[id]
+	var isle: Island = sp.get("isle")
 	var ml: Mainland = world.get("mainland")
 	_root = Node3D.new()
 	_root.name = "Wayside_" + id
@@ -131,7 +146,7 @@ func build(id: String) -> void:
 	var xf := _root.global_transform
 	var ground := func(at: Vector2) -> float:
 		var g := xf * Vector3(at.x, 0, at.y)
-		return ml.height(g.x, g.z) - xf.origin.y
+		return (isle.height_at(g.x, g.z) if isle != null else ml.height(g.x, g.z)) - xf.origin.y
 	_kit = OutpostKit.new().setup(dummy, _root, ground, Vector3.ZERO, hash(id))
 	_kit.solid = func(c: Vector3, size: Vector3, yaw: float) -> void: _col(c, size, yaw)
 	_L = {"root": _root, "items": [], "people": [], "climbs": []}
@@ -146,12 +161,42 @@ func build(id: String) -> void:
 			_market()
 		"don_do":
 			_ruined_fort()
-	_signpost()
+		_:
+			if isle != null:
+				_people_of(id, sp, isle)
+			else:
+				var o := {"people": [], "items": []}
+				match str(SITES[id]["kind"]):
+					"coi_xay":
+						IsleSites.windmill(_kit, o, hash(id))
+					"nha_nguyen":
+						IsleSites.chapel(_kit, o, hash(id))
+					"trai_go":
+						IsleSites.logging(_kit, o, hash(id))
+				_people_of(id, o, null)
+	_signpost(id, float(sp.get("r", 17.0)) - 1.5)
 	_kit.flush("Wayside")
 	_live[id] = _L
 	_root = null
 	_body = null
 	_kit = null
+
+
+## Người và đồ nhặt theo danh sách của IsleSites. Trên đảo: chỗ người đứng lỡ vướng đồ thì dời sang chỗ trống sát đó.
+func _people_of(id: String, o: Dictionary, isle: Island) -> void:
+	var xf := _root.global_transform
+	for e: Array in o["people"]:
+		var at: Vector2 = e[0]
+		if isle != null:
+			var g := xf * Vector3(at.x, 0, at.y)
+			var l := isle.free_spot(Vector2(g.x - isle.position.x, g.z - isle.position.z), 0.4)
+			var b := xf.affine_inverse() * Vector3(l.x + isle.position.x, 0, l.y + isle.position.z)
+			at = Vector2(b.x, b.z)
+		_npc(at, e[1], str(e[2]), str(e[3]), e[4])
+	var n := 0
+	for e: Array in o["items"]:
+		_loot(id, n, e[0], str(e[1]), int(e[2]), str(e[3]), str(e[4]))
+		n += 1
 
 
 func _col(c: Vector3, size: Vector3, yaw: float, basis_ := Basis()) -> void:
@@ -200,16 +245,15 @@ func _loot(id: String, n: int, at: Vector3, text: String, gold: int, say: String
 	return true
 
 
-func _signpost() -> void:
-	var at := Vector2(4.6, 15.5)
+func _signpost(id: String, z := 15.5) -> void:
+	var at := Vector2(4.6, z)
 	var b := _kit.p3(at)
 	_kit.bt.cyl(OutpostKit.m_timber(), b - Vector3(0, 0.3, 0), b + Vector3(0, 2.3, 0), 0.09, 0.07, 7)
 	_kit.bt.box(OutpostKit.m_plank(), Vector3(1.5, 0.45, 0.07), Transform3D(Basis(), b + Vector3(0, 1.95, 0)), 0.02)
 	_col(b + Vector3(0, 1.1, 0), Vector3(0.2, 2.3, 0.2), 0.0)
-	var id := str(_root.name).trim_prefix("Wayside_")
 	for s: float in [-1.0, 1.0]:
 		var l := Label3D.new()
-		l.text = tr(str(SITES[id]["name"]))
+		l.text = tr(title(id))
 		l.font_size = 40
 		l.pixel_size = 0.0032
 		l.outline_size = 4
@@ -538,10 +582,11 @@ func take(it: Dictionary) -> void:
 
 ## Dấu các nơi đã ghé trên hải đồ (chỉ dấu chấm: dải bờ đã kín chữ; tên có ở biển gỗ tại chỗ).
 func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: float, _big: bool, _font: Font) -> void:
-	for id: String in spots:
+	var every := all_spots()
+	for id: String in every:
 		if not Game.places.has(id):
 			continue
-		var p: Vector3 = spots[id]["pos"]
+		var p: Vector3 = every[id]["pos"]
 		var v := (Vector2(p.x, p.z) - origin) / scale_m
 		if absf(v.x) > rad - 6.0 or absf(v.y) > rad - 6.0:
 			continue

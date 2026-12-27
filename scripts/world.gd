@@ -8762,6 +8762,8 @@ func _run_scenario() -> void:
 			await (load("res://tools/trangphuc_test.gd") as Script).call("run", self)
 		"leo":
 			await (load("res://tools/leo_test.gd") as Script).call("run", self)
+		"noidao":
+			await (load("res://tools/noidao_test.gd") as Script).call("run", self)
 		"juice":
 			await load("res://scripts/juice_test.gd").run(self)
 			get_tree().quit()

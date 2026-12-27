@@ -335,7 +335,8 @@ Bối cảnh (luật chung cho mọi công trình về sau):
 - [x] AL2 Tàu cướp biển: boong bừa bộn, màu tối hơn
 
 ## Giai đoạn AM — bản đồ dày hơn (Khang giao 27/12)
-- [ ] AM1 Thêm công trình, làng, trại, tàn tích trên các đảo và lục địa đang có
+- [x] AM1 Thêm công trình, làng, trại, tàn tích trên các đảo và lục địa đang có
+  16 nơi mới trên đảo (`scripts/isle_sites.gd`): 3 làng (18 nhà, cạy cửa vào được), 3 cối xay gió có cánh quay, 3 nhà nguyện hoang có nghĩa địa, 2 trại đốn gỗ, 2 vườn cam, 1 lò gốm, 2 ruộng muối. Thêm 3 nơi ven đường trên lục địa. Mỗi nơi có người nói chuyện, hai chỗ nhặt tiền, biển tên, tới rồi thì hiện trên hải đồ. Kịch bản `noidao`: đi bộ vào được, sân phẳng, không lấn nơi khác, người không đứng trong đồ. Thời gian nạp không đổi. Hạn chế: không vào trong cối xay được
 - [x] AM2 Nhà dân: cạy cửa vào trong cướp đồ
 - [x] AM3 Dưới biển thêm chi tiết
 - [ ] AM4 Mở rộng bản đồ (sau khi xong các phần trên)
