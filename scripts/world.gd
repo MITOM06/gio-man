@@ -3948,6 +3948,7 @@ func _respawn() -> void:
 		var port: Island = _port_island(Game.last_port)
 		_spawn_player_ship(port.mooring)
 		_land_island = port
+		_shoo_enemies()
 		Game.say(tr("Bạn dạt về %s. Mất %s vàng để trục vớt và sửa tàu.") % [str(port.def["port"]), HUD.fmt(lost)])
 		_port_relief()
 	else:
@@ -3957,6 +3958,33 @@ func _respawn() -> void:
 	_music("music_sea")
 	Game.save_game()
 	hud.fade(0.0, 1.5)
+
+
+## Chìm ngay ngoài cảng thì tàu mới hiện ra trước họng súng kẻ vừa bắn chìm mình, chìm liền mấy lần. Lúc màn hình
+## còn tối, dời tàu máy quanh đó ra ngoài tầm nhìn (không xoá: có thể là tàu của nhiệm vụ).
+func _shoo_enemies() -> void:
+	var c := player_ship.global_position
+	for e_v: Variant in enemies:
+		if not is_instance_valid(e_v) or (e_v as Ship).sinking or (e_v as Ship).boarded:
+			continue
+		var e: Ship = e_v
+		var out := (e.global_position - c) * Vector3(1, 0, 1)
+		if out.length() > 760.0:
+			continue
+		var a0 := atan2(out.z, out.x)
+		for i in 48:
+			# Thử đúng hướng nó đang đứng trước, rồi toả dần sang hai bên.
+			var a := a0 + (i / 2) * 0.27 * (1.0 if i % 2 == 0 else -1.0)
+			var q := c + Vector3(cos(a), 0, sin(a)) * randf_range(800.0, 1100.0)
+			if Game.edge_dist(q) > Game.WORLD_RADIUS - 300.0 or not is_open_sea(q, 160.0):
+				continue
+			e.global_position = Vector3(q.x, e.global_position.y, q.z)
+			break
+		var ai: Node = e.get_meta("ai") if e.has_meta("ai") else null
+		if ai != null:
+			ai.set("aggro", 0.0)
+			ai.set("target", null)
+			ai.call("_pick_waypoint")
 
 
 # ---------- Chuyển chế độ ----------

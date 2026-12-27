@@ -225,6 +225,11 @@ static func run(w: Node) -> void:
 			died = died or w._dead
 			if died and not w._dead:
 				break
+		var near := 1e9
+		for e8: Variant in w.enemies:
+			if is_instance_valid(e8) and not (e8 as Ship).sinking:
+				near = minf(near, (e8 as Ship).global_position.distance_to(w.player_ship.global_position))
+		_ok("lose_dich_da_rut", near > 700.0, "gần nhất %.0f m" % near)
 		_calm(w)
 		await w._wait(1.0)
 		var s3: Ship = w.player_ship

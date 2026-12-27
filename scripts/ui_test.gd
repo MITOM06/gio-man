@@ -178,17 +178,24 @@ func _layout() -> void:
 		await _frames(10)
 		for i in 9:
 			hud.toast("Thông báo thử số %s: tàu lạ ở hướng Đông Bắc, nên rung chuông trước khi nó áp sát." % "abcdefghi"[i])   # no-tr
-		for i in 3:
-			hud.toast("Câu lặp lại để gộp")   # no-tr
-			await _wait(1.1)
-		# Xét gộp ngay: thông báo thật của trận đánh có thể đẩy dòng thử ra khỏi cột (gọn chỉ 2 dòng).
-		var merged: int = (feed.get("items") as Array).filter(func(it: Dictionary) -> bool: return it.text == "Câu lặp lại để gộp" and int(it.n) == 3).size()   # no-tr
+		# Thông báo thật của trận đánh có thể đẩy dòng thử ra khỏi cột (gọn chỉ 2 dòng): bị chen thì thử lại.
+		var merged := 0
+		for go in 5:
+			for i in 3:
+				hud.toast("Câu lặp lại để gộp")   # no-tr
+				await _wait(1.1)
+			merged = (feed.get("items") as Array).filter(func(it: Dictionary) -> bool: return it.text == "Câu lặp lại để gộp" and int(it.n) >= 3).size()   # no-tr
+			if merged == 1:
+				break
+		var at_check: Array = (feed.get("items") as Array).map(func(it: Dictionary) -> String: return "%s x%d" % [it.text, int(it.n)])
 		hud.set_prompt("[F] Cập bến Cảng Bình Minh  ·  [R] Rời bánh lái")   # no-tr
 		await _frames(20)
 		var root: Control = hud.get("_root")
 		var vs := root.size
 		var items: Array = feed.get("items")
 		_check(items.size() <= 4, "%s thông báo quá số (%d)" % [res, items.size()])   # no-tr
+		if merged != 1:
+			print("HUDSHOW cột lúc xét gộp: ", at_check)   # no-tr
 		_check(merged == 1, "%s không gộp câu trùng" % res)   # no-tr
 		var mid := Rect2(vs * Vector2(0.25, 0.18), vs * Vector2(0.5, 0.64))
 		var boxes: Array = []
