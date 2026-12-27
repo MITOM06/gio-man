@@ -1537,6 +1537,8 @@ func hurt(dmg: float, attacker: Node, kind: String) -> void:
 
 ## Hình ảnh trúng đòn: máu văng theo hướng đòn, loé người, chớp chỗ lưỡi kiếm chạm.
 func _hit_fx(attacker: Node, kind: String) -> void:
+	if flung and kind == "stealth":
+		return      # bị kéo bằng tay không (vách, mạn, bụi, rơm): không có vết chém
 	var at := global_transform * Vector3(0, 1.2, 0)
 	var from := attacker as Node3D
 	var dir := (global_position - from.global_position) if from != null else Vector3.ZERO

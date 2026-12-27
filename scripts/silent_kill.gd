@@ -29,6 +29,9 @@ func _init(w: Node) -> void:
 ## {} hoặc {f, kind, side, text, ...}. kind: "mep" mép vách, "man" mạn tàu, "bui" bụi rậm.
 func find() -> Dictionary:
 	var ch: PlayerCharacter = world.get("character")
+	var lk: Lurk = world.get("lurk")
+	if lk != null and not lk.tuck.is_empty():
+		return lk.prey()
 	if ch == null or not ch.alive or not ch.active or ch._act_t > 0.0 or ch.deed.on:
 		return {}
 	match ch.level:
@@ -97,6 +100,9 @@ func _at_ledge(ch: PlayerCharacter) -> Dictionary:
 ## Chỗ tiếng huýt gọi lính tới: chỗ mình đứng, hoặc mép ngay trên đầu nếu đang bám vách.
 func lure_spot() -> Vector3:
 	var ch: PlayerCharacter = world.get("character")
+	var lk: Lurk = world.get("lurk")
+	if lk != null and not lk.tuck.is_empty():
+		return lk.lure_at()      # đang nấp trong rơm: gọi tới mép, không phải giữa đống
 	if ch.level == "wall":
 		var n := ch._wall_n
 		var ledge := ch._find_ledge(ch.global_position + Vector3(0, 1.1, 0) - n * 0.3, n, ch.global_position.y + 2.6)
@@ -144,6 +150,11 @@ func _at_bush(ch: PlayerCharacter) -> Dictionary:
 # ================= Ra tay =================
 
 func go(t: Dictionary) -> void:
+	if not is_instance_valid(t["f"]):
+		return
+	if t["f"] is Crowd.Citizen:
+		# Lính tuần trong phố: thành Fighter rồi mới kéo.
+		t["f"] = (t["cr"] as Crowd)._turn_hostile(t["f"], world.get("character"), true)
 	var f: Fighter = t["f"]
 	if not is_instance_valid(f) or not _calm(f):
 		return
@@ -194,6 +205,13 @@ func go(t: Dictionary) -> void:
 			ch._act_t = GRAB + PULL + 0.25
 			ch.break_act()
 			_reach(ch, f, signf((perp * s).dot(Vector3(dir.z, 0, -dir.x))))
+		"rom":
+			var lk: Lurk = world.get("lurk")
+			var to2 := (f.global_position - (t["c"] as Vector3)) * Vector3(1, 0, 1)
+			var dir2 := to2.normalized()
+			t["yaw"] = atan2(dir2.x, dir2.z)
+			t["mid"] = lk.reach_out(dir2)
+			_reach(ch, f, -1.0)
 	f.human.restart(Human.A_HIT, 0.1, 0.9)
 	Sfx.play("sword_swing", ch.global_position, -16.0)
 	flights.append(t)
@@ -235,16 +253,19 @@ func _step(t: Dictionary, f: Fighter, delta: float) -> bool:
 	if not t["hit"]:
 		t["hit"] = true
 		f.hurt(9999.0, world.get("character"), "stealth")
-		f.human.restart(Human.A_DEATH, 0.08, {"mep": 2.1, "man": 3.4, "bui": 1.5}[str(t["kind"])])
+		f.human.restart(Human.A_DEATH, 0.08, {"mep": 2.1, "man": 3.4, "bui": 1.5, "rom": 1.5}[str(t["kind"])])
 	var a: Vector3 = t["p0"]
 	var b: Vector3 = t["mid"]
-	if str(t["kind"]) == "bui":
+	if str(t["kind"]) in ["bui", "rom"]:
 		var u := clampf((k - GRAB) / PULL, 0.0, 1.0)
 		var q := a.lerp(b, smoothstep(0.0, 1.0, u))
 		q.y = float(world.call("terrain_height", q))
 		f.position = q
 		if u < 1.0:
 			return false
+		if str(t["kind"]) == "rom":
+			f.visible = false         # vùi hẳn trong rơm
+			(world.get("lurk") as Lurk).pull_done()
 		f.set_meta("found", true)       # khuất trong bụi: đồng bọn không thấy
 		_rustle(f.global_position)
 		f.flung = false

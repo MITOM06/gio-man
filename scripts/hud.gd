@@ -410,6 +410,8 @@ const HELP_ROWS := {
 		"Chuột trái: chém, bấm liền ra ba nhát, nhát cuối không đỡ được (sau lưng lính chưa phát hiện: hạ gục lén)",
 		"Đứng cao hơn lính (mái, tháp, vách) + F: lao xuống hạ gục  ·  T: huýt sáo dụ lính",
 		"Bám mép vách, lan can tàu hoặc cúi trong bụi + F: kéo lính ngã xuống, kéo vào bụi",
+		"Đống rơm, xe rơm + F: chui vào nấp. Đi giữa nhóm người dân: lính khó nhận ra",
+		"Cúi sau lưng người dân + F: móc túi",
 		"Y: hô lệnh anh em trên bờ (1 đi theo, 2 đứng yên, 3 tấn công chỗ nhìn, 4 tản ra, 5 về xuồng, 6 bảo vệ)",
 		"4: băng vết thương / uống thuốc (máu chỉ tự hồi tới 40%)",
 		"3: đổi đồ ném (tiêu ngủ, tiêu cuồng, khói, dao)  ·  E: dùng (mua ở cảng, mục Vũ khí)",
@@ -1136,6 +1138,8 @@ func update_foot(ch: PlayerCharacter, on_foot: bool) -> void:
 	var st := ""
 	if swimming:
 		st = (tr("Đang lặn  ·  Space ngoi lên") if ch.breath > 0.25 else tr("SẮP HẾT HƠI — ngoi lên!")) if ch.underwater else tr("Đang bơi  ·  giữ C để lặn")
+	elif world.get("lurk") != null and (world.get("lurk") as Lurk).state_line() != "":
+		st = (world.get("lurk") as Lurk).state_line()
 	elif ch.crouching:
 		st = tr("Ẩn trong bụi rậm") if ch.in_bush else tr("Đang cúi lén")
 	elif ch.blocking:

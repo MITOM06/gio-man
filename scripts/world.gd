@@ -161,6 +161,8 @@ var rest: Rest                  # ngủ (AC6-AC8) và tự lưu ngầm
 var test_speed := 1.0
 var _stealth_target: Fighter = null
 var silent: SilentKill          # AN2: kéo ngã khỏi mép, kéo vào bụi
+var lurk: Lurk                  # AN1: nấp trong rơm, lẫn vào đám đông, móc túi, nghe lỏm
+var tail: TailJob               # AN1: hợp đồng bám theo người đưa tin
 var _pull := {}
 var _drop_target: Fighter = null   # lính ở dưới, lao xuống hạ được (T1)
 var _whistle_cd := 0.0
@@ -303,6 +305,8 @@ func _ready() -> void:
 	add_child(Bodies.new(self))   # người không đi xuyên qua nhau (U2)
 	silent = SilentKill.new(self)
 	add_child(silent)
+	lurk = Lurk.new(self)
+	add_child(lurk)
 	civ = Civilians.new(self)
 	add_child(civ)
 	apply_gear()
@@ -5178,6 +5182,8 @@ func _update_foot() -> void:
 			_add_opt(best, float(co[0]), float(co[1]), co[2])
 		for so: Array in street.foot_options(p):
 			_add_opt(best, float(so[0]), float(so[1]), so[2])
+		for uo: Array in lurk.foot_options(p):
+			_add_opt(best, float(uo[0]), float(uo[1]), uo[2])
 		var ro := ruins.foot_option(p)
 		if not ro.is_empty():
 			_add_opt(best, float(ro["dist"]), float(ro["radius"]), ro)
@@ -8790,6 +8796,8 @@ func _run_scenario() -> void:
 			await (load("res://tools/leo_test.gd") as Script).call("run", self)
 		"haguc":
 			await (load("res://tools/haguc_test.gd") as Script).call("run", self)
+		"tratron":
+			await (load("res://tools/tratron_test.gd") as Script).call("run", self)
 		"noidao":
 			await (load("res://tools/noidao_test.gd") as Script).call("run", self)
 		"juice":

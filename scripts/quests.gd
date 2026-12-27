@@ -70,6 +70,7 @@ var data: Dictionary = {}
 var _spawned: Dictionary = {}      # id nhiệm vụ -> Node đã dựng (lính mục tiêu, tàu, rương)
 var _ship_check := 0.0
 var _rng := RandomNumberGenerator.new()
+var tail: TailJob                 # AN1: bám theo người đưa tin (kind "tail", scripts/tail_job.gd)
 var sab: Sabotage                  # AF2: nhiệm vụ lén phá ba tàu neo (kind "sabotage", scripts/sabotage.gd)
 
 
@@ -95,6 +96,9 @@ func _ready() -> void:
 	sab.world = world
 	sab.quests = self
 	add_child(sab)
+	tail = TailJob.new(world, self)
+	add_child(tail)
+	world.set("tail", tail)
 	var s := int(data["story"])
 	if _find_story() == null and s < STORY.size():
 		# Save cũ đã xong hồi 1 (story = 6, chưa có bước nào đang làm): mở hồi 2 kèm thông báo.
@@ -240,11 +244,16 @@ func make_contract(kind := "", island_id := "") -> Dictionary:
 		kind = kinds[_rng.randi() % kinds.size()]
 		if int(data["seq"]) % 6 == 5:
 			kind = "sabotage"      # cứ sáu hợp đồng thì một cái là phá tàu neo
+		elif int(data["seq"]) % 6 == 2:
+			kind = "tail"          # và một cái là bám theo người đưa tin
 	var q := {"id": _next_id(), "kind": kind, "story": false}
 	var tier := Game.tier(Game.current)
 	match kind:
 		"sabotage":
 			if not sab.fill(q, island_id):
+				return make_contract("scout")
+		"tail":
+			if not tail.fill(q, _rng, island_id):
 				return make_contract("scout")
 		"assassinate":
 			var camps := _camp_islands()
@@ -724,6 +733,14 @@ func target_of(q: Dictionary) -> Dictionary:
 			return {"pos": _v3(q.get("pos", [])) + Vector3(0, 1.5, 0), "r": 0.0}
 		"sabotage":
 			return sab.target(q)
+		"tail":
+			var tt := tail.target(q)
+			if not tt.is_empty():
+				return tt
+			var isl6 := _island(str(q["island"]))
+			if isl6 != null:
+				var tc6: Vector2 = isl6.walk_center if isl6.walk_center != Vector2.ZERO else isl6.town_center
+				return {"pos": isl6.surface_point(tc6.x, tc6.y) + Vector3(0, 3, 0), "r": 30.0}
 		"trade":
 			var isl5 := _island(str(q["island"]))
 			if isl5 != null:
@@ -810,6 +827,8 @@ func _objective(q: Dictionary) -> String:
 			return str((inl as Node).call("quest_objective")) if inl != null else ""
 		"sabotage":
 			return sab.objective(q)
+		"tail":
+			return tail.objective(q, isl_port(q))
 		"trade":
 			return tr("Giao %d/%d %s · %s") % [mini(int(Game.res.get(str(q["res"]), 0)), int(q["n"])), int(q["n"]), Economy.res_name(str(q["res"])), _isl_name(str(q["island"]))]
 	return ""
@@ -830,6 +849,8 @@ func title_of(q: Dictionary) -> String:
 				return tr("Do thám: %s") % _isl_name(str(q.get("island", "")))
 			"sabotage":
 				return sab.title(q)
+			"tail":
+				return tail.title(q)
 			"trade":
 				return tr("Chở hàng: %d %s tới %s") % [int(q["n"]), Economy.res_name(str(q["res"])), isl_port(q)]
 	return tr(str(q.get("title", "")))
@@ -858,6 +879,8 @@ func desc_of(q: Dictionary) -> String:
 				return tr("Leo lên tháp quan sát trên %s và báo lại tình hình.") % isl
 			"sabotage":
 				return sab.desc(q)
+			"tail":
+				return tail.desc(q, isl_port(q))
 			"trade":
 				return tr("Nhà hội nhận tiền trước của khách. Gom đủ %d %s rồi cập cảng %s là giao xong.") % [int(q["n"]), Economy.res_name(str(q["res"])), isl_port(q)]
 	var d := tr(str(q.get("desc", "")))

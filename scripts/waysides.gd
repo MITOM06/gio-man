@@ -308,12 +308,11 @@ func _farm() -> void:
 	rail.call(Vector2(-13.0, 8.3), Vector2(-7.6, 8.3))       # chừa cổng ruộng phía đường
 	rail.call(Vector2(-4.0, -1.2), Vector2(-4.0, 8.3))
 	# Ụ rơm.
-	var straw := GeoKit.mat("thatch", Color(1.5, 1.25, 0.62), 0.7)
 	for e: Array in [[3.5, -11.0, 1.3], [1.0, -12.5, 1.0], [12.0, 3.0, 1.15]]:
 		var at := Vector2(float(e[0]), float(e[1]))
 		var r: float = e[2]
-		TownProps.put(k.bt, straw, TownProps.lathe("ws_hay", [Vector2(1.0, 0.0), Vector2(1.08, 0.6), Vector2(0.75, 1.25), Vector2(0.3, 1.65), Vector2(0.0, 1.75)], 14),
-				Transform3D(Basis().scaled(Vector3.ONE * r), k.p3(at, -0.05)))
+		Lurk.hay_shape(k, k.p3(at, -0.12), r * 5.0, Vector3(r * 1.05, r * 1.8, r * 1.05))
+		Lurk.scatter(k, at, r * 1.05, r * 1.8, 40)
 		_col(k.p3(at, 0.6 * r), Vector3(1.6 * r, 1.2 * r, 1.6 * r), 0.0)
 	# Giếng.
 	var wb := k.p3(Vector2(3.0, -4.0))

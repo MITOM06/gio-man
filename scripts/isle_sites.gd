@@ -322,8 +322,8 @@ static func windmill(kit: OutpostKit, o: Dictionary, seed_: int) -> void:
 	_rail(kit, Vector2(13.6, -0.4), Vector2(13.6, 9.6))
 	_rail(kit, Vector2(3.4, 9.6), Vector2(10.4, 9.6))
 	isle.tag("dong_rom")
-	TownProps.put(bt, straw, TownProps.lathe("ws_hay", [Vector2(1.0, 0.0), Vector2(1.08, 0.6), Vector2(0.75, 1.25), Vector2(0.3, 1.65), Vector2(0.0, 1.75)], 14),
-			Transform3D(Basis().scaled(Vector3.ONE * 1.25), kit.p3(Vector2(-9.8, 5.4), -0.05)))
+	Lurk.hay_shape(kit, kit.p3(Vector2(-9.8, 5.4), -0.12), r.randf() * TAU, Vector3(1.30, 2.05, 1.25))
+	Lurk.scatter(kit, Vector2(-9.8, 5.4), 1.3, 2.2, 40)
 	kit.col_box(kit.p3(Vector2(-9.8, 5.4), 0.75), Vector3(2.0, 1.5, 2.0), 0.0)
 	_person(o, Vector2(-3.4, 1.4), Vector2(0.4, 1.0), "villager", "Ông thợ xay", [
 		"Gió lên thì cối chạy, gió lặng thì tôi ngủ. Nghề này hơn đi biển ở chỗ đó.",

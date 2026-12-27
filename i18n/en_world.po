@@ -2578,3 +2578,96 @@ msgstr "[F] or left mouse: Pull into the bush"
 
 msgid "Bám mép vách, lan can tàu hoặc cúi trong bụi + F: kéo lính ngã xuống, kéo vào bụi"
 msgstr "Hang from a ledge or ship's rail, or crouch in a bush + F: pull a guard down, or into the bush"
+
+msgid "Đống rơm, xe rơm + F: chui vào nấp. Đi giữa nhóm người dân: lính khó nhận ra"
+msgstr "Haystack or hay cart + F: hide inside. Walk among townsfolk: guards barely notice you"
+
+msgid "Cúi sau lưng người dân + F: móc túi"
+msgstr "Crouch behind a townsperson + F: pick their pocket"
+
+msgid "Chúng đang nhìn thấy bạn, chui vào lúc này vô ích. Cắt đuôi trước đã."
+msgstr "They can see you. Hiding now is pointless. Lose them first."
+
+msgid "Trong rơm không ai thấy bạn. Lính đi sát đống rơm thì bấm F kéo vào; phím đi lại hoặc F để chui ra."
+msgstr "Nobody can see you in the hay. When a guard walks close, press F to pull him in. Move or press F to climb out."
+
+msgid "[F] hoặc chuột trái: Kéo vào đống rơm"
+msgstr "[F] or left click: Pull into the hay"
+
+msgid "Đang lẫn trong đám đông: lính phải tới sát mới nhận ra. Rút vũ khí hay chạy là lộ."
+msgstr "You blend into the crowd: guards must come close to recognise you. Drawing a weapon or running gives you away."
+
+msgid "móc túi"
+msgstr "pickpocketing"
+
+msgid "Móc túi: %d vàng và một cuộn băng."
+msgstr "Pickpocketed: %d gold and a bandage."
+
+msgid "Móc túi: %d vàng."
+msgstr "Pickpocketed: %d gold."
+
+msgid "Toàn chuyện giá cá với thời tiết, chẳng có gì đáng nghe."
+msgstr "Just fish prices and the weather. Nothing worth hearing."
+
+msgid "[F] Nấp vào đống rơm"
+msgstr "[F] Hide in the haystack"
+
+msgid "[F] Nấp vào xe rơm"
+msgstr "[F] Hide in the hay wagon"
+
+msgid "[F] Móc túi"
+msgstr "[F] Pickpocket"
+
+msgid "[F] Nghe lỏm"
+msgstr "[F] Eavesdrop"
+
+msgid "Đang nấp trong rơm"
+msgstr "Hidden in the hay"
+
+msgid "Đang lần túi · bám sát sau lưng"
+msgstr "Picking a pocket · stay close behind"
+
+msgid "Đang nghe lỏm · %d%%"
+msgstr "Eavesdropping · %d%%"
+
+msgid "Đang lẫn trong đám đông"
+msgstr "Blending into the crowd"
+
+msgid "Bám theo: %s"
+msgstr "Tail: %s"
+
+msgid "%s đưa tin cho hải quân, hay ra vào %s. Đi theo hắn tới chỗ hẹn mà đừng để hắn thấy, rồi đứng gần nghe hai người nói gì."
+msgstr "%s carries messages for the navy and is often seen in %s. Follow him to his meeting without being seen, then stay close and listen."
+
+msgid "Tìm %s · %s"
+msgstr "Find %s · %s"
+
+msgid "Tới gần nghe %s nói chuyện"
+msgstr "Get close and listen to %s"
+
+msgid "Theo %s, đừng để bị thấy"
+msgstr "Follow %s without being seen"
+
+msgid "Đang nghe trộm · %d%%"
+msgstr "Listening in · %d%%"
+
+msgid "Người đưa tin chết rồi thì chẳng nghe được gì. Đợi kẻ khác tới thay."
+msgstr "A dead messenger tells you nothing. Wait for another to take his place."
+
+msgid "%s hoảng quá bỏ đi mất. Lát nữa hắn sẽ quay lại."
+msgstr "%s panicked and ran off. He will be back in a while."
+
+msgid "%s kia rồi. Theo hắn, giữ khoảng cách và đừng để hắn ngoái lại thấy."
+msgstr "There is %s. Follow him, keep your distance and stay out of sight when he looks back."
+
+msgid "Hai người nói xong rồi tản đi, bạn chưa nghe được gì. Lát nữa thử lại."
+msgstr "They finished talking and split up before you heard anything. Try again in a while."
+
+msgid "Mất dấu %s rồi. Lát nữa hắn sẽ quay lại phố."
+msgstr "You lost %s. He will be back in town in a while."
+
+msgid "%s thấy bạn bám theo và chạy mất. Lát nữa hắn mới dám ra phố lại."
+msgstr "%s spotted you and ran. He will not show his face for a while."
+
+msgid "  (không để lộ: +150)"
+msgstr "  (never spotted: +150)"

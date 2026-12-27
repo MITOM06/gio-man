@@ -51,7 +51,11 @@ var cam_yaw := 0.0
 var cam_pitch := -0.25
 var crouching := false
 var in_bush := false
-var hidden := false            # đang nấp trong toà giải tội (scripts/halls.gd): không ai thấy, không ai nghe
+var hidden := false            # đang nấp trong toà giải tội (scripts/halls.gd) / trong rơm (lurk.gd): không ai thấy, không ai nghe
+var light := false             # AN1: đang móc túi: đi rón rén người đứng (vẫn tính là cúi), tay phải do lurk.gd điều khiển
+var light_v := 0.0             # lúc đó đang được đưa đi nhanh chừng nào (m/s)
+var tucked := false            # AN1: đang chui vào / nằm trong đống rơm, scripts/lurk.gd giữ chỗ và tư thế
+var blend := 0.0               # AN1: 0..1 lẫn trong đám đông tới đâu (lurk.gd tính)
 var work_anim := ""            # việc đang làm tại chỗ (vd nhồi đạn pháo): World đặt
 var armed := false
 var aiming := false
@@ -192,7 +196,7 @@ func visibility() -> float:
 	var k := Wardrobe.mult("kin", false)
 	if crouching:
 		return (0.1 if in_bush else 0.5) * k
-	return (1.25 if _sprinting else 1.0) * k
+	return (1.25 if _sprinting else 1.0) * k * (1.0 - 0.85 * blend)
 
 
 ## Bán kính tiếng động (mét).
@@ -971,6 +975,11 @@ func _physics_process(delta: float) -> void:
 		_heal_t -= delta
 		if _heal_t <= 0.0:
 			_finish_heal()
+	if tucked:
+		_moving = false
+		_sprinting = false
+		_apply_cam(delta)
+		return
 
 	if _hop_t >= 0.0:
 		_hop_t += delta / 0.6
@@ -2321,6 +2330,11 @@ func _update_anim() -> void:
 		return
 	if not _on_floor and level != "hold":
 		human.play(Human.A_JUMP, 0.12)
+	elif light:
+		if _moving or light_v > 0.3:
+			human.gait(Human.A_WALK, maxf(light_v, 0.9), 0.18)
+		else:
+			human.play(Human.A_IDLE)
 	elif _moving:
 		if crouching:
 			human.gait(Human.A_CROUCH_WALK, _speed, 0.18)

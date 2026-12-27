@@ -947,12 +947,13 @@ func _update_guards(delta: float, ch: Node3D, on_land: bool) -> void:
 			if c.kind != "guard":
 				continue
 			var d := c.global_position.distance_to(p)
-			if d > 22.0 or (halls != null and not halls.sight_clear(c.global_position + Vector3(0, 1.6, 0), p + Vector3(0, 1.2, 0))):
+			# Lẫn trong đám đông (scripts/lurk.gd): phải tới sát mới nhận ra.
+			if d > lerpf(22.0, 3.2, float(ch.get("blend"))) or (halls != null and not halls.sight_clear(c.global_position + Vector3(0, 1.6, 0), p + Vector3(0, 1.2, 0))):
 				continue
 			var to := p - c.global_position
 			to.y = 0.0
 			var facing := Vector3(sin(c.rotation.y), 0, cos(c.rotation.y))
-			if d < 6.0 or (facing.dot(to.normalized()) > 0.2 and bool(world.call("line_clear", c.global_position + Vector3(0, 1.6, 0), p + Vector3(0, 1.2, 0)))):
+			if d < lerpf(6.0, 1.5, float(ch.get("blend"))) or (facing.dot(to.normalized()) > 0.2 and bool(world.call("line_clear", c.global_position + Vector3(0, 1.6, 0), p + Vector3(0, 1.2, 0)))):
 				_turn_hostile(c, ch)
 				Game.say("Lính tuần nhận ra kẻ bị truy nã!")
 				# Lính khác trong 40 m cũng kéo tới.
@@ -970,12 +971,13 @@ func _update_guards(delta: float, ch: Node3D, on_land: bool) -> void:
 			_counted[f.get_instance_id()] = true
 			_lost_guards.append(f.get_meta("crowd_patrol", []))
 			_kill_ms = Time.get_ticks_msec()
-			world.call("_add_notoriety", 0.5, tr("hạ lính cảng"))
-		elif f.alive and f.state == "idle" and Game.wanted_stars() < 2:
+			if not f.has_meta("quiet"):
+				world.call("_add_notoriety", 0.5, tr("hạ lính cảng"))
+		elif f.alive and f.state == "idle" and not f.flung and Game.wanted_stars() < 2:
 			_restore_guard(f)
 
 
-func _turn_hostile(c: Citizen, ch: Node3D) -> Fighter:
+func _turn_hostile(c: Citizen, ch: Node3D, quiet := false) -> Fighter:
 	if not is_instance_valid(c) or c.kind != "guard" or not people.has(c):     # không còn trong people: đã hoá rồi
 		return null
 	var pos := c.global_position
@@ -991,7 +993,11 @@ func _turn_hostile(c: Citizen, ch: Node3D) -> Fighter:
 	f.human.set_arms(GUARD_BLADE, "sung_truong")
 	f.points = c.patrol.map(func(i: int) -> Vector3: return nodes[i])
 	f.set_meta("crowd_patrol", c.patrol)
-	f.alert(ch)
+	if quiet:
+		f.rotation.y = c.rotation.y
+		f.set_meta("quiet", true)       # bị kéo vào đống rơm: không ai biết, không lên truy nã
+	else:
+		f.alert(ch)
 	guards_fighting.append(f)
 	c.queue_free()
 	return f

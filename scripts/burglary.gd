@@ -55,6 +55,8 @@ var _act := {}                  # việc đang làm: {L, t, dur, call, at, kind,
 var _seen := {}                 # người -> mức chắc chắn 0..1
 var _marks := {}                # người -> Label3D
 var _crime := 0.0               # > 0: vừa làm việc khuất tất
+var crime_why := ""             # việc đó là gì nếu không phải trộm nhà (scripts/lurk.gd): ghi vào lý do truy nã
+var unaware: Node3D = null      # người đang bị móc túi, đứng quay lưng: không tính là nhân chứng
 var _hot := {}                  # vụ đang bị hô hoán: {id, t, at}
 var _ch: PlayerCharacter
 var _warm := 0                  # 0 chưa cần, 1 đang nạp mô hình ở luồng phụ, 2 xong
@@ -122,6 +124,9 @@ func _process(delta: float) -> void:
 	for id: String in live:
 		_animate(live[id], delta)
 	_crime = maxf(0.0, _crime - delta)
+	if _crime <= 0.0:
+		crime_why = ""
+		unaware = null
 	_see_t -= delta
 	if _see_t <= 0.0:
 		_see_t = 0.2
@@ -1129,7 +1134,7 @@ func _witness(dt: float) -> void:
 			if not is_instance_valid(c_v):
 				continue
 			var c := c_v as Crowd.Citizen
-			if c.dead or c.flee_t > 0.0 or not c.visible or c is HallCrowd.Clerk and ((c as HallCrowd.Clerk).ko_t > 0.0 or (c as HallCrowd.Clerk).state in ["ngu", "day"]):
+			if c == unaware or c.dead or c.flee_t > 0.0 or not c.visible or c is HallCrowd.Clerk and ((c as HallCrowd.Clerk).ko_t > 0.0 or (c as HallCrowd.Clerk).state in ["ngu", "day"]):
 				continue
 			var d := c.global_position.distance_to(p)
 			var far := 20.0 if c.kind == "guard" else 14.0
@@ -1159,7 +1164,7 @@ func caught(who: Node3D, cr: Crowd) -> void:
 	log_.append(["thay", str(who.get("kind")), cr is HomeCrowd])
 	_mark(who, 1.0, true)
 	if _hot.is_empty() or str(_hot["id"]) != str(L.get("id", "")):
-		world.call("_add_notoriety", 1.0, tr("trộm nhà dân"))
+		world.call("_add_notoriety", 1.0, crime_why if crime_why != "" else tr("trộm nhà dân"))
 		_hot = {"id": str(L.get("id", "")), "t": 45.0}
 	_hot["t"] = 45.0
 	_seen.clear()
@@ -1202,7 +1207,7 @@ func _hunt_step(dt: float) -> void:
 	if float(_hot["t"]) <= 0.0 or Game.notoriety < 0.4:
 		_hot = {}
 		return
-	if not on_foot() or _ch.hidden:
+	if not on_foot() or _ch.hidden or _ch.blend > 0.9:
 		return
 	var eye := _ch.global_position + Vector3(0, 1.2, 0)
 	for cr_v: Variant in world.get("crowds"):

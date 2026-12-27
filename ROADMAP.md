@@ -342,7 +342,8 @@ Bối cảnh (luật chung cho mọi công trình về sau):
 - [ ] AM4 Mở rộng bản đồ (sau khi xong các phần trên)
 
 ## Giai đoạn AN — còn thiếu so với game cướp biển thế giới mở (Khang giao 27/12: xem lại AC4)
-- [ ] AN1 Lén lút giữa đám đông: đi lẫn vào nhóm người, nấp xe rơm, móc túi, nghe lén, bám theo
+- [x] AN1 Lén lút giữa đám đông: đi lẫn vào nhóm người, nấp xe rơm, móc túi, nghe lén, bám theo
+  `scripts/lurk.gd`: đống rơm và xe rơm ở mọi trại và thị trấn (F chui vào, từ đống rơm kéo lính vào được, huýt sáo gọi lính tới); đi giữa từ 2 người dân hoặc ngồi ghế thì lính khó nhận ra; đi rón rén sau lưng người ta mà móc túi, bị thấy thì lên truy nã; đứng gần nhóm đang nói chuyện mà nghe lén lấy tin đồn. `scripts/tail_job.gd`: hợp đồng mới "Bám theo" (không bị ngờ lần nào thì thêm 150 vàng, lộ thì lát sau thử lại). Kéo bằng tay không (rơm, bụi, vách, mạn tàu) không còn phun máu. Kịch bản `tratron`. Hạn chế: xe rơm chỉ để nấp, không kéo lính vào được; trong pháo đài chưa có rơm
 - [x] AN2 Hạ gục từ trên cao, từ mép tường, từ chỗ nấp; ống thổi phi tiêu (ngủ / hoá điên)
   Lao từ trên cao và ống tiêu đã có từ trước (T1, T3). Thêm (`scripts/silent_kill.gd`): bám dưới mép vách kéo lính ngã xuống; bám lan can tàu địch kéo thuỷ thủ ngã xuống biển; cúi trong bụi kéo lính vào, xác khuất trong bụi nên đồng bọn không thấy. Bám vách mà huýt sáo thì lính tới đúng mép trên đầu. Kịch bản `haguc`
 - [ ] AN3 Đồn điền và kho hàng: lấy chìa khoá, mở kho, chuông báo động
