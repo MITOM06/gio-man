@@ -316,5 +316,37 @@ Bối cảnh (luật chung cho mọi công trình về sau):
 - [x] AH15 Công trình theo bối cảnh châu Âu và châu Mỹ, không có châu Á: đổi đình, chùa, tam quan, mái cong đầu đao, lò rồng, đồi chè trên lục địa, hai đền tuyết, nón lá
 - [x] AH16 Phương bắc có bộ tộc du mục sống trong nhà lều (làm cho giống thật): trang phục riêng, thuyền kiểu riêng khác tàu mình, có thuyền săn cá, công trình riêng
 
-Chạy thử nhiều phiên cùng lúc: `tools/run.sh` tự xếp hàng (tối đa 5 lượt Godot, CPU <= 90%, CPU dưới 92 độ, còn RAM); xem nhiệt độ bằng `macmon` (brew).
+## Giai đoạn AJ — đồ hoạ như ngoài đời (Khang giao 27/12: "hiện tại như hoạt hình", game được nặng tới 5 GB)
+- [ ] AJ1 Ánh sáng, màu, trời, biển: phơi sáng và màu như ảnh chụp, bóng có ánh trời, mây có khối, biển sóng thật (không lốm đốm)
+- [ ] AJ2 Cây, cỏ, đất, đá: cây và đá quét ảnh, đất nhiều lớp, cỏ dày, hết đồi nhẵn xanh neon
+- [ ] AJ3 Nhà cửa, đồ vật: vật liệu quét ảnh, vết cũ, đồ đạc thật trên phố
+- [ ] AJ4 Tàu: gỗ, buồm, dây, sắt có vết dùng
 
+## Giai đoạn AK — người, trang phục, động tác (Khang giao 27/12)
+- [ ] AK1 Người thật: dáng và mặt người thường, da, mắt, tóc, vải có thớ và nếp
+- [ ] AK2 Động tác: kiếm treo bên hông hoặc sau lưng, bấm mới rút; bắn xong có động tác nạp; mở rương, cạy khoá
+- [ ] AK3 Quân phục hoàng gia mỗi nước một kiểu
+- [ ] AK4 Mua trang phục: bậc từ cơ bản (viền trắng) tới huyền thoại (viền vàng), mỗi bộ tăng một chỉ số
+
+## Giai đoạn AL — tàu (Khang giao 27/12)
+- [ ] AL1 Thêm loại tàu
+- [ ] AL2 Tàu cướp biển: boong bừa bộn, màu tối hơn
+
+## Giai đoạn AM — bản đồ dày hơn (Khang giao 27/12)
+- [ ] AM1 Thêm công trình, làng, trại, tàn tích trên các đảo và lục địa đang có
+- [ ] AM2 Nhà dân: cạy cửa vào trong cướp đồ
+- [ ] AM3 Dưới biển thêm chi tiết
+- [ ] AM4 Mở rộng bản đồ (sau khi xong các phần trên)
+
+## Giai đoạn AN — còn thiếu so với game cướp biển thế giới mở (Khang giao 27/12: xem lại AC4)
+- [ ] AN1 Lén lút giữa đám đông: đi lẫn vào nhóm người, nấp xe rơm, móc túi, nghe lén, bám theo
+- [ ] AN2 Hạ gục từ trên cao, từ mép tường, từ chỗ nấp; ống thổi phi tiêu (ngủ / hoá điên)
+- [ ] AN3 Đồn điền và kho hàng: lấy chìa khoá, mở kho, chuông báo động
+- [ ] AN4 Quán rượu: trò chơi bàn, xúc xắc, ẩu đả, tin đồn
+- [ ] AN5 Điểm quan sát mở bản đồ; hang buôn lậu dưới nước; đoàn tàu chở hàng có hộ tống; thuỷ thủ hát trên tàu
+
+## Giai đoạn AP — mượt (Khang giao 27/12: tối ưu FPS, chống giật)
+- [ ] AP1 Che khuất, gộp khối xa, impostor, mức chi tiết theo khoảng cách
+- [ ] AP2 Nạp shader trước, dựng rải khung, tàu nhiệm vụ / trùm không dựng một khung
+
+Chạy thử nhiều phiên cùng lúc: `tools/run.sh` tự xếp hàng (tối đa 5 lượt Godot, CPU <= 90%, còn RAM; CPU chạm 90 độ thì mọi phiên nghỉ tới khi còn 72 độ). Ghi sức khoẻ máy: `tools/may.sh` (cần `macmon`, cài bằng brew). Luật cho phiên AI: `docs/cho-ai.md`.
