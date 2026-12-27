@@ -346,7 +346,9 @@ Bối cảnh (luật chung cho mọi công trình về sau):
   `scripts/lurk.gd`: đống rơm và xe rơm ở mọi trại và thị trấn (F chui vào, từ đống rơm kéo lính vào được, huýt sáo gọi lính tới); đi giữa từ 2 người dân hoặc ngồi ghế thì lính khó nhận ra; đi rón rén sau lưng người ta mà móc túi, bị thấy thì lên truy nã; đứng gần nhóm đang nói chuyện mà nghe lén lấy tin đồn. `scripts/tail_job.gd`: hợp đồng mới "Bám theo" (không bị ngờ lần nào thì thêm 150 vàng, lộ thì lát sau thử lại). Kéo bằng tay không (rơm, bụi, vách, mạn tàu) không còn phun máu. Kịch bản `tratron`. Hạn chế: xe rơm chỉ để nấp, không kéo lính vào được; trong pháo đài chưa có rơm
 - [x] AN2 Hạ gục từ trên cao, từ mép tường, từ chỗ nấp; ống thổi phi tiêu (ngủ / hoá điên)
   Lao từ trên cao và ống tiêu đã có từ trước (T1, T3). Thêm (`scripts/silent_kill.gd`): bám dưới mép vách kéo lính ngã xuống; bám lan can tàu địch kéo thuỷ thủ ngã xuống biển; cúi trong bụi kéo lính vào, xác khuất trong bụi nên đồng bọn không thấy. Bám vách mà huýt sáo thì lính tới đúng mép trên đầu. Kịch bản `haguc`
-- [ ] AN3 Đồn điền và kho hàng: lấy chìa khoá, mở kho, chuông báo động
+- [x] AN3 Đồn điền và kho hàng: lấy chìa khoá, mở kho, chuông báo động
+  `scripts/plantation.gd`: 4 đồn điền (Cá Voi, Thạch Bàn, Mây Trắng, Sương Mù), mỗi nơi một nhà kho khoá, hai chuông báo động, hai ruộng ngô cao quá đầu cúi vào là khuất, 6 lính. Quản kho đeo chùm chìa bên hông: cúi sau lưng móc lấy, hoặc hạ rồi nhặt. Trong kho có 3 đống hàng (thuỷ thủ khuân xuống tàu, đầy hầm thì thôi) và một két tiền; vào tới két mà chuông chưa kêu thì thưởng 400 vàng. Đánh nhau 2 giây là có người chạy đi kéo chuông, kéo được thì 4 viện binh tới và tăng truy nã trên đảo có cảng; cắt dây hoặc hạ người đi kéo thì thôi. 5 ngày sau kho đầy lại
+  Kèm theo: người trên đất gặp hàng rào hay dãy nhà chắn ngang thì dò đường vòng (`scripts/land_search.gd`), trước đây đứng cọ vào rào mãi. Hạn chế: chưa đo với cả tốp lính đuổi trong thành phố
 - [x] AN4 Quán rượu: trò chơi bàn, xúc xắc, ẩu đả, tin đồn
 - [ ] AN5 Điểm quan sát mở bản đồ; hang buôn lậu dưới nước (hang: xong ở AM3); đoàn tàu chở hàng có hộ tống; thuỷ thủ hát trên tàu
 
@@ -367,6 +369,7 @@ Bối cảnh (luật chung cho mọi công trình về sau):
 - [x] Bọt trắng rời khỏi mạn, mảng trắng ở đuôi tàu đứng yên: shader giờ dùng bề ngang thật ở mực nước của từng tàu (`Ocean.form_of`)
 - [x] Tiếng hô "Nhảy!" và sáu câu ra lệnh lúc đổ bộ (`order_*`), tiếng Việt và tiếng Anh
 - [x] Robot `playtest` lên Tháp Mỏm Đá, Đảo Rùa: gặp bảng đổ bộ thì chọn chỉ thả neo
+- [ ] Người bưng đồ trong quán rượu hay đứng khựng chừng 18 giây giữa đường rồi mới đi tiếp, 200 giây chỉ đưa được 1 đến 3 lượt (`quan GM_PART=nguoi`, có từ 0.54.0)
 - [ ] Robot chơi 40 phút: số node 44k lên 52k rồi chững, xem lại nếu còn tăng
 
 Chạy thử nhiều phiên cùng lúc: `tools/run.sh` tự xếp hàng (từ 0.54.0 mỗi lượt ăn ~3,3 GB RAM: đặt `GM_SLOTS=3`; CPU <= 90%, còn RAM; CPU chạm 90 độ thì mọi phiên nghỉ tới khi còn 72 độ). Ghi sức khoẻ máy: `tools/may.sh` (cần `macmon`, cài bằng brew). Luật cho phiên AI: `docs/cho-ai.md`.

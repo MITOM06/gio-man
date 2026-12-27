@@ -26,6 +26,11 @@ const SITES := {
 	"lo_gom_gh": {"name": "Lò gốm Gành Hến", "isl": "ganh_hen", "kind": "lo_gom", "r": 17.0},
 	"ruong_muoi_ce": {"name": "Ruộng muối Chim Én", "isl": "chim_en", "kind": "ruong_muoi", "r": 17.0, "coast": true},
 	"ruong_muoi_dx": {"name": "Ruộng muối Dừa Xiêm", "isl": "dua_xiem", "kind": "ruong_muoi", "r": 17.0, "coast": true},
+	# AN3: đồn điền có kho khoá (scripts/plantation.gd)
+	"don_dien_cv": {"name": "Đồn điền Cá Voi", "isl": "ca_voi", "kind": "don_dien", "r": 30.0},
+	"don_dien_tb": {"name": "Đồn điền Thạch Bàn", "isl": "thach_ban", "kind": "don_dien", "r": 30.0},
+	"don_dien_mt": {"name": "Đồn điền Mây Trắng", "isl": "may_trang", "kind": "don_dien", "r": 30.0},
+	"don_dien_sm": {"name": "Đồn điền Sương Mù", "isl": "suong_mu", "kind": "don_dien", "r": 30.0},
 }
 
 ## Chỗ đã chọn: id -> {pos (toàn cục, mặt sân), yaw, isle, c, r, people, items}. Ghi lại mỗi lần đảo dựng.
@@ -167,6 +172,8 @@ func _go(island: Island, sid: String) -> void:
 			_pottery()
 		"ruong_muoi":
 			_salt()
+		"don_dien":
+			Plantation.raise(self)
 	k.flush("Noi")
 	ib.flush(isl, "Noi_" + sid + "_lon", 620.0, true)
 	sb.flush(isl, "Noi_" + sid + "_nho", 160.0, false)

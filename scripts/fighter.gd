@@ -39,6 +39,7 @@ var _load_left := 0.0           # còn nạp chừng này giây nữa
 var _sway_t := randf() * 0.5
 var state := "idle"          # idle | lure (đi xem chỗ có tiếng / xác) | combat | search | dead
 var meter := 0.0             # mức phát hiện người chơi 0..1
+var calm_t := 0.0            # còn chừng này giây không để ý người đứng sát sau lưng (vừa bị móc túi)
 var home := Vector3.ZERO
 var points: Array = []       # điểm tuần tra (cùng hệ toạ độ với position)
 var job := "idle"            # việc khi rảnh: idle | helm | sit | fix | patrol
@@ -726,7 +727,56 @@ func _via(goal: Vector3) -> Vector3:
 	if hs != null:
 		goal = hs.via(position, goal)      # nhà lớn vào được: qua cửa chứ không đâm tường
 	var inl := world.get("inland") as Inland if ship == null else null
-	return inl.via(position, goal) if inl != null else goal
+	if inl != null:
+		goal = inl.via(position, goal)
+	return _round(goal) if ship == null else goal
+
+
+## Đi trên đất mà mãi không tới gần đích thêm vì có vật dài chắn ngang (hàng rào, dãy nhà): dò đường vòng rồi trả điểm kế.
+var _lw: LandSearch = null
+var _lway: Array = []
+var _lw_goal := Vector3.INF
+var _lw_best := INF
+var _lw_t := 0.0
+var _lw_f := -99
+func _round(goal: Vector3) -> Vector3:
+	var fr := Engine.get_physics_frames()
+	var flat := Vector2(goal.x - position.x, goal.z - position.z).length()
+	if fr - _lw_f > 10 or Vector2(goal.x - _lw_goal.x, goal.z - _lw_goal.z).length() > 2.5:
+		_lw = null
+		_lway = []
+		_lw_goal = goal
+		_lw_best = flat
+		_lw_t = 0.0
+	_lw_f = fr
+	if _lw != null:
+		if not _lw.step():
+			return goal
+		_lway = _lw.way
+		_lw = null
+		_lw_t = 0.0 if not _lway.is_empty() else -6.0      # không có lối: lát nữa hẵng dò lại
+		_lw_best = INF
+	while not _lway.is_empty():
+		var q: Vector3 = _lway[0]
+		var d := Vector2(q.x - position.x, q.z - position.z).length()
+		if d >= 0.3:
+			flat = d
+			goal = q
+			break
+		_lway.pop_front()
+		_lw_best = INF
+	if flat < _lw_best - 0.25:
+		_lw_best = flat
+		_lw_t = minf(_lw_t, 0.0)
+		return goal
+	_lw_t += get_physics_process_delta_time()
+	if _lw_t > 0.9 and flat > 1.0:
+		_lw_t = 0.0
+		_lway = []
+		var land := world.get("landing") as Landing
+		if land != null and land.blocked(position, position.move_toward(Vector3(goal.x, position.y, goal.z), 1.2)):
+			_lw = LandSearch.new(land, position, _lw_goal)
+	return goal
 
 
 ## Đi trên bờ không xuyên rào, lều, thùng (AA16): bị chặn thì men theo một bên, vẫn kẹt thì đổi bên.
@@ -1255,6 +1305,8 @@ func _sense_player(pl: Node) -> float:
 		seen = bool(world.call("line_clear", global_position + EYE, (pl as Node3D).global_position + Vector3(0, 1.2, 0)))
 	if seen:
 		return lerpf(2.4, 0.4, dist / rng)
+	if (bool(pl.get("light")) or calm_t > 0.0) and dist < 3.0:
+		return 0.0      # đang rón rén thò tay vào hông chính người này, hoặc vừa móc xong đang lùi ra: chỉ quay lại nhìn mới biết
 	if float(pl.call("noise")) > dist:
 		return 0.7
 	if dist < 1.2 and vis > 0.3:
@@ -1315,7 +1367,7 @@ func blind(time: float) -> void:
 
 
 func alert(target: Node, spread := true) -> void:
-	if not alive or state == "combat" or state == "sleep" or blind_t > 0.0:
+	if not alive or state == "combat" or state == "sleep" or state == "ring" or blind_t > 0.0:
 		return
 	state = "combat"
 	meter = 1.0
@@ -1720,11 +1772,14 @@ func _physics_process(delta: float) -> void:
 			_combat(delta)
 		"search":
 			_search(delta)
+		"ring":
+			_ring(delta)
 
 
 ## Lính địch canh chừng: thấy người chơi (đầy thanh thì báo động), thấy đồng minh của người chơi, thấy xác.
 ## Trả về true khi đang bận vì chuyện đó, khỏi làm việc khác.
 func _watch(delta: float) -> bool:
+	calm_t = maxf(0.0, calm_t - delta)
 	var pl: Node = world.get("character")
 	if pl != null and bool(pl.get("alive")) and bool(pl.get("active")) and int(pl.call("space_key")) == space_key():
 		var rate := _sense_player(pl)
@@ -1959,6 +2014,66 @@ func lure(at: Vector3, run := false) -> void:
 	_lure_at = at
 	_lure_t = 0.0
 	_lure_run = run
+
+
+## AN3: bỏ đánh, chạy tới at, quay mặt vào chuông ở bell rồi kéo dây. Kéo xong gọi done (scripts/plantation.gd).
+var _bell := Vector3.ZERO
+var _bell_t := -1.0
+var _bell_w := 0.0             # đã loay hoay sát chỗ đứng bao lâu
+var _bell_cb := Callable()
+const BELL_PULL := 2.4
+
+
+func go_ring(at: Vector3, bell: Vector3, done: Callable) -> void:
+	state = "ring"
+	_lure_at = at
+	_bell = bell
+	_bell_t = -1.0
+	_bell_w = 0.0
+	_bell_cb = done
+	_atk_t = -1.0
+	_aim_t = -1.0
+	human.set_weapon("none")
+
+
+func _ring(delta: float) -> void:
+	var to := (_lure_at - position) * Vector3(1, 0, 1)
+	if _bell_t < 0.0:
+		# Phải đứng đúng chỗ thì tay mới với tới dây; có người chen vào mà không vào hẳn được thì sau một giây cứ kéo.
+		_bell_w = _bell_w + delta if to.length() < 0.6 else 0.0
+		if to.length() > 0.06 and _bell_w < 1.0:
+			to = (_via(_lure_at) - position) * Vector3(1, 0, 1)
+			var near := _bell_w > 0.0
+			_step(to.normalized(), minf(WALK if near else RUN, to.length() / maxf(delta, 0.001)), delta)
+			human.gait(Human.A_WALK if near else Human.A_JOG, WALK if near else RUN)
+			return
+	_face((_bell - position) * Vector3(1, 0, 1), delta)
+	human.play(Human.A_IDLE, 0.2)
+	if _bell_t < 0.0:
+		_bell_t = 0.0
+		var act: HumanAct = human.acts()
+		if act != null:
+			var r: Array = [ActDefs.a(0.0)]
+			var l: Array = [ActDefs.a(0.0)]
+			for i in 3:
+				var t0 := 0.25 + i * 0.7
+				for e: Array in [[t0, 1.50], [t0 + 0.32, 1.08]]:
+					r.append(ActDefs.k(float(e[0]), "c", Vector3(-0.03, float(e[1]), 0.46), Vector3(0.75, 0.1, 0.4), Vector3(0.3, 0.0, 0.9), 0.95))
+					l.append(ActDefs.k(float(e[0]), "c", Vector3(0.03, float(e[1]) - 0.13, 0.46), Vector3(-0.75, 0.1, 0.4), Vector3(-0.3, 0.0, 0.9), 0.95))
+			r.append(ActDefs.a(BELL_PULL))
+			l.append(ActDefs.a(BELL_PULL))
+			act.start({"name": "keo_chuong", "dur": BELL_PULL, "in": 0.15, "out": 0.2, "kind": "deed", "R": r, "L": l,
+				"spine": [[0.0, 0, 0, 0], [0.25, -0.05, 0, 0], [0.57, 0.22, 0, 0], [0.95, -0.05, 0, 0], [1.27, 0.22, 0, 0], [1.65, -0.05, 0, 0], [1.97, 0.22, 0, 0], [BELL_PULL, 0, 0, 0]]})
+	_bell_t += delta
+	if _bell_t >= BELL_PULL * 0.4 and _bell_cb.is_valid():
+		var cb := _bell_cb
+		_bell_cb = Callable()
+		cb.call()
+	if _bell_t >= BELL_PULL:
+		state = "idle"
+		var pl: Node = world.get("character")
+		if pl != null and bool(pl.get("alive")) and int(pl.call("space_key")) == space_key():
+			alert(pl, false)
 
 
 func _lure(delta: float) -> void:

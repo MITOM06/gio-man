@@ -2671,3 +2671,105 @@ msgstr "%s spotted you and ran. He will not show his face for a while."
 
 msgid "  (không để lộ: +150)"
 msgstr "  (never spotted: +150)"
+
+msgid "Đồn điền Cá Voi"
+msgstr "Cá Voi Plantation"
+
+msgid "Đồn điền Thạch Bàn"
+msgstr "Thạch Bàn Plantation"
+
+msgid "Đồn điền Mây Trắng"
+msgstr "White Cloud Plantation"
+
+msgid "Đồn điền Sương Mù"
+msgstr "Mist Plantation"
+
+msgid "Bác đánh xe ngô"
+msgstr "Corn carter"
+
+msgid "Ngô bẻ xong chở hết vào kho. Kho khoá, chìa thì quản kho đeo bên hông, không rời người."
+msgstr "Once it's picked, the corn all goes into the warehouse. It's locked, and the storekeeper wears the key on his hip and never takes it off."
+
+msgid "Có chuyện là họ kéo chuông. Một cái cạnh kho, một cái gần cổng. Kêu lên là lính bên kia đồi chạy sang."
+msgstr "Any trouble and they ring a bell. There's one by the warehouse and one near the gate. When it sounds, the soldiers over the hill come running."
+
+msgid "Chị bẻ ngô"
+msgstr "Corn picker"
+
+msgid "Ngô cao quá đầu người, cúi xuống là chẳng ai thấy ai. Lũ trẻ hay trốn trong đó lắm."
+msgstr "The corn stands taller than a man. Crouch down in there and nobody can see you. The children are always hiding in it."
+
+msgid "Quản kho đi vòng quanh sân cả ngày. Gã hay đi sát mép ruộng bên trái cho mát."
+msgstr "The storekeeper walks round the yard all day. He likes to keep to the edge of the left field, where it's cool."
+
+msgid "[F] Lục xe ngô"
+msgstr "[F] Search the corn cart"
+
+msgid "Dưới lớp ngô có túi tiền công: +%s vàng."
+msgstr "There's a purse of wages under the corn: +%s gold."
+
+msgid "Đồn điền: móc chìa khoá của quản kho, cắt dây chuông trước rồi hẵng vào kho"
+msgstr "Plantations: steal the storekeeper's key and cut the bell ropes before you go into the warehouse"
+
+msgid "Quản kho"
+msgstr "Storekeeper"
+
+msgid "Lính đồn điền"
+msgstr "Plantation guard"
+
+msgid "Một tên chạy đi kéo chuông báo động! Chặn nó lại."
+msgstr "One of them is running for the alarm bell! Stop him."
+
+msgid "Chuông báo động! Viện binh đang kéo tới."
+msgstr "The alarm bell! Reinforcements are on their way."
+
+msgid "cướp đồn điền"
+msgstr "raiding a plantation"
+
+msgid "Lấy được chìa khoá nhà kho."
+msgstr "You have the warehouse key."
+
+msgid "[F] Móc chìa khoá  ·  chuột trái: Hạ gục"
+msgstr "[F] Steal the key  ·  left click: Take down"
+
+msgid "[F] Cắt dây chuông"
+msgstr "[F] Cut the bell rope"
+
+msgid "[F] Mở khoá nhà kho"
+msgstr "[F] Unlock the warehouse"
+
+msgid "[F] Xem cửa kho"
+msgstr "[F] Examine the warehouse door"
+
+msgid "[F] Vét két tiền"
+msgstr "[F] Empty the strongbox"
+
+msgid "[F] Khuân hàng xuống tàu"
+msgstr "[F] Haul the goods to the ship"
+
+msgid "Đã cắt dây chuông. Không ai gọi được viện binh nữa."
+msgstr "Bell rope cut. Nobody can call for help now."
+
+msgid "Đã cắt dây chuông này. Còn một chuông nữa."
+msgstr "This bell rope is cut. There's one more bell."
+
+msgid "Cửa khoá bằng ổ sắt lớn, không cạy được. Quản kho đeo chìa bên hông."
+msgstr "The door has a heavy iron lock that can't be picked. The storekeeper wears the key on his hip."
+
+msgid "Vét két tiền của đồn điền: +%s vàng."
+msgstr "You empty the plantation strongbox: +%s gold."
+
+msgid "Vào tới két mà chuông chưa kêu tiếng nào: thưởng %d vàng."
+msgstr "You reached the strongbox without a single bell: %d gold bonus."
+
+msgid "Hầm tàu đã đầy, không chở thêm được."
+msgstr "The hold is full. You can't take any more."
+
+msgid "Thuỷ thủ chở xuống tàu: %s."
+msgstr "Your crew haul aboard: %s."
+
+msgid "Đang gỡ chùm chìa · bám sát sau lưng"
+msgstr "Lifting the keys · stay close behind him"
+
+msgid "Có kẻ đang chạy đi kéo chuông!"
+msgstr "Someone is running for the bell!"

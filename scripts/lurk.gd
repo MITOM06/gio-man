@@ -746,25 +746,33 @@ func pick(m: Dictionary) -> void:
 	if not _pick.is_empty() or not is_instance_valid(m["c"]):
 		return
 	_pick = {"c": m["c"], "cr": m["cr"], "t": 0.0}
+	reach_in(ch, PICK_T)
+
+
+## Tay phải chìa ra lần túi người đi trước, dur giây (dùng chung với scripts/plantation.gd).
+static func reach_in(ch: PlayerCharacter, dur: float) -> void:
 	ch.free_hands()
 	ch.light = true
 	var act: HumanAct = ch.human.acts()
 	if act != null:
 		var f := Vector3(0.10, -0.25, 0.96)
 		var pm := Vector3(0.95, 0.0, 0.05)
-		act.start({"name": "moc_tui", "dur": PICK_T + 0.25, "in": 0.15, "out": 0.25, "kind": "deed",
-			"R": [ActDefs.a(0.0), ActDefs.k(PICK_T * 0.35, "c", Vector3(-0.12, 1.04, 0.46), f, pm, 0.25, true),
-				ActDefs.k(PICK_T * 0.68, "c", Vector3(-0.08, 1.00, 0.60), f, pm, 0.75, true),
-				ActDefs.k(PICK_T * 0.95, "c", Vector3(-0.22, 1.00, 0.24), f, pm, 0.95), ActDefs.a(PICK_T + 0.25)],
-			"spine": [[0.0, 0, 0, 0], [PICK_T * 0.4, 0.20, 0.10, 0], [PICK_T * 0.75, 0.24, 0.16, 0], [PICK_T + 0.25, 0, 0, 0]]})
+		act.start({"name": "moc_tui", "dur": dur + 0.25, "in": 0.15, "out": 0.25, "kind": "deed",
+			"R": [ActDefs.a(0.0), ActDefs.k(dur * 0.35, "c", Vector3(-0.12, 1.04, 0.46), f, pm, 0.25, true),
+				ActDefs.k(dur * 0.68, "c", Vector3(-0.08, 1.00, 0.60), f, pm, 0.75, true),
+				ActDefs.k(dur * 0.95, "c", Vector3(-0.22, 1.00, 0.24), f, pm, 0.95), ActDefs.a(dur + 0.25)],
+			"spine": [[0.0, 0, 0, 0], [dur * 0.4, 0.20, 0.10, 0], [dur * 0.75, 0.24, 0.16, 0], [dur + 0.25, 0, 0, 0]]})
+
+
+static func reach_done(ch: PlayerCharacter) -> void:
+	if ch != null:
+		ch.light = false
+		ch.light_v = 0.0
 
 
 func _drop_pick() -> void:
 	_pick = {}
-	var ch := _ch()
-	if ch != null:
-		ch.light = false
-		ch.light_v = 0.0
+	reach_done(_ch())
 
 
 func _pick_step(dt: float) -> void:
@@ -793,14 +801,7 @@ func _pick_step(dt: float) -> void:
 		h._crime = maxf(h._crime, 0.2)      # người khác nhìn thấy thì hô hoán (Burglary._witness)
 		h.crime_why = tr("móc túi")
 		h.unaware = c
-	# Tự bám sát sau lưng cho tay chạm tới; người chơi bấm đi hướng khác thì vẫn rời ra được.
-	var f := Vector3(sin(c.rotation.y), 0, cos(c.rotation.y))
-	var want := (c.global_position - f * 0.64 - ch.global_position) * Vector3(1, 0, 1)
-	var step := want.limit_length(2.5 * dt)
-	if want.length() > 0.02:
-		ch.move_and_collide(step)
-	ch.light_v = lerpf(ch.light_v, step.length() / maxf(dt, 0.001), 0.2)
-	ch.yaw = lerp_angle(ch.yaw, c.rotation.y, 1.0 - exp(-8.0 * dt))
+	shadow(ch, c, dt)
 	_pick["t"] = float(_pick["t"]) + dt
 	if float(_pick["t"]) < PICK_T:
 		return
@@ -816,6 +817,17 @@ func _pick_step(dt: float) -> void:
 		Game.say(tr("Móc túi: %d vàng và một cuộn băng.") % g)
 	else:
 		Game.say(tr("Móc túi: %d vàng.") % g)
+
+
+## Tự bám sát sau lưng cho tay chạm tới; người chơi bấm đi hướng khác thì vẫn rời ra được.
+static func shadow(ch: PlayerCharacter, c: Node3D, dt: float) -> void:
+	var f := Vector3(sin(c.rotation.y), 0, cos(c.rotation.y))
+	var want := (c.global_position - f * 0.64 - ch.global_position) * Vector3(1, 0, 1)
+	var step := want.limit_length(2.5 * dt)
+	if want.length() > 0.02:
+		ch.move_and_collide(step)
+	ch.light_v = lerpf(ch.light_v, step.length() / maxf(dt, 0.001), 0.2)
+	ch.yaw = lerp_angle(ch.yaw, c.rotation.y, 1.0 - exp(-8.0 * dt))
 
 
 func _crowd_with(c: Node3D) -> Crowd:
