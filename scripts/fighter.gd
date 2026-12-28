@@ -1986,7 +1986,7 @@ func _watch(delta: float) -> bool:
 			continue
 		var c: Node = c_v
 		# Trên đất: phải thấy được người đó ở gần (trên boong thì cùng boong là thấy).
-		if str(c.get("team")) == "crew" and (ship != null or position.distance_to(c.call("space_pos")) < (6.0 if pl != null and bool(pl.get("crouching")) else 12.0) \
+		if str(c.get("team")) == "crew" and (ship != null or position.distance_to(c.call("space_pos")) < (world.get("landing") as Landing).orders.seen_from(self, c) \
 				and bool(world.call("line_clear", global_position + EYE, (c as Node3D).global_position + EYE))):
 			alert(c, false)
 			return true

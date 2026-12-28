@@ -526,16 +526,18 @@ func _orders_part() -> void:
 		mean += f.position.distance_to(from) / men.size()
 	_check(mean > 8.0, "tản ra xa (trung bình %.1f m)" % mean)  # no-tr
 	await _top_shot("tan_ra_tren", from)
-	# Về xuồng.
-	ord.give("boat")
-	var c3 := await _run_order(16.0)
-	if _alive_party().size() < n:
-		print("DOBO thiếu người: ashore=", land.ashore, " party=", land.party.size(), " alive=", _alive_party().size(), " mode=", world.mode, " ship=", ch.ship != null, " lvl=", ch.level, " chhp=", ch.hp, " crew=", Game.crew.size(), " hp=", land.party.map(func(f: Variant) -> float: return f.hp if is_instance_valid(f) else -1.0))  # no-tr
-	men = _alive_party()
-	var goal_at: Vector3 = ord.boat_spot(0)
-	var at_boat := men.filter(func(f: Fighter) -> bool: return f.position.distance_to(goal_at) < 11.0).size()
-	_check(at_boat == men.size(), "về tới xuồng (%d/%d)" % [at_boat, men.size()])  # no-tr
-	await _top_shot("ve_xuong", goal_at)
+	# Về xuồng (tàu không xuồng: lệnh này là bơi về tàu, GM_SCENE=lenh GM_PART=boi kiểm riêng).
+	var c3 := 0
+	if not land.boats.is_empty():
+		ord.give("boat")
+		c3 = await _run_order(16.0)
+		if _alive_party().size() < n:
+			print("DOBO thiếu người: ashore=", land.ashore, " party=", land.party.size(), " alive=", _alive_party().size(), " mode=", world.mode, " ship=", ch.ship != null, " lvl=", ch.level, " chhp=", ch.hp, " crew=", Game.crew.size(), " hp=", land.party.map(func(f: Variant) -> float: return f.hp if is_instance_valid(f) else -1.0))  # no-tr
+		men = _alive_party()
+		var goal_at: Vector3 = ord.boat_spot(0)
+		var at_boat := men.filter(func(f: Fighter) -> bool: return f.position.distance_to(goal_at) < 11.0).size()
+		_check(at_boat == men.size(), "về tới xuồng (%d/%d)" % [at_boat, men.size()])  # no-tr
+		await _top_shot("ve_xuong", goal_at)
 	# Bảo vệ.
 	ord.give("guard")
 	var c4 := await _run_order(14.0)
