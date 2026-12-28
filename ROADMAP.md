@@ -363,6 +363,38 @@ Bối cảnh (luật chung cho mọi công trình về sau):
   Xong phần tàu trùm: chiến hạm huyền thoại và tàu tướng dựng dần qua `_spawn_queue`. `khung GM_PART=trum`, 1080p, khung tệ nhất: huyền thoại 188-228 ms xuống 22-30 ms, tàu tướng 68-122 ms xuống 18 ms. Đi nhanh thẳng tới đảo lớn chưa dựng (`GM_PART=nhanh`): khung 740-890 ms nằm trọn trong lúc màn hình đen, khung người chơi thấy tệ nhất 31-38 ms; thử giữ màn đen lâu hơn thì chỉ còn 32-36 ms mà chờ thêm 0,3 giây nên không làm. Còn: lần đầu nhìn thấy mỗi nơi khi đi thường
   0.57.0: thuyền đoàn tàu địch dựng trong một khung làm game đứng 0,15-1 giây mỗi lần có tàu vào tầm 240 m, viện binh lúc áp mạn đứng 0,4 giây. Gốc là đồ đeo (`WornGear`) cắt lưới thân người, 20-40 ms mỗi bộ. Giờ tính ở luồng phụ và dựng dần từ lúc tàu còn cách 310 m (`scripts/crew_prep.gd`): khung nặng nhất 2,5 ms. Hạn chế: tàu hiện ra trong vòng 120 m (không đi từ xa tới) thì vẫn phải dựng tại chỗ, khựng như cũ; bỏ đoạn đó thì boong địch trống người 1-2 giây (`snipers` bắt được)
 
+## Giai đoạn AQ — Khang chơi thử 0.58.0 (28/12, tối), làm trước mọi mục khác
+Khang treo máy, bảo chia subagent, chạy tới 80% sức máy và không giữ lâu. Mỗi mảng một phiên con, luật chung ở `docs/cho-ai.md`.
+
+- [ ] AQ1 Nhà dân và trộm nhà
+  - Nhà dân quá nhỏ, vào cướp thì màn hình giật: tìm gốc chỗ giật của máy quay trong nhà, sửa hẳn; nhà dân to ra vừa phải
+  - Nhà giàu là dinh thự siêu to, nhiều phòng, đồ xịn; có lính canh; bị bắt gặp thì lên sao nhanh
+  - Trộm nhà đôi khi ra đồ hiếm, đồ huyền thoại bán giá cao; có khi ra tin về kho báu / tàu đắm / di tích (`Charts.learn`)
+- [ ] AQ2 Truy nã, sau trận, độ trâu của tàu
+  - Nhiều sao thì bị treo thưởng: ai cũng muốn giết mình lấy tiền (thợ săn tiền thưởng, dân, thuỷ thủ, tàu lạ)
+  - Hết sao bằng hai cách: mua chuộc lính như cũ; hoặc thắng tàu hoàng gia của đúng nước đang truy nã rồi tha cho nó đi loan tin. Tàu khác không có nút đó
+  - Thưởng sau trận không cứng "vá 45%" và "thêm 30% vàng": tính theo cỡ hai tàu, tàu nhỏ thắng tàu lớn thì được nhiều
+  - Tàu trâu hơn: đang 2 loạt đạn là đối phương hết máu
+  - Trên biển không bán được tù binh, chỉ ở cảng. Chọn giết thì ít tiền hơn bán, có cảnh bắc ván cầu ra biển, bắn cho rơi xuống nước
+  - Thắng áp mạn thì lục được tin về kho báu / tàu đắm / di tích trên tàu đó (`Charts.learn`)
+- [ ] AQ3 Động tác
+  - Săn cá: cá chết còn sượng; kéo cá lên tàu thì cá phải rủ xuống theo trọng lượng
+  - Leo lên / xuống thang: tay chân đang như rơi tự do, phải có động tác leo đặt đúng bậc
+  - Khom người mà bắn thì súng vẫn ở tầm đứng; nạp đạn lúc khom / quỳ cũng sai
+- [ ] AQ4 Âm thanh và nhạc
+  - Âm thanh đang là phần yếu: thêm tiếng cho mọi phần trong game từ nguồn tự do
+  - Cá phát hiện ra mình lúc săn cá đang dùng tiếng địch phát hiện: tách riêng
+  - Nhạc chính chưa kịch tính, chưa cao trào: đổi
+- [ ] AQ5 Hải đồ
+  - Mây trắng che chỗ chưa tới, phải đi mới mở ra
+  - Phóng to, thu nhỏ, kéo; giao diện đang rối, làm lại cho gọn
+  - Kho báu, tàu đắm, di tích biết được từ nhà dân và tàu địch hiện trên hải đồ. Chưa có manh mối mà vô tình tới thì vẫn đào / khám phá được; manh mối vẫn tìm được sau đó và ghi là đã giải
+- [ ] AQ6 Vũ khí và ra lệnh trên bờ
+  - Không đổi vũ khí trên người nữa: phòng thuyền trưởng có kho vũ khí, đổi ở đó; ra ngoài mang gì dùng nấy
+  - Đổ bộ: ra lệnh đi chung, đứng lại, chia ra, quay về tàu, tấn công mục tiêu chỉ định, bỏ chạy, đi rón rén, chia ra phục kích. (Phím Y đã có sáu lệnh mà Khang không biết: phải dễ thấy hơn)
+- [ ] AQ7 Rà các thao tác, hành động phi logic khác rồi sửa (sau AQ1–AQ6)
+- [ ] AQ8 Khung hình đứng 250 ms trong bão (đo 28/12, bản 0.57.0 cũng từng có một lần), chưa rõ gốc
+
 ## Lỗi nhỏ còn lại sau 0.54.0
 - [x] Bám tường rồi treo cứng, giữ S không xuống được (robot gặp ở Vọng Hải). Tường nhà ngang tầm sàn gác bị tính là vách đất vì `terrain_height` trả về cả sàn trong nhà: quanh các vách thử, 128 trên 281 lần bám là kẹt. Giờ chỉ tính đất đá thật, chỗ ngực áp vào phải có chỗ bám, giữ S mà hết chỗ bám thì buông xuống đất. Kịch bản `leo`: 157 lần bám, 0 kẹt
 - [x] Lính chạy tại chỗ cạnh cột buồm lúc áp mạn (`cat_song`): kẹp giữa cột và cọc nắp hầm, mỗi ba khung giật 1 cm nên tưởng còn đi được. Xét tốc độ trung bình, dò đường vòng ngay lần đầu. `playfix GM_FOE=cat_song` 8 trên 8 đạt
