@@ -221,7 +221,9 @@ SFX = {
 # Nền lặp: tên: (LUFS, [mảnh dài], giây trộn chéo). Bản gốc mono: kênh phải là vòng lặp dịch nửa vòng cho rộng.
 LOOPS = {
     "amb_market": (-23, [C(346960, 0, 12.3), C(244947, 0, 12.3, 3)], 2.0),
-    "amb_tavern": (-23, [C(421168, 0, 8.6), C(346960, 0, 8.6, 0, sp=.95, lp=2500), C(360702, 0, 8.6, 14, hp=200)], 1.8),
+    # Quán rượu: bốn đoạn đám đông gối đầu nhau thành 28 giây, đỡ nghe ra chỗ lặp.
+    "amb_tavern": (-23, [C(421168, 0, 8.6, fi=1.2, fo=1.4), C(346960, 0, 11.0, -1, at=7.2, sp=.95, lp=2800, fi=1.4, fo=1.4), C(421168, .4, 8.4, 0, at=17.2, sp=.93, fi=1.4, fo=1.4),
+        C(244947, 0, 16.5, -5, lp=2200, fi=1.0, fo=1.0), C(244947, .5, 15.0, -5, at=15.0, sp=1.04, lp=2200, fi=1.2, fo=1.0)], 1.5),
     "amb_fire": (-24, [C(394754, 0, 18.0, -6, hp=60), C(418274, 0, 18.0, 2, hp=200)], 2.0),
     "amb_rain_in": (-24, [C(420469, 0, 25.0, 0, lp=900, hp=60)], 3.0),
     "amb_rough": (-20, [C(376799, 0, 23.0, 6, hp=50), C(392647, 0, 23.0, 0, hp=50, lp=5000)], 4.0),
@@ -233,7 +235,25 @@ LOOPS = {
 _SS = ("Shane Ivers", "https://www.silvermansound.com/free-music/")
 _SB = ("Scott Buckley", "https://www.scottbuckley.com.au/library/")
 _KM = ("Kevin MacLeod", "https://incompetech.com/music/royalty-free/music.html")
-MUSIC = {}
+MUSIC = {
+    "music_main": ("ss", "the-buccaneers-haul", "The Buccaneer's Haul", -16),        # màn hình chính
+    "music_sea": ("sb", "the-great-sea", "The Great Sea", -17),                      # đi biển
+    "music_sea2": ("ss", "voyage-of-discovery", "Voyage of Discovery", -17),
+    "music_sea3": ("sb", "three-sheets-to-the-wind", "Three Sheets To The Wind", -17),
+    "music_sea4": ("sb", "into-the-wilds", "Into the Wilds", -17),
+    "music_combat": ("sb", "hunted", "Hunted", -15),                                 # hải chiến
+    "music_combat2": ("km", "Five_Armies", "Five Armies", -15),
+    "music_combat3": ("sb", "legionnaire-2022", "Legionnaire (2022)", -15),
+    "music_climax": ("sb", "fate-and-fortune", "Fate and Fortune", -14),             # trận gay go
+    "music_boss": ("ss", "the-krakens-pursuit", "The Kraken's Pursuit", -14),        # gặp trùm
+    "music_board": ("km", "Clenched_Teeth", "Clenched Teeth", -15),                  # áp mạn
+    "music_storm": ("km", "Stormfront", "Stormfront", -17),                          # bão
+    "music_stealth": ("km", "Hidden_Agenda", "Hidden Agenda", -20),                  # rón rén, trộm nhà
+    "music_stealth2": ("km", "Mysterioso_March", "Mysterioso March", -20),
+    "music_victory": ("sb", "jubilee", "Jubilee", -16),                              # thắng trận
+    "music_town2": ("km", "Minstrel_Guild", "Minstrel Guild", -18),
+    "music_tavern": ("ss", "rum-n-the-barrel", "Rum 'n' the Barrel", -18),
+}
 
 
 def slug_url(kind, slug):
@@ -444,8 +464,10 @@ def build(only):
     for name, (lufs, parts, xf) in LOOPS.items():
         if only and name not in only:
             continue
-        x = mix([dict(c, fi=.001, fo=.001) for c in parts])
-        n = min(len(part(dict(c, fi=.001, fo=.001))) for c in parts)
+        seq = any(c["at"] > 0 for c in parts)       # ghép nối tiếp: giữ fade của từng đoạn
+        ps = parts if seq else [dict(c, fi=.001, fo=.001) for c in parts]
+        x = mix(ps)
+        n = int(25.0 * SR) if seq else min(len(part(c)) for c in ps)
         x, k = x[:n], int(xf * SR)
         t = np.linspace(0, np.pi / 2, k)
         y = x[:n - k].copy()
