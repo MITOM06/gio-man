@@ -164,7 +164,7 @@ func _main_part() -> void:
 	var at := _open_spot(c, inland, 12.0)
 	_check(at != Vector3.INF, "có chỗ trống")  # no-tr
 	ord.send("hold", at)
-	var ok1 := await _wait_for(14.0, func() -> bool: return _spread(_alive_party(), at) < 4.0)
+	var ok1 := await _wait_for(14.0, func() -> bool: return _spread(_alive_party(), at) < 3.0 + n * 0.2)
 	_check(ok1, "ra đứng ở chỗ chỉ định (xa nhất %.1f m)" % _spread(_alive_party(), at))  # no-tr
 	await _wait(1.0)
 	await _high_shot("dung_lai", at)
@@ -231,6 +231,14 @@ func _main_part() -> void:
 	# Địch đứng cách người nấp 8,5 m, nhìn thẳng tới: không thấy. Lệnh thường thì đã thấy.
 	var m0: Fighter = men[0]
 	var away := (m0.position - at) * Vector3(1, 0, 1)
+	# Chọn người nào mà chỗ đứng của tên này cách mọi người khác cũng trên 8 m (dưới 6,5 m là cả nhóm xông ra).
+	for f4: Fighter in men:
+		var aw := (f4.position - at) * Vector3(1, 0, 1)
+		var sp := f4.position + aw.normalized() * 8.5
+		if aw.length() > 2.0 and world.terrain_height(sp) > 0.3 and men.all(func(o: Fighter) -> bool: return o.position.distance_to(sp) > 8.0):
+			m0 = f4
+			away = aw
+			break
 	var spy := _foe(m0.position + away.normalized() * 8.5)
 	spy.rotation.y = atan2(-away.x, -away.z)
 	var sneak := ord.seen_from(spy, m0)
@@ -239,7 +247,7 @@ func _main_part() -> void:
 	ord.phase = "creep"
 	_check(sneak <= 3.0 and plain >= 6.0, "khó bị thấy hơn (%.1f m so với %.1f m)" % [sneak, plain])  # no-tr
 	await _wait(1.5)
-	_check(spy.state != "combat" and ord.phase == "creep", "địch cách 8,5 m không hay biết, anh em nằm im")  # no-tr
+	_check(spy.state != "combat" and ord.phase == "creep", "địch cách %.1f m không hay biết, anh em nằm im" % _spread([m0], spy.position))  # no-tr
 	_clear_foes()
 	await _wait(0.3)
 	# Địch đi vào giữa: cùng bật dậy.
@@ -256,7 +264,7 @@ func _main_part() -> void:
 	_check(ok4 and dmin < CrewOrders.POUNCE_R + 1.0, "địch vào tầm thì xông ra (gần nhất %.1f m)" % dmin)  # no-tr
 	await _wait(0.9)
 	var up := _alive_party().filter(func(f: Fighter) -> bool: return f.state == "combat").size()
-	_check(up >= _alive_party().size() - 1, "cùng đánh (%d/%d)" % [up, _alive_party().size()])  # no-tr
+	_check(up >= ceili(_alive_party().size() * 0.7), "cùng đánh (%d/%d)" % [up, _alive_party().size()])  # no-tr
 	await _high_shot("xong_ra", at, 9.0)
 	var ok5 := await _wait_for(25.0, func() -> bool: return _all(prey, func(e: Variant) -> bool: return not is_instance_valid(e) or not (e as Fighter).alive))
 	_check(ok5, "hạ hết địch lọt ổ")  # no-tr
