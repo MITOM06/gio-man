@@ -1,6 +1,6 @@
 class_name CabinDecor
 extends RefCounted
-## Bày biện phòng thuyền trưởng (AC9): hải đồ vẽ thật trên bàn, bản đồ treo vách, chân dung, giá súng, gươm,
+## Bày biện phòng thuyền trưởng (AC9): hải đồ vẽ thật trên bàn, bản đồ treo vách, chân dung, kho vũ khí, gươm,
 ## áo khoác mũ ba góc, đồng hồ, mô hình tàu, rèm cửa sổ, ống nhòm, rương. Toàn khối dựng gộp vào mesh khoang.
 ## Đồ treo vách nằm sát vách (không lấn lối đi); đồ đặt sàn đều có vật cản.
 
@@ -116,7 +116,7 @@ static func cabin(cx: Dictionary, lo: float, z0: float, z1: float, ceil_at: Call
 			g.box(hk + Vector3(0.15, 0.02, 0.05), Vector3(0.24, 0.035, 0.15), Color(0.09, 0.08, 0.08))
 			g.box(hk + Vector3(0.15, 0.07, 0.05), Vector3(0.13, 0.08, 0.11), Color(0.09, 0.08, 0.08))
 
-	# Hai vách mạn khúc trước (trước tủ): chân dung bên trái, giá súng bên phải, rương đi biển ở góc trái.
+	# Hai vách mạn khúc trước (trước tủ): chân dung bên trái, kho vũ khí bên phải, rương đi biển ở góc trái.
 	var zs := z0 + lc * 0.66 - 0.75
 	var wall_x := func(za: float, zb: float, ya: float, yb: float) -> float:
 		var x := 99.0
@@ -129,13 +129,9 @@ static func cabin(cx: Dictionary, lo: float, z0: float, z1: float, ceil_at: Call
 		var xp: float = wall_x.call(zm - 0.6, zm + 0.6, lo + 1.1, lo + 1.75)
 		for k2 in 2:
 			_portrait(g, Vector3(-xp, lo + 1.45, zm - 0.33 + k2 * 0.66), Basis(Vector3.UP, PI * 0.5), RED.darkened(0.2) if k2 == 0 else Color(0.16, 0.24, 0.40))
-		var xr: float = wall_x.call(zm - 0.55, zm + 0.55, lo + 0.6, lo + 1.5)
-		for y: float in [0.72, 1.3]:
-			g.box(Vector3(xr - 0.02, lo + y, zm), Vector3(0.09, 0.07, 1.0), fw)
-		for k3 in 4:
-			var gz := zm - 0.36 + k3 * 0.24
-			g.cyl(Vector3(xr - 0.07, lo + 0.55, gz + 0.02), Vector3(xr - 0.07, lo + 0.95, gz), 0.035, 0.025, fw.lightened(0.25), 6, true)
-			g.cyl(Vector3(xr - 0.07, lo + 0.95, gz), Vector3(xr - 0.07, lo + 1.58, gz), 0.016, 0.014, ShipBuilder.C_IRON, 5, true)
+		# Kho vũ khí thật của thuyền trưởng (scripts/armory.gd): món đang sở hữu treo lên lúc chơi.
+		var za := maxf(z0 + 0.35 + Armory.W * 0.5, minf(zm, z0 + 2.6))
+		Armory.place(cx, 0, lo, za, Armory.wall_x(p, za - Armory.W * 0.5, za + Armory.W * 0.5, lo + 0.05, lo + Armory.H, 0.12))
 	if zs - z0 > 1.0:
 		var zk := z0 + 0.5
 		var xch := ShipBuilder._lining_x(p, ShipLayout.t_of(p, zk), lo + 0.3) - 0.42

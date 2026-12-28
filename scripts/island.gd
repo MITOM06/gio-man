@@ -79,6 +79,7 @@ var has_port := false
 var home_center := Vector2.ZERO   # căn cứ (biome "home"), toạ độ cục bộ
 var home_out := Vector2(1, 0)     # hướng ra biển của căn cứ
 var home_desk := Vector3.ZERO     # chỗ bàn sổ sách, toạ độ toàn cục
+var home_rack := Vector3.ZERO     # chỗ đứng trước giá vũ khí ở căn cứ, toạ độ toàn cục
 var port_dir := Vector2.RIGHT      # hướng từ tâm đảo ra biển tại cảng (toạ độ XZ)
 var town_center := Vector2.ZERO    # toạ độ cục bộ
 var shore_r := 0.0
@@ -1889,6 +1890,19 @@ func build_home() -> void:
 	_home_prop(root, "crate", c + Vector2(0.0, 0.0), 0.4, 0.9)
 	_home_prop(root, "barrel", c + side * 1.3 + out * 0.5, 0.0, 0.75)
 	_home_prop(root, "crate-bottles", c - side * 1.1 - out * 0.7, 1.9, 0.75)
+	# Giá vũ khí có mái che cạnh bàn sổ sách (AQ6): cùng một kho với giá trong phòng thuyền trưởng.
+	var ra := c + side * 3.6 - out * 1.0
+	var rack := Armory.stand_node(Vector3(ra.x, height_local(ra.x, ra.y), ra.y), atan2(out.x, out.y))
+	root.add_child(rack)
+	var rs := CollisionShape3D.new()
+	var rb := BoxShape3D.new()
+	rb.size = Vector3(Armory.W, Armory.H, Armory.D + 0.12)
+	rs.shape = rb
+	rs.transform = rack.transform * Transform3D(Basis.IDENTITY, Vector3(0, Armory.H * 0.5, Armory.D * 0.5 - 0.06))
+	root.add_child(rs)
+	if home_rack == Vector3.ZERO:      # dựng lại căn cứ thì khỏi ghi lần nữa
+		_note_obstacle(rb, rs.transform)
+	home_rack = to_global(rack.transform * Vector3(0, 0, Armory.D + 0.55))
 	# [công trình, lệch ra biển, lệch ngang, rộng, sâu, tầng gạch, biến thể]
 	for lot: Array in [["quan", -15.0, 0.0, 6, 8, true, 2], ["xuong", -2.0, 14.0, 4, 8, true, 5], ["lo", -2.0, -14.0, 4, 6, true, 9]]:
 		var id := str(lot[0])

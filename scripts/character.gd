@@ -126,6 +126,8 @@ var _hull_tt := 0.5              # vị trí dọc thân tàu đang bám (0 = m�
 var _swing: Dictionary = {}      # đang đu dây sang tàu khác
 var _rope: MeshInstance3D = null
 var by_hand := false             # kiếm rút bằng phím R: không tự tra khi yên
+var gun_out := false             # súng rút bằng phím 2, cầm sẵn trên tay (chuột trái: giơ lên bắn nhanh)
+var _snap_t := 0.0               # đang giơ súng bắn nhanh: tính như đang giữ ngắm
 var _slash_q := false            # bấm chém trong lúc đang rút: rút xong chém liền
 var _shot_q := false             # bấm bắn trong lúc tay đang lấy súng
 var _atk_hold := false           # nhát chém chờ tay phải cất súng, cầm lại kiếm
@@ -659,6 +661,18 @@ func toggle_blade() -> void:
 	_calm_t = 0.0
 
 
+## Phím 2: rút súng đang mang ra cầm sẵn / cất đi.
+func toggle_gun() -> void:
+	if not can_arm() or _atk_t >= 0.0 or rolling or aiming:
+		return
+	break_act()
+	gun_out = not gun_out
+	if gun_out:
+		armed = false
+		by_hand = false
+		crouching = false
+
+
 ## Có kẻ đang đánh nhau với mình trong tầm r.
 func foe_fighting(r: float) -> bool:
 	for c_v in world.call("foes_of", self):
@@ -671,7 +685,11 @@ func foe_fighting(r: float) -> bool:
 ## Chuột trái khi không ngắm: kiếm còn trong vỏ thì rút (kẻ địch áp sát thì rút chém luôn một nhịp), đang cầm thì chém.
 ## Bấm tiếp trong lúc đang rút: rút xong là chém.
 func slash() -> void:
-	if not can_arm():
+	if gun_out and can_arm() and (reload_t <= 0.0 or not foe_fighting(CUT_R)):
+		if reload_t <= 0.0:
+			_snap_t = 0.55
+			_shot_q = true
+	elif not can_arm():
 		attack()
 	elif human.armed_now() == "sword" and not human.swapping() or foe_fighting(CUT_R):
 		attack()
@@ -1064,7 +1082,8 @@ func _physics_process(delta: float) -> void:
 
 	# Trạng thái theo phím giữ.
 	var can_fight := level != "hold" or true
-	aiming = not blocked and Input.is_action_pressed("aim") and _atk_t < 0.0 and not rolling and can_fight
+	_snap_t = maxf(0.0, _snap_t - delta)
+	aiming = not blocked and (Input.is_action_pressed("aim") or _snap_t > 0.0) and _atk_t < 0.0 and not rolling and can_fight
 	blocking = not blocked and Input.is_action_pressed("block") and not aiming and _atk_t < 0.0 and not rolling
 	if blocking and not has_meta("tay_khong"):
 		armed = true
@@ -1074,6 +1093,7 @@ func _physics_process(delta: float) -> void:
 		if crouching:
 			armed = false
 			by_hand = false
+	gun_out = gun_out and can_arm() and not (armed or crouching or blocking)
 	_sprinting = not blocked and Input.is_action_pressed("sprint") and move.length() > 0.2 and not crouching and not aiming and not blocking and level != "hold" and not winded
 	_do_stamina(delta)
 	_do_load(delta, move.length() > 0.1)
@@ -2313,7 +2333,9 @@ func _update_anim() -> void:
 		return
 	if rolling or _act_t > 0.0:
 		return
-	human.set_weapon("pistol" if aiming or loading else ("sword" if armed else "none"), false, blocking or aiming and armed)
+	human.set_weapon("pistol" if aiming or loading or gun_out else ("sword" if armed else "none"), false, blocking or aiming and armed)
+	if gun_out and not aiming and bool(_gun().two):
+		human.aim_pitch(-0.62)      # súng dài cầm sẵn: chúc nòng xuống đất, không kề vai
 	if aiming:
 		_play_legs()
 		human.set_upper(Human.A_PISTOL_AIM, 1.0, aim_pitch)

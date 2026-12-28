@@ -1378,3 +1378,245 @@ msgstr "No bonus"
 msgid "Không có bộ này."
 msgstr "No such outfit."
 
+msgid "[F] Mở kho vũ khí"
+msgstr "[F] Open the weapon rack"
+
+msgid "KHO VŨ KHÍ"
+msgstr "WEAPON RACK"
+
+msgid "Chọn một món cận chiến và một khẩu súng. Rời kho là chỉ có hai món đó trên người."
+msgstr "Pick one blade and one gun. Those two are all you carry once you leave the rack."
+
+msgid "Cận chiến"
+msgstr "Melee"
+
+msgid "Súng"
+msgstr "Guns"
+
+msgid "Kéo chuột để xoay"
+msgstr "Drag to turn it"
+
+msgid "đang mang"
+msgstr "carried"
+
+msgid "trên giá"
+msgstr "on the rack"
+
+msgid "chưa có"
+msgstr "not owned"
+
+msgid "Đang mang trên người"
+msgstr "You are carrying this"
+
+msgid "Chưa có: mua ở cảng, mục Vũ khí"
+msgstr "Not owned: buy it in port, under Weapons"
+
+msgid "Đeo ở hông."
+msgstr "Worn at the hip."
+
+msgid "Giắt ở thắt lưng."
+msgstr "Tucked in the belt."
+
+msgid "Đeo chéo sau lưng."
+msgstr "Slung across the back."
+
+msgid "Chỗ đeo"
+msgstr "Worn"
+
+msgid "Sát thương"
+msgstr "Damage"
+
+msgid "%d × %d viên"
+msgstr "%d × %d pellets"
+
+msgid "Tầm bắn"
+msgstr "Range"
+
+msgid "Nạp đạn"
+msgstr "Reload"
+
+msgid "%.1f giây"
+msgstr "%.1f s"
+
+msgid "Tầm chém"
+msgstr "Reach"
+
+msgid "Nhịp chém"
+msgstr "Swing time"
+
+msgid "Nối đuôi sau lưng bạn, bạn cúi thì họ cũng khom."
+msgstr "File along behind you. When you crouch, they crouch."
+
+msgid "Đứng lại"
+msgstr "Halt"
+
+msgid "Dừng ngay, chỉ đánh kẻ áp sát.\nChuột phải: chỉ chỗ đứng."
+msgstr "Stop here, fight only what comes close.\nRight click: point to a spot."
+
+msgid "Chia ra\ngiữ các ngả"
+msgstr "Split up\nhold all sides"
+
+msgid "Chia ra! Giữ lấy các ngả!"
+msgstr "Split up! Hold every side!"
+
+msgid "Từng nhóm nhỏ, mỗi nhóm giữ một hướng.\nChuột phải: chỉ chỗ."
+msgstr "Small groups, each holding one direction.\nRight click: point to a spot."
+
+msgid "Tấn công\nmục tiêu"
+msgstr "Attack\na target"
+
+msgid "Nhìn vào một tên lính, một cái tháp hay một chỗ rồi chốt."
+msgstr "Look at a soldier, a tower or a spot, then confirm."
+
+msgid "Rón rén\nphục kích"
+msgstr "Sneak and\nambush"
+
+msgid "Rón rén thôi! Nấp hai bên, chờ lệnh tôi!"
+msgstr "Quietly now! Hide on both sides and wait for my word!"
+
+msgid "Khom người tới chỗ bạn chỉ, nấp im chờ địch tới."
+msgstr "Creep to where you point and lie still until the enemy comes."
+
+msgid "Bảo vệ\ntôi"
+msgstr "Guard\nme"
+
+msgid "Vây quanh bạn, không đuổi theo địch."
+msgstr "Form a ring around you and chase no one."
+
+msgid "Rút về\nxuồng"
+msgstr "Back to\nthe boats"
+
+msgid "Lui về chỗ để xuồng rồi chờ bạn."
+msgstr "Fall back to the boats and wait for you."
+
+msgid "Bỏ chạy"
+msgstr "Run"
+
+msgid "Thôi đánh, mỗi người chạy một ngả."
+msgstr "Break off, every man his own way."
+
+msgid "Xông lên!"
+msgstr "Charge!"
+
+msgid "Hạ tên kia cho tôi!"
+msgstr "Take that one down!"
+
+msgid "Rút về tàu!"
+msgstr "Back to the ship!"
+
+msgid "Đi theo bạn"
+msgstr "Following you"
+
+msgid "Đứng giữ chỗ"
+msgstr "Holding position"
+
+msgid "Chia nhóm giữ các ngả"
+msgstr "Split up, holding all sides"
+
+msgid "Đánh chỗ đã chỉ"
+msgstr "Attacking the marked spot"
+
+msgid "Đang nấp chờ địch"
+msgstr "Hidden, waiting for the enemy"
+
+msgid "Vây quanh bảo vệ bạn"
+msgstr "Ringed around you"
+
+msgid "Rút lui"
+msgstr "Falling back"
+
+msgid "Tản ra bỏ chạy"
+msgstr "Scattering"
+
+msgid "Ra lệnh cho anh em"
+msgstr "Give the crew orders"
+
+msgid "Cả nhóm bật dậy đánh ngay."
+msgstr "Everyone springs up and attacks at once."
+
+msgid "Rút về\ntàu"
+msgstr "Back to\nthe ship"
+
+msgid "Bơi về tàu, leo thang mạn lên boong."
+msgstr "Swim to the ship and climb the side ladder."
+
+msgid "Đánh %s"
+msgstr "Attack %s"
+
+msgid "Đang xông ra đánh"
+msgstr "Charging out"
+
+msgid "Phục kích: %d/%d người đã nấp"
+msgstr "Ambush: %d/%d in hiding"
+
+msgid "Nhìn vào chỗ tới được, trong tầm %d m"
+msgstr "Look at a reachable spot within %d m"
+
+msgid "Đánh quanh chân tháp"
+msgstr "Attack around the tower"
+
+msgid "Đánh khu này"
+msgstr "Attack this area"
+
+msgid "Phục kích quanh chỗ này"
+msgstr "Ambush around here"
+
+msgid "Ra đứng giữ chỗ này"
+msgstr "Hold this spot"
+
+msgid "Chia nhóm quanh chỗ này"
+msgstr "Split up around here"
+
+msgid "Chuột trái: chốt  ·  Chuột phải: thôi"
+msgstr "Left click: confirm  ·  Right click: cancel"
+
+msgid "Anh em bật dậy xông ra!"
+msgstr "The crew spring up and charge!"
+
+msgid "Xong xuôi. Anh em lại lui về chỗ nấp."
+msgstr "All done. The crew slip back into hiding."
+
+msgid "Đã hạ %s. Anh em quay về theo bạn."
+msgstr "%s is down. The crew are back with you."
+
+msgid "Xong. Anh em quay về theo bạn."
+msgstr "Done. The crew are back with you."
+
+msgid "%d anh em đã chèo về tàu, để lại xuồng cho bạn."
+msgstr "%d of the crew rowed back to the ship and left you a boat."
+
+msgid "1 hoặc R: rút / tra kiếm  ·  chuột trái khi kiếm còn trong vỏ: rút ra, bấm tiếp là chém"
+msgstr "1 or R: draw / sheathe blade  ·  left click with the blade sheathed: draw it, click again to slash"
+
+msgid "2: rút / cất súng  ·  đang cầm súng thì chuột trái là giơ lên bắn ngay"
+msgstr "2: draw / put away gun  ·  with the gun in hand, left click raises it and fires"
+
+msgid "Y: ra lệnh cho anh em đi cùng trên bờ (đi theo, đứng lại, chia ra, đánh mục tiêu, phục kích, bảo vệ, rút về, bỏ chạy)"
+msgstr "Y: order the crew with you ashore (follow, halt, split up, attack a target, ambush, guard, fall back, run)"
+
+msgid "Giữ chuột phải: ngắm súng, chuột trái: bắn  ·  đổi vũ khí khác: F trước kho vũ khí trong phòng thuyền trưởng"
+msgstr "Hold right click: aim, left click: fire  ·  change weapons: F at the weapon rack in the captain's cabin"
+
+msgid "Đang làm"
+msgstr "Now"
+
+msgid "Mang một món cận chiến và một khẩu súng: [1] rút kiếm, [2] rút súng. Món còn lại nằm ở kho vũ khí trong phòng thuyền trưởng, muốn đổi thì về đó."
+msgstr "You carry one blade and one gun: [1] draws the blade, [2] the gun. The rest stay on the rack in the captain's cabin; go there to change."
+
+msgid "Mang luôn"
+msgstr "Carry it now"
+
+msgid "Gửi về kho"
+msgstr "Send to the rack"
+
+msgid "Ở kho trên tàu"
+msgstr "On the ship's rack"
+
+msgid "Anh em đem %s về treo ở kho vũ khí trong phòng thuyền trưởng."
+msgstr "The crew hang the %s on the rack in the captain's cabin."
+
+msgid "Anh em đã lên lại tàu."
+msgstr "The crew are back aboard."
+
+msgid "Trên người chỉ có một món cận chiến và một khẩu súng. Muốn đổi thì tới kho vũ khí trong phòng thuyền trưởng."
+msgstr "You carry only one blade and one gun. To change them, go to the weapon rack in the captain's cabin."
