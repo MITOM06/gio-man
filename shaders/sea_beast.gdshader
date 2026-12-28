@@ -16,6 +16,7 @@ uniform float lift = 0.0;         // giơ đuôi lên trước khi đập (cá v
 uniform vec3 droop = vec3(0.0);
 uniform vec2 droop_at = vec2(0.0, 0.2);
 uniform float fin_limp = 0.0;
+uniform vec2 fold = vec2(0.0);     // cá voi lưng gù: vây ngực dài bên +x / -x đổ về phía bụng chừng này rad
 uniform vec4 bed = vec4(0.0, 1.0, 0.0, -9.0);
 
 varying vec4 vc;
@@ -23,6 +24,17 @@ varying vec3 lp;
 
 // Phải khớp BigFish._limp trong scripts/big_fish.gd.
 void limp_body(inout vec3 v, inout vec3 n, vec3 p, float fin, float span) {
+	float turn = p.x > 0.0 ? fold.x : fold.y;
+	if (species == 4 && turn > 0.0 && abs(p.x) > 0.0735 && p.y < -0.068 && p.z > -0.08) {
+		float sx = sign(p.x);
+		vec2 r = vec2(v.x * sx - 0.072, v.y + 0.08);
+		mat2 m = mat2(vec2(cos(turn), -sin(turn)), vec2(sin(turn), cos(turn)));
+		r = m * r;
+		v.x = sx * (r.x + 0.072);
+		v.y = r.y - 0.08;
+		vec2 nn = m * vec2(n.x * sx, n.y);
+		n = vec3(nn.x * sx, nn.y, n.z);
+	}
 	float sag = length(droop);
 	if (sag > 0.0001) {
 		if (species == 2) {

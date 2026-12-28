@@ -111,6 +111,7 @@ var _die := 1.0                  # lật về bên nào
 var droop := Vector3.ZERO
 var droop_at := Vector2(0.0, 0.2)
 var fin_limp := 0.0
+var fold := Vector2.ZERO         # vây ngực cá voi lưng gù đổ xuống (shader)
 var bed := Vector4(0, 1, 0, -9)
 var _bank := 0.0
 var _spd := 0.0
@@ -770,6 +771,7 @@ func _push_shape() -> void:
 		_mat.set_shader_parameter("droop_at", droop_at)
 		_mat.set_shader_parameter("fin_limp", fin_limp)
 		_mat.set_shader_parameter("bed", bed)
+		_mat.set_shader_parameter("fold", fold)
 
 
 func death() -> Dictionary:

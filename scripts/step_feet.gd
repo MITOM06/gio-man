@@ -8,9 +8,10 @@ const LIMIT := 0.34
 
 var ground := Callable()
 var want := 0.0
-var solved_feet: Array = []       # cao độ đế giày trên mặt bậc của chân trái, phải (kịch bản thử đọc)
+var solved_feet: Array = []       # cao độ đế giày trên mặt bậc của chân trái, phải; NAN = chân ấy đang đưa (kịch bản thử đọc)
 var _lift := [0.0, 0.0]
 var _down := 0.0
+var _high := [0.0, 0.0]           # cao độ mặt bậc dưới mỗi chân (toàn cục), đã làm mượt
 
 
 func _process_modification_with_delta(delta: float) -> void:
@@ -25,6 +26,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	var xf := sk.global_transform
 	var inv := xf.affine_inverse()
 	var ankles: Array = []
+	var swing := [false, false]
 	var lift := [0.0, 0.0]
 	for i in 2:
 		var s := "L" if i == 0 else "R"
@@ -34,13 +36,19 @@ func _process_modification_with_delta(delta: float) -> void:
 		var up := foot.origin.y - rest_y                      # cao hơn mặt đất phẳng bao nhiêu trong hoạt cảnh
 		var at := xf * Vector3(foot.origin.x, 0.0, foot.origin.z + 0.06)
 		var y: float = ground.call(at)
-		if up > 0.03:
+		swing[i] = up > 0.03
+		if swing[i]:
 			var y2: float = ground.call(xf * Vector3(foot.origin.x, 0.0, foot.origin.z + 0.06 + LOOK))
 			y = maxf(y, y2) if not is_nan(y2) and not is_nan(y) else y
 		if not is_nan(y):
 			lift[i] = clampf((inv * Vector3(at.x, y, at.z)).y, -LIMIT, LIMIT)
-		# Nhấc nhanh, hạ chậm hơn một chút: không cắm mũi giày vào mặt đứng của bậc.
-		_lift[i] = lerpf(_lift[i], lift[i], 1.0 - exp(-(26.0 if lift[i] > _lift[i] else 16.0) * delta))
+		# Nhấc nhanh, hạ chậm hơn một chút: không cắm mũi giày vào mặt đứng của bậc. Làm mượt theo cao độ thật (toàn cục) chứ
+		# không theo người: người đang lên dốc đều, còn chân trụ thì phải đứng yên trên bậc.
+		var goal: float = xf.origin.y + lift[i]
+		if weight < 0.2 or absf(float(_high[i]) - goal) > 0.8:
+			_high[i] = goal
+		_high[i] = lerpf(_high[i], goal, 1.0 - exp(-(48.0 if goal > float(_high[i]) else 32.0) * delta))
+		_lift[i] = clampf(float(_high[i]) - xf.origin.y, -LIMIT, LIMIT)
 	var low: float = minf(minf(_lift[0], _lift[1]), 0.0)
 	_down = lerpf(_down, low, 1.0 - exp(-14.0 * delta))
 	var hips := sk.get_bone_global_pose(_b["DEF-hips"])
@@ -55,7 +63,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		var now := sk.get_bone_global_pose(_b["DEF-foot." + s])
 		now.basis = f.basis
 		sk.set_bone_global_pose(_b["DEF-foot." + s], now)
-		solved_feet[i] = now.origin.y - (_rest[_b["DEF-foot." + s]] as Transform3D).origin.y - lift[i]
+		solved_feet[i] = now.origin.y - (_rest[_b["DEF-foot." + s]] as Transform3D).origin.y - lift[i] if not swing[i] else NAN
 
 
 func _limb(s: String, target: Vector3) -> void:

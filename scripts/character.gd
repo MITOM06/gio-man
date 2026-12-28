@@ -120,6 +120,7 @@ var _climb_phase := 0.0
 var _rungs: LadderLine = null    # đang bám tường ngay chỗ có thang thật
 var _ease_from := Transform3D.IDENTITY   # vừa đổi kiểu bám: người trôi từ chỗ cũ sang chỗ mới, không nhảy cóc
 var _ease_t := 0.0
+var _on_stair := false
 var _ease_n := 0.25              # cả đoạn chuyển dài chừng này giây
 var _yank_t := -1.0            # đang kéo người khỏi mép: 0..1
 var _mantle: Dictionary = {}
@@ -1176,6 +1177,9 @@ func _physics_process(delta: float) -> void:
 		spd *= 0.25
 	_moving = move.length() > 0.1
 	_move_dir = move
+	# Cầu thang tàu dốc: bước từng nấc, không ai chạy 5 m/giây trên đó.
+	if _on_stair and not rolling:
+		spd = minf(spd, 2.7 if _sprinting else 1.9)
 	_speed = spd if _moving else 0.0
 
 	if level == "land":
@@ -2577,7 +2581,8 @@ func _update_anim() -> void:
 		_air_t = 0.0
 	_land_t = maxf(0.0, _land_t - dt)
 	# Cầu thang trên tàu: người đi trên mặt dốc, từng bàn chân đặt đúng nấc.
-	if ship != null and _on_floor and level in ["deck", "hold"] and not is_nan(ShipLayout.step_y(ship.prof, local)):
+	_on_stair = ship != null and _on_floor and level in ["deck", "hold"] and not is_nan(ShipLayout.step_y(ship.prof, local))
+	if _on_stair:
 		human.set_steps(_stair_step)
 	if deed.acting:
 		return
@@ -2630,6 +2635,8 @@ func _update_anim() -> void:
 	elif _moving:
 		if crouching:
 			human.gait(Human.A_CROUCH_WALK, _speed, 0.18)
+		elif _on_stair:
+			human.gait(Human.A_WALK, _speed, 0.15)
 		elif _sprinting:
 			human.gait(Human.A_SPRINT, _speed)
 		else:

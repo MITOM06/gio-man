@@ -83,12 +83,16 @@ func _process_modification_with_delta(_delta: float) -> void:
 # ---------- Leo thang ----------
 
 ## Người đang ở quãng s của thang, đi với tốc độ v (m/s, âm = xuống). to_model: đổi toạ độ của thang sang hệ của Skeleton3D.
+var _off := [0.0, 0.0, 0.0, 0.0]  # tay chân cách chỗ bám bao nhiêu trong khung vừa dựng (m)
+var _pull := Vector3.ZERO        # người nhoài theo tay đang với (m)
+
+
 func step(l: LadderLine, s: float, v: float, to_model: Transform3D, delta: float) -> void:
 	var fresh := l != line or limbs.is_empty()
 	if fresh:
 		line = l
 		var g := l.gap()
-		_tf = clampf(g * 1.2 + 0.03, 0.36, 0.50)
+		_tf = clampf(g * 1.05 + 0.02, 0.33, 0.44)
 		_hk = int((1.90 - _tf) / g)
 		limbs = []
 		for i in 4:
@@ -154,9 +158,9 @@ func _hold_point(i: int, k: int, s: float) -> Vector3:
 			var g := l.gap()
 			if (k - last) * g <= l.rail_up + 0.02:
 				limbs[i].vert = true
-				return l.at_index(k) + lat * sx * half
+				return l.at_index(last + (k - last) * 0.45) + lat * sx * half      # thanh dọc nắm chỗ nào cũng được: nắm gần hơn cho đỡ với
 			var reach := l.frame(s) * Vector3(sx * 0.19, 1.45, 0.02)
-			if l.lip != Vector3.INF and reach.distance_to(l.lip + lat * hx) < 0.62:
+			if l.lip != Vector3.INF and reach.distance_to(l.lip + lat * hx) < 0.54:
 				return l.lip + lat * hx
 			if l.rail_up > 0.1:
 				limbs[i].vert = true
@@ -432,7 +436,10 @@ func _apply_ladder() -> void:
 	var legs: float = _len["leg1L"] + _len["leg2L"]
 	var weight_l := clampf(0.5 + ((ankles[1] as Vector3).y - (ankles[0] as Vector3).y) * 1.3, 0.0, 1.0)
 	var hips: Transform3D = _rest[_b["DEF-hips"]]
-	var hip_c := Vector3(lerpf(-0.035, 0.035, weight_l), minf(hips.origin.y, 0.99), -0.03)
+	# Chân co cao thì mông lùi ra xa thang, ngực vẫn ngả vào: gối có chỗ gập phía trước, không phải banh ngang.
+	var squat := smoothstep(0.08, 0.50, maxf((ankles[0] as Vector3).y, (ankles[1] as Vector3).y))
+	var hip_c := Vector3(lerpf(-0.035, 0.035, weight_l), minf(hips.origin.y, 0.99), -0.06 - 0.13 * squat)
+	hip_c += _pull
 	var roll := (0.5 - weight_l) * 0.14
 	var twist := clampf(((hand_at[1] as Vector3).y - (hand_at[0] as Vector3).y) * 0.35, -0.16, 0.16)
 	for pass_ in 2:
@@ -444,7 +451,7 @@ func _apply_ladder() -> void:
 			hip_c.y = minf(hip_c.y, a.y + sqrt(maxf(reach * reach - flat * flat, 0.01)) - (j.y - hip_c.y))
 	_hip = lerpf(_hip, hip_c.y, 0.5) if absf(_hip - hip_c.y) < 0.25 else hip_c.y
 	hip_c.y = minf(_hip, hip_c.y + 0.02)
-	hips.basis = Basis(Vector3.UP, twist * 0.5) * Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, 0.10) * hips.basis
+	hips.basis = Basis(Vector3.UP, twist * 0.5) * Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, 0.10 + 0.20 * squat) * hips.basis
 	hips.origin = hip_c
 	out["DEF-hips"] = hips
 	var prev := hips
@@ -462,6 +469,7 @@ func _apply_ladder() -> void:
 		prev = t
 	var chest: Transform3D = out["DEF-spine.003"]
 	touch.resize(4)
+	_pull *= 0.92
 	for i in 2:
 		var side := "L" if i == 0 else "R"
 		var sx := 1.0 if i == 0 else -1.0
@@ -500,6 +508,10 @@ func _apply_ladder() -> void:
 			var fore := (wrist - elbow).normalized()
 			if not vert:
 				fingers = Vector3(0.0, maxf(fore.y, 0.1) + 0.55, maxf(fore.z, 0.0) + 0.35).normalized()
+		# Tay với không tới thì cả người nhoài theo (khung sau), không để bàn tay hụt khỏi bậc.
+		var far := wrist - ua.origin
+		if open < 0.05:
+			_pull = (_pull + far.normalized() * maxf(0.0, far.length() - (l1 + l2) * 0.99) * 0.6).limit_length(0.18)
 		var hinge := (elbow - ua.origin).cross(wrist - elbow)
 		ua.basis = _aim_hinge((_rest[_b["DEF-upper_arm." + side]] as Transform3D).basis, elbow - ua.origin, hinge)
 		out["DEF-upper_arm." + side] = ua
@@ -510,6 +522,7 @@ func _apply_ladder() -> void:
 		var hd := Transform3D(hand_b, elbow + (wrist - elbow).normalized() * l2)
 		out["DEF-hand." + side] = hd
 		touch[3 if i == 0 else 2] = hd * (_knob["hand" + side] as Vector3)
+		_off[3 if i == 0 else 2] = (touch[3 if i == 0 else 2] as Vector3).distance_to(hold)
 		var palm_w := -(hand_b * hd_rest.basis.inverse() * Vector3.UP)
 		var curl := lerpf(0.95 if line.rad < 0.03 else 0.78, 0.28, open)
 		for f: String in ["f_index", "f_middle", "f_ring", "f_pinky", "thumb"]:
@@ -528,11 +541,11 @@ func _apply_ladder() -> void:
 		var k1: float = _len["leg1" + side]
 		var k2: float = _len["leg2" + side]
 		# Gối mở sang bên một chút khi co cao, không húc vào bậc phía trước.
-		var knee := _knee(th.origin, ankle, k1, k2, Vector3(sx * 0.42, 0.15, 1.0))
+		var knee := _knee(th.origin, ankle, k1, k2, Vector3(sx * 0.22, 0.15, 1.0))
 		var room := (line_z() - 0.07) - knee.z
 		if room < 0.0:
-			var open_k := _knee(th.origin, ankle, k1, k2, Vector3(sx * 1.1, 0.1, 0.75))
-			knee = knee.lerp(open_k, clampf(-room / 0.08, 0.0, 1.0))
+			var open_k := _knee(th.origin, ankle, k1, k2, Vector3(sx * 0.9, 0.1, 0.85))
+			knee = knee.lerp(open_k, clampf(-room / 0.14, 0.0, 1.0))
 			knee = th.origin + (knee - th.origin).normalized() * k1
 		var kh := (knee - th.origin).cross(ankle - knee)
 		th.basis = _aim_hinge((_rest[_b["DEF-thigh." + side]] as Transform3D).basis, knee - th.origin, kh)
@@ -545,6 +558,7 @@ func _apply_ladder() -> void:
 		out["DEF-foot." + side] = fo
 		out["DEF-toe." + side] = _child(fo, "DEF-toe." + side)
 		touch[i] = fo.origin + ((foot_at[i] as Vector3) - ankle)
+		_off[i] = fo.origin.distance_to(ankle)
 	var w := clampf(weight, 0.0, 1.0)
 	for n3: String in out:
 		var a2: Transform3D = orig[n3]
@@ -564,5 +578,5 @@ func gap_of(which: String) -> float:
 		return 9.0
 	for i in ([0, 1] if which == "chan" else [2, 3]):
 		if float(limbs[i].t) >= 1.0:
-			worst = maxf(worst, (touch[i] as Vector3).distance_to(limbs[i].p))
+			worst = maxf(worst, float(_off[i]))
 	return worst
