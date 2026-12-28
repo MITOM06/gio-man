@@ -16,7 +16,8 @@ for sc in $scenes; do
 done
 for sh in $ships; do jobs_list+=("decks:$sh"); done
 run_one() { local sc=${1%%:*} sh=${1#*:}; local log=$out/${sc}${sh:+_$sh}.log
-  env GM_NOSAVE=1 GM_SCENE=$sc ${sh:+GM_SHIP=$sh} tools/run.sh 420 $log --headless --path . ; }
+  local fast=(); [ $sc = noclip ] && fast=(--fixed-fps 60)      # đo ở tốc độ thật, dài hơn 420 giây đồng hồ; khung cố định cho kết quả như nhau
+  env GM_NOSAVE=1 GM_SCENE=$sc ${sh:+GM_SHIP=$sh} tools/run.sh 420 $log --headless $fast --path . ; }
 # Luôn giữ đủ $par cái đang chạy (không đợi cả cặp xong mới chạy tiếp).
 for j in $jobs_list; do
   while (( ${#jobstates} >= par )); do sleep 0.5; done
