@@ -54,8 +54,9 @@ func clear() -> void:
 		_rig.queue_free()
 	_rig = null
 	var bed: Dictionary = _haul.get("bed", {})
-	if bed.has("ob") and is_instance_valid(_haul.get("ship")):
-		(_haul.ship as Ship).obstacles.erase(bed.ob)
+	if bed.has("obs") and is_instance_valid(_haul.get("ship")):
+		for o: Dictionary in bed.obs:
+			(_haul.ship as Ship).obstacles.erase(o)
 	_haul = {}
 	_ropes = []
 	_pullers = []
@@ -492,6 +493,8 @@ func _build_rig() -> void:
 			hb = maxf(hb, ShipBuilder.half_breadth(p, tt, lerpf(-0.8, rail, i / 7.0)))
 	var vertical := bool(SeaBeast.DEFS.get(str(BigFish.KINDS[_f.kind]["mesh"]), {}).get("vertical", false))
 	var clear := maxf(r + 0.4, 0.17 * len + 0.25) if not vertical and _f.kind != "ray" else (r + 0.45 if _f.kind != "ray" else 0.24 * len + 0.3)
+	if _f.whale:
+		clear += 0.35
 	var fx := side * (hb + clear)
 	var water := s.visual.to_local(Vector3(s.global_position.x, 0.0, s.global_position.z)).y
 	var top := lerpf(water + r, rail + r * 0.4, 0.92 if len < 8.5 else 0.55)
@@ -699,7 +702,7 @@ func _pose_haul(delta: float) -> void:
 	var up := (ua + ub) * 0.5
 	var vy := ((ends[0] as Vector2).y + (ends[1] as Vector2).y) * 0.5 * (float(_haul.y1) - float(_haul.y0))
 	_haul.up = up
-	var air := smoothstep(0.12, 0.6, up)
+	var air := smoothstep(0.12, 0.6, up) * (0.2 if _f.whale else 1.0)      # cá voi vẫn nằm trong nước: hầu như không lắc
 	var rope := maxf(1.0, float(_haul.tip) - lerpf(float(_haul.y0), float(_haul.y1), up))
 	# Con lắc: dây kéo giật thì lắc, tàu nghiêng thì lệch theo phương thẳng đứng.
 	var lean := atan2(s.visual.global_basis.x.y, 1.0)
@@ -886,20 +889,33 @@ func _clear_deck(s: Ship) -> void:
 	var half := _f.length * 0.5 + 0.3
 	var p: Dictionary = s.prof
 	var ob := {"x": at.x, "z": at.z, "half": half - wide * 0.5, "r": wide * 0.75}
-	s.obstacles.append(ob)
-	_haul.bed["ob"] = ob
+	var obs: Array = [ob]
+	var taken: Array = []
+	for d: Dictionary in _pullers:
+		var m: Vector3 = (d.n as Node3D).position
+		taken.append(m)
+		obs.append({"x": m.x, "z": m.z, "half": 0.0, "r": 0.4})
+	s.obstacles.append_array(obs)
+	_haul.bed["obs"] = obs
+	var crew: Array = []
 	for c_v: Node in s.visual.find_children("*", "Fighter", true, false):
 		var c := c_v as Node3D
 		if c == null or c.get_parent() != s.visual or absf(c.position.y - at.y) > 1.2:
 			continue
-		if absf(c.position.x - at.x) > wide or absf(c.position.z - at.z) > half:
-			continue
-		for k in 24:
+		var inside := absf(c.position.x - at.x) <= wide and absf(c.position.z - at.z) <= half
+		if inside or taken.any(func(t: Vector3) -> bool: return Vector2(t.x - c.position.x, t.z - c.position.z).length() < 0.8):
+			crew.append(c)
+		else:
+			taken.append(c.position)
+	for c: Node3D in crew:
+		for k in 48:
 			var sx := (1.0 if c.position.x >= at.x else -1.0) * (1.0 if k % 2 == 0 else -1.0)
-			var q := Vector3(at.x + sx * (wide + 0.5 + 0.25 * (k / 4)), 0, c.position.z + (k % 4 - 1.5) * 0.5)
+			var q := Vector3(at.x + sx * (wide + 0.5 + 0.25 * (k / 8)), 0, c.position.z + (k % 8 - 3.5) * 0.6)
 			q.y = ShipLayout.floor_y(p, q.x, q.z)
-			if absf(q.y - at.y) < 0.4 and absf(q.x) < ShipLayout.deck_half_width(p, q.z) - 0.3 and not ShipLayout.in_hole(p, q.x, q.z) and ShipLayout.is_clear(p, s.obstacles, q):
+			if absf(q.y - at.y) < 0.4 and absf(q.x) < ShipLayout.deck_half_width(p, q.z) - 0.3 and not ShipLayout.in_hole(p, q.x, q.z) and ShipLayout.is_clear(p, s.obstacles, q) \
+					and not taken.any(func(t: Vector3) -> bool: return Vector2(t.x - q.x, t.z - q.z).length() < 0.8):
 				c.position = q
+				taken.append(q)
 				break
 
 

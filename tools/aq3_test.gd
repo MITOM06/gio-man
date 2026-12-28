@@ -364,10 +364,21 @@ func p_linh() -> void:
 	on = f
 	shoot_from(SIDE)
 	start_watch()
+	var gone := {"n": 0, "why": ""}
+	tick = func(_t: float) -> void:
+		if not is_instance_valid(f) or f.trav.is_empty():
+			return
+		var sk: Skeleton3D = f.human.skeleton
+		var bone := sk.get_bone_global_pose(sk.find_bone("DEF-hand.R"))
+		if not f.is_visible_in_tree() or not bone.is_finite() or not f.global_transform.is_finite():
+			gone.n += 1
+			gone.why = "cách tiêu điểm %.0f m, xương %s" % [f.global_position.distance_to(w.focus_position()), bone.origin]
 	f.hop_to(s, Vector3(s.half_beam - 1.5, ShipLayout.floor_y(s.prof, s.half_beam - 1.5, lz), lz))
 	await film("linh_len", 4.5)
 	judge("linh")
 	await until(func() -> bool: return f.trav.is_empty(), 6.0)
+	tick = Callable()
+	ok(gone.n == 0, "linh_khong_bien_mat", "%d khung %s" % [gone.n, gone.why])
 	ok(f.trav.is_empty() and f.alive, "linh_toi_boong")
 	on = ch
 	f.queue_free()
@@ -558,6 +569,7 @@ func p_keo() -> void:
 					lo = minf(lo, lv.y - ShipLayout.floor_y(s.prof, lv.x, lv.z))
 				m.under = minf(m.under, lo)
 				m.touch = lo
+				_people(s, hs._haul.bed, f, m)
 			else:
 				var e := -0.42 if f.kind != "ray" else 0.0
 				var tip := Vector3(0, 0, e) if f.kind != "ray" else Vector3(0.58, 0, -0.05)
@@ -573,8 +585,25 @@ func p_keo() -> void:
 		ok(m.hull > 0.0, "keo_%s_khong_xuyen_man" % kind, "cách mạn ít nhất %.2f m" % m.hull)
 		ok(m.turn < 3.0, "keo_%s_khong_giat" % kind, "quay nhanh nhất %.1f rad/giây" % m.turn)
 		if not bed.is_empty():
+			ok(m.get("near", 9.0) > 0.40 and int(m.get("in", 0)) == 0, "keo_%s_nguoi_khong_chong_nhau" % kind, "hai người gần nhất %.2f m, đứng trong cá %d khung %s" % [m.get("near", 9.0), m.get("in", 0), m.get("who", "")])
 			ok(m.under > -0.04 and m.touch < 0.05, "keo_%s_nam_bep_tren_boong" % kind, "thấp nhất %.3f m, lúc nằm %.3f m so với ván" % [m.under, m.touch])
 		ok(w.hunt.state == "choice", "keo_%s_mo_bang" % kind, w.hunt.state)
 		eye = Callable()
 		w.hunt.abort()
 		await wait(0.6)
+
+
+## Người trên boong quanh con cá: gần nhau nhất bao nhiêu, có ai đứng trong khoảng cá nằm.
+func _people(s: Ship, bed: Dictionary, f: BigFish, m: Dictionary) -> void:
+	var men: Array = []
+	for h: Node in s.visual.find_children("*", "Human", true, false):
+		var p := s.visual.to_local((h as Node3D).global_position)
+		if (h as Node3D).is_visible_in_tree() and absf(p.y - float(bed.at.y)) < 1.0 and Vector2(p.x - bed.at.x, p.z - bed.at.z).length() < f.length:
+			men.append(p)
+	for i in men.size():
+		var q: Vector3 = men[i]
+		if absf(q.x - bed.at.x) < float(bed.wide) * 0.6 and absf(q.z - bed.at.z) < f.length * 0.40:
+			m["in"] = int(m.get("in", 0)) + 1
+			m["who"] = str(q)
+		for j in i:
+			m["near"] = minf(m.get("near", 9.0), Vector2(q.x - men[j].x, q.z - men[j].z).length())
