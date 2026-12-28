@@ -41,6 +41,8 @@ static var _stop_next := 0
 static var _kick := Vector3.ZERO     # giật camera: (ngẩng, lắc ngang, lúc bắt đầu)
 static var _column_mesh: CylinderMesh
 static var _foam_mesh: PlaneMesh
+static var water_mats: Array = []      # vật liệu nước cần khoét lòng tàu (Ocean.cut_into)
+static var below := 0.0                # đang nhìn trong khoang tàu: giọt / bụi nước cách mắt chừng này mét trở lại thì không thả (tàu lướt qua là chúng lọt vào khoang); 0 = ở ngoài
 static var _drop_mesh: ArrayMesh     # vệt nước (kéo dài theo vận tốc)
 static var _blood_mesh: ArrayMesh
 static var _streak_mesh: ArrayMesh   # tia lửa thép
@@ -184,6 +186,7 @@ static func _prewarm_juice() -> void:
 	fm.shader = load("res://shaders/foam_ring.gdshader")
 	fm.set_shader_parameter("noise", nz)
 	_foam_mesh.material = fm
+	water_mats = [wm, fm]
 	var drop := _chip_mat(false, 1.0)
 	_drop_mesh = _streak(0.55, 1.6, drop)
 	_blood_mesh = _streak(0.45, 2.0, _chip_mat(false, 1.0))
@@ -279,6 +282,7 @@ static func release() -> void:
 	_damp_early = null
 	_column_mesh = null
 	_foam_mesh = null
+	water_mats = []
 	_drop_mesh = null
 	_blood_mesh = null
 	_streak_mesh = null
@@ -651,6 +655,8 @@ static func splash(parent: Node, pos: Vector3, scale := 1.0) -> void:
 	rw.tween_property(ring, "scale", Vector3.ONE * 8.0 * s, 2.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	rw.tween_method(func(v: float) -> void: ring.set_instance_shader_parameter("t", v), 0.0, 1.0, 2.4)
 	rw.chain().tween_callback(ring.queue_free)
+	if cd < below:
+		return
 	if cd < 300.0:
 		_part(parent, pos + Vector3.UP * 0.5, _drop_mesh, Color(0.93, 0.97, 1.0, 0.9), _fade, 12 if low else 34, Vector3.UP, 30.0,
 			6.0 * s, 16.0 * s, 1.5, 0.3 * s, Vector3(0, -16.0, 0), "drop")

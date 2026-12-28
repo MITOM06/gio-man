@@ -248,6 +248,8 @@ func _fx(s: Ship, side: Vector2, power: float, big: float) -> void:
 	var world := s.get_parent()
 	var inward := (xf.basis * Vector3(-side.x, 0.0, side.y)).normalized()
 	var n := 5 if side.x != 0.0 else 3
+	if cam.global_position.distance_to(s.global_position) < FX.below:
+		n = 0          # đang ở trong khoang: nước tràn boong rơi xuyên ván xuống tận nơi
 	for i in n:
 		var u := (float(i) + 0.5) / float(n)
 		var z: float

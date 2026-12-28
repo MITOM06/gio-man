@@ -40,6 +40,10 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	fft.release()
+	_cut = {}
+	_cut_tex = null
+	_cut_key = []
+	_hulls = {}
 
 
 func _quality() -> void:
@@ -153,8 +157,110 @@ static func form_of(s: Ship) -> Vector4:
 	return f
 
 
+const CUT_SHIPS := 4             # khớp shaders/hull_cut.gdshaderinc
+const CUT_COLS := 96
+const CUT_ROWS := 32
+const CUT_FAR := 160.0           # xa hơn thế không nhìn được vào lòng tàu
+
+static var _cut := {}            # tham số của hull_cut.gdshaderinc lúc này
+static var _hulls := {}          # cỡ tàu -> ảnh lòng tàu (_hull_rows)
+static var _cut_tex: ImageTexture
+static var _cut_key: Array = []
+
+
+## Cấp hình lòng các tàu gần nhất cho một vật liệu nước có #include hull_cut.gdshaderinc.
+static func cut_into(m: ShaderMaterial) -> void:
+	for k: String in _cut:
+		m.set_shader_parameter(k, _cut[k])
+
+
+## Lòng tàu theo toạ độ của tàu: mỗi hàng một độ cao (sống tàu -> lan can), mỗi cột một chỗ dọc thân từ mũi tới đuôi ở độ cao đó.
+static func _hull_rows(p: Dictionary) -> Image:
+	var key := [p.L, p.B, p.D, p.F, p.tum, p.fore, p.bluff, p.sw, p.sf, p.sa, p.rb, p.rs]
+	if _hulls.has(key):
+		return _hulls[key]
+	var im := Image.create_empty(CUT_COLS, CUT_ROWS, false, Image.FORMAT_RGBAF)
+	var top := _hull_top(p)
+	# Đúng lưới vỏ (ShipBuilder dựng thẳng giữa các trạm, các hàng), không phải đường cong lý thuyết: mỗi trạm một cột điểm
+	# (độ cao, nửa bề ngang, z).
+	var posts: Array = []
+	for t: float in ShipBuilder._stations(p):
+		var post := PackedVector3Array()
+		for y: float in ShipBuilder._rows(p, t):
+			post.append(Vector3(y, ShipBuilder.half_breadth(p, t, y), ShipBuilder.z_at(p, t, y)))
+		posts.append(post)
+	for r in CUT_ROWS:
+		var y := lerpf(-float(p.D), top, float(r) / (CUT_ROWS - 1))
+		var cut := PackedVector3Array()          # mặt cắt ngang ở độ cao y: (nửa bề ngang, z, mép lan can)
+		for post: PackedVector3Array in posts:
+			var h := 1
+			while h < post.size() - 1 and y > post[h].x:
+				h += 1
+			var f := (y - post[h - 1].x) / maxf(post[h].x - post[h - 1].x, 0.001)
+			var at := post[h - 1].lerp(post[h], clampf(f, 0.0, 1.0))
+			cut.append(Vector3(at.y if f >= 0.0 else 0.0, at.z, post[-1].x))
+		var z0 := cut[0].y
+		var z1 := cut[-1].y
+		var i := 1
+		for c in CUT_COLS:
+			var z := lerpf(z0, z1, pow(float(c) / (CUT_COLS - 1), 1.5))      # cột dày hơn ở mũi, chỗ mạn cong gắt
+			while i < cut.size() - 1 and cut[i].y < z:
+				i += 1
+			var q := cut[i - 1].lerp(cut[i], clampf((z - cut[i - 1].y) / maxf(cut[i].y - cut[i - 1].y, 0.001), 0.0, 1.0))
+			im.set_pixel(c, r, Color(q.x, z0, z1, q.z))
+	_hulls[key] = im
+	return im
+
+
+static func _hull_top(p: Dictionary) -> float:
+	return maxf(ShipBuilder.deck_y(p, 0.0), ShipBuilder.deck_y(p, 1.0)) + float(p.bul)
+
+
+## Khoét nước khỏi lòng các tàu nổi ở gần: sóng cao hơn sàn khoang, hơn miệng hầm cũng không thấy trong tàu.
+func _cut_hulls(cam_pos: Vector3) -> void:
+	var near: Array = []
+	for n: Node in get_tree().get_nodes_in_group("ships"):
+		var s := n as Ship
+		if s == null or s.sinking or s.visual == null or not s.visual.is_visible_in_tree():
+			continue
+		var d := s.visual.global_position.distance_to(cam_pos) - s.half_len
+		if d < CUT_FAR:
+			near.append([d, s])
+	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	near.resize(mini(near.size(), CUT_SHIPS))
+	# Giữ ô theo tàu, không theo thứ tự xa gần: hai tàu đổi chỗ nhau không phải dựng lại ảnh.
+	near.sort_custom(func(a: Array, b: Array) -> bool: return a[1].get_instance_id() < b[1].get_instance_id())
+	var rows := PackedVector4Array()
+	var dims := PackedVector4Array()
+	var maps: Array = []
+	for e: Array in near:
+		var s2: Ship = e[1]
+		var inv := s2.visual.global_transform.affine_inverse()
+		for k in 3:
+			rows.append(Vector4(inv.basis.x[k], inv.basis.y[k], inv.basis.z[k], inv.origin[k]))
+		var top := _hull_top(s2.prof)
+		dims.append(Vector4(-float(s2.prof.D), 1.0 / (top + float(s2.prof.D)), s2.half_len * 1.25, s2.half_beam * 1.3))
+		maps.append(_hull_rows(s2.prof))
+	if maps != _cut_key or _cut_tex == null:
+		_cut_key = maps
+		var all := Image.create_empty(CUT_COLS, CUT_ROWS * CUT_SHIPS, false, Image.FORMAT_RGBAF)
+		for k in maps.size():
+			all.blit_rect(maps[k], Rect2i(0, 0, CUT_COLS, CUT_ROWS), Vector2i(0, k * CUT_ROWS))
+		all.convert(Image.FORMAT_RGBAH)
+		if _cut_tex == null:
+			_cut_tex = ImageTexture.create_from_image(all)
+		else:
+			_cut_tex.update(all)
+	rows.resize(CUT_SHIPS * 3)
+	dims.resize(CUT_SHIPS)
+	_cut = {"cut_map": _cut_tex, "cut_row": rows, "cut_dim": dims, "cut_n": near.size()}
+	cut_into(mat)
+	for m: ShaderMaterial in FX.water_mats:
+		cut_into(m)
+
+
 ## Gọi mỗi frame: đặt lưới theo camera và cập nhật vệt nước của các tàu.
-func follow(cam_pos: Vector3, ships: Array, mask_hull := false) -> void:
+func follow(cam_pos: Vector3, ships: Array) -> void:
 	var c := Vector3(cam_pos.x, 0.0, cam_pos.z)
 	# Camera lên cao thì gần tâm không cần lưới quá dày: giãn cả lưới ra.
 	_lift = clampf(absf(cam_pos.y) / 9.0, 1.0, 12.0)
@@ -214,7 +320,7 @@ func follow(cam_pos: Vector3, ships: Array, mask_hull := false) -> void:
 	mat.set_shader_parameter("ship_dims", dims)
 	mat.set_shader_parameter("ship_form", forms)
 	mat.set_shader_parameter("ship_count", count)
-	mat.set_shader_parameter("hull_mask", 1.0 if mask_hull else 0.0)
+	_cut_hulls(cam_pos)
 	mat.set_shader_parameter("amp_scale", Waves.amp_scale)
 	mat.set_shader_parameter("rain_amt", Waves.rain)
 	mat.set_shader_parameter("storm_amt", Waves.storm)

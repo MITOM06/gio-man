@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode world_vertex_coords, cull_disabled, ambient_light_disabled;
 
 #include "res://shaders/song_goc.gdshaderinc"
+#include "res://shaders/hull_cut.gdshaderinc"
 
 uniform sampler2DArray wave_disp : filter_linear_mipmap, repeat_enable, hint_default_black;
 uniform sampler2DArray wave_slope : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_black;
@@ -44,7 +45,6 @@ uniform vec4 boat_mask = vec4(0.0);   // xuồng săn: xy = vị trí xz, z = h�
 uniform vec4 boat_mask2 = vec4(0.0);  // chiếc xuồng thứ hai, cùng cỡ
 uniform vec4 beast_data[8];           // cá lớn sát mặt: xy = vị trí xz, z = bán kính vùng ảnh hưởng
 uniform int beast_count = 0;
-uniform float hull_mask = 0.0;        // 1 = bỏ mặt nước nằm trong thân tàu số 0 (khi người chơi ở khoang dưới)
 
 varying vec3 wpos;
 varying vec2 flat_xz;     // toạ độ trước khi gợn nhỏ xô ngang: tra ảnh sóng
@@ -63,12 +63,6 @@ float cloud_shade(vec2 p) {
 	vec2 uv = (p * 0.001 + sun_dir.xz / max(sun_dir.y, 0.12) * 1.6) / cloud_at.z + cloud_at.xy;
 	float n = textureLod(wx_tex, uv, 1.0).r * 0.80 + textureLod(wx_tex, uv * 2.7 + vec2(0.31, 0.17), 1.0).g * 0.20;
 	return smoothstep(1.0 - cloud_at.w + 0.04, 1.0 - cloud_at.w + 0.22, n);
-}
-
-// Dáng nhìn từ trên, rộng tay: chỉ để bỏ mặt nước trong khoang tàu mình (hull_mask).
-float hull_plan(float t, float low) {
-	float pl = t < 0.38 ? pow(sin(t / 0.38 * 1.5708), 0.75) : (t > 0.7 ? mix(1.0, 0.72, pow((t - 0.7) / 0.3, 2.0)) : 1.0);
-	return max(pl, low);
 }
 
 // Nửa bề ngang thật ở mực nước so với half_beam (đo ở mép boong): vỏ thắt vào phía dưới, lấy theo boong là viền bọt
@@ -158,15 +152,8 @@ void fragment() {
 	if (in_boat(boat_mask, wpos.xz) || in_boat(boat_mask2, wpos.xz)) {
 		discard;
 	}
-	if (hull_mask > 0.5 && ship_count > 0) {
-		vec2 mrel = wpos.xz - ship_data[0].xy;
-		float mhd = ship_data[0].z;
-		float mlz = -dot(mrel, vec2(-sin(mhd), -cos(mhd)));
-		float mlx = dot(mrel, vec2(cos(mhd), -sin(mhd)));
-		float mt = 0.5 + mlz / (2.0 * ship_dims[0].x);
-		if (mt > -0.08 && mt < 1.06 && abs(mlx) < ship_dims[0].y * hull_plan(clamp(mt, 0.0, 1.0), 0.25) * 1.02 + 0.1) {
-			discard;
-		}
+	if (in_hull(wpos)) {
+		discard;
 	}
 	vec3 to_cam = CAMERA_POSITION_WORLD - wpos;
 	float dist = length(to_cam);

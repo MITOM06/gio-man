@@ -257,7 +257,7 @@ func _tick(t: float) -> void:
 	var look := Vector3(_bed.x + 0.25, lo + 0.75, _bed.z - 0.05)
 	_cam.global_position = _ship.visual.to_global(from.lerp(look, 0.08 * clampf(t / T_DARK, 0.0, 1.0)))
 	_cam.look_at(_ship.visual.to_global(look))
-	world.ocean.follow(_cam.global_position, [_ship], not _cabin)
+	world.ocean.follow(_cam.global_position, [_ship])
 
 
 func _process(delta: float) -> void:

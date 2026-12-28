@@ -220,8 +220,7 @@ func _process(delta: float) -> void:
 		_tick.call(_t)
 		_cam.global_position = _cam_from
 		_cam.look_at(_look)
-		var under := _cam.global_position.y < _hatch_ship.global_position.y + float(_hatch_ship.prof.F) - 0.3
-		world.ocean.follow(_cam.global_position, [_hatch_ship], under)
+		world.ocean.follow(_cam.global_position, [_hatch_ship])
 		# Mờ ngắn lúc chuyển cảnh và lúc hết.
 		var dim := maxf(1.0 - _t / 0.3, 1.0 - absf(_t - _cut) / 0.14)
 		dim = maxf(dim, clampf((_t - _hatch_len + 0.3) / 0.3, 0.0, 1.0))
@@ -235,7 +234,7 @@ func _process(delta: float) -> void:
 	var ships: Array = [_ship]
 	if is_instance_valid(_foe):
 		ships.append(_foe)
-	world.ocean.follow(_cam.global_position, ships, false)
+	world.ocean.follow(_cam.global_position, ships)
 	if state == "menu":
 		return
 	var dur: float = LENGTH[state]

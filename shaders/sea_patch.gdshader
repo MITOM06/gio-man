@@ -10,15 +10,22 @@ uniform float seed = 0.0;
 uniform float lift = 0.07;
 uniform float sway = 0.0;            // bóng cá: đuôi vẫy
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
+#include "res://shaders/hull_cut.gdshaderinc"
+
+varying vec3 wpos;
 
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wp.y = sea_height(wp.xz) + lift;
+	wpos = wp;
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(wp, 1.0)).xyz;
 	NORMAL = vec3(0.0, 1.0, 0.0);
 }
 
 void fragment() {
+	if (in_hull(wpos)) {
+		discard;
+	}
 	vec2 p = UV * 2.0 - 1.0;            // x ngang thân, y dọc thân (y = +1 là đầu cá)
 	float a = 0.0;
 	if (shape == 0) {

@@ -17,11 +17,17 @@ const CODE := """
 shader_type spatial;
 render_mode cull_disabled;
 uniform float fade = 1.0;
+#include "res://shaders/hull_cut.gdshaderinc"
+varying vec3 wpos;
 void vertex() {
 	float k = sin(VERTEX.x * 0.09 + TIME * 2.2) * 0.12 + sin(VERTEX.x * 0.17 - TIME * 3.1) * 0.06;
 	VERTEX.y *= 1.0 + k;
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
+	if (in_hull(wpos)) {
+		discard;
+	}
 	float ragged = 0.11 * sin(UV.x * 90.0 + TIME * 6.0) * sin(UV.x * 37.0 - TIME * 4.0) + 0.05 * sin(UV.x * 230.0 - TIME * 9.0);
 	float foam = smoothstep(0.66, 0.82, UV.y + ragged);
 	// Vệt bọt chảy dọc mặt sóng.
@@ -63,6 +69,7 @@ func _ready() -> void:
 	sh.code = CODE
 	_mat = ShaderMaterial.new()
 	_mat.shader = sh
+	Ocean.cut_into(_mat)
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	mi.material_override = _mat
@@ -75,6 +82,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	var step := SPEED * delta
 	travelled += step
+	Ocean.cut_into(_mat)
 	global_position += dir * step
 	global_position.y = Waves.height(global_position.x, global_position.z) * 0.5
 	_mat.set_shader_parameter("fade", clampf(minf(travelled / 50.0, (RANGE - travelled) / 60.0), 0.0, 1.0))

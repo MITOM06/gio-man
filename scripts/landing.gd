@@ -1065,7 +1065,7 @@ func _row_step(delta: float) -> void:
 		cam = aim - fwd * (13.0 - 2.0 * k) + right * (3.0 - k) + Vector3(0, 5.2, 0)
 	_cam.global_position = cam
 	_cam.look_at(aim + fwd * 3.0 + Vector3(0, 0.7, 0))
-	world.ocean.follow(cam, [_ship], false)
+	world.ocean.follow(cam, [_ship])
 	var ocean: Ocean = world.ocean
 	var masks: Array = [Vector4.ZERO, Vector4.ZERO]
 	for i in mini(_rows.size(), 2):

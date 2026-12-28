@@ -4770,19 +4770,15 @@ func _process(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		var ships: Array = [player_ship]
-		# Đang ở dưới hầm tàu địch (gài thuốc nổ): tàu đó đứng đầu để mặt nước bị cắt trong thân nó.
-		var below_on: Ship = character.ship if mode == Mode.FOOT and character.level == "hold" else null
-		if is_instance_valid(below_on) and below_on != player_ship:
-			ships = [below_on, player_ship]
-		for e_s: Variant in enemies:
-			if e_s != below_on:
-				ships.append(e_s)
+		ships.append_array(enemies)
+		var in_hold := mode == Mode.FOOT and character.level == "hold" and is_instance_valid(character.ship) and not gun_aim_view
+		FX.below = character.ship.half_len * 2.0 + 20.0 if in_hold else 0.0
 		var busy := not _boarding.is_empty()
 		if busy != ocean.busy:      # cả trăm người đánh nhau: bỏ bóng khe (~2 ms), hết trận thì trả lại
 			_env.ssao_enabled = not busy and Settings.ssao_on()
 		ocean.busy = busy
 		atmos.busy = busy
-		ocean.follow(cam.global_position, ships, mode == Mode.FOOT and character.level == "hold" and not gun_aim_view)
+		ocean.follow(cam.global_position, ships)
 	_update_presence()
 	_update_room()
 	_update_enemy_crews(delta)

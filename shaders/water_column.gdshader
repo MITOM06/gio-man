@@ -8,6 +8,9 @@ uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 
 varying float h;
 varying float n_h;
+varying vec3 wpos;
+
+#include "res://shaders/hull_cut.gdshaderinc"
 
 void vertex() {
 	h = VERTEX.y + 0.5;
@@ -18,9 +21,13 @@ void vertex() {
 	VERTEX.xz *= r * (0.65 + n * 0.7);
 	VERTEX.y += (n - 0.5) * 0.45 * h;
 	n_h = n;
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
+	if (in_hull(wpos)) {
+		discard;
+	}
 	float n = texture(noise, vec2(UV.x * 3.0 + seed, UV.y * 2.2 + t * 0.9)).r * 0.65
 		+ texture(noise, vec2(UV.x * 9.0 - seed, UV.y * 6.0 + t * 1.7)).r * 0.35;
 	float er = smoothstep(t * 0.6 + 0.16, t * 0.6 + 0.55, n);

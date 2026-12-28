@@ -49,6 +49,10 @@ func _process(delta: float) -> void:
 		var sh: Variant = s.ship
 		var on: bool = is_instance_valid(sh) and not sh.sinking and absf(sh.speed) > MIN_SPEED
 		var parts: Array = s.parts
+		# Đang đứng trong khoang: bụi nước hai bên mũi to cỡ vài mét, thân tàu lướt qua là bay lọt vào khoang.
+		var hide := on and FX._cam_dist(self, sh.global_position) < FX.below
+		for p: CPUParticles3D in parts:
+			p.visible = not hide
 		if on:
 			active += 1
 			var k := clampf((absf(sh.speed) - MIN_SPEED) / 8.0, 0.15, 1.0)
