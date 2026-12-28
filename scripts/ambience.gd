@@ -22,6 +22,7 @@ const SILENT := -60.0
 const FADE := 1.6                 # giây để pha từ 0 lên 1
 const COMBAT_HOLD := 8.0          # giữ nhạc trận đánh thêm vài giây sau khi hết địch
 const PEAK_HOLD := 14.0           # bài cao trào đã lên thì giữ ít nhất từng này, không nhảy qua nhảy lại
+const SNEAK_HOLD := 10.0          # đứng dậy rồi vẫn giữ nhạc rón rén một lúc
 const VICTORY_T := 42.0           # nhạc thắng trận vang chừng này rồi nhỏ dần
 const TRACKS := {
 	"sea": ["music_sea", "music_sea2", "music_sea3", "music_sea4", "music_shanty"],
@@ -52,6 +53,7 @@ var _rest_t := 0.0                # > 0: đang nghỉ, chỉ nghe biển
 var _peak_t := 0.0
 var _peak := ""
 var _victory_t := 0.0
+var _sneak_t := 0.0
 var _wins := -1                   # Game.sunk_count lúc vào trận
 var _muffle := 0.0
 var _rudder := 0.0
@@ -218,7 +220,7 @@ func _one_shots(delta: float, tgt: Dictionary) -> void:
 		if zone == "town" and wet < 0.6 and float(tgt["muffle"]) <= 0.0:
 			var a3 := randf() * TAU
 			var at := pos + Vector3(cos(a3), 0, sin(a3)) * randf_range(18.0, 42.0)
-			var pick := "rooster" if hour > 4.5 and hour < 8.0 else ("dog" if not day else ["dog", "hen", "hen", "horse"][randi() % 4])
+			var pick: String = "rooster" if hour > 4.5 and hour < 8.0 else ("dog" if not day else ["dog", "hen", "hen", "horse"][randi() % 4])
 			Sfx.play(pick, at, -9.0)
 	if float(_timers["tavern"]) <= 0.0:
 		_timers["tavern"] = randf_range(3.0, 9.0)
@@ -326,6 +328,8 @@ func wanted(tgt: Dictionary) -> String:
 	var ch: Node = world.get("character")
 	var on_foot: bool = ch != null and bool(ch.get("active")) and ch.get("ship") == null
 	if hs != null and not hs.homes.here.is_empty() or on_foot and bool(ch.get("crouching")) and _foe_near(ch, 40.0):
+		_sneak_t = SNEAK_HOLD
+	if _sneak_t > 0.0 and on_foot:
 		return "stealth"
 	if zone in ["town", "harbor"]:
 		return "town"
@@ -354,6 +358,7 @@ func _pick_music(tgt: Dictionary) -> void:
 			_victory_t = VICTORY_T
 	_peak_t = maxf(0.0, _peak_t - 0.5)
 	_victory_t = maxf(0.0, _victory_t - 0.5)
+	_sneak_t = maxf(0.0, _sneak_t - 0.5)
 	_rest_t = maxf(0.0, _rest_t - 0.5)
 	var cat := wanted(tgt)
 	var ended := _track != "" and Sfx.current_music() == _track and Sfx.music_left() < TAIL

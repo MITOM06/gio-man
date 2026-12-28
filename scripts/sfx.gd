@@ -93,7 +93,7 @@ var stolen := 0                  # số lần phải cướp kênh
 var load_ms := 0.0               # thời gian và bộ nhớ nạp hiệu ứng (kiểm thử đọc)
 var load_mb := 0.0
 var log_on := false              # kiểm thử bật: ghi tên tiếng đã xin phát
-var log: Array = []
+var asked: Array = []
 
 # ---------- Khẩu lệnh hô (audio/voice, xem licenses/voice-SOURCES.md) ----------
 ## Câu số cao chen ngang được câu số thấp đang hô.
@@ -247,7 +247,7 @@ func current_music() -> String:
 ## (vd tiếng dân la hét dùng lại tiếng kêu sẵn có nâng cao lên).
 func play(sound: String, pos: Variant = null, vol_db := 0.0, pitch := 1.0) -> void:
 	if log_on:
-		log.append(sound)
+		asked.append(sound)
 	if not _streams.has(sound):
 		return
 	var v := vol_db

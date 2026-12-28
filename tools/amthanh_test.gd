@@ -13,7 +13,7 @@ static func _ok(c: bool, what: String) -> void:
 ## Mọi tên tiếng viết trong lời gọi Sfx.play(...) / say.call(...) ở scripts/.
 static func _names() -> Dictionary:
 	var out := {}
-	var lit := RegEx.create_from_string("(==|!=|begins_with\\(|\\[|get\\()? *\"([a-z][a-z_0-9]*)\"")
+	var lit := RegEx.create_from_string("(==|!=|begins_with\\(|[\\w\\)\\]]\\[|get\\()? *\"([a-z][a-z_0-9]*)\"")
 	for f: String in DirAccess.get_files_at("res://scripts"):
 		if not f.ends_with(".gd") or f == "sfx.gd":
 			continue
@@ -38,8 +38,7 @@ static func _names() -> Dictionary:
 							break
 					j += 1
 				for m: RegExMatch in lit.search_all(s.substr(a, j - a)):
-					var pre := m.get_string(1)
-					if pre == "" or (pre == "[" and not s.substr(a, j - a).contains("e[\"")):
+					if m.get_string(1) == "":
 						out[m.get_string(2)] = f
 				i = s.find(head, j)
 	return out
@@ -118,9 +117,16 @@ static func run(w: Node) -> void:
 	amb.set("_peak_t", 0.0)
 	amb.set("_combat_t", 0.0)
 	var hs: Halls = w.halls
+	var walk: bool = w.character.active
+	w.character.active = true
+	var on: Variant = w.character.ship
+	w.character.ship = null
 	hs.homes.here = {"id": "thu"}
 	say.call("trong nhà người ta", "stealth")
 	hs.homes.here = {}
+	amb.set("_sneak_t", 0.0)
+	w.character.ship = on
+	w.character.active = walk
 	hs.inn.here = {"id": "thu"}
 	say.call("trong quán rượu", "tavern")
 	hs.inn.here = {}
