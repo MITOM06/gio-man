@@ -12,7 +12,7 @@ const INFO := {
 	"chain": {"name": "Đạn xích", "unit": "viên", "price": 3, "lot": 10, "base": 16, "gun": 8, "tier": 0,
 		"desc": "Làm tàu địch chậm 12 giây và rách buồm, sát thương còn 40%. Phím X để đổi loại đạn."},
 	"heavy": {"name": "Đạn nặng", "unit": "viên", "price": 4, "lot": 10, "base": 16, "gun": 8, "tier": 0,
-		"desc": "Sát thương gấp đôi nhưng bay ngắn. Phím X để đổi loại đạn."},
+		"desc": "Sát thương gấp rưỡi nhưng bay ngắn. Phím X để đổi loại đạn."},
 	"bomb": {"name": "Đạn pháo cối", "unit": "quả", "price": 12, "lot": 4, "base": 16, "gun": 0, "tier": 2,
 		"desc": "Mỗi loạt pháo cối (phím T) tốn số quả bằng cấp pháo cối + 1."},
 	"barrel": {"name": "Thùng thuốc nổ thả đuôi", "unit": "thùng", "price": 20, "lot": 1, "base": 6, "gun": 0, "tier": 1,

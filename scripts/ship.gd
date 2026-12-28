@@ -82,7 +82,11 @@ var bracing := false              # thuỷ thủ đang cúi nấp: đạn đánh
 var ammo := "round"                # round | chain | heavy (loại đạn pháo mạn đang nạp bắn)
 var ammo_limited := false          # tàu người chơi: bắn trừ đạn trong kho (scripts/ammo.gd), hết loại nào im loại đó; tàu máy không giới hạn
 var slow_t := 0.0                  # còn bao lâu bị chậm vì đạn xích
-const AMMO_DAMAGE := {"round": 1.0, "chain": 0.4, "heavy": 2.0}
+const AMMO_DAMAGE := {"round": 1.0, "chain": 0.4, "heavy": 1.5}
+## AQ2: ván vỏ đỡ bớt đạn pháo, tàu càng dài vỏ càng dày: phần sát thương còn lại của tàu dài x m và của tàu dài y m
+## (GM_SCENE=trau: tàu cùng hạng chịu chừng 5–7 loạt mạn trúng tốt; trước đó nâng pháo + đạn nặng thì 2 loạt là chìm).
+const OAK_K := Vector2(1.0, 0.65)
+const OAK_LEN := Vector2(18.0, 40.0)
 const HEAVY_LIFE := 2.1            # đạn nặng bay ngắn
 const CHAIN_SLOW := 12.0
 const BRACE_TAKE := 0.4           # phần sát thương còn phải chịu khi nấp
@@ -807,6 +811,11 @@ func fire_mortar(target: Vector3, shells: int, dmg_mult := 1.0) -> bool:
 
 func _lose_hp(amount: float) -> void:
 	hp = maxf(minf(hp, 1.0) if keeps_afloat else 0.0, hp - amount)
+
+
+## Một viên đạn pháo xuyên được vỏ tàu này bao nhiêu phần (cannonball.gd nhân vào sát thương; dùng cho mọi phe).
+func oak() -> float:
+	return lerpf(OAK_K.x, OAK_K.y, clampf((half_len * 2.0 - OAK_LEN.x) / (OAK_LEN.y - OAK_LEN.x), 0.0, 1.0))
 
 
 func take_damage(amount: float, pos: Vector3, attacker: Node) -> void:
