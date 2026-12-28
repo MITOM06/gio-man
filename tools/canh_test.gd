@@ -17,6 +17,16 @@ extends RefCounted
 ##   sinhtau            giá từng khúc của việc sinh một tàu địch
 ##   bam [luong]        băm mọi bộ đồ đeo để so hai bản mã, hoặc so tính ngay với tính ở luồng phụ
 ##   doduong | motau    giá DeckSearch | các lưới của tàu xếp theo số tam giác
+##   matna              hình khoét nước khỏi lòng tàu có khớp vỏ thật của mọi cỡ tàu không, tính hết bao lâu
+##   quet <tên> <tầng> [ngẩng độ]   quét 20 góc nhìn trong một tầng tàu, ghép một ảnh
+##   sohien <tên>       người đứng yên dưới hầm bị ẩn có nhận ra được từ góc này không
+##   bang               bảng cảng, hải đồ đang mở có tự đổi khi mất người, sang ngày không
+##   dapsong <tên> [tầng]   cho sóng đập mạn tàu đang chạy, chụp trong khoang ngay sau đó
+##   demhong <tên> <giây> | lotvao   đếm nước hồng lọt vào lòng tàu | liệt kê vật ngoài tàu cắt vào lòng tàu
+##   nuochong <1|2|0>   tô mặt biển (2: chỉ phần nằm trong thân tàu) màu hồng: thấy ngay chỗ nước lọt vào lòng tàu (trong <tầng> mieng = nhìn xuống miệng hầm)
+##   cap | chay <m/s> | trong <tầng> <t> <hướng độ> <ngẩng độ>   neo ở cảng | chạy ngoài khơi | đứng trong lòng tàu mà nhìn
+##   quanso | demquan <giây>   số trạm mỗi loại tàu | từng giây mỗi bên có bao nhiêu người trên boong, dưới hầm, trên chòi
+##                      (xen duoiham: ẩn người dưới hầm; xen quan<N>: mỗi bên chỉ còn N người trên boong)
 ##   soi <n>            in độ sáng trung bình 4x4 ô của khung hình, n lần cách nhau 0,25 giây
 
 const BO := """
@@ -407,6 +417,24 @@ static func _do(a: PackedStringArray) -> void:
 							for nm1: String in a[1].substr(4).split(","):
 								if str(c1.name).begins_with(nm1) and c1 is Node3D and (c1 as Node3D).visible:
 									set1.append(c1)
+			# duoiham: người ở các tầng dưới boong. quan<N>: mỗi bên chỉ để N người trên boong, còn lại cất hẳn (cả AI).
+			var men1: Array = []
+			if a[1] == "duoiham" or a[1].begins_with("quan"):
+				var left1 := {"crew": 0, "enemy": 0}
+				var cap1 := 0 if a[1] == "duoiham" else int(a[1].substr(4))
+				for f1_v: Variant in w.get("combatants"):
+					if not is_instance_valid(f1_v) or not f1_v is Fighter or not (f1_v as Fighter).alive or (f1_v as Fighter).ship == null:
+						continue
+					var f1: Fighter = f1_v
+					var below1 := ShipLayout.deck_of(f1.ship.prof, f1.position) > 0
+					if a[1] == "duoiham":
+						if below1:
+							men1.append(f1)
+					elif str(f1.station.get("kind", "")) != "top":
+						left1[f1.team] = int(left1.get(f1.team, 0)) + (0 if below1 else 1)
+						if below1 or int(left1[f1.team]) > cap1:
+							men1.append(f1)
+				set1.append_array(men1.map(func(f1b: Fighter) -> Node3D: return f1b.human._model))
 			var ds1: Array = []
 			for lan1 in int(a[2]):
 				var md: Array = []
@@ -414,6 +442,11 @@ static func _do(a: PackedStringArray) -> void:
 					for q1_v: Variant in set1:
 						if is_instance_valid(q1_v):
 							(q1_v as Node3D).visible = tat == 0
+					for f1_v: Variant in men1:
+						if is_instance_valid(f1_v):
+							(f1_v as Fighter).human.anim.active = tat == 0
+							if a[1] != "duoiham":
+								(f1_v as Fighter).process_mode = Node.PROCESS_MODE_INHERIT if tat == 0 else Node.PROCESS_MODE_DISABLED
 					match a[1]:
 						"bong_mem":
 							(w.get("_sun") as DirectionalLight3D).light_angular_distance = 0.5 if tat == 0 else 0.0
@@ -447,7 +480,210 @@ static func _do(a: PackedStringArray) -> void:
 				for q1_v: Variant in set1:
 					if is_instance_valid(q1_v):
 						(q1_v as Node3D).visible = true
+				for f1_v: Variant in men1:
+					if is_instance_valid(f1_v):
+						(f1_v as Fighter).human.anim.active = true
+						(f1_v as Fighter).process_mode = Node.PROCESS_MODE_INHERIT
 			print("CANH xen %s so=%d bot duoc (ms) = %s" % [a[1], set1.size(), ds1.map(func(x: float) -> String: return "%.1f" % x)])
+		"quanso":    # mỗi loại tàu có bao nhiêu trạm trên boong, dưới hầm, trên chòi
+			for sp7: Dictionary in Game.SHIPS:
+				var s7 := Ship.new()
+				w.add_child(s7)
+				s7.setup(sp7, "pirate", "")
+				var n7 := {"tren": 0, "duoi": 0, "choi": 0}
+				var sts7 := Crew.stations(s7)
+				for st7: Dictionary in sts7:
+					n7["choi" if int(st7.level) < 0 else ("tren" if int(st7.level) == 0 else "duoi")] += 1
+				print("CANH quanso %s dai=%.0f rong=%.0f tong=%d tren=%d duoi=%d choi=%d" % [sp7["id"], sp7["length"], sp7["beam"], sts7.size(), n7.tren, n7.duoi, n7.choi])
+				s7.queue_free()
+				await w.get_tree().process_frame
+		"demhong":   # demhong <tên> <giây>: đếm điểm ảnh hồng (nước lọt vào lòng tàu) nhiều lần trong một nhịp sóng, giữ ảnh lúc nhiều nhất
+			var most := 0
+			var hits := 0
+			var turns := int(float(a[2]) / 0.5)
+			for i10 in turns:
+				await _wait(0.5)
+				await RenderingServer.frame_post_draw
+				var im: Image = w.get_viewport().get_texture().get_image()
+				im.resize(192, 108, Image.INTERPOLATE_NEAREST)
+				var n10 := 0
+				for y10 in 108:
+					for x10 in 192:
+						var c10 := im.get_pixel(x10, y10)
+						if c10.r > 0.6 and c10.b > 0.6 and c10.g < 0.75 * minf(c10.r, c10.b):
+							n10 += 1
+				hits += int(n10 > 2)
+				if n10 > most:
+					most = n10
+					await w.call("_shot", "hong_" + a[1])
+			print("CANH hong %-14s nhieu_nhat=%.2f%% man hinh, thay %d/%d lan" % [a[1], most / 207.36, hits, turns])
+		"quet":      # quet <tên> <tầng>: đứng 5 chỗ dọc tầng, mỗi chỗ nhìn 4 hướng; ghép một tấm ảnh, đếm điểm hồng từng góc
+			var sheet := Image.create_empty(2560, 1152, false, Image.FORMAT_RGB8)
+			var line := ""
+			for i13 in 5:
+				for k13 in 4:
+					await _do(("trong %s %s %d %s" % [a[2], [0.1, 0.3, 0.5, 0.7, 0.92][i13], k13 * 90, a[3] if a.size() > 3 else "0"]).split(" "))
+					await RenderingServer.frame_post_draw
+					var im13: Image = w.get_viewport().get_texture().get_image()
+					im13.resize(512, 288, Image.INTERPOLATE_BILINEAR)
+					im13.convert(Image.FORMAT_RGB8)
+					sheet.blit_rect(im13, Rect2i(0, 0, 512, 288), Vector2i(i13 * 512, k13 * 288))
+					var n13 := 0
+					for y13 in range(0, 288, 3):
+						for x13 in range(0, 512, 3):
+							var c13 := im13.get_pixel(x13, y13)
+							if c13.r > 0.6 and c13.b > 0.6 and c13.g < 0.75 * minf(c13.r, c13.b):
+								n13 += 1
+					line += " %.1f" % (n13 / 164.16)
+			sheet.save_png(OS.get_environment("GM_SHOT").get_basename() + "_" + a[1] + ".png")
+			print("CANH quet %s tang %s (phan tram hong, 4 huong x 5 cho):%s" % [a[1], a[2], line])
+		"dapsong":   # dapsong <tên> [tầng]: cho sóng đập mạn phải tàu đang chạy, chụp trong khoang 4 lúc ngay sau đó
+			var sh14: Ship = w.get("player_ship")
+			var sh14_big := SeaMotion.size_of(sh14.half_len * 2.0)
+			var sheet14 := Image.create_empty(2560, 720, false, Image.FORMAT_RGB8)
+			await _do(("trong %s 0.35 180 -12" % (a[2] if a.size() > 2 else "9")).split(" "))
+			sh14.motion.call("_fx", sh14, Vector2(1, 0), 1.0, sh14_big)
+			sh14.motion.call("_fx", sh14, Vector2(0, 1), 1.0, sh14_big)
+			for k14 in 4:
+				await _wait(0.45)
+				await RenderingServer.frame_post_draw
+				var im14: Image = w.get_viewport().get_texture().get_image()
+				im14.resize(1280, 720, Image.INTERPOLATE_BILINEAR)
+				im14.resize(640, 360, Image.INTERPOLATE_BILINEAR)
+				im14.convert(Image.FORMAT_RGB8)
+				sheet14.blit_rect(im14, Rect2i(0, 0, 640, 360), Vector2i(k14 * 640, 0))
+			sheet14.crop(2560, 360)
+			sheet14.save_png(OS.get_environment("GM_SHOT").get_basename() + "_" + a[1] + ".png")
+		"sohien":    # sohien <tên>: cùng góc nhìn, ẩn rồi hiện người đứng yên dưới hầm; in phần khung hình khác nhau
+			var pics: Array = []
+			w.get_tree().paused = true           # đứng hình: chỉ còn khác nhau ở người
+			for on16: bool in [true, false]:
+				w.set("hide_below", on16)
+				w.set("_lod_t", 0.0)
+				w.call("_update_human_lod", 0.0)
+				for f16 in 6:
+					await w.get_tree().process_frame
+				await RenderingServer.frame_post_draw
+				var im16: Image = w.get_viewport().get_texture().get_image()
+				im16.resize(960, 540, Image.INTERPOLATE_NEAREST)
+				pics.append(im16)
+			w.get_tree().paused = false
+			w.set("hide_below", true)
+			var n16 := 0
+			for y16 in range(0, 540, 2):
+				for x16 in range(0, 960, 2):
+					var a16: Color = pics[0].get_pixel(x16, y16)
+					var b16: Color = pics[1].get_pixel(x16, y16)
+					if absf(a16.r - b16.r) + absf(a16.g - b16.g) + absf(a16.b - b16.b) > 0.12:
+						n16 += 1
+			print("CANH sohien %-10s khac %.3f%% khung hinh" % [a[1], n16 / 1296.0])
+			for k16 in 2:
+				(pics[k16] as Image).save_png(OS.get_environment("GM_SHOT").get_basename() + "_%s_%s.png" % [a[1], ["an", "hien"][k16]])
+		"bang":      # bảng cảng / hải đồ đang mở có tự đổi theo số liệu không
+			var hud15: Node = w.get("hud")
+			var text := func(n: Node) -> String: return "|".join(n.find_children("*", "Label", true, false).map(func(l: Node) -> String: return (l as Label).text))
+			hud15.set("modal", "port")
+			hud15.get("_port").call("open", 0, "x", "crew")
+			await _wait(0.3)
+			var t1: String = text.call(hud15.get("_port"))
+			Game.crew.pop_back()
+			await _wait(0.3)
+			var t2: String = text.call(hud15.get("_port"))
+			hud15.call("close_modal")
+			hud15.call("toggle_map")
+			var t3: String = (hud15.get("_map_title") as Label).text
+			Game.day_count += 1
+			await _wait(0.3)
+			var t4: String = (hud15.get("_map_title") as Label).text
+			hud15.call("close_modal")
+			print("CANH bang mat_nguoi_doi_ngay=%s sang_ngay_doi_ngay=%s" % [t1 != t2 and t2.contains(str(Game.crew.size())), t3 != t4])
+		"lotvao":    # vật nào không thuộc tàu mà khối bao cắt vào lòng tàu mình
+			var sh11: Ship = w.get("player_ship")
+			var p11 := sh11.prof
+			var box := AABB(Vector3(-sh11.half_beam * 0.8, -float(p11.D) * 0.7, -sh11.half_len * 0.8), Vector3(sh11.half_beam * 1.6, float(p11.D) * 0.7 + float(p11.F), sh11.half_len * 1.6))
+			for n11: Node in w.find_children("*", "VisualInstance3D", true, false):
+				var v11 := n11 as VisualInstance3D
+				if v11 is Light3D or not v11.is_visible_in_tree() or sh11.is_ancestor_of(v11) or w.get("character").is_ancestor_of(v11):
+					continue
+				var b11 := sh11.visual.global_transform.affine_inverse() * v11.global_transform * v11.get_aabb()
+				if b11.intersects(box) and b11.size.length() < 400.0:
+					var mm := v11 as MultiMeshInstance3D
+					print("CANH lot %s %s cỡ=%s%s" % [v11.get_class(), w.get_path_to(v11), b11.size.snapped(Vector3.ONE * 0.1), " n=%d" % mm.multimesh.instance_count if mm != null and mm.multimesh != null else ""])
+		"boloc":     # boloc: bỏ mặt nạ nước, để đối chứng phép đếm
+			var om2 := (w.get("ocean") as Ocean).mat
+			var sh12 := Shader.new()
+			sh12.code = om2.shader.code.replace("if (in_hull(wpos))", "if (false)")
+			om2.shader = sh12
+		"matna":
+			_mask_check()
+		"nuochong":  # nuochong <1|0>: tô mặt biển màu hồng để thấy ngay chỗ nước lọt vào lòng tàu
+			var om := (w.get("ocean") as Ocean).mat
+			var pink := Shader.new()
+			var raw: String = (load("res://shaders/ocean.gdshader") as Shader).code
+			# 1 = hồng cả mặt biển; 2 = chỉ phần nước nằm trong vỏ tàu đứng đầu danh sách (lùi vào 0,25 m cho qua bề dày ván).
+			var cond := "" if a[1] == "1" else "if (hull_dist(0, wpos.xz) < -0.25) "
+			pink.code = raw.replace("	ALPHA = 1.0;\n", "	ALPHA = 1.0;\n	%s{ EMISSION = vec3(1.0, 0.0, 1.0); ALBEDO = vec3(0.0); }\n" % cond) if a[1] != "0" else raw
+			om.shader = pink
+		"cap":       # neo ở cảng nhà như lúc người chơi cập bến
+			w.call("_do_land", {"type": "port", "island": (w.get("islands") as Array)[0]})
+			await _wait(1.0)
+		"chay":      # chay <m/s>: tàu chạy thẳng ngoài khơi, người chơi đứng trên tàu
+			w.call("_enter_sail")
+			w.get("player_ship").global_position = Vector3(600, 0, -1200)
+			w.get("player_ship").anchored = false
+			w.get("player_ship").sail_level = 2
+			w.get("player_ship").sail_target = 2
+			w.get("player_ship").speed = float(a[1])
+		"trong":     # trong <tầng> <t dọc thân 0..1> <hướng độ> <ngẩng độ>: đứng trong lòng tàu, tầng 0 = boong
+			var sh8: Ship = w.get("player_ship")
+			var ch8: PlayerCharacter = w.get("character")
+			var p8 := sh8.prof
+			var lv8 := mini(int(a[1]), int(p8.n))
+			var z8 := lerpf(-sh8.half_len, sh8.half_len, 0.5 if a[2] in ["mieng", "ngoai"] else float(a[2]))
+			var at8 := Vector3(0.0, ShipLayout.floor_y(p8, 0.0, z8) if lv8 == 0 else ShipLayout.level_y(p8, lv8), z8)
+			if ch8.get_parent() != sh8.visual:
+				w.call("_enter_deck", ShipLayout.gangway(p8, 1.0), 0.0)
+			ch8.enter_ship(sh8, at8, "deck" if lv8 == 0 else "hold", 0.0)
+			var c8: Camera3D = sh8.visual.get_node_or_null("CanhCam")
+			if c8 == null:
+				c8 = Camera3D.new()
+				c8.name = "CanhCam"
+				c8.fov = 75.0
+				c8.near = 0.05
+				c8.far = 20000.0
+				sh8.visual.add_child(c8)
+			c8.position = at8 + Vector3(0, 1.62, 0)
+			c8.rotation = Vector3(deg_to_rad(float(a[4])), deg_to_rad(float(a[3])), 0.0)
+			if a[2] == "ngoai":      # đứng ngoài mạn (trên cầu tàu / xuồng) nhìn vào lỗ pháo, <hướng độ> = mạn 1 / -1
+				c8.position = Vector3(float(a[3]) * (sh8.half_beam + 3.0), float(a[4]), 3.0)
+				c8.look_at_from_position(sh8.visual.to_global(c8.position), sh8.visual.to_global(Vector3(0.0, float(a[4]) - 1.0, 0.0)), Vector3.UP)
+			if a[2] == "mieng":      # đứng trên boong cạnh miệng hầm, nhìn xuống
+				var st8: Dictionary = ShipLayout.stairs(p8)[0]
+				var mid8 := Vector3((float(st8.x0) + float(st8.x1)) * 0.5, 0.0, (float(st8.z_top) + float(st8.z_bot)) * 0.5)
+				c8.position = Vector3(mid8.x * 0.45, ShipLayout.floor_y(p8, 0.0, mid8.z) + 1.9, float(st8.z_top) + signf(float(st8.z_top) - float(st8.z_bot)) * 0.5)
+				c8.look_at_from_position(sh8.visual.to_global(c8.position), sh8.visual.to_global(Vector3(mid8.x, ShipLayout.level_y(p8, 1), float(st8.z_bot))), Vector3.UP)
+			c8.current = true
+			ch8.human._model.visible = false
+			await _wait(0.3)
+			print("CANH trong tang=%d/%d san=%.1f mat_nuoc=%.1f level=%s" % [lv8, int(p8.n), at8.y, sh8.visual.to_local(Vector3(c8.global_position.x, Waves.height(c8.global_position.x, c8.global_position.z), c8.global_position.z)).y, ch8.level])
+		"demquan":   # demquan <giây>: từng giây, mỗi bên bao nhiêu người trên boong / dưới hầm / trên chòi / chưa lên
+			for i7 in int(a[1]):
+				var c7 := {"crew": [0, 0, 0], "enemy": [0, 0, 0]}
+				for f7_v: Variant in w.get("combatants"):
+					if is_instance_valid(f7_v) and f7_v is Fighter and (f7_v as Fighter).alive and (f7_v as Fighter).ship != null and c7.has((f7_v as Fighter).team):
+						var f7: Fighter = f7_v
+						var k7 := 2 if str(f7.station.get("kind", "")) == "top" else (1 if ShipLayout.deck_of(f7.ship.prof, f7.position) > 0 else 0)
+						c7[f7.team][k7] += 1
+				var ms7: Array[float] = []
+				var t7 := Time.get_ticks_usec()
+				var l7 := t7
+				while Time.get_ticks_usec() - t7 < 1000000:
+					await w.get_tree().process_frame
+					ms7.append((Time.get_ticks_usec() - l7) / 1000.0)
+					l7 = Time.get_ticks_usec()
+				ms7.sort()
+				var b7: Variant = (w.get("_boarding") as Dictionary).get("battle")
+				print("CANH demquan %d p50=%.1f p95=%.1f minh[boong,ham,choi]=%s dich=%s chua_len=%d dot=%d" % [i7, ms7[ms7.size() / 2], ms7[int(ms7.size() * 0.95)], c7.crew, c7.enemy, (b7 as BoardBattle).pending() if b7 != null else -1, (b7 as BoardBattle).wave if b7 != null else -1])
 		"motau":     # mổ tàu người chơi: mọi lưới đang hiện, xếp theo số tam giác
 			var ship: Ship = w.get("player_ship")
 			var tb: Array = []
@@ -652,6 +888,9 @@ static func _go(s: String) -> void:
 			foe.global_position = ship.global_position + Vector3(ship.half_beam + foe.half_beam + 6.0, 0, 0)
 			foe.rotation.y = ship.rotation.y
 			foe.hp = foe.max_hp * 0.3
+			if OS.get_environment("GM_DU") != "":      # đủ quân cho phe mình (mặc định chỉ có 12 người của save mới)
+				Crew.hire(999, ship.crew_max)
+				w.call("_spawn_player_crew", ship)
 			await _wait(1.0)
 			for i in 40:      # trong game tàu địch tới từ xa, quân nó đã đứng sẵn trên boong
 				if foe.crew_spawned:
@@ -856,3 +1095,26 @@ static func _phys_on(groups: Dictionary, on: bool) -> void:
 		for n_v: Variant in groups[g]:
 			if is_instance_valid(n_v):
 				(n_v as Node).set_physics_process(on)
+
+
+## Hình khoét nước (Ocean._hull_rows) có khớp vỏ thật của mọi cỡ tàu không, ở mọi độ cao sóng tới được; và tốn bao lâu để tính.
+static func _mask_check() -> void:
+	for s: Dictionary in Game.SHIPS:
+		var p := ShipBuilder.profile(s)
+		var t0 := Time.get_ticks_usec()
+		var im: Image = Ocean._hull_rows(p)
+		var ms := (Time.get_ticks_usec() - t0) / 1000.0
+		var top := Ocean._hull_top(p)
+		var leak := 0.0
+		var over := 0.0
+		for r in range(1, Ocean.CUT_ROWS):
+			var y := lerpf(-float(p.D), top, float(r) / (Ocean.CUT_ROWS - 1))
+			if y < -2.5 or y > float(p.F):
+				continue
+			for c in range(1, Ocean.CUT_COLS - 1):
+				var q := im.get_pixel(c, r)
+				var z := lerpf(q.g, q.b, pow(float(c) / (Ocean.CUT_COLS - 1), 1.5))
+				var hull := ShipBuilder.half_breadth(p, ShipLayout.hull_t(p, Vector3(0, y, z)), y)
+				leak = maxf(leak, hull - q.r)
+				over = maxf(over, q.r - hull)
+		print("CANH matna %-12s hụt=%.2f m dư=%.2f m  tính %.1f ms" % [s["id"], leak, over, ms])
