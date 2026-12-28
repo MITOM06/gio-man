@@ -149,6 +149,16 @@ func _main_part() -> void:
 	await _key(KEY_Y, false)
 	_check(ord.order == "follow" and not ord.is_open(), "giữ Y rồi thả phát lệnh đi theo")  # no-tr
 
+	# Mình đứng lại thì họ dạt ra hai bên, không chắn máy quay.
+	await _wait(5.0)
+	var cam_p: Vector3 = world.get_viewport().get_camera_3d().global_position
+	var clear := 9.0
+	for f0: Fighter in _alive_party():
+		var seg := Geometry2D.get_closest_point_to_segment(Vector2(f0.position.x, f0.position.z), Vector2(cam_p.x, cam_p.z), Vector2(ch.global_position.x, ch.global_position.z))
+		clear = minf(clear, seg.distance_to(Vector2(f0.position.x, f0.position.z)))
+	_check(clear > 0.8, "không ai đứng chắn máy quay (gần nhất %.1f m)" % clear)  # no-tr
+	await world._shot("dung_nghi")
+
 	# Đứng lại ở chỗ chỉ định.
 	var c := ch.global_position
 	var at := _open_spot(c, inland, 12.0)
@@ -217,6 +227,7 @@ func _main_part() -> void:
 				near = minf(near, x.position.distance_to(y.position))
 	_check(near > 0.9 and _spread(men, at) > 3.0, "tản quanh điểm (gần nhau nhất %.1f, xa nhất %.1f)" % [near, _spread(men, at)])  # no-tr
 	await _high_shot("phuc_kich", at, 10.0)
+	await _high_shot("phuc_kich_gan", (men[0] as Fighter).position, 2.2)
 	# Địch đứng cách người nấp 8,5 m, nhìn thẳng tới: không thấy. Lệnh thường thì đã thấy.
 	var m0: Fighter = men[0]
 	var away := (m0.position - at) * Vector3(1, 0, 1)

@@ -145,7 +145,7 @@ func keys() -> void:
 			await wait(1.9)
 			seq.append(ch.human.armed_now())
 			if seq.size() == 3:
-				await w._shot("cam_" + g)
+				await side_shot("cam_" + g)
 		ok(seq == ["sword", "none", "pistol", "sword", "pistol", "none"], "phim_1_2 %s %s" % [g, seq])
 		ok(Game.melee == "kiem_cong" and Game.gun == g, "phim_khong_doi_loai " + g)
 		await tap(KEY_2)
@@ -158,6 +158,23 @@ func keys() -> void:
 		await wait(1.0)
 		await tap(KEY_2)
 		await wait(1.6)
+
+
+func side_shot(tag: String) -> void:
+	if OS.get_environment("GM_SHOT") == "":
+		return
+	var cam := Camera3D.new()
+	w.add_child(cam)
+	cam.fov = 45.0
+	var old := get_viewport().get_camera_3d()
+	var f := Vector3(sin(ch.yaw), 0, cos(ch.yaw)).rotated(Vector3.UP, ch.ship.global_rotation.y if ch.ship != null else 0.0)
+	cam.global_position = ch.global_position + f * 1.9 + f.cross(Vector3.UP) * 1.9 + Vector3(0, 1.5, 0)
+	cam.look_at(ch.global_position + Vector3(0, 1.0, 0))
+	cam.current = true
+	await wait(0.2)
+	await w._shot(tag)
+	old.current = true
+	cam.queue_free()
 
 
 func shop() -> void:

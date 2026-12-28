@@ -798,6 +798,12 @@ func follow(f: Fighter, delta: float) -> void:
 	var speed := 0.0
 	var direct := false      # đi thẳng (né vật), không phải men theo vệt chân
 	match orders.order:
+		"follow" when orders.rest_spot(f, i) != Vector3.INF:
+			# Thuyền trưởng đứng lại: dạt sang hai bên, không đứng chắn giữa máy quay và thuyền trưởng.
+			f.remove_meta("trail_s")
+			goal = orders.rest_spot(f, i)
+			speed = _pace(pos, goal, 1.6)
+			direct = true
 		"follow":
 			var m := _on_trail(f, float(_dist[-1]) - 1.3 - GAP * i, delta, false)
 			goal = m.goal
@@ -847,6 +853,10 @@ func follow(f: Fighter, delta: float) -> void:
 			direct = true
 			if speed == 0.0 and not f.has_meta("hid"):
 				f.set_meta("hid", true)
+	var others: Array = [ch.global_position]
+	for o_v: Variant in party:
+		if o_v != f and is_instance_valid(o_v) and (o_v as Fighter).alive:
+			others.append((o_v as Fighter).position)
 	var next := pos
 	if speed > 0.0:
 		next = pos.move_toward(Vector3(goal.x, pos.y, goal.z) if direct else goal, speed * delta)
@@ -854,13 +864,13 @@ func follow(f: Fighter, delta: float) -> void:
 			# Vướng nhà, rào, đá dài mà mãi không tới gần thêm: Fighter dò đường vòng (LandSearch).
 			var way := f._via(goal)
 			next = pos.move_toward(Vector3(way.x, pos.y, way.z), speed * delta)
-			next = _around(pos, next)
+			next = _around(pos, _pass_by(pos, next, goal, others))
+			if next == pos:
+				speed = 0.0
+				if orders.order == "ambush":
+					f.set_meta("hid", true)
 	# Nhường thuyền trưởng và nhau, không đứng chồng.
 	var push := Vector2.ZERO
-	var others: Array = [ch.global_position]
-	for o_v: Variant in party:
-		if o_v != f and is_instance_valid(o_v) and (o_v as Fighter).alive:
-			others.append((o_v as Fighter).position)
 	for q: Vector3 in others:
 		var d := Vector2(next.x - q.x, next.z - q.z)
 		var l := d.length()
@@ -903,6 +913,27 @@ func follow(f: Fighter, delta: float) -> void:
 		f.human.gait(Human.A_CROUCH_WALK if low else (Human.A_JOG if speed > 3.0 else Human.A_WALK), speed)
 	else:
 		f.human.play(Human.A_CROUCH_IDLE if low else Human.A_IDLE, 0.25)
+
+
+## Có người đứng ngay trên lối đi: lách sang bên trống, không húc thẳng vào rồi kẹt ở đó. Chỗ mình tới đã có người đứng thì
+## dừng cạnh họ (trả lại pos).
+func _pass_by(pos: Vector3, next: Vector3, goal: Vector3, others: Array) -> Vector3:
+	var mv := Vector2(next.x - pos.x, next.z - pos.z)
+	var left := Vector2(goal.x - pos.x, goal.z - pos.z).length()
+	if mv.length() < 0.0001:
+		return next
+	var dir := mv.normalized()
+	for q: Vector3 in others:
+		var rel := Vector2(q.x - pos.x, q.z - pos.z)
+		var ahead := rel.dot(dir)
+		var lat := dir.cross(rel)
+		if ahead <= 0.0 or ahead > minf(1.25, left + 0.4) or absf(lat) > 0.62 or absf(q.y - pos.y) > 1.2:
+			continue
+		if left < 1.3 and Vector2(q.x - goal.x, q.z - goal.z).length() < 0.6:
+			return pos
+		mv = mv.rotated(-1.15 if lat >= 0.0 else 1.15)
+		return Vector3(pos.x + mv.x, next.y, pos.z + mv.y)
+	return next
 
 
 ## Tốc độ đi tới một chỗ: tới nơi thì đứng, gần thì chậm lại.

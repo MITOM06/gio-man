@@ -16,13 +16,13 @@ const REACH := 1.15      # đứng cách chỗ đứng trước giá chừng nà
 
 ## Chỗ treo: gốc món (x, y) và kiểu ("xuoi" chuôi trên mũi dưới, "nguoc" đầu trên cán dưới, "dung" súng dựng, "ngang" súng nằm).
 const SLOTS := {
-	"sung_truong": [-0.50, BASE_H + 0.362, "dung"],
-	"sung_loe": [-0.27, BASE_H + 0.362, "dung"],
-	"kiem_dai": [-0.055, 1.60, "xuoi"],
-	"kiem_cong": [0.155, 1.60, "xuoi"],
-	"riu": [0.365, 1.06, "nguoc"],
-	"dao": [0.575, 1.60, "xuoi"],
-	"sung_ngan": [0.375, 0.74, "ngang"],
+	"sung_truong": [-0.475, BASE_H + 0.362, "dung"],
+	"sung_loe": [-0.255, BASE_H + 0.362, "dung"],
+	"kiem_dai": [-0.065, 1.60, "xuoi"],
+	"kiem_cong": [0.13, 1.60, "xuoi"],
+	"riu": [0.335, 1.06, "nguoc"],
+	"dao": [0.53, 1.60, "xuoi"],
+	"sung_ngan": [0.35, 0.74, "ngang"],
 }
 
 const OAK := Color(0.36, 0.23, 0.13)

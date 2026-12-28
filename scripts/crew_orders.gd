@@ -65,6 +65,9 @@ var _tick := 0.0
 var _reload_was := 0.0
 var _quiet := 0.0
 var _back_t := 0.0
+var _rest_at := Vector3.INF   # chỗ thuyền trưởng đang đứng yên
+var _rest_t := 0.0
+var _rest_id := 0
 
 
 func reset() -> void:
@@ -94,7 +97,7 @@ func tip() -> void:
 	_drop_tip()
 	land._ensure_ui()
 	_tip = Control.new()
-	_tip.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_tip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tip_t = TIP_T
 	var text := tr("Ra lệnh cho anh em")
@@ -442,6 +445,35 @@ func guard_spot(i: int, n: int) -> Vector3:
 	var inner := mini(n, 6)
 	var a := ch.yaw + (TAU * i / inner if i < 6 else TAU * (i - 6) / maxi(n - 6, 1) + 0.4) + PI / maxf(inner, 1.0)
 	return _on_ground(ch.global_position + Vector3(sin(a), 0, cos(a)) * (1.7 if i < 6 else 2.9))
+
+
+## Thuyền trưởng đứng yên một lúc thì người đi theo thứ i dạt ra đây (hai bên, hơi lùi). INF = cứ nối đuôi như thường:
+## đang đi, đang cúi (rón rén thì nằm gọn sau lưng), hoặc chỗ đó vướng.
+func rest_spot(f: Fighter, i: int) -> Vector3:
+	var ch: PlayerCharacter = world.character
+	if _rest_t < 0.9 or ch.crouching:
+		return Vector3.INF
+	var had: Array = f.get_meta("rest", [-1, Vector3.INF])
+	if int(had[0]) == _rest_id:
+		return had[1]
+	var back := Vector3(sin(ch.cam_yaw), 0, cos(ch.cam_yaw))
+	var row := i / 2
+	var q := _rest_at + back * (0.5 + 0.9 * row) + back.cross(Vector3.UP) * (1.7 + 0.35 * row) * (1.0 if i % 2 == 0 else -1.0)
+	q = _on_ground(q) if _dry(q) else Vector3.INF
+	if q != Vector3.INF and (f.position.distance_to(q) > 12.0 or not clear_path(f.position, q)):
+		q = Vector3.INF
+	f.set_meta("rest", [_rest_id, q])
+	return q
+
+
+func _watch_rest(delta: float) -> void:
+	var at: Vector3 = world.character.global_position
+	if at.distance_to(_rest_at) > 0.8:
+		_rest_at = at
+		_rest_t = 0.0
+		_rest_id += 1
+	else:
+		_rest_t += delta
 
 
 func attack_spot(i: int) -> Vector3:
@@ -795,6 +827,7 @@ func _process(delta: float) -> void:
 		_tick -= delta
 		if _tick <= 0.0:
 			_tick = 0.1
+			_watch_rest(0.1)
 			_watch_ambush(0.1)
 			_check_target()
 			_boats_home(0.1)
