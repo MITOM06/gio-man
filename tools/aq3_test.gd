@@ -1,7 +1,8 @@
 extends "res://tools/dongtac_test.gd"
 ## GM_SCENE=aq3: leo thang (mọi loại), khom mà ngắm / bắn / nạp, cá chết, kéo cá. GM_PART chọn phần, cách nhau dấu phẩy:
 ##   cot (dây chằng cột buồm), man (thang mạn), thap (chòi canh), den (hải đăng), cau (cầu ván ra bến), nha (thang nhà),
-##   day (thang dây, thang đền), linh (lính trèo mạn), bac (bậc thang đi bộ), khom, khomlinh, ca, keo.
+##   linh (lính trèo mạn), bac (bậc thang đi bộ), khom, ca, keo. Để keo sau cùng (xong keo còn ở trong cuộc săn).
+##   Thang dây ở đền, thang băng: kịch bản temple, frost.
 ## Trống = các phần leo + khom. In "AQ3 <mục> ok=..." rồi "AQ3 OK" / "AQ3 FAIL [...]".
 ## Chụp dải khung hình: chạy có cửa sổ, thêm --fixed-fps 60 và GM_FILM=<thư mục>.
 
@@ -212,6 +213,12 @@ func p_thap() -> void:
 
 
 func p_den() -> void:
+	if w.mode != w.Mode.FOOT:         # chạy riêng phần này thì phải lên bờ trước
+		for i_v: Island in w.islands:
+			if not w.island_list(i_v, "towers").is_empty():
+				w._do_land({"type": "port", "island": i_v})
+				break
+		await wait(0.5)
 	var r: Dictionary = {}
 	for id: String in w.lighthouses.records:
 		r = w.lighthouses.records[id]
