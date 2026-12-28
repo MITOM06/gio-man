@@ -155,6 +155,7 @@ var _dead_kind := ""
 var _edge_warn := 0.0
 var _spawn_t := 3.0
 var _testing := false
+var chart_keeper: ChartKeeper      # mở mây hải đồ, dấu kho báu trên đảo (AQ5)
 var cutscene: Cutscene            # scripts/cutscene.gd: cảnh địch đầu hàng + cảnh sau khi chọn chiến lợi phẩm
 var rest: Rest                  # ngủ (AC6-AC8) và tự lưu ngầm
 ## Kịch bản thử tua nhanh (robot chơi thử): _process đặt Engine.time_scale bằng số này; bảng tạm dừng / cài đặt vẫn đứng hình.
@@ -268,7 +269,6 @@ func _ready() -> void:
 			cr.setup(self, isl_c)
 			crowds.append(cr)
 
-	Treasure.repair(islands)
 	_build_sea_life()
 	_build_forts()
 	_build_port_flags()
@@ -379,6 +379,8 @@ func _ready() -> void:
 	street = Street.new()
 	add_child(street)
 	street.setup(self)
+	chart_keeper = ChartKeeper.new(self)
+	add_child(chart_keeper)
 
 	var start: Island = _port_island(Game.last_port)
 	_spawn_player_ship(start.mooring)
@@ -1138,6 +1140,7 @@ func _sites_on(isl: Island) -> Array:
 func sight_from(at: Vector3, r: float) -> int:
 	var far := r * lerpf(1.0, 0.4, clampf(float((weather.get("cur") as Dictionary).get("fog", 0.0)), 0.0, 1.0))
 	var names: Array = []
+	Charts.saw(at, far)
 	for isl: Island in islands:
 		var id := str(isl.def["id"])
 		if Game.discovered.has(id) or Game.sighted.has(id):
@@ -2085,39 +2088,31 @@ func on_home_built() -> void:
 func maybe_map_piece(chance: float) -> void:
 	if randf() > chance:
 		return
-	var line := Treasure.add_piece()
-	if line == "":
-		return
-	Game.say(line)
-	if Game.map_pieces >= Treasure.PIECES:
-		var rng := RandomNumberGenerator.new()
-		rng.randomize()
-		var spot := Treasure.pick(islands, rng)
-		if not spot.is_empty():
-			Game.map_pieces = 0
-			Game.map_spot = spot
-			Game.say(tr("Ghép xong bản đồ! Kho chôn ở %s (vòng tím trên hải đồ).") % Treasure.clue(islands))
+	var line := Treasure.add_piece(self)
+	if line != "":
+		Game.say(line)
 	Game.save_game()
 
 
-## Khoảng cách từ chân người tới chỗ chôn (1e9 nếu không ở trên bờ hoặc không có bản đồ).
+## Khoảng cách từ chân người tới kho chưa đào gần nhất, có manh mối hay không (1e9 nếu không đứng trên bờ).
 func dig_distance() -> float:
-	if Game.map_spot.is_empty() or mode != Mode.FOOT or character.ship != null or character.level != "land":
+	if mode != Mode.FOOT or character.ship != null or character.level != "land":
 		return 1e9
-	return Vector2(character.global_position.x - float(Game.map_spot.x), character.global_position.z - float(Game.map_spot.z)).length()
+	return float(Charts.hoard_near(character.global_position).get("d", 1e9))
 
 
 func dig_treasure() -> void:
 	if dig_distance() > Treasure.DIG_R:
 		return
 	var at := character.global_position
-	Game.map_spot = {}
+	var hoard: String = Charts.hoard_near(at)["id"]
+	chart_keeper.dig(hoard)
 	Game.maps_dug += 1
 	character.human.play("u2/Farm_Harvest", 0.1)
 	for i in 3:
 		FX.dust(self, at + Vector3(randf_range(-0.6, 0.6), 0.2, randf_range(-0.6, 0.6)))
 	Sfx.play("chest_open")
-	var gold := int(Treasure.dig_gold(Game.tier(Game.current), randf()) * (1.0 + Mates.bonus("loot")))
+	var gold := int(Treasure.dig_gold(Game.tier(Game.current), randf()) * float(Treasure.RANK_GOLD[int(Charts.places[hoard]["rank"]) - 1]) * (1.0 + Mates.bonus("loot")))
 	Game.add_gold(gold)
 	Economy.add_res("rum", 6)
 	var extra := ""
@@ -5338,9 +5333,9 @@ func _update_foot() -> void:
 			_add_opt(best, 0.0, 2.5, {"type": "home", "text": tr("[F] Quản lý căn cứ")})
 		var dd := dig_distance()
 		if dd < Treasure.DIG_R:
-			_add_opt(best, 0.0, 3.0, {"type": "dig", "text": tr("[F] Đào kho báu")})
+			_add_opt(best, 0.0, 3.0, {"type": "dig", "text": tr("[F] Đào kho báu") if Charts.has_clue(Charts.hoard_near(p)["id"]) else tr("[F] Đào thử chỗ đất mới xới")})
 		elif dd < Treasure.WARM_R:
-			hint("warm", tr("Đất quanh đây mềm lạ... kho báu ở gần lắm (dấu X trên bản đồ nhỏ khi đứng gần)."))
+			hint("warm", tr("Đất quanh đây có chỗ mới xới, cắm cọc đánh dấu. Lại gần đào thử xem."))
 		if bottles != null:
 			var bo: Dictionary = bottles.call("foot_option", p)
 			if not bo.is_empty():
@@ -7391,8 +7386,9 @@ func _bigmap_test() -> void:
 			bad.append("công trình cổ %s không có chỗ" % rid)  # no-tr
 	# Save cũ: chỗ đào phải nằm trên đất.
 	var digs: Array = []
-	if not Game.map_spot.is_empty():
-		digs.append(["bản đồ " + str(Game.map_spot.get("isl", "")), Vector3(float(Game.map_spot.x), 0, float(Game.map_spot.z))])  # no-tr
+	for hid: String in Charts.places:
+		if Charts.places[hid]["kind"] == "kho":
+			digs.append([hid, Vector3(Charts.places[hid]["at"].x, 0, Charts.places[hid]["at"].y)])
 	for q: Dictionary in Game.quests.get("active", []):
 		if str(q.get("kind", "")) == "treasure" and q.has("pos"):
 			var a3: Array = q["pos"]
@@ -7408,6 +7404,7 @@ func _bigmap_test() -> void:
 	if OS.get_environment("GM_SHOT") != "":
 		for isl_k: Island in islands:
 			Game.discovered.append(str(isl_k.def["id"]))
+		Game.fog.reveal_all()
 		hud.toggle_map()
 		await _wait(0.6)
 		await _shot("map")
@@ -8992,6 +8989,8 @@ func _run_scenario() -> void:
 			await (load("res://tools/tratron_test.gd") as Script).call("run", self)
 		"diemcao":
 			await (load("res://tools/diemcao_test.gd") as Script).call("run", self)
+		"haido":
+			await (load("res://tools/haido_test.gd") as Script).call("run", self, OS.get_environment("GM_PART"))
 		"hatthuyen":
 			await (load("res://tools/hatthuyen_test.gd") as Script).call("run", self)
 		"doantau":
@@ -12000,11 +11999,11 @@ func _run_scenario() -> void:
 					if is_instance_valid(n_v):
 						(n_v as Node).process_mode = Node.PROCESS_MODE_INHERIT
 			for mm_v in hud.find_children("*", "Control", true, false):
-				if mm_v.get_script() == preload("res://scripts/minimap.gd"):
+				if mm_v.get_script() == load("res://scripts/minimap.gd"):
 					(mm_v as Node).process_mode = Node.PROCESS_MODE_DISABLED
 			print("CPU -minimaps ", await _measure())
 			for mm_v in hud.find_children("*", "Control", true, false):
-				if mm_v.get_script() == preload("res://scripts/minimap.gd"):
+				if mm_v.get_script() == load("res://scripts/minimap.gd"):
 					(mm_v as Node).process_mode = Node.PROCESS_MODE_INHERIT
 			hud.get("_overlay").visible = false
 			print("CPU -overlay ", await _measure())
@@ -13494,67 +13493,7 @@ func _run_scenario() -> void:
 				await _shot("haido")
 			get_tree().quit()
 		"treasure":
-			_test_ship()
-			await _wait(0.5)
-			Game.map_pieces = 0
-			Game.map_spot = {}
-			for i in 2:
-				maybe_map_piece(1.0)
-			print("MAP pieces=", Game.map_pieces, " spot=", Game.map_spot.is_empty())
-			maybe_map_piece(1.0)
-			print("MAP spot=", Game.map_spot, " clue=", Treasure.clue(islands), " pieces=", Game.map_pieces)
-			maybe_map_piece(1.0)
-			print("MAP no new piece while active=", Game.map_pieces == 0)
-			var rng := RandomNumberGenerator.new()
-			var bad := 0
-			for s in 200:
-				rng.seed = s
-				var sp := Treasure.pick(islands, rng)
-				if sp.is_empty() or terrain_height(Vector3(sp.x, 0, sp.z)) < 2.5:
-					bad += 1
-			print("MAP 200 picks bad=", bad)
-			var isl: Island
-			for i9: Island in islands:
-				if str(i9.def["id"]) == str(Game.map_spot.isl):
-					isl = i9
-			player_ship.global_position = isl.position + Vector3(isl.extent(Vector2.RIGHT) + 40.0, 0, 0)
-			player_ship.anchored = false
-			await _wait(0.5)
-			_land_opt = _compute_land_option()
-			_do_land(_land_opt if not _land_opt.is_empty() else {"type": "beach", "island": isl, "point": isl.position + Vector3(isl.extent(Vector2.RIGHT), 0, 0)})
-			var at := Vector3(float(Game.map_spot.x), 0, float(Game.map_spot.z))
-			at.y = terrain_height(at) + 0.5
-			character.place(at + Vector3(8.0, 1.0, 0), 0.0)
-			await _wait(1.0)
-			print("MAP warm dist=", snappedf(dig_distance(), 0.1), " prompt=", _foot_opt.get("text", "-"))
-			character.place(at, 0.0)
-			await _wait(1.2)
-			_update_foot()
-			print("MAP at spot dist=", snappedf(dig_distance(), 0.1), " prompt=", _foot_opt.get("text", "-"))
-			if OS.get_environment("GM_SHOT") != "":
-				await _shot("dao")
-			var g0 := Game.gold
-			_interact()
-			await _wait(0.6)
-			print("MAP dug gold+", Game.gold - g0, " spot_empty=", Game.map_spot.is_empty(), " dug=", Game.maps_dug)
-			if OS.get_environment("GM_NOSAVE") == "":
-				Game.map_spot = {"isl": "rua", "x": 1.0, "z": 2.0}
-				Game.map_pieces = 2
-				Game.legends = ["bach_cot"]
-				Game.save_game()
-				Game.reset()
-				Game.load_game()
-				print("MAP save roundtrip=", str(Game.map_spot.get("isl", "")) == "rua" and Game.map_pieces == 2, " legends=", Legends.beaten("bach_cot"))
-			if OS.get_environment("GM_SHOT") != "":
-				maybe_map_piece(1.0)
-				Game.map_pieces = 2
-				Game.map_spot = {}
-				maybe_map_piece(1.0)
-				_enter_sail()
-				hud.toggle_map()
-				await _wait(0.6)
-				await _shot("haido")
-			get_tree().quit()
+			await (load("res://tools/haido_test.gd") as Script).call("run", self, "kho")
 		"home":
 			_test_ship()
 			await _wait(0.5)

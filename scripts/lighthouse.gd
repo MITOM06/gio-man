@@ -506,7 +506,7 @@ func _process(delta: float) -> void:
 
 
 ## Dấu hải đăng trên hải đồ (minimap.gd gọi). Chỉ vẽ dấu: dải bờ đã kín chữ.
-func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: float, _big: bool, _font: Font) -> void:
+func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: float) -> void:
 	for id: String in records:
 		var r: Dictionary = records[id]
 		if not Game.discovered.has(str(r["isl"])):

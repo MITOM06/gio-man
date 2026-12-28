@@ -767,7 +767,7 @@ func quest_target() -> Dictionary:
 
 ## Hải đồ: nơi dừng chân đã ghé (dấu chấm) và đền (biết tin đồn là hiện dấu, tới nơi rồi mới hiện tên rõ).
 ## Con đường do Mainland.draw_map vẽ chung với đường ven biển.
-func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: float, big: bool, _font: Font) -> void:
+func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: float) -> void:
 	for id: String in spots:
 		if not Game.places.has(id):
 			continue
@@ -779,4 +779,4 @@ func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: 
 		ci.draw_circle(at, 4.0, Color(0.18, 0.12, 0.08))
 		ci.draw_circle(at, 2.6, Color(0.55, 0.85, 0.45))
 	if temple != null:
-		temple.draw_map(ci, c, origin, scale_m, rad, big)
+		temple.draw_map(ci, c, origin, scale_m, rad)

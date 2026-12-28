@@ -21,7 +21,6 @@ const SEE_FOOT := 55.0          # đi bộ tới gần chừng này là phát hi
 const SEE_SEA := 200.0          # trên tàu: chỉ công trình ven biển, trong tầm này
 const VIS := 900.0              # tầm nhìn của khối đá
 const STELE_MAP := [3, 6]       # đọc đủ chừng này bia thì được một mảnh bản đồ kho báu
-const MAP_FALLBACK := 800       # đang có bản đồ dở dang: thay bằng chừng này vàng
 const ALL_GOLD := 3000          # khám phá hết cả bảy nơi
 
 ## isl: đảo đặt công trình (id trong world.ISLANDS); main_v: vị trí dọc bờ lục địa (mainland.gd).
@@ -561,12 +560,8 @@ func _stele_reward() -> void:
 	var n := steles_read()
 	if not STELE_MAP.has(n):
 		return
-	if Game.map_spot.is_empty():
-		_say(tr("Các lời khắc đã đọc (%d) chỉ ra một góc bản đồ cũ.") % n)
-		world.call("maybe_map_piece", 1.0)
-	else:
-		Game.add_gold(MAP_FALLBACK)
-		_say(tr("Các lời khắc đã đọc (%d) dẫn tới một hũ vàng chôn: +%s vàng.") % [n, HUD.fmt(MAP_FALLBACK)])
+	_say(tr("Các lời khắc đã đọc (%d) chỉ ra một góc bản đồ cũ.") % n)
+	world.call("maybe_map_piece", 1.0)
 	Game.save_game()
 
 
@@ -709,8 +704,8 @@ func _open_doors(id: String, instant: bool) -> void:
 
 # ================= Hải đồ =================
 
-## Gọi từ minimap._draw: công trình đã thấy, và tiến độ (hải đồ lớn).
-func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: float, big: bool, font: Font) -> void:
+## Gọi từ minimap._draw_top: công trình đã thấy.
+func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: float) -> void:
 	for id: String in ORDER:
 		if not has_flag(id, "seen") or not spots.has(id):
 			continue
@@ -726,15 +721,6 @@ func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: 
 		ci.draw_rect(Rect2(at + Vector2(-6, -5), Vector2(12, 3)), col)
 		ci.draw_rect(Rect2(at + Vector2(-5, -2), Vector2(3, 8)), col)
 		ci.draw_rect(Rect2(at + Vector2(2, -2), Vector2(3, 8)), col)
-		if big:
-			var nm := tr(str(SITES[id]["name"]))
-			ci.draw_string_outline(font, at + Vector2(-90, 20), nm, HORIZONTAL_ALIGNMENT_CENTER, 180, 13, 4, Color(0, 0, 0, 0.9))
-			ci.draw_string(font, at + Vector2(-90, 20), nm, HORIZONTAL_ALIGNMENT_CENTER, 180, 13, col)
-	if big and found_count() > 0:
-		var line := tr("Công trình cổ: đã tìm thấy %d/%d · khám phá hết %d") % [found_count(), ORDER.size(), done_count()]
-		var p := c + Vector2(-rad + 14, -rad + 26)
-		ci.draw_string_outline(font, p, line, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color(0, 0, 0, 0.9))
-		ci.draw_string(font, p, line, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.95, 0.88, 0.70))
 
 
 # ================= Dựng hình =================
@@ -1725,7 +1711,6 @@ func run_test() -> void:
 	if wx != null:
 		(wx as Node).call("set_state", "clear", true)
 	Game.ruins = {}
-	Game.map_spot = {}
 	Game.map_pieces = 0
 	var bad := 0
 	print("RUINS spots=", spots.size(), "/", ORDER.size())

@@ -554,7 +554,7 @@ func _free(id: String) -> void:
 
 # ================= Hải đồ =================
 
-func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: float, big: bool, font: Font) -> void:
+func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: float) -> void:
 	for id: String in IDS:
 		if not fhas(id, "seen") or not places.has(id):
 			continue
@@ -574,19 +574,6 @@ func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: 
 			ci.draw_colored_polygon(PackedVector2Array([at + Vector2(-7, -1), at + Vector2(0, -7), at + Vector2(7, -1)]), col)
 			ci.draw_rect(Rect2(at + Vector2(-5, 0), Vector2(3, 6)), col)
 			ci.draw_rect(Rect2(at + Vector2(2, 0), Vector2(3, 6)), col)
-	if big and seen_count() > 0:
-		var p := Vector2(16, 38)     # góc trên trái của hải đồ (ci là khung bản đồ)
-		var line := tr("Bí mật Băng Hải: đã tìm thấy %d/%d · khám phá hết %d") % [seen_count(), IDS.size(), complete_count()]
-		ci.draw_string_outline(font, p, line, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color(0, 0, 0, 0.9))
-		ci.draw_string(font, p, line, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.75, 0.90, 1.0))
-		for id2: String in IDS:
-			if not fhas(id2, "seen"):
-				continue
-			p.y += 17.0
-			var nm := ("✓ " if complete(id2) else "• ") + tr(str(PLACES[id2]["name"]))
-			var col2 := Color(1.0, 0.82, 0.35) if complete(id2) else Color(0.86, 0.90, 0.95)
-			ci.draw_string_outline(font, p, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(0, 0, 0, 0.9))
-			ci.draw_string(font, p, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col2)
 
 
 # ================= Dựng hình =================

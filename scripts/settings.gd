@@ -20,7 +20,7 @@ var aa_mode := 1             # 0 MSAA, 1 MetalFX temporal (dựng 85% rồi phó
 var fullscreen := true
 var lang := "vi"             # ngôn ngữ chữ: "vi" | "en"
 var hud_full := false        # true: bày đủ mọi khung (nhiệm vụ, vàng, giờ, thông số); mặc định chỉ hiện thứ đang cần
-var map_off: Array = ["lanh_hai", "duong"]   # lớp đang ẩn trên hải đồ lớn (cho đỡ rối)
+var map_off: Array = ["lanh_hai"]   # lớp đang ẩn trên hải đồ lớn (cho đỡ rối)
 var voice_lang := ""         # giọng hô khẩu lệnh: "" = theo ngôn ngữ chữ, "vi", "en"
 
 
