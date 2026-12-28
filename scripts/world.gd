@@ -10578,6 +10578,10 @@ func _run_scenario() -> void:
 			# AL1: crew + decks cho mọi loại tàu trong một lượt (tools/tautour_test.gd, GM_SHIPS=id,...). In "TAUTOUR OK".
 			await (load("res://tools/tautour_test.gd") as Script).call("run", self)
 			get_tree().quit()
+		"bao":
+			# Khung hình dài trong bão (tools/bao_test.gd), có cửa sổ. In "BAO OK".
+			await (load("res://tools/bao_test.gd") as Script).call("run", self)
+			get_tree().quit()
 		"boong":
 			# Giới hạn người trên boong lúc áp mạn tàu lớn (tools/boong_test.gd). In "BOONG OK".
 			await (load("res://tools/boong_test.gd") as Script).call("run", self)

@@ -36,6 +36,7 @@ var _turn_t := 0.0
 var _spray_t := 0.0
 var _core_t: Dictionary = {}     # instance_id tàu -> giây trong lõi chưa tính
 var _mat: ShaderMaterial
+static var _sh: Shader            # dùng chung: mỗi lần một shader mới thì card hình phải dịch lại (FX.warm_up dịch sẵn)
 
 
 func _ready() -> void:
@@ -47,10 +48,11 @@ func _ready() -> void:
 	cyl.rings = 20
 	cyl.cap_top = false
 	cyl.cap_bottom = false
-	var sh := Shader.new()
-	sh.code = CODE
+	if _sh == null:
+		_sh = Shader.new()
+		_sh.code = CODE
 	_mat = ShaderMaterial.new()
-	_mat.shader = sh
+	_mat.shader = _sh
 	var mi := MeshInstance3D.new()
 	mi.mesh = cyl
 	mi.material_override = _mat

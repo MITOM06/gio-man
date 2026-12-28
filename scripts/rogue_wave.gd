@@ -44,6 +44,7 @@ var dir := Vector3(0, 0, 1)      # hướng sóng chạy (đơn vị)
 var travelled := 0.0
 var _done: Dictionary = {}
 var _mat: ShaderMaterial
+static var _sh: Shader            # dùng chung: mỗi lần một shader mới thì card hình phải dịch lại (FX.warm_up dịch sẵn)
 var _spray_t := 0.0
 
 
@@ -65,10 +66,11 @@ func _ready() -> void:
 			for c: Array in [[i, j], [i + 1, j], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i, j + 1]]:
 				vert.call(c[0], c[1])
 	st.generate_normals()
-	var sh := Shader.new()
-	sh.code = CODE
+	if _sh == null:
+		_sh = Shader.new()
+		_sh.code = CODE
 	_mat = ShaderMaterial.new()
-	_mat.shader = sh
+	_mat.shader = _sh
 	Ocean.cut_into(_mat)
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()

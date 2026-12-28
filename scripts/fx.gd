@@ -251,10 +251,21 @@ static func warm_up(parent: Node3D) -> void:
 	l.omni_range = 0.1
 	root.add_child(l)
 	Splinters.pool(parent).spray(at, Vector3.UP, 1, Color.WHITE, Color.WHITE, 0.0, 0.02)
+	# Vòi rồng, sóng độc, chớp và mưa: lần đầu thấy sau mỗi bản cập nhật từng khựng 85-444 ms giữa bão (đo 29/12).
+	for n: Node3D in [Waterspout.new(), RogueWave.new()]:
+		n.process_mode = Node.PROCESS_MODE_DISABLED
+		root.add_child(n)
+		n.remove_from_group("sea_hazards")
+		n.scale = Vector3.ONE * 0.0005
+	var sky_w: Node = parent.get("weather")
+	if sky_w != null:
+		sky_w.call("warm", true)
 	for kind in 4:
 		WreckDebris.pool(parent).launch(kind, 1, at + Vector3.DOWN * 500.0, Basis.IDENTITY, 0.0, 0.0, 0.01)
 	for i in 6:
 		await tree.process_frame
+	if is_instance_valid(sky_w):
+		sky_w.call("warm", false)
 	if is_instance_valid(root):
 		root.queue_free()
 
@@ -262,6 +273,8 @@ static func warm_up(parent: Node3D) -> void:
 ## Thả mọi tài nguyên dùng chung (gọi khi thế giới bị huỷ, khỏi báo rò tài nguyên lúc thoát).
 static func release() -> void:
 	_ready_fx = false
+	Waterspout._sh = null
+	RogueWave._sh = null
 	_mat = null
 	_quad = null
 	_fade = null

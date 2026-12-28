@@ -393,7 +393,8 @@ Khang treo máy, bảo chia subagent, chạy tới 80% sức máy và không gi�
   - Không đổi vũ khí trên người nữa: phòng thuyền trưởng có kho vũ khí, đổi ở đó; ra ngoài mang gì dùng nấy
   - Đổ bộ: ra lệnh đi chung, đứng lại, chia ra, quay về tàu, tấn công mục tiêu chỉ định, bỏ chạy, đi rón rén, chia ra phục kích. (Phím Y đã có sáu lệnh mà Khang không biết: phải dễ thấy hơn)
 - [ ] AQ7 Rà các thao tác, hành động phi logic khác rồi sửa (sau AQ1–AQ6)
-- [ ] AQ8 Khung hình đứng 250 ms trong bão (đo 28/12, bản 0.57.0 cũng từng có một lần), chưa rõ gốc
+  - Bộ kịch bản 0.58.0 có mấy cái lúc đạt lúc hỏng, cần tìm gốc: `halls` (cửa nhà thờ Vọng Hải bấm F mà không mở, 2 trên 3 lượt), `tratron` (người đưa tin hoảng bỏ đi trước khi ra phố), `noidao`, `dongtac rut_chem_trung`, `quan khong_ai_lan_vao_nhau`
+- [x] AQ8 Khung hình đứng trong bão: lần đầu thấy vòi rồng, sóng độc, tia sét sau mỗi bản cập nhật thì card hình phải dịch shader ngay lúc đó (đo với bộ nhớ đệm trống: 85, 405, 444, 160 ms). Giờ `FX.warm_up` dịch sẵn lúc vào game, shader dùng chung: còn 21-42 ms. Kịch bản `bao` (có cửa sổ)
 
 ## Lỗi nhỏ còn lại sau 0.54.0
 - [x] Bám tường rồi treo cứng, giữ S không xuống được (robot gặp ở Vọng Hải). Tường nhà ngang tầm sàn gác bị tính là vách đất vì `terrain_height` trả về cả sàn trong nhà: quanh các vách thử, 128 trên 281 lần bám là kẹt. Giờ chỉ tính đất đá thật, chỗ ngực áp vào phải có chỗ bám, giữ S mà hết chỗ bám thì buông xuống đất. Kịch bản `leo`: 157 lần bám, 0 kẹt

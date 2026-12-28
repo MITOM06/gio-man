@@ -215,7 +215,29 @@ func _build_lightning() -> void:
 
 # ---------- Vòng lặp ----------
 
+## Vào game: bật chớp, vệt sét và mưa vài khung ở mức không thấy được để card hình dịch sẵn (FX.warm_up).
+var _warming := false
+
+func warm(on: bool) -> void:
+	_warming = on
+	_flash.visible = on
+	_flash.light_energy = 0.0005 if on else 0.0
+	_bolt.visible = on
+	if on:
+		strike(400.0)
+		_bolt.scale = Vector3.ONE * 0.0005
+		_flash_t = 0.0
+		_thunders.clear()
+		_rain.visible = true
+		_rain.emitting = true
+		_rain.amount_ratio = 0.01
+	else:
+		_bolt.scale = Vector3.ONE
+
+
 func _process(delta: float) -> void:
+	if _warming:
+		return
 	if not forced:
 		_spell -= delta
 		if _spell <= 0.0:
