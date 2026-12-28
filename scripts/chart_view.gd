@@ -158,6 +158,8 @@ func open() -> int:
 	m.set_shader_parameter("mask_b", fog.texture())
 	if _last_mask != null and _last_ver != fog.ver:
 		fresh = fog.opened - int(_last_mask.get_meta("opened", 0))
+	# Ít hơn lần trước là vừa nạp bản lưu khác: hiện thẳng, không cho mây khép lại trước mắt.
+	if fresh > 0:
 		m.set_shader_parameter("mask_a", _last_mask)
 		m.set_shader_parameter("turn", 0.0)
 		create_tween().tween_property(m, "shader_parameter/turn", 1.0, 1.7).set_delay(0.25)
