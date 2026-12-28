@@ -456,6 +456,7 @@ func _setup_input() -> void:
 
 func _exit_tree() -> void:
 	ShipBuilder.drop_job()
+	WornGear.drain()
 	FX.release()
 	SeaPatch.release()
 	BigFish.release()
@@ -2316,7 +2317,48 @@ func _spawn_crew_member(s: Ship, rec: Dictionary, st: Dictionary, at: Vector3) -
 ## Tàu địch lại gần thì dựng đủ người thật theo số đang có; ra xa thì cất người, chỉ giữ con số.
 const CREW_SPAWN_R := 240.0
 const CREW_DESPAWN_R := 330.0
+const CREW_PREP_R := 310.0       # từ đây bắt đầu dựng dần người cho tàu đó (scripts/crew_prep.gd)
+const CREW_NOW_R := 120.0        # gần cỡ này nhìn rõ boong trống: chưa dựng xong thì dựng nốt ngay (tàu hiện ra sát bên)
 var _crew_lod_t := 0.0
+var _crew_preps := {}            # id tàu -> {ship, prep: CrewPrep, ready: bool}
+
+
+## Chọn sẵn từng người trên tàu e; _step_crew_preps dựng dần mỗi khung một ít.
+func _prep_ship_crew(e: Ship) -> void:
+	var sts: Array = e.get_meta("stations", [])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(str(e.get_instance_id()))
+	var prep := CrewPrep.new()
+	for i in mini(e.crew_count, sts.size()):
+		var kind := str(sts[i].kind)
+		var captain := kind == "helm"
+		var outfit: Variant = Crew.captain_outfit(e.faction, rng.randi() & 0xffff, e.nation) if captain else Crew.outfit(e.faction, rng.randi() & 0xffff, e.nation)
+		if kind == "top" and outfit is Dictionary:
+			# Xạ thủ địch mặc áo đỏ, khăn đỏ cho dễ nhận từ xa.
+			outfit["shirt"] = Color(0.78, 0.12, 0.08)
+			outfit["hat"] = "bandana"
+			outfit["hat_color"] = Color(0.75, 0.08, 0.06)
+		var pistol := rng.randf() < 0.3
+		prep.add(outfit, pistol, {"loot": 150 if captain else rng.randi_range(20, 45)})
+	_crew_preps[e.get_instance_id()] = {"ship": e, "prep": prep, "ready": false}
+	# Quân mình ra lan can cũng cầm súng dài: nhờ tính luôn từ giờ.
+	if is_instance_valid(player_ship):
+		for c_v: Variant in player_ship.crew:
+			if is_instance_valid(c_v) and (c_v as Fighter).alive:
+				(c_v as Fighter).human.ask_gear((c_v as Fighter).human.melee_id, "sung_truong")
+
+
+func _step_crew_preps() -> void:
+	WornGear.poll()
+	for id: int in _crew_preps:
+		var c: Dictionary = _crew_preps[id]
+		if not is_instance_valid(c.ship) or (c.ship as Ship).crew_spawned or (c.ship as Ship).sinking \
+				or (c.ship as Ship).global_position.distance_to(focus_position()) > CREW_DESPAWN_R:
+			_crew_preps.erase(id)
+			return
+		if not bool(c.ready):
+			c.ready = (c.prep as CrewPrep).step()
+			return
 
 
 func _update_enemy_crews(delta: float) -> void:
@@ -2345,8 +2387,11 @@ func _update_enemy_crews(delta: float) -> void:
 		if e.has_meta("sab_alarm"):      # AF2: tàu đang neo của nhiệm vụ phá tàu, báo động do scripts/sabotage.gd quyết
 			e.alarm = e.boarded or bool(e.get_meta("sab_alarm"))
 		var d := e.global_position.distance_to(focus)
+		if not e.crew_spawned and d < CREW_PREP_R and not _crew_preps.has(e.get_instance_id()):
+			_prep_ship_crew(e)
 		if not e.crew_spawned and d < CREW_SPAWN_R:
-			_spawn_ship_crew(e)
+			if d < CREW_NOW_R or bool(_crew_preps[e.get_instance_id()].ready):
+				_spawn_ship_crew(e)
 		elif e.crew_spawned and d > CREW_DESPAWN_R and not e.boarded:
 			_despawn_ship_crew(e)
 
@@ -2965,28 +3010,25 @@ func _can_shoot() -> bool:
 
 func _spawn_ship_crew(e: Ship) -> void:
 	var sts: Array = e.get_meta("stations", [])
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(str(e.get_instance_id()))
 	var pirate := e.faction == "pirate"
 	var navy := e.faction == "navy"
-	for i in mini(e.crew_count, sts.size()):
+	if not _crew_preps.has(e.get_instance_id()):
+		_prep_ship_crew(e)      # cần người ngay (vừa áp mạn đã vào tầm): dựng hết tại chỗ
+	var prep: CrewPrep = _crew_preps[e.get_instance_id()].prep
+	_crew_preps.erase(e.get_instance_id())
+	for i in mini(mini(e.crew_count, sts.size()), prep.rows.size()):
 		var st: Dictionary = sts[i]
+		var row: Dictionary = prep.rows[i]
 		var captain := str(st.kind) == "helm"
-		var outfit: Variant = Crew.captain_outfit(e.faction, rng.randi() & 0xffff, e.nation) if captain else Crew.outfit(e.faction, rng.randi() & 0xffff, e.nation)
 		var top := str(st.kind) == "top"
-		if top and outfit is Dictionary:
-			# Xạ thủ địch mặc áo đỏ, khăn đỏ cho dễ nhận từ xa.
-			outfit["shirt"] = Color(0.78, 0.12, 0.08)
-			outfit["hat"] = "bandana"
-			outfit["hat_color"] = Color(0.75, 0.08, 0.06)
-		var f := Fighter.spawn(self, e.visual, st.pos, "enemy", outfit, e, Sniper.new() if top else null)
+		var f := Fighter.spawn(self, e.visual, st.pos, "enemy", row.outfit, e, Sniper.new() if top else null, prep.take(i))
 		f.display_name = tr("Thuyền trưởng địch") if captain else (tr("Hải tặc") if pirate else (tr("Lính tuần tra") if navy else tr("Thuỷ thủ tàu buôn")))
 		var weak := not pirate
 		f.hp = (55.0 if weak else 85.0) * (1.7 if captain else 1.0)
 		f.max_hp = f.hp
 		f.damage = 9.0 if weak else 14.0
-		f.has_pistol = rng.randf() < 0.3
-		f.loot = 150 if captain else rng.randi_range(20, 45)
+		f.has_pistol = row.pistol
+		f.loot = row.loot
 		f.job = "station"
 		f.rotation.y = float(st.yaw)
 		f.assign(st)
@@ -3707,11 +3749,14 @@ func _update_human_lod(delta: float) -> void:
 	if cam == null:
 		return
 	var cp := cam.global_position
+	var near_list: Array = []
 	for h_v in get_tree().get_nodes_in_group("humans"):
 		var h := h_v as Human
 		if h == null or h.anim == null:
 			continue
 		var d := h.global_position.distance_to(cp)
+		if d < 225.0 or h == character.human:
+			near_list.append(h)
 		var near := d < 80.0
 		var want := Node.PROCESS_MODE_INHERIT if near else Node.PROCESS_MODE_DISABLED
 		if h.anim.process_mode != want:
@@ -3727,17 +3772,28 @@ func _update_human_lod(delta: float) -> void:
 			h.tick_every = 1 if d < 14.0 else (2 if d < 35.0 else 4)
 			if not h.manual:
 				h.set_manual(true)
+	_near_humans = near_list
+	_humans_n = get_tree().get_node_count_in_group("humans")
 
 
 var _tick_frame := 0
+var _near_humans: Array = []      # người trong tầm nhìn (220 m), dựng lại mỗi nhịp _update_human_lod
+var _humans_n := -1
 
 
 ## Đẩy hoạt cảnh cho những người đang tự điều nhịp (Human.manual): người xa cập nhật cách 2–4 khung.
 func _tick_humans(delta: float) -> void:
 	_tick_frame += 1
-	for h_v in get_tree().get_nodes_in_group("humans"):
+	# Cả bản đồ có hơn 700 người, quanh đây chừng 90: chỉ đi qua người trong tầm. Vừa thêm / bớt người thì xét lại cả nhóm.
+	var n := get_tree().get_node_count_in_group("humans")
+	if n != _humans_n:
+		_humans_n = n
+		_near_humans = get_tree().get_nodes_in_group("humans")
+	for h_v: Variant in _near_humans:
+		if not is_instance_valid(h_v):
+			continue
 		var h := h_v as Human
-		if h == null:
+		if h == null or not h.is_inside_tree():
 			continue
 		if (h.anim.active or h._leaning) and h.is_visible_in_tree():   # tắt hoạt cảnh mà còn nghiêng thì vẫn phải trả thẳng
 			h.keep_balance()
@@ -4650,6 +4706,7 @@ func _process(delta: float) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if hud.modal != "" else Input.MOUSE_MODE_CAPTURED
 	Sfx.listener = focus_position()
 	GeoKit.pump()
+	_step_crew_preps()
 	if Engine.get_process_frames() % 30 == 0:
 		# Cửa sổ và đèn tàu sáng dần lúc nhá nhem, cùng ngưỡng với đèn bão trong daynight.gd (sun_e < 0,8; hệ số nắng 1,6).
 		ShipBuilder.set_night(clampf(1.0 - float(sky_base.sun) / 1.28, 0.0, 1.0))
@@ -4704,8 +4761,11 @@ func _process(delta: float) -> void:
 		for e_s: Variant in enemies:
 			if e_s != below_on:
 				ships.append(e_s)
-		ocean.busy = not _boarding.is_empty()
-		atmos.busy = ocean.busy
+		var busy := not _boarding.is_empty()
+		if busy != ocean.busy:      # cả trăm người đánh nhau: bỏ bóng khe (~2 ms), hết trận thì trả lại
+			_env.ssao_enabled = not busy and Settings.ssao_on()
+		ocean.busy = busy
+		atmos.busy = busy
 		ocean.follow(cam.global_position, ships, mode == Mode.FOOT and character.level == "hold" and not gun_aim_view)
 	_update_presence()
 	_update_room()
@@ -7194,9 +7254,14 @@ func _measure() -> String:
 	var tph := 0.0
 	var gpu := 0.0
 	var rcpu := 0.0
+	var ms: Array[float] = []      # từng khung, để thấy khựng chứ không chỉ trung bình
+	var last := t0
 	while Time.get_ticks_usec() - t0 < 2000000:
 		await get_tree().process_frame
 		frames += 1
+		var now := Time.get_ticks_usec()
+		ms.append((now - last) / 1000.0)
+		last = now
 		dc += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
 		prim += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
 		tp += Performance.get_monitor(Performance.TIME_PROCESS)
@@ -7205,8 +7270,10 @@ func _measure() -> String:
 		rcpu += RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
 	var sec := (Time.get_ticks_usec() - t0) / 1000000.0
 	var f := float(maxi(frames, 1))
+	ms.sort()
+	var tail := " p50=%.1f p95=%.1f max=%.1f" % [ms[ms.size() / 2], ms[int(ms.size() * 0.95)], ms[-1]] if not ms.is_empty() else ""
 	return "fps=%.1f draw=%d prim=%dk nodes=%d cpu_process=%.1fms physics=%.1fms gpu=%.1fms render_cpu=%.1fms" % [frames / sec, dc / maxi(frames, 1), prim / maxi(frames, 1) / 1000, get_tree().get_node_count(),
-		tp / f * 1000.0, tph / f * 1000.0, gpu / f, rcpu / f]
+		tp / f * 1000.0, tph / f * 1000.0, gpu / f, rcpu / f] + tail
 
 
 ## Đảo chữ nhật + hải đồ mở rộng: cảng nào cũng đi tàu tới được, điểm sinh nằm trên đất, không đảo nào đè nhau,

@@ -13,6 +13,7 @@ const PANIC_RATE := 4.0                   # nhuệ khí địch tụt mỗi giâ
 const RESERVE_K := 0.5                     # viện binh địch = quân số lúc áp mạn x hệ số, kẹp trong [MIN, MAX]
 const RESERVE_MIN := 4
 const RESERVE_MAX := 24
+const ORDER_USEC := 1500.0                 # mỗi khung ra lệnh cho đợt vừa tung chừng này micro giây
 const RAIL_SHOOTERS := 2                   # mỗi bên nhiều nhất chừng này người giữ lan can bắn súng
 
 var world: Node
@@ -30,6 +31,10 @@ var _ours: Array = []
 var _last := 0.0
 var _think := 0.0
 var _quiet := 0.0
+var _recruits := CrewPrep.new()      # viện binh dưới hầm, dựng dần từ lúc áp mạn
+var _used := 0
+var _todo: Array = []                # lệnh của đợt vừa tung, mỗi khung ra vài lệnh (ra hết một khung thì game khựng): [việc, ...]
+var _due := 0                        # viện binh đã tới lượt mà chưa kịp lên
 
 
 ## Boong tàu b cao hơn boong tàu a bao nhiêu mét (đo giữa thân).
@@ -48,6 +53,8 @@ func setup(w: Node, enemy: Ship, at_side: float, by_foe := false) -> void:
 		_ours.append({"cross": [], "hold": [], "spawn": 0})
 	_plan_theirs()
 	_plan_ours()
+	for i in total - foes.size():
+		_recruits.add(Crew.outfit(foe.faction, randi() & 0xffff, foe.nation), randf() < 0.3)
 	for f_v in foes:
 		_toughen(f_v)
 		(f_v as Fighter).damage *= FOE_BITE
@@ -125,7 +132,7 @@ func _plan_ours() -> void:
 
 ## Số viện binh địch chưa lên.
 func pending() -> int:
-	var n := 0
+	var n := _due
 	for i in range(wave, _theirs.size()):
 		n += int(_theirs[i].spawn)
 	return n
@@ -156,10 +163,13 @@ func can_surrender(alive: int) -> bool:
 func release_all() -> void:
 	while wave < WAVES.size():
 		_release()
+	_work(INF)
 
 
 func update(delta: float) -> void:
 	t += delta
+	_work(ORDER_USEC)
+	_recruits.step()
 	_think -= delta
 	if _think > 0.0:
 		return
@@ -205,19 +215,45 @@ func _release() -> void:
 	_last = t
 	var th: Dictionary = _theirs[w]
 	var spots := _below_spots()
-	for i in int(th.spawn):
-		var f := _spawn(spots[(i + w * 5) % spots.size()])
-		(th.cross if i % 2 == 0 else th.hold).append(f)
 	for f_v in th.cross:
-		_send(f_v, mine, side)
+		_todo.append(["send", f_v, mine, side])
 	for f_v in th.hold:
-		if is_instance_valid(f_v) and (f_v as Fighter).alive:
-			(f_v as Fighter).muster_to(_hold_spot(foe, -side))
+		_todo.append(["hold", f_v])
 	for f_v in _ours[w].cross:
-		_send(f_v, foe, -side)
+		_todo.append(["send", f_v, foe, -side])
+	_due += int(th.spawn)
+	for i in int(th.spawn):
+		_todo.append(["spawn", spots[(i + w * 5) % spots.size()], th, i % 2 == 0])
 	if w >= 2 and int(th.spawn) > 0:
 		Game.say(Loc.t("Viện binh địch từ dưới hầm trồi lên!"))
 		Sfx.shout("boarding")
+
+
+## Ra lệnh cho đợt vừa tung, tới hết phần thời gian của khung này.
+func _work(usec: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	while not _todo.is_empty():
+		var job: Array = _todo.pop_front()
+		match str(job[0]):
+			"send":
+				_send(job[1], job[2], job[3])
+			"hold":
+				_hold(job[1])
+			"spawn":
+				var f := _spawn(job[1])
+				_due -= 1
+				(job[2][("cross" if job[3] else "hold")] as Array).append(f)
+				if job[3]:
+					_send(f, mine, side)
+				else:
+					_hold(f)
+		if Time.get_ticks_usec() - t0 > usec:
+			return
+
+
+func _hold(f_v: Variant) -> void:
+	if is_instance_valid(f_v) and (f_v as Fighter).alive:
+		(f_v as Fighter).muster_to(_hold_spot(foe, -side))
 
 
 ## Cho một người sang tàu to_ship (to_side: mạn của tàu đang đứng quay về phía tàu kia).
@@ -264,13 +300,15 @@ func _below_spots() -> Array:
 
 func _spawn(at: Vector3) -> Fighter:
 	var pirate := foe.faction == "pirate"
-	var f := Fighter.spawn(world, foe.visual, at, "enemy", Crew.outfit(foe.faction, randi() & 0xffff, foe.nation), foe)
+	var row: Dictionary = _recruits.rows[_used]
+	var f := Fighter.spawn(world, foe.visual, at, "enemy", row.outfit, foe, null, _recruits.take(_used))
+	_used += 1
 	f.display_name = Loc.t("Hải tặc") if pirate else (Loc.t("Lính tuần tra") if foe.faction == "navy" else Loc.t("Thuỷ thủ tàu buôn"))
 	f.hp = 85.0 if pirate else 55.0
 	f.max_hp = f.hp
 	_toughen(f)
 	f.damage = (14.0 if pirate else 9.0) * FOE_BITE
-	f.has_pistol = randf() < 0.3
+	f.has_pistol = row.pistol
 	f.loot = 0
 	f.job = "boarder"
 	f.muster = true

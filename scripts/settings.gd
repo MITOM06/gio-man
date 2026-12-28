@@ -100,7 +100,7 @@ func apply() -> void:
 			vp.scaling_3d_scale = [0.75, 0.75, 0.85][q]
 		else:
 			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-			vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
+			vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X][q]      # 4x đắt thêm ~1,4 ms mà phóng to 4 lần mới thấy khác (28/12)
 			vp.scaling_3d_scale = [0.75, 0.9, 1.0][q]
 		# Thử khi đo FPS: GM_GFX="msaa=0,scale=0.75,up=metalfx_t" (up: bilinear, fsr, fsr2, metalfx_s, metalfx_t).
 		var force := _gfx_overrides()
@@ -135,7 +135,7 @@ func apply_env(env: Environment, sun: DirectionalLight3D) -> void:
 	var q := clampi(quality, 0, 2)
 	var force := _gfx_overrides()
 	if env:
-		env.ssao_enabled = bool(force.get("ssao", q >= 1))
+		env.ssao_enabled = ssao_on()
 		# SSIL, SDFGI, sương thể tích tắt mặc định, chỉ bật khi thử (GM_GFX). Đo 27/12 lúc GPU đầy tải (dựng 200%, gấp 5,5 lần số
 		# điểm ảnh của mức Cao), mỗi khung thêm: SSIL 3,7-4,5 ms mà ảnh gần như không khác; SDFGI 2-5 ms, người và tàu (vật di động)
 		# chỉ nhận chứ không hắt sáng; sương thể tích 0,5-0,8 ms nhưng cả cảnh xám mờ. Đang bật: SSAO 1,6-3,4 ms, glow 0,1-0,7 ms.
@@ -164,10 +164,21 @@ func apply_env(env: Environment, sun: DirectionalLight3D) -> void:
 		sun.directional_shadow_max_distance = [160.0, 260.0, 380.0][q]
 		# Vừa: hai tầng bóng là đủ; Cao: bốn tầng, gần thì nét, xa vẫn có bóng.
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q < 2 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-		sun.light_angular_distance = 0.5 if q >= 2 else 0.0
+		sun.light_angular_distance = 0.0      # mép bóng loe theo khoảng cách: ~1,3 ms mỗi khung, nhìn không ra (đo 28/12)
+		if force.has("xa"):         # tầm bóng đổ (m), số tầng bóng, độ mềm: chỉ để đo
+			sun.directional_shadow_max_distance = float(force["xa"])
+		if force.has("tang"):
+			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if int(force["tang"]) == 2 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		if force.has("mem"):
+			sun.light_angular_distance = float(force["mem"])
 	RenderingServer.directional_soft_shadow_filter_set_quality(
 		[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW][q])
 	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096][q], true)
+
+
+## Bóng khe có bật ở mức đồ hoạ này không (world tắt tạm trong lúc áp mạn).
+func ssao_on() -> bool:
+	return bool(_gfx_overrides().get("ssao", clampi(quality, 0, 2) >= 1))
 
 
 ## GM_GFX="ssil=0,vol=1,tm=aces": ép bật / tắt từng hiệu ứng khi so ảnh và đo FPS.
@@ -177,7 +188,7 @@ static func _gfx_overrides() -> Dictionary:
 		var kv := part.split("=")
 		if kv.size() != 2:
 			continue
-		out[kv[0]] = kv[1] if kv[0] in ["tm", "exp", "white", "sat", "msaa", "scale", "up"] else kv[1] == "1"
+		out[kv[0]] = kv[1] if kv[0] in ["tm", "exp", "white", "sat", "msaa", "scale", "up", "xa", "tang", "mem"] else kv[1] == "1"
 	return out
 
 

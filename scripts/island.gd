@@ -115,6 +115,8 @@ var _strips: Array = []  # đường lát đá đã dựng [Vector2 a, Vector2 b
 var _prop_body := RID()
 var _shapes: Array = []  # giữ tham chiếu Shape3D đã đưa vào PhysicsServer
 var _cyl_cache := {}
+var _flame_t := 0.0
+var _flame_far := false
 var _flames: Array = []  # lửa trại: {light, seed, base} — đèn chập chờn trong _process
 var earth_zones: Array = []  # [Vector2 tâm cục bộ, bán kính ngoài, bán kính trong, màu, độ đậm]: sân đất (lục địa tô theo)
 var _main := false       # điểm trên bờ lục địa: không có địa hình riêng
@@ -3187,9 +3189,17 @@ func _campfire(at: Vector3) -> void:
 	set_process(true)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _flames.is_empty():
 		set_process(false)
+		return
+	# Đảo ở xa: lửa bập bùng chẳng ai thấy, nửa giây ngó lại một lần (30 đảo cộng lại 0,3 ms mỗi khung, đo 28/12).
+	_flame_t -= delta
+	if _flame_t <= 0.0:
+		_flame_t = 0.5
+		var cam := get_viewport().get_camera_3d()
+		_flame_far = cam != null and cam.global_position.distance_to(global_position) > bound + 400.0
+	if _flame_far:
 		return
 	var t := Time.get_ticks_msec() * 0.001
 	for f: Dictionary in _flames:

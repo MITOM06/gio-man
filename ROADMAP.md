@@ -357,8 +357,10 @@ Bối cảnh (luật chung cho mọi công trình về sau):
 
 ## Giai đoạn AP — mượt (Khang giao 27/12: tối ưu FPS, chống giật)
 - [ ] AP1 Che khuất, gộp khối xa, impostor, mức chi tiết theo khoảng cách
+  0.57.0, Khang báo lag lúc bật hết cấu hình: mức Cao nhanh hơn chừng 20% (phố 60 lên 72 FPS, áp mạn 45 lên 55). MSAA 4x xuống 2x, bỏ mép bóng nắng loe, tắt bóng khe trong lúc áp mạn, vòng lặp người chỉ đi qua người trong tầm. Số đo và những thứ đã thử mà không ăn thua: `docs/perf-2026-12.md`. Hạn chế: chừng 6 giây đầu lúc quân tràn sang còn 50-55 FPS vì lính dò đường vòng quanh đồ (bảng nhớ của boong còn trống)
 - [ ] AP2 Nạp shader trước, dựng rải khung, tàu nhiệm vụ / trùm không dựng một khung
   Xong phần tàu trùm: chiến hạm huyền thoại và tàu tướng dựng dần qua `_spawn_queue`. `khung GM_PART=trum`, 1080p, khung tệ nhất: huyền thoại 188-228 ms xuống 22-30 ms, tàu tướng 68-122 ms xuống 18 ms. Đi nhanh thẳng tới đảo lớn chưa dựng (`GM_PART=nhanh`): khung 740-890 ms nằm trọn trong lúc màn hình đen, khung người chơi thấy tệ nhất 31-38 ms; thử giữ màn đen lâu hơn thì chỉ còn 32-36 ms mà chờ thêm 0,3 giây nên không làm. Còn: lần đầu nhìn thấy mỗi nơi khi đi thường
+  0.57.0: thuyền đoàn tàu địch dựng trong một khung làm game đứng 0,15-1 giây mỗi lần có tàu vào tầm 240 m, viện binh lúc áp mạn đứng 0,4 giây. Gốc là đồ đeo (`WornGear`) cắt lưới thân người, 20-40 ms mỗi bộ. Giờ tính ở luồng phụ và dựng dần từ lúc tàu còn cách 310 m (`scripts/crew_prep.gd`): khung nặng nhất 2,5 ms. Hạn chế: tàu hiện ra trong vòng 120 m (không đi từ xa tới) thì vẫn phải dựng tại chỗ, khựng như cũ; bỏ đoạn đó thì boong địch trống người 1-2 giây (`snipers` bắt được)
 
 ## Lỗi nhỏ còn lại sau 0.54.0
 - [x] Bám tường rồi treo cứng, giữ S không xuống được (robot gặp ở Vọng Hải). Tường nhà ngang tầm sàn gác bị tính là vách đất vì `terrain_height` trả về cả sàn trong nhà: quanh các vách thử, 128 trên 281 lần bám là kẹt. Giờ chỉ tính đất đá thật, chỗ ngực áp vào phải có chỗ bám, giữ S mà hết chỗ bám thì buông xuống đất. Kịch bản `leo`: 157 lần bám, 0 kẹt

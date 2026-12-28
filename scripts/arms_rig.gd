@@ -136,14 +136,21 @@ func _bone(name: String, parent: String, rest: Transform3D) -> int:
 	return i
 
 
+## Bộ đồ đeo của người mang kiếm melee_id ở chỗ sl, súng gid ("" = không mang) ở chỗ gs.
+static func spec_of(melee_id: String, sl: String, gid: String, gs: String) -> Dictionary:
+	if not (CARRY[melee_id] as Dictionary).has(sl):
+		sl = "hong"
+	if gid == "":
+		gs = ""
+	elif bool(Weapons.GUNS[gid].two):
+		gs = "lung2" if sl == "lung" else "lung"
+	return {"melee": melee_id, "slot": sl, "gun": gid, "gun_slot": gs}
+
+
 ## Dựng / dựng lại đồ đeo theo món đang mang. Gọi thừa không tốn (so với bộ đang có).
 func refresh() -> void:
-	var gid: String = human.gun_id if carry_gun else ""
-	var sl := slot if (CARRY[human.melee_id] as Dictionary).has(slot) else "hong"
-	var gs := ""
-	if gid != "":
-		gs = gun_slot if not bool(Weapons.GUNS[gid].two) else ("lung2" if sl == "lung" else "lung")
-	var want := {"melee": human.melee_id, "slot": sl, "gun": gid, "gun_slot": gs, "body": human.body.mesh}
+	var want := spec_of(human.melee_id, slot, human.gun_id if carry_gun else "", gun_slot)
+	want["body"] = human.body.mesh
 	if want == _spec:
 		return
 	var old := _spec

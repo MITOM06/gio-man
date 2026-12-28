@@ -718,6 +718,12 @@ func order_modifiers() -> void:
 		skeleton.move_child(act.pose, -1)
 
 
+## Nhờ luồng phụ tính sẵn đồ đeo cho lúc người này mang kiếm melee và súng gun ("" = không mang súng). Trả về khoá của
+## WornGear.ready().
+func ask_gear(melee: String, gun: String) -> Array:
+	return WornGear.ask(body.mesh, body.skin, skeleton, ArmsRig.spec_of(melee, carry, gun, pistol_at))
+
+
 ## Đổi loại vũ khí đang mang (id trong Weapons) và chỗ đeo.
 func set_arms(melee: String, gun: String) -> void:
 	if Weapons.MELEE.has(melee):

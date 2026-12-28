@@ -31,9 +31,9 @@ var has_pistol := false:
 		if not on:
 			_aim_t = -1.0          # đang giơ súng mà bị tước súng thì thôi bắn
 		if human != null:
-			human.set_show_gun(on)
 			if on:
-				human.set_arms(human.melee_id, _own_gun())
+				human.set_arms(human.melee_id, _own_gun())      # chọn súng trước rồi mới cho hiện: đồ đeo chỉ dựng một lần
+			human.set_show_gun(on)
 var _loaded := true             # súng đang có đạn; bắn xong phải nạp tay (_reload_step) mới bắn được phát nữa
 var _load_left := 0.0           # còn nạp chừng này giây nữa
 var _sway_t := randf() * 0.5
@@ -147,7 +147,8 @@ var _lay_to: Dictionary = {}
 var _lay_k := 0.0
 
 
-static func spawn(w: Node, parent: Node3D, pos: Vector3, team_name: String, outfit: Variant, on_ship: Ship = null, made: Fighter = null) -> Fighter:
+## man: người đã dựng và đeo đồ sẵn (CrewPrep.take), không có thì dựng tại chỗ.
+static func spawn(w: Node, parent: Node3D, pos: Vector3, team_name: String, outfit: Variant, on_ship: Ship = null, made: Fighter = null, man: Human = null) -> Fighter:
 	var f := made if made != null else Fighter.new()
 	f.world = w
 	f.team = team_name
@@ -155,11 +156,12 @@ static func spawn(w: Node, parent: Node3D, pos: Vector3, team_name: String, outf
 	parent.add_child(f)
 	f.position = pos
 	f.home = pos
-	f.human = Human.create(outfit, randi() & 0xffff)
+	f.human = man if man != null else Human.create(outfit, randi() & 0xffff)
 	f.add_child(f.human)
-	f.human.show_gun = false            # mặc định không súng; nơi dựng người đặt has_pistol
-	f.human.pistol_at = "nguc" if randi() % 3 > 0 else "that_lung"
-	f.human.set_arms(Weapons.random_melee(randi()), "sung_ngan")
+	if man == null:
+		f.human.show_gun = false            # mặc định không súng; nơi dựng người đặt has_pistol
+		f.human.pistol_at = "nguc" if randi() % 3 > 0 else "that_lung"
+		f.human.set_arms(Weapons.random_melee(randi()), "sung_ngan")
 	f.rotation.y = randf() * TAU
 	f._wait = randf() * 4.0
 	(w.get("combatants") as Array).append(f)
@@ -172,6 +174,8 @@ func _own_gun() -> String:
 
 ## Trả lại súng riêng sau khi thôi giữ súng dài của tàu.
 func _gun_back() -> void:
+	if not has_pistol:
+		human.set_show_gun(false)      # cất trước, khỏi dựng đồ đeo của khẩu sắp không mang
 	human.set_arms(human.melee_id, _own_gun())
 	human.set_show_gun(has_pistol)
 

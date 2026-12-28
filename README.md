@@ -2,7 +2,7 @@
 
 Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Silicon). Dựng bằng **Godot 4.7** + GDScript, code 100% do AI viết.
 
-Bản hiện tại: **0.56.2**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
+Bản hiện tại: **0.57.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
 
 | | |
 |---|---|
@@ -236,6 +236,7 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 
 ## Lịch sử bản
 
+- **0.57.0** — hết khựng khi tàu địch lại gần và khi viện binh lên boong; đồ hoạ Cao nhanh hơn chừng 20%.
 - **0.56.2** — thuỷ thủ đi vòng gờ gỗ miệng hầm chứ không giẫm lên; không còn ai đứng trạm chắn ngay miệng cầu thang.
 - **0.56.1** — sửa va chạm lúc áp mạn: xác nằm không chồng lên nhau, người né cả chân tay xác, chân không xuyên gỗ miệng hầm; hết cảnh cả đám chạy tại chỗ ở chân cột buồm; thuỷ thủ bị chắn trong lối hẹp biết xin đường.
 - **0.56** — đồn điền, đoàn tàu hàng, điểm quan sát:

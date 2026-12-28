@@ -16,7 +16,7 @@ const LYING_R := 0.45            # quanh đầu, ngực, hông, chân người n
 const LYING_COST := 1.2
 const WOOD_R := 0.24             # quanh bốn góc gờ miệng hầm: gần hơn là chân xuyên gỗ
 const NEAR := 0.1                # tới cách đích chừng này là tới hẳn
-const FRAME_USEC := 1200         # cả tàu dùng chung chừng này µs mỗi khung vật lý
+const FRAME_USEC := 1200         # mọi người dùng chung chừng này µs mỗi khung hình
 const DIRS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
 
 static var free_run := false     # kiểm thử: dò một mạch, không chia khung
@@ -72,7 +72,7 @@ func _init(s: Ship, from: Vector3, to: Vector3, below_ok: bool, fine := false) -
 func step() -> bool:
 	if done:
 		return true
-	var f := Engine.get_physics_frames()
+	var f := Engine.get_process_frames()      # theo khung hình: khung chậm chạy hai bước vật lý, đừng trả giá hai lần
 	if f != _frame:
 		_frame = f
 		_left = FRAME_USEC
@@ -80,17 +80,25 @@ func step() -> bool:
 		return false
 	var t0 := Time.get_ticks_usec()
 	var g := Vector2(goal.x, goal.z)
+	var timed := not free_run and not whole
 	while not _open.is_empty() and _nodes.size() < _max and not exact:
-		if not free_run and not whole and Time.get_ticks_usec() - t0 > _left:
+		if timed and Time.get_ticks_usec() - t0 > _left:
 			_left = 0
 			return false
 		var cur: int = _open.pop_back()
-		_keys.pop_back()
+		var cur_key: float = _keys.pop_back()
 		var at: Vector3 = _nodes[cur]
 		for d: Vector2i in DIRS:
 			var cell: Vector2i = _cells[cur] + d
 			if _seen.has(cell):
 				continue
+			# Mở một ô (tám hướng, mỗi hướng sáu bước thử) có khi mất 4 ms: hết giờ giữa chừng thì xếp ô này lại lên đầu, khung
+			# sau làm nốt; hướng thử rồi đã nằm trong _seen hay _hops. Riêng nút đầu không được nhớ nên phải mở trọn.
+			if timed and cur > 0 and Time.get_ticks_usec() - t0 > _left:
+				_open.append(cur)
+				_keys.append(cur_key)
+				_left = 0
+				return false
 			var want := Vector2(cell) * _grid
 			var move := want - Vector2(at.x, at.z)
 			var q := _edge(cur, at, cell, want)

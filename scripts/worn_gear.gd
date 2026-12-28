@@ -10,19 +10,50 @@ const B_MELEE := "AK-melee"
 const B_GUN := "AK-gun"
 const ARM_BONES := ["upper_arm", "forearm", "hand", "f_index", "f_middle", "f_ring", "f_pinky", "thumb"]
 
-static var _bodies := {}      # Mesh -> mảng thân đã lọc
+## Dựng một bộ mất 20-40 ms (cắt lưới từng tam giác bằng GDScript), cả thuyền đoàn hiện ra cùng lúc thì game đứng tới
+## một giây (đo 28/12). Nên: lát cắt của mỗi thân giữ lại dùng chung cho mọi bộ đồ, và ai biết trước mình sẽ cần bộ nào thì
+## gọi ask() để luồng phụ tính sẵn (scripts/crew_prep.gd); build() chỉ còn tạo mesh. Chưa kịp xong thì build() tự tính như cũ.
+static var _bodies := {}      # Mesh -> thân (_body)
 static var _cache := {}       # khoá -> kết quả
+static var _jobs := {}        # khoá -> {id, out}: đang tính ở luồng phụ
+static var _mx := Mutex.new() # giữ các bảng "cuts" (nhiều luồng cùng cắt một thân)
+static var sync_builds := 0   # kiểm thử: số lần phải tính ngay trong khung
 
 
-## Mảng của lưới thân: đọc một lần cho mỗi lưới (lúc nạp cảnh). Lưới có meta "cpu" (mảng CPU) thì khỏi đọc từ GPU.
+## Thân người mặc lưới mesh. Chỉ gom thứ phải đọc ở luồng chính, phần lọc tam giác để _digest().
+## Lưới có meta "cpu" (mảng CPU) thì khỏi đọc từ GPU.
 static func _body(mesh: Mesh, skin: Skin, sk: Skeleton3D) -> Dictionary:
 	if _bodies.has(mesh):
 		return _bodies[mesh]
 	var a: Array = mesh.get_meta("cpu") if mesh.has_meta("cpu") else mesh.surface_get_arrays(0)
 	var names := PackedStringArray()
+	var poses: Array[Transform3D] = []
 	for i in skin.get_bind_count():
 		var nm := str(skin.get_bind_name(i))
 		names.append(nm if nm != "" else sk.get_bone_name(skin.get_bind_bone(i)))
+		poses.append(skin.get_bind_pose(i))
+	var rest := {}
+	for bn: String in ["DEF-hips", "DEF-spine.002", "DEF-spine.003"]:
+		rest[bn] = sk.get_bone_global_rest(sk.find_bone(bn))
+	# Khai đủ khoá từ đầu: luồng khác đang đọc bảng này thì không được thêm khoá.
+	var o := {"raw": a, "names": names, "poses": poses, "rest": rest, "cuts": {}, "mx": Mutex.new(), "v": null, "b": null, "w": null, "per": 0, "tri": null, "pts": null}
+	_bodies[mesh] = o
+	return o
+
+
+## Lọc lưới thân, một lần cho mỗi thân (luồng nào cần trước thì làm).
+static func _digest(bd: Dictionary) -> void:
+	var mx: Mutex = bd.mx
+	mx.lock()
+	if bd.raw != null:
+		_filter(bd)
+		bd["raw"] = null
+	mx.unlock()
+
+
+static func _filter(bd: Dictionary) -> void:
+	var a: Array = bd.raw
+	var names: PackedStringArray = bd.names
 	var arm := PackedByteArray()
 	for nm2 in names:
 		var is_arm := 0
@@ -52,15 +83,32 @@ static func _body(mesh: Mesh, skin: Skin, sk: Skeleton3D) -> Dictionary:
 	for i in v.size():
 		if keep[i] == 1 and v[i].y > 0.35:
 			pts.append(v[i])
-	var o := {"v": v, "b": b, "w": w, "per": per, "tri": tri, "pts": pts, "names": names, "skin": skin}
-	_bodies[mesh] = o
-	return o
+	bd["v"] = v
+	bd["b"] = b
+	bd["w"] = w
+	bd["per"] = per
+	bd["tri"] = tri
+	bd["pts"] = pts
 
 
 # ---------- Lát cắt ----------
 
 ## Bao lồi của lát cắt thân bởi mặt phẳng (o, nrm): [[Vector2 trong mặt phẳng, {xương: trọng số}], ...] theo vòng.
 static func _slice(bd: Dictionary, o: Vector3, nrm: Vector3, ux: Vector3, uy: Vector3) -> Array:
+	var cuts: Dictionary = bd.cuts
+	var key := [o, nrm, ux]
+	_mx.lock()
+	var got: Variant = cuts.get(key)
+	_mx.unlock()
+	if got == null:
+		got = _cut(bd, o, nrm, ux, uy)
+		_mx.lock()
+		cuts[key] = got
+		_mx.unlock()
+	return got
+
+
+static func _cut(bd: Dictionary, o: Vector3, nrm: Vector3, ux: Vector3, uy: Vector3) -> Array:
 	var v: PackedVector3Array = bd.v
 	var tri: PackedInt32Array = bd.tri
 	var pts: Array = []
@@ -240,16 +288,88 @@ static func push_out(bd: Dictionary, a: Vector3, b: Vector3, r: float, out: Vect
 ## spec: {melee, slot, gun ("" = không mang), gun_slot}. Trả về {mesh, skin, melee: Transform3D, melee_bone, gun, gun_bone}
 ## (vị trí đang cất, toạ độ model lúc đứng nghỉ).
 static func build(mesh: Mesh, skin: Skin, sk: Skeleton3D, spec: Dictionary) -> Dictionary:
-	var key := [mesh, spec.melee, spec.slot, spec.gun, spec.gun_slot]
-	if _cache.has(key):
+	var key := _key(mesh, spec)
+	if ready(key):
 		return _cache[key]
-	var bd := _body(mesh, skin, sk)
+	sync_builds += 1
+	var out := {}
+	_compose(_body(mesh, skin, sk), spec, _shapes(spec), out)
+	return _finish(key, out)
+
+
+static func _key(mesh: Mesh, spec: Dictionary) -> Array:
+	return [mesh, spec.melee, spec.slot, spec.gun, spec.gun_slot]
+
+
+## Nhờ luồng phụ tính sẵn một bộ. Trả về khoá để hỏi ready().
+static func ask(mesh: Mesh, skin: Skin, sk: Skeleton3D, spec: Dictionary) -> Array:
+	var key := _key(mesh, spec)
+	if not _cache.has(key) and not _jobs.has(key):
+		var out := {}
+		var sp := spec.duplicate()
+		_jobs[key] = {"out": out, "id": WorkerThreadPool.add_task(_compose.bind(_body(mesh, skin, sk), sp, _shapes(sp), out), false, "worn_gear")}
+	return key
+
+
+## Bộ này dùng được ngay chưa (luồng phụ vừa xong thì tạo mesh luôn).
+static func ready(key: Array) -> bool:
+	if _cache.has(key):
+		return true
+	var j: Dictionary = _jobs.get(key, {})
+	if j.is_empty() or not WorkerThreadPool.is_task_completed(j.id):
+		return false
+	WorkerThreadPool.wait_for_task_completion(j.id)
+	_jobs.erase(key)
+	_finish(key, j.out)
+	return true
+
+
+## Mỗi khung nhận về nhiều nhất một bộ đã tính xong (kể cả bộ không còn ai hỏi tới).
+static func poll() -> void:
+	for key: Array in _jobs:
+		if WorkerThreadPool.is_task_completed((_jobs[key] as Dictionary).id):
+			if _cache.has(key):      # có người cần gấp nên đã tự tính trong lúc chờ
+				WorkerThreadPool.wait_for_task_completion((_jobs[key] as Dictionary).id)
+				_jobs.erase(key)
+			else:
+				ready(key)
+			return
+
+
+## Đợi hết việc đang tính dở (thoát game).
+static func drain() -> void:
+	for key: Array in _jobs:
+		WorkerThreadPool.wait_for_task_completion((_jobs[key] as Dictionary).id)
+	_jobs.clear()
+
+
+## Hình vũ khí phải lấy ở luồng chính: kho của Weapons không khoá.
+static func _shapes(spec: Dictionary) -> Dictionary:
+	return {"sheath": Weapons.sheath_shape(Weapons.blade_key(spec.melee, spec.slot)), "melee": Weapons.melee_shape(spec.melee),
+		"gun": Weapons.gun_shape(spec.gun) if str(spec.gun) != "" else null}
+
+
+static func _finish(key: Array, made: Dictionary) -> Dictionary:
+	var out := {"melee": made.melee, "melee_bone": made.melee_bone, "mesh": (made.arms as ArmsMesh).commit()}
+	if made.has("gun"):
+		out["gun"] = made.gun
+		out["gun_bone"] = made.gun_bone
+	var gs := Skin.new()
+	for b: Array in made.binds:
+		gs.add_named_bind(b[0], b[1])
+	out["skin"] = gs
+	_cache[key] = out
+	return out
+
+
+## Ghép cả bộ thành mảng đỉnh. Chạy được ở luồng phụ: không đụng node, mesh hay kho dùng chung (trừ bd, có khoá).
+static func _compose(bd: Dictionary, spec: Dictionary, shapes: Dictionary, out: Dictionary) -> void:
+	_digest(bd)
 	var m := ArmsMesh.new()
 	var names: PackedStringArray = bd.names
 	var nb := names.size()
 	var hips := names.find("DEF-hips")
-	var out := {}
-	var y0 := sk.get_bone_global_rest(sk.find_bone("DEF-hips")).origin.y
+	var y0 := ((bd.rest as Dictionary)["DEF-hips"] as Transform3D).origin.y
 	# --- Thắt lưng da, khoá, hộp đạn ---
 	var by := y0 + ArmsRig.BELT_Y
 	m.use(ArmsMesh.HIDE)
@@ -264,27 +384,26 @@ static func build(mesh: Mesh, skin: Skin, sk: Skeleton3D, spec: Dictionary) -> D
 	# --- Kiếm ---
 	var mc: Dictionary = ArmsRig.CARRY[spec.melee][spec.slot]
 	var bk := Weapons.blade_key(spec.melee, spec.slot)
-	var mx := _place(bd, sk, mc, bk)
+	var mx := _place(bd, mc, bk)
 	out["melee"] = mx
 	out["melee_bone"] = mc.bone
-	var sh := Weapons.sheath_shape(bk)
-	m.add(sh, mx, nb)
-	m.add(Weapons.melee_shape(spec.melee), mx, nb, 1)
+	m.add(shapes.sheath, mx, nb)
+	m.add(shapes.melee, mx, nb, 1)
 	var strap_done := false
 	if spec.slot == "lung":
 		m.use(ArmsMesh.HIDE)
-		band(m, bd, _strap_o(sk, 0.0), ArmsRig.STRAP_N, 0.044)
+		band(m, bd, _strap_o(bd, 0.0), ArmsRig.STRAP_N, 0.044)
 		strap_done = true
 	else:
 		_hanger(m, bd, mx, spec.melee, by, nb, hips)
 	# --- Súng ---
 	if str(spec.gun) != "":
 		var gc: Dictionary = ArmsRig.GUN_CARRY[spec.gun_slot]
-		var gx := _place(bd, sk, gc, spec.gun)
+		var gx := _place(bd, gc, spec.gun)
 		out["gun"] = gx
 		out["gun_bone"] = gc.bone
 		var gm := ArmsMesh.new()
-		gm.add(Weapons.gun_shape(spec.gun))
+		gm.add(shapes.gun)
 		# Mỏ cò lên sẵn: shader chỉ xoay được mỏ cò của súng trong tay (toạ độ súng), súng đeo thì xoay ngay ở đây.
 		var pv := Vector3(0, 0.058, 0)
 		var cb := Basis(Vector3.RIGHT, -0.85)
@@ -297,43 +416,41 @@ static func build(mesh: Mesh, skin: Skin, sk: Skeleton3D, spec: Dictionary) -> D
 			var sling := str(spec.gun_slot).begins_with("lung")      # dây của súng dài: súng rời lưng thì dây đi theo
 			m.use(ArmsMesh.DARK_HIDE if sling else ArmsMesh.HIDE)
 			m.group = 2 if sling else 0
-			band(m, bd, _strap_o(sk, 0.055 if strap_done else 0.0), ArmsRig.STRAP_N, 0.036 if sling else 0.050, 0.0025 if not strap_done else 0.004)
+			band(m, bd, _strap_o(bd, 0.055 if strap_done else 0.0), ArmsRig.STRAP_N, 0.036 if sling else 0.050, 0.0025 if not strap_done else 0.004)
 			m.group = 0
 		if not str(spec.gun_slot).begins_with("lung"):
 			_holster(m, gx, nb + 1)
 	m.rig_rest(hips)
 	# --- Chỉ giữ những xương thật sự dùng ---
 	var remap := {}
-	var gs := Skin.new()
+	var binds: Array = []
 	for i in m.bones.size():
 		var bi := m.bones[i] if m.weights[i] > 0.0 else -1
 		if bi < 0:
 			m.bones[i] = 0
 			continue
 		if not remap.has(bi):
-			remap[bi] = gs.get_bind_count()
+			remap[bi] = binds.size()
 			if bi >= nb:
-				gs.add_named_bind(B_MELEE if bi == nb else B_GUN, ((out["melee"] if bi == nb else out["gun"]) as Transform3D).affine_inverse())
+				binds.append([B_MELEE if bi == nb else B_GUN, ((out["melee"] if bi == nb else out["gun"]) as Transform3D).affine_inverse()])
 			else:
-				gs.add_named_bind(names[bi], skin.get_bind_pose(bi))
+				binds.append([names[bi], bd.poses[bi]])
 		m.bones[i] = remap[bi]
-	out["mesh"] = m.commit()
-	out["skin"] = gs
-	_cache[key] = out
-	return out
+	out["binds"] = binds
+	out["arms"] = m
 
 
-static func _strap_o(sk: Skeleton3D, side: float) -> Vector3:
-	return sk.get_bone_global_rest(sk.find_bone("DEF-spine.003")).origin + ArmsRig.STRAP_AT + Vector3(side, 0, 0)
+static func _strap_o(bd: Dictionary, side: float) -> Vector3:
+	return ((bd.rest as Dictionary)["DEF-spine.003"] as Transform3D).origin + ArmsRig.STRAP_AT + Vector3(side, 0, 0)
 
 
 ## Chỗ đeo: gốc theo xương + độ lệch trong bảng, rồi đẩy ra khỏi mặt thân đúng khoảng hở.
-static func _place(bd: Dictionary, sk: Skeleton3D, c: Dictionary, id: String) -> Transform3D:
+static func _place(bd: Dictionary, c: Dictionary, id: String) -> Transform3D:
 	var z: Vector3 = (c.dir as Vector3).normalized()
 	var y: Vector3 = c.up
 	y = (y - z * y.dot(z)).normalized()
 	var b := Basis(y.cross(z), y, z)
-	var at := sk.get_bone_global_rest(sk.find_bone(c.bone)).origin + (c.at as Vector3)
+	var at := ((bd.rest as Dictionary)[c.bone] as Transform3D).origin + (c.at as Vector3)
 	var span: Array = ArmsRig.SPAN[id]
 	var ref: float = Weapons.BLADE[id].mouth if Weapons.BLADE.has(id) else 0.0
 	var o := at - z * ref

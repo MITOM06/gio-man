@@ -34,7 +34,6 @@ func setup(w: Node, e: Environment, s: DirectionalLight3D) -> void:
 	moon = DirectionalLight3D.new()
 	moon.light_color = Color(0.70, 0.80, 1.0)
 	moon.light_energy = 0.0
-	moon.light_angular_distance = 0.5 if Settings.quality >= 2 else 0.0
 	moon.shadow_enabled = Settings.quality >= 1
 	moon.directional_shadow_max_distance = 220.0
 	moon.visible = false
