@@ -134,6 +134,10 @@ func rack_shot(s: Ship, id: String) -> void:
 func keys() -> void:
 	var s: Ship = w.player_ship
 	w._enter_deck(ShipLayout.helm_pos(s.prof) + Vector3(1.2, 0, -1.5), 0.0)
+	await wait(0.4)
+	w.hud.set_help(true)
+	await w._shot("huong_dan")
+	w.hud.set_help(false)
 	for g: String in ["sung_ngan", "sung_truong"]:
 		w.equip_weapon("kiem_cong")
 		w.equip_weapon(g)
