@@ -3750,6 +3750,7 @@ func _update_human_lod(delta: float) -> void:
 		return
 	var cp := cam.global_position
 	var near_list: Array = []
+	var inside := {}      # tàu -> máy quay đang ở dưới hầm tàu đó
 	for h_v in get_tree().get_nodes_in_group("humans"):
 		var h := h_v as Human
 		if h == null or h.anim == null:
@@ -3757,11 +3758,18 @@ func _update_human_lod(delta: float) -> void:
 		var d := h.global_position.distance_to(cp)
 		if d < 225.0 or h == character.human:
 			near_list.append(h)
-		var near := d < 80.0
+		# Người đứng yên dưới hầm mà máy quay ở trên boong: sàn che kín, khỏi vẽ, khỏi chạy hoạt cảnh.
+		var under := false
+		var man := h.get_parent() as Fighter
+		if hide_below and man != null and man.ship != null and d > 7.0 and d < 220.0 and man.route.is_empty() and ShipLayout.deck_of(man.ship.prof, man.position) > 0:
+			if not inside.has(man.ship):
+				inside[man.ship] = _below_deck(man.ship, cp)
+			under = not inside[man.ship]
+		var near := d < 80.0 and not under
 		var want := Node.PROCESS_MODE_INHERIT if near else Node.PROCESS_MODE_DISABLED
 		if h.anim.process_mode != want:
 			h.anim.process_mode = want
-		var show := d < 220.0 or h == character.human
+		var show := d < 220.0 and not under or h == character.human
 		if h.visible != show:
 			h.visible = show
 		# Bóng người chỉ đáng vẽ khi đứng gần.
@@ -3774,6 +3782,14 @@ func _update_human_lod(delta: float) -> void:
 				h.set_manual(true)
 	_near_humans = near_list
 	_humans_n = get_tree().get_node_count_in_group("humans")
+
+
+var hide_below := true       # kiểm thử va chạm tắt đi: nó chỉ xét người đang hiện
+
+## Điểm at (ngang tầm mắt) nằm trong các tầng dưới boong của tàu s.
+func _below_deck(s: Ship, at: Vector3) -> bool:
+	var q := s.visual.to_local(at)
+	return absf(q.z) < s.half_len and absf(q.x) < s.half_beam and ShipLayout.deck_of(s.prof, q - Vector3(0, 1.2, 0)) > 0
 
 
 var _tick_frame := 0
@@ -8515,6 +8531,8 @@ func _b2_foe(tier: int, gap := 14.0) -> Ship:
 	spawn_tier = tier
 	var e := _spawn_enemy(true, "pirate")
 	spawn_tier = -1
+	if OS.has_environment("GM_QUAN"):      # quân số địch cố định (phần của sức chứa), để so hai bản mã
+		e.crew_count = roundi(e.crew_max * float(OS.get_environment("GM_QUAN")))
 	e.global_position = player_ship.global_position + Vector3(player_ship.half_beam + e.half_beam + gap, 0, 0)
 	e.rotation.y = player_ship.rotation.y
 	e.speed = 0.0
@@ -9609,6 +9627,7 @@ func _run_scenario() -> void:
 			hok.call(cutscene.state == "" and character.level == "hold", "bo_qua_bang_F")
 			# Thuỷ thủ đi qua miệng hầm (người chơi đứng ngay cạnh): tới nơi, không dịch chuyển.
 			_force_alarm = true
+			hide_below = false      # ở đây ai không hiện nghĩa là kẹt
 			Crew.hire(999, player_ship.crew_max)
 			_spawn_player_crew(player_ship)
 			var people2: Array = player_ship.crew.filter(func(c: Fighter) -> bool: return c.alive and str(c.station.kind) != "top")
@@ -10562,6 +10581,10 @@ func _run_scenario() -> void:
 		"tautour":
 			# AL1: crew + decks cho mọi loại tàu trong một lượt (tools/tautour_test.gd, GM_SHIPS=id,...). In "TAUTOUR OK".
 			await (load("res://tools/tautour_test.gd") as Script).call("run", self)
+			get_tree().quit()
+		"boong":
+			# Giới hạn người trên boong lúc áp mạn tàu lớn (tools/boong_test.gd). In "BOONG OK".
+			await (load("res://tools/boong_test.gd") as Script).call("run", self)
 			get_tree().quit()
 		"tauhoa":
 			# AL1: tàu hoả công lao vào nổ, mái chèo xebec (tools/tauhoa_test.gd). In "TAUHOA OK".
@@ -14105,6 +14128,9 @@ func _run_scenario() -> void:
 			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 			_general_t = 1e9
 			_sea_t = 1e9
+			# Đủ quân như người chơi thật (Khang 70 người). Tới 0.57.0 đo với 12 người của save mới nên số áp mạn đẹp hơn thật.
+			Crew.hire(999, player_ship.crew_max)
+			on_crew_hired()
 			var town: Island = islands[0]
 			_do_land({"type": "port", "island": town})
 			await _wait(8.0)

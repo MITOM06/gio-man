@@ -2,6 +2,9 @@ class_name BoardBattle
 extends RefCounted
 ## Trận đổ bộ giữa tàu mình và tàu địch đang áp mạn: quân hai bên sang tàu nhau theo đợt, mỗi bên để người
 ## ở lại giữ tàu, tàu địch còn viện binh dưới hầm trồi lên. world.gd tạo lúc áp mạn và gọi update() mỗi khung.
+## Hai bên cộng lại chỉ có DECK_MAX người đánh nhau cùng lúc: tàu nhỏ không tới mức đó nên hiện đủ, tàu lớn thì số còn lại
+## đợi dưới hầm (Fighter.stow), ai ngã thì người sau lên thay. Chỗ chia theo quân số, bên đông vẫn được đông hơn.
+## Quân số, viện binh, điều kiện xin hàng vẫn tính trên cả người đang đợi.
 
 const WAVES := [3.0, 35.0, 70.0, 105.0]    # giây (tính từ lúc áp mạn) tung từng đợt, muộn nhất
 const EARLY_GAP := 10.0                    # đợt trước chết sạch / hết đụng nhau thì đợt sau lên sớm, cách ít nhất chừng này
@@ -14,6 +17,10 @@ const RESERVE_K := 0.5                     # viện binh địch = quân số l�
 const RESERVE_MIN := 4
 const RESERVE_MAX := 24
 const ORDER_USEC := 1500.0                 # mỗi khung ra lệnh cho đợt vừa tung chừng này micro giây
+const DECK_MAX := 56                       # hai bên cộng lại, trên hai boong (không kể xạ thủ trên chòi)
+const SIDE_MIN := 20                       # một bên ít nhất / nhiều nhất chừng này chỗ
+const SIDE_MAX := 36
+const STAND_IN := 0.8                      # thuỷ thủ mình đánh mạnh thêm (quân số / số chỗ) mũ chừng này
 const RAIL_SHOOTERS := 2                   # mỗi bên nhiều nhất chừng này người giữ lan can bắn súng
 
 var world: Node
@@ -35,6 +42,13 @@ var _recruits := CrewPrep.new()      # viện binh dưới hầm, dựng dần t
 var _used := 0
 var _todo: Array = []                # lệnh của đợt vừa tung, mỗi khung ra vài lệnh (ra hết một khung thì game khựng): [việc, ...]
 var _due := 0                        # viện binh đã tới lượt mà chưa kịp lên
+var _wait := {true: [], false: []}   # lệnh của người còn đợi chỗ trên boong; khoá: quân mình?
+var _up := {true: 0, false: 0}       # đang có mặt trên boong (kể cả người đang leo thang lên)
+var cap := {true: SIDE_MAX, false: SIDE_MAX}      # số chỗ trên boong của mỗi bên
+var _full := {true: false, false: false}      # bên này đông hơn sức chứa của boong: hễ trống chỗ là gọi người dưới hầm, khỏi đợi tới đợt
+var _looked: Ship = null             # tàu mà người chơi đang ở dưới hầm
+var _fresh := true                   # hai mạn vừa sát nhau (còn kéo móc thì pháo thủ tầng dưới vẫn phải nạp đạn)
+var _cut := false                    # máy quay vừa đổi chỗ: cất bớt người ngay, không cần đợi khuất mắt
 
 
 ## Boong tàu b cao hơn boong tàu a bao nhiêu mét (đo giữa thân).
@@ -61,6 +75,106 @@ func setup(w: Node, enemy: Ship, at_side: float, by_foe := false) -> void:
 	for f_v in world.get("combatants"):
 		if is_instance_valid(f_v) and f_v is Fighter and (f_v as Fighter).team == "crew" and (f_v as Fighter).ship == mine:
 			_toughen(f_v)
+	_cut = not bool((w.get("_boarding") as Dictionary).get("haul", false))
+
+
+## Hai mạn vừa sát: người ở tầng dưới chưa tới lượt thì đợi, boong đông quá thì bớt.
+func _settle() -> void:
+	_fresh = false
+	var spots := {mine: _below_spots(mine), foe: _below_spots(foe)}
+	var i := 0
+	for f_v: Variant in foes + mine.crew:
+		i += 1
+		if is_instance_valid(f_v) and _is_hand(f_v) and (f_v as Fighter).dc == null and ShipLayout.deck_of((f_v as Fighter).ship.prof, (f_v as Fighter).position) > 0:
+			(f_v as Fighter).stow(spots[(f_v as Fighter).ship][i % (spots[(f_v as Fighter).ship] as Array).size()])
+	_count_up()
+	var men := {}
+	for ours: bool in _full:
+		men[ours] = (mine.crew if ours else foes).filter(func(c: Variant) -> bool: return is_instance_valid(c) and _is_hand(c)).size()
+	var room := int(OS.get_environment("GM_BOONG")) if OS.has_environment("GM_BOONG") else DECK_MAX
+	if int(men[true]) + int(men[false]) > room:
+		cap[true] = clampi(roundi(room * float(men[true]) / float(int(men[true]) + int(men[false]))), SIDE_MIN, SIDE_MAX)
+		cap[false] = clampi(room - int(cap[true]), SIDE_MIN, SIDE_MAX)
+	for ours: bool in _full:
+		_full[ours] = int(men[ours]) > int(cap[ours])
+	# Quân mình đứng boong đánh thay phần người còn đợi. Đo 28/12, Long Vương 65 chọi 60: không giới hạn thì trận 116-130 giây,
+	# mất 6-9 người; giới hạn mà không bù thì 180-350 giây, mất 21-27; bù thế này thì 122-130 giây, mất 2-10.
+	var share := pow(maxf(1.0, float(men[true]) / float(cap[true])), STAND_IN)
+	for f_v: Variant in mine.crew:
+		if is_instance_valid(f_v) and _is_hand(f_v):
+			(f_v as Fighter).damage *= share
+	_trim()
+
+
+## Người tham gia trận trên boong (xạ thủ trên chòi, người nằm bệnh xá thì không).
+func _is_hand(f: Fighter) -> bool:
+	return f.alive and f.state != "surrender" and str(f.station.get("kind", "")) not in ["top", "sick"] and not f.is_sick()
+
+
+func _count_up() -> void:
+	for ours: bool in _up:
+		_up[ours] = 0
+		for f_v: Variant in (mine.crew if ours else foes):
+			if is_instance_valid(f_v) and _is_hand(f_v) and not (f_v as Fighter).stowed:
+				_up[ours] += 1
+
+
+## Trên boong đông quá thì cho bớt người xuống hầm, người dự bị trước; chỉ cất người đang khuất mắt người chơi.
+func _trim() -> void:
+	for ours: bool in _up:
+		var list: Array = mine.crew if ours else foes
+		var spots := _below_spots(mine if ours else foe)
+		var i := list.size()
+		while i > 0 and int(_up[ours]) > int(cap[ours]):
+			i -= 1
+			if not is_instance_valid(list[i]):
+				continue
+			var f: Fighter = list[i]
+			if not _is_hand(f) or f.stowed or f.shooter or f.crossing() or f.ship != (mine if ours else foe) or str(f.station.get("kind", "")) == "helm" \
+					or f.dc != null or ShipLayout.deck_of(f.ship.prof, f.position) > 0 or not _cut and f._in_view(f.position):
+				continue
+			f.stow(spots[i % spots.size()])
+			_up[ours] -= 1
+			_wait[ours].append(["hold", f])
+	_cut = false
+
+
+## Có chỗ trống thì gọi người đợi lâu nhất.
+func _call_up() -> void:
+	for ours: bool in _wait:
+		var q: Array = _wait[ours]
+		var room := int(cap[ours]) - int(_up[ours])
+		while room > 0 and not q.is_empty():
+			_todo.append(q.pop_front())
+			room -= 1
+		if room <= 0 or not _full[ours]:
+			continue
+		# Người của các đợt sau (người đã gọi rồi thì tới đợt không phải gọi lại: _send bỏ qua ai đang sang tàu).
+		for i in range(wave, WAVES.size()):
+			var plan: Dictionary = (_ours if ours else _theirs)[i]
+			for f_v: Variant in plan.cross + plan.hold:
+				if room > 0 and is_instance_valid(f_v) and (f_v as Fighter).alive and (f_v as Fighter).stowed:
+					_todo.append(["hold", f_v] if f_v in plan.hold else ["send", f_v, mine if not ours else foe, side if not ours else -side])
+					room -= 1
+
+
+## Người chơi xuống hầm thì người đang đợi ở đó phải có mặt thật; lên lại boong thì thôi.
+func _look_below() -> void:
+	var ch: Node = world.get("character")
+	var s: Ship = ch.get("ship") if bool(ch.get("active")) and str(ch.get("level")) == "hold" else null
+	if s == _looked:
+		return
+	_looked = s
+	for f_v: Variant in foes + mine.crew:
+		if not is_instance_valid(f_v) or not (f_v as Fighter).stowed or (f_v as Fighter).stow_away or not (f_v as Fighter).alive:
+			continue
+		var f: Fighter = f_v
+		if f.ship == s:
+			f.nap(false)
+		elif f.state == "idle" and f.route.is_empty():
+			f.nap(true)
+		else:
+			f.rouse()      # đang đuổi theo người chơi: tính là đã lên
 
 
 func _toughen(f: Fighter) -> void:
@@ -115,7 +229,7 @@ func _plan_ours() -> void:
 		if ShipLayout.deck_of(mine.prof, c.position) > 0:
 			_ours[(2 if raid else 1) + down % 2].cross.append(c)
 			if raid:
-				c.muster_to(_hold_spot(mine, side))   # lên boong chờ đánh
+				_todo.append(["hold", c])   # lên boong chờ đánh
 			down += 1
 		elif rail < RAIL_SHOOTERS:
 			# Giữ lan can bắn yểm trợ, không sang trừ lúc hai bên hết đụng nhau.
@@ -161,19 +275,31 @@ func can_surrender(alive: int) -> bool:
 
 ## Kiểm thử: tung hết các đợt ngay.
 func release_all() -> void:
+	if _fresh:
+		_settle()
 	while wave < WAVES.size():
 		_release()
-	_work(INF)
+	for ours: bool in _wait:
+		_todo.append_array(_wait[ours])
+		_wait[ours] = []
+	_work(INF, true)
 
 
 func update(delta: float) -> void:
 	t += delta
+	if _fresh:
+		_settle()
+	_look_below()
 	_work(ORDER_USEC)
 	_recruits.step()
 	_think -= delta
 	if _think > 0.0:
 		return
 	_think = 0.5
+	_count_up()
+	if t < 10.0:
+		_trim()
+	_call_up()
 	invaded = maxi(invaded, _count_on(foes, mine))
 	_panic(0.5)
 	_quiet = 0.0 if _contact() else _quiet + 0.5
@@ -214,7 +340,7 @@ func _release() -> void:
 	wave += 1
 	_last = t
 	var th: Dictionary = _theirs[w]
-	var spots := _below_spots()
+	var spots := _below_spots(foe)
 	for f_v in th.cross:
 		_todo.append(["send", f_v, mine, side])
 	for f_v in th.hold:
@@ -229,11 +355,22 @@ func _release() -> void:
 		Sfx.shout("boarding")
 
 
-## Ra lệnh cho đợt vừa tung, tới hết phần thời gian của khung này.
-func _work(usec: float) -> void:
+## Ra lệnh cho đợt vừa tung, tới hết phần thời gian của khung này. Ai còn dưới hầm mà boong đã đủ người thì đợi (force: khỏi đợi).
+func _work(usec: float, force := false) -> void:
 	var t0 := Time.get_ticks_usec()
 	while not _todo.is_empty():
 		var job: Array = _todo.pop_front()
+		var fresh := str(job[0]) == "spawn"
+		if not fresh and (not is_instance_valid(job[1]) or not (job[1] as Fighter).alive):
+			continue
+		if fresh or (job[1] as Fighter).stowed:
+			var ours := not fresh and (job[1] as Fighter).team == "crew"
+			if int(_up[ours]) >= int(cap[ours]) and not force:
+				_wait[ours].append(job)
+				continue
+			_up[ours] += 1
+			if not fresh:
+				(job[1] as Fighter).rouse()
 		match str(job[0]):
 			"send":
 				_send(job[1], job[2], job[3])
@@ -253,7 +390,8 @@ func _work(usec: float) -> void:
 
 func _hold(f_v: Variant) -> void:
 	if is_instance_valid(f_v) and (f_v as Fighter).alive:
-		(f_v as Fighter).muster_to(_hold_spot(foe, -side))
+		var ours := (f_v as Fighter).team == "crew"
+		(f_v as Fighter).muster_to(_hold_spot(mine if ours else foe, side if ours else -side))
 
 
 ## Cho một người sang tàu to_ship (to_side: mạn của tàu đang đứng quay về phía tàu kia).
@@ -288,13 +426,13 @@ func _hold_spot(s: Ship, face: float) -> Vector3:
 
 
 ## Chỗ viện binh đứng chờ dưới hầm (lấy chỗ của người dự bị).
-func _below_spots() -> Array:
+func _below_spots(s: Ship) -> Array:
 	var out: Array = []
-	for st: Dictionary in foe.get_meta("stations", []):
+	for st: Dictionary in s.get_meta("stations", []):
 		if str(st.kind) == "reserve" and int(st.level) > 0:
 			out.append(st.pos)
 	if out.is_empty():
-		out.append(_hold_spot(foe, side))
+		out.append(_hold_spot(s, side))
 	return out
 
 
@@ -324,7 +462,7 @@ func _alive_on(list: Array, s: Ship) -> Array:
 		if not is_instance_valid(f_v):
 			continue
 		var f: Fighter = f_v
-		if f.alive and f.ship == s and f.state != "surrender" and str(f.station.get("kind", "")) not in ["top", "helm", "sick"]:
+		if f.alive and not f.stowed and f.ship == s and f.state != "surrender" and str(f.station.get("kind", "")) not in ["top", "helm", "sick"]:
 			out.append(f)
 	return out
 

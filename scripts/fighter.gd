@@ -983,6 +983,40 @@ func crossing() -> bool:
 	return not _cross.is_empty() or not trav.is_empty()
 
 
+## Áp mạn mà boong đã đủ người (BoardBattle.DECK_MAX): đợi dưới hầm tới lượt, không vẽ, không tính gì. at = chỗ đợi cho
+## người có trạm trên boong; người có trạm ở tầng dưới thì đợi ngay tại trạm.
+var stowed := false
+var stow_away := false      # đang đợi ở chỗ không phải trạm của mình: người chơi có xuống hầm cũng không hiện
+
+func stow(at: Vector3) -> void:
+	if stowed or not alive:
+		return
+	_release_spot()
+	_forget_repair()
+	stowed = true
+	stow_away = int(station.get("level", 0)) <= 0
+	muster = false
+	state = "idle"
+	route = []
+	_cross = {}
+	position = at if stow_away else station_pos()
+	nap(true)
+
+
+## Tới lượt lên boong, hoặc bị gọi đi dập lửa, sửa tàu.
+func rouse() -> void:
+	if stowed:
+		stowed = false
+		stow_away = false
+		nap(false)
+
+
+func nap(on: bool) -> void:
+	process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
+	visible = not on
+	human.anim.active = not on
+
+
 ## Trả true khi khung này đã dùng để đi ra lan can (đã trúng đòn mà địch còn áp sát thì quay lại đánh trước).
 func _step_cross(delta: float) -> bool:
 	var to_ship: Ship = _cross.ship if is_instance_valid(_cross.ship) else null
@@ -1227,6 +1261,7 @@ func guard_against(from: Node) -> void:
 
 ## Chạy tới dập lửa / bịt lỗ thủng, đứng cách tâm một bước.
 func go_damage_control(h: Dictionary, k: int) -> void:
+	rouse()
 	_release_spot()
 	dc = h
 	var at: Vector3 = h.pos
@@ -1237,6 +1272,7 @@ func go_damage_control(h: Dictionary, k: int) -> void:
 
 ## Lính địch chạy tới dập ngòi thùng thuốc nổ (scripts/sabotage.gd): đứng ở at, quay mặt vào h.pos.
 func go_snuff(h: Dictionary, at: Vector3) -> void:
+	rouse()
 	_release_spot()
 	dc = h
 	route = _route_from_here(at)
@@ -1245,6 +1281,7 @@ func go_snuff(h: Dictionary, at: Vector3) -> void:
 
 ## Đi sửa (scripts/ship_damage.gd): xuống hầm lấy vật liệu rồi mang tới chỗ thứ k của việc.
 func go_repair(job: Dictionary, k: int) -> void:
+	rouse()
 	_release_spot()
 	dc = job
 	repair_k = k

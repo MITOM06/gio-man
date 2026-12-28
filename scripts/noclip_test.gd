@@ -64,6 +64,7 @@ func _run() -> void:
 	var on := func(n: String) -> bool: return parts == "" or parts.split(",").has(n)
 	world._general_t = 1e9
 	world._spawn_t = 1e9
+	world.hide_below = false
 	await _wait(0.5)
 	if on.call("dang"):
 		await _poses()
