@@ -19,6 +19,7 @@ var anim: Animation = null
 var time := 0.0
 var weight := 0.0
 var pitch := 0.0
+var low: LowPose = null       # đang khom mà cầm súng: thân trên thẳng y như lúc đứng, không đổ theo xương chậu
 
 var _map: Array = []          # [[bone_idx, rot_track, weight], ...]
 var _pitch_bones: Array = []  # [[bone_idx, share], ...]
@@ -63,9 +64,28 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var q_anim: Quaternion = anim.rotation_track_interpolate(e[1], t)
 		var q_cur := sk.get_bone_pose_rotation(bi)
 		sk.set_bone_pose_rotation(bi, q_cur.slerp(q_anim, w * float(e[2])))
+	if low != null and low.weight > 0.001:
+		_stand_up(sk, t, w * smoothstep(0.0, 1.0, low.weight))
 	if absf(pitch) > 0.001:
 		for e2: Array in _pitch_bones:
 			var b: int = e2[0]
 			var q := sk.get_bone_pose_rotation(b)
 			# Trục X của đốt cha ≈ trục ngang của người: xoay âm là ngả ra sau (ngẩng lên).
 			sk.set_bone_pose_rotation(b, Quaternion(Vector3.RIGHT, -pitch * float(e2[1]) * w) * q)
+
+
+## Hướng (trong hệ model) của đốt sống dưới và các đốt trên lấy đúng theo hoạt cảnh thân trên, thay vì theo xương chậu đang khom.
+func _stand_up(sk: Skeleton3D, t: float, w: float) -> void:
+	var q := Quaternion.IDENTITY
+	for n: String in ["root", "DEF-hips", "DEF-spine.001"]:
+		var bi := sk.find_bone(n)
+		var tr := anim.find_track(NodePath(SKEL + n), Animation.TYPE_ROTATION_3D)
+		q = q * (anim.rotation_track_interpolate(tr, t) if tr >= 0 else sk.get_bone_rest(bi).basis.get_rotation_quaternion())
+	var b1 := sk.find_bone("DEF-spine.001")
+	var par := sk.get_bone_global_pose(sk.get_bone_parent(b1)).basis.get_rotation_quaternion()
+	sk.set_bone_pose_rotation(b1, sk.get_bone_pose_rotation(b1).slerp((par.inverse() * q).normalized(), w))
+	for n2: String in ["DEF-spine.002", "DEF-spine.003"]:
+		var tr2 := anim.find_track(NodePath(SKEL + n2), Animation.TYPE_ROTATION_3D)
+		if tr2 >= 0:
+			var b2 := sk.find_bone(n2)
+			sk.set_bone_pose_rotation(b2, sk.get_bone_pose_rotation(b2).slerp(anim.rotation_track_interpolate(tr2, t), w))

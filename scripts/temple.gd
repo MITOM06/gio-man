@@ -668,12 +668,18 @@ func inspect_door() -> void:
 
 
 ## Thang gỗ trong chính điện (bọn đào bới dựng lên gác tây): leo như thang thường, tới đỉnh thì đu qua mép gác.
-func climb_ladder(a: Vector3, b: Vector3, over: Vector3, up: bool) -> void:
+func climb_ladder(a: Vector3, b: Vector3, over: Vector3, up: bool, foot: Vector3, top: Vector3) -> void:
 	var ch: PlayerCharacter = world.get("character")
+	# Bậc thang y như temple_build.gd: 13 bậc, bậc i ở (i + 0,6) / 13,5 quãng từ chân lên đầu thang.
+	var f := to_g(foot)
+	var t := to_g(top)
+	var g := f.distance_to(t) / 13.5
+	var ex := {"over": to_g(over), "ladder": {"foot": f, "up": (t - f).normalized(), "first": g * 0.6, "gap": g, "len": g * 12.7, "out": f - t,
+		"rad": 0.025, "deep": 0.025, "ground": f.y, "top": to_g(b).y}}
 	if up:
-		ch.start_climb(to_g(a), to_g(b), "tower", false, {"over": to_g(over)})
+		ch.start_climb(to_g(a), to_g(b), "tower", false, ex)
 	else:
-		ch.climb_over_down(to_g(a), to_g(b), {"over": to_g(over)})
+		ch.climb_over_down(to_g(a), to_g(b), ex)
 
 
 ## Cần đá trên gác: nhả then trên.

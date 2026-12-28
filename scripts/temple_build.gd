@@ -829,8 +829,8 @@ func _hall() -> void:
 	var lad_a := foot + Vector3(0.25, 0, 0)
 	var lad_b := Vector3(-12.45, G, 96.0)
 	var over := Vector3(-13.9, G, 96.0)
-	act(foot + Vector3(0.7, 0.9, 0), 1.7, "[F] Leo thang gỗ lên gác", T.climb_ladder.bind(lad_a, lad_b, over, true))
-	act(over + Vector3(0, 0.9, 0), 1.5, "[F] Leo thang gỗ xuống", T.climb_ladder.bind(lad_a, lad_b, over, false))
+	act(foot + Vector3(0.7, 0.9, 0), 1.7, "[F] Leo thang gỗ lên gác", T.climb_ladder.bind(lad_a, lad_b, over, true, foot, top))
+	act(over + Vector3(0, 0.9, 0), 1.5, "[F] Leo thang gỗ xuống", T.climb_ladder.bind(lad_a, lad_b, over, false, foot, top))
 
 
 # ---------- Hai gian bên ----------

@@ -1801,7 +1801,9 @@ func _house_ladder(at: Vector2, yaw: float, base_y: float, top: float) -> void:
 	mi.rotation.y = yaw
 	mi.visibility_range_end = 260.0
 	add_child(mi)
-	holds.append([position + Vector3(at.x, foot, at.y), 0.75, h + 0.6, true])
+	# Phần tử thứ năm: bản ghi thang cho tay chân bám đúng bậc (LadderLine); mặt thang quay ra +X của căn nhà.
+	holds.append([position + Vector3(at.x, foot, at.y), 0.75, h + 0.6, true, {"foot": position + Vector3(at.x, foot, at.y), "up": Vector3.UP,
+		"first": 0.3, "gap": 0.32, "len": key - 0.1, "out": Vector3(cos(yaw), 0, -sin(yaw)), "rad": 0.025, "back": 0.05, "ground": position.y + foot}])
 
 
 func _house(l2: Vector2, yaw: float, W: int, D: int, floors: int, brick_ground: bool, variant: int) -> bool:
@@ -2781,6 +2783,8 @@ func _build_tower(c: Vector2) -> void:
 		"base": Vector3(position.x + base.x, base.y, position.z + base.z),
 		"top": Vector3(position.x + top.x, top.y, position.z + top.z),
 		"name": tr("Tháp canh %s") % tr(str(def["name"])),
+		"ladder": LadderLine.moved({"foot": foot, "up": up, "first": 0.35, "gap": 0.38, "len": ln, "out": fz, "ground": base.y,
+			"top": g + TOWER_H, "rail_up": 0.8}, Transform3D(Basis(), Vector3(position.x, 0, position.z))),
 	})
 	# Cờ trên nóc
 	_add_prop("flag-pennant", o + Vector3(0, TOWER_H + 3.9, 0), yaw, 1.4)

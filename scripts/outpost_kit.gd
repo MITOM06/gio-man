@@ -391,7 +391,8 @@ func watchtower(at: Vector2, face: Vector2) -> void:
 		bt.cyl(m_timber(), c2 - fx * 0.3, c2 + fx * 0.3, 0.028, 0.028, 5, false)
 		yy2 += 0.32
 	var world_at := isl.position + to_isl * Vector3(lad.x, foot_y, lad.y)
-	isl.holds.append([world_at, 0.75, deck - foot_y + 0.6, true])
+	isl.holds.append([world_at, 0.75, deck - foot_y + 0.6, true, {"foot": world_at, "up": Vector3.UP, "first": 0.3, "gap": 0.32,
+		"len": deck - foot_y, "out": to_isl.basis * fz, "rad": 0.028, "back": 0.05, "ground": world_at.y, "top": world_at.y + deck - foot_y}])
 	lantern(o + Vector3(0, 1.85, 0))
 
 

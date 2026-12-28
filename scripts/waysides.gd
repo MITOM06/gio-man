@@ -409,7 +409,9 @@ func _guard_post() -> void:
 	var deck_y := 5.0 + maxf(k.y_of(Vector2(-8.0, -6.0)), 0.0)
 	var base := k.p3(Vector2(-6.4 + 0.45, -6.0))
 	(_L["climbs"] as Array).append({"a": k.p3(Vector2(-6.2, -6.0)), "b": Vector3(-6.45, deck_y, -6.0),
-		"base": base, "top": Vector3(-7.4, deck_y + 0.05, -6.0)})
+		"base": base, "top": Vector3(-7.4, deck_y + 0.05, -6.0),
+		"ladder": {"foot": k.p3(Vector2(-6.4, -6.0)), "up": Vector3.UP, "first": 0.3, "gap": 0.32, "len": deck_y - k.p3(Vector2(-6.4, -6.0)).y,
+			"out": Vector3.RIGHT, "rad": 0.028, "deep": 0.028, "ground": base.y, "top": deck_y, "rail_up": 0.85}})
 	k.palisade(Vector2(-13.0, -12.5), Vector2(13.0, -12.5), Vector2(0, 1), 2.6)
 	k.palisade(Vector2(-13.0, -12.5), Vector2(-13.0, 3.0), Vector2(1, 0), 2.6)
 	k.palisade(Vector2(13.0, -12.5), Vector2(13.0, 3.0), Vector2(-1, 0), 2.6)
@@ -552,7 +554,8 @@ func foot_options(p: Vector3) -> Array:
 			out.append([p.distance_to(xf * (it.at as Vector3)), 2.2, {"type": "wayside", "item": it, "text": tr(str(it.text))}])
 		for cl: Dictionary in L["climbs"]:
 			var tw := {"a": xf * (cl.a as Vector3), "b": xf * (cl.b as Vector3), "base": xf * (cl.base as Vector3), "top": xf * (cl.top as Vector3),
-				"exit_base": xf * (cl.base as Vector3), "exit_top": xf * (cl.top as Vector3), "name": tr("chòi gác"), "wayside": true}
+				"exit_base": xf * (cl.base as Vector3), "exit_top": xf * (cl.top as Vector3), "name": tr("chòi gác"), "wayside": true,
+				"ladder": LadderLine.moved(cl.ladder, xf)}
 			out.append([p.distance_to(tw.base), 2.4, {"type": "tower_up", "tower": tw, "text": tr("[F] Leo lên %s") % tw.name}])
 			out.append([p.distance_to(tw.top), 2.0, {"type": "tower_down", "tower": tw, "text": tr("[F] Leo xuống")}])
 	return out

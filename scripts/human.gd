@@ -31,7 +31,7 @@ const A_HIT := "Hit_Chest"
 const A_DEATH := "Death01"
 const A_DRIVE := "Driving"
 const A_SWIM := "Swim_Fwd"
-const A_CLIMB := "Swim_Idle"     # đứng thẳng, hai tay quạt phía trước: dùng tạm làm động tác leo
+const A_CLIMB := "Swim_Idle"     # đứng nước tại chỗ: thân đứng, hai tay quạt phía trước (KHÔNG dùng cho leo thang)
 const A_SIT := "Sitting_Idle"
 const A_TALK := "Idle_Talking"
 const A_INTERACT := "Interact"
@@ -117,6 +117,9 @@ var tick_every := 1
 var phase := randi() % 4
 var acc := 0.0
 var _climb: ClimbPose
+var _steps: StepFeet
+var _steps_touch := 0
+var _low: LowPose                # khom mà ngắm / bắn / nạp: dựng thân trên dậy trên hai chân đang quỳ
 var _climb_mode := ""
 var _climb_target := 0.0
 var _upper: UpperBody
@@ -693,6 +696,7 @@ func _sync_rig() -> void:
 	rig.refresh()
 	if bool(Weapons.GUNS[gun_id].two) and _aim == null:
 		_aim = AimPose.new()
+		_aim.low = _low
 		skeleton.add_child(_aim)
 		order_modifiers()
 	if _aim != null:
@@ -708,6 +712,10 @@ func acts() -> HumanAct:
 
 ## Thứ tự đè dáng: thân trên → cầm súng hai tay → leo → động tác tay (chạm vật nên phải tính sau cùng).
 func order_modifiers() -> void:
+	if _low != null:
+		skeleton.move_child(_low, -1)
+	if _steps != null:
+		skeleton.move_child(_steps, -1)
 	if _upper != null:
 		skeleton.move_child(_upper, -1)
 	if _aim != null:
@@ -1158,7 +1166,7 @@ func set_climb(mode: String, phase: float, progress := 0.0) -> void:
 		_climb.phase = phase
 		_climb_target = 1.0
 		if _climb_mode == "mantle" or _climb_mode == "":
-			play(A_CLIMB, 0.15)
+			play(A_IDLE, 0.15)
 	elif mode == "mantle":
 		_climb_target = 0.0
 		if anim.has_animation(A_MANTLE):
@@ -1180,6 +1188,50 @@ func set_climb(mode: String, phase: float, progress := 0.0) -> void:
 			play(A_IDLE, 0.15)
 	_climb_mode = mode
 	set_process(true)
+
+
+## Đang bước trên bậc: gọi mỗi khung với hàm cao độ mặt bậc (toàn cục); ngừng gọi thì chân tự trở lại dáng đi phẳng.
+func set_steps(ground: Callable) -> void:
+	if _steps == null:
+		_steps = StepFeet.new()
+		skeleton.add_child(_steps)
+		order_modifiers()
+	_steps.ground = ground
+	_steps.want = 1.0
+	_steps_touch = Time.get_ticks_msec()
+	set_process(true)
+
+
+func step_feet() -> StepFeet:
+	return _steps
+
+
+## Leo thang thật: người (node này) đã được đặt ở line.frame(s); tay chân tự bám đúng bậc. space: hệ toạ độ của thang
+## (tàu, hoặc IDENTITY nếu là thế giới); v: tốc độ dọc thang (m/s, âm = xuống). Trả về số lần chân vừa đặt xuống bậc.
+func set_ladder(line: LadderLine, s: float, v: float, space: Transform3D, delta: float) -> int:
+	if _climb == null:
+		_climb = ClimbPose.new()
+		skeleton.add_child(_climb)
+		order_modifiers()
+	_upper_target = 0.0
+	if _climb_mode != "ladder":
+		if _climb_mode != "mantle":
+			play(A_IDLE, 0.15)
+		if _climb_mode != "wall":
+			_climb.limbs = []
+		_climb.mode = "ladder"
+		_climb_mode = "ladder"
+	_climb_target = 1.0
+	set_process(true)
+	_climb.step(line, s, v, skeleton.global_transform.affine_inverse() * space, delta)
+	var n := _climb.planted
+	_climb.planted = 0
+	return n
+
+
+## Dáng leo đang dùng (kịch bản thử đọc khoảng cách tay chân tới bậc).
+func climb_pose() -> ClimbPose:
+	return _climb
 
 
 func climbing() -> bool:
@@ -1226,7 +1278,23 @@ func set_upper(anim_name: String, weight := 1.0, pitch := 0.0, time := -1.0) -> 
 	_upper_auto = time < 0.0
 	if not _upper_auto:
 		_upper.time = time
+	if _low == null and _low_wanted():
+		_low = LowPose.new()
+		skeleton.add_child(_low)
+		_upper.low = _low
+		order_modifiers()
+		if _aim != null:
+			_aim.low = _low
 	set_process(true)
+
+
+## Chân đang khom mà thân trên phải cầm súng (ngắm, bắn, nạp đạn).
+func _low_wanted() -> bool:
+	return _upper_target > 0.0 and _cur.begins_with("Crouch") and _upper_name in [A_PISTOL_AIM, A_PISTOL_SHOOT, A_IDLE]
+
+
+func low_pose() -> LowPose:
+	return _low
 
 
 func upper_active() -> bool:
@@ -1251,6 +1319,18 @@ func _process(delta: float) -> void:
 			else:
 				_upper.time = minf(_upper.time, _upper.anim.length)
 		busy = busy or _upper.weight > 0.0 or _upper_target > 0.0
+	if _low != null:
+		_low.want = 1.0 if _low_wanted() else 0.0
+		busy = busy or _low.want > 0.0 or _low.weight > 0.0
+	if _steps != null:
+		if _steps.want > 0.0 and Time.get_ticks_msec() - _steps_touch > 150:
+			_steps.want = 0.0
+		busy = busy or _steps.want > 0.0 or _steps.weight > 0.0
+	if _climb_mode == "ladder" and _cur == A_MANTLE and _climb.weight >= 1.0:
+		# Vừa thả người từ mép sàn xuống thang: giữ dáng đu tới khi tay chân đã bám hẳn rồi mới đổi hoạt cảnh nền.
+		anim.speed_scale = 1.0
+		_cur = ""
+		play(A_IDLE, 0.0)
 	if not busy:
 		set_process(false)
 

@@ -758,6 +758,36 @@ static func stair_at(p: Dictionary, pos: Vector3) -> Dictionary:
 	return {}
 
 
+## Mặt nấc cầu thang (y) dưới điểm pos, khớp ShipBuilder._stairs và _hold_stair. NAN = pos không ở trên cầu thang.
+## Người vẫn đi trên mặt dốc (floor_y); chỗ này để từng bàn chân đặt đúng nấc.
+static func step_y(p: Dictionary, pos: Vector3) -> float:
+	var s := stair_at(p, pos)
+	if not s.is_empty():
+		var i: int = s.i
+		var upper: float = floor_y(p, 0.0, float(s.z_top)) if i == 1 else level_y(p, i - 1)
+		var k := clampf((pos.z - float(s.z_top)) / (float(s.z_bot) - float(s.z_top)), 0.0, 0.999)
+		return lerpf(upper, level_y(p, i), (floorf(k * 13.0) + 0.5) / 13.0) + 0.005
+	var t := t_of(p, pos.z)
+	var L: float = p.L
+	var qs: float = p.qs
+	var fe: float = p.fe
+	var lo := qs - stair_len(p) / L
+	var hi := qs
+	var aft := true
+	if fe > 0.0 and t > fe and t < fe + fore_stair_len(p) / L:
+		lo = fe
+		hi = fe + fore_stair_len(p) / L
+		aft = false
+	elif not (t < hi and t > lo):
+		return NAN
+	if absf(pos.x) < stair_inner(p, t) or pos.y < ShipBuilder.deck_y(p, t) - STEP_MAX:
+		return NAN
+	var y_high := ShipBuilder.deck_y(p, qs + 0.001) if aft else ShipBuilder.deck_y(p, fe - 0.001)
+	var n := maxi(3, int(ceil((y_high - ShipBuilder.deck_y(p, (lo + hi) * 0.5)) / 0.21)))
+	var kk := (floorf((t - lo) / (hi - lo) * n) + 0.5) / n
+	return lerpf(ShipBuilder.deck_y(p, lerpf(lo, hi, kk)), y_high, kk if aft else 1.0 - kk) + 0.035
+
+
 static func _ramp_y(p: Dictionary, s: Dictionary, x: float, z: float) -> float:
 	var i: int = s.i
 	var upper: float = floor_y(p, x, float(s.z_top)) if i == 1 else level_y(p, i - 1)

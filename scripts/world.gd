@@ -8894,6 +8894,18 @@ func hold_at(at: Vector3) -> bool:
 	return false
 
 
+## Cái thang (có bậc thật) ở điểm at, hoặc null.
+func ladder_at(at: Vector3) -> LadderLine:
+	for isl: Island in islands:
+		if not isl.near(at, 5.0):
+			continue
+		for h: Array in isl.holds:
+			var c: Vector3 = h[0]
+			if h.size() > 4 and Vector2(at.x - c.x, at.z - c.z).length() <= float(h[1]) and at.y >= c.y - 0.5 and at.y <= c.y + float(h[2]):
+				return LadderLine.straight(h[4])
+	return null
+
+
 ## Thử: bơi sát mạn tàu mình, bơi vào thân tàu để bám rồi giữ W leo lên boong.
 func _test_climb_aboard() -> void:
 	var sh := player_ship
@@ -8982,6 +8994,8 @@ func _run_scenario() -> void:
 			await load("res://tools/dondich_test.gd").run(self)
 		"dongtac":
 			await (load("res://tools/dongtac_test.gd") as Script).call("run", self)
+		"aq3":
+			await (load("res://tools/aq3_test.gd") as Script).call("run", self)
 		"trangphuc":
 			await (load("res://tools/trangphuc_test.gd") as Script).call("run", self)
 		"leo":
