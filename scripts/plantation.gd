@@ -678,7 +678,7 @@ func cut(id: String, i: int) -> void:
 	b["cut"] = true
 	if is_instance_valid(b["rope"]):
 		(b["rope"] as Node).queue_free()
-	Sfx.play("footstep", b["at"], -6.0)
+	Sfx.play("rope", b["at"], -4.0, 1.3)
 	var left := ((live[id] as Dictionary)["bells"] as Array).filter(func(x: Dictionary) -> bool: return not bool(x["cut"])).size()
 	Game.say(tr("Đã cắt dây chuông. Không ai gọi được viện binh nữa.") if left == 0 else tr("Đã cắt dây chuông này. Còn một chuông nữa."))
 

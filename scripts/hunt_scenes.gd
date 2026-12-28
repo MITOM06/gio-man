@@ -216,7 +216,7 @@ func do_finale(delta: float) -> void:
 ## Hô to "Nhảy!": tiếng hô (audio/voice/jump.wav nếu có), tiếng báo động và chữ thoại ngắn.
 func _shout() -> void:
 	Sfx.shout("jump", 1.0)
-	Sfx.play("alert", _b, 4.0, 1.15)
+	Sfx.play("fish_alert", _b, 4.0, 1.15)
 	if _caption == null:
 		_caption = UIStyle.label("", 54, Color(1.0, 0.93, 0.78), "bold", true)
 		_caption.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -293,7 +293,8 @@ func _shatter() -> void:
 	sp.planks(at, _a * 0.6 + Vector3.UP * 1.2, 10, red, FX.RAW_WOOD, 0.75, 0.6)
 	FX.splash(h.world, Vector3(at.x, Waves.height(at.x, at.z), at.z), 1.5)
 	Sfx.play("hit", at, 9.0, 0.8)
-	Sfx.play("splash", at, 6.0)
+	Sfx.play("wood_break", at, 6.0)
+	Sfx.play("splash_big", at, 4.0)
 	Sfx.play("sink", at, -4.0)
 	FX.shake(0.9, 0.7)
 	FX.hit_stop(0.09)

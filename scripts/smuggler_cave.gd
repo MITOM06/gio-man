@@ -90,6 +90,7 @@ static func build_all(w: Node, defs: Array) -> void:
 
 func _ready() -> void:
 	name = str(def["id"])
+	add_to_group("smuggler_cave")
 	position = Vector3(float(def["x"]), 0.0, float(def["z"]))
 	rotation.y = float(def["yaw"])
 	_inv = global_transform.affine_inverse()

@@ -32,7 +32,7 @@ func _ready() -> void:
 
 func _explode(at: Vector3) -> void:
 	FX.explosion(get_parent(), at, 0.7)
-	Sfx.play("cannon", at, 4.0)
+	Sfx.play("cannon_big", at, 2.0)
 	# Đạn nổ lan làm nổ luôn thùng thuốc trong tầm.
 	for n: Node in get_tree().get_nodes_in_group(FireBarrel.GROUP):
 		if (n as FireBarrel).centre().distance_to(at) < splash_radius:
@@ -75,7 +75,7 @@ func _physics_process(delta: float) -> void:
 		elif helper and c is Ship and not PortBattery.is_raider(c as Ship):
 			# Pháo cảng bắn trượt trúng tàu khác: không tính, không thì tàu đó tưởng người chơi bắn mà quay sang đánh.
 			FX.splash(get_parent(), Vector3(hp.x, Waves.height(hp.x, hp.z), hp.z))
-			Sfx.play("splash", hp, -6.0)
+			Sfx.play("splash_big", hp, -5.0)
 		elif c.has_method("take_damage"):
 			if chain and c is Ship:
 				(c as Ship).slow_t = Ship.CHAIN_SLOW
@@ -94,7 +94,7 @@ func _physics_process(delta: float) -> void:
 			queue_free()
 			return
 		FX.splash(get_parent(), Vector3(to.x, Waves.height(to.x, to.z), to.z))
-		Sfx.play("splash", to, -6.0)
+		Sfx.play("splash_big", to, -5.0)
 		queue_free()
 		return
 	life -= delta

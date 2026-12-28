@@ -198,7 +198,7 @@ func set_door(e: Dictionary, on: bool, i := 0) -> void:
 		return
 	d["want"] = w
 	d["idle"] = 0.0
-	Sfx.play("creak", (e["xf"] as Transform3D) * Vector3(float(d["x"]), 1.2, float(d["z"])), -5.0, 0.85)
+	Sfx.play("door_open" if on else "door_close", (e["xf"] as Transform3D) * Vector3(float(d["x"]), 1.2, float(d["z"])), -4.0, 0.85)
 
 
 func _physics_process(delta: float) -> void:

@@ -987,7 +987,7 @@ func tear_poster() -> bool:
 	if Game.notoriety < 0.25:
 		return false
 	var ch: PlayerCharacter = world.get("character")
-	Sfx.play("ui", null, -4.0, 0.7)
+	Sfx.play("paper", null, -3.0)
 	if _guard_sees(18.0):
 		world.call("_add_notoriety", 0.25, tr("xé cáo thị trước mặt lính"))
 		return false

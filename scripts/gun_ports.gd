@@ -59,7 +59,7 @@ func step(delta: float) -> void:
 	if ship.sinking or run == want:
 		return
 	if run == 0.0 or run == 1.0:
-		Sfx.play("chest_open", ship.global_position, -4.0)
+		Sfx.play("gunport", ship.global_position, 0.0)
 	run = move_toward(run, want, delta / TIME)
 	apply()
 

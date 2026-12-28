@@ -271,7 +271,7 @@ func _fx(s: Ship, side: Vector2, power: float, big: float) -> void:
 	var mid := xf * (Vector3(side.x * s.half_beam, 0.0, -side.y * s.half_len * 0.85))
 	mid.y = Waves.height(mid.x, mid.z)
 	FX.splash(world, mid, lerpf(1.0, 1.6, big) * power)
-	Sfx.play("splash", mid, 5.0 * power)
+	Sfx.play("splash_big", mid, 5.0 * power)
 	Sfx.play("creak", mid, -2.0)
 
 

@@ -78,18 +78,18 @@ func _process(delta: float) -> void:
 			turn = minf(most, turn + delta / 0.65)
 			if _snd <= 0.0:
 				_snd = 0.16
-				Sfx.play("ui", null, -22.0, 0.55 + 0.3 * turn)
+				Sfx.play("lock_pick", null, -12.0, 0.7 + 0.3 * turn)
 		elif most < 1.0:
 			strain += delta * (0.75 + 0.22 * level)
 			if _snd <= 0.0:
 				_snd = 0.11
-				Sfx.play("reload", null, -24.0, 1.7)
+				Sfx.play("lock_pick", null, -9.0, 1.35)
 			if strain >= 1.0:
 				_break()
 		if turn >= 1.0:
 			_flash = 1.0
 			pin += 1
-			Sfx.play("reload", null, -9.0, 1.35)
+			Sfx.play("lock_open", null, -7.0, 1.2)
 			pin_set.emit()
 			if pin >= pins():
 				holding = false
@@ -109,7 +109,7 @@ func _break() -> void:
 	strain = 0.0
 	turn = 0.0
 	holding = false
-	Sfx.play("hit", null, -14.0, 1.9)
+	Sfx.play("load_cock", null, -2.0, 1.5)
 	pick_broken.emit()
 	if int(picks_left.call()) <= 0:
 		done.emit(false)

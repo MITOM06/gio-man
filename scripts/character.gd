@@ -772,7 +772,7 @@ func shoot() -> void:
 	var dir := -camera.global_transform.basis.z
 	FX.pistol_smoke(world, human.muzzle_position(), dir)
 	FX.kick(0.03 if bool(gun.two) else 0.022, randf_range(-0.008, 0.008))
-	Sfx.play("pistol", global_position, 6.0 if bool(gun.two) else 2.0)
+	Sfx.play("musket" if bool(gun.two) else "pistol", global_position, 1.0)
 	for i in int(gun.pellets):
 		var d := dir
 		var spread: float = gun.spread
@@ -1203,7 +1203,7 @@ func _physics_process(delta: float) -> void:
 		_step_t -= delta * (spd / JOG)
 		if _step_t <= 0.0:
 			_step_t = 0.36
-			Sfx.play("footstep", global_position, -14.0)
+			Sfx.play(GroundSound.step(world, self), global_position, -7.0)
 
 
 func _move_land(delta: float, move: Vector3, spd: float, blocked: bool) -> void:
@@ -1521,8 +1521,14 @@ func _do_swim(delta: float, ix: float, iy: float, move: Vector3, blocked: bool) 
 	if vert < 0.0 or depth > 1.2:
 		_dived = true
 	elif depth < 0.3:
+		if _dived and breath < 0.45:
+			Sfx.play("gasp", p, -4.0)
 		_dived = false
 	var sub := depth > 0.5 and _dived
+	_step_t -= delta if moving or sub else 0.0
+	if _step_t <= 0.0:
+		_step_t = 2.4 if sub else (0.75 if fast else 1.05)
+		Sfx.play("bubbles" if sub else "swim", p, -9.0)
 	if sub:
 		var cf := -camera.global_transform.basis.z
 		var cr := camera.global_transform.basis.x
@@ -2104,7 +2110,7 @@ func _cross_to(other: Ship, side: float) -> void:
 		"t": 0.0, "dur": 0.75 + flat.length() * 0.06, "grab": true, "oside": oside, "gt": ot}
 	_show_swing_rope()
 	Sfx.play("sail", global_position, -2.0)
-	Sfx.play("board", global_position, -6.0)
+	Sfx.play("rope", global_position, -2.0)
 
 
 func _show_swing_rope() -> void:
@@ -2169,7 +2175,7 @@ func _start_swing(other: Ship, side: float) -> void:
 	_swing = {"from": start, "to": dest, "to_l": dest_l, "ship": other, "home": home, "anchor": anchor, "t": 0.0, "dur": 0.75 + flat.length() * 0.06}
 	_show_swing_rope()
 	Sfx.play("sail", global_position, -2.0)
-	Sfx.play("board", global_position, -6.0)
+	Sfx.play("rope", global_position, -2.0)
 
 
 func _do_swing(delta: float) -> void:

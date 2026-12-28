@@ -35,6 +35,17 @@ func _ready() -> void:
 	_slider(v, "Âm lượng chung", 0.0, 1.0, Settings.vol_master, func(x: float) -> void: Settings.vol_master = x)
 	_slider(v, "Nhạc", 0.0, 1.0, Settings.vol_music, func(x: float) -> void: Settings.vol_music = x)
 	_slider(v, "Hiệu ứng", 0.0, 1.0, Settings.vol_sfx, func(x: float) -> void: Settings.vol_sfx = x)
+	# CC BY 4.0: bắt buộc ghi tên tác giả nhạc. Tên từng bài ở chú thích khi rê chuột và trong licenses/audio-SOURCES.md.
+	var cr := label(tr("Nhạc (giấy phép CC BY 4.0): %s") % "Scott Buckley (scottbuckley.com.au), Shane Ivers (silvermansound.com), Kevin MacLeod (incompetech.com)", 13)
+	cr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cr.custom_minimum_size = Vector2(560, 0)
+	cr.modulate.a = 0.75
+	cr.mouse_filter = Control.MOUSE_FILTER_PASS
+	cr.tooltip_text = "Scott Buckley: The Great Sea, Three Sheets To The Wind, Into the Wilds, Hunted, Legionnaire (2022), Fate and Fortune, Jubilee\n" \
+		+ "Shane Ivers: The Buccaneer's Haul, Voyage of Discovery, The Kraken's Pursuit, Rum 'n' the Barrel\n" \
+		+ "Kevin MacLeod: Five Armies, Clenched Teeth, Stormfront, Hidden Agenda, Mysterioso March, Minstrel Guild\n" \
+		+ "https://creativecommons.org/licenses/by/4.0/"
+	v.add_child(cr)
 	v.add_child(UIStyle.rule())
 	v.add_child(label(tr("Hình ảnh & ngôn ngữ"), 17, GOLD, "bold"))
 	var h := HBoxContainer.new()

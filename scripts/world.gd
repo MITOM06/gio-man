@@ -388,7 +388,7 @@ func _ready() -> void:
 	for i in MAX_ENEMIES - 2:
 		_spawn_enemy(false)
 
-	_music("music_sea")
+	_music("music_main")
 	Game.say(tr("Chào thuyền trưởng. Nhấn W để nhổ neo và kéo buồm."))
 	if _testing:
 		_run_scenario.call_deferred()
@@ -1534,7 +1534,7 @@ func man_gun(g: Vector2i) -> void:
 			range_ = GunLay.reach(from.y, GunLay.elev(best, GunLay.hull(e_v, Vector3.ZERO).y - from.y))
 			character.cam_yaw = atan2(-to.x, -to.z)
 	character.cam_pitch = _pitch_for(minf(range_, GUN_FAR), GunLay.near(from.y))
-	Sfx.play("chest_open", character.global_position, -8.0)
+	Sfx.play("gunport", character.global_position, -5.0)
 
 
 func leave_gun() -> void:
@@ -1775,7 +1775,7 @@ func swivel_fire() -> bool:
 	FX.pistol_smoke(self, muzzle + dir * 1.1 + Vector3(0, -0.2, 0), dir, false)
 	FX.muzzle_blast(self, muzzle, dir, 0.35, true)
 	FX.shake(0.12, 0.18)
-	Sfx.play("cannon", muzzle, -3.0)
+	Sfx.play("cannon_small", muzzle, -3.0)
 	_grapeshot(from, dir)
 	var keg := FireBarrel.on_segment(get_tree(), muzzle, muzzle + dir * Swivel.RANGE, 0.6)
 	if keg != null:
@@ -1877,7 +1877,7 @@ func man_stern() -> void:
 	character.cam_pitch = 0.0
 	character.yaw = 0.0
 	character.human.visible = false
-	Sfx.play("chest_open", character.global_position, -8.0)
+	Sfx.play("gunport", character.global_position, -5.0)
 
 
 func leave_stern() -> void:
@@ -2116,7 +2116,8 @@ func dig_treasure() -> void:
 	character.human.play("u2/Farm_Harvest", 0.1)
 	for i in 3:
 		FX.dust(self, at + Vector3(randf_range(-0.6, 0.6), 0.2, randf_range(-0.6, 0.6)))
-	Sfx.play("chest_open")
+	Sfx.play("dig")
+	Sfx.play("chest_open", null, -6.0)
 	var gold := int(Treasure.dig_gold(Game.tier(Game.current), randf()) * (1.0 + Mates.bonus("loot")))
 	Game.add_gold(gold)
 	Economy.add_res("rum", 6)
@@ -2127,7 +2128,7 @@ func dig_treasure() -> void:
 	if id != "" and randf() < 0.5:
 		Mates.add_shards(id, 3)
 		extra = tr(", 3 mảnh %s") % tr(str(Mates.info(id).name))
-	Sfx.play("coin")
+	Sfx.play("coins_big")
 	Game.say(tr("Đào trúng kho! +%s vàng, 6 rượu rum%s.") % [HUD.fmt(gold), extra])
 	Game.save_game()
 
@@ -2760,7 +2761,7 @@ func drop_barrel() -> void:
 	add_child(b)
 	b.global_position = s.global_position - s.forward() * (s.half_len + 3.5)
 	Sfx.shout("barrel", 2.0)
-	Sfx.play("splash", b.global_position, -2.0)
+	Sfx.play("splash", b.global_position, -2.0, 0.85)
 
 
 func _update_barrels(delta: float) -> void:
@@ -2811,7 +2812,7 @@ func plant_keg() -> PowderKeg:
 	k.position = lp
 	k.rotation.y = randf() * TAU
 	kegs.append(k)
-	Sfx.play("chest_open", k.global_position, -4.0)
+	Sfx.play("barrel", k.global_position, 0.0)
 	if k.powder:
 		Game.say(tr("Gài thuốc nổ vào KHO THUỐC SÚNG! Ngòi %d giây: chạy khỏi tàu, nổ là cả tàu tung lên!") % int(k.fuse))
 	else:
@@ -3503,7 +3504,8 @@ func feast() -> void:
 	Game.res["rum"] = have - need
 	add_morale(Crew.FEAST_GAIN)
 	player_ship.work_rate = Crew.work_rate(Game.morale)
-	Sfx.play("chest_open")
+	Sfx.play("cheer", null, -4.0)
+	Sfx.play("clink", null, -4.0)
 	Game.say(tr("Rượu ra bàn! Nhuệ khí %d.") % int(round(Game.morale)))
 	Game.save_game()
 
@@ -3833,7 +3835,7 @@ func _add_notoriety(amount: float, why: String) -> void:
 	Game.notoriety = clampf(Game.notoriety + amount, 0.0, 4.0)
 	var after := int(Game.notoriety)
 	if after > before:
-		Sfx.play("alert", null, -6.0)
+		Sfx.play("bounty", null, -4.0)
 		Game.say(tr("Truy nã tăng lên %d sao: %s. Tàu tuần tra sẽ săn bạn.") % [after, why])
 		_hunt_t = minf(_hunt_t, 8.0)
 
@@ -4299,6 +4301,7 @@ func _do_land(opt: Dictionary) -> void:
 	clear_course()
 	combat_manual = false
 	Sfx.shout("anchor_down", 3.0)
+	Sfx.play("anchor_down", null, -5.0)
 	player_ship.sail_level = 0
 	player_ship.speed = 0.0
 	player_ship.anchored = true
@@ -4608,7 +4611,8 @@ func _check_boarding() -> void:
 	_award_legend(e)
 	Game.add_gold(reward)
 	Game.sunk_count += 1
-	Sfx.play("coin")
+	Sfx.play("cheer", null, -3.0)
+	Sfx.play("coins_big", null, -4.0)
 	Game.say(tr("Chiếm tàu thành công: +%s vàng.") % HUD.fmt(reward))
 	if Game.charges < PowderKeg.MAX:
 		Game.charges += 1
@@ -4885,6 +4889,7 @@ func _sail_step(dir: int) -> void:
 		else:
 			if s.anchored:
 				Sfx.shout("anchor_up", 3.0)
+				Sfx.play("anchor_up", s.global_position, -5.0)
 			else:
 				Sfx.shout("sail_full" if s.sail_target >= 1 else "sail_half", 2.0)
 			s.anchored = false
@@ -5190,7 +5195,7 @@ func use_tool(aim := Vector3.ZERO) -> void:
 	var from := ch.global_position + Vector3(0, 1.45, 0)
 	if id == "khoi":
 		_smokes.append(Gadgets.smoke_cloud(host, ch.global_position))
-		Sfx.play("pistol", ch.global_position, -8.0)
+		Sfx.play("fire", ch.global_position, -6.0, 1.3)
 		for c_v in foes_of(ch):
 			if is_instance_valid(c_v) and c_v is Fighter and (c_v as Fighter).global_position.distance_to(ch.global_position) < Gadgets.SMOKE_R + 3.0:
 				(c_v as Fighter).blind(4.0)
@@ -5668,7 +5673,7 @@ func _interact_do(opt: Dictionary) -> void:
 			if is_instance_valid(_land_island):
 				_land_island.chests.erase(c)      # rương mở nằm lại, không biến mất trước mắt
 			Sfx.play("chest_open")
-			Sfx.play("coin")
+			Sfx.play("coins_big")
 			var cargo3 := Economy.loot_cargo("pirate", 1, 0.8)
 			Game.say(tr("Rương kho báu: +%s vàng%s.") % [HUD.fmt(g), (", " + cargo3) if cargo3 != "" else ""])
 			Game.save_game()
@@ -5696,7 +5701,7 @@ func _interact_do(opt: Dictionary) -> void:
 			var did: String = _foot_opt["id"]
 			var sd2 := ch.ship
 			sd2.set_door(did, not sd2.door_wanted(did))
-			Sfx.play("chest_open", ch.global_position, -6.0)
+			Sfx.play("door_open" if sd2.door_wanted(did) else "door_close", ch.global_position, -4.0)
 		"brig":
 			hud.open_prisoners()
 		"mate":
@@ -5753,7 +5758,7 @@ func _interact_do(opt: Dictionary) -> void:
 			quest_event("on_chest_opened", [c3["id"]])
 			((_foot_opt["site"] as Node).get("chests") as Array).erase(c3)
 			Sfx.play("chest_open")
-			Sfx.play("coin")
+			Sfx.play("coins_big")
 			Game.say(tr("Rương dưới đáy biển: +%s vàng.") % HUD.fmt(g3))
 			if bool(c3.get("map", false)):
 				maybe_map_piece(1.0)
@@ -8992,6 +8997,8 @@ func _run_scenario() -> void:
 			await (load("res://tools/tratron_test.gd") as Script).call("run", self)
 		"diemcao":
 			await (load("res://tools/diemcao_test.gd") as Script).call("run", self)
+		"amthanh":
+			await (load("res://tools/amthanh_test.gd") as Script).call("run", self)
 		"hatthuyen":
 			await (load("res://tools/hatthuyen_test.gd") as Script).call("run", self)
 		"doantau":

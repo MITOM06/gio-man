@@ -47,6 +47,7 @@ func _row_btns(parent: Control, btns: Array) -> void:
 
 ## Một lá thư trên nền giấy cũ. lines: dòng phần thưởng vừa nhận (rỗng khi đọc lại).
 func show_letter(id: String, lines: Array) -> void:
+	Sfx.play("paper", null, -4.0)
 	mode = "letter"
 	_clear()
 	var l := Bottles.letter(id)

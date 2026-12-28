@@ -181,7 +181,9 @@ func _die() -> void:
 	_speed = 0.0
 	_mat.set_shader_parameter("stride", 0.0)
 	_mat.set_shader_parameter("slither", 0.0)
-	Sfx.play("hit", global_position, -4.0 if kind in ["lon", "sau", "nai"] else -10.0)
+	Sfx.play("body_fall", global_position, -2.0 if kind in ["lon", "sau", "nai"] else -8.0)
+	if kind in ["lon", "de"]:
+		Sfx.play("pig" if kind == "lon" else "goat", global_position, -3.0, 0.9)
 	# Ngã nghiêng thì thân choán rộng thêm: đẩy xác ra khỏi gốc cây / vách gần đó.
 	var lie := resolve(global_position, _dir, float(_def["h"]) * 0.5)
 	if lie.x != INF:

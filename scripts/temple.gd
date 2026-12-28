@@ -356,7 +356,7 @@ func _fast(delta: float) -> void:
 			tw.tween_property(n, "position:y", -0.09, 0.12)
 			tw.tween_interval(0.9)
 			tw.tween_property(n, "position:y", 0.0, 0.5)
-	Sfx.play("hit", ch.global_position, -2.0)
+	Sfx.play("sword_hit", ch.global_position, 0.0, 0.8)
 	ch.call("hurt", TRAP_DMG, null, "trap")
 	Game.say(tr("Phiến đá sụt xuống, tên đồng bắn ra từ hai vách! Chỉ bước lên phiến khắc sóng."))
 
@@ -709,7 +709,7 @@ func push_statue() -> void:
 			var plate: Node3D = parts.get("plate")
 			if is_instance_valid(plate):
 				plate.position.y -= 0.07
-			Sfx.play("hit", to_g(Vector3(22.0, DECK, 96.0)), -4.0)
+			Sfx.play("barrel", to_g(Vector3(22.0, DECK, 96.0)), 0.0, 0.6)
 			mark("dc:be_da")
 			Game.say(tr("Tượng chiến binh đá trượt vào phiến đá lõm. Phiến đá lún xuống, có tiếng then nhả sau vách."))
 			_check_door())

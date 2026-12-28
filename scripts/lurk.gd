@@ -449,7 +449,7 @@ func enter(e: Dictionary) -> bool:
 	ch.human.set_upper("", 0.0)
 	var to := c - ch.global_position
 	ch.yaw = atan2(to.x, to.z)
-	Sfx.play("footstep", ch.global_position, -4.0)
+	Sfx.play("step_grass", ch.global_position, 0.0)
 	return true
 
 
@@ -489,8 +489,8 @@ func _puff(at: Vector3, n := 46) -> void:
 	p.global_position = at
 	p.emitting = true
 	get_tree().create_timer(1.8).timeout.connect(p.queue_free)
-	Sfx.play("footstep", at, 0.0)
-	Sfx.play("footstep", at, -5.0)
+	Sfx.play("step_grass", at, 3.0)
+	Sfx.play("step_grass", at, 0.0, 0.8)
 
 
 func _go_in() -> void:

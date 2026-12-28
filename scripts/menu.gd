@@ -47,7 +47,7 @@ func _ready() -> void:
 	_cam.current = true
 	_build_ui()
 	if Sfx.has_method("music"):
-		Sfx.call("music", "music_sea")
+		Sfx.call("music", "music_main")
 	if OS.get_environment("GM_SHOT") != "":
 		await get_tree().create_timer(2.5).timeout
 		await RenderingServer.frame_post_draw

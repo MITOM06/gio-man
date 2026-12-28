@@ -326,7 +326,7 @@ func punch() -> bool:
 	ch.set("_act_t", float(m[3]))
 	ch.human.set_weapon("none")
 	ch.human.restart(m[0], 0.06, float(HITS[m[0]]) / float(m[2]))
-	Sfx.play("board", ch.global_position, -16.0, 1.8)
+	Sfx.play("sword_swing", ch.global_position, -8.0, 0.8)
 	var f := _aim(ch, 2.3)
 	if f != null:
 		var to := f.global_position - ch.global_position
@@ -390,7 +390,7 @@ func _land(ch: PlayerCharacter, m: Array) -> void:
 		if cr.fl != 0 or not c.jobs.has("dung"):
 			# Người ngồi trong băng, người bưng đồ, trên gác: chỉ giật mình.
 			cr.startle(c, ch.global_position)
-			Sfx.play("hit", c.global_position, -12.0, 1.2)
+			Sfx.play("punch", c.global_position, -8.0, 1.1)
 			return
 		if not _drunk.is_empty() and _drunk["c"] != c:
 			_calm(_drunk["c"])
@@ -406,12 +406,12 @@ func _strike(cr: TavernCrowd, c: HallCrowd.Clerk, dmg: float, from: Vector3) -> 
 	var at := c.global_position + Vector3(0, 1.45, 0) - dir.normalized() * 0.15
 	if float(s["gd"]) > 0.0 and s["ph"] != "vung":
 		dmg *= 0.3
-		Sfx.play("hit", at, -10.0, 0.75)
+		Sfx.play("punch", at, -8.0, 0.8)
 	else:
 		# Đang vung tay mà chỉ dính cú thoi nhẹ thì hắn vẫn đấm tiếp.
 		if s["ph"] == "vung" and dmg < 16.0:
 			s["hp"] = float(s["hp"]) - dmg
-			Sfx.play("hit", at, -5.0, 1.1)
+			Sfx.play("punch", at, -4.0, 1.1)
 			FX.kick(0.006, randf_range(-0.008, 0.008))
 			return
 		s["ph"] = "dau"
@@ -419,7 +419,7 @@ func _strike(cr: TavernCrowd, c: HallCrowd.Clerk, dmg: float, from: Vector3) -> 
 		if _turn == c:
 			_turn = null
 		c.human.restart("Hit_Head" if dmg > 16.0 else "Hit_Chest", 0.04, 1.25)
-		Sfx.play("hit", at, -2.0, randf_range(0.85, 1.05))
+		Sfx.play("punch", at, 0.0, randf_range(0.9, 1.05))
 		FX.hit_stop(0.05)
 		FX.kick(0.010, randf_range(-0.012, 0.012))
 		_shove(cr, c, dir.normalized() * 0.22)
@@ -453,7 +453,7 @@ func _take(c: HallCrowd.Clerk) -> void:
 	var to := (c.global_position - ch.global_position) * Vector3(1, 0, 1)
 	var at := ch.global_position + Vector3(0, 1.45, 0) + to.normalized() * 0.2
 	if _block > 0.0 and ch.facing_dir().dot(to.normalized()) > 0.1:
-		Sfx.play("hit", at, -8.0, 0.7)
+		Sfx.play("punch", at, -7.0, 0.75)
 		FX.kick(0.006, 0.010)
 		if _block < PARRY:
 			# Đỡ đúng nhịp: hắn hụt đà, hở người.
@@ -467,7 +467,7 @@ func _take(c: HallCrowd.Clerk) -> void:
 		return
 	ch.hp -= FOE_DMG * ch.max_hp / 100.0
 	ch.set("_regen_cd", 7.0)
-	Sfx.play("hit", at, -1.0, 0.95)
+	Sfx.play("punch", at, 0.0, 0.95)
 	Sfx.play("hurt", ch.global_position, -7.0)
 	FX.shake(0.10, 0.18)
 	FX.kick(0.02, randf_range(-0.03, 0.03))
@@ -748,7 +748,8 @@ func scatter(p: Vector3, dir: Vector3, r: float) -> int:
 		n += 1
 		_fling(q, (dir.normalized() * randf_range(0.9, 2.2) + Vector3(randf_range(-0.7, 0.7), randf_range(1.4, 2.4), randf_range(-0.7, 0.7))))
 	if n > 0:
-		Sfx.play("board", p, -6.0, 1.3)
+		Sfx.play("wood_break", p, -2.0)
+		Sfx.play("clink", p, -4.0)
 	return n
 
 

@@ -178,7 +178,7 @@ func _alarm(p: Vector3, r: float, gun: bool) -> void:
 	_scream(started)
 
 
-## Tiếng la: chưa có tiếng thu riêng, dùng lại tiếng kêu sẵn có nâng cao độ (nữ cao hơn nam).
+## Tiếng la hoảng: nam và nữ có tiếng thu riêng.
 func _scream(who: Array) -> void:
 	var now := Time.get_ticks_msec()
 	if who.is_empty() or now - _scream_ms < 1200:
@@ -190,7 +190,7 @@ func _scream(who: Array) -> void:
 		get_tree().create_timer(0.08 + 0.3 * i + randf() * 0.2, false).timeout.connect(func() -> void:
 			if is_instance_valid(n):
 				stats.scream = int(stats.scream) + 1
-				Sfx.play("hurt", n.global_position, -3.0, voice_pitch(n) * randf_range(1.2, 1.35)))
+				Sfx.play("scream_f" if voice_pitch(n) > 1.1 else "scream_m", n.global_position, -4.0, randf_range(0.95, 1.12)))
 
 
 static func voice_pitch(n: Node) -> float:

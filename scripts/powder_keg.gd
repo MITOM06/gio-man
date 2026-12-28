@@ -263,7 +263,7 @@ func _keg_blast(s: Ship, at: Vector3, lp: Vector3, by: Node, paint: Color) -> vo
 		fx_at = s.visual.global_transform * Vector3(lp.x, ShipBuilder.deck_y(p, ShipLayout.t_of(p, lp.z)) + 0.3, lp.z)
 	FX.explosion(w_node(), fx_at, 1.45)
 	FX.shock_ring(w_node(), fx_at, 46.0)
-	Sfx.play("cannon", fx_at, 10.0)
+	Sfx.play("cannon_big", fx_at, 6.0)
 	Sfx.play("hit", fx_at, 6.0)
 	Splinters.pool(w_node()).spray(fx_at + Vector3.UP * 0.6, Vector3.UP, 26, paint.lerp(FX.RAW_WOOD, 0.2), FX.RAW_WOOD, 1.8, 1.2, 0.0)
 	# Thân tàu: nổ dưới hầm đau hơn (phá vỏ, nước tràn vào).
@@ -283,7 +283,7 @@ func _powder_blast(s: Ship, at: Vector3, lp: Vector3, by: Node, paint: Color) ->
 	FX.explosion(w_node(), at, 1.2)
 	FX.shock_ring(w_node(), deck_at, 80.0)
 	FX.shake(1.2, 1.6, deck_at, 340.0)
-	Sfx.play("cannon", deck_at, 14.0)
+	Sfx.play("cannon_big", deck_at, 8.0)
 	Sfx.play("sink", deck_at, 6.0)
 	Splinters.pool(w_node()).spray(deck_at + Vector3.UP, Vector3.UP, 60, paint.lerp(FX.RAW_WOOD, 0.2), FX.RAW_WOOD, 2.6, 1.7, 0.0)
 	# Ván boong bốc cháy dọc thân trước khi chìm.
@@ -396,7 +396,7 @@ func _run_chain(delta: float) -> void:
 		var at: Vector3 = s.visual.global_transform * lp
 		var sc: float = e.scale
 		FX.explosion(world, at + Vector3.UP * 0.3, sc)
-		Sfx.play("cannon", at, 6.0)
+		Sfx.play("cannon_big", at, 4.0)
 		var by: Node = world.get("player_ship")
 		_damage_ship(s, s.max_hp * 0.06 + 10.0, at, by)
 		_fire_at(s, lp)

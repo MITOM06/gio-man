@@ -187,7 +187,7 @@ func _blow() -> void:
 		FX.explosion(world, ship.visual.to_global(Vector3(0, ShipBuilder.deck_y(p, tz), ShipLayout.z_of(p, tz))), sc * 0.65)
 	FX.shock_ring(world, at, Blast.radius(ship, BLAST_POWER))
 	FX.shake(1.1, 1.4, at, 300.0)
-	Sfx.play("cannon", at, 14.0)
+	Sfx.play("cannon_big", at, 8.0)
 	Sfx.play("sink", at, 6.0)
 	Blast.splash(world, ship, at, BLAST_POWER)
 	_throw_person(at)       # sau splash: splash bỏ qua người trên chính tàu này, văng ra rồi mới tính thì bị trừ hai lần

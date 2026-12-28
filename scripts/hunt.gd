@@ -335,7 +335,7 @@ func _on_fish_died(f: BigFish) -> void:
 func _on_warned(f: BigFish) -> void:
 	if not active or state != "hunting":
 		return
-	Sfx.play("alert", f.global_position, 2.0)
+	Sfx.play("fish_alert", f.global_position, 2.0)
 	if not _warned_once:
 		_warned_once = true
 		Game.say("Nó sắp đánh xuồng: chèo tránh ra, hoặc phóng trúng hai cú mạnh để nó bỏ cuộc.")
@@ -656,7 +656,7 @@ func _row(delta: float, fwd: float, turn: float) -> void:
 				tip.y = Waves.height(tip.x, tip.z) + 0.05
 				FX.burst(world, tip, Color(0.95, 0.98, 1.0, 0.75), 7, Vector3.UP, 45.0, 0.8, 2.2, 0.5, 0.16, 1.6, Vector3(0, -8, 0))
 			if i == 0:
-				Sfx.play("splash", boat.global_position, -16.0)
+				Sfx.play("oar", boat.global_position, -5.0)
 	var lean := [0.0, 0.0]
 	var grips := [[Vector3.ZERO, Vector3.ZERO], [Vector3.ZERO, Vector3.ZERO]]
 	for o2: Dictionary in _oars:
@@ -1191,7 +1191,7 @@ func _launch(vel: Vector3, q: float) -> void:
 	_fly.append({"node": n, "vel": vel, "t": 0.0, "q": _throw_q})
 	if (boat.global_transform.basis.inverse() * dir).z > 0.55:
 		_duck = 1.0
-	Sfx.play("sword_swing", n.global_position, -2.0 + 8.0 * _throw_q)
+	Sfx.play("harpoon_throw", n.global_position, -3.0 + 5.0 * _throw_q)
 	if _throw_q > 0.5:
 		Sfx.play("jump_land", boat.global_position, -6.0 + 6.0 * _throw_q)     # chân dậm ván
 		FX.shake(0.16 * _throw_q, 0.18)
@@ -1227,7 +1227,7 @@ func _step_lance(l: Dictionary, dt: float) -> bool:
 		n.look_at_from_position(np, np + dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT)
 	if not under and np.y < Waves.height(np.x, np.z):
 		FX.plunk(world, Vector3(np.x, Waves.height(np.x, np.z), np.z))
-		Sfx.play("splash", np, -6.0)
+		Sfx.play("splash_small", np, 0.0)
 	var tip := np + dir * BigFish.TIP
 	if vel.length() > 5.0:
 		for f: Variant in fish:
@@ -1253,7 +1253,7 @@ func _step_lance(l: Dictionary, dt: float) -> bool:
 func _hit(bf: BigFish, n: Node3D, tip: Vector3, dir: Vector3, q: float) -> void:
 	var at := bf.stick(n, tip, dir)
 	# Cú trúng nặng tay: khựng hình, rung máy, máu và nước bắn lên.
-	Sfx.play("hit", at, 2.0 + 6.0 * q)
+	Sfx.play("harpoon_hit", at, 1.0 + 5.0 * q)
 	FX.blood(world, Vector3(at.x, maxf(at.y, Waves.height(at.x, at.z) + 0.1), at.z), -dir)
 	if q > 0.6:
 		Sfx.play("jump_land", at, 6.0 * q)
