@@ -76,7 +76,11 @@ func _build(id: String) -> void:
 	var mound := MeshInstance3D.new()
 	mound.name = "Mound"
 	mound.mesh = ArrayMesh.new()
-	mound.material_override = GeoKit.mat("dirt", Color(0.52, 0.42, 0.33), 0.6)
+	# Đất mới đào cùng màu với nền chỗ đó: bãi cát thì cát ẩm, trong rừng thì đất nâu.
+	Island.cov_c = Color(0.5, 0.45, 0.35)
+	isl.cover_prep(at.x, at.y)
+	isl.cover_at(at.x, at.y)
+	mound.material_override = GeoKit.mat("dirt", Color(0.60, 0.55, 0.47).lerp(Color(0.98, 0.98, 0.90), snappedf(smoothstep(0.55, 0.78, Island.cov_c.r), 0.25)), 0.6)
 	mound.visibility_range_end = SHOW
 	n.add_child(mound)
 	var s := {"node": n, "mound": mound, "base": base, "seed": rng.randi() % 1000, "chest": null}
