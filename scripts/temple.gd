@@ -902,7 +902,7 @@ func _alarm() -> void:
 
 # ---------- Hải đồ ----------
 
-func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: float, big: bool) -> void:
+func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: float) -> void:
 	if not has("dc:tin") and not has("dc:toi"):
 		return
 	var v := (center - origin) / scale_m
@@ -917,6 +917,3 @@ func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: 
 	ci.draw_rect(Rect2(at + Vector2(-4, -5), Vector2(8, 3)), stone)
 	ci.draw_rect(Rect2(at + Vector2(-2, -8), Vector2(4, 3)), Color(0.62, 0.30, 0.23) if has("dc:toi") else stone)
 	ci.draw_rect(Rect2(at + Vector2(-8, 1), Vector2(16, 3)), edge, false, 1.0)
-	if big:
-		var nm := tr("Đền Thuyền Đá") if has("dc:toi") else tr("Đền Thuyền Đá (tin đồn)")
-		ci.call("_lbl", at + Vector2(-110, 8), nm, 220, 13, Color(0.92, 0.88, 0.74), 4)

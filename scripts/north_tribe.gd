@@ -1225,7 +1225,7 @@ func trade(t: Array) -> bool:
 
 # ================= Hải đồ =================
 
-func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: float, big: bool, font: Font) -> void:
+func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: float) -> void:
 	for id: String in IDS:
 		if not seen(id) or not places.has(id):
 			continue
@@ -1241,9 +1241,3 @@ func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: 
 		ci.draw_line(at + Vector2(-2, -8), at + Vector2(1.2, -3), col, 1.5)
 		ci.draw_line(at + Vector2(2, -8), at + Vector2(-1.2, -3), col, 1.5)
 		ci.draw_colored_polygon(PackedVector2Array([at + Vector2(-1.7, 5), at + Vector2(0, 0), at + Vector2(1.7, 5)]), Color(0.12, 0.08, 0.05))
-		if big:
-			var nm := tr(str(CAMPS[id]["name"]))
-			# Né tên đảo: trại đảo lớn ghi bên phải, trại nhỏ ghi bên trái dấu lều.
-			var p := at + (Vector2(12, -5) if id == "sao_bac" else Vector2(-12.0 - font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x, 5))
-			ci.draw_string_outline(font, p, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(0, 0, 0, 0.9))
-			ci.draw_string(font, p, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col)

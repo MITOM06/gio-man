@@ -8,7 +8,6 @@ extends Node
 ##   Game.bottle_hints = id các chai đã nghe tin đồn ở quán (khoanh vùng trên hải đồ)
 
 const GOLD_EACH := 150          # vàng mỗi chai
-const MAP_FALLBACK := 800       # đang có bản đồ kho báu dở dang thì mảnh bản đồ đổi thành chừng này vàng
 const RUMOR_PRICE := 250        # hỏi chủ quán một tin đồn
 const HINT_R := 150.0           # bán kính vòng khoanh tin đồn trên hải đồ (m)
 const SEA_PICK := 10.0          # vớt được khi chai cách mạn tàu chừng này
@@ -403,12 +402,9 @@ func _grant(r: Dictionary) -> String:
 	var parts: Array = []
 	var g := int(r.get("gold", 0))
 	if int(r.get("map", 0)) > 0:
-		if Game.map_spot.is_empty():
-			var before := Game.map_pieces
-			world.call("maybe_map_piece", 1.0)
-			parts.append(tr("1 mảnh bản đồ kho báu (ghép đủ bản đồ!)") if Game.map_pieces < before + 1 else tr("1 mảnh bản đồ kho báu"))
-		else:
-			g += MAP_FALLBACK
+		var before := Game.map_pieces
+		world.call("maybe_map_piece", 1.0)
+		parts.append(tr("1 mảnh bản đồ kho báu (ghép đủ bản đồ!)") if Game.map_pieces < before + 1 else tr("1 mảnh bản đồ kho báu"))
 	if g > 0:
 		Game.add_gold(g)
 		parts.push_front(tr("+%s vàng") % HUD.fmt(g))
@@ -484,8 +480,8 @@ func hint_center(id: String) -> Vector3:
 
 # ---------- Hải đồ ----------
 
-## Gọi từ minimap._draw: chai đã nhặt (hải đồ lớn) và vòng khoanh tin đồn.
-func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: float, big: bool, font: Font) -> void:
+## Gọi từ minimap._draw_top: vòng khoanh tin đồn.
+func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: float) -> void:
 	for id: String in Game.bottle_hints:
 		if Game.bottles.has(id) or not spots.has(id):
 			continue
@@ -498,26 +494,6 @@ func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: 
 		for i in 12:
 			var a0 := TAU * i / 12.0
 			ci.draw_arc(c + v, r, a0, a0 + TAU / 24.0, 4, col, 2.0)
-		if big:
-			var lbl := tr("Chai thư?")
-			ci.draw_string_outline(font, c + v + Vector2(-60, -r - 4), lbl, HORIZONTAL_ALIGNMENT_CENTER, 120, 13, 4, Color(0, 0, 0, 0.9))
-			ci.draw_string(font, c + v + Vector2(-60, -r - 4), lbl, HORIZONTAL_ALIGNMENT_CENTER, 120, 13, col)
-	if not big:
-		return
-	for id2: String in Game.bottles:
-		if not spots.has(id2):
-			continue
-		var sp: Vector3 = spots[id2]
-		var v2 := (Vector2(sp.x, sp.z) - origin) / scale_m
-		if absf(v2.x) > rad - 4.0 or absf(v2.y) > rad - 4.0:
-			continue
-		var at := c + v2
-		# Chai nhỏ nằm nghiêng màu kem, viền nâu.
-		var dir := Vector2(1, -1).normalized()
-		ci.draw_line(at - dir * 7.0, at + dir * 4.0, Color(0.20, 0.12, 0.04), 8.0)
-		ci.draw_line(at - dir * 6.0, at + dir * 3.5, Color(0.70, 0.95, 0.80), 5.0)
-		ci.draw_line(at + dir * 3.0, at + dir * 8.0, Color(0.20, 0.12, 0.04), 4.5)
-		ci.draw_line(at + dir * 3.0, at + dir * 7.5, Color(0.70, 0.95, 0.80), 2.5)
 
 
 # ---------- Phím L ----------

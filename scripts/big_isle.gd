@@ -1701,8 +1701,8 @@ func _check_arrival() -> void:
 			Game.say(tr("Đã tới %s.") % tr(str(p["name"])))
 
 
-## Hải đồ (scripts/minimap.gd gọi sau khi tô hình đảo): đầm nước của vành san hô, lối mòn, tên các nơi.
-func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: float, big: bool, known: bool) -> void:
+## Bản đồ tròn (scripts/minimap.gd gọi sau khi tô hình đảo): đầm nước của vành san hô, lối mòn, dấu các nơi.
+func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: float, known: bool) -> void:
 	var o := Vector2(position.x, position.z)
 	if theme == "atoll":
 		var sea := Color(0.07, 0.20, 0.30)
@@ -1720,13 +1720,13 @@ func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: 
 	if not known:
 		return
 	var zoom := scale_m < 6.0        # bản đồ nhỏ lúc đi bộ
-	if zoom or big:
+	if zoom:
 		for sg: Array in trails:
 			var a: Vector2 = c + (o + (sg[0] as Vector2) - origin) / scale_m
 			var b: Vector2 = c + (o + (sg[1] as Vector2) - origin) / scale_m
 			if maxf(absf(a.x - c.x), absf(a.y - c.y)) > rad or maxf(absf(b.x - c.x), absf(b.y - c.y)) > rad:
 				continue
-			ci.draw_line(a, b, Color(0.42, 0.30, 0.18, 0.75), 1.6 if zoom else 1.0)
+			ci.draw_line(a, b, Color(0.42, 0.30, 0.18, 0.75), 1.6)
 	for p: Dictionary in pois:
 		if not bool(p["map"]):
 			continue
@@ -1736,6 +1736,3 @@ func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: 
 		var at := c + v
 		ci.draw_circle(at, 2.6, Color(0.20, 0.13, 0.08))
 		ci.draw_circle(at, 1.6, Color(0.98, 0.90, 0.62))
-		if big:
-			ci.call("_mark", at, 3.0)
-			ci.call("_lbl", at + Vector2(-70, 14), tr(str(p["name"])), 140, 12, Color(0.96, 0.92, 0.78), 4)

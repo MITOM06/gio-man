@@ -663,27 +663,22 @@ func map_outline() -> PackedVector2Array:
 	return _outline
 
 
-## Vẽ đường bộ và dấu các thành phố / làng lên hải đồ (minimap.gd gọi). Tên hiện ở minimap khi đã ghé;
-## nơi chưa ghé thì ghi tên mờ (dân đi biển đều biết tên các thành phố trên đất liền).
-func draw_map(cv: Control, c: Vector2, origin: Vector2, scale_m: float, rad: float, big: bool, font: Font) -> void:
+## Vẽ đường bộ và dấu các thành phố / làng lên bản đồ tròn (minimap.gd gọi).
+func draw_map(cv: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: float) -> void:
 	if not Game.discovered.has("dat_lien"):
 		return
 	var road_col := Color(0.50, 0.36, 0.22, 0.9)
 	for pts: PackedVector2Array in roads:
 		var line := PackedVector2Array()
-		var stride := 4 if big else 1
-		for i in range(0, pts.size(), stride):
-			line.append(c + (pts[i] - origin) / scale_m)
-		line.append(c + (pts[pts.size() - 1] - origin) / scale_m)
-		if not big:
-			var any := false
-			for q: Vector2 in line:
-				if absf(q.x - c.x) < rad and absf(q.y - c.y) < rad:
-					any = true
-					break
-			if not any:
-				continue
-		cv.draw_polyline(line, road_col, 2.0 if big else 3.0)
+		for pt: Vector2 in pts:
+			line.append(c + (pt - origin) / scale_m)
+		var any := false
+		for q: Vector2 in line:
+			if absf(q.x - c.x) < rad and absf(q.y - c.y) < rad:
+				any = true
+				break
+		if any:
+			cv.draw_polyline(line, road_col, 3.0)
 	for fd: Dictionary in _feat:
 		var isl: Island = fd["isl"]
 		if isl == null or not isl.fort_site.is_empty():
@@ -703,9 +698,6 @@ func draw_map(cv: Control, c: Vector2, origin: Vector2, scale_m: float, rad: flo
 		else:
 			cv.draw_colored_polygon(PackedVector2Array([at + Vector2(-6, 0), at + Vector2(0, -6), at + Vector2(6, 0)]), Color(0.70, 0.28, 0.18))
 			cv.draw_rect(Rect2(at + Vector2(-4.5, 0), Vector2(9, 5)), Color(0.90, 0.84, 0.70))
-		if big and not Game.discovered.has(str(isl.def["id"])):
-			var nm := tr(str(isl.def["name"]))
-			cv.call("_lbl", at + Vector2(-110, 20), nm, 220, 13, Color(0.85, 0.82, 0.72, 0.75), 4)
 
 
 static func _rect_dist(p: Vector2, r: Rect2) -> float:

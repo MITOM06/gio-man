@@ -583,7 +583,7 @@ func take(it: Dictionary) -> void:
 
 
 ## Dấu các nơi đã ghé trên hải đồ (chỉ dấu chấm: dải bờ đã kín chữ; tên có ở biển gỗ tại chỗ).
-func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: float, _big: bool, _font: Font) -> void:
+func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: float) -> void:
 	var every := all_spots()
 	for id: String in every:
 		if not Game.places.has(id):

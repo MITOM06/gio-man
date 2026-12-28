@@ -2,7 +2,6 @@ class_name HUD
 extends CanvasLayer
 ## Toàn bộ giao diện: thông số tàu, la bàn, bản đồ, lời nhắc, hội thoại, cửa hàng thuyền, tạm dừng.
 
-const MinimapScript := preload("res://scripts/minimap.gd")
 const FeedScript := preload("res://scripts/ui_feed.gd")
 const PromptScript := preload("res://scripts/ui_prompt.gd")
 const CompassScript := preload("res://scripts/ui_compass.gd")
@@ -41,7 +40,7 @@ var _shop_gold: Label
 var _shop_title: Label
 var _repair_btn: Button
 var _pause: PanelContainer
-var _map: PanelContainer
+var _map: SeaChart                # hải đồ lớn (scripts/sea_chart.gd)
 var _overlay: Control
 var _minimap: Control
 var _sea_panel: PanelContainer
@@ -81,7 +80,6 @@ var _tracker_t := 0.0
 var _purse_t := 0.0
 var _foot_quiet := false           # đi bộ, đầy máu, không cầm vũ khí: khỏi bày bảng góc trái
 var _pause_info: Label
-var _map_title: Label
 var _sea_on := false
 var _foot_on := false
 var _load := 1.0                  # mức nạp của thứ đang ngắm (0..1)
@@ -157,9 +155,8 @@ func _build_round_minimap() -> void:
 	frame.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
 	frame.draw.connect(func() -> void: frame.draw_circle(frame.size * 0.5, MINIMAP_SIZE * 0.5 - 1.0, Color.WHITE, true, -1.0, true))
 	_minimap = Control.new()
-	_minimap.set_script(MinimapScript)
+	_minimap.set_script(load("res://scripts/minimap.gd"))
 	_minimap.set("world", world)
-	_minimap.set("round_view", true)
 	_minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_minimap.set_anchors_preset(Control.PRESET_FULL_RECT)
 	frame.add_child(_minimap)
@@ -694,90 +691,9 @@ func _build_pause() -> void:
 
 
 func _build_map() -> void:
-	_map = _panel()
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
-	_map.add_child(v)
-	var top := HBoxContainer.new()
-	var t := UIStyle.title(tr("HẢI ĐỒ"), 28)
-	_map_title = t
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(t)
-	var close := _button(tr("Đóng [Esc]"))
-	close.pressed.connect(close_modal)
-	top.add_child(close)
-	v.add_child(top)
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 20)
-	v.add_child(h)
-	var m := Control.new()
-	m.set_script(MinimapScript)
-	m.set("world", world)
-	m.set("big", true)
-	m.custom_minimum_size = Vector2(1040, 720)     # AF5: hải đồ rộng thêm 4 km về phía đông, giữ nguyên tỉ lệ
-	h.add_child(m)
-	var side := VBoxContainer.new()
-	side.add_theme_constant_override("separation", 8)
-	side.custom_minimum_size = Vector2(300, 0)
-	h.add_child(side)
-	side.add_child(_label(tr("Chú giải"), 19, UIStyle.BRASS, "title"))
-	for row: Array in [["dot", Color(1.0, 0.85, 0.2), "Cảng"], ["dot", Color(0.95, 0.2, 0.15), "Hải tặc"], ["dot", Color.WHITE, "Hải quân"],
-			["dot", Color(0.35, 0.65, 1.0), "Tàu buôn"], ["box", Color(0.45, 0.47, 0.45), "Đảo chưa đặt chân tới"]]:
-		side.add_child(_map_legend_row(str(row[0]), row[1], tr(str(row[2]))))
-	side.add_child(UIStyle.rule())
-	side.add_child(_label(tr("Bấm để ẩn / hiện"), 19, UIStyle.BRASS, "title"))
-	# [khoá lớp, ký hiệu, màu, tên]
-	for row2: Array in [["ten", "dot", Color(1, 0.96, 0.85), "Tên đảo, làng"], ["duong", "box", Color(0.50, 0.36, 0.22), "Đường bộ, làng mạc"],
-			["lanh_hai", "ring", Color(0.45, 0.6, 1.0), "Lãnh hải các nước"], ["tau", "dot", Color(0.95, 0.2, 0.15), "Tàu trên biển"],
-			["phao", "box", Color(0.95, 0.3, 0.2), "Pháo đài"], ["bai_san", "ring", Color(1.0, 0.6, 0.2), "Bãi săn"],
-			["kho_bau", "cross", Color(0.45, 0.9, 1.0), "Kho báu, xác tàu, thư"], ["chien_ham", "dot", Color(0.86, 0.22, 0.18), "Chiến hạm huyền thoại"],
-			["nhiem_vu", "diamond", Color(1.0, 0.78, 0.15), "Mục tiêu nhiệm vụ"]]:
-		var key := str(row2[0])
-		var line := _map_legend_row(str(row2[1]), row2[2], "")
-		var cb := CheckBox.new()
-		cb.text = tr(str(row2[3]))
-		cb.focus_mode = Control.FOCUS_NONE
-		cb.add_theme_font_size_override("font_size", 16)
-		cb.button_pressed = not Settings.map_off.has(key)
-		cb.toggled.connect(func(on: bool) -> void:
-			Settings.map_off.erase(key)
-			if not on:
-				Settings.map_off.append(key)
-			Settings.save_settings()
-			m.queue_redraw())
-		line.add_child(cb)
-		side.add_child(line)
-	side.add_child(UIStyle.rule())
-	for tip: String in ["Chuột trái vào cảng đã ghé: đi nhanh (khi đang cầm lái)", "Chuột phải vào chỗ bất kỳ: đặt điểm đến cho người lái (bấm lại vào dấu để huỷ)"]:
-		var l := _label(tr(tip), 15, UIStyle.MUTED)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size = Vector2(300, 0)
-		side.add_child(l)
-	_map.visible = false
-	_place(_map, Control.PRESET_CENTER, Vector2.ZERO)
-
-
-## Một dòng chú giải: ký hiệu vẽ tay + chữ (chữ rỗng thì người gọi tự thêm ô chọn).
-func _map_legend_row(kind: String, col: Color, text: String) -> HBoxContainer:
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 10)
-	var ic := Control.new()
-	ic.custom_minimum_size = Vector2(18, 20)
-	ic.draw.connect(func() -> void:
-		var c := ic.size * 0.5
-		match kind:
-			"dot": ic.draw_circle(c, 5.0, col, true, -1.0, true)
-			"box": ic.draw_rect(Rect2(c - Vector2(6, 6), Vector2(12, 12)), col)
-			"ring": ic.draw_arc(c, 6.5, 0.0, TAU, 24, col, 2.0, true)
-			"cross":
-				ic.draw_line(c + Vector2(-5, -5), c + Vector2(5, 5), col, 2.0)
-				ic.draw_line(c + Vector2(-5, 5), c + Vector2(5, -5), col, 2.0)
-			"diamond": ic.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7), c + Vector2(5, 0), c + Vector2(0, 7), c + Vector2(-5, 0)]), col)
-	)
-	line.add_child(ic)
-	if text != "":
-		line.add_child(_label(text, 16))
-	return line
+	_map = SeaChart.new(world)
+	_map.closed.connect(close_modal)
+	_root.add_child(_map)
 
 
 # ---------- API cho World ----------
@@ -1452,8 +1368,7 @@ func toggle_map() -> void:
 	if modal == "map":
 		close_modal()
 	elif modal == "":
-		_map_title.text = tr("HẢI ĐỒ") + "  ·  " + Game.date_text()
-		_map.visible = true
+		_map.open()
 		modal = "map"
 
 
@@ -1463,7 +1378,7 @@ func close_modal() -> void:
 		_dlg_done = Callable()
 	_shop.visible = false
 	_pause.visible = false
-	_map.visible = false
+	_map.close()
 	if _settings_panel != null:
 		_settings_panel.visible = false
 	if _port != null:
@@ -1487,7 +1402,7 @@ func close_modal() -> void:
 ## Bảng đang mở mà số liệu đổi (sang ngày mới, mất người, được vàng, vào trận): vẽ lại ngay, giữ nguyên chỗ đang cuộn.
 func _live_panel() -> void:
 	if modal == "map":
-		_map_title.text = tr("HẢI ĐỒ") + "  ·  " + Game.date_text()
+		_map.tick()
 		return
 	var p: Control = {"port": _port, "mates": _mates}.get(modal)
 	if p == null:
@@ -1512,7 +1427,7 @@ func _process(_d: float) -> void:
 	_dim.color.a = move_toward(_dim.color.a, 0.55 if full else 0.0, 0.08)
 	if modal != _modal_seen:
 		_modal_seen = modal
-		var p: Control = {"shop": _shop, "pause": _pause, "map": _map, "contracts": _contracts, "journal": _journal,
+		var p: Control = {"shop": _shop, "pause": _pause, "contracts": _contracts, "journal": _journal,
 			"letter": _letters, "letters": _letters, "port": _port, "mates": _mates, "armory": _armory, "settings": _settings_panel, "dialogue": _dlg}.get(modal)
 		if p != null:
 			UIStyle.pop.call_deferred(p)
