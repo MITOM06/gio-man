@@ -275,8 +275,11 @@ func _update_audio() -> void:
 		if pl == null:
 			continue
 		var lvl: float = pair[1]
+		pl.bus = Sfx.BUS_OUT         # trong khoang, trong nhà, dưới nước thì ục đi (ambience.gd chỉnh bộ lọc)
 		if under:
 			lvl *= 0.25
+		elif Sfx._muffle > 0.2:
+			lvl *= 0.4
 		if lvl < 0.02:
 			if pl.playing:
 				pl.stop()

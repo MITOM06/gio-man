@@ -339,7 +339,7 @@ func hurt(dmg: float) -> void:
 	hp = maxf(0.0, hp - dmg)
 	var top := Vector3(global_position.x, Waves.height(global_position.x, global_position.z), global_position.z)
 	FX.splash(get_parent(), top, 0.6)
-	Sfx.play("splash", global_position, 2.0)
+	Sfx.play("fish_thrash", global_position, 1.0)
 	_blood_spot(1.1, 9.0)
 	if hp <= 0.0:
 		alive = false
@@ -740,7 +740,7 @@ func _slam() -> void:
 	var t := tail_tip()
 	t.y = Waves.height(t.x, t.z)
 	FX.splash(get_parent(), t, 0.9)
-	Sfx.play("splash", t, 8.0)
+	Sfx.play("splash_big", t, 5.0)
 	if boat != null and is_instance_valid(boat) and Vector2(boat.global_position.x - t.x, boat.global_position.z - t.z).length() < SLAP_R:
 		last_attack = "slap"
 		rammed.emit(self)
@@ -765,7 +765,7 @@ func spout() -> void:
 	for i in 3:
 		FX.burst(get_parent(), at, Color(0.93, 0.96, 1.0, 0.5 - i * 0.1), 16, dir, 7.0 + i * 8.0,
 			5.0 + i * 1.5, 11.0 - i, 1.5, 0.7 + i * 0.35, 3.0, Vector3(0, -5.0, 0))
-	Sfx.play("splash", at, -2.0)
+	Sfx.play("whale_blow", at, 1.0)
 
 
 ## Vệt rẽ nước hình chữ V: đậm khi vây nhô khỏi mặt nước, gợn mờ khi đang lặn (để còn biết cá ở đâu).

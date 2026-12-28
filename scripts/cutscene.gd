@@ -500,7 +500,7 @@ func _scene_surrender() -> void:
 				f.set_weapon("none", true)
 				f.arms().lose(false, true)      # kiếm rơi xuống sàn (blade), vỏ để trống
 				blade.visible = true
-				Sfx.play("hit", f.global_position, -12.0)
+				Sfx.play("sword_clash", f.global_position, -12.0, 0.75)
 			var fwd := f.global_basis.z
 			var k := clampf(drop / 0.45, 0.0, 1.0)
 			blade.global_position = f.global_position + fwd * (0.35 + 0.35 * k) + Vector3(0, lerpf(1.0, 0.05, k * k), 0)
@@ -903,7 +903,7 @@ func _scene_hatch() -> void:
 		var landed := i + (1 if u >= 1.0 else 0)
 		if landed > int(sounded[0]) and not a.is_equal_approx(b):
 			sounded[0] = landed
-			Sfx.play("footstep", s.visual.to_global(b), -7.0)
+			Sfx.play("ladder_step", s.visual.to_global(b), -3.0)
 		# Máy quay: cảnh trên boong nhìn vào miệng hầm, cảnh dưới hầm ngang chếch; cả hai bám theo người.
 		var on_deck := (t < _cut) == _hatch_down
 		var body := root + Vector3(0, 1.1, 0)

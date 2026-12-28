@@ -1053,7 +1053,7 @@ func _row_step(delta: float) -> void:
 			pose.hand_r = grips[i][1]
 			pose.lean = 0.12 - sin(sweep) * 0.75 * moving
 		if int(phase / TAU) != int((phase - delta * 3.3) / TAU) and moving > 0.0:
-			Sfx.play("splash", at, -16.0)
+			Sfx.play("oar", at, -5.0)
 	var lead: Node3D = _rows[0].node
 	var fwd := -lead.global_basis.z
 	var right := lead.global_basis.x

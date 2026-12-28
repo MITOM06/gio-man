@@ -109,7 +109,7 @@ func _physics_process(delta: float) -> void:
 		_done[s.get_instance_id()] = true
 		var head_on := absf(s.forward().dot(dir)) >= HEAD_ON
 		FX.splash(get_parent(), s.global_position + Vector3(0, s.spec["freeboard"], 0))
-		Sfx.play("splash", s.global_position, 6.0)
+		Sfx.play("splash_big", s.global_position, 5.0)
 		if head_on:
 			s.weather_damage(s.max_hp * DAMAGE_HEAD, s.global_position - dir * s.half_len)
 			s.kick(0.05, -0.14)

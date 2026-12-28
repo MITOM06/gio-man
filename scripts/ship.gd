@@ -218,6 +218,7 @@ func _haul_sails(delta: float) -> void:
 	if _sail_t >= step:
 		_sail_t = 0.0
 		sail_level += signi(sail_target - sail_level)
+		Sfx.play("sail_set", global_position, -3.0)
 		_sail_applied = sail_level
 
 
@@ -415,6 +416,8 @@ func _update_oars(delta: float) -> void:
 	_oar_row = move_toward(_oar_row, 1.0 if out else 0.0, delta * 0.5)
 	o.visible = _oar_row > 0.01
 	if o.visible:
+		if _oar_ph + delta * (1.5 + 0.10 * absf(speed)) >= TAU:
+			Sfx.play("oar", global_position, -7.0)
 		_oar_ph = fposmod(_oar_ph + delta * (1.5 + 0.10 * absf(speed)), TAU)
 		o.set_instance_shader_parameter("row", smoothstep(0.0, 1.0, _oar_row))
 		o.set_instance_shader_parameter("phase", _oar_ph)
@@ -688,7 +691,7 @@ func _shoot(s: Dictionary) -> void:
 	get_parent().add_child(ball)
 	ball.global_position = m + dir * 0.6
 	FX.muzzle_blast(get_parent(), m, dir, 1.0)
-	Sfx.play("cannon", m, 0.0)
+	Sfx.play("cannon_big" if float(spec["dmg"]) >= 13.0 else "cannon", m, 0.0, 1.0 if float(spec["dmg"]) >= 12.0 else 1.06)
 	if faction == "player":
 		# Tàu mình nã loạt mạn: màn hình giật nhẹ.
 		FX.shake(0.16, 0.22)
@@ -797,7 +800,7 @@ func fire_mortar(target: Vector3, shells: int, dmg_mult := 1.0) -> bool:
 		ball.global_position = origin
 	if mortars.is_empty():
 		FX.muzzle_blast(get_parent(), mid + Vector3(0, 1.0, 0), Vector3.UP, 1.3)
-	Sfx.play("cannon", mid, 6.0)
+	Sfx.play("cannon_big", mid, 3.0)
 	if faction == "player":
 		FX.shake(0.25, 0.3)
 	return true
@@ -957,7 +960,7 @@ func _update_hazards(delta: float) -> void:
 			hit_people(at, 40.0, 0.8)
 			# Kho thuốc nằm dưới boong: quả cầu lửa trồi lên khỏi mặt boong.
 			FX.explosion(get_parent(), visual.global_transform * Vector3(0, ShipBuilder.deck_y(prof, ShipLayout.t_of(prof, (h.pos as Vector3).z)), (h.pos as Vector3).z), 1.6)
-			Sfx.play("cannon", at, 8.0)
+			Sfx.play("cannon_big", at, 5.0)
 			hazard_started.emit("blast")
 	if hp <= 0.0 and not sinking:
 		_start_sinking()
@@ -1033,7 +1036,8 @@ func _sink_blast() -> void:
 	if not is_instance_valid(visual) or not is_inside_tree() or has_meta("founder"):      # founder: thủng rồi chìm êm (AH4)
 		return
 	FX.explosion(get_parent(), visual.global_transform * Vector3(0, ShipBuilder.deck_y(prof, 0.5) - 0.5, ShipLayout.z_of(prof, 0.45)), clampf(half_len / 16.0, 0.9, 1.6))
-	Sfx.play("cannon", global_position, 6.0)
+	Sfx.play("cannon_big", global_position, 4.0)
+	Sfx.play("wood_break", global_position, 4.0, 0.8)
 	# Vật thể văng lên trời, thân gãy đôi hoặc toác một lỗ lớn (scripts/ship_wreck.gd).
 	ShipWreck.blow(self)
 	# Tàu nào nổ cũng tạt sang tàu và người đứng gần (tàu máy đánh nhau cũng vậy).

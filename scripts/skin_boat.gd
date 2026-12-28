@@ -858,7 +858,7 @@ func _pose_kayak(_delta: float) -> void:
 	pp.lean = 0.10 + 0.05 * absf(sin(ph)) * k
 	pp.twist = 0.42 * cos(ph) * k
 	if _delta > 0.0 and k > 0.4 and int(_phase * 2.0) != int(_phase * 2.0 - _delta * 1.24):
-		Sfx.play("splash", global_position, -20.0)
+		Sfx.play("oar", global_position, -8.0, 1.15)
 
 
 func _pose_paddler(i: int, delta: float) -> void:
@@ -908,7 +908,7 @@ func _pose_paddler(i: int, delta: float) -> void:
 	pp.twist = side * lerpf(-0.22, 0.34, fwd) * k
 	pp.sole = global_transform * Vector3(s.x, float(FLOOR[kind]), s.z + 0.42)
 	if i == 0 and delta > 0.0 and k > 0.5 and int(_phase) != int(_phase - delta * 0.5):
-		Sfx.play("splash", global_position, -17.0)
+		Sfx.play("oar", global_position, -6.0)
 
 
 func _pose_steer() -> void:

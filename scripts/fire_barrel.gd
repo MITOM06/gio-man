@@ -94,7 +94,7 @@ func _blow() -> void:
 	_gone = true
 	var at := global_position
 	FX.explosion(get_parent(), at, 1.0)
-	Sfx.play("cannon", at, 7.0)
+	Sfx.play("cannon_big", at, 4.0)
 	var by: Node = owner_ship if is_instance_valid(owner_ship) else null
 	for n: Node in get_tree().get_nodes_in_group("ships"):
 		var s := n as Ship

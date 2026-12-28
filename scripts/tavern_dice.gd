@@ -456,7 +456,7 @@ func _reveal(by_me: bool) -> void:
 	result = {"n": n, "by_me": by_me}
 	_finish(honest == bidder_me, "lat")
 	_go("lat")
-	Sfx.play("hit", _seat, -14.0, 1.6)
+	Sfx.play("barrel", _seat, -4.0, 1.3)
 
 
 static func count(d: Array, f: int) -> int:

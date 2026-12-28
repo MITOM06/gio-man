@@ -709,7 +709,7 @@ func _fire_mortar(ship: Ship) -> void:
 	world.add_child(ball)
 	ball.global_position = from
 	FX.muzzle_blast(world, from, Vector3.UP, 1.3)
-	Sfx.play("cannon", from, 6.0)
+	Sfx.play("cannon_big", from, 4.0)
 	Game.say(tr("%s đang nã pháo cối! Đừng đứng yên.") % title())
 
 

@@ -347,4 +347,4 @@ func _fall(t: Dictionary, f: Fighter, delta: float) -> bool:
 
 
 func _rustle(at: Vector3) -> void:
-	Sfx.play("footstep", at, -4.0)
+	Sfx.play("step_grass", at, 0.0)

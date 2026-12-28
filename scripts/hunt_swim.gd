@@ -324,7 +324,7 @@ func _do_fish(s: Ship, delta: float) -> void:
 				_fs = "chase"
 				_ft = 0.0
 				_prey = far.who
-				Sfx.play("alert", fish.global_position, 0.0)
+				Sfx.play("fish_alert", fish.global_position, 2.0)
 		"chase":
 			var at := Vector3.INF
 			for e2: Dictionary in sw:

@@ -448,7 +448,7 @@ func set_entry(L: Dictionary, e: Dictionary, on: bool) -> void:
 	if float(e["want"]) == w:
 		return
 	e["want"] = w
-	Sfx.play("creak", _ep(L, e, 0, 0, 1.2), -7.0, 1.0 if e["door"] else 1.35)
+	Sfx.play(("door_open" if on else "door_close") if e["door"] else "creak", _ep(L, e, 0, 0, 1.2), -5.0, 1.0 if e["door"] else 1.35)
 
 
 func _physics_process(delta: float) -> void:
@@ -1484,7 +1484,7 @@ func _pick_at(L: Dictionary, at: Vector3, lv: int, stand: Vector3, done: Callabl
 		Game.say(tr("Hết que cạy. Chợ ở cảng có bán."))
 		return
 	_begin(L, "cay", 1e9, HandDeed.KNEEL if HandDeed.instant else "", at, done, {"slide": stand, "normal": stand - at, "tick": _pick_tick})
-	Sfx.play("climb", at, -16.0, 1.5)
+	Sfx.play("lock_pick", at, -4.0)
 	lock = Lockpick.new()
 	lock.picks_left = func() -> int: return int(book()["picks"])
 	lock.start(lv, hash(str(L["id"]) + str(int(Game.day_count))) + Time.get_ticks_msec())
@@ -1527,13 +1527,13 @@ func bash(L: Dictionary, e: Dictionary) -> void:
 		e["want"] = 0.7
 		e["a"] = 0.25
 		book()["broken"][_key(L, e["k"])] = int(Game.day_count)
-		Sfx.play("board", at, -2.0, 1.2)
+		Sfx.play("wood_break", at, 2.0)
 		FX.impact(world, at, (L["xf"] as Transform3D).basis * (e["seg"] as Transform3D).basis * Vector3(0, 0, 1))
 		noise(at, 24.0, 2.0), {"slide": _ep(L, e, 0.0, 0.60), "tick": func(a: Dictionary, t: float, _d: float) -> void:
 			_crime = 1.5
 			if t > 0.5 and not a.has("bum"):
 				a["bum"] = true
-				Sfx.play("sword_hit" if _axe() else "hit", at, 0.0, 0.55)
+				Sfx.play("wood_break" if _axe() else "door_ram", at, 0.0, 0.85)
 				FX.kick(-0.02, 0.01)
 				noise(at, 18.0, 1.2)})
 
@@ -1551,7 +1551,7 @@ func pry(L: Dictionary, e: Dictionary) -> void:
 			_crime = 0.5
 			if int(t / 0.6) > int(a.get("n", 0)):
 				a["n"] = int(t / 0.6)
-				Sfx.play("reload", at, -16.0, 0.8)
+				Sfx.play("lock_pick", at, -4.0, 0.85)
 				if not wall:
 					_ch.human.restart("Interact", 0.1)})
 
@@ -1626,7 +1626,7 @@ func search(L: Dictionary, q: Dictionary) -> void:
 	_begin(L, "luc", 1.7 if hd["kind"] != "tu" else 2.0, "u2/Chest_Open" if low else "Interact", at, _found.bind(L, q), {"slide": stand, "tick": func(a: Dictionary, t: float, _d: float) -> void:
 		if not a.has("mo") and t > 0.3:
 			a["mo"] = true
-			Sfx.play("chest_open" if str(hd["kind"]).begins_with("ruong") else "creak", at, -13.0, 1.3)
+			Sfx.play("chest_open" if str(hd["kind"]).begins_with("ruong") else "drawer", at, -8.0, 1.1)
 			noise(at, 3.5, 0.22)
 		_open_parts(q, smoothstep(0.3, 1.0, t))})
 

@@ -81,7 +81,7 @@ static func draw(h: Human) -> Dictionary:
 	var take := func() -> void:
 		rig.slide = hold
 		rig.hold_melee("R")
-		Sfx.play("sword_swing", h.global_position, -15.0, 1.75)
+		Sfx.play("sword_draw", h.global_position, -7.0)
 	if back:
 		d["dur"] = 0.56
 		d["R"] = [a(0.0), _over(0.09), grip(0.18, "m", Vector3.ZERO, POLE_OVER), grip(0.21, "m", Vector3.ZERO, POLE_OVER), pull(0.36, 1.0, POLE_OVER),
@@ -117,7 +117,7 @@ static func sheathe(h: Human, quick := false) -> Dictionary:
 	var d := {"name": "sheathe", "dur": 0.80, "in": 0.05, "out": 0.12, "pull_dir": c.dir, "pull_max": c.max}
 	var put := func() -> void:
 		rig.hold_melee("")
-		Sfx.play("ui", h.global_position, -16.0, 0.55)
+		Sfx.play("sword_draw", h.global_position, -12.0, 0.75)
 	if back:
 		d["R"] = [a(0.0), [0.18, "w", Vector3(-0.40, 1.66, 0.22), Vector3(-0.55, 0.45, -0.70), Vector3(-0.30, -0.80, 0.50), 1.0, false], pull(0.34, 1.0, POLE_OVER), grip(0.56, "m", Vector3.ZERO, POLE_OVER), grip(0.60, "m", Vector3.ZERO, POLE_OVER), a(0.80)]
 		d["pull"] = [0.33, 0.58]
@@ -170,7 +170,7 @@ static func sheathe_left(h: Human) -> Dictionary:
 	d["spine"] = [[0.0, 0, 0, 0], [0.24, 0.06, 0.16, 0.0], [0.42, 0.10, 0.22, 0.04], [0.62, 0, 0, 0]]
 	d["ev"] = [[0.43, func() -> void:
 		rig.hold_melee("")
-		Sfx.play("ui", h.global_position, -16.0, 0.55)]]
+		Sfx.play("sword_draw", h.global_position, -12.0, 0.75)]]
 	d["fin"] = func(cut: bool) -> void:
 		if not cut:
 			rig.hold_melee("")
@@ -188,7 +188,7 @@ static func draw_gun(h: Human) -> Dictionary:
 	var d := {"name": "draw_gun", "in": 0.05, "out": 0.10}
 	var take := func() -> void:
 		rig.hold_gun("R")
-		Sfx.play("ui", h.global_position, -18.0, 0.7)
+		Sfx.play("load_cock", h.global_position, -10.0, 0.8)
 	if _gun_back(h):
 		d["dur"] = 0.52
 		d["R"] = [a(0.0), _over(0.08), grip(0.16, "g", Vector3.ZERO, POLE_OVER), grip(0.18, "g", Vector3.ZERO, POLE_OVER),
@@ -333,21 +333,21 @@ static func load_gun(h: Human, dur: float) -> Dictionary:
 			rig.hold_gun("free")
 			rig.set_lock(false, false)],
 		[0.130, func() -> void: act.prop("dan", "vien_dan", "R", in_hand)],
-		[0.215, func() -> void: say.call("footstep2", -20.0, 1.9)],
-		[0.298, func() -> void: say.call("ui", -20.0, 1.5)],
+		[0.215, func() -> void: say.call("load_bite", -4.0, 1.0)],
+		[0.298, func() -> void: say.call("load_pour", -4.0, 1.0)],
 		[0.412, func() -> void: act.prop("dan", "", "", Transform3D.IDENTITY)],
 		[0.440, func() -> void:
 			rig.set_lock(false, true)
 			act.prop("rod", "que_" + h.gun_id, "", Transform3D.IDENTITY)
-			if dur > 1.2: say.call("reload", -13.0, 1.15)],
-		[0.600 if not long_ else 0.660, func() -> void: say.call("reload", -15.0, 0.85)],
-		[0.690 if not long_ else 0.705, func() -> void: say.call("reload", -13.0, 0.80)],
+			if dur > 1.2: say.call("load_ram", -8.0, 1.15)],
+		[0.600 if not long_ else 0.660, func() -> void: say.call("load_ram", -7.0, 0.95)],
+		[0.690 if not long_ else 0.705, func() -> void: say.call("load_ram", -5.0, 0.90)],
 		[0.840 if not long_ else 0.862, func() -> void:
 			act.prop("rod", "", "", Transform3D.IDENTITY)
 			rig.set_lock(false, false)],
 		[0.922, func() -> void:
 			rig.set_lock(true, false)
-			say.call("reload", -9.0, 1.7)],
+			say.call("load_cock", -3.0, 1.0)],
 		[0.985, func() -> void: rig.hold_gun("R")]]
 	d["fin"] = func(cut: bool) -> void:
 		rig.set_lock(not cut, false)
@@ -488,8 +488,8 @@ static func lockpick(h: Human) -> Dictionary:
 			act.prop("que", "que_cay", "R", _pinched("R"))
 			act.prop("do", "que_do", "L", _pinched("L"))]]
 	for t: float in [1.30, 1.95, 3.1, 3.85, 4.75]:
-		ticks.append([t, func() -> void: Sfx.play("ui", h.global_position, -19.0, randf_range(1.9, 2.5))])
-	ticks.append([5.40, func() -> void: Sfx.play("ui", h.global_position, -7.0, 0.55)])
+		ticks.append([t, func() -> void: Sfx.play("lock_pick", h.global_position, -7.0, randf_range(0.9, 1.2))])
+	ticks.append([5.40, func() -> void: Sfx.play("lock_open", h.global_position, -3.0)])
 	ticks.append([5.44, "hit"])
 	ticks.append([5.94, func() -> void: act.drop_props()])
 	d["ev"] = ticks
@@ -617,7 +617,7 @@ static func work(h: Human, id: String, y: float, o := {}) -> Dictionary:
 static func _dust(h: Human) -> void:
 	var f := h.global_position + h.global_basis.z * 0.55
 	FX.burst(h.get_tree().current_scene if h.get_tree().current_scene is Node3D else h.get_parent(), f + Vector3(0, 0.05, 0), Color(0.62, 0.54, 0.40, 0.45), 5, Vector3.UP, 60.0, 0.5, 1.4, 0.7, 0.22, 1.6, Vector3(0, -3, 0))
-	Sfx.play("footstep3", f, -6.0, 0.7)
+	Sfx.play("dig", f, -4.0)
 
 
 ## Chai nắm ngang thân: miệng chai chĩa về phía ngón cái.

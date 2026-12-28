@@ -273,3 +273,6 @@ msgstr "MetalFX (faster)"
 
 msgid "Khử răng cưa"
 msgstr "Anti-aliasing"
+
+msgid "Nhạc (giấy phép CC BY 4.0): %s"
+msgstr "Music (CC BY 4.0 licence): %s"

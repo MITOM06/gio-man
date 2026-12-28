@@ -220,7 +220,7 @@ func _process(_delta: float) -> void:
 		tip.y += sin(k * PI) * (2.0 + a.distance_to(b) * 0.08)
 		if not bool(h.flung):
 			h.flung = true
-			Sfx.play("sail", a, -6.0)
+			Sfx.play("rope", a, -2.0)
 		head.visible = true
 		if k < 1.0:
 			head.global_position = over_hull(to, over_hull(from, tip))
@@ -234,7 +234,7 @@ func _process(_delta: float) -> void:
 			if not bool(h.bit):
 				h.bit = true
 				bites += 1
-				Sfx.play("hit", b, -2.0)
+				Sfx.play("wood_break", b, -4.0)
 				FX.burst(get_parent(), b, Color(0.45, 0.30, 0.16, 1.0), 14, Vector3.UP, 70.0, 2.0, 5.0, 0.9, 0.14, 0.2, Vector3(0, -9.0, 0))
 				FX.shake(0.14, 0.2, b, 60.0)
 		var end := head.global_position

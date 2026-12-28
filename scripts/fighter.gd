@@ -1131,7 +1131,7 @@ func hop_to(new_ship: Ship, dest: Vector3) -> void:
 			_rope.mesh = cm
 			_rope.material_override = Human.flat(Color(0.35, 0.27, 0.17), 1.0)
 			new_ship.visual.add_child(_rope)
-			Sfx.play("sail", global_position, -8.0)
+			Sfx.play("rope", global_position, -5.0)
 		else:
 			# Bật lên qua lan can rồi rơi theo trọng lực xuống boong thấp.
 			trav["kind"] = "jump"
@@ -1383,7 +1383,7 @@ func shoot_across(target: Node3D, hit: bool) -> void:
 	FX.pistol_smoke(world, human.muzzle_position(), dir)
 	var miss := Vector3.ZERO if hit else Vector3(randf_range(-1.2, 1.2), randf_range(-0.5, 1.0), randf_range(-1.2, 1.2))
 	FX.tracer(world, human.muzzle_position(), target.global_position + Vector3(0, 1.1, 0) + miss)
-	Sfx.play("pistol", global_position, -5.0)
+	Sfx.play("musket", global_position, -4.0)
 	if hit:
 		musket_hits += 1
 		target.call("hurt", 28.0, null, "pistol")
