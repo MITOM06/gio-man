@@ -59,6 +59,19 @@ func tick() -> void:
 
 # ================= Dấu chôn kho =================
 
+## Đất mới đào phải cùng màu với nền chỗ đó: 1 = bãi cát (cát ẩm), 0 = trong cỏ, trong rừng (đất nâu).
+## Hỏi vòng quanh ụ, vì ngay tại ụ có thể vướng gốc cây hay chính cái dấu.
+func _sandy(isl: Island, at: Vector2) -> float:
+	var sum := 0.0
+	for i in 8:
+		var q := at + Vector2.from_angle(TAU * i / 8.0) * 2.2
+		Island.cov_c = Color(0.5, 0.45, 0.35)
+		isl.cover_prep(q.x, q.y)
+		isl.cover_at(q.x, q.y)
+		sum += smoothstep(0.52, 0.66, Island.cov_c.r)
+	return snappedf(sum / 8.0, 0.25)
+
+
 func _build(id: String) -> void:
 	var at: Vector2 = Charts.places[id]["at"]
 	var isl: Island = Charts.places[id]["isl"]
@@ -76,11 +89,7 @@ func _build(id: String) -> void:
 	var mound := MeshInstance3D.new()
 	mound.name = "Mound"
 	mound.mesh = ArrayMesh.new()
-	# Đất mới đào cùng màu với nền chỗ đó: bãi cát thì cát ẩm, trong rừng thì đất nâu.
-	Island.cov_c = Color(0.5, 0.45, 0.35)
-	isl.cover_prep(at.x, at.y)
-	isl.cover_at(at.x, at.y)
-	mound.material_override = GeoKit.mat("dirt", Color(0.60, 0.55, 0.47).lerp(Color(0.98, 0.98, 0.90), snappedf(smoothstep(0.55, 0.78, Island.cov_c.r), 0.25)), 0.6)
+	mound.material_override = GeoKit.mat("dirt", Color(0.45, 0.46, 0.38).lerp(Color(0.90, 0.87, 0.77), _sandy(isl, at)), 0.6)
 	mound.visibility_range_end = SHOW
 	n.add_child(mound)
 	var s := {"node": n, "mound": mound, "base": base, "seed": rng.randi() % 1000, "chest": null}
