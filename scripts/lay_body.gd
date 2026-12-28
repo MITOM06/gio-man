@@ -3,16 +3,18 @@ extends RefCounted
 ## Người ngã nằm xuống không xuyên đồ, tường, lan can, bậc boong hay xác khác (23/12): biết trước dáng nằm của
 ## hoạt cảnh, thử các hướng ngã và chỗ xê dịch gần đó, lấy chỗ lấn ít nhất (thường là không lấn chút nào).
 
-# Dáng nằm so với gốc người (mặt nhìn +Z), đo từ xương ở khung cuối hoạt cảnh: [vị trí, bán kính].
+# Dáng nằm so với gốc người (mặt nhìn +Z), đo từ xương ở khung cuối hoạt cảnh: [vị trí, bán kính], theo thứ tự
+# đầu, ngực, hông, gối trái / phải, bàn chân trái / phải, bàn tay trái / phải. Đổi thân người hay hoạt cảnh thì đo lại:
+# GM_SCENE=noclip GM_PART=dang GM_DANG=1 (28/12: bảng cũ lệch 10-13 cm nên xác vẫn chồng nhau dù tính là không).
 const DEAD := [
-	[Vector3(0.0, 0.14, -1.22), 0.13], [Vector3(0.0, 0.11, -0.93), 0.17], [Vector3(0.0, 0.08, -0.57), 0.17],
-	[Vector3(0.12, 0.10, -0.17), 0.1], [Vector3(-0.16, 0.09, -0.20), 0.1], [Vector3(0.26, 0.06, 0.28), 0.07],
-	[Vector3(-0.38, 0.06, 0.24), 0.07], [Vector3(0.42, 0.06, -1.35), 0.05], [Vector3(-0.48, 0.06, -1.55), 0.05],
+	[Vector3(-0.02, 0.25, -1.22), 0.13], [Vector3(0.01, 0.08, -0.81), 0.17], [Vector3(0.01, 0.06, -0.57), 0.17],
+	[Vector3(0.21, 0.16, -0.17), 0.1], [Vector3(-0.29, 0.12, -0.20), 0.1], [Vector3(0.25, 0.07, 0.27), 0.07],
+	[Vector3(-0.39, 0.06, 0.23), 0.07], [Vector3(0.39, 0.14, -1.30), 0.05], [Vector3(-0.51, 0.14, -1.48), 0.05],
 ]
 const DOWN := [     # bị sức nổ hất ngã (u2/Hit_Knockback)
-	[Vector3(0.0, 0.12, -0.89), 0.13], [Vector3(0.0, 0.12, -0.60), 0.17], [Vector3(0.0, 0.08, -0.24), 0.17],
-	[Vector3(0.20, 0.08, 0.16), 0.1], [Vector3(-0.18, 0.12, 0.15), 0.1], [Vector3(0.28, 0.05, 0.61), 0.07],
-	[Vector3(-0.19, 0.05, 0.60), 0.07], [Vector3(0.35, 0.05, -0.27), 0.05], [Vector3(-0.45, 0.05, -0.33), 0.05],
+	[Vector3(0.02, 0.20, -0.92), 0.13], [Vector3(0.01, 0.09, -0.49), 0.17], [Vector3(0.0, 0.05, -0.24), 0.17],
+	[Vector3(0.20, 0.09, 0.17), 0.1], [Vector3(-0.17, 0.17, 0.16), 0.1], [Vector3(0.29, 0.06, 0.60), 0.07],
+	[Vector3(-0.19, 0.07, 0.59), 0.07], [Vector3(0.32, 0.10, -0.23), 0.05], [Vector3(-0.44, 0.13, -0.29), 0.05],
 ]
 const OK := 0.04        # tổng lấn chừng này coi như không lấn
 const REACH := 4.8      # xét đồ / xác trong tầm này quanh người (tính cả chỗ xê dịch xa nhất)
@@ -96,8 +98,8 @@ static func find(world: Node, who: Node3D, ship: Ship, pos: Vector3, yaw: float,
 	for q: Array in pose:
 		pts.append([(best.pos as Vector3) + b * (q[0] as Vector3), q[1]])
 	# Thêm điểm giữa để người nằm sau không lọt vào khe giữa hai khớp.
-	for i in [0, 1, 2]:
-		pts.append([((pts[i][0] as Vector3) + (pts[i + 1][0] as Vector3)) * 0.5, 0.13])
+	for e: Array in [[0, 1], [1, 2], [2, 3], [2, 4]]:
+		pts.append([((pts[e[0]][0] as Vector3) + (pts[e[1]][0] as Vector3)) * 0.5, 0.13])
 	best["pts"] = pts
 	return best
 

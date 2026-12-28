@@ -1528,6 +1528,10 @@ static func _hatch(cx: Dictionary, st: Dictionary) -> void:
 		zz += dir * 0.3
 	for x3: float in [x0 + 0.15, xm, x1 - 0.15]:
 		obst.append({"x": x3, "z": zbt - dir * 0.15, "r": 0.3})
+	# Hai đầu gờ cạnh lối xuống không có vật cản (đặt vào là bịt lối trên thuyền nhỏ): Bodies đẩy nhẹ người ta ra khỏi đó.
+	for x5: float in [x0 - ct * 0.5, x1 + ct * 0.5]:
+		for k: float in [-0.04, 0.14]:
+			(cx.out.hatch_ends as Array).append(Vector3(x5, yt, zt + dir * k))
 
 
 static func _build_deck(cx: Dictionary) -> void:
@@ -3171,7 +3175,7 @@ static func _begin_job(spec: Dictionary, faction: String) -> Dictionary:
 	hold.name = "Hold"
 	var out := {
 		"root": root, "muzzles_l": [], "muzzles_r": [], "sails": [], "profile": p,
-		"hold": hold, "obstacles_deck": [], "obstacles_hold": [], "bed": Vector3.ZERO, "seats": [], "cells": [],
+		"hold": hold, "obstacles_deck": [], "hatch_ends": [], "obstacles_hold": [], "bed": Vector3.ZERO, "seats": [], "cells": [],
 		"door_defs": {}, "cabin_bed": Vector3.ZERO, "footprints": [], "chart_tables": [],
 	}
 	var cx := {

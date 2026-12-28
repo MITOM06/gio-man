@@ -97,6 +97,9 @@ var _aside_t := 0.0
 var _asked: Array = []          # những người đang tránh ra cho mình
 var _ask_t := 0.0               # vừa xin đường xong thì chờ chừng này mới xin lại
 var _wait_t := 0.0
+var _trip_goal := Vector3.INF  # đích cuối đang đi, quãng còn lại ngắn nhất đã đạt, và bao lâu chưa ngắn thêm
+var _trip_best := INF
+var _trip_t := 0.0
 var _queue_t := 0.0            # đã đứng chờ người phía trước bao lâu
 var _route_goal := Vector3.INF
 var _route_best := INF
@@ -317,6 +320,23 @@ func _follow_route(delta: float) -> void:
 	_around_t += delta
 	if _wait_for_way(delta):
 		return
+	# Đồng đội chắn trong lối hẹp mà cứ dò lại, đổi điểm kế liên tục thì _route_stuck về 0 mãi, không bao giờ xin đường:
+	# xét thêm quãng còn lại tới đích cuối.
+	var last: Vector3 = route.back()
+	var rest := Vector2(last.x - position.x, last.z - position.z).length()
+	if not last.is_equal_approx(_trip_goal) or rest < _trip_best - 0.15:
+		_trip_goal = last
+		_trip_best = rest
+		_trip_t = 0.0
+	else:
+		_trip_t += delta
+	if _trip_t > 3.0 and rest < 4.0 and _ask_t <= 0.0 and not muster:
+		_ask_t = 1.5
+		_asked = GiveWay.ask(self)
+		if not _asked.is_empty():
+			_wait_t = 0.0
+			_route_stuck = 0.0
+			return
 	# Điểm trung gian rơi vào chỗ có đồ (vòng cầu thang sát bệ pháo): dời ra chỗ trống sát đó.
 	if route.size() > 1 and absf(goal.y - position.y) < 0.5 and absf((route[1] as Vector3).y - goal.y) < 0.5 and ShipLayout.stair_at(ship.prof, goal).is_empty():
 		var lv := ShipLayout.deck_of(ship.prof, goal)
@@ -2249,6 +2269,8 @@ func _scan_bodies(delta: float) -> void:
 
 
 ## Đuổi trên tàu: đi thẳng khi cùng mặt sàn và còn nhích được, không thì theo lộ trình qua cầu thang.
+var _chase_was := Vector3.INF     # chỗ đứng ở khung đuổi trước, và khung đó
+var _chase_f := -99
 func _chase_on_ship(tp: Vector3, delta: float, slow := false) -> void:
 	_chase_t -= delta
 	if _chase_t <= 0.0:
@@ -2318,11 +2340,15 @@ func _chase_on_ship(tp: Vector3, delta: float, slow := false) -> void:
 	if to.length() < (0.05 if dense else 0.2):
 		human.play(Human.A_IDLE if slow else Human.A_SWORD_IDLE)
 		return
-	var before := position
-	_step(to.normalized(), minf(spd, to.length() / maxf(delta, 0.001)) if dense else spd, delta, climbs or not _chase.is_empty())
 	# Tốc độ thật lấy trung bình: kẹt giữa hai vật thì cứ ba khung lại giật được 1 cm, xét từng khung sẽ tưởng còn đi được
-	# và phát động tác chạy tại chỗ.
-	_pace = lerpf(_pace, position.distance_to(before) / maxf(delta, 0.001), 1.0 - exp(-10.0 * delta))
+	# và phát động tác chạy tại chỗ. Đo từ chỗ đứng khung trước, tức là tính cả phần bị đồng đội đẩy lùi: cả đám dồn vào
+	# chân cột buồm thì ai cũng bước tới 7 cm rồi bị đẩy về 7 cm (28/12).
+	var frame := Engine.get_physics_frames()
+	var went := position.distance_to(_chase_was) / maxf(delta, 0.001) if frame - _chase_f <= 2 else spd
+	_chase_was = position
+	_chase_f = frame
+	_pace = lerpf(_pace, minf(went, spd), 1.0 - exp(-10.0 * delta))
+	_step(to.normalized(), minf(spd, to.length() / maxf(delta, 0.001)) if dense else spd, delta, climbs or not _chase.is_empty())
 	var still := _pace < spd * 0.3
 	_chase_stuck = _chase_stuck + delta if still else 0.0
 	_still_t = _still_t + delta if still else 0.0

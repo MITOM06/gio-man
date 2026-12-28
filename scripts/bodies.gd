@@ -8,6 +8,8 @@ extends Node
 ##  - Kẹt lâu không nhích được (cửa hẹp, cầu thang) thì cho đi xuyên một lúc.
 
 const MIN_D := 0.55          # hai tâm người không gần hơn chừng này
+const LIMB := 0.04           # bàn chân, bàn tay người nằm: tâm người đứng cách ít nhất MIN_D / 2 + chừng này
+const WOOD := -0.095         # đầu gờ miệng hầm: tâm người cách tâm thanh gỗ 0,18 m là chân vừa sát gỗ
 const DY := 1.2              # chênh cao hơn thì coi như khác tầng
 const NEAR_R := 60.0         # chỉ xét quanh chỗ đang nhìn
 const MAX_PUSH := 0.12       # m mỗi bước vật lý
@@ -30,6 +32,8 @@ class Body:
 	var space := 0
 	var pos := Vector3.ZERO     # cục bộ tàu, hoặc toàn cục trên đất
 	var rank := 0
+	var half := MIN_D * 0.5     # nửa khoảng cách phải giữ (bàn tay, bàn chân người nằm thì nhỏ)
+	var lying := false
 	var intent := Vector2.ZERO  # quãng tự đi từ lần tách trước
 	var push := Vector2.ZERO
 	var blocked := false
@@ -92,7 +96,8 @@ func _solve(list: Array, grids: Dictionary) -> bool:
 	var any := false
 	for i in list.size():
 		var a: Body = list[i]
-		if _ghost.has(a.id):
+		# Điểm của người nằm không tự đẩy ai: cặp với người đứng do người đứng xét.
+		if a.lying or _ghost.has(a.id):
 			continue
 		var g: Dictionary = grids[a.space]
 		var c := Vector2i(floori(a.pos.x), floori(a.pos.z))
@@ -100,14 +105,15 @@ func _solve(list: Array, grids: Dictionary) -> bool:
 			var near: Variant = g.get(c + off)
 			if near != null:
 				for j: int in near:
-					if j <= i:
-						continue
 					var b: Body = list[j]
+					if j <= i and not b.lying:
+						continue
 					if absf(a.pos.y - b.pos.y) > DY or _ghost.has(b.id):
 						continue
 					var d := Vector2(a.pos.x - b.pos.x, a.pos.z - b.pos.z)
 					var len := d.length()
-					if len >= MIN_D - 0.005:
+					var gap := a.half + b.half
+					if len >= gap - 0.005:
 						continue
 					a.touching = true
 					b.touching = true
@@ -116,7 +122,7 @@ func _solve(list: Array, grids: Dictionary) -> bool:
 					if ra == FIXED and rb == FIXED:
 						continue
 					var n := d / len if len > 0.001 else Vector2.from_angle(float(a.id % 628) * 0.01)
-					var over := MIN_D - len
+					var over := gap - len
 					var ka := 0.5 if ra == rb else (1.0 if ra < rb else 0.0)
 					if ka > 0.0:
 						a.push += _dodge(a, n, over * ka)
@@ -177,6 +183,9 @@ func _gather() -> Array:
 			if p.active and p.alive and p._hop_t < 0.0 and (p.level == "land" or p.level == "deck" or p.level == "hold"):
 				_add(list, p, p.ship, p.local if p.ship != null else p.global_position,
 					FIXED if int(world.get("swivel_at")) >= 0 else PLAYER)
+	for s_v: Variant in [world.get("player_ship")] + (world.get("enemies") as Array):
+		if is_instance_valid(s_v) and (s_v as Ship).global_position.distance_to(focus) < NEAR_R:
+			_add_wood(list, s_v)
 	for cr: Crowd in world.get("crowds"):
 		if not cr.visible:
 			continue
@@ -203,11 +212,13 @@ func _gather() -> Array:
 	return list
 
 
-## Đầu, ngực, hông, chân người đang nằm: các điểm đứng yên mà người đi phải vòng qua.
+## Người đang nằm: các điểm đứng yên mà người đi phải vòng qua. Đầu, ngực, hông, ống chân chắn như một người đứng;
+## bàn chân, bàn tay chỉ chắn vừa đủ để không ai đặt chân lên (pts theo thứ tự của LayBody.DEAD / DOWN).
 func _add_lying(list: Array, f: Node3D) -> void:
 	var on_ship := f.get("ship") as Ship       # dân thường không có "ship": luôn trên đất
 	var pts: Array = f.get_meta("lay")
-	var at: Array = [pts[0][0], pts[1][0], pts[2][0], ((pts[3][0] as Vector3) + (pts[4][0] as Vector3)) * 0.5]   # đầu, ngực, hông, chân
+	var at: Array = [pts[0][0], pts[1][0], pts[2][0], ((pts[3][0] as Vector3) + (pts[4][0] as Vector3)) * 0.5,
+		pts[5][0], pts[6][0], pts[7][0], pts[8][0]]
 	for k in at.size():
 		var b := Body.new()
 		b.node = f
@@ -216,6 +227,24 @@ func _add_lying(list: Array, f: Node3D) -> void:
 		b.pos = at[k]
 		b.pos.y = f.position.y if on_ship != null else f.global_position.y
 		b.rank = FIXED
+		b.lying = true
+		if k >= 4:
+			b.half = LIMB
+		list.append(b)
+
+
+## Hai đầu gờ miệng hầm cạnh lối xuống: người cắt góc thì bị đẩy nhẹ ra cho chân khỏi xuyên gỗ.
+func _add_wood(list: Array, s: Ship) -> void:
+	var ends: Array = s.built.get("hatch_ends", [])
+	for k in ends.size():
+		var b := Body.new()
+		b.node = s
+		b.id = s.get_instance_id() * 8 + k
+		b.space = s.get_instance_id()
+		b.pos = ends[k]
+		b.rank = FIXED
+		b.lying = true
+		b.half = WOOD
 		list.append(b)
 
 

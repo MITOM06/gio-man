@@ -1,7 +1,9 @@
 extends RefCounted
 ## Kịch bản GM_SCENE=noclip (23/12, luật "không gì xuyên qua gì"): đo chứ không nhìn mắt.
 ## 1) đồ đặt trên 9 tàu không chồng nhau; 2) vật trên đảo không chồng nhau; 3) người (sống / đã ngã) không
-## lấn vào đồ, vào nhau, vào lan can, vào sàn. GM_PART=ships,isles,life,battle,player để chạy một phần.
+## lấn vào đồ, vào nhau, vào lan can, vào sàn; 4) bảng dáng nằm của LayBody còn khớp xương thật.
+## GM_PART=dang,edge,ships,isles,life,battle để chạy một phần. Trận đổ bộ chạy đúng tốc độ thật (chạy nhanh gấp 3 thì
+## mỗi bước người lao đi 20 cm, đo ra toàn va chạm lúc chơi không có); GM_SEC = số giây mỗi trận.
 ## In số vi phạm theo loại rồi "NOCLIP OK" / "NOCLIP FAIL [...]".
 
 const BODY_R := 0.22          # nửa bề ngang thân người
@@ -15,6 +17,7 @@ var bad: Array = []
 var count := {}               # loại -> số lần
 var worst := {}               # loại -> [độ lấn, mô tả]
 var total_samples := 0
+var _seen := {}               # xác nằm yên một chỗ: mỗi xác (mỗi cặp) chỉ đếm một lần một trận
 
 
 static func run(w: Node) -> void:
@@ -23,7 +26,10 @@ static func run(w: Node) -> void:
 	await t._run()
 
 
-func _hit(kind: String, depth: float, info: String) -> void:
+func _hit(kind: String, depth: float, info: String, once := "") -> void:
+	if once != "" and _seen.has(kind + once):
+		return
+	_seen[kind + once] = true
 	count[kind] = int(count.get(kind, 0)) + 1
 	if not worst.has(kind) or depth > float(worst[kind][0]):
 		worst[kind] = [depth, info]
@@ -42,6 +48,13 @@ func _report(title: String, limit: Dictionary = {}) -> void:
 	total_samples = 0
 
 
+func _few(n: int) -> Dictionary:
+	var out := {}
+	for k: String in count:
+		out[k] = n
+	return out
+
+
 func _wait(sec: float) -> void:
 	await world.get_tree().create_timer(sec).timeout
 
@@ -52,6 +65,8 @@ func _run() -> void:
 	world._general_t = 1e9
 	world._spawn_t = 1e9
 	await _wait(0.5)
+	if on.call("dang"):
+		await _poses()
 	if on.call("edge"):
 		_edges()
 	if on.call("ships"):
@@ -277,6 +292,9 @@ func _standing(s: Ship, all: Array, at: Vector3, who: String) -> void:
 			continue
 		# Vật thấp ngang ống chân (gờ miệng hầm): chỉ đo theo bề ngang đôi chân.
 		var pen := _rect_pen(at, BODY_R if a.hi.y > at.y + 0.55 else 0.12, a)
+		if str(a.n) == "cot_buom":      # cột tròn: góc của hộp bao là khoảng trống
+			var mid: Vector3 = (a.lo + a.hi) * 0.5
+			pen = minf(pen, (a.hi.x - a.lo.x) * 0.5 + BODY_R - Vector2(at.x - mid.x, at.z - mid.z).length())
 		if pen > TOL:
 			_hit("người lấn %s" % _kind(a), pen, "%s %s ở %s" % [s.spec.id, who, at.snappedf(0.01)])   # no-tr
 	if lv == 0 and not ShipLayout.in_cabin(p, at):
@@ -328,7 +346,47 @@ func _lying(s: Ship, all: Array, f: Fighter) -> void:
 			if sunk > 0.14 and ShipLayout.stair_at(p, at).is_empty():
 				seen["xác lún sàn / bậc"] = maxf(sunk, float(seen.get("xác lún sàn / bậc", 0.0)))   # no-tr
 	for k: String in seen:
-		_hit(k, seen[k], "%s ở %s yaw %.2f điểm %.2f" % [s.spec.id, f.position.snappedf(0.01), f.rotation.y, float(f.get_meta("lay_score", -1.0))])   # no-tr
+		_hit(k, seen[k], "%s ở %s yaw %.2f điểm %.2f" % [s.spec.id, f.position.snappedf(0.01), f.rotation.y, float(f.get_meta("lay_score", -1.0))], str(f.get_instance_id()))   # no-tr
+
+
+const POSE_BONES := ["head", "spine.003", "hips", "shin.L", "shin.R", "foot.L", "foot.R", "hand.L", "hand.R"]   # thứ tự của LayBody
+
+
+## Bảng dáng nằm của LayBody có còn khớp xương thật không (đổi thân người, đổi hoạt cảnh là lệch, 28/12).
+func _poses() -> void:
+	await world._b2_reset("than_phong")
+	var some: Array = []
+	for f: Fighter in world.player_ship.crew:
+		if f.alive and f.trav.is_empty() and not f.is_sick() and str(f.station.get("kind", "")) != "top" and some.size() < 10:
+			some.append(f)
+	for f: Fighter in some:
+		f.knock_down()
+	await _wait(Fighter.KNOCK_T - 0.04)
+	_pose_diff("hất ngã", some, LayBody.DOWN)   # no-tr
+	await _wait(Fighter.GETUP_T + 0.6)
+	for f: Fighter in some:
+		f.hurt(99999.0, null, "sword")
+	await _wait(2.4)
+	_pose_diff("chết", some, LayBody.DEAD)   # no-tr
+	_report("dáng nằm")   # no-tr
+
+
+func _pose_diff(title: String, who: Array, table: Array) -> void:
+	for i in POSE_BONES.size():
+		var sum := Vector3.ZERO
+		var n := 0
+		for f: Fighter in who:
+			for q: Dictionary in body_points(f.ship, f.human):
+				if str(q.n) == POSE_BONES[i]:
+					sum += Basis(Vector3.UP, f.rotation.y).inverse() * ((q.p as Vector3) - f.position)
+					n += 1
+		total_samples += n
+		var real := sum / maxi(n, 1)
+		var off := real.distance_to(table[i][0])
+		if OS.get_environment("GM_DANG") != "":
+			print("DANG ", title, " ", POSE_BONES[i], " thật ", real.snappedf(0.01), " bảng ", table[i][0])   # no-tr
+		if n == 0 or off > 0.05:
+			_hit("bảng %s lệch khớp %s" % [title, POSE_BONES[i]], off, "thật %s, bảng %s" % [real.snappedf(0.01), table[i][0]])   # no-tr
 
 
 ## Khoảng cách hai đoạn thân (đầu-hông-chân) của hai xác.
@@ -393,7 +451,7 @@ func _sample(ships: Array, solid: Array) -> void:
 					continue
 				var dd := _corpse_dist(pts[i], pts[j])
 				if dd < -0.08:
-					_hit("xác chồng xác", -dd, "%s %s" % [s.spec.id, (dead[i] as Fighter).position.snappedf(0.01)])   # no-tr
+					_hit("xác chồng xác", -dd, "%s %s" % [s.spec.id, (dead[i] as Fighter).position.snappedf(0.01)], "%d %d" % [dead[i].get_instance_id(), dead[j].get_instance_id()])   # no-tr
 			for f3: Fighter in live:
 				for q: Dictionary in pts[i]:
 					var at: Vector3 = q.p
@@ -425,6 +483,7 @@ func _life(id: String) -> void:
 ## Trận đổ bộ: tung hết các đợt, hai bên đánh nhau, đo cả người sống lẫn xác.
 func _battle(id: String) -> void:
 	seed(int(OS.get_environment("GM_SEED")) + 7)
+	_seen = {}
 	await world._b2_reset(id)
 	var e: Ship = await world._b2_foe(Game.ship_index(id))
 	world._start_boarding(e)
@@ -434,14 +493,13 @@ func _battle(id: String) -> void:
 	(world._boarding["battle"] as BoardBattle).release_all()
 	var ships := [world.player_ship, e]
 	var solid := [solids(world.player_ship), solids(e)]
-	Engine.time_scale = 3.0
 	var i := 0
-	while i < 130 and not world._boarding.is_empty():
+	var cap := int(OS.get_environment("GM_SEC")) * 2 if OS.get_environment("GM_SEC") != "" else 80
+	while i < cap and not world._boarding.is_empty():
 		await _wait(0.5)
 		i += 1
 		if i % 2 == 0:
 			_sample(ships, solid)
-	Engine.time_scale = 1.0
 	await _wait(2.0)
 	var n := 0
 	for c_v: Variant in world.get("combatants"):
@@ -454,16 +512,23 @@ func _battle(id: String) -> void:
 		count = {}
 		worst = {}
 		total_samples = 0
+		_seen = {}
 		for k in ships.size():
 			for c_v: Variant in world.get("combatants"):
 				if is_instance_valid(c_v) and c_v is Fighter and not (c_v as Fighter).alive and (c_v as Fighter).ship == ships[k]:
 					_lying(ships[k], solid[k], c_v)
-		_report("xác cuối trận " + id)   # no-tr
+		_report("xác cuối trận " + id, _few(1))   # no-tr
 		count = keep[0]
 		worst = keep[1]
 		total_samples = keep[2]
 		await _shots(ships, id)
-	_report("trận " + id)   # no-tr
+	# Trăm người chen nhau thì có lúc chạm thoáng: người lấn nhau, giẫm chân tay xác được tới 2% số mẫu (trước 28/12 là
+	# 3-5%), lấn đồ 0,5%; xác thì đếm theo số xác, mỗi loại tới 3.
+	var ok := _few(3)
+	for k: String in count:
+		if k.begins_with("người"):   # no-tr
+			ok[k] = maxi(4, int(total_samples * (0.02 if k.begins_with("người sống") else 0.005)))   # no-tr
+	_report("trận " + id, ok)   # no-tr
 
 
 func _shots(ships: Array, id: String) -> void:

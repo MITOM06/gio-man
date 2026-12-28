@@ -358,7 +358,7 @@ Bối cảnh (luật chung cho mọi công trình về sau):
 ## Giai đoạn AP — mượt (Khang giao 27/12: tối ưu FPS, chống giật)
 - [ ] AP1 Che khuất, gộp khối xa, impostor, mức chi tiết theo khoảng cách
 - [ ] AP2 Nạp shader trước, dựng rải khung, tàu nhiệm vụ / trùm không dựng một khung
-  Xong phần tàu trùm: chiến hạm huyền thoại và tàu tướng dựng dần qua `_spawn_queue`. `khung GM_PART=trum`, 1080p, khung tệ nhất: huyền thoại 188-228 ms xuống 22-30 ms, tàu tướng 68-122 ms xuống 18 ms. Còn: khung 110-230 ms khi nhảy thẳng tới đảo lớn, lần đầu nhìn thấy mỗi nơi
+  Xong phần tàu trùm: chiến hạm huyền thoại và tàu tướng dựng dần qua `_spawn_queue`. `khung GM_PART=trum`, 1080p, khung tệ nhất: huyền thoại 188-228 ms xuống 22-30 ms, tàu tướng 68-122 ms xuống 18 ms. Đi nhanh thẳng tới đảo lớn chưa dựng (`GM_PART=nhanh`): khung 740-890 ms nằm trọn trong lúc màn hình đen, khung người chơi thấy tệ nhất 31-38 ms; thử giữ màn đen lâu hơn thì chỉ còn 32-36 ms mà chờ thêm 0,3 giây nên không làm. Còn: lần đầu nhìn thấy mỗi nơi khi đi thường
 
 ## Lỗi nhỏ còn lại sau 0.54.0
 - [x] Bám tường rồi treo cứng, giữ S không xuống được (robot gặp ở Vọng Hải). Tường nhà ngang tầm sàn gác bị tính là vách đất vì `terrain_height` trả về cả sàn trong nhà: quanh các vách thử, 128 trên 281 lần bám là kẹt. Giờ chỉ tính đất đá thật, chỗ ngực áp vào phải có chỗ bám, giữ S mà hết chỗ bám thì buông xuống đất. Kịch bản `leo`: 157 lần bám, 0 kẹt
@@ -369,7 +369,8 @@ Bối cảnh (luật chung cho mọi công trình về sau):
 - [x] Thuỷ thủ `hoang_long` không về được trạm vì đồng đội đứng chắn (dò đường chỉ biết đồ đạc): giờ bỏ qua điểm có người đứng, men quanh người. `crew`: từ không xong sau 60 giây còn 15 giây
 - [x] Thuỷ thủ đi vòng quanh đồng đội mãi (lỗi mới từ lần sửa trên: dò đường tính hai người cách nhau 0,42 m còn `Bodies` giữ 0,55 m). Giờ dùng chung một khoảng, chỉ tránh người thật sự nằm trên đường, hai người đi ngược chiều thì mỗi người tránh một bên. Bị đẩy khỏi miệng hầm thì tính lại lộ trình thay vì bị nhấc xuống. `tautour` 4 tàu: 0.54.0 nhấc 19 lần trong 3 lượt, giờ 7 lần trong 6 lượt. Hạn chế: thuyền `duoc_troi` thỉnh thoảng vẫn nhấc một người đi chừng 0,5 m cạnh miệng hầm
 - [x] Hợp đồng bám theo hỏng mà không báo gì ở Kim Sa: đường của người đưa tin ra quá 220 m từ tâm phố thì đám đông bị ẩn. Giờ đường dừng trong 185 m
-- [ ] Va chạm trong trận áp mạn (`noclip`): người sống bước qua xác, xác chồng xác, vai lấn gỗ hầm bên; có từ 0.54.0, số lượng dao động theo từng trận
+- [x] Va chạm trong trận áp mạn (`noclip`). Bốn nguyên nhân: bảng dáng nằm của `LayBody` đo từ thân người cũ, lệch 10–13 cm (giờ có `noclip GM_PART=dang` canh); bàn chân, bàn tay xác không chắn ai; đầu gờ miệng hầm bỏ trống 25 cm vật cản (giờ `Bodies` đẩy nhẹ ra, đặt vật cản cứng thì bịt lối trên thuyền nhỏ); tốc độ đuổi không trừ phần bị đẩy lùi nên cả đám chạy tại chỗ, dồn vào chân cột buồm mà không dò đường vòng. `than_phong` 40–45 giây, tốc độ thật: giẫm xác 127–173 lần xuống 24–63, chân xuyên gờ hầm 15–31 xuống 1–5. Phép thử cũ chạy nhanh gấp 3 nên đo ra nhiều va chạm không có thật, giờ chạy đúng tốc độ. Hạn chế: ở lối hẹp giữa miệng hầm và cột buồm, người đánh nhau vẫn có lúc chạm chân tay xác, hoặc lấn vai nhau (dưới 2% số mẫu, đôi khi gần trùng chỗ)
+- [x] Người bị đồng đội chắn trong lối hẹp cứ đổi điểm kế liên tục nên đồng hồ kẹt về 0 mãi, không bao giờ xin đường: xét thêm quãng còn lại tới đích (`Fighter._trip_t`). `tautour GM_SHIPS=hai_yen` 24 trên 24 lượt đạt
 - [x] Bọt trắng rời khỏi mạn, mảng trắng ở đuôi tàu đứng yên: shader giờ dùng bề ngang thật ở mực nước của từng tàu (`Ocean.form_of`)
 - [x] Tiếng hô "Nhảy!" và sáu câu ra lệnh lúc đổ bộ (`order_*`), tiếng Việt và tiếng Anh
 - [x] Robot `playtest` lên Tháp Mỏm Đá, Đảo Rùa: gặp bảng đổ bộ thì chọn chỉ thả neo
