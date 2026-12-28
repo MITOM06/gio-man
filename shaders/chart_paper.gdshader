@@ -11,7 +11,7 @@ void fragment() {
 	float big = texture(noise, p * 0.55).r;
 	float mid = texture(noise, p * 2.1 + 0.37).r;
 	float fine = texture(noise, p * vec2(9.0, 13.0)).r;
-	float k = 1.0 + (big - 0.5) * 0.20 + (mid - 0.5) * 0.10 + (fine - 0.5) * 0.12;
+	float k = 1.0 + (big - 0.5) * 0.12 + (mid - 0.5) * 0.06 + (fine - 0.5) * 0.12;
 	float stain = smoothstep(0.60, 0.74, big) * 0.10;
 	vec2 e = min(px - frame.xy, frame.xy + frame.zw - px);
 	float edge = 1.0 - smoothstep(0.0, 130.0, min(e.x, e.y) + (mid - 0.5) * 70.0);

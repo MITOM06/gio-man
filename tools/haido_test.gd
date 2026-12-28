@@ -182,7 +182,11 @@ static func _dig() -> void:
 		if isl is BigIsle:
 			(isl as BigIsle).ensure_built()
 		await put._put(Vector3(at.x + 5.0, isl.height_at(at.x + 5.0, at.y) + 0.3, at.y), Vector3(at.x, 0, at.y))
-		w.chart_keeper.tick()
+		for t in 20:                       # máy quay còn đang đuổi theo người
+			w.chart_keeper.tick()
+			if w.chart_keeper.signs.has(id):
+				break
+			await w._wait(0.2)
 		if not isl.clear_at(at - Vector2(isl.position.x, isl.position.z), 1.0) or not w.chart_keeper.signs.has(id):
 			_ok(false, "%s: dấu bị vật khác lấn hoặc chưa dựng" % id)
 			continue
@@ -198,6 +202,12 @@ static func _dig() -> void:
 	var y := isl2.height_at(at2.x, at2.y)
 	await put._put(Vector3(at2.x, y + 0.4, at2.y), Vector3(at2.x + 5.0, 0, at2.y))
 	await w._wait(0.6)
+	for t2 in 20:
+		if w.chart_keeper.signs.has(id2):
+			break
+		await w._wait(0.2)
+	await put._put(Vector3(at2.x, y + 0.4, at2.y), Vector3(at2.x + 5.0, 0, at2.y))
+	await w._wait(0.4)
 	_ok(w.character.global_position.y > y + 0.05 and w.character.global_position.y < y + 0.45, "đứng lên ụ đất không lún (cao hơn nền %.2f m)" % (w.character.global_position.y - y))
 	await put._put(Vector3(at2.x + 2.2, isl2.height_at(at2.x + 2.2, at2.y) + 0.2, at2.y), Vector3(at2.x, 0, at2.y))
 	for f: Variant in w._island_fighters:
@@ -313,6 +323,7 @@ static func _move(v: ChartView, at: Vector2, rel: Vector2) -> void:
 static func _look(at: Vector2, isl: Island, tag: String) -> void:
 	if OS.get_environment("GM_SHOT") == "":
 		return
+	var before := w.get_viewport().get_camera_3d()
 	var cam := Camera3D.new()
 	w.add_child(cam)
 	var p := Vector3(at.x, isl.height_at(at.x, at.y), at.y)
@@ -324,6 +335,7 @@ static func _look(at: Vector2, isl: Island, tag: String) -> void:
 	await w._wait(1.2)
 	await w._shot(tag)
 	w.hud._hudg.modulate.a = 1.0
+	before.current = true
 	cam.queue_free()
 	await w._wait(0.2)
 

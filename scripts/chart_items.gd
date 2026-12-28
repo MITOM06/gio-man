@@ -72,7 +72,7 @@ static func _isles(world: Node, out: Array) -> void:
 			out.append(item("cang_" + id, "cang", "cang", _f(isl.pier_end), Loc.t(str(isl.def["port"])) if named else Loc.t("Cảng chưa rõ tên"), info, 90 if known else 70, 1.0, 1.0 if known else 1.8,
 				{"isl": isl, "font": "bold" if known else "medium", "col": ChartIcons.RED if known else ChartIcons.INK, "fs": 16,
 				"fill": ChartIcons.PAPER if known else Color("#cbbd9d"), "ink": ChartIcons.INK if known else ChartIcons.PALE, "mute": not named}))
-		elif named and isl != home:
+		elif named and isl != home and not (on("lang") and _on_mainland(world, isl)):
 			# Đảo to ghi tên sớm, đảo nhỏ phải phóng gần mới ghi.
 			out.append(item("dao_" + id, "", "", _f(isl.position), Loc.t(str(isl.def["name"])), [], 45 if isl.bound > 500.0 else 34, 1.0, 1.4 if isl.bound > 500.0 else 2.6, {"col": Color("#4d3a26"), "fs": 16 if isl.bound > 500.0 else 15}))
 	for big: Array in [["dat_lien_ten", "ĐẤT LIỀN ĐÔNG LAM", Mainland.SW * 9300.0 + Mainland.ALONG * -2500.0], ["bang_hai_ten", "BĂNG HẢI", Vector2(0.0, -12900.0)]]:
@@ -136,6 +136,12 @@ static func _forts(world: Node, out: Array) -> void:
 			var r: Dictionary = lh.get("records")[id]
 			if Game.discovered.has(str(r["isl"])):
 				out.append(item("hd_" + id, "phao", "den_bien", _f(r["pos"]), Lighthouses.title(r), [Loc.t("Leo lên phòng đèn để mở rộng hải đồ")], 22, 1.8, 5.0))
+
+
+## Làng và mũi đất trên bờ lục địa: đã có dấu riêng, khỏi ghi tên thêm lần nữa.
+static func _on_mainland(world: Node, isl: Island) -> bool:
+	var ml: Mainland = world.get("mainland")
+	return ml != null and ml._feat.any(func(fd: Dictionary) -> bool: return fd["isl"] == isl)
 
 
 static func _villages(world: Node, out: Array) -> void:

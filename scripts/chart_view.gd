@@ -27,6 +27,7 @@ var zoom := ZOOM_OPEN
 var center := Vector2.ZERO        # toạ độ thế giới ở giữa ô vẽ
 var shown: Array = []             # món đang hiện: {it, p: chỗ vẽ dấu}
 var blocks: Array[Rect2] = []     # chỗ các mảnh giấy đè lên hải đồ (toạ độ ô vẽ): chữ phải né
+var _big_names: Array[Rect2] = []   # tên vùng cỡ lớn: núi vẽ né ra
 var texts: Array = []             # chữ đang hiện: {rect, text, p, fs, font, col}
 var hover := {}
 var picked := ""                  # nơi bí mật đang chọn trong sổ
@@ -369,6 +370,10 @@ func layout() -> void:
 		shown.append({"it": it, "p": p})
 	for s: Dictionary in shown:
 		_place_text(s, taken, frame)
+	_big_names = []
+	for t: Dictionary in texts:
+		if int(t["fs"]) >= 18:
+			_big_names.append(t["rect"])
 
 
 static func _hits(r: Rect2, taken: Array[Rect2]) -> bool:
@@ -392,7 +397,8 @@ func _place_text(s: Dictionary, taken: Array[Rect2], frame: Rect2) -> void:
 		for dy: float in [0.0, 1.0, -1.0, 2.0, -2.0]:
 			spots.append(Vector2(-w * 0.5, -h * 0.5 + dy * h * 1.1))
 	else:
-		var r := 12.0
+		# Có vòng khoanh thì chữ nằm hẳn ngoài vòng.
+		var r := maxf(12.0, float(it["ring"]) / mpp() + 4.0) if float(it["ring"]) / mpp() < 90.0 else 12.0
 		spots.append_array([Vector2(r, -h * 0.5), Vector2(-r - w, -h * 0.5), Vector2(-w * 0.5, r - 1.0), Vector2(-w * 0.5, -r - h + 1.0),
 			Vector2(r - 3.0, r - 6.0), Vector2(-r - w + 3.0, r - 6.0), Vector2(r - 3.0, -r - h + 6.0), Vector2(-r - w + 3.0, -r - h + 6.0),
 			Vector2(-w * 0.5, 22.0), Vector2(-w * 0.5, -24.0 - h), Vector2(24.0, -h * 0.5), Vector2(-24.0 - w, -h * 0.5)])
@@ -567,22 +573,31 @@ func _roads(ci: CanvasItem, xf: Transform2D) -> void:
 				ci.draw_dashed_line(xf * (o + (sg[0] as Vector2)), xf * (o + (sg[1] as Vector2)), Color(ROAD, 0.75), 1.3, 5.0, true, true)
 
 
-## Núi vẽ kiểu bản đồ cổ: chóp hai sườn, sườn đông gạch bóng.
+## Đồi núi vẽ kiểu bản đồ khắc: một đỉnh tròn lưng, một vai thấp, vài nét gạch bên sườn đông. Mỗi ngọn mỗi dáng.
 func _draw_hills(ci: CanvasItem, xf: Transform2D, k: float) -> void:
 	var frame := Rect2(Vector2.ZERO, size).grow(20.0)
+	var ink := Color(ChartIcons.INK, 0.55)
 	for hl: Array in _hills:
 		var p := xf * (hl[0] as Vector2)
-		if not frame.has_point(p):
+		var h := clampf(float(hl[1]) * k * 1.3, 0.0, 21.0)
+		if h < 4.5 or not frame.has_point(p) or _hits(Rect2(p - Vector2(h * 1.3, h * 0.8), Vector2(h * 2.6, h * 1.5)), _big_names):
 			continue
-		var h := clampf(float(hl[1]) * k * 1.5, 0.0, 30.0)
-		if h < 5.0:
-			continue
-		var w := h * 0.95
-		var top := p + Vector2(0, -h * 0.6)
-		var ink := Color(ChartIcons.INK, 0.62)
-		ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-w, h * 0.4), top, p + Vector2(w, h * 0.4)]), Color("#d2b67b"))
-		ci.draw_colored_polygon(PackedVector2Array([top, p + Vector2(w, h * 0.4), p + Vector2(w * 0.22, h * 0.4)]), Color("#b3945c"))
-		ci.draw_polyline(PackedVector2Array([p + Vector2(-w, h * 0.4), p + Vector2(-w * 0.45, -h * 0.08), top, p + Vector2(w * 0.5, -h * 0.02), p + Vector2(w, h * 0.4)]), ink, 1.2, true)
+		var v := fposmod((hl[0] as Vector2).x * 0.0137 + (hl[0] as Vector2).y * 0.0091, 1.0)
+		var w := h * (1.05 + v * 0.45)
+		var lean := (v - 0.5) * 0.5
+		var line := PackedVector2Array()
+		for i in 17:
+			var u := i / 8.0 - 1.0
+			var y := exp(-pow((u - lean) / 0.40, 2.0)) + 0.42 * exp(-pow((u - lean - (0.62 if v > 0.5 else -0.62)) / 0.26, 2.0))
+			line.append(p + Vector2(u * w, h * (0.35 - y * (1.0 - u * u * u * u))))
+		var fill := line.duplicate()
+		ci.draw_colored_polygon(fill, Color("#dcc48f"))
+		ci.draw_polyline(line, ink, 1.2, true)
+		var n := 3 if h < 12.0 else 5
+		for i2 in n:
+			var a := line[9 + i2 + int(round(lean * 6.0))]
+			var foot := p.y + h * 0.35
+			ci.draw_line(a + Vector2(0.6, 1.6), Vector2(a.x + h * 0.10, lerpf(a.y, foot, 0.62)), Color(ink, 0.36), 1.0, true)
 
 
 func _draw_marks() -> void:

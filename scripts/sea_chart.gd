@@ -520,7 +520,7 @@ func _step() -> float:
 func _draw_gauge() -> void:
 	var ci := _gauge
 	ci.draw_style_box(paper_box(0.0), Rect2(Vector2.ZERO, _gauge.size))
-	ChartIcons.rose(ci, Vector2(34, 36), 19.0, tr("B"), UIStyle.font("title"))
+	ChartIcons.rose(ci, Vector2(34, 39), 15.0, tr("B"), UIStyle.font("title"))
 	var w := _step() / view.mpp() * 0.5
 	var f := UIStyle.font("medium")
 	ci.draw_string(f, Vector2(70, 24), "%s m" % HUD.fmt(int(_step())), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, INK)

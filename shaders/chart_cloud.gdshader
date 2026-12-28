@@ -10,7 +10,7 @@ uniform vec2 origin;            // toạ độ thế giới ở góc trên trái
 uniform vec2 area;              // cỡ ô vẽ (điểm ảnh)
 uniform float mpp = 10.0;       // mét mỗi điểm ảnh
 uniform float turn = 1.0;       // 0 = theo mask_a, 1 = theo mask_b
-uniform float puff = 74.0;         // cụm mây rộng chừng này điểm ảnh (tới gấp đôi, tuỳ mức phóng)
+uniform float puff = 56.0;         // cụm mây rộng chừng này điểm ảnh (tới gấp đôi, tuỳ mức phóng)
 uniform float ink = 1.0;        // độ đậm nét mực
 uniform float drop = 14.0;       // bóng mây đổ xuống giấy lệch chừng này điểm ảnh
 uniform vec4 light : source_color = vec4(0.985, 0.972, 0.940, 1.0);
@@ -49,6 +49,11 @@ float open_at(vec2 w, float h) {
 	return turn < 1.0 ? mix(textureLod(mask_a, uv, 0.0).r, b, clamp(turn * 1.8 - h * 0.8, 0.0, 1.0)) : b;
 }
 
+// Chỗ quang nhất quanh tâm cụm: cụm nào thò vào vùng đã đi tới thì co lại, khỏi che mất bờ.
+float near_open(vec2 w, float r, float h) {
+	return max(max(open_at(w + vec2(r, r), h), open_at(w - vec2(r, r), h)), max(open_at(w + vec2(r, -r), h), open_at(w + vec2(-r, r), h)));
+}
+
 // Một lượt cụm mây cỡ cell mét chồng lên nền có sẵn. few: chỉ giữ chừng này phần số cụm.
 vec4 heap(vec4 under, vec2 w, float cell, float few, float soft) {
 	vec2 slip = vec2(TIME * 0.006, TIME * 0.0024);
@@ -64,8 +69,11 @@ vec4 heap(vec4 under, vec2 w, float cell, float few, float soft) {
 				continue;
 			}
 			vec2 at = c + 0.5 + (h.xy - 0.5) * 0.5;
-			float r = mix(0.66, 0.99, fract(h.z * 7.3 + h.x)) * (1.0 - smoothstep(0.30, 0.72, open_at((at - slip) * cell, h.x)));
-			if (r < 0.05) {
+			if (distance(p, at) > 1.16) {
+				continue;
+			}
+			float r = mix(0.66, 1.05, fract(h.z * 7.3 + h.x)) * (1.0 - smoothstep(0.20, 0.80, near_open((at - slip) * cell, cell * 0.30, h.x)));
+			if (r < 0.26) {
 				continue;
 			}
 			vec2 v = (p - at) / r;
@@ -85,24 +93,17 @@ vec4 heap(vec4 under, vec2 w, float cell, float few, float soft) {
 }
 
 vec4 clouds(vec2 w, float cell) {
-	float m = grid(mask_b, (w - corner) / span);
-	if (turn < 1.0) {
-		m = min(m, open_at(w, 0.0));
-	}
-	vec4 c = vec4(mix(shade.rgb, light.rgb, 0.35), 1.0 - smoothstep(0.04, 0.30, m));
+	// Nền dưới các cụm mây lùi vào trong, để mép mây là vòng cung của chính các cụm.
+	float back = cell * 0.55;
+	float m = max(max(open_at(w + vec2(back, 0.0), 0.0), open_at(w - vec2(back, 0.0), 0.0)), max(open_at(w + vec2(0.0, back), 0.0), open_at(w - vec2(0.0, back), 0.0)));
+	vec4 c = vec4(mix(shade.rgb, light.rgb, 0.45), 1.0 - smoothstep(0.05, 0.6, m));
+	c = heap(c, w + cell * 0.5, cell * 1.3, 0.999, 0.74);
 	c = heap(c, w, cell, 1.0, 0.80);
-	return heap(c, w + cell * 0.37, cell * 0.52, 0.42, 0.72);
+	return heap(c, w + cell * 0.37, cell * 0.55, 0.30, 0.66);
 }
 
 void fragment() {
 	vec2 w = origin + UV * area * mpp;
-	float reach = 3.0 * puff * mpp;
-	vec2 uv = (w - corner) / span;
-	// Giữa vùng đã quang thì khỏi tính cụm nào.
-	if (turn >= 1.0 && min(min(textureLod(mask_b, uv + vec2(reach, reach) / span, 0.0).r, textureLod(mask_b, uv - vec2(reach, reach) / span, 0.0).r),
-			min(min(textureLod(mask_b, uv + vec2(reach, -reach) / span, 0.0).r, textureLod(mask_b, uv + vec2(-reach, reach) / span, 0.0).r), textureLod(mask_b, uv, 0.0).r)) > 0.99) {
-		discard;
-	}
 	float l = log2(mpp);
 	float cell = puff * exp2(floor(l) + 1.0);
 	vec4 c = clouds(w, cell);
@@ -112,10 +113,13 @@ void fragment() {
 		c = mix(vec4(c.rgb * c.a, c.a), vec4(c2.rgb * c2.a, c2.a), to_next);
 		c.rgb /= max(c.a, 0.001);
 	}
-	float sh = (1.0 - smoothstep(0.25, 0.75, open_at(w - vec2(drop, drop * 1.4) * mpp, 0.0))) * 0.26 * (1.0 - c.a);
+	float sh = (1.0 - smoothstep(0.05, 0.70, grid(mask_b, (w - vec2(drop, drop * 1.4) * mpp - corner) / span))) * 0.20 * (1.0 - c.a) * turn;
 	float a = c.a + sh;
 	if (a < 0.004) {
 		discard;
 	}
+	// Khoảng sáng khoảng râm rộng trên mặt mây, khỏi đều tăm tắp.
+	float vast = texture(noise, w / (puff * 26.0 * mpp)).r - 0.5;
+	c.rgb = mix(c.rgb, shade.rgb, clamp(vast * 1.6, 0.0, 0.55));
 	COLOR = vec4((c.rgb * c.a + vec3(0.13, 0.10, 0.07) * sh) / a, a);
 }
