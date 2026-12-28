@@ -120,6 +120,7 @@ var _climb_phase := 0.0
 var _rungs: LadderLine = null    # đang bám tường ngay chỗ có thang thật
 var _ease_from := Transform3D.IDENTITY   # vừa đổi kiểu bám: người trôi từ chỗ cũ sang chỗ mới, không nhảy cóc
 var _ease_t := 0.0
+var _ease_n := 0.25              # cả đoạn chuyển dài chừng này giây
 var _yank_t := -1.0            # đang kéo người khỏi mép: 0..1
 var _mantle: Dictionary = {}
 var _hull_side := 1.0
@@ -2039,16 +2040,17 @@ func _ease_human(secs: float) -> void:
 	var sp := ship.visual.global_transform if ship != null else Transform3D.IDENTITY
 	_ease_from = sp.affine_inverse() * human.global_transform
 	_ease_t = secs
+	_ease_n = secs
 
 
 func _do_ease(delta: float) -> void:
 	if _ease_t <= 0.0:
 		return
-	var k := clampf(1.0 - _ease_t / 0.25, 0.0, 1.0)
+	var k := clampf(1.0 - _ease_t / _ease_n, 0.0, 1.0)
 	_ease_t -= delta
 	var sp := ship.visual.global_transform if ship != null else Transform3D.IDENTITY
 	var from := sp * _ease_from
-	if from.origin.distance_to(human.global_position) > 1.6:
+	if from.origin.distance_to(human.global_position) > 3.0:
 		_ease_t = 0.0
 		return
 	human.global_transform = from.interpolate_with(human.global_transform, smoothstep(0.0, 1.0, k))
@@ -2253,7 +2255,9 @@ func _start_hull(s: Ship, t: float, y: float, side: float) -> void:
 	var was := human.global_transform
 	_attach_ship(s, Vector3(pos.x, y, pos.z), "hull")
 	_ease_from = s.visual.global_transform.affine_inverse() * was
-	_ease_t = 0.25
+	# Thang cách chỗ đang đứng / bơi một quãng thì với người sang trong chừng ấy thời gian, không nhảy cóc tới.
+	_ease_n = clampf(was.origin.distance_to(global_position) / 3.0, 0.25, 0.7)
+	_ease_t = _ease_n
 	armed = false
 	aiming = false
 	crouching = false

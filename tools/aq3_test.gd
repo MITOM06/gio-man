@@ -90,8 +90,9 @@ func _process(d: float) -> void:
 	if h == null or not h.is_inside_tree():
 		return
 	var at := h.global_position
-	if _last != Vector3.INF and at.distance_to(_last) > _jump:
-		_jump = at.distance_to(_last)
+	# Tính theo khung 1/30 giây: máy chạy chậm, khung dài hơn thì quãng dời được phép dài theo.
+	if _last != Vector3.INF and at.distance_to(_last) / maxf(1.0, d * 30.0) > _jump:
+		_jump = at.distance_to(_last) / maxf(1.0, d * 30.0)
 		_note["nhay"] = "%s %s %s" % [_was, _where(), at - _last]
 	_last = at
 	_was = _where()
@@ -251,26 +252,25 @@ func p_nha() -> void:
 	var isl: Island = w.islands[0]
 	w._do_land({"type": "port", "island": isl})
 	await wait(0.8)
-	var lad: Vector3 = Vector3.INF
+	# Thử vài thang nhà gần trung tâm nhất (có cái bị thùng, hàng rào chắn lối).
+	var list: Array = isl.holds.filter(func(h: Array) -> bool: return bool(h[3]) and h.size() > 4)
 	var c := isl.surface_point(isl.town_center.x, isl.town_center.y)
-	for h: Array in isl.holds:
-		if bool(h[3]) and (lad == Vector3.INF or c.distance_to(h[0]) < c.distance_to(lad)):
-			lad = h[0]
-	ok(lad != Vector3.INF, "nha_co_thang")
+	list.sort_custom(func(x: Array, y: Array) -> bool: return c.distance_to(x[0]) < c.distance_to(y[0]))
+	ok(not list.is_empty(), "nha_co_thang", "%d thang" % list.size())
 	shoot_from(SIDE)
 	var got := false
-	for k in 8:
-		var d := Vector3(sin(k * TAU / 8.0), 0, cos(k * TAU / 8.0))
-		if not got:
-			ch.place(lad - d * 0.75 + Vector3(0, 0.3, 0), atan2(d.x, d.z))
-			await wait(0.3)
-			ch.cam_yaw = atan2(-d.x, -d.z)
-			press("move_fwd")
-			await wait(0.5)
-			got = ch.level == "wall"
-			if got:
-				break
-			press("move_fwd", false)
+	for h: Array in list.slice(0, 6):
+		var o: Vector3 = (h[4]["out"] as Vector3).normalized()
+		ch.place((h[0] as Vector3) + o * 1.1 + Vector3(0, 0.3, 0), atan2(-o.x, -o.z))
+		await wait(0.4)
+		ch.cam_yaw = atan2(o.x, o.z)
+		press("move_fwd")
+		await until(func() -> bool: return ch.level == "wall", 1.5)
+		got = ch.level == "wall"
+		if got:
+			break
+		press("move_fwd", false)
+		await wait(0.2)
 	ok(got, "nha_bam_thang", ch.level)
 	start_watch()
 	await film("nha_len", 2.2)

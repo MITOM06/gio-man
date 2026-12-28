@@ -42,6 +42,15 @@ const DIVE_Y := -4.6              # lặn sâu chừng này: ngoài tầm lao nh
 const WARN_T := 1.7               # báo trước khi lao
 const STAGGER_N := 2             # số cú lao mạnh trúng trong một đợt tấn công thì cá bỏ đòn
 const SLAP_R := 5.2               # đuôi đập trúng khi xuồng còn trong chừng này mét (đuôi giơ cách xuồng 4,2 m)
+## Xác nằm thế nào: roll góc lật cuối (rad), k / c lò xo và cản khi lật, high tâm thân cao so với mặt nước (phần của thân dày),
+## throe mức giãy, sag độ mềm. Cá mập ngửa bụng; cá đuối vẫn sấp, hai cánh rủ; cá voi nằm nghiêng, nổi cao vì mỡ.
+const DEATH := {
+	"white": {"roll": PI, "k": 3.0, "c": 2.3, "high": -0.42, "throe": 1.0, "sag": 0.45, "fin": 0.035},
+	"ray": {"roll": 0.30, "k": 2.4, "c": 2.4, "high": -0.10, "throe": 0.8, "sag": 0.55, "fin": 0.0},
+	"orca": {"roll": 2.05, "k": 2.2, "c": 2.0, "high": -0.22, "throe": 0.9, "sag": 0.30, "fin": 0.03},
+	"sperm": {"roll": 1.38, "k": 1.3, "c": 1.6, "high": -0.20, "throe": 0.6, "sag": 0.16, "fin": 0.02},
+	"humpback": {"roll": 2.45, "k": 1.3, "c": 1.6, "high": -0.24, "throe": 0.6, "sag": 0.18, "fin": 0.05},
+}
 const LOCK_D := 10.0              # vào gần chừng này thì lao thẳng, không bẻ lái theo xuồng nữa (né được)
 
 var kind := "white"
@@ -92,6 +101,17 @@ var _air_t := 10.0               # còn ở sát mặt nước chừng này giâ
 var _dive_for := 3.5
 var _atk_cd := 14.0              # còn chừng này giây thì tấn công
 var _roll := 0.0
+var _roll_v := 0.0
+var _dep_v := 0.0
+var _wave_k := 0.0               # xác nằm theo mặt sóng tới mức nào
+var _tip := 0.0                  # chúc ngóc theo sóng
+var _twitch := 0.0               # cơn giật cuối: còn chừng này giây tới cơn sau
+var _jerk := 0.0
+var _die := 1.0                  # lật về bên nào
+var droop := Vector3.ZERO
+var droop_at := Vector2(0.0, 0.2)
+var fin_limp := 0.0
+var bed := Vector4(0, 1, 0, -9)
 var _bank := 0.0
 var _spd := 0.0
 var _shadow: SeaPatch
@@ -233,7 +253,7 @@ func deform(lp: Vector3) -> Vector3:
 		v.y += sin(_phase - w * 2.0 + lp.z * 3.0) * _amp * 2.6 * w * w
 		if lp.z < -0.25:
 			v.x += sin(_phase * 0.5 + lp.z * 6.0) * 0.05 * (-0.25 - lp.z)
-		return v
+		return _limp(v, lp)
 	var s := clampf(0.5 - lp.z, 0.0, 1.05)
 	var a := _amp * (0.06 - 0.35 * s + 1.29 * s * s)
 	var w2 := sin(_phase - s * 5.0) * a
@@ -243,7 +263,45 @@ func deform(lp: Vector3) -> Vector3:
 	else:
 		v.x += w2
 	v.x += _bend * s * s
+	return _limp(v, lp)
+
+
+## Xác mềm rủ theo trọng lực, bẹp theo mặt boong: khớp limp_body() trong shader.
+func _limp(v: Vector3, p: Vector3) -> Vector3:
+	var sag := droop.length()
+	if sag > 0.0001:
+		var ray := str(_def["mesh"]) == "manta"
+		if ray:
+			var e := maxf(0.0, absf(p.x) - 0.10)
+			v += droop * e * e * 0.9
+			v.x -= signf(p.x) * sag * sag * e * e * e * 0.5
+		var q := p.z - droop_at.x
+		var e2 := maxf(0.0, absf(q) - droop_at.y)
+		var k := (1.5 if q < 0.0 else 0.8) * (0.5 if ray else 1.0)
+		v += droop * k * e2 * e2
+		v.z -= signf(q) * sag * sag * k * k * e2 * e2 * e2 * 0.667
+	var n := Vector3(bed.x, bed.y, bed.z)
+	var under := bed.w - v.dot(n)
+	if under > -0.02:
+		var up := 0.5 * (under + sqrt(under * under + 0.00008))
+		var side := n.cross(Vector3(0, 0, 1))
+		var sd := v.dot(side)
+		v += n * up + side * signf(sd) * up * 0.55 * smoothstep(0.0, 0.03, absf(sd))
 	return v
+
+
+## Đặt độ mềm của xác. g: hướng trọng lực (toàn cục); sag: độ võng; at: khoảng được đỡ (tâm, nửa dài, đơn vị thân).
+func set_limp(g: Vector3, sag: float, at: Vector2, fins: float) -> void:
+	droop = (global_transform.basis.orthonormalized().inverse() * g.normalized()) * sag
+	droop_at = at
+	fin_limp = fins
+
+
+## Mặt sàn dưới thân: pháp tuyến và một điểm (toàn cục). Không gọi thì không có sàn.
+func set_bed(n: Vector3, at: Vector3) -> void:
+	var inv := global_transform.affine_inverse()
+	var ln := (inv.basis * n).normalized()
+	bed = Vector4(ln.x, ln.y, ln.z, ln.dot(inv * at) / length)
 
 
 func _vertical() -> bool:
@@ -707,27 +765,79 @@ func _push_shape() -> void:
 	_mat.set_shader_parameter("amp", _amp)
 	_mat.set_shader_parameter("bend", _bend)
 	_mat.set_shader_parameter("lift", _lift)
+	if not alive:
+		_mat.set_shader_parameter("droop", droop)
+		_mat.set_shader_parameter("droop_at", droop_at)
+		_mat.set_shader_parameter("fin_limp", fin_limp)
+		_mat.set_shader_parameter("bed", bed)
 
 
-## Chết: giãy yếu dần, chìm nhẹ, rồi từ từ ngửa bụng nổi lên, máu loang quanh thân. Nằm đó tới khi được kéo đi.
+func death() -> Dictionary:
+	return DEATH.get(kind, DEATH["white"])
+
+
+## Chết: vài cơn giãy yếu dần, thôi quẫy thì chìm nhẹ, lật (cá mập ngửa bụng, cá voi nằm nghiêng, cá đuối sấp rủ cánh), nổi lên
+## rồi dập dềnh theo mặt sóng, thân đuôi vây mềm. Mọi thứ đi bằng lò xo từ đúng tư thế lúc còn sống nên không có chỗ khựng.
 func _do_dead(delta: float) -> void:
+	delta = minf(delta, 0.05)
+	if _dead_t == 0.0:
+		_die = signf(-_bank) if absf(_bank) > 0.03 else (1.0 if randf() < 0.5 else -1.0)
+		_wave_k = 0.0
+		_dep_v = 0.0
+		_roll_v = 0.0
+		_twitch = 0.0
 	_dead_t += delta
+	var d := death()
 	var p := global_position
-	_phase = fposmod(_phase + TAU * 0.5 * delta, TAU * 2.0)
-	_amp = lerpf(_amp, 0.0, 1.0 - exp(-0.9 * delta))
-	_bend = lerpf(_bend, 0.05 if not _vertical() else 0.0, 1.0 - exp(-0.8 * delta))
+	# Cơn giãy: mỗi cơn yếu hơn cơn trước, thưa dần, tới giây thứ tư thì thôi.
+	var life := exp(-_dead_t * 0.75) * (1.0 - smoothstep(3.2, 4.4, _dead_t))
+	_twitch -= delta
+	if _twitch <= 0.0 and life > 0.05:
+		_twitch = lerpf(0.55, 1.3, clampf(_dead_t / 3.0, 0.0, 1.0)) * randf_range(0.8, 1.2)
+		_jerk = life * float(d.throe)
+		_roll_v += _jerk * randf_range(-0.9, 0.9)
+		if _depth > -2.2 and _jerk > 0.12:
+			var tail := tail_tip()
+			FX.burst(get_parent(), Vector3(tail.x, Waves.height(tail.x, tail.z), tail.z), Color(0.95, 0.94, 0.94, 0.8), 4 + int(_jerk * 8.0),
+				Vector3.UP, 35.0, 1.5, 2.0 + 4.0 * _jerk, 0.7, 0.4 if not whale else 0.85, 1.5, Vector3(0, -9, 0))
+			Sfx.play("splash", tail, -10.0 + 8.0 * _jerk)
+	_jerk = move_toward(_jerk, 0.0, delta * 0.9)
+	var hz := float(_def["hz"]) * 0.35 + (1.5 if not whale else 0.55) * _jerk
+	_phase = fposmod(_phase + TAU * hz * delta, TAU * 2.0)
+	_amp = lerpf(_amp, float(_def["amp"]) * 1.5 * _jerk + 0.003, 1.0 - exp(-3.5 * delta))
 	_lift = lerpf(_lift, 0.0, 1.0 - exp(-2.0 * delta))
-	_push_shape()
 	_spd = lerpf(_spd, 0.0, 1.0 - exp(-0.9 * delta))
 	var np := _keep_off(p + _dir * _spd * delta)
-	var float_y := -length * float(_def["body"]) * 0.42
-	var goal := lerpf(-1.9 - length * 0.05, float_y, smoothstep(1.0, 3.8, _dead_t))
-	_depth = lerpf(_depth, goal, 1.0 - exp(-1.7 * delta))
-	np.y = Waves.height(np.x, np.z) + _depth
-	global_position = np
+	# Lật: lò xo có cản, chỉ có tác dụng khi con cá hết sức giữ mình.
+	var slack := smoothstep(0.3, 2.0, _dead_t)
+	_roll_v += ((_die * float(d.roll) - _roll) * float(d.k) * slack - _roll_v * float(d.c)) * delta
+	_roll += _roll_v * delta
 	_bank = lerpf(_bank, 0.0, 1.0 - exp(-1.0 * delta))
-	_roll = PI * smoothstep(0.7, 4.2, _dead_t) + sin(_dead_t * 0.9) * 0.06 * smoothstep(3.0, 5.0, _dead_t)
-	_orient()
+	# Nổi: thở ra hơi cuối thì chìm, rồi nổi lên, nhấp nhô mới yên.
+	var thick := length * float(_def["body"])
+	var goal := lerpf(minf(_depth, -1.3 - length * 0.05), thick * float(d.high), smoothstep(0.9, 2.6, _dead_t))
+	_dep_v += ((goal - _depth) * 3.2 - _dep_v * 2.4) * delta
+	_depth += _dep_v * delta
+	# Nằm theo mặt sóng: lấy mặt nước ở mũi, đuôi và hai bên sườn.
+	_wave_k = move_toward(_wave_k, smoothstep(-2.6, -0.4, _depth) * smoothstep(0.6, 2.4, _dead_t), delta * 0.5)
+	var lat := Vector3.UP.cross(_dir) * length * (0.4 if kind == "ray" else 0.16)
+	var fwd := _dir * length * 0.36
+	var hn := Waves.height(np.x + fwd.x, np.z + fwd.z)
+	var ht := Waves.height(np.x - fwd.x, np.z - fwd.z)
+	var hl := Waves.height(np.x + lat.x, np.z + lat.z)
+	var hr := Waves.height(np.x - lat.x, np.z - lat.z)
+	var here := Waves.height(np.x, np.z)
+	np.y = lerpf(here, (hn + ht + hl + hr + here) * 0.2, _wave_k) + _depth
+	global_position = np
+	var ease := 1.0 - exp(-2.2 * delta)
+	_tip = lerpf(_tip, -atan2(hn - ht, length * 0.72) * _wave_k, ease)
+	_bend = lerpf(_bend, 0.05 * sin(_dead_t * 0.55 + 1.0) * slack, 1.0 - exp(-0.8 * delta))
+	var rock := atan2(hl - hr, lat.length() * 2.0) * _wave_k
+	global_transform.basis = Basis.looking_at(_dir, Vector3.UP, true) * Basis(Vector3.RIGHT, _tip) * Basis(Vector3(0, 0, 1), -_bank + _roll + rock)
+	# Đầu đuôi trĩu xuống, đung đưa trễ theo sóng.
+	var soft := smoothstep(0.8, 3.6, _dead_t)
+	set_limp(Vector3(0, -1, 0) + _dir * 0.25 * sin(_dead_t * 0.8), float(d.sag) * soft * (1.0 + 0.25 * sin(_dead_t * 1.1)), Vector2(0.05, 0.12), float(d.fin) * soft)
+	_push_shape()
 	_pose_sticks()
 	_shadow.alpha = move_toward(_shadow.alpha, 0.0, delta)
 	_shadow.put(np, atan2(_dir.x, _dir.z))
