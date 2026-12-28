@@ -320,7 +320,8 @@ var mate := ""                   # đang mang
 var fleet: Array = []            # tàu gửi về hạm đội (scripts/fleet.gd)
 var legends: Array = []           # chiến hạm huyền thoại đã hạ (scripts/legends.gd)
 var map_pieces := 0               # mảnh bản đồ kho báu (scripts/treasure.gd)
-var map_spot: Dictionary = {}     # kho đang chờ đào {isl, x, z}
+var charts := Charts.blank()      # nơi bí mật: manh mối, kho đã đào (scripts/charts.gd)
+var fog := ChartFog.new()         # mây che hải đồ (scripts/chart_fog.gd)
 var maps_dug := 0
 var home: Dictionary = {}         # công trình ở căn cứ (scripts/home.gd)
 var paint: Dictionary = {"hull": "goc", "stripe": "goc", "sail": "goc", "flag": "goc"}   # trang trí tàu đang dùng (scripts/paint.gd)
@@ -459,7 +460,7 @@ func save_data() -> Dictionary:
 		"gold": gold, "owned": owned, "current": current, "hp_frac": hp_frac,
 		"chests": chests_opened, "last_port": last_port, "sunk": sunk_count, "notoriety": notoriety, "forts": forts, "res": res, "ship_upgrades": ship_upgrades, "gear": gear, "day_count": day_count, "hints": hints,
 		"discovered": discovered, "viewpoints": viewpoints, "sighted": sighted, "wrecks": wrecks, "day_time": day_time, "quests": quests, "weather": weather,
-		"crew": crew, "crew_seq": crew_seq, "prisoners": prisoners, "morale": morale, "crew_boost": crew_boost, "arms": arms_owned, "melee": melee, "gun": gun, "wear": wear, "mates": mates, "shards": shards, "mate": mate, "fleet": fleet, "legends": legends, "map_pieces": map_pieces, "map_spot": map_spot, "maps_dug": maps_dug, "home": home,
+		"crew": crew, "crew_seq": crew_seq, "prisoners": prisoners, "morale": morale, "crew_boost": crew_boost, "arms": arms_owned, "melee": melee, "gun": gun, "wear": wear, "mates": mates, "shards": shards, "mate": mate, "fleet": fleet, "legends": legends, "map_pieces": map_pieces, "charts": charts, "fog": fog.encode(), "maps_dug": maps_dug, "home": home,
 		"paint": paint, "paint_owned": paint_owned, "outfit": outfit, "outfits_owned": outfits_owned,
 		"bottles": bottles, "bottle_arcs": bottle_arcs, "bottle_hints": bottle_hints,
 		"charges": charges, "ruins": ruins, "frost": frost, "north": north, "town": town, "burglary": burglary, "estates": estates, "tavern": tavern, "kit": kit, "kit_tool": kit_tool,
@@ -587,8 +588,8 @@ func apply_save(d: Dictionary) -> void:
 	if not Wardrobe.LIST.has(outfit) or not Wardrobe.owns(outfit):
 		outfit = Wardrobe.START
 	map_pieces = int(d.get("map_pieces", 0))
-	var ms: Variant = d.get("map_spot", {})
-	map_spot = ms if ms is Dictionary and (ms as Dictionary).has("isl") else {}
+	charts = Charts.clean(d.get("charts", null), d.get("map_spot", null))
+	fog = ChartFog.decode(d.get("fog", null))
 	maps_dug = int(d.get("maps_dug", 0))
 	for bk: String in ["bottles", "bottle_arcs", "bottle_hints"]:
 		var bv: Variant = d.get(bk, [])

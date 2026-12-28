@@ -849,6 +849,7 @@ func _set_captured(announce: bool) -> void:
 	else:
 		Game.say(tr("Đã chiếm %s! +3.000 vàng, %s. Tàu cập gần đây sẽ được sửa miễn phí.") % [title(), cargo])
 	# Lộ rương trên đảo và các điểm lặn trong vùng lên hải đồ.
+	Charts.saw(global_position, 1600.0)
 	if island != null and island.get("def") != null:
 		var iid := str((island.get("def") as Dictionary)["id"])
 		if not Game.viewpoints.has(iid):

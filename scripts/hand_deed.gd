@@ -114,7 +114,7 @@ func start(k: String, opt: Dictionary, on_hit := Callable(), on_done := Callable
 	_stand = Vector3(_at.x, here.y, _at.z) - dir * float(w.dist)
 	if opt.has("shift"):
 		_stand += inv.basis * (opt.shift as Vector3)
-	if not bool(w.walk) or opt.has("stay"):
+	if not (bool(w.walk) or opt.has("go")) or opt.has("stay"):
 		_stand = here
 		# Vật ở xa tay (bảng treo cao, người đứng đối diện): làm về hướng đó, tay chỉ với tới tầm của mình.
 		if to.length() > float(w.dist):
@@ -379,7 +379,11 @@ static func for_option(world: Node, o: Dictionary) -> Dictionary:
 			var qn: Variant = o.get("node")
 			return {"k": "ruong", "node": qn} if ChestAct.is_chest(qn) else {"k": "dao", "h": 0.05}
 		"dig":
-			return {"k": "dao", "h": 0.05}      # gom cát chỗ chữ X
+			# Bước tới mép ụ đất rồi mới quỳ xuống bới.
+			var hoard: Vector2 = Charts.places[Charts.hoard_near(c.global_position)["id"]]["at"]
+			var edge := Vector2(c.global_position.x, c.global_position.z) - hoard
+			hoard += (edge.normalized() if edge.length() > 0.1 else Vector2.RIGHT) * 0.75
+			return {"k": "dao", "at": Vector3(hoard.x, c.global_position.y + 0.05, hoard.y), "go": true}
 		"wayside":
 			return {"k": "nhat", "at": _of(o["item"], c), "prop": "tui_tien"}
 		"bottle":
