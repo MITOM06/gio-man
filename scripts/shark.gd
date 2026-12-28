@@ -85,7 +85,6 @@ func hurt(dmg: float, attacker: Node, _kind: String) -> void:
 		hp = 0.0
 		alive = false
 		state = "dead"
-		_mat.set_shader_parameter("amp", 0.0)
 		return
 	# Bị đau thì lảng ra vài giây.
 	state = "flee"
@@ -112,9 +111,20 @@ func _target_ok() -> bool:
 func _process(delta: float) -> void:
 	if not alive:
 		_dead_t += delta
-		_roll = minf(PI, _roll + delta * 1.6)
-		position.y -= delta * 0.7
+		# Quẫy vài cái yếu dần, lật ngửa từ từ rồi chìm, đầu chúc xuống, đuôi vây mềm trễ lại phía trên.
+		var life := exp(-_dead_t * 0.9) * (0.55 + 0.45 * sin(_dead_t * 5.0))
+		_phase = fposmod(_phase + TAU * (0.15 + 1.2 * life) * delta, TAU)
+		_mat.set_shader_parameter("phase", _phase)
+		_mat.set_shader_parameter("amp", 0.075 * life + 0.004)
+		_roll = PI * smoothstep(0.3, 4.2, _dead_t)
+		_dir = _dir.slerp((Vector3(_dir.x, 0, _dir.z).normalized() + Vector3(0, -0.45, 0)).normalized(), 1.0 - exp(-0.5 * delta)).normalized()
+		position += _dir * CRUISE * exp(-_dead_t * 1.1) * delta
+		position.y -= delta * 0.7 * smoothstep(0.2, 2.5, _dead_t)
 		_apply_facing(delta, 0.0)
+		var soft := smoothstep(0.8, 3.5, _dead_t)
+		_mat.set_shader_parameter("droop", global_transform.basis.orthonormalized().inverse() * Vector3.UP * 0.35 * soft)
+		_mat.set_shader_parameter("droop_at", Vector2(0.1, 0.1))
+		_mat.set_shader_parameter("fin_limp", 0.03 * soft)
 		if _dead_t > 14.0:
 			queue_free()
 		return

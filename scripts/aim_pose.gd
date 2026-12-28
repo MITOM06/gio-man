@@ -18,6 +18,7 @@ var pitch := 0.0            # rad, dương = ngẩng
 var kick := 0.0             # giật khi bắn 1..0
 var fore := Vector3(0, 0.028, 0.30)
 var weight := 0.0
+var low: LowPose = null     # đang khom: mọi điểm cầm súng hạ và lùi theo hông
 
 var _bones := {}
 var _rest := {}
@@ -57,6 +58,9 @@ func _process_modification_with_delta(delta: float) -> void:
 	var contact := LONG_GRIP + back + fore
 	var wrist := contact - fingers * 0.065 - palm * 0.028
 	var left := Transform3D(turn * Basis(palm, fingers, palm.cross(fingers)), PIVOT + turn * (wrist - PIVOT))
+	if low != null:
+		right.origin += low.shift
+		left.origin += low.shift
 	_reach(sk, "R", right, Vector3(-0.75, -1.0, -0.25))
 	_reach(sk, "L", left, Vector3(0.45, -1.0, 0.05))
 

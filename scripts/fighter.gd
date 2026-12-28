@@ -958,6 +958,17 @@ func _turn(yaw: float, rate: float, delta: float) -> void:
 func _put(to: Vector3) -> void:
 	if not to.is_equal_approx(position):
 		position = to
+		# Đi trên cầu thang gần máy quay: từng bàn chân đặt đúng nấc.
+		if not _far_off and ship != null and not is_nan(ShipLayout.step_y(ship.prof, position)):
+			human.set_steps(_stair_step)
+
+
+func _stair_step(at: Vector3) -> float:
+	if ship == null:
+		return NAN
+	var l := ship.visual.to_local(at)
+	var y := ShipLayout.step_y(ship.prof, l)
+	return at.y if is_nan(y) else ship.visual.to_global(Vector3(l.x, y, l.z)).y
 
 
 func _exit_tree() -> void:
@@ -1111,8 +1122,8 @@ func hop_to(new_ship: Ship, dest: Vector3) -> void:
 		# home giữ chỗ được giao để người sau không đứng chồng lên người trước ở đầu thang.
 		var z := ShipLayout.z_of(p, t)
 		dest = ShipLayout.move_on_deck(p, new_ship.obstacles, Vector3(side * maxf(ShipLayout.deck_half_width(p, z) - 0.55, 0.0), 0.0, z), Vector2.ZERO)
-		trav = {"kind": "climb", "from": from, "to": dest, "t": 0.0, "tz": t, "side": side, "y": y, "y0": y, "top": top, "phase": 0.0,
-			"grab": Vector3((hp[0] as Vector3).x, y, (hp[0] as Vector3).z), "stage": 0}
+		trav = {"kind": "climb", "from": from, "to": dest, "t": 0.0, "tz": t, "side": side, "y": y, "y0": y, "top": top,
+			"grab": _rung_spot(p, t, side, y), "stage": 0}
 		rotation.y = atan2(-n.x, -n.z)
 		human.play(Human.A_JUMP, 0.1)
 		Sfx.play("climb", global_position, -8.0)
@@ -1139,6 +1150,12 @@ func hop_to(new_ship: Ship, dest: Vector3) -> void:
 			human.play(Human.A_JUMP, 0.1)
 	else:
 		human.play(Human.A_JUMP, 0.1)
+
+
+## Chỗ gốc người khi bám thang mạn ở độ cao y.
+static func _rung_spot(p: Dictionary, t: float, side: float, y: float) -> Vector3:
+	var line := LadderLine.hull(p, t, side)
+	return line.frame(line.s_at_y(y)).origin
 
 
 func _do_trav(delta: float) -> void:
@@ -1190,15 +1207,19 @@ func _do_trav_climb(delta: float, from: Vector3, to: Vector3) -> void:
 			trav.stage = 1
 	elif int(trav.stage) == 1:
 		trav.y = float(trav.y) + 1.5 * delta
-		trav.phase = float(trav.phase) + 1.5 * delta * 2.2
-		var hp: Array = PlayerCharacter._hull_point(p, float(trav.tz), float(trav.y) + 1.2, float(trav.side))
-		var at: Vector3 = hp[0]
-		position = Vector3(at.x, float(trav.y), at.z)
-		human.set_climb("wall", float(trav.phase))
+		var line := LadderLine.hull(p, float(trav.tz), float(trav.side))
+		var sq := line.s_at_y(float(trav.y))
+		var fr := line.frame(sq)
+		position = fr.origin
+		rotation.y = atan2(fr.basis.z.x, fr.basis.z.z)
+		human.basis = basis.inverse() * fr.basis
+		if human.set_ladder(line, sq, 1.5, ship.visual.global_transform, delta) > 0:
+			Sfx.play("ladder_step", global_position, -12.0)
 		if float(trav.y) >= top - 1.75:
 			trav.stage = 2
 			trav.t = 0.0
 			trav.over = position
+			human.basis = Basis.IDENTITY
 			var inward := to - position
 			rotation.y = atan2(inward.x, inward.z)
 	else:
@@ -1217,6 +1238,7 @@ func _do_trav_climb(delta: float, from: Vector3, to: Vector3) -> void:
 ## Đặt chân lên boong bên kia: thấy địch thì vào đánh luôn.
 func _end_trav() -> void:
 	position = trav.to
+	human.basis = Basis.IDENTITY
 	if human.has_method("set_climb"):
 		human.set_climb("", 0.0)
 	if _rope != null:

@@ -243,7 +243,8 @@ static func stow_gun(h: Human) -> Dictionary:
 ## Nạp một phát đạn đúng thứ tự: hạ súng xuống tay trái → lấy vỏ đạn giấy ở hộp bên hông phải → cắn rách → mồi thuốc vào
 ## chảo → đổ thuốc, nhét đạn vào nòng → rút que thông → nện → cắm que về chỗ → lên cò → đưa súng về.
 ## dur = đúng thời gian nạp của khẩu súng; nơi gọi đẩy tiến độ bằng HumanAct.seek (chạy / bị đánh thì ngừng rồi làm tiếp).
-static func load_gun(h: Human, dur: float) -> Dictionary:
+## low: đang khom / quỳ: súng dài không dựng đứng được (báng chạm đất) nên gác chéo qua đùi trái mà nhồi.
+static func load_gun(h: Human, dur: float, low := false) -> Dictionary:
 	var g: Dictionary = Weapons.GUN_POINTS[h.gun_id]
 	var rig := h.arms()
 	var act := h.acts()
@@ -251,11 +252,14 @@ static func load_gun(h: Human, dur: float) -> Dictionary:
 	var small := h.gun_id == "sung_ngan"
 	var long_ := h.gun_id == "sung_truong"
 	var rod_len: float = float(g.rod[2]) - float(g.rod[1])
-	var d := {"name": "reload", "kind": "reload", "dur": 1.0, "in": 0.03, "out": 0.12}
+	var d := {"name": "reload", "kind": "reload", "dur": 1.0, "in": 0.03, "out": 0.12, "low": low}
 	# Hai thế cầm: `lv` mồi thuốc (súng ngang tầm bụng, ổ khoá ngửa ra trước mặt) rồi `up` nhồi (nòng dựng lên, súng dài thì
 	# báng hạ xuống cạnh đùi trái, miệng nòng vừa tầm tay). Súng ngắn chỉ cần một thế dựng.
 	var up_d := Vector3(-0.10, 0.93, 0.35) if small else (Vector3(-0.45, 0.75, 0.49) if long_ else Vector3(-0.40, 0.80, 0.45))
 	var up_o := Vector3(0.07, 1.20, 0.31) if small else (Vector3(0.02, 1.31, 0.48) if long_ else Vector3(0.02, 1.33, 0.47))
+	if low and not small:
+		up_d = Vector3(-0.64, 0.42, 0.64)
+		up_o += Vector3(-0.02, 0.02, 0.0)
 	var up_at := Vector3.ZERO if small else muz        # súng dài: neo ở miệng nòng (thân có cúi thì miệng nòng vẫn trước ngực)
 	var up_t := Vector3(-0.35, 0.30, -0.90) if small else Vector3(0.20, 0.55, -0.80)
 	var lv_d := up_d if small else Vector3(0.38, 0.30, 0.87)

@@ -250,9 +250,12 @@ static func raise(parent: Node3D, origin_g: Vector3, id: String, name_: String, 
 	inner.position = c + up * 2.6 + av * 0.8
 	parent.add_child(inner)
 
-	var exit := lamp + dv * 1.6
+	# Lên tới nơi thì bước qua lan can lỗ thang sang chỗ đứng ngay bên cạnh (không vòng qua đèn sang phía kia).
+	var exit := lamp + (dir_of.call(h1 + 0.36) as Vector3) * 1.62
 	var rec := {"id": id, "name": name_, "isl": isl_id, "pos": origin_g + at, "lamp": origin_g + lamp + up * 1.5,
 		"a": origin_g + la, "b": origin_g + lb, "base": origin_g + la - av * 0.5, "top": origin_g + exit,
+		"ladder": {"foot": origin_g + la, "up": (lb - la) / ln, "first": 0.35, "gap": 0.38, "len": ln, "out": -av, "rad": 0.025, "deep": 0.025,
+			"back": 0.24, "ground": origin_g.y + la.y, "top": origin_g.y + lb.y + LadderLine.OVER, "rail_up": 0.7},
 		"door": origin_g + foot, "face": atan2(av.x, av.z), "dir": Vector3(door.x, 0, door.y)}
 	records[id] = rec
 	return rec
@@ -458,7 +461,7 @@ func foot_options(p: Vector3) -> Array:
 		if absf(p.x - base.x) > 12.0 or absf(p.z - base.z) > 12.0:
 			continue
 		var tw := {"base": base, "top": r["top"], "name": title(r), "a": r["a"], "b": r["b"],
-			"exit_top": r["top"], "exit_base": base, "face": r["face"], "lighthouse": id}
+			"exit_top": r["top"], "exit_base": base, "face": r["face"], "ladder": r["ladder"], "vault": true, "lighthouse": id}
 		out.append([p.distance_to(base), 1.8, {"type": "tower_up", "tower": tw, "text": tr("[F] Leo thang lên phòng đèn")}])
 		# Leo xuống được ở chỗ vừa đứng lên, hoặc đứng cạnh lan can lỗ thang.
 		var down := {"type": "tower_down", "tower": tw, "text": tr("[F] Leo xuống")}

@@ -167,17 +167,17 @@ func _do_man(m: Dictionary, s: Ship, delta: float) -> void:
 			float_human(n, np, atan2(dir.x, dir.z), moving, delta, 0.0, v > 3.1)
 		"wall":
 			var top: float = ShipBuilder.deck_y(p, float(m.lt)) + float(p.bul)
-			m.y = float(m.y) + 1.6 * delta
-			m.phase = float(m.phase) + 1.6 * delta * 2.2
-			var hp := PlayerCharacter._hull_point(p, float(m.lt), float(m.y) + 1.2, float(m.side))
-			var o2: Vector3 = hp[1]
-			n.position = Vector3((hp[0] as Vector3).x, float(m.y), (hp[0] as Vector3).z)
-			n.rotation = Vector3(0, atan2(-o2.x, -o2.z), 0)
-			n.set_climb("wall", float(m.phase))
+			m.y = float(m.y) + 1.5 * delta
+			var line := LadderLine.hull(p, float(m.lt), float(m.side))
+			var sq := line.s_at_y(float(m.y))
+			n.transform = n.transform.interpolate_with(line.frame(sq), 1.0 - exp(-12.0 * delta)) if float(m.t) < 0.5 else line.frame(sq)
+			if n.set_ladder(line, sq, 1.5, s.visual.global_transform, delta) > 0:
+				Sfx.play("ladder_step", n.global_position, -12.0)
 			if float(m.y) + 1.8 >= top:
 				m.st = "mantle"
 				m.t = 0.0
 				m["a"] = n.position
+				n.rotation = Vector3(0, atan2(n.basis.z.x, n.basis.z.z), 0)
 				m["b"] = _deck_spot(s, m)
 				Sfx.play("climb", n.global_position, -8.0)
 		"mantle":

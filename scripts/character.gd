@@ -117,6 +117,11 @@ var _jam_t := 0.0                # move_and_slide không nhích được tí nà
 var _jam_n := 0                  # kẹt liên tiếp mấy lần quanh một chỗ: lần sau thử nhấc sang chỗ khác
 var _jam_at := Vector3.INF
 var _climb_phase := 0.0
+var _rungs: LadderLine = null    # đang bám tường ngay chỗ có thang thật
+var _ease_from := Transform3D.IDENTITY   # vừa đổi kiểu bám: người trôi từ chỗ cũ sang chỗ mới, không nhảy cóc
+var _ease_t := 0.0
+var _on_stair := false
+var _ease_n := 0.25              # cả đoạn chuyển dài chừng này giây
 var _yank_t := -1.0            # đang kéo người khỏi mép: 0..1
 var _mantle: Dictionary = {}
 var _hull_side := 1.0
@@ -560,26 +565,31 @@ func hop_to_ship(s: Ship, dest: Vector3) -> void:
 	human.play(Human.A_JUMP, 0.1)
 
 
-## Bắt đầu leo theo đoạn a→b. kind = "mast" (toạ độ cục bộ tàu) hoặc "tower" (toàn cục).
+## Bắt đầu leo thang. kind = "mast" (dây chằng cột buồm, toạ độ cục bộ tàu), "tower" (toàn cục), "gangway" (cầu ván ra bến).
+## a, b: chân và đầu thang; extra.ladder: bản ghi bậc thang (LadderLine), extra.over / exit_top / exit_base: chỗ bước ra.
 func start_climb(a: Vector3, b: Vector3, kind: String, from_top := false, extra := {}) -> void:
-	climb = {"a": a, "b": b, "kind": kind, "u": 1.0 if from_top else 0.0, "extra": extra}
+	climb = {"a": a, "b": b, "kind": kind, "u": 1.0 if from_top else 0.0, "extra": extra, "moves": [], "stage": "in", "v": 0.0}
+	climb["u0"] = climb["u"]
 	if kind == "tower":
 		_to_world()
 		collision_layer = 0
 		collision_mask = 0
+		velocity = Vector3.ZERO
 	level = "climb"
 	armed = false
 	aiming = false
 	crouching = false
 	free_hands()
-	var flat := b - a
-	flat.y = 0.0
-	if flat.length() > 0.05:
-		yaw = atan2(flat.x, flat.z)
-	# Thang trong hải đăng nghiêng vào tâm: mặt người vẫn quay vào vách, camera đứng phía giữa phòng.
+	if kind == "gangway":
+		var flat := b - a
+		yaw = atan2(flat.x, flat.z) + (PI if from_top else 0.0)
+		return
+	var line := LadderLine.of(a, b, kind, extra, ship.prof if ship != null else {})
+	climb["line"] = line
+	climb["moves"] = _climb_in(line, from_top)
+	# Thang trong hải đăng: mặt người quay vào vách, camera đứng phía giữa phòng.
 	if extra.has("face"):
-		yaw = float(extra.face)
-		cam_yaw = yaw + PI
+		cam_yaw = float(extra.face) + PI
 
 
 ## Bước lên xà mũi: đi dọc xà ra quá mũi tàu, hẹp và chòng chành, A/D giữ thăng bằng, nghiêng quá thì rơi xuống biển.
@@ -670,7 +680,6 @@ func toggle_gun() -> void:
 	if gun_out:
 		armed = false
 		by_hand = false
-		crouching = false
 
 
 ## Có kẻ đang đánh nhau với mình trong tầm r.
@@ -865,8 +874,9 @@ func _do_load(delta: float, moving: bool) -> void:
 		_load_k0 = k
 	var act := human.acts()
 	var at := _load_a0 + (1.0 - _load_a0) * (k - _load_k0) / maxf(0.01, 1.0 - _load_k0)
-	if act.name() != "reload":
-		act.start(ActDefs.load_gun(human, reload_full))
+	# Khom xuống / đứng dậy giữa chừng thì đổi thế cầm rồi làm tiếp đúng chỗ đang dở.
+	if act.name() != "reload" or bool(act.def.get("low", false)) != crouching:
+		act.start(ActDefs.load_gun(human, reload_full, crouching))
 		act.paused = true
 		if at > 0.01:
 			act.def["in"] = 0.22
@@ -1093,7 +1103,7 @@ func _physics_process(delta: float) -> void:
 		if crouching:
 			armed = false
 			by_hand = false
-	gun_out = gun_out and can_arm() and not (armed or crouching or blocking)
+	gun_out = gun_out and can_arm() and not (armed or blocking)
 	_sprinting = not blocked and Input.is_action_pressed("sprint") and move.length() > 0.2 and not crouching and not aiming and not blocking and level != "hold" and not winded
 	_do_stamina(delta)
 	_do_load(delta, move.length() > 0.1)
@@ -1186,6 +1196,9 @@ func _physics_process(delta: float) -> void:
 		spd *= 0.25
 	_moving = move.length() > 0.1
 	_move_dir = move
+	# Cầu thang tàu dốc: bước từng nấc, không ai chạy 5 m/giây trên đó.
+	if _on_stair and not rolling:
+		spd = minf(spd, 2.7 if _sprinting else 1.9)
 	_speed = spd if _moving else 0.0
 
 	if level == "land":
@@ -1415,95 +1428,324 @@ func _land_from(drop: float) -> void:
 		_knock_down()
 
 
-func _do_climb(delta: float, iy: float) -> void:
-	var a: Vector3 = climb["a"]
-	var b: Vector3 = climb["b"]
-	var length := a.distance_to(b)
-	var u: float = climb["u"]
-	u += iy * 2.3 / length * delta
-	var pos := a.lerp(b, clampf(u, 0.0, 1.0))
-	human.rotation = Vector3(0, yaw, 0)
-	if absf(iy) > 0.1:
-		human.play(Human.A_CLIMB, 0.2, 3.0)
-		_step_t -= delta
-		if _step_t <= 0.0:
-			_step_t = 0.7
-			Sfx.play("climb", global_position, -8.0)
-	else:
-		human.play(Human.A_CLIMB, 0.2, 0.25)
-	# Người áp sát vào thang, hơi ngả về trước.
-	human.rotation.x = 0.18
-	human.position = -facing_dir() * 0.15
-	climb["u"] = clampf(u, 0.0, 1.0)
+## Hệ toạ độ của thang đang leo.
+func _climb_space() -> Transform3D:
+	return Transform3D.IDENTITY if str(climb["kind"]) == "tower" else ship.visual.global_transform
+
+
+func _climb_at(u: float) -> Transform3D:
+	var line: LadderLine = climb["line"]
+	return line.frame(lerpf(line.lo(), line.hi(), u))
+
+
+## Đặt người vào khung xf (gốc ở bàn chân, +Z là hướng mặt) trong hệ của thang.
+func _climb_put(xf: Transform3D) -> void:
 	if str(climb["kind"]) == "tower":
-		global_position = pos
+		global_position = xf.origin
 	else:
-		local = pos
-		position = pos
+		local = xf.origin
+		position = local
+	yaw = atan2(xf.basis.z.x, xf.basis.z.z)
+	human.transform = Transform3D(xf.basis, Vector3.ZERO)
+
+
+static func _facing_xf(at: Vector3, face: float) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, face), at)
+
+
+## Các đoạn chuyển từ chỗ đang đứng vào thang: bước tới, trèo qua lan can, hoặc từ sàn trên quay lưng thả chân xuống.
+func _climb_in(line: LadderLine, from_top: bool) -> Array:
+	var now := _climb_space().affine_inverse() * human.global_transform
+	now = _facing_xf(now.origin, atan2(now.basis.z.x, now.basis.z.z))
+	var on := _climb_at(1.0 if from_top else 0.0)
+	var face := atan2(on.basis.z.x, on.basis.z.z)
+	var out: Array = []
+	if from_top:
+		var edge := _facing_xf(_climb_top_spot(line), face)
+		out.append(_move("step", now, edge))
+		out.append(_move("vault" if (climb["extra"] as Dictionary).has("vault") else "down", edge, on))
+		return out
+	if str(climb["kind"]) == "mast":
+		# Dây chằng nằm ngoài lan can: trèo lên lan can, lách qua khe dây rồi quay người lại bám phía ngoài.
+		var p: Dictionary = ship.prof
+		var r0 := line.rungs[0]
+		var side := signf(r0.x)
+		var hw := ShipLayout.deck_half_width(p, r0.z) - 0.12
+		var foot := _facing_xf(Vector3(hw * side, ShipLayout.floor_y(p, hw * side, r0.z), r0.z), PI * 0.5 * side)
+		var rail := _facing_xf(r0 - Vector3(0.16 * side, 0, 0), PI * 0.5 * side)
+		out.append(_move("step", now, foot))
+		out.append(_move("up", foot, rail))
+		out.append(_move("round", rail, on))
+		return out
+	# Đang đứng phía sau mặt thang thì đi vòng qua cạnh thang.
+	var rel := now.origin - line.at(line.lo())
+	if rel.dot(line.out) < 0.12 and Vector2(rel.x, rel.z).length() > 0.05:
+		var lat := Vector3.UP.cross(line.out)
+		var sd := 1.0 if rel.dot(lat) >= 0.0 else -1.0
+		var by := line.at(line.lo()) + lat * sd * 0.8 + line.out * 0.25
+		by.y = lerpf(now.origin.y, on.origin.y, 0.5)
+		var mid := _facing_xf(by, atan2(line.out.x, line.out.z))
+		out.append(_move("step", now, mid))
+		now = mid
+	out.append(_move("step", now, on))
+	return out
+
+
+## Chỗ đứng trên sàn ngay cạnh đầu thang.
+func _climb_top_spot(line: LadderLine) -> Vector3:
+	var ex: Dictionary = climb["extra"]
+	if str(climb["kind"]) == "mast":
+		var sd := signf(line.rungs[0].x)
+		return Vector3((float(ex.top_r) - 0.42) * sd, float(ex.top_y) + 0.02, float(ex.z) + 0.12)
+	return ex.get("over", ex.get("exit_top", climb["b"]))
+
+
+func _move(style: String, from: Transform3D, to: Transform3D) -> Dictionary:
+	var d := from.origin.distance_to(to.origin)
+	var dur := 0.75
+	match style:
+		"step":
+			var turn := absf(angle_difference(atan2(from.basis.z.x, from.basis.z.z), atan2(to.basis.z.x, to.basis.z.z)))
+			dur = clampf(maxf(d / 1.7, turn / 5.5), 0.22, 1.3)
+		"round":
+			dur = 0.6
+		"down":
+			dur = 0.95
+		"vault":
+			dur = 0.9
+		"hop":
+			dur = 0.42
+	return {"style": style, "a": from, "b": to, "dur": dur, "t": 0.0}
+
+
+## Một đoạn chuyển. Trả true khi xong.
+func _do_move(delta: float, m: Dictionary, into: bool) -> bool:
+	m["t"] = float(m["t"]) + delta / float(m["dur"])
+	var k := clampf(float(m["t"]), 0.0, 1.0)
+	var a: Transform3D = m["a"]
+	var b: Transform3D = m["b"]
+	var ya := atan2(a.basis.z.x, a.basis.z.z)
+	var yb := atan2(b.basis.z.x, b.basis.z.z)
+	var pos: Vector3
+	var line: LadderLine = climb["line"]
+	match str(m["style"]):
+		"step":
+			var e := smoothstep(0.0, 1.0, k)
+			pos = a.origin.lerp(b.origin, e)
+			_climb_put(_facing_xf(pos, lerp_angle(ya, yb, smoothstep(0.0, 0.75, k))))
+			var flat := Vector2(b.origin.x - a.origin.x, b.origin.z - a.origin.z).length()
+			_set_pose("")
+			if flat > 0.12:
+				human.play(Human.A_WALK, 0.12, clampf(flat / float(m["dur"]) / float(Human.STRIDE[Human.A_WALK]), 0.6, 1.6))
+			else:
+				human.play(Human.A_IDLE, 0.12)
+		"up", "down":
+			# Chống tay đu qua mép; đi xuống là đúng động tác ấy chạy ngược: quay lưng ra ngoài, thả chân xuống bậc.
+			var rev := str(m["style"]) == "down"
+			var kk := 1.0 - k if rev else k
+			var lowp := b.origin if rev else a.origin
+			var high := a.origin if rev else b.origin
+			var up_k := smoothstep(0.0, 0.6, kk)
+			var fw_k := smoothstep(0.35, 1.0, kk)
+			pos = Vector3(lerpf(lowp.x, high.x, fw_k), lerpf(lowp.y, high.y, up_k), lerpf(lowp.z, high.z, fw_k))
+			_climb_put(Transform3D(a.basis.slerp(b.basis, smoothstep(0.0, 1.0, k)), pos))
+			_set_pose("mantle", kk)
+		"vault":
+			var e2 := smoothstep(0.15, 0.9, k)
+			pos = a.origin.lerp(b.origin, e2) + Vector3(0, 0.85 * sin(clampf(k, 0.0, 1.0) * PI), 0)
+			_climb_put(_facing_xf(pos, lerp_angle(ya, yb, smoothstep(0.0, 1.0, k))))
+			_set_pose("mantle", 0.25 + 0.7 * k if not into else 0.95 - 0.7 * k)
+		"round":
+			# Lách qua khe dây ra phía ngoài rồi xoay người lại, tay với bám dần.
+			var e3 := smoothstep(0.0, 1.0, k)
+			pos = a.origin.lerp(b.origin, smoothstep(0.0, 0.8, k))
+			var turned := Basis(Vector3.UP, PI * (1.0 - e3))
+			_climb_put(Transform3D(turned * b.basis, pos))
+			if k > 0.5:
+				human.set_ladder(line, _climb_s(), 0.0, _climb_space(), delta)
+			else:
+				_set_pose("")
+				human.play(Human.A_IDLE, 0.12)
+		"hop":
+			pos = a.origin.lerp(b.origin, smoothstep(0.0, 1.0, k))
+			pos.y = lerpf(a.origin.y, b.origin.y, k * k) + 0.10 * sin(k * PI)
+			_climb_put(_facing_xf(pos, lerp_angle(ya, yb, k)))
+			_set_pose("")
+			human.play(Human.A_JUMP if k < 0.7 else Human.A_IDLE, 0.12)
+	if k >= 1.0 and str(m["style"]) in ["up", "vault"] and not into:
+		_set_pose("")
+	return k >= 1.0
+
+
+func _climb_s() -> float:
+	var line: LadderLine = climb["line"]
+	return lerpf(line.lo(), line.hi(), clampf(float(climb["u"]), 0.0, 1.0))
+
+
+func _do_climb(delta: float, iy: float) -> void:
+	if climb.is_empty():
+		return
+	if str(climb["kind"]) == "gangway":
+		_do_gangway(delta, iy)
+		return
+	var line: LadderLine = climb["line"]
+	var moves: Array = climb["moves"]
+	var into: bool = climb["stage"] == "in"
+	if into and absf(float(climb["u"]) - float(climb["u0"])) > 0.01:
+		moves.clear()             # kịch bản thử đặt thẳng vào giữa thang
+	if not moves.is_empty():
+		if _do_move(delta, moves[0], into):
+			moves.pop_front()
+			if moves.is_empty() and not into:
+				_end_climb(climb["stage"] == "top")
+		return
+	climb["stage"] = "on"
+	var length := maxf(line.hi() - line.lo(), 0.1)
+	var want := iy * line.speed(Input.is_action_pressed("sprint"))
+	climb["v"] = move_toward(float(climb["v"]), want, delta * 7.0)
+	var v: float = climb["v"]
+	var u: float = float(climb["u"]) + v / length * delta
+	climb["u"] = clampf(u, 0.0, 1.0)
+	_climb_put(_climb_at(float(climb["u"])))
+	var stopped := (u >= 1.0 and v > 0.0) or (u <= 0.0 and v < 0.0)
+	if human.set_ladder(line, _climb_s(), 0.0 if stopped else v, _climb_space(), delta) > 0:
+		Sfx.play("ladder_step", global_position, -8.0)
 	# Chỉ rời thang khi đang đi về phía đó: bấm F leo xuống thì bắt đầu ở u = 1, không được coi là vừa lên tới.
 	if u >= 1.0 and iy > 0.0:
-		_finish_climb(true)
+		_leave_climb(line, true)
 	elif u <= 0.0 and iy < 0.0:
-		_finish_climb(false)
+		_leave_climb(line, false)
 
 
-func _finish_climb(at_top: bool) -> void:
+## Tới đầu / chân thang: chống tay đu lên sàn, hoặc bước lùi xuống đất.
+func _leave_climb(line: LadderLine, at_top: bool) -> void:
+	var on := _climb_at(1.0 if at_top else 0.0)
+	var face := atan2(on.basis.z.x, on.basis.z.z)
+	var ex: Dictionary = climb["extra"]
+	climb["stage"] = "top" if at_top else "bottom"
+	if at_top:
+		var to := _facing_xf(_climb_top_spot(line), face)
+		if ex.has("vault"):
+			var fl := to.origin - on.origin
+			to = _facing_xf(to.origin, atan2(fl.x, fl.z))
+		climb["moves"] = [_move("vault" if ex.has("vault") else "up", on, to)]
+		Sfx.play("climb", global_position, -6.0)
+	elif str(climb["kind"]) == "mast":
+		var p: Dictionary = ship.prof
+		var side := signf(line.rungs[0].x)
+		var rail := _facing_xf(line.rungs[0] - Vector3(0.16 * side, 0, 0), face)
+		var hw := maxf(ShipLayout.deck_half_width(p, rail.origin.z) - 0.35, 0.0)
+		var deck := ShipLayout.move_on_deck(p, ship.obstacles, Vector3(hw * side, 0, rail.origin.z), Vector2.ZERO)
+		climb["moves"] = [_move("step", on, rail), _move("hop", rail, _facing_xf(deck, face))]
+	else:
+		var base: Vector3 = ex.get("exit_base", climb["a"])
+		if Vector2(base.x - on.origin.x, base.z - on.origin.z).length() > 0.9 or not ex.has("exit_base"):
+			base = Vector3(on.origin.x, base.y, on.origin.z) + line.out * 0.15
+		climb["moves"] = [_move("step", on, _facing_xf(base, face))]
+
+
+func _end_climb(at_top: bool) -> void:
+	var ex: Dictionary = climb.get("extra", {})
 	human.rotation = Vector3(0, yaw, 0)
 	human.position = Vector3.ZERO
-	var kind := str(climb["kind"])
-	# Thang áp ngoài mạn / mép sàn (frost.gd): tới đỉnh thì đu người qua mép, không dịch chuyển.
-	if kind == "tower" and at_top and (climb.get("extra", {}) as Dictionary).has("over"):
-		var from: Vector3 = climb["b"]
-		var over: Vector3 = climb["extra"]["over"]
-		climb = {}
-		global_position = from
-		_start_mantle(from, over, "world", "land")
-		return
-	if kind == "tower":
+	_set_pose("")
+	if str(climb["kind"]) == "tower":
 		level = "land"
 		collision_layer = 4
 		collision_mask = 1
-		var ex: Dictionary = climb.get("extra", {})
-		var dest: Vector3 = ex.get("exit_top", climb["b"]) if at_top else ex.get("exit_base", climb["a"])
-		global_position = dest + Vector3(0, 0.15, 0)
+		global_position += Vector3(0, 0.05, 0)
 		velocity = Vector3.ZERO
 		_fall_top = global_position.y
 		last_safe = ex.get("exit_base", climb["a"])
-		if at_top:
-			world.call("on_tower_top", climb.get("extra", {}))
 		climb = {}
-	elif kind == "gangway":
-		var side := signf((climb["b"] as Vector3).x)
-		climb = {}
-		if at_top:
-			level = "deck"
-			local = ShipLayout.move_on_deck(ship.prof, ship.obstacles, Vector3(side * (ShipLayout.deck_half_width(ship.prof, local.z) - 0.2), 0, local.z), Vector2.ZERO)
-			position = local
-			_vy = 0.0
-			_on_floor = true
-			_fall_top = local.y
-		else:
-			# Chân thang nằm trên mặt cầu tàu.
-			var foot: Vector3 = ship.visual.to_global(local)
-			_leave_ship(Vector3.ZERO)
-			global_position = foot + Vector3(0, 0.15, 0)
-			velocity = Vector3.ZERO
-			_fall_top = global_position.y
+		if at_top and not ex.has("over"):
+			world.call("on_tower_top", ex)
+		return
+	_vy = 0.0
+	_on_floor = true
+	if at_top:
+		level = "top"                 # climb giữ lại: chòi cần extra (cột nào) và b (mạn nào)
+		local = Vector3(local.x, float(ex.top_y) + 0.12, local.z)
+		world.call("on_mast_top")
 	else:
-		if at_top:
-			level = "top"
-			var m: Dictionary = climb["extra"]
-			local = Vector3(float(m.top_r) * 0.5 * signf((climb["b"] as Vector3).x), float(m.top_y) + 0.12, float(m.z))
-			world.call("on_mast_top")
-		else:
-			level = "deck"
-			local = climb["a"]
-			local = ShipLayout.move_on_deck(ship.prof, ship.obstacles, Vector3(local.x * 0.8, 0, local.z), Vector2.ZERO)
-			_fall_top = local.y
-			climb = {}
+		level = "deck"
+		_fall_top = local.y
+		climb = {}
+	position = local
+
+
+## Cầu ván có bậc từ mạn tàu xuống bến: đi bộ, mặt nhìn về phía đang đi, chân đặt trên từng nấc, tay lần dây vịn.
+func _do_gangway(delta: float, iy: float) -> void:
+	var a: Vector3 = climb["a"]
+	var b: Vector3 = climb["b"]
+	var length := a.distance_to(b)
+	var want := iy * (2.0 if Input.is_action_pressed("sprint") else 1.35)
+	climb["v"] = move_toward(float(climb["v"]), want, delta * 6.0)
+	var v: float = climb["v"]
+	var u: float = float(climb["u"]) + v / length * delta
+	climb["u"] = clampf(u, 0.0, 1.0)
+	local = a.lerp(b, clampf(u, 0.0, 1.0))
+	position = local
+	if absf(iy) > 0.1:
+		var flat := (b - a) * signf(iy)
+		yaw = lerp_angle(yaw, atan2(flat.x, flat.z), 1.0 - exp(-10.0 * delta))
+	human.rotation = Vector3(0, yaw, 0)
+	human.position = Vector3.ZERO
+	_set_pose("")
+	human.set_steps(_gang_step)
+	if absf(v) > 0.1:
+		human.play(Human.A_WALK, 0.2, absf(v) / float(Human.STRIDE[Human.A_WALK]))
+		_step_t -= delta
+		if _step_t <= 0.0:
+			_step_t = 0.42
+			Sfx.play("ladder_step", global_position, -9.0)
+	else:
+		human.play(Human.A_IDLE, 0.2)
+	if u >= 1.0 and iy > 0.0:
+		_end_gangway(true)
+	elif u <= 0.0 and iy < 0.0:
+		_end_gangway(false)
+
+
+## Cao độ (toàn cục) mặt nấc cầu thang trên tàu dưới điểm at.
+func _stair_step(at: Vector3) -> float:
+	if ship == null:
+		return NAN
+	var l := ship.visual.to_local(at)
+	var y := ShipLayout.step_y(ship.prof, l)
+	return at.y if is_nan(y) else ship.visual.to_global(Vector3(l.x, y, l.z)).y
+
+
+## Cao độ (toàn cục) mặt nấc cầu ván dưới điểm at.
+func _gang_step(at: Vector3) -> float:
+	if not climb.has("a") or ship == null:
+		return NAN
+	var l := ship.visual.to_local(at)
+	var a: Vector3 = climb["a"]
+	var b: Vector3 = climb["b"]
+	var n := int(a.distance_to(b) / 0.32)
+	var f := (l.x - a.x) / (b.x - a.x) if absf(b.x - a.x) > 0.05 else 0.0
+	f = clampf(roundf(f * n) / n, 0.0, 1.0)
+	return ship.visual.to_global(Vector3(l.x, lerpf(a.y, b.y, f) + 0.025, l.z)).y
+
+
+func _end_gangway(at_top: bool) -> void:
+	var side := signf((climb["b"] as Vector3).x)
+	climb = {}
+	if at_top:
+		level = "deck"
+		local = ShipLayout.move_on_deck(ship.prof, ship.obstacles, Vector3(side * (ShipLayout.deck_half_width(ship.prof, local.z) - 0.2), 0, local.z), Vector2.ZERO)
 		position = local
 		_vy = 0.0
 		_on_floor = true
+		_fall_top = local.y
+	else:
+		# Chân thang nằm trên mặt cầu tàu.
+		var foot: Vector3 = ship.visual.to_global(local)
+		_leave_ship(Vector3.ZERO)
+		global_position = foot + Vector3(0, 0.05, 0)
+		velocity = Vector3.ZERO
+		_fall_top = global_position.y
 
 
 func _do_dive(delta: float) -> void:
@@ -1688,7 +1930,11 @@ func _try_wall_start(dir: Vector3, in_air: bool) -> bool:
 		var ch := _ray(chest + nh * 0.6, chest - nh * 0.9)
 		if not ch.is_empty() and _climbable(ch["normal"]) and not _holdable(ch["position"], ch["normal"]):
 			continue
+		_ease_human(0.22)
 		_wall_n = nh
+		_rungs = world.call("ladder_at", hit["position"])
+		if _rungs != null and (not _rungs.ok() or _rungs.out.dot(nh) < 0.6):
+			_rungs = null
 		level = "wall"
 		collision_layer = 0
 		collision_mask = 0
@@ -1726,6 +1972,14 @@ func _do_wall(delta: float, ix: float, iy: float, blocked: bool) -> void:
 	var n := _wall_n
 	var right := Vector3(n.z, 0, -n.x)       # bên phải khi mặt quay vào tường
 	var spd_up := 2.4 if Input.is_action_pressed("sprint") else 1.7
+	if _rungs != null:
+		if absf(ix) > 0.6 and absf(iy) < 0.1 and _on_house_wall(right * ix):
+			_ease_human(0.2)
+			_rungs = null                    # nhoài sang vách đá bên cạnh thì thôi thang
+		else:
+			ix = 0.0
+			_boost = 0.0
+			spd_up = _rungs.speed(Input.is_action_pressed("sprint"))
 	var d := Vector3.UP * iy * spd_up + right * ix * 1.8
 	if _boost > 0.0:
 		d += Vector3.UP * 5.0
@@ -1770,8 +2024,11 @@ func _do_wall(delta: float, ix: float, iy: float, blocked: bool) -> void:
 	yaw = atan2(-_wall_n.x, -_wall_n.z)
 	human.rotation = Vector3(0, yaw, 0)
 	human.position = Vector3.ZERO
-	_wall_pose(moving)
-	if moving:
+	if _rungs != null:
+		_on_rungs(_rungs, Transform3D.IDENTITY, global_position, iy * spd_up if moving else 0.0, delta)
+	else:
+		_wall_pose(moving)
+	if moving and _rungs == null:
 		_step_t -= delta
 		if _step_t <= 0.0:
 			_step_t = 0.55
@@ -1789,7 +2046,47 @@ func _do_wall(delta: float, ix: float, iy: float, blocked: bool) -> void:
 		_drop_off(n * 1.2)
 
 
+## Đang bám thang (thang nhà, thang mạn): dời phần người cho mặt áp đúng vào thang rồi để tay chân tự bám bậc.
+## at: chỗ gốc nhân vật trong hệ của thang.
+func _on_rungs(line: LadderLine, space: Transform3D, at: Vector3, v: float, delta: float) -> void:
+	var s := line.s_at_y(at.y)
+	var fr := line.frame(s)
+	yaw = atan2(fr.basis.z.x, fr.basis.z.z)
+	human.transform = Transform3D(fr.basis, fr.origin - at)
+	if human.set_ladder(line, s, v, space, delta) > 0:
+		Sfx.play("ladder_step", global_position, -8.0)
+
+
+## Bên cạnh thang có vách bám được không (nhà thì tường trơn: không).
+func _on_house_wall(d: Vector3) -> bool:
+	var c := global_position + Vector3(0, 1.1, 0) + d.normalized() * 0.9
+	var hit := _ray(c + _wall_n * 0.6, c - _wall_n * 0.9)
+	return not hit.is_empty() and _climbable(hit["normal"]) and _holdable(hit["position"], hit["normal"]) and world.call("ladder_at", hit["position"]) == null
+
+
+## Giữ dáng chuyển mượt khi vừa đổi chỗ bám: secs giây tới người trôi từ chỗ đang hiện sang chỗ mới.
+func _ease_human(secs: float) -> void:
+	var sp := ship.visual.global_transform if ship != null else Transform3D.IDENTITY
+	_ease_from = sp.affine_inverse() * human.global_transform
+	_ease_t = secs
+	_ease_n = secs
+
+
+func _do_ease(delta: float) -> void:
+	if _ease_t <= 0.0:
+		return
+	var k := clampf(1.0 - _ease_t / _ease_n, 0.0, 1.0)
+	_ease_t -= delta
+	var sp := ship.visual.global_transform if ship != null else Transform3D.IDENTITY
+	var from := sp * _ease_from
+	if from.origin.distance_to(human.global_position) > 3.0:
+		_ease_t = 0.0
+		return
+	human.global_transform = from.interpolate_with(human.global_transform, smoothstep(0.0, 1.0, k))
+
+
 func _drop_off(vel: Vector3) -> void:
+	_rungs = null
 	level = "land"
 	collision_layer = 4
 	collision_mask = 1
@@ -1825,6 +2122,8 @@ func _wall_pose(moving: bool) -> void:
 
 
 func _start_mantle(from: Vector3, to: Vector3, space: String, then: String) -> void:
+	_ease_human(0.2)
+	_rungs = null
 	_mantle = {"from": from, "to": to, "t": 0.0, "space": space, "then": then}
 	level = "mantle"
 	collision_layer = 0
@@ -1859,7 +2158,6 @@ func _do_mantle(delta: float) -> void:
 		human.play(Human.A_JUMP_LAND, 0.1)
 	if k >= 1.0:
 		_set_pose("")
-		var ladder: Array = _mantle.get("ladder", [])
 		var then := str(_mantle["then"])
 		level = then
 		_mantle = {}
@@ -1875,16 +2173,11 @@ func _do_mantle(delta: float) -> void:
 			# Vừa vắt qua lan can tàu địch giữa trận thì rút kiếm luôn.
 			if ship != null and world != null and bool(world.call("battle_on", ship)):
 				armed = true
-		if not ladder.is_empty():
-			start_climb(ladder[0], ladder[1], "tower", true, ladder[2])
 
 
-## Đang đứng trên sàn muốn leo xuống thang áp ngoài mép: đu người qua mép ra tới đầu thang rồi leo xuống.
+## Đang đứng trên sàn muốn leo xuống thang áp ngoài mép: quay lưng ra ngoài, chống tay thả người xuống đầu thang rồi leo xuống.
 func climb_over_down(a: Vector3, b: Vector3, extra: Dictionary) -> void:
-	_to_world()
-	_start_mantle(global_position, b, "world", "land")
-	_mantle["ladder"] = [a, b, extra]
-
+	start_climb(a, b, "tower", true, extra)
 
 
 # ---------- Tàu: bám mạn, trèo lên, nhảy qua lan can, đáp xuống boong ----------
@@ -1988,7 +2281,12 @@ func _start_hull(s: Ship, t: float, y: float, side: float) -> void:
 	_hull_tt = t
 	var hp := _hull_point(s.prof, t, y + 1.2, side)
 	var pos: Vector3 = hp[0]
+	var was := human.global_transform
 	_attach_ship(s, Vector3(pos.x, y, pos.z), "hull")
+	_ease_from = s.visual.global_transform.affine_inverse() * was
+	# Thang cách chỗ đang đứng / bơi một quãng thì với người sang trong chừng ấy thời gian, không nhảy cóc tới.
+	_ease_n = clampf(was.origin.distance_to(global_position) / 3.0, 0.25, 0.7)
+	_ease_t = _ease_n
 	armed = false
 	aiming = false
 	crouching = false
@@ -2039,9 +2337,8 @@ func _try_ship_catch() -> bool:
 func _do_hull(delta: float, ix: float, iy: float, blocked: bool) -> void:
 	var p: Dictionary = ship.prof
 	var side := _hull_side
-	var spd_up := 2.3 if Input.is_action_pressed("sprint") else 1.7
-	if iy != 0.0:
-		_climb_phase += absf(iy) * spd_up * delta * 2.2
+	var line := LadderLine.hull(p, _hull_tt, side)
+	var spd_up := line.speed(Input.is_action_pressed("sprint"))
 	local.y += iy * spd_up * delta
 	# Đang bám thang: chỉ lên xuống, vỏ hai bên không có chỗ bám.
 	var t := _hull_tt
@@ -2066,12 +2363,7 @@ func _do_hull(delta: float, ix: float, iy: float, blocked: bool) -> void:
 			var dest := ShipLayout.move_on_deck(p, ship.obstacles, Vector3(side * maxf(hw - 0.45, 0.0), 0.0, tz), Vector2.ZERO)
 			_start_mantle(local, dest, "ship", "deck")
 			return
-		if human.has_method("set_climb"):
-			_set_pose("hang")
-		else:
-			human.play(Human.A_CLIMB, 0.2, 0.2)
-	else:
-		_wall_pose(iy != 0.0)
+	_on_rungs(line, ship.visual.global_transform, local, iy * spd_up, delta)
 	# Xuống tới mặt nước thì buông tay bơi.
 	var g := global_position
 	if iy < 0.0 and g.y < Waves.height(g.x, g.z) - 0.9:
@@ -2313,6 +2605,10 @@ func _update_anim() -> void:
 			human.restart(Human.A_JUMP_LAND, 0.06, 1.8)
 		_air_t = 0.0
 	_land_t = maxf(0.0, _land_t - dt)
+	# Cầu thang trên tàu: người đi trên mặt dốc, từng bàn chân đặt đúng nấc.
+	_on_stair = ship != null and _on_floor and level in ["deck", "hold"] and not is_nan(ShipLayout.step_y(ship.prof, local))
+	if _on_stair:
+		human.set_steps(_stair_step)
 	if deed.acting:
 		return
 	if work_anim != "":
@@ -2366,6 +2662,8 @@ func _update_anim() -> void:
 	elif _moving:
 		if crouching:
 			human.gait(Human.A_CROUCH_WALK, _speed, 0.18)
+		elif _on_stair:
+			human.gait(Human.A_WALK, _speed, 0.15)
 		elif _sprinting:
 			human.gait(Human.A_SPRINT, _speed)
 		else:
@@ -2376,6 +2674,9 @@ func _update_anim() -> void:
 		human.play(Human.A_SWORD_IDLE)
 	else:
 		human.play(Human.A_IDLE)
+	# Khom mà nạp đạn: thân trên dựng dậy (quỳ gối), súng và hai tay theo ngực ở tầm thấp.
+	if crouching and loading and _on_floor:
+		human.set_upper(Human.A_IDLE, 1.0)
 	# Cạn hơi mà đứng lại: gập người thở dốc.
 	if winded and _on_floor and not _moving and not crouching:
 		human.set_upper(Human.A_CROUCH_IDLE, 0.4 + 0.08 * sin(Time.get_ticks_msec() * 0.008))
@@ -2500,6 +2801,7 @@ func _deck_len(height: float, side: float, want: float) -> float:
 
 
 func _apply_cam(delta: float) -> void:
+	_do_ease(delta)
 	var indoors := _indoors()
 	var want_len := 4.6
 	var want_y := 1.55
@@ -2508,7 +2810,7 @@ func _apply_cam(delta: float) -> void:
 	if aiming:
 		want_len = 1.85
 		want_x = 0.72
-		want_y = 1.6
+		want_y = 1.18 if crouching else 1.6
 		want_fov = float(_gun().fov)
 	elif crouching:
 		want_y = 1.2
@@ -2523,7 +2825,7 @@ func _apply_cam(delta: float) -> void:
 	var k := 1.0 - exp(-10.0 * delta)
 	arm.collision_mask = 0          # va chạm camera tính ở _guard_cam (CamGuard)
 	if indoors:
-		want_y = 1.6 if aiming else 1.75
+		want_y = (1.18 if crouching else 1.6) if aiming else 1.75
 		want_x = 0.45 if aiming else 0.0
 		want_len = _indoor_len(want_y, want_x, 1.6 if aiming else 3.2)
 	elif ship == null and level == "land" and world.get("halls") != null and not (world.get("halls") as Halls).homes.here.is_empty():

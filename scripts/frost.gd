@@ -373,10 +373,11 @@ func use(id: String, idx: int) -> void:
 			var a := root.global_transform * (it["a"] as Vector3)
 			var b := root.global_transform * (it["b"] as Vector3)
 			var over := root.global_transform * (it["over"] as Vector3)
+			var ex := {"over": over, "ladder": LadderLine.moved(it["ladder"], root.global_transform)}
 			if str(it["t"]) == "up":
-				ch.start_climb(a, b, "tower", false, {"over": over})
+				ch.start_climb(a, b, "tower", false, ex)
 			else:
-				ch.climb_over_down(a, b, {"over": over})
+				ch.climb_over_down(a, b, ex)
 
 
 func _read_note(id: String, k: int) -> void:
@@ -1102,8 +1103,8 @@ func _yard(y: float, z: float, wid: float, kind: int) -> void:
 				_icicle(c + Vector3(0.1, -0.25 - rr * 0.8, 0.02), 0.3 + float(i % 4) * 0.2, 0.05)
 
 
-## Thang dây dựng đứng tại (x, z) từ y0 lên y1, mặt thang vuông góc trục `across`.
-func _rope_ladder(x: float, z: float, y0: float, y1: float, across: Vector3) -> void:
+## Thang dây dựng đứng tại (x, z) từ y0 lên y1, mặt thang vuông góc trục `across`. Trả bản ghi thang cho người leo (LadderLine).
+func _rope_ladder(x: float, z: float, y0: float, y1: float, across: Vector3) -> Dictionary:
 	var rope := Settlement.m_rope()
 	var base := Vector3(x, 0, z)
 	for s: float in [-0.3, 0.3]:
@@ -1112,6 +1113,8 @@ func _rope_ladder(x: float, z: float, y0: float, y1: float, across: Vector3) -> 
 	while y < y1:
 		_b.beam(Settlement.m_old(), base + across * -0.34 + Vector3(0, y, 0), base + across * 0.34 + Vector3(0, y, 0), 0.07, 0.05)
 		y += 0.32
+	return {"foot": base + Vector3(0, y0, 0), "up": Vector3.UP, "first": 0.3, "gap": 0.32, "len": y1 - y0, "out": Vector3(across.z, 0, across.x),
+		"rad": 0.035, "back": 0.2, "ground": y0, "top": y1, "rail_up": 0.0}
 
 
 ## Mảng băng vỡ: đa giác lồi mép lởm chởm, dày 1, cạnh chừng 2 (đơn vị). [mesh, các đỉnh] — va chạm lấy đúng các đỉnh này.
@@ -1307,12 +1310,13 @@ func _b_ship_a() -> void:
 	await _pause()
 	# Thang dây mạn phải
 	var lx := W + 0.42
-	_rope_ladder(lx, 3.2, 0.0, H, Vector3(0, 0, 1))
+	var rung := _rope_ladder(lx, 3.2, 0.0, H, Vector3(0, 0, 1))
 	var a := Vector3(lx + 0.12, 0.0, 3.2)
 	var b := Vector3(lx, H, 3.2)
 	var over := Vector3(W - 0.9, H, 3.2)
-	_item("up", Vector3(lx + 0.6, 0.9, 3.2), {"a": a, "b": b, "over": over, "r": 1.6})
-	_item("down", over + Vector3(0, 0.9, 0), {"a": a, "b": b, "over": over, "r": 1.4})
+	rung["lip"] = Vector3(lx - 0.15, H + 0.1, 3.2)
+	_item("up", Vector3(lx + 0.6, 0.9, 3.2), {"a": a, "b": b, "over": over, "ladder": rung, "r": 1.6})
+	_item("down", over + Vector3(0, 0.9, 0), {"a": a, "b": b, "over": over, "ladder": rung, "r": 1.4})
 	_quarterdeck(L, W, H)
 	await _pause()
 	_forecastle(L, W, H)
@@ -1702,12 +1706,14 @@ func _b_ship_c() -> void:
 	_box(dark, Vector3(2.4, 0.9, 0.1), Vector3(0, py + 0.45, 6.9), 0.0, true, 0.02)
 	for i in 6:
 		_icicle(Vector3(-1.0 + i * 0.4, py - 0.2, 6.9), 0.25 + float(i % 3) * 0.18, 0.05)
-	_rope_ladder(0.0, 4.72, H, py, Vector3(1, 0, 0))
-	var a := Vector3(0, H, 4.9)
-	var b := Vector3(0, py, 4.8)
+	# Thang treo ngay mép sàn, người leo quay mặt vào sàn nên tới đỉnh là chống tay đu thẳng lên.
+	var rung := _rope_ladder(0.0, 5.30, H, py, Vector3(-1, 0, 0))
+	rung["lip"] = Vector3(0, py, 5.38)
+	var a := Vector3(0, H, 4.96)
+	var b := Vector3(0, py, 4.96)
 	var over := Vector3(0, py, 5.95)
-	_item("up", Vector3(0, H + 0.9, 5.4), {"a": a, "b": b, "over": over, "r": 1.6})
-	_item("down", over + Vector3(0, 0.9, 0), {"a": a, "b": b, "over": over, "r": 1.2})
+	_item("up", Vector3(0, H + 0.9, 5.4), {"a": a, "b": b, "over": over, "ladder": rung, "r": 1.6})
+	_item("down", over + Vector3(0, 0.9, 0), {"a": a, "b": b, "over": over, "ladder": rung, "r": 1.2})
 	_b.box(_m_snow(), Vector3(0.34, 0.04, 0.26), Transform3D(Basis(Vector3.UP, 0.5), Vector3(0.75, py + 0.03, 6.5)), 0.0)
 	_item("note", Vector3(0.65, py + 0.9, 6.4), {"n": 1, "r": 1.3})
 	_note(Vector3(-3.2, H, -9.0), 0, Vector3(1.0, 0, 0))

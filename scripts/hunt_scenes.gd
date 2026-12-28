@@ -13,7 +13,11 @@ const SWIM_FAR := 46.0
 const HAUL_T := 7.0
 const MAN_OFF := 0.27          # người kéo đứng lệch dây chừng này (dây đi trước bụng, không xuyên người)
 const MAN_TURN := 0.95         # rad: người xoay chéo khỏi hướng dây về phía dây
-const PULL := 1.5              # một nhịp kéo dây
+const PULL := 1.3              # một nhịp kéo dây
+const LIFT_T := 5.7            # tới đây cá đã lên hết tầm; con vừa boong thì chuyển cảnh hạ xuống boong
+const DECK_T := 9.0            # con vừa boong: nằm yên trên boong rồi mới mở bảng
+## Độ võng khi treo (BigFish.droop): cá mập mềm nhất, cá voi to chỉ nhấc nửa thân khỏi nước nên võng ít.
+const SAG := {"white": 0.80, "ray": 1.2, "orca": 0.65, "sperm": 0.16, "humpback": 0.18}
 
 var h: Hunt
 var reward: Array = [0, []]
@@ -49,6 +53,11 @@ func clear() -> void:
 	if is_instance_valid(_rig):
 		_rig.queue_free()
 	_rig = null
+	var bed: Dictionary = _haul.get("bed", {})
+	if bed.has("obs") and is_instance_valid(_haul.get("ship")):
+		for o: Dictionary in bed.obs:
+			(_haul.ship as Ship).obstacles.erase(o)
+	_haul = {}
 	_ropes = []
 	_pullers = []
 	for j: Dictionary in _jump:
@@ -402,6 +411,8 @@ func start_haul() -> void:
 	_f._amp = 0.0
 	_f._label.visible = false
 	_f._shadow.alpha = 0.0
+	_f._bend = 0.0
+	_f._lift = 0.0
 	if is_instance_valid(_f._pool):
 		_f._pool.size_max = _f.length * 0.6
 	_build_rig()
@@ -482,14 +493,23 @@ func _build_rig() -> void:
 			var tt := clampf(ShipLayout.t_of(p, z + e * len), 0.03, 0.97)
 			hb = maxf(hb, ShipBuilder.half_breadth(p, tt, lerpf(-0.8, rail, i / 7.0)))
 	var vertical := bool(SeaBeast.DEFS.get(str(BigFish.KINDS[_f.kind]["mesh"]), {}).get("vertical", false))
-	var clear := maxf(r + 0.4, 0.17 * len + 0.25) if not vertical and _f.kind != "ray" else (r + 0.45 if _f.kind != "ray" else 0.11 * len + 0.5)
+	var clear := maxf(r + 0.4, 0.17 * len + 0.25) if not vertical and _f.kind != "ray" else (r + 0.45 if _f.kind != "ray" else 0.24 * len + 0.3)
+	if _f.whale:
+		clear += 0.35
 	var fx := side * (hb + clear)
 	var water := s.visual.to_local(Vector3(s.global_position.x, 0.0, s.global_position.z)).y
 	var top := lerpf(water + r, rail + r * 0.4, 0.92 if len < 8.5 else 0.55)
-	_haul = {"ship": s, "side": side, "z": z, "x": fx, "y0": water - r * 0.35, "y1": top, "dz": dz, "shift": shift, "deck": deck, "rail": rail, "up": 0.0}
+	if _f.kind == "ray":
+		top = rail + 0.9
+	elif _f.whale:
+		# Cá voi to và nặng ngang con tàu: không nhấc lên nổi. Kéo áp vào mạn, đai chỉ giữ cho lưng nhô khỏi nước để xẻ tại mạn.
+		top = water + r * 0.45
+	_haul = {"ship": s, "side": side, "z": z, "x": fx, "y0": water - r * 0.35, "y1": top, "dz": dz, "shift": shift, "deck": deck, "rail": rail, "up": 0.0,
+		"ends": [Vector2.ZERO, Vector2.ZERO], "sway": Vector2.ZERO, "sag": Vector2.ZERO, "bed": _bed_spot(s)}
 	var m := Whaleboat.mats()
 	var b := GeoKit.Batch.new()
 	var tip_y := maxf(top + r + 2.2, rail + 2.6)
+	_haul["tip"] = tip_y
 	_ropes = []
 	_pullers = []
 	for i2 in 2:
@@ -543,26 +563,37 @@ func _build_rig() -> void:
 
 ## Đai dây quàng quanh thân cá ở vị trí u (đơn vị thân), nằm trong hệ của cá nên theo cá.
 func _strap(u: float, m: Dictionary) -> void:
+	var off := _strap_off(u)
 	var b := GeoKit.Batch.new()
 	var prev := Vector3.ZERO
 	for i in 21:
-		var q := _ring_pt(u, TAU * i / 20.0)
+		var q := _ring_pt(u, TAU * i / 20.0) - off
 		if i > 0:
 			b.cyl(m.rope, prev, q, 0.03, 0.03, 6)
 		prev = q
 	var mi := MeshInstance3D.new()
 	mi.name = "Dai"
 	mi.mesh = b.commit()
+	mi.set_meta("u", u)
 	_f.add_child(mi)
+
+
+## Thân cá ở chỗ đai dời đi bao nhiêu vì võng (mét, hệ thân cá): đai và đầu dây dời theo.
+func _strap_off(u: float) -> Vector3:
+	if _f.kind == "ray":
+		return Vector3.ZERO
+	var c := Vector3(0, 0, u)
+	return (_f.deform(c) - c) * _f.length
 
 
 ## Điểm trên đai ở góc a (0 = +X, PI/2 = sống lưng), hệ thân cá (mét).
 func _ring_pt(u: float, a: float) -> Vector3:
 	var len := _f.length
 	if _f.kind == "ray":
-		return Vector3(cos(a) * 0.40, sin(a) * 0.10, u) * len
+		# Cá đuối: dây luồn qua lỗ khoét sát mép trước hai cánh, treo dựng đứng.
+		return Vector3(-u * float(_haul.side), sin(a) * 0.045, 0.165 + cos(a) * 0.045) * len
 	var c := SeaBeast.section(str(BigFish.KINDS[_f.kind]["mesh"]), u)
-	return Vector3(cos(a) * c.z, (c.x + c.y) * 0.5 + sin(a) * (c.x - c.y) * 0.5, u) * len + Vector3(cos(a), sin(a), 0) * 0.03
+	return Vector3(cos(a) * c.z, (c.x + c.y) * 0.5 + sin(a) * (c.x - c.y) * 0.5, u) * len + Vector3(cos(a), sin(a), 0) * 0.03 + _strap_off(u)
 
 
 ## Đỉnh đai (điểm cao nhất theo phương đứng) để buộc dây kéo.
@@ -600,10 +631,57 @@ static func _lifted(t: float) -> float:
 func do_haul(delta: float) -> void:
 	_t += delta
 	h._fade = clampf(1.0 - _t / 0.5, 0.0, 1.0)
+	if not (_haul.get("bed", {}) as Dictionary).is_empty():
+		h._fade = maxf(h._fade, smoothstep(LIFT_T, LIFT_T + 0.3, _t) * (1.0 - smoothstep(LIFT_T + 0.35, LIFT_T + 0.7, _t)))
 	h._black.color.a = h._fade
 	_pose_haul(delta)
-	if _t >= HAUL_T:
+	if _t >= _haul_end():
 		_open_menu()
+
+
+func _haul_end() -> float:
+	return HAUL_T if (_haul.get("bed", {}) as Dictionary).is_empty() else DECK_T
+
+
+## Lò xo có cản cho một số: v.x giá trị, v.y vận tốc.
+static func _spring(v: Vector2, goal: float, k: float, c: float, delta: float) -> Vector2:
+	var n := ceili(delta / 0.017)
+	for i in n:
+		var dt := delta / n
+		v.y += ((goal - v.x) * k - v.y * c) * dt
+		v.x += v.y * dt
+	return v
+
+
+## Chỗ trống giữa boong đủ cho con cá nằm dọc tàu: {at, len}. Rỗng = cá quá to so với boong, để treo ngoài mạn mà xẻ.
+func _bed_spot(s: Ship) -> Dictionary:
+	if _f.kind == "ray" or _f.whale or _f.length > 9.5:
+		return {}
+	var p: Dictionary = s.prof
+	var half := _f.length * 0.5 + 0.15
+	var wide := 0.17 * _f.length
+	var rng := ShipLayout.deck_range(p)
+	var best := {}
+	var z := ShipLayout.z_of(p, rng.x) + half
+	while z <= ShipLayout.z_of(p, rng.y) - half:
+		for kx in range(-6, 7):
+			var x := kx * 0.4
+			var y0 := ShipLayout.floor_y(p, x, z)
+			var fits := true
+			for iz in range(-6, 7):
+				for ix in range(-2, 3):
+					var q := Vector3(x + ix * 0.5 * wide, 0, z + iz / 6.0 * half)
+					q.y = ShipLayout.floor_y(p, q.x, q.z)
+					if absf(q.y - y0) > 0.22 or absf(q.x) > ShipLayout.deck_half_width(p, q.z) - 0.2 or ShipLayout.in_hole(p, q.x, q.z) or not ShipLayout.is_clear(p, s.obstacles, q):
+						fits = false
+						break
+				if not fits:
+					break
+			var score := -absf(x) - absf(z) * 0.1
+			if fits and (best.is_empty() or score > float(best.score)):
+				best = {"score": score, "at": Vector3(x, y0, z), "wide": wide}
+		z += 0.4
+	return best
 
 
 func _pose_haul(delta: float) -> void:
@@ -611,28 +689,289 @@ func _pose_haul(delta: float) -> void:
 	if not is_instance_valid(s) or not is_instance_valid(_f) or not is_instance_valid(_rig):
 		return
 	var side: float = _haul.side
-	var up := _lifted(maxf(0.0, _t - 0.4))
+	delta = minf(delta, 0.1)
+	if not (_haul.bed as Dictionary).is_empty() and _t >= LIFT_T + 0.32:
+		_pose_bed(delta, s)
+		return
+	# Hai đầu dây không lên cùng lúc: tốp kéo dây đầu giật trước, tốp dây đuôi theo sau; cá nặng nên nảy và lắc theo mỗi nhịp.
+	var want := maxf(0.0, _t - 0.4)
+	var ends: Array = _haul.ends
+	for i in 2:
+		ends[i] = _spring(ends[i], _lifted(maxf(0.0, want - i * 0.28)), 42.0, 7.5, delta)
+	var ua := (ends[0] as Vector2).x
+	var ub := (ends[1] as Vector2).x
+	var up := (ua + ub) * 0.5
+	var vy := ((ends[0] as Vector2).y + (ends[1] as Vector2).y) * 0.5 * (float(_haul.y1) - float(_haul.y0))
 	_haul.up = up
+	var air := smoothstep(0.12, 0.6, up) * (0.2 if _f.whale else 1.0)      # cá voi vẫn nằm trong nước: hầu như không lắc
+	var rope := maxf(1.0, float(_haul.tip) - lerpf(float(_haul.y0), float(_haul.y1), up))
+	# Con lắc: dây kéo giật thì lắc, tàu nghiêng thì lệch theo phương thẳng đứng.
+	var lean := atan2(s.visual.global_basis.x.y, 1.0)
+	_haul.sway = _spring(_haul.sway, (-lean + 0.035 * sin(_t * 0.9) + vy * 0.05 * side) * air, 9.8 / rope, 0.55, delta)
+	var sway := (_haul.sway as Vector2).x
+	var soft: float = SAG[_f.kind]
+	_haul.sag = _spring(_haul.sag, soft * lerpf(0.25, 1.0, air) * (1.0 + clampf(vy * 0.35, -0.4, 0.5)), 30.0, 3.6, delta)
 	var xf := s.visual.global_transform
-	# Nằm dọc mạn, đầu về mũi tàu, lưng (có lao cắm) quay ra ngoài.
-	var by := Vector3(side, 0.0, 0.0)
-	var bz := Vector3(0, 0, -1)
-	var local := Transform3D(Basis(by.cross(bz), by, bz), Vector3(float(_haul.x), lerpf(float(_haul.y0), float(_haul.y1), up), float(_haul.z) + float(_haul.shift)))
-	var swing := sin(_t * 1.1) * 0.035 * smoothstep(0.1, 0.6, up)
-	local.basis = Basis(Vector3(0, 0, 1), swing * side) * local.basis
-	var g := xf * local
-	if up < 0.02:
-		g.origin.y = lerpf(Waves.height(g.origin.x, g.origin.z) - _f.body_radius() * 0.35, g.origin.y, up / 0.02)
+	var mid := Vector3(float(_haul.x), lerpf(float(_haul.y0), float(_haul.y1), up), float(_haul.z) + float(_haul.shift))
+	var g: Transform3D
+	var len := _f.length
+	if _f.whale:
+		mid.x += side * 2.4 * (1.0 - smoothstep(0.0, 0.8, up))
+	if _f.kind == "ray":
+		# Cá đuối: mép trước bị kéo lên trước, thân đang nằm ngang dốc dần tới khi treo thẳng, lưng quay ra ngoài.
+		var stand := smoothstep(0.0, 0.42, up) * PI * 0.5
+		var fz := Vector3(-side * cos(stand), sin(stand), 0)
+		var fx := Vector3(0, 0, side)
+		var bas := Basis(Vector3(0, 0, 1), sway) * Basis(fx, fz.cross(fx), fz)
+		var skew := (ua - ub) * (float(_haul.y1) - float(_haul.y0)) / (2.0 * float(_haul.dz))
+		bas = Basis(Vector3(1, 0, 0), atan(skew) * 0.6) * bas
+		var tip := Vector3(mid.x, float(_haul.tip), mid.z)
+		var hold := tip + Basis(Vector3(0, 0, 1), sway) * (mid - tip)
+		g = xf * Transform3D(bas, hold - bas.z * 0.165 * len)
+	else:
+		# Nằm dọc mạn, đầu về mũi tàu, lưng (có lao cắm) quay ra ngoài.
+		var slope := atan((ua - ub) * (float(_haul.y1) - float(_haul.y0)) / (2.0 * float(_haul.dz)))
+		var bz := Vector3(0, sin(slope), -cos(slope))
+		# Lưng gù thì quay bụng ra: hai vây ngực dài đổ ra phía biển, không húc vào mạn.
+		var by := Vector3(-side if _f.kind == "humpback" else side, 0.0, 0.0)
+		if _f.kind == "humpback":
+			var f := 1.5 * smoothstep(0.0, 0.35, up)
+			_f.fold = Vector2(0.0, f) if side > 0.0 else Vector2(f, 0.0)
+		var bas2 := Basis(Vector3(0, 0, 1), sway * 1.25) * Basis(by.cross(bz), by, bz)
+		var tip2 := Vector3(mid.x, float(_haul.tip), mid.z)
+		g = xf * Transform3D(bas2, tip2 + Basis(Vector3(0, 0, 1), sway) * (mid - tip2))
+	if up < 0.03:
+		var sea := Waves.height(g.origin.x, g.origin.z) - (_f.body_radius() * 0.35 if _f.kind != "ray" else 0.15)
+		g.origin.y = lerpf(sea, g.origin.y, smoothstep(0.0, 0.03, up))
 	_f.global_transform = g
-	if fmod(_t, 0.22) < delta and up > 0.05 and up < 1.0:
-		# Nước và máu nhỏ xuống từ thân cá.
-		var at := g.origin + g.basis.z * randf_range(-0.35, 0.35) * _f.length - Vector3(0, _f.body_radius(), 0)
-		FX.burst(h.world, at, Color(0.55, 0.12, 0.10, 0.8) if randf() < 0.4 else Color(0.9, 0.96, 1.0, 0.7), 5, Vector3.DOWN, 12.0, 0.2, 0.8, 0.8, 0.1, 0.8, Vector3(0, -9, 0))
+	# Đầu, đuôi, vây trễ lại phía sau khi thân lắc.
+	var trail := xf.basis.x * -(_haul.sway as Vector2).y * 0.9
+	var held := Vector2(0.0, 9.0) if _f.kind == "ray" else Vector2(-float(_haul.shift) / len, float(_haul.dz) / len * 0.55)
+	_f.set_limp(Vector3.DOWN + trail, maxf(0.0, (_haul.sag as Vector2).x), held, 0.09 * air)
+	_f._push_shape()
+	_f._pose_sticks()
+	if up > 0.05 and fmod(_t, 0.16) < delta:
+		# Nước chảy thành dòng từ chỗ thấp nhất: đuôi, đầu, chót vây; kéo xong thì nhỏ giọt thưa dần.
+		var dry := clampf(1.0 - maxf(0.0, _t - LIFT_T) / 14.0, 0.12, 1.0)
+		if randf() < dry:
+			_drip(g, len, up < 0.98)
 	if is_instance_valid(_f._pool):
 		_f._pool.put(g.origin)
 	if fmod(maxf(0.0, _t - 0.4), PULL) < delta and _t > 0.4 and up < 0.98:
 		Sfx.play("climb", g.origin, -5.0)
 		Sfx.play("creak2", g.origin, -8.0)
+	_draw_ropes()
+	for e: Dictionary in _pullers:
+		_pull_pose(e, _lifted(want) >= 1.0)
+	_haul_cam(s, side)
+
+
+## Giọt nước lẫn máu rời khỏi mặt dưới của xác.
+func _drip(g: Transform3D, len: float, wet: bool) -> void:
+	var z := [-0.42, 0.40, -0.2, 0.1].pick_random() as float
+	var lp := Vector3(0, 0, z)
+	if _f.kind == "ray":
+		lp = Vector3([-0.5, 0.5, 0.0].pick_random() as float, 0, -0.05 if randf() < 0.6 else -0.2)
+	var at := g * (_f.deform(lp) * len) + Vector3(0, -0.02 * len, 0)
+	FX.burst(h.world, at, Color(0.50, 0.10, 0.09, 0.8) if randf() < 0.35 else Color(0.9, 0.96, 1.0, 0.7), 7 if wet else 2, Vector3.DOWN, 8.0, 0.1, 0.5, 0.9, 0.07, 0.6, Vector3(0, -9.8, 0))
+
+
+# ---------- Hạ xuống boong ----------
+
+func _pose_bed(delta: float, s: Ship) -> void:
+	var bed: Dictionary = _haul.bed
+	var len := _f.length
+	var at: Vector3 = bed.at
+	var side: float = _haul.side
+	var xf := s.visual.global_transform
+	var fat := 0.078 if _f.kind == "white" else 0.092        # nửa bề dày thân khi nằm nghiêng (đơn vị thân)
+	if not bed.has("y"):
+		_deck_rig(s)
+		bed["y"] = Vector2(at.y + 2.0 + fat * len, 0.0)
+		bed["hit"] = false
+		_haul.sway = Vector2(0.09, 0.0)
+	var t := _t - LIFT_T - 0.32
+	var rest := at.y + fat * len
+	var goal := lerpf(at.y + 2.0 + fat * len, rest - 0.02, smoothstep(0.1, 2.0, t))
+	bed["y"] = _spring(bed["y"], goal, 60.0, 11.0, delta)
+	var y := maxf((bed["y"] as Vector2).x, rest - 0.05)
+	var low := 1.0 - clampf((y - rest) / (0.10 * len), 0.0, 1.0)         # đã chạm boong tới đâu
+	if low > 0.6 and not bool(bed["hit"]):
+		bed["hit"] = true
+		Sfx.play("jump_land", xf * at, -2.0)
+		Sfx.play("splash", xf * at, -12.0)
+		_haul.sag = Vector2((_haul.sag as Vector2).x, -2.2)
+		FX.burst(h.world, xf * (at + Vector3(0, 0.08, 0)), Color(0.9, 0.95, 1.0, 0.7), 26, Vector3.UP, 80.0, 0.6, 2.2, 0.5, 0.09, 1.0, Vector3(0, -9.8, 0))
+	_haul.sway = _spring(_haul.sway, 0.0, 3.0, 0.5 + 6.0 * low, delta)
+	var sway := (_haul.sway as Vector2).x
+	# Đang treo thì võng nhiều; chạm boong thì phần treo được sàn đỡ, đầu đuôi xoãi ra theo mặt boong.
+	_haul.sag = _spring(_haul.sag, lerpf(float(SAG[_f.kind]), 0.85, low), 34.0, 4.2, delta)
+	var roll := lerpf(PI * 0.5, 1.22, low)
+	var z1 := at.z + len * 0.3
+	var z0 := at.z - len * 0.3
+	var p: Dictionary = s.prof
+	var slope := atan2(ShipLayout.floor_y(p, at.x, z0) - ShipLayout.floor_y(p, at.x, z1), len * 0.6)
+	var bz := Vector3(0, sin(slope), -cos(slope))
+	var by := Vector3(side * sin(roll), cos(roll), 0)
+	var bas := Basis(Vector3(0, 0, 1), sway * 0.7) * Basis(by.cross(bz).normalized(), by, bz).orthonormalized()
+	_f.global_transform = xf * Transform3D(bas, Vector3(at.x + sin(sway) * 3.0, y, at.z))
+	var n := (xf.basis * Vector3(0, cos(slope), sin(slope))).normalized()
+	_f.set_bed(n, xf * (at + Vector3(0, 0.012, 0)))
+	var trail := xf.basis.x * -(_haul.sway as Vector2).y * 0.9
+	_f.set_limp(Vector3.DOWN + trail, maxf(0.0, (_haul.sag as Vector2).x), Vector2(0.0, 0.12), 0.10)
+	_f._push_shape()
+	_f._pose_sticks()
+	if fmod(_t, 0.2) < delta and randf() < clampf(1.2 - t * 0.12, 0.0, 1.0) and low < 0.9:
+		_drip(_f.global_transform, len, t < 1.5)
+	bed["slack"] = low
+	_draw_ropes()
+	for e: Dictionary in _pullers:
+		_guide_pose(e)
+	_bed_cam(s)
+
+
+## Đổi sang cảnh trên boong: thôi cần và tốp kéo dây ngoài mạn, thay bằng ròng rọc treo dưới dây cột buồm và hai người dằn dây.
+func _deck_rig(s: Ship) -> void:
+	for r: Dictionary in _ropes:
+		(r.n as Node).queue_free()
+	_ropes = []
+	_pullers = []
+	_rig.queue_free()
+	_rig = Node3D.new()
+	s.visual.add_child(_rig)
+	var at: Vector3 = _haul.bed.at
+	var p: Dictionary = s.prof
+	var m: Dictionary = {}
+	for k: Dictionary in s.mast_list:
+		if m.is_empty() or absf(float(k.z) - at.z) < absf(float(m.z) - at.z):
+			m = k
+	var head := Vector3(0, float(m.get("top_y", at.y + 9.0)) - 0.4, float(m.get("z", at.z)))
+	var block := Vector3(at.x * 0.6, minf(at.y + 6.5, head.y - 1.0), at.z)
+	var b := GeoKit.Batch.new()
+	var mat := Whaleboat.mats()
+	b.cyl(mat.oak, block + Vector3(0, -0.14, 0), block + Vector3(0, 0.14, 0), 0.10, 0.10, 10)
+	var mi := MeshInstance3D.new()
+	mi.mesh = b.commit()
+	_rig.add_child(mi)
+	_rope(func() -> Vector3: return _rig.to_global(block), func() -> Vector3: return _rig.to_global(head))
+	var dz: float = _haul.dz
+	for sz: float in [-1.0, 1.0]:
+		var u := sz * dz / _f.length
+		_rope(func() -> Vector3: return _rig.to_global(block), _strap_top.bind(u))
+		# Người đứng hai bên, ngoài tầm vây, tay giữ dây dằn cho cá khỏi văng.
+		for sx: float in [sz, -sz]:
+			var q := Vector3(at.x + sx * (float(_haul.bed.wide) + 1.0), 0, at.z - sz * dz)
+			q.y = ShipLayout.floor_y(p, q.x, q.z)
+			if absf(q.y - at.y) > 0.3 or absf(q.x) > ShipLayout.deck_half_width(p, q.z) - 0.35 or ShipLayout.in_hole(p, q.x, q.z) or not ShipLayout.is_clear(p, s.obstacles, q):
+				continue
+			var sd := 950 + int(sz * 3.0)
+			var man := Human.create(Crew.outfit("player", sd), sd)
+			_rig.add_child(man)
+			man.position = q
+			man.rotation.y = atan2(at.x - q.x, (at.z - sz * dz) - q.z)
+			man.play(Human.A_IDLE, 0.0)
+			man.anim.seek(randf())
+			var pose := HunterPose.new()
+			pose.weight = 1.0
+			pose.left = 1.0
+			pose.palm = Vector3(0, -1, 0.15)
+			man.skeleton.add_child(pose)
+			_pullers.append({"n": man, "pose": pose, "u": u})
+			var near := func() -> Vector3: return man.global_transform * Vector3(-0.12, 0.98, 0.20)
+			_rope(_strap_side.bind(u, man), near)
+			break
+	_clear_deck(s)
+
+
+## Dọn chỗ cho cá nằm (lúc màn hình đang tối): thuỷ thủ đang đứng trong khoảng ấy lùi ra ngoài, và từ đây ai đi qua cũng vòng.
+func _clear_deck(s: Ship) -> void:
+	var at: Vector3 = _haul.bed.at
+	var wide := float(_haul.bed.wide) + 0.35
+	var half := _f.length * 0.5 + 0.3
+	var p: Dictionary = s.prof
+	var ob := {"x": at.x, "z": at.z, "half": half - wide * 0.5, "r": wide * 0.75}
+	var obs: Array = [ob]
+	var taken: Array = []
+	for d: Dictionary in _pullers:
+		var m: Vector3 = (d.n as Node3D).position
+		taken.append(m)
+		obs.append({"x": m.x, "z": m.z, "half": 0.0, "r": 0.4})
+	s.obstacles.append_array(obs)
+	_haul.bed["obs"] = obs
+	var crew: Array = []
+	for c_v: Node in s.visual.find_children("*", "Fighter", true, false):
+		var c := c_v as Node3D
+		if c == null or c.get_parent() != s.visual or absf(c.position.y - at.y) > 1.2:
+			continue
+		var inside := absf(c.position.x - at.x) <= wide and absf(c.position.z - at.z) <= half
+		if inside or taken.any(func(t: Vector3) -> bool: return Vector2(t.x - c.position.x, t.z - c.position.z).length() < 0.8):
+			crew.append(c)
+		else:
+			taken.append(c.position)
+	for c: Node3D in crew:
+		for k in 48:
+			var sx := (1.0 if c.position.x >= at.x else -1.0) * (1.0 if k % 2 == 0 else -1.0)
+			var q := Vector3(at.x + sx * (wide + 0.5 + 0.25 * (k / 8)), 0, c.position.z + (k % 8 - 3.5) * 0.6)
+			q.y = ShipLayout.floor_y(p, q.x, q.z)
+			if absf(q.y - at.y) < 0.4 and absf(q.x) < ShipLayout.deck_half_width(p, q.z) - 0.3 and not ShipLayout.in_hole(p, q.x, q.z) and ShipLayout.is_clear(p, s.obstacles, q) \
+					and not taken.any(func(t: Vector3) -> bool: return Vector2(t.x - q.x, t.z - q.z).length() < 0.8):
+				c.position = q
+				taken.append(q)
+				break
+
+
+## Chỗ dây dằn buộc vào đai: phía người đứng.
+func _strap_side(u: float, man: Human) -> Vector3:
+	var best := Vector3.ZERO
+	var near := INF
+	for i in 24:
+		var q := _f.global_transform * _ring_pt(u, TAU * i / 24.0)
+		var d := q.distance_to(man.global_position + Vector3(0, 0.9, 0))
+		if d < near:
+			near = d
+			best = q
+	return best
+
+
+func _guide_pose(e: Dictionary) -> void:
+	var n := e.n as Human
+	var pose: HunterPose = e.pose
+	var inv := n.global_transform.affine_inverse()
+	var far := inv * _strap_side(float(e.u), n)
+	var near := Vector3(-0.12, 0.98, 0.20)
+	var ax := (far - near).normalized()
+	pose.grip_r = near + ax * 0.06
+	pose.grip_l = near + ax * 0.30
+	pose.axis_r = ax
+	pose.axis_l = ax
+	pose.lean = -0.06
+
+
+func _bed_cam(s: Ship) -> void:
+	var at: Vector3 = _haul.bed.at
+	var side: float = _haul.side
+	var k := clampf((_t - LIFT_T) / 6.0, 0.0, 1.0)
+	var len := _f.length
+	# Đứng phía mũi nhìn chéo về đuôi, bên nào thoáng (không vướng xuồng, súng, cột) thì đứng bên ấy.
+	if not (_haul.bed as Dictionary).has("eye"):
+		var pick := Vector3(1.5, 0, -len * 0.80)
+		for v: Vector2 in [Vector2(-side, 0.80), Vector2(side, 0.80), Vector2(-side, 0.68), Vector2(side, 0.68)]:
+			var q := at + Vector3(v.x * 1.7, 0, -len * v.y)
+			q.y = ShipLayout.floor_y(s.prof, q.x, q.z)
+			if ShipLayout.is_clear(s.prof, s.obstacles, q) and absf(q.y - at.y) < 1.0:
+				pick = q - at
+				break
+		_haul.bed["eye"] = pick
+	var pos := at + (_haul.bed.eye as Vector3) + Vector3(0, 2.35 - 0.3 * k, 0.6 * k)
+	h._cam.fov = 52.0
+	h._cam.global_position = s.visual.global_transform * pos
+	h._cam.look_at(s.visual.global_transform * (at + Vector3(0, 0.75 - 0.3 * k, 0.2)))
+
+
+func _draw_ropes() -> void:
+	for c: Node in _f.get_children():
+		if c.has_meta("u"):
+			(c as Node3D).position = _strap_off(float(c.get_meta("u")))
 	for r: Dictionary in _ropes:
 		var a: Vector3 = (r.a as Callable).call()
 		var b: Vector3 = (r.b as Callable).call()
@@ -641,9 +980,6 @@ func _pose_haul(delta: float) -> void:
 		var y := d / l
 		var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
 		(r.n as Node3D).global_transform = Transform3D(Basis(x, y * l, x.cross(y)), (a + b) * 0.5)
-	for e: Dictionary in _pullers:
-		_pull_pose(e, up >= 1.0)
-	_haul_cam(s, side)
 
 
 ## Một người kéo dây: đứng xoay nghiêng bên dây, hai tay nắm dây trước bụng, kéo về và ngả cả người ra sau, rồi lần lượt
@@ -700,8 +1036,10 @@ func skip() -> void:
 		if _t > 0.4:
 			_end_finale()
 	elif h.state == "haul" and _t > 0.4:
-		_t = HAUL_T
-		_pose_haul(0.0)
+		# Bỏ qua: tính gộp phần còn lại cho dây, độ võng đứng yên rồi mới mở bảng.
+		while _t < _haul_end():
+			_t += 0.05
+			_pose_haul(0.05)
 		_open_menu()
 
 

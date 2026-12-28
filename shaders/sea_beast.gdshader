@@ -11,9 +11,56 @@ uniform float phase = 0.0;
 uniform float amp = 0.05;         // biên độ ở chóp đuôi (đơn vị thân); 0 = chết, nằm yên
 uniform float bend = 0.0;         // thân cong theo vòng lượn
 uniform float lift = 0.0;         // giơ đuôi lên trước khi đập (cá voi)
+// Cá chết: thân mềm rủ theo trọng lực. droop = hướng trọng lực trong hệ thân × độ võng; phần trong khoảng droop_at.x ± droop_at.y
+// (đơn vị thân, dọc trục) được đỡ, càng ra xa càng rủ. fin_limp: vây xuôi xuống. bed: mặt boong (pháp tuyến, khoảng cách), bẹp theo.
+uniform vec3 droop = vec3(0.0);
+uniform vec2 droop_at = vec2(0.0, 0.2);
+uniform float fin_limp = 0.0;
+uniform vec2 fold = vec2(0.0);     // cá voi lưng gù: vây ngực dài bên +x / -x đổ về phía bụng chừng này rad
+uniform vec4 bed = vec4(0.0, 1.0, 0.0, -9.0);
 
 varying vec4 vc;
 varying vec3 lp;
+
+// Phải khớp BigFish._limp trong scripts/big_fish.gd.
+void limp_body(inout vec3 v, inout vec3 n, vec3 p, float fin, float span) {
+	float turn = p.x > 0.0 ? fold.x : fold.y;
+	if (species == 4 && turn > 0.0 && abs(p.x) > 0.0735 && p.y < -0.068 && p.z > -0.08) {
+		float sx = sign(p.x);
+		vec2 r = vec2(v.x * sx - 0.072, v.y + 0.08);
+		mat2 m = mat2(vec2(cos(turn), -sin(turn)), vec2(sin(turn), cos(turn)));
+		r = m * r;
+		v.x = sx * (r.x + 0.072);
+		v.y = r.y - 0.08;
+		vec2 nn = m * vec2(n.x * sx, n.y);
+		n = vec3(nn.x * sx, nn.y, n.z);
+	}
+	float sag = length(droop);
+	if (sag > 0.0001) {
+		if (species == 2) {
+			float e = max(0.0, abs(p.x) - 0.10);
+			v += droop * e * e * 0.9;
+			v.x -= sign(p.x) * sag * sag * e * e * e * 0.5;
+			n = normalize(n - vec3(sign(p.x) * 1.8 * e * dot(n, droop), 0.0, 0.0));
+		}
+		float q = p.z - droop_at.x;
+		float e2 = max(0.0, abs(q) - droop_at.y);
+		float k = (q < 0.0 ? 1.5 : 0.8) * (species == 2 ? 0.5 : 1.0);
+		v += droop * k * e2 * e2;
+		v.z -= sign(q) * sag * sag * k * k * e2 * e2 * e2 * 0.667;
+		n = normalize(n - vec3(0.0, 0.0, sign(q) * 2.0 * k * e2 * dot(n, droop)));
+	}
+	if (fin > 0.5 && fin_limp > 0.0 && species != 2) {
+		v += normalize(droop + vec3(0.0, -0.0001, 0.0)) * fin_limp * span * span;
+	}
+	float under = bed.w - dot(v, bed.xyz);
+	if (under > -0.02) {
+		// Dưới mặt boong: ép phẳng lên mặt boong, phần thịt dồn sang hai bên.
+		float up = 0.5 * (under + sqrt(under * under + 0.00008));
+		vec3 side = cross(bed.xyz, vec3(0.0, 0.0, 1.0));
+		v += bed.xyz * up + side * sign(dot(v, side)) * up * 0.55 * smoothstep(0.0, 0.03, abs(dot(v, side)));
+	}
+}
 
 void vertex() {
 	lp = VERTEX;
@@ -44,6 +91,7 @@ void vertex() {
 			NORMAL = normalize(NORMAL - vec3(0.0, 0.0, slope * NORMAL.x));
 		}
 	}
+	limp_body(VERTEX, NORMAL, lp, COLOR.a < 0.5 ? 0.0 : COLOR.r, COLOR.b);
 }
 
 float hash(vec2 p) {

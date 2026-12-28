@@ -462,7 +462,7 @@ static func _part_f(w: Node) -> void:
 				t += w.get_process_delta_time()
 				if t > 4.2 and h.state == "hunting":
 					top = f.global_position.y - Waves.height(f.global_position.x, f.global_position.z)
-			_ok(top > -f.length * 0.1 and absf(absf(f._roll) - PI) < 0.3, "chet_ngua_bung_noi_len", "cách mặt nước %.2f m, lật %.1f rad" % [top, f._roll])
+			_ok(top > -f.length * 0.1 and absf(absf(f._roll) - float(f.death().roll)) < 0.3, "chet_ngua_bung_noi_len", "cách mặt nước %.2f m, lật %.1f rad" % [top, f._roll])
 			_ok(h.state == "haul", "sang_canh_keo_ca", h.state)
 			t = 0.0
 			while h.state == "haul" and t < 10.0:
