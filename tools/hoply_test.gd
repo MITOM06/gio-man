@@ -261,7 +261,7 @@ static func _phetich(w: Node) -> void:
 	var ru: Node = w.ruins
 	var ids: Array = Ruins.ORDER
 	# Đã đọc hai bia, đọc bia thứ ba rồi bấm Esc giữa chừng.
-	Game.map_spot = {"x": 0.0, "z": 0.0, "isl": ""}
+	Game.map_pieces = 0
 	for i in 2:
 		ru._flag(str(ids[i]), "stele")
 	Game.gold = 0
@@ -269,11 +269,10 @@ static func _phetich(w: Node) -> void:
 	ru._read(str(ids[2]))
 	_ok(w.hud.modal == "dialogue", "doc_bia_hien_hoi_thoai", w.hud.modal)
 	w.hud.close_modal()
-	_ok(Game.gold == Ruins.MAP_FALLBACK, "doc_bia_bam_esc_van_co_thuong", Game.gold)
+	_ok(Game.map_pieces == 1, "doc_bia_bam_esc_van_co_thuong", Game.map_pieces)
 	ru._read(str(ids[2]))
 	w.hud.close_modal()
-	_ok(Game.gold == Ruins.MAP_FALLBACK, "doc_lai_khong_thuong_hai_lan", Game.gold)
-	Game.map_spot = {}
+	_ok(Game.map_pieces == 1, "doc_lai_khong_thuong_hai_lan", Game.map_pieces)
 	# Bấm F ba lần thật nhanh vào một tượng.
 	var id := "den_ba_khoi"
 	ru.set_process(false)

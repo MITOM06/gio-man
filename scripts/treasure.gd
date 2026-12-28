@@ -38,9 +38,9 @@ static func direction(dx: float, dz: float) -> String:
 	return Loc.t(names[posmod(int(round(atan2(dz, dx) / (PI / 4.0))), 8)])
 
 
-## Đảo hoang chôn được kho.
+## Đảo hoang chôn được kho (trên băng thì không có đất mà đào).
 static func wild(islands: Array) -> Array:
-	return islands.filter(func(i: Island) -> bool: return not i.has_port and not bool(i.def.get("main", false)) and not str(i.def.get("kind", "")) in ["reef", "volcano", "fort", "home"])
+	return islands.filter(func(i: Island) -> bool: return not i.has_port and i.biome != "ice" and not bool(i.def.get("main", false)) and not str(i.def.get("kind", "")) in ["reef", "volcano", "fort", "home"])
 
 
 ## Chôn ở (x, z) trên đảo isl được không: đất khô, không quá dốc, không vướng công trình hay cây đá.

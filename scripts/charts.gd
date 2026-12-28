@@ -342,7 +342,7 @@ static func origin(id: String) -> String:
 		return Loc.t("Đã giải trước khi có manh mối")
 	var from: String = {"nha": "Thư trong nhà dân", "nha_giau": "Bản vẽ trong dinh thự", "tau": "Sổ hàng hải tàu địch",
 		"thuyen_truong": "Hải đồ của thuyền trưởng", "manh": "Ghép mảnh bản đồ"}.get(h["src"], "")
-	return Loc.t("Manh mối cũ") if from == "" else "%s, %s" % [Loc.t(from), Game.date_text(int(h["day"]))]
+	return Loc.t("Manh mối cũ") if from == "" else "%s. %s" % [Loc.t(from), Game.date_text(int(h["day"]))]
 
 
 ## Tâm vùng khoanh lúc mới nghe tin: lệch khỏi chỗ thật cho khỏi lộ.

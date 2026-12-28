@@ -1065,6 +1065,234 @@ msgstr "Roads and villages"
 msgid "Lãnh hải các nước"
 msgstr "Territorial waters"
 
+msgid "Nhiệm vụ"
+msgstr "Quests"
+
+msgid "Kho báu, tàu đắm, di tích"
+msgstr "Treasure, wrecks, ruins"
+
+msgid "Bãi săn cá"
+msgstr "Hunting grounds"
+
+msgid "Pháo đài, hải đăng"
+msgstr "Forts, lighthouses"
+
+msgid "Làng, trại, đường bộ"
+msgstr "Villages, camps, roads"
+
+msgid "Thả xuồng săn cá lớn ở đây"
+msgstr "Lower a boat here to hunt big fish"
+
+msgid "Nhiệm vụ đang theo"
+msgstr "Active quest"
+
+msgid "Đảo nhà của băng mình"
+msgstr "Your crew's home island"
+
+msgid "Bấm chuột trái để đi nhanh tới đây"
+msgstr "Left click to fast travel here"
+
+msgid "Chưa ghé lần nào"
+msgstr "Not visited yet"
+
+msgid "Cảng chưa rõ tên"
+msgstr "Unnamed port"
+
+msgid "Tin đồn ở quán rượu"
+msgstr "Tavern rumor"
+
+msgid "Chai thư đã nhặt"
+msgstr "Bottle already picked up"
+
+msgid "Nghe tin, chưa tới"
+msgstr "Heard of, not reached"
+
+msgid "Đã tìm ra, chưa lấy hết"
+msgstr "Found, still something left"
+
+msgid "Đã xong"
+msgstr "Done"
+
+msgid "Địch đang giữ, vào tầm là bị bắn"
+msgstr "Held by the enemy, fires on ships in range"
+
+msgid "Đã chiếm, cập gần được sửa tàu miễn phí"
+msgstr "Captured, free repairs alongside"
+
+msgid "Leo lên phòng đèn để mở rộng hải đồ"
+msgstr "Climb to the lamp room to uncover more of the chart"
+
+msgid "Tàu hải tặc"
+msgstr "Pirate ship"
+
+msgid "Tàu hải quân"
+msgstr "Navy ship"
+
+msgid "Tàu bỏ trống"
+msgstr "Abandoned ship"
+
+msgid "Hang của chiến hạm huyền thoại"
+msgstr "Lair of a legendary warship"
+
+msgid "Tàu tướng đang tuần trên biển"
+msgstr "A commander's ship on patrol"
+
+msgid "Đảo chưa rõ tên"
+msgstr "Unnamed island"
+
+msgid "Đã đặt chân tới"
+msgstr "You have landed here"
+
+msgid "Chưa đặt chân tới"
+msgstr "You have not landed here"
+
+msgid "Có cả mảnh giấy chỉ tới %s. Chỗ này bạn đã tự tìm ra, ghi vào sổ là đã giải."
+msgstr "There is also a note about %s. You already found that one yourself, so it goes in the log as solved."
+
+msgid "Trong tủ có tấm bản vẽ gấp kín."
+msgstr "A folded plan was hidden in the cabinet."
+
+msgid "Sổ hàng hải trên tàu có ghi thêm một chỗ."
+msgstr "The ship's log mentions one more place."
+
+msgid "Hải đồ riêng của thuyền trưởng khoanh đỏ một chỗ."
+msgstr "The captain's own chart has one spot circled in red."
+
+msgid "Trong nhà có lá thư cũ nhắc tới một chỗ."
+msgstr "An old letter in the house mentions a place."
+
+msgid "Kho báu chôn ở %s. Đã khoanh trên hải đồ."
+msgstr "Treasure is buried on %s. Circled on your chart."
+
+msgid "%s nằm dưới đáy biển, %s. Đã khoanh trên hải đồ."
+msgstr "%s lies on the seabed, %s. Circled on your chart."
+
+msgid "%s, %s. Đã khoanh trên hải đồ."
+msgstr "%s, %s. Circled on your chart."
+
+msgid "Kho báu ở %s"
+msgstr "Treasure on %s"
+
+msgid "Hang buôn lậu gần %s"
+msgstr "Smugglers' cave near %s"
+
+msgid "trong núi sau thành Lam Hải"
+msgstr "in the mountains behind Lam Hải City"
+
+msgid "cách %s chừng %s m về phía %s"
+msgstr "near %s, about %s m to the %s"
+
+msgid "Nghe tin đồn"
+msgstr "Heard a rumor"
+
+msgid "Tình cờ gặp, chưa có manh mối"
+msgstr "Found by chance, no clue yet"
+
+msgid "Đã giải trước khi có manh mối"
+msgstr "Solved before the clue turned up"
+
+msgid "Thư trong nhà dân"
+msgstr "Letter in a villager's house"
+
+msgid "Bản vẽ trong dinh thự"
+msgstr "Plan from a mansion"
+
+msgid "Sổ hàng hải tàu địch"
+msgstr "Enemy ship's log"
+
+msgid "Hải đồ của thuyền trưởng"
+msgstr "Captain's chart"
+
+msgid "Ghép mảnh bản đồ"
+msgstr "Pieced-together map"
+
+msgid "Manh mối cũ"
+msgstr "Old clue"
+
+msgid "Hải đồ"
+msgstr "Sea Chart"
+
+msgid "Sổ bí mật"
+msgstr "Log of secrets"
+
+msgid "Kho báu, tàu đắm, di tích đã biết"
+msgstr "Treasure, wrecks and ruins you know of"
+
+msgid "%s: đang hiện, bấm để ẩn"
+msgstr "%s: shown, click to hide"
+
+msgid "%s: đang ẩn, bấm để hiện"
+msgstr "%s: hidden, click to show"
+
+msgid "Về tàu"
+msgstr "My ship"
+
+msgid "Đưa hải đồ về chỗ tàu mình [Cách]"
+msgstr "Center the chart on your ship [Space]"
+
+msgid "Thu nhỏ"
+msgstr "Zoom out"
+
+msgid "Phóng to"
+msgstr "Zoom in"
+
+msgid "Con lăn"
+msgstr "Wheel"
+
+msgid "phóng to, thu nhỏ"
+msgstr "zoom"
+
+msgid "Kéo"
+msgstr "Drag"
+
+msgid "dời hải đồ"
+msgstr "move the chart"
+
+msgid "Chuột trái vào cảng"
+msgstr "Left click a port"
+
+msgid "đi nhanh"
+msgstr "fast travel"
+
+msgid "Chuột phải"
+msgstr "Right click"
+
+msgid "đặt điểm đến"
+msgstr "set a course"
+
+msgid "Mới thấy %s%% vùng biển"
+msgstr "%s%% of the sea uncovered"
+
+msgid "Cách đây %s m"
+msgstr "%s m away"
+
+msgid "Kho báu đã đào"
+msgstr "Treasures dug up"
+
+msgid "Tàu đắm đã vét"
+msgstr "Wrecks salvaged"
+
+msgid "Di tích đã khám phá"
+msgstr "Ruins explored"
+
+msgid "Đang giữ %d/%d mảnh bản đồ kho báu."
+msgstr "Holding %d/%d treasure map pieces."
+
+msgid "Chưa biết nơi nào. Lục nhà dân, tìm trên tàu địch vừa đánh thắng, hoặc gom đủ mảnh bản đồ. Gặp đất mới xới hay ván trôi thì cứ thử đào, thử lặn."
+msgstr "Nothing here yet. Search houses, look through ships you have beaten, or collect all the map pieces. If you come across fresh-turned earth or drifting planks, try digging or diving."
+
+msgid "Đã tìm ra"
+msgstr "Found"
+
+msgid "Ghép xong bản đồ! Kho chôn ở %s. Đã khoanh trên hải đồ."
+msgstr "The map is complete! Treasure is buried on %s. Circled on your chart."
+
+msgid "[F] Đào thử chỗ đất mới xới"
+msgstr "[F] Dig the fresh-turned earth"
+
+msgid "Đất quanh đây có chỗ mới xới, cắm cọc đánh dấu. Lại gần đào thử xem."
+msgstr "Someone turned the earth over nearby and left a marker. Go closer and try digging."
+
 msgid "Tàu trên biển"
 msgstr "Ships at sea"
 

@@ -183,7 +183,7 @@ func _line() -> HSeparator:
 func _fill_strip() -> void:
 	for r: Button in _rows:
 		var label := tr(str(r.get_meta("label")))
-		r.text = "         " + label if wide else ""
+		r.text = "           " + label if wide else ""
 		r.custom_minimum_size = Vector2(0.0 if wide else 42.0, 40.0)
 		var key := str(r.get_meta("key", ""))
 		if key != "":
@@ -219,6 +219,9 @@ func _draw_row(r: Button) -> void:
 				r.draw_line(c + Vector2(-2, y), c + Vector2(8, y), INK, 1.8, true)
 		var icon:
 			var on := ChartItems.on(str(r.get_meta("key")))
+			if icon == "tau" and on:
+				ChartIcons.vessel(r, c, Vector2.from_angle(-0.5), 0.85)
+				return
 			ChartIcons.draw(r, icon, c, 0.95, r.get_meta("ink") if on else Color(INK, 0.35), ChartIcons.PAPER if on else Color(ChartIcons.PAPER, 0.4))
 			if not on:
 				r.draw_line(c + Vector2(-10, 9), c + Vector2(10, -9), Color(INK, 0.7), 1.8, true)
@@ -301,12 +304,15 @@ func _arrange() -> void:
 	_strip.position = Vector2(inner.end.x - 12.0 - _strip.get_combined_minimum_size().x, inner.position.y + 12.0)
 	_tools.size = Vector2.ZERO
 	_tools.position = inner.end - Vector2(12, 12) - _tools.get_combined_minimum_size()
-	_gauge.position = Vector2(inner.position.x + 18.0, inner.end.y - 156.0)
-	_gauge.size = Vector2(260, 146)
+	_gauge.size = Vector2(236, 60)
+	_gauge.position = Vector2(inner.position.x + 12.0, inner.end.y - 72.0)
 	_hints.size = Vector2.ZERO
 	_hints.position = Vector2((size.x - _hints.get_combined_minimum_size().x) * 0.5, sheet.end.y + 8.0)
 	_note.size = Vector2(size.x - 80.0, 26.0)
 	_note.position = Vector2(40.0, sheet.end.y + 6.0)
+	view.blocks = []
+	for c: Control in [_title, _log_btn, _strip, _tools, _log if _log.visible else _gauge]:
+		view.blocks.append(Rect2(c.position - view.position, c.size.max(c.get_combined_minimum_size())).grow(3.0))
 	_frame.queue_redraw()
 
 
@@ -457,7 +463,7 @@ func _log_row(id: String) -> Control:
 	name_l.add_theme_font_override("font", UIStyle.font("bold"))
 	name_l.add_theme_font_size_override("font_size", UIStyle.T_BODY)
 	v.add_child(name_l)
-	var where := Charts.where(id)
+	var where := Charts.where(id).trim_prefix(tr(str(Charts.places[id]["isl"].def["name"])) + ", " if Charts.places[id]["isl"] != null else "")
 	v.add_child(_wrap(where.left(1).to_upper() + where.substr(1), INK))
 	v.add_child(_wrap(Charts.origin(id), SOFT))
 	for c: Control in v.get_children():
@@ -513,14 +519,11 @@ func _step() -> float:
 
 func _draw_gauge() -> void:
 	var ci := _gauge
-	ChartIcons.rose(ci, Vector2(48, 58), 40.0, tr("B"), UIStyle.font("title"))
-	var km := _step()
-	var w := km / view.mpp()
-	var y := 122.0
-	for i in 2:
-		ci.draw_rect(Rect2(4.0 + w * i, y, w, 6.0), INK if i == 0 else ChartIcons.PAPER)
-	ci.draw_rect(Rect2(4.0, y, w * 2.0, 6.0), INK, false, 1.4)
+	ci.draw_style_box(paper_box(0.0), Rect2(Vector2.ZERO, _gauge.size))
+	ChartIcons.rose(ci, Vector2(34, 36), 19.0, tr("B"), UIStyle.font("title"))
+	var w := _step() / view.mpp() * 0.5
 	var f := UIStyle.font("medium")
-	var t := "%s m" % HUD.fmt(int(km * 2.0))
-	ci.draw_string_outline(f, Vector2(12.0 + w * 2.0, y + 9.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color(ChartIcons.PAPER, 0.9))
-	ci.draw_string(f, Vector2(12.0 + w * 2.0, y + 9.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, INK)
+	ci.draw_string(f, Vector2(70, 24), "%s m" % HUD.fmt(int(_step())), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, INK)
+	for i in 2:
+		ci.draw_rect(Rect2(70.0 + w * i, 34.0, w, 6.0), INK if i == 0 else ChartIcons.PAPER)
+	ci.draw_rect(Rect2(70.0, 34.0, w * 2.0, 6.0), INK, false, 1.4)

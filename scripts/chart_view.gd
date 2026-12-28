@@ -26,6 +26,7 @@ var world: Node
 var zoom := ZOOM_OPEN
 var center := Vector2.ZERO        # toạ độ thế giới ở giữa ô vẽ
 var shown: Array = []             # món đang hiện: {it, p: chỗ vẽ dấu}
+var blocks: Array[Rect2] = []     # chỗ các mảnh giấy đè lên hải đồ (toạ độ ô vẽ): chữ phải né
 var texts: Array = []             # chữ đang hiện: {rect, text, p, fs, font, col}
 var hover := {}
 var picked := ""                  # nơi bí mật đang chọn trong sổ
@@ -345,6 +346,7 @@ func layout() -> void:
 	# Tàu mình luôn thấy rõ: không chữ, không dấu nào đè lên.
 	var me := to_px(ship_at())
 	taken.append(Rect2(me - Vector2(14, 14), Vector2(28, 28)))
+	taken.append_array(blocks)
 	for it: Dictionary in list:
 		var p := to_px(it["at"])
 		var ring := float(it["ring"]) / mpp()
@@ -392,7 +394,8 @@ func _place_text(s: Dictionary, taken: Array[Rect2], frame: Rect2) -> void:
 	else:
 		var r := 12.0
 		spots.append_array([Vector2(r, -h * 0.5), Vector2(-r - w, -h * 0.5), Vector2(-w * 0.5, r - 1.0), Vector2(-w * 0.5, -r - h + 1.0),
-			Vector2(r - 3.0, r - 6.0), Vector2(-r - w + 3.0, r - 6.0), Vector2(r - 3.0, -r - h + 6.0), Vector2(-r - w + 3.0, -r - h + 6.0)])
+			Vector2(r - 3.0, r - 6.0), Vector2(-r - w + 3.0, r - 6.0), Vector2(r - 3.0, -r - h + 6.0), Vector2(-r - w + 3.0, -r - h + 6.0),
+			Vector2(-w * 0.5, 22.0), Vector2(-w * 0.5, -24.0 - h), Vector2(24.0, -h * 0.5), Vector2(-24.0 - w, -h * 0.5)])
 	for o: Vector2 in spots:
 		var rect := Rect2(p + o, Vector2(w, h))
 		if frame.encloses(rect) and not _hits(rect, taken):
@@ -408,7 +411,13 @@ func _build_sheets() -> void:
 	rng.seed = 5
 	var ml: Mainland = world.get("mainland")
 	if ml != null:
-		_sheets.append([ml.map_outline(), _sheet(ml.map_outline()), null])
+		# Bờ lục địa kéo quá mép hải đồ, khỏi lộ chỗ cắt ở góc.
+		var coast := PackedVector2Array()
+		for i0 in range(-34000, 34001, 80):
+			coast.append(Mainland.SW * ml.coast_u(i0) + Mainland.ALONG * i0)
+		coast.append(Mainland.SW * 60000.0 + Mainland.ALONG * 34000.0)
+		coast.append(Mainland.SW * 60000.0 + Mainland.ALONG * -34000.0)
+		_sheets.append([coast, _sheet(coast), null])
 	for isl: Island in world.get("islands"):
 		if isl.outline.size() >= 3:
 			_sheets.append([isl.outline, _sheet(isl.outline), isl])
@@ -427,7 +436,7 @@ func _build_sheets() -> void:
 	for hl: Array in _hills:
 		var near := false
 		for k: Array in keep:
-			if (k[0] as Vector2).distance_to(hl[0]) < 90.0 + float(hl[1]) * 1.2:
+			if (k[0] as Vector2).distance_to(hl[0]) < 130.0 + float(hl[1]) * 1.7:
 				near = true
 				break
 		if not near:
@@ -473,11 +482,16 @@ func _draw_land() -> void:
 		var line: PackedVector2Array = xf * (sh[0] as PackedVector2Array)
 		line.append(line[0])
 		lines.append(line)
+		if _is_reef(sh[2]):
+			continue
 		# Biển sẫm dần vào bờ như nét khắc.
 		ci.draw_polyline(line, Color(SEA_DEEP, 0.55), 15.0)
 		ci.draw_polyline(line, Color(SEA_DEEP.darkened(0.12), 0.6), 8.0)
 	for i in _sheets.size():
 		var isl: Island = _sheets[i][2]
+		if _is_reef(isl):
+			_reef(ci, isl, xf, k)
+			continue
 		var col := LAND_IN
 		if not Game.discovered.has("dat_lien" if isl == null else str(isl.def["id"])):
 			col = LAND_OUT
@@ -491,6 +505,23 @@ func _draw_land() -> void:
 		_roads(ci, xf)
 	if zoom >= 1.7:
 		_draw_hills(ci, xf, k)
+
+
+static func _is_reef(isl: Island) -> bool:
+	return isl != null and str(isl.def.get("kind", "")) == "reef"
+
+
+## Rạn đá: vòng chấm và mấy dấu cộng, ký hiệu chỗ nguy hiểm trên hải đồ.
+func _reef(ci: CanvasItem, isl: Island, xf: Transform2D, k: float) -> void:
+	var at := xf * Vector2(isl.position.x, isl.position.z)
+	var r := maxf(isl.bound * k, 9.0)
+	ci.draw_circle(at, r, Color(SEA_DEEP, 0.55), true, -1.0, true)
+	ChartIcons.dashed_ring(ci, at, r, Color(ChartIcons.INK, 0.7), 1.3)
+	var arm := clampf(r * 0.16, 2.6, 7.0)
+	for i in 6:
+		var q := at + (Vector2.ZERO if i == 0 else Vector2.from_angle(TAU * i / 5.0 + isl.position.x) * r * 0.56)
+		ci.draw_line(q - Vector2(arm, 0), q + Vector2(arm, 0), ChartIcons.INK, 1.3, true)
+		ci.draw_line(q - Vector2(0, arm), q + Vector2(0, arm), ChartIcons.INK, 1.3, true)
 
 
 ## Lưới đường gió: từ ba hoa gió toả ra mười sáu hướng, nét rất nhạt.

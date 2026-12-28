@@ -23,9 +23,9 @@ func _ready() -> void:
 		add_child(c)
 	_top.draw.connect(_draw_top)
 	var m := _cloud.material as ShaderMaterial
-	m.set_shader_parameter("puff", 150.0)
+	m.set_shader_parameter("puff", 16.0)
 	m.set_shader_parameter("ink", 0.0)
-	m.set_shader_parameter("drop", 2.0)
+	m.set_shader_parameter("drop", 3.0)
 	m.set_shader_parameter("light", Color(0.80, 0.84, 0.86))
 	m.set_shader_parameter("shade", Color(0.52, 0.59, 0.64))
 
