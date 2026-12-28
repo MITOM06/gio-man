@@ -14,6 +14,7 @@ const FINE_NODES := 6000
 const HOP := 0.06               # dài một bước thử, cỡ bước đi thật mỗi khung
 const LYING_R := 0.45            # quanh đầu, ngực, hông, chân người nằm
 const LYING_COST := 1.2
+const WOOD_R := 0.24             # quanh bốn góc gờ miệng hầm: gần hơn là chân xuyên gỗ
 const NEAR := 0.1                # tới cách đích chừng này là tới hẳn
 const FRAME_USEC := 1200         # cả tàu dùng chung chừng này µs mỗi khung vật lý
 const DIRS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
@@ -121,19 +122,25 @@ func step() -> bool:
 
 ## Lưới giờ chung cho cả tàu nên ai cũng ra cùng một lối: lối đó có xác thì cả đám giẫm lên. Đánh dấu để dò vòng qua.
 func _mark_lying(s: Ship) -> void:
-	var k := ceili(LYING_R / _grid)
+	# Đầu gờ miệng hầm không có vật cản (đặt vào là bịt lối trên thuyền nhỏ) nên cũng tính đắt: còn lối khác thì vòng ra.
+	for e: Vector3 in (s.built.get("hatch_ends", []) as Array) + (s.built.get("hatch_back", []) as Array):
+		_mark(e, WOOD_R, e.y)
 	for c: Variant in s.crew:
 		if not is_instance_valid(c) or not (c as Node).has_meta("lay"):
 			continue
 		var pts: Array = (c as Node).get_meta("lay")
 		for i in pts.size():
-			var at: Vector3 = pts[i][0]
-			var mid := Vector2i(roundi(at.x / _grid), roundi(at.z / _grid))
-			for x in range(-k, k + 1):
-				for z in range(-k, k + 1):
-					var cell := mid + Vector2i(x, z)
-					if (Vector2(cell) * _grid).distance_to(Vector2(at.x, at.z)) < LYING_R:
-						_dead[cell] = (c as Node3D).position.y
+			_mark(pts[i][0], LYING_R, (c as Node3D).position.y)
+
+
+func _mark(at: Vector3, r: float, y: float) -> void:
+	var k := ceili(r / _grid)
+	var mid := Vector2i(roundi(at.x / _grid), roundi(at.z / _grid))
+	for x in range(-k, k + 1):
+		for z in range(-k, k + 1):
+			var cell := mid + Vector2i(x, z)
+			if (Vector2(cell) * _grid).distance_to(Vector2(at.x, at.z)) < r:
+				_dead[cell] = y
 
 
 ## Từ nút cur (đang ở at) sang ô cell: chỗ đứng được, INF nếu bị chặn hoặc bị đẩy lệch xa khỏi ô muốn tới. Nút đầu là

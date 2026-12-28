@@ -147,11 +147,17 @@ static func stations(s: Ship) -> Array:
 			out.append({"kind": "gun", "pos": at, "pos_r": at_r, "level": lv, "yaw": -PI * 0.5, "gun": g})
 	for m: Dictionary in s.mast_list:
 		var z: float = float(m.z) + float(m.r) + 0.9
+		var pull := Vector3.INF       # chỗ kéo buồm: đừng đứng ngay miệng thang, bên nào cũng vướng thì đành chịu
 		for x: float in [float(m.r) + 1.1, -(float(m.r) + 1.1), 0.0]:
 			var at2 := Vector3(x, ShipLayout.floor_y(p, x, z), z)
 			if _standable(p, deck_ob, hold_ob, at2) and not _shut_in(s, at2):
-				out.append({"kind": "sail", "pos": at2, "level": 0, "yaw": PI, "gun": -1})
-				break
+				if pull == Vector3.INF:
+					pull = at2
+				if not at_mouth(p, at2):
+					pull = at2
+					break
+		if pull != Vector3.INF:
+			out.append({"kind": "sail", "pos": pull, "level": 0, "yaw": PI, "gun": -1})
 	# Lính bắn tỉa (scripts/sniper.gd): mỗi cột một người, tàu ba tầng trở lên thì hai cột trước có hai người.
 	for mi in s.mast_list.size():
 		var m2: Dictionary = s.mast_list[mi]
@@ -186,10 +192,10 @@ static func stations(s: Ship) -> Array:
 
 
 ## Hai người không đứng chồng lên nhau: né cầu thang, né vật cản hay làm hai trạm pháo rơi vào cùng một điểm. Chỗ `at` đã
-## có ai trong `taken` thì lấy chỗ trống gần nhất đi thẳng tới được; chật quá thì đành để nguyên.
+## có ai trong `taken`, hay chắn miệng thang, thì lấy chỗ trống gần nhất đi thẳng tới được; chật quá thì đành để nguyên.
 static func _apart(p: Dictionary, deck_ob: Array, hold_ob: Array, at: Vector3, taken: Array) -> Vector3:
 	var clash := func(v: Vector3) -> bool:
-		return taken.any(func(q: Vector3) -> bool: return absf(q.y - v.y) < 1.0 and Vector2(q.x - v.x, q.z - v.z).length() < 0.6)
+		return at_mouth(p, v) or taken.any(func(q: Vector3) -> bool: return absf(q.y - v.y) < 1.0 and Vector2(q.x - v.x, q.z - v.z).length() < 0.6)
 	if not clash.call(at):
 		return at
 	var lv := ShipLayout.deck_of(p, at)
@@ -307,7 +313,7 @@ static func _deck_spots(s: Ship, n: int, taken: Array) -> Array:
 				break
 			var side := Vector3(x + o.x, ShipLayout.floor_y(p, x + o.x, z + o.y), z + o.y)
 			free = _standable(p, deck_ob, hold_ob, side)
-		if not free or _shut_in(s, at):
+		if not free or _shut_in(s, at) or (t < 600 and at_mouth(p, at)):
 			continue
 		if out.any(func(q: Vector3) -> bool: return q.distance_to(at) < gap):
 			continue
@@ -338,7 +344,7 @@ static func _reserve_spots(p: Dictionary, deck_ob: Array, hold_ob: Array, n: int
 		var x := (0.4 + 0.9 * float(tries % 3)) * (1.0 if tries % 2 == 0 else -1.0)
 		var at := Vector3(x, ShipLayout.level_y(p, i), z)
 		tries += 1
-		if not _standable(p, deck_ob, hold_ob, at) or not _reachable(p, deck_ob, hold_ob, at):
+		if not _standable(p, deck_ob, hold_ob, at) or at_mouth(p, at) or not _reachable(p, deck_ob, hold_ob, at):
 			continue
 		var ok := true
 		for o: Vector3 in out:
@@ -545,6 +551,24 @@ static func _stair_ends(p: Dictionary, st: Dictionary) -> Array:
 	var i: int = st.i
 	return [Vector3(xm, ShipLayout.floor_y(p, xm, float(st.z_top) - dz * 0.7) if i == 1 else ShipLayout.level_y(p, i - 1), float(st.z_top) - dz * 0.7),
 		Vector3(xm, ShipLayout.level_y(p, i), float(st.z_bot) + dz * 0.7)]
+
+
+## Đứng ở đây là chắn lối lên xuống một cầu thang (ai qua cũng phải lách xuyên người): sát hơn MOUTH_R tính từ quãng giữa
+## miệng / chân thang và chỗ đặt chân ngoài thang.
+const MOUTH_R := 0.58
+
+static func at_mouth(p: Dictionary, at: Vector3) -> bool:
+	for st: Dictionary in ShipLayout.stairs(p):
+		var ends := _stair_ends(p, st)
+		for k in 2:
+			var e: Vector3 = ends[k]
+			if absf(e.y - at.y) > 1.0:
+				continue
+			var z0: float = st.z_top if k == 0 else st.z_bot
+			var near := Vector2(e.x, clampf(at.z, minf(z0, e.z), maxf(z0, e.z)))
+			if near.distance_to(Vector2(at.x, at.z)) < MOUTH_R:
+				return true
+	return false
 
 
 ## Chuỗi điểm từ a tới b (cục bộ, mọi tầng). Điểm cuối là b.

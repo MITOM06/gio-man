@@ -463,20 +463,18 @@ func _sample(ships: Array, solid: Array) -> void:
 						break
 
 
-## Thuỷ thủ sinh hoạt lúc biển yên.
+## Thuỷ thủ sinh hoạt lúc biển yên, đúng tốc độ thật (nhanh gấp 4 thì mỗi bước chạy gần 30 cm).
 func _life(id: String) -> void:
 	await world._b2_reset(id)
 	var s: Ship = world.player_ship
 	var solid := [solids(s)]
 	world._enter_deck(ShipLayout.gangway(s.prof, 1.0), 0.0)
 	world.character.hp = 99999.0
-	Engine.time_scale = 4.0
 	for i in 150:
 		if i == 80:
 			s.alarm = true
 		await _wait(0.4)
 		_sample([s], solid)
-	Engine.time_scale = 1.0
 	_report("sinh hoạt " + id)   # no-tr
 
 

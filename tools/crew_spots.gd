@@ -40,6 +40,8 @@ func _why(s: Ship, at: Vector3) -> String:
 	var hold_ob: Array = s.built.get("obstacles_hold", [])
 	if not Crew._standable(s.prof, s.obstacles, hold_ob, at):
 		return "không đứng được"  # no-tr
+	if Crew.at_mouth(s.prof, at):
+		return "chắn miệng thang"  # no-tr
 	if ShipLayout.in_cabin(s.prof, at):
 		return ""
 	var from := ShipLayout.wheel_stand(s.prof)
