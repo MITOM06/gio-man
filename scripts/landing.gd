@@ -20,6 +20,7 @@ var world: Node
 var enabled := true           # false: bỏ cảnh chèo (kịch bản thử)
 var state := ""               # "" | "row_in" | "row_out"
 var party: Array = []         # Fighter đang đi theo
+var swim_home: SwimHome = null   # anh em đang bơi về tàu theo lệnh
 var boats: Array = []         # xuồng đậu ở bãi: {node, at, dir}
 var ashore := false           # đang đổ bộ (có người hoặc xuồng ở ngoài tàu)
 var orders: CrewOrders        # hô lệnh cho người đi theo
@@ -530,7 +531,7 @@ func _swim_in(opt: Dictionary, ids: Array) -> void:
 func _message(n: int) -> void:
 	if n > 0:
 		Game.say(tr("%d anh em theo bạn lên bờ.") % n)
-		world.hint("order", tr("Trên bờ: bấm Y để hô lệnh cho anh em (đứng yên, tấn công chỗ chỉ định, tản ra, về xuồng, bảo vệ)."))
+		orders.tip()
 
 
 func _spawn_man(id: int, at: Vector3, yaw: float) -> void:
@@ -553,7 +554,34 @@ func ids_ashore() -> Array:
 	for f_v: Variant in party:
 		if is_instance_valid(f_v) and (f_v as Fighter).alive:
 			out.append((f_v as Fighter).crew_id)
+	if swim_home != null:
+		out.append_array(swim_home.ids())      # đang bơi về tàu
 	return out
+
+
+## Anh em về tàu trước (chèo xuồng lúc khuất mắt), để lại một xuồng ở bãi.
+func send_home(men: Array) -> void:
+	for f: Fighter in men:
+		party.erase(f)
+		world.combatants.erase(f)
+		f.queue_free()
+	while boats.size() > 1:
+		var b: Dictionary = boats.pop_back()
+		if is_instance_valid(b.node):
+			(b.node as Node).queue_free()
+		_show_deck_boats(1, true)
+	world.on_crew_hired()
+
+
+## Đã ra tới chỗ nước sâu: bơi tiếp về thang mạn (SwimHome).
+func _swim_off(f: Fighter) -> void:
+	if swim_home == null:
+		swim_home = SwimHome.new()
+		swim_home.world = world
+		add_child(swim_home)
+	party.erase(f)
+	world.combatants.erase(f)
+	swim_home.take(f)
 
 
 ## Cất hết người và xuồng ở bãi (không đụng Game.crew).
@@ -564,6 +592,8 @@ func disband() -> void:
 			world.combatants.erase(f_v)
 			(f_v as Node).queue_free()
 	party = []
+	if swim_home != null:
+		swim_home.clear()
 	for b: Dictionary in boats:
 		if is_instance_valid(b.node):
 			(b.node as Node).queue_free()
@@ -752,11 +782,12 @@ func follow(f: Fighter, delta: float) -> void:
 	if foe != null:
 		f.state = "combat"
 		f._target = foe
-		f.human.set_weapon("sword")
+		f.human.set_weapon("pistol" if f.has_meta("volley") else "sword")
 		# Được lệnh xông vào thì địch đang đứng yên cũng phải biết mà đánh lại.
 		if orders.order == "attack" and f.global_position.distance_to((foe as Node3D).global_position) < 9.0:
 			(foe as Fighter).alert(f)
 		return
+	f.human.set_weapon("none")
 	if _trail.is_empty():
 		f.human.play(Human.A_IDLE)
 		return
@@ -767,6 +798,12 @@ func follow(f: Fighter, delta: float) -> void:
 	var speed := 0.0
 	var direct := false      # đi thẳng (né vật), không phải men theo vệt chân
 	match orders.order:
+		"follow" when orders.rest_spot(f, i) != Vector3.INF:
+			# Thuyền trưởng đứng lại: dạt sang hai bên, không đứng chắn giữa máy quay và thuyền trưởng.
+			f.remove_meta("trail_s")
+			goal = orders.rest_spot(f, i)
+			speed = _pace(pos, goal, 1.6)
+			direct = true
 		"follow":
 			var m := _on_trail(f, float(_dist[-1]) - 1.3 - GAP * i, delta, false)
 			goal = m.goal
@@ -784,6 +821,11 @@ func follow(f: Fighter, delta: float) -> void:
 				goal = spot
 				speed = _pace(pos, spot, 4.0)
 				direct = true
+		"boat" when boats.is_empty():
+			# Tàu không xuồng: xuống nước bơi về phía tàu.
+			goal = (world.player_ship.global_position as Vector3) * Vector3(1, 0, 1)
+			speed = RUN if float(world.terrain_height(pos)) > -0.4 else 2.4
+			direct = true
 		"boat":
 			var home := orders.boat_spot(i)
 			if orders.clear_path(pos, home):
@@ -801,32 +843,34 @@ func follow(f: Fighter, delta: float) -> void:
 					goal = home
 					speed = _pace(pos, home, 2.0)
 					direct = true
-		"hold", "scatter", "attack":
-			goal = f.get_meta("post", pos) if orders.order == "hold" else (f.get_meta("flee", pos) if orders.order == "scatter" else orders.attack_spot(i))
-			speed = _pace(pos, goal, 1.5 if orders.order == "hold" else RUN)
+		"hold", "spread", "scatter", "attack":
+			goal = f.get_meta("flee", pos) if orders.order == "scatter" else (orders.attack_spot(i) if orders.order == "attack" else f.get_meta("post", pos))
+			speed = _pace(pos, goal, RUN)
 			direct = true
-	var next := pos
-	if speed > 0.0:
-		next = pos.move_toward(Vector3(goal.x, pos.y, goal.z) if direct else goal, speed * delta)
-		if direct:
-			# Kẹt góc nhà / đá quá một giây thì vòng rộng sang một bên.
-			var left := Vector2(goal.x - pos.x, goal.z - pos.z).length()
-			var best: float = f.get_meta("best", INF)
-			var stuck: float = f.get_meta("stk", 0.0)
-			if left < best - 0.3 or absf(left - best) > 6.0:
-				f.set_meta("best", left)
-				stuck = 0.0
-			stuck += delta
-			if stuck > 1.0:
-				next = pos + (next - pos).rotated(Vector3.UP, 1.75 if (i + int(stuck / 3.0)) % 2 == 0 else -1.75)
-			f.set_meta("stk", stuck)
-			next = _around(pos, next)
-	# Nhường thuyền trưởng và nhau, không đứng chồng.
-	var push := Vector2.ZERO
+		"ambush":
+			goal = f.get_meta("nest", pos)
+			speed = _pace(pos, goal, CrewOrders.CREEP)
+			direct = true
+			if speed == 0.0 and not f.has_meta("hid"):
+				f.set_meta("hid", true)
 	var others: Array = [ch.global_position]
 	for o_v: Variant in party:
 		if o_v != f and is_instance_valid(o_v) and (o_v as Fighter).alive:
 			others.append((o_v as Fighter).position)
+	var next := pos
+	if speed > 0.0:
+		next = pos.move_toward(Vector3(goal.x, pos.y, goal.z) if direct else goal, speed * delta)
+		if direct:
+			# Vướng nhà, rào, đá dài mà mãi không tới gần thêm: Fighter dò đường vòng (LandSearch).
+			var way := f._via(goal)
+			next = pos.move_toward(Vector3(way.x, pos.y, way.z), speed * delta)
+			next = _around(pos, _pass_by(pos, next, goal, others))
+			if next == pos:
+				speed = 0.0
+				if orders.order == "ambush":
+					f.set_meta("hid", true)
+	# Nhường thuyền trưởng và nhau, không đứng chồng.
+	var push := Vector2.ZERO
 	for q: Vector3 in others:
 		var d := Vector2(next.x - q.x, next.z - q.z)
 		var l := d.length()
@@ -847,24 +891,49 @@ func follow(f: Fighter, delta: float) -> void:
 	else:
 		# Trên cầu, bậc, mái thì theo độ cao của vệt chân; còn lại bám đất.
 		next.y = goal.y if not direct and goal.y > th + 0.35 and speed > 0.0 else (pos.y if pos.y > th + 0.35 and speed == 0.0 else th)
+	if swim and orders.order == "boat" and boats.is_empty():
+		_swim_off(f)
+		return
 	var move := next - pos
 	f.position = next
 	if Vector2(move.x, move.z).length() > 0.004:
 		f.rotation.y = lerp_angle(f.rotation.y, atan2(move.x, move.z), 1.0 - exp(-10.0 * delta))
+	elif speed == 0.0 and f.has_meta("look"):
+		var lk: Vector3 = f.get_meta("look")
+		f.rotation.y = lerp_angle(f.rotation.y, atan2(lk.x, lk.z), 1.0 - exp(-6.0 * delta))
 	elif speed == 0.0 and orders.order in ["guard", "attack"]:
 		# Đứng canh: quay mặt ra ngoài.
 		var out := next - (ch.global_position if orders.order == "guard" else orders.point)
 		if Vector2(out.x, out.z).length() > 0.4:
 			f.rotation.y = lerp_angle(f.rotation.y, atan2(out.x, out.z), 1.0 - exp(-6.0 * delta))
+	var low: bool = orders.order == "ambush" or orders.order == "scatter" and speed == 0.0 or ch.crouching and orders.order in ["follow", "guard"] and speed < 3.2
 	if swim:
 		f.human.play(Human.A_SWIM if speed > 0.0 else Human.A_CLIMB, 0.25)
-	elif speed > 3.0:
-		f.human.gait(Human.A_JOG, speed)
 	elif speed > 0.0:
-		f.human.gait(Human.A_WALK, speed)
+		f.human.gait(Human.A_CROUCH_WALK if low else (Human.A_JOG if speed > 3.0 else Human.A_WALK), speed)
 	else:
-		var low: bool = orders.order == "scatter" or (ch.crouching and orders.order in ["follow", "guard"])
 		f.human.play(Human.A_CROUCH_IDLE if low else Human.A_IDLE, 0.25)
+
+
+## Có người đứng ngay trên lối đi: lách sang bên trống, không húc thẳng vào rồi kẹt ở đó. Chỗ mình tới đã có người đứng thì
+## dừng cạnh họ (trả lại pos).
+func _pass_by(pos: Vector3, next: Vector3, goal: Vector3, others: Array) -> Vector3:
+	var mv := Vector2(next.x - pos.x, next.z - pos.z)
+	var left := Vector2(goal.x - pos.x, goal.z - pos.z).length()
+	if mv.length() < 0.0001:
+		return next
+	var dir := mv.normalized()
+	for q: Vector3 in others:
+		var rel := Vector2(q.x - pos.x, q.z - pos.z)
+		var ahead := rel.dot(dir)
+		var lat := dir.cross(rel)
+		if ahead <= 0.0 or ahead > minf(1.25, left + 0.4) or absf(lat) > 0.62 or absf(q.y - pos.y) > 1.2:
+			continue
+		if left < 1.3 and Vector2(q.x - goal.x, q.z - goal.z).length() < 0.6:
+			return pos
+		mv = mv.rotated(-1.15 if lat >= 0.0 else 1.15)
+		return Vector3(pos.x + mv.x, next.y, pos.z + mv.y)
+	return next
 
 
 ## Tốc độ đi tới một chỗ: tới nơi thì đứng, gần thì chậm lại.

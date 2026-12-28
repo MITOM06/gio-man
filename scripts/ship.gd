@@ -47,6 +47,7 @@ var last_attacker: Node = null
 var half_len := 8.0
 var half_beam := 2.5
 var visual: Node3D
+var armory: Armory = null       # kho vũ khí trong phòng thuyền trưởng (scripts/armory.gd)
 var built: Dictionary = {}
 var loot_gold := 0
 var prof: Dictionary = {}       # ShipBuilder.profile(spec)
@@ -192,6 +193,7 @@ func setup(s: Dictionary, fac: String, nat := "") -> void:
 		gun_side.append(0)
 		gun_prog.append(0.0)
 	ports = GunPorts.make(self)
+	armory = Armory.attach(self)
 
 
 ## Số thuỷ thủ đang đứng ở trạm buồm.

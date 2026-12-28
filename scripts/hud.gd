@@ -10,7 +10,7 @@ const StatusScript := preload("res://scripts/ui_status.gd")
 const GOLD := UIStyle.BRASS
 const CREAM := UIStyle.BONE
 ## Bảng che cả màn hình: ẩn thông số, làm tối cảnh phía sau.
-const FULL_MODALS := ["shop", "port", "mates", "pause", "settings", "map", "contracts", "journal", "letter", "letters", "plunder"]
+const FULL_MODALS := ["shop", "port", "armory", "mates", "pause", "settings", "map", "contracts", "journal", "letter", "letters", "plunder"]
 
 var _live_sig: Array = []         # số liệu lúc bảng đang mở được vẽ lần cuối (_live_panel)
 var world: Node
@@ -407,18 +407,19 @@ const HELP_ROWS := {
 		"C: cúi lén (cúi trong bụi rậm thì lính gần như không thấy)",
 		"F sau hai pháo đuôi (tàu từ Sóng Bạc): tự ngắm bắn về phía sau",
 		"Chạy, chém, lăn né, nhảy đều tốn thể lực: cạn thì đứng thở một lúc mới chạy lại được",
-		"R: rút / tra kiếm  ·  chuột trái khi kiếm còn trong vỏ: rút ra, bấm tiếp là chém",
+		"1 hoặc R: rút / tra kiếm  ·  chuột trái khi kiếm còn trong vỏ: rút ra, bấm tiếp là chém",
+		"2: rút / cất súng  ·  đang cầm súng thì chuột trái là giơ lên bắn ngay",
 		"Chuột trái: chém, bấm liền ra ba nhát, nhát cuối không đỡ được (sau lưng lính chưa phát hiện: hạ gục lén)",
 		"Đứng cao hơn lính (mái, tháp, vách) + F: lao xuống hạ gục  ·  T: huýt sáo dụ lính",
 		"Bám mép vách, lan can tàu hoặc cúi trong bụi + F: kéo lính ngã xuống, kéo vào bụi",
 		"Đống rơm, xe rơm + F: chui vào nấp. Đi giữa nhóm người dân: lính khó nhận ra",
 		"Cúi sau lưng người dân + F: móc túi",
 		"Đồn điền: móc chìa khoá của quản kho, cắt dây chuông trước rồi hẵng vào kho",
-		"Y: hô lệnh anh em trên bờ (1 đi theo, 2 đứng yên, 3 tấn công chỗ nhìn, 4 tản ra, 5 về xuồng, 6 bảo vệ)",
+		"Y: ra lệnh cho anh em đi cùng trên bờ (đi theo, đứng lại, chia ra, đánh mục tiêu, phục kích, bảo vệ, rút về, bỏ chạy)",
 		"4: băng vết thương / uống thuốc (máu chỉ tự hồi tới 40%)",
 		"3: đổi đồ ném (tiêu ngủ, tiêu cuồng, khói, dao)  ·  E: dùng (mua ở cảng, mục Vũ khí)",
 		"Q giữ: đỡ  ·  Space khi cầm kiếm và di chuyển: lăn né",
-		"Giữ chuột phải: ngắm súng, chuột trái: bắn  ·  1: đổi món cận chiến  ·  2: đổi súng",
+		"Giữ chuột phải: ngắm súng, chuột trái: bắn  ·  đổi vũ khí khác: F trước kho vũ khí trong phòng thuyền trưởng",
 		"Bắn xong tự nạp đạn khi đứng hoặc đi chậm; chạy, chém thì ngừng, lát sau nạp tiếp",
 		"Đang mở rương, nhặt đồ... mà bước đi hoặc bị đánh thì bỏ dở, chưa được gì",
 		"F: nói chuyện, mở rương, cầm lái, xuống khoang, leo dây / thang",
@@ -612,12 +613,18 @@ func _build_shop() -> void:
 	_mates.visible = false
 	_mates.closed.connect(close_modal)
 	_place(_mates, Control.PRESET_CENTER, Vector2.ZERO)
+	_armory = ArmoryPanel.new()
+	_armory.world = world
+	_armory.visible = false
+	_armory.closed.connect(close_modal)
+	_place(_armory, Control.PRESET_CENTER, Vector2.ZERO)
 
 
 var _settings_panel: SettingsPanel
 var _wanted: Label
 var _weap: Label
 var _port: PortPanel
+var _armory: ArmoryPanel
 
 
 func set_wanted(v: float) -> void:
@@ -1345,6 +1352,13 @@ func open_mates(ashore: bool, port_index: int, tab := "mine") -> void:
 	modal = "mates"
 
 
+## Kho vũ khí (scripts/armory.gd): F trước giá trong phòng thuyền trưởng, hoặc ở căn cứ.
+func open_armory() -> void:
+	close_modal()
+	_armory.open()
+	modal = "armory"
+
+
 ## Thuê thuỷ thủ từ quán rượu: bảng cảng mở thẳng tab thuỷ thủ.
 func open_crew_hire(port_index: int, port_name: String) -> void:
 	close_modal()
@@ -1456,6 +1470,8 @@ func close_modal() -> void:
 		_port.visible = false
 	if _mates != null:
 		_mates.visible = false
+	if _armory != null:
+		_armory.visible = false
 	if _plunder != null:
 		_plunder.visible = false
 	if _contracts != null:
@@ -1497,7 +1513,7 @@ func _process(_d: float) -> void:
 	if modal != _modal_seen:
 		_modal_seen = modal
 		var p: Control = {"shop": _shop, "pause": _pause, "map": _map, "contracts": _contracts, "journal": _journal,
-			"letter": _letters, "letters": _letters, "port": _port, "mates": _mates, "settings": _settings_panel, "dialogue": _dlg}.get(modal)
+			"letter": _letters, "letters": _letters, "port": _port, "mates": _mates, "armory": _armory, "settings": _settings_panel, "dialogue": _dlg}.get(modal)
 		if p != null:
 			UIStyle.pop.call_deferred(p)
 	if modal == "dialogue" or full:

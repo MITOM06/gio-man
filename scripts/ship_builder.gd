@@ -2673,6 +2673,11 @@ static func _room_cabin(cx: Dictionary, i: int, r: Dictionary) -> void:
 	cx.out["bed"] = Vector3(bx, lo, zk)
 	kit.put("chest", Vector3(hwk - 0.4, lo, zk), -PI * 0.5, 0.60)
 	_obst(cx, i, hwk - 0.4, zk, 0.5)
+	# Tàu nhỏ: đây là phòng thuyền trưởng, kho vũ khí áp vách mạn phải giữa cửa và cái rương. Tàu có cabin thì kho ở cabin.
+	if ShipLayout.cabin(p).is_empty():
+		var za := (z0 + 0.4 + zk - 0.55) * 0.5
+		var hs := Armory.W * 0.5
+		Armory.place(cx, i, lo, za, Armory.wall_x(p, za - hs, za + hs, lo + 0.05, lo + Armory.H))
 	# Cửa sổ đuôi nhìn từ trong
 	var zc := z1 - 0.04
 	var hwi := half_breadth(p, ShipLayout.t_of(p, zc), lo + 1.4) - 0.3

@@ -243,7 +243,7 @@ func _wander(n: int) -> void:
 			await _wait(0.4)
 			w.hud.close_modal()
 		elif act == 3:
-			w.cycle_weapon(rng.randf() < 0.5)
+			w.draw_weapon(rng.randf() < 0.5)
 		_release_all()
 
 

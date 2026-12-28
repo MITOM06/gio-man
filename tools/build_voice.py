@@ -51,6 +51,11 @@ LINES = {
     "order_scatter": "Tản ra, chạy đi!",
     "order_boat": "Rút về xuồng!",
     "order_guard": "Bảo vệ thuyền trưởng!",
+    "order_spread": "Chia ra! Giữ lấy các ngả!",
+    "order_ambush": "Rón rén thôi! Nấp hai bên, chờ lệnh tôi!",
+    "order_strike": "Xông lên!",
+    "order_target": "Hạ tên kia cho tôi!",
+    "order_ship": "Rút về tàu!",
 }
 
 
@@ -91,13 +96,28 @@ LINES_EN = {
     "order_scatter": "Scatter! Run for it!",
     "order_boat": "Back to the boats!",
     "order_guard": "Guard your captain!",
+    "order_spread": "Split up! Hold every side!",
+    "order_ambush": "Quietly now! Hide on both sides and wait for my word!",
+    "order_strike": "Charge!",
+    "order_target": "Take that one down!",
+    "order_ship": "Back to the ship!",
 }
+
+HUSHED = {"order_ambush"}
 
 
 def resample(x: np.ndarray, factor: float) -> np.ndarray:
     """factor < 1: kéo dài và hạ giọng."""
     n = int(len(x) / factor)
     return np.interp(np.linspace(0, len(x) - 1, n), np.arange(len(x)), x)
+
+
+def hush(x: np.ndarray, sr: int) -> np.ndarray:
+    """Ra lệnh khẽ (lúc rón rén): trầm, nhỏ, không gào, không vọng."""
+    x = resample(x / (np.max(np.abs(x)) + 1e-9), 0.95)
+    x = x - 0.35 * np.concatenate(([0.0], x[:-1]))
+    x = np.tanh(x * 1.5)
+    return 0.5 * x / (np.max(np.abs(x)) + 1e-9)
 
 
 def shout(x: np.ndarray, sr: int) -> np.ndarray:
@@ -151,7 +171,7 @@ def main() -> None:
             voice.synthesize_wav(text, w, syn_config=cfg)
         buf.seek(0)
         x, sr = sf.read(buf)
-        y = shout(np.asarray(x, dtype=np.float64), sr)
+        y = (hush if key in HUSHED else shout)(np.asarray(x, dtype=np.float64), sr)
         sf.write(os.path.join(out_dir, key + ".wav"), y, sr, subtype="PCM_16")
         print(f"{key:12s} {len(y) / sr:4.2f}s rms={np.sqrt(np.mean(y * y)):.2f}  {text}")
     bell = ship_bell()

@@ -83,7 +83,11 @@ func _ready() -> void:
 				c.queue_free())
 
 
+var _fresh := ""        # vũ khí vừa mua, đang hỏi mang luôn hay gửi về kho
+
+
 func open(index: int, name_: String, tab := "market", ashore_ := true) -> void:
+	_fresh = ""
 	ashore = ashore_
 	port_index = index
 	port_name = name_
@@ -335,7 +339,7 @@ func refresh() -> void:
 					sub_text = tr("Đang %s, còn %d phút %02d giây.") % [tr(str(Fleet.MISSIONS[m].name)).to_lower(), int(e.left) / 60, int(e.left) % 60]
 				_row(title, sub_text, btns)
 		"arms":
-			_body.add_child(SettingsPanel.label(tr("Mang một món cận chiến và một khẩu súng. Ngoài cảng bấm [1] đổi món cận chiến, [2] đổi súng."), 15))
+			_body.add_child(SettingsPanel.label(tr("Mang một món cận chiến và một khẩu súng: [1] rút kiếm, [2] rút súng. Món còn lại nằm ở kho vũ khí trong phòng thuyền trưởng, muốn đổi thì về đó."), 15))
 			# Thùng thuốc nổ gài tàu (L3): mua lẻ, mang tối đa PowderKeg.MAX.
 			var kg := Game.charges
 			var room_k := PowderKeg.MAX - kg
@@ -350,40 +354,16 @@ func refresh() -> void:
 			_row(tr("Thùng thuốc nổ gài tàu  ·  có %d/%d") % [kg, PowderKeg.MAX],
 				tr("Đứng trên tàu địch bấm G: châm ngòi %d giây rồi nổ dây chuyền trên boong. Gài trong kho thuốc súng của nó (F) thì cả tàu nổ tung.\nChiếm được tàu địch cũng lấy thêm một thùng.") % int(PowderKeg.FUSE), [kb1, kb2])
 			_gadget_rows()
-			for wk: String in ArmsRig.WEAR:
-				var wb: Array = []
-				for row: Array in ArmsRig.WEAR[wk]:
-					var at := str(row[0])
-					var b := SettingsPanel.button(tr(str(row[1])), 16)
-					b.disabled = str(Game.wear[wk]) == at
-					b.pressed.connect(func() -> void:
-						world.call("set_wear", wk, at)
-						Game.save_game()
-						refresh())
-					wb.append(b)
-				_row(tr("Chỗ đeo kiếm dài, rìu") if wk == "kiem" else tr("Chỗ đeo súng ngắn"),
-					tr("Kiếm cong luôn ở hông, dao luôn ở thắt lưng.") if wk == "kiem" else tr("Súng loe và súng trường luôn đeo chéo lưng."), wb)
 			for id: String in Weapons.MELEE_ORDER + Weapons.GUN_ORDER:
 				var info := Weapons.info(id)
 				var is_gun := Weapons.GUNS.has(id)
 				var owned := Game.arms_owned.has(id)
 				var using := (Game.gun if is_gun else Game.melee) == id
 				var price := int(info.price)
-				var btn := SettingsPanel.button(tr("Đang mang") if using else (tr("Mang theo") if owned else tr("Mua · %d") % price), 16)
-				btn.disabled = using or (not owned and Game.gold < price)
-				btn.set_meta("why", "" if using else _short(price))
-				var wid := id
-				btn.pressed.connect(func() -> void:
-					if not Game.arms_owned.has(wid):
-						Game.add_gold(-price)
-						Game.arms_owned.append(wid)
-						Sfx.play("coin")
-					world.call("equip_weapon", wid)
-					Game.save_game()
-					refresh())
+				var btns: Array = _arms_buttons(id, using, owned, price)
 				var stats := tr("Sát thương %d%s  ·  tầm %d m  ·  nạp %.1f giây") % [int(info.dmg), tr(" × %d viên") % int(info.pellets) if is_gun and int(info.pellets) > 1 else "", int(info.range), float(info.reload)] if is_gun \
 					else tr("Sát thương %d  ·  tầm %.1f m  ·  nhịp %d%%") % [int(info.dmg), float(info.reach), int(float(info.rate) * 100.0)]
-				_row("%s%s" % [tr(str(info.name)), tr("  (súng)") if is_gun else ""], "%s\n%s" % [tr(str(info.desc)), stats], [btn])
+				_row("%s%s" % [tr(str(info.name)), tr("  (súng)") if is_gun else ""], "%s\n%s" % [tr(str(info.desc)), stats], btns)
 		"ship", "gear":
 			if _tab == "gear":
 				for hid: String in Gadgets.HEALS:
@@ -456,6 +436,44 @@ func _loot_rows() -> void:
 		Sfx.play("coin")
 		refresh())
 	_row(tr("Que cạy khoá  ·  có %d/%d") % [have, Burglary.PICK_MAX], tr("Dùng để mở cửa và rương khoá. Vặn sai chỗ lâu thì que gãy."), [b1])
+
+
+## Nút của một món vũ khí. Mua xong thì hỏi mang luôn hay gửi về kho; món đang ở kho thì không đổi được ở cảng (AQ6).
+func _arms_buttons(id: String, using: bool, owned: bool, price: int) -> Array:
+	if owned and not using and id == _fresh:
+		var take := SettingsPanel.button(tr("Mang luôn"), 16)
+		take.pressed.connect(func() -> void: arms_new(true))
+		var keep := SettingsPanel.button(tr("Gửi về kho"), 16)
+		keep.pressed.connect(func() -> void: arms_new(false))
+		return [take, keep]
+	var btn := SettingsPanel.button(tr("Đang mang") if using else (tr("Ở kho trên tàu") if owned else tr("Mua · %d") % price), 16)
+	btn.disabled = owned or Game.gold < price
+	btn.set_meta("why", "" if owned else _short(price))
+	btn.pressed.connect(func() -> void: arms_buy(id))
+	return [btn]
+
+
+func arms_buy(id: String) -> void:
+	var price := int(Weapons.info(id).price)
+	if Game.arms_owned.has(id) or Game.gold < price:
+		return
+	Game.add_gold(-price)
+	Game.arms_owned.append(id)
+	_fresh = id
+	Sfx.play("coin")
+	Game.save_game()
+	refresh()
+
+
+## Món vừa mua: mang luôn, hay để anh em đem về kho trên tàu.
+func arms_new(carry: bool) -> void:
+	if _fresh != "" and carry:
+		world.call("equip_weapon", _fresh)
+		Game.save_game()
+	elif _fresh != "":
+		Game.say(tr("Anh em đem %s về treo ở kho vũ khí trong phòng thuyền trưởng.") % tr(str(Weapons.info(_fresh).name)))
+	_fresh = ""
+	refresh()
 
 
 func _short(price: int) -> String:

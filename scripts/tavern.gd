@@ -489,7 +489,7 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("weapon_melee") and not here.is_empty() and on_foot() and not _ch.armed and _act.is_empty() and str(world.get("hud").get("modal")) == "":
-		_ch.armed = true       # trong quán chuột trái là đấm: phím đổi vũ khí rút kiếm ra trước, bấm nữa mới đổi món
+		_ch.armed = true       # trong quán chuột trái là đấm: phím 1 rút kiếm, bấm nữa thì tra lại
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("plant") and not here.is_empty() and str(world.get("hud").get("modal")) == "" and on_foot() and _act.is_empty() and not brawl.on and _can_order(_ch.global_position):

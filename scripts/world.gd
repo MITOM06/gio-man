@@ -1181,16 +1181,21 @@ func set_wear(kind: String, at: String) -> void:
 	character.human.set_wear(Game.wear)
 
 
-## Phím 1 / 2: đổi sang món kế tiếp trong số vũ khí đã có.
-func cycle_weapon(gun_slot: bool) -> void:
-	var order: Array = Weapons.GUN_ORDER if gun_slot else Weapons.MELEE_ORDER
-	var mine: Array = order.filter(func(id: String) -> bool: return Game.arms_owned.has(id))
-	if mine.size() < 2:
-		Game.say(tr("Bạn mới có một khẩu súng. Mua thêm ở cảng, mục Vũ khí.") if gun_slot else tr("Bạn mới có một món. Mua thêm ở cảng, mục Vũ khí."))
+## Phím 1 / 2: rút / cất kiếm, súng đang mang. Đổi sang món khác chỉ làm được ở kho vũ khí (Armory).
+func draw_weapon(gun_slot: bool) -> void:
+	if gun_at.x >= 0 or stern_at or swivel_at >= 0:
 		return
-	var now := Game.gun if gun_slot else Game.melee
-	equip_weapon(mine[(mine.find(now) + 1) % mine.size()])
-	Game.say(tr("Cầm %s.") % tr(str(Weapons.info(Game.gun if gun_slot else Game.melee).name)))
+	if gun_slot:
+		character.toggle_gun()
+	else:
+		character.toggle_blade()
+	hint("kho", tr("Trên người chỉ có một món cận chiến và một khẩu súng. Muốn đổi thì tới kho vũ khí trong phòng thuyền trưởng."))
+
+
+## Mở kho vũ khí (giá trong phòng thuyền trưởng, hoặc ở căn cứ).
+func open_armory() -> void:
+	Sfx.play("armory", character.global_position)
+	hud.open_armory()
 
 
 func equip_weapon(id: String) -> void:
@@ -1219,6 +1224,8 @@ func _spawn_player_ship(xf: Transform3D) -> void:
 	add_child(s)
 	var spec := Economy.apply_ship(Game.current_spec())
 	s.setup(spec, "player")
+	if s.armory != null:
+		s.armory.mine = true
 	swivels = Swivel.mount_all(s)
 	s.mortars = Mortar.mount_all(s, Economy.level("ship", "coi"))
 	if swivel_at >= 0:
@@ -5341,6 +5348,9 @@ func _update_foot() -> void:
 				_add_opt(best, 0.5, 2.6, {"type": "skin", "animal": carc, "text": tr("[F] Lột da, xẻ thịt %s") % tr(carc.display_name).to_lower()})
 		if at_home_desk():
 			_add_opt(best, 0.0, 2.5, {"type": "home", "text": tr("[F] Quản lý căn cứ")})
+		var ho_a := Armory.home_option(home_island(), p, open_armory)
+		if not ho_a.is_empty():
+			_add_opt(best, float(ho_a[0]), float(ho_a[1]), ho_a[2])
 		var dd := dig_distance()
 		if dd < Treasure.DIG_R:
 			_add_opt(best, 0.0, 3.0, {"type": "dig", "text": tr("[F] Đào kho báu")})
@@ -5474,6 +5484,10 @@ func _update_foot() -> void:
 				_add_opt(best, dd2 - 0.3, 1.7, dop)
 			if s == player_ship and ShipLayout.in_cabin(pr, lp) and lp.distance_to(s.built.get("cabin_bed", Vector3.ZERO)) < 1.9:
 				_add_opt(best, 0.0, 2.2, rest.option(s.built.get("cabin_bed", Vector3.ZERO), true))
+			if s == player_ship and _boarding.is_empty():
+				var ao := Armory.option(s, lp, open_armory)
+				if not ao.is_empty():
+					_add_opt(best, float(ao[0]), float(ao[1]), ao[2])
 			# Hải đồ trải trên bàn trong phòng thuyền trưởng: đứng sát bàn bấm F mở xem.
 			if s == player_ship:
 				for ct: Dictionary in s.built.get("chart_tables", []):
@@ -6323,7 +6337,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("combat") and hud.modal == "" and not _dead and not hunting() and (mode == Mode.SAIL or character.ship == player_ship):
 		toggle_combat()
 	elif hud.modal == "" and not _dead and mode == Mode.FOOT and (event.is_action_pressed("weapon_melee") or event.is_action_pressed("weapon_gun")):
-		cycle_weapon(event.is_action_pressed("weapon_gun"))
+		draw_weapon(event.is_action_pressed("weapon_gun"))
 	elif hud.modal == "" and not _dead and mode == Mode.FOOT and event.is_action_pressed("blade") and gun_at.x < 0 and not stern_at and swivel_at < 0:
 		character.toggle_blade()
 	elif hud.modal == "" and not _dead and mode == Mode.FOOT and event.is_action_pressed("heal"):
@@ -8983,6 +8997,10 @@ func _run_scenario() -> void:
 	match scene:
 		"phaocang":
 			await load("res://scripts/coast_test.gd").run(self)
+		"kho":
+			await (load("res://tools/kho_test.gd") as Script).call("run", self)
+		"lenh":
+			await (load("res://tools/lenh_test.gd") as Script).call("run", self)
 		"dondich":
 			await load("res://tools/dondich_test.gd").run(self)
 		"dongtac":
@@ -12934,11 +12952,18 @@ func _run_scenario() -> void:
 					d2.queue_free()
 					await _wait(0.6)
 				print("ARMS ", id2, " dmg at 6/18/60 m = ", out, " reload=", character.reload_full, " muzzle_ok=", character.human.muzzle_position().distance_to(character.global_position) < 2.5)
-			Game.gun = "sung_ngan"
-			cycle_weapon(true)
-			var after_one := Game.gun
-			cycle_weapon(false)
-			print("ARMS cycle gun -> ", after_one, " melee -> ", Game.melee)
+			# AQ6: phím 1 / 2 chỉ rút / cất món đang mang, không nhảy sang món khác.
+			equip_weapon("sung_ngan")
+			equip_weapon("kiem_cong")
+			await _wait(1.0)
+			draw_weapon(true)
+			await _wait(1.2)
+			var h2 := character.human.armed_now()
+			draw_weapon(false)
+			await _wait(1.6)
+			var h1 := character.human.armed_now()
+			print("ARMS keys gun_drawn=", h2, " blade_drawn=", h1, " kept=", Game.gun == "sung_ngan" and Game.melee == "kiem_cong", " ", "OK" if h2 == "pistol" and h1 == "sword" and Game.gun == "sung_ngan" and Game.melee == "kiem_cong" else "FAIL")
+			character.toggle_blade()
 			var kinds := {}
 			for c_v in sa.crew:
 				if is_instance_valid(c_v):
