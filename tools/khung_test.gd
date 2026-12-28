@@ -4,6 +4,7 @@ extends RefCounted
 ## GM_PART (nhiều phần cách nhau dấu phẩy):
 ##   tau      ngoài khơi, lần lượt 9 cỡ tàu x 3 lượt sinh tự nhiên (world._update_enemies), xoá sạch khuôn trước khi đo
 ##   trum     tàu tướng và chiến hạm huyền thoại tự hiện ra lúc đang chơi (AP2)
+##   nhanh    đi nhanh thẳng tới từng cảng xa (chưa dựng): khung lúc màn hình đen và khung người chơi nhìn thấy, tách riêng
 ##   dao      tàu tới gần từng đảo lớn (nhà cửa dựng dần) rồi chạy vào bến
 ##   len      như dao, rồi cập bến / đổ bộ (khung lúc rời tàu)
 ##   bo       như len, rồi đi dọc lối mòn 25 m/s, không dịch chuyển tức thì (người chơi đi thật thì gặp gì)
@@ -43,6 +44,8 @@ static func run(world: Node) -> void:
 		await _part_tau()
 	if "trum" in parts:
 		await _part_trum()
+	if "nhanh" in parts:
+		await _part_nhanh()
 	if "dao" in parts or "len" in parts or "bo" in parts:
 		await _part_dao("len" in parts or "bo" in parts, "bo" in parts)
 	if "mesh" in parts:
@@ -186,6 +189,45 @@ static func _part_tau() -> void:
 		" qua35=", all_worst.filter(func(x: float) -> bool: return x > 35.0).size())
 	w.set("spawn_tier", -1)
 	_clear_foes()
+
+
+# ---------- Đi nhanh ----------
+
+static func _part_nhanh() -> void:
+	var fade: ColorRect = (w.get("hud") as Node).get("_fade")
+	var only := OS.get_environment("GM_ISLE").split(",", false)
+	var seen_all: Array = []
+	for isl: Island in w.get("islands"):
+		var id := str(isl.def["id"])
+		if not isl.has_port or not only.is_empty() and not id in only or only.is_empty() and isl is not BigIsle:
+			continue
+		if not id in Game.discovered:
+			Game.discovered.append(id)
+		var ship: Ship = w.get("player_ship")
+		_clear_foes()
+		# Từ ngoài khơi, xa mọi đảo lớn.
+		ship.global_position = isl.position + Vector3(isl.bound + 5200.0, 0, 0)
+		ship.anchored = true
+		w.call("_enter_sail")
+		await _wait(1.5)
+		var chua: bool = isl.deferred
+		_tag = func() -> String: return "den" if fade.color.a > 0.98 else "thay"
+		_reset()
+		var t0 := Time.get_ticks_msec()
+		await w.call("fast_travel_to", isl)
+		var secs := (Time.get_ticks_msec() - t0) / 1000.0
+		await _wait(4.0)
+		var seen: Array = []
+		var dark: Array = []
+		for i in _frames.size():
+			(dark if _tags[i] == "den" else seen).append(_frames[i])
+		seen.sort()
+		dark.sort()
+		seen_all.append(seen[-1])
+		print("KHUNG nhanh/", id, " chua_dung=", chua, " mat ", snappedf(secs, 0.1), " s | THAY worst=", snappedf(seen[-1], 0.1), " qua35=", seen.filter(func(x: float) -> bool: return x > 35.0).size(),
+			" top ", seen.slice(-4).map(func(x: float) -> int: return int(x)), " | den worst=", snappedf(dark[-1], 0.1) if not dark.is_empty() else -1.0)
+		_tag = Callable()
+	print("KHUNG nhanh/tong worst=", snappedf(seen_all.max(), 0.1))
 
 
 # ---------- Đảo lớn ----------
