@@ -12,6 +12,7 @@ const CREAM := UIStyle.BONE
 ## Bảng che cả màn hình: ẩn thông số, làm tối cảnh phía sau.
 const FULL_MODALS := ["shop", "port", "mates", "pause", "settings", "map", "contracts", "journal", "letter", "letters", "plunder"]
 
+var _live_sig: Array = []         # số liệu lúc bảng đang mở được vẽ lần cuối (_live_panel)
 var world: Node
 var modal := ""           # "", "dialogue", "shop", "pause", "map", "contracts", "journal", "letter", "letters"
 
@@ -1467,7 +1468,30 @@ func close_modal() -> void:
 	_dim.color.a = 0.0
 
 
+## Bảng đang mở mà số liệu đổi (sang ngày mới, mất người, được vàng, vào trận): vẽ lại ngay, giữ nguyên chỗ đang cuộn.
+func _live_panel() -> void:
+	if modal == "map":
+		_map_title.text = tr("HẢI ĐỒ") + "  ·  " + Game.date_text()
+		return
+	var p: Control = {"port": _port, "mates": _mates}.get(modal)
+	if p == null:
+		_live_sig = []
+		return
+	var now := [modal, Game.day_count, Game.gold, Game.crew.size(), Game.prisoners.size(), Economy.cargo(), bool(world.get("in_combat"))]
+	if now == _live_sig or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):      # đang bấm nút: đợi nhả ra
+		return
+	var first := _live_sig.is_empty()
+	_live_sig = now
+	if first:
+		return          # vừa mở: đã mới sẵn
+	var sc := (p.get("_body") as Control).get_parent() as ScrollContainer
+	var at := sc.scroll_vertical
+	p.call("refresh")
+	sc.set_deferred("scroll_vertical", at)
+
+
 func _process(_d: float) -> void:
+	_live_panel()
 	var full := _apply_modal()
 	_dim.color.a = move_toward(_dim.color.a, 0.55 if full else 0.0, 0.08)
 	if modal != _modal_seen:
