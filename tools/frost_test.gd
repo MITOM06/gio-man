@@ -24,7 +24,6 @@ static func run(world: Node) -> void:
 	(w.get("daynight") as Node).call("set_hour", 11.0)
 	(w.get("weather") as Node).call("set_state", "clear", true)
 	Game.frost = {}
-	Game.map_spot = {}
 	Game.map_pieces = 0
 	bad = 0
 	print("FROST places=", Frost.places.size(), "/", Frost.IDS.size())

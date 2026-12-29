@@ -222,6 +222,7 @@ static func _nguoi(w: Node) -> void:
 	for e: Dictionary in w.halls.places:
 		if not _only(e):
 			continue
+		_hour(w, 10.0)       # đi hết các nhà trước là tới đêm, khách về hết, chỉ còn người trực
 		var id := str(e["id"])
 		await _front(w, e, 3.0)
 		var cr: HallCrowd = w.halls.live[id]["crowd"]

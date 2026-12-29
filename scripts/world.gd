@@ -7909,7 +7909,7 @@ func _test_snipers() -> void:
 	character.enter_ship(em, ShipLayout.shroud_foot(em.prof, mast, -1.0), "deck", 0.0)
 	var path := ShipLayout.shroud_path(em.prof, mast, -1.0)
 	character.start_climb(path[0], path[1], "mast", false, mast)
-	character._finish_climb(true)
+	character._end_climb(true)
 	character.hp = 100.0
 	duel.reload_t = 999.0
 	await _wait(3.0)
