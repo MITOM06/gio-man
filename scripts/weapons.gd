@@ -433,6 +433,33 @@ static func _make_prop(id: String) -> ArmsMesh:
 		"banh":
 			m.use([Color(0.48, 0.30, 0.15), 0.9, 0.0, ArmsMesh.LEATHER])
 			m.lathe([[-0.062, 0.010], [-0.052, 0.026], [-0.015, 0.036], [0.030, 0.034], [0.055, 0.022], [0.062, 0.008]], Transform3D.IDENTITY, 12, 0.8)
+		"thit":
+			# Đùi thịt nướng cầm đầu xương: xương ở -Z, thịt ở +Z.
+			m.use([Color(0.80, 0.74, 0.62), 0.7, 0.0, ArmsMesh.LEATHER])
+			m.lathe([[-0.075, 0.006], [-0.070, 0.012], [-0.058, 0.011], [-0.050, 0.007], [0.030, 0.0065]], Transform3D.IDENTITY, 10)
+			m.use([Color(0.30, 0.155, 0.075), 0.62, 0.0, ArmsMesh.LEATHER])
+			m.lathe([[0.012, 0.009], [0.030, 0.019], [0.058, 0.032], [0.088, 0.036], [0.112, 0.029], [0.128, 0.013]], Transform3D.IDENTITY, 12, 0.86)
+		"ong_nhom":
+			# Ống nhòm đồng kéo ba khúc: mắt nhìn ở z = 0, vật kính ở +Z, thân giữa bọc da.
+			m.use(ArmsMesh.BRASS)
+			m.lathe([[0.000, 0.0125], [0.006, 0.0150], [0.014, 0.0120], [0.130, 0.0120], [0.132, 0.0150], [0.142, 0.0150], [0.144, 0.0145], [0.265, 0.0145], [0.267, 0.0185], [0.279, 0.0185]], Transform3D.IDENTITY, 14)
+			m.use(ArmsMesh.DARK_HIDE)
+			m.lathe([[0.279, 0.0180], [0.400, 0.0190]], Transform3D.IDENTITY, 14)
+			m.use(ArmsMesh.BRASS)
+			m.lathe([[0.400, 0.0205], [0.414, 0.0215], [0.440, 0.0215], [0.440, 0.0170]], Transform3D.IDENTITY, 14)
+		"ong_thoi":
+			# Ống thổi tiêu: trúc hun khói, quấn dây hai chỗ. Miệng ống ở z = 0.
+			m.use([Color(0.33, 0.24, 0.13), 0.55, 0.0, ArmsMesh.LEATHER])
+			m.lathe([[0.000, 0.0110], [0.004, 0.0135], [0.012, 0.0105], [0.300, 0.0102], [0.303, 0.0112], [0.306, 0.0102], [0.620, 0.0100], [0.623, 0.0110], [0.626, 0.0100], [0.840, 0.0098]], Transform3D.IDENTITY, 10)
+			m.use(ArmsMesh.HIDE)
+			m.lathe([[0.150, 0.0118], [0.235, 0.0118]], Transform3D.IDENTITY, 10)
+		"qua_khoi":
+			# Đạn khói: bầu sành quấn dây, ngòi ngắn.
+			m.use([Color(0.24, 0.19, 0.15), 0.9, 0.0, ArmsMesh.LEATHER])
+			m.lathe([[-0.040, 0.010], [-0.032, 0.029], [-0.010, 0.040], [0.014, 0.039], [0.032, 0.025], [0.040, 0.013]], Transform3D.IDENTITY, 12)
+			m.use(ArmsMesh.ASH)
+			m.lathe([[-0.004, 0.0415], [0.004, 0.0415]], Transform3D.IDENTITY, 12)
+			m.sweep([Vector3(0, 0, 0.038), Vector3(0.004, 0.002, 0.058), Vector3(0.012, 0.004, 0.068)], [ArmsMesh.oval(0.003, 0.003, 6)])
 		"da_lua":
 			# Bùi nhùi / que mồi: sợi thừng ngắn, đầu cháy đỏ.
 			m.use(ArmsMesh.ASH)

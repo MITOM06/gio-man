@@ -15,6 +15,8 @@ extends SkeletonModifier3D
 const WALL_Z := 0.30
 const HANG_Y := 2.12
 
+var rope_at := Vector3.ZERO         # đang đu dây (mode "hang"): chỗ tay trên nắm và hướng sợi dây (toạ độ model); hướng 0 = không có dây
+var rope_dir := Vector3.ZERO
 var mode := "wall"
 var phase := 0.0
 var weight := 0.0
@@ -245,6 +247,7 @@ func _apply() -> void:
 		return
 	var sk := get_skeleton()
 	var hang := mode == "hang"
+	var on_rope := hang and rope_dir != Vector3.ZERO
 	var ph := phase
 
 	# Pose của animation gốc (đọc trước khi ghi) để trộn.
@@ -295,6 +298,14 @@ func _apply() -> void:
 			var c := sin(ph + off)
 			reach = maxf(0.0, cos(ph + off))      # tay đang vươn lên thì rời tường một chút
 			hand_t = Vector3(s * 0.24, 1.97 + 0.11 * c, WALL_Z - 0.08 - 0.07 * reach)
+		var rope_b := Basis.IDENTITY
+		if on_rope:
+			# Đu dây: hai tay nắm chồng lên nhau trên đúng sợi dây.
+			var gp := rope_at - (Vector3.ZERO if side == "R" else rope_dir * 0.13)
+			var fw := (Vector3(s * -0.10, 0.0, 1.0) - rope_dir * rope_dir.z).normalized()
+			var pl := rope_dir.cross(fw) * (-s)
+			rope_b = ActPose.hand_basis(side, fw, pl)
+			hand_t = gp - rope_b.y * HumanAct.WRIST - rope_b.x * s * HumanAct.PALM
 		if yank > 0.0 and side == yank_side:
 			reach = 1.0 if yank < 0.25 or yank > 0.7 else 0.0
 			var up := Vector3(s * 0.30, 2.36, WALL_Z + 0.06)
@@ -330,7 +341,7 @@ func _apply() -> void:
 		var palm := Vector3(0.0, 0.0, 1.0)
 		var hx := palm - fingers * palm.dot(fingers)
 		hx = (-hx if side == "R" else hx).normalized()
-		hd.basis = Basis(hx, fingers, hx.cross(fingers)).orthonormalized()
+		hd.basis = Basis(hx, fingers, hx.cross(fingers)).orthonormalized() if not on_rope else rope_b
 		out["DEF-hand." + side] = hd
 		# Ngón tay co lại nắm (trừ lúc tay đang vươn).
 		var curl := (0.25 if reach > 0.5 else 1.0) * (1.15 if hang else 1.0)
@@ -353,6 +364,8 @@ func _apply() -> void:
 		if hang:
 			foot_t = Vector3(s * 0.12, 0.24 + 0.05 * sin(ph + off), 0.13)
 			pole_k = Vector3(s * 0.2, 0.0, 1.0)
+			if on_rope:         # co gối lên lúc bay qua khoảng hở
+				foot_t = Vector3(s * 0.09, 0.40 - 0.07 * s, 0.10 + 0.05 * s)
 		else:
 			var c2 := sin(ph + off + PI)
 			var lift := maxf(0.0, cos(ph + off + PI))

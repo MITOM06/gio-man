@@ -120,6 +120,8 @@ var _climb: ClimbPose
 var _steps: StepFeet
 var _steps_touch := 0
 var _low: LowPose                # khom mà ngắm / bắn / nạp: dựng thân trên dậy trên hai chân đang quỳ
+var _side: SideStep               # chân bước ngang trong khi mặt nhìn thẳng
+var _side_touch := 0
 var _climb_mode := ""
 var _climb_target := 0.0
 var _upper: UpperBody
@@ -718,6 +720,8 @@ func order_modifiers() -> void:
 		skeleton.move_child(_steps, -1)
 	if _upper != null:
 		skeleton.move_child(_upper, -1)
+	if _side != null:
+		skeleton.move_child(_side, -1)
 	if _aim != null:
 		skeleton.move_child(_aim, -1)
 	if _climb != null:
@@ -1202,6 +1206,19 @@ func set_steps(ground: Callable) -> void:
 	set_process(true)
 
 
+## Chân đi lệch khỏi hướng mặt một góc (rad, dương = sang trái mình): gọi mỗi khung, ngừng gọi thì tự về 0.
+func set_side(angle: float) -> void:
+	if _side == null:
+		if absf(angle) < 0.05:
+			return
+		_side = SideStep.new()
+		skeleton.add_child(_side)
+		order_modifiers()
+	_side.want = angle
+	_side_touch = Time.get_ticks_msec()
+	set_process(true)
+
+
 func step_feet() -> StepFeet:
 	return _steps
 
@@ -1326,6 +1343,10 @@ func _process(delta: float) -> void:
 		if _steps.want > 0.0 and Time.get_ticks_msec() - _steps_touch > 150:
 			_steps.want = 0.0
 		busy = busy or _steps.want > 0.0 or _steps.weight > 0.0
+	if _side != null:
+		if _side.want != 0.0 and Time.get_ticks_msec() - _side_touch > 150:
+			_side.want = 0.0
+		busy = busy or _side.want != 0.0 or absf(_side.ang) > 0.01
 	if _climb_mode == "ladder" and _cur == A_MANTLE and _climb.weight >= 1.0:
 		# Vừa thả người từ mép sàn xuống thang: giữ dáng đu tới khi tay chân đã bám hẳn rồi mới đổi hoạt cảnh nền.
 		anim.speed_scale = 1.0
