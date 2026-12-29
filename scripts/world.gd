@@ -15481,6 +15481,8 @@ func _run_scenario() -> void:
 			var s1 := _test_guard(gbase + Vector3(0, 0, -9))
 			s1.rotation.y = PI
 			Game.kit_tool = "tieu_ngu"
+			await get_tree().physics_frame      # danh sách đối thủ tính một lần mỗi khung: lính vừa thả phải qua khung sau mới có
+			await get_tree().physics_frame
 			use_tool(fwd)
 			await _wait(1.5)
 			print("  s1 state=", s1.state, " sleep_t=", s1.sleep_t, " alive=", s1.alive, " n=", Gadgets.count("tieu_ngu"), " hp=", s1.hp, "/", s1.max_hp, " d=", s1.global_position.distance_to(character.global_position), " tool=", Game.kit_tool)
@@ -15502,6 +15504,8 @@ func _run_scenario() -> void:
 			b2.rotation.y = PI
 			character.place(gbase, 0.0)
 			Game.kit_tool = "tieu_cuong"
+			await get_tree().physics_frame      # danh sách đối thủ tính một lần mỗi khung: lính vừa thả phải qua khung sau mới có
+			await get_tree().physics_frame
 			use_tool(fwd)
 			var mad := b1 if b1.berserk_t > 0.0 else b2
 			var other := b2 if mad == b1 else b1

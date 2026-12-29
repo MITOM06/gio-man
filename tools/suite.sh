@@ -18,7 +18,7 @@ for sh in $ships; do jobs_list+=("decks:$sh"); done
 # GM_BO="soak duel": bỏ các kịch bản đang chạy ở máy khác.
 for b in ${=GM_BO:-}; do jobs_list=("${(@)jobs_list:#$b:}"); done
 run_one() { local sc=${1%%:*} sh=${1#*:}; local log=$out/${sc}${sh:+_$sh}.log
-  local fast=(); [ $sc = noclip ] && fast=(--fixed-fps 60)      # đo ở tốc độ thật, dài hơn 420 giây đồng hồ; khung cố định cho kết quả như nhau
+  local fast=(); [[ $sc = (noclip|ar2|chua) ]] && fast=(--fixed-fps 60)      # đo từng khung chân tay: khung cố định cho kết quả như nhau; noclip dài hơn 420 giây đồng hồ
   env GM_NOSAVE=1 GM_SCENE=$sc ${sh:+GM_SHIP=$sh} tools/run.sh 420 $log --headless $fast --path . ; }
 # Luôn giữ đủ $par cái đang chạy (không đợi cả cặp xong mới chạy tiếp).
 for j in $jobs_list; do

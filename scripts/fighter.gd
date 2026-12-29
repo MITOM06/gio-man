@@ -393,14 +393,16 @@ func _follow_route(delta: float) -> void:
 	# Khiêng đồ nặng thì đi chậm hơn.
 	var spd := RUN if urgent else (WALK * 0.9 if carrying else WALK * 1.3)
 	# Người phía trước đang chiếm lối (đầu thang, lối hẹp): chờ một nhịp rồi đi, không chồng lên nhau.
-	if _must_queue(to.normalized()):
+	# Đã kẹt tới lần hai ở đúng chỗ này: thôi chờ, thôi men qua men lại, xoay ngang đi thẳng.
+	var squeeze := Bodies.now != null and is_instance_valid(Bodies.now) and Bodies.now.tight(self)
+	if not squeeze and _must_queue(to.normalized()):
 		_queue_t += delta
 		human.play(Human.A_IDLE)
 		return
 	_queue_t = maxf(0.0, _queue_t - delta * 0.5)
 	# Chỉ bước lên cầu thang khi điểm kế ở tầng khác.
 	var dir := to.normalized()
-	var by := _mate_at(position + dir * 0.35, Bodies.MIN_D, false) if _route_stuck > 0.15 else null
+	var by := _mate_at(position + dir * 0.35, Bodies.MIN_D, false) if _route_stuck > 0.15 and not squeeze else null
 	if by != null:
 		# Đứng cạnh thôi, không nằm trên đường tới điểm kế: cứ đi thẳng. Men theo thì đi vòng quanh người đó mãi.
 		var rel := (by.position - position) * Vector3(1, 0, 1)

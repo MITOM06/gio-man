@@ -275,6 +275,11 @@ func thin(who: Node3D) -> bool:
 	return _ghost.has(who.get_instance_id())
 
 
+## Lách một lần rồi vẫn mắc đúng chỗ đó: được chen sát hẳn.
+func tight(who: Node3D) -> bool:
+	return _tight(who.get_instance_id())
+
+
 ## Khoảng cách tâm khi a hoặc b đang lách. Đang về trạm, lách một lần rồi mà vẫn mắc ở đúng chỗ đó thì được sát hơn.
 func _slim(a: int, b: int) -> float:
 	return CORE_SIDE if _tight(a) or _tight(b) else CORE_THIN
