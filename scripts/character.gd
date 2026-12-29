@@ -2471,6 +2471,7 @@ func _deck_len(height: float, side: float, want: float) -> float:
 	return got
 
 
+var _cut_t := 0.0           # > 0: tay máy vừa bị vật chặn, đang giữ / giãn chậm
 var _house := -1.0          # HouseCam.reach(): > 0 khi đang ở trong nhà
 
 
@@ -2541,6 +2542,13 @@ func _guard_cam(want_len: float, k: float, delta: float) -> void:
 	if _house > 0.0:
 		len = HouseCam.step(self, head, arm.global_basis, arm.spring_length, want_len, delta)
 	else:
-		len = minf(len, CamGuard.clear_len(self, head, head + back * maxf(len, 0.0)))
+		# Trên bờ, vừa bị mái hiên / tường chặn: giữ một nhịp rồi giãn chậm, không giãn ra cắt vào liên tục.
+		_cut_t = maxf(_cut_t - delta, 0.0) if ship == null else 0.0
+		if _cut_t > 0.0:
+			len = minf(len, arm.spring_length + (0.0 if _cut_t > 0.9 else delta * 1.2))
+		var clear := CamGuard.clear_len(self, head, head + back * maxf(len, 0.0))
+		if clear < len - 0.02 and ship == null:
+			_cut_t = 1.2
+		len = minf(len, clear)
 	arm.spring_length = maxf(len, 0.0)
 	camera.global_transform = Transform3D(arm.global_basis, head + back * arm.spring_length)

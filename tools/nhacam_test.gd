@@ -25,7 +25,7 @@ static func run(w: Node) -> void:
 	for isl: Island in w.islands:
 		for h: Dictionary in isl.homes:
 			var k := "%dx%dx%d" % [h["W"], h["D"], h["floors"]]
-			if not Burglary.usable(h) or int(seen.get(k, 0)) >= (2 if only == "" else 3) or only != "" and not only.split(",").has(k):
+			if not Burglary.usable(h) or int(seen.get(k, 0)) >= (2 if only == "" else 3) or only != "" and not only.split(",").has(k) and not only.split(",").has(str(h["id"])):
 				continue
 			seen[k] = int(seen.get(k, 0)) + 1
 			S = {"n": 0, "nhay": 0, "rung": 0, "chop": 0, "lot": 0, "max": 0.0, "at": "", "min": 9.0, "tb": 0.0}
@@ -116,6 +116,9 @@ static func _walk(w: Node, B: Burglary, L: Dictionary, to: Vector3, tag: String,
 		await w.get_tree().physics_frame
 		_sample(w, B, L, tag)
 		t += dt
+		if OS.get_environment("GM_VET") != "" and int(t * 60.0) % 15 == 0:
+			var lp := (L["inv"] as Transform3D) * (c.global_position as Vector3)
+			print("VET %s %s -> %s" % [tag, lp.snapped(Vector3.ONE * 0.01), ((L["inv"] as Transform3D) * to).snapped(Vector3.ONE * 0.01)])   # no-tr
 	Input.action_release("move_fwd")
 
 
@@ -141,6 +144,17 @@ static func _house(w: Node, T: Script, isl: Island, h: Dictionary) -> void:
 	await w._wait(1.3)
 	_reset(c)
 	await _walk(w, B, L, B._ep(L, e, 0.0, -0.9), "vao")
+	if B.here != L:
+		# Kẹt ngoài cửa: nói rõ vướng gì, rồi đặt thẳng vào trong mà đo tiếp.
+		var hit: Array = []
+		for i in c.get_slide_collision_count():
+			var k: KinematicCollision3D = c.get_slide_collision(i)
+			hit.append([str((k.get_collider() as Node).get_path()).right(60), ((L["inv"] as Transform3D) * k.get_position()).snapped(Vector3.ONE * 0.1)])
+		S["ket"] = int(S.get("ket", 0)) + 1
+		print("NHACAM KET %s %s o %s cua %s vuong %s" % [L["id"], h["variant"], ((L["inv"] as Transform3D) * (c.global_position as Vector3)).snapped(Vector3.ONE * 0.1), ((L["inv"] as Transform3D) * B._ep(L, e, 0.0, 0.0)).snapped(Vector3.ONE * 0.1), hit])   # no-tr
+		c.place(B._ep(L, e, 0.0, -0.9), c.cam_yaw)
+		await w._wait(0.4)
+		_reset(c)
 	for f in int(h["floors"]):
 		if f > 0:
 			break
@@ -158,6 +172,14 @@ static func _house(w: Node, T: Script, isl: Island, h: Dictionary) -> void:
 				var me := (L["inv"] as Transform3D) * (c.global_position as Vector3)
 				var n := B._step_to(r, Vector2(me.x, me.z), q)
 				await _walk(w, B, L, xf * Vector3(n.x, 0, n.y), "di", 2.0)
+				if B.here != L:
+					# Xoay chậm nên đi quá đà ra cửa đang mở: đặt lại vào chỗ định tới.
+					S["ra"] = int(S.get("ra", 0)) + 1
+					if OS.get_environment("GM_NGOAI") == "":
+						c.place(xf * Vector3(q.x, 0.05, q.y), c.cam_yaw)
+						await w._wait(0.4)
+						_reset(c)
+						break
 				if n.distance_to(q) < 0.05:
 					break
 		for i in [spots.size() - 1, 0, 2]:

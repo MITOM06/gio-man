@@ -366,7 +366,7 @@ Bối cảnh (luật chung cho mọi công trình về sau):
 ## Giai đoạn AQ — Khang chơi thử 0.58.0 (28/12, tối), làm trước mọi mục khác
 Khang treo máy, bảo chia subagent, chạy tới 80% sức máy và không giữ lâu. Mỗi mảng một phiên con, luật chung ở `docs/cho-ai.md`.
 
-- [ ] AQ1 Nhà dân và trộm nhà
+- [x] AQ1 Nhà dân và trộm nhà
   - Nhà dân quá nhỏ, vào cướp thì màn hình giật: tìm gốc chỗ giật của máy quay trong nhà, sửa hẳn; nhà dân to ra vừa phải
   - Nhà giàu là dinh thự siêu to, nhiều phòng, đồ xịn; có lính canh; bị bắt gặp thì lên sao nhanh
   - Trộm nhà đôi khi ra đồ hiếm, đồ huyền thoại bán giá cao; có khi ra tin về kho báu / tàu đắm / di tích (`Charts.learn`)
