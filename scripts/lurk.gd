@@ -173,7 +173,7 @@ func _good(isl: Island, cr: Crowd, p: Vector2, kind: String, yaw: float) -> bool
 				var b3 := cr.nodes[j] as Vector3
 				if Geometry2D.get_closest_point_to_segment(gp, a2, Vector2(b3.x, b3.z)).distance_to(gp) < rad + 0.45:
 					return false
-		for c_v: Variant in cr.people:
+		for c_v: Variant in cr.people + (cr.life.indoors if cr.life != null else []):
 			if is_instance_valid(c_v) and (c_v as Crowd.Citizen).kind in ["talker", "buyer", "sitter"] \
 					and Vector2((c_v as Node3D).global_position.x - g3.x, (c_v as Node3D).global_position.z - g3.z).length() < rad + 1.2:
 				return false

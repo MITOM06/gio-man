@@ -60,6 +60,10 @@ func _ready() -> void:
 	orders.world = world
 	orders.land = self
 	add_child(orders)
+	var feet := FootFall.new()       # tiếng chân lính trên bờ
+	feet.world = world
+	feet.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(feet)
 
 
 func _exit_tree() -> void:

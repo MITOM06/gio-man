@@ -34,6 +34,7 @@ var links: Array = []        # Array[Array[int]]
 var people: Array = []       # Citizen
 var guards_fighting: Array = []   # Fighter sinh ra từ lính tuần
 var ready_done := false
+var life: StreetLife = null      # nếp về nhà, thấy xác, chào hỏi: chỉ đám đông ngoài phố có
 var paced := false               # dựng dần (đảo lớn vừa dựng xong lúc tàu tới gần): vài ms mỗi khung
 var _pace_t := 0
 
@@ -86,6 +87,12 @@ class Citizen extends Node3D:
 	var lay_yaw := 0.0
 	var lay_to: Dictionary = {}
 	var lay_k := 0.0
+	var rank := randf()            # 0..1: thấp thì chịu khó ở ngoài phố khuya, mưa (scripts/street_life.gd)
+	var homing := false            # đang về nhà
+	var door: Array = []           # cửa nhà đang về: [điểm trước cửa, nút đường, hướng nhìn vào cửa]
+	var eye_t := 0.0               # đứng lại ngoái nhìn eye_at chừng này giây (nghe động, chào hỏi)
+	var eye_at := Vector3.INF
+	var search_n := 0              # lính: còn lùng mấy ngả quanh chỗ có chuyện
 
 
 func setup(w: Node, island: Island) -> void:
@@ -228,6 +235,7 @@ func _build() -> void:
 	if nodes.size() < 6:
 		return
 	await _spawn_people()
+	life = StreetLife.new(self)
 	ready_done = is_inside_tree()
 
 
@@ -510,10 +518,14 @@ func _process(delta: float) -> void:
 		if visible:
 			visible = false
 			_clear_corpses()
+			if life != null:
+				life.away()
 		if (_missing > 0 or not _lost_guards.is_empty()) and Time.get_ticks_msec() - _kill_ms > REFILL_MS:
 			_repopulate()
 		return
 	visible = true
+	if life != null:
+		life.tick(delta, ch, on_land)
 	_watch_player(ch, on_land, tc_g)
 	_bare = on_land and BladeFear.bare(ch)
 	for c_v in people:
@@ -604,6 +616,16 @@ func _step(c: Citizen, delta: float, ch: Node3D, on_land: bool) -> void:
 				c.path = _route(c.at, _nearest_node(c.spot))
 				c.back = true
 		return
+	if c.eye_t > 0.0:
+		c.eye_t -= delta
+		if c.eye_at != Vector3.INF:
+			_face_to(c, (c.eye_at - c.global_position) * Vector3(1, 0, 1), delta, 7.0)
+			if c.human._cur != Human.A_TALK:
+				c.human.play(Human.A_IDLE, 0.2)
+		return
+	if c.homing and life != null:
+		life.go(c, delta, ch, on_land)
+		return
 	if c.back:
 		_step_back(c, delta, ch, on_land)
 		return
@@ -673,6 +695,11 @@ func _step(c: Citizen, delta: float, ch: Node3D, on_land: bool) -> void:
 				c.wait -= delta
 				c.human.play(Human.A_IDLE, 0.2)
 				return
+			if c.path.is_empty() and c.search_n > 0:
+				# Tới nơi rồi: lùng thêm vài ngả quanh đó, chưa về tuyến tuần ngay.
+				c.search_n -= 1
+				_random_walk(c, 2)
+				c.alarm_t = 6.0
 			if c.path.is_empty():
 				c.alarm_t = 0.0
 				var goal2: int = c.patrol[c.patrol_i]
@@ -688,7 +715,11 @@ func _step(c: Citizen, delta: float, ch: Node3D, on_land: bool) -> void:
 				c.at = nx3
 				c.path.pop_front()
 				if c.path.is_empty():
-					c.wait = _rng.randf_range(1.0, 3.0)
+					c.wait = _rng.randf_range(1.0, 3.0) if c.search_n <= 0 else _rng.randf_range(1.5, 2.6)
+					if c.search_n > 0:
+						c.eye_t = c.wait          # đứng ngó sang bên rồi mới đi ngả khác
+						c.wait = 0.0
+						c.eye_at = c.global_position + Vector3(sin(c.rotation.y + 1.4), 0, cos(c.rotation.y + 1.4)) * 5.0
 					c.alarm_t = 0.0
 			if c.alarm_t > 0.0:
 				c.human.gait(Human.A_JOG, c.speed * run, 0.2)
@@ -707,6 +738,8 @@ func _flee(c: Citizen, src: Vector3, t: float) -> bool:
 		c.flee_dir = (to.normalized() if to.length() > 0.1 else Vector3.RIGHT).rotated(Vector3.UP, _rng.randf_range(-0.5, 0.5))
 		c.ground_off = 0.0
 		c.back = false
+		c.homing = false
+		c.eye_t = 0.0
 	c.flee_t = maxf(c.flee_t, t)
 	return fresh
 
@@ -729,6 +762,7 @@ func panic(src: Vector3, radius := PANIC_R, gun := false) -> Array:
 				called += 1
 				c.wait = 0.0
 				c.alarm_t = 14.0 if not c.path.is_empty() else 0.0
+				c.search_n = 2 + called % 2
 			continue
 		if dist > radius:
 			continue
@@ -753,6 +787,7 @@ func call_guards(src: Vector3, radius: float) -> int:
 		called += 1
 		c.wait = 0.0
 		c.alarm_t = 22.0
+		c.search_n = 2
 	return called
 
 
@@ -904,7 +939,7 @@ func _update_corpses(delta: float) -> void:
 			if c.lay_k >= 1.0:
 				c.lay_to = {}
 		c.dead_t += delta
-		if c.dead_t > Civilians.BODY_T:
+		if c.dead_t > Civilians.BODY_T and (life == null or c.dead_t > Civilians.BODY_T * 6.0 or life.unseen(c.global_position)):      # không biến mất trước mắt
 			corpses.erase(c)
 			Civilians.lying.erase(c)
 			c.queue_free()

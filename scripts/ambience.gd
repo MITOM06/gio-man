@@ -18,6 +18,13 @@ const LOOPS := {
 ## Âm lượng tối đa (dB) của từng vòng lặp khi trọng số = 1.
 const LOOP_DB := {"town": -10.0, "forest": -9.0, "night": -11.0, "hold": -6.0, "underwater": -4.0,
 	"market": -9.0, "tavern": -7.0, "fire": -12.0, "rain_in": -7.0, "rough": -7.0, "harbor": -8.0, "cave": -6.0}
+## AR3 (29/12): vòng chợ và quán chỉ dài chừng 10 giây, nghe một lúc là nhận ra tiếng rao lặp lại đúng nhịp. Mỗi vòng này có hai máy phát
+## thay nhau: mỗi lượt vào ở một chỗ ngẫu nhiên trong bản ghi, chệch cao độ một chút, kêu vài giây rồi gối sang máy kia; âm lượng cũng lên xuống
+## chậm như đám đông lúc ồn lúc lắng. Không còn chu kỳ cố định, chỉ thêm một máy phát mỗi vòng.
+const MIXED := ["market", "tavern"]
+const STALL := ["clink", "clink", "laugh", "laugh", "hen", "hen", "goat", "horse", "barrel", "wheel", "paper", "dog"]
+const MIX_T := Vector2(4.5, 8.5)  # mỗi lượt kêu chừng này giây
+const MIX_X := 2.2                # giây hai máy gối nhau
 const SILENT := -60.0
 const FADE := 1.6                 # giây để pha từ 0 lên 1
 const COMBAT_HOLD := 8.0          # giữ nhạc trận đánh thêm vài giây sau khi hết địch
@@ -41,8 +48,9 @@ const FADES := {"combat": 1.0, "climax": 0.8, "boss": 0.8, "board": 0.6, "victor
 var world: Node
 var _players := {}
 var _w := {}                      # trọng số hiện tại từng vòng lặp (0..1)
+var _mix := {}                    # vòng ghép -> {b: máy thứ hai, t: giây còn lại của lượt, on_b, x: 0..1 đang nghiêng về máy thứ hai, ph: pha âm lượng}
 var _ocean_db := -12.0
-var _timers := {"gull": 3.0, "bell": 20.0, "creak": 4.0, "frog": 4.0, "beast": 6.0, "tavern": 4.0, "flap": 8.0, "wheel": 0.0, "whale": 25.0}
+var _timers := {"gull": 3.0, "bell": 20.0, "creak": 4.0, "frog": 4.0, "beast": 6.0, "tavern": 4.0, "flap": 8.0, "wheel": 0.0, "whale": 25.0, "stall": 3.0}
 var _combat_t := 0.0
 var _music_t := 0.0
 var _cat := ""                    # nhóm nhạc đang dùng
@@ -75,6 +83,14 @@ func setup(w: Node) -> void:
 		p.play()
 		_players[k] = p
 		_w[k] = 0.0
+		if k in MIXED:
+			var b := AudioStreamPlayer.new()
+			b.stream = s
+			b.bus = "SFX"
+			b.volume_db = SILENT
+			add_child(b)
+			b.play(s.get_length() * 0.5)
+			_mix[k] = {"b": b, "t": randf_range(MIX_T.x, MIX_T.y), "on_b": false, "x": 0.0, "ph": randf() * TAU}
 
 
 func _process(delta: float) -> void:
@@ -86,7 +102,13 @@ func _process(delta: float) -> void:
 		var cur: float = _w.get(name, 0.0)
 		cur = move_toward(cur, float(tgt.get(name, 0.0)), k)
 		_w[name] = cur
-		(_players[name] as AudioStreamPlayer).volume_db = SILENT if cur < 0.01 else float(LOOP_DB[name]) + linear_to_db(cur)
+		var db := SILENT if cur < 0.01 else float(LOOP_DB[name]) + linear_to_db(cur)
+		if cur >= 0.01 and _mix.has(name):
+			_blend(name, db, delta)
+			continue
+		(_players[name] as AudioStreamPlayer).volume_db = db
+		if _mix.has(name):
+			(_mix[name]["b"] as AudioStreamPlayer).volume_db = SILENT
 	_ocean_db = move_toward(_ocean_db, float(tgt["ocean_db"]), delta * 12.0)
 	Sfx.set_ambience_db(_ocean_db)
 	_muffle = move_toward(_muffle, float(tgt.get("muffle", 0.0)), delta * 1.6)
@@ -96,6 +118,29 @@ func _process(delta: float) -> void:
 	if _music_t <= 0.0:
 		_music_t = 0.5
 		_pick_music(tgt)
+
+
+## Ghép hai máy của một vòng ngắn (xem MIXED): hết lượt thì máy đang im vào ở chỗ khác hẳn trong bản ghi rồi gối dần sang.
+func _blend(name: String, db: float, delta: float) -> void:
+	var m: Dictionary = _mix[name]
+	var a: AudioStreamPlayer = _players[name]
+	var b: AudioStreamPlayer = m["b"]
+	m["t"] = float(m["t"]) - delta
+	if float(m["t"]) <= 0.0:
+		m["t"] = randf_range(MIX_T.x, MIX_T.y)
+		m["on_b"] = not bool(m["on_b"])
+		var into := b if bool(m["on_b"]) else a
+		var from := a if bool(m["on_b"]) else b
+		var len := into.stream.get_length()
+		into.pitch_scale = randf_range(0.95, 1.05)
+		into.play(fposmod(from.get_playback_position() + len * randf_range(0.25, 0.75), maxf(len, 0.1)))
+	m["x"] = move_toward(float(m["x"]), 1.0 if bool(m["on_b"]) else 0.0, delta / MIX_X)
+	m["ph"] = float(m["ph"]) + delta
+	var ph := float(m["ph"])
+	db += -2.0 + 1.3 * sin(ph * 0.23) + 0.9 * sin(ph * 0.61 + 1.0)
+	var x := float(m["x"]) * PI * 0.5
+	a.volume_db = maxf(SILENT, db + linear_to_db(maxf(cos(x), 0.001)))
+	b.volume_db = maxf(SILENT, db + linear_to_db(maxf(sin(x), 0.001)))
 
 
 ## Trọng số mục tiêu của từng vùng (0..1) + âm lượng sóng biển. Công khai để kiểm thử.
@@ -222,6 +267,12 @@ func _one_shots(delta: float, tgt: Dictionary) -> void:
 			var at := pos + Vector3(cos(a3), 0, sin(a3)) * randf_range(18.0, 42.0)
 			var pick: String = "rooster" if hour > 4.5 and hour < 8.0 else ("dog" if not day else ["dog", "hen", "hen", "horse"][randi() % 4])
 			Sfx.play(pick, at, -9.0)
+	# Tiếng lẻ rải quanh sạp hàng: chạm cốc chén, cười, gia cầm trong lồng, dê, thùng gỗ, xe cút kít.
+	if float(_timers["stall"]) <= 0.0:
+		_timers["stall"] = randf_range(1.8, 6.5)
+		if float(tgt["market"]) > 0.25:
+			var a5 := randf() * TAU
+			Sfx.play(STALL[randi() % STALL.size()], pos + Vector3(cos(a5), 0.1, sin(a5)) * randf_range(7.0, 22.0), randf_range(-19.0, -13.0), randf_range(0.92, 1.08))
 	if float(_timers["tavern"]) <= 0.0:
 		_timers["tavern"] = randf_range(3.0, 9.0)
 		if zone == "tavern":

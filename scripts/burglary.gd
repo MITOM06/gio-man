@@ -1206,8 +1206,12 @@ func noise(p: Vector3, r: float, wake := 1.0) -> void:
 		cr.call_guards(p, r * 1.6)
 		for c_v: Variant in cr.people:
 			if is_instance_valid(c_v) and (c_v as Crowd.Citizen).flee_t <= 0.0 and (c_v as Node3D).global_position.distance_to(p) < r:
-				(c_v as Node3D).set_meta("am2_look", _t + 4.0)
-				_face(c_v as Node3D, p)
+				var z := c_v as Crowd.Citizen
+				if z.kind in ["talker", "buyer", "sitter"]:
+					_face(z, p)
+				elif not z.homing:
+					z.eye_at = p              # đang đi thì dừng lại ngoái nhìn (trước đây quay đầu rồi vẫn đi tiếp)
+					z.eye_t = 2.6
 
 
 func _face(n: Node3D, p: Vector3) -> void:

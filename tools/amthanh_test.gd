@@ -158,6 +158,26 @@ static func run(w: Node) -> void:
 		last = t
 	_ok(twice == 0 and seen.size() == 5, "40 lượt nhạc biển: %d bài, %d lần lặp liền nhau" % [seen.size(), twice])
 
+	# AR3: âm nền chợ ghép hai máy: 120 giây (tính bằng bước), lượt vào chỗ khác nhau, tổng công suất không hụt.
+	var pa: AudioStreamPlayer = amb._players["market"]
+	var pb: AudioStreamPlayer = amb._mix["market"]["b"]
+	var turns: Array = []
+	var was: bool = amb._mix["market"]["on_b"]
+	var gap := 0.0
+	var low := 1e9
+	var high := -1e9
+	for i in 3600:
+		amb._blend("market", 0.0, 1.0 / 30.0)
+		gap += 1.0 / 30.0
+		var pw := linear_to_db(sqrt(pow(db_to_linear(pa.volume_db), 2.0) + pow(db_to_linear(pb.volume_db), 2.0)))
+		low = minf(low, pw)
+		high = maxf(high, pw)
+		if bool(amb._mix["market"]["on_b"]) != was:
+			was = not was
+			turns.append(snappedf(gap, 0.1))
+			gap = 0.0
+	_ok(turns.size() >= 12 and turns.max() - turns.min() > 1.5 and low > -5.0 and high < 0.6, "âm nền chợ %.1f s một vòng: %d lượt trong 120 s, dài %s..%s s, to nhỏ %.1f..%.1f dB" % [pa.stream.get_length(), turns.size(), turns.min(), turns.max(), low, high])
+
 	# 5. Nạp bài nhạc nặng nhất mất bao lâu; chuyển bài gối nhau; hết bài đo được.
 	Sfx._music_cache.clear()
 	var t0 := Time.get_ticks_usec()

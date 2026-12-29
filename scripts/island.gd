@@ -1488,6 +1488,16 @@ func home_solid(h: Dictionary, on: bool) -> void:
 		(h["col"] as CollisionShape3D).set_deferred("disabled", not on)
 
 
+## Chỗ c (cục bộ) có vướng thứ gì riêng của kiểu đảo này không, và san nền + tô đất cho sân dinh thự bán kính r (Manor.plan).
+func manor_ok(_c: Vector2, _r: float) -> bool:
+	return true
+
+
+func manor_ground(c: Vector2, r: float, y: float) -> void:
+	_flats.append([c, (r + 0.5) / 0.62, y])
+	earth_zones.append([c, r - 2.0, r - 9.0, Color(0.50, 0.47, 0.34), 0.45])
+
+
 func _flush_bare_homes() -> void:
 	if not _bare_homes.is_empty():
 		HouseShell.put_cores(self, _bare_homes, Vector3.ZERO, house_view + bound)

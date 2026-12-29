@@ -2782,3 +2782,30 @@ msgstr "Someone is running for the bell!"
 
 msgid "Người gác cột buồm báo: đoàn tàu hàng %s đi về phía %s, %d tàu hàng, %d tàu hộ tống."
 msgstr "Masthead lookout: %s merchant convoy bound for %s, %d cargo ships, %d escorts."
+
+msgid "Chào thuyền trưởng."
+msgstr "Good day, Captain."
+
+msgid "Chúc thuận buồm xuôi gió."
+msgstr "Fair winds to you."
+
+msgid "Hôm nay trời đẹp nhỉ."
+msgstr "Fine weather today, eh?"
+
+msgid "Ghé chợ chơi, thuyền trưởng."
+msgstr "Stop by the market, Captain."
+
+msgid "Khuya rồi, thuyền trưởng."
+msgstr "Late to be out, Captain."
+
+msgid "Đi đêm cẩn thận nhé."
+msgstr "Mind yourself in the dark."
+
+msgid "Mưa gió thế này, về thôi!"
+msgstr "What weather! I'm off home."
+
+msgid "Chào thuyền trưởng. Yên ổn cả."
+msgstr "Captain. All quiet here."
+
+msgid "Có tiếng chân ngoài cửa: chủ nhà về!"
+msgstr "Footsteps at the door: the owner is back!"

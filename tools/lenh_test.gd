@@ -1,6 +1,7 @@
 extends "res://scripts/landing_test.gd"
 ## GM_SCENE=lenh: các lệnh mới trên bờ (AQ6): bánh xe Y, gợi ý phím, đứng lại ở chỗ chỉ định, chia ra, đánh đúng tên bị chỉ
 ## mặt, rón rén phục kích (bị thấy khó hơn, địch tới gần / hiệu lệnh / tiếng súng thì cùng xông ra), rút về tàu, bỏ chạy.
+## GM_PART=cat: phục kích ngay trên bãi cát, xem ai nấp sau gì, ai nằm rạp; đếm tiếng chân.
 ## GM_SHIP: tàu (mặc định bao_tap, có xuồng); GM_PART=boi: tàu không xuồng, bơi về leo thang.
 
 var ord: CrewOrders
@@ -108,6 +109,8 @@ func _run() -> void:
 	if await _land(land.capacity()):
 		if swim:
 			await _swim_part()
+		elif OS.get_environment("GM_PART") == "cat":
+			await _sand_part()
 		else:
 			await _main_part()
 	print("LENH OK" if _bad == 0 else "LENH FAIL %d" % _bad)
@@ -226,6 +229,7 @@ func _main_part() -> void:
 			if x != y:
 				near = minf(near, x.position.distance_to(y.position))
 	_check(near > 0.9 and _spread(men, at) > 3.0, "tản quanh điểm (gần nhau nhất %.1f, xa nhất %.1f)" % [near, _spread(men, at)])  # no-tr
+	_covers(at, "rìa cây")  # no-tr
 	await _high_shot("phuc_kich", at, 10.0)
 	await _high_shot("phuc_kich_gan", (men[0] as Fighter).position, 2.2)
 	# Địch đứng cách người nấp 8,5 m, nhìn thẳng tới: không thấy. Lệnh thường thì đã thấy.
@@ -308,6 +312,71 @@ func _main_part() -> void:
 	ch.cam_yaw = atan2(-inland.x, -inland.z)
 	var ok8 := await _wait_for(15.0, func() -> bool: return _alive_party().is_empty())
 	_check(ok8 and world.player_ship.crew.size() > crew0 and land.boats.size() == 1, "khuất mắt thì chèo về tàu, để lại một xuồng (thuỷ thủ trên tàu %d → %d)" % [crew0, world.player_ship.crew.size()])  # no-tr
+
+
+## Từng người nấp sau gì: sau vật / trong bụi thì người đứng ở điểm phục kích không thấy, đất trống thì phải nằm rạp hẳn xuống.
+func _covers(at: Vector3, where: String) -> void:
+	var by := {}
+	var bad := 0
+	var eye := at + Vector3(0, 1.6, 0)
+	eye.y = float(world.terrain_height(at)) + 1.6
+	for f: Fighter in _alive_party():
+		var k := str(f.get_meta("cover", "?"))
+		by[k] = int(by.get(k, 0)) + 1
+		var sk := f.human.skeleton
+		var hip := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("DEF-hips")).origin).y - f.global_position.y
+		var head := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("DEF-head")).origin).y - f.global_position.y
+		var pose := sk.get_node_or_null("NamRap") as PronePose      # tư thế dựng sau hoạt cảnh: xương đọc ở đây là trước khi dựng
+		if pose != null:
+			hip = pose.hip_y
+			head = pose.head_y
+		var good := false
+		match k:
+			"vat":
+				good = world._solid_between(eye, f.global_position + Vector3(0, 0.5, 0))
+			"bui":
+				good = world.in_bush(f.global_position)
+			"rap":
+				good = hip < 0.4 and head < 0.8
+		if not good:
+			bad += 1
+		print("LENH    %s xa %.1f m, hông %.2f, đầu %.2f%s" % [k, f.global_position.distance_to(at), hip, head, "" if good else "  <-- hở"])  # no-tr
+	_check(bad <= 1, "%s: chỗ nấp %s, hở %d" % [where, by, bad])  # no-tr
+
+
+## Phục kích ngay trên bãi: có xuồng, đá, rìa cây trong tầm thì nấp sau đó, hết chỗ thì nằm rạp.
+func _sand_part() -> void:
+	_clear_foes()
+	var inland: Vector3 = land.boats[0].dir
+	await _walk(inland, 4.0)
+	await _wait(3.0)
+	var feet: FootFall = null
+	for c: Node in land.get_children():
+		if c is FootFall:
+			feet = c
+	var side := inland.cross(Vector3.UP)
+	var n := 0
+	for e: Array in [[16.0, "bãi bên trái"], [-16.0, "bãi bên phải"]]:  # no-tr
+		var at := _open_spot(ch.global_position, side * signf(float(e[0])), absf(float(e[0])))
+		if at == Vector3.INF:
+			continue
+		var h0 := feet.heard
+		var t0 := Time.get_ticks_usec()
+		ord.send("ambush", at)
+		print("LENH    tìm chỗ nấp %.1f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))  # no-tr
+		await _wait_for(30.0, func() -> bool: return _all(_alive_party(), func(f: Fighter) -> bool: return f.has_meta("hid")))
+		await _wait(1.5)
+		_covers(at, str(e[1]))
+		_check(feet.heard > h0 + 3, "có tiếng chân (%d)" % (feet.heard - h0))  # no-tr
+		n += 1
+		await _high_shot("cat_%d" % n, at, 9.0)
+		for f: Fighter in _alive_party():
+			if str(f.get_meta("cover", "")) == "rap":
+				await _high_shot("rap_%d" % n, f.global_position, 1.6)
+				break
+		ord.give("follow")
+		await _wait(4.0)
+		_check(_all(_alive_party(), func(f: Fighter) -> bool: return not f.has_meta("prone") and f.human.skeleton.get_node_or_null("NamRap") == null), "đứng dậy đi theo thì hết nằm")  # no-tr
 
 
 ## Tàu không xuồng: lệnh rút là bơi về, leo thang mạn lên boong.

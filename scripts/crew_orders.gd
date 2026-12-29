@@ -361,7 +361,7 @@ func _free(f: Fighter) -> void:
 	f._aim_t = -1.0
 	f.has_pistol = false
 	f.human.set_weapon("none")
-	for m: String in ["trail_s", "flee", "side", "best", "post", "look", "hid", "nest", "volley"]:
+	for m: String in ["trail_s", "flee", "side", "best", "post", "look", "hid", "nest", "volley", "prone", "cover"]:
 		if f.has_meta(m):
 			f.remove_meta(m)
 
@@ -531,54 +531,51 @@ func _split(men: Array) -> void:
 
 ## Chọn chỗ nấp quanh chỗ chỉ định (bụi rậm trước, rồi tới sau gốc cây, đá, tường), cách nhau, chia hai bên.
 func _hide(men: Array) -> void:
-	var cands: Array = []
+	var cands: Array = CoverSpot.find(world, world._land_island, point)
 	var base := float(world.terrain_height(point))
-	var add := func(q: Vector3, bonus: float) -> void:
-		if not _dry(q) or absf(float(world.terrain_height(q)) - base) > 3.0:
-			return
-		q = _on_ground(q)
-		var d := Vector2(q.x - point.x, q.z - point.z).length()
-		if d < 3.0 or d > 13.0:
-			return
-		var sc := bonus - absf(d - 6.5) * 0.12
-		if world.in_bush(q):
-			sc += 4.0
-		else:
-			# Có vật chắn giữa chỗ nấp và điểm phục kích thì khó bị thấy.
-			var fwd := (point - q) * Vector3(1, 0, 1)
-			var ahead := q + fwd.normalized() * 0.95
-			if land.unblock(ahead).distance_to(ahead) > 0.15:
-				sc += 2.2
-		cands.append([sc, q])
-	for b: Dictionary in world.island_list(world._land_island, "bushes"):
-		var c: Vector3 = b.pos
-		if Vector2(c.x - point.x, c.z - point.z).length() < 13.0:
-			for off: Vector2 in [Vector2.ZERO, Vector2(0.7, 0.4), Vector2(-0.7, -0.4)]:
-				add.call(c + Vector3(off.x, 0, off.y) * float(b.radius) * 0.8, 0.5)
-	for r: float in [4.5, 6.0, 7.5, 9.0, 11.0]:
-		for k in 18:
-			var a := TAU * k / 18.0 + r
-			add.call(point + Vector3(cos(a), 0, sin(a)) * r, 0.0)
-	cands.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) > float(y[0]))
+	# Đất trống quanh điểm phục kích: chỉ dùng khi hết chỗ che, và phải nằm rạp xuống. Đủ người thì thôi dò.
+	var need := maxi(0, men.size() - cands.size() / 3) * 3
+	for r: float in [6.5, 8.0, 5.0, 9.5, 11.0]:
+		for k in 9:
+			if need <= 0:
+				break
+			var a := TAU * float(k * 4 % 9) / 9.0 + r
+			var q := point + Vector3(cos(a), 0, sin(a)) * r
+			if not _dry(q) or absf(float(world.terrain_height(q)) - base) > 3.0:
+				continue
+			q = _on_ground(q)
+			if _dry(q) and not world.halls.owns(q) and CoverSpot.can_lie(world, q, point - q):
+				cands.append({"at": q, "score": -2.5 - absf(r - 6.5) * 0.12, "kind": "rap"})
+				need -= 1
+	cands.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x["score"]) > float(y["score"]))
 	var nests: Array = []
 	for gap: float in [2.0, 1.2]:
-		for c2: Array in cands:
-			if nests.size() < men.size() and nests.all(func(o: Vector3) -> bool: return o.distance_to(c2[1]) > gap):
-				nests.append(c2[1])
+		for c: Dictionary in cands:
+			if gap < 2.0 and str(c["kind"]) == "rap":
+				continue
+			if nests.size() < men.size() and nests.all(func(o: Dictionary) -> bool: return (o["at"] as Vector3).distance_to(c["at"]) > (2.0 if str(o["kind"]) == "rap" else gap)):
+				nests.append(c)
 	var left := men.duplicate()
-	for q2: Vector3 in nests:
+	for n: Dictionary in nests:
 		if left.is_empty():
 			break
+		var q2: Vector3 = n["at"]
 		left.sort_custom(func(x: Fighter, y: Fighter) -> bool: return x.position.distance_to(q2) < y.position.distance_to(q2))
-		_nest(left.pop_front(), q2)
+		_nest(left.pop_front(), q2, str(n["kind"]))
 	for f: Fighter in left:
-		_nest(f, _on_ground(point))
+		_nest(f, _on_ground(point), "")
 
 
-func _nest(f: Fighter, at: Vector3) -> void:
+## kind: "bui" trong bụi, "vat" sau vật che, "rap" nằm rạp trên đất trống.
+func _nest(f: Fighter, at: Vector3, kind: String) -> void:
+	var look := (point - at) * Vector3(1, 0, 1)
 	f.set_meta("nest", at)
-	f.set_meta("look", (point - at) * Vector3(1, 0, 1))
+	f.set_meta("look", look)
+	f.set_meta("cover", kind)
 	f._loaded = true
+	if kind == "rap":
+		var d := look.normalized()
+		PronePose.lay(f, atan2(float(world.terrain_height(at + d * 0.8)) - float(world.terrain_height(at - d * 0.9)), 1.7))
 
 
 ## Cả nhóm bật dậy: bắn chụm một loạt rồi rút kiếm xông vào.
@@ -611,6 +608,9 @@ func seen_from(e: Fighter, c: Node) -> float:
 	var far: float
 	if f.has_meta("hid"):
 		far = 1.3 if world.in_bush(f.global_position) else (3.0 if front else 1.2)
+		if str(f.get_meta("cover", "")) == "vat" and to.length() < far + 1.5:
+			# Có vật che thật ở giữa thì không thấy; vòng ra sau vật mới thấy, và thấy rõ hơn người nằm rạp.
+			far = 0.0 if world._solid_between(e.global_position + Fighter.EYE, f.global_position + Vector3(0, 0.7, 0)) else (4.0 if front else 1.2)
 	else:
 		far = 5.0 if front else 1.8
 	return far * minf(1.0, float(world.vision_scale))
@@ -648,7 +648,7 @@ func _watch_ambush(delta: float) -> void:
 		var hot: bool = e.state == "combat" and (e.global_position.distance_to(point) < STRIKE_R + 6.0 or e.global_position.distance_to(ch.global_position) < 14.0)
 		for f3: Fighter in _men():
 			var d := e.global_position.distance_to(f3.global_position)
-			if hot and d < 26.0 or d < (POUNCE_R if f3.has_meta("hid") else 2.5) and e.state != "sleep" and world.line_clear(f3.global_position + Vector3(0, 1.0, 0), e.global_position + Fighter.EYE):
+			if hot and d < 26.0 or d < (POUNCE_R if f3.has_meta("hid") else 2.5) and e.state != "sleep" and world.line_clear(f3.global_position + Vector3(0, 1.75, 0), e.global_position + Fighter.EYE):
 				strike()
 				return
 

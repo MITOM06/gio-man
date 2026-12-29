@@ -216,6 +216,7 @@ func setup(d: Dictionary) -> void:
 	if has_port:
 		_plan_light()
 	_plan_trails()
+	Manor.plan(self)         # dinh thự ngoài phố (scripts/manor.gd): né phố, các nơi và lối mòn vừa xếp
 	_build_outline()
 	# Mặt đất là nút anh em (không phải con của đảo): apply_view_ranges / camera của đảo không đụng tới nó.
 	terrain = BigTerrain.new()
@@ -946,6 +947,24 @@ func _trail_end(id: String, toward := Vector2.INF) -> Vector2:
 	return c
 
 
+## Sân dinh thự không lấn nơi nào, không chắn lối mòn, không nằm trong dãy phố dọc bến.
+func manor_ok(c: Vector2, r: float) -> bool:
+	for p: Dictionary in pois:
+		if c.distance_to(p["pos"]) < r + float(p["r"]) + 6.0:
+			return false
+	for t: Array in trails:
+		if _seg_dist(c, t[0], t[1]) < r + float(t[2]) + 3.0:
+			return false
+	var d := c - town_center
+	return absf(d.dot(port_dir.orthogonal())) > quay_half + 62.0 + r or absf(d.dot(port_dir)) > 74.0 + r
+
+
+func manor_ground(c: Vector2, r: float, y: float) -> void:
+	_flat(c, (r + 0.5) / 0.62, y, r + 0.5)
+	_clear(c, r + 2.0)
+	_gadd(_gearth, c, r, [c, r - 2.0, r - 9.0, 0.45])
+
+
 func _plan_trails() -> void:
 	for t: Variant in def.get("trails", []):
 		var pts: Array = []
@@ -1085,6 +1104,8 @@ func _plan_steps() -> void:
 		_steps.append_array(Settlement.steps(self))
 	for p: Dictionary in pois:
 		_steps.append(_build_poi.bind(p))
+	if has_meta("manor"):
+		_steps.append_array(Manor.steps(self))
 	if theme == "volcano":
 		_steps.append(_crater_step)      # sau các nơi: đá rải trên sườn né công trình
 	_steps.append(_place_chests)
@@ -1109,6 +1130,8 @@ func settled(x: float, z: float) -> bool:
 		var d := Vector2(x, z) - (town_center - port_dir * 6.0)
 		if absf(d.dot(Vector2(-port_dir.y, port_dir.x))) < quay_half + 92.0 and absf(d.dot(port_dir)) < 74.0:
 			return true
+	if has_meta("manor") and Vector2(x, z).distance_to(get_meta("manor")["c"]) < Manor.R + 12.0:
+		return true
 	for p: Dictionary in pois:
 		if str(p["kind"]) in ["market", "hamlet", "stilt", "jetty", "fort"] and Vector2(x, z).distance_to(p["pos"]) < float(p["r"]) + 12.0:
 			return true
