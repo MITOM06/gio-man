@@ -28,6 +28,13 @@ func begin(w: Node, mgr: Node, e: Dictionary, r: HallKit.R, g: AStarGrid2D, rost
 		var kid := bool(row.get("kid", false))
 		for i in 3 if kid else 1:
 			_add_spot(r as HouseKit.Rm, "choi" if kid else "dung")
+	# Lính gác trong dinh thự: mỗi phòng một chỗ dừng, đi hết phòng này sang phòng khác.
+	if roster.any(func(q: Dictionary) -> bool: return bool(q.get("guard", false))):
+		for z: Dictionary in (r as HouseKit.Rm).zones:
+			var c1 := free_cell((z["r"] as Rect2).get_center(), 14)
+			if c1.x >= 0:
+				var g1 := grid.get_point_position(c1)
+				stations.append({"kind": "dung", "job": "tuan", "pos": Vector3(g1.x, 0, g1.y), "stand": Vector3(g1.x, 0, g1.y), "yaw": _rng.randf() * TAU, "user": null})
 
 
 func _add_spot(rm: HouseKit.Rm, job: String) -> void:
@@ -45,12 +52,13 @@ func _add_spot(rm: HouseKit.Rm, job: String) -> void:
 			return
 
 
-## Phòng nhỏ: mỗi lúc chỉ một người đi, đường đi vòng qua chỗ người khác đang đứng, ngồi.
+## Phòng nhỏ: mỗi lúc chỉ một người đi (dinh thự rộng: hai), đường đi vòng qua chỗ người khác đang đứng, ngồi.
 func _someone_moving(c: Clerk) -> bool:
+	var n := 0
 	for o_v: Variant in people:
 		if o_v != c and is_instance_valid(o_v) and (o_v as Clerk).state in ["di", "vao", "ra", "day", "nghe", "nam"]:
-			return true
-	return false
+			n += 1
+	return n >= (2 if bool(home.get("big", false)) else 1)
 
 
 func path(a: Vector2, b: Vector2) -> Array:
@@ -94,11 +102,23 @@ func _choose(c: Clerk) -> Dictionary:
 func _spawn(row: Dictionary) -> Clerk:
 	var c := super(row)
 	c.display_name = "Chủ nhà"
+	if row.get("guard", false):
+		c.display_name = "Lính dinh thự"
+		c.speed = 1.2
+		c.human.show_gun = false
+		c.human.set_arms(GUARD_BLADE, "sung_truong")
 	if row.get("kid", false):
 		c.human.scale = Vector3.ONE * 0.64
 		c.speed = 1.5
 	c.set_meta("wake", 0.0)
 	return c
+
+
+## Lính gác chỉ dừng mỗi phòng vài giây, ngó quanh rồi đi tiếp.
+func _start(c: Clerk, instant: bool) -> void:
+	super(c, instant)
+	if str(c.st.get("job", "")) == "tuan":
+		c.stay = _rng.randf_range(4.0, 8.0)
 
 
 func _snap(c: Clerk) -> void:
@@ -326,6 +346,9 @@ func _bed_step(c: Clerk, delta: float) -> void:
 # ---------- Bắt gặp trộm ----------
 
 func react(c: Clerk, ch: PlayerCharacter) -> void:
+	if c.row.get("guard", false):
+		guard_up(c, ch)
+		return
 	if c.row.get("brave", false) and not c.row.get("kid", false):
 		_stand_up_to(c, ch)
 		return
@@ -352,6 +375,29 @@ func _stand_up_to(c: Clerk, ch: PlayerCharacter) -> Fighter:
 	f.set_meta("chu_nha", true)
 	(home["owners"] as Array).append(f)
 	(halls as Burglary).log_.append(["danh_lai"])
+	c.queue_free()
+	return f
+
+
+## Lính trong nhà rút kiếm: đổi thành Fighter tại chỗ, từ đó do ManorWatch quản (tính truy nã khi bị giết, hết chuyện thì về tuần).
+func guard_up(c: Clerk, ch: PlayerCharacter) -> Fighter:
+	if not people.has(c) or c.dead:
+		return null
+	_drop(c)
+	people.erase(c)
+	var f := Fighter.spawn(world, world as Node3D, Vector3(c.global_position.x, xf.origin.y, c.global_position.z), "enemy", c.row["fit"])
+	f.rotation.y = c.rotation.y
+	f.hp = 110.0
+	f.max_hp = 110.0
+	f.damage = 15.0
+	f.loot = 35
+	f.has_pistol = false
+	f.human.set_arms(GUARD_BLADE, "sung_truong")
+	f.points = [f.global_position]
+	f.alert(ch)
+	if isl.has_meta("manor_watch"):
+		(isl.get_meta("manor_watch") as ManorWatch).take_over(f)
+	(halls as Burglary).log_.append(["linh"])
 	c.queue_free()
 	return f
 
@@ -394,6 +440,11 @@ func hit(c0: Citizen, dmg: float, from: Vector3, kind: String) -> String:
 	if c != null and is_instance_valid(c) and c.row.get("kid", false):
 		_flee(c, from, 9.0)
 		return ""
+	if c != null and is_instance_valid(c) and c.row.get("guard", false):
+		var f := guard_up(c, world.get("character"))
+		if f != null:
+			f.hurt(dmg, world.get("character"), kind)
+		return "guard"
 	if c != null and is_instance_valid(c):
 		_quilt(c, false)
 	return super(c0, dmg, from, kind)

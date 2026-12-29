@@ -381,12 +381,12 @@ func _port_ring() -> void:
 
 	# 1. Vòng nhà thứ hai: hàng sau quán rượu và hai dãy ngoài rào, nhìn ra biển.
 	var ring := [
-		[-55.0, 0.0, 6, 6, 2, true, 21], [-55.0, 13.0, 4, 6, 1, false, 22], [-55.0, -13.0, 4, 6, 2, false, 23],
-		[-52.0, 26.0, 4, 4, 1, true, 24], [-52.0, -26.0, 6, 6, 1, false, 25],
-		[-36.0, 47.0, 4, 6, 2, false, 26], [-36.0, -47.0, 4, 6, 1, true, 27],
-		[-21.0, 49.0, 6, 6, 1, false, 28], [-21.0, -49.0, 4, 6, 2, false, 29],
-		[-6.0, 48.0, 4, 6, 1, true, 30], [-6.0, -48.0, 6, 6, 2, false, 31],
-		[9.0, 47.0, 4, 4, 1, false, 32], [9.0, -47.0, 4, 6, 1, false, 33],
+		[-55.0, 0.0, 8, 8, 2, true, 21], [-55.0, 14.0, 6, 8, 1, false, 22], [-55.0, -14.0, 6, 8, 2, false, 23],
+		[-53.0, 28.0, 6, 8, 1, true, 24], [-53.0, -28.0, 8, 8, 1, false, 25],
+		[-36.0, 47.0, 6, 8, 2, false, 26], [-36.0, -47.0, 6, 8, 1, true, 27],
+		[-21.0, 49.0, 8, 8, 1, false, 28], [-21.0, -49.0, 6, 8, 2, false, 29],
+		[-6.0, 48.0, 6, 8, 1, true, 30], [-6.0, -48.0, 8, 8, 2, false, 31],
+		[9.0, 47.0, 6, 6, 1, false, 32], [9.0, -47.0, 6, 8, 1, false, 33],
 	]
 	var n_ring := 0
 	for lot: Array in ring:
@@ -505,9 +505,9 @@ func _lighthouse(c: Vector2, dir: Vector2) -> void:
 	# Nhà người gác đèn ngay cạnh, nếu đất cho phép.
 	var side := Vector2(-dir.y, dir.x)
 	for sx: float in [1.0, -1.0]:
-		var hp := c + side * (8.5 * sx) - dir * 3.0
-		if isl.is_free(hp, 3.6) and isl._house(hp, atan2(-dir.x, -dir.y), 4, 4, 1, true, 44):
-			_mark(hp, 4.0)
+		var hp := c + side * (9.6 * sx) - dir * 3.0
+		if isl.is_free(hp, 4.4) and isl._house(hp, atan2(-dir.x, -dir.y), 6, 6, 1, true, 44):
+			_mark(hp, 5.0)
 			break
 	_mark(c, 6.0)
 	sites.append({"kind": "lighthouse", "pos": rec["lamp"], "dir": Vector3(dir.x, 0, dir.y)})

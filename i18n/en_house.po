@@ -167,3 +167,83 @@ msgstr "Lockpicks  ·  %d/%d"
 msgid "Dùng để mở cửa và rương khoá. Vặn sai chỗ lâu thì que gãy."
 msgstr "Opens locked doors and chests. Force it in the wrong place for long and it snaps."
 
+
+# AQ1: dinh thự, đồ hiếm
+msgid "Tượng ngựa đồng cổ"
+msgstr "Ancient Bronze Horse"
+
+msgid "Đồng đúc từ thời La Mã, lớp gỉ xanh còn nguyên."
+msgstr "Cast in Roman times, its green patina untouched."
+
+msgid "Ống nhòm chạm bạc"
+msgstr "Silver-Chased Spyglass"
+
+msgid "Đồ của một đô đốc, tên ông ta còn khắc quanh thân ống."
+msgstr "It belonged to an admiral; his name still runs around the barrel."
+
+msgid "Chuỗi ngọc trai ba vòng"
+msgstr "Triple Strand of Pearls"
+
+msgid "Hạt nào cũng tròn đều. Thợ lặn ở Caribe mất nhiều mùa mới gom đủ."
+msgstr "Every pearl perfectly round. It took Caribbean divers many seasons to gather them."
+
+msgid "Đồng hồ hàng hải"
+msgstr "Marine Chronometer"
+
+msgid "Máy chạy êm trong hộp gỗ gụ, thuyền trưởng nào cũng thèm."
+msgstr "It ticks smoothly in its mahogany box. Any captain would covet it."
+
+msgid "Chén vàng nạm hồng ngọc"
+msgstr "Ruby-Set Golden Chalice"
+
+msgid "Chén rượu lễ đăng quang của một ông vua đã mất nước."
+msgstr "The coronation cup of a king who lost his kingdom."
+
+msgid "Vương miện Nữ Bá Tước"
+msgstr "The Countess's Tiara"
+
+msgid "Biến mất trong một đêm vũ hội ba mươi năm trước. Hoá ra nằm ở đây."
+msgstr "It vanished during a ball thirty years ago. So this is where it went."
+
+msgid "Kim cương Nước Mắt Biển"
+msgstr "The Sea's Tear Diamond"
+
+msgid "Viên đá xanh mà cả ba triều đình từng treo thưởng để tìm."
+msgstr "The blue stone three royal courts once offered a reward to find."
+
+msgid "“Đất tư! Bước ra ngoài ngay, không thì đừng trách.”"
+msgstr "“Private grounds! Get out this instant, or you'll be sorry.”"
+
+msgid "đột nhập dinh thự"
+msgstr "breaking into a manor"
+
+msgid "“Có kẻ đột nhập! Bắt lấy nó!”"
+msgstr "“Intruder! Seize them!”"
+
+msgid "lính dinh thự nhận mặt"
+msgstr "recognised by the manor guards"
+
+msgid "Tờ giấy cũ nhoè hết chữ."
+msgstr "An old sheet of paper, the ink smudged beyond reading."
+
+msgid "Đồ huyền thoại: %s, đáng %d vàng. %s"
+msgstr "Legendary find: %s, worth %d gold. %s"
+
+msgid "Đồ hiếm: %s, đáng %d vàng. %s"
+msgstr "Rare find: %s, worth %d gold. %s"
+
+msgid "Lính dinh thự"
+msgstr "Manor Guard"
+
+msgid "Nhà riêng của ngài chủ hãng buôn. Không có việc thì đi chỗ khác."
+msgstr "This is a merchant lord's private residence. No business here? Move along."
+
+msgid "Cổng này không mở cho người lạ."
+msgstr "This gate doesn't open for strangers."
+
+msgid "Lính gác cổng"
+msgstr "Gate Guard"
+
+msgid "Lính canh sân"
+msgstr "Grounds Guard"
+

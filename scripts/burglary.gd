@@ -8,6 +8,8 @@ extends Node3D
 
 const LOAD_R := 8.5
 const FREE_R := 20.0
+const LOAD_BIG := 27.0
+const FREE_BIG := 42.0
 const MAX_LIVE := 4
 const RESTOCK := 4                 # ngày sau nhà mới có đồ lại
 const SACK_MAX := 16
@@ -15,7 +17,7 @@ const PICK_PRICE := 12
 const PICK_MAX := 12
 const OPEN_A := deg_to_rad(98.0)
 const TOWN_CUT := 0.6              # bán ngay tại nơi lấy trộm thì bị ép giá
-const BUDGET := [24, 100, 330]     # tổng giá trị đồ trong nhà nghèo / thường / giàu
+const BUDGET := [24, 100, 330, 640]     # tổng giá trị đồ trong nhà nghèo / thường / giàu / dinh thự
 
 ## Món lấy được: v = giá bán, at = chỗ để (tủ rương: "kin"), r = mức sống nào có.
 const ITEMS := {
@@ -31,7 +33,18 @@ const ITEMS := {
 	"nhan": {"name": "Nhẫn vàng", "v": 62, "at": ["kin"], "r": [1, 2], "w": 0.8},
 	"dong_ho": {"name": "Đồng hồ quả quýt", "v": 85, "at": ["tu", "lo", "kin"], "r": [2], "w": 0.8},
 	"nu_trang": {"name": "Hộp nữ trang", "v": 110, "at": ["tu", "kin"], "r": [2], "w": 0.9},
+	# Đồ hiếm (b = 1) và huyền thoại (b = 2): không rải theo ngân sách, xem _rare().
+	"tuong_dong": {"name": "Tượng ngựa đồng cổ", "v": 170, "at": ["tu", "lo", "ke", "ban"], "r": [], "w": 1.2, "b": 1, "d": "Đồng đúc từ thời La Mã, lớp gỉ xanh còn nguyên."},
+	"ong_nhom": {"name": "Ống nhòm chạm bạc", "v": 190, "at": ["tu", "lo", "ban", "kin"], "r": [], "w": 1.1, "b": 1, "d": "Đồ của một đô đốc, tên ông ta còn khắc quanh thân ống."},
+	"ngoc_trai": {"name": "Chuỗi ngọc trai ba vòng", "v": 230, "at": ["kin", "tu"], "r": [], "w": 1.0, "b": 1, "d": "Hạt nào cũng tròn đều. Thợ lặn ở Caribe mất nhiều mùa mới gom đủ."},
+	"dong_ho_bien": {"name": "Đồng hồ hàng hải", "v": 280, "at": ["tu", "lo", "ban", "kin"], "r": [], "w": 0.8, "b": 1, "d": "Máy chạy êm trong hộp gỗ gụ, thuyền trưởng nào cũng thèm."},
+	"chen_vua": {"name": "Chén vàng nạm hồng ngọc", "v": 760, "at": ["tu", "lo", "kin"], "r": [], "w": 1.0, "b": 2, "d": "Chén rượu lễ đăng quang của một ông vua đã mất nước."},
+	"vuong_mien": {"name": "Vương miện Nữ Bá Tước", "v": 980, "at": ["tu", "kin"], "r": [], "w": 0.7, "b": 2, "d": "Biến mất trong một đêm vũ hội ba mươi năm trước. Hoá ra nằm ở đây."},
+	"kim_cuong": {"name": "Kim cương Nước Mắt Biển", "v": 1250, "at": ["kin", "tu"], "r": [], "w": 0.4, "b": 2, "d": "Viên đá xanh mà cả ba triều đình từng treo thưởng để tìm."},
 }
+const RARE := [0.012, 0.04, 0.12, 0.85]        # cơ may có một món hiếm trong nhà nghèo / thường / giàu / dinh thự
+const LEGEND := [0.001, 0.004, 0.012, 0.14]
+const CHART := [0.03, 0.06, 0.14, 0.55]        # cơ may có tờ giấy chỉ nơi bí mật
 const EXTRA := {"tien": "Tiền lẻ", "thu": "Lá thư", "khoa": "Chìa khoá", "ban_do": "Mảnh bản đồ"}
 const HOLD_NAME := {"ruong": "rương", "ruong_sat": "rương sắt", "ngan_keo": "ngăn kéo", "tu": "tủ", "ke": "kệ", "goi": "dưới gối", "gio": "giỏ", "vai": "chồng vải"}
 const LETTERS := ["Anh đi chuyến hàng này chừng một tuần. Nhớ khoá cửa trước, cửa sau thì để cho thằng nhỏ.",
@@ -156,12 +169,20 @@ func _scan() -> void:
 		var L: Dictionary = live[id]
 		var d := _gap((L["inv"] as Transform3D) * p, L["h"])
 		L["d"] = d
-		if d > FREE_R:
+		if d > (FREE_BIG if L["big"] else FREE_R):
 			_free(id)
 	for id: String in _jobs.keys():
-		if _gap((_jobs[id]["xf"] as Transform3D).affine_inverse() * p, _jobs[id]["h"]) > FREE_R:
+		if _gap((_jobs[id]["xf"] as Transform3D).affine_inverse() * p, _jobs[id]["h"]) > (FREE_BIG if HouseShell.manor(_jobs[id]["h"]) else FREE_R):
 			_drop_job(id)
-	if not on_foot() or not _jobs.is_empty() or _ch.velocity.length() > 9.0:
+	yard = null
+	if not on_foot():
+		return
+	for isl: Island in world.get("islands"):
+		if isl.has_meta("manor") and isl.near(p, 14.0):
+			ManorWatch.ensure(world, self, isl)
+			if ManorWatch.yard_at(isl, p):
+				yard = isl
+	if not _jobs.is_empty() or _ch.velocity.length() > 9.0:
 		return
 	var best := {}
 	var bd := LOAD_R
@@ -173,9 +194,12 @@ func _scan() -> void:
 		var q := p - isl.global_position
 		for h: Dictionary in isl.homes:
 			var a: Vector3 = h["at"]
-			if absf(a.x - q.x) > 16.0 or absf(a.z - q.z) > 16.0 or live.has(h["id"]) or not usable(h):
+			var big := HouseShell.manor(h)
+			var rr := 44.0 if big else 17.5
+			if absf(a.x - q.x) > rr or absf(a.z - q.z) > rr or live.has(h["id"]) or not usable(h):
 				continue
-			var d := _gap((q - a).rotated(Vector3.UP, -float(h["yaw"])), h)
+			# Dinh thự nhiều phòng dựng lâu hơn: bắt đầu từ xa.
+			var d := _gap((q - a).rotated(Vector3.UP, -float(h["yaw"])), h) - (LOAD_BIG - LOAD_R if big else 0.0)
 			if d < bd:
 				bd = d
 				best = {"h": h, "isl": isl}
@@ -238,6 +262,7 @@ func _piece(J: Dictionary) -> bool:
 		add_child(root)
 		root.global_transform = J["xf"]
 		var L := {"id": h["id"], "h": h, "isl": J["isl"], "xf": J["xf"], "inv": (J["xf"] as Transform3D).affine_inverse(), "root": root, "rank": HouseKit.rank(h), "rooms": [],
+			"sto": HouseShell.storey(h["variant"]), "big": HouseShell.manor(h),
 			"entries": [], "lamps": [], "probes": [], "flames": [], "crowds": [], "holds": [], "tops": [], "loot": [], "d": 0.0, "wake": 0.0, "owners": [], "day": int(Game.day_count), "alert": 0.0}
 		J["L"] = L
 		var st: Array = []
@@ -274,7 +299,7 @@ func _open_room(J: Dictionary, L: Dictionary, f: int) -> void:
 	var h: Dictionary = L["h"]
 	var r := HouseKit.Rm.new()
 	r.root = Node3D.new()
-	r.root.position.y = f * HouseShell.STOREY
+	r.root.position.y = f * float(L["sto"])
 	(L["root"] as Node3D).add_child(r.root)
 	r.body = StaticBody3D.new()
 	r.body.collision_layer = 1
@@ -419,12 +444,13 @@ func _set_leaf(e: Dictionary) -> void:
 
 
 ## Mặt dốc êm từ ngưỡng cửa xuống chân bậc (chân người lướt trên bậc đá, khỏi vấp).
+## Bậc cuối còn hở mặt đất tới 24 cm (HouseShell.steps): vuốt thêm một đoạn xuống đất, không thì người chơi khựng ở thềm.
 func _ramp(L: Dictionary, seg: Transform3D, ft: Vector2) -> void:
 	var cs := CollisionShape3D.new()
 	var cv := ConvexPolygonShape3D.new()
 	var pts := PackedVector3Array()
 	for x: float in [-0.74, 0.74]:
-		for q: Vector2 in [Vector2(-0.16, 0.0), Vector2(0.16, 0.0), Vector2(ft.x, ft.y), Vector2(ft.x, ft.y - 0.3), Vector2(-0.16, minf(-0.3, ft.y - 0.3))]:
+		for q: Vector2 in [Vector2(-0.16, 0.0), Vector2(0.16, 0.0), Vector2(ft.x, ft.y), Vector2(ft.x + 0.36, ft.y - 0.27), Vector2(ft.x + 0.36, ft.y - 0.4), Vector2(-0.16, minf(-0.3, ft.y - 0.4))]:
 			pts.append(seg * Vector3(x if q.x > 0.2 else x * 0.74, q.y - seg.origin.y, q.x))
 	cv.points = pts
 	cs.shape = cv
@@ -531,9 +557,9 @@ func _folk(L: Dictionary) -> Array:
 func floor_of(L: Dictionary, p: Vector3) -> int:
 	var l := (L["inv"] as Transform3D) * p
 	var h: Dictionary = L["h"]
-	if absf(l.x) > float(h["W"]) * 0.5 - 0.12 or absf(l.z) > float(h["D"]) * 0.5 - 0.12 or l.y < -0.7 or l.y > int(h["floors"]) * HouseShell.STOREY + 0.4:
+	if absf(l.x) > float(h["W"]) * 0.5 - 0.12 or absf(l.z) > float(h["D"]) * 0.5 - 0.12 or l.y < -0.7 or l.y > int(h["floors"]) * float(L["sto"]) + 0.4:
 		return -1
-	return clampi(int(floorf((l.y + 0.45) / HouseShell.STOREY)), 0, int(h["floors"]) - 1)
+	return clampi(int(floorf((l.y + 0.45) / float(L["sto"]))), 0, int(h["floors"]) - 1)
 
 
 func _find_here() -> Dictionary:
@@ -574,11 +600,11 @@ func _level(L: Dictionary, l: Vector3) -> float:
 	var hl := HouseKit.hole(h)
 	var top := 0.0
 	for f in int(h["floors"]):
-		var b := f * HouseShell.STOREY
+		var b := f * float(L["sto"])
 		if f > 0 and not hl.has_point(Vector2(l.x, l.z)) and b <= l.y + 0.55:
 			top = maxf(top, b)
-		if f < int(h["floors"]) - 1 and l.x < float(st["x1"]) and l.z < float(st["z0"]) and l.z > float(st["z1"]) - 0.02:
-			var y := b + HouseShell.STOREY * (float(st["z0"]) - l.z) / float(st["run"])
+		if f < int(h["floors"]) - 1 and l.x < float(st["x1"]) and l.x > float(st["x0"]) - 0.12 and l.z < float(st["z0"]) and l.z > float(st["z1"]) - 0.02:
+			var y := b + float(L["sto"]) * (float(st["z0"]) - l.z) / float(st["run"])
 			if y <= l.y + 0.55:
 				top = maxf(top, y)
 	return top
@@ -590,12 +616,16 @@ func sight_clear(a: Vector3, b: Vector3) -> bool:
 		var L: Dictionary = live[id]
 		var fa := floor_of(L, a - Vector3(0, 1.2, 0))
 		var fb := floor_of(L, b - Vector3(0, 1.2, 0))
+		if fa < 0 and fb < 0:
+			continue
+		var la := (L["inv"] as Transform3D) * a
+		var lb := (L["inv"] as Transform3D) * b
 		if fa == fb:
+			if HouseRooms.hides(L["h"], fa, Vector2(la.x, la.z), Vector2(lb.x, lb.z)):
+				return false
 			continue
 		if fa >= 0 and fb >= 0:
 			return false
-		var la := (L["inv"] as Transform3D) * a
-		var lb := (L["inv"] as Transform3D) * b
 		var ok := false
 		for e: Dictionary in L["entries"]:
 			if float(e["a"]) < 0.35 or int(e["f"]) != maxi(fa, fb):
@@ -672,19 +702,21 @@ func via(from: Vector3, to: Vector3) -> Vector3:
 			return xf * (seg * Vector3(0, HouseShell.FLOOR_Y, ft.x + 0.9))
 		var st := HouseKit.stair(h)
 		# Đang ở giữa thang thì đi hết thang đã.
-		if not st.is_empty() and lf.x < float(st["x1"]) + 0.12 and lf.z < float(st["z0"]) + 0.05 and lf.z > float(st["z1"]) - 0.05:
-			var part := lf.y / HouseShell.STOREY - floorf((lf.y + 0.02) / HouseShell.STOREY)
+		var sx := (float(st["x0"]) + float(st["x1"])) * 0.5 if not st.is_empty() else 0.0
+		if not st.is_empty() and lf.x < float(st["x1"]) + 0.12 and lf.x > float(st["x0"]) - 0.12 and lf.z < float(st["z0"]) + 0.05 and lf.z > float(st["z1"]) - 0.05:
+			var sto := float(L["sto"])
+			var part := lf.y / sto - floorf((lf.y + 0.02) / sto)
 			if part > 0.02 and part < 0.98:
-				var up := fb >= 0 and fb * HouseShell.STOREY > lf.y
-				return xf * Vector3(float(st["x0"]) + 0.43, lf.y, float(st["z1"]) - 0.5 if up else float(st["z0"]) + 0.5)
+				var up := fb >= 0 and fb * sto > lf.y
+				return xf * Vector3(clampf(lf.x, sx - 0.45, sx + 0.45) if L["big"] else sx, lf.y, float(st["z1"]) - 0.5 if up else float(st["z0"]) + 0.5)
 		var r: HouseKit.Rm = L["rooms"][fa]
 		var me := Vector2(lf.x, lf.z)
 		var goal := Vector2(lt.x, lt.z)
 		if fb != fa:
 			if fb > fa or fa > 0:
 				var up := fb > fa
-				goal = Vector2(float(st["x0"]) + 0.43, float(st["z0"]) + 0.38 if up else float(st["z1"]) - 0.38)
-				if me.distance_to(goal) < 0.22 or absf(me.x - goal.x) < 0.16 and absf(me.y - goal.y) < 0.4:
+				goal = Vector2(sx, float(st["z0"]) + 0.38 if up else float(st["z1"]) - 0.38)
+				if me.distance_to(goal) < 0.22 or absf(me.x - goal.x) < 0.16 and absf(me.y - goal.y) < 0.6:
 					return xf * Vector3(goal.x, lf.y, float(st["z1"]) if up else float(st["z0"]))
 			else:
 				var q := (out["inv"] as Transform3D) * lf
@@ -743,7 +775,7 @@ func push_out(at: Vector3) -> Vector3:
 		l.z = clampf(l.z, -float(h["D"]) * 0.5 + 0.2 + R, float(h["D"]) * 0.5 - 0.2 - R)
 		var f := floor_of(L, at + Vector3(0, 0.1, 0))
 		var st := HouseKit.stair(h)
-		if f < 0 or not st.is_empty() and l.x < float(st["x1"]) and l.z < float(st["z0"]) + 0.3 and l.z > float(st["z1"]) - 0.3:
+		if f < 0 or not st.is_empty() and l.x < float(st["x1"]) and l.x > float(st["x0"]) - 0.12 and l.z < float(st["z0"]) + 0.3 and l.z > float(st["z1"]) - 0.3:
 			return (L["xf"] as Transform3D) * l
 		for b: Rect2 in (L["rooms"][f] as HouseKit.Rm).blocks:
 			var c := b.get_center()
@@ -784,13 +816,13 @@ func _lights(L: Dictionary) -> void:
 			r.root.add_child(lt)
 			(L["lamps"] as Array).append([lt, float(q["e"]), q["k"], (L["lamps"] as Array).size() * 1.9, main])
 			main = false
-		if r.pts.has("lua"):
+		for fire: Vector3 in r.fires:
 			var n := r.root.get_child_count()
-			(world.get("north") as NorthTribe)._flame(r.root, r.pts["lua"], 0.30, 22.0)
+			(world.get("north") as NorthTribe)._flame(r.root, fire, 0.30, 22.0)
 			for i in range(n, r.root.get_child_count()):
 				(L["flames"] as Array).append(r.root.get_child(i))
 		var pr := ReflectionProbe.new()
-		var tall := r.h + (0.42 * float(r.home["W"]) if HouseKit._open_roof(r) else 0.0)
+		var tall := r.h + (HouseSkin._rise(int(r.home["W"])) - 0.6 if HouseKit._open_roof(r) else 0.0)
 		pr.position = Vector3(0, tall * 0.5, 0)
 		pr.size = Vector3(r.hx * 2.0 + 0.24, tall + 0.12, r.hz * 2.0 + 0.24)
 		pr.interior = true
@@ -820,7 +852,7 @@ func _day_light(L: Dictionary) -> void:
 	for i in (L["probes"] as Array).size():
 		var pr: ReflectionProbe = L["probes"][i]
 		pr.ambient_color = Color(0.29, 0.31, 0.40).lerp(Color(0.66, 0.63, 0.58), day)
-		pr.ambient_color_energy = lerpf(lerpf(0.32, 0.95, float(L.get("eye", 0.0))), 1.05, day)
+		pr.ambient_color_energy = lerpf(lerpf(0.32, 0.95, float(L.get("eye", 0.0))), 1.05 if not L["big"] else 1.5, day)
 	for n: Node3D in L["flames"]:
 		n.visible = L["lit"] or n is GPUParticles3D and up
 
@@ -888,10 +920,11 @@ func _stock(L: Dictionary) -> void:
 			var i := (L["holds"] as Array).size()
 			(L["holds"] as Array).append({"f": r.fl, "h": q, "items": [], "done": (got[2] as Array).has(i), "i": i})
 	var holds: Array = L["holds"]
-	var rest := float(BUDGET[rk]) * rng.randf_range(0.75, 1.25)
+	var lux := 3 if L["big"] else rk          # hàng trong BUDGET, RARE, LEGEND, CHART
+	var rest := float(BUDGET[lux]) * rng.randf_range(0.75, 1.25)
 	var loot: Array = L["loot"]
 	if not holds.is_empty():
-		for k in 1 + rk / 2:
+		for k in 1 + lux / 2 + lux / 3:
 			var n := rng.randi_range([3, 8, 18][rk], [8, 18, 40][rk])
 			rest -= n
 			_hide(L, rng, {"id": "tien", "n": n})
@@ -899,9 +932,9 @@ func _stock(L: Dictionary) -> void:
 			_hide(L, rng, {"id": "thu", "n": rng.randi() % LETTERS.size()})
 		if rng.randf() < [0.04, 0.12, 0.10][rk]:
 			_hide(L, rng, {"id": "khoa", "n": 0})
-		if rng.randf() < [0.0, 0.03, 0.10][rk]:
+		if rng.randf() < CHART[lux]:
 			_hide(L, rng, {"id": "ban_do", "n": 0})
-	for turn in 22:
+	for turn in 34 if L["big"] else 22:
 		var list: Array = []
 		var sum := 0.0
 		for id: String in ITEMS:
@@ -936,9 +969,48 @@ func _stock(L: Dictionary) -> void:
 			rest -= 3.0
 			continue
 		rest -= float(ITEMS[id]["v"])
+	_rare(L, lux, got[1])
 	for q: Dictionary in holds:
 		if q["done"]:
 			_open_parts(q, 1.0)
+
+
+## Đồ hiếm, huyền thoại: xếp sau cùng để không xê dịch số thứ tự các món thường (sổ trộm ghi theo số). Đổi theo từng đợt đồ mới.
+func _rare(L: Dictionary, lux: int, got: Array) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%s hiem %d" % [L["id"], int(Game.day_count) / RESTOCK])
+	var tiers: Array = []
+	if rng.randf() < LEGEND[lux]:
+		tiers.append(2)
+	if rng.randf() < RARE[lux]:
+		tiers.append(1)
+		if lux == 3 and rng.randf() < 0.35:
+			tiers.append(1)
+	var used: Array = []
+	for b: int in tiers:
+		var ids: Array = ITEMS.keys().filter(func(k: String) -> bool: return int(ITEMS[k].get("b", 0)) == b and not used.has(k))
+		var sum := 0.0
+		for k: String in ids:
+			sum += float(ITEMS[k]["w"])
+		var x := rng.randf() * sum
+		var id := str(ids[-1])
+		for k: String in ids:
+			x -= float(ITEMS[k]["w"])
+			if x <= 0.0:
+				id = k
+				break
+		used.append(id)
+		var spots: Array = ITEMS[id]["at"]
+		var free: Array = (L["tops"] as Array).filter(func(t: Dictionary) -> bool: return not t["used"] and spots.has(t["k"]))
+		if not free.is_empty() and (rng.randf() < 0.5 or not spots.has("kin")):
+			var t: Dictionary = free[rng.randi() % free.size()]
+			t["used"] = true
+			var q := {"id": id, "n": 1, "i": (L["loot"] as Array).size(), "f": t["f"], "p": t["p"], "node": null}
+			(L["loot"] as Array).append(q)
+			if not got.has(q["i"]):
+				q["node"] = _show_item(L, q, float(t["yaw"]))
+		elif not (L["holds"] as Array).is_empty():
+			_hide(L, rng, {"id": id, "n": 1})
 
 
 func _hide(L: Dictionary, rng: RandomNumberGenerator, q: Dictionary) -> void:
@@ -1000,6 +1072,8 @@ static func item_node(id: String) -> Node3D:
 					var a := TAU * i / 9.0
 					b.cyl(GeoKit.flat("am2_ngoc", Color(0.92, 0.89, 0.82), 0.2), Vector3(cos(a) * 0.035 - 0.02, 0.073, sin(a) * 0.028), Vector3(cos(a) * 0.035 - 0.02, 0.083, sin(a) * 0.028), 0.006, 0.005, 6, true)
 				b.cyl(HallKit.mt("gold"), Vector3(0.045, 0.073, 0.01), Vector3(0.045, 0.080, 0.01), 0.017, 0.017, 10, true)
+			"tuong_dong", "ong_nhom", "ngoc_trai", "dong_ho_bien", "chen_vua", "vuong_mien", "kim_cuong":
+				RareLoot.build(b, id)
 			_:
 				b.cyl(HallKit.mt("gold"), Vector3.ZERO, Vector3(0, 0.01, 0), 0.013, 0.013, 10, true)
 		_item_mesh[id] = b.commit()
@@ -1026,6 +1100,8 @@ func _open_parts(q: Dictionary, k: float) -> void:
 
 ## Ai ở nhà lúc này: [{f, row}].
 func _household(L: Dictionary) -> Array:
+	if L["big"]:
+		return _manor_folk(L)
 	var id := str(L["id"])
 	var q := absi(hash(id + "ho"))
 	var h := _hour()
@@ -1069,6 +1145,32 @@ func _household(L: Dictionary) -> Array:
 	return out
 
 
+## Dinh thự lúc nào cũng có người: hai lính tuần tầng trệt, một lính trên lầu, người giúp việc; đêm ông bà chủ ngủ trên lầu.
+func _manor_folk(L: Dictionary) -> Array:
+	var q := absi(hash(str(L["id"]) + "ho"))
+	var h := _hour()
+	var night := h >= 21.5 or h < 6.0
+	var out: Array = []
+	for i in 3:
+		out.append({"f": i / 2, "row": {"job": "tuan", "jobs": ["tuan"], "fit": HumanOutfit.linh_o(L["isl"]), "seed": (q / 5 + i * 17) % 60, "fem": -1, "kid": false, "brave": true, "guard": true}})
+	if not night:
+		out.append({"f": 0, "row": {"job": "bep", "jobs": ["bep", "dung"], "fit": "villager", "seed": q % 60, "fem": 1, "kid": false, "brave": false}})
+	var beds: Array = []
+	for b: Dictionary in (L["rooms"][-1] as HouseKit.Rm).beds:
+		beds.append(b)
+	var busy := absi(hash(str(L["id"]) + "ngay%d" % int(Game.day_count))) % 10 < 5 and not night and h < 18.0
+	for i in 2:
+		var row := {"job": "ngoi", "jobs": ["ngoi", "viet", "dung"], "fit": Halls.COAT, "seed": (q / 7 + i * 13) % 60, "fem": i, "kid": false, "brave": i == 0 and q % 3 == 0}
+		if night:
+			if beds.is_empty():
+				break
+			row["bed"] = beds.pop_front()
+			out.append({"f": int(L["h"]["floors"]) - 1, "row": row})
+		elif not (busy and i == 0):
+			out.append({"f": 1, "row": row})
+	return out
+
+
 func _people(J: Dictionary, L: Dictionary) -> void:
 	J["crowd"] = []
 	var by := {}
@@ -1080,7 +1182,7 @@ func _people(J: Dictionary, L: Dictionary) -> void:
 		var cr := HomeCrowd.new()
 		cr.name = "HomeCrowd"
 		add_child(cr)
-		var xf := (L["xf"] as Transform3D) * Transform3D(Basis(), Vector3(0, f * HouseShell.STOREY, 0))
+		var xf := (L["xf"] as Transform3D) * Transform3D(Basis(), Vector3(0, f * float(L["sto"]), 0))
 		cr.home = L
 		cr.fl = f
 		cr.begin(world, self, {"id": "%s/%d" % [L["id"], f], "home": L["id"], "isl": L["isl"], "xf": xf, "inv": xf.affine_inverse()}, L["rooms"][f], (L["rooms"][f] as HouseKit.Rm).grid, by[f])
@@ -1121,8 +1223,38 @@ func guilty() -> bool:
 	return _crime > 0.0 or not here.is_empty()
 
 
+var yard: Island = null            # đang đứng trong sân dinh thự của đảo này (_scan)
+var _scold_t := -99.0                 # lính vừa quát đuổi ra khỏi sân lúc nào
+var _alerted: Array = []           # lính dinh thự đã nhận mặt trong vụ này (mỗi người cộng thêm truy nã một lần)
+
+const HEAT_MANOR := 2.0            # bị bắt gặp trong dinh thự: truy nã tăng gấp đôi nhà thường
+const HEAT_GUARD := 0.35           # thêm cho mỗi lính dinh thự nhận mặt
+
+
+## Chỉ mới lảng vảng trong sân, chưa cạy phá gì.
+func _loiter() -> bool:
+	return yard != null and here.is_empty() and _crime <= 0.0
+
+
+static func _is_guard(c: Crowd.Citizen) -> bool:
+	return c.kind == "guard" or c is HallCrowd.Clerk and bool((c as HallCrowd.Clerk).row.get("guard", false))
+
+
+## Lính quát người lạ vào sân. Trả true nếu mới là lần nhắc, chưa bắt.
+func _warned(c: Crowd.Citizen) -> bool:
+	if _t - _scold_t < 5.0:
+		return true
+	if _t - _scold_t < 40.0:
+		return false
+	_scold_t = _t
+	c.look_target = _ch
+	Game.say(tr("“Đất tư! Bước ra ngoài ngay, không thì đừng trách.”"))
+	return true
+
+
 func _witness(dt: float) -> void:
-	if not on_foot() or _ch.hidden or not guilty():
+	var loiter := _loiter()
+	if not on_foot() or _ch.hidden or not guilty() and not loiter:
 		if not _seen.is_empty():
 			_seen.clear()
 		return
@@ -1132,7 +1264,7 @@ func _witness(dt: float) -> void:
 	var now := {}
 	for cr_v: Variant in world.get("crowds"):
 		var cr := cr_v as Crowd
-		if not cr.visible or not cr.ready_done:
+		if not cr.visible or not cr.ready_done or loiter and not cr is ManorWatch:
 			continue
 		for c_v: Variant in cr.people:
 			if not is_instance_valid(c_v):
@@ -1141,7 +1273,7 @@ func _witness(dt: float) -> void:
 			if c == unaware or c.dead or c.flee_t > 0.0 or not c.visible or c is HallCrowd.Clerk and ((c as HallCrowd.Clerk).ko_t > 0.0 or (c as HallCrowd.Clerk).state in ["ngu", "day"]):
 				continue
 			var d := c.global_position.distance_to(p)
-			var far := 20.0 if c.kind == "guard" else 14.0
+			var far := 20.0 if _is_guard(c) else 14.0
 			if d > far * lerpf(1.0, 0.55, clampf(dark, 0.0, 1.0)) or absf(c.global_position.y - p.y) > 6.0:
 				continue
 			var to := (p - c.global_position) * Vector3(1, 0, 1)
@@ -1151,7 +1283,9 @@ func _witness(dt: float) -> void:
 				continue
 			var k := clampf(1.9 - d / 7.0, 0.35, 1.9) * _ch.visibility() * lerpf(1.0, 0.6, clampf(dark, 0.0, 1.0)) * (1.35 if cr is HomeCrowd else 1.0)
 			now[c] = float(_seen.get(c, 0.0)) + dt * k * 1.15
-			if float(now[c]) >= 1.0:
+			if float(now[c]) >= 1.0 and loiter and _warned(c):
+				now[c] = 0.3
+			elif float(now[c]) >= 1.0:
 				_seen = now
 				caught(c, cr)
 				return
@@ -1168,13 +1302,17 @@ func caught(who: Node3D, cr: Crowd) -> void:
 	log_.append(["thay", str(who.get("kind")), cr is HomeCrowd])
 	_mark(who, 1.0, true)
 	if _hot.is_empty() or str(_hot["id"]) != str(L.get("id", "")):
-		world.call("_add_notoriety", 1.0, crime_why if crime_why != "" else tr("trộm nhà dân"))
-		_hot = {"id": str(L.get("id", "")), "t": 45.0}
+		var rich := yard != null or bool(L.get("big", false))
+		_alerted.clear()
+		world.call("_add_notoriety", HEAT_MANOR if rich and not _loiter() else 1.0, crime_why if crime_why != "" else tr("đột nhập dinh thự") if rich else tr("trộm nhà dân"))
+		_hot = {"id": str(L.get("id", "")), "t": 45.0, "rich": rich}
 	_hot["t"] = 45.0
 	_seen.clear()
 	var c := who as Crowd.Citizen
-	if c.kind == "guard":
-		cr._turn_hostile(c, _ch)
+	if _is_guard(c):
+		_known(c, cr)
+		if cr is HomeCrowd:
+			Game.say(tr("“Có kẻ đột nhập! Bắt lấy nó!”"))
 	else:
 		(world.get("civ") as Civilians)._scream([who])
 		Game.say(tr("“Trộm! Có trộm! Lính đâu!”"))
@@ -1186,8 +1324,25 @@ func caught(who: Node3D, cr: Crowd) -> void:
 		var o := o_v as Crowd
 		if not (o is HallCrowd) and o.visible and o.ready_done:
 			o.call_guards(p, 60.0)
+		elif o is HomeCrowd and (o as HomeCrowd).home == L and o.ready_done:
+			# Lính cùng tầng nghe la là chạy tới.
+			for g_v: Variant in o.people.duplicate():
+				if is_instance_valid(g_v) and _is_guard(g_v) and g_v != who and absf((g_v as Node3D).global_position.y - p.y) < 1.8:
+					_known(g_v, o)
 	if lock != null:
 		_stop_act()
+
+
+## Một lính nhận mặt kẻ trộm: rút kiếm; lính dinh thự thì mỗi người thêm một phần truy nã.
+func _known(c: Crowd.Citizen, cr: Crowd) -> void:
+	if (cr is ManorWatch or cr is HomeCrowd) and not _alerted.has(c.get_instance_id()):
+		_alerted.append(c.get_instance_id())
+		if _alerted.size() > 1:
+			world.call("_add_notoriety", HEAT_GUARD, tr("lính dinh thự nhận mặt"))
+	if cr is HomeCrowd:
+		(cr as HomeCrowd).guard_up(c as HallCrowd.Clerk, _ch)
+	else:
+		cr._turn_hostile(c, _ch)
 
 
 func _near_home(p: Vector3) -> Dictionary:
@@ -1216,12 +1371,12 @@ func _hunt_step(dt: float) -> void:
 	var eye := _ch.global_position + Vector3(0, 1.2, 0)
 	for cr_v: Variant in world.get("crowds"):
 		var cr := cr_v as Crowd
-		if cr is HallCrowd or not cr.visible or not cr.ready_done:
+		if cr is HallCrowd and not cr is HomeCrowd or not cr.visible or not cr.ready_done:
 			continue
 		for c_v: Variant in cr.people.duplicate():
-			if is_instance_valid(c_v) and (c_v as Crowd.Citizen).kind == "guard" and (c_v as Node3D).global_position.distance_to(eye) < 16.0 \
+			if is_instance_valid(c_v) and _is_guard(c_v) and (c_v as Node3D).global_position.distance_to(eye) < 16.0 \
 					and bool(world.call("line_clear", (c_v as Node3D).global_position + Vector3(0, 1.6, 0), eye)):
-				cr._turn_hostile(c_v, _ch)
+				_known(c_v, cr)
 
 
 func _mark(who: Node3D, k: float, hot := false) -> void:
@@ -1428,7 +1583,7 @@ func foot_options(p: Vector3) -> Array:
 					out.append([d, 1.35, _opt(tr("[F] Trèo vào cửa sổ"), climb.bind(L, e, true))])
 		if f < 0:
 			continue
-		var l := (L["inv"] as Transform3D) * p - Vector3(0, f * HouseShell.STOREY, 0)
+		var l := (L["inv"] as Transform3D) * p - Vector3(0, f * float(L["sto"]), 0)
 		for q: Dictionary in L["holds"]:
 			if q["done"] or int(q["f"]) != f:
 				continue
@@ -1618,7 +1773,7 @@ func _hard(L: Dictionary, q: Dictionary) -> bool:
 
 func search(L: Dictionary, q: Dictionary) -> void:
 	var hd: Dictionary = q["h"]
-	var fx := (L["xf"] as Transform3D) * Transform3D(Basis(), Vector3(0, int(q["f"]) * HouseShell.STOREY, 0))
+	var fx := (L["xf"] as Transform3D) * Transform3D(Basis(), Vector3(0, int(q["f"]) * float(L["sto"]), 0))
 	var at := fx * (hd["at"] as Vector3)
 	var stand := fx * (hd["p"] as Vector3)
 	if _hard(L, q):
@@ -1655,7 +1810,7 @@ func _found(L: Dictionary, q: Dictionary) -> void:
 
 
 func grab(L: Dictionary, q: Dictionary) -> void:
-	var at := (L["xf"] as Transform3D) * ((q["p"] as Vector3) + Vector3(0, int(q["f"]) * HouseShell.STOREY, 0))
+	var at := (L["xf"] as Transform3D) * ((q["p"] as Vector3) + Vector3(0, int(q["f"]) * float(L["sto"]), 0))
 	_begin(L, "lay", 0.62, "PickUp_Table" if (q["p"] as Vector3).y < 1.2 else "Interact", at, func() -> void:
 		if q.get("node") != null and is_instance_valid(q["node"]) and _take(L, q):
 			(q["node"] as Node).queue_free()
@@ -1678,10 +1833,16 @@ func _take(L: Dictionary, q: Dictionary) -> bool:
 		"khoa":
 			(world.get("hud") as HUD).show_dialogue(tr(str(EXTRA["khoa"])), _tip(L, true))
 		"ban_do":
-			world.call("maybe_map_piece", 1.0)
+			var tin := Charts.learn(world, "nha_giau" if L["big"] else "nha")
+			Game.say(tin if tin != "" else tr("Tờ giấy cũ nhoè hết chữ."))
 		_:
 			(book()["sack"] as Array).append([id, str((L["isl"] as Island).def.get("id", ""))])
-			Game.say(tr("Lấy được: %s") % tr(str(ITEMS[id]["name"])))
+			var b := int(ITEMS[id].get("b", 0))
+			if b > 0:
+				Sfx.play("rare_loot")
+				Game.say((tr("Đồ huyền thoại: %s, đáng %d vàng. %s") if b == 2 else tr("Đồ hiếm: %s, đáng %d vàng. %s")) % [tr(str(ITEMS[id]["name"])), int(ITEMS[id]["v"]), tr(str(ITEMS[id]["d"]))])
+			else:
+				Game.say(tr("Lấy được: %s") % tr(str(ITEMS[id]["name"])))
 	log_.append(["lay", id])
 	return true
 

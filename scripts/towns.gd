@@ -258,7 +258,7 @@ class TownBuild:
 	## Một căn nhà (gộp mesh) nếu chỗ còn trống. face = hướng mặt tiền.
 	func house(p: Vector2, face: Vector2, W: int, D: int, floors: int, brick: bool) -> bool:
 		var r := maxf(W, D) * 0.55
-		if not is_open(p, r):
+		if not is_open(p, r) or HouseShell.hits(I.homes, p, yaw_of(face), W, D, 0.5):
 			return false
 		if I._merge_house(lots, p, yaw_of(face), W, D, floors, brick, variant):
 			variant += 1
@@ -275,8 +275,8 @@ class TownBuild:
 		var t := step * 0.5
 		while t < L - step * 0.3:
 			for sx: float in sides:
-				var W: int = [4, 4, 6][rng.randi() % 3]
-				var D: int = [6, 8][rng.randi() % 2]
+				var W: int = [6, 6, 8][rng.randi() % 3]
+				var D: int = [8, 8, 10][rng.randi() % 3]
 				house(a + dir * t + nrm * sx * (off + D * 0.5), -nrm * sx, W, D, 1 + rng.randi() % floors_max, rng.randf() < brick_p)
 			t += step
 
@@ -351,7 +351,7 @@ class TownBuild:
 
 	## Đặt dân (NPC nói chuyện được).
 	func npc(p: Vector2, outfit: String, display: String, role: String, lines: Array) -> void:
-		I._add_npc(p, outfit, display, role, lines)
+		I._add_npc(I.free_spot(p, 0.4), outfit, display, role, lines)      # nhà to ra: đừng đứng lẫn vào tường
 
 	# ----- O4c: góc chụp, điểm soát va chạm (kịch bản "cities" trong world.gd đọc các meta này) -----
 
@@ -469,13 +469,13 @@ class TownBuild:
 		var _yq := yq
 		# Nhà: dọc đại lộ (trừ chỗ phố ngang / quảng trường), phố ngang, phố dọc.
 		for seg: Array in [[60.0, 93.0], [107.0, 131.0], [189.0, 208.0], [222.0, 240.0]]:
-			street(P(seg[0], 0.0), P(seg[1], 0.0), 4.4, 10.0, 3, 0.45)
+			street(P(seg[0], 0.0), P(seg[1], 0.0), 4.4, 11.0, 3, 0.45)
 		for a2: float in [100.0, 215.0]:
 			for seg2: Array in [[-102.0, -58.0], [-46.0, -6.0], [6.0, 46.0], [58.0, 102.0]]:
-				street(P(a2, seg2[0]), P(a2, seg2[1]), 3.6, 11.0, 2, 0.35)
+				street(P(a2, seg2[0]), P(a2, seg2[1]), 3.6, 12.0, 2, 0.35)
 		for sg2: float in [-1.0, 1.0]:
 			for seg3: Array in [[62.0, 94.0], [106.0, 152.0], [168.0, 209.0], [221.0, 236.0]]:
-				street(P(seg3[0], 52.0 * sg2), P(seg3[1], 52.0 * sg2), 3.2, 12.0, 2, 0.35)
+				street(P(seg3[0], 52.0 * sg2), P(seg3[1], 52.0 * sg2), 3.2, 12.5, 2, 0.35)
 		# Kho hàng ven bến bên phải.
 		for k in 2:
 			house(P(34.0 + k * 14.0, 64.0), -side, 6, 8, 1, true)
@@ -667,21 +667,21 @@ class TownBuild:
 		probe("vonghai_chapel", CH + out * 12.0 + side * 3.0, -out, 4.5)
 		probe("vonghai_fountain", K + out * 16.0, -out, 3.0)
 		# Nhà dọc phố vòng (hai bên), chừa bốn ngả.
-		for k in 32:
-			var ang := TAU * k / 32.0 + step * 0.25
+		for k in 22:
+			var ang := TAU * k / 22.0 + step * 0.25
 			var dir := Vector2.from_angle(ang)
 			var rel := absf(wrapf(ang - af, -PI, PI))
 			if rel < 0.26 or absf(rel - PI * 0.5) < 0.2 or rel > PI - 0.26:
 				continue
 			for sx: float in [-1.0, 1.0]:
-				var D: int = 6
-				var W: int = [4, 4, 6][rng.randi() % 3]
+				var D: int = 8
+				var W: int = [6, 6, 8][rng.randi() % 3] if sx > 0.0 else 6
 				var r := 40.0 + sx * (4.0 + D * 0.5)
 				house(K + dir * r, -dir * sx, W, D, 1 + rng.randi() % 2, rng.randf() < 0.55)
 		# Khu phố dưới: dọc đường dốc và phố ngang.
-		street(P(48.0, 0.0), P(118.0, 0.0), 4.4, 9.0, 2, 0.4)
+		street(P(48.0, 0.0), P(118.0, 0.0), 4.4, 11.0, 2, 0.4)
 		for seg: Array in [[-100.0, -8.0], [8.0, 100.0]]:
-			street(P(66.0, seg[0]), P(66.0, seg[1]), 3.4, 9.0, 2, 0.3)
+			street(P(66.0, seg[0]), P(66.0, seg[1]), 3.4, 11.0, 2, 0.3)
 		# Vườn và ruộng ngoài tường hai bên đồi.
 		for sg2: float in [-1.0, 1.0]:
 			var G := P(168.0, 124.0 * sg2)
@@ -690,7 +690,7 @@ class TownBuild:
 				for k2 in 4:
 					var q := G - out * (9.0 + r2 * 5.5) + side * sg2 * (-7.5 + k2 * 5.0)
 					prop(Island.NATURE + "tree_default.glb", q, rng.randf() * TAU, rng.randf_range(2.6, 3.4), 0.3, 2.5)
-			house(G + out * 6.0 - side * sg2 * 16.0, side * sg2, 4, 4, 1, false)
+			house(G + out * 6.0 - side * sg2 * 16.0, side * sg2, 6, 6, 1, false)
 		# Đèn: dốc lên thành, phố vòng.
 		for la: float in [60.0, 84.0, 108.0]:
 			for sx2: float in [-1.0, 1.0]:
@@ -772,7 +772,7 @@ class TownBuild:
 		probe("salt_cone", pc - out * 19.5 - out * 4.5, out, 3.6)
 		# Nhà dọc xóm (song song bờ), chừa lối ra ruộng muối.
 		claim(c + out * 6.0, 4.0)
-		street(c - side * 44.0, c + side * 44.0, 3.6, 10.0, 1, 0.2)
+		street(c - side * 44.0, c + side * 44.0, 3.6, 11.0, 1, 0.2)
 		# Hai lán mái rơm chứa muối + một lán nhỏ cạnh ruộng.
 		for sg: float in [-1.0, 1.0]:
 			var sp := c + out * 18.0 + side * (sg * 24.0)
@@ -828,7 +828,7 @@ class TownBuild:
 		EuroProps.guild_hall(I, b, c + side * 46.0 - out * 14.0, out, 7.0, 5.0)
 		view_from("pottery_guild", c + side * 46.0 - out * 14.0, 3.6, out * 0.85 + side * 0.5, 17.0, 3.0)
 		claim(c + side * 46.0 - out * 14.0, 7.0)
-		street(c - side * 56.0, c + side * 56.0, 3.8, 10.0, 2, 0.3)
+		street(c - side * 56.0, c + side * 56.0, 3.8, 11.0, 2, 0.3)
 		# Ba lò hình chai xếp hàng trên sườn đồi sau làng (nền 34 m), lò đầu quay cửa xuống dốc, hai lò sau quay về làng.
 		var kl: Array = fr["kiln"]
 		var k0: Vector2 = kl[0]
@@ -933,7 +933,7 @@ class TownBuild:
 		claim(trays, 7.5)
 		for ang: float in [0.0, 45.0, 135.0, 180.0, 225.0, 315.0]:
 			var dir := out.rotated(deg_to_rad(ang))
-			house(c + dir * 22.0, -dir, [4, 6][rng.randi() % 2], 6, 1 + (1 if rng.randf() < 0.3 else 0), rng.randf() < 0.25)
+			house(c + dir * 22.0, -dir, [6, 8][rng.randi() % 2], 8, 1 + (1 if rng.randf() < 0.3 else 0), rng.randf() < 0.25)
 		thatch_shed(c - out * 9.0, out, 6.0, 8.0)
 		EuroProps.wine_press(I, b, c - out * 9.0 - side * 1.6, yaw_out)
 		for kb in 3:

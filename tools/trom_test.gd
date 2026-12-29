@@ -169,7 +169,7 @@ static func _kieu(w: Node) -> void:
 		print("KIEU ", th, " ", h["id"], " ", h["W"], "x", h["D"], "x", h["floors"], " muc=", L["rank"], " tang=", f, " ", n, " ", B.stats[L["id"]], " do=", (L["loot"] as Array).map(func(e: Dictionary) -> String: return e["id"]))   # no-tr
 		await w._wait(0.8)
 		cam.fov = 82.0
-		var y := f * 3.0
+		var y := f * float(L["sto"])
 		var k := 0
 		for sg: float in [1.0, -1.0]:
 			# Đứng ở chỗ trống gần góc phòng nhất, ngang tầm mắt, nhìn sang góc đối diện.
@@ -200,11 +200,11 @@ static func _key(name: String, on: bool) -> void:
 		Input.action_release(name)
 
 
-## Nhà đầu tiên hợp điều kiện: [đảo, nhà].
-static func _home(w: Node, ok: Callable, skip := 0) -> Array:
+## Nhà đầu tiên hợp điều kiện: [đảo, nhà]. big: tìm trong các dinh thự (tầng cao 3,6 m, có lính), không thì bỏ qua chúng.
+static func _home(w: Node, ok: Callable, skip := 0, big := false) -> Array:
 	for isl: Island in w.islands:
 		for h: Dictionary in isl.homes:
-			if Burglary.usable(h) and ok.call(h):
+			if HouseShell.manor(h) == big and Burglary.usable(h) and ok.call(h):
 				if skip <= 0:
 					return [isl, h]
 				skip -= 1
@@ -549,11 +549,11 @@ static func _rob_all(w: Node, L: Dictionary) -> void:
 	var B := _burg(w)
 	for q: Dictionary in L["loot"]:
 		if q.get("node") != null:
-			w.character.place((L["xf"] as Transform3D) * ((q["p"] as Vector3) * Vector3(1, 0, 1) + Vector3(0, int(q["f"]) * 3.0 + 0.05, 0)), 0.0)
+			w.character.place((L["xf"] as Transform3D) * ((q["p"] as Vector3) * Vector3(1, 0, 1) + Vector3(0, int(q["f"]) * float(L["sto"]) + 0.05, 0)), 0.0)
 			B.grab(L, q)
 			await w._wait(0.75)
 	for q: Dictionary in L["holds"]:
-		w.character.place((L["xf"] as Transform3D) * ((q["h"]["p"] as Vector3) + Vector3(0, int(q["f"]) * 3.0 + 0.05, 0)), 0.0)
+		w.character.place((L["xf"] as Transform3D) * ((q["h"]["p"] as Vector3) + Vector3(0, int(q["f"]) * float(L["sto"]) + 0.05, 0)), 0.0)
 		await w._wait(0.05)
 		q["mo"] = true
 		B.search(L, q)
@@ -649,7 +649,7 @@ static func _thay(w: Node) -> void:
 	_quiet(w)
 	var town: Crowd = null
 	for c0: Crowd in w.crowds:
-		if not (c0 is HallCrowd) and c0.isl == q[0]:
+		if not (c0 is HallCrowd or c0 is ManorWatch) and c0.isl == q[0]:
 			town = c0
 	L = await _at(w, q, "truoc", 0.9)
 	e = B.entry(L, "truoc")
@@ -756,28 +756,29 @@ static func _lau(w: Node) -> void:
 	_quiet(w)
 	_clear_street(w, true)
 	var ch: PlayerCharacter = w.character
-	for D: int in [4, 6, 8]:
+	for D: int in [6, 8, 10, 14]:
 		for fl: int in [2, 3]:
-			var q := _home(w, func(h: Dictionary) -> bool: return int(h["floors"]) == fl and int(h["D"]) == D)
+			var q := _home(w, func(h: Dictionary) -> bool: return int(h["floors"]) == fl and int(h["D"]) == D, 0, D == 14)
 			if q.is_empty():
 				continue
 			var L := await _at(w, q, "", 1.0)
 			var xf: Transform3D = L["xf"]
+			var H := float(L["sto"])
 			var st := HouseKit.stair(q[1])
 			var x := float(st["x0"]) + 0.43
 			var ok := true
 			var info := ""
 			for f in fl - 1:
-				ch.place(xf * Vector3(x, f * 3.0 + 0.05, float(st["z0"]) + 0.42), 0.0)
+				ch.place(xf * Vector3(x, f * H + 0.05, float(st["z0"]) + 0.42), 0.0)
 				await w._wait(0.2)
 				var t := await _walk(w, xf * Vector3(x, 0, float(st["z1"]) - 0.36), 6.0)
 				await w._wait(0.25)
 				var y := ch.global_position.y - xf.origin.y
-				var up := absf(y - (f + 1) * 3.0) < 0.12 and B.floor_of(L, ch.global_position) == f + 1
+				var up := absf(y - (f + 1) * H) < 0.12 and B.floor_of(L, ch.global_position) == f + 1
 				await _walk(w, xf * Vector3(x, 0, float(st["z0"]) + 0.42), 6.0)
 				await w._wait(0.25)
 				var y2 := ch.global_position.y - xf.origin.y
-				ok = ok and up and absf(y2 - f * 3.0) < 0.12
+				ok = ok and up and absf(y2 - f * H) < 0.12
 				info += " len t=%.1f y=%.2f xuong y=%.2f" % [t, y, y2]   # no-tr
 			_ok(ok, "lau thang_%dx%dx%d" % [q[1]["W"], D, fl], info)
 	# Lính đuổi lên lầu.
@@ -898,7 +899,7 @@ static func _anh(w: Node) -> void:
 	_hour(w, 17.0)
 	_clear_street(w, true)
 	var ch: PlayerCharacter = w.character
-	var q := _home(w, func(h: Dictionary) -> bool: return int(h["floors"]) >= 2 and HouseKit.rank(h) == 2 and int(h["W"]) == 6)
+	var q := _home(w, func(h: Dictionary) -> bool: return int(h["floors"]) >= 2 and HouseKit.rank(h) == 2 and int(h["W"]) <= 8)
 	var L := await _at(w, q, "truoc", 0.9)
 	var e := B.entry(L, "truoc")
 	await w._wait(1.5)

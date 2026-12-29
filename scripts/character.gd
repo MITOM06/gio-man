@@ -2800,6 +2800,10 @@ func _deck_len(height: float, side: float, want: float) -> float:
 	return got
 
 
+var _cut_t := 0.0           # > 0: tay máy vừa bị vật chặn, đang giữ / giãn chậm
+var _house := -1.0          # HouseCam.reach(): > 0 khi đang ở trong nhà
+
+
 func _apply_cam(delta: float) -> void:
 	_do_ease(delta)
 	var indoors := _indoors()
@@ -2824,12 +2828,13 @@ func _apply_cam(delta: float) -> void:
 		want_fov = 14.0
 	var k := 1.0 - exp(-10.0 * delta)
 	arm.collision_mask = 0          # va chạm camera tính ở _guard_cam (CamGuard)
+	_house = HouseCam.reach(self)   # trong nhà: phòng hẹp, máy quay đứng gần lại và đi êm (HouseCam)
+	if _house > 0.0:
+		want_len = minf(want_len, _house)
 	if indoors:
 		want_y = (1.18 if crouching else 1.6) if aiming else 1.75
 		want_x = 0.45 if aiming else 0.0
 		want_len = _indoor_len(want_y, want_x, 1.6 if aiming else 3.2)
-	elif ship == null and level == "land" and world.get("halls") != null and not (world.get("halls") as Halls).homes.here.is_empty():
-		want_len = minf(want_len, 3.0)      # trong nhà dân: phòng hẹp, đứng gần lại cho thấy phòng
 	elif ship != null and level in ["deck", "top", "climb"] and cam_pitch > 0.0:
 		want_len = minf(want_len, _deck_len(want_y, want_x, want_len))
 	pivot.position = pivot.position.lerp(Vector3(0, want_y, 0), k)
@@ -2837,10 +2842,10 @@ func _apply_cam(delta: float) -> void:
 	camera.fov = lerpf(camera.fov, want_fov, k)
 	pivot.rotation.y = cam_yaw
 	arm.rotation.x = cam_pitch
-	_guard_cam(want_len, k)
+	_guard_cam(want_len, k, delta)
 	# Camera sát sau gáy quá thì giấu người cho khỏi che kín màn hình.
 	var at_gun: Variant = world.get("swivel_at")          # đứng súng quay: góc nhìn thứ nhất
-	human.visible = arm.spring_length > 0.85 and (at_gun == null or int(at_gun) < 0) \
+	human.visible = (HouseCam.fade(human, arm.spring_length, delta) if _house > 0.0 else arm.spring_length > 0.85 and HouseCam.fade(human, 9.0, delta)) and (at_gun == null or int(at_gun) < 0) \
 		and world.get("gun_aim_view") != true and world.get("stern_at") != true
 	FX.apply_shake(camera, true)
 	_level_cam()
@@ -2848,7 +2853,7 @@ func _apply_cam(delta: float) -> void:
 
 ## Đặt camera: từ ngực (chắc chắn ở ngoài vật) ra đầu, rồi ra sau lưng; gặp vật thì dừng trước nó.
 ## Vướng thì thu ngay, thoáng thì giãn ra từ từ.
-func _guard_cam(want_len: float, k: float) -> void:
+func _guard_cam(want_len: float, k: float, delta: float) -> void:
 	var up := Vector3.UP if ship == null else ship.visual.global_basis.y.normalized()
 	var chest := global_position + up * 1.0
 	if level in ["wall", "hull", "mantle"]:
@@ -2864,6 +2869,16 @@ func _guard_cam(want_len: float, k: float) -> void:
 		head = chest.move_toward(head, free)
 	var back := arm.global_basis.z.normalized()
 	var len := lerpf(arm.spring_length, want_len, k)
-	len = minf(len, CamGuard.clear_len(self, head, head + back * maxf(len, 0.0)))
+	if _house > 0.0:
+		len = HouseCam.step(self, head, arm.global_basis, arm.spring_length, want_len, delta)
+	else:
+		# Trên bờ, vừa bị mái hiên / tường chặn: giữ một nhịp rồi giãn chậm, không giãn ra cắt vào liên tục.
+		_cut_t = maxf(_cut_t - delta, 0.0) if ship == null else 0.0
+		if _cut_t > 0.0:
+			len = minf(len, arm.spring_length + (0.0 if _cut_t > 0.9 else delta * 1.2))
+		var clear := CamGuard.clear_len(self, head, head + back * maxf(len, 0.0))
+		if clear < len - 0.02 and ship == null:
+			_cut_t = 1.2
+		len = minf(len, clear)
 	arm.spring_length = maxf(len, 0.0)
 	camera.global_transform = Transform3D(arm.global_basis, head + back * arm.spring_length)
