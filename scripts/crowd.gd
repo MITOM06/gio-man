@@ -129,7 +129,8 @@ func ground_y(gx: float, gz: float) -> float:
 func _free_spot(p: Vector3) -> bool:
 	if p.y < 0.6 and not _on_pier(p.x, p.z):
 		return false
-	var hit := _space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, 6.0, 0), p - Vector3(0, 0.6, 0), 1))
+	# Bắt đầu cao hơn mọi mái nhà: tia sinh ra trong lòng căn nhà ba tầng thì không chạm gì, tưởng là chỗ trống.
+	var hit := _space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, 16.0, 0), p - Vector3(0, 0.6, 0), 1))
 	if hit.is_empty():
 		return true
 	return (hit["position"] as Vector3).y < p.y + 0.35

@@ -351,7 +351,7 @@ class TownBuild:
 
 	## Đặt dân (NPC nói chuyện được).
 	func npc(p: Vector2, outfit: String, display: String, role: String, lines: Array) -> void:
-		I._add_npc(p, outfit, display, role, lines)
+		I._add_npc(I.free_spot(p, 0.4), outfit, display, role, lines)      # nhà to ra: đừng đứng lẫn vào tường
 
 	# ----- O4c: góc chụp, điểm soát va chạm (kịch bản "cities" trong world.gd đọc các meta này) -----
 

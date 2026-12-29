@@ -557,6 +557,10 @@ func _village() -> void:
 		var dir: Vector2 = gardens[i]
 		var tang := Vector2(-dir.y, dir.x)
 		var at := dir * 13.0 + tang * 6.6
+		for sg: float in [6.6, -6.6, 5.4, -5.4]:      # luống rau dài 3 m, không chờm vào nhà bên
+			at = dir * 13.0 + tang * sg
+			if range(-1, 2).all(func(m: int) -> bool: return isl.clear_at(_p((at + dir * 0.75 + tang * m).x, (at + dir * 0.75 + tang * m).y), 1.0)):
+				break
 		isl.tag("vuon_rau")
 		for j in 2:
 			var q := at + dir * (j * 1.5)

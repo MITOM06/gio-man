@@ -444,12 +444,13 @@ func _set_leaf(e: Dictionary) -> void:
 
 
 ## Mặt dốc êm từ ngưỡng cửa xuống chân bậc (chân người lướt trên bậc đá, khỏi vấp).
+## Bậc cuối còn hở mặt đất tới 24 cm (HouseShell.steps): vuốt thêm một đoạn xuống đất, không thì người chơi khựng ở thềm.
 func _ramp(L: Dictionary, seg: Transform3D, ft: Vector2) -> void:
 	var cs := CollisionShape3D.new()
 	var cv := ConvexPolygonShape3D.new()
 	var pts := PackedVector3Array()
 	for x: float in [-0.74, 0.74]:
-		for q: Vector2 in [Vector2(-0.16, 0.0), Vector2(0.16, 0.0), Vector2(ft.x, ft.y), Vector2(ft.x, ft.y - 0.3), Vector2(-0.16, minf(-0.3, ft.y - 0.3))]:
+		for q: Vector2 in [Vector2(-0.16, 0.0), Vector2(0.16, 0.0), Vector2(ft.x, ft.y), Vector2(ft.x + 0.36, ft.y - 0.27), Vector2(ft.x + 0.36, ft.y - 0.4), Vector2(-0.16, minf(-0.3, ft.y - 0.4))]:
 			pts.append(seg * Vector3(x if q.x > 0.2 else x * 0.74, q.y - seg.origin.y, q.x))
 	cv.points = pts
 	cs.shape = cv

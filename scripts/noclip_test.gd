@@ -256,7 +256,7 @@ func _isles() -> void:
 				continue       # chủ quán rượu đứng trong nhà (AN4): GM_SCENE=quan xét riêng
 			var dep2 := isl2.obstacle_depth(n.global_position.x, n.global_position.z, BODY_R)
 			if dep2 > TOL and absf(n.global_position.y - isl2.ground_y(n.global_position.x, n.global_position.z)) < 0.8:
-				_hit("dân đứng trong khối", dep2, "%s %s %s" % [isl2.def.get("id", ""), n.get("role"), n.position])   # no-tr
+				_hit("dân đứng trong khối", dep2, "%s %s %s %s" % [isl2.def.get("id", ""), str(n.get("display_name")), n.position, isl2.obstacles.filter(func(o: Array) -> bool: return Island._ob_push(o, Vector2(n.global_position.x - isl2.position.x, n.global_position.z - isl2.position.z), BODY_R).length() > TOL).map(func(o: Array) -> String: return str(o[o.size() - 1]))])   # no-tr
 	_report("dân")   # no-tr
 	# Cầu tàu: tàu đậu không chạm cầu.
 	for isl3: Island in world.get("islands"):

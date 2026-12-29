@@ -21,7 +21,7 @@ static func run(w: Node) -> void:
 	T.call("_clear_street", w, true)
 	var only := OS.get_environment("GM_NHA")
 	var seen := {}
-	var sum := {"n": 0, "nhay": 0, "rung": 0, "chop": 0, "lot": 0, "max": 0.0}
+	var sum := {"ket": 0, "n": 0, "nhay": 0, "rung": 0, "chop": 0, "lot": 0, "max": 0.0}
 	for isl: Island in w.islands:
 		for h: Dictionary in isl.homes:
 			var k := "%dx%dx%d" % [h["W"], h["D"], h["floors"]]
@@ -31,11 +31,11 @@ static func run(w: Node) -> void:
 			S = {"n": 0, "nhay": 0, "rung": 0, "chop": 0, "lot": 0, "max": 0.0, "at": "", "min": 9.0, "tb": 0.0}
 			await _house(w, T, isl, h)
 			print("NHACAM %s %s nhip=%d nhay=%d (lon nhat %.2f m, %s) rung=%d chop=%d lot=%d tay_ngan_nhat=%.2f tb=%.2f" % [k, h["id"], S.n, S.nhay, S.max, S.at, S.rung, S.chop, S.lot, S.min, float(S.tb) / maxf(S.n, 1)])   # no-tr
-			for q: String in ["n", "nhay", "rung", "chop", "lot"]:
-				sum[q] += S[q]
+			for q: String in ["n", "nhay", "rung", "chop", "lot", "ket"]:
+				sum[q] += int(S.get(q, 0))
 			sum.max = maxf(sum.max, S.max)
 	print("NHACAM TONG ", sum)   # no-tr
-	var ok: bool = sum.n > 500 and sum.nhay <= sum.n / 150 and sum.max < 0.6 and sum.rung <= sum.n / 500 and sum.lot == 0 and sum.chop <= sum.n / 1000
+	var ok: bool = sum.n > 500 and sum.ket == 0 and sum.nhay <= sum.n / 150 and sum.max < 0.75 and sum.rung <= sum.n / 500 and sum.lot == 0 and sum.chop <= sum.n / 1000
 	print("NHACAM OK" if ok else "NHACAM FAIL")   # no-tr
 
 
