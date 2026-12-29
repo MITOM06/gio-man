@@ -7,7 +7,7 @@ nf="${0:A:h}/nofocus/libnofocus.dylib"
 if [ "${GM_FOCUS:-0}" != "1" ] && [ -f "$nf" ]; then
   export DYLD_INSERT_LIBRARIES="$nf"
 fi
-# ---- Giữ máy an toàn khi nhiều phiên AI cùng chạy thử (Khang dặn 28/12: tải tối đa 80%, không giữ lâu, canh nhiệt và quạt) ----
+# ---- Giữ máy an toàn khi nhiều phiên AI cùng chạy thử (Khang dặn 29/12: tải tối đa 85%, không giữ lâu, canh nhiệt và quạt) ----
 # Mọi worktree dùng chung một dãy slot: tối đa GM_SLOTS lượt Godot cùng lúc (mỗi lượt ~1,6 GB RAM, máy 16 GB);
 # lượt có cửa sổ tính 2 slot (~3,5 GB), ai tới trước vào trước, mỗi lúc một cái; RAM trống từ GM_WIN2_RAM % trở lên
 # thì cho cái thứ hai (ảnh, phim, kịch bản; còn đo FPS phải dùng GM_EXCLUSIVE). Có slot rồi mà CPU > GM_CPU_MAX %,
@@ -93,7 +93,7 @@ tired() {
 busy() {
   local idle free
   idle=$(top -l 2 -n 0 -s 1 | awk '/CPU usage/{v=$7} END{print int(v)}')
-  (( ${idle:-100} < 100 - ${GM_CPU_MAX:-80} )) && return 0
+  (( ${idle:-100} < 100 - ${GM_CPU_MAX:-85} )) && return 0
   free=$(ram_free)
   (( ${free:-100} < 12 )) && return 0
   return 1

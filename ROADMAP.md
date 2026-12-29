@@ -404,6 +404,18 @@ Khang treo máy, bảo chia subagent, chạy tới 80% sức máy và không gi�
   - [ ] `quan khong_ai_lan_vao_nhau`, `noclip` trong trận: còn lúc đạt lúc hỏng. Đo hai lượt mỗi bản: giẫm qua xác 20-51 lần ở 0.58.0, 30-32 lần ở 0.59.0 (Long Vương), sâu chừng 10 cm
 - [x] AQ8 Khung hình đứng trong bão: lần đầu thấy vòi rồng, sóng độc, tia sét sau mỗi bản cập nhật thì card hình phải dịch shader ngay lúc đó (đo với bộ nhớ đệm trống: 85, 405, 444, 160 ms). Giờ `FX.warm_up` dịch sẵn lúc vào game, shader dùng chung: còn 21-42 ms. Kịch bản `bao` (có cửa sổ)
 
+## Giai đoạn AR — hoàn thiện sau 0.59.0 (Khang giao 29/12: "tiếp tục phát triển đi", chạy tự động tới 85% sức máy, chia bớt cho HP)
+Mỗi mảng một phiên con, luật chung ở `docs/cho-ai.md`. Ưu tiên cái đã có cho đúng và mượt, không thêm nhiệm vụ mới.
+
+- [ ] AR1 Người không lấn người, không giẫm xác (phần còn lại của AQ7 và X10)
+  - `noclip` trong trận và sinh hoạt, `quan khong_ai_lan_vao_nhau`: tìm gốc, sửa cho đạt đều chứ không lúc đạt lúc hỏng
+  - Thuỷ thủ kẹt / bị nhấc lúc đổi trạm (`tautour en_bien`); cột, xà hai tàu áp mạn cắt nhau
+- [ ] AR2 Rà mọi thao tác của người chơi, sửa chỗ phi logic: quay từng động tác thành phim khung, tự xem, tự chê
+- [ ] AR3 Trên bờ: máy quay trên lầu, dinh thự ở Chu Sa và Vành Ngọc, nấp trên cát, tiếng chân lính, dân và lính phản ứng hợp lý
+- [ ] AR4 Trận biển: tàu máy lái hợp lý (không tự mắc cạn, không đâm nhau vô cớ), cú đâm tính theo cỡ tàu và độ dày vỏ, ba trùm đánh công bằng với tàu chưa nâng cấp
+- [ ] AR5 Mượt: phần còn lại của AP1, AP2; dinh thự; số node tăng dần khi chơi lâu
+- [ ] AR6 Sau khi gộp AR1–AR5: AM4 mở rộng bản đồ
+
 ## Lỗi nhỏ còn lại sau 0.54.0
 - [x] Bám tường rồi treo cứng, giữ S không xuống được (robot gặp ở Vọng Hải). Tường nhà ngang tầm sàn gác bị tính là vách đất vì `terrain_height` trả về cả sàn trong nhà: quanh các vách thử, 128 trên 281 lần bám là kẹt. Giờ chỉ tính đất đá thật, chỗ ngực áp vào phải có chỗ bám, giữ S mà hết chỗ bám thì buông xuống đất. Kịch bản `leo`: 157 lần bám, 0 kẹt
 - [x] Lính chạy tại chỗ cạnh cột buồm lúc áp mạn (`cat_song`): kẹp giữa cột và cọc nắp hầm, mỗi ba khung giật 1 cm nên tưởng còn đi được. Xét tốc độ trung bình, dò đường vòng ngay lần đầu. `playfix GM_FOE=cat_song` 8 trên 8 đạt
