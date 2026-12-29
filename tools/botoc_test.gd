@@ -45,7 +45,6 @@ static func run(world: Node) -> void:
 	(w.get("weather") as Node).call("set_state", "clear", true)
 	Game.north = {}
 	Game.frost = {}
-	Game.map_spot = {}
 	bad = []
 	var part := OS.get_environment("GM_PART")
 	var list := part.split(",") if part != "" else PackedStringArray(["cho", "dan", "bien", "noi", "dem", "luu"])

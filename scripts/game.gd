@@ -261,7 +261,16 @@ var chests_opened: Array = []
 var places: Array = []        # nơi bên đường đã ghé và đồ đã nhặt ở đó (scripts/waysides.gd)
 var last_port := 0
 var sunk_count := 0
-var notoriety := 0.0            # mức truy nã 0..4 (sao)
+var wanted: Dictionary = {}      # AQ2: mức truy nã 0..4 ở từng nước (id trong Nations.NATIONS)
+var wanted_at := ""              # đang ở vùng của nước nào ("" = biển xa); scripts/bounty.gd cập nhật, không lưu
+## Một con số cho chỗ gọi cũ. Đọc: mức ở nước tại chỗ, giữa biển xa thì mức cao nhất. Ghi: đặt mọi nước bằng nhau.
+## Tăng / giảm lúc chơi thì dùng world._add_notoriety(...) và ease_wanted(...) để chỉ đụng tới một nước.
+var notoriety: float:
+	get:
+		return wanted_by(wanted_at)
+	set(v):
+		for n: String in Nations.NATIONS:
+			wanted[n] = clampf(v, 0.0, 4.0)
 var forts: Array = []            # id các pháo đài đã chiếm (scripts/fort.gd)
 var res: Dictionary = {}         # tài nguyên trong kho tàu: go, sat, vai, duong, rum (xem scripts/economy.gd)
 var ship_upgrades: Dictionary = {}   # id tàu -> {nâng cấp: cấp}; mỗi chiếc nâng riêng
@@ -398,7 +407,34 @@ func current_spec() -> Dictionary:
 
 ## Số sao truy nã người chơi nhìn thấy (0..4). Mọi nơi dùng chung hàm này.
 func wanted_stars() -> int:
-	return int(ceil(notoriety - 0.25)) if notoriety > 0.25 else 0
+	return stars_of(notoriety)
+
+
+static func stars_of(level: float) -> int:
+	return int(ceil(level - 0.25)) if level > 0.25 else 0
+
+
+## Mức truy nã ở một nước; không phải tên nước ("" = biển xa) thì lấy nước truy nã gắt nhất.
+func wanted_by(nat: String) -> float:
+	if Nations.NATIONS.has(nat):
+		return float(wanted.get(nat, 0.0))
+	return float(wanted.get(wanted_most(), 0.0))
+
+
+## Nước đang truy nã mình gắt nhất.
+func wanted_most() -> String:
+	var best: String = Nations.NATIONS[0]
+	for n: String in Nations.NATIONS:
+		if float(wanted.get(n, 0.0)) > float(wanted.get(best, 0.0)):
+			best = n
+	return best
+
+
+## Bớt truy nã ở một nước ("" = nước tại chỗ, giữa biển xa thì nước gắt nhất). Trả về mức còn lại.
+func ease_wanted(amount: float, nat := "") -> float:
+	var n := nat if Nations.NATIONS.has(nat) else (wanted_at if Nations.NATIONS.has(wanted_at) else wanted_most())
+	wanted[n] = clampf(float(wanted.get(n, 0.0)) - amount, 0.0, 4.0)
+	return float(wanted[n])
 
 
 func add_gold(amount: int) -> void:
@@ -458,7 +494,7 @@ func save_game() -> void:
 func save_data() -> Dictionary:
 	return {
 		"gold": gold, "owned": owned, "current": current, "hp_frac": hp_frac,
-		"chests": chests_opened, "last_port": last_port, "sunk": sunk_count, "notoriety": notoriety, "forts": forts, "res": res, "ship_upgrades": ship_upgrades, "gear": gear, "day_count": day_count, "hints": hints,
+		"chests": chests_opened, "last_port": last_port, "sunk": sunk_count, "notoriety": wanted_by(""), "wanted": wanted, "forts": forts, "res": res, "ship_upgrades": ship_upgrades, "gear": gear, "day_count": day_count, "hints": hints,
 		"discovered": discovered, "viewpoints": viewpoints, "sighted": sighted, "wrecks": wrecks, "day_time": day_time, "quests": quests, "weather": weather,
 		"crew": crew, "crew_seq": crew_seq, "prisoners": prisoners, "morale": morale, "crew_boost": crew_boost, "arms": arms_owned, "melee": melee, "gun": gun, "wear": wear, "mates": mates, "shards": shards, "mate": mate, "fleet": fleet, "legends": legends, "map_pieces": map_pieces, "charts": charts, "fog": fog.encode(), "maps_dug": maps_dug, "home": home,
 		"paint": paint, "paint_owned": paint_owned, "outfit": outfit, "outfits_owned": outfits_owned,
@@ -507,7 +543,12 @@ func apply_save(d: Dictionary) -> void:
 	places = d.get("places", [])
 	last_port = int(d.get("last_port", 0))
 	sunk_count = int(d.get("sunk", 0))
-	notoriety = float(d.get("notoriety", 0.0))
+	notoriety = float(d.get("notoriety", 0.0))      # save cũ chỉ có một con số: nước nào cũng truy nã chừng đó
+	var wv: Variant = d.get("wanted", null)
+	if wv is Dictionary:
+		for wn: String in Nations.NATIONS:
+			var one_w: Variant = (wv as Dictionary).get(wn, 0.0)
+			wanted[wn] = clampf(float(one_w), 0.0, 4.0) if one_w is float or one_w is int else 0.0
 	var fv: Variant = d.get("forts", [])
 	forts = fv if fv is Array else []
 	for key: String in ["res", "gear"]:

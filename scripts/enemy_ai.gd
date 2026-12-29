@@ -38,9 +38,22 @@ func _on_damaged(_s: Ship, _amount: float) -> void:
 		aggro = 70.0
 
 
-## Người chơi có phải thù của tàu này không (luật cũ: hải tặc luôn; hải quân khi bị truy nã / vừa bị bắn).
+## Người chơi có phải thù của tàu này không (hải tặc luôn; tàu hoàng gia khi nước đó truy nã mình / vừa bị bắn; thợ săn
+## tiền thưởng khi đang săn). Tàu vừa được tha thì chỉ lo chạy.
 func _hates_player() -> bool:
-	return ship.faction == "pirate" or (ship.faction == "navy" and (Game.notoriety >= 0.25 or aggro > 0.0))
+	return Bounty.foe(ship) or (ship.faction != "merchant" and aggro > 0.0 and not ship.has_meta("spared"))
+
+
+## AQ2: tàu đi săn chạy tới chỗ mình, tàu vừa được tha chạy ra xa (scripts/bounty.gd).
+func _on_errand() -> bool:
+	if not ship.has_meta("hunter") and not ship.has_meta("spared"):
+		return false
+	var dir: Vector3 = (world.get("bounty") as Bounty).heading(ship)
+	if dir == Vector3.ZERO:
+		return false
+	_steer_to(dir)
+	ship.sail_level = 2
+	return true
 
 
 ## Tàu thù gần nhất mình muốn đánh (tàu buôn: kẻ đang đe doạ mình gần nhất).
@@ -212,7 +225,7 @@ func _physics_process(delta: float) -> void:
 			_steer_to(pick)
 			ship.sail_level = 1
 		_try_fire(target, dist)
-	elif not _keep_station(p):
+	elif not _on_errand() and not _keep_station(p):
 		if not course.is_empty():
 			waypoint = course[0]
 			wp_timer = 60.0

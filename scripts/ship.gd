@@ -83,7 +83,11 @@ var bracing := false              # thuỷ thủ đang cúi nấp: đạn đánh
 var ammo := "round"                # round | chain | heavy (loại đạn pháo mạn đang nạp bắn)
 var ammo_limited := false          # tàu người chơi: bắn trừ đạn trong kho (scripts/ammo.gd), hết loại nào im loại đó; tàu máy không giới hạn
 var slow_t := 0.0                  # còn bao lâu bị chậm vì đạn xích
-const AMMO_DAMAGE := {"round": 1.0, "chain": 0.4, "heavy": 2.0}
+const AMMO_DAMAGE := {"round": 1.0, "chain": 0.4, "heavy": 1.5}
+## AQ2: ván vỏ đỡ bớt đạn pháo, tàu càng dài vỏ càng dày: phần sát thương còn lại của tàu dài x m và của tàu dài y m
+## (GM_SCENE=trau: tàu cùng hạng chịu chừng 5–7 loạt mạn trúng tốt; trước đó nâng pháo + đạn nặng thì 2 loạt là chìm).
+const OAK_K := Vector2(0.9, 0.55)
+const OAK_LEN := Vector2(18.0, 40.0)
 const HEAVY_LIFE := 2.1            # đạn nặng bay ngắn
 const CHAIN_SLOW := 12.0
 const BRACE_TAKE := 0.4           # phần sát thương còn phải chịu khi nấp
@@ -549,7 +553,7 @@ func _update_guns(delta: float) -> void:
 
 
 ## Đạn trúng tàu ở pos (toàn cục): người quanh đó bị thương / chết, khẩu pháo gần đó có thể hỏng.
-func hit_people(pos: Vector3, amount: float, break_chance := 0.6) -> int:
+func hit_people(pos: Vector3, amount: float, break_chance := 0.6, shard := 25.0) -> int:
 	var killed := 0
 	var r := 2.6
 	if crew_spawned:
@@ -558,7 +562,7 @@ func hit_people(pos: Vector3, amount: float, break_chance := 0.6) -> int:
 				continue
 			var d: float = (c_v as Node3D).global_position.distance_to(pos)
 			if d < r:
-				c_v.hurt((25.0 + amount * 9.0 * (1.0 - d / r)) * (BRACE_TAKE if bracing else 1.0), null, "cannon")
+				c_v.hurt((shard + amount * 9.0 * (1.0 - d / r)) * (BRACE_TAKE if bracing else 1.0), null, "cannon")
 				if not c_v.alive:
 					killed += 1
 	elif crew_count > 0 and randf() < clampf(amount / 30.0, 0.1, 0.6):
@@ -814,6 +818,11 @@ func _lose_hp(amount: float) -> void:
 	hp = maxf(minf(hp, 1.0) if keeps_afloat else 0.0, hp - amount)
 
 
+## Một viên đạn pháo xuyên được vỏ tàu này bao nhiêu phần (cannonball.gd nhân vào sát thương; dùng cho mọi phe).
+func oak() -> float:
+	return lerpf(OAK_K.x, OAK_K.y, clampf((half_len * 2.0 - OAK_LEN.x) / (OAK_LEN.y - OAK_LEN.x), 0.0, 1.0))
+
+
 func take_damage(amount: float, pos: Vector3, attacker: Node) -> void:
 	if sinking:
 		return
@@ -829,7 +838,8 @@ func take_damage(amount: float, pos: Vector3, attacker: Node) -> void:
 	if has_meta("doomed"):
 		DoomedFuse.stray_hit(self, attacker if is_instance_valid(attacker) else null)
 	_last_hit = visual.to_local(pos)
-	hit_people(pos, amount)
+	# Tàu chịu được nhiều đạn hơn thì mỗi viên cũng bớt giết người, hỏng pháo: cả trận mất người như trước.
+	hit_people(pos, amount, 0.6 * oak(), 25.0 * oak())
 	_maybe_hazard(pos, amount)
 	morale = maxf(0.0, morale - amount / max_hp * 30.0)
 	FX.hull_hit(get_parent(), pos, self, amount)
@@ -935,7 +945,7 @@ func _update_hazards(delta: float) -> void:
 		if not (keeps_afloat and bool(h.powder)):      # đang bị giữ không cho nổ thì ngòi không cháy dồn
 			h.age = float(h.age) + delta
 		var fire: bool = h.type == "fire"
-		_lose_hp(max_hp * (0.004 if fire else 0.002) * delta)
+		_lose_hp(max_hp * (0.0025 if fire else 0.00125) * delta)      # AQ2: trận dài hơn nên cháy, thủng rút chậm lại bấy nhiêu
 		var working := 0
 		if crew_spawned:
 			var gang := _hazard_workers(h)

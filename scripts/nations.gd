@@ -11,6 +11,7 @@ const LIST := {
 	"dau_lau": {"name": "Băng Đầu Lâu", "kind": "gang", "map": Color(0.1, 0.1, 0.1)},
 	"ran_luc": {"name": "Băng Rắn Lục", "kind": "gang", "map": Color(0.2, 0.6, 0.25)},
 	"ca_nham": {"name": "Băng Cá Nhám", "kind": "gang", "map": Color(0.55, 0.58, 0.62)},
+	"tho_san": {"name": "Thợ săn tiền thưởng", "kind": "hunter", "map": Color(0.60, 0.42, 0.12)},   # AQ2: scripts/bounty.gd
 }
 const NATIONS := ["dong_lam", "xich_thach", "bach_hai"]
 const GANGS := ["dau_lau", "ran_luc", "ca_nham"]
@@ -38,6 +39,8 @@ static func at_war(a: String, b: String) -> bool:
 static func hostile(a: Ship, b: Ship) -> bool:
 	if a == b or a.faction == "merchant" or a.faction == "player" or b.faction == "player":
 		return false
+	if a.nation == "tho_san" or b.nation == "tho_san" or a.has_meta("spared") or b.has_meta("spared"):
+		return false      # thợ săn chỉ nhắm cái đầu có thưởng; tàu vừa được tha thì lo chạy về báo tin
 	if a.faction == "pirate":
 		return not (b.faction == "pirate" and b.nation == a.nation)
 	if a.faction == "navy":
@@ -157,7 +160,7 @@ static func label(fac: String, nat: String, fast := false) -> String:
 		"pirate":
 			return name_of(nat) if nat != "" else Loc.t("Hải tặc")
 		"navy":
-			return (Loc.t("Tuần tra nhanh %s") if fast else Loc.t("Hải quân %s")) % name_of(nat)
+			return (Loc.t("Tuần tra hoàng gia %s") if fast else Loc.t("Tàu hoàng gia %s")) % name_of(nat)
 		"merchant":
 			return Loc.t("Tàu buôn %s") % name_of(nat)
 	return ""
@@ -180,6 +183,8 @@ static func ship_colors(fac: String, nat: String) -> Dictionary:
 			return {"stripe": Color(0.33, 0.44, 0.35), "hull": Color(0.30, 0.215, 0.14)}
 		"ran_luc":
 			return {"hull": Color(0.06, 0.12, 0.07), "stripe": Color(0.17, 0.28, 0.17), "sail": Color(0.31, 0.33, 0.255)}
+		"tho_san":
+			return {"hull": Color(0.20, 0.145, 0.095), "stripe": Color(0.50, 0.34, 0.10), "sail": Color(0.62, 0.56, 0.45)}
 		"ca_nham":
 			return {"hull": Color(0.17, 0.18, 0.19), "stripe": Color(0.47, 0.475, 0.47), "sail": Color(0.47, 0.455, 0.43)}
 	return {}
@@ -211,6 +216,12 @@ static func flag_pixel(nat: String, x: int, y: int, W: int, H: int) -> Variant:
 			if absf(y - wave - 12.0) < 2.0:
 				return Color(0.25, 0.65, 0.45)
 			return white
+		"tho_san":
+			# Nền nâu đỏ, đồng tiền vàng đục lỗ đạn giữa cờ.
+			var dc := p.distance_to(Vector2(48, 32))
+			if dc < 16.0 and dc > 4.0 and not (dc > 12.0 and dc < 13.6):
+				return Color(0.80, 0.58, 0.18)
+			return Color(0.26, 0.07, 0.05)
 		"ran_luc":
 			var sy := 32.0 + 12.0 * sin((x - 18.0) * 0.12)
 			if x > 16 and x < 74 and absf(y - sy) < 3.2:

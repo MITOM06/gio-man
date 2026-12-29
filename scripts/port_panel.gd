@@ -292,18 +292,24 @@ func refresh() -> void:
 			var ps: Ship = world.get("player_ship") if world != null else null
 			var cap: int = Crew.brig_cap(ps) if ps != null else 0
 			var have_p := Game.prisoners.size()
-			var at_port: bool = world != null and bool(world.call("at_port"))
-			_body.add_child(SettingsPanel.label(tr("Địch đầu hàng thì một phần xin theo bạn, phần còn lại vào buồng giam. Chỉ bán được khi đang ở cảng."), 15))
+			_body.add_child(SettingsPanel.label(tr("Địch đầu hàng thì một phần xin theo bạn, phần còn lại vào buồng giam. Bán thì phải về cảng; giữa biển chỉ xử hoặc thả, xử được ít tiền hơn."), 15))
 			var btns: Array = []
+			var notes: Array = []
 			for a: Array in [["sell", tr("Bán hết · %d") % (have_p * Crew.PRISONER_PRICE)], ["execute", tr("Xử hết · %d") % (have_p * Crew.PRISONER_BOUNTY)], ["free", tr("Thả hết")]]:
 				var b := SettingsPanel.button(str(a[1]), 16)
 				var kind: String = a[0]
-				b.disabled = have_p == 0 or (kind == "sell" and not at_port)
+				var why_p := str(world.call("prisoner_block", kind)) if world != null and have_p > 0 else ""
+				b.disabled = have_p == 0 or why_p != ""
+				if why_p != "":
+					b.tooltip_text = why_p
+					notes.append(why_p)
 				b.pressed.connect(func() -> void:
 					world.call("prisoner_action", kind, Game.prisoners.size())
 					refresh())
 				btns.append(b)
 			_row(tr("Tù binh: %d / %d") % [have_p, cap], tr("Bán %d vàng mỗi người, hoặc xử lấy %d vàng tiền thưởng.") % [Crew.PRISONER_PRICE, Crew.PRISONER_BOUNTY], btns)
+			for note: String in notes:
+				_body.add_child(SettingsPanel.label(note, 15))
 		"fleet":
 			_body.add_child(SettingsPanel.label(tr("Tàu chiếm được gửi về đây (chọn \"Gửi tàu về hạm đội\" sau khi chiếm). Chuyến đi tính theo thời gian bạn đang chơi."), 15))
 			if Game.fleet.is_empty():

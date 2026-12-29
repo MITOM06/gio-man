@@ -974,7 +974,9 @@ func read_board() -> void:
 	var lines: Array = []
 	var stars := int(ceil(Game.notoriety))
 	if Game.notoriety >= 0.25:
-		lines.append(tr("TRUY NÃ: thuyền trưởng cướp biển, %d sao. Ai chỉ chỗ được thưởng %s vàng.") % [stars, HUD.fmt(stars * 200)])
+		var head := Bounty.price_now()
+		lines.append(tr("TRUY NÃ: thuyền trưởng cướp biển, %d sao. Bắt được hay lấy đầu đều thưởng %s vàng.") % [stars, HUD.fmt(head)] if head > 0 \
+				else tr("TRUY NÃ: thuyền trưởng cướp biển, %d sao. Ai chỉ chỗ được thưởng %s vàng.") % [stars, HUD.fmt(stars * 200)])
 	var best := (world.get("halls") as Halls).price_best()
 	if not best.is_empty():
 		var r: Dictionary = best[int(Game.day_count) % mini(3, best.size())]
@@ -995,7 +997,7 @@ func tear_poster() -> bool:
 		Game.say(tr("Hôm nay đã xé rồi, tờ mới lại dán lên. Để mai."))
 		return false
 	Game.town["cao_thi"] = int(Game.day_count)
-	Game.notoriety = maxf(0.0, Game.notoriety - TEAR)
+	Game.ease_wanted(TEAR)
 	Game.say(tr("Xé tờ truy nã: bớt người nhận ra bạn."))
 	Game.save_game()
 	return true

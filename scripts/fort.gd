@@ -665,7 +665,7 @@ func _fire_gun(t: Tower, ship: Ship) -> void:
 	ball.set_script(Cannonball)
 	ball.set("vel", v)
 	ball.set("shooter", t)
-	ball.set("dmg", 10.0)
+	ball.set("dmg", 15.0)      # vỏ tàu đỡ bớt (Ship.oak): giữ pháo đài đáng sợ như trước
 	world.add_child(ball)
 	ball.global_position = from + dir * 3.0
 	if OS.get_environment("GM_DEBUG") != "":

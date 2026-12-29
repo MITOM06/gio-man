@@ -195,6 +195,7 @@ var mainland: Mainland        # lục địa tây nam (scripts/mainland.gd)
 var waysides: Waysides        # nơi đáng ghé bên đường trên lục địa (scripts/waysides.gd)
 var inland: Inland            # đường Thung Mây vào sâu đất liền + Đền Thuyền Đá (scripts/inland.gd, temple.gd)
 var crew_song: CrewSong       # AN5: thuỷ thủ hát trên tàu (scripts/crew_song.gd)
+var plank: Plank              # AQ2: xử tù binh trên ván cầu (scripts/plank.gd)
 var convoy: Convoy            # AN5: đoàn tàu chở hàng (scripts/convoy.gd)
 var lighthouses: Lighthouses  # hải đăng (scripts/lighthouse.gd)
 var ruins: Ruins              # công trình cổ để khám phá (scripts/ruins.gd)
@@ -332,6 +333,10 @@ func _ready() -> void:
 	cutscene.world = self
 	cutscene.enabled = not _testing
 	add_child(cutscene)
+	plank = Plank.new()
+	plank.world = self
+	plank.enabled = not _testing
+	add_child(plank)
 	rest = Rest.new()
 	rest.world = self
 	add_child(rest)
@@ -2228,7 +2233,7 @@ func _award_legend(e: Ship) -> void:
 # ---------- Tàu tướng: săn mảnh thuyền phó ----------
 
 const GENERAL_RESPAWN := 240.0
-const GENERAL_HP := Vector2(1.4, 0.2)       # máu tàu tướng x (x + y * độ hiếm)
+const GENERAL_HP := Vector2(1.15, 0.15)       # máu tàu tướng x (x + y * độ hiếm)
 const GENERAL_LOOT := Vector2(1.6, 0.4)     # vàng tàu tướng x (x + y * độ hiếm)
 var general: Ship                # tàu tướng đang lang thang
 var _general_t := 45.0
@@ -2384,7 +2389,7 @@ func _update_enemy_crews(delta: float) -> void:
 		if e.sinking:
 			continue
 		var ai: Node = e.get_meta("ai", null)
-		var hostile := e.faction == "pirate" or (e.faction == "navy" and Game.notoriety >= 0.25)
+		var hostile := Bounty.foe(e)
 		var near_player := is_instance_valid(player_ship) and e.global_position.distance_to(player_ship.global_position) < 500.0
 		e.alarm = e.boarded or (hostile and near_player) or (ai != null and float(ai.get("aggro")) > 0.0)
 		if e.has_meta("sab_alarm"):      # AF2: tàu đang neo của nhiệm vụ phá tàu, báo động do scripts/sabotage.gd quyết
@@ -2589,6 +2594,10 @@ func prisoner_action(kind: String, n: int) -> void:
 	n = mini(n, Game.prisoners.size())
 	if n <= 0:
 		return
+	var why := prisoner_block(kind)
+	if why != "":
+		Game.say(why)
+		return
 	for i in n:
 		Game.prisoners.pop_back()
 	match kind:
@@ -2600,9 +2609,25 @@ func prisoner_action(kind: String, n: int) -> void:
 			Game.say(tr("Đã xử %d tù binh, nhận %d vàng tiền thưởng.") % [n, n * Crew.PRISONER_BOUNTY])
 		_:
 			Game.say(tr("Đã thả %d tù binh.") % n)
-	Sfx.play("coin")
 	_spawn_prisoners(player_ship)
 	Game.save_game()
+	if kind != "execute" or not plank.run(player_ship, n, n * Crew.PRISONER_BOUNTY):
+		Sfx.play("coin")
+
+
+## Vì sao lúc này không bán / không xử tù binh được ("" = được). Bán chỉ ở cảng, xử chỉ ngoài biển (AQ2).
+func prisoner_block(kind: String) -> String:
+	match kind:
+		"sell":
+			return "" if at_port() else tr("Chỉ bán được tù binh khi tàu đậu ở cảng.")
+		"execute":
+			if at_port():
+				return tr("Xử người ngay bến cảng thì lính kéo tới. Ra biển đã.")
+			if in_combat or not _boarding.is_empty():
+				return tr("Đang đánh nhau, để sau.")
+			if not is_instance_valid(player_ship) or player_ship.sinking or plank.site(player_ship).is_empty():
+				return tr("Chỗ này cạn hoặc vướng, không bắc ván được. Cho tàu ra biển đã.")
+	return ""
 
 
 ## Đang thật sự ở cảng: tàu mình nằm sát cầu tàu của cảng đang ghé.
@@ -2623,7 +2648,7 @@ func _threats_near(r: float) -> bool:
 		if not is_instance_valid(e_v):
 			continue
 		var e: Ship = e_v
-		var hostile := e.faction == "pirate" or (e.faction == "navy" and Game.notoriety >= 0.25)
+		var hostile := Bounty.foe(e)
 		if hostile and not e.sinking and not e.has_meta("doomed") and not Sabotage.quiet(e) and e.global_position.distance_to(player_ship.global_position) < r:
 			return true
 	return false
@@ -2939,8 +2964,10 @@ var _plunder := {}          # {reward, faction, tier} đang chờ chọn
 func plunder_choose(kind: String) -> void:
 	if _plunder.is_empty():
 		return
-	var info := _plunder
+	var info := Spoils.offer(_plunder, player_ship if is_instance_valid(player_ship) else null)
 	_plunder = {}
+	if kind == "quiet" and not Spoils.royal(info):
+		kind = "repair"      # chỉ tàu hoàng gia mới tha cho về báo tin được
 	if hud.modal == "plunder":
 		hud.close_modal()
 	match kind:
@@ -2950,19 +2977,10 @@ func plunder_choose(kind: String) -> void:
 				Game.say(tr("Gửi %s về hạm đội (%d/%d). Cử đi chuyến ở bảng cảng, mục Hạm đội.") % [tr(str(Game.SHIPS[clampi(int(info.tier), 0, Game.SHIPS.size() - 1)]["name"])), Game.fleet.size(), Fleet.cap()])
 			else:
 				Game.say(tr("Hạm đội đã đủ tàu, đành bỏ lại."))
-		"loot":
-			var extra := int(int(info.reward) * Economy.PLUNDER_EXTRA)
-			info["extra"] = extra
-			Game.add_gold(extra)
-			var got := Economy.loot_cargo(str(info.faction), int(info.tier), Economy.PLUNDER_CARGO)
-			Game.say(tr("Vét sạch tàu địch: thêm %s vàng%s.") % [HUD.fmt(extra), (", " + got) if got != "" else ""])
-		"quiet":
-			Game.notoriety = maxf(0.0, Game.notoriety - 1.0)
-			Game.say(tr("Phao tin con tàu kia đắm vì bão: truy nã giảm một sao."))
 		_:
-			if is_instance_valid(player_ship):
-				player_ship.hp = minf(player_ship.max_hp, player_ship.hp + player_ship.max_hp * 0.45)
-			Game.say(tr("Lấy gỗ tàu địch vá thân tàu mình."))
+			if kind == "quiet" and not _boarding.is_empty():
+				_boarding["spared"] = true
+			Game.say(Spoils.take(kind, info, player_ship))
 	Game.save_game()
 	cutscene.chose(kind, info)
 
@@ -3137,7 +3155,7 @@ var _mate_hold_fire := false     # kiểm thử: không cho bắn
 func _is_foe(e: Ship) -> bool:
 	if e == null or not is_instance_valid(e) or e.sinking or e.boarded or Sabotage.quiet(e):
 		return false
-	if e.faction == "pirate" or (e.faction == "navy" and Game.notoriety >= 0.25):
+	if Bounty.foe(e):
 		return true
 	return e == player_ship.last_attacker and Time.get_ticks_msec() - _hit_ms < 30000
 
@@ -3727,7 +3745,7 @@ func _pump_spawns() -> void:
 		if plan.has("convoy"):
 			convoy.joined(e, plan)
 		if plan.has("hunter"):
-			Game.say(tr("Một tàu tuần tra đang tiến về phía bạn."))
+			bounty.joined(e, plan)
 
 
 func _drop_spawn(plan: Dictionary) -> void:
@@ -3828,25 +3846,22 @@ func _tick_humans(delta: float) -> void:
 
 # ---------- Truy nã ----------
 
-var _hunt_t := 20.0
+var bounty := Bounty.new(self)      # AQ2: truy nã theo nước, tiền thưởng, ai săn mình (scripts/bounty.gd)
 var _last_hour := 9.0
 
 
-func _add_notoriety(amount: float, why: String) -> void:
-	var before := int(Game.notoriety)
-	Game.notoriety = clampf(Game.notoriety + amount, 0.0, 4.0)
-	var after := int(Game.notoriety)
-	if after > before:
-		Sfx.play("bounty", null, -4.0)
-		Game.say(tr("Truy nã tăng lên %d sao: %s. Tàu tuần tra sẽ săn bạn.") % [after, why])
-		_hunt_t = minf(_hunt_t, 8.0)
+## nat: nước ghi tội ("" = nước làm chủ chỗ này, hoang vu thì cảng gần nhất).
+func _add_notoriety(amount: float, why: String, nat := "") -> void:
+	bounty.add(amount, why, nat)
 
 
 func _on_enemy_damaged(ship: Ship, _amount: float) -> void:
 	if ship.last_attacker != player_ship:
 		return
+	if ship.has_meta("spared"):
+		ship.remove_meta("spared")      # đã tha mà lại bắn: nó thôi tin, đánh lại như thường
 	if ship.faction == "merchant":
-		_add_notoriety(0.06, tr("bắn tàu buôn"))
+		_add_notoriety(0.06, tr("bắn tàu buôn"), ship.nation)
 		if convoy.ships.has(ship):
 			for mate: Variant in convoy.ships:      # cả đoàn cùng hoảng, không chỉ chiếc trúng đạn
 				if is_instance_valid(mate) and (mate as Ship).faction == "merchant":
@@ -3862,26 +3877,9 @@ func _on_enemy_damaged(ship: Ship, _amount: float) -> void:
 				ai.set("aggro", 90.0)
 
 
-## Mỗi khung hình: truy nã giảm dần khi yên ổn; còn sao thì tàu tuần tra kéo tới.
+## Mỗi khung hình: truy nã giảm dần khi yên ổn; còn sao thì có kẻ đi săn (scripts/bounty.gd).
 func _update_wanted(delta: float) -> void:
-	var hunters := 0
-	var hot := false
-	for e_v in enemies:
-		if not is_instance_valid(e_v):
-			continue
-		var e: Ship = e_v
-		if e.faction == "navy" and e.is_target():
-			hunters += 1
-			if e.global_position.distance_to(focus_position()) < 700.0:
-				hot = true
-	if Game.notoriety > 0.0 and not hot:
-		Game.notoriety = maxf(0.0, Game.notoriety - delta / 150.0)
-	var want := Game.wanted_stars()
-	_hunt_t -= delta
-	if _hunt_t <= 0.0:
-		_hunt_t = 45.0
-		if hunters < mini(want, 3) and mode == Mode.SAIL:
-			_spawn_soon(true, "navy", null, "", Nations.HUNTER_TIER[clampi(want, 1, 4) - 1], {"hunter": true})
+	bounty.tick(delta)
 	hud.call("set_wanted", Game.notoriety) if hud.has_method("set_wanted") else null
 
 
@@ -3895,7 +3893,7 @@ func _guard_talk(n: Node) -> bool:
 	var cb := func() -> void:
 		if Game.gold >= price:
 			Game.add_gold(-price)
-			Game.notoriety = 0.0
+			Game.ease_wanted(4.0)
 			Sfx.play("coin")
 			Game.say(tr("Đã hối lộ %s vàng. Lệnh truy nã được xoá.") % HUD.fmt(price))
 			Game.save_game()
@@ -3920,7 +3918,7 @@ func _hostiles_near(r: float) -> bool:
 		var e: Ship = e_v
 		# AF6: tàu tuần tra không truy mình (cảng nào cũng có) và tàu neo chưa biết có mình thì không cản.
 		var ai: Node = e.get_meta("ai", null)
-		var hostile := e.faction == "pirate" or (e.faction == "navy" and (Game.notoriety >= 0.25 or (ai != null and float(ai.get("aggro")) > 0.0)))
+		var hostile := Bounty.foe(e) or (e.faction == "navy" and ai != null and float(ai.get("aggro")) > 0.0)
 		if hostile and not e.sinking and not e.boarded and not e.has_meta("doomed") and not Sabotage.quiet(e) and e.global_position.distance_to(player_ship.global_position) < r:
 			return true
 	return false
@@ -4045,9 +4043,9 @@ func _on_enemy_sunk(ship: Ship, killer: Node) -> void:
 	if killer != player_ship:
 		return
 	if ship.faction == "merchant":
-		_add_notoriety(1.0, tr("đánh chìm tàu buôn"))
+		_add_notoriety(1.0, tr("đánh chìm tàu buôn"), ship.nation)
 	elif ship.faction == "navy" and not ship.has_meta("sab_covert"):      # phá tàu neo mà không ai thấy mặt: không ai biết là mình
-		_add_notoriety(0.6, tr("đánh chìm tàu tuần tra"))
+		_add_notoriety(0.6, tr("đánh chìm tàu hoàng gia"), ship.nation)
 	Game.sunk_count += 1
 	_award_shards(ship, false)
 	maybe_map_piece(0.18)
@@ -4418,7 +4416,7 @@ func _find_board_target() -> Ship:
 		if not is_instance_valid(e_v):
 			continue
 		var e: Ship = e_v
-		if not is_instance_valid(e) or e.sinking or e.boarded:
+		if not is_instance_valid(e) or e.sinking or e.boarded or e.has_meta("spared"):
 			continue
 		if e.hp > e.max_hp * 0.5:
 			continue
@@ -4553,7 +4551,7 @@ func wants_grapple(e: Ship) -> bool:
 	for isl: Island in islands:
 		if isl.has_port and Vector2(isl.pier_end.x - s.global_position.x, isl.pier_end.z - s.global_position.z).length() < s.half_len + 30.0:
 			return false
-	return e.faction == "pirate" or (e.faction == "navy" and Game.notoriety >= 0.25)
+	return Bounty.foe(e)
 
 
 func _update_foe_grapple(delta: float) -> void:
@@ -4599,9 +4597,9 @@ func _check_boarding() -> void:
 	_boarding["t"] = -2.5
 	quest_event("on_boarding_won", [e])
 	if e.faction == "merchant":
-		_add_notoriety(1.0, tr("cướp tàu buôn"))
+		_add_notoriety(1.0, tr("cướp tàu buôn"), e.nation)
 	elif e.faction == "navy":
-		_add_notoriety(0.6, tr("chiếm tàu tuần tra"))
+		_add_notoriety(0.6, tr("chiếm tàu hoàng gia"), e.nation)
 	var cargo2 := Economy.loot_cargo(e.faction, int(e.get_meta("tier", 0)), Economy.CAPTURE_CARGO)
 	if cargo2 != "":
 		Game.say(tr("Chuyển hàng từ tàu bị chiếm: %s.") % cargo2)
@@ -4609,7 +4607,7 @@ func _check_boarding() -> void:
 		Game.say(tr("Kho tàu đã đầy, không lấy thêm được hàng."))
 	var reward := int(e.loot_gold * Economy.CAPTURE_MULT * (1.0 + Mates.bonus("loot")))
 	_award_shards(e, true)
-	maybe_map_piece(0.4)
+	Spoils.clue(self, e)
 	_award_legend(e)
 	Game.add_gold(reward)
 	Game.sunk_count += 1
@@ -4622,7 +4620,7 @@ func _check_boarding() -> void:
 	var shot := Ammo.loot(int(e.spec["guns"]))
 	if shot != "":
 		Game.say(tr("Thu đạn từ kho tàu địch: %s.") % shot)
-	_plunder = {"reward": reward, "faction": e.faction, "tier": int(e.get_meta("tier", 0))}
+	_plunder = {"reward": reward, "faction": e.faction, "nation": e.nation, "tier": int(e.get_meta("tier", 0))}
 	cutscene.after_surrender()
 
 
@@ -4632,6 +4630,7 @@ func _end_boarding(victory: bool) -> void:
 	var e: Ship = _boarding["enemy"]
 	var foes: Array = _boarding["foes"]
 	var to_fleet := bool(_boarding.get("to_fleet", false))
+	var spared := bool(_boarding.get("spared", false))
 	var grap: Variant = _boarding.get("grapple")
 	if grap != null and is_instance_valid(grap):
 		(grap as Node).queue_free()
@@ -4681,6 +4680,8 @@ func _end_boarding(victory: bool) -> void:
 				# Đã giao thuyền trưởng mới đưa về hạm đội: rời khỏi mặt biển, không chìm.
 				enemies.erase(e)
 				e.queue_free()
+			elif spared:
+				Spoils.release(self, e)
 			else:
 				# Không nổ ngay: lửa lan dần, cho tàu mình kịp ra xa (scripts/doomed_fuse.gd).
 				DoomedFuse.arm(self, e)
@@ -7624,7 +7625,9 @@ func _econ_broadside(ship_id: String, upg: int, home: int, fac: String, arena: V
 	foe.anchored = true
 	foe.sail_level = 0
 	(foe.get_meta("ai") as Node).process_mode = Node.PROCESS_MODE_DISABLED
+	combat_manual = true      # tàu buôn chưa thù mình: không bật chiến đấu thì cửa pháo đóng, bắn được một loạt rồi thôi
 	await _wait(1.0)
+	var men0 := Game.crew.size()
 	var t := 0.0
 	while t < 400.0:
 		await _wait(0.1)
@@ -7641,11 +7644,19 @@ func _econ_broadside(ship_id: String, upg: int, home: int, fac: String, arena: V
 		if foe.can_fire(0):
 			foe.fire(0, me.global_position, 2.0)
 	var out := {"t": snappedf(t, 0.1), "won": is_instance_valid(foe) and foe.sinking, "tier": int(foe.get_meta("tier", 0)) if is_instance_valid(foe) else -1,
-		"lost": snappedf(1.0 - me.hp / me.max_hp, 0.01) if is_instance_valid(me) and not me.sinking else 1.0}
+		"lost": snappedf(1.0 - me.hp / me.max_hp, 0.01) if is_instance_valid(me) and not me.sinking else 1.0,
+		"foe": snappedf(foe.hp / foe.max_hp, 0.01) if is_instance_valid(foe) else 0.0, "crew": "%d/%d" % [Game.crew.size(), men0]}
 	if is_instance_valid(foe):
 		enemies.erase(foe)
 		foe.queue_free()
 	await _wait(0.5)
+	if float(out["lost"]) >= 1.0:
+		# Mình chìm: chờ tàu mới hồi sinh xong, kẻo trận sau bị nó đè lên (thua oan ở giây thứ 4).
+		for k in 300:
+			if is_instance_valid(player_ship) and player_ship != me and not _dead:
+				break
+			await _wait(0.1)
+		await _wait(1.0)
 	return out
 
 
@@ -9012,6 +9023,10 @@ func _run_scenario() -> void:
 			await (load("res://tools/lenh_test.gd") as Script).call("run", self)
 		"dondich":
 			await load("res://tools/dondich_test.gd").run(self)
+		"trau":
+			await (load("res://tools/trau_test.gd") as Script).call("run", self)
+		"truyna":
+			await (load("res://tools/truyna_test.gd") as Script).call("run", self)
 		"dongtac":
 			await (load("res://tools/dongtac_test.gd") as Script).call("run", self)
 		"aq3":
@@ -10974,7 +10989,7 @@ func _run_scenario() -> void:
 			m3.take_damage(99999.0, m3.global_position, player_ship)
 			await _wait(0.5)
 			print("WANTED after merchant sunk ", snappedf(Game.notoriety, 0.01))
-			_hunt_t = 0.0
+			bounty.set("_navy_t", 0.0)
 			await _wait(1.0)
 			var nv := 0
 			for e_v in enemies:
@@ -13344,7 +13359,7 @@ func _run_scenario() -> void:
 				sh.hp = sh.max_hp * 0.3
 				Game.notoriety = 2.0
 				var g0 := Game.gold
-				_plunder = {"reward": 1000, "faction": "pirate", "tier": 1}
+				_plunder = {"reward": 1000, "faction": "navy" if kind == "quiet" else "pirate", "nation": "bach_hai" if kind == "quiet" else "", "tier": 1}
 				hud.open_plunder()
 				if kind == "repair" and OS.get_environment("GM_SHOT") != "":
 					await _wait(0.4)
@@ -13354,7 +13369,7 @@ func _run_scenario() -> void:
 					await _wait(0.4)
 				else:
 					plunder_choose(kind)
-				print("H1 plunder ", kind, " hp=", snappedf(sh.hp / sh.max_hp, 0.01), " gold+", Game.gold - g0, " notoriety=", Game.notoriety, " modal=", hud.modal)
+				print("H1 plunder ", kind, " hp=", snappedf(sh.hp / sh.max_hp, 0.01), " gold+", Game.gold - g0, " bach_hai=", Game.wanted_by("bach_hai"), " dong_lam=", Game.wanted_by("dong_lam"), " modal=", hud.modal)
 			get_tree().quit()
 		"h2":
 			_test_ship()
@@ -13495,7 +13510,11 @@ func _run_scenario() -> void:
 				_enter_sail()
 				sh.global_position = lp + Vector3(0, 0, 700)
 				sh.anchored = true
-				await _wait(1.5)
+				for k in 60:      # trùm dựng dần nhiều khung (AP2)
+					if bosses.get(id) != null:
+						break
+					await _wait(0.2)
+				await _wait(0.5)
 				var b: Ship = bosses.get(id)
 				if b == null:
 					print("LEGEND ", id, " did not appear; open_sea=", is_open_sea(lp, 200.0))

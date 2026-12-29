@@ -378,7 +378,7 @@ func enemy_near(at: Vector3) -> bool:
 		if not is_instance_valid(e_v):
 			continue
 		var e := e_v as Ship
-		var hostile := e.faction == "pirate" or (e.faction == "navy" and Game.notoriety >= 0.25)
+		var hostile := Bounty.foe(e)
 		if hostile and not e.sinking and not e.has_meta("doomed") and e.global_position.distance_to(at) < WAKE_ENEMY_R:
 			return true
 	return false

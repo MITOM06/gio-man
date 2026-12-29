@@ -80,7 +80,7 @@ class Citizen extends Node3D:
 	var hit_t := 0.0               # vừa trúng đòn: khựng lại rồi mới chạy
 	var back := false              # hết hoảng: đang đi về chỗ đứng / ngồi cũ
 	var wary := 0.0                # đang dè chừng người cầm kiếm trần (scripts/blade_fear.gd)
-	var alarm_t := 0.0             # lính tuần: đang chạy tới chỗ có tiếng súng
+	var alarm_t := 0.0             # lính tuần: đang chạy tới chỗ có tiếng súng; dân: đang chạy đi báo lính
 	var dead_t := 0.0
 	var lay_from := Vector3.ZERO   # đang đổ người vào chỗ nằm (LayBody)
 	var lay_yaw := 0.0
@@ -620,12 +620,15 @@ func _step(c: Citizen, delta: float, ch: Node3D, on_land: bool) -> void:
 					c.wait = 3.0
 					return
 			var nx: int = c.path[0]
-			if _walk_to(c, nodes[nx], c.speed, delta, ch, on_land):
+			# AQ2: người nhận ra kẻ có tiền thưởng chạy đi báo lính (scripts/bounty.gd).
+			var rush := 2.5 if c.alarm_t > 0.0 else 1.0
+			c.alarm_t = maxf(0.0, c.alarm_t - delta)
+			if _walk_to(c, nodes[nx], c.speed * rush, delta, ch, on_land):
 				c.at = nx
 				c.path.pop_front()
 				if c.path.is_empty():
 					c.wait = _rng.randf_range(1.5, 6.0) if c.kind == "walker" else _rng.randf_range(0.3, 1.5)
-			c.human.gait(Human.A_WALK if c.kind == "walker" else Human.A_JOG, c.speed, 0.2)
+			c.human.gait(Human.A_WALK if c.kind == "walker" and rush == 1.0 else Human.A_JOG, c.speed * rush, 0.2)
 		"talker", "buyer":
 			c.global_position = c.spot
 			_face_to(c, c.face, delta, 4.0)

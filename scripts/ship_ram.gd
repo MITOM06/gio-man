@@ -61,6 +61,7 @@ static func _damage(by: Ship, victim: Ship, closing: float, bow_by: float, bow_v
 		d *= 1.0 + by.ram_level
 	if victim.ram_level > 0 and bow_victim > BOW:
 		d /= 1.0 + victim.ram_level
+	d *= lerpf(1.0, victim.oak(), 0.6)      # AQ2: vỏ dày đỡ bớt, nhưng ít hơn lúc trúng đạn
 	return minf(d, victim.max_hp * CAP)
 
 
@@ -73,7 +74,7 @@ static func _enemies(a: Ship, b: Ship) -> bool:
 	for p: Array in [[a, b], [b, a]]:
 		if (p[0] as Ship).faction == "player":
 			var o := p[1] as Ship
-			return o.faction == "pirate" or (o.faction == "navy" and Game.notoriety >= 0.25)
+			return Bounty.foe(o)
 	return true
 
 

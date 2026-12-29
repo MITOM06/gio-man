@@ -425,8 +425,8 @@ msgstr "Slows the enemy for 12 s and tears her sails, at 40% damage. X switches 
 msgid "Đạn nặng"
 msgstr "Heavy shot"
 
-msgid "Sát thương gấp đôi nhưng bay ngắn. Phím X để đổi loại đạn."
-msgstr "Double damage, short range. X switches shot type."
+msgid "Sát thương gấp rưỡi nhưng bay ngắn. Phím X để đổi loại đạn."
+msgstr "Half again the damage, short range. X switches shot type."
 
 msgid "Đạn pháo cối"
 msgstr "Mortar shell"

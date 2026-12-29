@@ -108,7 +108,7 @@ func _play(kind: String) -> void:
 		"repair", "loot":
 			_scene_carry(kind)
 		"quiet":
-			_scene_burn()
+			_scene_release()
 		"fleet":
 			_scene_fleet()
 	_place_camera(0.0)
@@ -370,6 +370,53 @@ func _clear_stage() -> void:
 # ---------- Diễn viên ----------
 
 ## Chỗ đứng trên boong tàu s (toạ độ cục bộ, đã né cột / đồ đạc), trả về toạ độ toàn cục.
+var landed := 0               # số người mình rút về trong cảnh tha tàu (kịch bản thử đọc)
+
+
+## Chỗ đáp và chỗ đứng cho người nhảy từ mạn side sang, gần z0 nhất (toạ độ thế giới): [chỗ đáp, [chỗ đứng...]].
+## Đứng xa trước gần sau để người sau không đi xuyên người trước; đường thẳng từ chỗ đáp tới đó không băng qua ô thang,
+## cột buồm hay đồ trên boong.
+func _landing(s: Ship, side: float, z0: float, n: int) -> Array:
+	var best: Array = [s.visual.to_global(Vector3(side * (ShipLayout.deck_half_width(s.prof, z0) - 0.6), ShipLayout.floor_y(s.prof, 0.0, z0), z0)), []]
+	for i in 25:
+		var za := z0 + ceilf(i * 0.5) * 0.35 * (1.0 if i % 2 == 0 else -1.0)
+		var a := Vector2(side * (ShipLayout.deck_half_width(s.prof, za) - 0.6), za)
+		var spots := _reach(s, a)
+		var got: Array = []
+		for one: Array in spots:
+			if got.size() < n and got.all(func(p: Vector3) -> bool: return p.distance_to(one[1]) > 1.0):
+				got.append(one[1])
+		if got.size() > (best[1] as Array).size():
+			best = [s.visual.to_global(Vector3(a.x, ShipLayout.floor_y(s.prof, a.x, za), za)), got.map(func(p: Vector3) -> Vector3: return s.visual.to_global(p))]
+		if got.size() >= n:
+			break
+	return best
+
+
+## Các chỗ trống trên boong đi thẳng tới được từ a: [[quãng đường, chỗ (cục bộ)]...], xa trước.
+func _reach(s: Ship, a: Vector2) -> Array:
+	var y := ShipLayout.floor_y(s.prof, a.x, a.y)
+	var clear := func(q: Vector2) -> bool:
+		var at := Vector3(q.x, ShipLayout.floor_y(s.prof, q.x, q.y), q.y)
+		return absf(at.y - y) < 0.2 and not ShipLayout.in_hole(s.prof, q.x, q.y) and ShipLayout.is_clear(s.prof, s.obstacles, at)
+	var spots: Array = []
+	if not clear.call(a):
+		return spots
+	for iz in range(-11, 12):
+		for ix in 8:
+			var q := Vector2(a.x - signf(a.x) * ix * 0.55, a.y + iz * 0.5)
+			var d := q.distance_to(a)
+			if d < 0.9 or d > 5.5 or absf(q.x) > ShipLayout.deck_half_width(s.prof, q.y) - 0.45:
+				continue
+			var ok := true
+			for k in range(1, int(d / 0.2) + 2):
+				ok = ok and bool(clear.call(a.lerp(q, minf(k * 0.2 / d, 1.0))))
+			if ok:
+				spots.append([d, Vector3(q.x, ShipLayout.floor_y(s.prof, q.x, q.y), q.y)])
+	spots.sort_custom(func(l: Array, r: Array) -> bool: return l[0] > r[0])
+	return spots
+
+
 func _deck(s: Ship, x: float, z: float) -> Vector3:
 	var hw := ShipLayout.deck_half_width(s.prof, z)
 	var at := Vector3(clampf(x, -hw + 0.3, hw - 0.3), 0, z)
@@ -603,9 +650,9 @@ func _cargo(parent: Node3D, kind: String, i: int) -> Node3D:
 	return load
 
 
-## Rời tàu địch rồi châm lửa.
-func _scene_burn() -> void:
-	_caption.text = tr("Châm lửa, xoá dấu vết. Chiến lợi phẩm %s vàng đã nằm trong rương.") % HUD.fmt(int(last_info.get("reward", 0)))
+## AQ2: tha tàu hoàng gia. Người mình rút về tàu mình, thuỷ thủ địch đứng dậy, sĩ quan của họ nghe lời nhắn.
+func _scene_release() -> void:
+	_caption.text = tr("“Về nói với vua %s là ta đã để cả tàu các ngươi sống.”") % Nations.name_of(_foe.nation)
 	var zf := ShipLayout.z_of(_foe.prof, 0.55)
 	var zs := ShipLayout.z_of(_ship.prof, 0.55)
 	var rail_f := _foe.visual.to_global(ShipLayout.gangway(_foe.prof, -_side))
@@ -613,42 +660,38 @@ func _scene_burn() -> void:
 	var up := Vector3(0, 0.95, 0)
 	var out := _ship.right() * _side
 	var men: Array = []
-	for i in 5:
+	var land := _landing(_ship, _side, zs, 4)
+	var goals: Array = land[1]
+	var down: Vector3 = land[0]
+	# Trèo qua lan can ngang chỗ đáp, không phải ngang giữa tàu: ở đó có thể là miệng hầm.
+	rail_s = down + out * 0.6
+	rail_f += _ship.visual.global_basis.z * _ship.visual.global_basis.z.dot(rail_s - rail_f) * 0.6
+	for i in goals.size():
 		var start := _deck(_foe, -_side * 0.3 * i, zf + (i - 2) * 0.9)
-		var goal := _deck(_ship, -_side * 0.4 * (i % 3), zs + (i - 2) * 1.2)
-		var h := _actor(Wardrobe.look() if i == 4 else _crew_outfit(i), start, rail_f)
-		men.append([h, [start, rail_f + out * 0.6, rail_f + up, rail_s + up, rail_s - out * 0.7, goal], 0.35 * i])
-	var fires: Array = []
+		var goal: Vector3 = goals[i]
+		var h := _actor(Wardrobe.look() if i == goals.size() - 1 else _crew_outfit(i), start, rail_f)
+		men.append([h, [start, rail_f + out * 0.6, rail_f + up, rail_s + up, down, goal], 0.6 * i])     # cách nhau đủ một người lúc trèo qua lan can
+	# Thuỷ thủ được tha đứng dọc mạn phía mình, chừa lối cho người mình rút.
+	landed = men.size()
+	var foes: Array = []
 	var hwf := ShipLayout.deck_half_width(_foe.prof, zf)
-	for i in 7:
-		var z := ShipLayout.z_of(_foe.prof, 0.18 + 0.11 * i)
-		var at := _deck(_foe, sin(i * 2.3) * hwf * 0.6, z)
-		fires.append([at, 1.3 + absf(i - 3) * 0.3, 0.0, null])
+	for i in 5:
+		var z := zf + [2.3, 3.4, -2.3, -3.4, 4.5][i] as float
+		var at := _deck(_foe, -_side * (hwf - (0.75 if i % 2 == 0 else 1.3)), z)
+		var officer := i == 0
+		var h := _actor(Crew.captain_outfit("navy", 5, _foe.nation) if officer else _foe_outfit(i), at, at - out)
+		h.play("Fixing_Kneeling", 0.0, 0.12)
+		h.anim.seek(2.2)
+		foes.append([h, 0.8 + 0.35 * i, officer])
 	_tick = func(t: float) -> void:
 		for c: Array in men:
 			var h: Human = c[0]
 			if _walk(h, c[1], (t - float(c[2])) * 3.0, Human.A_JOG):
 				_turn(h, out)
-		for f: Array in fires:
-			if t < float(f[1]):
-				continue
-			var at: Vector3 = f[0]
-			if f[3] == null:
-				var l := OmniLight3D.new()
-				l.light_color = Color(1.0, 0.5, 0.15)
-				l.omni_range = 9.0
-				_stage.add_child(l)
-				l.global_position = at + Vector3(0, 1.0, 0)
-				f[3] = l
-				Sfx.play("fire", at, -6.0)
-			(f[3] as OmniLight3D).light_energy = 3.0 + randf()
-			if t >= float(f[2]):
-				f[2] = t + 0.16
-				FX.burst(_stage, at + Vector3(0, 0.3, 0), Color(1.0, 0.35, 0.05, 0.95), 18, Vector3.UP, 24.0, 1.0, 3.2, 0.7, 1.4, 0.7, Vector3(0, 1.8, 0))
-				FX.burst(_stage, at + Vector3(0, 0.6, 0), Color(1.0, 0.75, 0.2, 0.9), 8, Vector3.UP, 14.0, 1.2, 3.0, 0.5, 0.8, 0.6, Vector3(0, 1.6, 0))
-				FX.burst(_stage, at + Vector3(0, 2.6, 0), Color(0.10, 0.09, 0.08, 0.7), 2, Vector3.UP, 30.0, 1.4, 3.0, 2.6, 2.6, 2.4, Vector3(0, 1.4, 0))
-	# Cỡ trung trên tàu mình: anh em nhảy về, lửa bùng sau lưng họ.
-	_aim_camera(rail_s - out * 0.4 + up, Vector3(-_side * 4.6, 1.5, -3.0), Vector3(-_side * 5.6, 2.3, -3.6))
+		for f: Array in foes:
+			if t > float(f[1]):
+				(f[0] as Human).play(Human.A_TALK if bool(f[2]) and t > 2.6 else Human.A_IDLE, 0.7)
+	_aim_camera(rail_s - out * 0.4 + up, Vector3(-_side * 3.0, 1.2, -2.8), Vector3(-_side * 3.5, 1.7, -3.3))
 
 
 ## Trao mũ thuyền trưởng cho một thuỷ thủ: người đó cầm tàu vừa chiếm về hạm đội.
@@ -1059,7 +1102,7 @@ func run_test() -> void:
 			(o as Node).queue_free()
 		w.enemies.clear()
 		w.set("_general_t", 1e9)
-		var e: Ship = w.call("_spawn_enemy", true, "pirate")
+		var e: Ship = w.call("_spawn_enemy", true, "navy" if kind == "quiet" else "pirate", null, "dong_lam" if kind == "quiet" else "")
 		e.global_position = s.global_position + Vector3(s.half_beam + e.half_beam + 20.0, 0, 0)
 		await _wait(0.5)
 		e.hp = e.max_hp * 0.3
@@ -1084,6 +1127,7 @@ func run_test() -> void:
 		_check(get_tree().paused, kind + " thế giới đứng yên")  # no-tr
 		_check(not Input.is_action_pressed("jump") and not Input.is_action_pressed("move_fwd"), kind + " phím giữ đã nhả")  # no-tr
 		var hp0: float = s.hp
+		landed = 99
 		var chp: float = w.character.hp
 		if full:
 			await _wait(3.6)
@@ -1102,6 +1146,7 @@ func run_test() -> void:
 		_check(state == "menu" and w.hud.modal == "plunder", kind + " Space / Esc không chọn hộ")  # no-tr
 		await _wait(1.2)
 		_check(bs.size() == 4 and not (bs[0] as Button).disabled, kind + " nút mở sau một nhịp")  # no-tr
+		_check((bs[2] as Button).visible == (kind == "quiet"), kind + " nút tha tàu chỉ có với tàu hoàng gia")  # no-tr
 		if i == 0 and full:
 			await w.call("_shot", "bangchon")
 		s.hp = s.max_hp * 0.3
@@ -1114,6 +1159,7 @@ func run_test() -> void:
 		(bs[["repair", "loot", "quiet", "fleet"].find(kind)] as Button).pressed.emit()
 		await _wait(0.2)
 		_check(state == kind and w.hud.modal == "", kind + " diễn cảnh lựa chọn (state=%s)" % state)  # no-tr
+		_check(landed >= 3, kind + " đủ chỗ trống cho người mình rút về (%d)" % landed)  # no-tr
 		w.call("plunder_choose", kind)   # bấm thêm lần nữa: không được cộng hai lần
 		if full:
 			await _wait(2.2)
@@ -1133,12 +1179,16 @@ func run_test() -> void:
 			print("  gold+", gain, " coin_buf=", w.get("_coin_buf"))
 		match kind:
 			"repair":
-				_check(absf(hpk - 0.75) < 0.02 and gain == 0, "repair +45%% đúng một lần (hp=%.2f gold+%d)" % [hpk, gain])  # no-tr
+				var want := minf(s.max_hp, hp0 + float(last_info["heal"]))
+				_check(absf(s.hp - want) < 1.0 and float(last_info["heal"]) > 0.0 and gain == 0, "repair đúng số ghi trên nút, một lần (%.0f -> %.0f gold+%d)" % [hp0, s.hp, gain])  # no-tr
 			"loot":
 				_check(gain > 0 and absf(hpk - 0.3) < 0.02, "loot cộng vàng (gold+%d)" % gain)  # no-tr
-				_check(gain == int(int(last_info.get("reward", 0)) * Economy.PLUNDER_EXTRA), "loot đúng một lần")  # no-tr
+				_check(gain == int(last_info["extra"]), "loot đúng một lần")  # no-tr
 			"quiet":
-				_check(absf(Game.notoriety - 1.0) < 0.05 and gain == 0, "quiet giảm một sao đúng một lần (%.3f, gold+%d)" % [Game.notoriety, gain])  # no-tr
+				var ease := Spoils.ease_of(int(last_info["tier"]))
+				_check(absf(Game.wanted_by("dong_lam") - maxf(0.0, 2.0 - ease)) < 0.05 and Game.wanted_by("bach_hai") > 1.9 and gain == 0,
+					"quiet bớt %.1f sao ở đúng Đông Lam, một lần (%.2f; nước khác %.2f; gold+%d)" % [ease, Game.wanted_by("dong_lam"), Game.wanted_by("bach_hai"), gain])  # no-tr
+				_check(is_instance_valid(e) and not e.sinking and e.has_meta("spared") and not e.has_meta("doomed") and not Bounty.foe(e), "quiet tàu được tha còn nguyên, không phải địch")  # no-tr
 			"fleet":
 				_check(Game.fleet.size() == fl0 + 1, "fleet thêm đúng một tàu (%d->%d)" % [fl0, Game.fleet.size()])  # no-tr
 				_check(not is_instance_valid(e) or (not e.sinking and not w.enemies.has(e)), "tàu gửi về hạm đội không bị chìm")  # no-tr

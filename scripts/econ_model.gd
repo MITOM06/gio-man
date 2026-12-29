@@ -20,10 +20,12 @@ const STAGES := [
 
 ## Đấu pháo mạn đứng yên cách 150 m (world._econ_broadside, GM_ECON_SIM=1, 4 trận mỗi ô, 30/11): giây tới lúc tàu
 ## địch chìm và phần máu thân mình mất. tier -> [giây, máu mất]; tier giữa các mốc thì nội suy.
+## AQ2 (29/12): tàu trâu hơn. Đo trước / sau cùng một kịch bản (3 trận mỗi ô) thấy trận dài chừng 1,6 lần, máu mất gần như
+## cũ (thắng 11/18 trước, 9/18 sau): nhân số của 30/11 theo tỉ lệ đó.
 ## Trận thật = APPROACH_S + MANEUVER x số giây này (phải áp sát, xoay mạn, chỉ bắn được lúc mạn hướng vào địch).
 const FIGHT := {
-	"pirate": {1: [24.0, 0.32], 4: [21.0, 0.23], 7: [12.0, 0.21]},
-	"merchant": {1: [23.0, 0.23], 4: [17.0, 0.18], 7: [12.0, 0.12]},
+	"pirate": {1: [38.0, 0.35], 4: [34.0, 0.26], 7: [19.0, 0.24]},
+	"merchant": {1: [37.0, 0.26], 4: [27.0, 0.20], 7: [19.0, 0.14]},
 }
 const APPROACH_S := 30.0
 const MANEUVER := 3.0
@@ -204,7 +206,9 @@ static func rates(tier: int, fleet_n: int, cash: float) -> Dictionary:
 			_over_foes(tier, func(t: int) -> float: return _cargo(fac, t, Economy.CAPTURE_CARGO) + _cargo(fac, t, Economy.PLUNDER_CARGO)))
 		var g_sink := loot + float(f_sink[0]) - repair - bribe
 		var t_sink := seek + float(ft[0]) + PICKUP_S + float(f_sink[1])
-		var g_cap := loot * Economy.CAPTURE_MULT * (1.0 + Economy.PLUNDER_EXTRA) + float(f_cap[0]) - repair - bribe
+		# AQ2: phần vét thêm theo cỡ tàu bại so với tàu mình (Spoils.share).
+		var more := _over_foes(tier, func(t: int) -> float: return Economy.ship_loot(t, fac) * Spoils.share(fac, Game.grade_of(t), Game.grade_of(tier)))
+		var g_cap := (loot + more) * Economy.CAPTURE_MULT + float(f_cap[0]) - repair - bribe
 		var t_cap := seek + float(ft[0]) * CAPTURE_FIGHT + BOARD_S + float(f_cap[1])
 		# Hoặc chọn "gửi về hạm đội" rồi bán tàu ở cảng (Fleet.sell_price) thay cho vét sạch.
 		var f_cap2 := _fit_cargo(_over_foes(tier, func(t: int) -> float: return _cargo_units(fac, t, Economy.CAPTURE_CARGO)),
@@ -409,7 +413,7 @@ static func one_time() -> Dictionary:
 	for id: String in Legends.LIST:
 		var g := float(Legends.LIST[id].gold)
 		leg += g + g / Economy.CAPTURE_MULT
-		leg_cap += g + g * (1.0 + Economy.PLUNDER_EXTRA)
+		leg_cap += g + g * (1.0 + float(Spoils.SHARE["pirate"]))
 	out["legends_sink"] = leg
 	out["legends_capture"] = leg_cap
 	var bot := float(Bottles.GOLD_EACH * Bottles.LETTERS.size())
