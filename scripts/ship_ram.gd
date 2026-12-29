@@ -73,7 +73,7 @@ static func _enemies(a: Ship, b: Ship) -> bool:
 	for p: Array in [[a, b], [b, a]]:
 		if (p[0] as Ship).faction == "player":
 			var o := p[1] as Ship
-			return o.faction == "pirate" or (o.faction == "navy" and Game.notoriety >= 0.25)
+			return Bounty.foe(o)
 	return true
 
 

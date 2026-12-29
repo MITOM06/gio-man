@@ -48,5 +48,5 @@ Settings="*res://scripts/settings.gd"
 
 [internationalization]
 
-locale/translations=PackedStringArray("res://i18n/en_core.po", "res://i18n/en_world.po", "res://i18n/en_ui.po", "res://i18n/en_data1.po", "res://i18n/en_data2.po", "res://i18n/en_inland.po", "res://i18n/en_house.po", "res://i18n/en_quan.po")
+locale/translations=PackedStringArray("res://i18n/en_core.po", "res://i18n/en_world.po", "res://i18n/en_ui.po", "res://i18n/en_data1.po", "res://i18n/en_data2.po", "res://i18n/en_inland.po", "res://i18n/en_house.po", "res://i18n/en_quan.po", "res://i18n/en_truyna.po")
 locale/fallback="vi"

@@ -136,6 +136,8 @@ func run(world: Node) -> void:
 		await _snap("map")
 		hud.close_modal()
 	if _want("plunder"):
+		world.set("_plunder", {"reward": 1840, "faction": "navy", "nation": "dong_lam", "tier": 3})
+		Game.notoriety = 3.4
 		hud.open_plunder()
 		await _wait(0.6)
 		await _snap("plunder")

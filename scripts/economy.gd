@@ -141,7 +141,6 @@ const LOOT_BASE := 150.0
 const LOOT_PRICE := 0.03         # phần giá tàu cùng loại (I2: 0,055 -> 0,03, tàu lớn chở ít vàng hơn so với giá)
 const LOOT_FACTION := {"pirate": 1.0, "navy": 1.2, "merchant": 1.15}   # I2: tàu buôn 1,7 -> 1,15 (vỏ mỏng, đánh nhanh, hàng nhiều)
 const CAPTURE_MULT := 2.0        # áp mạn chiếm tàu: vàng = loot_gold x chừng này (I2: 2,5 -> 2,0)
-const PLUNDER_EXTRA := 0.3       # chọn "vét sạch" sau khi chiếm: thêm chừng này phần thưởng chiếm (I2: 0,4 -> 0,3)  no-tr
 const FLOTSAM_SHARE := 0.2       # tàu máy đánh chìm nhau: thùng trôi chứa chừng này loot_gold (I2: 0,4 -> 0,2)
 const FLOTSAM_CARGO := 0.3       # ... và một thùng hàng loot_cargo x chừng này (I2: 0,6 -> 0,3)
 const CRATE_CARGO := 0.35        # đánh chìm: mỗi thùng trong 3 thùng vớt được có loot_cargo x chừng này (I2: 0,5 -> 0,35)
@@ -181,6 +180,11 @@ static func add_res(id: String, amount: int) -> int:
 
 ## Chiến lợi phẩm ngẫu nhiên theo phe tàu và cỡ tàu. Trả về chuỗi mô tả ("" nếu kho đầy / không có gì).
 static func loot_cargo(faction: String, tier: int, mult := 1.0) -> String:
+	return store(roll_cargo(faction, tier, mult))
+
+
+## Hàng tìm được trên một con tàu (chưa cho vào kho): loại hàng -> số lượng.
+static func roll_cargo(faction: String, tier: int, mult := 1.0) -> Dictionary:
 	var weights := {"go": 3.0, "sat": 2.0, "vai": 2.0, "duong": 2.0, "rum": 1.0}
 	if faction == "merchant":
 		weights = {"go": 1.0, "sat": 1.0, "vai": 2.0, "duong": 4.0, "rum": 3.0}
@@ -201,15 +205,38 @@ static func loot_cargo(faction: String, tier: int, mult := 1.0) -> String:
 				id = k
 				break
 		var amt := int(round(randf_range(3.0, 8.0) * (1.0 + tier * CARGO_TIER) * mult))
-		var got := add_res(id, amt)
-		if got > 0:
-			got_by[id] = int(got_by.get(id, 0)) + got
+		if amt > 0:
+			got_by[id] = int(got_by.get(id, 0)) + amt
+	return got_by
+
+
+## Phần hàng còn chỗ chứa trong kho (theo thứ tự lấy).
+static func fits(goods: Dictionary) -> Dictionary:
+	var room := maxi(0, capacity() - cargo())
+	var out := {}
+	for k: String in goods:
+		var n := mini(int(goods[k]), room)
+		if n > 0:
+			out[k] = n
+			room -= n
+	return out
+
+
+static func goods_text(goods: Dictionary) -> String:
 	var parts: Array = []
-	for k2: String in got_by:
-		parts.append("%d %s" % [int(got_by[k2]), res_name(k2).to_lower()])
-	if parts.is_empty():
-		return ""
+	for k: String in goods:
+		parts.append("%d %s" % [int(goods[k]), res_name(k).to_lower()])
 	return ", ".join(parts)
+
+
+## Cho hàng vào kho; trả về danh sách thứ thật sự lấy được ("" = kho đầy).
+static func store(goods: Dictionary) -> String:
+	var got := {}
+	for k: String in goods:
+		var n := add_res(k, int(goods[k]))
+		if n > 0:
+			got[k] = n
+	return goods_text(got)
 
 
 # ---------- Giá theo cảng ----------

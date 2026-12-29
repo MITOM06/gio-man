@@ -170,10 +170,10 @@ func threatened() -> bool:
 			var e: Ship = e_v
 			if not e.is_target():
 				continue
-			var hostile := e.faction == "pirate"
-			if e.faction == "navy":
+			var hostile := Bounty.foe(e)
+			if e.faction == "navy" and not hostile:
 				var ai: Node = e.get_meta("ai", null)
-				hostile = Game.notoriety >= 0.25 or (ai != null and float(ai.get("aggro")) > 0.0)
+				hostile = ai != null and float(ai.get("aggro")) > 0.0
 			if hostile and e.global_position.distance_to(sp) < 400.0:
 				return true
 	var pos: Vector3 = world.call("focus_position")

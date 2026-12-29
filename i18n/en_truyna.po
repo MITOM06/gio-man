@@ -1,0 +1,120 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "%s treo thưởng %s vàng lấy đầu bạn (%d sao): %s. Ai cũng muốn món tiền này."
+msgstr "%s has put %s gold on your head (%d stars): %s. Everyone wants that money."
+
+msgid "%s truy nã bạn, %d sao: %s. Tàu hoàng gia sẽ săn bạn."
+msgstr "%s wants you, %d stars: %s. Royal ships will hunt you."
+
+msgid "Vùng biển %s không truy nã bạn. Tàu săn của %s không theo vào đây."
+msgstr "%s waters: nobody wants you here. Hunters from %s will not follow."
+
+msgid "%s đang tiến về phía bạn từ hướng %s."
+msgstr "%s is closing in on you from the %s."
+
+msgid "Thợ săn tiền thưởng đang tới từ hướng %s, vì %s vàng trên đầu bạn. Bỏ xa hoặc đánh trả."
+msgstr "Bounty hunters are coming from the %s for the %s gold on your head. Outrun them or fight."
+
+msgid "Tàu %s ở hướng %s đổi buồm về phía bạn: chúng cũng muốn món tiền thưởng."
+msgstr "A %s ship to the %s is turning your way: they want the bounty too."
+
+msgid "Đã cắt đuôi tàu săn."
+msgstr "You have shaken off the hunters."
+
+msgid "Có người nhận ra bạn, đang chạy đi báo lính. Giơ súng doạ là họ bỏ chạy, hoặc rời khỏi đây."
+msgstr "Someone has recognised you and is running for the guards. Point your gun to scare them off, or leave."
+
+msgid "Lính tuần đã nghe chỉ điểm, đang chạy tới chỗ bạn vừa đứng."
+msgstr "The guards have been tipped off and are running to where you just stood."
+
+msgid "Kẻ ham tiền thưởng"
+msgstr "Reward Seeker"
+
+msgid "Một kẻ ham tiền thưởng rút dao lao vào bạn!"
+msgstr "Someone after the reward pulls a knife and comes at you!"
+
+msgid "Thợ săn tiền thưởng"
+msgstr "Bounty Hunters"
+
+msgid "Thợ săn tiền thưởng đang lùng bạn quanh phố. Lẫn vào đám đông, nấp kín hoặc rời phố là họ mất dấu."
+msgstr "Bounty hunters are searching the town for you. Blend into a crowd, hide or leave and they lose the trail."
+
+msgid "Tuần tra hoàng gia %s"
+msgstr "%s royal patrol"
+
+msgid "Tàu hoàng gia %s"
+msgstr "%s royal ship"
+
+msgid "Truy nã ở %s: %s"
+msgstr "Wanted in %s: %s"
+
+msgid "Tiền thưởng lấy đầu bạn: %s"
+msgstr "Bounty on your head: %s"
+
+msgid "TRUY NÃ: thuyền trưởng cướp biển, %d sao. Bắt được hay lấy đầu đều thưởng %s vàng."
+msgstr "WANTED: pirate captain, %d stars. Dead or alive, %s gold."
+
+msgid "đánh chìm tàu hoàng gia"
+msgstr "sinking a royal ship"
+
+msgid "chiếm tàu hoàng gia"
+msgstr "capturing a royal ship"
+
+msgid "Tha tàu cho về báo tin"
+msgstr "Release her to carry word"
+
+msgid "“Về nói với vua %s là ta đã để cả tàu các ngươi sống.”"
+msgstr "\"Tell the king of %s that I let every one of you live.\""
+
+msgid "hết sao"
+msgstr "no stars"
+
+msgid "Thân tàu đang lành, không cần vá."
+msgstr "Your hull is sound, nothing to patch."
+
+msgid "Gỗ tháo từ tàu bại vá được %d độ bền: %d%% lên %d%%."
+msgstr "Her timber patches %d hull points: %d%% to %d%%."
+
+msgid "Thêm %s vàng. Kho tàu đã đầy, không chở thêm được hàng."
+msgstr "%s more gold. Your hold is full, no room for goods."
+
+msgid "Thêm %s vàng và %s."
+msgstr "%s more gold and %s."
+
+msgid "Họ về báo là bạn tha mạng. Truy nã ở %s: %s còn %s."
+msgstr "They report that you spared them. Wanted in %s: %s down to %s."
+
+msgid "Tha tàu hoàng gia %s về báo tin: truy nã ở %s giờ là %s."
+msgstr "The %s royal ship goes home with the news: wanted level in %s is now %s."
+
+msgid "%s căng buồm rời đi, mang tin về nước."
+msgstr "%s sets sail for home with the news."
+
+msgid "Tù binh lên ván!"
+msgstr "Prisoners, walk the plank!"
+
+msgid "Xử xong %d tù binh, nhận %s vàng tiền thưởng."
+msgstr "%d prisoners executed, %s gold in rewards."
+
+msgid "%d người còn lại cũng lên ván. Nhận %s vàng tiền thưởng."
+msgstr "The other %d walk the plank too. %s gold in rewards."
+
+msgid "Địch đầu hàng thì một phần xin theo bạn, phần còn lại vào buồng giam. Bán thì phải về cảng; giữa biển chỉ xử hoặc thả, xử được ít tiền hơn."
+msgstr "When foes surrender, some join you and the rest go to the brig. Selling needs a port; at sea you can only execute or free them, and executing pays less."
+
+msgid "Chỉ bán được tù binh khi tàu đậu ở cảng."
+msgstr "Prisoners can only be sold while docked in port."
+
+msgid "Xử người ngay bến cảng thì lính kéo tới. Ra biển đã."
+msgstr "Execute men at the pier and the guards will come. Put to sea first."
+
+msgid "Đang đánh nhau, để sau."
+msgstr "Not in the middle of a fight."
+
+msgid "Chỗ này cạn hoặc vướng, không bắc ván được. Cho tàu ra biển đã."
+msgstr "Too shallow or cramped to run out a plank here. Take the ship out to sea."

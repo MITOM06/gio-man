@@ -54,6 +54,7 @@ var _spy: Control
 var _spy_label: Label
 var _plunder: PanelContainer
 var _plunder_fleet: Button
+var _plunder_btn := {}         # lựa chọn -> nút
 var _cross: Control
 var _hurt: ColorRect
 var _flash: ColorRect            # chớp sáng khi vụ nổ ở sát bên
@@ -624,7 +625,11 @@ func set_wanted(v: float) -> void:
 	var n := Game.wanted_stars()
 	_wanted.visible = n > 0
 	if n > 0:
-		_wanted.text = tr("Truy nã: %s") % ("★".repeat(n) + "☆".repeat(4 - n))
+		# AQ2: nước nào truy nã, và tiền thưởng trên đầu (từ 2 sao).
+		var head := Bounty.price(v)
+		_wanted.text = tr("Truy nã ở %s: %s") % [Nations.name_of(Bounty.hunter_nation()), "★".repeat(n) + "☆".repeat(4 - n)]
+		if head > 0:
+			_wanted.text += "\n" + tr("Tiền thưởng lấy đầu bạn: %s") % HUD.fmt(head)
 
 
 func _build_pause() -> void:
@@ -1268,17 +1273,27 @@ func open_plunder() -> void:
 		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(t)
 		v.add_child(UIStyle.rule())
-		for opt: Array in [["repair", tr("Vá thân tàu mình"), tr("Hồi 45% độ bền thân tàu.")],
-				["loot", tr("Vét thêm hàng và vàng"), tr("Thêm %d%% vàng cướp được.") % int(round(Economy.PLUNDER_EXTRA * 100.0))],
-				["quiet", tr("Phao tin tàu kia đắm"), tr("Đốt tàu: truy nã giảm một sao.")],
+		for opt: Array in [["repair", tr("Vá thân tàu mình"), ""],
+				["loot", tr("Vét thêm hàng và vàng"), ""],
+				["quiet", tr("Tha tàu cho về báo tin"), ""],
 				["fleet", tr("Gửi tàu về hạm đội"), ""]]:
 			var kind: String = opt[0]
 			var b := _choice_card(kind, str(opt[1]), str(opt[2]))
 			b.pressed.connect(func() -> void: world.call("plunder_choose", kind))
 			v.add_child(b)
+			_plunder_btn[kind] = b
 			if kind == "fleet":
 				_plunder_fleet = b
 		_place(_plunder, Control.PRESET_CENTER, Vector2.ZERO)
+	# AQ2: số thật của trận này (scripts/spoils.gd). Chỉ tàu hoàng gia của một nước mới có người để nhờ báo tin.
+	var info: Dictionary = world.get("_plunder")
+	(_plunder_btn["quiet"] as Button).visible = Spoils.royal(info)
+	if not info.is_empty():
+		var mine: Ship = world.get("player_ship")
+		Spoils.offer(info, mine)
+		for kind: String in ["repair", "loot", "quiet"]:
+			if (_plunder_btn[kind] as Button).visible:
+				((_plunder_btn[kind] as Button).get_meta("sub") as Label).text = Spoils.text(kind, info, mine)
 	if _plunder_fleet != null:
 		_plunder_fleet.disabled = not Fleet.has_room()
 		(_plunder_fleet.get_meta("sub") as Label).text = (tr("Thêm một tàu vào hạm đội (đang có %d/%d).") if Fleet.has_room() else tr("Hạm đội đã đầy (%d/%d).")) % [Game.fleet.size(), Fleet.cap()]
@@ -1332,8 +1347,11 @@ func _draw_choice_icon(c: Control, kind: String) -> void:
 		"loot":     # chồng xu
 			for p: Vector2 in [Vector2(-6, 6), Vector2(7, 6), Vector2(0, -5)]:
 				UIStyle.draw_coin(c, m + p, 7.5)
-		"quiet":    # ngọn lửa
-			c.draw_colored_polygon(PackedVector2Array([m + Vector2(1, -14), m + Vector2(9, -1), m + Vector2(8, 8), m + Vector2(0, 13), m + Vector2(-8, 8), m + Vector2(-9, -1), m + Vector2(-3, -6), m + Vector2(-2, 0)]), col)
+		"quiet":    # con tàu căng buồm rời đi
+			c.draw_colored_polygon(PackedVector2Array([m + Vector2(-14, 6), m + Vector2(14, 6), m + Vector2(9, 13), m + Vector2(-9, 13)]), col)
+			c.draw_line(m + Vector2(0, 6), m + Vector2(0, -14), col, 2.0, true)
+			c.draw_colored_polygon(PackedVector2Array([m + Vector2(2, -13), m + Vector2(12, 3), m + Vector2(2, 3)]), col)
+			c.draw_colored_polygon(PackedVector2Array([m + Vector2(-2, -9), m + Vector2(-10, 3), m + Vector2(-2, 3)]), col)
 		_:          # cờ hạm đội
 			c.draw_line(m + Vector2(-9, 13), m + Vector2(-9, -13), col, 2.5, true)
 			c.draw_colored_polygon(PackedVector2Array([m + Vector2(-8, -12), m + Vector2(13, -7), m + Vector2(-8, 0)]), col)

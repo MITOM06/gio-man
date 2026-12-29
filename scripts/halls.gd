@@ -1052,7 +1052,7 @@ func pay_fine(all: bool) -> bool:
 		Game.say(tr("Không đủ %s vàng nộp phạt.") % HUD.fmt(cost))
 		return false
 	Game.add_gold(-cost)
-	Game.notoriety = 0.0 if all else maxf(0.0, Game.notoriety - 1.0)
+	Game.ease_wanted(4.0 if all else 1.0)
 	Sfx.play("coin")
 	Game.say(tr("Đã nộp phạt %s vàng. Lệnh truy nã được xoá.") % HUD.fmt(cost) if Game.notoriety <= 0.01 else tr("Đã nộp phạt %s vàng. Truy nã giảm một sao.") % HUD.fmt(cost))
 	Game.save_game()
@@ -1398,6 +1398,6 @@ func _hold_hide(delta: float) -> void:
 	ch.set("cam_pitch", pit)
 	(hiding["cam"] as Camera3D).global_basis = Basis(Vector3.UP, base + off) * Basis(Vector3.RIGHT, pit)
 	if Game.notoriety > HIDE_FLOOR:
-		Game.notoriety = maxf(HIDE_FLOOR, Game.notoriety - delta / HIDE_DECAY)
+		Game.ease_wanted(minf(delta / HIDE_DECAY, Game.notoriety - HIDE_FLOOR))
 	if absf(Input.get_axis("move_left", "move_right")) + absf(Input.get_axis("move_back", "move_fwd")) > 0.4 and float(hiding["t"]) > 0.6 and not bool(world.call("ui_blocked")):
 		leave_booth()
