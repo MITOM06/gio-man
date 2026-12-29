@@ -7614,7 +7614,9 @@ func _econ_broadside(ship_id: String, upg: int, home: int, fac: String, arena: V
 	foe.anchored = true
 	foe.sail_level = 0
 	(foe.get_meta("ai") as Node).process_mode = Node.PROCESS_MODE_DISABLED
+	combat_manual = true      # tàu buôn chưa thù mình: không bật chiến đấu thì cửa pháo đóng, bắn được một loạt rồi thôi
 	await _wait(1.0)
+	var men0 := Game.crew.size()
 	var t := 0.0
 	while t < 400.0:
 		await _wait(0.1)
@@ -7631,11 +7633,19 @@ func _econ_broadside(ship_id: String, upg: int, home: int, fac: String, arena: V
 		if foe.can_fire(0):
 			foe.fire(0, me.global_position, 2.0)
 	var out := {"t": snappedf(t, 0.1), "won": is_instance_valid(foe) and foe.sinking, "tier": int(foe.get_meta("tier", 0)) if is_instance_valid(foe) else -1,
-		"lost": snappedf(1.0 - me.hp / me.max_hp, 0.01) if is_instance_valid(me) and not me.sinking else 1.0}
+		"lost": snappedf(1.0 - me.hp / me.max_hp, 0.01) if is_instance_valid(me) and not me.sinking else 1.0,
+		"foe": snappedf(foe.hp / foe.max_hp, 0.01) if is_instance_valid(foe) else 0.0, "crew": "%d/%d" % [Game.crew.size(), men0]}
 	if is_instance_valid(foe):
 		enemies.erase(foe)
 		foe.queue_free()
 	await _wait(0.5)
+	if float(out["lost"]) >= 1.0:
+		# Mình chìm: chờ tàu mới hồi sinh xong, kẻo trận sau bị nó đè lên (thua oan ở giây thứ 4).
+		for k in 300:
+			if is_instance_valid(player_ship) and player_ship != me and not _dead:
+				break
+			await _wait(0.1)
+		await _wait(1.0)
 	return out
 
 

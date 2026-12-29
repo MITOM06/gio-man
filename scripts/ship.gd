@@ -939,7 +939,7 @@ func _update_hazards(delta: float) -> void:
 		if not (keeps_afloat and bool(h.powder)):      # đang bị giữ không cho nổ thì ngòi không cháy dồn
 			h.age = float(h.age) + delta
 		var fire: bool = h.type == "fire"
-		_lose_hp(max_hp * (0.004 if fire else 0.002) * delta)
+		_lose_hp(max_hp * (0.0025 if fire else 0.00125) * delta)      # AQ2: trận dài hơn nên cháy, thủng rút chậm lại bấy nhiêu
 		var working := 0
 		if crew_spawned:
 			var gang := _hazard_workers(h)
