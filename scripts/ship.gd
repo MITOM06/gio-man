@@ -26,6 +26,12 @@ var heft := 1.0
 var yaw_rate := 0.0        # rad/giây, dương = rotation.y tăng
 var slip := 0.0            # rad: hướng chạy lệch so với hướng mũi
 var _accel := 0.0
+var astern := false        # AR4: tàu máy mắc cạn trở buồm lùi ra (ship_pilot.gd)
+var shove := Vector3.ZERO  # AR4: bị húc thì cả thân trôi ngang theo cú đâm, tắt dần
+var _ground_t := 0.0       # vừa chạm đáy / cầu tàu: chống sào mà xoay được mũi
+const ASTERN := 2.2        # m/s lùi nhanh nhất
+const STEER_IDLE := 0.07   # đứng yên thì bánh lái gần như vô dụng: phần sức quay còn lại
+const STEER_POLE := 0.22   # chạm đáy: thuỷ thủ chống sào, kéo neo mà xoay
 var chase_reload := 0.0    # súng bắn đuổi ở mũi
 var stern_reload := 0.0     # hai pháo đuôi (tàu đủ lớn)
 var ports: GunPorts = null  # pháo tầng dưới đóng / mở theo chế độ chiến đấu (null: không có)
@@ -344,6 +350,8 @@ func _physics_process(delta: float) -> void:
 	if Waves.storm > 0.0 and sail_level > 0:
 		target *= lerpf(1.0, 0.72 if sail_level == 2 else 0.9, Waves.storm)
 	var stopped := anchored or boarded
+	if astern and not stopped:
+		target = -minf(ASTERN, max_speed() * 0.16)
 	# Đang bẻ lái thì mất bớt đà.
 	var turn_max := deg_to_rad(float(spec["turn"]))
 	target *= 1.0 - 0.22 * clampf(absf(yaw_rate) / turn_max, 0.0, 1.0)
@@ -360,7 +368,8 @@ func _physics_process(delta: float) -> void:
 	_accel = lerpf(_accel, (speed - before) / maxf(delta, 0.001), 1.0 - exp(-3.0 * delta))
 	# Bánh lái nặng: tàu lớn quay bánh lâu hơn; thân tàu đáp lại chậm và còn đà quay khi đã trả lái.
 	_rud = move_toward(_rud, 0.0 if stopped else rudder, 1.4 / heft * delta)
-	var turn_f := clampf(absf(speed) / (max_speed() * 0.45), 0.22, 1.0)
+	_ground_t = maxf(0.0, _ground_t - delta)
+	var turn_f := clampf(absf(speed) / (max_speed() * 0.45), STEER_POLE if _ground_t > 0.0 or astern else STEER_IDLE, 1.0)
 	var want_yaw := -_rud * turn_max * turn_f
 	yaw_rate = lerpf(yaw_rate, want_yaw, 1.0 - exp(-delta / (0.55 * heft)))
 	var turned := yaw_rate * delta
@@ -371,13 +380,20 @@ func _physics_process(delta: float) -> void:
 		yaw_rate = 0.0
 		slip = 0.0
 	velocity = forward().rotated(Vector3.UP, slip) * speed
+	if shove != Vector3.ZERO:
+		velocity += Vector3.ZERO if stopped else shove
+		shove *= exp(-delta * 0.9)
+		if shove.length_squared() < 0.02:
+			shove = Vector3.ZERO
 	var dash := velocity
 	move_and_slide()
 	if get_slide_collision_count() > 0:
 		if _ram_cd <= 0.0:
 			for i in get_slide_collision_count():
 				var other := get_slide_collision(i).get_collider() as Ship
-				if other != null and ShipRam.crash(self, other, dash, get_slide_collision(i)):
+				if other == null:
+					_ground_t = 2.0
+				elif ShipRam.crash(self, other, dash, get_slide_collision(i)):
 					break
 		# Vẫn giữ đà quay: chạm bờ rồi còn phải quay mũi ra được.
 		speed = move_toward(speed, 0.0, 9.0 * delta)
