@@ -9,6 +9,7 @@ const CELL := 96.0
 const VIS := 95.0
 const CAND_STEP := 1200      # số điểm thử mỗi bước dựng
 const PATCH_STEP := 24       # số cụm san hô mỗi bước dựng
+const FREE_R := 700.0        # camera cách mép đảo chừng này thì bỏ node đã dựng
 const SHOW_Y := 6.0          # camera thấp hơn mức này (lặn / bơi / đứng bãi) mới dựng hình đáy biển
 
 static var _mesh_cache := {}
@@ -24,6 +25,7 @@ var _rocks := {}       # ô -> [[biến thể, Transform3D]...]
 var _fish: Array = []  # [tâm, bán kính, số con, seed, loại, độ cao đàn]
 var _made := false
 var _started := false
+var _clearing := false
 var _pending: Array = []
 var _rest: Array = []        # ô đá (Vector2i) rồi đàn cá (Array) còn phải dựng, theo thứ tự
 var _cand: Array = []        # [điểm, độ cao] đáy cát nông; chỉ có trong lúc dựng
@@ -289,6 +291,8 @@ func _meadows_fish() -> void:
 func materialize(budget := 1000000) -> bool:
 	if _made:
 		return true
+	if _clearing:
+		_clear_far(1000000)      # quay lại lúc đang bỏ dở: bỏ nốt rồi dựng từ đầu
 	if not _started:
 		_started = true
 		_pending = _buckets.keys()
@@ -371,6 +375,25 @@ func materialize(budget := 1000000) -> bool:
 	return _made
 
 
+## AR5: đi xa hẳn thì bỏ node, giữ số liệu chỗ đặt; quay lại thì dựng dần như lần đầu. Trước đây đảo nào ghé qua là giữ mãi:
+## chơi 40 phút thêm chừng 4.000 node, ghé hết đảo thì 8.700. Mỗi lượt bỏ vài ô cho khỏi dồn một khung.
+func _clear_far(limit := 12) -> void:
+	_made = false
+	_clearing = true
+	schools.clear()
+	var n := 0
+	for c: Node in _content.get_children():
+		c.queue_free()
+		n += 1
+		if n >= limit:
+			_check = 0.05
+			return
+	_clearing = false
+	_started = false
+	_pending = []
+	_rest = []
+
+
 func _pal(kind: String) -> Color:
 	if kind != "shell":
 		return Color.WHITE           # cây có sắc riêng trong SeaKit
@@ -412,11 +435,15 @@ func _process(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	var show := false
 	var near := false
+	var gone := false
 	if cam != null:
 		var cp := cam.global_position
 		var d := Vector2(cp.x - isl.position.x, cp.z - isl.position.z).length()
 		near = d < isl.bound * 1.2 + 160.0 and cp.y < 45.0
 		show = cp.y < SHOW_Y and d < isl.bound * 1.2 + 90.0
+		gone = d > isl.bound * 1.2 + FREE_R
+	if gone and _started:
+		_clear_far()
 	if (near or show) and not _made:
 		# Dựng dần khi tới gần (2 ô mỗi khung hình), trước khi người chơi kịp xuống nước.
 		if not materialize(4 if show else 2):

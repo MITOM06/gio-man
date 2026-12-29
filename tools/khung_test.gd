@@ -8,6 +8,8 @@ extends RefCounted
 ##   dao      tàu tới gần từng đảo lớn (nhà cửa dựng dần) rồi chạy vào bến
 ##   len      như dao, rồi cập bến / đổ bộ (khung lúc rời tàu)
 ##   bo       như len, rồi đi dọc lối mòn 25 m/s, không dịch chuyển tức thì (người chơi đi thật thì gặp gì)
+##   di       lên bờ ở cảng rồi chạy 8 m/s qua phố, từ cửa nhà này sang cửa nhà kế (GM_ISLE, mặc định binh_minh); khung nào lâu
+##            thì in kèm: số pipeline vừa dịch, node thêm, mesh / đảo đang dựng
 ##   khuon    so: 9 loại tàu x 4 phe: số đỉnh, mã băm hình, vật cản, trạm thuỷ thủ, miệng pháo (không cửa sổ cũng được)
 ##   dao_so   so: số nút, vật cản, hình va chạm, người, rương của từng đảo lớn sau khi dựng xong
 ##   huy      huỷ giữa chừng lúc đang dựng dở khuôn tàu: không còn node mồ côi
@@ -48,6 +50,8 @@ static func run(world: Node) -> void:
 		await _part_nhanh()
 	if "dao" in parts or "len" in parts or "bo" in parts:
 		await _part_dao("len" in parts or "bo" in parts, "bo" in parts)
+	if "di" in parts:
+		await _part_di()
 	if "mesh" in parts:
 		_part_mesh()
 	if "dao_so" in parts:
@@ -314,6 +318,61 @@ static func _part_dao(land: bool, walk: bool) -> void:
 				ch.velocity = Vector3.ZERO
 				await w.get_tree().process_frame
 		print("KHUNG dao/", id, "/di_bo ", _stats(), " ", _top(6))
+		_tag = Callable()
+
+
+static var _pipe := 0
+static var _nodes := 0
+
+static func _pipes() -> int:
+	var n := 0
+	for k in [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW]:
+		n += RenderingServer.get_rendering_info(k)
+	return n
+
+
+static func _why() -> String:
+	var p := _pipes()
+	var n := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var s := "pipe+%d node%+d script=%.0f vl=%.0f mesh=%d" % [p - _pipe, n - _nodes, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, GeoKit._jobs.size()]
+	_pipe = p
+	_nodes = n
+	return s
+
+
+static func _part_di() -> void:
+	var ids := OS.get_environment("GM_ISLE") if OS.get_environment("GM_ISLE") != "" else "binh_minh"
+	for isl: Island in w.get("islands"):
+		if not str(isl.def["id"]) in ids.split(",") or isl.homes.is_empty():
+			continue
+		_tag = Callable()
+		w.call("_enter_sail")
+		(w.get("player_ship") as Ship).global_transform = w.call("mooring_for", isl, w.get("player_ship"))
+		await _wait(4.0)
+		w.call("_do_land", {"type": "port", "island": isl})
+		await _wait(3.0)
+		var ch: PlayerCharacter = w.get("character")
+		var left: Array = isl.homes.map(func(h: Dictionary) -> Vector3: return isl.position + (h["at"] as Vector3) + Basis(Vector3.UP, h["yaw"]) * Vector3(0, 0, float(h["D"]) * 0.5 + 2.0))
+		var at := ch.global_position
+		for lap in 2:
+			_tag = _why
+			_reset()
+			var todo := left.duplicate()
+			for k in mini(40, todo.size()):
+				var best := 0
+				for i in todo.size():
+					if (todo[i] as Vector3).distance_to(at) < (todo[best] as Vector3).distance_to(at):
+						best = i
+				var q: Vector3 = todo.pop_at(best)
+				while Vector2(q.x - at.x, q.z - at.z).length() > 0.4:
+					at = at.move_toward(q, 8.0 * minf(w.get_process_delta_time(), 0.05))
+					at.y = maxf(float(w.call("terrain_height", at)), 0.3)
+					ch.hp = 100.0
+					ch.velocity = Vector3.ZERO
+					ch.global_position = at + Vector3(0, 0.1, 0)
+					ch.cam_yaw = atan2(-(q.x - at.x), -(q.z - at.z))
+					await w.get_tree().process_frame
+			print("KHUNG di/%s luot %d %s | %s" % [isl.def["id"], lap, _stats(), _top(14)])
 		_tag = Callable()
 
 

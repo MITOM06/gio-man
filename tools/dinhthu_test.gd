@@ -1,5 +1,6 @@
 extends RefCounted
 ## GM_SCENE=dinhthu: nhà dân và dinh thự mọi cảng không đè nhau, không đè đồ khác; vào một dinh thự, mọi phòng có đồ, lính, đường đi.
+## GM_PART=ve: giá vẽ và giá dựng (số node, lưới, tam giác, vật liệu, lượt vẽ từng chỗ đứng, bước dựng lâu nhất); lượt vẽ chỉ có khi mở cửa sổ.
 ## GM_PART=do: chỉ đo chỗ đặt. GM_NHA=<đảo>: vào dinh thự của đảo nào (mặc định binh_minh).
 
 var w: Node
@@ -90,6 +91,8 @@ func run(world: Node) -> void:
 	var part := OS.get_environment("GM_PART")
 	if part == "anh":
 		await photos()
+	elif part == "ve":
+		await cost()
 	else:
 		sites()
 		if part != "do":
@@ -161,6 +164,95 @@ func photos() -> void:
 				await w._wait(0.8)
 				await w._shot("%s_%d%s" % [id, f, r.zones[i]["t"]])
 		w.hud.visible = true
+
+
+static func _tally(n: Node, o: Dictionary) -> void:
+	o["node"] = int(o.get("node", 0)) + 1
+	var k := n.get_class()
+	o[k] = int(o.get(k, 0)) + 1
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+		var mi := n as MeshInstance3D
+		for i in mi.mesh.get_surface_count():
+			o["mat_khoi"] = int(o.get("mat_khoi", 0)) + 1
+			if mi.mesh is ArrayMesh:
+				o["tam_giac"] = int(o.get("tam_giac", 0)) + (maxi((mi.mesh as ArrayMesh).surface_get_array_index_len(i), 0) if (mi.mesh as ArrayMesh).surface_get_array_index_len(i) > 0 else (mi.mesh as ArrayMesh).surface_get_array_len(i)) / 3
+			var mt := mi.get_active_material(i)
+			if mt != null:
+				(o.get_or_add("vat_lieu", {}) as Dictionary)[mt] = 1
+		if mi.visibility_range_end <= 0.0:
+			o["khong_gioi_han_xa"] = int(o.get("khong_gioi_han_xa", 0)) + 1
+	for c: Node in n.get_children():
+		_tally(c, o)
+
+
+func _say(what: String, n: Node) -> void:
+	var o := {}
+	_tally(n, o)
+	if o.has("vat_lieu"):
+		o["vat_lieu"] = (o["vat_lieu"] as Dictionary).size()
+	print("DINHTHU ve %s %s" % [what, o])
+
+
+func _draws(what: String) -> void:
+	await w._wait(0.7)
+	var d := 0
+	var t := 0
+	for i in 10:
+		await w.get_tree().process_frame
+		d += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		t += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+	print("DINHTHU ve %s: draws=%d prims=%dk" % [what, d / 10, t / 10000])
+
+
+## GM_ANH=1: chụp cùng góc để so trước / sau.
+func cost() -> void:
+	var T: Script = load("res://tools/trom_test.gd")
+	await T.call("_begin", w, w.islands[0])
+	T.call("_quiet", w)
+	T.call("_clear_street", w, true)
+	w.daynight.call("set_hour", 11.0)
+	w.hud.visible = false
+	var isl := _isl(OS.get_environment("GM_NHA") if OS.get_environment("GM_NHA") != "" else "binh_minh")
+	var h := _home(isl)
+	var B: Burglary = w.halls.homes
+	var n0 := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	while not HouseKit.warm():      # trong game mô hình đã nạp xong ở luồng phụ từ lúc vào phố
+		await w.get_tree().process_frame
+	B.slow.clear()
+	var L: Dictionary = await T.call("_at", w, [isl, h], "truoc", 3.0, null)
+	print("DINHTHU ve dung %s, buoc qua 6 ms: %s, node them %d" % [B.stats.get(h["id"], {}), B.slow, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)) - n0])
+	for f in (L["rooms"] as Array).size():
+		_say("tang_%d" % f, (L["rooms"][f] as HouseKit.Rm).root)
+	_say("ca_nha", L["root"])
+	var xf: Transform3D = L["xf"]
+	var root: Node3D = L["root"]
+	for q: Array in [["cong", Vector3(0, 0.1, 24.0), Vector3(0, 0, -1)], ["san", Vector3(-9, 0.1, 14), Vector3(0.6, 0, -1)], ["sanh", Vector3(0, 0.05, 5.6), Vector3(0, 0, -1)], ["sau", Vector3(10, 0.1, -10.5), Vector3(-0.5, 0, 1)]]:
+		w.character.place(xf * (q[1] as Vector3), 0.0)
+		var d := xf.basis * (q[2] as Vector3)
+		w.character.cam_yaw = atan2(-d.x, -d.z)
+		w.character.cam_pitch = -0.12
+		await _draws(q[0])
+		if OS.get_environment("GM_ANH") != "":
+			await w._shot("ve_" + str(q[0]))
+		root.visible = false
+		await _draws(str(q[0]) + " (an ruot nha)")
+		root.visible = true
+	for f in int(h["floors"]):
+		var r: HouseKit.Rm = L["rooms"][f]
+		for i in r.zones.size():
+			var rc: Rect2 = r.zones[i]["r"]
+			var c := rc.get_center()
+			var cell := r.near_cell(c + rc.size * Vector2(0.28, 0.28), 14)
+			if cell.x < 0:
+				continue
+			var p: Vector2 = r.grid.get_point_position(cell)
+			w.character.place(xf * Vector3(p.x, f * float(L["sto"]) + 0.05, p.y), 0.0)
+			var d2 := xf.basis * Vector3(c.x - p.x, 0, c.y - p.y)
+			w.character.cam_yaw = atan2(-d2.x, -d2.z)
+			w.character.cam_pitch = -0.22
+			await _draws("%d%s" % [f, r.zones[i]["t"]])
+			if OS.get_environment("GM_ANH") != "":
+				await w._shot("ve_%d%s" % [f, r.zones[i]["t"]])
 
 
 func _calm() -> void:

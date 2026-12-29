@@ -1093,6 +1093,9 @@ func lie_down(dur: float) -> void:
 
 func set_manual(on: bool) -> void:
 	manual = on
+	# Bộ xương nào có bộ sửa dáng (Godot tự gắn sẵn một cái) thì mặc định tính lại MỖI khung, kể cả người đứng yên ở đảo khác:
+	# cho đi cùng nhịp với hoạt cảnh (world._tick_humans gọi skeleton.advance).
+	skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL if on else Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_IDLE
 	anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if on else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
 	acc = 0.0
 

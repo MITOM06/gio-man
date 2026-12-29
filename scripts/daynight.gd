@@ -17,9 +17,12 @@ var atmos: Atmos
 var hour := 9.0
 var night := 0.0                    # 0 = ban ngày, 1 = đêm hẳn
 var _lamps: Array = []              # OmniLight3D thêm vào đèn đường thị trấn
-var _fires: Array = []              # [OmniLight3D, năng lượng gốc] đèn / lửa có sẵn trên đảo
+var _fires: Array = []              # [OmniLight3D, năng lượng gốc, số ghi lần trước] đèn / lửa có sẵn trên đảo
 var _lamp_mat: StandardMaterial3D
 var _clock_t := 0.0
+var _live: Array = []               # các mục của _fires đang có chỗ khác ghi đè
+var _lamp_t := 0.0
+var _lamp_dusk := -1.0
 
 
 func setup(w: Node, e: Environment, s: DirectionalLight3D) -> void:
@@ -61,7 +64,7 @@ func collect_isle(isl: Node) -> void:
 		_lamp_mat = Island._mats.get("lamp") as StandardMaterial3D
 	for n: Node in isl.find_children("*", "OmniLight3D", true, false):
 		var l := n as OmniLight3D
-		_fires.append([l, l.light_energy])
+		_fires.append([l, l.light_energy, -1.0])
 	# Đèn đường gộp chung một mesh với phố nên không có node riêng: tìm theo khối va chạm mang nhãn lamp (chân cột).
 	for ob: Array in isl.get("obstacles"):
 		if not str(ob[ob.size() - 1]).begins_with("lamp"):
@@ -194,30 +197,52 @@ func _apply(delta: float) -> void:
 	# Đèn: đèn đường bật khi trời tối dần, lửa trại sáng hơn về đêm.
 	var dusk := clampf(1.0 - sun_e / 0.8, 0.0, 1.0)   # trời bão / sương tối thì đèn cũng bật
 	var lamps_on := dusk > 0.05
-	for l: OmniLight3D in _lamps:
-		l.visible = lamps_on
-		l.light_energy = 2.4 * dusk
-	if _lamp_mat != null:
-		_lamp_mat.emission_energy_multiplier = lerpf(0.4, 3.2, dusk)
-	# Kính đèn đường: ban ngày tắt, chỉ còn mảnh kính ngả vàng.
-	var glass := Settlement.m_glass() as StandardMaterial3D
-	if glass != null:
-		glass.emission_energy_multiplier = lerpf(0.08, 4.0, dusk)
-	# Cửa sổ nhà phố sáng đèn khi trời tối (AJ3).
-	var panes: ShaderMaterial = Island._mats.get("hs_cua_so")
-	if panes != null:
-		panes.set_shader_parameter("lit", smoothstep(0.25, 0.9, dusk) * 1.6)
-	# Đèn bão trên các tàu (ShipBuilder._build_lamps).
-	for n: Node in get_tree().get_nodes_in_group("ship_lamp"):
-		var sl := n as OmniLight3D
-		sl.visible = lamps_on
-		sl.light_energy = float(sl.get_meta("base")) * dusk
-	for f: Array in _fires:
-		if is_instance_valid(f[0]):
-			(f[0] as OmniLight3D).light_energy = float(f[1]) * lerpf(1.0, 1.8, dusk)
+	# Vài trăm ngọn đèn trên cả bản đồ: chỉ ghi lại khi trời sáng tối thêm chừng nửa phần trăm, hoặc mỗi phần tư giây cho đèn vừa dựng.
+	_lamp_t -= delta
+	var redo := delta <= 0.0 or _lamp_t <= 0.0 or absf(dusk - _lamp_dusk) > 0.005
+	if redo:
+		_lamp_t = 0.25
+		_lamp_dusk = dusk
+		for l: OmniLight3D in _lamps:
+			if l.visible != lamps_on:
+				l.visible = lamps_on
+			if lamps_on:
+				l.light_energy = 2.4 * dusk
+		if _lamp_mat != null:
+			_lamp_mat.emission_energy_multiplier = lerpf(0.4, 3.2, dusk)
+		# Kính đèn đường: ban ngày tắt, chỉ còn mảnh kính ngả vàng.
+		var glass := Settlement.m_glass() as StandardMaterial3D
+		if glass != null:
+			glass.emission_energy_multiplier = lerpf(0.08, 4.0, dusk)
+		# Cửa sổ nhà phố sáng đèn khi trời tối (AJ3).
+		var panes: ShaderMaterial = Island._mats.get("hs_cua_so")
+		if panes != null:
+			panes.set_shader_parameter("lit", smoothstep(0.25, 0.9, dusk) * 1.6)
+		# Đèn bão trên các tàu (ShipBuilder._build_lamps).
+		for n: Node in get_tree().get_nodes_in_group("ship_lamp"):
+			var sl := n as OmniLight3D
+			sl.visible = lamps_on
+			sl.light_energy = float(sl.get_meta("base")) * dusk
+		var boost := lerpf(1.0, 1.8, dusk)
+		_live.clear()
+		for f: Array in _fires:
+			if not is_instance_valid(f[0]):
+				continue
+			var l := f[0] as OmniLight3D
+			var e := float(f[1]) * boost
+			# Đèn có chỗ khác ghi đè mỗi khung (lửa trại bập bùng): ngọn đó thì ở đây cũng phải ghi mỗi khung như trước.
+			if float(f[2]) >= 0.0 and not is_equal_approx(l.light_energy, float(f[2])):
+				_live.append(f)
+			if not is_equal_approx(l.light_energy, e):
+				l.light_energy = e
+			f[2] = l.light_energy
+	else:
+		for f: Array in _live:
+			if is_instance_valid(f[0]):
+				(f[0] as OmniLight3D).light_energy = f[2]
 	if Engine.get_process_frames() % 120 == 0:
 		_fires = _fires.filter(func(f: Array) -> bool: return is_instance_valid(f[0]))
 
 	var hud: Node = world.get("hud")
-	if hud != null and hud.has_method("set_clock"):
+	if redo and hud != null and hud.has_method("set_clock"):
 		hud.call("set_clock", clock_text())
