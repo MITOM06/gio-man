@@ -15,6 +15,8 @@ for sc in $scenes; do
   case $sc in decks) ;; gangway) jobs_list+=("gangway:bao_tap");; *) jobs_list+=("$sc:");; esac
 done
 for sh in $ships; do jobs_list+=("decks:$sh"); done
+# GM_BO="soak duel": bỏ các kịch bản đang chạy ở máy khác.
+for b in ${=GM_BO:-}; do jobs_list=("${(@)jobs_list:#$b:}"); done
 run_one() { local sc=${1%%:*} sh=${1#*:}; local log=$out/${sc}${sh:+_$sh}.log
   local fast=(); [ $sc = noclip ] && fast=(--fixed-fps 60)      # đo ở tốc độ thật, dài hơn 420 giây đồng hồ; khung cố định cho kết quả như nhau
   env GM_NOSAVE=1 GM_SCENE=$sc ${sh:+GM_SHIP=$sh} tools/run.sh 420 $log --headless $fast --path . ; }

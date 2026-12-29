@@ -1,5 +1,5 @@
 extends RefCounted
-## AQ5: hải đồ. GM_SCENE=haido (hoặc treasure: chỉ phần kho báu). GM_PART = may | luu | tin | kho | phong | anh, trống = hết.
+## AQ5: hải đồ. GM_SCENE=haido (hoặc treasure: chỉ phần kho báu). GM_PART = may | luu | tin | kho | phong | anh | fps, trống = hết.
 ## Phần "anh" chỉ chạy khi có GM_SHOT=<tên.png> (có cửa sổ).
 
 static var bad := 0
@@ -30,8 +30,8 @@ static func run(world: Node, part := "") -> void:
 	Settings.map_off = ["lanh_hai"]      # như người chơi mới; không ghi xuống đĩa
 	w._enter_sail()
 	await w._wait(0.5)
-	for p: Array in [["may", _fog], ["luu", _save], ["tin", _learn], ["kho", _dig], ["phong", _zoom], ["anh", _shots]]:
-		if part in ["", p[0]]:
+	for p: Array in [["may", _fog], ["luu", _save], ["tin", _learn], ["kho", _dig], ["phong", _zoom], ["anh", _shots], ["fps", _fps]]:
+		if part == p[0] or part == "" and p[0] != "fps":
 			_fresh()
 			await (p[1] as Callable).call()
 	print("HAIDO ", "OK" if bad == 0 else "FAIL %d lỗi" % bad)  # no-tr
@@ -338,6 +338,22 @@ static func _look(at: Vector2, isl: Island, tag: String) -> void:
 	before.current = true
 	cam.queue_free()
 	await w._wait(0.2)
+
+
+## Hải đồ mở có nặng không (chạy -w lúc máy rảnh, GM_PART=fps).
+static func _fps() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	w._enter_sail()
+	await w._wait(2.0)
+	print("HAIDO fps dong      ", await w._measure())  # no-tr
+	w.hud.toggle_map()
+	await w._wait(1.0)
+	print("HAIDO fps mo, may   ", await w._measure())  # no-tr
+	for isl: Island in w.islands:
+		Game.fog.reveal(isl.position.x, isl.position.z, isl.bound + 3000.0)
+	await w._wait(1.0)
+	print("HAIDO fps mo, tan   ", await w._measure())  # no-tr
+	w.hud.close_modal()
 
 
 static func _shots() -> void:
