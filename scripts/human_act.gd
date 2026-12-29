@@ -58,6 +58,7 @@ var _look_pitch := 0.0
 var _look_w := 0.0
 var _lean_now := Vector3.ZERO
 var _hips_now := Vector3.ZERO
+var _flow := 0.0              # 0..1: đang nằm bơi, vỏ kiếm xuôi theo dòng nước
 var _sheath_back := 0.0       # 1 → 0: vỏ trở về chỗ sau khi lưỡi ra khỏi miệng
 var _sheath_from := Transform3D.IDENTITY
 var _props := {}
@@ -248,6 +249,7 @@ func tick(delta: float) -> void:
 	_tick_look(delta)
 	if sway_on:
 		_tick_sway(delta)
+		_flow = move_toward(_flow, 1.0 if human._cur == Human.A_SWIM else 0.0, delta * 2.5)
 	if not busy() and _out_w <= 0.0 and not sway_on and _soft <= 0.0 and _gun_soft <= 0.0 and _look_w < 0.01 and _sheath_back <= 0.0 and _lean_now.length() < 0.005 and _hips_now.length() < 0.002:
 		pose.active = false
 		pose.set_process(false)
@@ -284,7 +286,7 @@ func prop(key: String, id: String, side: String, xf: Transform3D) -> Node3D:
 		_props.erase(key)
 	if id == "":
 		return null
-	var n := Weapons.build_prop(id)
+	var n := Weapons.build_melee(id) if Weapons.MELEE.has(id) else Weapons.build_prop(id)
 	n.visibility_range_end = 40.0
 	if side in ["L", "R"]:
 		rig._attach(side).add_child(n)
@@ -293,6 +295,21 @@ func prop(key: String, id: String, side: String, xf: Transform3D) -> Node3D:
 	n.transform = xf
 	_props[key] = n
 	return n
+
+
+## Món tì vào mặt (ống nhòm, ống thổi): đặt theo đầu chứ không theo bàn tay, hai tay nắm theo nó. xf: toạ độ model lúc đứng nghỉ.
+func prop_head(key: String, id: String, xf: Transform3D) -> void:
+	var n := prop(key, id, "", xf)
+	if n != null:
+		n.set_meta("dau", xf)
+
+
+func _props_on_head(sk: Skeleton3D) -> void:
+	for k: String in _props:
+		var n: Variant = _props[k]
+		if is_instance_valid(n) and (n as Node).has_meta("dau"):
+			var hd := sk.get_bone_global_pose(ActPose.bone(sk, "DEF-head")) * (pose.rest["DEF-head"] as Transform3D).affine_inverse()
+			(n as Node3D).transform = hd * ((n as Node).get_meta("dau") as Transform3D)
 
 
 func drop_props() -> void:
@@ -356,6 +373,7 @@ func solve(sk: Skeleton3D) -> void:
 		ActPose.turn(sk, ActPose.bone(sk, "DEF-head"), half)
 	if _look_w > 0.01:
 		_apply_look(sk)
+	_props_on_head(sk)
 	# --- Khung toạ độ ---
 	_chest = sk.get_bone_global_pose(ActPose.bone(sk, "DEF-spine.003")) * (pose.rest["DEF-spine.003"] as Transform3D).affine_inverse()
 	_hips = sk.get_bone_global_pose(ActPose.bone(sk, "DEF-hips")) * (pose.rest["DEF-hips"] as Transform3D).affine_inverse()
@@ -580,6 +598,13 @@ func _settle_sheath(sk: Skeleton3D) -> void:
 		if sway_on and _c_now.length() > 0.001:
 			var r := Basis(Vector3.RIGHT, _c_now.x) * Basis(Vector3.BACK, _c_now.z)
 			x = Transform3D(r * x.basis, piv + r * (x.origin - piv))
+		if _flow > 0.01:
+			# Nằm bơi: nước đẩy vỏ kiếm xuôi theo chân, không chổng lên trời.
+			var way := (x * Vector3(0, 0, float(b.tip)) - piv).normalized()
+			var leg := sk.get_bone_global_pose(ActPose.bone(sk, "DEF-thigh.L")).origin
+			var back := (leg.lerp(sk.get_bone_global_pose(ActPose.bone(sk, "DEF-foot.L")).origin, 0.8) + Vector3(0.12, 0, -0.06) - piv).normalized()
+			var turn := ClimbPose._arc(way, way.slerp(back, _flow))
+			x = Transform3D(turn * x.basis, piv + turn * (x.origin - piv))
 		x = _clear_leg(sk, x, piv, b)
 	elif str(rig._spec.get("slot", "")) == "lung":
 		x = _lie_on_back(x, piv, rig.rest_melee * Vector3(0, 0, float(b.tip)))

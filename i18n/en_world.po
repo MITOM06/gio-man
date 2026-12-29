@@ -2809,3 +2809,6 @@ msgstr "Captain. All quiet here."
 
 msgid "Có tiếng chân ngoài cửa: chủ nhà về!"
 msgstr "Footsteps at the door: the owner is back!"
+
+msgid "Địch đang áp sát, lo đánh đã."
+msgstr "An enemy is on top of you. Fight first."

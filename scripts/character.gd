@@ -238,6 +238,10 @@ func hurt(dmg: float, attacker: Node, kind: String) -> void:
 	hp -= dmg
 	_regen_cd = 7.0
 	break_act()
+	_next_act = Callable()
+	if _throw_t > 0.0:
+		_throw_t = 0.0
+		_act_t = 0.0
 	if _heal_t > 0.0:
 		# Bị đánh giữa chừng: bỏ dở, món đồ còn nguyên.
 		_heal_t = 0.0
@@ -248,9 +252,10 @@ func hurt(dmg: float, attacker: Node, kind: String) -> void:
 		hp = 0.0
 		alive = false
 		human.drop_weapon()
-		human.restart(Human.A_DEATH, 0.1, 1.2)
-		_lay(LayBody.DEAD)
+		_die_here()
 		world.call("on_player_died")
+	elif level == "swim":
+		SwordFeel.jolt(human)           # đang nằm bơi: giật mình một nhịp, không đứng thẳng dậy ôm ngực
 	elif _atk_t < 0.0 and _act_t <= 0.0:
 		human.restart(Human.A_HIT, 0.05)
 		_act_t = 0.25
@@ -319,6 +324,16 @@ func blast_hit(from: Vector3, dmg: float, k: float) -> void:
 	var away := global_position - from
 	away.y = 0.0
 	away = away.normalized() if away.length() > 0.05 else facing_dir()
+	if k > 0.45 and level in ["wall", "hull", "climb"] and str(climb.get("kind", "")) != "gangway":
+		# Đang bám thang, vách, mạn tàu: sức nổ giật văng khỏi chỗ bám.
+		if ship != null:
+			_leave_ship(away * 4.0 * k + Vector3.UP * 1.5)
+		else:
+			_drop_off(away * 4.0 * k + Vector3.UP * 1.5)
+		climb = {}
+		_rungs = null
+		_set_pose("")
+		return
 	match level:
 		"deck", "hold":
 			if ship == null:
@@ -366,6 +381,125 @@ func _to_world() -> void:
 	global_position = g
 
 
+# ---------- Chết ở chỗ không nằm được: đang bám thang, vách, mạn tàu, đu dây, đang nhảy, đang bơi ----------
+
+var _corpse := ""              # "" = ngã nằm tại chỗ; "roi" = đang rơi; "noi" = nổi trên nước
+var _corpse_v := 0.0
+
+
+func _die_here() -> void:
+	_corpse = ""
+	_heal_t = 0.0
+	_stab = {}
+	_throw_t = 0.0
+	human.set_upper("", 0.0)
+	var on_ship := ship != null and is_instance_valid(ship)
+	if level in ["swim", "dive"]:
+		_corpse = "noi"
+		_dive = {}
+		level = "swim"
+		_go_limp()
+		return
+	if level in ["deck", "hold", "land"] and _on_floor and _rail.is_empty() and _hop_t < 0.0 and _yank_t < 0.0:
+		human.restart(Human.A_DEATH, 0.1, 1.2)
+		_lay(LayBody.DEAD)
+		return
+	# Buông tay: ngả ra khỏi chỗ đang bám rồi rơi tự do.
+	var back := -facing_dir()
+	var hung := level in ["wall", "hull", "climb", "mantle"]
+	if level == "swing":
+		_let_go_rope()
+	_yank_t = -1.0
+	human.set_yank(0.0)
+	_hop_t = -1.0
+	_rail = {}
+	_corpse = "roi"
+	_corpse_v = _vy if on_ship and level == "deck" else (velocity.y if level == "land" else 0.0)
+	if on_ship and level != "deck":
+		back = (ship.visual.global_transform.basis * back).normalized()
+		_leave_ship(back * (1.3 if hung else 0.3))
+	elif not on_ship and level != "land":
+		_drop_off(back * (1.3 if hung else 0.3))
+	climb = {}
+	_rungs = null
+	_mantle = {}
+	_swing = {}
+	_plunge = {}
+	_ease_t = 0.0
+	_set_pose("")
+	human.play(Human.A_JUMP, 0.25, 0.6)
+
+
+## Mỗi bước vật lý khi đã chết: rơi cho tới lúc chạm đất / boong / nước, hoặc nổi lềnh bềnh.
+func _corpse_step(delta: float) -> void:
+	if _corpse == "roi":
+		_corpse_v = maxf(_corpse_v - GRAV * delta, -30.0)
+		human.rotation.x = move_toward(human.rotation.x, -0.55, delta * 0.9)
+		if ship != null:
+			# Bị hạ lúc đang nhảy trên boong.
+			var fy := ShipLayout.floor_y(ship.prof, local.x, local.z)
+			local.y = maxf(fy, local.y + _corpse_v * delta)
+			position = local
+			if local.y <= fy:
+				_corpse_down()
+			return
+		velocity.y = _corpse_v
+		move_and_slide()
+		var p := global_position
+		if _catch_deck() or is_on_floor():
+			_corpse_down()
+		elif p.y < Waves.height(p.x, p.z) - 0.6:
+			_corpse = "noi"
+			level = "swim"
+			_corpse_v *= 0.35
+			FX.splash(world, Vector3(p.x, Waves.height(p.x, p.z), p.z), clampf(-velocity.y / 14.0, 0.3, 1.0))
+			Sfx.play("splash", p, 0.0)
+			_go_limp()
+	elif _corpse == "noi":
+		# Nằm ngửa, dập dềnh theo sóng; đang chìm sâu thì nổi lên dần.
+		var q := global_position
+		var goal := Waves.height(q.x, q.z) - 0.24
+		_corpse_v = lerpf(_corpse_v, clampf((goal - q.y) * 1.6, -1.2, 1.2), 1.0 - exp(-2.5 * delta))
+		global_position.y = q.y + _corpse_v * delta
+		human.rotation.x = lerp_angle(human.rotation.x, sin(Time.get_ticks_msec() * 0.0011) * 0.05, 1.0 - exp(-1.8 * delta))
+		human.position = human.position.lerp(Vector3.ZERO, 1.0 - exp(-1.8 * delta))
+
+
+static var afloat := Vector4.ZERO         # đang bơi / lội: giữa thân và bán kính, cho mặt nước (ocean.gdshader)
+static var afloat_floor := -100.0
+
+
+func _mark_afloat() -> void:
+	afloat = Vector4.ZERO
+	if ship != null or not level in ["swim", "land"]:
+		return
+	var p := global_position
+	if p.y > Waves.height(p.x, p.z):
+		return
+	afloat = Vector4(p.x, p.y + 1.0, p.z, 1.3)
+	afloat_floor = float(world.call("terrain_height", p)) + 0.12
+
+
+## Chết dưới nước: buông xuôi lật ngửa ra ngay từ dáng đang bơi, không đứng dậy rồi mới ngã.
+func _go_limp() -> void:
+	human.restart(Human.A_DEATH, 1.3, 1.0)
+	human.anim.seek(human.length(Human.A_DEATH) * 0.92, true)
+
+
+func _corpse_down() -> void:
+	_corpse = ""
+	_on_floor = true
+	velocity = Vector3.ZERO
+	yaw = human.rotation.y
+	_ease_human(0.18)
+	human.rotation = Vector3(0, yaw, 0)
+	human.position = Vector3.ZERO
+	Sfx.play("body_fall", global_position, 0.0)
+	human.restart(Human.A_DEATH, 0.12, 1.5)
+	human.anim.seek(human.length(Human.A_DEATH) * 0.35, true)       # đã đổ người giữa không trung: chỉ còn phần đập xuống
+	_lay(LayBody.DEAD)
+
+
 ## Sắp nằm xuống: chọn hướng và chỗ không lấn đồ, tường, xác khác.
 func _lay(pose: Array) -> void:
 	if not (level in ["deck", "hold", "land"]):
@@ -396,6 +530,12 @@ func _lay_step(delta: float) -> void:
 
 func revive() -> void:
 	_lay_to = {}
+	_corpse = ""
+	_rail = {}
+	_stab = {}
+	_throw_t = 0.0
+	_heal_t = 0.0
+	_sink_t = 0.0
 	if has_meta("lay"):
 		remove_meta("lay")
 	alive = true
@@ -948,20 +1088,77 @@ func _do_plunge(delta: float) -> void:
 	_plunge = {}
 
 
-## Hạ gục lén một kẻ địch chưa phát hiện mình.
+const STAB_T := 0.30           # từ lúc bấm tới lúc lưỡi kiếm tới người (s)
+var _stab: Dictionary = {}     # đang đâm lén: {f, t, low}
+
+
+## Hạ gục lén một kẻ địch chưa phát hiện mình: bước tới sát sau lưng rồi đâm; nó chỉ gục khi lưỡi kiếm tới nơi.
 func stealth_kill(target: Node) -> void:
-	if not alive or _act_t > 0.0:
+	if not alive or _act_t > 0.0 or not _stab.is_empty():
 		return
 	var to: Vector3 = (target.call("space_pos") as Vector3) - space_pos()
 	yaw = atan2(to.x, to.z)
-	_act_t = 0.7
+	var low := crouching
 	crouching = false
 	break_act()
 	human.set_weapon("sword", false, true)
 	if human.swapping():
 		human.act.speed = 2.2
-	human.restart(Human.A_SWORD_ATTACK, 0.05, 2.4)
-	target.call("hurt", 9999.0, self, "stealth")
+	if HandDeed.instant:
+		_act_t = 0.7
+		human.restart(Human.A_SWORD_ATTACK, 0.05, 2.4)
+		target.call("hurt", 9999.0, self, "stealth")
+		return
+	_act_t = 0.85
+	human.restart(Human.A_SWORD_ATTACK, 0.08, float(Human.STRIKE[Human.A_SWORD_ATTACK]) / STAB_T)
+	_stab = {"f": target, "t": 0.0, "low": low}
+
+
+## Trả hướng bước (dài 1 = đi với tốc độ _stab_v).
+func _do_stab(delta: float) -> Vector3:
+	var f: Variant = _stab["f"]
+	var t0: float = _stab["t"]
+	_stab["t"] = t0 + delta
+	var out := Vector3.ZERO
+	_stab_v = 0.0
+	if t0 < STAB_T and is_instance_valid(f) and bool((f as Node).get("alive")):
+		var to: Vector3 = ((f as Node).call("space_pos") as Vector3) - space_pos()
+		to.y = 0.0
+		yaw = lerp_angle(yaw, atan2(to.x, to.z), 1.0 - exp(-20.0 * delta))
+		if to.length() > 0.95:
+			_stab_v = minf((to.length() - 0.95) / maxf(STAB_T * 0.8 - t0, delta), 6.5)
+			out = to.normalized()
+		if float(_stab["t"]) >= STAB_T:
+			(f as Node).call("hurt", 9999.0, self, "stealth")
+	if float(_stab["t"]) >= 0.85:
+		crouching = bool(_stab["low"])         # đang rón rén thì đâm xong lại rón rén
+		_stab = {}
+	return out
+
+
+var _stab_v := 0.0
+
+
+## Kẻ đang đánh nhau với mình gần nhất (lúc giơ kiếm đỡ). Dò lại 0,2 giây một lần.
+func _guard_foe() -> Node:
+	if _guard_ms + 200 > Time.get_ticks_msec() and (_guard == null or is_instance_valid(_guard)):
+		return _guard
+	_guard_ms = Time.get_ticks_msec()
+	var had: Variant = _guard
+	_guard = null
+	var bd := 6.0
+	for c_v: Variant in world.call("foes_of", self):
+		if not is_instance_valid(c_v) or c_v is Fighter and (c_v as Fighter).state != "combat":
+			continue
+		var to: Vector3 = ((c_v as Node).call("space_pos") as Vector3) - space_pos()
+		if to.length() < (bd if c_v != had else maxf(bd, 9.0)) and absf(to.y) < 1.6 and Vector2(to.x, to.z).length() > 0.2:
+			bd = to.length()
+			_guard = c_v
+	return _guard
+
+
+var _guard: Variant = null
+var _guard_ms := -9999
 
 
 func _nearest_foe(max_d: float) -> Node:
@@ -992,7 +1189,9 @@ func _physics_process(delta: float) -> void:
 	if alive and _down_t <= 0.0 and has_meta("lay"):
 		remove_meta("lay")
 		_lay_to = {}
+	_mark_afloat()
 	if not alive:
+		_corpse_step(delta)
 		_apply_cam(delta)
 		return
 	_regen_cd = maxf(0.0, _regen_cd - delta)
@@ -1017,6 +1216,11 @@ func _physics_process(delta: float) -> void:
 		if k >= 1.0:
 			_hop_t = -1.0
 			_vy = 0.0
+		_apply_cam(delta)
+		return
+
+	if not _rail.is_empty():
+		_do_rail(delta)
 		_apply_cam(delta)
 		return
 
@@ -1093,6 +1297,10 @@ func _physics_process(delta: float) -> void:
 	# Trạng thái theo phím giữ.
 	var can_fight := level != "hold" or true
 	_snap_t = maxf(0.0, _snap_t - delta)
+	# Đang quỳ băng bó, uống thuốc, đâm lén, ném đồ thì hai tay bận: không ngắm, đỡ, nhảy, lăn, cúi.
+	var busy := _wait_free() or _heal_t > 0.0 or not _stab.is_empty() or _throw_t > 0.0
+	if busy:
+		blocked = true
 	aiming = not blocked and (Input.is_action_pressed("aim") or _snap_t > 0.0) and _atk_t < 0.0 and not rolling and can_fight
 	blocking = not blocked and Input.is_action_pressed("block") and not aiming and _atk_t < 0.0 and not rolling
 	if blocking and not has_meta("tay_khong"):
@@ -1192,7 +1400,26 @@ func _physics_process(delta: float) -> void:
 		spd = WALK
 	elif _sprinting:
 		spd = SPRINT
-	if _atk_t >= 0.0 or _act_t > 0.0:
+	if level == "land":
+		# Lội nước: ngập tới gối còn chạy được, tới ngực thì chỉ bước chậm.
+		var wet := Waves.height(global_position.x, global_position.z) - global_position.y
+		if wet > 0.3:
+			var most := lerpf(JOG, WALK * 0.7, clampf((wet - 0.3) / 0.7, 0.0, 1.0))
+			if spd > most:
+				spd = most
+				_sprinting = false
+	if _next_act.is_valid() or peering():
+		spd = minf(spd, WALK)             # đang cất kiếm để làm việc khác: đi chậm lại
+	elif _heal_t > 0.0 and _heal_id != "bang":
+		spd = WALK * 0.75                 # vừa uống vừa bước chậm
+	elif _heal_t > 0.0:
+		move = Vector3.ZERO               # đang quỳ băng bó: chân không rời chỗ
+	elif not _stab.is_empty():
+		move = _do_stab(delta)
+		spd = _stab_v
+	elif _throw_t > 0.0:
+		spd = minf(spd, WALK)
+	elif _atk_t >= 0.0 or _act_t > 0.0:
 		spd *= 0.25
 	_moving = move.length() > 0.1
 	_move_dir = move
@@ -1211,6 +1438,12 @@ func _physics_process(delta: float) -> void:
 	# Hướng mặt.
 	if aiming:
 		yaw = lerp_angle(yaw, cam_yaw + PI, 1.0 - exp(-18.0 * delta))
+	elif _throw_t > 0.0 and not is_nan(_throw_yaw):
+		yaw = lerp_angle(yaw, _throw_yaw, 1.0 - exp(-18.0 * delta))
+	elif blocking and _guard_foe() != null:
+		# Đang đỡ thì mặt hướng về kẻ đang đánh mình, chân bước ngang / lùi, không quay lưng lại lưỡi kiếm.
+		var to: Vector3 = (_guard_foe().call("space_pos") as Vector3) - space_pos()
+		yaw = lerp_angle(yaw, atan2(to.x, to.z), 1.0 - exp(-12.0 * delta))
 	elif _moving and _atk_t < 0.0:
 		yaw = lerp_angle(yaw, atan2(move.x, move.z), 1.0 - exp(-12.0 * delta))
 	if level != "land" and level != "deck" and level != "hold" and level != "top" and level != "sprit":
@@ -1293,7 +1526,10 @@ func _move_land(delta: float, move: Vector3, spd: float, blocked: bool) -> void:
 		last_safe = p
 	if p.y < Waves.height(p.x, p.z) - 1.25:
 		level = "swim"
-		velocity.y = 0.0
+		if velocity.y < -4.0:
+			_go_under(Vector3(velocity.x * 0.5, maxf(velocity.y * 0.75, -11.0), velocity.z * 0.5))
+		else:
+			velocity.y = 0.0
 		armed = false
 		crouching = false
 		free_hands()
@@ -1380,7 +1616,7 @@ func _move_ship(delta: float, move: Vector3, spd: float, blocked: bool) -> void:
 						return
 				var partner: Variant = world.call("boarding_partner", ship, side)
 				if partner != null:
-					_cross_to(partner as Ship, side)
+					_mount_rail(side, _cross_if.bind(partner, side))
 				else:
 					_vault(side, move)
 				return
@@ -1761,8 +1997,20 @@ func _do_dive(delta: float) -> void:
 		FX.splash(world, Vector3(p.x, Waves.height(p.x, p.z), p.z))
 		FX.splash(world, Vector3(p.x + 0.4, Waves.height(p.x, p.z), p.z))
 		Sfx.play("splash", p, 2.0)
-		enter_water(Vector3(p.x, Waves.height(p.x, p.z) - 3.2, p.z), 0.0, true)
+		# Cắm đầu xuống theo đà rồi chậm dần, không hiện thẳng ở độ sâu 3 m.
+		enter_water(p, 0.0, true)
+		_go_under(facing_dir() * 2.5 + Vector3.DOWN * 13.0)
 		world.call("on_enter_water")
+
+
+var _sink_t := 0.0             # vừa rơi / lao xuống nước: còn chìm theo đà chừng này giây rồi mới tự nổi
+
+
+## Vừa chạm nước với vận tốc v: đà rơi đưa người chìm xuống rồi mới bơi được.
+func _go_under(v: Vector3) -> void:
+	velocity = v
+	_sink_t = 0.55
+	_dived = true
 
 
 ## Bơi và lặn. Trên mặt nước đi theo hướng camera (ngang); khi đã chìm thì W bơi theo đúng hướng nhìn.
@@ -1770,7 +2018,7 @@ func _do_swim(delta: float, ix: float, iy: float, move: Vector3, blocked: bool) 
 	var p := global_position
 	var wave := Waves.height(p.x, p.z)
 	var moving := move.length() > 0.1
-	var float_y := wave - (0.95 if moving else 1.42)     # cao độ chân khi nổi
+	var float_y := wave - (1.04 if moving else 1.42)     # cao độ chân khi nổi (nằm bơi: lưng ngang mặt nước, không nằm trên nước)
 	var depth := float_y - p.y
 	var vert := 0.0
 	var fast := false
@@ -1782,7 +2030,7 @@ func _do_swim(delta: float, ix: float, iy: float, move: Vector3, blocked: bool) 
 	# là chúi theo hướng nhìn xuống đáy.
 	if vert < 0.0 or depth > 1.2:
 		_dived = true
-	elif depth < 0.3:
+	elif depth < 0.3 and _sink_t <= 0.0:
 		if _dived and breath < 0.45:
 			Sfx.play("gasp", p, -4.0)
 		_dived = false
@@ -1802,7 +2050,11 @@ func _do_swim(delta: float, ix: float, iy: float, move: Vector3, blocked: bool) 
 		want = want.normalized()
 	var spd := SWIM_FAST if fast else SWIM
 	velocity = velocity.lerp(want * spd, 1.0 - exp(-4.0 * delta))
-	if not sub and vert >= 0.0 and want.y >= -0.2:
+	if _sink_t > 0.0:
+		_sink_t -= delta
+		if p.y < float(world.call("terrain_height", p)) + 0.6:
+			velocity.y = maxf(velocity.y, 0.0)
+	elif not sub and vert >= 0.0 and want.y >= -0.2:
 		# Nổi: bám mặt sóng.
 		velocity.y = (float_y - p.y) * 4.0
 	move_and_slide()
@@ -1858,7 +2110,8 @@ func _do_swim(delta: float, ix: float, iy: float, move: Vector3, blocked: bool) 
 
 	# Vào chỗ nông thì đứng dậy đi bộ.
 	var th: float = world.call("terrain_height", p)
-	if th > wave - 1.15 and not underwater:
+	if th > wave - 1.15 and not underwater and _sink_t <= 0.0:
+		_ease_human(0.45)            # đang nằm bơi thì chống chân đứng dậy, không bật thẳng người lên
 		level = "land"
 		global_position = Vector3(p.x, th + 0.05, p.z)
 		velocity = Vector3.ZERO
@@ -2070,6 +2323,28 @@ func _ease_human(secs: float) -> void:
 	_ease_from = sp.affine_inverse() * human.global_transform
 	_ease_t = secs
 	_ease_n = secs
+
+
+## Đứng sang chỗ khác ngay gần đó trên tàu (sau đuôi pháo): bước qua chứ không hiện sang.
+func slide_to(at: Vector3) -> void:
+	_ease_human(clampf(local.distance_to(at) / 3.0, 0.15, 0.6))
+	local = at
+	position = at
+
+
+## Đang tự tay nạp khẩu pháo có lỗ mồi ở vent; on = false: thôi.
+func prime_gun(vent: Transform3D, on: bool) -> void:
+	if human.act == null and not on:
+		return
+	var act := human.acts()
+	var doing := act.name() == "phao"
+	if not on:
+		if doing:
+			act.cancel(0.25)
+		return
+	act.obj = vent
+	if not doing and not human.swapping() and human.armed_now() == "none":
+		act.start(FootActs.prime(human))
 
 
 func _do_ease(delta: float) -> void:
@@ -2298,22 +2573,11 @@ func _start_hull(s: Ship, t: float, y: float, side: float) -> void:
 func _try_ship_catch() -> bool:
 	if velocity.y > 1.0:
 		return false
+	if _catch_deck():
+		return true
 	for s: Ship in world.call("nearby_ships", global_position, 70.0):
 		var p: Dictionary = s.prof
 		var l := s.visual.to_local(global_position)
-		var t := l.z / float(p.L) + 0.5
-		var rng := ShipLayout.deck_range(p)
-		if t >= rng.x and t <= rng.y:
-			var fy := ShipLayout.floor_y(p, l.x, l.z)
-			var hw := ShipLayout.deck_half_width(p, l.z)
-			if absf(l.x) <= hw and l.y <= fy + 0.12 and l.y >= fy - 1.4:
-				var drop := _fall_top - global_position.y
-				var spot := ShipLayout.move_on_deck(p, s.obstacles, Vector3(l.x, fy, l.z), Vector2.ZERO)
-				_attach_ship(s, spot, "deck")
-				_on_floor = true
-				_fall_top = spot.y
-				_land_from(drop)
-				return true
 		var th := _hull_t(p, l + Vector3(0, 1.2, 0))
 		if th < 0.03 or th > 0.97:
 			continue
@@ -2330,6 +2594,28 @@ func _try_ship_catch() -> bool:
 		var lt := ShipLayout.ladder_at(p, th)
 		if off > -0.75 and off < 0.35 and lt >= 0.0:
 			_start_hull(s, lt, minf(l.y, top - 1.75), side)
+			return true
+	return false
+
+
+## Đang rơi mà chân chạm mặt boong một con tàu thì đứng lên boong đó.
+func _catch_deck() -> bool:
+	for s: Ship in world.call("nearby_ships", global_position, 70.0):
+		var p: Dictionary = s.prof
+		var l := s.visual.to_local(global_position)
+		var t := l.z / float(p.L) + 0.5
+		var rng := ShipLayout.deck_range(p)
+		if t < rng.x or t > rng.y:
+			continue
+		var fy := ShipLayout.floor_y(p, l.x, l.z)
+		var hw := ShipLayout.deck_half_width(p, l.z)
+		if absf(l.x) <= hw and l.y <= fy + 0.12 and l.y >= fy - 1.4:
+			var drop := _fall_top - global_position.y
+			var spot := ShipLayout.move_on_deck(p, s.obstacles, Vector3(l.x, fy, l.z), Vector2.ZERO)
+			_attach_ship(s, spot, "deck")
+			_on_floor = true
+			_fall_top = spot.y
+			_land_from(drop)
 			return true
 	return false
 
@@ -2381,6 +2667,13 @@ func _do_hull(delta: float, ix: float, iy: float, blocked: bool) -> void:
 	elif Input.is_action_just_pressed("crouch"):
 		_leave_ship(out * 1.0)
 		_set_pose("")
+
+
+func _cross_if(other: Variant, side: float) -> void:
+	if is_instance_valid(other) and not (other as Ship).sinking:
+		_cross_to(other as Ship, side)
+	else:
+		_off_rail(side)
 
 
 ## Sang tàu đang áp mạn: tàu kia cao hơn hẳn thì nhảy bám mạn rồi trèo, không thì đu dây sang (xuống).
@@ -2514,25 +2807,36 @@ func _do_swing(delta: float) -> void:
 		if need > pos.y:
 			pos.y = lerpf(need, pos.y, smoothstep(0.82, 1.0, k))
 	global_position = pos
-	var hand := pos + Vector3(0, 2.05, 0)
 	var anchor: Vector3 = _swing["anchor"]
+	# Người ngả theo sợi dây, hai tay nắm đúng dây; đuôi dây thòng xuống dưới tay một đoạn.
+	var fwd := facing_dir()
+	var over := anchor - (pos + ROPE_GRIP)
+	var tilt := 0.7 * atan2(over.dot(fwd), over.y) * sin(k * PI)
+	human.rotation = Vector3(tilt, yaw, 0)
+	var stand := Basis(Vector3.UP, yaw) * ROPE_GRIP
+	human.position = stand - human.basis * ROPE_GRIP
+	var hand := pos + stand
 	var d := anchor - hand
-	_rope.global_position = (anchor + hand) * 0.5
+	var cp := human.climb_pose()
+	if cp != null:
+		cp.rope_at = ROPE_GRIP
+		cp.rope_dir = (human.global_basis.orthonormalized().inverse() * d).normalized()
+	var tail := hand - d.normalized() * 0.55
+	_rope.global_position = (anchor + tail) * 0.5
 	var up := d.normalized()
 	var x := up.cross(Vector3.FORWARD)
 	if x.length() < 0.01:
 		x = up.cross(Vector3.RIGHT)
 	x = x.normalized()
-	_rope.global_basis = Basis(x, up, x.cross(up).normalized()).scaled_local(Vector3(1, d.length(), 1))
-	human.rotation = Vector3(0, yaw, 0)
-	human.position = Vector3.ZERO
+	_rope.global_basis = Basis(x, up, x.cross(up).normalized()).scaled_local(Vector3(1, d.length() + 0.55, 1))
 	if human.has_method("set_climb"):
 		_set_pose("hang")
 	else:
 		human.play(Human.A_JUMP, 0.1)
 	if k >= 1.0:
-		_rope.visible = false
-		_set_pose("")
+		_let_go_rope()
+		human.rotation = Vector3(0, yaw, 0)
+		human.position = Vector3.ZERO
 		if grab:
 			var g: Dictionary = _swing
 			_swing = {}
@@ -2547,11 +2851,23 @@ func _do_swing(delta: float) -> void:
 		Sfx.play("jump_land", global_position, -4.0)
 
 
-func _end_swing_fall() -> void:
+const ROPE_GRIP := Vector3(0, 1.93, 0.21)      # chỗ tay trên nắm dây, so với bàn chân
+
+
+func _let_go_rope() -> void:
 	if _rope != null:
 		_rope.visible = false
-	_swing = {}
+	var cp := human.climb_pose()
+	if cp != null:
+		cp.rope_dir = Vector3.ZERO
 	_set_pose("")
+
+
+func _end_swing_fall() -> void:
+	_let_go_rope()
+	_swing = {}
+	human.position = Vector3.ZERO
+	human.rotation = Vector3(0, yaw, 0)
 	level = "land"
 	collision_layer = 4
 	collision_mask = 1
@@ -2567,15 +2883,53 @@ func _rail_outward(move: Vector3) -> bool:
 	return ShipLayout.deck_half_width(ship.prof, local.z) - absf(local.x) < 0.55 and move.x * side > 0.35
 
 
-## Nhảy qua lan can ra ngoài (sang tàu bên cạnh, xuống cầu tàu, xuống biển).
-func _vault(side: float, _move: Vector3) -> void:
+var _rail: Dictionary = {}       # đang chống tay trèo lên mép lan can: {a, b, t, dur, then}
+
+
+## Chống tay lên lan can, co chân đứng lên mép, xong mới bật ra ngoài / bắt dây (trước đây người hiện thẳng lên mép).
+func _mount_rail(side: float, then: Callable) -> void:
 	var p: Dictionary = ship.prof
 	var t := ShipLayout.t_of(p, local.z)
 	var rail := ShipBuilder.deck_y(p, t) + float(p.bul)
-	var hb := ShipBuilder.half_breadth(p, t, rail)
-	# Đặt người lên mép lan can rồi bật ra ngoài.
-	local = Vector3(side * (hb + 0.15), rail + 0.05, local.z)
+	var top := Vector3(side * (ShipBuilder.half_breadth(p, t, rail) + 0.05), rail + 0.05, local.z)
+	break_act()
+	armed = false
+	gun_out = false
+	crouching = false
+	human.set_weapon("none", false, true)
+	yaw = PI * 0.5 * side
+	_rail = {"a": local, "b": top, "t": 0.0, "dur": clampf(0.22 + 0.22 * (top.y - local.y), 0.30, 0.55), "then": then, "yaw": human.rotation.y, "ship": ship}
+	Sfx.play("climb", global_position, -8.0)
+
+
+func _do_rail(delta: float) -> void:
+	if ship != _rail["ship"]:
+		_rail = {}
+		_set_pose("")
+		return
+	_rail["t"] = float(_rail["t"]) + delta / float(_rail["dur"])
+	var k := clampf(float(_rail["t"]), 0.0, 1.0)
+	var a: Vector3 = _rail["a"]
+	var b: Vector3 = _rail["b"]
+	var fw := smoothstep(0.30, 1.0, k)
+	local = Vector3(lerpf(a.x, b.x, fw), lerpf(a.y, b.y, smoothstep(0.0, 0.72, k)), a.z)
 	position = local
+	human.rotation = Vector3(0, lerp_angle(float(_rail["yaw"]), yaw, smoothstep(0.0, 0.5, k)), 0)
+	human.position = Vector3.ZERO
+	_set_pose("mantle", 0.08 + 0.84 * k)
+	if k >= 1.0:
+		var then: Callable = _rail["then"]
+		_rail = {}
+		_set_pose("")
+		then.call()
+
+
+## Nhảy qua lan can ra ngoài (sang tàu bên cạnh, xuống cầu tàu, xuống biển).
+func _vault(side: float, _move: Vector3) -> void:
+	_mount_rail(side, _off_rail.bind(side))
+
+
+func _off_rail(side: float) -> void:
 	var out := (ship.visual.global_transform.basis.x * side).normalized()
 	_leave_ship(out * 5.2 + Vector3.UP * 4.8)
 	yaw = atan2(out.x, out.z)
@@ -2621,7 +2975,7 @@ func _update_anim() -> void:
 	if _atk_t >= 0.0:
 		if _moving or human.upper_active():
 			if _moving:
-				human.gait(Human.A_WALK, _speed, 0.12)
+				_play_legs(Human.A_WALK)
 			else:
 				human.play(Human.A_SWORD_IDLE, 0.12)
 			var swing := COMBO[_combo]
@@ -2632,6 +2986,14 @@ func _update_anim() -> void:
 		_play_legs()
 		human.set_upper(Human.A_PISTOL_SHOOT, 1.0, aim_pitch, 0.45 - _act_t)
 		human.aim_pitch(aim_pitch)
+		return
+	if (_next_act.is_valid() or _heal_t > 0.0 and _heal_id != "bang") and not rolling:
+		_play_legs(Human.A_WALK if _moving else Human.A_IDLE)
+		return
+	if _throw_t > 0.0 and not rolling:
+		_throw_t -= dt
+		_play_legs()
+		human.set_upper(_throw_anim, 1.0, 0.0, (_throw_len - _throw_t) * 1.2 if _throw_anim != Human.A_IDLE else -1.0)
 		return
 	if rolling or _act_t > 0.0:
 		return
@@ -2667,7 +3029,7 @@ func _update_anim() -> void:
 		elif _sprinting:
 			human.gait(Human.A_SPRINT, _speed)
 		else:
-			human.gait(Human.A_JOG, _speed)
+			human.gait(Human.A_JOG if _speed > 2.6 else Human.A_WALK, _speed)
 	elif crouching:
 		human.play(Human.A_CROUCH_IDLE)
 	elif armed:
@@ -2682,13 +3044,22 @@ func _update_anim() -> void:
 		human.set_upper(Human.A_CROUCH_IDLE, 0.4 + 0.08 * sin(Time.get_ticks_msec() * 0.008))
 
 
-## Chân khi thân trên đang bận (ngắm, đỡ): đi lùi thì bước lùi.
-func _play_legs() -> void:
+## Chân khi thân trên đang bận (ngắm, đỡ, chém): đi lùi thì bước lùi, đi ngang thì hông và chân xoay theo hướng đi (SideStep).
+func _play_legs(a := "") -> void:
+	if a == "":
+		a = _legs_anim()
 	if not _moving:
-		human.play(_legs_anim(), 0.15)
+		human.play(a, 0.15)
 		return
-	var back := _move_dir.length() > 0.1 and facing_dir().dot(_move_dir.normalized()) < -0.35
-	human.gait(_legs_anim(), -_speed if back else _speed)
+	var off := angle_difference(yaw, atan2(_move_dir.x, _move_dir.z)) if _move_dir.length() > 0.1 else 0.0
+	_back_step = absf(off) > (deg_to_rad(80.0) if _back_step else deg_to_rad(105.0))
+	if _back_step:
+		off -= PI * signf(off)
+	human.gait(a, -_speed if _back_step else _speed, 0.18)
+	human.set_side(off)
+
+
+var _back_step := false
 
 
 func spend(cost: float) -> void:
@@ -2713,27 +3084,118 @@ func _do_stamina(delta: float) -> void:
 
 ## Phím 4: quỳ băng vết thương hoặc uống thuốc. Trả về "" nếu bắt đầu được, không thì lý do.
 func use_heal() -> String:
-	if not alive or _act_t > 0.0 or _atk_t >= 0.0 or rolling or _down_t > 0.0 or not level in ["deck", "hold", "land", "top"]:
+	if not alive or _act_t > 0.0 or _atk_t >= 0.0 or rolling or _down_t > 0.0 or not level in ["deck", "hold", "land", "top"] or not _on_floor:
 		return " "
 	if hp >= max_hp - 0.5:
 		return "Máu đang đầy."
 	var id := Gadgets.best_heal(1.0 - hp / max_hp)
 	if id == "":
 		return "Hết băng và thuốc. Mua ở cảng (mục Trang bị), ăn thịt, hoặc về giường ngủ."
-	_heal_id = id
-	_heal_t = float(Gadgets.HEALS[id].time)
-	_act_t = _heal_t
 	aiming = false
 	blocking = false
 	free_hands()
 	human.set_upper("", 0.0)
-	human.restart("Fixing_Kneeling" if id == "bang" else Human.A_IDLE, 0.2, 1.0)
-	human.swap_now()
-	human.acts().start(ActDefs.heal(human, id, _heal_t))
+	_once_free(_begin_heal.bind(id))
 	return ""
 
 
+func _begin_heal(id: String) -> void:
+	_heal_id = id
+	_heal_t = float(Gadgets.HEALS[id].time)
+	_act_t = _heal_t
+	if id == "bang":
+		human.restart("Fixing_Kneeling", 0.2, 1.0)
+	human.acts().start(ActDefs.heal(human, id, _heal_t))
+
+
+## Hai tay và chân có rảnh để làm việc lặt vặt không (ăn, huýt sáo, giơ ống nhòm).
+func idle_hands() -> bool:
+	return alive and _act_t <= 0.0 and _atk_t < 0.0 and not rolling and _down_t <= 0.0 and _on_floor and work_anim == "" and not deed.on \
+		and not _next_act.is_valid() and _rail.is_empty() and level in ["deck", "hold", "land", "top"]
+
+
+## Ăn một miếng thịt cầm tay, bước chậm được. on_bite gọi lúc cắn miếng đầu; bị đánh trước đó thì chưa mất thịt.
+func eat(on_bite: Callable) -> void:
+	aiming = false
+	blocking = false
+	free_hands()
+	human.set_upper("", 0.0)
+	_once_free(func() -> void:
+		_heal_id = "thit"
+		_heal_t = FootActs.EAT_LEN
+		_act_t = _heal_t
+		human.acts().start(FootActs.eat(human, on_bite)))
+
+
+## Huýt sáo: đưa tay lên môi rồi tiếng mới ra. Trả false nếu tay đang bận (đang bám vách...) thì nơi gọi tự kêu luôn.
+func whistle(blow: Callable) -> bool:
+	if HandDeed.instant or not idle_hands() or armed and human.swapping():
+		return false
+	human.acts().start(FootActs.whistle(blow))
+	return true
+
+
+func peering() -> bool:
+	return human.act != null and human.act.name() == "nhom"
+
+
+## Giơ ống nhòm lên mắt / hạ xuống. Trả true khi ống đã ở mắt.
+func spyglass(on: bool) -> bool:
+	if HandDeed.instant:
+		return on
+	if not on and human.act == null:
+		return false
+	var act := human.acts()
+	var up := act.name() == "nhom"
+	if on:
+		if up:
+			return act.t >= FootActs.SPY_IN
+		if idle_hands() and not act.busy():
+			if armed or gun_out or human.armed_now() != "none":
+				free_hands()
+				gun_out = false
+			else:
+				act.start(FootActs.spy(human))
+		return false
+	if up and act.def.has("loop"):
+		if act.t < FootActs.SPY_IN - 0.05:
+			act.cancel(0.2)
+		else:
+			act.def.erase("loop")
+			act.t = FootActs.SPY_IN + 1.0
+	return false
+
+
+var _next_act := Callable()     # việc chờ tay rảnh: đang cầm kiếm / súng thì tra vào chỗ đeo xong mới làm
+
+
+## Gọi job khi hai tay đã trống (món đang cầm cất xong). Trả số giây phải đợi.
+func _once_free(job: Callable) -> float:
+	if HandDeed.instant or not HumanAct.near(human):
+		human.swap_now()
+	if not human.swapping():
+		job.call()
+		return 0.0
+	_next_act = job
+	return maxf(0.0, float(human.act.def.dur) - human.act.t) / maxf(human.act.speed, 0.1) + 0.04
+
+
+## Trả true khi vẫn đang cất vũ khí để làm việc kế.
+func _wait_free() -> bool:
+	if not _next_act.is_valid():
+		return false
+	if human.swapping():
+		_act_t = maxf(_act_t, 0.05)
+		return true
+	var job := _next_act
+	_next_act = Callable()
+	job.call()
+	return false
+
+
 func _finish_heal() -> void:
+	if _heal_id == "thit":
+		return                  # máu đã lên lúc cắn miếng đầu
 	if not alive or Gadgets.count(_heal_id) <= 0:
 		return
 	Game.kit[_heal_id] = Gadgets.count(_heal_id) - 1
@@ -2741,21 +3203,34 @@ func _finish_heal() -> void:
 	Sfx.play("coin", null, -10.0)
 
 
-## Vung tay ném / đưa ống thổi lên miệng; trả về số giây tới lúc đồ rời tay.
-func throw_item(at: Vector3, blowpipe: bool) -> float:
+var _throw_t := 0.0            # còn đang vung tay ném / thổi tiêu
+var _throw_len := 0.0
+var _throw_anim := ""
+var _throw_yaw := NAN
+
+
+## Vung tay ném / đưa ống thổi lên miệng; trả về số giây tới lúc đồ rời tay. Chân vẫn đứng hoặc bước chậm, thân trên làm.
+func throw_item(at: Vector3, blowpipe: bool, item := "") -> float:
 	var to := at - space_pos()        # at theo cùng hệ toạ độ với space_pos (trên tàu là toạ độ trên tàu)
+	_throw_yaw = NAN
 	if Vector2(to.x, to.z).length() > 0.3:
-		yaw = atan2(to.x, to.z)
-		human.rotation = Vector3(0, yaw, 0)
+		_throw_yaw = atan2(to.x, to.z)
 	free_hands()
-	human.set_upper("", 0.0)
-	if blowpipe:
-		_act_t = 0.5
-		human.restart(Human.A_PISTOL_AIM, 0.15)
-		return 0.25
-	_act_t = 0.75
-	human.restart("u2/OverhandThrow", 0.1, 1.2)
-	return float(Human.STRIKE["u2/OverhandThrow"]) / 1.2
+	var out := FootActs.BLOW_AT if blowpipe else float(Human.STRIKE["u2/OverhandThrow"]) / 1.2
+	return _once_free(_begin_throw.bind(blowpipe, item, out)) + out
+
+
+func _begin_throw(blowpipe: bool, item: String, out: float) -> void:
+	_throw_len = 0.95 if blowpipe else 0.75
+	_throw_t = _throw_len
+	_act_t = _throw_len
+	_throw_anim = Human.A_IDLE if blowpipe else "u2/OverhandThrow"
+	human.acts().start(FootActs.blow(human) if blowpipe else FootActs.toss(human, item, out, _throw_len))
+
+
+## Chỗ món đồ đang nằm trong tay phải (toàn cục), để nó bay ra từ đúng đó.
+func hand_point() -> Vector3:
+	return human.arms()._attach("R").global_transform * Vector3(-HumanAct.PALM, HumanAct.WRIST, 0.0)
 
 
 ## Dưới boong hoặc trên cầu thang: camera vẫn sau lưng, nhưng phải nằm trong lòng tàu.
@@ -2826,6 +3301,10 @@ func _apply_cam(delta: float) -> void:
 		want_y = 1.15
 	if world != null and bool(world.get("spying")):
 		want_fov = 14.0
+		if peering():               # mắt ghé vào ống: nhìn từ mắt, không nhìn qua gáy mình
+			want_len = 0.0
+			want_x = 0.0
+			want_y = 1.62
 	var k := 1.0 - exp(-10.0 * delta)
 	arm.collision_mask = 0          # va chạm camera tính ở _guard_cam (CamGuard)
 	_house = HouseCam.reach(self)   # trong nhà: phòng hẹp, máy quay đứng gần lại và đi êm (HouseCam)

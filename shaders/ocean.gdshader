@@ -45,6 +45,8 @@ uniform vec4 boat_mask = vec4(0.0);   // xuồng săn: xy = vị trí xz, z = h�
 uniform vec4 boat_mask2 = vec4(0.0);  // chiếc xuồng thứ hai, cùng cỡ
 uniform vec4 beast_data[8];           // cá lớn sát mặt: xy = vị trí xz, z = bán kính vùng ảnh hưởng
 uniform int beast_count = 0;
+uniform vec4 swim_at = vec4(0.0);     // người chơi đang bơi / lội: xyz = giữa thân, w = bán kính (0 = không có)
+uniform float swim_floor = -100.0;    // đáy dưới chân người đó: chỉ phần thân cao hơn mức này mới tính là người
 
 varying vec3 wpos;
 varying vec2 flat_xz;     // toạ độ trước khi gợn nhỏ xô ngang: tra ảnh sóng
@@ -319,6 +321,8 @@ void fragment() {
 		beast_near = max(beast_near, 1.0 - smoothstep(beast_data[i].z, beast_data[i].z * 1.3, distance(wpos.xz, beast_data[i].xy)));
 	}
 	water_depth = mix(water_depth, 100.0, step(0.01, beast_near));
+	// Thân người ngâm trong nước không phải bãi cạn: không phủ bọt trắng lên người, chỉ thấy mờ qua nước.
+	bool swimmer = swim_at.w > 0.0 && bot.y > swim_floor && distance(bot, swim_at.xyz) < swim_at.w;
 
 	// ---- Nhìn xuyên nước ----
 	// Lệch ảnh đáy theo gợn sóng; chỗ lệch tới là vật nổi TRƯỚC mặt nước (chân người, mạn tàu) thì thôi không lệch.
@@ -339,7 +343,7 @@ void fragment() {
 	float slant = clamp(abs(to_cam.y) / max(dist, 0.001) + 0.08, 0.0, 1.0);
 	// Độ sâu thẳng đứng: từ mặt nước tới đáy nhìn thấy ở điểm ảnh này. Nhìn sượt qua cả quãng nước dài (đỉnh sóng che trước bãi
 	// đảo xa) thì cũng là nước sâu.
-	float vdepth = on_hull > 0.5 || water_depth >= 99.0 ? 100.0 : max(max(wpos.y - bot.y, 0.0), water_depth * 0.05);
+	float vdepth = on_hull > 0.5 || swimmer || water_depth >= 99.0 ? 100.0 : max(max(wpos.y - bot.y, 0.0), water_depth * 0.05);
 	vec3 trans = exp(-absorb * path * (1.0 + storm_amt)) * (1.0 - 0.3 * beast_near);
 	// Đáy sâu quá vài mét thì coi như không thấy (đáy đảo có mép lưới bậc thang ở ~10 m sâu).
 	trans *= 1.0 - smoothstep(1.8, 6.5, path * slant);

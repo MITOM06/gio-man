@@ -1515,8 +1515,7 @@ func man_gun(g: Vector2i) -> void:
 	gun_at = g
 	s.held_gun = g
 	_gun_watch = 0.0
-	character.local = at
-	character.position = at
+	character.slide_to(at)
 	character.level = "deck" if lv == 0 else "hold"
 	character.crouching = false
 	character.armed = false
@@ -1550,6 +1549,7 @@ func leave_gun() -> void:
 		(_gun_arc.mesh as ImmediateMesh).clear_surfaces()
 	if is_instance_valid(character) and character.human != null:
 		character.work_anim = ""
+		character.prime_gun(Transform3D.IDENTITY, false)
 		character.human.visible = true
 		character.camera.transform.basis = Basis.IDENTITY   # trả camera về tay đòn
 
@@ -1623,7 +1623,8 @@ func _update_gun(delta: float) -> void:
 	character.cam_pitch = clampf(character.cam_pitch, -GUN_PITCH - GunLay.HAND_SPAN, GUN_PITCH)
 	var loaded := _gun_loaded()
 	gun_aim_view = loaded or _gun_watch > 0.0
-	character.work_anim = "" if loaded else Human.A_INTERACT
+	character.work_anim = "" if loaded else Human.A_IDLE
+	character.prime_gun(Transform3D.IDENTITY if loaded else _vent_at(gun_at), not loaded)
 	character.human.visible = not gun_aim_view
 	var m := _gun_muzzle(gun_at.x, gun_at.y)
 	var sx := signf(m.x)
@@ -1643,6 +1644,17 @@ func _update_gun(delta: float) -> void:
 		cam.look_at(s.visual.to_global(Vector3(m.x - sx * 1.6, m.y - 0.1, m.z)))
 	cam.fov = 65.0
 	_draw_gun_arc(loaded, s.visual.to_global(m), od, sol.y)
+
+
+## Lỗ mồi trên đuôi nòng (toàn cục): +Z theo hướng nòng, +X bên trái người đứng sau pháo.
+func _vent_at(g: Vector2i) -> Transform3D:
+	var k: int = player_ship.built["barrels_l" if g.x == 0 else "barrels_r"][g.y]
+	var mmi := player_ship.visual.find_child("Barrels", true, false) as MultiMeshInstance3D
+	var at := mmi.multimesh.get_instance_transform(k) if mmi != null else Transform3D.IDENTITY
+	if at.origin == Vector3.ZERO:           # chạy không cửa sổ thì MultiMesh không giữ số: tính từ miệng nòng
+		var m := _gun_muzzle(g.x, g.y)
+		at = Transform3D(Basis.IDENTITY if g.x == 1 else Basis(Vector3.UP, PI), m - Vector3(0.75 * signf(m.x), 0, 0))
+	return (player_ship.visual.global_transform * at * Transform3D(Basis(Vector3(0, 0, -1), Vector3.UP, Vector3(1, 0, 0)), Vector3(-1.10, 0.205, 0)))
 
 
 ## Độ cao điểm nhìn cách 20 m phía trước: nòng chúc xuống thì nhìn theo xuống chỗ đạn rơi.
@@ -2109,7 +2121,8 @@ func dig_treasure() -> void:
 	var hoard: String = Charts.hoard_near(at)["id"]
 	chart_keeper.dig(hoard)
 	Game.maps_dug += 1
-	character.human.play("u2/Farm_Harvest", 0.1)
+	if HandDeed.instant:
+		character.human.play("u2/Farm_Harvest", 0.1)      # tay thật thì đang quỳ bới dở (HandDeed "dao")
 	for i in 3:
 		FX.dust(self, at + Vector3(randf_range(-0.6, 0.6), 0.2, randf_range(-0.6, 0.6)))
 	Sfx.play("dig")
@@ -2832,6 +2845,17 @@ var _sink_eject := false         # đã báo "tàu chìm dưới chân" cho lầ
 
 
 ## Phím G (đi bộ trên tàu địch) hoặc [F] trong kho thuốc súng: đặt một thùng ngay trước mặt rồi châm ngòi.
+## Phím G: quỳ xuống đặt thùng rồi châm ngòi (thùng chỉ hiện ra lúc tay đặt xuống).
+func _plant_by_hand() -> void:
+	var ch := character
+	if ch.deed.on:
+		return
+	if ch.ship == null or ch.ship == player_ship or not (ch.ship in enemies) or Game.charges <= 0 or not ch.idle_hands():
+		plant_keg()              # không gài được: để nó báo lý do
+		return
+	ch.deed.start("lam", {"h": 0.15}, func() -> void: plant_keg())
+
+
 func plant_keg() -> PowderKeg:
 	var ch := character
 	var s := ch.ship
@@ -2944,6 +2968,8 @@ var spy_target: Ship
 func _update_spy() -> void:
 	var can := not _dead and not hunting() and hud.modal == "" and (mode == Mode.SAIL or (character.ship != null and character.level in ["deck", "top"]) or character.ship == null and character.level == "land")
 	spying = can and Input.is_action_pressed("spy")
+	if mode == Mode.FOOT:
+		spying = character.spyglass(spying)      # ống tới mắt rồi mới nhìn được
 	spy_target = null
 	if spying:
 		var cam := get_viewport().get_camera_3d()
@@ -5239,11 +5265,11 @@ func use_tool(aim := Vector3.ZERO) -> void:
 	if Gadgets.count(id) <= 0:
 		Game.say(tr("Hết %s.") % tr(str(spec.name)))
 	# Vung tay xong đồ mới rời tay.
-	var delay := ch.throw_item(f.space_pos() if f != null else ch.space_pos(), bool(spec.pipe))
+	var delay := ch.throw_item(f.space_pos() if f != null else ch.space_pos(), bool(spec.pipe), str({"dao_nem": "dao", "khoi": "qua_khoi"}.get(id, "")))
 	await get_tree().create_timer(delay, false).timeout
 	if not ch.alive or ch._down_t > 0.0 or not is_instance_valid(host) or id != "khoi" and (not is_instance_valid(f) or not f.alive):
 		return
-	var from := ch.global_position + Vector3(0, 1.45, 0)
+	var from := ch.global_position + Vector3(0, 1.45, 0) if HandDeed.instant or bool(spec.pipe) else ch.hand_point()
 	if id == "khoi":
 		_smokes.append(Gadgets.smoke_cloud(host, ch.global_position))
 		Sfx.play("fire", ch.global_position, -6.0, 1.3)
@@ -5253,6 +5279,11 @@ func use_tool(aim := Vector3.ZERO) -> void:
 	else:
 		Gadgets.fly(host, from, f.global_position + Vector3(0, 1.2, 0), id == "dao_nem")
 		Sfx.play("sword_swing", ch.global_position, -12.0)
+		if not HandDeed.instant:
+			# Dao / tiêu bay tới nơi rồi mới trúng.
+			await get_tree().create_timer(maxf(0.05, from.distance_to(f.global_position + Vector3(0, 1.2, 0)) / 40.0), false).timeout
+			if not is_instance_valid(f) or not f.alive:
+				return
 		match id:
 			"tieu_ngu":
 				f.fall_asleep(Gadgets.SLEEP_TIME)
@@ -5269,6 +5300,12 @@ func _whistle() -> void:
 	if _whistle_cd > 0.0 or mode != Mode.FOOT or ch.ship != null or not ch.level in ["land", "wall"] or not ch.alive or ui_blocked():
 		return
 	_whistle_cd = 2.0
+	if not ch.whistle(_whistle_out):
+		_whistle_out()
+
+
+func _whistle_out() -> void:
+	var ch := character
 	# Bám dưới mép mà huýt: lính tới đúng mép phía trên.
 	var call_at := silent.lure_spot()
 	Sfx.play("whistle", ch.global_position, 0.0)
@@ -5679,6 +5716,9 @@ func _interact() -> void:
 	if _foot_opt.is_empty() or character.deed.on:
 		return
 	var opt := _foot_opt
+	if str(opt.get("type", "")) in ["npc", "sleep", "chart", "mate", "feast", "skin", "home"] and not HandDeed.instant and character.foe_fighting(5.0):
+		Game.say(tr("Địch đang áp sát, lo đánh đã."))
+		return
 	var g := HandDeed.for_option(self, opt)
 	if g.is_empty():
 		_interact_do(opt)
@@ -6395,7 +6435,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif hud.modal == "" and not _dead and mode == Mode.FOOT and event.is_action_pressed("whistle"):
 		_whistle()
 	elif hud.modal == "" and not _dead and mode == Mode.FOOT and event.is_action_pressed("plant"):
-		plant_keg()
+		_plant_by_hand()
 	elif hud.modal == "" and not _dead and mode == Mode.FOOT and gun_at.x >= 0 and event.is_action_pressed("ammo"):
 		cycle_ammo()      # đang đứng pháo: X đổi loại đạn như lúc cầm lái (không ăn thịt giữa lúc nhồi đạn)
 	elif hud.modal == "" and not _dead and mode == Mode.FOOT and event.is_action_pressed("eat") and wildlife != null:
@@ -9003,6 +9043,8 @@ func _run_scenario() -> void:
 			await (load("res://tools/dongtac_test.gd") as Script).call("run", self)
 		"aq3":
 			await (load("res://tools/aq3_test.gd") as Script).call("run", self)
+		"ar2":
+			await (load("res://tools/ar2_test.gd") as Script).call("run", self)
 		"trangphuc":
 			await (load("res://tools/trangphuc_test.gd") as Script).call("run", self)
 		"leo":

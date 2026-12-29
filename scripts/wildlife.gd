@@ -474,6 +474,20 @@ func eat_meat() -> void:
 	if ch.hp >= ch.max_hp - 0.5:
 		Game.say("Đang no, máu đầy rồi.")
 		return
+	if HandDeed.instant or int(world.get("mode")) == 0:          # đang cầm lái (Mode.SAIL)
+		_bite(ch)
+		return
+	if not ch.idle_hands():
+		return
+	_eat_t = EAT_CD
+	ch.eat(_bite.bind(ch))
+
+
+## Cắn miếng đầu: lúc này mới trừ thịt và lên máu.
+func _bite(ch: PlayerCharacter) -> void:
+	var have := int(Game.res.get("thit", 0))
+	if have <= 0 or not ch.alive:
+		return
 	Game.res["thit"] = have - 1
 	ch.hp = minf(ch.max_hp, ch.hp + EAT_HEAL)
 	_eat_t = EAT_CD

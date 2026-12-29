@@ -314,6 +314,8 @@ func follow(cam_pos: Vector3, ships: Array) -> void:
 
 	mat.set_shader_parameter("beast_data", beasts)
 	mat.set_shader_parameter("beast_count", beast_n)
+	mat.set_shader_parameter("swim_at", PlayerCharacter.afloat)
+	mat.set_shader_parameter("swim_floor", PlayerCharacter.afloat_floor)
 	mat.set_shader_parameter("wave_time", Waves.time)
 	mat.set_shader_parameter("center", c)
 	mat.set_shader_parameter("ship_data", data)
