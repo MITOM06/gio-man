@@ -13,7 +13,7 @@ const LIST := {
 		"gold": 8000, "mate": "lao_kinh", "appear": 1100.0, "rumor": "Mũi sắt trắng như xương, chuyên lao thẳng vào mạn người ta."},
 	"lua_do": {"name": "Hỏa Long Đỏ", "style": "bomb", "pos": Vector2(4100, -700), "tier": 7, "hp": 1.4, "dmg": 0.95, "speed": 1.0,   # no-tr (tên riêng)
 		"gold": 12000, "mate": "lao_kinh", "rumor": "Rải thùng thuốc nổ sau đuôi và nã pháo cối không ngớt."},
-	"suong_ma": {"name": "Sương Ma", "style": "ghost", "pos": Vector2(-600, -4400), "tier": 8, "hp": 2.0, "dmg": 2.2, "speed": 1.35,   # no-tr (tên riêng)
+	"suong_ma": {"name": "Sương Ma", "style": "ghost", "pos": Vector2(-600, -4400), "tier": 8, "hp": 1.8, "dmg": 1.8, "speed": 1.35,   # no-tr (tên riêng)
 		"gold": 16000, "mate": "hai_nguyet", "rumor": "Chỉ hiện trong sương, giữ khoảng cách mà nã rất trúng."},
 }
 
