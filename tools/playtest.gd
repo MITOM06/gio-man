@@ -85,6 +85,8 @@ func run(world: Node) -> void:
 		var line := "%s game=%ds real=%ds bad+%d" % [l, int(t_game - t0), (Time.get_ticks_msec() - ms0) / 1000, _bad_total() - bad0]
 		leg_log.append(line)
 		print("PT leg ", line)  # no-tr
+		if OS.get_environment("GM_DEM") != "":
+			(load("res://tools/dem_node.gd") as Script).call("mark", w, l)
 	_mon = false
 	_report()
 	OS.remove_logger(_err)
