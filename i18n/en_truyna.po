@@ -118,3 +118,15 @@ msgstr "Not in the middle of a fight."
 
 msgid "Chỗ này cạn hoặc vướng, không bắc ván được. Cho tàu ra biển đã."
 msgstr "Too shallow or cramped to run out a plank here. Take the ship out to sea."
+
+msgid "%s gióng chuông, chĩa mũi sắt lao vào bạn! Bẻ lái cắt ngang mũi nó."
+msgstr "%s rings the bell and turns its iron ram on you! Steer hard across its bow."
+
+msgid "Nó thả thùng thuốc nổ sau đuôi: đừng chạy theo vệt nước, hoặc bắn nổ từ xa."
+msgstr "It is dropping powder kegs astern: stay out of its wake, or shoot them from afar."
+
+msgid "Nó châm ngòi pháo cối! Đạn rơi vào chỗ bạn sắp tới: đổi hướng ngay."
+msgstr "It is lighting the mortar! The shells fall where you are heading: change course now."
+
+msgid "Đèn xanh sáng dọc mạn nó: sắp nã! Giữ Space cho anh em nấp."
+msgstr "Green lanterns along its side: a broadside is coming! Hold Space to brace."
