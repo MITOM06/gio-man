@@ -5,6 +5,8 @@ extends RefCounted
 ## thùng thuốc nổ, đạn cối đang rơi; chọn cách lợi nhất: cắt mặt, xoay mạn, tránh mũi địch đều ra từ đó.
 
 const THINK := 0.4
+## GM_ROBOT=thuong: người chơi bình thường: phản xạ 1 giây, không biết nấp (giữ Space). Mặc định là người chơi khéo, thấy dấu hiệu nào cũng né đúng.
+static var plain := OS.get_environment("GM_ROBOT") == "thuong"
 const DT := 0.75
 const STEPS := 18
 const HELD: Array = [[0.0, 0.0], [1.0, 3.0], [1.0, 6.0], [1.0, 13.0], [0.5, 8.0], [-1.0, 3.0], [-1.0, 6.0], [-1.0, 13.0], [-0.5, 8.0]]
@@ -40,7 +42,7 @@ func step(dt: float) -> void:
 	_t -= dt
 	plan[1] = float(plan[1]) - dt
 	if _t <= 0.0:
-		_t = THINK
+		_t = 1.0 if plain else THINK
 		_think()
 	var r := clampf(float(plan[0]), -1.0, 1.0) if float(plan[1]) > 0.0 else 0.0
 	Input.action_release("move_left")
@@ -243,7 +245,7 @@ func _duck(dt: float) -> void:
 	var u := (foe.global_position - me.global_position).normalized()
 	var sd := 1 if u.dot(me.right()) > 0.0 else 0
 	var can := absf(u.dot(me.right())) > 0.88 and me.guns_ready(sd).x >= me.guns_ready(sd).y * 0.6 and dist < 250.0
-	if ramming or (soon and not can):
+	if not plain and (ramming or (soon and not can)):
 		_brace = 0.3
 	_brace -= dt
 	if _brace > 0.0:

@@ -93,14 +93,23 @@ static func one(w: Node, ship_id: String, upg: int, boss_id: String, at: Vector3
 	var log_d := {"dam": 0, "mat_vi_dam": 0.0, "trung": 0, "an": 0}
 	var hp0 := [me.hp]
 	me.damaged.connect(func(_s: Ship, a: float) -> void: log_d["an"] += 1 if a < 40.0 else 0)
-	boss.damaged.connect(func(_s: Ship, _a: float) -> void: log_d["trung"] += 1)
+	boss.damaged.connect(func(_s: Ship, a: float) -> void:
+		log_d["trung"] += 1
+		log_d["dan"] = float(log_d.get("dan", 0.0)) + a)
 	var t := 0.0
 	var next := 0.0
 	var out := "timeout"
 	var ram0 := false
 	var sum_d := 0.0
+	var boss_max := boss.max_hp
+	boss.hazard_started.connect(func(k: String) -> void: log_d[k] = int(log_d.get(k, 0)) + 1)
+	var men := ""
+	var morale := 0
 	while t < LIMIT:
 		await w.get_tree().process_frame
+		if is_instance_valid(boss):
+			morale = int(boss.morale)
+			men = "%d/%d" % [boss.crew_count, boss.crew_max]
 		var dt: float = w.get_process_delta_time()
 		t += dt
 		for e_v: Variant in (w.get("enemies") as Array).duplicate():
@@ -131,7 +140,8 @@ static func one(w: Node, ship_id: String, upg: int, boss_id: String, at: Vector3
 	Robot.release()
 	var res := {"result": out, "t": int(t), "minh": snappedf(me.hp / me.max_hp, 0.01) if out != "lose" and is_instance_valid(me) else 0.0,
 		"trum": snappedf(boss.hp / boss.max_hp, 0.01) if is_instance_valid(boss) and not boss.sinking else 0.0,
-		"loat": bot.shots, "trung": log_d["trung"], "an": log_d["an"], "dam": log_d["dam"], "mat_vi_dam": int(log_d["mat_vi_dam"]), "cach": int(sum_d / maxf(t, 0.1)), "nap": int(bot.braced)}
+		"loat": bot.shots, "trung": log_d["trung"], "an": log_d["an"], "dam": log_d["dam"], "mat_vi_dam": int(log_d["mat_vi_dam"]), "cach": int(sum_d / maxf(t, 0.1)), "nap": int(bot.braced),
+		"dan": snappedf(float(log_d.get("dan", 0.0)) / boss_max, 0.01), "tau": snappedf(boss_max, 1.0), "nguoi": men, "chi": morale, "no": int(log_d.get("blast", 0)), "kho": int(log_d.get("powder", 0)), "chay": int(log_d.get("fire", 0)), "thung": int(log_d.get("leak", 0))}      # phần máu trùm mất vì đạn; còn lại là cháy, thủng
 	if out == "win" and is_instance_valid(me):
 		me.hp = me.max_hp        # thắng mà tàu còn cháy / thủng thì nó chìm sau đó, cái hồi sinh đè lên trận kế ("thua" ở giây thứ 4)
 	if out == "lose":

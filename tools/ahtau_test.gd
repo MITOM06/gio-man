@@ -307,6 +307,8 @@ static func _crash(a: Ship, b: Ship, v: float, dir: Vector3, from: Vector3, bv :
 	b.hp = b.max_hp
 	a._ram_cd = 0.0
 	b._ram_cd = 0.0
+	a.shove = Vector3.ZERO      # còn trôi vì cú đâm lần trước thì chạm nhầm chiếc cũ
+	b.shove = Vector3.ZERO
 	a.boarded = false
 	a.global_position = from
 	a.rotation.y = atan2(-dir.x, -dir.z)
@@ -405,6 +407,8 @@ static func _ram() -> void:
 	navy.max_hp = 100000.0
 	await _wait_ready(navy)
 	navy.set_meta("sab_alarm", false)
+	e.global_position = at + Vector3(200, 0, 0)      # chiếc vừa đâm còn nằm sát bên thì vòng đo tưởng đã chạm
+	await _w._wait(0.2)
 	r = await _crash(navy, small, 9.0, Vector3.LEFT, small.global_position + Vector3(small.half_beam + navy.half_len + 14.0, 0, 0))
 	print("AHTAU to dam nho: ", r)  # no-tr
 	_ok(r[2] and r[0] > 1.0 and float(r[1]) > float(r[0]) * 2.0, "tau_to_dam_tau_nho_thu")

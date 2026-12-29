@@ -869,6 +869,11 @@ func _step(dir: Vector3, speed: float, delta: float, stairs_ok := true) -> void:
 		if gy < -0.5:
 			return   # không lội xuống biển
 		position = Vector3(np.x, gy, np.z)
+	if ship != null and state == "idle" and Bodies.now != null and is_instance_valid(Bodies.now) and Bodies.now.thin(self):
+		# Lối hẹp có người ngược chiều: xoay ngang vai mà lách, chân bước ngang.
+		_face(dir.rotated(Vector3.UP, PI * 0.5), delta)
+		human.set_side(angle_difference(rotation.y, atan2(dir.x, dir.z)))
+		return
 	_face(dir, delta)
 
 

@@ -14,6 +14,8 @@ const MIN_D := 0.55          # hai tâm người không gần hơn chừng này
 const LIMB := 0.04           # bàn chân, bàn tay người nằm: tâm người đứng cách ít nhất MIN_D / 2 + chừng này
 const WOOD := -0.095         # đầu gờ miệng hầm: tâm người cách tâm thanh gỗ 0,18 m là chân vừa sát gỗ
 const CORE := 0.42           # hai tâm người không bao giờ bước lại gần hơn chừng này (nghiêng vai lách qua nhau)
+const CORE_THIN := 0.36      # đang xoay vai lách qua nhau trong lối hẹp (kẹt cả giây rồi): lối đi nhỏ nhất trên tàu chỉ rộng 0,4 m
+const CORE_SIDE := 0.08      # hai người ngược chiều cùng kẹt cả giây trong khe chỉ chừa 0,24 m (cạnh miệng hầm): xoay ngang chen sát qua nhau, chạm vai thoáng qua
 const CORE_TRUNK := 0.27     # tâm người với đầu, ngực, hông người nằm
 const CORE_LIMB := 0.22      # với đùi, gối, bàn chân, bàn tay: vừa đủ đặt chân vào khe giữa
 const CORE_WOOD := 0.15      # với bốn góc gờ miệng hầm
@@ -39,7 +41,9 @@ var _woods: Array = []         # [tàu] trong tầm
 var _deep: Dictionary = {}     # id -> đã đứng trong xác bao lâu
 var _last: Dictionary = {}     # id -> vị trí sau lần tách trước (để biết người đó đang muốn đi đâu)
 var _stuck: Dictionary = {}    # id -> [thời gian chạm liên tục, chỗ bắt đầu chạm]
-var _ghost: Dictionary = {}    # id -> còn được đi xuyên bao lâu
+var _ghost: Dictionary = {}    # id -> còn được lách sát (CORE_THIN) bao lâu
+var _jam: Dictionary = {}      # id -> [chỗ kẹt, mấy lần liền phải lách ở đúng chỗ đó]
+var _pressed: Dictionary = {}  # id -> vừa bị người khác chặn bước (limit): muốn đi mà đứng im, không thấy ở intent
 
 
 class Body:
@@ -82,6 +86,9 @@ func _physics_process(delta: float) -> void:
 		_ghost[t] = float(_ghost[t]) - delta
 		if _ghost[t] <= 0.0:
 			_ghost.erase(t)
+	if _jam.size() > 200:
+		_jam.clear()
+		_ghost.clear()
 	# Lượt 2 để người còn lại nhận phần đẩy của người bị tường chặn.
 	for pass_i in 2:
 		if not _solve(list):
@@ -99,7 +106,7 @@ func _physics_process(delta: float) -> void:
 			deep[b.id] = float(_deep.get(b.id, 0.0)) + delta
 			if deep[b.id] > DEEP_T and (b.node as Fighter).step_over(Vector3.ZERO):
 				deep.erase(b.id)
-		if not b.touching or b.intent.length() < 0.005:
+		if not _pressed.has(b.id) and (not b.touching or b.intent.length() < 0.005):
 			continue
 		var s: Array = _stuck.get(b.id, [0.0, b.pos])
 		s[0] = float(s[0]) + delta
@@ -107,9 +114,19 @@ func _physics_process(delta: float) -> void:
 		# Chạm cả giây mà gần như không nhích, hoặc cứ quẩn quanh người ta hai giây: thôi giữ khoảng cách rộng.
 		if float(s[0]) > 1.0 and moved < 0.4 or float(s[0]) > 2.0:
 			_ghost[b.id] = GHOST_T
+			var j: Array = _jam.get(b.id, [b.pos, 0])
+			_jam[b.id] = [b.pos, int(j[1]) + 1 if (j[0] as Vector3).distance_to(b.pos) < 1.0 else 1]
 		else:
 			stuck[b.id] = s
+	# Hai người đối đầu cứ chạm rồi nhích ra từng khung một: đếm lùi dần chứ đừng quên ngay, không thì chẳng bao giờ đủ một giây.
+	for id: int in _stuck:
+		if not stuck.has(id) and not _ghost.has(id) and last.has(id):
+			var old: Array = _stuck[id]
+			old[0] = float(old[0]) - delta * 0.5
+			if float(old[0]) > 0.0:
+				stuck[id] = old
 	_last = last
+	_pressed = {}
 	_deep = deep
 	_stuck = stuck
 
@@ -140,7 +157,7 @@ func _solve(list: Array) -> bool:
 				for b: Body in near:
 					if b.id <= a.id or absf(a.pos.y - b.pos.y) > DY:
 						continue      # mỗi cặp xét một lần
-					any = _pair(a, b, CORE if ghost or _ghost.has(b.id) else a.half + b.half) or any
+					any = _pair(a, b, _slim(a.id, b.id) if ghost or _ghost.has(b.id) else a.half + b.half) or any
 			near = st.get(c + off)
 			if near != null:
 				for b: Body in near:
@@ -201,6 +218,7 @@ func limit(who: Node3D, s: Ship, from: Vector3, to: Vector3, hit: Array = []) ->
 	if live.is_empty() and still.is_empty():
 		return to
 	var c := _cell(to)
+	var slim := thin(who)
 	var near: Array = []       # [tâm, bán kính, đang nằm]
 	for off: Vector2i in AROUND:
 		var l: Variant = live.get(c + off)
@@ -211,7 +229,7 @@ func limit(who: Node3D, s: Ship, from: Vector3, to: Vector3, hit: Array = []) ->
 				var f := b.node as Fighter
 				if f != null and (not f.alive or f.ship != s):
 					continue
-				near.append([(b.node as PlayerCharacter).local if f == null else f.foothold(), CORE, false])
+				near.append([(b.node as PlayerCharacter).local if f == null else f.foothold(), _slim(who.get_instance_id(), b.id) if slim else CORE, false])
 		l = still.get(c + off)
 		if l != null:
 			for b: Body in l:
@@ -232,7 +250,9 @@ func limit(who: Node3D, s: Ship, from: Vector3, to: Vector3, hit: Array = []) ->
 			if d >= was - 0.0001:
 				continue
 			free = false
-			if bool(e[2]) and hit.is_empty():
+			if not bool(e[2]):
+				_pressed[who.get_instance_id()] = true
+			elif hit.is_empty():
 				hit.append(true)
 			if k == 2:
 				return from
@@ -242,6 +262,18 @@ func limit(who: Node3D, s: Ship, from: Vector3, to: Vector3, hit: Array = []) ->
 	if q.is_equal_approx(Vector2(to.x, to.z)):
 		return to
 	return Vector3(q.x, NAN, q.y)       # đã trượt: nơi gọi phải thử lại qua vật cản của tàu
+
+
+## Đang kẹt trong lối hẹp nên được xoay vai lách sát người khác.
+func thin(who: Node3D) -> bool:
+	return _ghost.has(who.get_instance_id())
+
+
+## Khoảng cách tâm khi a hoặc b đang lách. Cả hai cùng kẹt, hay lách một lần rồi vẫn mắc ở đúng chỗ đó, thì được sát hơn.
+func _slim(a: int, b: int) -> float:
+	if _ghost.has(a) and _ghost.has(b) or _ghost.has(a) and int(_jam[a][1]) > 1 or _ghost.has(b) and int(_jam[b][1]) > 1:
+		return CORE_SIDE
+	return CORE_THIN
 
 
 ## Có ai đang đứng trong vòng r quanh at không (đường bước qua xác không được xuyên người).
