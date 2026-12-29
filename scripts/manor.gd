@@ -17,7 +17,8 @@ const LIFT := 0.22            # nền nhà cao hơn mặt sân
 const GATE := 1.7             # nửa rộng cổng
 const BACK_Z := -8.6          # cổng phụ ở tường +X, ngang cửa sau
 const WALL_H := 2.1
-const SMALL := ["binh_minh", "san_ho", "ca_voi", "gio_bac", "hoang_hon", "thach_ban", "ganh_hen", "ngoc_bich", "lam_hai", "kim_sa", "vong_hai"]
+const SMALL := ["binh_minh", "san_ho", "ca_voi", "gio_bac", "hoang_hon", "thach_ban", "ganh_hen", "ngoc_bich", "lam_hai", "kim_sa", "vong_hai",
+	"chu_sa", "vanh_ngoc"]       # hai đảo lớn (big_isle.gd): thêm ở AR3
 
 
 static func wants(isl: Island) -> bool:
@@ -32,13 +33,15 @@ static func plan(isl: Island) -> void:
 	var best := Vector2.INF
 	var bs := 1e9
 	var by := 0.0
-	for k in 14:
+	for k in (26 if isl is BigIsle else 14):       # dãy phố dọc bến của đảo lớn dài hơn nhiều
 		var d := 62.0 + k * 9.0
+		if d * 0.22 >= bs:
+			break                    # xa hơn nữa thì điểm chỉ kém đi
 		var n := int(TAU * d / 9.0)
 		for i in n:
 			var c := tc + Vector2.from_angle(TAU * i / n) * d
 			var y := isl.height_local(c.x, c.y)
-			if y < 2.4 or y > 22.0 or isl._is_blocked(c, R + 1.0):
+			if y < 2.4 or y > 22.0 or isl._is_blocked(c, R + 1.0) or not isl.manor_ok(c, R):
 				continue
 			var ok := true
 			for rd: Array in isl._roads:
@@ -71,9 +74,8 @@ static func plan(isl: Island) -> void:
 		print("DINH THU: %s không có chỗ" % isl.name)  # no-tr
 		return
 	by = maxf(by, 2.6)
-	isl._flats.append([best, (R + 0.5) / 0.62, by])
 	isl._blocked.append([best, R + 1.0])
-	isl.earth_zones.append([best, R - 2.0, R - 9.0, Color(0.50, 0.47, 0.34), 0.45])
+	isl.manor_ground(best, R, by)
 	var f2 := (tc - best).normalized()
 	isl.set_meta("manor", {"c": best, "y": by, "yaw": atan2(f2.x, f2.y)})
 
@@ -95,11 +97,18 @@ static func to_isl(m: Dictionary, x: float, z: float) -> Vector2:
 
 
 static func build(isl: Island) -> void:
+	Island.run_steps(steps(isl))
+
+
+## Các bước dựng (đảo lớn dựng dần: mỗi khung một bước). Bước đầu xét chỗ, trả về các bước sau.
+static func steps(isl: Island) -> Array:
+	return [_check.bind(isl)]
+
+
+static func _check(isl: Island) -> Variant:
 	if not isl.has_meta("manor"):
-		return
+		return null
 	var m: Dictionary = isl.get_meta("manor")
-	var y: float = m["y"]
-	var yaw: float = m["yaw"]
 	# Đồ của phố đã dựng trước (nhà, giếng, sạp) mà lấn vào sân thì thôi, không dựng dinh thự.
 	for o: Array in isl._occ:
 		var l := _local(m, o[0])
@@ -107,34 +116,48 @@ static func build(isl: Island) -> void:
 		if absf(l.x) < YX + r and l.y > YZ0 - r and l.y < YZ1 + r:
 			print("DINH THU: %s vướng đồ có sẵn" % isl.name)  # no-tr
 			isl.remove_meta("manor")
-			return
-	isl.tag("house")
+			return null
+	return [_shell.bind(isl, HouseSkin.GAN), _shell.bind(isl, HouseSkin.PHO), _home.bind(isl), _yard.bind(isl, m, float(m["y"]))]
+
+
+static func _at(m: Dictionary) -> Vector3:
 	var h2 := to_isl(m, 0, 0)
-	var at := Vector3(h2.x, y + LIFT, h2.y)
-	var row := HouseSkin.row_of(isl.def)
-	var variant := HouseShell.MANOR + absi(hash(isl.name)) % 4
-	var q := clampi(Settings.quality, 0, 2)
-	var n_end: float = [34.0, 48.0, 64.0][q]
-	for e: Array in [[HouseSkin.GAN, 0.0, n_end], [HouseSkin.PHO, n_end, isl.house_view * 1.4]]:
-		var mi := MeshInstance3D.new()
-		mi.name = "DinhThu" + str(e[0])
-		mi.mesh = ManorSkin.mesh(W, D, FLOORS, variant, row, e[0])
-		mi.position = at
-		mi.rotation.y = yaw
-		mi.visibility_range_begin = e[1]
-		mi.visibility_range_end = e[2]
-		isl.add_child(mi)
-	var X := Transform3D(Basis(Vector3.UP, yaw), at)
+	return Vector3(h2.x, float(m["y"]) + LIFT, h2.y)
+
+
+static func _variant(isl: Island) -> int:
+	return HouseShell.MANOR + absi(hash(isl.name)) % 4
+
+
+## Vỏ nhà ở một mức chi tiết (gần / phố).
+static func _shell(isl: Island, lod: int) -> void:
+	var m: Dictionary = isl.get_meta("manor")
+	isl.tag("house")
+	var n_end: float = [34.0, 48.0, 64.0][clampi(Settings.quality, 0, 2)]
+	var mi := MeshInstance3D.new()
+	mi.name = "DinhThu" + str(lod)
+	mi.mesh = ManorSkin.mesh(W, D, FLOORS, _variant(isl), HouseSkin.row_of(isl.def), lod)
+	mi.position = _at(m)
+	mi.rotation.y = m["yaw"]
+	mi.visibility_range_begin = 0.0 if lod == HouseSkin.GAN else n_end
+	mi.visibility_range_end = n_end if lod == HouseSkin.GAN else isl.house_view * 1.4
+	isl.add_child(mi)
+
+
+static func _home(isl: Island) -> void:
+	var m: Dictionary = isl.get_meta("manor")
+	var yaw: float = m["yaw"]
+	var at := _at(m)
+	isl.tag("house")
 	var top := FLOORS * HouseShell.MANOR_STOREY
 	isl._collide_box(at + Vector3(0, (top - 1.6) * 0.5, 0), Vector3(W + 0.3, top + 1.5, D + 0.3), yaw)
 	if isl._bare_homes.is_empty():
 		isl._flush_bare_homes.call_deferred()
-	var h: Dictionary = isl._note_home(at, yaw, W, D, FLOORS, false, variant, false)
+	var h: Dictionary = isl._note_home(at, yaw, W, D, FLOORS, false, _variant(isl), false)
 	isl._bare_homes.append(h)
 	isl._home_steps(h)
 	m["home"] = h["id"]
-	_solids(isl, X, top)
-	_yard(isl, m, y)
+	_solids(isl, Transform3D(Basis(Vector3.UP, yaw), at), top)
 	isl.built_spots.append([m["c"], R])
 
 

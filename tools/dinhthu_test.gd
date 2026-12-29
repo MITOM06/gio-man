@@ -37,6 +37,12 @@ func sites() -> void:
 	var big := 0
 	var hit := 0
 	for isl: Island in w.islands:
+		if isl is BigIsle and Manor.wants(isl):       # đảo lớn dựng dần: dựng nốt để đo
+			(isl as BigIsle).ensure_built()
+			for e: Array in (isl as BigIsle).step_log:
+				if int(e[1]) > 25:
+					print("DINHTHU   %s bước %s %d ms" % [isl.name, e[0], e[1]])   # no-tr
+			_ok(isl.has_meta("manor") and not _home(isl).is_empty(), "%s có dinh thự" % isl.name)
 		if isl.homes.is_empty():
 			continue
 		var wd := 0.0
