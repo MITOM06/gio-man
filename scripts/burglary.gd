@@ -492,6 +492,8 @@ func _clear_swing(L: Dictionary, e: Dictionary, na: float, delta: float) -> bool
 	var ang := OPEN_A * smoothstep(0.0, 1.0, na)
 	var hg := Vector2(HouseShell.DOOR_AT.x, HouseShell.DOOR_AT.z)
 	var dir := Vector2(cos(ang), -sin(ang))
+	var ang0 := OPEN_A * smoothstep(0.0, 1.0, float(e["a"]))
+	var dir0 := Vector2(cos(ang0), -sin(ang0))
 	var inv := (e["inv"] as Transform3D) * (L["inv"] as Transform3D)
 	var ok := true
 	for q: Array in _folk(L):
@@ -502,6 +504,8 @@ func _clear_swing(L: Dictionary, e: Dictionary, na: float, delta: float) -> bool
 		var near := hg + dir * clampf((p - hg).dot(dir), 0.0, 1.07)
 		if p.distance_to(near) >= float(q[1]) + 0.05:
 			continue
+		if p.distance_to(near) >= p.distance_to(hg + dir0 * clampf((p - hg).dot(dir0), 0.0, 1.07)) - 0.0005:
+			continue           # cánh đang quay ra xa người này: đứng áp cửa phía ngoài không làm cửa kẹt
 		ok = false
 		if q[0] is PlayerCharacter and _act.is_empty():
 			var out := (p - near).normalized() if p.distance_to(near) > 0.01 else Vector2(0, -1)

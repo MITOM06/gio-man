@@ -449,6 +449,7 @@ static func _tail(w: Node) -> void:
 	var tj: TailJob = w.tail
 	var qs: Node = w.quests
 	for id: String in ["kim_sa", "vong_hai"]:
+		Game.notoriety = 0.0      # sao truy nã còn sót từ phần trước làm lính đuổi mình, người đưa tin hoảng bỏ đi
 		var cr: Crowd = await _go_town(w, id)
 		Game.notoriety = 0.0
 		var q: Dictionary = qs.call("make_contract", "tail", id)

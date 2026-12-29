@@ -304,6 +304,7 @@ func _around(e: Dictionary, d: Dictionary) -> Array:
 func _clear_swing(e: Dictionary, d: Dictionary, na: float, folk: Array, delta: float) -> bool:
 	var hw := float(d["w"]) * 0.5
 	var k := smoothstep(0.0, 1.0, na)
+	var k0 := smoothstep(0.0, 1.0, float(d["a"]))
 	var ok := true
 	for l: Array in d["leaf"]:
 		var sx: float = l[1]
@@ -315,6 +316,11 @@ func _clear_swing(e: Dictionary, d: Dictionary, na: float, folk: Array, delta: f
 			var near := h + dir * clampf((p - h).dot(dir), 0.0, hw)
 			var r := float(q[2]) + 0.05
 			if p.distance_to(near) >= r:
+				continue
+			# Cánh đang quay ra xa người này (đứng áp cửa phía ngoài mà cửa mở vào trong): không vướng.
+			var old3 := Basis(Vector3.UP, -sx * OPEN_A * k0) * Vector3(-sx, 0, 0)
+			var old := Vector2(old3.x, old3.z)
+			if p.distance_to(near) >= p.distance_to(h + old * clampf((p - h).dot(old), 0.0, hw)) - 0.0005:
 				continue
 			ok = false
 			if q[0] is PlayerCharacter:

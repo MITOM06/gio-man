@@ -198,11 +198,16 @@ func p_kiem() -> void:
 	foe.max_hp = 500.0
 	foe.state = "combat"
 	foe.process_mode = Node.PROCESS_MODE_DISABLED
+	var pr := [Fighter.parry_chance, Fighter.parry_boss]
+	Fighter.parry_chance = 0.0    # đây thử nhát chém có tới không, không thử đỡ đòn
+	Fighter.parry_boss = 0.0
 	await wait(0.2)
 	ch.slash()
 	ok(ch._atk_t >= 0.0, "dich_sat_rut_chem_luon")
 	await film("kiem_rut_chem", 0.9)
 	ok(foe.hp < 500.0, "rut_chem_trung", "máu %d" % int(foe.hp))
+	Fighter.parry_chance = pr[0]
+	Fighter.parry_boss = pr[1]
 	w.combatants.erase(foe)
 	foe.queue_free()
 	await wait(PlayerCharacter.CALM_T + 1.4)

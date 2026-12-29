@@ -45,12 +45,13 @@ static func run(w: Node) -> void:
 		# Đi bộ từ ngoài vào.
 		var from := xf * Vector3(0, 0, r + 11.0)
 		from.y = isl.height_at(from.x, from.z) + 0.6
+		ch.hp = ch.max_hp         # thú rừng cắn dồn qua nhiều nơi thì ngã, hồi sinh ở cảng, hỏng các nơi sau
 		w._do_land({"type": "beach", "island": isl, "point": from})
 		await t._put(from, sp)
 		ws.build(id)
 		await w._wait(1.0)
 		var left: float = await t._walk(xf * Vector3(0, 0, r - 5.0), 12.0)
-		bad += check.call(left < 1.5, "%s: đi bộ vào sân còn %.1f m" % [id, left])
+		bad += check.call(left < 1.5, "%s: đi bộ vào sân còn %.1f m (máu %.0f)" % [id, left, ch.hp])
 		var L: Dictionary = ws._live.get(id, {})
 		if L.is_empty():
 			bad += check.call(false, id + ": không dựng người")
@@ -89,7 +90,7 @@ static func run(w: Node) -> void:
 			if await t._use("npc") and w.hud.modal == "dialogue":
 				talk += 1
 			w.hud.close_modal()
-		bad += check.call(talk == (L["people"] as Array).size(), "%s: nói chuyện được %d / %d người" % [id, talk, (L["people"] as Array).size()])
+		bad += check.call(talk == (L["people"] as Array).size(), "%s: nói chuyện được %d / %d người (máu %.0f)" % [id, talk, (L["people"] as Array).size(), ch.hp])
 		bad += check.call(Game.places.has(id), id + ": chưa ghi hải đồ")
 		print("NOIDAO %s (%.0f, %.0f) cao %.1f nhà %d người %d" % [id, sp.x, sp.z, sp.y, isl.homes.size(), (L["people"] as Array).size()])
 	print("NOIDAO ", "OK" if bad == 0 else "FAIL %d" % bad)

@@ -38,7 +38,7 @@ static func run(w: Node) -> void:
 	w.character.set_active(true)
 	_ok(w.halls.places.size() == 5, "so_nha", w.halls.places.map(func(e: Dictionary) -> String: return str(e["id"])))
 	var want := OS.get_environment("GM_PART")
-	for part: String in ["di", "nguoi", "viec", "tron", "luu", "pho", "anh", "anhpho", "fps"]:
+	for part: String in ["di", "bam", "nguoi", "viec", "tron", "luu", "pho", "anh", "anhpho", "fps"]:
 		if want == "" and (part.begins_with("anh") or part == "fps") or want != "" and not want.split(",").has(part):
 			continue
 		match part:
@@ -48,6 +48,8 @@ static func run(w: Node) -> void:
 				await _nguoi(w)
 			"viec":
 				await _viec(w)
+			"bam":
+				await _bam(w)
 			"tron":
 				await _tron(w)
 			"luu":
@@ -191,6 +193,29 @@ static func _di(w: Node) -> void:
 		await w._wait(8.5)
 		_ok(not w.halls.door_open(e), "cua_tu_khep_" + id, e["doors"][0]["a"])
 		_ok(cam_bad == 0, "camera_" + id, "%d %s" % [cam_bad, cam_info])
+
+
+## Đứng sát cửa đóng ở nhiều chỗ (chính giữa hai cánh, lệch hai bên), bấm F: cửa phải mở.
+static func _bam(w: Node) -> void:
+	for e: Dictionary in w.halls.places:
+		if not _only(e):
+			continue
+		var id := str(e["id"])
+		await _front(w, e)
+		var d: Dictionary = e["doors"][0]
+		for dx: float in [0.0, 0.004, -0.3]:
+			for dz: float in [0.44, 0.7]:
+				w.halls.set_door(e, false)
+				d["a"] = 0.0
+				w.halls._set_leaf(d)
+				var at: Vector3 = (e["xf"] as Transform3D) * Vector3(float(d["x"]) + dx, 0.05, float(d["zi"]) + dz)
+				w.character.place(at, (e["xf"] as Transform3D).basis.get_euler().y + PI)
+				await w._wait(0.4)
+				var txt := str(w._foot_opt.get("text", ""))
+				var l0 := _local(w, e)
+				w._interact()
+				await w._wait(1.8)
+				_ok(w.halls.door_open(e), "bam_mo_%s_%.3f_%.2f" % [id, dx, dz], "%s | want %s a %.2f | %s -> %s | deed %s" % [txt, d["want"], float(d["a"]), l0, _local(w, e), w.character.deed.on])
 
 
 static func _nguoi(w: Node) -> void:

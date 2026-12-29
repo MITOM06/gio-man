@@ -393,7 +393,9 @@ Khang treo máy, bảo chia subagent, chạy tới 80% sức máy và không gi�
   - Không đổi vũ khí trên người nữa: phòng thuyền trưởng có kho vũ khí, đổi ở đó; ra ngoài mang gì dùng nấy
   - Đổ bộ: ra lệnh đi chung, đứng lại, chia ra, quay về tàu, tấn công mục tiêu chỉ định, bỏ chạy, đi rón rén, chia ra phục kích. (Phím Y đã có sáu lệnh mà Khang không biết: phải dễ thấy hơn)
 - [ ] AQ7 Rà các thao tác, hành động phi logic khác rồi sửa (sau AQ1–AQ6)
-  - Bộ kịch bản 0.58.0 có mấy cái lúc đạt lúc hỏng, cần tìm gốc: `halls` (cửa nhà thờ Vọng Hải bấm F mà không mở, 2 trên 3 lượt), `tratron` (người đưa tin hoảng bỏ đi trước khi ra phố), `noidao`, `dongtac rut_chem_trung`, `quan khong_ai_lan_vao_nhau`
+  - [x] Cửa kẹt khi đứng áp ngay giữa cửa rồi bấm F (nhà thờ, toà thị chính, nhà dân): cửa mở vào trong mà vẫn coi người đứng ngoài là vật cản. Giờ chỉ vướng khi cánh quay lại gần người. Kịch bản `halls` phần `bam`
+  - [x] `tratron`, `noidao`, `dongtac rut_chem_trung` lúc đạt lúc hỏng là do bài thử (sao truy nã còn sót; thú rừng cắn dồn; địch đỡ đòn ngẫu nhiên), đã sửa bài thử
+  - [ ] `quan khong_ai_lan_vao_nhau`, `noclip` trong trận: còn lúc đạt lúc hỏng
 - [x] AQ8 Khung hình đứng trong bão: lần đầu thấy vòi rồng, sóng độc, tia sét sau mỗi bản cập nhật thì card hình phải dịch shader ngay lúc đó (đo với bộ nhớ đệm trống: 85, 405, 444, 160 ms). Giờ `FX.warm_up` dịch sẵn lúc vào game, shader dùng chung: còn 21-42 ms. Kịch bản `bao` (có cửa sổ)
 
 ## Lỗi nhỏ còn lại sau 0.54.0
