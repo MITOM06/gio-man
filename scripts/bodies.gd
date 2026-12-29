@@ -5,11 +5,19 @@ extends Node
 ##  - Người ngồi / đang giữ trạm đứng yên tại chỗ, người đi phải vòng qua; người chơi được nhường hơn người máy.
 ##  - Đẩy kèm lệch sang một bên để hai người đối đầu lách qua nhau.
 ##  - Đẩy bằng đúng hàm va chạm của chỗ đang đứng (ShipLayout.walk / move_and_collide) nên không ai lọt tường, rớt biển.
-##  - Kẹt lâu không nhích được (cửa hẹp, cầu thang) thì cho đi xuyên một lúc.
+##  - Kẹt lâu không nhích được (cửa hẹp, cầu thang) thì thôi giữ khoảng cách rộng một lúc, để nghiêng vai lách qua nhau.
+##  - AR1: đẩy ra chỉ là giữ khoảng cách cho đẹp. Phần cứng nằm ở limit(): không bước nào (tự đi hay bị đẩy) đưa hai tâm
+##    người lại gần hơn CORE, hay đặt chân lên người đang nằm. Trước đây chỉ có đẩy: đám đông dồn vào lối hẹp cạnh miệng
+##    hầm thì người trước đẩy vào người sau, hai lượt mỗi khung không gỡ hết nên cứ lấn nhau, đứng lên tay chân xác.
 
 const MIN_D := 0.55          # hai tâm người không gần hơn chừng này
 const LIMB := 0.04           # bàn chân, bàn tay người nằm: tâm người đứng cách ít nhất MIN_D / 2 + chừng này
 const WOOD := -0.095         # đầu gờ miệng hầm: tâm người cách tâm thanh gỗ 0,18 m là chân vừa sát gỗ
+const CORE := 0.42           # hai tâm người không bao giờ bước lại gần hơn chừng này (nghiêng vai lách qua nhau)
+const CORE_TRUNK := 0.27     # tâm người với đầu, ngực, hông người nằm
+const CORE_LIMB := 0.22      # với đùi, gối, bàn chân, bàn tay: vừa đủ đặt chân vào khe giữa
+const CORE_WOOD := 0.15      # với bốn góc gờ miệng hầm
+const DEEP_T := 0.2          # xác vừa đổ trúng chỗ mình đứng mà chừng này giây chưa tránh ra được thì bước hẳn qua
 const DY := 1.2              # chênh cao hơn thì coi như khác tầng
 const NEAR_R := 60.0         # chỉ xét quanh chỗ đang nhìn
 const MAX_PUSH := 0.12       # m mỗi bước vật lý
@@ -20,7 +28,15 @@ const FREE := 0
 const PLAYER := 1
 const FIXED := 2
 
+static var now: Bodies        # của thế giới đang chạy (Fighter hỏi mỗi bước chân)
+
 var world: Node
+var _live: Dictionary = {}     # không gian -> ô -> [Body] của người đứng, dựng lại mỗi bước vật lý
+var _still: Dictionary = {}    # như trên của người nằm và đầu gờ miệng hầm: chỉ dựng lại khi có người ngã / dậy
+var _still_key := 0
+var _lying: Array = []         # [node] người nằm trong tầm, gom mỗi bước
+var _woods: Array = []         # [tàu] trong tầm
+var _deep: Dictionary = {}     # id -> đã đứng trong xác bao lâu
 var _last: Dictionary = {}     # id -> vị trí sau lần tách trước (để biết người đó đang muốn đi đâu)
 var _stuck: Dictionary = {}    # id -> [thời gian chạm liên tục, chỗ bắt đầu chạm]
 var _ghost: Dictionary = {}    # id -> còn được đi xuyên bao lâu
@@ -34,15 +50,18 @@ class Body:
 	var rank := 0
 	var half := MIN_D * 0.5     # nửa khoảng cách phải giữ (bàn tay, bàn chân người nằm thì nhỏ)
 	var lying := false
+	var core := CORE            # 0 = không có phần cứng
 	var intent := Vector2.ZERO  # quãng tự đi từ lần tách trước
 	var push := Vector2.ZERO
 	var blocked := false
 	var touching := false
+	var deep := false           # đang ở trong phần cứng của người nằm
 
 
 func _init(w: Node) -> void:
 	world = w
 	name = "Bodies"
+	now = self
 	# Chạy sau người chơi (ưu tiên 10) và lính trong mỗi bước vật lý.
 	process_physics_priority = 20
 
@@ -51,23 +70,21 @@ func _physics_process(delta: float) -> void:
 	if delta <= 0.0:
 		return
 	var list := _gather()
+	_build_still()
 	var grids := {}
 	for i in list.size():
 		var b: Body = list[i]
 		if not grids.has(b.space):
 			grids[b.space] = {}
-		var g: Dictionary = grids[b.space]
-		var c := Vector2i(floori(b.pos.x), floori(b.pos.z))
-		if not g.has(c):
-			g[c] = []
-		(g[c] as Array).append(i)
+		_put(grids[b.space], b)
+	_live = grids
 	for t in _ghost.keys():
 		_ghost[t] = float(_ghost[t]) - delta
 		if _ghost[t] <= 0.0:
 			_ghost.erase(t)
 	# Lượt 2 để người còn lại nhận phần đẩy của người bị tường chặn.
 	for pass_i in 2:
-		if not _solve(list, grids):
+		if not _solve(list):
 			break
 		for b: Body in list:
 			if b.push != Vector2.ZERO:
@@ -75,61 +92,88 @@ func _physics_process(delta: float) -> void:
 				b.push = Vector2.ZERO
 	var last := {}
 	var stuck := {}
+	var deep := {}
 	for b: Body in list:
 		last[b.id] = b.pos
+		if b.deep and b.node is Fighter:
+			deep[b.id] = float(_deep.get(b.id, 0.0)) + delta
+			if deep[b.id] > DEEP_T and (b.node as Fighter).step_over(Vector3.ZERO):
+				deep.erase(b.id)
 		if not b.touching or b.intent.length() < 0.005:
 			continue
 		var s: Array = _stuck.get(b.id, [0.0, b.pos])
 		s[0] = float(s[0]) + delta
 		var moved := Vector2(b.pos.x - (s[1] as Vector3).x, b.pos.z - (s[1] as Vector3).z).length()
-		# Chạm cả giây mà gần như không nhích, hoặc cứ quẩn quanh người ta hai giây: cho lách xuyên qua.
+		# Chạm cả giây mà gần như không nhích, hoặc cứ quẩn quanh người ta hai giây: thôi giữ khoảng cách rộng.
 		if float(s[0]) > 1.0 and moved < 0.4 or float(s[0]) > 2.0:
 			_ghost[b.id] = GHOST_T
 		else:
 			stuck[b.id] = s
 	_last = last
+	_deep = deep
 	_stuck = stuck
 
 
+static func _cell(p: Vector3) -> Vector2i:
+	return Vector2i(floori(p.x), floori(p.z))
+
+
+static func _put(g: Dictionary, b: Body) -> void:
+	var c := _cell(b.pos)
+	if not g.has(c):
+		g[c] = []
+	(g[c] as Array).append(b)
+
+
 ## Một lượt: cộng phần đẩy cho từng người. false = không cặp nào chạm.
-func _solve(list: Array, grids: Dictionary) -> bool:
+func _solve(list: Array) -> bool:
 	var any := false
-	for i in list.size():
-		var a: Body = list[i]
-		# Điểm của người nằm không tự đẩy ai: cặp với người đứng do người đứng xét.
-		if a.lying or _ghost.has(a.id):
-			continue
-		var g: Dictionary = grids[a.space]
-		var c := Vector2i(floori(a.pos.x), floori(a.pos.z))
+	for a: Body in list:
+		var ghost := _ghost.has(a.id)
+		var g: Dictionary = _live[a.space]
+		var st: Dictionary = _still.get(a.space, {})
+		var c := _cell(a.pos)
+		a.deep = false
 		for off: Vector2i in AROUND:
 			var near: Variant = g.get(c + off)
 			if near != null:
-				for j: int in near:
-					var b: Body = list[j]
-					if j <= i and not b.lying:
+				for b: Body in near:
+					if b.id <= a.id or absf(a.pos.y - b.pos.y) > DY:
+						continue      # mỗi cặp xét một lần
+					any = _pair(a, b, CORE if ghost or _ghost.has(b.id) else a.half + b.half) or any
+			near = st.get(c + off)
+			if near != null:
+				for b: Body in near:
+					if absf(a.pos.y - b.pos.y) > DY:
 						continue
-					if absf(a.pos.y - b.pos.y) > DY or _ghost.has(b.id):
-						continue
-					var d := Vector2(a.pos.x - b.pos.x, a.pos.z - b.pos.z)
-					var len := d.length()
-					var gap := a.half + b.half
-					if len >= gap - 0.005:
-						continue
-					a.touching = true
-					b.touching = true
-					var ra := FIXED if a.blocked else a.rank
-					var rb := FIXED if b.blocked else b.rank
-					if ra == FIXED and rb == FIXED:
-						continue
-					var n := d / len if len > 0.001 else Vector2.from_angle(float(a.id % 628) * 0.01)
-					var over := gap - len
-					var ka := 0.5 if ra == rb else (1.0 if ra < rb else 0.0)
-					if ka > 0.0:
-						a.push += _dodge(a, n, over * ka)
-					if ka < 1.0:
-						b.push += _dodge(b, -n, over * (1.0 - ka))
-					any = true
+					if b.core > 0.0 and Vector2(a.pos.x - b.pos.x, a.pos.z - b.pos.z).length_squared() < (b.core - 0.03) * (b.core - 0.03):
+						a.deep = a.deep or b.core > CORE_WOOD
+					if b.half > -1.0:
+						any = _pair(a, b, b.core if ghost else a.half + b.half) or any
 	return any
+
+
+func _pair(a: Body, b: Body, gap: float) -> bool:
+	var d := Vector2(a.pos.x - b.pos.x, a.pos.z - b.pos.z)
+	if absf(d.x) >= gap or absf(d.y) >= gap:
+		return false
+	var len := d.length()
+	if len >= gap - 0.005:
+		return false
+	a.touching = true
+	b.touching = true
+	var ra := FIXED if a.blocked else a.rank
+	var rb := FIXED if b.blocked or b.lying else b.rank
+	if ra == FIXED and rb == FIXED:
+		return false
+	var n := d / len if len > 0.001 else Vector2.from_angle(float(a.id % 628) * 0.01)
+	var over := gap - len
+	var ka := 0.5 if ra == rb else (1.0 if ra < rb else 0.0)
+	if ka > 0.0:
+		a.push += _dodge(a, n, over * ka)
+	if ka < 1.0:
+		b.push += _dodge(b, -n, over * (1.0 - ka))
+	return true
 
 
 ## Đẩy ra theo n, kèm lệch ngang (về phía đang muốn đi; đối đầu thẳng thì ai cũng lệch cùng một chiều tay).
@@ -142,6 +186,86 @@ func _dodge(b: Body, n: Vector2, amount: float) -> Vector2:
 			t = -t
 		out += t * maxf(amount, minf(v, 0.08) * 0.8)
 	return out
+
+
+# ---------- Phần cứng ----------
+
+## Người who trên tàu s định bước from -> to: chỗ được phép tới. Bước vào phần cứng của ai thì trượt quanh mép, trượt
+## cũng vướng thì đứng lại. Lỡ đang ở trong (xác vừa đổ trúng, vừa nhảy sang) thì chỉ được bước ra. hit = [vướng người nằm].
+func limit(who: Node3D, s: Ship, from: Vector3, to: Vector3, hit: Array = []) -> Vector3:
+	if s == null or to.is_equal_approx(from):
+		return to
+	var sid := s.get_instance_id()
+	var live: Dictionary = _live.get(sid, {})
+	var still: Dictionary = _still.get(sid, {})
+	if live.is_empty() and still.is_empty():
+		return to
+	var c := _cell(to)
+	var near: Array = []       # [tâm, bán kính, đang nằm]
+	for off: Vector2i in AROUND:
+		var l: Variant = live.get(c + off)
+		if l != null:
+			for b: Body in l:
+				if absf(b.pos.x - to.x) > 0.8 or absf(b.pos.z - to.z) > 0.8 or absf(b.pos.y - to.y) > DY or not is_instance_valid(b.node) or b.node == who:
+					continue
+				var f := b.node as Fighter
+				if f != null and (not f.alive or f.ship != s):
+					continue
+				near.append([(b.node as PlayerCharacter).local if f == null else f.foothold(), CORE, false])
+		l = still.get(c + off)
+		if l != null:
+			for b: Body in l:
+				if b.core > 0.0 and absf(b.pos.x - to.x) < 0.4 and absf(b.pos.z - to.z) < 0.4 and absf(b.pos.y - to.y) < DY:
+					near.append([b.pos, b.core, b.core > CORE_WOOD])
+	if near.is_empty():
+		return to
+	var a := Vector2(from.x, from.z)
+	var q := Vector2(to.x, to.z)
+	for k in 3:
+		var free := true
+		for e: Array in near:
+			var o := Vector2((e[0] as Vector3).x, (e[0] as Vector3).z)
+			var d := q.distance_to(o)
+			if d >= float(e[1]) - 0.0005:
+				continue
+			var was := a.distance_to(o)
+			if d >= was - 0.0001:
+				continue
+			free = false
+			if bool(e[2]) and hit.is_empty():
+				hit.append(true)
+			if k == 2:
+				return from
+			q = o + ((q - o) / d if d > 0.001 else (a - o).normalized()) * minf(float(e[1]), was)
+		if free:
+			break
+	if q.is_equal_approx(Vector2(to.x, to.z)):
+		return to
+	return Vector3(q.x, NAN, q.y)       # đã trượt: nơi gọi phải thử lại qua vật cản của tàu
+
+
+## Có ai đang đứng trong vòng r quanh at không (đường bước qua xác không được xuyên người).
+func anyone(who: Node3D, s: Ship, at: Vector3, r: float) -> bool:
+	var g: Dictionary = _live.get(s.get_instance_id(), {})
+	for off: Vector2i in AROUND:
+		for b: Body in g.get(_cell(at) + off, []):
+			if b.node != who and absf(b.pos.y - at.y) < DY and Vector2(b.pos.x - at.x, b.pos.z - at.z).length() < r:
+				return true
+	return false
+
+
+## Chỗ at trên tàu s trống cả người đứng lẫn người nằm.
+func is_free(who: Node3D, s: Ship, at: Vector3) -> bool:
+	var sid := s.get_instance_id()
+	var c := _cell(at)
+	for off: Vector2i in AROUND:
+		for b: Body in (_live.get(sid, {}) as Dictionary).get(c + off, []):
+			if b.node != who and absf(b.pos.y - at.y) < DY and Vector2(b.pos.x - at.x, b.pos.z - at.z).length() < CORE + 0.06:
+				return false
+		for b: Body in (_still.get(sid, {}) as Dictionary).get(c + off, []):
+			if b.core > 0.0 and absf(b.pos.y - at.y) < DY and Vector2(b.pos.x - at.x, b.pos.z - at.z).length() < b.core + 0.03:
+				return false
+	return true
 
 
 # ---------- Gom người ----------
@@ -163,6 +287,8 @@ func _add(list: Array, node: Node3D, ship: Ship, pos: Vector3, rank: int) -> voi
 
 func _gather() -> Array:
 	var list: Array = []
+	_lying = []
+	_woods = []
 	var focus: Vector3 = world.call("focus_position")
 	for c_v: Variant in world.get("combatants"):
 		if not is_instance_valid(c_v):
@@ -173,9 +299,12 @@ func _gather() -> Array:
 			var f := c_v as Fighter
 			# Người đang nằm (chết hoặc ngã): người khác đi vòng, không giẫm xuyên qua.
 			if f.has_meta("lay") and f.visible and f.global_position.distance_to(focus) < NEAR_R:
-				_add_lying(list, f)
+				_lying.append(f)
 				continue
-			if f.alive and f.trav.is_empty() and f.visible and f.global_position.distance_to(focus) < NEAR_R:
+			if f.alive and (f.over_t >= 0.0 or not f.trav.is_empty()):
+				if f.ship != null and f.foothold() != Vector3.INF:
+					_add(list, f, f.ship, f.foothold(), FIXED)      # đang bước qua xác, sắp nhảy tới: giữ chỗ đặt chân
+			elif f.alive and f.visible and f.global_position.distance_to(focus) < NEAR_R:
 				_add(list, f, f.ship, f.position, FIXED if _holding(f) else FREE)
 		elif c_v is PlayerCharacter:
 			var p := c_v as PlayerCharacter
@@ -185,7 +314,7 @@ func _gather() -> Array:
 					FIXED if int(world.get("swivel_at")) >= 0 else PLAYER)
 	for s_v: Variant in [world.get("player_ship")] + (world.get("enemies") as Array):
 		if is_instance_valid(s_v) and (s_v as Ship).global_position.distance_to(focus) < NEAR_R:
-			_add_wood(list, s_v)
+			_woods.append(s_v)
 	for cr: Crowd in world.get("crowds"):
 		if not cr.visible:
 			continue
@@ -208,44 +337,67 @@ func _gather() -> Array:
 	for n_v: Variant in Civilians.lying:
 		if is_instance_valid(n_v) and (n_v as Node3D).visible and (n_v as Node3D).has_meta("lay") \
 				and (n_v as Node3D).global_position.distance_to(focus) < NEAR_R:
-			_add_lying(list, n_v)
+			_lying.append(n_v)
 	return list
 
 
+## Lưới người nằm + gờ hầm: chỉ dựng lại khi có người ngã, dậy, bị dọn, hay ra vào tầm.
+func _build_still() -> void:
+	var key := _woods.size()
+	for s: Ship in _woods:
+		key = key * 31 + s.get_instance_id()
+	for f: Node3D in _lying:
+		var p0: Vector3 = f.get_meta("lay")[0][0]
+		key = key * 31 + f.get_instance_id() + int(p0.x * 512.0) + int(p0.z * 512.0) * 8191
+	if key == _still_key:
+		return
+	_still_key = key
+	_still = {}
+	for f: Node3D in _lying:
+		_add_lying(f)
+	for s: Ship in _woods:
+		_add_wood(s)
+
+
+func _add_still(n: Node3D, space: int, pos: Vector3, half: float, core: float) -> void:
+	var b := Body.new()
+	b.node = n
+	b.id = n.get_instance_id()
+	b.space = space
+	b.pos = pos
+	b.rank = FIXED
+	b.lying = true
+	b.half = half
+	b.core = core
+	if not _still.has(space):
+		_still[space] = {}
+	_put(_still[space], b)
+
+
 ## Người đang nằm: các điểm đứng yên mà người đi phải vòng qua. Đầu, ngực, hông, ống chân chắn như một người đứng;
-## bàn chân, bàn tay chỉ chắn vừa đủ để không ai đặt chân lên (pts theo thứ tự của LayBody.DEAD / DOWN).
-func _add_lying(list: Array, f: Node3D) -> void:
+## bàn chân, bàn tay chỉ chắn vừa đủ để không ai đặt chân lên (pts theo thứ tự của LayBody.DEAD / DOWN, rồi tới các điểm
+## giữa đầu-ngực, ngực-hông, hông-gối). half = -1: chỉ có phần cứng.
+func _add_lying(f: Node3D) -> void:
 	var on_ship := f.get("ship") as Ship       # dân thường không có "ship": luôn trên đất
+	var space := 0 if on_ship == null else on_ship.get_instance_id()
+	var y := f.position.y if on_ship != null else f.global_position.y
 	var pts: Array = f.get_meta("lay")
-	var at: Array = [pts[0][0], pts[1][0], pts[2][0], ((pts[3][0] as Vector3) + (pts[4][0] as Vector3)) * 0.5,
-		pts[5][0], pts[6][0], pts[7][0], pts[8][0]]
-	for k in at.size():
-		var b := Body.new()
-		b.node = f
-		b.id = f.get_instance_id() * 8 + k
-		b.space = 0 if on_ship == null else on_ship.get_instance_id()
-		b.pos = at[k]
-		b.pos.y = f.position.y if on_ship != null else f.global_position.y
-		b.rank = FIXED
-		b.lying = true
-		if k >= 4:
-			b.half = LIMB
-		list.append(b)
+	for k in pts.size():
+		var at: Vector3 = pts[k][0]
+		at.y = y
+		var trunk := k <= 2 or k == 9 or k == 10
+		_add_still(f, space, at, MIN_D * 0.5 if k <= 2 else (LIMB if k >= 5 and k <= 8 else -1.0), CORE_TRUNK if trunk else CORE_LIMB)
+	var mid := ((pts[3][0] as Vector3) + (pts[4][0] as Vector3)) * 0.5
+	mid.y = y
+	_add_still(f, space, mid, MIN_D * 0.5, 0.0)
 
 
 ## Hai đầu gờ miệng hầm cạnh lối xuống: người cắt góc thì bị đẩy nhẹ ra cho chân khỏi xuyên gỗ.
-func _add_wood(list: Array, s: Ship) -> void:
-	var ends: Array = s.built.get("hatch_ends", [])
-	for k in ends.size():
-		var b := Body.new()
-		b.node = s
-		b.id = s.get_instance_id() * 8 + k
-		b.space = s.get_instance_id()
-		b.pos = ends[k]
-		b.rank = FIXED
-		b.lying = true
-		b.half = WOOD
-		list.append(b)
+func _add_wood(s: Ship) -> void:
+	for at: Vector3 in s.built.get("hatch_ends", []):
+		_add_still(s, s.get_instance_id(), at, WOOD, CORE_WOOD)
+	for at: Vector3 in s.built.get("hatch_back", []):
+		_add_still(s, s.get_instance_id(), at, -1.0, CORE_WOOD)      # góc cuối: chỉ không cho bước vào, không đẩy
 
 
 ## Ngồi, giữ trạm, cầm lái, đầu hàng: không được xô khỏi chỗ.
@@ -266,7 +418,7 @@ func _apply(b: Body, push: Vector2) -> void:
 		to = _push_player(b.node as PlayerCharacter, push)
 	elif b.space != 0:
 		var f := b.node as Fighter
-		to = _on_ship(f.ship, f.position, push, f.team == "crew" and f.ship == world.get("player_ship"))
+		to = free_walk(f, f.ship, f.position, push, f.team == "crew" and f.ship == world.get("player_ship"))
 		f.position = to
 	else:
 		to = _on_land(b.node, from, push)
@@ -274,6 +426,15 @@ func _apply(b: Body, push: Vector2) -> void:
 	b.pos = to
 	if Vector2(to.x - from.x, to.z - from.z).dot(push) < 0.4 * push.length_squared():
 		b.blocked = true
+
+
+## Bước theo push, qua cả vật cản của tàu lẫn phần cứng của người khác.
+func free_walk(who: Node3D, s: Ship, from: Vector3, push: Vector2, crew: bool) -> Vector3:
+	var to := limit(who, s, from, _on_ship(s, from, push, crew))
+	if not is_nan(to.y):
+		return to
+	to = _on_ship(s, from, Vector2(to.x - from.x, to.z - from.z), crew)
+	return to if to.is_equal_approx(limit(who, s, from, to)) else from
 
 
 func _on_ship(s: Ship, from: Vector3, push: Vector2, crew: bool) -> Vector3:
