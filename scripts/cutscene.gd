@@ -660,7 +660,7 @@ func _scene_release() -> void:
 	var up := Vector3(0, 0.95, 0)
 	var out := _ship.right() * _side
 	var men: Array = []
-	var land := _landing(_ship, _side, zs, 5)
+	var land := _landing(_ship, _side, zs, 4)
 	var goals: Array = land[1]
 	var down: Vector3 = land[0]
 	# Trèo qua lan can ngang chỗ đáp, không phải ngang giữa tàu: ở đó có thể là miệng hầm.
@@ -670,7 +670,7 @@ func _scene_release() -> void:
 		var start := _deck(_foe, -_side * 0.3 * i, zf + (i - 2) * 0.9)
 		var goal: Vector3 = goals[i]
 		var h := _actor(Wardrobe.look() if i == goals.size() - 1 else _crew_outfit(i), start, rail_f)
-		men.append([h, [start, rail_f + out * 0.6, rail_f + up, rail_s + up, down, goal], 0.35 * i])
+		men.append([h, [start, rail_f + out * 0.6, rail_f + up, rail_s + up, down, goal], 0.6 * i])     # cách nhau đủ một người lúc trèo qua lan can
 	# Thuỷ thủ được tha đứng dọc mạn phía mình, chừa lối cho người mình rút.
 	landed = men.size()
 	var foes: Array = []
@@ -691,7 +691,7 @@ func _scene_release() -> void:
 		for f: Array in foes:
 			if t > float(f[1]):
 				(f[0] as Human).play(Human.A_TALK if bool(f[2]) and t > 2.6 else Human.A_IDLE, 0.7)
-	_aim_camera(rail_s - out * 0.4 + up, Vector3(-_side * 4.6, 1.5, -3.0), Vector3(-_side * 5.6, 2.3, -3.6))
+	_aim_camera(rail_s - out * 0.4 + up, Vector3(-_side * 3.0, 1.2, -2.8), Vector3(-_side * 3.5, 1.7, -3.3))
 
 
 ## Trao mũ thuyền trưởng cho một thuỷ thủ: người đó cầm tàu vừa chiếm về hạm đội.

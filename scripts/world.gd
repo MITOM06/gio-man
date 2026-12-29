@@ -2235,7 +2235,7 @@ func _award_legend(e: Ship) -> void:
 # ---------- Tàu tướng: săn mảnh thuyền phó ----------
 
 const GENERAL_RESPAWN := 240.0
-const GENERAL_HP := Vector2(1.4, 0.2)       # máu tàu tướng x (x + y * độ hiếm)
+const GENERAL_HP := Vector2(1.15, 0.15)       # máu tàu tướng x (x + y * độ hiếm)
 const GENERAL_LOOT := Vector2(1.6, 0.4)     # vàng tàu tướng x (x + y * độ hiếm)
 var general: Ship                # tàu tướng đang lang thang
 var _general_t := 45.0
