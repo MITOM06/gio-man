@@ -116,6 +116,8 @@ func _physics_process(delta: float) -> void:
 		# Chạm cả giây mà gần như không nhích, hoặc cứ quẩn quanh người ta hai giây: thôi giữ khoảng cách rộng.
 		if float(s[0]) > 1.0 and moved < 0.4 or float(s[0]) > 2.0:
 			_ghost[b.id] = GHOST_T
+			if b.node is PlayerCharacter:      # thuỷ thủ đứng trạm giữa lối hẹp không bị xô đi: người chơi phải qua được
+				_jam[b.id] = [b.pos, 2, _clock]
 			var f := b.node as Fighter
 			if f != null and f.ship != null and f.ship.alarm and f.job == "station" and not f.muster and f.spot.is_empty() and not f.route.is_empty():      # chỉ lúc báo động, đang chạy về trạm
 				var j: Array = _jam.get(b.id, [b.pos, 0, _clock])
