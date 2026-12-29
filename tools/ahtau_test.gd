@@ -392,13 +392,14 @@ static func _ram() -> void:
 	_ok(r[2] and r[0] > 1.0 and r[1] > 1.0, "tau_minh_dam_ca_hai_deu_hai")
 	_hz(s)
 	_hz(e)
-	# Hai tàu máy cùng băng va nhau: chỉ khựng lại.
+	# Hai tàu máy cùng băng va nhau: cũng vỡ ván như ai (AR4), nhưng không quay ra đánh nhau và không chìm vì cú đó.
 	var small := _foe(0, at + Vector3(0, 0, 300), 0.0, "pirate", e.nation)
 	small.max_hp = 100000.0
 	await _wait_ready(small)
 	r = await _crash(e, small, 9.0, Vector3.LEFT, small.global_position + Vector3(small.half_beam + e.half_len + 14.0, 0, 0))
 	print("AHTAU cung phe: ", r)  # no-tr
-	_ok(r[2] and r[0] < 1.0 and r[1] < 1.0, "cung_bang_dam_nhau_khong_hai")
+	_ok(r[2] and r[0] > 0.3 and r[1] > r[0], "cung_bang_dam_nhau_cung_hong")
+	_ok((small.get_meta("ai") as Node).get("grudge") == null and (e.get_meta("ai") as Node).get("grudge") == null, "cung_bang_dam_nhau_khong_thu_nhau")
 	# Hải quân (tàu to) đâm hải tặc (tàu nhỏ): hai bên đều hại, tàu nhỏ hại hơn nhiều.
 	var navy := _foe(3, at + Vector3(0, 0, 600), 0.0, "navy")
 	navy.max_hp = 100000.0
