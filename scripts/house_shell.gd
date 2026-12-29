@@ -10,7 +10,7 @@ const FLOOR_Y := 0.09                            # mặt sàn tầng trệt so v
 const STOREY := 3.0
 const CITY_VARIANTS := 4
 ## AQ1: dinh thự nhà giàu. variant từ MANOR trở lên là dinh thự (scripts/manor.gd): tầng cao hơn, mặt tiền đối xứng, cửa sau ở bếp.
-const MANOR := 100
+const MANOR := 1000000
 const MANOR_STOREY := 3.6
 
 static var _plans := {}

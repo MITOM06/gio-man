@@ -6,7 +6,7 @@ extends Crowd
 
 const RING := [Vector2(0, 13.4), Vector2(11.7, 13.4), Vector2(11.7, 2.0), Vector2(11.7, -9.3), Vector2(0, -9.3), Vector2(-11.7, -9.3), Vector2(-11.7, 2.0), Vector2(-11.7, 13.4)]
 const POSTS := [Vector2(-3.2, 18.5), Vector2(3.2, 18.5)]
-const GATE_LINES := ["Nhà quan lớn. Không có việc thì đi chỗ khác.", "Cổng này không mở cho người lạ."]
+const GATE_LINES := ["Nhà riêng của ngài chủ hãng buôn. Không có việc thì đi chỗ khác.", "Cổng này không mở cho người lạ."]
 
 var m := {}
 var home := ""                 # id căn dinh thự

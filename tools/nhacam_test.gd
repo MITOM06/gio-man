@@ -75,6 +75,8 @@ static func _sample(w: Node, B: Burglary, L: Dictionary, tag: String) -> void:
 	if absf(v - float(S.pv)) > 0.3:
 		if S.n - int(S.get("cn", -99)) < 24:       # vừa mất / vừa hiện xong lại đổi: mắt thấy nháy
 			S.chop += 1
+			if OS.get_environment("GM_SOI") != "":
+				print("NHACAM   nhay hinh %s nhip %d cach %d tay %.2f ro %.2f %s" % [tag, S.n, S.n - int(S.cn), len, HouseCam._shown, c._house])   # no-tr
 		S.cn = S.n
 	S.pv = v
 	if B.here == L:

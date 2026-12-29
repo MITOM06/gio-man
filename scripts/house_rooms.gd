@@ -27,7 +27,7 @@ static func _plain(h: Dictionary, f: int) -> Dictionary:
 		return one
 	# Nhà lớn: phòng ngoài (phía cửa chính) và phòng trong. Vách tránh chân thang.
 	var at := 1.0 if int(h["D"]) >= 10 else 0.0
-	if at == 0.0 and f == 0 and int(h["floors"]) > 1:
+	if at == 0.0 and f < int(h["floors"]) - 1:      # chân thang ở ngay chỗ vách
 		return one
 	var k := absi(hash(str(h["id"]) + "trong%d" % f))
 	var back: Array = HouseKit.UPPER[HouseKit.rank(h)]

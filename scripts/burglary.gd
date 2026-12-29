@@ -711,7 +711,7 @@ func via(from: Vector3, to: Vector3) -> Vector3:
 			if fb > fa or fa > 0:
 				var up := fb > fa
 				goal = Vector2(sx, float(st["z0"]) + 0.38 if up else float(st["z1"]) - 0.38)
-				if me.distance_to(goal) < 0.22 or absf(me.x - goal.x) < 0.16 and absf(me.y - goal.y) < 0.4:
+				if me.distance_to(goal) < 0.22 or absf(me.x - goal.x) < 0.16 and absf(me.y - goal.y) < 0.6:
 					return xf * Vector3(goal.x, lf.y, float(st["z1"]) if up else float(st["z0"]))
 			else:
 				var q := (out["inv"] as Transform3D) * lf
@@ -1243,7 +1243,7 @@ func _warned(c: Crowd.Citizen) -> bool:
 		return false
 	_scold_t = _t
 	c.look_target = _ch
-	Game.say(tr("“Đất nhà quan! Bước ra ngoài ngay, không thì đừng trách.”"))
+	Game.say(tr("“Đất tư! Bước ra ngoài ngay, không thì đừng trách.”"))
 	return true
 
 
@@ -1835,7 +1835,7 @@ func _take(L: Dictionary, q: Dictionary) -> bool:
 			var b := int(ITEMS[id].get("b", 0))
 			if b > 0:
 				Sfx.play("rare_loot")
-				Game.say((tr("ĐỒ HUYỀN THOẠI: %s, đáng %d vàng. %s") if b == 2 else tr("Đồ hiếm: %s, đáng %d vàng. %s")) % [tr(str(ITEMS[id]["name"])), int(ITEMS[id]["v"]), tr(str(ITEMS[id]["d"]))])
+				Game.say((tr("Đồ huyền thoại: %s, đáng %d vàng. %s") if b == 2 else tr("Đồ hiếm: %s, đáng %d vàng. %s")) % [tr(str(ITEMS[id]["name"])), int(ITEMS[id]["v"]), tr(str(ITEMS[id]["d"]))])
 			else:
 				Game.say(tr("Lấy được: %s") % tr(str(ITEMS[id]["name"])))
 	log_.append(["lay", id])
