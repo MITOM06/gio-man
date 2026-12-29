@@ -20,10 +20,12 @@ const STAGES := [
 
 ## Đấu pháo mạn đứng yên cách 150 m (world._econ_broadside, GM_ECON_SIM=1, 4 trận mỗi ô, 30/11): giây tới lúc tàu
 ## địch chìm và phần máu thân mình mất. tier -> [giây, máu mất]; tier giữa các mốc thì nội suy.
+## AQ2 (29/12): tàu trâu hơn. Đo trước / sau cùng một kịch bản (3 trận mỗi ô) thấy trận dài chừng 1,6 lần, máu mất gần như
+## cũ (thắng 11/18 trước, 9/18 sau): nhân số của 30/11 theo tỉ lệ đó.
 ## Trận thật = APPROACH_S + MANEUVER x số giây này (phải áp sát, xoay mạn, chỉ bắn được lúc mạn hướng vào địch).
 const FIGHT := {
-	"pirate": {1: [24.0, 0.32], 4: [21.0, 0.23], 7: [12.0, 0.21]},
-	"merchant": {1: [23.0, 0.23], 4: [17.0, 0.18], 7: [12.0, 0.12]},
+	"pirate": {1: [38.0, 0.35], 4: [34.0, 0.26], 7: [19.0, 0.24]},
+	"merchant": {1: [37.0, 0.26], 4: [27.0, 0.20], 7: [19.0, 0.14]},
 }
 const APPROACH_S := 30.0
 const MANEUVER := 3.0

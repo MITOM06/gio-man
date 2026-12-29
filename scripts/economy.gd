@@ -137,9 +137,9 @@ static func buy_upgrade(kind: String, id: String) -> String:
 
 ## Vàng chở trên tàu thường (loot_gold): đánh chìm vớt được cả chừng này (3 thùng), áp mạn chiếm được x CAPTURE_MULT.
 ## Tàu buôn chở nhiều vàng nhất, tàu tuần tra hơn hải tặc một chút. Cân bằng ở ROADMAP I2 (kịch bản econ).
-const LOOT_BASE := 150.0
-const LOOT_PRICE := 0.03         # phần giá tàu cùng loại (I2: 0,055 -> 0,03, tàu lớn chở ít vàng hơn so với giá)
-const LOOT_FACTION := {"pirate": 1.0, "navy": 1.2, "merchant": 1.15}   # I2: tàu buôn 1,7 -> 1,15 (vỏ mỏng, đánh nhanh, hàng nhiều)
+const LOOT_BASE := 175.0          # AQ2: +17–20% vì tàu trâu hơn, một trận dài chừng 1,6 lần (150 / 0,03 trước đó)
+const LOOT_PRICE := 0.036         # phần giá tàu cùng loại (I2: 0,055 -> 0,03, tàu lớn chở ít vàng hơn so với giá)
+const LOOT_FACTION := {"pirate": 1.0, "navy": 1.2, "merchant": 1.05}   # I2: tàu buôn 1,7 -> 1,15 (vỏ mỏng, đánh nhanh, hàng nhiều)
 const CAPTURE_MULT := 2.0        # áp mạn chiếm tàu: vàng = loot_gold x chừng này (I2: 2,5 -> 2,0)
 const FLOTSAM_SHARE := 0.2       # tàu máy đánh chìm nhau: thùng trôi chứa chừng này loot_gold (I2: 0,4 -> 0,2)
 const FLOTSAM_CARGO := 0.3       # ... và một thùng hàng loot_cargo x chừng này (I2: 0,6 -> 0,3)

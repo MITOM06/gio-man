@@ -548,7 +548,7 @@ func _update_guns(delta: float) -> void:
 
 
 ## Đạn trúng tàu ở pos (toàn cục): người quanh đó bị thương / chết, khẩu pháo gần đó có thể hỏng.
-func hit_people(pos: Vector3, amount: float, break_chance := 0.6) -> int:
+func hit_people(pos: Vector3, amount: float, break_chance := 0.6, shard := 25.0) -> int:
 	var killed := 0
 	var r := 2.6
 	if crew_spawned:
@@ -557,7 +557,7 @@ func hit_people(pos: Vector3, amount: float, break_chance := 0.6) -> int:
 				continue
 			var d: float = (c_v as Node3D).global_position.distance_to(pos)
 			if d < r:
-				c_v.hurt((25.0 + amount * 9.0 * (1.0 - d / r)) * (BRACE_TAKE if bracing else 1.0), null, "cannon")
+				c_v.hurt((shard + amount * 9.0 * (1.0 - d / r)) * (BRACE_TAKE if bracing else 1.0), null, "cannon")
 				if not c_v.alive:
 					killed += 1
 	elif crew_count > 0 and randf() < clampf(amount / 30.0, 0.1, 0.6):
@@ -833,7 +833,8 @@ func take_damage(amount: float, pos: Vector3, attacker: Node) -> void:
 	if has_meta("doomed"):
 		DoomedFuse.stray_hit(self, attacker if is_instance_valid(attacker) else null)
 	_last_hit = visual.to_local(pos)
-	hit_people(pos, amount)
+	# Tàu chịu được nhiều đạn hơn thì mỗi viên cũng bớt giết người, hỏng pháo: cả trận mất người như trước.
+	hit_people(pos, amount, 0.6 * oak(), 25.0 * oak())
 	_maybe_hazard(pos, amount)
 	morale = maxf(0.0, morale - amount / max_hp * 30.0)
 	FX.hull_hit(get_parent(), pos, self, amount)

@@ -7,7 +7,7 @@ extends RefCounted
 ## Mọi con số tính một lần lúc mở bảng (offer), nút ghi đúng con số đó, bấm là nhận đúng bấy nhiêu.
 
 const WOOD := 0.45                      # phần độ bền gốc của tàu bại tháo ra vá được sang tàu mình
-const SHARE := {"merchant": 0.35, "navy": 0.30, "pirate": 0.25}      # phần vàng thêm khi tàu bại cùng cỡ
+const SHARE := {"merchant": 0.28, "navy": 0.30, "pirate": 0.25}      # phần vàng thêm khi tàu bại cùng cỡ
 const SHARE_GRADE := 0.09               # mỗi cỡ chênh lệch
 const SHARE_MIN := 0.12
 const SHARE_MAX := 0.85
