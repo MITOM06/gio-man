@@ -134,7 +134,9 @@ func p_ngang() -> void:
 		f.global_position = ch.global_position + ch.facing_dir() * 3.0
 		ch.cam_yaw = ch.yaw + PI
 		press(row2[1])
-		await wait(0.5)
+		await until(func() -> bool:
+			ch.cam_yaw = ch.yaw + PI       # theo ngay từ đầu, không thì góc dồn lại rồi giật một cái đúng lúc bắt đầu đo
+			return false, 0.7)
 		feet_start()
 		await film("ngang_do_" + str(row2[0]), 1.0, func(_t: float) -> void:
 			ch.cam_yaw = ch.yaw + PI)       # máy quay theo đối thủ như người chơi thật: đi vòng quanh nó
@@ -383,9 +385,16 @@ func p_du() -> void:
 	shoot_from([[90.0, 1.4, 7.0, 34.0], [150.0, 1.6, 7.0, 34.0], [10.0, 1.4, 7.0, 34.0]])
 	start_watch()
 	var far := [0.0, 0]
+	var since := [0]
+	for n: String in ["DEF-hand.L", "DEF-hand.R"]:
+		_bone(n)               # gắn điểm đọc từ trước: khung vừa gắn nó còn nằm ở gốc xương
 	tick_t = 0.0
 	tick = func(_t: float) -> void:
-		if ch.level != "swing" or ch._rope == null or not ch._rope.visible or float(ch._swing.get("t", 0.0)) < 0.2:
+		if ch.level != "swing" or ch._rope == null or not ch._rope.visible or ch.human.climb_pose().weight < 1.0:
+			since[0] = 0
+			return
+		since[0] += 1
+		if since[0] < 4:       # 0,15 giây đầu tay còn đang đưa lên nắm; xương đọc được chậm một hai khung
 			return
 		var ax := ch._rope.global_basis.y.normalized()
 		for sd: String in ["L", "R"]:

@@ -118,7 +118,7 @@ static func _night(w: Node, cr: Crowd, ch: PlayerCharacter) -> void:
 	var late := _civ_out(cr)
 	_ok(late <= day * 0.45 and late > 0, "khuya phố vãn: %d -> %d người, lính %d" % [day, late, cr.people.size() - late])   # no-tr
 	_ok(pop == 0 and jump == 0, "không ai biến mất / hiện ra / nhảy chỗ trước mắt (%d, %d %s)" % [pop, jump, why])   # no-tr
-	_ok(not cr.people.any(func(c: Variant) -> bool: return is_instance_valid(c) and c.kind == "kid"), "không còn trẻ con ngoài phố")   # no-tr
+	_ok(not cr.people.any(func(c: Variant) -> bool: return is_instance_valid(c) and c.kind == "kid" and not (c.homing and c.path.is_empty())), "không còn trẻ con chơi ngoài phố (đứng ở cửa đợi người chơi khuất mắt thì được)")   # no-tr
 	await w._shot("khuya")
 	w.daynight.call("set_hour", 10.0)      # như vừa ngủ dậy
 	await _watch(w, cr, 25.0)
@@ -225,7 +225,7 @@ static func _hail(w: Node, cr: Crowd, ch: PlayerCharacter) -> void:
 static func _owner(w: Node, cr: Crowd, ch: PlayerCharacter, isl: Island) -> void:
 	w.daynight.call("set_hour", 11.0)
 	var homes: Burglary = w.halls.homes
-	for see: bool in [true, false]:
+	for see: bool in [false, true]:      # la làng để sau cùng: cả phố còn hoảng thì chủ căn kế không về
 		var L := {}
 		var tried := 0
 		for h: Dictionary in isl.homes:

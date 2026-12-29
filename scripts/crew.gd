@@ -157,6 +157,8 @@ static func stations(s: Ship) -> Array:
 					pull = at2
 					break
 		if pull != Vector3.INF:
+			# Tàu nhỏ: chân cột sát bệ pháo, chỗ kéo buồm từng cách chỗ pháo thủ 0,23 m nên người tới sau đứng ngoài chờ mãi.
+			pull = _apart(p, deck_ob, hold_ob, pull, by_l + by_r)
 			out.append({"kind": "sail", "pos": pull, "level": 0, "yaw": PI, "gun": -1})
 	# Lính bắn tỉa (scripts/sniper.gd): mỗi cột một người, tàu ba tầng trở lên thì hai cột trước có hai người.
 	for mi in s.mast_list.size():

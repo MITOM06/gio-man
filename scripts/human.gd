@@ -1370,7 +1370,7 @@ const BALANCE_ANIMS := ["Idle", "Walk", "Jog", "Sprint", "Sword", "Pistol", "Pun
 func keep_balance() -> void:
 	var upright := false
 	for a: String in BALANCE_ANIMS:
-		if _cur.begins_with(a):
+		if _cur.begins_with(a) and not climbing():      # leo / đu: hoạt cảnh nền vẫn là Idle nhưng tay đang bám thang, bám dây
 			upright = true
 			break
 	var up := Vector3.UP

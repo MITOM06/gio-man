@@ -2797,7 +2797,7 @@ func _do_swing(delta: float) -> void:
 	var grab := _swing.has("grab")
 	pos.y -= sin(k * PI) * (1.2 if grab else 1.6)          # võng xuống giữa đường như con lắc
 	if not grab:
-		pos.y += smoothstep(0.75, 1.0, k) * 0.4
+		pos.y += smoothstep(0.75, 0.88, k) * (1.0 - smoothstep(0.88, 1.0, k)) * 0.4      # co chân lên rồi hạ hẳn xuống boong, khỏi rơi cái một 0,4 m
 	# Không quệt xuyên be: nhấc chân qua mép mạn hai tàu (đáp xuống boong thì cuối đường mới hạ vào trong).
 	var home: Variant = _swing.get("home")
 	if is_instance_valid(home):
