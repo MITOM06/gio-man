@@ -18,7 +18,7 @@ static var _land := {}          # id đảo -> [[AABB toàn cục, MeshInstance3
 
 
 ## Camera đi được bao xa (m) từ from tới to.
-static func clear_len(node: Node3D, from: Vector3, to: Vector3, radius := RADIUS, ships := true) -> float:
+static func clear_len(node: Node3D, from: Vector3, to: Vector3, radius := RADIUS, ships := true, land := true) -> float:
 	var v := to - from
 	var len := v.length()
 	if len < 0.01 or not node.is_inside_tree():
@@ -28,7 +28,8 @@ static func clear_len(node: Node3D, from: Vector3, to: Vector3, radius := RADIUS
 	side = Vector3.RIGHT if side.length_squared() < 0.001 else side.normalized()
 	var up := side.cross(dir)
 	var meshes: Array = _ship_meshes(node, from, len) if ships else []
-	meshes.append_array(_land_meshes(node, from, to, radius))
+	if land:
+		meshes.append_array(_land_meshes(node, from, to, radius))
 	var space := node.get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.new()
 	q.collision_mask = 1
