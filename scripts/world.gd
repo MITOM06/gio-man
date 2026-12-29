@@ -3770,7 +3770,7 @@ func _update_human_lod(delta: float) -> void:
 		if h.anim.process_mode != want:
 			h.anim.process_mode = want
 		var show := d < 220.0 and not under or h == character.human
-		if h.visible != show:
+		if h.visible != show and h != character.human:      # người chơi ẩn / hiện do máy quay lo, bật lại ở đây là nháy
 			h.visible = show
 		# Bóng người chỉ đáng vẽ khi đứng gần.
 		var shadow := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d < 40.0 or h == character.human else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

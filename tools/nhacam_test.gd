@@ -42,6 +42,11 @@ static func run(w: Node) -> void:
 static func _reset(c) -> void:
 	S["pl"] = -1.0
 	S["pd"] = 0.0
+	if OS.get_environment("GM_VET") != "" and not c.human.has_meta("vet"):
+		c.human.set_meta("vet", true)
+		c.human.visibility_changed.connect(func() -> void:
+			if c.human.visible and HouseCam._shown < 0.02:
+				print_stack())
 	S["pv"] = _clear_of(c)
 
 
