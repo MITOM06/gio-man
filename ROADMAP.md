@@ -370,32 +370,38 @@ Khang treo máy, bảo chia subagent, chạy tới 80% sức máy và không gi�
   - Nhà dân quá nhỏ, vào cướp thì màn hình giật: tìm gốc chỗ giật của máy quay trong nhà, sửa hẳn; nhà dân to ra vừa phải
   - Nhà giàu là dinh thự siêu to, nhiều phòng, đồ xịn; có lính canh; bị bắt gặp thì lên sao nhanh
   - Trộm nhà đôi khi ra đồ hiếm, đồ huyền thoại bán giá cao; có khi ra tin về kho báu / tàu đắm / di tích (`Charts.learn`)
-- [ ] AQ2 Truy nã, sau trận, độ trâu của tàu
+  → 0.59.0: nhà dân rộng hơn, dinh thự hai tầng có tường rào, nhiều phòng, lính gác cổng và tuần trong nhà (`scripts/manor*.gd`), đồ hiếm / huyền thoại (`rare_loot.gd`), máy quay trong nhà viết lại (`house_cam.gd`). Kịch bản `dinhthu`, `nhacam`
+- [x] AQ2 Truy nã, sau trận, độ trâu của tàu
   - Nhiều sao thì bị treo thưởng: ai cũng muốn giết mình lấy tiền (thợ săn tiền thưởng, dân, thuỷ thủ, tàu lạ)
   - Hết sao bằng hai cách: mua chuộc lính như cũ; hoặc thắng tàu hoàng gia của đúng nước đang truy nã rồi tha cho nó đi loan tin. Tàu khác không có nút đó
   - Thưởng sau trận không cứng "vá 45%" và "thêm 30% vàng": tính theo cỡ hai tàu, tàu nhỏ thắng tàu lớn thì được nhiều
   - Tàu trâu hơn: đang 2 loạt đạn là đối phương hết máu
   - Trên biển không bán được tù binh, chỉ ở cảng. Chọn giết thì ít tiền hơn bán, có cảnh bắc ván cầu ra biển, bắn cho rơi xuống nước
   - Thắng áp mạn thì lục được tin về kho báu / tàu đắm / di tích trên tàu đó (`Charts.learn`)
-- [ ] AQ3 Động tác
+  → 0.59.0: `Ship.oak` (tàu càng dài vỏ càng dày), `spoils.gd`, `bounty.gd` (truy nã theo từng nước), `plank.gd`. Tự quyết: hối lộ chỉ xoá truy nã của nước tại chỗ; đã treo thưởng thì sao giảm chậm hơn. Kịch bản `truyna`, `trau`
+- [x] AQ3 Động tác
   - Săn cá: cá chết còn sượng; kéo cá lên tàu thì cá phải rủ xuống theo trọng lượng
   - Leo lên / xuống thang: tay chân đang như rơi tự do, phải có động tác leo đặt đúng bậc
   - Khom người mà bắn thì súng vẫn ở tầm đứng; nạp đạn lúc khom / quỳ cũng sai
-- [ ] AQ4 Âm thanh và nhạc
+  → 0.59.0: cá mềm theo trọng lượng, tay chân bám đúng bậc (`ladder_line.gd`), ngắm / bắn / nạp ở thế quỳ (`low_pose.gd`). Tự quyết: đi cầu thang tàu chậm lại 1,9 m/s. Kịch bản `aq3`
+- [x] AQ4 Âm thanh và nhạc
   - Âm thanh đang là phần yếu: thêm tiếng cho mọi phần trong game từ nguồn tự do
   - Cá phát hiện ra mình lúc săn cá đang dùng tiếng địch phát hiện: tách riêng
   - Nhạc chính chưa kịch tính, chưa cao trào: đổi
-- [ ] AQ5 Hải đồ
+  → 0.59.0: 187 tiếng, 7 âm nền, 17 bài nhạc; nhạc theo tình huống, có quãng nghỉ; bảng ở `docs/am-thanh.md`. Chọn theo mô tả và số đo, chưa ai nghe bằng tai. Kịch bản `amthanh`
+- [x] AQ5 Hải đồ
   - Mây trắng che chỗ chưa tới, phải đi mới mở ra
   - Phóng to, thu nhỏ, kéo; giao diện đang rối, làm lại cho gọn
   - Kho báu, tàu đắm, di tích biết được từ nhà dân và tàu địch hiện trên hải đồ. Chưa có manh mối mà vô tình tới thì vẫn đào / khám phá được; manh mối vẫn tìm được sau đó và ghi là đã giải
-- [ ] AQ6 Vũ khí và ra lệnh trên bờ
+  → 0.59.0: `sea_chart.gd`, `charts.gd`, 62 nơi bí mật, sổ bí mật, lưới mây lưu trong save. Kịch bản `haido`
+- [x] AQ6 Vũ khí và ra lệnh trên bờ
   - Không đổi vũ khí trên người nữa: phòng thuyền trưởng có kho vũ khí, đổi ở đó; ra ngoài mang gì dùng nấy
   - Đổ bộ: ra lệnh đi chung, đứng lại, chia ra, quay về tàu, tấn công mục tiêu chỉ định, bỏ chạy, đi rón rén, chia ra phục kích. (Phím Y đã có sáu lệnh mà Khang không biết: phải dễ thấy hơn)
+  → 0.59.0: giá vũ khí ở phòng thuyền trưởng cả 19 tàu và ở căn cứ, phím 1 / 2 chỉ rút / cất; bánh xe 8 lệnh (Y). Kịch bản `kho`, `lenh`
 - [ ] AQ7 Rà các thao tác, hành động phi logic khác rồi sửa (sau AQ1–AQ6)
   - [x] Cửa kẹt khi đứng áp ngay giữa cửa rồi bấm F (nhà thờ, toà thị chính, nhà dân): cửa mở vào trong mà vẫn coi người đứng ngoài là vật cản. Giờ chỉ vướng khi cánh quay lại gần người. Kịch bản `halls` phần `bam`
   - [x] `tratron`, `noidao`, `dongtac rut_chem_trung` lúc đạt lúc hỏng là do bài thử (sao truy nã còn sót; thú rừng cắn dồn; địch đỡ đòn ngẫu nhiên), đã sửa bài thử
-  - [ ] `quan khong_ai_lan_vao_nhau`, `noclip` trong trận: còn lúc đạt lúc hỏng
+  - [ ] `quan khong_ai_lan_vao_nhau`, `noclip` trong trận: còn lúc đạt lúc hỏng. Đo hai lượt mỗi bản: giẫm qua xác 20-51 lần ở 0.58.0, 30-32 lần ở 0.59.0 (Long Vương), sâu chừng 10 cm
 - [x] AQ8 Khung hình đứng trong bão: lần đầu thấy vòi rồng, sóng độc, tia sét sau mỗi bản cập nhật thì card hình phải dịch shader ngay lúc đó (đo với bộ nhớ đệm trống: 85, 405, 444, 160 ms). Giờ `FX.warm_up` dịch sẵn lúc vào game, shader dùng chung: còn 21-42 ms. Kịch bản `bao` (có cửa sổ)
 
 ## Lỗi nhỏ còn lại sau 0.54.0
