@@ -18,9 +18,23 @@ uniform float age : hint_range(0.0, 1.0) = 0.35;
 varying vec3 lpos;
 varying vec3 lnrm;
 
+// Xà ngang xoay quanh cột (ShipRig.mark_yard): UV2.x = 2 x (vị trí cột dọc tàu + 50 m, tính bằng cm) + UV2.x thật.
+instance uniform float brace = 0.0;
+
 void vertex() {
 	lpos = VERTEX;
 	lnrm = NORMAL;
+	if (UV2.x > 1.5) {
+		float k = floor(UV2.x * 0.5);
+		UV2.x -= 2.0 * k;
+		if (brace != 0.0) {
+			vec2 r = vec2(cos(brace), sin(brace));
+			VERTEX.z -= k * 0.01 - 50.0;
+			VERTEX.xz = vec2(VERTEX.x * r.x + VERTEX.z * r.y, VERTEX.z * r.x - VERTEX.x * r.y);
+			VERTEX.z += k * 0.01 - 50.0;
+			NORMAL.xz = vec2(NORMAL.x * r.x + NORMAL.z * r.y, NORMAL.z * r.x - NORMAL.x * r.y);
+		}
+	}
 }
 
 void fragment() {

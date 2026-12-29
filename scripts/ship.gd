@@ -431,6 +431,7 @@ func _update_oars(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_update_sails(delta)
+	_update_yards(delta)
 	_update_oars(delta)
 	_update_wheel(delta)
 	# Đồ đạc và đèn dưới boong chỉ cần khi camera ở gần.
@@ -459,6 +460,46 @@ func _process(delta: float) -> void:
 			_smoke_t = 0.7
 			FX.burst(get_parent(), p + Vector3(0, float(spec["freeboard"]) + 2.0, 0), Color(0.15, 0.14, 0.14, 0.6), 4,
 				Vector3.UP, 20.0, 1.5, 3.5, 3.0, 4.0, 3.0, Vector3(0, 1.5, 0))
+
+
+# ---------- Xoay xà lúc áp mạn (AR1, ShipRig.pose_yards) ----------
+
+var brace := 0.0                # góc xà đang xoay (rad)
+var _brace_to := 0.0
+var _brace_t := 0.0
+
+
+## Áp mạn thì kéo xà chếch gần dọc thân để không đâm vào cột, xà, dây tàu bên kia. Hết trận mà còn nằm sát nhau thì giữ
+## nguyên, tách ra rồi mới xoay về.
+func _update_yards(delta: float) -> void:
+	_brace_t -= delta
+	if _brace_t <= 0.0:
+		_brace_t = 0.4
+		_brace_to = 0.0
+		if boarded or brace > 0.0 and _yards_close():
+			_brace_to = ShipRig.brace_angle(built.get("yards", []), half_beam)
+	if brace != _brace_to:
+		brace = move_toward(brace, _brace_to, delta * ShipRig.BRACE_RATE)
+		ShipRig.pose_yards(self, brace)
+
+
+## Đặt ngay (hai tàu được đặt sát nhau chứ không kéo móc vào).
+func brace_now() -> void:
+	_brace_to = ShipRig.brace_angle(built.get("yards", []), half_beam)
+	_brace_t = 0.4
+	brace = _brace_to
+	ShipRig.pose_yards(self, brace)
+
+
+func _yards_close() -> bool:
+	var out := 0.0
+	for y: Dictionary in built.get("yards", []):
+		out = maxf(out, float(y.w) * 0.5 - half_beam)
+	for n: Node in get_tree().get_nodes_in_group("ships"):
+		var o := n as Ship
+		if o != null and o != self and is_instance_valid(o) and not o.sinking and overlap_with(o, out * 2.0) != Vector3.ZERO:
+			return true
+	return false
 
 
 func _update_sails(delta: float) -> void:

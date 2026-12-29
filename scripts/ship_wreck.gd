@@ -110,6 +110,8 @@ static func _split_children(s: Ship, parent: Node3D, xf: Transform3D, fore: Node
 						half.material_override = mi.material_override
 						half.cast_shadow = mi.cast_shadow
 						half.transform = here
+						if s.brace != 0.0 and str(mi.name) in ["Detail", "Ropes"]:
+							half.set_instance_shader_parameter("brace", s.brace)      # gãy lúc đang áp mạn: xà giữ góc đang xoay
 						(fore if side == 0 else aft).add_child(half)
 				mi.visible = false
 				continue
