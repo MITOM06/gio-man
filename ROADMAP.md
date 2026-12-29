@@ -419,7 +419,8 @@ Mất điện 15:54 29/12 xoá các thư mục làm việc trong `/private/tmp`;
   - `laitau`, ba khu, chừng 140 tàu-phút mỗi bản, tính trên 10 phút: đâm nhau 2,51 còn 0,14 lần, mắc cạn 0,43 còn 0, bắn lạc trúng đồng minh 1,36 còn 0,07
 - [x] AR5 Mượt: dựng người và tàu rải nhiều khung, bảng tra mặt boong, kết thúc trận áp mạn 101 ms còn 24 ms
   - FPS (Long Vương, 1920x1080, hai lượt; 0.59.0 trong ngoặc): phố 72 (68), áp mạn 118 người 68 (58), bão 82 (78), căn cứ 73 (73)
-  - Hạn chế: sân và trong dinh thự 57–58 FPS, dưới mốc 60
+  - Số node khi chơi lâu không tăng dần: `playtest` 40 phút đi từ 41,8k tới 44,9k, cao nhất 46,8k, 0 lỗi
+  - Hạn chế: sân và trong dinh thự 57–58 FPS, dưới mốc 60. `playtest` có một lần robot không đi tới sát được ông cào muối ở Ruộng Muối (còn cách 4 m), chưa rõ vì sao
 - [ ] AR6 Sau khi gộp AR1–AR5: AM4 mở rộng bản đồ
 
 ## Lỗi nhỏ còn lại sau 0.54.0
@@ -442,6 +443,6 @@ Mất điện 15:54 29/12 xoá các thư mục làm việc trong `/private/tmp`;
 - [x] Thuỷ thủ xuống hầm không được trên `hai_yen` (cùng dịp): người lo buồm đứng cạnh miệng thang đẩy lệch người sắp xuống, mã tính lệch 0,3 m vẫn là tới nên đi dọc boong rồi quay lại mãi. Giờ phải đặt chân đúng miệng thang, vướng người thì xin đường. Trước 6 trên 12 lượt kẹt, giờ 0 trên 18
 - [x] Thuỷ thủ bị nhấc thẳng tới trạm (`SNAP`) trên `long_vuong` và `manh_ho`: gọi đi việc khác lúc đang ở giữa cầu thang thì lộ trình chỉ ngang qua thành thang; đứng lệch trong khe giữa hai bệ pháo thì không lách ra được; cùng một đích chỉ dò đường vòng một lần. `ahtau` trước 13 đến 18 lần nhấc một lượt, giờ 0 trong 3 lượt; `tauhoa` trước 4 đến 12, giờ 0
 - [x] Sóng lọt vào lòng tàu (Khang báo 28/12). Hai gốc: sóng đập mạn thả vành bọt rộng tới 13 m và vài trăm giọt nước đứng yên ngoài biển, tàu chạy tiếp nên khoang lướt xuyên qua chúng (cả lúc vào bến); và mặt nạ nước cũ chỉ là hình vẽ gần đúng, chỉ bật khi đứng hẳn dưới khoang, tàu mạn phình thì hở ở mũi. Giờ nước nào nằm trong vỏ tàu nổi thì không vẽ, theo đúng lưới vỏ, tính cả lúc chúi nghiêng, nhìn từ đâu cũng vậy (`shaders/hull_cut.gdshaderinc`, `Ocean.cut_into`); giọt và bụi nước sát tàu không thả khi đang ở dưới khoang. Soi bằng `canh`: `nuochong 1` rồi `quet`, `dapsong`. Hạn chế: 4 tàu gần nhất trong 160 m; đứng dưới khoang thì không thấy nước toé ngoài lỗ pháo
-- [ ] Robot chơi 40 phút: số node 44k lên 52k rồi chững, xem lại nếu còn tăng
+- [x] Robot chơi 40 phút: số node 44k lên 52k rồi chững, xem lại nếu còn tăng. 0.60.0: không tăng (xem AR5)
 
 Chạy thử nhiều phiên cùng lúc: `tools/run.sh` tự xếp hàng (từ 0.54.0 mỗi lượt ăn ~3,3 GB RAM: đặt `GM_SLOTS=3`; CPU <= 90%, còn RAM; CPU chạm 90 độ thì mọi phiên nghỉ tới khi còn 72 độ). Ghi sức khoẻ máy: `tools/may.sh` (cần `macmon`, cài bằng brew). Luật cho phiên AI: `docs/cho-ai.md`.
