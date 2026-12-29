@@ -406,14 +406,20 @@ Khang treo máy, bảo chia subagent, chạy tới 80% sức máy và không gi�
 
 ## Giai đoạn AR — hoàn thiện sau 0.59.0 (Khang giao 29/12: "tiếp tục phát triển đi", chạy tự động tới 85% sức máy, chia bớt cho HP)
 Mỗi mảng một phiên con, luật chung ở `docs/cho-ai.md`. Ưu tiên cái đã có cho đúng và mượt, không thêm nhiệm vụ mới.
+Mất điện 15:54 29/12 xoá các thư mục làm việc trong `/private/tmp`; phần dở dựng lại từ nhật ký phiên rồi làm nốt.
 
-- [ ] AR1 Người không lấn người, không giẫm xác (phần còn lại của AQ7 và X10)
-  - `noclip` trong trận và sinh hoạt, `quan khong_ai_lan_vao_nhau`: tìm gốc, sửa cho đạt đều chứ không lúc đạt lúc hỏng
-  - Thuỷ thủ kẹt / bị nhấc lúc đổi trạm (`tautour en_bien`); cột, xà hai tàu áp mạn cắt nhau
-- [ ] AR2 Rà mọi thao tác của người chơi, sửa chỗ phi logic: quay từng động tác thành phim khung, tự xem, tự chê
-- [ ] AR3 Trên bờ: máy quay trên lầu, dinh thự ở Chu Sa và Vành Ngọc, nấp trên cát, tiếng chân lính, dân và lính phản ứng hợp lý
-- [ ] AR4 Trận biển: tàu máy lái hợp lý (không tự mắc cạn, không đâm nhau vô cớ), cú đâm tính theo cỡ tàu và độ dày vỏ, ba trùm đánh công bằng với tàu chưa nâng cấp
-- [ ] AR5 Mượt: phần còn lại của AP1, AP2; dinh thự; số node tăng dần khi chơi lâu
+- [x] AR1 Người không lấn người, không giẫm xác (phần còn lại của AQ7 và X10)
+  - Gốc: đẩy nhau ra sau khi đã lấn thì chậm một nhịp, kẹt lâu thì cho đi xuyên. Giờ `Bodies.limit` chặn ngay ở từng bước chân; xác chắn lối thì nhấc chân bước qua; lối hẹp thì xoay ngang vai lách
+  - Xà buồm hai tàu áp mạn không cắt nhau nữa (`apman`: 0 trên 190 cặp tàu). `tautour` tám tàu, `noclip` trận Long Vương và sinh hoạt, `quan` đạt
+  - Hạn chế: đang kẹt cứng lúc báo động, hay người chơi vướng thuỷ thủ đứng trạm trong lối hẹp, thì hai người vẫn chạm nhau thoáng qua. Thỉnh thoảng một xác lún chừng 0,2 m ở bậc boong Long Vương. Không chen qua nhau được nên áp mạn trên thuyền nhỏ nhất dài hơn (17 trận mỗi bản, người chơi đứng ngoài: 151 so với 103 giây)
+- [x] AR2 Rà mọi thao tác của người chơi: bảng từng động tác ở `docs/ra-dong-tac.md`, kịch bản `ar2`
+- [x] AR3 Trên bờ: máy quay trên lầu, dinh thự ở Chu Sa và Vành Ngọc, nấp trên cát, tiếng chân lính, dân và lính phản ứng hợp lý
+- [x] AR4 Trận biển: tàu máy nhìn trước đường đi, tự thoát cạn, không bắn qua đồng minh (`ship_pilot.gd`); cú đâm tính theo khối lượng, tốc độ, góc chạm và vỏ tàu (`ship_ram.gd`); ba trùm báo trước cú nguy hiểm
+  - Đo bằng robot mức người chơi thường (`duel GM_ROBOT=thuong`), Thần Phong chưa nâng cấp: thắng Bạch Cốt 5/5, Hỏa Long Đỏ 2/5, Sương Ma 3/8; nâng cấp thêm thì hai trùm đầu 2/2, Sương Ma 1/2
+  - `laitau`, ba khu, chừng 140 tàu-phút mỗi bản, tính trên 10 phút: đâm nhau 2,51 còn 0,14 lần, mắc cạn 0,43 còn 0, bắn lạc trúng đồng minh 1,36 còn 0,07
+- [x] AR5 Mượt: dựng người và tàu rải nhiều khung, bảng tra mặt boong, kết thúc trận áp mạn 101 ms còn 24 ms
+  - FPS (Long Vương, 1920x1080, hai lượt; 0.59.0 trong ngoặc): phố 72 (68), áp mạn 118 người 68 (58), bão 82 (78), căn cứ 73 (73)
+  - Hạn chế: sân và trong dinh thự 57–58 FPS, dưới mốc 60
 - [ ] AR6 Sau khi gộp AR1–AR5: AM4 mở rộng bản đồ
 
 ## Lỗi nhỏ còn lại sau 0.54.0
