@@ -7541,104 +7541,6 @@ func _frame_stats(secs: float) -> String:
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000]
 
 
-## Một trận robot (tàu mình) đấu một trùm; trả về kết quả.
-func _duel(ship_id: String, upg: int, boss_id: String, arena: Vector3) -> Dictionary:
-	for e_v in enemies.duplicate():
-		if is_instance_valid(e_v):
-			(e_v as Node).queue_free()
-	enemies.clear()
-	bosses.clear()
-	Game.legends = []
-	Game.upgrades = {}
-	Game.home = {}
-	if upg >= 1:
-		for u: String in ["giap", "phao", "nap", "buom"]:
-			Game.upgrades[u] = 3
-	if upg >= 2:
-		Game.home = {"xuong": 3, "lo": 3}
-	Game.add_gold(200000)
-	Game.current = ship_id
-	Game.hp_frac = 1.0
-	_spawn_player_ship(Transform3D(Basis.IDENTITY, arena))
-	_enter_sail()
-	var me := player_ship
-	me.ammo_limited = false              # trận đo sức pháo (kiểm thử): không tính kho đạn
-	me.anchored = false
-	Game.crew = []
-	Crew.hire(999, me.crew_max)
-	on_crew_hired()
-	Game.morale = 100.0
-	var boss := spawn_boss(boss_id)
-	boss.global_position = arena + Vector3(0, 0, -420).rotated(Vector3.UP, randf() * TAU)
-	await _wait(1.0)
-	var t := 0.0
-	var avoid := 0.0
-	var avoid_dir := 1.0
-	var shots := 0
-	var result := "timeout"
-	while t < 300.0:
-		await _wait(0.1)
-		t += 0.1
-		for e_v in enemies.duplicate():
-			if is_instance_valid(e_v) and e_v != boss:
-				enemies.erase(e_v)
-				(e_v as Node).queue_free()
-		if not is_instance_valid(boss) or boss.sinking:
-			result = "win"
-			break
-		if not is_instance_valid(me) or me.sinking or me != player_ship:
-			result = "lose"
-			break
-		var p := me.global_position
-		var fwd := me.forward()
-		# Né đất như AI.
-		avoid = maxf(0.0, avoid - 0.1)
-		if terrain_height(p + fwd * 90.0 * maxf(1.0, me.heft)) > -4.5:
-			if avoid <= 0.0:
-				avoid_dir = 1.0 if terrain_height(p + fwd.rotated(Vector3.UP, 0.8) * 110.0) < terrain_height(p + fwd.rotated(Vector3.UP, -0.8) * 110.0) else -1.0
-			avoid = 2.5
-		var to := boss.global_position - p
-		to.y = 0.0
-		var dist := to.length()
-		var dir := to / maxf(dist, 1.0)
-		var want := dir
-		me.sail_level = 2
-		if dist < 210.0:
-			var a := dir.rotated(Vector3.UP, PI * 0.5)
-			var b := -a
-			want = a if fwd.dot(a) > fwd.dot(b) else b
-			if dist < 80.0:
-				want = (want - dir * 0.6).normalized()
-			me.sail_level = 1
-		if avoid > 0.0:
-			me.rudder = -avoid_dir
-		else:
-			me.rudder = me.helm_for(fwd.signed_angle_to(want, Vector3.UP))
-		var lead := boss.global_position + boss.velocity * (dist / Game.BALL_SPEED)
-		var d := (lead - p).normalized().dot(me.right())
-		if dist < 260.0 and absf(d) > 0.9:
-			var side := 1 if d > 0.0 else 0
-			if me.can_fire(side):
-				me.fire(side, lead, 2.0)
-				shots += 1
-		if OS.get_environment("GM_TRACE") != "" and int(t * 10.0) % 100 == 0:
-			print("  t=", int(t), " dist=", int(dist), " d=", snappedf(d, 0.01), " shots=", shots, " me=", int(me.hp), " boss=", int(boss.hp), " loaded=", me.guns_ready(0), me.guns_ready(1), " combat=", in_combat, " v=", snappedf(me.speed, 0.1), "/", snappedf(boss.speed, 0.1), " at=", Vector2i(int(p.x), int(p.z)), " goc=", snappedf(fwd.signed_angle_to(want, Vector3.UP), 0.01), " ne=", snappedf(avoid, 0.1))
-	if result == "lose":
-		# Chờ tàu mới hồi sinh xong, kẻo trận sau bị cái hồi sinh trễ đè lên.
-		for k in 300:
-			if is_instance_valid(player_ship) and player_ship != me and not _dead:
-				break
-			await _wait(0.1)
-		await _wait(1.0)
-	var out := {"shots": shots, "result": result, "t": int(t), "me_hp": snappedf(me.hp / me.max_hp, 0.01) if result != "lose" and is_instance_valid(me) else 0.0,
-		"boss_hp": snappedf(boss.hp / boss.max_hp, 0.01) if is_instance_valid(boss) and not boss.sinking else 0.0, "me_max": int(me.max_hp) if is_instance_valid(me) else 0}
-	if is_instance_valid(boss):
-		enemies.erase(boss)
-		boss.queue_free()
-	await _wait(0.5)
-	return out
-
-
 ## Kịch bản econ (I2): tàu mình và một tàu thường của phe fac neo song song cách dist m, hai bên nã hết mạn
 ## mỗi khi nạp xong. Trả về giây tới lúc tàu địch chìm và phần máu thân mình mất (đo sức pháo thật, cả tỉ lệ trúng).
 ## upg = cấp giáp / pháo / nạp / buồm, home = cấp xưởng / lò ở căn cứ.
@@ -14270,33 +14172,9 @@ func _run_scenario() -> void:
 			print("FPSCENE home ", await _measure())
 			get_tree().quit()
 		"duel":
-			# Cân bằng trùm: robot lái tàu mình đấu từng chiến hạm huyền thoại. Chạy --headless --fixed-fps 20.
-			# GM_DUEL="than_phong:0,long_vuong:1"  (tàu:mức nâng cấp 0 = không, 1 = đủ nâng cấp tàu, 2 = thêm căn cứ cấp 3)
-			_general_t = 1e9
-			_sea_t = 1e9
-			weather.call("set_state", "clear", true)
-			var arena := Vector3.ZERO
-			for k in 400:
-				var cand := Vector3(randf_range(-4000, 4000), 0, randf_range(-4000, 4000))
-				if cand.length() < 4300.0 and is_open_sea(cand, 650.0):
-					arena = cand
-					break
-			var fixed := OS.get_environment("GM_ARENA").split(",", false)      # "x,z": đấu đúng một chỗ
-			if fixed.size() == 2:
-				arena = Vector3(float(fixed[0]), 0, float(fixed[1]))
-			print("DUEL arena=", arena)
-			var cfgs := OS.get_environment("GM_DUEL")
-			if cfgs == "":
-				cfgs = "than_phong:0,than_phong:1,hoang_long:1,long_vuong:0,long_vuong:2"
-			var runs := int(OS.get_environment("GM_DUEL_RUNS")) if OS.get_environment("GM_DUEL_RUNS") != "" else 2
-			for cfg: String in cfgs.split(","):
-				var parts := cfg.split(":")
-				var tier_lv := int(parts[1])
-				for boss_id: String in Legends.LIST:
-					for run in runs:
-						var r: Dictionary = await _duel(parts[0], tier_lv, boss_id, arena)
-						print("DUEL ship=", parts[0], " upg=", tier_lv, " boss=", boss_id, " run=", run, " ", r)
-			get_tree().quit()
+			await (load("res://tools/duel_test.gd") as Script).call("run", self)
+		"laitau":
+			await (load("res://tools/laitau_test.gd") as Script).call("run", self)
 		"nations":
 			_test_ship()
 			await _wait(0.5)

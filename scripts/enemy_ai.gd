@@ -2,14 +2,21 @@ extends Node
 ## Trí tuệ tàu địch: lang thang, tránh đảo, áp sát rồi xoay ngang để bắn mạn, bỏ chạy khi yếu.
 ## Gắn làm con của một Ship.
 
+const ShipPilot := preload("res://scripts/ship_pilot.gd")
+
 var ship: Ship
 var world: Node
 var waypoint := Vector3.ZERO
 var wp_timer := 0.0
 var aggro := 0.0           # tàu buôn: thời gian còn "hoảng" sau khi bị bắn  # no-tr
-var side_pref := 1.0
-var _avoid := 0.0
-var _avoid_dir := 1.0
+var pilot: ShipPilot        # AR4: chọn hướng thoáng, thoát cạn
+var _dt := 1.0 / 60.0
+var _vain := 0.0            # bám địch bao lâu rồi mà chưa bắn được loạt nào
+var _vain_d := 1e9          # khoảng cách gần nhất trong lúc đó
+var _give_up: Ship = null   # đuổi mãi không kịp: bỏ con này một lúc
+var _give_up_t := 0.0
+var _flee_dir := Vector3.ZERO
+var _flee_t := 0.0
 var target: Ship = null     # tàu đang nhắm (người chơi hoặc tàu máy khác)
 var grudge: Ship = null     # kẻ vừa bắn mình: coi là thù một lúc, dù cùng phe
 var grudge_t := 0.0
@@ -19,12 +26,15 @@ var slot := Vector3.ZERO    # so với tàu dẫn: x sang phải, z lùi về sa
 var course: Array = []      # tàu dẫn: các điểm phải qua
 const SEE_R := 700.0
 const ENGAGE_R := 430.0
+const GUN_R := 235.0        # xa hơn chừng này thì đừng phí đạn
+const HOLD_R := 125.0       # cự ly đấu mạn ưa thích
+const PATIENCE := 60.0      # bám chừng này giây mà không bắn được, không gần thêm được thì bỏ
 
 
 func _ready() -> void:
 	ship = get_parent() as Ship
 	ship.damaged.connect(_on_damaged)
-	side_pref = 1.0 if randf() > 0.5 else -1.0
+	pilot = ShipPilot.new(ship, world)
 	_pick_waypoint()
 
 
@@ -51,8 +61,7 @@ func _on_errand() -> bool:
 	var dir: Vector3 = (world.get("bounty") as Bounty).heading(ship)
 	if dir == Vector3.ZERO:
 		return false
-	_steer_to(dir)
-	ship.sail_level = 2
+	_go(dir, 2)
 	return true
 
 
@@ -66,7 +75,7 @@ func _scan() -> void:
 	if is_instance_valid(player) and not player.sinking and bool(world.call("player_ship_engaged")):
 		var want := (aggro > 0.0) if merchant else _hates_player()
 		var dp := p.distance_to(player.global_position)
-		if want and dp < best:
+		if want and dp < best and not (player == _give_up and dp > HOLD_R):
 			best = dp
 			target = player
 	for o_v in world.get("enemies"):
@@ -77,7 +86,7 @@ func _scan() -> void:
 			continue
 		var feud := o == grudge and grudge_t > 0.0
 		var want2 := feud or (Nations.hostile(o, ship) if merchant else Nations.hostile(ship, o))
-		if not want2:
+		if not want2 or (o == _give_up and not feud):
 			continue
 		var d := p.distance_to(o.global_position)
 		if d < best:
@@ -85,23 +94,25 @@ func _scan() -> void:
 			target = o
 
 
+## Điểm đi dạo kế tiếp: đi thẳng tới đó được mà không phải lách qua đảo nào.
 func _pick_waypoint() -> void:
 	wp_timer = 80.0
-	for attempt in 12:
+	var from := ship.global_position
+	for attempt in 24:
 		var a := randf() * TAU
-		var d := randf_range(400.0, 1500.0)
-		var p := ship.global_position + Vector3(cos(a), 0, sin(a)) * d
+		var p := from + Vector3(cos(a), 0, sin(a)) * randf_range(400.0, 1500.0 if attempt < 16 else 700.0)
 		if Game.edge_dist(p) > Game.WORLD_RADIUS - 350.0:
 			continue
-		if world.call("is_open_sea", p, 160.0):
+		if world.call("is_open_sea", p, 160.0) and (attempt >= 20 or ShipPilot.clear_run(world, from, p)):
 			waypoint = p
 			return
-	waypoint = Vector3.ZERO
+	# Bị vây trong vịnh hẹp: cứ đi tới, người lái lo tránh cạn.
+	waypoint = from + (ship.forward() if Game.edge_dist(from) < Game.WORLD_RADIUS - 350.0 else (Game.WORLD_CENTER - from).normalized()) * 600.0
 
 
-func _steer_to(dir: Vector3) -> void:
-	var ang := ship.forward().signed_angle_to(dir, Vector3.UP)
-	ship.rudder = ship.helm_for(ang)
+## Đi về hướng dir với buồm sail; người lái (ShipPilot) lo tránh cạn, tránh tàu khác. ram: tàu cố ý áp vào.
+func _go(dir: Vector3, sail: int, ram: Ship = null) -> void:
+	pilot.steer(dir, sail, _dt, ram)
 
 
 ## Chỗ trên mặt biển ứng với `at` trong đội hình của tàu dẫn.
@@ -135,42 +146,27 @@ func _keep_station(p: Vector3) -> bool:
 			var room := 60.0 + ship.half_len * 0.5 + (o_v as Ship).half_len * 0.5
 			if d.length() < room and d.length() > 0.1:
 				dir += d.normalized() * (1.0 - d.length() / room) * 2.5
-	_steer_to(dir.normalized() if dir.length() > 0.05 else f)
 	var want := maxf(lead.speed + clampf(ahead * 0.05, -2.5, 5.0), 0.8)
 	var top := ship.max_speed()
-	ship.sail_level = 1 if want <= top * 0.5 else 2
+	_go(dir.normalized() if dir.length() > 0.05 else f, 1 if want <= top * 0.5 else 2)
 	ship.pace = clampf(want / (top * (0.5 if ship.sail_level == 1 else 1.0)), 0.2, 1.0)
 	return true
 
 
 func _physics_process(delta: float) -> void:
 	ship.pace = 1.0
+	_dt = delta
 	if ship.sinking or ship.boarded:
 		return
 	aggro = maxf(0.0, aggro - delta)
 	wp_timer -= delta
+	_give_up_t = maxf(0.0, _give_up_t - delta)
+	if _give_up_t <= 0.0 or not is_instance_valid(_give_up):
+		_give_up = null
 	var p := ship.global_position
-	var fwd := ship.forward()
-
-	# 1) Tránh đất liền: ưu tiên cao nhất.
-	_avoid = maxf(0.0, _avoid - delta)
-	# Tàu nặng phải nhìn xa hơn mới kịp quay.
-	var look := maxf(1.0, ship.heft)
-	var th1: float = world.call("terrain_height", p + fwd * 70.0 * look)
-	var th2: float = world.call("terrain_height", p + fwd * 140.0 * look)
-	if th1 > -4.5 or th2 > -4.5:
-		if _avoid <= 0.0:
-			var l: float = world.call("terrain_height", p + fwd.rotated(Vector3.UP, 0.8) * 110.0)
-			var r: float = world.call("terrain_height", p + fwd.rotated(Vector3.UP, -0.8) * 110.0)
-			_avoid_dir = 1.0 if l < r else -1.0
-		_avoid = 2.5
-	if _avoid > 0.0:
-		ship.rudder = -_avoid_dir
-		ship.sail_level = 1
-		return
 
 	if Game.edge_dist(p) > Game.WORLD_RADIUS - 200.0:
-		waypoint = Vector3.ZERO
+		waypoint = p + (Game.WORLD_CENTER - p).normalized() * 900.0
 		wp_timer = 60.0
 
 	grudge_t = maxf(0.0, grudge_t - delta)
@@ -194,37 +190,30 @@ func _physics_process(delta: float) -> void:
 	var merchant := ship.faction == "merchant"
 	var weak := ship.hp < ship.max_hp * 0.25 and not bool(ship.spec.get("fireship", false))
 	var fleeing := target_ok and ((not merchant and weak and dist < SEE_R) or (merchant and dist < SEE_R + 200.0))
-	var engaging := target_ok and not merchant and not weak and dist < ENGAGE_R
+	# Vừa bị bắn từ xa thì lao vào trả đòn, không đi dạo tiếp dưới làn đạn.
+	var stung := grudge_t > 0.0 or aggro > 50.0
+	var engaging := target_ok and not merchant and not weak and dist < (SEE_R if stung else ENGAGE_R)
 
 	if engaging and _fire_run(to_p.normalized(), dist):
 		return
+	if not engaging:
+		_vain = 0.0
+		_vain_d = 1e9
 	if fleeing:
-		_steer_to(-to_p.normalized())
-		ship.sail_level = 2
+		_go(_way_out(to_p.normalized()), 2)
 		if not merchant or aggro > 0.0:
 			_try_fire(target, dist)
 	elif engaging:
-		var lead := target.global_position + target.velocity * (dist / Game.BALL_SPEED)
-		var to_lead := lead - p
-		to_lead.y = 0.0
-		var dir := to_lead.normalized()
+		var ahead := target.global_position + target.velocity * (dist / Game.BALL_SPEED) - p
+		ahead.y = 0.0
+		var dir := ahead.normalized()
 		if target == world.get("player_ship") and bool(world.call("wants_grapple", ship)):
 			# Tàu kia sắp nổ: áp thẳng vào cho vừa tầm quăng móc.
-			_steer_to(dir)
-			ship.sail_level = 2 if dist > ship.half_len + target.half_len + 25.0 else 1
-		elif dist > 170.0:
-			_steer_to(dir)
-			ship.sail_level = 2
+			_go(dir, 2 if dist > ship.half_len + target.half_len + 25.0 else 1, target)
 		else:
-			# Xoay ngang mạn về phía mục tiêu.
-			var a := dir.rotated(Vector3.UP, PI * 0.5)
-			var b := dir.rotated(Vector3.UP, -PI * 0.5)
-			var pick := a if fwd.dot(a) > fwd.dot(b) else b
-			if dist < 70.0:
-				pick = (pick - dir * 0.5).normalized()
-			_steer_to(pick)
-			ship.sail_level = 1
+			_fight(dir, dist)
 		_try_fire(target, dist)
+		_patience(dist)
 	elif not _on_errand() and not _keep_station(p):
 		if not course.is_empty():
 			waypoint = course[0]
@@ -235,8 +224,76 @@ func _physics_process(delta: float) -> void:
 		to_w.y = 0.0
 		if to_w.length() < 130.0 or wp_timer <= 0.0:
 			_pick_waypoint()
-		_steer_to(to_w.normalized())
-		ship.sail_level = 1
+		_go(to_w.normalized(), 1)
+
+
+## Mạn side còn đủ khẩu đã nạp để bắn một loạt ra hồn không.
+func _loaded(side: int) -> bool:
+	var r := ship.guns_ready(side)
+	return r.y > 0 and r.x >= r.y * 0.5
+
+
+## Đấu mạn: xa thì đón đầu chếch sang một bên (không đuổi thẳng đuôi), trong tầm mà pháo đã nạp thì xoay mạn đã nạp ra,
+## đang nạp thì vừa đi vừa khép cự ly. Địch chạy trước mặt thì thành ra chạy chữ chi: khép lại, xoay mạn nã, khép lại.
+func _fight(dir: Vector3, dist: float) -> void:
+	var fwd := ship.forward()
+	# Hướng đi để địch nằm bên mạn phải (a) / mạn trái (b).
+	var a := dir.rotated(Vector3.UP, PI * 0.5)
+	var b := dir.rotated(Vector3.UP, -PI * 0.5)
+	var ra := _loaded(1)
+	var rb := _loaded(0)
+	var pick := a if fwd.dot(a) + (0.7 if ra else 0.0) > fwd.dot(b) + (0.7 if rb else 0.0) else b
+	if dist > GUN_R:
+		_go((dir * dist + pick * 90.0).normalized(), 2)
+		return
+	var ready := ra or rb
+	var want := pick
+	if ready and dist > 40.0:
+		want = pick + dir * clampf((dist - HOLD_R) / 160.0, -0.5, 0.35)
+	elif dist > HOLD_R * 0.8:
+		want = pick + dir * clampf((dist - HOLD_R * 0.7) / 70.0, 0.2, 1.6)
+	else:
+		want = pick - dir * 0.45
+	var run := target.velocity.dot(dir) > ship.max_speed() * 0.4      # nó đang bỏ chạy
+	_go(want.normalized(), 2 if run or dist > 190.0 else 1)
+
+
+## Bám mãi mà không bắn được, cũng không gần thêm: bỏ con này một lúc, đi việc khác.
+func _patience(dist: float) -> void:
+	_vain += _dt
+	if dist < _vain_d - 40.0:
+		_vain_d = dist
+		_vain = minf(_vain, PATIENCE * 0.4)
+	if _vain > PATIENCE:
+		_give_up = target
+		_give_up_t = 50.0
+		_vain = 0.0
+		_vain_d = 1e9
+		target = null
+		_pick_waypoint()
+
+
+## Hướng chạy thoát: xa kẻ địch mà phía trước còn nhiều nước, không cắm đầu vào vịnh cụt.
+func _way_out(foe_dir: Vector3) -> Vector3:
+	_flee_t -= _dt
+	if _flee_t > 0.0 and _flee_dir != Vector3.ZERO and _flee_dir.dot(foe_dir) < 0.35:
+		return _flee_dir
+	_flee_t = 2.5
+	var p := ship.global_position
+	var best := -1e9
+	for i in 16:
+		var d := Vector3(sin(i * TAU / 16.0), 0.0, cos(i * TAU / 16.0))
+		var room := 0.0
+		for r: float in [70.0, 140.0, 230.0, 340.0, 470.0, 620.0]:
+			var q := p + d * r
+			if ShipPilot.depth(world, q.x, q.z) > -8.0 or Game.edge_dist(q) > Game.WORLD_RADIUS - 200.0:
+				break
+			room = r
+		var s := -d.dot(foe_dir) + room / 620.0 * 1.3 + d.dot(ship.forward()) * 0.25 + (0.15 if d.dot(_flee_dir) > 0.95 else 0.0)
+		if s > best:
+			best = s
+			_flee_dir = d
+	return _flee_dir
 
 
 # ---------- Tàu hoả công (Game.SHIPS "fireship") ----------
@@ -253,8 +310,7 @@ func _fire_run(dir: Vector3, dist: float) -> bool:
 		return false
 	var lead := target.global_position + target.velocity * clampf(dist / maxf(ship.max_speed(), 1.0), 0.0, 6.0) - ship.global_position
 	lead.y = 0.0
-	_steer_to(lead.normalized() if lead.length() > 1.0 else dir)
-	ship.sail_level = 2
+	_go(lead.normalized() if lead.length() > 1.0 else dir, 2, target)
 	var local := target.to_local(ship.global_position)
 	var gap := Vector2(maxf(absf(local.x) - target.half_beam, 0.0), maxf(absf(local.z) - target.half_len, 0.0)).length() - ship.half_beam
 	if target == world.get("player_ship") and not _hailed and dist < 320.0:
@@ -281,18 +337,22 @@ func _fire_run(dir: Vector3, dist: float) -> bool:
 const FIRE_POWER := 2.0
 
 
-func _try_fire(player: Ship, dist: float) -> void:
+func _try_fire(foe: Ship, dist: float) -> void:
 	if dist > 250.0:
 		return
-	var p := ship.global_position
-	var lead := player.global_position + player.velocity * (dist / Game.BALL_SPEED)
-	var to := lead - p
-	to.y = 0.0
-	to = to.normalized()
-	var r := ship.right()
-	var d := to.dot(r)
-	if absf(d) < 0.90:
+	var side := _bears(foe, dist)
+	if side < 0 or not ship.can_fire(side):
 		return
-	var side := 1 if d > 0.0 else 0
-	if ship.can_fire(side):
-		ship.fire(side, lead, 2.4)
+	var aim := foe.global_position + foe.velocity * (dist / Game.BALL_SPEED)
+	if ShipPilot.lane_clear(world, ship, foe, aim):      # tàu mình hay tàu không thù nằm trên đường đạn: khoan bắn
+		ship.fire(side, aim, 2.4)
+		_vain = 0.0
+		_vain_d = 1e9
+
+
+## Địch đang nằm ngang mạn nào (0 trái, 1 phải); -1 = chưa mạn nào chĩa vào được.
+func _bears(foe: Ship, dist: float) -> int:
+	var to := foe.global_position + foe.velocity * (dist / Game.BALL_SPEED) - ship.global_position
+	to.y = 0.0
+	var d := to.normalized().dot(ship.right())
+	return -1 if absf(d) < 0.90 else (1 if d > 0.0 else 0)
