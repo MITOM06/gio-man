@@ -93,8 +93,70 @@ static func deck_t(p: Dictionary, z: float) -> float:
 	return s
 
 
+# Bảng tra dọc tàu (AR5): nửa bề ngang boong và cao độ mặt boong chỉ phụ thuộc z, mà mỗi bước chân của mỗi người hỏi lại
+# vài lần, mỗi lần dò trạm vỏ 8 vòng. Mỗi ô 2,5 cm tính đúng bằng công thức ở lần đầu có người đứng tới, sau đó nội suy;
+# ô nào có bậc (lầu lái, boong mũi) hay ở ngoài hai đầu thì tính thẳng như cũ.
+const TAB_K := 40.0              # số ô mỗi mét
+const TAB_NONE := -1e9
+static var _tabs := {}
+
+
+class ZTab:
+	var z0 := 0.0
+	var n := 0
+	var hw := PackedFloat64Array()
+	var fl := PackedFloat64Array()
+	# Quãng z có thang lên lầu lái, lên boong mũi: cao độ ở đó còn tuỳ x.
+	var a0 := 0.0
+	var a1 := 0.0
+	var f0 := 0.0
+	var f1 := 0.0
+
+
+static func _tab(p: Dictionary) -> ZTab:
+	var key := Vector4(p.L, p.B, p.F, p.D)
+	var hit: Variant = _tabs.get(key)
+	if hit != null:
+		return hit
+	var T := ZTab.new()
+	var L: float = p.L
+	T.z0 = -L * 0.5 - float(p.rb) - 1.0
+	T.n = int((L + float(p.rb) + float(p.rs) + 2.0) * TAB_K)
+	T.hw.resize(T.n + 1)
+	T.hw.fill(TAB_NONE)
+	T.fl.resize(T.n + 1)
+	T.fl.fill(TAB_NONE)
+	T.a1 = z_of(p, p.qs) + 0.05
+	T.a0 = z_of(p, p.qs) - stair_len(p) - 0.05
+	T.f0 = z_of(p, p.fe) - 0.05
+	T.f1 = z_of(p, p.fe) + fore_stair_len(p) + 0.05
+	if float(p.fe) <= 0.0:
+		T.f1 = T.f0
+	_tabs[key] = T
+	return T
+
+
 ## Độ cao mặt boong tại (x, z), có tính dốc cầu thang.
 static func floor_y(p: Dictionary, x: float, z: float) -> float:
+	var T := _tab(p)
+	var u := (z - T.z0) * TAB_K
+	var i := int(u)
+	if u < 0.0 or i >= T.n or (z > T.a0 and z < T.a1) or (z > T.f0 and z < T.f1):
+		return _floor_y(p, x, z)
+	var a := T.fl[i]
+	if a == TAB_NONE:
+		a = _floor_y(p, 0.0, T.z0 + i / TAB_K)
+		T.fl[i] = a
+	var b := T.fl[i + 1]
+	if b == TAB_NONE:
+		b = _floor_y(p, 0.0, T.z0 + (i + 1) / TAB_K)
+		T.fl[i + 1] = b
+	if absf(a - b) > 0.02:
+		return _floor_y(p, x, z)
+	return a + (b - a) * (u - i)
+
+
+static func _floor_y(p: Dictionary, x: float, z: float) -> float:
 	var t := t_of(p, z)
 	if t < 0.25 or t > 0.85:
 		# Hai đầu: cao độ lấy theo trạm vỏ thật tại z, bậc boong (mũi / lầu lái) vẫn cắt đúng chỗ vách.
@@ -131,6 +193,25 @@ static func floor_y(p: Dictionary, x: float, z: float) -> float:
 
 ## Giới hạn ngang cho nhân vật đứng trên boong tại z (đã trừ lan can).
 static func deck_half_width(p: Dictionary, z: float) -> float:
+	var T := _tab(p)
+	var u := (z - T.z0) * TAB_K
+	var i := int(u)
+	if u < 0.0 or i >= T.n:
+		return _deck_half_width(p, z)
+	var a := T.hw[i]
+	if a == TAB_NONE:
+		a = _deck_half_width(p, T.z0 + i / TAB_K)
+		T.hw[i] = a
+	var b := T.hw[i + 1]
+	if b == TAB_NONE:
+		b = _deck_half_width(p, T.z0 + (i + 1) / TAB_K)
+		T.hw[i + 1] = b
+	if absf(a - b) > 0.06:
+		return _deck_half_width(p, z)
+	return a + (b - a) * (u - i)
+
+
+static func _deck_half_width(p: Dictionary, z: float) -> float:
 	var t := deck_t(p, z)
 	return maxf(0.0, ShipBuilder.half_breadth(p, t, ShipBuilder.deck_y(p, t)) - 0.35)
 

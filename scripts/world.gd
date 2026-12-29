@@ -806,7 +806,7 @@ var _foe_frame := -1
 
 
 ## Đối thủ trong cùng không gian (một tàu / đất liền), tính một lần mỗi khung vật lý cho mỗi (không gian, phe).
-## is_enemy = người hỏi thuộc phe địch. Kết quả dùng chung: không được sửa mảng trả về.
+## is_enemy = người hỏi thuộc phe địch. asker = bỏ người này ra (null: khỏi xét, vì người hỏi vốn không nằm trong phe kia). Kết quả dùng chung: không được sửa mảng trả về.
 func foes_cached(key: int, is_enemy: bool, asker: Node) -> Array:
 	var f := Engine.get_physics_frames()
 	if f != _foe_frame:
@@ -825,28 +825,14 @@ func foes_cached(key: int, is_enemy: bool, asker: Node) -> Array:
 			(_foe_cache[k] as Array).append(o)
 	# Địch đánh phe không phải địch, và ngược lại.
 	var out: Array = _foe_cache.get(Vector2i(key, 0 if is_enemy else 1), [])
-	if asker in out:
+	if asker != null and asker in out:
 		out = out.filter(func(o: Node) -> bool: return o != asker)
 	return out
 
 
 func foes_of(c: Node) -> Array:
-	var out: Array = []
-	var key: int = c.call("space_key")
-	var team := str(c.get("team"))
-	for o_v in combatants:
-		if not is_instance_valid(o_v):
-			continue
-		var o: Node = o_v
-		if o == c or not is_instance_valid(o) or not bool(o.get("alive")):
-			continue
-		if o == character and not character.active:
-			continue
-		if int(o.call("space_key")) != key:
-			continue
-		var t := str(o.get("team"))
-		if (team == "enemy") != (t == "enemy"):
-			out.append(o)
+	var out: Array = foes_cached(int(c.call("space_key")), str(c.get("team")) == "enemy", null).filter(func(o: Variant) -> bool:
+		return is_instance_valid(o) and o != c and bool(o.get("alive")) and (o != character or character.active))
 	# Người chơi leo lên chòi: đánh được xạ thủ đứng trên đó (họ không chung "không gian" với người trên boong).
 	if c == character and character.level == "top":
 		for o2_v in combatants:
@@ -1304,6 +1290,8 @@ func _spawn_player_crew(s: Ship) -> void:
 	for i in Game.crew.size():
 		var st: Dictionary = sts[i]
 		_spawn_crew_member(s, Game.crew[i], st, st.pos)
+	_own_prep = null
+	_own_ids = {}
 	_spawn_mate(s)
 	_spawn_prisoners(s)
 
@@ -2304,7 +2292,10 @@ func _award_shards(e: Ship, captured: bool) -> void:
 
 func _spawn_crew_member(s: Ship, rec: Dictionary, st: Dictionary, at: Vector3) -> Fighter:
 	var top := str(st.kind) == "top"
-	var f := Fighter.spawn(self, s.visual, at, "crew", Crew.outfit("player", int(rec.get("id", 0))), s, Sniper.new() if top else null)
+	var cid := int(rec.get("id", 0))
+	var made: Human = _own_prep.take(int(_own_ids[cid])) if _own_ids.has(cid) else null
+	_own_ids.erase(cid)
+	var f := Fighter.spawn(self, s.visual, at, "crew", Crew.outfit("player", cid) if made == null else {}, s, Sniper.new() if top else null, made)
 	f.display_name = tr("Thuỷ thủ")
 	f.human.set_arms(Weapons.random_melee(int(rec.get("id", 0))), "sung_ngan")
 	f.crew_id = int(rec.get("id", -1))
@@ -2322,13 +2313,30 @@ func _spawn_crew_member(s: Ship, rec: Dictionary, st: Dictionary, at: Vector3) -
 	return f
 
 
+var _own_prep: CrewPrep          # AR5: thuỷ thủ mình dựng sẵn trong 2,5 giây tàu địch xin hàng, hết trận chỉ việc nhận
+var _own_ids := {}               # mã thuỷ thủ -> thứ tự trong _own_prep
+
+
+func _prep_own_crew() -> void:
+	_own_prep = CrewPrep.new()
+	_own_ids = {}
+	for rec: Dictionary in Game.crew:
+		var cid := int(rec.get("id", 0))
+		if _own_ids.has(cid):
+			continue
+		_own_ids[cid] = _own_prep.rows.size()
+		_own_prep.add(Crew.outfit("player", cid), false)
+		_own_prep.rows[-1]["melee"] = Weapons.random_melee(cid)
+
+
 ## Tàu địch lại gần thì dựng đủ người thật theo số đang có; ra xa thì cất người, chỉ giữ con số.
 const CREW_SPAWN_R := 240.0
 const CREW_DESPAWN_R := 330.0
 const CREW_PREP_R := 310.0       # từ đây bắt đầu dựng dần người cho tàu đó (scripts/crew_prep.gd)
-const CREW_NOW_R := 120.0        # gần cỡ này nhìn rõ boong trống: chưa dựng xong thì dựng nốt ngay (tàu hiện ra sát bên)
+const CREW_NOW_R := 120.0        # gần cỡ này nhìn rõ boong trống: dựng gấp
+const CREW_NOW_T := 0.35         # dựng gấp mà quá chừng này giây chưa xong thì làm nốt trong một khung
 var _crew_lod_t := 0.0
-var _crew_preps := {}            # id tàu -> {ship, prep: CrewPrep, ready: bool}
+var _crew_preps := {}            # id tàu -> {ship, prep: CrewPrep, ready: bool, t: đã dựng gấp mấy giây}
 
 
 ## Chọn sẵn từng người trên tàu e; _step_crew_preps dựng dần mỗi khung một ít.
@@ -2348,7 +2356,7 @@ func _prep_ship_crew(e: Ship) -> void:
 			outfit["hat_color"] = Color(0.75, 0.08, 0.06)
 		var pistol := rng.randf() < 0.3
 		prep.add(outfit, pistol, {"loot": 150 if captain else rng.randi_range(20, 45)})
-	_crew_preps[e.get_instance_id()] = {"ship": e, "prep": prep, "ready": false}
+	_crew_preps[e.get_instance_id()] = {"ship": e, "prep": prep, "ready": false, "t": 0.0}
 	# Quân mình ra lan can cũng cầm súng dài: nhờ tính luôn từ giờ.
 	if is_instance_valid(player_ship):
 		for c_v: Variant in player_ship.crew:
@@ -2358,15 +2366,27 @@ func _prep_ship_crew(e: Ship) -> void:
 
 func _step_crew_preps() -> void:
 	WornGear.poll()
+	if _own_prep != null and not _own_prep.step():
+		return
+	var next := {}
 	for id: int in _crew_preps:
 		var c: Dictionary = _crew_preps[id]
-		if not is_instance_valid(c.ship) or (c.ship as Ship).crew_spawned or (c.ship as Ship).sinking \
-				or (c.ship as Ship).global_position.distance_to(focus_position()) > CREW_DESPAWN_R:
+		var d := 0.0
+		if is_instance_valid(c.ship):
+			d = (c.ship as Ship).global_position.distance_to(focus_position())
+		if not is_instance_valid(c.ship) or (c.ship as Ship).crew_spawned or (c.ship as Ship).sinking or d > CREW_DESPAWN_R:
 			_crew_preps.erase(id)
 			return
-		if not bool(c.ready):
-			c.ready = (c.prep as CrewPrep).step()
+		if d < CREW_NOW_R:
+			# Tàu hiện ra sát bên: làm gấp, mỗi khung 5 ms, xong là lên boong; quá hạn thì dựng nốt ngay.
+			c.t = float(c.t) + get_process_delta_time()
+			if (c.prep as CrewPrep).step(5000) or float(c.t) > CREW_NOW_T:
+				_spawn_ship_crew(c.ship)
 			return
+		if next.is_empty() and not bool(c.ready):
+			next = c
+	if not next.is_empty():
+		next.ready = (next.prep as CrewPrep).step()
 
 
 func _update_enemy_crews(delta: float) -> void:
@@ -2398,7 +2418,7 @@ func _update_enemy_crews(delta: float) -> void:
 		if not e.crew_spawned and d < CREW_PREP_R and not _crew_preps.has(e.get_instance_id()):
 			_prep_ship_crew(e)
 		if not e.crew_spawned and d < CREW_SPAWN_R:
-			if d < CREW_NOW_R or bool(_crew_preps[e.get_instance_id()].ready):
+			if bool(_crew_preps[e.get_instance_id()].ready):
 				_spawn_ship_crew(e)
 		elif e.crew_spawned and d > CREW_DESPAWN_R and not e.boarded:
 			_despawn_ship_crew(e)
@@ -3757,23 +3777,34 @@ func _drop_spawn(plan: Dictionary) -> void:
 # ---------- Mức chi tiết người ----------
 
 var _lod_t := 0.0
+var _lod_all: Array = []        # mọi người trong lượt đang xét, _lod_i = xét tới đâu
+var _lod_i := 0
+var _lod_near: Array = []
 
 
 ## Animation người là phần tốn CPU nhất (hàng trăm người trên 5 cảng, các tàu, trại).
 ## Cách camera > 80 m: dừng animation; > 220 m: ẩn hẳn. Dùng process_mode của AnimationPlayer
 ## nên không đụng tới cờ `active` mà fighter / npc / crowd tự bật tắt.
+## AR5: hơn 700 người xét một lượt mất 2,2 ms, dồn vào một khung mỗi phần tư giây. Giờ chia đều một lượt ra cả phần tư giây đó
+## (delta từ 0,25 trở lên thì xét hết ngay).
 func _update_human_lod(delta: float) -> void:
-	_lod_t -= delta
-	if _lod_t > 0.0:
-		return
-	_lod_t = 0.25
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
+	if delta >= 0.25 or _lod_i >= _lod_all.size():
+		_lod_all = get_tree().get_nodes_in_group("humans")
+		_lod_i = 0
+		_lod_t = 0.0
+		_lod_near = []
+	_lod_t += delta
+	var to := mini(_lod_all.size(), ceili(_lod_all.size() * _lod_t / 0.25))
 	var cp := cam.global_position
-	var near_list: Array = []
+	var near_list := _lod_near
 	var inside := {}      # tàu -> máy quay đang ở dưới hầm tàu đó
-	for h_v in get_tree().get_nodes_in_group("humans"):
+	for k in range(_lod_i, to):
+		var h_v: Variant = _lod_all[k]
+		if not is_instance_valid(h_v) or not (h_v as Node).is_inside_tree():
+			continue
 		var h := h_v as Human
 		if h == null or h.anim == null:
 			continue
@@ -3802,8 +3833,10 @@ func _update_human_lod(delta: float) -> void:
 			h.tick_every = 1 if d < 14.0 else (2 if d < 35.0 else 4)
 			if not h.manual:
 				h.set_manual(true)
-	_near_humans = near_list
-	_humans_n = get_tree().get_node_count_in_group("humans")
+	_lod_i = to
+	if to >= _lod_all.size():
+		_near_humans = near_list
+		_humans_n = _lod_all.size()
 
 
 var hide_below := true       # kiểm thử va chạm tắt đi: nó chỉ xét người đang hiện
@@ -3827,6 +3860,9 @@ func _tick_humans(delta: float) -> void:
 	if n != _humans_n:
 		_humans_n = n
 		_near_humans = get_tree().get_nodes_in_group("humans")
+	var cam := get_viewport().get_camera_3d()
+	var eye := cam.global_position if cam != null else Vector3.INF
+	var fwd := -cam.global_basis.z if cam != null else Vector3.ZERO
 	for h_v: Variant in _near_humans:
 		if not is_instance_valid(h_v):
 			continue
@@ -3838,9 +3874,17 @@ func _tick_humans(delta: float) -> void:
 		if not h.manual:
 			continue
 		h.acc += delta
-		if (_tick_frame + h.phase) % h.tick_every == 0:
-			if h.anim.process_mode != Node.PROCESS_MODE_DISABLED and h.anim.active:
-				h.anim.advance(h.acc)
+		var every := h.tick_every
+		if every < 4 and cam != null:
+			# AR5: người ở ngoài khung hình (lệch hướng nhìn quá 75 độ) chỉ cần đủ cho cái bóng và cho lúc quay lại: thưa đi một nấc.
+			var to := h.global_position - eye
+			if to.dot(fwd) < 0.26 * to.length() and to.length_squared() > 16.0 and h != character.human:
+				every *= 2
+		if (_tick_frame + h.phase) % every == 0:
+			if h.anim.process_mode != Node.PROCESS_MODE_DISABLED:
+				if h.anim.active:
+					h.anim.advance(h.acc)
+				h.skeleton.advance(h.acc)
 			h.acc = 0.0
 
 
@@ -4597,6 +4641,7 @@ func _check_boarding() -> void:
 		return   # còn viện binh dưới hầm chưa lên
 	_boarding["done"] = true
 	_boarding["t"] = -2.5
+	_prep_own_crew()
 	quest_event("on_boarding_won", [e])
 	if e.faction == "merchant":
 		_add_notoriety(1.0, tr("cướp tàu buôn"), e.nation)
@@ -7699,6 +7744,28 @@ func _fx_stage(dist: float) -> Array:
 
 
 ## Đo 2.5 giây: FPS, thời gian CPU dựng khung vẽ, thời gian _process trung bình, khung chậm nhất.
+## AR5: hai chỗ đứng của dinh thự cho GM_SCENE=fps: ngoài sân nhìn vào nhà, và trong sảnh.
+func _fps_manor(isl: Island) -> void:
+	var h := {}
+	for q: Dictionary in isl.homes:
+		if HouseShell.manor(q):
+			h = q
+	if h.is_empty():
+		return
+	var xf := halls.homes.frame_of(isl, h)
+	for q: Array in [["dinhthu_san", Vector3(-9, 0.1, 14), Vector3(0.6, 0, -1)], ["dinhthu", Vector3(0, 0.05, 5.6), Vector3(0, 0, -1)]]:
+		character.place(xf * (q[1] as Vector3), 0.0)
+		halls.homes.build_now(isl, h)
+		var d := xf.basis * (q[2] as Vector3)
+		character.cam_yaw = atan2(-d.x, -d.z)
+		character.cam_pitch = -0.12
+		await _wait(2.0)
+		print("FPSCENE ", q[0], " ", await _measure())
+		if OS.get_environment("GM_SHOT") != "":
+			await _shot(str(q[0]))
+	Game.notoriety = 0.0
+
+
 func _fx_measure() -> String:
 	var vp := get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp, true)
@@ -14154,6 +14221,7 @@ func _run_scenario() -> void:
 			_do_land({"type": "port", "island": town})
 			await _wait(8.0)
 			print("FPSCENE town ", await _measure())
+			await _fps_manor(town)
 			_enter_sail()
 			for e_v in enemies.duplicate():
 				(e_v as Node).queue_free()

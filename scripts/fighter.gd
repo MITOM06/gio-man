@@ -1610,7 +1610,7 @@ func _foes() -> Array:
 		return (world.get("combatants") as Array).filter(func(o: Variant) -> bool:
 			return is_instance_valid(o) and o is Fighter and o != self and (o as Fighter).alive \
 					and (o as Fighter).team == team and (o as Fighter).space_key() == key)
-	return world.call("foes_cached", space_key(), team == "enemy", self)
+	return world.call("foes_cached", space_key(), team == "enemy", null)
 
 
 func _nearest(list: Array) -> Node:
@@ -2008,6 +2008,10 @@ func _physics_process(delta: float) -> void:
 	if _far_off and trav.is_empty() and (Engine.get_physics_frames() + get_instance_id()) % 2 == 0:
 		_owed += delta
 		return
+	# AR5: người đang ẩn (đứng dưới hầm, máy quay ở trên boong) mà chỉ giữ trạm: 4 khung tính một lần.
+	if not human.visible and state == "idle" and (Engine.get_physics_frames() + get_instance_id()) % 4 != 0 and at_station():
+		_owed += delta
+		return
 	delta += _owed
 	_owed = 0.0
 	_update_rod()
@@ -2044,7 +2048,7 @@ func _physics_process(delta: float) -> void:
 	_far_off = off > HALF_R
 	human.anim.active = not far
 	# Người ở xa không vẽ: mỗi người hơn chục mảnh (mũ, mặt, vũ khí) nên rất tốn khi cả đội tàu cùng hiện.
-	visible = global_position.distance_to(focus) < 170.0
+	visible = off < 170.0
 	_sway_t -= delta
 	if _sway_t <= 0.0:
 		_sway_t = 0.5
@@ -2200,8 +2204,8 @@ func _separate(delta: float) -> void:
 	if ship == null or (Engine.get_physics_frames() + get_instance_id()) % 3 != 0:
 		return
 	var push := Vector2.ZERO
-	for o_v in world.call("foes_cached", space_key(), team != "enemy", self):
-		if not is_instance_valid(o_v) or not (o_v is Fighter) or not o_v.alive:
+	for o_v in world.call("foes_cached", space_key(), team != "enemy", null):
+		if not is_instance_valid(o_v) or o_v == self or not (o_v is Fighter) or not o_v.alive:
 			continue
 		var d := Vector2(position.x - o_v.position.x, position.z - o_v.position.z)
 		var len := d.length()

@@ -559,8 +559,7 @@ static func _do(a: PackedStringArray) -> void:
 			w.get_tree().paused = true           # đứng hình: chỉ còn khác nhau ở người
 			for on16: bool in [true, false]:
 				w.set("hide_below", on16)
-				w.set("_lod_t", 0.0)
-				w.call("_update_human_lod", 0.0)
+				w.call("_update_human_lod", 1.0)
 				for f16 in 6:
 					await w.get_tree().process_frame
 				await RenderingServer.frame_post_draw
@@ -740,7 +739,7 @@ static func _do(a: PackedStringArray) -> void:
 						continue
 					var f: Fighter = f_v
 					f.set_physics_process(false)
-					var kk := "chet" if not f.alive else ("do_duong" if f._way != null else ("leo_du" if not f.trav.is_empty() else ("ra_mep" if not f._cross.is_empty() else ("theo_lo_trinh" if not f.route.is_empty() else ("duoi" if not f._chase.is_empty() else f.state)))))
+					var kk := "chet" if not f.alive else ("do_duong" if f._way != null else ("leo_du" if not f.trav.is_empty() else ("ra_mep" if not f._cross.is_empty() else ("theo_lo_trinh" if not f.route.is_empty() else ("duoi" if not f._chase.is_empty() else (f.state + ("" if f.state != "idle" else "/" + f.team + "/" + f.job + ("" if f.ship != null else "/dat") + ("" if f.visible else "/xa"))))))))
 					var u7 := Time.get_ticks_usec()
 					f._physics_process(1.0 / 60.0)
 					var d7 := Time.get_ticks_usec() - u7
@@ -757,6 +756,14 @@ static func _do(a: PackedStringArray) -> void:
 			for f_v: Variant in w.get("combatants"):
 				if is_instance_valid(f_v) and f_v is Fighter:
 					(f_v as Node).set_physics_process(true)
+		"het":       # het <0|1>: hết trận áp mạn (sau `o apman`), bấm giờ khung dựng lại đội mình; 1 = có 2,5 giây xin hàng để dựng sẵn
+			if a.size() > 1 and a[1] == "1":
+				w.call("_prep_own_crew")
+				await _wait(2.5)
+			var h0 := Time.get_ticks_usec()
+			w.call("_end_boarding", false)
+			print("CANH het %s: _end_boarding = %.1f ms, doi=%d" % [a[1] if a.size() > 1 else "0", (Time.get_ticks_usec() - h0) / 1000.0, ((w.get("player_ship") as Ship).crew as Array).size()])
+			await _wait(1.0)
 		"sinhtau":   # giá từng khúc của việc sinh một tàu địch
 			for tr6 in 3:
 				for fc6: String in ["pirate", "navy", "merchant"]:
