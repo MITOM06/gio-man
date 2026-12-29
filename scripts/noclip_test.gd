@@ -491,6 +491,7 @@ func _battle(id: String) -> void:
 	ch.max_hp = 99999.0
 	(world._boarding["battle"] as BoardBattle).release_all()
 	var ships := [world.player_ship, e]
+	var nhip: Node = (load("res://tools/nhip_do.gd") as GDScript).call("start", world)
 	var solid := [solids(world.player_ship), solids(e)]
 	var i := 0
 	var cap := int(OS.get_environment("GM_SEC")) * 2 if OS.get_environment("GM_SEC") != "" else 80
@@ -504,6 +505,7 @@ func _battle(id: String) -> void:
 	for c_v: Variant in world.get("combatants"):
 		if is_instance_valid(c_v) and c_v is Fighter and not (c_v as Fighter).alive:
 			n += 1
+	print("THOI trận ", id, " ", nhip.call("report"))   # no-tr
 	print("NOCLIP trận ", id, " xác=", n, " giây=", i / 2)   # no-tr
 	if is_instance_valid(e):
 		# Đếm riêng lúc kết thúc: mỗi xác một lần.

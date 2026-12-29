@@ -207,6 +207,50 @@ static func _yard(g: Geo, c: Vector3, w: float, r: float, col: Color) -> void:
 	g.cyl(c + Vector3(-0.20, 0, 0), c + Vector3(0.20, 0, 0), r * 1.22, r * 1.22, IRON, 9, true)
 
 
+# ---------- Xoay xà lúc áp mạn (AR1) ----------
+# Xà ngang vươn quá mạn tàu cả nửa bề ngang, nên hai tàu cập sát nhau thì xà bên này đâm vào xà, cột, dây chằng bên kia.
+# Tàu thật kéo dây lèo xà cho xà chếch gần dọc theo sống tàu trước khi cập. Xà vẫn nằm trong lưới "Detail", dây trong
+# "Ropes": shader xoay quanh cột (tham số brace của từng tàu) nên không thêm lượt vẽ nào. Buồm vuông là nút riêng thì xoay nút.
+
+const BRACE_MAX := 1.16          # xà quay được nhiều nhất chừng này (66 độ) thì chạm dây chằng cột
+const BRACE_RATE := 0.45         # rad mỗi giây (bốn, năm người kéo dây)
+
+
+## Đánh dấu các đỉnh thêm từ from trở đi là của xà trên cột đứng ở zm (đọc ở shaders/detail.gdshader).
+static func mark_yard(g: Geo, from: int, zm: float) -> void:
+	var k := 2.0 * roundf((zm + 50.0) * 100.0)
+	for i in range(from, g.v.size()):
+		g.uv2[i].x += k
+
+
+## Nửa bề ngang mà xà vươn tới khi đã xoay góc a (tâm xà nằm trước cột nên xoay thì lệch sang một bên).
+static func yard_reach(y: Dictionary, a: float) -> float:
+	return float(y.w) * 0.5 * cos(a) + (float(y.zm) - (y.c as Vector3).z + float(y.r)) * sin(a)
+
+
+## Góc xoay nhỏ nhất để mọi xà nằm gọn trong phần của tàu mình (nửa thân + nửa khe lúc áp mạn).
+static func brace_angle(yards: Array, half_beam: float) -> float:
+	var room := half_beam + Grapple.JOIN_GAP * 0.5 - 0.06
+	var a := 0.0
+	while a < BRACE_MAX and yards.any(func(y: Dictionary) -> bool: return yard_reach(y, a) > room):
+		a += 0.02
+	return minf(a, BRACE_MAX)
+
+
+## Xoay xà, buồm, dây của tàu s tới góc a.
+static func pose_yards(s: Ship, a: float) -> void:
+	for nm: String in ["Detail", "Ropes"]:
+		var n := s.visual.get_node_or_null(nm) as GeometryInstance3D
+		if n != null:
+			n.set_instance_shader_parameter("brace", a)
+	for sail: Dictionary in s.built["sails"]:
+		if not is_nan(float(sail["zm"])):
+			var n2: Node3D = sail["node"]
+			var ax := Vector3(0, 0, float(sail["zm"]))
+			n2.position = ax + ((sail["at"] as Vector3) - ax).rotated(Vector3.UP, a)
+			n2.rotation.y = a
+
+
 ## Ròng rọc gỗ.
 static func block(g: Geo, at: Vector3, s: float) -> void:
 	g.box(at, Vector3(0.10, 0.17, 0.13) * s, Color(0.21, 0.135, 0.08, ShipBuilder.M_WOOD))
@@ -346,11 +390,11 @@ static func _top_platform(cx: Dictionary, zm: float, top_y: float, top_r: float)
 		prev_post = pp
 
 
-static func _add_sail(cx: Dictionary, n: MeshInstance3D, level: int, kind: String) -> void:
+static func _add_sail(cx: Dictionary, n: MeshInstance3D, level: int, kind: String, zm := NAN) -> void:
 	var out: Dictionary = cx.out
 	n.name = "Sail%d" % (out.sails as Array).size()
 	(cx.root as Node3D).add_child(n)
-	out.sails.append({"node": n, "level": level, "kind": kind, "f": 1.0})
+	out.sails.append({"node": n, "level": level, "kind": kind, "f": 1.0, "zm": zm})
 
 
 static func build(cx: Dictionary) -> void:
@@ -418,8 +462,10 @@ static func build(cx: Dictionary) -> void:
 			var yz := zm - mast_r - 0.15
 			var sail := square_sail(wt * 0.92, wb * 0.92, top_h - foot, mat)
 			sail.position = Vector3(0.0, hd + top_h - yard_r, yz - 0.05)
-			_add_sail(cx, sail, 1 if nsq > 1 and i == 1 else 2, "square")
+			_add_sail(cx, sail, 1 if nsq > 1 and i == 1 else 2, "square", zm)
 			var yc := Vector3(0, hd + top_h, yz)
+			var from_v := g.v.size()
+			out.yards.append({"c": yc, "w": wt, "r": yard_r * (1.0 - 0.13 * i), "zm": zm})
 			_yard(g, yc, wt, yard_r * (1.0 - 0.13 * i), col.yard)
 			for sx: float in [1.0, -1.0]:
 				# Dây đặt chân võng dưới xà, có nút treo; ròng rọc hai đầu xà.
@@ -427,33 +473,34 @@ static func build(cx: Dictionary) -> void:
 				for k in range(1, 7):
 					var u := k / 6.0
 					var nxt := yc + Vector3(wt * 0.47 * sx * (1.0 - u), -0.34 * sc * sin(PI * (u * 3.0 - floorf(u * 3.0 - 0.001))) - 0.12, 0.12)
-					ropes.seg(prev_f, nxt, run, TAR)
+					ropes.spar_seg(prev_f, nxt, run, TAR, zm, true, true)
 					if k % 2 == 0 and k < 6:
-						ropes.seg(nxt, yc + Vector3(wt * 0.47 * sx * (1.0 - u), 0, 0.05), run * 0.8, TAR)
+						ropes.spar_seg(nxt, yc + Vector3(wt * 0.47 * sx * (1.0 - u), 0, 0.05), run * 0.8, TAR, zm, true, true)
 					prev_f = nxt
 				var tip := yc + Vector3(wt * 0.5 * sx, 0, 0)
 				block(g, yc + Vector3(wt * 0.49 * sx, -0.20 * sc, 0), sc)
 				block(g, yc + Vector3(wt * 0.12 * sx, -0.20 * sc, 0.02), sc * 0.8)
 				# Dây treo xà, dây xoay xà (brace), dây kéo góc buồm.
-				ropes.seg(tip, Vector3(0, minf(hd + top_h + H * 0.10, top.y), zm), run, RUN)
+				ropes.spar_seg(tip, Vector3(0, minf(hd + top_h + H * 0.10, top.y), zm), run, RUN, zm)
 				if mi_idx + 1 < defs.size():
 					var nd: Dictionary = defs[mi_idx + 1]
-					ropes.seg(tip, Vector3(0, ShipBuilder.deck_y(p, nd.t) + float(nd.h) * lerpf(0.30, 0.70, f), (float(nd.t) - 0.5) * L), run, RUN)
+					ropes.spar_seg(tip, Vector3(0, ShipBuilder.deck_y(p, nd.t) + float(nd.h) * lerpf(0.30, 0.70, f), (float(nd.t) - 0.5) * L), run, RUN, zm)
 				else:
-					ropes.seg(tip, rail_aft + Vector3(ShipBuilder.half_breadth(p, 0.97, rail_aft.y) * 0.8 * sx, 0, -0.5), run, RUN)
+					ropes.spar_seg(tip, rail_aft + Vector3(ShipBuilder.half_breadth(p, 0.97, rail_aft.y) * 0.8 * sx, 0, -0.5), run, RUN, zm)
 				var clew := Vector3(wb * 0.46 * sx, hd + foot, yz - 0.1)
 				if i == 0:
 					var tz := clampf((clew.z + 2.5) / L + 0.5, 0.05, 0.97)
-					ropes.seg(clew, ShipBuilder._hp(p, tz, ShipBuilder.deck_y(p, tz) + p.bul, sx), run * 1.3, RUN)
+					ropes.spar_seg(clew, ShipBuilder._hp(p, tz, ShipBuilder.deck_y(p, tz) + p.bul, sx), run * 1.3, RUN, zm)
 				else:
-					ropes.seg(clew, Vector3(prev_w * 0.47 * sx, hd + prev_top, yz), run, RUN)
+					ropes.spar_seg(clew, Vector3(prev_w * 0.47 * sx, hd + prev_top, yz), run, RUN, zm, true, true)
 				if bool(spec.get("fireship", false)) and i == 0:
 					# Móc sắt đầu xà: quơ vào dây buồm đối thủ.
-					ropes.seg(tip, tip + Vector3(0, -0.5, 0), 0.02, IRON)
+					ropes.spar_seg(tip, tip + Vector3(0, -0.5, 0), 0.02, IRON, zm, true, true)
 					for hk in 3:
 						var ha := TAU * hk / 3.0
 						var hd2 := Vector3(cos(ha), 0, sin(ha))
 						ShipBuilder._curve(g, [tip + Vector3(0, -0.5, 0), tip + Vector3(0, -0.85, 0) + hd2 * 0.08, tip + Vector3(0, -0.86, 0) + hd2 * 0.26, tip + Vector3(0, -0.62, 0) + hd2 * 0.34], 0.026, 0.012, IRON, 5, 2)
+			mark_yard(g, from_v, zm)
 			prev_top = top_h
 			prev_w = wt
 

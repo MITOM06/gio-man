@@ -4440,6 +4440,8 @@ func _start_boarding(e: Ship, haul := false, by_foe := false) -> void:
 	if not haul:
 		e.rotation.y = s.rotation.y
 		e.global_position = s.global_position + s.right() * side * (s.half_beam + e.half_beam + Grapple.JOIN_GAP)
+		s.brace_now()
+		e.brace_now()
 	if not e.crew_spawned:
 		_spawn_ship_crew(e)
 	# Quân hai bên sang tàu nhau theo đợt (scripts/board_battle.gd).
@@ -10634,6 +10636,10 @@ func _run_scenario() -> void:
 		"bao":
 			# Khung hình dài trong bão (tools/bao_test.gd), có cửa sổ. In "BAO OK".
 			await (load("res://tools/bao_test.gd") as Script).call("run", self)
+			get_tree().quit()
+		"apman":
+			# AR1: xà ngang hai tàu cập sát mạn có cắt nhau không, mọi cặp cỡ tàu (tools/apman_test.gd; GM_SHOT chụp ảnh, cần -w). In "APMAN OK".
+			await (load("res://tools/apman_test.gd") as Script).call("run", self)
 			get_tree().quit()
 		"boong":
 			# Giới hạn người trên boong lúc áp mạn tàu lớn (tools/boong_test.gd). In "BOONG OK".

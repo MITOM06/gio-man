@@ -333,6 +333,16 @@ class Ropes extends RefCounted:
 		uv.append_array([Vector2(-1, 0), Vector2(1, 0), Vector2(1, l), Vector2(-1, 0), Vector2(1, l), Vector2(-1, l)])
 		uv2.append_array([rr, rr, rr, rr, rr, rr])
 
+	## Dây có đầu buộc vào xà ngang của cột đứng ở zm: xà xoay (ShipRig) thì đầu đó đi theo. on_a, on_b: đầu nào trên xà.
+	func spar_seg(a: Vector3, b: Vector3, r: float, col: Color, zm: float, on_a := true, on_b := false) -> void:
+		var at := v.size()
+		seg(a, b, r, col)
+		var code := Vector2(r, 4.0 * roundf((zm + 50.0) * 100.0) + (1.0 if on_a and on_b else (2.0 if on_a else 3.0)))
+		var tint := Color(col, clampf(a.distance_to(b) / 64.0, 0.0, 1.0))
+		for i in range(at, v.size()):
+			uv2[i] = code
+			c[i] = tint
+
 	## Dây chùng: võng xuống sag (m) ở giữa.
 	func slack(a: Vector3, b: Vector3, sag: float, r: float, col: Color, parts := 6) -> void:
 		var prev := a
@@ -3184,7 +3194,7 @@ static func _begin_job(spec: Dictionary, faction: String) -> Dictionary:
 	var out := {
 		"root": root, "muzzles_l": [], "muzzles_r": [], "sails": [], "profile": p,
 		"hold": hold, "obstacles_deck": [], "hatch_ends": [], "hatch_back": [], "obstacles_hold": [], "bed": Vector3.ZERO, "seats": [], "cells": [],
-		"door_defs": {}, "cabin_bed": Vector3.ZERO, "footprints": [], "chart_tables": [],
+		"yards": [], "door_defs": {}, "cabin_bed": Vector3.ZERO, "footprints": [], "chart_tables": [],
 	}
 	var cx := {
 		"p": p, "col": col, "spec": spec, "faction": faction, "root": root, "out": out, "hold": hold,
@@ -3334,7 +3344,7 @@ static func _store_job(job: Dictionary, key: String) -> void:
 	var troot: Node3D = built["root"]
 	var names: Array = []
 	for s: Dictionary in built["sails"]:
-		names.append({"name": str((s["node"] as Node).name), "level": s["level"], "kind": s["kind"]})
+		names.append({"name": str((s["node"] as Node).name), "level": s["level"], "kind": s["kind"], "zm": s.get("zm", NAN), "at": (s["node"] as Node3D).position})
 	built["sails"] = names
 	built.erase("root")
 	built.erase("hold")
@@ -3416,7 +3426,7 @@ static func build(spec: Dictionary, faction: String) -> Dictionary:
 	out["wheel"] = root.get_node_or_null("Wheel")
 	var sails: Array = []
 	for s: Dictionary in tpl["sails"]:
-		sails.append({"node": root.get_node(NodePath(str(s["name"]))), "level": s["level"], "kind": s["kind"], "f": 1.0})
+		sails.append({"node": root.get_node(NodePath(str(s["name"]))), "level": s["level"], "kind": s["kind"], "f": 1.0, "zm": s["zm"], "at": s["at"]})
 	out["sails"] = sails
 	# Cánh cửa: id -> [[nút bản lề, chiều xoay mở]].
 	var doors := {}

@@ -4,11 +4,41 @@ render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, specul
 // không răng cưa, không biến mất. Vẽ ở lượt trong suốt, không ghi depth: shader biển dựa vào depth để vẽ bọt.
 // NORMAL = hướng dây, UV = (bên -1 / 1, m dọc dây), UV2.x = bán kính (m).
 
+// Dây buộc vào xà ngang xoay theo xà (ShipBuilder.Ropes.spar_seg): UV2.y = 4 x (vị trí cột dọc tàu + 50 m, tính bằng cm)
+// + kiểu (1 = cả hai đầu trên xà, 2 = đầu gốc, 3 = đầu ngọn), COLOR.a = dài dây / 64 m.
+
+instance uniform float brace = 0.0;
 varying float cover;
 varying vec3 side_v;
 varying float px_k;
 
+vec3 swing(vec3 p, float z0) {
+	vec2 r = vec2(cos(brace), sin(brace));
+	p.z -= z0;
+	return vec3(p.x * r.x + p.z * r.y, p.y, p.z * r.x - p.x * r.y + z0);
+}
+
 void vertex() {
+	if (brace != 0.0 && UV2.y > 0.5) {
+		float k = floor(UV2.y * 0.25);
+		float kind = UV2.y - 4.0 * k;
+		float z0 = k * 0.01 - 50.0;
+		if (kind < 1.5) {
+			VERTEX = swing(VERTEX, z0);
+			NORMAL = swing(NORMAL, 0.0);
+		} else {
+			float len = max(COLOR.a * 64.0, 0.05);
+			vec3 a = VERTEX - NORMAL * UV.y;
+			vec3 b = a + NORMAL * len;
+			if (kind < 2.5) {
+				a = swing(a, z0);
+			} else {
+				b = swing(b, z0);
+			}
+			VERTEX = mix(a, b, UV.y / len);
+			NORMAL = normalize(b - a);
+		}
+	}
 	vec3 p = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 d = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 s = cross(d, normalize(-p));

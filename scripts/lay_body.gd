@@ -17,6 +17,7 @@ const DOWN := [     # bị sức nổ hất ngã (u2/Hit_Knockback)
 	[Vector3(-0.19, 0.07, 0.59), 0.07], [Vector3(0.32, 0.10, -0.23), 0.05], [Vector3(-0.44, 0.13, -0.29), 0.05],
 ]
 const OK := 0.04        # tổng lấn chừng này coi như không lấn
+const STANDING_R := 0.17 # chỗ hai bàn chân của người đang đứng cạnh
 const REACH := 4.8      # xét đồ / xác trong tầm này quanh người (tính cả chỗ xê dịch xa nhất)
 
 
@@ -44,7 +45,14 @@ static func find(world: Node, who: Node3D, ship: Ship, pos: Vector3, yaw: float,
 			if Vector2(float(m.get("x", 0.0)) - pos.x, float(m.z) - pos.z).length() < REACH + half + float(m.get("r", 0.0)):
 				near.append(m)
 	for o_v: Variant in world.get("combatants"):
-		if not is_instance_valid(o_v) or o_v == who or not (o_v is Node3D) or not (o_v as Node).has_meta("lay"):
+		if not is_instance_valid(o_v) or o_v == who or not (o_v is Node3D):
+			continue
+		if not (o_v as Node).has_meta("lay"):
+			# Người đang đứng cạnh đó: đừng đổ trúng chân họ (AR1).
+			if ship != null and (o_v is Fighter or o_v is PlayerCharacter) and o_v.get("ship") == ship and bool(o_v.get("alive")):
+				var at0: Vector3 = o_v.call("space_pos")
+				if at0.distance_to(pos) < 2.6:
+					bodies.append([at0 + Vector3(0, 0.1, 0), STANDING_R])
 			continue
 		var o := o_v as Node3D
 		if o.get("ship") != ship or (o.position if ship != null else o.global_position).distance_to(pos) > REACH + 1.0:

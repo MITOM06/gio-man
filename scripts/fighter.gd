@@ -372,12 +372,14 @@ func _follow_route(delta: float) -> void:
 	# Đầu thang: phải đặt chân đúng miệng thang rồi mới nhắm xuống tầng dưới. Có người đứng cạnh đẩy lệch ra mà vẫn tính là
 	# tới thì sẽ đi thẳng dọc boong ngoài thành hầm, rồi quay lại, mãi không xuống được.
 	var mouth := route.size() > 1 and not other_level and _route_stuck < 2.0 and not _same_floor(route[1])
-	if to.length() < (0.08 if dense else (0.12 if mouth else 0.3)):
+	# Điểm cuối: bước tới tận nơi (trước đây còn 0,3 m là đặt thẳng người vào chỗ, có khi lấn vào người đứng cạnh); có
+	# người chắn không tới sát được thì đứng ngay đó.
+	var last_one := route.size() == 1 and not other_level and _route_stuck < 0.4
+	if to.length() < (0.04 if last_one else (0.08 if dense else (0.12 if mouth else 0.3))):
 		route.pop_front()
 		_route_stuck = 0.0
 		_squeeze_n = 0
 		if route.is_empty():
-			position = Vector3(goal.x, position.y, goal.z)
 			_around_goal = Vector3.INF
 		return
 	# Kẹt là 2,5 giây không tiến gần điểm kế (trượt dọc vách vẫn "đang đi" nên không xét quãng bước).
@@ -414,7 +416,7 @@ func _follow_route(delta: float) -> void:
 		if position.distance_to(was) < spd * delta * 0.3:
 			_slide_side = -_slide_side
 	else:
-		_step(dir, minf(spd, to.length() / maxf(delta, 0.001)) if dense else spd, delta, other_level)
+		_step(dir, minf(spd, to.length() / maxf(delta, 0.001)) if dense or last_one else spd, delta, other_level)
 	var walk_anim := "u2/Walk_Carry" if carrying else Human.A_WALK
 	human.gait(Human.A_JOG if urgent else walk_anim, spd)
 	var left := Vector2(goal.x - position.x, goal.z - position.z).length()
@@ -672,7 +674,7 @@ func _no_way(goal: Vector3) -> void:
 		route = []
 	elif dc != null and str((dc as Dictionary).get("type", "")) in ["fire", "leak"] and position.distance_to(dc.pos) < 6.0:
 		route = []
-	elif not _in_view(goal):
+	elif not _in_view(goal) and Bodies.now.is_free(self, ship, goal):
 		position = goal
 		route.pop_front()
 	else:
@@ -823,7 +825,7 @@ func _keep_apart(delta: float) -> void:
 			continue
 		var push := (d / l if l > 0.01 else Vector2.from_angle(float(get_instance_id() % 360))) * minf(APART - l, 1.2 * delta)
 		var mine: bool = team == "crew" and ship == world.get("player_ship")
-		position = ShipLayout.walk(ship.prof, ship.obstacles, ship.built.get("obstacles_hold", []), position, push, mine, false, true)
+		position = _ship_move(push, mine, false)
 
 
 func _must_queue(dir: Vector3) -> bool:
@@ -852,7 +854,7 @@ func _step(dir: Vector3, speed: float, delta: float, stairs_ok := true) -> void:
 		# áp mạn tàu khác thì không tự chui xuống hầm. Trước đây lính địch không bao giờ bước được vào thang tàu mình:
 		# đứng kẹt ở chân thang 2,5 giây rồi bị nhấc thẳng lên boong (xuyên sàn).
 		var mine: bool = (team == "crew") == (ship == world.get("player_ship"))
-		_put(ShipLayout.walk(ship.prof, ship.obstacles, ship.built.get("obstacles_hold", []), position, Vector2(dir.x, dir.z) * speed * delta, mine, stairs_ok, true))
+		_put(_free_step(Vector2(dir.x, dir.z) * speed * delta, mine, stairs_ok, delta))
 	else:
 		var np := position + dir * speed * delta
 		var land := world.get("landing") as Landing
@@ -868,6 +870,131 @@ func _step(dir: Vector3, speed: float, delta: float, stairs_ok := true) -> void:
 			return   # không lội xuống biển
 		position = Vector3(np.x, gy, np.z)
 	_face(dir, delta)
+
+
+# ---------- Không đi xuyên người, không giẫm lên xác (Bodies.limit) ----------
+
+const OVER_WAIT := 0.35      # bị người nằm chắn hẳn lối chừng này giây thì bước qua
+var over_t := -1.0           # đang nhảy qua người nằm: đã được bao nhiêu phần (âm = không)
+var over_to := Vector3.ZERO
+var _over_from := Vector3.ZERO
+var _over_dur := 0.5
+var _over_wait := 0.0
+var _round_side := 1.0
+
+
+## Dời theo d trên tàu, qua vật cản của tàu rồi qua phần cứng của người khác.
+func _ship_move(d: Vector2, mine: bool, stairs_ok: bool, hit: Array = []) -> Vector3:
+	var hold: Array = ship.built.get("obstacles_hold", [])
+	var to := ShipLayout.walk(ship.prof, ship.obstacles, hold, position, d, mine, stairs_ok, true)
+	var bd := Bodies.now
+	if bd == null or not is_instance_valid(bd):
+		return to
+	var q := bd.limit(self, ship, position, to, hit)
+	if not is_nan(q.y):
+		return q
+	# Đã trượt quanh người khác: chỗ trượt tới phải không vướng đồ, không vướng ai nữa.
+	q = ShipLayout.walk(ship.prof, ship.obstacles, hold, position, Vector2(q.x - position.x, q.z - position.z), mine, stairs_ok, true)
+	return q if q.is_equal_approx(bd.limit(self, ship, position, q)) else position
+
+
+func _free_step(d: Vector2, mine: bool, stairs_ok: bool, delta: float) -> Vector3:
+	var hit: Array = []
+	var to := _ship_move(d, mine, stairs_ok, hit)
+	if hit.is_empty():
+		_over_wait = maxf(0.0, _over_wait - delta)
+		return to
+	var want := d.length()
+	if Vector2(to.x - position.x, to.z - position.z).dot(d) > 0.3 * want * want:
+		return to
+	# Người nằm chắn thẳng trước mặt: men quanh một bên; cả hai bên đều vướng hoặc men mãi không qua thì bước hẳn qua.
+	_over_wait += delta
+	if _over_wait > OVER_WAIT and step_over(Vector3(d.x, 0.0, d.y).normalized()):
+		return position
+	for side: float in [_round_side, -_round_side]:
+		var q := _ship_move(d.rotated(side * 1.2), mine, stairs_ok)
+		if Vector2(q.x - position.x, q.z - position.z).length() > want * 0.5:
+			_round_side = side
+			return q
+	return to
+
+
+## Nhấc chân bước qua người nằm tới chỗ trống gần nhất phía dir (dir = 0: phía nào cũng được). false = không có chỗ.
+func step_over(dir: Vector3) -> bool:
+	if ship == null or over_t >= 0.0 or not trav.is_empty() or has_meta("lay") or _atk_t >= 0.0 or _aim_t >= 0.0 or not spot.is_empty() and route.is_empty():
+		return false
+	var hold: Array = ship.built.get("obstacles_hold", [])
+	var mine := _own_ship()
+	var turns: Array = [0.0, 0.5, -0.5, 1.0, -1.0] if dir != Vector3.ZERO else [0.0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, PI]
+	var face := dir if dir != Vector3.ZERO else facing_dir()
+	for k in range(5, 17):
+		for a: float in turns:
+			var at := position + face.rotated(Vector3.UP, a) * 0.1 * k
+			if not Bodies.now.is_free(self, ship, at):
+				continue
+			var q := position
+			var ok := true
+			for i in ceili(0.1 * k / DeckSearch.HOP) + 1:
+				var m := Vector2(at.x - q.x, at.z - q.z)
+				if m.length() < 0.02:
+					break
+				q = ShipLayout.walk(ship.prof, ship.obstacles, hold, q, m.limit_length(DeckSearch.HOP), mine, false, true)
+				if i % 4 == 3 and Bodies.now.anyone(self, ship, q, Bodies.CORE):
+					ok = false
+					break
+			if not ok or Vector2(at.x - q.x, at.z - q.z).length() > 0.05 or absf(q.y - position.y) > 0.5 or not ShipLayout.stair_at(ship.prof, q).is_empty():
+				continue
+			_over_from = position
+			over_to = q
+			_over_dur = 0.34 + 0.02 * k
+			over_t = 0.0
+			_over_wait = 0.0
+			steps_over += 1
+			human.play(Human.A_JUMP, 0.1)
+			return true
+	return false
+
+
+static var steps_over := 0
+
+
+## Chỗ người này đang chiếm trên mặt boong: đang bước qua xác hay sắp nhảy tới nơi thì là chỗ sẽ đặt chân.
+## Còn ở ngoài mạn (bám thang trèo lên) thì INF.
+func foothold() -> Vector3:
+	if over_t >= 0.0:
+		return over_to
+	if trav.is_empty():
+		return position
+	return trav.to if str(trav.kind) != "climb" or int(trav.stage) == 2 else Vector3.INF
+
+
+## Chỗ đáp dest trên tàu s có người đứng hoặc nằm rồi thì lấy chỗ trống sát đó (không có thì vẫn dest).
+func _clear_spot(s: Ship, dest: Vector3) -> Vector3:
+	var bd := Bodies.now
+	if bd == null or not is_instance_valid(bd) or bd.is_free(self, s, dest):
+		return dest
+	for r: float in [0.4, 0.7, 1.0, 1.4]:
+		for i in 10:
+			var at := dest + Vector3(sin(TAU * i / 10.0), 0.0, cos(TAU * i / 10.0)) * r
+			var sp := ShipLayout.move_on_deck(s.prof, s.obstacles, at, Vector2.ZERO)
+			if Vector2(sp.x - at.x, sp.z - at.z).length() < 0.05 and absf(sp.y - dest.y) < 0.5 and bd.is_free(self, s, sp):
+				return sp
+	return dest
+
+
+## Trúng đòn giữa lúc đang nhấc chân: rơi xuống ngay đó.
+func _land_now() -> void:
+	if over_t >= 0.0:
+		position.y = lerpf(_over_from.y, over_to.y, over_t)
+		over_t = -1.0
+
+
+func _over_step(delta: float) -> void:
+	over_t = minf(1.0, over_t + delta / _over_dur)
+	position = _over_from.lerp(over_to, over_t) + Vector3(0.0, sin(over_t * PI) * 0.45, 0.0)
+	_face((over_to - _over_from) * Vector3(1, 0, 1), delta)
+	if over_t >= 1.0:
+		over_t = -1.0
 
 
 ## Trong khu đền có nhiều tầng, nhiều gian: điểm phải đi qua trước để tới goal (cổng, bậc, cửa). Chỗ khác: chính goal.
@@ -1086,6 +1213,7 @@ func _ladder_busy(to_ship: Ship) -> bool:
 ## Sang boong tàu khác. Cách sang theo độ chênh boong: thấp sang cao thì bám mạn trèo tay rồi vắt qua lan can,
 ## cao sang thấp thì đu dây hoặc nhảy xuống, ngang nhau thì nhảy qua.
 func hop_to(new_ship: Ship, dest: Vector3) -> void:
+	dest = _clear_spot(new_ship, dest)
 	var g := global_position
 	ship = new_ship
 	reparent(new_ship.visual, true)
@@ -1636,6 +1764,7 @@ func knock_down() -> void:
 		return
 	_atk_t = -1.0
 	_aim_t = -1.0
+	_land_now()
 	_stagger = KNOCK_T + GETUP_T
 	_getup = true
 	_drop_load()
@@ -1825,6 +1954,7 @@ func _die(kind: String) -> void:
 		_release_spot()
 	var abed := _bed_t >= 0.0 and is_sick()
 	alive = false
+	_land_now()
 	_lay_to = {}
 	# Chết lúc đang sang tàu mà chân đã ở trên boong bên kia thì ngã xuống boong đó, không rơi xuyên ván.
 	if not trav.is_empty() and ship != null:
@@ -1900,6 +2030,9 @@ func _physics_process(delta: float) -> void:
 		human.anim.active = global_position.distance_to(at) <= 90.0
 		visible = global_position.distance_to(at) < 170.0
 		_do_trav(delta)
+		return
+	if over_t >= 0.0:
+		_over_step(delta)
 		return
 	# Tính 1/3 số khung cho nhẹ (như _separate), bù bằng quãng dịch gấp ba.
 	if ship != null and state == "idle" and (Engine.get_physics_frames() + get_instance_id()) % 3 == 0:
@@ -2076,7 +2209,7 @@ func _separate(delta: float) -> void:
 			push += (d / len if len > 0.01 else Vector2.from_angle(randf() * TAU)) * (0.75 - len)
 	if push != Vector2.ZERO:
 		var mine: bool = team == "crew" and ship == world.get("player_ship")
-		position = ShipLayout.walk(ship.prof, ship.obstacles, ship.built.get("obstacles_hold", []), position, push.limit_length(1.0) * delta * 6.0, mine, false, true)
+		position = _ship_move(push.limit_length(1.0) * delta * 6.0, mine, false)
 
 
 func _combat(delta: float) -> void:
@@ -2355,7 +2488,7 @@ func _chase_on_ship(tp: Vector3, delta: float, slow := false) -> void:
 			if not via.is_empty():
 				_chase = via + _chase
 				_chase_t = 2.0
-			elif not _chase.is_empty() and not _in_view(_chase[0]):
+			elif not _chase.is_empty() and not _in_view(_chase[0]) and Bodies.now.is_free(self, ship, _chase[0]):
 				position = _chase[0]
 			_way = null
 			_way_goal = Vector3.INF

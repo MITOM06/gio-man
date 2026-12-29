@@ -247,6 +247,9 @@ func _enter(c: Clerk, delta: float) -> void:
 func _exit(c: Clerk, delta: float) -> void:
 	super(c, delta)
 	_carry(c)
+	if c.state != "ra" and c.has_meta("ve"):
+		c.remove_meta("ve")
+		_send(c)      # đã đứng dậy, bước ra khỏi ghế: giờ mới đi về
 
 
 func _tray_hands(c: Clerk, at: Vector3) -> void:
@@ -541,7 +544,7 @@ func _gate(delta: float) -> void:
 		if tv().floor_of(home, c.global_position) < 0 and c.state == "nghi" and c.flee_t <= 0.0:
 			_send(c)      # vừa chạy ra phố vì hoảng: đi luôn
 			return
-		if c.state != "ve":
+		if c.state != "ve" and not (c.state == "ra" and c.has_meta("ve")):
 			have += 1
 		if c.state == "lam" and c.ko_t <= 0.0 and not bool(c.row.get("say", false)):
 			idle = c
@@ -574,6 +577,13 @@ func _send(c: Clerk) -> void:
 	for d: float in [0.3, 1.6, 6.0, 11.0]:
 		out.append(_outside(d))
 	_hide_tools(c)
+	if c.state == "lam":
+		# Rời ghế như mọi lần khác (đứng dậy rồi bước ngang ra), không đi bộ xuyên qua chính cái ghế mình ngồi.
+		c.set_meta("ve", true)
+		c.state = "ra"
+		c.k = 0.0
+		c.a_pos = c.global_position
+		return
 	_release(c)
 	c.state = "ve"
 	c.stuck = 0.0

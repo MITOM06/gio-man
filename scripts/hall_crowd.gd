@@ -211,6 +211,9 @@ func _go(c: Clerk, st: Dictionary) -> void:
 		c.way.append(_gp(p))
 
 
+const APART := 0.46          # hai người trong phòng không bước lại gần nhau hơn chừng này
+
+
 ## Vào ngay chỗ làm (lúc mới dựng).
 func _snap(c: Clerk) -> void:
 	_release(c)
@@ -345,6 +348,11 @@ func _travel(c: Clerk, delta: float, ch: Node3D) -> void:
 		var tp := ch.global_position - c.global_position
 		if absf(tp.y) < 1.2 and Vector2(tp.x, tp.z).length() < 0.75 and tp.dot(dir) > 0.0:
 			halt = true
+	var side := _around(c, dir, np, spd * delta)
+	if side == Vector3.INF:
+		halt = true
+	else:
+		np = side
 	if halt or grid.is_point_solid(_cell(_lp(np))) and not grid.is_point_solid(_cell(_lp(c.global_position))) and dist > 0.45:
 		c.stuck += delta
 		c.human.play(Human.A_IDLE, 0.25)
@@ -358,6 +366,38 @@ func _travel(c: Clerk, delta: float, ch: Node3D) -> void:
 	c.human.gait("u2/Walk_Carry" if c.cargo else Human.A_WALK, spd, 0.25)
 	if c.cargo:
 		_tool(c, "thung", Transform3D(Basis(), Vector3(0, 0.98, 0.42)), true)
+
+
+## Bước tới np mà lấn vào người khác đang đứng / đi trong phòng thì lách sang một bên (AR1); hai bên đều vướng thì INF: đứng
+## đợi. Đợi quá 4 giây (hai người kẹt đối đầu trong khe) thì mới cho qua.
+func _around(c: Clerk, dir: Vector3, np: Vector3, step: float) -> Vector3:
+	var near: Array = []
+	for o_v: Variant in people:
+		if is_instance_valid(o_v) and o_v != c:
+			var op := (o_v as Node3D).global_position
+			if absf(op.x - np.x) < 0.6 and absf(op.z - np.z) < 0.6 and absf(op.y - np.y) < 1.0:
+				near.append(op)
+	if near.is_empty():
+		c.remove_meta("lach")
+		return np
+	var here := c.global_position
+	var ok := func(q: Vector3) -> bool:
+		for op: Vector3 in near:
+			var d := Vector2(op.x - q.x, op.z - q.z).length()
+			if d < APART and d < Vector2(op.x - here.x, op.z - here.z).length():
+				return false
+		return true
+	if bool(ok.call(np)):
+		return np
+	var t := float(c.get_meta("lach", 0.0)) + step
+	c.set_meta("lach", t)
+	if t > 4.0 * c.speed:
+		return np
+	for a: float in [-0.7, 0.7, -1.3, 1.3, -1.9]:      # ai cũng tránh về bên phải mình trước
+		var q := here + dir.rotated(Vector3.UP, a) * step
+		if not grid.is_point_solid(_cell(_lp(q))) and bool(ok.call(q)):
+			return q
+	return Vector3.INF
 
 
 func _repath(c: Clerk) -> void:
