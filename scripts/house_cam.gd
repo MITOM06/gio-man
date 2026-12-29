@@ -17,6 +17,9 @@ const YAW_N := 19
 const ROW := 0.10              # rad
 const DOOR_R := 3.2            # ngoài trời, cách cửa đang mở chừng này thì tay máy đã theo luật trong nhà
 const PITCH := [0.08, -0.08, 0.16, -0.16, 0.26, -0.26, 0.38, -0.38, 0.52, -0.52, 0.7, -0.7]
+const ROW2 := 0.22             # AR3: hàng tia rộng hơn: quả cầu quanh máy quay (0,14 m) quệt trúng tay vịn, mép lỗ thang ở gần mà hai hàng trên bỏ sót
+const LEAD := 0.2              # AR3: giây. Đang lên thang thì dò trước từ chỗ đầu sắp tới: mép sàn trên hạ xuống rất nhanh
+const SHOW_WAIT := 0.45        # AR3: đủ dài chừng này giây rồi người mới hiện lại, khỏi vừa mờ đã hiện
 const IN_MAX := 7.0            # m/s lúc thu vào
 const OUT_MAX := 1.9           # m/s lúc giãn ra
 const FADE := [0.62, 0.86]     # tay máy ngắn hơn [0]: người mờ đi; dài hơn [1]: hiện lại
@@ -24,6 +27,7 @@ const FADE := [0.62, 0.86]     # tay máy ngắn hơn [0]: người mờ đi; d�
 static var hold := 0.0         # vừa thu vào: đợi một nhịp rồi mới giãn, khỏi thở ra hít vào
 static var _shown := 1.0
 static var _gone := false
+static var _long := 0.0
 static var _last := -999
 static var _parts: Array = []
 
@@ -74,6 +78,10 @@ static func step(ch: PlayerCharacter, head: Vector3, basis: Basis, len: float, w
 			fan.append(Vector3(a, -ROW, absf(a)))
 	for dp: float in PITCH:
 		fan.append(Vector3(0.0, dp, absf(dp)))
+	for i in 13:
+		var a2 := (i - 6) * YAW_STEP * 2.0
+		fan.append(Vector3(a2, ROW2, absf(a2)))
+		fan.append(Vector3(a2, -ROW2, absf(a2)))
 	for f: Vector3 in fan:
 		var dir := (Basis(Vector3.UP, f.x) * basis * Basis(Vector3.RIGHT, f.y)).z
 		q.to = head + dir * (want + 0.5)
@@ -83,7 +91,19 @@ static func step(ch: PlayerCharacter, head: Vector3, basis: Basis, len: float, w
 		var d := head.distance_to(hit["position"])
 		# Tường xiên thì phải dừng sớm hơn mới đủ hở, xiên quá thì thôi.
 		d -= PAD / clampf(-dir.dot(hit["normal"]), 0.45, 1.0)
-		soft = minf(soft, maxf(d, 0.0) + f.z * SLOPE)
+		var off := f.z if absf(f.y) != ROW2 or d < 0.7 else Vector2(f.z, ROW2).length()      # xa thì hàng rộng chỉ là lệch góc
+		soft = minf(soft, maxf(d, 0.0) + off * SLOPE)
+	var go := ch.get_real_velocity() * LEAD
+	if absf(go.y) > 0.12:
+		q.to = head + go
+		if space.intersect_ray(q).is_empty():
+			q.from = head + go
+			for a: float in [0.0, 0.12, -0.12]:
+				var dir := (Basis(Vector3.UP, a) * basis).z
+				q.to = q.from + dir * (want + 0.5)
+				var hit := space.intersect_ray(q)
+				if not hit.is_empty():
+					soft = minf(soft, maxf(0.0, q.from.distance_to(hit["position"]) - PAD / clampf(-dir.dot(hit["normal"]), 0.45, 1.0)) + 0.08)
 	var out := len
 	if soft < len:
 		out = maxf(soft, len - IN_MAX * delta)      # bám sát, không làm trễ: trễ là chốt cứng dưới kia phải giật
@@ -101,8 +121,11 @@ static func step(ch: PlayerCharacter, head: Vector3, basis: Basis, len: float, w
 static func fade(human: Human, len: float, delta: float) -> bool:
 	if len < FADE[0]:
 		_gone = true
+		_long = 0.0
 	elif len > FADE[1]:
-		_gone = false
+		_long += delta
+		if _long > SHOW_WAIT:
+			_gone = false
 	var k := move_toward(_shown, 0.0 if _gone else 1.0, delta * 8.0)
 	if k >= 0.999 and _shown >= 0.999:
 		return true

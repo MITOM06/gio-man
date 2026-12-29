@@ -348,7 +348,7 @@ func _down_step(delta: float) -> void:
 func _dead_step(delta: float) -> void:
 	_lay_step(delta)
 	_dead_t += delta
-	if visible and _dead_t > Civilians.BODY_T:
+	if visible and _dead_t > Civilians.BODY_T and (_dead_t > Civilians.BODY_T * 6.0 or StreetLife.off_screen(self, global_position)):      # không biến mất trước mắt
 		visible = false
 		_unlay()
 	if _dead_t < RESPAWN_T:

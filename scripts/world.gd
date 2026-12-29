@@ -873,7 +873,7 @@ func in_bush(p: Vector3) -> bool:
 	return false
 
 
-## Đường nhìn có bị đồi che không (lấy mẫu độ cao địa hình dọc đường).
+## Đường nhìn có bị khói, đồi (lấy mẫu độ cao địa hình dọc đường), nhà cửa hay vật đặc che không.
 func line_clear(a: Vector3, b: Vector3) -> bool:
 	if in_smoke(a, b):
 		return false
@@ -885,7 +885,8 @@ func line_clear(a: Vector3, b: Vector3) -> bool:
 		var q := a.lerp(b, i / 7.0)
 		if terrain_height(q) > q.y:
 			return false
-	return true
+	# AR3: nhà, tường rào, đá tảng cũng che (trước đây lính ngoài phố nhìn xuyên cả dãy nhà). Dò sau cùng vì phần lớn đã bị loại ở trên.
+	return not _solid_between(a, b)
 
 
 func alert_near(src: Node, radius: float, target: Node) -> void:
@@ -9051,6 +9052,10 @@ func _run_scenario() -> void:
 			await (load("res://tools/doantau_test.gd") as Script).call("run", self)
 		"dondien":
 			await (load("res://tools/dondien_test.gd") as Script).call("run", self)
+		"nepsong":
+			await (load("res://tools/nepsong_test.gd") as Script).call("run", self)
+		"loimoi":
+			await (load("res://tools/loimoi_test.gd") as Script).call("run", self)
 		"noidao":
 			await (load("res://tools/noidao_test.gd") as Script).call("run", self)
 		"juice":
