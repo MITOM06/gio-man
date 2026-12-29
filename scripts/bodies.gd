@@ -42,7 +42,8 @@ var _deep: Dictionary = {}     # id -> đã đứng trong xác bao lâu
 var _last: Dictionary = {}     # id -> vị trí sau lần tách trước (để biết người đó đang muốn đi đâu)
 var _stuck: Dictionary = {}    # id -> [thời gian chạm liên tục, chỗ bắt đầu chạm]
 var _ghost: Dictionary = {}    # id -> còn được lách sát (CORE_THIN) bao lâu
-var _jam: Dictionary = {}      # id -> [chỗ kẹt, mấy lần liền phải lách ở đúng chỗ đó]
+var _jam: Dictionary = {}      # id -> [chỗ kẹt, mấy lần liền phải lách ở đúng chỗ đó, lúc nào]
+var _clock := 0.0
 var _pressed: Dictionary = {}  # id -> vừa bị người khác chặn bước (limit): muốn đi mà đứng im, không thấy ở intent
 
 
@@ -73,6 +74,7 @@ func _init(w: Node) -> void:
 func _physics_process(delta: float) -> void:
 	if delta <= 0.0:
 		return
+	_clock += delta
 	var list := _gather()
 	_build_still()
 	var grids := {}
@@ -114,8 +116,10 @@ func _physics_process(delta: float) -> void:
 		# Chạm cả giây mà gần như không nhích, hoặc cứ quẩn quanh người ta hai giây: thôi giữ khoảng cách rộng.
 		if float(s[0]) > 1.0 and moved < 0.4 or float(s[0]) > 2.0:
 			_ghost[b.id] = GHOST_T
-			var j: Array = _jam.get(b.id, [b.pos, 0])
-			_jam[b.id] = [b.pos, int(j[1]) + 1 if (j[0] as Vector3).distance_to(b.pos) < 1.0 else 1]
+			var f := b.node as Fighter
+			if f != null and f.ship != null and f.ship.alarm and f.job == "station" and not f.muster and f.spot.is_empty() and not f.route.is_empty():      # chỉ lúc báo động, đang chạy về trạm
+				var j: Array = _jam.get(b.id, [b.pos, 0, _clock])
+				_jam[b.id] = [b.pos, int(j[1]) + 1 if (j[0] as Vector3).distance_to(b.pos) < 1.0 and _clock - float(j[2]) < 6.0 else 1, _clock]
 		else:
 			stuck[b.id] = s
 	# Hai người đối đầu cứ chạm rồi nhích ra từng khung một: đếm lùi dần chứ đừng quên ngay, không thì chẳng bao giờ đủ một giây.
@@ -269,11 +273,13 @@ func thin(who: Node3D) -> bool:
 	return _ghost.has(who.get_instance_id())
 
 
-## Khoảng cách tâm khi a hoặc b đang lách. Cả hai cùng kẹt, hay lách một lần rồi vẫn mắc ở đúng chỗ đó, thì được sát hơn.
+## Khoảng cách tâm khi a hoặc b đang lách. Đang về trạm, lách một lần rồi mà vẫn mắc ở đúng chỗ đó thì được sát hơn.
 func _slim(a: int, b: int) -> float:
-	if _ghost.has(a) and _ghost.has(b) or _ghost.has(a) and int(_jam[a][1]) > 1 or _ghost.has(b) and int(_jam[b][1]) > 1:
-		return CORE_SIDE
-	return CORE_THIN
+	return CORE_SIDE if _tight(a) or _tight(b) else CORE_THIN
+
+
+func _tight(id: int) -> bool:
+	return _ghost.has(id) and _jam.has(id) and int(_jam[id][1]) > 1 and _clock - float(_jam[id][2]) < 6.0
 
 
 ## Có ai đang đứng trong vòng r quanh at không (đường bước qua xác không được xuyên người).
