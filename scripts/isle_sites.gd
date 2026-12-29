@@ -545,7 +545,7 @@ func _village() -> void:
 		var g := _p(at.x, at.y)
 		var face := _d(-dir.x, -dir.y)
 		variant += 1
-		if isl._house(g, atan2(face.x, face.y), 4, [4, 6][rng.randi() % 2], 1 + (1 if rng.randf() < 0.3 else 0), rng.randf() < 0.35, variant):
+		if isl._house(g, atan2(face.x, face.y), 6, [6, 8][rng.randi() % 2], 1 + (1 if rng.randf() < 0.3 else 0), rng.randf() < 0.35, variant):
 			gardens.append(dir)
 	EuroProps.covered_well(isl, ib, sb, _p(0, 0), yaw)
 	EuroProps.fisher_chapel(isl, ib, _p(0, -18.5), _d(0, 1))

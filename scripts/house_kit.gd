@@ -31,10 +31,24 @@ const THEMES := {
 	"phong_con": ["giuong_don", "giuong_don", "ruong_go", "guong_keo", "ke_do", "ghe_dau", "tu_dau", "tranh"],
 	"ngu_giau": ["giuong_lon", "tu_dau", "tu_ao", "tu_ngan", "ruong_sat", "ghe_banh", "guong", "tranh", "nen_tuong"],
 	"phong_viec": ["ban_viet", "giuong_doi", "ke_sach", "ruong_sat", "tu_ao", "ghe_banh", "tranh", "dong_ho"],
+	# Dinh thự (AQ1).
+	"m_sanh": ["den_chum", "ban_goc", "tu_ngan", "dong_ho", "ghe_dai", "guong", "tranh", "tranh", "tranh", "tranh", "nen_tuong", "tham"],
+	"m_khach": ["lo_suoi", "den_chum", "sofa", "ban_tron", "tu_ngan", "dong_ho", "ghe_banh", "ghe_banh", "sofa", "ban_goc", "tu_dau", "guong", "tranh", "tranh", "tranh", "rem", "tham"],
+	"m_an": ["lo_suoi", "ban_dai", "den_chum", "tu_bat", "ban_goc", "tu_bat", "tu_ngan", "tranh", "tranh", "tranh", "nen_tuong", "rem", "tham"],
+	"m_sach": ["lo_suoi", "ban_viet", "ke_sach", "ke_sach", "ke_sach", "tu_ngan", "ghe_banh", "ghe_banh", "dong_ho", "tranh", "tranh", "nen_tuong", "rem", "tham"],
+	"m_kho": ["ke_cu", "thung", "ruong_go", "bao_tai", "thung", "ke_hang", "gio", "bao_tai"],
+	"m_bep": ["bep", "ban_an", "ke_cu", "ke_hang", "bep_lo", "tu_thap", "chau", "thung", "bao_tai", "gio", "xo", "ke_treo", "ke_treo"],
+	"m_gac": ["ban_goc", "den_chum", "sofa", "tu_ngan", "ghe_banh", "dong_ho", "tranh", "tranh", "tranh", "tranh", "tranh", "nen_tuong", "tham"],
+	"m_thu_vien": ["ke_sach", "ke_sach", "ke_sach", "ban_viet", "ke_sach", "ghe_banh", "ghe_banh", "ban_goc", "tranh", "nen_tuong", "rem", "tham"],
+	"m_chinh": ["giuong_lon", "lo_suoi", "tu_ao", "tu_dau", "tu_dau", "tu_ngan", "sofa", "ghe_banh", "guong", "tranh", "tranh", "nen_tuong", "rem", "tham"],
+	"m_ngu": ["giuong_doi", "lo_suoi", "tu_ao", "tu_dau", "tu_trang", "ghe_banh", "ruong_go", "guong", "tranh", "tranh", "nen_tuong", "rem", "tham"],
+	"m_con": ["giuong_doi", "giuong_don", "tu_trang", "tu_dau", "ke_sach", "ruong_go", "ghe_xanh", "ghe_xanh", "guong", "tranh", "tranh", "nen_tuong", "rem", "tham"],
+	"m_bau": ["ruong_sat", "ruong_sat", "ruong_sat", "tu_ngan", "ban_goc", "tu_dau", "nen_tuong", "tham"],
 }
 const GROUND := [["ngu_phu", "tho_det", "nha_nong"], ["bep_an", "tho_moc", "tap_hoa", "bep_an"], ["phong_khach", "phong_an", "thu_phong"]]
 const UPPER := [["gac_xep", "phong_con"], ["phong_ngu", "phong_con"], ["ngu_giau", "phong_viec"]]
 
+const ROOMY := [["thung", "ke_do", "ruong_go", "gio"], ["ghe_xanh", "tu_dau", "ke_cu", "tranh", "guong"], ["ghe_banh", "tu_dau", "tranh", "nen_tuong"]]
 const WIDE := [["thung", "gio", "ghe_dau", "bao_tai", "do_treo"], ["ghe_dai", "ke_do", "tu_thap", "ghe_xanh", "tranh", "ruong_go"], ["ban_goc", "sofa", "ghe_banh", "tu_ngan", "dong_ho", "tranh"]]
 
 const FILES := ["apple armchair barrel_wine basket_tall basket bed_gothic board bread bucket bust cabinet_gothic",
@@ -167,8 +181,10 @@ static func rank(h: Dictionary) -> int:
 	if h.has("rank"):
 		return h["rank"]
 	var noise := float(absi(hash(str(h["id"]) + "giau")) % 1000) / 1000.0
-	var v := float(h["W"]) * float(h["D"]) * float(h["floors"]) / 96.0 + (0.18 if h["city"] else 0.0) + (noise - 0.5) * 0.36
+	var v := float(h["W"]) * float(h["D"]) * float(h["floors"]) / 170.0 + (0.18 if h["city"] else 0.0) + (noise - 0.5) * 0.36
 	h["rank"] = 0 if v < 0.40 else (1 if v < 0.80 else 2)
+	if HouseShell.manor(h):
+		h["rank"] = 2
 	return h["rank"]
 
 
@@ -184,6 +200,9 @@ static func stair(h: Dictionary) -> Dictionary:
 		return {}
 	var hz := float(h["D"]) * 0.5 - 0.2
 	var hx := float(h["W"]) * 0.5 - 0.2
+	if HouseShell.manor(h):
+		# Dinh thự: thang rộng trong sảnh, sát vách phòng khách, đi từ phía cửa chính vào trong.
+		return {"x0": -HouseRooms.HALL, "x1": -HouseRooms.HALL + 1.5, "z0": 1.35, "z1": -3.25, "run": 4.6}
 	var run := 2.15 if int(h["D"]) == 4 else 2.45
 	var gap := (hz * 2.0 - run) * 0.5 if int(h["D"]) == 4 else 0.86
 	return {"x0": -hx, "x1": -hx + STAIR_W, "z0": -hz + gap + run, "z1": -hz + gap, "run": run}
@@ -195,7 +214,7 @@ static func hole(h: Dictionary) -> Rect2:
 	if s.is_empty():
 		return Rect2()
 	var z1 := float(s["z1"])
-	return Rect2(float(s["x0"]), z1, STAIR_W + 0.04, float(s["run"]) * 0.85)
+	return Rect2(float(s["x0"]), z1, float(s["x1"]) - float(s["x0"]) + 0.04, float(s["run"]) * 0.85)
 
 
 # ---------- Một tầng ----------
@@ -221,17 +240,27 @@ class Rm extends HallKit.R:
 	var stair := {}
 	var flames: Array = []
 	var win_f: Array = []
+	# AQ1: một tầng có thể chia nhiều phòng (scripts/house_rooms.gd). Lưới đi, chỗ lục, chỗ để đồ, giường vẫn chung cả tầng; lúc
+	# bày đồ thì vào từng phòng một (enter): hx, hz, zc, walls... là của phòng đó; xong hết thì trả lại cỡ cả tầng (leave).
+	var sto := 3.0                   # cao một tầng
+	var zc := Vector2.ZERO           # tâm phòng đang bày
+	var zi := 0                      # phòng thứ mấy
+	var zones: Array = []            # {"r": Rect2, "t": kiểu phòng}
+	var parts: Array = []            # vách ngăn {"x": chạy dọc Z?, "at", "a", "b", "gaps": [[tâm, nửa rộng]]}
+	var fires: Array = []            # lửa trong các lò sưởi
+	var _full := {}
 
 	func begin(h: Dictionary, f: int) -> void:
 		home = h
 		fl = f
 		rank = HouseKit.rank(h)
 		theme = HouseKit.theme(h, f)
+		sto = HouseShell.storey(h["variant"])
 		hx = float(h["W"]) * 0.5 - 0.2
 		hz = float(h["D"]) * 0.5 - 0.2
 		room = Rect2(-hx, -hz, hx * 2.0, hz * 2.0)
 		areas = [room]
-		self.h = CEIL if f == int(h["floors"]) - 1 else HouseShell.STOREY - SLAB
+		self.h = CEIL + sto - HouseShell.STOREY if f == int(h["floors"]) - 1 else sto - SLAB
 		rng.seed = hash(str(h["id"]) + "tang%d" % f)
 		stair = HouseKit.stair(h)
 		for q: Array in HouseShell.plan(h["W"], h["D"], h["floors"], h["brick"], h["variant"], h["city"]):
@@ -269,26 +298,98 @@ class Rm extends HallKit.R:
 		if not stair.is_empty():
 			var z0 := float(stair["z0"])
 			var z1 := float(stair["z1"])
-			var mid := Vector2(-hx + STAIR_W * 0.5, 0)
+			var x0 := float(stair["x0"])
+			var sw := float(stair["x1"]) - x0
 			if f < int(h["floors"]) - 1:
-				block(Rect2(-hx, z1, STAIR_W, z0 - z1), true)
-				keep.append(Rect2(-hx, z0, STAIR_W + 0.1, minf(0.85, hz - z0)))
-				need.append(Vector2(mid.x, minf(z0 + 0.42, hz - PAD - 0.05)))
+				block(Rect2(x0, z1, sw, z0 - z1), true)
+				keep.append(Rect2(x0, z0, sw + 0.1, minf(0.85, hz - z0)))
+				need.append(Vector2(x0 + sw * 0.5, minf(z0 + 0.42, hz - PAD - 0.05)))
 			if f > 0:
 				var hl := HouseKit.hole(h)
 				block(hl, true)
-				keep.append(Rect2(-hx, -hz, STAIR_W + 0.1, z1 + hz))
-				need.append(Vector2(mid.x, maxf(z1 - 0.42, -hz + PAD + 0.05)))
+				keep.append(Rect2(x0, maxf(-hz, z1 - 2.0), sw + 0.1, z1 - maxf(-hz, z1 - 2.0)))
+				need.append(Vector2(x0 + sw * 0.5, maxf(z1 - 0.42, -hz + PAD + 0.05)))
+		var lay := HouseRooms.of(h, f)
+		zones = lay["zones"]
+		parts = lay["parts"]
+		for p: Dictionary in parts:
+			for q: Rect2 in HouseRooms.solid(p):
+				block(q, true)
+			for g: Array in p["gaps"]:
+				# Hai bên khung cửa để trống cho người đi qua.
+				var hf := Vector2(0.85, float(g[1])) if p["x"] else Vector2(float(g[1]), 0.85)
+				keep.append(Rect2((Vector2(p["at"], g[0]) if p["x"] else Vector2(g[0], p["at"])) - hf, hf * 2.0))
+		_full = {"hx": hx, "hz": hz, "walls": walls, "segs": segs, "win_f": win_f, "need": need, "room": room, "stair": stair, "theme": theme}
+
+	## Bắt đầu bày phòng thứ i.
+	func enter(i: int) -> void:
+		zi = i
+		if zones.size() < 2:
+			return
+		var q: Rect2 = zones[i]["r"]
+		theme = zones[i]["t"]
+		zc = q.get_center()
+		hx = q.size.x * 0.5
+		hz = q.size.y * 0.5
+		room = q
+		walls = [[], [], [], []]
+		hangs = [[], [], [], []]
+		segs = []
+		win_f = []
+		need = []
+		var FX := float(_full["hx"])
+		var FZ := float(_full["hz"])
+		for s in 4:
+			var edge: float = [q.end.y, q.position.y, q.end.x, q.position.x][s]
+			var lo := q.position.x if s < 2 else q.position.y
+			var hi := q.end.x if s < 2 else q.end.y
+			if absf(absf(edge) - (FZ if s < 2 else FX)) < 0.02:
+				for o: Array in _full["walls"][s]:
+					if float(o[0]) > lo and float(o[0]) < hi:
+						(walls[s] as Array).append(o)
+						if o[4] != "":
+							need.append(inward(s, o[0], 0.55))
+				for g: Array in _full["segs"]:
+					if int(g[1]) == s:
+						segs.append(g)
+				for g: Array in _full["win_f"]:
+					if int(g[0]) == s and float(g[1]) > lo and float(g[1]) < hi:
+						win_f.append(g)
+				continue
+			for p: Dictionary in parts:
+				if bool(p["x"]) == (s < 2) or absf(absf(float(p["at"]) - edge) - HouseRooms.T * 0.5) > 0.02:
+					continue
+				for g: Array in p["gaps"]:
+					if float(g[0]) > lo and float(g[0]) < hi:
+						(walls[s] as Array).append([g[0], float(g[1]) + 0.10, -1.0, HouseRooms.HEAD + 0.12, "trong"])
+						need.append(inward(s, g[0], 0.55))
+		var st: Dictionary = _full["stair"]
+		stair = st if not st.is_empty() and q.grow(0.05).has_point(Vector2((float(st["x0"]) + float(st["x1"])) * 0.5, float(st["z0"]))) else {}
+		if not stair.is_empty():
+			for n: Vector2 in _full["need"]:
+				if absf(n.x - (float(st["x0"]) + float(st["x1"])) * 0.5) < 0.05:
+					need.append(n)
+
+	func leave() -> void:
+		if zones.size() < 2:
+			return
+		zc = Vector2.ZERO
+		for k: String in _full:
+			set(k, _full[k])
 
 	func inward(s: int, u: float, d: float) -> Vector2:
 		match s:
 			0:
-				return Vector2(u, hz - d)
+				return Vector2(u, zc.y + hz - d)
 			1:
-				return Vector2(u, -hz + d)
+				return Vector2(u, zc.y - hz + d)
 			2:
-				return Vector2(hx - d, u)
-		return Vector2(-hx + d, u)
+				return Vector2(zc.x + hx - d, u)
+		return Vector2(zc.x - hx + d, u)
+
+	## Mép phòng dọc theo mặt tường s: tâm quãng tường.
+	func along(s: int) -> float:
+		return zc.x if s < 2 else zc.y
 
 	func wall_f(s: int, u: float, d := 0.0) -> HallKit.F:
 		var p := inward(s, u, d)
@@ -345,7 +446,7 @@ class Rm extends HallKit.R:
 		return true
 
 	func free_rect(q: Rect2, gap := 0.03) -> bool:
-		if q.position.x < -hx - 0.01 or q.position.y < -hz - 0.01 or q.end.x > hx + 0.01 or q.end.y > hz + 0.01:
+		if q.position.x < zc.x - hx - 0.01 or q.position.y < zc.y - hz - 0.01 or q.end.x > zc.x + hx + 0.01 or q.end.y > zc.y + hz + 0.01:
 			return false
 		var g := q.grow(gap)
 		for k: Rect2 in keep:
@@ -385,7 +486,7 @@ class Rm extends HallKit.R:
 					k += (room_u - absf(u)) * 1.2
 				elif pref == "giua":
 					k += absf(u) * 1.2
-				list.append([k + 0.4 * sides.find(s) * (1.0 if pref == "thu_tu" else 0.0), s, u])
+				list.append([k + 0.4 * sides.find(s) * (1.0 if pref == "thu_tu" else 0.0), s, u + along(s)])
 		list.sort_custom(func(a: Array, c: Array) -> bool: return a[0] < c[0])
 		var tried := 0
 		for q: Array in list:
@@ -406,7 +507,7 @@ class Rm extends HallKit.R:
 			if side:
 				for sx: float in [-1.0, 1.0]:
 					var L := hx if s < 2 else hz
-					if absf(u + sx * (w * 0.5 + 0.36)) < L - 0.3:
+					if absf(u - along(s) + sx * (w * 0.5 + 0.36)) < L - 0.3:
 						acc.append(inward(s, u + sx * (w * 0.5 + 0.36), minf(d * 0.62, 1.2)))
 				acc.append(inward(s, u, d + 0.36))
 			elif front < 0.0:
@@ -446,7 +547,7 @@ class Rm extends HallKit.R:
 		for b0: Rect2 in blocks:
 			if q.intersects(b0):
 				return true
-		return q.position.x < -hx or q.position.y < -hz or q.end.x > hx or q.end.y > hz
+		return q.position.x < zc.x - hx or q.position.y < zc.y - hz or q.end.x > zc.x + hx or q.end.y > zc.y + hz
 
 	## Chỗ giữa phòng cho bàn w x d, chừa lối đi quanh.
 	func middle(w: float, d: float, around := 0.5) -> HallKit.F:
@@ -457,7 +558,7 @@ class Rm extends HallKit.R:
 			while x <= hx - half.x:
 				var z := -hz + half.y
 				while z <= hz - half.y:
-					var rc := Rect2(Vector2(x, z) - half, half * 2.0)
+					var rc := Rect2(zc + Vector2(x, z) - half, half * 2.0)
 					if free_rect(rc, 0.05):
 						var gap := minf(minf(hx - half.x - absf(x), hz - half.y - absf(z)), 1.4)
 						for b0: Rect2 in blocks:
@@ -482,8 +583,8 @@ class Rm extends HallKit.R:
 		var list: Array = []
 		for s in 4:
 			var L := hx if s < 2 else hz
-			var u := -L + w * 0.5 + 0.12
-			while u <= L - w * 0.5 - 0.12:
+			var u := along(s) - L + w * 0.5 + 0.12
+			while u <= along(s) + L - w * 0.5 - 0.12:
 				if wall_clear(s, u, w + 0.06, y0, y1):
 					list.append([s, u])
 				u += 0.15
@@ -553,35 +654,52 @@ class Rm extends HallKit.R:
 
 ## Việc của một tầng, mỗi khung hình chạy một việc.
 static func steps(r: Rm) -> Array:
-	var out: Array = [_solids.bind(r), _floor.bind(r)]
-	for s in 4:
-		out.append(_skin.bind(r, s))
-	out.append(_ceiling.bind(r))
+	var out: Array = [_solids.bind(r)]
+	if not r.parts.is_empty():
+		out.append(_inner.bind(r))
 	if not r.stair.is_empty():
 		out.append(_stairs.bind(r))
-	var list: Array = (THEMES[r.theme] as Array).duplicate()
-	if r.fl == 0 and int(r.home["floors"]) == 1:
+	for i in r.zones.size():
+		out.append(r.enter.bind(i))
+		out.append(_floor.bind(r))
+		for s in 4:
+			out.append(_skin.bind(r, s))
+		out.append(_ceiling.bind(r))
+		for k: String in _list_of(r, r.zones[i]):
+			out.append(_item.bind(r, k))
+		out.append(_last_candle.bind(r))
+	out.append(r.leave)
+	return out
+
+
+## Các món của một phòng, theo thứ tự kê.
+static func _list_of(r: Rm, zone: Dictionary) -> Array:
+	var list: Array = (THEMES[zone["t"]] as Array).duplicate()
+	if HouseShell.manor(r.home):
+		return list
+	if r.fl == 0 and int(r.home["floors"]) == 1 and r.zones.size() < 2:
 		# Nhà một phòng: giường kê trước, còn chỗ nào kê đồ khác chỗ đó.
 		list.erase("giuong_don")
 		list.insert(0, "giuong_doi" if r.rank > 0 else "giuong_don")
 	if r.fl > 0 and r.rank == 1 and int(r.home["W"]) >= 6:
 		list.append("rem")
-	if r.hx * r.hz * 4.0 > 21.0:
+	if (zone["r"] as Rect2).get_area() > 21.0:
 		list.append_array(WIDE[r.rank] as Array)
+	if (zone["r"] as Rect2).get_area() > 40.0:
+		list.append_array(ROOMY[r.rank] as Array)
 	if r.rank == 2:
 		list.append("rem")
 	if r.rank > 0:
 		list.append("tham")
-	for k: String in list:
-		out.append(_item.bind(r, k))
-	out.append(_last_candle.bind(r))
-	return out
+	return list
 
 
 ## Phòng nào chưa có ngọn đèn nào thì treo một chân nến, khỏi có người thức mà ngồi trong tối.
 static func _last_candle(r: Rm) -> void:
-	if not r.lights.is_empty():
-		return
+	for q: Dictionary in r.lights:
+		var lp: Vector3 = q["p"]
+		if r.room.grow(0.05).has_point(Vector2(lp.x, lp.z)):
+			return
 	var f := r.hang(0.26, 1.60, 2.25)
 	if f != null:
 		HallKit.sconce(f, 1.82)
@@ -598,6 +716,8 @@ static func _item(r: Rm, k: String) -> void:
 		"giuong_lon": _bed_gothic(r)
 		"ban_an": _dining(r)
 		"ban_tron": _round_table(r)
+		"ban_dai": _long_table(r)
+		"den_chum": _chandelier(r)
 		"ban_thap": _low_table(r)
 		"ban_viet": _desk(r)
 		"ban_tho": _workbench(r)
@@ -655,7 +775,7 @@ static func _solids(r: Rm) -> void:
 	var W := float(r.home["W"])
 	var D := float(r.home["D"])
 	var y0 := -HouseShell.FLOOR_Y
-	var y1 := y0 + HouseShell.STOREY
+	var y1 := y0 + r.sto
 	for s in 4:
 		var L := (W if s < 2 else D) * 0.5 + 0.15
 		var cuts: Array = []
@@ -691,9 +811,33 @@ static func _solids(r: Rm) -> void:
 		var cs := CollisionShape3D.new()
 		var cv := ConvexPolygonShape3D.new()
 		var dn := Vector3(0, -0.24, 0)
-		cv.points = PackedVector3Array([Vector3(x0 - 0.1, 0, z0), Vector3(x1, 0, z0), Vector3(x0 - 0.1, HouseShell.STOREY, z1), Vector3(x1, HouseShell.STOREY, z1), Vector3(x0 - 0.1, 0, z0) + dn, Vector3(x1, 0, z0) + dn, Vector3(x0 - 0.1, HouseShell.STOREY, z1) + dn, Vector3(x1, HouseShell.STOREY, z1) + dn]) if r.fl > 0 else PackedVector3Array([Vector3(x0 - 0.1, 0, z0), Vector3(x1, 0, z0), Vector3(x0 - 0.1, 0, z1), Vector3(x1, 0, z1), Vector3(x0 - 0.1, HouseShell.STOREY, z1), Vector3(x1, HouseShell.STOREY, z1)])
+		cv.points = PackedVector3Array([Vector3(x0 - 0.1, 0, z0), Vector3(x1, 0, z0), Vector3(x0 - 0.1, r.sto, z1), Vector3(x1, r.sto, z1), Vector3(x0 - 0.1, 0, z0) + dn, Vector3(x1, 0, z0) + dn, Vector3(x0 - 0.1, r.sto, z1) + dn, Vector3(x1, r.sto, z1) + dn]) if r.fl > 0 else PackedVector3Array([Vector3(x0 - 0.1, 0, z0), Vector3(x1, 0, z0), Vector3(x0 - 0.1, 0, z1), Vector3(x1, 0, z1), Vector3(x0 - 0.1, r.sto, z1), Vector3(x1, r.sto, z1)])
 		cs.shape = cv
 		r.body.add_child(cs)
+
+
+## Vách ngăn giữa các phòng: lõi vách, khung cửa gỗ, ngưỡng cửa.
+static func _inner(r: Rm) -> void:
+	var y1 := (r.sto - SLAB if r.fl < int(r.home["floors"]) - 1 else r.h) + 0.03
+	var wd := mt("wood_dark") if r.rank != 1 else mt("wood")
+	var t := HouseRooms.T
+	for p: Dictionary in r.parts:
+		for q: Rect2 in HouseRooms.solid(p):
+			_bx(r, Vector3(q.size.x, y1, q.size.y), Vector3(q.get_center().x, y1 * 0.5, q.get_center().y))
+		var along: bool = p["x"]
+		var bs := Basis(Vector3.UP, PI * 0.5) if along else Basis()
+		for g: Array in p["gaps"]:
+			var c := Vector3(p["at"], 0, g[0]) if along else Vector3(g[0], 0, p["at"])
+			var hw := float(g[1])
+			var put := func(size: Vector3, u: float, y: float, bev: float) -> void:
+				r.b.box(wd, size, Transform3D(bs, c + bs * Vector3(u, y, 0)), bev)
+			_bx(r, Vector3(hw * 2.0, y1 - HouseRooms.HEAD, t), c + Vector3(0, (y1 + HouseRooms.HEAD) * 0.5, 0), bs)
+			for sx: float in [-1.0, 1.0]:
+				put.call(Vector3(0.11, HouseRooms.HEAD + 0.05, t + 0.07), sx * (hw + 0.025), (HouseRooms.HEAD + 0.05) * 0.5, 0.01)
+			put.call(Vector3(hw * 2.0 + 0.26, 0.13, t + 0.09), 0.0, HouseRooms.HEAD + 0.055, 0.015)
+			if r.rank == 2:
+				put.call(Vector3(hw * 2.0 + 0.36, 0.05, t + 0.16), 0.0, HouseRooms.HEAD + 0.145, 0.012)
+			put.call(Vector3(hw * 2.0, 0.02, t + 0.02), 0.0, -0.006, 0.0)
 
 
 static func _wall(r: Rm, s: int, a: float, b: float, y0: float, y1: float) -> void:
@@ -704,14 +848,19 @@ static func _wall(r: Rm, s: int, a: float, b: float, y0: float, y1: float) -> vo
 ## Mặt sàn trừ lỗ thang, thành vài hình chữ nhật.
 static func _around(r: Rm, hl: Rect2) -> Array:
 	var all := r.room
-	if hl.size == Vector2.ZERO:
+	if hl.size == Vector2.ZERO or not all.intersects(hl):
 		return [all]
-	return [Rect2(hl.end.x, all.position.y, all.end.x - hl.end.x, all.size.y),
-		Rect2(all.position.x, all.position.y, hl.size.x, hl.position.y - all.position.y),
-		Rect2(all.position.x, hl.end.y, hl.size.x, all.end.y - hl.end.y)]
+	var out: Array = [Rect2(hl.end.x, all.position.y, all.end.x - hl.end.x, all.size.y),
+		Rect2(hl.position.x, all.position.y, hl.size.x, hl.position.y - all.position.y),
+		Rect2(hl.position.x, hl.end.y, hl.size.x, all.end.y - hl.end.y)]
+	if hl.position.x > all.position.x + 0.01:
+		out.append(Rect2(all.position.x, all.position.y, hl.position.x - all.position.x, all.size.y))
+	return out
 
 
 static func floor_kind(r: Rm) -> String:
+	if r.theme in ["m_sanh", "m_bep", "m_kho"]:
+		return "gach" if r.theme != "m_sanh" else "marble"
 	if r.fl > 0:
 		return ["wood_old", "san_go", "parquet"][r.rank]
 	if r.theme in ["ngu_phu", "nha_nong", "tho_moc"]:
@@ -723,14 +872,17 @@ static func floor_kind(r: Rm) -> String:
 
 static func _floor(r: Rm) -> void:
 	var k := floor_kind(r)
-	var m := GeoKit.mat(k) if k in ["wood_old", "stone_paving"] else mt(k)
+	if k == "marble":
+		for q: Rect2 in _around(r, HouseKit.hole(r.home) if r.fl > 0 else Rect2()):
+			HallKit.tiles(r.at(0, 0), q, 0.58, "marble_w", "marble_b", 0.0)
+	var m := mt("marble_b") if k == "marble" else GeoKit.mat(k) if k in ["wood_old", "stone_paving"] else mt(k)
 	for q: Rect2 in _around(r, HouseKit.hole(r.home) if r.fl > 0 else Rect2()):
-		r.b.box(m, Vector3(q.size.x, 0.02, q.size.y), Transform3D(Basis(), Vector3(q.get_center().x, -0.01, q.get_center().y)), 0.0)
+		r.b.box(m, Vector3(q.size.x, 0.02, q.size.y), Transform3D(Basis(), Vector3(q.get_center().x, -0.01 if k != "marble" else -0.014, q.get_center().y)), 0.0)
 	# Gờ chân tường.
 	var sk := mt(["wood_old", "wood_dark", "phao"][r.rank]) if r.rank > 0 else GeoKit.mat("wood_old")
 	for s in 4:
-		var L := r.hx if s < 2 else r.hz
-		var at := -L
+		var L := r.along(s) + (r.hx if s < 2 else r.hz)
+		var at := r.along(s) - (r.hx if s < 2 else r.hz)
 		for c: Array in _door_cuts(r, s) + [[L + 1.0, 1.0]]:
 			var b := float(c[0]) - float(c[1])
 			if b > at + 0.05:
@@ -744,13 +896,15 @@ static func _door_cuts(r: Rm, s: int) -> Array:
 	for o: Array in r.walls[s]:
 		if o[4] in ["truoc", "sau"]:
 			out.append([o[0], 0.74])
+		elif o[4] == "trong":
+			out.append([o[0], float(o[1]) - 0.02])
 	out.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	return out
 
 
 ## Mặt tường phía trong của một mặt nhà: phần dưới ốp gỗ (nhà thường, nhà giàu), phần trên vôi hoặc giấy gấm, chừa lỗ cửa.
 static func _skin(r: Rm, s: int) -> void:
-	var yt := HouseShell.STOREY - SLAB if r.fl < int(r.home["floors"]) - 1 else (2.91 if _open_roof(r) else CEIL + 0.02)
+	var yt := r.sto - SLAB if r.fl < int(r.home["floors"]) - 1 else (2.91 if _open_roof(r) else r.h + 0.02)
 	var up := TownProps.Geo.new()
 	var low := TownProps.Geo.new()
 	var split := 0.0 if r.rank == 0 or r.theme == "tho_moc" else 0.86
@@ -760,19 +914,35 @@ static func _skin(r: Rm, s: int) -> void:
 		var o := HouseShell.seg_xf(r.home["W"], r.home["D"], q).origin
 		var u := o.x if s < 2 else o.z
 		var L := r.hx if s < 2 else r.hz
-		var a := maxf(u - 1.0, -L)
-		var b := minf(u + 1.0, L)
+		var a := maxf(u - 1.0, r.along(s) - L)
+		var b := minf(u + 1.0, r.along(s) + L)
+		if b < a + 0.01:
+			continue
 		if split > 0.0:
 			_panel(r, low, s, a, b, u, q[3], 0.0, split, 0.012)
 		_panel(r, up, s, a, b, u, q[3], split, yt, 0.008)
-	var hue := absi(hash(str(r.home["id"]) + "mau%d" % r.fl))
+	if not r.segs.any(func(g: Array) -> bool: return int(g[1]) == s):
+		# Vách ngăn: mặt phẳng, chừa khung cửa.
+		var e1 := r.along(s) + (r.hx if s < 2 else r.hz)
+		var e0 := r.along(s) - (r.hx if s < 2 else r.hz)
+		for c: Array in (r.walls[s] as Array) + [[e1 + 1.0, 1.0]]:
+			var hw := float(c[1]) - (0.10 if c.size() > 2 else 0.0)
+			var e2 := minf(float(c[0]) - hw, e1)
+			if split > 0.0 and e2 > e0 + 0.01:
+				_panel(r, low, s, e0, e2, 0.0, "Straight", 0.0, split, 0.012)
+			if e2 > e0 + 0.01:
+				_panel(r, up, s, e0, e2, 0.0, "Straight", split, yt, 0.008)
+			if c.size() > 2:
+				_panel(r, up, s, float(c[0]) - hw, float(c[0]) + hw, 0.0, "Straight", HouseRooms.HEAD, yt, 0.008)
+			e0 = float(c[0]) + hw
+	var hue := absi(hash(str(r.home["id"]) + "mau%d" % (r.fl + r.zi * 7)))
 	var top: Material = mt("voi") if r.rank == 0 else (paper(hue) if r.rank == 2 else tex("beige_wall_001", 2.4, [Color(1.22, 1.29, 1.36), Color(1.20, 1.14, 1.00), Color(0.92, 1.14, 1.22), Color(1.20, 1.08, 1.12)][hue % 4]))
 	TownProps.put(r.b, top, up.arr(), Transform3D())
 	if split > 0.0:
 		TownProps.put(r.b, mt("vach_go") if r.rank == 2 and hue % 3 != 0 else mt(["son_kem", "son_xanh", "wood"][hue % 3]), low.arr(), Transform3D())
 		var rail := mt("wood_dark") if r.rank == 2 else mt("wood")
-		var L := r.hx if s < 2 else r.hz
-		var at := -L
+		var L := r.along(s) + (r.hx if s < 2 else r.hz)
+		var at := r.along(s) - (r.hx if s < 2 else r.hz)
 		for c: Array in _door_cuts(r, s) + [[L + 1.0, 1.0]]:
 			var b := minf(float(c[0]) - float(c[1]), L)
 			if b > at + 0.05:
@@ -780,7 +950,7 @@ static func _skin(r: Rm, s: int) -> void:
 			at = float(c[0]) + float(c[1])
 	if r.rank == 2:
 		var L2 := r.hx if s < 2 else r.hz
-		var f := r.wall_f(s, 0.0)
+		var f := r.wall_f(s, r.along(s))
 		f.box(mt("phao"), Vector3(L2 * 2.0, 0.10, 0.09), Vector3(0, yt - 0.05, 0.045), 0.02)
 		f.box(mt("phao"), Vector3(L2 * 2.0, 0.05, 0.05), Vector3(0, yt - 0.13, 0.025), 0.012)
 
@@ -851,34 +1021,41 @@ static func _ceiling(r: Rm) -> void:
 	if r.fl < int(r.home["floors"]) - 1:
 		# Mặt dưới sàn tầng trên: ván + dầm, chừa lỗ thang.
 		var hl := HouseKit.hole(r.home)
-		var y := HouseShell.STOREY - SLAB
+		var y := r.sto - SLAB
 		var m := mt("tran") if r.rank == 2 else GeoKit.mat("wood_old" if r.rank == 0 else "wood_planks")
 		for q: Rect2 in _around(r, hl):
 			r.b.box(m, Vector3(q.size.x, SLAB - 0.02, q.size.y), Transform3D(Basis(), Vector3(q.get_center().x, y + (SLAB - 0.02) * 0.5, q.get_center().y)), 0.0)
 		if r.rank < 2:
 			var n := maxi(3, int(round(D / 0.85)))
 			for i in n:
-				var z := -r.hz + (i + 0.5) * D / n
-				var x0 := hl.end.x if z > hl.position.y - 0.06 and z < hl.end.y + 0.06 else -r.hx
-				r.b.box(mt("wood_dark"), Vector3(r.hx - x0, 0.13, 0.11), Transform3D(Basis(), Vector3((r.hx + x0) * 0.5, y - 0.06, z)), 0.012)
+				var z := r.zc.y - r.hz + (i + 0.5) * D / n
+				var x1 := r.zc.x + r.hx
+				var x0 := hl.end.x if r.room.intersects(hl) and z > hl.position.y - 0.06 and z < hl.end.y + 0.06 else r.zc.x - r.hx
+				r.b.box(mt("wood_dark"), Vector3(x1 - x0, 0.13, 0.11), Transform3D(Basis(), Vector3((x1 + x0) * 0.5, y - 0.06, z)), 0.012)
+		elif HouseShell.manor(r.home):
+			_rosette(r, y)
 		return
 	if _open_roof(r):
 		# Dầm ngang và nóc phụ: chỗ treo cá khô, hành, áo.
 		var n := maxi(2, int(D / 1.5))
 		for i in n:
-			var z := -r.hz + (i + 0.5) * D / n
-			r.b.box(mt("wood_dark"), Vector3(W + 0.1, 0.17, 0.15), Transform3D(Basis(), Vector3(0, 2.86, z)), 0.02)
-			r.b.beam(mt("wood_dark"), Vector3(0, 2.9, z), Vector3(0, 2.9 + 0.40 * W, z), 0.12, 0.12, 0.012)
+			var z := r.zc.y - r.hz + (i + 0.5) * D / n
+			r.b.box(mt("wood_dark"), Vector3(W + 0.1, 0.17, 0.15), Transform3D(Basis(), Vector3(r.zc.x, 2.86, z)), 0.02)
+			r.b.beam(mt("wood_dark"), Vector3(r.zc.x, 2.9, z), Vector3(r.zc.x, 2.9 + HouseSkin._rise(int(r.home["W"])) - 0.75, z), 0.12, 0.12, 0.012)
 		return
 	var cm := mt("tran") if r.rank == 2 else GeoKit.mat("wood_planks")
-	r.b.box(cm, Vector3(W, 0.04, D), Transform3D(Basis(), Vector3(0, CEIL + 0.02, 0)), 0.0)
+	r.b.box(cm, Vector3(W, 0.04, D), Transform3D(Basis(), Vector3(r.zc.x, r.h + 0.02, r.zc.y)), 0.0)
 	if r.rank < 2:
 		var n := maxi(3, int(D / 1.0))
 		for i in n:
-			r.b.box(mt("wood_dark"), Vector3(W, 0.12, 0.10), Transform3D(Basis(), Vector3(0, CEIL - 0.05, -r.hz + (i + 0.5) * D / n)), 0.012)
+			r.b.box(mt("wood_dark"), Vector3(W, 0.12, 0.10), Transform3D(Basis(), Vector3(r.zc.x, r.h - 0.05, r.zc.y - r.hz + (i + 0.5) * D / n)), 0.012)
 	else:
-		# Hoa thạch cao giữa trần.
-		r.at(0, 0, 0, CEIL - 0.02).lathe(mt("tran"), "am2_hoa", [Vector2(0.0, -0.05), Vector2(0.10, -0.05), Vector2(0.14, -0.02), Vector2(0.30, -0.035), Vector2(0.36, -0.01), Vector2(0.42, 0.02)], 18, Vector3.ZERO)
+		_rosette(r, r.h)
+
+
+## Hoa thạch cao giữa trần.
+static func _rosette(r: Rm, y: float) -> void:
+	r.at(r.zc.x, r.zc.y, 0, y - 0.02).lathe(mt("tran"), "am2_hoa", [Vector2(0.0, -0.05), Vector2(0.10, -0.05), Vector2(0.14, -0.02), Vector2(0.30, -0.035), Vector2(0.36, -0.01), Vector2(0.42, 0.02)], 18, Vector3.ZERO)
 
 
 static func _stairs(r: Rm) -> void:
@@ -888,16 +1065,17 @@ static func _stairs(r: Rm) -> void:
 	var z1 := float(r.stair["z1"])
 	var wd := mt("wood_dark")
 	var st := mt("wood") if r.rank < 2 else mt("wood_dark")
-	var H := HouseShell.STOREY
+	var H := r.sto
+	var sw := x1 - x0
 	var cx := (x0 + x1) * 0.5
 	if r.fl < int(r.home["floors"]) - 1:
-		var n := 14
+		var n := int(roundf(H / 0.21))
 		for i in n:
 			var y := H * (i + 1) / n
 			var z := lerpf(z0, z1, (i + 0.5) / n)
 			if i < n - 1:
-				r.b.box(st, Vector3(STAIR_W - 0.06, 0.035, (z0 - z1) / n + 0.05), Transform3D(Basis(), Vector3(cx, y - 0.018, z)), 0.008)
-			r.b.box(mt("wood") if r.rank > 0 else GeoKit.mat("wood_old"), Vector3(STAIR_W - 0.07, H / n, 0.02), Transform3D(Basis(), Vector3(cx, y - H / n * 0.5 - 0.02, z + (z0 - z1) / n * 0.5 - 0.01)), 0.0)
+				r.b.box(st, Vector3(sw - 0.06, 0.035, (z0 - z1) / n + 0.05), Transform3D(Basis(), Vector3(cx, y - 0.018, z)), 0.008)
+			r.b.box(mt("wood") if r.rank > 0 else GeoKit.mat("wood_old"), Vector3(sw - 0.07, H / n, 0.02), Transform3D(Basis(), Vector3(cx, y - H / n * 0.5 - 0.02, z + (z0 - z1) / n * 0.5 - 0.01)), 0.0)
 		for x: float in [x0 + 0.02, x1 - 0.02]:
 			r.b.beam(wd, Vector3(x, 0.02, z0 + 0.03), Vector3(x, H - 0.08, z1 + 0.04), 0.045, 0.25, 0.008)
 		if r.fl == 0:
@@ -911,14 +1089,15 @@ static func _stairs(r: Rm) -> void:
 		var b := Vector3(x1 - 0.03, 0.94 + H * 0.60, lerpf(z0, z1, 0.60) - 0.04)
 		r.b.box(wd, Vector3(0.09, 1.12, 0.09), Transform3D(Basis(), Vector3(x1 - 0.03, 0.56, z0 + 0.02)), 0.012)
 		r.b.beam(wd, a, b, 0.06, 0.05, 0.012)
-		for i in 5:
-			var t := (i + 0.6) / 5.0 * 0.60
+		var nb := maxi(5, int((z0 - z1) * 0.60 / 0.29))
+		for i in nb:
+			var t := (i + 0.6) / nb * 0.60
 			var p := Vector3(x1 - 0.03, H * t, lerpf(z0, z1, t))
 			r.b.box(wd, Vector3(0.035, 0.90, 0.035), Transform3D(Basis(), p + Vector3(0, 0.46, 0)), 0.0)
 	if r.fl > 0:
 		var hl := HouseKit.hole(r.home)
 		var y := 0.0
-		for q: Array in [[Vector3(hl.end.x + 0.02, y, hl.position.y), Vector3(hl.end.x + 0.02, y, hl.end.y + 0.02)], [Vector3(hl.end.x + 0.02, y, hl.end.y + 0.02), Vector3(-r.hx, y, hl.end.y + 0.02)]].slice(0, 2 if r.fl == int(r.home["floors"]) - 1 else 1):
+		for q: Array in [[Vector3(hl.end.x + 0.02, y, hl.position.y), Vector3(hl.end.x + 0.02, y, hl.end.y + 0.02)], [Vector3(hl.end.x + 0.02, y, hl.end.y + 0.02), Vector3(hl.position.x, y, hl.end.y + 0.02)]].slice(0, 2 if r.fl == int(r.home["floors"]) - 1 else 1):
 			var A: Vector3 = q[0]
 			var B: Vector3 = q[1]
 			r.b.beam(wd, A + Vector3(0, 0.97, 0), B + Vector3(0, 0.97, 0), 0.07, 0.05, 0.012)
@@ -966,8 +1145,7 @@ static func _hearth(r: Rm, fine: bool) -> void:
 		f.box(mt("iron"), Vector3(0.025, 0.26, 0.025), Vector3(sx * 0.24, 0.13, 0.44), 0.0)
 	f.solid(Vector3(w, h, d), Vector3(0, h * 0.5, d * 0.5), false)
 	f.light(Vector3(0, 0.62, d + 0.42), 1.15, 5.0, "lua")
-	r.pts["lua"] = f.p(Vector3(0, 0.14, 0.26))
-	r.pts["lua_yaw"] = f.yaw
+	r.fires.append(f.p(Vector3(0, 0.14, 0.26)))
 	if fine:
 		r.model_at("candle_one", f, Vector3(-w * 0.42, 1.34, 0.36), 0.0, Vector3.ONE, false)
 		r.model_at("candle_one", f, Vector3(w * 0.42, 1.34, 0.36), 0.0, Vector3.ONE, false)
@@ -1188,6 +1366,38 @@ static func _round_table(r: Rm) -> void:
 	f.light(Vector3(0, 1.35, 0), 1.1, 4.8)
 	r.top(f, Vector3(0.20, 0.772, 0.22), "ban")
 	r.top(f, Vector3(-0.22, 0.772, -0.20), "ban")
+
+
+## Bàn tiệc dài của dinh thự: khăn trải, sáu ghế, chân nến bạc.
+static func _long_table(r: Rm) -> void:
+	var w := 2.7
+	var d := 1.0
+	var f := r.middle(w, d, 0.8)
+	if f == null:
+		_round_table(r)
+		return
+	HallKit.table(f, w, d, 0.77, "", "wood_dark")
+	f.box(mt("linen"), Vector3(w - 0.5, 0.008, 0.42), Vector3(0, 0.773, 0), 0.0)
+	for sz: float in [1.0, -1.0]:
+		for i in 3:
+			_seat(r, f, Vector3(-0.86 + 0.86 * i, 0, sz * (d * 0.5 + 0.06)), PI if sz > 0.0 else 0.0, "chair_green")
+	_laid(r, f, 0.772, [Vector3(-0.86, 0, 0.32), Vector3(0, 0, 0.32), Vector3(0.86, 0, 0.32), Vector3(-0.86, 0, -0.32), Vector3(0, 0, -0.32), Vector3(0.86, 0, -0.32)], true)
+	r.model_at("candle_three", f, Vector3(-0.62, 0.777, 0), 0.4, Vector3.ONE, false)
+	r.model_at("candle_three", f, Vector3(0.62, 0.777, 0), 1.1, Vector3.ONE, false)
+	r.model_at("teapot", f, Vector3(0.28, 0.777, 0.05), 0.7, Vector3.ONE, false)
+	f.light(Vector3(0, 1.35, 0), 1.1, 5.0)
+	r.top(f, Vector3(-0.30, 0.777, 0.04), "ban")
+	r.top(f, Vector3(1.12, 0.777, -0.05), "ban")
+	r.top(f, Vector3(-1.12, 0.777, 0.08), "ban")
+
+
+## Đèn chùm giữa trần, cao hơn đầu người.
+static func _chandelier(r: Rm) -> void:
+	var c := r.zc
+	if not r.stair.is_empty():
+		c += Vector2(0.75, 2.4 if r.fl == 0 else 0.0)
+	var top := (r.sto - SLAB if r.fl < int(r.home["floors"]) - 1 else r.h) - 0.02
+	HallKit.chandelier(r.at(c.x, c.y), 2.42, top, 0.46, 6)
 
 
 static func _low_table(r: Rm) -> void:
@@ -1559,7 +1769,7 @@ static func _planks(r: Rm) -> void:
 static func _hung(r: Rm) -> void:
 	var y := 2.77 if _open_roof(r) else r.h - 0.14
 	var z := r.rng.randf_range(-0.3, 0.3) * r.hz
-	var f := r.at(0, z, 0.0)
+	var f := r.at(r.zc.x, r.zc.y + z, 0.0)
 	f.cyl(mt("rope"), Vector3(-r.hx, y - 0.05, 0), Vector3(r.hx, y - 0.05, 0), 0.007, 0.007, 4, true)
 	for i in 6:
 		var x := lerpf(0.0, r.hx - 0.3, (i + 0.5) / 6.0)
@@ -1617,11 +1827,11 @@ static func _curtains(r: Rm) -> void:
 	var m := mt("velvet") if r.rank == 2 else mt("cloth_g" if absi(hash(str(r.home["id"]))) % 2 == 0 else "linen")
 	for q: Array in r.win_f:
 		var s: int = q[0]
-		if q[3] != "" or s == 3 and not r.stair.is_empty():
+		if q[3] != "" or s == 3 and not r.stair.is_empty() and not HouseShell.manor(r.home):
 			continue
 		var f := r.wall_f(s, float(q[1]))
 		var hw := float(q[2])
-		if absf(float(q[1])) + hw + 0.16 > (r.hx if s < 2 else r.hz):
+		if absf(float(q[1]) - r.along(s)) + hw + 0.16 > (r.hx if s < 2 else r.hz):
 			continue
 		var y1 := minf(r.h - 0.14, 2.62)
 		f.cyl(mt("bronze"), Vector3(-hw - 0.14, y1, 0.09), Vector3(hw + 0.14, y1, 0.09), 0.012, 0.012, 6)
@@ -1634,10 +1844,11 @@ static func _curtains(r: Rm) -> void:
 
 static func _rug(r: Rm) -> void:
 	# Thảm nằm ở quãng sàn trống lớn nhất, không đội chân đồ đạc (mỏng 1 cm, đồ kê đè lên mép được).
-	var w := minf(r.hx * 1.0, 2.2)
-	var d := minf(r.hz * 0.9, 1.7)
-	var c := Vector2(0.25, 0) if not r.stair.is_empty() else Vector2.ZERO
-	var hue := absi(hash(str(r.home["id"]) + "tham%d" % r.fl))
+	var big := HouseShell.manor(r.home)
+	var w := minf(r.hx * (1.25 if big else 1.0), 3.6 if big else 2.2)
+	var d := minf(r.hz * (1.25 if big else 0.9), 3.0 if big else 1.7)
+	var c := r.zc + (Vector2(0.75 if big else 0.25, 1.9 if big else 0.0) if not r.stair.is_empty() else Vector2.ZERO)
+	var hue := absi(hash(str(r.home["id"]) + "tham%d" % (r.fl + r.zi * 5)))
 	var pal: Array = [[Color(1.35, 0.62, 0.52), Color(0.62, 0.70, 0.86)], [Color(0.72, 0.84, 1.02), Color(1.30, 0.72, 0.58)], [Color(1.55, 1.18, 0.78), Color(1.20, 0.60, 0.50)]][hue % 3]
 	var f := r.at(c.x, c.y)
 	var cream := tex("rough_linen", 0.5, Color(0.86, 0.70, 0.50))

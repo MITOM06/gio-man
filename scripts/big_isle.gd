@@ -1379,8 +1379,8 @@ func _market_steps(c: Vector2) -> Array:
 ## Căn thứ k của dãy nhà ba căn một bên chợ.
 func _market_house(at: Callable, s: Vector2, sg: float, k: int) -> void:
 	var face := -s * sg
-	var hp: Vector2 = at.call(-12.0 + 14.0 * k, 34.0 * sg)
-	if _house(hp, atan2(face.x, face.y), 6 if k % 2 == 0 else 4, 6, 2 if k != 1 else 1, k != 2, 50 + _market_n):
+	var hp: Vector2 = at.call(-12.0 + 14.0 * k, 35.0 * sg)
+	if _house(hp, atan2(face.x, face.y), 8 if k % 2 == 0 else 6, 8, 2 if k != 1 else 1, k != 2, 50 + _market_n):
 		_market_n += 1
 		houses_built += 1
 
@@ -1416,16 +1416,16 @@ func _hamlet_steps(p: Dictionary) -> Array:
 
 
 func _hamlet_house(c: Vector2, i: int) -> void:
-	var sizes := [[4, 6], [6, 6], [4, 4], [4, 8], [6, 8], [4, 6]]     # chỉ các cỡ nhà có sẵn mái
+	var sizes := [[6, 8], [8, 8], [6, 6], [6, 8], [8, 10], [6, 8]]
 	var a := TAU * i / 6.0 + 0.35
 	var q := c + Vector2.from_angle(a) * (24.0 if i % 2 == 0 else 29.0)
 	var face := (c - q).normalized()
 	if _house(q, atan2(face.x, face.y), int(sizes[i][0]), int(sizes[i][1]), 1 if i % 3 != 1 else 2, i % 2 == 0, 60 + i):
 		houses_built += 1
-		var back := q - face * 5.4
+		var back := q - face * (float(sizes[i][1]) * 0.5 + 1.8)
 		var sd := face.orthogonal()
 		if is_free(back, 1.0):
-			_fence_line(back - sd * 3.6, back + sd * 3.6)
+			_fence_line(back - sd * 4.6, back + sd * 4.6)
 
 
 ## Làng nhà sàn: nhà sàn quây quanh bếp lửa, giàn phơi, lưới; xóm ven đầm thì thêm cầu gỗ ra nước.

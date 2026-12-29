@@ -10615,6 +10615,15 @@ func _run_scenario() -> void:
 			# AF3: vào nhà lớn, việc làm trong nhà, vật ngoài phố (tools/hall_test.gd, chia phần bằng GM_PART). In "HALLS OK".
 			await (load("res://tools/hall_test.gd") as Script).call("run", self)
 			get_tree().quit()
+		"dinhthu":
+			# AQ1: nhà dân, dinh thự không đè nhau, lính, phòng, đồ (tools/dinhthu_test.gd). In "DINHTHU OK".
+			var dt: RefCounted = (load("res://tools/dinhthu_test.gd") as GDScript).new()
+			await dt.call("run", self)
+			get_tree().quit()
+		"nhacam":
+			# AQ1: máy quay trong nhà có giật, có lọt ra ngoài không (tools/nhacam_test.gd). In "NHACAM OK".
+			await (load("res://tools/nhacam_test.gd") as Script).call("run", self)
+			get_tree().quit()
 		"trom":
 			# AM2: vào trộm nhà dân (tools/trom_test.gd, chia phần bằng GM_PART). In "TROM OK".
 			await (load("res://tools/trom_test.gd") as Script).call("run", self)

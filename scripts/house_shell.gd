@@ -9,17 +9,64 @@ const DOOR_AT := Vector3(-0.51, 0.0, -0.08)      # cánh cửa so với đoạn 
 const FLOOR_Y := 0.09                            # mặt sàn tầng trệt so với gốc nhà (gờ móng cao 0,07)
 const STOREY := 3.0
 const CITY_VARIANTS := 4
+## AQ1: dinh thự nhà giàu. variant từ MANOR trở lên là dinh thự (scripts/manor.gd): tầng cao hơn, mặt tiền đối xứng, cửa sau ở bếp.
+const MANOR := 100
+const MANOR_STOREY := 3.6
 
 static var _plans := {}
+
+
+static func manor(h: Dictionary) -> bool:
+	return int(h["variant"]) >= MANOR
+
+
+## Cao một tầng (m): đoạn tường vẫn 3 m, dinh thự có thêm dải tường phía trên.
+static func storey(variant: int) -> float:
+	return MANOR_STOREY if variant >= MANOR else STOREY
+
+
+## Mặt tiền dinh thự: cửa chính giữa, cửa sổ đều nhịp, đối xứng hai bên; góc nhà để tường đặc.
+static func _manor_plan(W: int, D: int, floors: int, variant: int) -> Array:
+	var out: Array = []
+	for f in floors:
+		for side in 4:
+			var n: int = (W if side < 2 else D) / 2
+			for i in n:
+				var q := [f, side, i, "Straight", false, "", MANOR_STOREY]
+				var mid := mini(i, n - 1 - i)          # đếm từ góc vào: hai bên giống nhau
+				if side == 0 and i == n / 2:
+					q[3] = "Door_Flat" if f == 0 else "Window_Wide_Flat"
+					q[5] = "truoc" if f == 0 else ""
+				elif side < 2:
+					# Mặt trước và mặt sau: cửa sổ ở mọi đoạn lẻ tính từ góc.
+					if mid % 2 == 1 or (side == 0 and absi(i - n / 2) == 1):
+						q[3] = "Window_Wide_Flat"
+						q[4] = true
+				elif mid == 1:
+					q[3] = "Window_Wide_Round" if f == 0 and variant % 2 == 0 else "Window_Wide_Flat"
+					q[4] = q[3] == "Window_Wide_Flat"
+				if side == 1 and f == 0 and i == 1:         # cửa sau, bên +X: vào bếp
+					q[3] = "Door_Flat"
+					q[4] = false
+					q[5] = "sau"
+				elif side == 1 and f == 0 and i == n - 2:
+					q[3] = "Window_Wide_Flat"           # cửa sổ phòng ăn phía sau: lối trèo vào
+					q[4] = false
+					q[5] = "so"
+				out.append(q)
+	return out
 
 
 ## Các đoạn tường: [tầng, mặt (0 trước, 1 sau, 2 +X, 3 -X), thứ tự, kiểu, có cánh chớp, lối vào].
 ## Lối vào: "" | "truoc" (cửa chính) | "sau" (cửa sau) | "so" (cửa sổ trệt mở được) | "so_tren" (cửa sổ lầu cạnh thang).
 static func plan(W: int, D: int, floors: int, brick: bool, variant: int, city := false) -> Array:
-	if city:
+	if city and variant < MANOR:
 		variant %= CITY_VARIANTS
 	var key := ("city_" if city else "") + "%d_%d_%d_%s_%d" % [W, D, floors, brick, variant]
 	if _plans.has(key):
+		return _plans[key]
+	if variant >= MANOR:
+		_plans[key] = _manor_plan(W, D, floors, variant)
 		return _plans[key]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(key)
@@ -78,8 +125,31 @@ static func plan(W: int, D: int, floors: int, brick: bool, variant: int, city :=
 	return out
 
 
+## Căn W x D đứng ở p (toạ độ đảo) có cách mọi căn đã có ít nhất `gap` m không (hai hình chữ nhật xoay bất kỳ)? true = chạm.
+static func hits(homes: Array, p: Vector2, yaw: float, W: int, D: int, gap: float) -> bool:
+	var a := [p, Vector2(cos(yaw), -sin(yaw)), (W + gap) * 0.5, (D + gap) * 0.5]
+	for h: Dictionary in homes:
+		var at: Vector3 = h["at"]
+		var y: float = h["yaw"]
+		var b := [Vector2(at.x, at.z), Vector2(cos(y), -sin(y)), (int(h["W"]) + gap) * 0.5, (int(h["D"]) + gap) * 0.5]
+		var d: Vector2 = (b[0] as Vector2) - p
+		if d.length() > 24.0:
+			continue
+		var apart := false
+		for q: Array in [a, b]:
+			for k in 2:
+				var ax: Vector2 = q[1] if k == 0 else (q[1] as Vector2).orthogonal()
+				var r := 0.0
+				for o: Array in [a, b]:
+					r += absf(ax.dot(o[1])) * float(o[2]) + absf(ax.dot((o[1] as Vector2).orthogonal())) * float(o[3])
+				apart = apart or absf(d.dot(ax)) >= r
+		if not apart:
+			return true
+	return false
+
+
 static func ladder(variant: int, city: bool) -> bool:
-	return variant % CITY_VARIANTS == 0 if city else variant % 3 == 0
+	return false if variant >= MANOR else variant % CITY_VARIANTS == 0 if city else variant % 3 == 0
 
 
 ## Thang bên hông đứng ở ranh giữa hai đoạn tường, cạnh cửa sổ lầu mở được (z cục bộ của nhà).
@@ -91,7 +161,7 @@ static func seg_xf(W: int, D: int, q: Array) -> Transform3D:
 	var side := int(q[1])
 	var n: int = (W if side < 2 else D) / 2
 	var off := -n + 1.0 + 2.0 * int(q[2])
-	var y := int(q[0]) * STOREY
+	var y := int(q[0]) * (float(q[6]) if q.size() > 6 else STOREY)
 	match side:
 		0:
 			return Transform3D(Basis(), Vector3(off, y, D * 0.5))
@@ -162,6 +232,8 @@ static func door_part(model: String, glass: bool) -> String:
 
 
 static func front_door(variant: int, city: bool) -> String:
+	if variant >= MANOR:
+		return "Door_4_Flat"
 	return "Door_1_Flat" if city or variant % 2 == 0 else "Door_4_Flat"
 
 
@@ -169,7 +241,7 @@ static func front_door(variant: int, city: bool) -> String:
 
 ## [[loại, biến đổi trong khung nhà]] của một căn.
 static func loose(W: int, D: int, floors: int, brick: bool, variant: int, city: bool) -> Array:
-	var top := floors * STOREY
+	var top := floors * storey(variant)
 	# Khối tối bên trong (để nhìn qua cửa sổ không thấy xuyên nhà).
 	var out: Array = [["dark", Transform3D(Basis().scaled(Vector3(W - 0.7, top - 0.1, D - 0.7)), Vector3(0, top * 0.5, 0))]]
 	for q: Array in plan(W, D, floors, brick, variant, city):

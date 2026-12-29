@@ -215,6 +215,7 @@ func setup(d: Dictionary) -> void:
 	Frost.plan(self)     # tàu kẹt băng, đền tuyết (scripts/frost.gd): chừa chỗ, san nền trước khi dựng đất
 	NorthTribe.plan(self)     # trại du mục Sao Bắc (scripts/north_tribe.gd)
 	IsleSites.plan(self)      # làng, cối xay, nhà nguyện hoang, trại gỗ... (scripts/isle_sites.gd)
+	Manor.plan(self)          # dinh thự nhà giàu ở rìa thị trấn (scripts/manor.gd)
 	# Điểm trên lục địa: mặt đất do mainland.gd dựng theo vùng, ở đây chỉ dựng nhà cửa.
 	if not _main:
 		_build_terrain()
@@ -226,6 +227,7 @@ func setup(d: Dictionary) -> void:
 	_build_biome()
 	if d.has("layout"):
 		Towns.build(self)
+	Manor.build(self)
 	if want_tower:
 		_build_tower(tower_spot)
 	for i in camp_spots.size():
@@ -1851,7 +1853,12 @@ func _step_boxes(h: Dictionary) -> Array:
 		if not q[5] in ["truoc", "sau"]:
 			continue
 		var fixed: bool = q[5] == "truoc" and not h["city"]      # house_mesh đã có sẵn hai bậc
-		var st := HouseShell.steps(self, h["at"], h["yaw"], HouseShell.seg_xf(h["W"], h["D"], q), 1.52 if fixed else 0.43, -0.16 if fixed else 0.07)
+		var z0 := 1.52 if fixed else 0.43
+		var y0 := -0.16 if fixed else 0.07
+		if fixed and HouseShell.manor(h):      # dinh thự: tiền sảnh lát đá, một bậc rộng (ManorSkin._porch)
+			z0 = ManorSkin.PORCH_Z + 0.4
+			y0 = -0.11
+		var st := HouseShell.steps(self, h["at"], h["yaw"], HouseShell.seg_xf(h["W"], h["D"], q), z0, y0)
 		out.append_array(st["boxes"])
 		h["foot_" + str(q[5])] = Vector2(st["z"], st["y"])
 	return out
@@ -2352,17 +2359,17 @@ func _build_port() -> void:
 		[-36.0, 0.0, 8, 8, 2, true, 38, 1],     # quán rượu cuối đường (vào được: scripts/tavern.gd)
 		[26.0, 15.0, 4, 8, 1, true, 1, 0],      # xưởng tàu sát bờ
 		[26.0, -15.0, 4, 8, 1, true, 2, 0],     # kho hàng
-		[10.0, 13.0, 6, 6, 2, false, 3, 0],
-		[10.0, -13.0, 4, 6, 1, false, 4, 0],
-		[-8.0, 14.0, 4, 6, 1, false, 5, 0],
-		[-8.0, -14.0, 6, 8, 2, true, 6, 0],
-		[-24.0, 14.0, 4, 4, 1, false, 7, 0],
-		[-24.0, -14.0, 4, 6, 2, false, 8, 0],
-		[4.0, 30.0, 4, 6, 1, false, 9, 0],
-		[4.0, -30.0, 4, 4, 1, false, 10, 0],
-		[-14.0, 31.0, 4, 4, 1, true, 11, 0],
-		[-14.0, -31.0, 4, 6, 1, false, 12, 0],
-		[-38.0, 20.0, 4, 6, 1, false, 13, 1],
+		[10.0, 15.0, 8, 10, 2, false, 3, 0],    # nhà dân (AQ1): 6-8 m ngang, 8-10 m sâu
+		[10.0, -14.0, 6, 8, 1, false, 4, 0],
+		[-8.0, 14.0, 6, 8, 1, false, 5, 0],
+		[-8.0, -15.0, 8, 10, 2, true, 6, 0],
+		[-24.0, 14.0, 6, 8, 1, false, 7, 0],
+		[-24.0, -14.0, 6, 8, 2, false, 8, 0],
+		[4.0, 31.0, 8, 8, 1, false, 9, 0],
+		[4.0, -31.0, 6, 8, 1, false, 10, 0],
+		[-14.0, 31.0, 6, 8, 1, true, 11, 0],
+		[-14.0, -31.0, 8, 8, 1, false, 12, 0],
+		[-38.0, 20.0, 6, 8, 1, false, 13, 1],
 	]
 	var built := 0
 	var tavern_door := tc - out * 30.0
@@ -2388,7 +2395,7 @@ func _build_port() -> void:
 			continue
 		var hp3: Vector2 = tc + out * float(lot2[0]) + side * lt
 		var face2 := -side * signf(lt)
-		var door := hp3 + face2 * (float(lot2[2]) * 0.5 + 0.4)
+		var door := hp3 + face2 * (float(lot2[3]) * 0.5 + 0.4)
 		var road := tc + out * float(lot2[0]) + side * (signf(lt) * 1.8)
 		if height_local(door.x, door.y) > 1.3:
 			_road_strip([door, road], 2.0)
@@ -2507,11 +2514,11 @@ func _street_lots(lots: Array, rng: RandomNumberGenerator) -> void:
 			for row: Array in rows:
 				var street: float = row[0]
 				var s: float = row[1]
-				var W: int = [4, 4, 6][rng.randi() % 3]
-				var D: int = [6, 6, 8][rng.randi() % 3]
+				var W: int = [6, 6, 8][rng.randi() % 3]
+				var D: int = [8, 8, 10][rng.randi() % 3]
 				# Lô lệch nhau, thỉnh thoảng bỏ trống làm sân / vườn cho phố khỏi đều tăm tắp.
 				var gap := rng.randf() < 0.16
-				var hp: Vector2 = P.call(street + s * (D * 0.5 + rng.randf_range(2.6, 4.4)), b * sg + rng.randf_range(-2.2, 2.2))
+				var hp: Vector2 = P.call(street + s * (D * 0.5 + rng.randf_range(2.6, 4.4)), b * sg + rng.randf_range(-1.4, 1.4))
 				if not is_free(hp, maxf(W, D) * 0.55):
 					continue
 				if gap:
@@ -2527,9 +2534,9 @@ func _street_lots(lots: Array, rng: RandomNumberGenerator) -> void:
 				if _lamp_within(hp, Vector2(W, D).length() * 0.5):      # không xây nhà trùm lên cột đèn đã cắm
 					continue
 				if _merge_house(lots, hp, atan2(face.x, face.y) + rng.randf_range(-0.07, 0.07), W, D, 1 + rng.randi() % 2, rng.randf() < 0.4, rng.randi() % 2):     # ít biến thể: dựng mesh mẫu tốn lúc nạp
-					built_spots.append([hp, maxf(W, D) * 0.6])
+					built_spots.append([hp, maxf(W, D) * 0.56])
 					_blocked.append([hp, maxf(W, D) * 0.75 + 1.0])
-			b += 13.0
+			b += 14.0
 		for street2: float in [STREET_FRONT, STREET_BACK]:
 			_road_strip([P.call(street2, 34.0 * sg), P.call(street2, quay_half * sg)], 3.6)
 		_road_strip([P.call(STREET_BACK, quay_half * sg), P.call(STREET_FRONT, quay_half * sg)], 3.0)
@@ -3974,37 +3981,37 @@ func _build_city() -> void:
 			a += 4.0
 			continue
 		for sx2: float in [-1.0, 1.0]:
-			var W: int = [4, 4, 6][rng.randi() % 3]
-			var D: int = [6, 8][rng.randi() % 2]
+			var W: int = [6, 6, 8][rng.randi() % 3]
+			var D: int = [8, 8, 10][rng.randi() % 3]
 			var face := -side * sx2
 			var hp := _cp(a, sx2 * (4.6 + D * 0.5))
 			_merge_house(lots, hp, atan2(face.x, face.y), W, D, 1 + rng.randi() % 3, rng.randf() < 0.45, variant)
 			variant += 1
-		a += 9.0
+		a += 10.5
 	# Nhà dọc hai phố ngang, mặt tiền quay vào phố.
 	for street: float in [130.0, 192.0]:
 		for sb: float in [-1.0, 1.0]:
-			var b := 17.0
-			while b < 84.0:
+			var b := 20.0
+			while b < 83.0:
 				for sa: float in [-1.0, 1.0]:
-					var W2: int = [4, 6][rng.randi() % 2]
+					var W2: int = [6, 8][rng.randi() % 2]
 					var face2 := out * sa
-					var hp2 := _cp(street + sa * 6.6, sb * b)
-					_merge_house(lots, hp2, atan2(face2.x, face2.y), W2, 6, 1 + rng.randi() % 2, rng.randf() < 0.4, variant)
+					var hp2 := _cp(street + sa * 7.6, sb * b)
+					_merge_house(lots, hp2, atan2(face2.x, face2.y), W2, 8, 1 + rng.randi() % 2, rng.randf() < 0.4, variant)
 					variant += 1
-				b += 9.5
+				b += 10.5
 	# Phố sát tường thành hai bên, chạy từ gần bến vào tới cổng hông.
 	for sw: float in [-1.0, 1.0]:
 		_road_strip([_cp(10.0, sw * 64.0), _cp(124.0, sw * 64.0), _cp(130.0, sw * 70.0)], 3.6)
 		var wa := 18.0
-		while wa < 118.0:
+		while wa < 113.0:
 			for inner: float in [-1.0, 1.0]:
-				var W3: int = [4, 6][rng.randi() % 2]
+				var W3: int = [6, 8][rng.randi() % 2]
 				var face3 := side * sw * inner
-				var hp3 := _cp(wa, sw * (64.0 - inner * 6.4))
-				_merge_house(lots, hp3, atan2(face3.x, face3.y), W3, 6, 1 + rng.randi() % 2, rng.randf() < 0.5, variant)
+				var hp3 := _cp(wa, sw * (64.0 - inner * 7.4))
+				_merge_house(lots, hp3, atan2(face3.x, face3.y), W3, 8, 1 + rng.randi() % 2, rng.randf() < 0.5, variant)
 				variant += 1
-			wa += 10.5
+			wa += 11.5
 	# Kho hàng ven bến, hai bên thị trấn cảng.
 	for sx3: float in [-1.0, 1.0]:
 		for k in 2:
@@ -4099,7 +4106,7 @@ func _build_village() -> void:
 		var off := (-dir).rotated(deg_to_rad(deg)) * _rng.randf_range(16.5, 19.5)
 		var p := vc + off
 		var face := -off.normalized()
-		_merge_house(lots, p, atan2(face.x, face.y), 4, [4, 6][_rng.randi() % 2], 1 + (1 if _rng.randf() < 0.25 else 0), _rng.randf() < 0.3, variant)
+		_merge_house(lots, p, atan2(face.x, face.y), 6, [6, 8][_rng.randi() % 2], 1 + (1 if _rng.randf() < 0.25 else 0), _rng.randf() < 0.3, variant)
 		variant += 1
 	_flush_city(lots)
 	_campfire(_lp(vc, 0.25))
