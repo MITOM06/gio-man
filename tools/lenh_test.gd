@@ -243,6 +243,10 @@ func _main_part() -> void:
 			m0 = f4
 			away = aw
 			break
+	# Thuyền trưởng lùi hẳn ra xa: đo người nấp có bị thấy không, mà tên này hiện ra ngay cạnh thuyền trưởng thì nó thấy thuyền trưởng.
+	var ch_was: Vector3 = ch.global_position
+	var far_at: Vector3 = land.unblock(at - away.normalized() * 32.0)
+	ch.global_position = Vector3(far_at.x, world.terrain_height(far_at) + 0.05, far_at.z)
 	var spy := _foe(m0.position + away.normalized() * 8.5)
 	spy.rotation.y = atan2(-away.x, -away.z)
 	var sneak := ord.seen_from(spy, m0)
@@ -250,8 +254,15 @@ func _main_part() -> void:
 	var plain := ord.seen_from(spy, m0)
 	ord.phase = "creep"
 	_check(sneak <= 3.0 and plain >= 6.0, "khó bị thấy hơn (%.1f m so với %.1f m)" % [sneak, plain])  # no-tr
-	await _wait(1.5)
+	var first := ""
+	for i in 30:
+		await _wait(0.05)
+		if first == "" and (spy.state != "idle" or ord.phase != "creep"):
+			first = "%.2f giây: %s / %s, thanh nghi %.2f, m0 %.1f %s" % [i * 0.05, spy.state, ord.phase, spy.meter, m0.position.distance_to(spy.position), m0.get_meta("cover", "")]
+	if spy.state == "combat" or ord.phase != "creep":
+		print("LENH    lộ: địch %s, nhóm %s, cách từng người %s" % [spy.state, ord.phase, men.map(func(o: Fighter) -> String: return "%.1f%s" % [o.position.distance_to(spy.position), "" if o.has_meta("hid") else " (chưa nấp)"])], ", thuyền trưởng cách %.1f, đo thấy %.1f / giây, lộ ra lúc %s" % [ch.global_position.distance_to(spy.position), spy._sense_player(ch), first])  # no-tr
 	_check(spy.state != "combat" and ord.phase == "creep", "địch cách %.1f m không hay biết, anh em nằm im" % _spread([m0], spy.position))  # no-tr
+	ch.global_position = ch_was
 	_clear_foes()
 	await _wait(0.3)
 	# Địch đi vào giữa: cùng bật dậy.

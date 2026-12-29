@@ -80,6 +80,12 @@ static func one(w: Node, ship_id: String, upg: int, boss_id: String, at: Vector3
 	w.call("on_crew_hired")
 	Game.morale = 100.0
 	var boss: Ship = w.call("spawn_boss", boss_id)
+	# GM_TRUM_HE="máu,sát thương": thử hệ số khác Legends.LIST mà không phải sửa mã (dò cho cân).
+	var he := OS.get_environment("GM_TRUM_HE").split_floats(",", false)
+	if he.size() == 2:
+		boss.max_hp *= he[0] / float(Legends.LIST[boss_id]["hp"])
+		boss.hp = boss.max_hp
+		boss.spec["dmg"] = float(boss.spec["dmg"]) * he[1] / float(Legends.LIST[boss_id]["dmg"])
 	boss.global_position = at + Vector3(0, 0, -420).rotated(Vector3.UP, randf() * TAU)
 	await w.call("_wait", 1.0)
 	var bot := Robot.new(w, me, boss)
@@ -126,6 +132,8 @@ static func one(w: Node, ship_id: String, upg: int, boss_id: String, at: Vector3
 	var res := {"result": out, "t": int(t), "minh": snappedf(me.hp / me.max_hp, 0.01) if out != "lose" and is_instance_valid(me) else 0.0,
 		"trum": snappedf(boss.hp / boss.max_hp, 0.01) if is_instance_valid(boss) and not boss.sinking else 0.0,
 		"loat": bot.shots, "trung": log_d["trung"], "an": log_d["an"], "dam": log_d["dam"], "mat_vi_dam": int(log_d["mat_vi_dam"]), "cach": int(sum_d / maxf(t, 0.1)), "nap": int(bot.braced)}
+	if out == "win" and is_instance_valid(me):
+		me.hp = me.max_hp        # thắng mà tàu còn cháy / thủng thì nó chìm sau đó, cái hồi sinh đè lên trận kế ("thua" ở giây thứ 4)
 	if out == "lose":
 		# Chờ tàu mới hồi sinh xong, kẻo trận sau bị cái hồi sinh trễ đè lên.
 		for k in 300:
