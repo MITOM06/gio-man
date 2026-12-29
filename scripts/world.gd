@@ -13456,7 +13456,11 @@ func _run_scenario() -> void:
 				_enter_sail()
 				sh.global_position = lp + Vector3(0, 0, 700)
 				sh.anchored = true
-				await _wait(1.5)
+				for k in 60:      # trùm dựng dần nhiều khung (AP2)
+					if bosses.get(id) != null:
+						break
+					await _wait(0.2)
+				await _wait(0.5)
 				var b: Ship = bosses.get(id)
 				if b == null:
 					print("LEGEND ", id, " did not appear; open_sea=", is_open_sea(lp, 200.0))

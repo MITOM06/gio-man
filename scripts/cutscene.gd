@@ -370,6 +370,53 @@ func _clear_stage() -> void:
 # ---------- Diễn viên ----------
 
 ## Chỗ đứng trên boong tàu s (toạ độ cục bộ, đã né cột / đồ đạc), trả về toạ độ toàn cục.
+var landed := 0               # số người mình rút về trong cảnh tha tàu (kịch bản thử đọc)
+
+
+## Chỗ đáp và chỗ đứng cho người nhảy từ mạn side sang, gần z0 nhất (toạ độ thế giới): [chỗ đáp, [chỗ đứng...]].
+## Đứng xa trước gần sau để người sau không đi xuyên người trước; đường thẳng từ chỗ đáp tới đó không băng qua ô thang,
+## cột buồm hay đồ trên boong.
+func _landing(s: Ship, side: float, z0: float, n: int) -> Array:
+	var best: Array = [s.visual.to_global(Vector3(side * (ShipLayout.deck_half_width(s.prof, z0) - 0.6), ShipLayout.floor_y(s.prof, 0.0, z0), z0)), []]
+	for i in 25:
+		var za := z0 + ceilf(i * 0.5) * 0.35 * (1.0 if i % 2 == 0 else -1.0)
+		var a := Vector2(side * (ShipLayout.deck_half_width(s.prof, za) - 0.6), za)
+		var spots := _reach(s, a)
+		var got: Array = []
+		for one: Array in spots:
+			if got.size() < n and got.all(func(p: Vector3) -> bool: return p.distance_to(one[1]) > 1.0):
+				got.append(one[1])
+		if got.size() > (best[1] as Array).size():
+			best = [s.visual.to_global(Vector3(a.x, ShipLayout.floor_y(s.prof, a.x, za), za)), got.map(func(p: Vector3) -> Vector3: return s.visual.to_global(p))]
+		if got.size() >= n:
+			break
+	return best
+
+
+## Các chỗ trống trên boong đi thẳng tới được từ a: [[quãng đường, chỗ (cục bộ)]...], xa trước.
+func _reach(s: Ship, a: Vector2) -> Array:
+	var y := ShipLayout.floor_y(s.prof, a.x, a.y)
+	var clear := func(q: Vector2) -> bool:
+		var at := Vector3(q.x, ShipLayout.floor_y(s.prof, q.x, q.y), q.y)
+		return absf(at.y - y) < 0.2 and not ShipLayout.in_hole(s.prof, q.x, q.y) and ShipLayout.is_clear(s.prof, s.obstacles, at)
+	var spots: Array = []
+	if not clear.call(a):
+		return spots
+	for iz in range(-11, 12):
+		for ix in 8:
+			var q := Vector2(a.x - signf(a.x) * ix * 0.55, a.y + iz * 0.5)
+			var d := q.distance_to(a)
+			if d < 0.9 or d > 5.5 or absf(q.x) > ShipLayout.deck_half_width(s.prof, q.y) - 0.45:
+				continue
+			var ok := true
+			for k in range(1, int(d / 0.2) + 2):
+				ok = ok and bool(clear.call(a.lerp(q, minf(k * 0.2 / d, 1.0))))
+			if ok:
+				spots.append([d, Vector3(q.x, ShipLayout.floor_y(s.prof, q.x, q.y), q.y)])
+	spots.sort_custom(func(l: Array, r: Array) -> bool: return l[0] > r[0])
+	return spots
+
+
 func _deck(s: Ship, x: float, z: float) -> Vector3:
 	var hw := ShipLayout.deck_half_width(s.prof, z)
 	var at := Vector3(clampf(x, -hw + 0.3, hw - 0.3), 0, z)
@@ -613,12 +660,19 @@ func _scene_release() -> void:
 	var up := Vector3(0, 0.95, 0)
 	var out := _ship.right() * _side
 	var men: Array = []
-	for i in 5:
+	var land := _landing(_ship, _side, zs, 5)
+	var goals: Array = land[1]
+	var down: Vector3 = land[0]
+	# Trèo qua lan can ngang chỗ đáp, không phải ngang giữa tàu: ở đó có thể là miệng hầm.
+	rail_s = down + out * 0.6
+	rail_f += _ship.visual.global_basis.z * _ship.visual.global_basis.z.dot(rail_s - rail_f) * 0.6
+	for i in goals.size():
 		var start := _deck(_foe, -_side * 0.3 * i, zf + (i - 2) * 0.9)
-		var goal := _deck(_ship, -_side * 0.4 * (i % 3), zs + (i - 2) * 1.2)
-		var h := _actor(Wardrobe.look() if i == 4 else _crew_outfit(i), start, rail_f)
-		men.append([h, [start, rail_f + out * 0.6, rail_f + up, rail_s + up, rail_s - out * 0.7, goal], 0.35 * i])
+		var goal: Vector3 = goals[i]
+		var h := _actor(Wardrobe.look() if i == goals.size() - 1 else _crew_outfit(i), start, rail_f)
+		men.append([h, [start, rail_f + out * 0.6, rail_f + up, rail_s + up, down, goal], 0.35 * i])
 	# Thuỷ thủ được tha đứng dọc mạn phía mình, chừa lối cho người mình rút.
+	landed = men.size()
 	var foes: Array = []
 	var hwf := ShipLayout.deck_half_width(_foe.prof, zf)
 	for i in 5:
@@ -1073,6 +1127,7 @@ func run_test() -> void:
 		_check(get_tree().paused, kind + " thế giới đứng yên")  # no-tr
 		_check(not Input.is_action_pressed("jump") and not Input.is_action_pressed("move_fwd"), kind + " phím giữ đã nhả")  # no-tr
 		var hp0: float = s.hp
+		landed = 99
 		var chp: float = w.character.hp
 		if full:
 			await _wait(3.6)
@@ -1104,6 +1159,7 @@ func run_test() -> void:
 		(bs[["repair", "loot", "quiet", "fleet"].find(kind)] as Button).pressed.emit()
 		await _wait(0.2)
 		_check(state == kind and w.hud.modal == "", kind + " diễn cảnh lựa chọn (state=%s)" % state)  # no-tr
+		_check(landed >= 3, kind + " đủ chỗ trống cho người mình rút về (%d)" % landed)  # no-tr
 		w.call("plunder_choose", kind)   # bấm thêm lần nữa: không được cộng hai lần
 		if full:
 			await _wait(2.2)

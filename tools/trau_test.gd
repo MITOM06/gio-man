@@ -88,6 +88,7 @@ static func one(w: Node, mine: String, foe: String, fac: String, arena: Vector3,
 	e.damaged.connect(func(_s: Ship, _a: float) -> void: hits[0] += 1)
 	await w.get_tree().create_timer(1.0).timeout
 	var t := 0.0
+	w.set("combat_manual", true)       # tàu buôn, hải quân chưa thù thì phải tự bật chiến đấu, không thì cửa pháo đóng lại
 	var wait := 0.0
 	var balls := 0
 	var guns := maxi(me.guns_ready(1).y, 1)
@@ -106,6 +107,8 @@ static func one(w: Node, mine: String, foe: String, fac: String, arena: Vector3,
 			balls += r.x
 		if back and e.can_fire(0):
 			e.fire(0, me.global_position, 2.4)
+	if t >= 260.0 and is_instance_valid(e):
+		print("  het gio: mau %.0f/%.0f, da ban %d vien, trung %d, meta %s, sung %s" % [e.hp, e.max_hp, balls, hits[0], e.get_meta_list(), me.guns_ready(1)])   # no-tr
 	var out := {"loat": float(balls) / guns if not is_instance_valid(e) or e.sinking or e.has_meta("doomed") else 99.0, "trung": float(hits[0]) / maxf(balls, 1), "t": t, "minh": me.hp / me.max_hp if is_instance_valid(me) else 0.0}
 	if is_instance_valid(e):
 		(w.get("enemies") as Array).erase(e)

@@ -85,7 +85,7 @@ var slow_t := 0.0                  # còn bao lâu bị chậm vì đạn xích
 const AMMO_DAMAGE := {"round": 1.0, "chain": 0.4, "heavy": 1.5}
 ## AQ2: ván vỏ đỡ bớt đạn pháo, tàu càng dài vỏ càng dày: phần sát thương còn lại của tàu dài x m và của tàu dài y m
 ## (GM_SCENE=trau: tàu cùng hạng chịu chừng 5–7 loạt mạn trúng tốt; trước đó nâng pháo + đạn nặng thì 2 loạt là chìm).
-const OAK_K := Vector2(1.0, 0.65)
+const OAK_K := Vector2(0.9, 0.55)
 const OAK_LEN := Vector2(18.0, 40.0)
 const HEAVY_LIFE := 2.1            # đạn nặng bay ngắn
 const CHAIN_SLOW := 12.0

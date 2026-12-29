@@ -310,7 +310,7 @@ func _scene_plank() -> void:
 		var go := t0 - (far - flat) / WALK
 		var shot := t0 + flat / WALK + 0.7
 		actors.append({"h": h, "road": road, "go": go, "shot": shot, "len": far, "phase": "wait", "step": 0, "pose": pose, "v": Vector3.ZERO})
-		t0 = shot - 1.5
+		t0 = shot - 0.2        # người trước gục rồi người sau mới bước lên: không ai đứng giữa đường đạn
 	var last: float = (actors[m - 1] as Dictionary)["shot"]
 	lens = last + 3.0
 	_water = Waves.height(tip_g.x, tip_g.z)
@@ -398,7 +398,8 @@ func _step_prisoner(a: Dictionary, t: float, shooter: Human, out: Vector3) -> vo
 					FX.pistol_smoke(_stage, mz, (h.global_position + Vector3(0, 1.2, 0) - mz).normalized())
 				Sfx.play("pistol", h.global_position, 0.0)
 				Sfx.play("death", h.global_position, -4.0, 1.05)
-				FX.blood(_stage, h.global_position + Vector3(0, 1.25, 0), out)
+				# Vệt nhỏ, sẫm: cảnh nhìn từ gần, không xịt như lúc đánh nhau.
+				FX.burst(_stage, h.global_position + Vector3(0, 1.25, 0) + out * 0.12, Color(0.34, 0.02, 0.02, 0.75), 5, out, 28.0, 0.6, 1.6, 0.35, 0.05, 1.2, Vector3(0, -9, 0))
 				h.restart(Human.A_HIT, 0.05)
 		"tip":
 			# Gục về phía trước, gót còn tì đầu ván: con lắc ngược.
