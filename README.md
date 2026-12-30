@@ -2,6 +2,8 @@
 
 Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Silicon). Dựng bằng **Godot 4.7** + GDScript, code 100% do AI viết.
 
+Một vùng biển 39 x 27 km với 46 đảo, 15 cảng và một dải lục địa: lái tàu, đấu pháo, áp mạn, trèo nhà, lẻn vào dinh thự, lặn xác tàu, săn cá, buôn bán và dựng đồn điền.
+
 Bản hiện tại: **0.61.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
 
 | | |
@@ -12,7 +14,8 @@ Bản hiện tại: **0.61.0**. Lịch sử từng bản ở cuối file; việc
 | ![Chòi quan sát](docs/screenshots/06-choi-quan-sat.jpg) | ![Nâng cấp tàu](docs/screenshots/10-nang-cap.jpg) |
 | ![Đám đông ở cảng](docs/screenshots/11-dam-dong.jpg) | ![Pháo đài trên biển](docs/screenshots/12-phao-dai.jpg) |
 | ![Săn cá đuối bằng lao móc](docs/screenshots/13-san-ca.jpg) | ![Đảo núi lửa](docs/screenshots/15-nui-lua.jpg) |
-| ![Hải đồ 16 đảo](docs/screenshots/14-hai-do.jpg) | |
+| ![Đảo Vườn Nho](docs/screenshots/16-vuon-nho.jpg) | ![Vòng đá đứng trên Đảo Vách Gió](docs/screenshots/17-vong-da.jpg) |
+| ![Xóm người sống trong vỏ tàu mắc cạn](docs/screenshots/18-xom-vo-tau.jpg) | ![Hải đồ (ảnh từ bản 0.6)](docs/screenshots/14-hai-do.jpg) |
 
 ## Chơi
 

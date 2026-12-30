@@ -429,12 +429,14 @@ Bản đồ: hải đồ đã rộng 39 x 27 km mà có vùng trống bán kính
 
 - [x] AS1 Hai đảo lớn có cảng: Đảo Vách Gió ở tây bắc (-11300, -11300: vòng đá đứng, tu viện đổ, trạm cá voi, hang) và Đảo Vườn Nho ở bắc (9800, -11200: nhà truyền giáo, trang trại nho, cối xay). Robot đi bộ hết 161 đoạn lối mòn, tới 16/16 nơi, tàu rời bến được. Sửa trên đường đi: lối mòn xuyên gò hang, nhà bến đè lên lối ra hải đăng (`GM_SCENE=daolon GM_PART=duong:<đảo>`)
 - [x] AS2 Sáu đảo nhỏ ở vùng trống (`small_isles.gd`): Đèn Khuya (trạm đèn có nhà người gác), Cờ Vàng (nhà cách ly bỏ hoang), Đá Phiến (mỏ đá có cần cẩu gỗ), Mắc Cạn (xóm người sống trong vỏ tàu), Tháp Gãy (tháp canh gãy bên vách biển), Hòn Khói Cá (xóm hun khói cá) (`GM_SCENE=noidao`)
-- [x] AS3 Dinh thự trên 60 FPS (`house_veil.gd`: tường nhà che phố phía sau). Đo cùng lúc, 1920x1080, đồ hoạ Cao: trong nhà 70,8 → 75,8, ngoài sân 68,3 → 72,0 FPS. Con số 57–58 ghi trước đây chủ yếu do lúc đo máy đang bận, phần tăng thật chỉ chừng 5 FPS
+- [x] AS3 Dinh thự trên 60 FPS (`house_veil.gd`: tường nhà che phố phía sau). Đo cùng lúc, 1920x1080, đồ hoạ Cao: trong nhà 70,8 → 75,8, ngoài sân 68,3 → 72,0 FPS; bản 0.61.0 đã gộp: 73,7 và 76,7. Con số 57–58 ghi trước đây chủ yếu do lúc đo máy đang bận, phần tăng thật chỉ chừng 5 FPS
 - [x] AS4 Áp mạn trên thuyền nhỏ nhất (`boarding2 GM_PART=long GM_SHIP=thuyen_chai GM_TOC=1`): hết đợt mà một người còn đi về chỗ là trận vẫn tính đang chạm nhau nên không ai tràn sang; ra lan can thì cắt đường nhau. Trước 8 trận: 133 giây, dài nhất 234, lặng tới 68. Sau 16 trận: 118 giây, dài nhất 167, lặng tới 16. Tàu lớn `hoang_long` 8 trận: 135 giây, dài nhất 175
 
 ## Lỗi nhỏ còn lại sau 0.61.0 (bộ kịch bản bắt được, đều có từ trước)
 - [ ] Biển sâu sát lục địa: vài chỗ mặt va chạm của lục địa (-26 m) nằm trên đáy tính toán (-66 m), ví dụ (-4371, 1984). Chỉ gặp khi lặn sâu ở đó (`daybien`)
 - [ ] `tratron GM_PART=theo` ở Vọng Hải: robot bám đuôi hay bị phát hiện, 0.60.1 cũng vậy
+- [ ] `tautour`: lúc cả tàu đổi trạm, đôi khi một người kẹt trong lối hẹp (0.60.1 cũng vậy, tàu nào kẹt thì tuỳ lượt). Có thể cùng gốc với `chua`: tàu còn hai người, 2 trên 9 lượt người mang sắt không tới được khẩu pháo
+- [ ] `loimoi`: hai người dân đứng sát nhau thì chữ [F] hay chỉ sang người kia (6 trên 305 người; 0.60.1 là 9)
 - [ ] `aq3`, `dongtac` (mục súng) đo theo giờ thật nên trượt khi máy bận; chạy `--fixed-fps 60` thì đạt
 
 ## Lỗi nhỏ còn lại sau 0.54.0
