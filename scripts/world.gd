@@ -5999,6 +5999,8 @@ func add_port_battery(isl: Island) -> void:
 ## AF5: một đảo lớn (scripts/big_isle.gd) vừa dựng xong nhà cửa (tàu tới gần): nối nó vào các hệ vốn chỉ quét
 ## đảo một lần lúc vào game (đám đông, pháo cảng, đèn đêm, đèn hải đăng, người nhìn theo nhân vật).
 func big_isle_built(isl: Island) -> void:
+	if halls != null:
+		halls.add_isle(isl)
 	if isl.has_port or not isl.walk_pts.is_empty():
 		var cr := Crowd.new()
 		cr.name = "Crowd_" + str(isl.def.get("id", isl.name))

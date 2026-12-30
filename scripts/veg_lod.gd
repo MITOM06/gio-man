@@ -6,7 +6,7 @@ extends Node3D
 ## lại quanh máy quay mỗi khi đi được vài mét, ở luồng phụ, rồi nạp lên GPU rải vài khung vào bộ nút dự phòng và đổi bộ một lượt.
 ## Đổi mức bằng chấm tan trong shader (shaders/veg.gdshaderinc) nên không thấy nhảy hình.
 
-enum { TREE, OAK, PALM, BUSH }
+enum { TREE, OAK, PALM, BUSH, OLIVE, CYPRESS, PINE, HEATH }
 const DIR := "res://assets/nature/trees/"
 ## Loài: tên file, bộ ảnh lá, vỏ (dừa dùng chung một bộ), h / r = cao, bán kính tán (đơn vị mô hình), t = bán kính thân ở tầm ngực, k = tỉ lệ thêm,
 ## hue = kéo sắc lá (tuyến tính): ảnh quét ngả ô-liu, lá vùng nhiệt đới đang mùa phải xanh hơn. Bản gần và ảnh xa nhân cùng một số.
@@ -25,6 +25,12 @@ const SP := [
 	{"n": "bui_a", "h": 0.4437, "r": 0.2764, "t": 0.0, "k": 1.0, "bush": true, "alone": 0},
 	{"n": "bui_b", "h": 0.7301, "r": 0.345, "t": 0.0, "k": 0.72, "bush": true},
 	{"n": "bui_d", "h": 1.0765, "r": 0.3675, "t": 0.0, "k": 0.56, "bush": true, "tint": 0.62, "back": 0.45},
+	# AS1: loài của hai đảo tây bắc, bắc. Dùng lại mô hình quét có sẵn, đổi sắc lá và dáng ("slim" = bóp bề ngang; "r" đã kể slim).
+	{"n": "la_tron", "hue": Vector3(0.98, 0.94, 1.28), "h": 1.40, "r": 0.8831, "t": 0.050, "k": 0.62, "branch": true, "fine": true},        # ô liu: thấp, lá xám bạc
+	{"n": "linh_sam_a", "hue": Vector3(0.74, 0.80, 0.72), "h": 1.40, "r": 0.1570, "slim": 0.64, "t": 0.022, "k": 1.45, "branch": true, "back": 0.30, "cov": 0.14},        # bách: cột lá hẹp, sẫm
+	{"n": "thong_b", "hue": Vector3(0.92, 0.92, 0.88), "h": 1.40, "r": 0.4405, "t": 0.026, "k": 0.72, "branch": true, "back": 0.35, "cov": 0.14},        # thông lùn vì gió
+	{"n": "bui_a", "hue": Vector3(1.55, 0.74, 2.1), "h": 0.4437, "r": 0.2764, "t": 0.0, "k": 0.62, "bush": true, "alone": 0},        # thạch nam: bụi lúp xúp ngả tím nâu
+	{"n": "bui_b", "hue": Vector3(1.25, 0.70, 1.6), "h": 0.7301, "r": 0.345, "t": 0.0, "k": 0.40, "bush": true},
 ]
 const N_FLOAT := 16                        # một cây: 12 số vị trí + 4 số riêng (tuyết, sắc, úa, trống)
 const NEAR := [14.0, 24.0, 34.0]           # theo mức đồ hoạ: bản gần tới đây
@@ -83,6 +89,14 @@ static func pick(kind: int, x: float, z: float, h: float, cold := false) -> int:
 			return 8 if a < 0.42 else (9 if a < 0.72 else 10)
 		BUSH:
 			return 11 if a < 0.40 else (12 if a < 0.68 else 13)
+		OLIVE:
+			return 14
+		CYPRESS:
+			return 15
+		PINE:
+			return 16 if a < 0.72 else 7
+		HEATH:
+			return 17 if a < 0.62 else (18 if a < 0.86 else 12)
 	if cold or h > 118.0 + a * 40.0:
 		var c := _h(x, z, 2.0)
 		return 4 if c < 0.26 else (5 if c < 0.55 else (6 if c < 0.78 else 7))
@@ -101,14 +115,17 @@ static func trunk_r(sp: int, s: float) -> float:
 ## Ghi thêm một cây vào mảng thường (kiểu tham chiếu) out, 16 số một cây.
 static func put(out: Array, sp: int, at: Vector3, yaw: float, s: float, snow := 0.0, dry := 0.25) -> void:
 	var k := s * float(SP[sp]["k"])
-	var cy := cos(yaw) * k
-	var sy := sin(yaw) * k
+	var kx := k * float(SP[sp].get("slim", 1.0))
+	var cy := cos(yaw) * kx
+	var sy := sin(yaw) * kx
 	out.append_array([cy, 0.0, sy, at.x, 0.0, k, 0.0, at.y, -sy, 0.0, cy, at.z, snow, _h(at.x * 3.1, at.z * 2.7, 5.0), dry, 0.0])
 
 
 static func put_xf(out: Array, sp: int, xf: Transform3D, snow := 0.0, dry := 0.25) -> void:
 	var k := float(SP[sp]["k"])
 	var b := xf.basis
+	if SP[sp].has("slim"):
+		b = b * Basis.from_scale(Vector3(SP[sp]["slim"], 1.0, SP[sp]["slim"]))
 	var o := xf.origin
 	out.append_array([b.x.x * k, b.y.x * k, b.z.x * k, o.x, b.x.y * k, b.y.y * k, b.z.y * k, o.y, b.x.z * k, b.y.z * k, b.z.z * k, o.z,
 		snow, _h(o.x * 3.1, o.z * 2.7, 5.0), dry, 0.0])
@@ -490,7 +507,7 @@ static func canopy(groups: Dictionary, base: PackedFloat32Array, w: int, sx: flo
 			continue
 		var a: Array = groups[sp]
 		var rk := float(SP[sp]["r"])
-		var power := 0.5 if sp >= 8 else 0.85        # tán dừa thưa
+		var power := 0.5 if sp >= 8 and sp < 11 else 0.85        # tán dừa thưa
 		for i in range(0, a.size(), N_FLOAT):
 			var x := float(a[i + 3])
 			var z := float(a[i + 11])
