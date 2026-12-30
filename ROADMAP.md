@@ -422,7 +422,15 @@ Mất điện 15:54 29/12 xoá các thư mục làm việc trong `/private/tmp`;
   - Số node khi chơi lâu không tăng dần: `playtest` 40 phút đi từ 41,8k tới 44,9k, cao nhất 46,8k, 0 lỗi
   - Hạn chế: sân và trong dinh thự 57–58 FPS, dưới mốc 60
   - 0.60.1: robot `playtest` không tới sát được ông cào muối là lỗi thật. Bờ đất ruộng muối dốc 60 độ mà người chỉ bước lên được tới 58 độ, nên bờ 30 cm chặn như tường. Hạ còn 55 độ: đi thẳng tới ông từ 24 hướng, trước 11 hướng bị chặn, giờ 3 (vướng đụn muối, xe cút kít)
-- [ ] AR6 Sau khi gộp AR1–AR5: AM4 mở rộng bản đồ
+- [ ] AR6 Sau khi gộp AR1–AR5: AM4 mở rộng bản đồ → làm ở giai đoạn AS
+
+## Giai đoạn AS — làm nốt phần còn mở (Khang giao 30/12: "các phần còn lại làm cho xong luôn đi")
+Bản đồ: hải đồ đã rộng 39 x 27 km mà có vùng trống bán kính 4 đến 6 km, nên **lấp vùng trống, không nới khung** (lưới mây trong save giữ nguyên). Đảo mới nối vào CUỐI `world.islands`, sau bốn đảo lớn cũ: `last_port` trong save là số thứ tự. Không thêm nhiệm vụ mới, không nét châu Á.
+
+- [ ] AS1 Hai đảo lớn có cảng: đảo cao nguyên lộng gió ở tây bắc (-11300, -11300), đảo vườn nho ở bắc (9800, -11200)
+- [ ] AS2 Sáu đảo nhỏ ở vùng trống, mỗi đảo một nét riêng: (13200, -7000), (12600, 4300), (6200, -10700), (17200, 9700), (19700, -4700), (-7000, -9600)
+- [ ] AS3 Dinh thự lên 60 FPS: đứng trong nhà vẫn vẽ 5,7 triệu tam giác, cả phố sau tường (phần còn lại của AP1, AP2)
+- [ ] AS4 Áp mạn trên thuyền nhỏ nhất: người đứng chờ nhau trong lối hẹp; soát lại X10, AQ7
 
 ## Lỗi nhỏ còn lại sau 0.54.0
 - [x] Bám tường rồi treo cứng, giữ S không xuống được (robot gặp ở Vọng Hải). Tường nhà ngang tầm sàn gác bị tính là vách đất vì `terrain_height` trả về cả sàn trong nhà: quanh các vách thử, 128 trên 281 lần bám là kẹt. Giờ chỉ tính đất đá thật, chỗ ngực áp vào phải có chỗ bám, giữ S mà hết chỗ bám thì buông xuống đất. Kịch bản `leo`: 157 lần bám, 0 kẹt
