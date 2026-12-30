@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://lvtywgrnu7on"
-path="res://.godot/imported/03-leo-nha.jpg-1d4f94dae209061bf8a8a2cb888757c5.ctex"
+uid="uid://crcqpfyina8ty"
+path="res://.godot/imported/15-hai-do.jpg-7f0274fce2b5acd9c222823e7e2c7671.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/screenshots/03-leo-nha.jpg"
-dest_files=["res://.godot/imported/03-leo-nha.jpg-1d4f94dae209061bf8a8a2cb888757c5.ctex"]
+source_file="res://docs/screenshots/15-hai-do.jpg"
+dest_files=["res://.godot/imported/15-hai-do.jpg-7f0274fce2b5acd9c222823e7e2c7671.ctex"]
 
 [params]
 

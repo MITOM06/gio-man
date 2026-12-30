@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://vij52c3l8hb3"
-path="res://.godot/imported/06-choi-quan-sat.jpg-aa8d0aef8cad77368f5ec02bf560517e.ctex"
+uid="uid://sqjjxwt8asss"
+path="res://.godot/imported/08-ban-chim.jpg-9beba5a5e15e2ea48f96dbd40eba500d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/screenshots/06-choi-quan-sat.jpg"
-dest_files=["res://.godot/imported/06-choi-quan-sat.jpg-aa8d0aef8cad77368f5ec02bf560517e.ctex"]
+source_file="res://docs/screenshots/08-ban-chim.jpg"
+dest_files=["res://.godot/imported/08-ban-chim.jpg-9beba5a5e15e2ea48f96dbd40eba500d.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dmr1syvf1vdbk"
-path="res://.godot/imported/02-thi-tran.jpg-dfe14e45cda8ce38a6095911abecc864.ctex"
+uid="uid://cb0a6lulutd5d"
+path="res://.godot/imported/13-xac-tau-dam.jpg-b926ffa89926e4fc1eb9a088fd2d2c2c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/screenshots/02-thi-tran.jpg"
-dest_files=["res://.godot/imported/02-thi-tran.jpg-dfe14e45cda8ce38a6095911abecc864.ctex"]
+source_file="res://docs/screenshots/13-xac-tau-dam.jpg"
+dest_files=["res://.godot/imported/13-xac-tau-dam.jpg-b926ffa89926e4fc1eb9a088fd2d2c2c.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bs1qhc5ju3tis"
-path="res://.godot/imported/04-treo-man-tau.jpg-6634a5b896490786a88db76678f14835.ctex"
+uid="uid://ivsv3bb4de10"
+path="res://.godot/imported/05-boong-tau.jpg-a58236ae8d25674fa22e07ca5423f974.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/screenshots/04-treo-man-tau.jpg"
-dest_files=["res://.godot/imported/04-treo-man-tau.jpg-6634a5b896490786a88db76678f14835.ctex"]
+source_file="res://docs/screenshots/05-boong-tau.jpg"
+dest_files=["res://.godot/imported/05-boong-tau.jpg-a58236ae8d25674fa22e07ca5423f974.ctex"]
 
 [params]
 

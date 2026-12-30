@@ -1,0 +1,84 @@
+# Lịch sử bản
+
+Mới nhất ở trên cùng.
+
+- **0.61.0** — tám đảo mới lấp vùng biển trống: Đảo Vách Gió (vòng đá đứng, tu viện đổ, trạm cá voi) và Đảo Vườn Nho (nhà truyền giáo, trang trại nho, hầm rượu, cối xay) có cảng; sáu đảo nhỏ mỗi đảo một nét riêng. Vào dinh thự mượt hơn chừng 5 FPS. Áp mạn thuyền nhỏ không còn cảnh hai bên đứng nhìn nhau.
+- **0.60.1** — sửa lỗi bờ đất ruộng muối chặn người đi bộ như tường (Làng Ruộng Muối và ruộng muối trên hai đảo).
+- **0.60.0** — hoàn thiện cái đã có. Người trên tàu không đi xuyên nhau, không giẫm lên xác; xà buồm hai tàu áp mạn không cắt nhau. Hơn hai chục động tác của người chơi làm lại cho hợp lý (hạ gục lén, ném dao, thổi tiêu, băng bó, ống nhòm, bơi, chết lúc đang leo hay đang nhảy). Dinh thự ở Chu Sa và Vành Ngọc, máy quay trên lầu, nấp trên cát, dân và lính phản ứng với chuyện xảy ra quanh mình. Tàu máy biết nhìn đường, tự thoát cạn, không bắn qua đồng minh; cú đâm tính theo khối lượng, tốc độ và vỏ tàu; ba trùm báo trước cú nguy hiểm. Trận áp mạn đông người nhanh hơn.
+- **0.59.0** — theo góp ý sau 0.58.0. Nhà dân to hơn, nhà giàu là dinh thự nhiều phòng có lính canh, trộm được đồ huyền thoại và tin về kho báu; trong nhà màn hình hết giật. Nhiều sao thì bị treo thưởng, ai cũng săn; tha tàu hoàng gia đi loan tin để giảm sao. Tàu chịu đạn lâu hơn, thưởng sau trận tính theo cỡ tàu, tù binh trên biển bước ván cầu. Hải đồ mới có mây che, phóng to thu nhỏ, sổ bí mật. Đổi vũ khí ở kho trong phòng thuyền trưởng; bánh xe tám lệnh cho lính trên bờ. Động tác leo thang, khom bắn, cá chết làm lại. Hơn trăm tiếng mới, 17 bài nhạc mới. Hết khựng lần đầu gặp vòi rồng, sóng độc; cửa nhà không còn kẹt.
+- **0.58.0** — sóng và bọt nước không còn lọt vào lòng tàu; áp mạn tàu lớn mỗi lúc chỉ chừng 56 người hai bên đánh nhau, ai ngã thì người dưới hầm lên thay; bảng cảng, thuyền phó, hải đồ đang mở tự đổi theo số liệu.
+- **0.57.0** — hết khựng khi tàu địch lại gần và khi viện binh lên boong; đồ hoạ Cao nhanh hơn chừng 20%.
+- **0.56.2** — thuỷ thủ đi vòng gờ gỗ miệng hầm chứ không giẫm lên; không còn ai đứng trạm chắn ngay miệng cầu thang.
+- **0.56.1** — sửa va chạm lúc áp mạn: xác nằm không chồng lên nhau, người né cả chân tay xác, chân không xuyên gỗ miệng hầm; hết cảnh cả đám chạy tại chỗ ở chân cột buồm; thuỷ thủ bị chắn trong lối hẹp biết xin đường.
+- **0.56** — đồn điền, đoàn tàu hàng, điểm quan sát:
+  bốn đồn điền có nhà kho khoá (móc chìa quản kho, cắt dây chuông, khuân hàng, báo động thì viện binh kéo tới); đoàn tàu hàng có hộ tống đi thẳng về cảng; leo tháp, hải đăng, cột buồm thì đảo trong tầm nhìn hiện trên hải đồ; thuỷ thủ hát lúc biển yên; lính trên đất biết đi vòng qua hàng rào; người bưng đồ trong quán hết đứng khựng giữa đường.
+- **0.55** — lén lút trên phố, đảo dày hơn:
+  - Phố và trại: chui vào đống rơm, kéo lính vào rơm, huýt sáo gọi lính tới; đi lẫn giữa dân thì lính khó nhận ra; móc túi; đứng gần nghe lén; hợp đồng bám theo người đưa tin.
+  - Hạ gục: bám dưới mép vách kéo lính ngã xuống, bám lan can tàu địch kéo thuỷ thủ xuống biển, cúi trong bụi kéo lính vào.
+  - 16 nơi mới trên đảo (làng, cối xay gió, nhà nguyện hoang, trại đốn gỗ, vườn cam, lò gốm, ruộng muối), 3 nơi ven đường trên lục địa.
+  - Tiệm trang phục ở bảng cảng: 14 bộ, 5 bậc, mỗi bộ tăng một chỉ số.
+  - Sửa: bám tường treo cứng; áp mạn tàu lớn giằng co 5 đến 8 phút; thuỷ thủ kẹt vì đồng đội đứng chắn, bị nhấc qua miệng hầm; tàu mới hiện ra trước họng súng kẻ vừa bắn chìm mình; bọt nước rời khỏi mạn tàu.
+- **0.54** — đồ hoạ như ngoài đời, đợt 1:
+  - **Cảnh:** ánh sáng, mây, sóng, cây, cỏ, đất, đá làm lại bằng ảnh quét; nhà cửa năm kiểu thuộc địa (vữa, khung gỗ, gạch, ván, đá), đường đá cuội, đồ vật trên phố; gỗ và buồm tàu có vết dùng.
+  - **Người:** hình người, mặt, tóc, vải thật; quân phục riêng cho lính ba nước và băng cướp; bỏ loé trắng khi trúng đòn.
+  - **Động tác:** kiếm đeo hông hoặc lưng, bấm R mới rút; bắn xong nạp đạn từng bước; mở rương, cạy khoá bằng hai tay.
+  - **Tàu:** thêm 10 loại (có tàu hoả công, tàu chở súng cối, xebec có mái chèo); tàu cướp biển boong bừa bộn, màu tối.
+  - **Trộm nhà dân:** cạy cửa hoặc trèo cửa sổ vào lấy đồ, chủ nhà có thể thức giấc.
+  - **Đáy biển:** san hô, tảo, đá, xác tàu, tàn tích dày hơn; 3 hang buôn lậu có lối vào dưới nước và túi khí.
+  - **Quán rượu vào được:** gieo xúc xắc, uống rượu, ẩu đả, nghe lỏm tin.
+- **0.49 – 0.53** — xem các giai đoạn AA đến AH trong [ROADMAP.md](../ROADMAP.md).
+- **0.48** — vùng bản đồ hình chữ nhật (35 × 27 km), đảo trở lại dáng tự nhiên; Băng Hải ở cực bắc (đảo tuyết, mặt biển đóng băng đi bộ được, tuyết rơi); hải đồ có nút ẩn / hiện từng lớp; chỉ leo được chỗ có chỗ bám (thang mạn tàu, thang nhà, vách đá), không đu lên đồ thấp.
+- **0.47** — đổ bộ lính hai bên dai hơn, quân mình áp đảo thì địch mất nhuệ khí và đầu hàng sớm; xuồng nằm giữa boong (tàu lớn hai chiếc); neo sát bờ thì chèo xuồng lên, mang thuỷ thủ theo đánh trên bộ; tàu địch đã chiếm chỉ nổ khi mình lái ra xa.
+- **0.46** — làm mượt cái đã có: người trên boong giữ thăng bằng khi tàu lắc; bơi gấp tốn sức, rơi trên 8 m thì ngã, lao xuống biển nước bắn tung; phố bến đảo cảng có người; chữ hải đồ không đè biểu tượng; mở game có màn chờ và dựng đảo nhanh hơn ~1,8 giây; đứng sát pháo quay ra mạn thì F đứng pháo; lính bị chắn không chạy tại chỗ. 0.47.3: hết đứng hình khi đổ bộ (dò đường có trần thời gian, trận ~110 người từ ~11 lên ~53 FPS); người sống đi qua xác được.
+- **0.45** — chơi thật hơn:
+  - **Người:** máu chỉ tự hồi tới 40%, còn lại dùng băng / thuốc (phím 4), ăn hoặc ngủ; vết thương hiện trên người; thể lực (chạy, chém, lăn, nhảy tốn sức); lịch giả định từ 1/3/1716.
+  - **Săn cá:** xuồng săn gỗ, cá mập và cá voi dựng lại, mở đầu bằng cảnh đứng mũi xuồng cầm lao, giữ chuột gồng lao; chỉ tàu từ Én Biển trở lên mang được xuồng.
+  - **Tàu:** hai tay cầm vành bánh lái; đi tới sát mũi và đuôi; bấm F xuống / lên hầm bằng cảnh phim bước từng bậc.
+  - **Biển:** giông làm tàu lắc cả bốn chiều, tàu nhỏ lắc mạnh hơn; sóng đập mạn; giông đêm vẫn thấy boong.
+  - **Áp mạn:** tàu địch mạnh theo vùng biển, không theo tàu mình; trèo lên hoặc đu xuống theo độ cao boong; lính hai bên đánh qua lại theo đợt; tàu địch cháy rồi mới nổ, nổ lan sát thương.
+  - **Bản đồ:** đảo hình chữ nhật, rộng hơn, thêm 6 đảo; hợp đồng ghi cỡ tàu mục tiêu.
+  - Soát đồ vật / người / xác xuyên nhau; bỏ hiệu ứng tiền bay.
+- **0.44** — động tác chân thật: nhịp chân khớp tốc độ (hết trượt chân), đi lùi khi ngắm, combo chém ba nhát, lính biết đỡ đòn và chém đúng nhịp, ngã vì sức nổ rồi bò dậy, ngủ dậy lồm cồm, động tác ném. Màn hình gọn hơn: điều khiển và nhiệm vụ nằm trong menu Esc.
+- **0.43** — đồ lén lút: ống thổi tiêu (tiêu ngủ, tiêu cuồng), đạn khói, dao ném; súng bắn đuổi và mũi húc hiện trên tàu; thuỷ thủ kẹt đồ đạc thì tự tìm đường vòng.
+- **0.42** — Sửa lỗi chơi thử (đi xuyên người, rời lái vẫn đánh và tự bắn pháo); cảnh quay đầu hàng và xử lý tàu địch; xạ thủ trên cột buồm; pháo cối hiện trên boong; hiệu ứng trúng đòn, đạn rơi nước, khói lửa; làm lại toàn bộ giao diện (`H` mở bảng điều khiển, bỏ thanh máu nổi); thuỷ thủ câu cá sát mạn; bớt đường đi vòng tới lui quanh miệng hầm.
+- **0.41** — Đồi Chè có lối đi giữa các luống; Bạch Cốt chỉ ra khi lại gần hang 1100 m (đường tới Tháp Mỏm Đá đỡ bị chặn); lao từ trên cao xuống hạ gục; huýt sáo dụ lính (T); lính phát hiện xác đồng bọn.
+- **0.40** — giấc ngủ trên tàu không đứng lại khi mở bảng tạm dừng đúng lúc màn tối; robot chơi thử đi vòng vật cản; cả bộ 90 kịch bản sạch.
+- **0.39** — đảo biển có rừng mọc thành cụm, bụi dưới tán và cọ mọc nhóm dọc bờ (nhìn từ biển bớt cảnh cây lẻ).
+- **0.38** — robot chơi thử dài (GM_SCENE=playtest) tìm và sửa 7 lỗi: tàu lớn kẹt đầu cầu tàu khi rời bến, thang mạn thả trúng chân dây buồm, "Cầm lái" bị che, kẹt cứng cạnh luống chè, thú húc người đang leo cao, dân đi lọt vào nhà, trùm tự nổ thùng thuốc thì không tính công.
+- **0.37** — quần áo rộng như vải thật (áo rủ thẳng, quần ống rộng, áo bà ba cho nữ), nón lá có nan tre và quai, giày mũi tròn.
+- **0.36** — đường đất / sân làng lục địa dùng ảnh đất thật; bọt sát mạn tàu mảnh, loang tự nhiên.
+- **0.35** — đêm thấy được mặt biển dưới trăng (có vệt trăng), hoàng hôn hết lốm đốm; đống củi ra màu gỗ.
+- **0.34** — nhanh hơn ~25% ở thị trấn: Cài đặt có "Khử răng cưa" — MetalFX (mặc định: dựng 85% rồi phóng lên, khử răng cưa theo thời gian) hoặc MSAA (nét nhất, nặng như cũ); kịch bản fps đo trung bình mọi khung.
+- **0.33** — người có da, mặt, mắt, tóc, râu (Quaternius Universal Base Characters, CC0), có dân nữ; cốt truyện hồi 2 "Người Sóng Đá" (8 bước qua Kim Sa, Vọng Hải, ba công trình cổ, trùm Sương Ma); luống chè thành bụi lá; súng quay chọn đúng súng gần nhất.
+- **0.32** — đồ hoạ chân thật hơn: ánh sáng ACES + bóng mềm, sương tán xạ, biển phản chiếu trời / nước ven bờ trong / sóng bạc đầu / vệt sau đuôi tàu; vật liệu ảnh chụp cho công trình trên bờ; kiến trúc riêng từng nơi (lò rồng, chùa hai tầng mái, đình, gác chuông + tường thành Vọng Hải, ruộng muối); chạy thử không chiếm màn hình.
+- **0.31** — thế giới rộng hơn (bán kính 9,5 km, thêm đảo, 4 cảng mới), lục địa có thêm 2 thành phố và 3 làng nối bằng đường đất, 7 công trình cổ có câu đố; nhãn hải đồ không còn đè nhau.
+- **0.30** — bản tiếng Anh đầy đủ + giọng hô tiếng Anh (chọn trong cài đặt); cửa hầm kiểu tàu buồm, khoang dưới giống tàu chiến thế kỷ 18; thuỷ thủ vá thân tàu (tới 40%) bằng gỗ + sắt, buồm rách làm chậm tàu và vá bằng vải, pháo bị bắn hỏng sửa bằng sắt hoặc ở xưởng cảng.
+- **0.29** — lục địa Đông Lam và thủ phủ Lam Hải; công trình trên bờ, đáy biển, đồ đạc đảo bớt khối; gài thuốc nổ lên tàu địch; trang trí tàu; chai thư; săn thú trên đảo; cân bằng lại kinh tế theo mô hình vàng / giờ.
+- **0.28** — bơi / lặn không xuyên thân tàu, tàu chìm thẳng; mảnh gỗ văng, lửa phụt nòng, vụ nổ có sóng xung kích và rung màn hình; khoang thuyền trưởng, cửa hầm, pháo sau mọi lỗ pháo tầng dưới.
+- **0.27** — ba quốc gia và ba băng hải tặc, tàu máy tự đánh nhau, lãnh hải trên hải đồ, thùng hàng trôi; cân bằng lại chiến hạm huyền thoại.
+- **0.26** — súng quay ở lan can.
+- **0.25** — vòi rồng và sóng độc trong giông.
+- **0.24** — căn cứ trên Đảo Mỏ Neo.
+- **0.23** — bản đồ kho báu.
+- **0.22** — ba chiến hạm huyền thoại.
+- **0.21** — hạm đội: gửi tàu chiếm được đi chuyến.
+- **0.20** — đạn xích, đạn nặng, thùng thuốc nổ.
+- **0.19** — nấp tránh đạn, ống nhòm, chọn chiến lợi phẩm sau khi chiếm tàu.
+- **0.18** — thuyền phó: 16 người có độ hiếm, lái thay, cộng sức, nâng cấp, mảnh, tàu tướng để săn.
+- **0.17** — chế độ chiến đấu (V) với chuông báo; chỉ khi chiến đấu mới bắn được pháo; khẩu lệnh hô; thuỷ thủ đông thêm 30%, không còn tên.
+- **0.16** — sửa lỗi tìm được khi cho robot chơi thử: tàu chìm / được đón về lúc đang săn cá thì kẹt ở chế độ săn; thuê thêm thuỷ thủ thiếu người trên chòi; camera lắc sau khi đổi tàu hay đi nhanh. Thêm nhắc giảm tốc khi tới cảng / bãi săn; đá ven bờ ra đá thật.
+- **0.15** — lái tàu có quán tính, góc nhìn rộng khi bấm quá nấc buồm; sửa dáng cầm súng; thêm dao, rìu, kiếm dài, súng loe, súng trường; bản đồ nhỏ hình tròn góc trên trái.
+- **0.14** — đồ hoạ: texture ảnh chụp, bầu trời có mây, mặt biển và thân tàu chân thật hơn, cây và thảm cỏ mới, gỗ / sắt trên tàu phân biệt, mưa và bóng buồm hết giả.
+- **0.13** — nhuệ khí thuỷ thủ và phát rượu ở bếp; đặt điểm đến trên hải đồ cho người lái; thuê người ở quán rượu; sửa lỗi: tàu thiếu người không dập lửa, tàu chìm sau khi kẻ bắn biến mất thì không hồi sinh, bảng cảng mất tab khi neo tàu xa.
+- **0.12** — chỉ ngồi khi có ghế thật; đấu súng giữa hai tàu, áp mạn chia nhóm và địch nhảy sang; cháy, thủng, kho thuốc súng nổ; địch đầu hàng, buồng giam, tù binh.
+- **0.11** — sinh hoạt trên tàu lúc biển yên, báo động thì về vị trí; mỗi thuỷ thủ một bộ đồ.
+- **0.10** — pháo nạp từng khẩu bởi tổ hai người, tổ chạy sang mạn đang cần; đạn giết người và làm hỏng pháo; tàu địch có đủ người thật khi lại gần; áp mạn dùng chính người trên tàu địch, người dưới boong chạy lên đánh.
+- **0.9** — thuỷ thủ thật: mỗi người một vị trí, đi lại giữa các tầng, kéo buồm, giữ lái khi bạn rời bánh lái, thế chỗ người chết, thuê ở cảng; bỏ hai thanh nạp pháo; nhẹ máy khi đông người.
+- **0.8** — đi bộ cầu thang xuống từng tầng (bỏ góc nhìn thứ nhất); số tầng và khoang theo cỡ tàu; thân tàu cao và to hơn; thang mạn ở cảng; ngủ trong cabin, kiểm kho.
+- **0.7** — săn cá lớn bằng xuồng và lao móc; tối ưu hiệu năng đợt 1; bảng phím theo chế độ, gợi ý lần đầu.
+- **0.6** — bản đồ lớn gấp đôi (16 đảo: 2 cảng mới, núi lửa, phế tích, hang, rạn đá ngầm, 4 điểm lặn mới); pháo đài bắn sập tháp rồi đổ bộ chiếm; đám đông và lính tuần trong thị trấn; âm thanh môi trường và nhạc theo vùng.
+- **0.5** — đu dây sang tàu, chạy lên tường, nhảy xa, leo mũi / đuôi tàu; ngắm pháo bằng tay, súng mũi, pháo cối, húc; nhiệm vụ, ngày đêm, thời tiết, truy nã, đi nhanh; tài nguyên, chợ, nâng cấp; màn hình bắt đầu, cài đặt, 3 ô lưu; phong cách hình ảnh thống nhất; biển sâu sống động hơn.
+- **0.4** — leo trèo tự do, lên / sang tàu bằng động tác.
+- **0.3** — bơi lặn, điểm lặn xác tàu đắm, cá, cá mập.
+- **0.2** — nhân vật người thật, tàu chi tiết, đi trên boong, leo cột buồm, khoang dưới, lén lút, đấu kiếm, súng kíp, trại hải tặc, tháp quan sát, áp mạn.
+- **0.1** — biển, hải chiến, cảng, 6 thuyền mua được, lên đảo đi bộ.

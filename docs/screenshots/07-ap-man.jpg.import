@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://djprkvinpxihv"
-path="res://.godot/imported/05-leo-mui-tau.jpg-7102b003e92d5951bce5abb68764d561.ctex"
+uid="uid://b0e53bmlh8bkp"
+path="res://.godot/imported/07-ap-man.jpg-1ff0ab83bf06b4a3a88d49c0790621bf.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/screenshots/05-leo-mui-tau.jpg"
-dest_files=["res://.godot/imported/05-leo-mui-tau.jpg-7102b003e92d5951bce5abb68764d561.ctex"]
+source_file="res://docs/screenshots/07-ap-man.jpg"
+dest_files=["res://.godot/imported/07-ap-man.jpg-1ff0ab83bf06b4a3a88d49c0790621bf.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bh7e7pgmxf4bk"
-path="res://.godot/imported/01-man-hinh-bat-dau.jpg-e23f6ac3ad549efb895e1d3549ae0ba0.ctex"
+uid="uid://cfia3wfyjo57u"
+path="res://.godot/imported/09-dinh-thu.jpg-b786b12a16a53ca3058bf22456852030.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/screenshots/01-man-hinh-bat-dau.jpg"
-dest_files=["res://.godot/imported/01-man-hinh-bat-dau.jpg-e23f6ac3ad549efb895e1d3549ae0ba0.ctex"]
+source_file="res://docs/screenshots/09-dinh-thu.jpg"
+dest_files=["res://.godot/imported/09-dinh-thu.jpg-b786b12a16a53ca3058bf22456852030.ctex"]
 
 [params]
 

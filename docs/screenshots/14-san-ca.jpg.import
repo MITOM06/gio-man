@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://wssejclce1q5"
-path="res://.godot/imported/10-nang-cap.jpg-4b9048187dabadaab615853d6052dd03.ctex"
+uid="uid://cubfmb02oaw3"
+path="res://.godot/imported/14-san-ca.jpg-51ba53e416e49a2e1cb93b87e7878f9b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/screenshots/10-nang-cap.jpg"
-dest_files=["res://.godot/imported/10-nang-cap.jpg-4b9048187dabadaab615853d6052dd03.ctex"]
+source_file="res://docs/screenshots/14-san-ca.jpg"
+dest_files=["res://.godot/imported/14-san-ca.jpg-51ba53e416e49a2e1cb93b87e7878f9b.ctex"]
 
 [params]
 

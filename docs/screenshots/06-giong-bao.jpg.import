@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://1hq3fvl36b8b"
-path="res://.godot/imported/07-giong-bao.jpg-2b794d05f5bdd9a0aa2d52c140edbf07.ctex"
+uid="uid://cp88udfwhwg68"
+path="res://.godot/imported/06-giong-bao.jpg-24ba4921f19d171a360b187c875129cc.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/screenshots/07-giong-bao.jpg"
-dest_files=["res://.godot/imported/07-giong-bao.jpg-2b794d05f5bdd9a0aa2d52c140edbf07.ctex"]
+source_file="res://docs/screenshots/06-giong-bao.jpg"
+dest_files=["res://.godot/imported/06-giong-bao.jpg-24ba4921f19d171a360b187c875129cc.ctex"]
 
 [params]
 

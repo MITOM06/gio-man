@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bppbdsvjsbjp2"
-path="res://.godot/imported/14-hai-do.jpg-8ee418cbbc19186324bd13e24905dcd4.ctex"
+uid="uid://chu6eeuqapyxp"
+path="res://.godot/imported/10-trong-dinh-thu.jpg-e53205a524a75261e2a37a579682fafe.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/screenshots/14-hai-do.jpg"
-dest_files=["res://.godot/imported/14-hai-do.jpg-8ee418cbbc19186324bd13e24905dcd4.ctex"]
+source_file="res://docs/screenshots/10-trong-dinh-thu.jpg"
+dest_files=["res://.godot/imported/10-trong-dinh-thu.jpg-e53205a524a75261e2a37a579682fafe.ctex"]
 
 [params]
 

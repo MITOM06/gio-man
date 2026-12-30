@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cy4vt5o0y2eho"
-path="res://.godot/imported/15-nui-lua.jpg-d45e07ce928b77611f1e4c094ee357ec.ctex"
+uid="uid://dbwwna2v10pvj"
+path="res://.godot/imported/03-thi-tran.jpg-452133f71b30c82727363b6da354db07.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/screenshots/15-nui-lua.jpg"
-dest_files=["res://.godot/imported/15-nui-lua.jpg-d45e07ce928b77611f1e4c094ee357ec.ctex"]
+source_file="res://docs/screenshots/03-thi-tran.jpg"
+dest_files=["res://.godot/imported/03-thi-tran.jpg-452133f71b30c82727363b6da354db07.ctex"]
 
 [params]
 

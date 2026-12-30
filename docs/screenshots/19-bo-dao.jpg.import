@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dh7ivtt86whxj"
-path="res://.godot/imported/13-san-ca.jpg-7cdbdc27ea82f263b57ad50f9ea7ee58.ctex"
+uid="uid://bmqxi5pttuyj8"
+path="res://.godot/imported/19-bo-dao.jpg-07f8899e0c8ed68535b046f73b8b4204.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/screenshots/13-san-ca.jpg"
-dest_files=["res://.godot/imported/13-san-ca.jpg-7cdbdc27ea82f263b57ad50f9ea7ee58.ctex"]
+source_file="res://docs/screenshots/19-bo-dao.jpg"
+dest_files=["res://.godot/imported/19-bo-dao.jpg-07f8899e0c8ed68535b046f73b8b4204.ctex"]
 
 [params]
 

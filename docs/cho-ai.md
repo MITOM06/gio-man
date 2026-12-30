@@ -1,6 +1,6 @@
 # Luật chung cho mọi phiên AI làm Gió Mặn
 
-Đọc hết file này trước khi sửa code. Bối cảnh game: `README.md`; việc: `ROADMAP.md`; số đo tốc độ: `docs/perf-2026-12.md`.
+Đọc hết file này trước khi sửa code. Bối cảnh game: `README.md`, chi tiết từng phần: `docs/huong-dan.md`, cấu trúc mã và kịch bản thử: `docs/phat-trien.md`; mỗi bản mới ghi thêm vào đầu `docs/lich-su-ban.md`; việc: `ROADMAP.md`; số đo tốc độ: `docs/perf-2026-12.md`.
 
 ## Hướng
 - Game cướp biển thế giới mở, bối cảnh **châu Âu / châu Mỹ thời thuyền buồm**. Công trình, trang phục, đồ vật không có nét châu Á. Tên địa danh, tên tàu tiếng Việt hiện có thì giữ.
