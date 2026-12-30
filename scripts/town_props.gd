@@ -973,8 +973,9 @@ static func salt_pans(I: Island, bt: GeoKit.Batch, pc: Vector2, out: Vector2, co
 			var dyaw := atan2((p1 - p0).x, (p1 - p0).y)
 			var cs := ConvexPolygonShape3D.new()
 			var L := p0.distance_to(p1) * 0.5 + 0.3
-			cs.points = PackedVector3Array([Vector3(-0.62, -0.3, -L), Vector3(0.62, -0.3, -L), Vector3(-0.28, 0.3, -L), Vector3(0.28, 0.3, -L),
-				Vector3(-0.62, -0.3, L), Vector3(0.62, -0.3, L), Vector3(-0.28, 0.3, L), Vector3(0.28, 0.3, L)])
+			# Dốc 55 độ: người chỉ bước lên được tới 58 độ (Character.floor_max_angle), dốc hơn là bờ 30 cm chặn như tường.
+			cs.points = PackedVector3Array([Vector3(-0.68, -0.3, -L), Vector3(0.68, -0.3, -L), Vector3(-0.26, 0.3, -L), Vector3(0.26, 0.3, -L),
+				Vector3(-0.68, -0.3, L), Vector3(0.68, -0.3, L), Vector3(-0.26, 0.3, L), Vector3(0.26, 0.3, L)])
 			I._add_shape(cs, Transform3D(Basis(Vector3.UP, dyaw), mid))
 	put(bt, mat("earth"), g.arr(), Transform3D.IDENTITY)
 	var centers: Array = []

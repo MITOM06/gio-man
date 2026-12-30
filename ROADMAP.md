@@ -420,7 +420,8 @@ Mất điện 15:54 29/12 xoá các thư mục làm việc trong `/private/tmp`;
 - [x] AR5 Mượt: dựng người và tàu rải nhiều khung, bảng tra mặt boong, kết thúc trận áp mạn 101 ms còn 24 ms
   - FPS (Long Vương, 1920x1080, hai lượt; 0.59.0 trong ngoặc): phố 72 (68), áp mạn 118 người 68 (58), bão 82 (78), căn cứ 73 (73)
   - Số node khi chơi lâu không tăng dần: `playtest` 40 phút đi từ 41,8k tới 44,9k, cao nhất 46,8k, 0 lỗi
-  - Hạn chế: sân và trong dinh thự 57–58 FPS, dưới mốc 60. `playtest` có một lần robot không đi tới sát được ông cào muối ở Ruộng Muối (còn cách 4 m), chưa rõ vì sao
+  - Hạn chế: sân và trong dinh thự 57–58 FPS, dưới mốc 60
+  - 0.60.1: robot `playtest` không tới sát được ông cào muối là lỗi thật. Bờ đất ruộng muối dốc 60 độ mà người chỉ bước lên được tới 58 độ, nên bờ 30 cm chặn như tường. Hạ còn 55 độ: đi thẳng tới ông từ 24 hướng, trước 11 hướng bị chặn, giờ 3 (vướng đụn muối, xe cút kít)
 - [ ] AR6 Sau khi gộp AR1–AR5: AM4 mở rộng bản đồ
 
 ## Lỗi nhỏ còn lại sau 0.54.0

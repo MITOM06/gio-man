@@ -2,7 +2,7 @@
 
 Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Silicon). Dựng bằng **Godot 4.7** + GDScript, code 100% do AI viết.
 
-Bản hiện tại: **0.60.0**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
+Bản hiện tại: **0.60.1**. Lịch sử từng bản ở cuối file; việc sắp làm ở [ROADMAP.md](ROADMAP.md).
 
 | | |
 |---|---|
@@ -238,6 +238,7 @@ Thân tàu, cột buồm, dây, khoang, địa hình đảo và mặt biển sin
 
 - **0.58.0** — sóng và bọt nước không còn lọt vào lòng tàu; áp mạn tàu lớn mỗi lúc chỉ chừng 56 người hai bên đánh nhau, ai ngã thì người dưới hầm lên thay; bảng cảng, thuyền phó, hải đồ đang mở tự đổi theo số liệu.
 - **0.60.0** — hoàn thiện cái đã có. Người trên tàu không đi xuyên nhau, không giẫm lên xác; xà buồm hai tàu áp mạn không cắt nhau. Hơn hai chục động tác của người chơi làm lại cho hợp lý (hạ gục lén, ném dao, thổi tiêu, băng bó, ống nhòm, bơi, chết lúc đang leo hay đang nhảy). Dinh thự ở Chu Sa và Vành Ngọc, máy quay trên lầu, nấp trên cát, dân và lính phản ứng với chuyện xảy ra quanh mình. Tàu máy biết nhìn đường, tự thoát cạn, không bắn qua đồng minh; cú đâm tính theo khối lượng, tốc độ và vỏ tàu; ba trùm báo trước cú nguy hiểm. Trận áp mạn đông người nhanh hơn.
+- **0.60.1** — sửa lỗi bờ đất ruộng muối chặn người đi bộ như tường (Làng Ruộng Muối và ruộng muối trên hai đảo).
 - **0.59.0** — theo góp ý sau 0.58.0. Nhà dân to hơn, nhà giàu là dinh thự nhiều phòng có lính canh, trộm được đồ huyền thoại và tin về kho báu; trong nhà màn hình hết giật. Nhiều sao thì bị treo thưởng, ai cũng săn; tha tàu hoàng gia đi loan tin để giảm sao. Tàu chịu đạn lâu hơn, thưởng sau trận tính theo cỡ tàu, tù binh trên biển bước ván cầu. Hải đồ mới có mây che, phóng to thu nhỏ, sổ bí mật. Đổi vũ khí ở kho trong phòng thuyền trưởng; bánh xe tám lệnh cho lính trên bờ. Động tác leo thang, khom bắn, cá chết làm lại. Hơn trăm tiếng mới, 17 bài nhạc mới. Hết khựng lần đầu gặp vòi rồng, sóng độc; cửa nhà không còn kẹt.
 - **0.57.0** — hết khựng khi tàu địch lại gần và khi viện binh lên boong; đồ hoạ Cao nhanh hơn chừng 20%.
 - **0.56.2** — thuỷ thủ đi vòng gờ gỗ miệng hầm chứ không giẫm lên; không còn ai đứng trạm chắn ngay miệng cầu thang.
