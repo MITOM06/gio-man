@@ -2812,3 +2812,246 @@ msgstr "Footsteps at the door: the owner is back!"
 
 msgid "Địch đang áp sát, lo đánh đã."
 msgstr "An enemy is on top of you. Fight first."
+
+msgid "Đảo Đèn Khuya"
+msgstr "Nightlamp Island"
+
+msgid "Đảo Cờ Vàng"
+msgstr "Yellow Flag Island"
+
+msgid "Đảo Đá Phiến"
+msgstr "Slate Island"
+
+msgid "Đảo Mắc Cạn"
+msgstr "Stranded Island"
+
+msgid "Đảo Tháp Gãy"
+msgstr "Broken Tower Island"
+
+msgid "Hòn Khói Cá"
+msgstr "Fishsmoke Rock"
+
+msgid "Trạm đèn Đảo Đèn Khuya"
+msgstr "Nightlamp Light Station"
+
+msgid "Nhà cách ly Cờ Vàng"
+msgstr "Yellow Flag Lazaretto"
+
+msgid "Mỏ đá phiến"
+msgstr "Slate Quarry"
+
+msgid "Xóm Vỏ Tàu"
+msgstr "Hulk Hamlet"
+
+msgid "Tháp canh gãy"
+msgstr "The Broken Watchtower"
+
+msgid "Xóm Hun Khói"
+msgstr "Smokehouse Hamlet"
+
+msgid "Ông gác đèn"
+msgstr "Lighthouse keeper"
+
+msgid "Ba mươi mốt năm tôi thắp ngọn đèn này. Tắt đúng một đêm, vì cả đảo ngập trong băng, mà đêm đó chẳng có tàu nào."
+msgstr "Thirty-one years I have lit this lamp. It went dark one night only, when the whole island was locked in ice, and no ship came that night."
+
+msgid "Tàu nhìn thấy đèn thì tránh đá ngầm. Còn tôi nhìn thấy tàu thì biết ngoài kia vẫn còn người."
+msgstr "Ships see the light and keep off the rocks. I see the ships and know there are still people out there."
+
+msgid "Cô con gái ông gác đèn"
+msgstr "The keeper's daughter"
+
+msgid "Mỗi tháng một chuyến thuyền chở dầu và bột mì. Trễ một tuần là cha tôi bắt đầu đếm từng củ khoai."
+msgstr "One boat a month brings oil and flour. A week late, and my father starts counting the potatoes one by one."
+
+msgid "Leo lên phòng đèn mà xem. Trời quang thấy được cả núi tuyết phía tây."
+msgstr "Climb up to the lamp room and look. On a clear day you can even see the snowy mountains to the west."
+
+msgid "[F] Xem mấy thùng dầu"
+msgstr "[F] Check the oil barrels"
+
+msgid "Có một thùng rỗng, bên trong là tiền dầu dành dụm qua mùa đông: +%s vàng."
+msgstr "One barrel is empty but for the oil money saved up for winter: +%s gold."
+
+msgid "[F] Đọc sổ trực đèn bỏ quên trên ghế"
+msgstr "[F] Read the lamp log left on the bench"
+
+msgid "Sổ trực ghi giờ từng con tàu đi qua, có con tàu lạ thả neo rồi chèo xuồng vào bờ lúc nửa đêm. Kẹp giữa trang là ít tiền giấy đổi được: +%s vàng."
+msgstr "The log gives the hour of every ship that passed. One stranger dropped anchor and rowed ashore at midnight. Tucked between the pages are a few notes you can exchange: +%s gold."
+
+msgid "Ông thầy thuốc già"
+msgstr "Old physician"
+
+msgid "Ngày trước tàu nào treo cờ vàng phải neo ngoài kia bốn mươi ngày. Ai còn đứng được thì mới cho vào bờ."
+msgstr "In the old days any ship flying the yellow flag had to lie out there for forty days. Only those still on their feet were let ashore."
+
+msgid "Trạm đóng cửa đã lâu, người ta quên mất tôi vẫn còn ở đây. Mà thôi, cây thuốc thì không biết quên."
+msgstr "The station closed long ago and they forgot I was still here. No matter. Healing herbs never forget."
+
+msgid "Bà giữ mộ"
+msgstr "Woman who tends the graves"
+
+msgid "Mộ nào có tên thì tôi sơn lại mỗi mùa xuân. Mộ không tên thì tôi gọi theo tên con tàu họ tới."
+msgstr "The graves with names I repaint every spring. The ones without, I call by the ship they came on."
+
+msgid "Rắc vôi rồi, không lây nữa đâu. Nhưng nắm tay tôi thì người ta vẫn ngại."
+msgstr "They were limed. Nothing to catch any more. Still, people are shy of shaking my hand."
+
+msgid "[F] Vét lòng phiến đá giấm"
+msgstr "[F] Feel inside the vinegar stone"
+
+msgid "Người mua thả tiền vào giấm cho khỏi lây bệnh, có mấy đồng chưa ai dám nhặt: +%s vàng."
+msgstr "Buyers dropped their coins in vinegar to keep the sickness off. Nobody ever dared pick up the last few: +%s gold."
+
+msgid "[F] Lật sổ nhập trạm"
+msgstr "[F] Leaf through the admissions book"
+
+msgid "Dòng cuối ghi tên một thuyền trưởng khai gian hàng hoá, kèm bản vẽ chỗ ông ta giấu đồ. Ngăn bàn còn ít tiền: +%s vàng."
+msgstr "The last line names a captain who lied about his cargo, with a sketch of where he hid it. There is a little money left in the drawer: +%s gold."
+
+msgid "Ông cai mỏ"
+msgstr "Quarry foreman"
+
+msgid "Gõ một nhát mà nghe tiếng chuông là đá lành. Nghe tiếng bộp thì bỏ, trong ruột nó nứt rồi."
+msgstr "Strike it once. If it rings like a bell, the stone is sound. If it thuds, leave it, it is cracked inside."
+
+msgid "Nửa số mái nhà ở các cảng phía bắc lợp bằng đá của đảo này. Ngói cháy được, đá phiến thì không."
+msgstr "Half the roofs in the northern ports are covered with stone from this island. Shingles burn. Slate does not."
+
+msgid "Bác thợ tách phiến"
+msgstr "Slate splitter"
+
+msgid "Đục vào đúng thớ thì khối đá mở ra như lật trang sách. Lệch một ly là thành đá vụn."
+msgstr "Find the grain and the block opens like the page of a book. Miss by a hair and you have gravel."
+
+msgid "Mùa đông nước đóng băng trong khe tự tách đá giùm chúng tôi. Cũng có khi nó tách cả vách xuống đầu."
+msgstr "In winter the water freezes in the cracks and splits the stone for us. Sometimes it brings the whole face down on our heads too."
+
+msgid "Anh đạp bánh xe"
+msgstr "Treadwheel walker"
+
+msgid "Hai người đạp trong bánh xe kéo được khối đá nặng bằng khẩu đại bác. Đạp cả ngày mà vẫn đứng nguyên một chỗ."
+msgstr "Two men walking in the wheel can lift a block as heavy as a cannon. You walk all day and never get anywhere."
+
+msgid "[F] Bới thùng goòng"
+msgstr "[F] Dig through the quarry cart"
+
+msgid "Dưới lớp đá vụn là túi tiền công của ca đêm: +%s vàng."
+msgstr "Under the chippings is a pouch with the night shift's wages: +%s gold."
+
+msgid "[F] Xem hình khắc trên khối đá"
+msgstr "[F] Look at the carving on the block"
+
+msgid "Ai đó khắc hình một vịnh nhỏ với dấu thập lên đá, chưa kịp chở đi. Khe đá bên cạnh nhét ít tiền: +%s vàng."
+msgstr "Someone carved a small bay with a cross on this block before it could be shipped. A little money is pushed into the crack beside it: +%s gold."
+
+msgid "Ông thuyền trưởng mắc cạn"
+msgstr "Stranded captain"
+
+msgid "Con Bà Đầm Biển Cả mắc cạn mười chín năm rồi. Lúc đầu chúng tôi định chờ thuỷ triều lên."
+msgstr "The Lady of the Sea ran aground nineteen years ago. At first we meant to wait for the tide."
+
+msgid "Tàu không đi đâu được nữa, nhưng nó vẫn là tàu. Trên boong tôi vẫn đổi phiên trực, đừng cười."
+msgstr "She is going nowhere, but she is still a ship. I still keep watches on deck, and don't you laugh."
+
+msgid "Bà đầu bếp"
+msgstr "Ship's cook"
+
+msgid "Bếp này là bếp tàu tháo xuống. Nấu cho bốn mươi thuỷ thủ, giờ còn mười hai người, nồi thì vẫn cỡ cũ."
+msgstr "This stove came out of the galley. I used to feed forty sailors. There are twelve of us now, and the pot is still the same size."
+
+msgid "Vào trong mà xem, mát lắm. Mưa thì hứng nước ở boong trên, khỏi đào giếng."
+msgstr "Go in and look, it is lovely and cool. We catch the rain on the upper deck, so there is no need for a well."
+
+msgid "Cậu đan lưới"
+msgstr "Net-mending boy"
+
+msgid "Cháu sinh ra trong phòng thuyền trưởng. Cháu chưa đi biển bao giờ, mà ai cũng bảo cháu lớn lên trên tàu."
+msgstr "I was born in the captain's cabin. I have never been to sea, but everyone says I grew up on a ship."
+
+msgid "[F] Lục chồng hàng cứu từ khoang tàu"
+msgstr "[F] Search the goods saved from the hold"
+
+msgid "Đáy thùng còn túi tiền lương mười chín năm chưa phát: +%s vàng."
+msgstr "At the bottom of a crate is nineteen years of unpaid wages: +%s gold."
+
+msgid "[F] Xem bệ tượng mũi tàu"
+msgstr "[F] Look at the figurehead's base"
+
+msgid "Dưới bệ tượng là ống đồng đựng hải đồ của người lái cũ, quấn trong tấm vải bọc tiền: +%s vàng."
+msgstr "Under the base is a brass tube with the old pilot's chart, wrapped in a cloth full of money: +%s gold."
+
+msgid "Ông lính già giữ tháp"
+msgstr "Old soldier of the tower"
+
+msgid "Tháp đổ đúng đêm tôi đổi phiên. Người trực thay tôi là thằng bạn thân. Từ đó tôi không đổi phiên cho ai nữa."
+msgstr "The tower fell the very night I swapped my watch. The man who took it was my best friend. I have never swapped a watch since."
+
+msgid "Biển ăn vào chân vách mỗi năm một gang. Tôi đo cả rồi, tháp với tôi chắc đi cùng một lúc."
+msgstr "The sea eats a hand's breadth of the cliff every year. I have measured it. The tower and I should go together."
+
+msgid "Cậu nhặt trứng chim"
+msgstr "Egg-gathering boy"
+
+msgid "Hải âu đẻ ở mấy hốc đá dưới kia. Leo xuống thì dễ, leo lên mà không đánh rơi trứng mới khó."
+msgstr "The gulls nest in the holes down there. Climbing down is easy. Climbing back without dropping the eggs is the hard part."
+
+msgid "Đi quá bên kia đồi là thấy khói trại hải tặc. Cháu nhặt trứng bên này thôi."
+msgstr "Go over the hill and you will see the smoke of a pirate camp. I only gather eggs on this side."
+
+msgid "[F] Thò tay vào nòng pháo gỉ"
+msgstr "[F] Reach into the rusty cannon"
+
+msgid "Có người dùng nòng pháo làm chỗ cất tiền: +%s vàng."
+msgstr "Somebody has been keeping money in the barrel: +%s gold."
+
+msgid "[F] Bới tro dưới giỏ lửa"
+msgstr "[F] Dig in the ashes under the beacon"
+
+msgid "Trong lớp tro lẫn một hộp thiếc: bản vẽ các chỗ tuần tra cũ và tiền lương chưa lĩnh: +%s vàng."
+msgstr "There is a tin box in the ashes: a sketch of the old patrol posts and some pay nobody collected: +%s gold."
+
+msgid "Bà coi lò"
+msgstr "Smokehouse woman"
+
+msgid "Gỗ sồi cho màu, gỗ bách xù cho mùi. Đốt nhầm gỗ thông là cá đắng như thuốc."
+msgstr "Oak for the colour, juniper for the smell. Burn pine by mistake and the fish is as bitter as medicine."
+
+msgid "Quần áo tôi giặt mấy cũng còn mùi khói. Chồng tôi đi biển về cứ theo mùi mà tìm nhà."
+msgstr "However much I wash, my clothes smell of smoke. My husband comes home from sea by following his nose."
+
+msgid "Chú mổ cá"
+msgstr "Fish gutter"
+
+msgid "Đầu để nấu súp, gan để thắp đèn, bong bóng để làm keo. Con cá tuyết không bỏ thứ gì."
+msgstr "The head for soup, the liver for the lamp, the swim bladder for glue. Nothing on a cod goes to waste."
+
+msgid "Một sào cá khô đổi được một thùng bột. Tàu đi xa nào cũng phải ghé."
+msgstr "One pole of dried fish buys a barrel of flour. Every ship on a long voyage has to call here."
+
+msgid "Cô treo cá"
+msgstr "Woman hanging fish"
+
+msgid "Buộc đuôi từng đôi rồi vắt lên sào, gió làm nốt phần còn lại. Ba tháng sau cứng như thanh củi."
+msgstr "Tie them in pairs by the tail, throw them over the pole, and the wind does the rest. Three months later they are as hard as firewood."
+
+msgid "Mèo trên đảo béo hơn người."
+msgstr "The cats on this island are fatter than the people."
+
+msgid "Anh chèo thuyền"
+msgstr "Boatman"
+
+msgid "Sương dày thì cứ hít một hơi. Ngửi thấy khói bên nào thì chèo về bên đó."
+msgstr "When the fog is thick, just take a deep breath. Row toward whichever side smells of smoke."
+
+msgid "[F] Lục thùng cá khô"
+msgstr "[F] Search the barrels of dried fish"
+
+msgid "Giữa hai lớp cá khô là gói tiền bọc vải dầu: +%s vàng."
+msgstr "Between two layers of dried fish is some money wrapped in oilcloth: +%s gold."
+
+msgid "[F] Lục xe chở củi"
+msgstr "[F] Search the firewood cart"
+
+msgid "Dưới bó củi bách xù có tấm da vẽ đường vào một bãi vắng, gói kèm ít bạc: +%s vàng."
+msgstr "Under the juniper is a scrap of hide showing the way into a lonely beach, wrapped up with a little silver: +%s gold."

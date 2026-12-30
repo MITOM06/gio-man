@@ -71,7 +71,7 @@ static func run(w: Node) -> void:
 			await t._view(sp + o * (r + 15.0) + sd * 11.0 + Vector3(0, 13, 0), sp + Vector3(0, 1.5, 0), id)
 			await t._view(sp + o * (r - 1.0) - sd * 3.0 + Vector3(0, 2.2, 0), sp + Vector3(0, 2.2, 0) - o * 4.0, id + "_gan")
 			await t._view(sp - o * (r + 4.0) - sd * (r * 0.8) + Vector3(0, 9, 0), sp + Vector3(0, 1.0, 0), id + "_sau")
-		if str(s["kind"]) == "small":
+		if str(IsleSites.SITES[id]["kind"]) == "small":
 			bad += await _small(w, t, check, isl, xf, id)
 		for it: Dictionary in (L["items"] as Array).duplicate():
 			var at: Vector3 = (L["root"] as Node3D).global_transform * (it.at as Vector3)
