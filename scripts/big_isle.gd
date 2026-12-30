@@ -5,6 +5,8 @@ extends Island
 ##   jungle  Đảo Đại Ngàn    rừng núi: làng nhà sàn, thác, đền cổ có hải tặc canh, hang, đỉnh núi nhìn xa
 ##   volcano Đảo Hắc Thạch   núi lửa đá đen, sào huyệt hải tặc: pháo đài, ba trại, hang kho báu, bãi tàu đắm
 ##   atoll   Quần đảo Vành Ngọc  vành san hô quanh đầm nước nông: bến nhỏ của Bạch Hải, xóm ngọc trai, cồn cát giữa đầm
+##   moor    Đảo Vách Gió    (AS1, tây bắc) cao nguyên thạch nam trên vách biển: cảng cá Đông Lam, vòng đá cổ, tu viện đổ, trạm cá voi
+##   vine    Đảo Vườn Nho    (AS1, bắc) đồi thoải nắng gắt: cảng Xích Thạch, nhà truyền giáo, trang trại nho có hầm rượu, cối xay
 ##
 ## Khác đảo thường (island.gd) ở hai chỗ, cả hai để KHÔNG làm chậm lúc vào game:
 ##  1. Mặt đất không dựng một lưới cả đảo: BigTerrain (scripts/big_terrain.gd) chia ô, dựng dần ở luồng phụ khi camera
@@ -74,6 +76,36 @@ const DEFS := [
 			{"id": "mui", "kind": "view", "name": "Mũi Gió", "a": -8.0, "mid": true, "map": true},  # no-tr
 		],
 		"trails": [{"arc": [-112.0, -8.0]}, {"arc": [-8.0, 30.0]}, {"arc": [46.0, 160.0]}, {"arc": [-112.0, -186.0]}]},
+	# AS1 (30/12): hai đảo lấp vùng biển trống phía tây bắc và bắc. "coves" = [góc, nửa rộng (độ)] những chỗ bờ thoải của đảo vách.
+	{"id": "vach_gio", "name": "Đảo Vách Gió", "x": -11300.0, "z": -11300.0, "r": 790.0, "h": 15.0, "seed": 631, "theme": "moor",  # no-tr
+		"port": "Cảng Vách Gió", "port_angle": 55.0, "aspect": 1.25, "chests": 3, "chest_mult": 1.9,  # no-tr
+		"rumor": "Đảo Vách Gió bốn bề là vách đá, chỉ có hai chỗ lên bờ được: bến cá phía đông nam và vụng trạm cá voi. Người ta bảo dưới vòng đá trên cao nguyên có người xưa nằm.",
+		"coves": [[142.0, 13.0]],
+		"peaks": [[-108.0, 0.44, 62.0, 165.0], [-165.0, 0.40, 26.0, 130.0]],
+		"pois": [
+			{"id": "xom", "kind": "hamlet", "name": "Xóm Thạch Thảo", "a": 60.0, "f": 0.34, "h": [14.0, 60.0], "map": true},  # no-tr
+			{"id": "vong", "kind": "circle", "name": "Vòng Đá Đứng", "a": 178.0, "f": 0.30, "h": [20.0, 90.0], "map": true},  # no-tr
+			{"id": "tu_vien", "kind": "abbey", "name": "Tu Viện Đổ", "a": -14.0, "in": 165.0, "h": [18.0, 70.0], "map": true},  # no-tr
+			{"id": "mui", "kind": "view", "name": "Mũi Hải Âu", "a": -58.0, "in": 62.0, "map": true},  # no-tr
+			{"id": "dinh", "kind": "tower", "name": "Đỉnh Lộng Gió", "a": -108.0, "f": 0.44, "map": true},  # no-tr
+			{"id": "tram", "kind": "whaling", "name": "Trạm Cá Voi", "a": 142.0, "in": 44.0, "map": true},  # no-tr
+			{"id": "hang", "kind": "cave", "name": "Hang Sương Muối", "a": 160.0, "f": 0.62, "h": [16.0, 70.0], "map": true},  # no-tr
+			{"id": "trai1", "kind": "camp", "name": "Trại hải tặc", "a": -150.0, "in": 170.0, "h": [18.0, 80.0]},  # no-tr
+		],
+		"trails": [["port", "xom"], ["xom", "tu_vien"], ["tu_vien", "mui"], ["xom", "vong"], ["vong", "dinh"], ["dinh", "mui"], ["vong", "hang"], ["hang", "tram"], ["vong", "trai1"], ["port", "hai_dang"]]},
+	{"id": "vuon_nho", "name": "Đảo Vườn Nho", "x": 9800.0, "z": -11200.0, "r": 750.0, "h": 40.0, "seed": 641, "theme": "vine",  # no-tr
+		"port": "Cảng Vườn Nho", "port_angle": 100.0, "aspect": 1.3, "chests": 3, "chest_mult": 1.7,  # no-tr
+		"rumor": "Rượu Đảo Vườn Nho chở đi khắp ba nước. Bọn buôn lậu lấy trộm từng thùng, giấu ở trại bên bờ bắc.",
+		"peaks": [[-150.0, 0.42, 72.0, 210.0], [-20.0, 0.50, 26.0, 170.0]],
+		"pois": [
+			{"id": "giao", "kind": "mission", "name": "Nhà Truyền Giáo Chuông Vàng", "port": [215.0, -30.0], "map": true},  # no-tr
+			{"id": "nho", "kind": "winery", "name": "Trang Trại Nho Đồi Nắng", "a": 176.0, "f": 0.46, "h": [6.0, 50.0], "map": true},  # no-tr
+			{"id": "coi", "kind": "mill", "name": "Cối Xay Đồi Gió", "a": -8.0, "f": 0.52, "h": [10.0, 70.0], "map": true},  # no-tr
+			{"id": "xom", "kind": "hamlet", "name": "Xóm Ô Liu", "a": -62.0, "f": 0.42, "h": [6.0, 50.0], "map": true},  # no-tr
+			{"id": "dinh", "kind": "tower", "name": "Đỉnh Nắng Gắt", "a": -150.0, "f": 0.42, "map": true},  # no-tr
+			{"id": "trai1", "kind": "camp", "name": "Trại buôn lậu", "a": -98.0, "in": 130.0},  # no-tr
+		],
+		"trails": [["port", "giao"], ["giao", "nho"], ["giao", "coi"], ["coi", "xom"], ["giao", "xom"], ["nho", "dinh"], ["xom", "trai1"], ["port", "hai_dang"]]},
 ]
 
 ## Người ở từng nơi: [tên vai, [câu nói]]. Chữ hiện qua tr() ở npc.gd (msgid trong i18n/en_world.po).
@@ -99,6 +131,30 @@ const FOLK := {
 		["Thợ lặn ngọc trai", ["Nước đầm trong, lặn một hơi là thấy đáy. Ngọc thì phải có duyên.", "Cồn Cát Trắng giữa đầm có xác tàu cũ. Từ cầu gỗ bơi ra một quãng là tới."]],
 		["Bà vá lưới", ["Tàu lớn không vào được đầm đâu, cửa đầm hẹp lắm. Neo ngoài bến rồi đi bộ sang."]],
 		["Ông lão Vành Ngọc", ["Bọn hải tặc dựng trại ở dải cát phía nam. Dân xóm chẳng ai dám qua đó."]],
+	],
+	"vach_gio/xom": [
+		["Bà chăn cừu", ["Trên này gió thổi quanh năm. Cây nào mọc cao quá đầu người là gió bẻ.", "Đi đêm thì theo lối mòn mà đi. Lạc ra mép vách là không có tiếng kêu đâu."]],
+		["Thợ cắt than bùn", ["Than bùn cắt mùa hè, phơi tới thu mới đốt được. Khói nó ám cả vào áo.", "Vòng Đá Đứng có từ đời nào không ai biết. Cừu cũng chẳng chịu vào giữa vòng."]],
+		["Cô đan áo len", ["Mỗi nhà một kiểu vặn thừng. Người đi biển có mệnh hệ gì, nhìn áo là biết con nhà ai."]],
+	],
+	"vach_gio/tram": [
+		["Ông trưởng trạm cá voi", ["Mỡ cá voi nấu trong hai cái chảo kia. Đèn đường ở các cảng lớn đều thắp bằng dầu của trạm này.", "Hàng dầu nặng, đường mòn thì dốc. Tàu nhỏ vào vụng chở là tiện nhất."]],
+		["Thợ phóng lao", ["Nó lặn thì đếm tới một nghìn. Nó nổi lên ngay dưới xuồng thì khỏi đếm.", "Cổng xương kia là hàm con cá lớn nhất tôi từng thấy."]],
+		["Chị nấu mỡ", ["Mùi này ngửi ba ngày là quen. Người trên xóm thì mười năm vẫn chưa quen."]],
+	],
+	"vuon_nho/giao": [
+		["Cha xứ Chuông Vàng", ["Chuông này đúc bằng đồng nhặt từ một tàu đắm. Tiếng nó ấm hơn chuông nhà thờ lớn.", "Cửa nhà nguyện không khoá. Ai mệt thì vào ngồi, không phải đọc kinh."]],
+		["Chị trồng cam", ["Cam trong sân trồng cho thuỷ thủ. Đi biển lâu mà thiếu nó là rụng hết răng."]],
+	],
+	"vuon_nho/nho": [
+		["Bà chủ trang trại", ["Nho đồi phía tây ngọt hơn vì nắng chiều. Rượu để hầm đủ ba năm mới được mở.", "Đồi này đất khô, rễ nho phải ăn sâu. Cây khổ thì rượu mới ngon."]],
+		["Người coi hầm rượu", ["Vào hầm thì nhớ cúi đầu. Trong đó hè hay đông cũng mát như nhau.", "Tháng nào cũng thiếu vài thùng. Bọn ở trại bờ bắc lấy chứ ai."]],
+		["Anh tỉa nho", ["Tỉa tay phải, giữ tay trái, mắt nhìn chồi. Cứ thế từ sáng tới chiều."]],
+	],
+	"vuon_nho/xom": [
+		["Ông ép dầu ô liu", ["Cây ô liu sau nhà già hơn cả cái cảng. Năm nào cũng còn sai quả.", "Lên Đỉnh Nắng Gắt thì đi qua trang trại nho. Nhớ mang theo nước."]],
+		["Bà nướng bánh", ["Bột lấy ở Cối Xay Đồi Gió, dầu lấy trong xóm. Bánh nóng chấm dầu là đủ bữa."]],
+		["Cậu bé chăn dê", ["Dê nhà cháu hay chui vào ruộng nho. Bà chủ bên đó đuổi cả dê lẫn cháu."]],
 	],
 }
 
@@ -132,6 +188,10 @@ var _peaks: Array = []           # [Vector2 tâm, cao, 2 * sigma^2, tầm (bình
 var _ridge := FastNoiseLite.new()
 var _falls: Array = []           # [Vector2 chỗ nước đổ, hướng xuôi, độ hạ, khe dài tới đâu (m)]
 var _passes: PackedFloat32Array = PackedFloat32Array()
+var _coves: Array = []           # đảo vách (moor): [góc giữa (rad), nửa rộng, vành chuyển] những cung bờ thoải
+var fields: Array = []           # đảo nho (vine): ruộng nho [Vector2 tâm, hướng luống, dài, rộng]
+var cliff_most := 4              # số vách đá quét tối đa mỗi ô 256 m
+var _plant_kind: Array = Mainland.VEG_KIND       # loại cây 0..3 của veg_kind() -> nhóm loài VegLod
 var _ring_phase := Vector2.ZERO
 var _cone_r := 600.0
 var _gflat := {}
@@ -277,6 +337,37 @@ func _plan_theme() -> void:
 			_ring_phase = Vector2(fmod(seed_i * 1.37, TAU), fmod(seed_i * 2.11, TAU))
 			for a: float in def.get("passes", []):
 				_passes.append(deg_to_rad(a))
+		"moor":
+			_wob_m = 120.0
+			_rough = 9.0
+			veg_n = 1500
+			cliff_most = 9
+			_plant_kind = [VegLod.PINE, VegLod.PINE, VegLod.PINE, VegLod.HEATH]
+			_c_sand = Color(0.60, 0.57, 0.50)
+			_c_wet = Color(0.40, 0.39, 0.36)
+			_c_grass = Color(0.36, 0.41, 0.21)
+			_c_grass2 = Color(0.35, 0.37, 0.215)
+			_c_woods = Color(0.33, 0.30, 0.235)      # mảng thạch nam
+			_c_rock = Color(0.40, 0.40, 0.39)
+			_c_dirt = Color(0.40, 0.34, 0.26)
+			_c_earth = Color(0.43, 0.38, 0.29)
+			# Bờ thoải: trước bến (rộng hơn dãy phố) và các vụng khai trong "coves".
+			if has_port or def.has("port"):
+				_coves.append([deg_to_rad(float(def["port_angle"])), atan2(quay_half + 90.0, radius * 0.72), 0.24])
+			for cv: Array in def.get("coves", []):
+				_coves.append([deg_to_rad(float(cv[0])), deg_to_rad(float(cv[1])), 0.16])
+		"vine":
+			_wob_m = 120.0
+			veg_n = 900
+			_plant_kind = [VegLod.OLIVE, VegLod.CYPRESS, VegLod.CYPRESS, VegLod.BUSH]
+			_c_sand = Color(0.88, 0.79, 0.61)
+			_c_wet = Color(0.64, 0.56, 0.42)
+			_c_grass = Color(0.43, 0.46, 0.22)
+			_c_grass2 = Color(0.41, 0.43, 0.20)
+			_c_woods = Color(0.36, 0.39, 0.19)
+			_c_rock = Color(0.54, 0.49, 0.41)
+			_c_dirt = Color(0.62, 0.48, 0.33)
+			_c_earth = Color(0.60, 0.47, 0.32)
 	for pk: Array in def.get("peaks", []):
 		var dir := Vector2.from_angle(deg_to_rad(float(pk[0])))
 		var c := dir * (extent(dir) * float(pk[1]))
@@ -327,6 +418,8 @@ func _raw_height(x: float, z: float) -> float:
 	var h := 0.3 + 2.9 * smoothstep(0.0, 42.0, s)
 	if theme == "volcano":
 		return h + _cone_h(x, z, d, s)
+	if theme == "moor":
+		h = _cliff_h(x, z, s)
 	var n := _noise.get_noise_2d(x, z) * 0.5 + 0.5
 	h += pow(n, 1.6) * _hill * smoothstep(50.0, 400.0, s)
 	if _rough > 0.0:
@@ -350,6 +443,25 @@ func _raw_height(x: float, z: float) -> float:
 			var k := exp(-across * across / 3600.0) * smoothstep(ft, 70.0, sqrt(d2))
 			h -= float(_falls[2]) * smoothstep(-4.5, 4.5, along) * k
 	return h
+
+
+## Đảo vách: bờ dựng đứng từ mép nước lên cao nguyên (24-38 m); riêng cung trước bến và các vụng thì thoải thành thung lũng.
+func _cliff_h(x: float, z: float, s: float) -> float:
+	var top := 24.0 + 14.0 * (_forest.get_noise_2d(x * 0.35, z * 0.35) * 0.5 + 0.5)
+	var h := 0.3 + top * smoothstep(1.0, 25.0, s)
+	var k := _cove_k(atan2(z, x))
+	if k > 0.0:
+		h = lerpf(h, 0.3 + 2.9 * smoothstep(0.0, 42.0, s) + (top - 2.9) * smoothstep(52.0, 330.0, s), k)
+	return h
+
+
+## 1 = giữa cung bờ thoải, 0 = vách.
+func _cove_k(ang: float) -> float:
+	var k := 0.0
+	for c: Array in _coves:
+		var da := absf(wrapf(ang - float(c[0]), -PI, PI)) - float(c[1])
+		k = maxf(k, smoothstep(float(c[2]), 0.0, da))
+	return k
 
 
 ## Nón núi lửa quanh tâm đảo: miệng tròn (bán kính 0,13 r) lõm xuống hồ dung nham, sườn sần sùi.
@@ -560,6 +672,18 @@ func tcol(x: float, z: float, h: float, slope: float) -> Color:
 		"atoll":
 			if h < 0.4:
 				c = Color(0.94, 0.90, 0.78).lerp(Color(0.80, 0.78, 0.66), smoothstep(-1.0, -5.0, h))
+		"moor":
+			# Chỗ gió quật trơ đá, đỉnh cao nhiều đá hơn.
+			c = c.lerp(_c_rock, smoothstep(0.30, 0.62, _ridge.get_noise_2d(x * 1.3 + 90.0, z * 1.3)) * smoothstep(18.0, 60.0, h) * 0.85)
+		"vine":
+			# Đất vàng lộ ra từng khoảnh, ruộng nho xới đất.
+			c = c.lerp(_c_dirt, smoothstep(0.30, 0.62, _ridge.get_noise_2d(x * 0.8, z * 0.8)) * smoothstep(5.0, 12.0, h) * 0.40)
+			for fd: Array in fields:
+				var q: Vector2 = Vector2(x, z) - (fd[0] as Vector2)
+				var fx: Vector2 = fd[1]
+				var fe := maxf(absf(q.dot(fx)) - float(fd[2]) * 0.5, absf(q.dot(fx.orthogonal())) - float(fd[3]) * 0.5)
+				if fe < 3.0:
+					c = c.lerp(_c_dirt, smoothstep(3.0, -1.5, fe) * 0.6)
 		"trade":
 			# Đất đồi đỏ lộ ra từng mảng.
 			c = c.lerp(_c_dirt, smoothstep(0.25, 0.6, _ridge.get_noise_2d(x * 0.7, z * 0.7)) * smoothstep(5.0, 12.0, h) * 0.45)
@@ -610,9 +734,14 @@ func cliff_ok(x: float, z: float, r: float) -> bool:
 
 ## Độ che nền của rừng (0..1), liền mạch giữa các ô (big_terrain.gd). Gọi được từ luồng phụ.
 func wood_shade(x: float, z: float, h: float) -> float:
-	if _grass_k <= 0.0 or h < 4.0 or veg_blocked(x, z, 2.0, true):
+	if _grass_k <= 0.0 or h < 4.0 or theme == "moor" or veg_blocked(x, z, 2.0, true):
 		return 0.0
 	return smoothstep(0.02, 0.32, _forest.get_noise_2d(x, z)) * 0.5
+
+
+## Nhóm loài (VegLod) của một loại cây 0..3 do veg_kind() trả về.
+func plant_of(kind: int) -> int:
+	return _plant_kind[kind]
 
 
 ## Loại cây / đá (chỉ số trong Mainland.VEG: 0, 1 cây lá; 2 dừa; 3 bụi; 4 đá) cho một điểm thử, -1 = không.
@@ -633,6 +762,24 @@ func veg_kind(x: float, z: float, h: float, slope: float, roll: float) -> int:
 			if roll < 0.3 and h > 2.4:
 				return 3
 			return 4 if roll > 0.992 else -1
+		"moor":
+			if h < 3.2:
+				return 4 if roll > 0.985 else -1
+			# Thông lùn chỉ mọc thành khoảnh trong thung lũng khuất gió; còn lại là thạch nam và đá.
+			if slope < 0.5 and h < 34.0 and _cove_k(atan2(z, x)) > 0.6 and _ridge.get_noise_2d(x * 0.9, z * 0.9 + 400.0) > 0.22 and roll < 0.16:
+				return 0
+			if roll > 0.975:
+				return 4
+			return 3 if slope < 0.7 and roll < lerpf(0.03, 0.50, fk) else -1
+		"vine":
+			if h > 4.6 and slope < 0.55:
+				if roll < lerpf(0.012, 0.20, fk):
+					return 0
+				if roll > 0.988:
+					return 1
+			if h > 2.6 and slope < 0.7 and roll > 0.90 and roll < 0.95:
+				return 3
+			return 4 if roll > 0.975 and roll < 0.988 and (slope > 0.2 or h < 3.0 or h > 60.0) else -1
 	if h < 12.0 and h > 1.5 and slope < 0.45 and roll < (0.1 if h < 5.0 else 0.03):
 		return 2
 	if h > 3.6 and slope < 0.62:
@@ -655,6 +802,12 @@ func veg_far(x: float, z: float, h: float, slope: float, roll: float) -> int:
 			return -1
 		"atoll":
 			return 2 if h > 1.7 and roll < 0.3 else -1
+		"moor":
+			return 0 if h > 3.2 and h < 34.0 and slope < 0.5 and _cove_k(atan2(z, x)) > 0.6 and _ridge.get_noise_2d(x * 0.9, z * 0.9 + 400.0) > 0.22 and roll < 0.7 else -1
+		"vine":
+			if h < 4.6 or slope > 0.55:
+				return -1
+			return 1 if roll > 0.95 else (0 if roll < lerpf(0.05, 0.75, smoothstep(0.02, 0.32, _forest.get_noise_2d(x, z))) else -1)
 	var fk := smoothstep(0.02, 0.32, _forest.get_noise_2d(x, z))
 	if h > 3.6 and roll < fk * 0.95 + (0.3 if theme == "jungle" else 0.04):
 		return 0 if _ridge.get_noise_2d(x * 1.7, z * 1.7) > -0.1 + (fk - 0.5) * 0.6 else 1
@@ -888,7 +1041,61 @@ func _plan_pois() -> void:
 				e["dir"] = p.normalized()
 			"crater":
 				e["r"] = radius * 0.16
+			"circle":
+				_flat(p, 46.0, _avg_h(p, 14.0), 17.0)
+				_clear(p, 19.0)
+				_blocked.append([p, 17.0])
+				e["r"] = 20.0
+			"abbey", "mission", "winery", "mill":
+				# [bán kính phẳng, vành hoà, chừa cây, r]
+				var z4: Array = {"abbey": [29.0, 62.0, 33.0, 32.0], "mission": [30.0, 62.0, 34.0, 33.0], "winery": [31.0, 64.0, 33.0, 32.0], "mill": [18.5, 46.0, 22.0, 21.0]}[kind]
+				_flat(p, z4[1], clampf(_avg_h(p, 20.0), 3.6, 90.0), z4[0])
+				_clear(p, z4[2])
+				_blocked.append([p, float(z4[0]) + 2.0])
+				e["r"] = z4[3]
+				e["dir"] = _first_dir(p, str(sp["id"]))
+				if kind != "abbey":
+					_gadd(_gearth, p, z4[0], [p, z4[0], float(z4[0]) * 0.55, 0.6])
+				if kind == "winery":
+					_plan_fields(p, e["dir"])
+			"whaling":
+				_flat(p, 52.0, 2.9, 25.0)
+				_clear(p, 34.0)
+				_blocked.append([p, 29.0])
+				_gadd(_gearth, p, 30.0, [p, 28.0, 14.0, 0.7])
+				e["dir"] = p.normalized()
+				e["r"] = 31.0
 		pois.append(e)
+
+
+## Hướng từ p về nơi đầu tiên có lối mòn nối tới (cảng hoặc nơi đã xếp trước đó); không có thì về tâm đảo.
+func _first_dir(p: Vector2, id: String) -> Vector2:
+	for t: Variant in def.get("trails", []):
+		if t is Array and (str(t[0]) == id or str(t[1]) == id):
+			var o := str(t[1]) if str(t[0]) == id else str(t[0])
+			if o == "port":
+				return (_cp(52.0, 0.0) - p).normalized()
+			if not poi(o).is_empty():
+				return ((poi(o)["pos"] as Vector2) - p).normalized()
+	return -p.normalized()
+
+
+## Ruộng nho quanh sân trang trại: sáu thửa chữ nhật, luống chạy xuôi về phía sân, chừa đường xe giữa các thửa.
+func _plan_fields(c: Vector2, dir: Vector2) -> void:
+	for k in 6:
+		var u := dir.rotated(PI / 3.0 * (k + 0.5))
+		var q := c + u * 66.0
+		var lo := 1e9
+		var hi := -1e9
+		for j in 8:
+			var p := q + Vector2.from_angle(TAU * j / 8.0) * 26.0
+			lo = minf(lo, _raw_height(p.x, p.y))
+			hi = maxf(hi, _raw_height(p.x, p.y))
+		if lo < 3.4 or hi - lo > 20.0:
+			continue
+		fields.append([q, u, 44.0, 40.0])
+		_clear(q, 30.0)
+		_blocked.append([q, 29.0])
 
 
 ## Mũi đất cho hải đăng của cảng: chọn chỗ bờ nhô ra nhất hai bên cảng rồi đắp một ụ đất cao sát mép nước
@@ -901,7 +1108,9 @@ func _plan_light() -> void:
 		var da := lerpf(0.42, 1.25, float(i / 2) / 23.0) * (1.0 if i % 2 == 0 else -1.0)
 		var dir := Vector2.from_angle(oa + da)
 		var r := coast_r(dir)
-		var c := dir * (r - 11.0)
+		var c := dir * (r - (46.0 if theme == "moor" else 11.0))      # đảo vách: đèn đứng trên mép vách, không đục bờ
+		if theme == "moor" and _cove_k(dir.angle()) > 0.0:
+			continue
 		if c.distance_to(town_center) < quay_half + 90.0 or _raw_height(c.x, c.y) < 0.3:
 			continue
 		var clash := false
@@ -916,7 +1125,7 @@ func _plan_light() -> void:
 			best = c
 	if best_s < -1e8:
 		return
-	_flat(best, 24.0, 4.2)
+	_flat(best, 24.0, _avg_h(best, 9.0) if theme == "moor" else 4.2, 13.0 if theme == "moor" else -1.0)
 	_clear(best, 22.0)
 	pois.append({"id": "hai_dang", "kind": "light", "name": "", "pos": best, "map": false, "spec": {}, "r": 14.0})
 
@@ -934,7 +1143,7 @@ func _trail_end(id: String, toward := Vector2.INF) -> Vector2:
 	# Lối mòn dừng trước cửa hang / cổng pháo đài (phía đất liền) / vũng thác, không đâm vào lưng công trình.
 	match str(p["kind"]):
 		"cave":
-			return c + (p["dir"] as Vector2) * 15.0
+			return c + (toward - c).normalized() * CAVE_R if _behind_cave(p, toward) else c + (p["dir"] as Vector2) * 15.0
 		"fort":
 			return c - (p["dir"] as Vector2) * (FORT_R + 2.0)
 		"falls":
@@ -944,6 +1153,18 @@ func _trail_end(id: String, toward := Vector2.INF) -> Vector2:
 			var gd: Vector2 = p["dir"]
 			var td := gd if toward == Vector2.INF else (toward - c).normalized()
 			return c + (gd if td.dot(gd) > 0.5 else td) * 21.0
+		"circle", "winery":
+			return c + ((toward - c).normalized() if toward != Vector2.INF else Vector2.RIGHT) * (15.0 if str(p["kind"]) == "circle" else 27.0)
+		"abbey", "mission", "mill":
+			# Dừng ở vòng ngoài; _ring_way() nối vòng quanh tới trước cổng, không cắt qua công trình.
+			return c + ((toward - c).normalized() if toward != Vector2.INF else p["dir"]) * (float(p["r"]) + 3.0)
+		"whaling":
+			return c - (p["dir"] as Vector2) * 27.0
+		"light":
+			# Nhà gác đèn đứng ngay cuối lối: dừng trước sân.
+			return c + (toward - c).normalized() * 17.0 if theme == "vine" and toward != Vector2.INF else c
+		"view":
+			return c + (toward - c).normalized() * 3.5 if toward != Vector2.INF else c      # dừng trước cột cờ
 	return c
 
 
@@ -951,6 +1172,9 @@ func _trail_end(id: String, toward := Vector2.INF) -> Vector2:
 func manor_ok(c: Vector2, r: float) -> bool:
 	for p: Dictionary in pois:
 		if c.distance_to(p["pos"]) < r + float(p["r"]) + 6.0:
+			return false
+	for fd: Array in fields:
+		if c.distance_to(fd[0]) < r + 32.0:
 			return false
 	for t: Array in trails:
 		if _seg_dist(c, t[0], t[1]) < r + float(t[2]) + 3.0:
@@ -963,6 +1187,45 @@ func manor_ground(c: Vector2, r: float, y: float) -> void:
 	_flat(c, (r + 0.5) / 0.62, y, r + 0.5)
 	_clear(c, r + 2.0)
 	_gadd(_gearth, c, r, [c, r - 2.0, r - 9.0, 0.45])
+
+
+## Đoạn lối vòng ngoài một công trình từ điểm lối mòn tới (`at`) về trước cổng.
+func _ring_way(id: String, at: Vector2) -> void:
+	var p := poi(id)
+	var cave := not p.is_empty() and str(p["kind"]) == "cave"
+	if p.is_empty() or not (str(p["kind"]) in ["abbey", "mission", "mill"] or cave and _behind_cave(p, at)):
+		return
+	var c: Vector2 = p["pos"]
+	var gd: Vector2 = p["dir"]
+	var R := CAVE_R if cave else float(p["r"]) + 3.0
+	var gate := c + gd * (15.0 if cave else R - 10.0)
+	var a0 := (at - c).angle()
+	var da := wrapf(gd.angle() - a0, -PI, PI)
+	var n := maxi(1, int(ceil(absf(da) / 0.4)))
+	var prev := at
+	for i in n:
+		var q := c + Vector2.from_angle(a0 + da * (i + 1) / n) * R
+		if prev.distance_to(q) > 0.5:
+			trails.append([prev, q, 1.7])
+			_gadd_seg(_groad, prev, q, 1.7)
+		prev = q
+	trails.append([prev, gate, 1.7])
+	_gadd_seg(_groad, prev, gate, 1.7)
+
+
+## Nơi tới nằm phía lưng hang: đi thẳng từ cửa hang là xuyên qua gò đá, phải vòng bên hông.
+const CAVE_R := 18.0
+
+func _behind_cave(p: Dictionary, toward: Vector2) -> bool:
+	if toward == Vector2.INF:
+		return false
+	var c: Vector2 = p["pos"]
+	return Geometry2D.get_closest_point_to_segment(c, c + (p["dir"] as Vector2) * 15.0, toward).distance_to(c) < 13.5
+
+
+## Dãy nhà ven bến không đè lên lối ra hải đăng. Chỉ hai đảo AS1: phố các đảo cũ giữ nguyên như trong save.
+func lot_ok(at: Vector2, r: float) -> bool:
+	return not theme in ["moor", "vine"] or not trails.any(func(t: Array) -> bool: return _seg_dist(at, t[0], t[1]) < r + float(t[2]) + 0.6)
 
 
 func _plan_trails() -> void:
@@ -984,6 +1247,8 @@ func _plan_trails() -> void:
 				continue
 			var a := _trail_end(str(ends[0]), _trail_end(str(ends[1])))
 			var b := _trail_end(str(ends[1]), a)
+			_ring_way(str(ends[0]), a)
+			_ring_way(str(ends[1]), b)
 			var n2 := maxi(1, int(a.distance_to(b) / 70.0))
 			var nrm := (b - a).normalized().orthogonal()
 			for i in n2 + 1:
@@ -1133,7 +1398,7 @@ func settled(x: float, z: float) -> bool:
 	if has_meta("manor") and Vector2(x, z).distance_to(get_meta("manor")["c"]) < Manor.R + 12.0:
 		return true
 	for p: Dictionary in pois:
-		if str(p["kind"]) in ["market", "hamlet", "stilt", "jetty", "fort"] and Vector2(x, z).distance_to(p["pos"]) < float(p["r"]) + 12.0:
+		if str(p["kind"]) in ["market", "hamlet", "stilt", "jetty", "fort", "mission", "winery", "mill", "whaling"] and Vector2(x, z).distance_to(p["pos"]) < float(p["r"]) + 12.0:
 			return true
 	return false
 
@@ -1214,6 +1479,8 @@ func _build_poi(p: Dictionary) -> Variant:
 			_build_view(c)
 		"jetty":
 			_build_jetty(c, p["dir"])
+		"circle", "abbey", "mission", "winery", "mill", "whaling":
+			return IsleNorth.steps(self, p)
 		"light":
 			# Settlement tự tìm được mũi đất thì thôi, không thì đặt lên ụ đất đã đắp.
 			if not settle_sites.any(func(q: Dictionary) -> bool: return q.get("kind", "") == "lighthouse"):

@@ -370,7 +370,7 @@ func _tile_veg(out: Dictionary, key: Vector2i, o: Vector2, detail: bool) -> void
 	var tmp := {"heights": out["heights"], "n": out["n"], "step": out["step"]}
 	var half := TILE * 0.5
 	var plants := {}            # loài (VegLod.SP) -> mảng 16 số / cây
-	var cliffs := RockKit.tile_cliffs(isle.th, isle.cliff_ok, o, TILE, hash(key) ^ isle.seed_i)
+	var cliffs := RockKit.tile_cliffs(isle.th, isle.cliff_ok, o, TILE, hash(key) ^ isle.seed_i, isle.cliff_most)
 	out["cliffs"] = cliffs
 	var rocks: Array = []       # 12 số / tảng
 	var solids := PackedFloat32Array()    # x, y, z, loại (cục bộ đảo)
@@ -402,7 +402,7 @@ func _tile_veg(out: Dictionary, key: Vector2i, o: Vector2, detail: bool) -> void
 			if detail:
 				solids.append_array(PackedFloat32Array([x, h, z, kind]))
 			continue
-		var sp := VegLod.pick(Mainland.VEG_KIND[kind], _org.x + x, _org.y + z, h)
+		var sp := VegLod.pick(isle.plant_of(kind), _org.x + x, _org.y + z, h)
 		if not plants.has(sp):
 			plants[sp] = []
 		VegLod.put(plants[sp], sp, at, yaw, s)
@@ -452,7 +452,7 @@ func _far_trees(out: Dictionary, o: Vector2) -> void:
 			if kind < 0 or kind > 2 or isle.veg_blocked(x, z, 3.0, false):
 				continue
 			var s := lerpf(5.4, 8.4, sk) * isle.veg_scale
-			var sp := VegLod.pick(Mainland.VEG_KIND[kind], _org.x + x, _org.y + z, h)
+			var sp := VegLod.pick(isle.plant_of(kind), _org.x + x, _org.y + z, h)
 			if not plants.has(sp):
 				plants[sp] = []
 			VegLod.put(plants[sp], sp, Vector3(lx - half, h - 0.4, lz - half), yaw, s)

@@ -10,7 +10,7 @@ static var ch: PlayerCharacter
 static func run(world: Node) -> void:
 	w = world
 	ch = w.get("character")
-	for id: String in ["chu_sa", "vanh_ngoc"]:
+	for id: String in ["chu_sa", "vanh_ngoc", "vach_gio", "vuon_nho"]:
 		for i: Island in w.get("islands"):
 			if i is BigIsle and str(i.def["id"]) == id:
 				await _isle(i as BigIsle)

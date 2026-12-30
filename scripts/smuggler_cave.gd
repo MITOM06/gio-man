@@ -9,6 +9,7 @@ const CAVES := [
 	{"id": "hang_lau_chu_sa", "isle": "chu_sa", "a": -14.0, "turn": 35.0, "form": "hang_lau_a", "gold": 2600, "seed": 41},
 	{"id": "hang_lau_dai_ngan", "isle": "dai_ngan", "a": 122.0, "turn": -30.0, "form": "hang_lau_b", "gold": 3100, "seed": 57},
 	{"id": "hang_lau_hac_thach", "isle": "hac_thach", "a": -64.0, "turn": 50.0, "form": "hang_lau_a", "gold": 3800, "seed": 73},
+	{"id": "hang_lau_vach_gio", "isle": "vach_gio", "a": -84.0, "turn": -40.0, "form": "hang_lau_b", "gold": 3400, "seed": 89},      # AS1
 ]
 const FOOT := 30.0                # bán kính chân mỏm đá
 const DEPTH := 13.5               # đáy biển quanh chân (miệng hầm ở -9,7)

@@ -90,22 +90,28 @@ func setup(w: Node) -> void:
 	add_child(inn)
 	inn.setup(w, self)
 	for isl: Island in w.get("islands"):
-		for e0: Dictionary in isl.get_meta("halls", []):
-			var e := e0.duplicate(true)
-			e["isl"] = isl
-			e["xf"] = isl.global_transform * Transform3D(Basis(Vector3.UP, float(e["yaw"])), e["o"])
-			e["inv"] = (e["xf"] as Transform3D).affine_inverse()
-			var pl: Rect2 = e["plat"]
-			e["rad"] = pl.size.length() * 0.5 + 3.0
-			var c := pl.get_center()
-			e["c"] = (e["xf"] as Transform3D) * Vector3(c.x, 1.0, c.y)
-			var ap := float(e.get("apse", 0.0))
-			var rm: Rect2 = e["room"]
-			e["apse_rect"] = Rect2(-ap * 0.8, rm.position.y - HallShell.T - ap, ap * 1.6, ap + HallShell.T + 0.1) if ap > 0.0 else Rect2()
-			places.append(e)
-			for d: Dictionary in e["doors"]:
-				_make_door(e, d)
-	for e: Dictionary in places:
+		add_isle(isl)
+
+
+## Nhà lớn của một đảo. Đảo lớn dựng dần (AS1: nhà truyền giáo) thì world.big_isle_built gọi lại khi dựng xong.
+func add_isle(isl: Island) -> void:
+	for e0: Dictionary in isl.get_meta("halls", []):
+		if not place(str(e0["id"])).is_empty():
+			continue
+		var e := e0.duplicate(true)
+		e["isl"] = isl
+		e["xf"] = isl.global_transform * Transform3D(Basis(Vector3.UP, float(e["yaw"])), e["o"])
+		e["inv"] = (e["xf"] as Transform3D).affine_inverse()
+		var pl: Rect2 = e["plat"]
+		e["rad"] = pl.size.length() * 0.5 + 3.0
+		var c := pl.get_center()
+		e["c"] = (e["xf"] as Transform3D) * Vector3(c.x, 1.0, c.y)
+		var ap := float(e.get("apse", 0.0))
+		var rm: Rect2 = e["room"]
+		e["apse_rect"] = Rect2(-ap * 0.8, rm.position.y - HallShell.T - ap, ap * 1.6, ap + HallShell.T + 0.1) if ap > 0.0 else Rect2()
+		places.append(e)
+		for d: Dictionary in e["doors"]:
+			_make_door(e, d)
 		_walls(e)
 
 
