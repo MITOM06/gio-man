@@ -1174,6 +1174,8 @@ func _step_cross(delta: float) -> bool:
 	_atk_t = -1.0
 	_aim_t = -1.0
 	state = "idle"
+	if _cross_stuck(to_ship, delta):
+		return not _cross.is_empty()
 	if not route.is_empty():
 		_follow_route(delta)
 		return true
@@ -1191,6 +1193,43 @@ func _step_cross(delta: float) -> bool:
 	_cross = {}
 	job = "boarder"
 	hop_to(to_ship, dest)
+	return true
+
+
+## Đường ra lan can bị đồng đội chắn trong lối hẹp (AS4: thuyền chài, năm người kẹt nhau hơn ba phút). 2,5 giây không tới gần
+## thêm được thì sang ngay khúc lan can gần chỗ đang đứng; quá 12 giây thì bỏ lệnh, BoardBattle thấy lặng sẽ giao lại.
+## Trả true khi vừa đổi lệnh trong khung này.
+func _cross_stuck(to_ship: Ship, delta: float) -> bool:
+	var rail: Vector3 = _cross.rail
+	var d := Vector2(position.x - rail.x, position.z - rail.z).length()
+	if d < float(_cross.get("best", INF)) - 0.2:
+		_cross["best"] = d
+		_cross["still"] = 0.0
+		return false
+	_cross["still"] = float(_cross.get("still", 0.0)) + delta
+	if route.is_empty() or ShipLayout.deck_of(ship.prof, position) > 0:
+		return false      # đã tới lan can (đợi thang), hoặc còn dưới hầm chờ lối thang
+	if float(_cross.still) > 12.0:
+		_cross = {}
+		route = []
+		return true
+	if float(_cross.still) < 2.5 or _cross.has("moved") or BoardBattle.rise(ship, to_ship) > CLIMB_DH:
+		return false
+	_cross["moved"] = true
+	var p: Dictionary = ship.prof
+	var side := signf(rail.x)
+	var half := minf(ship.half_len, to_ship.half_len) * 0.55
+	var z := clampf(position.z, -half, half)
+	var x := side * (ShipLayout.deck_half_width(p, z) - 0.4)
+	var at := ShipLayout.rail_near(p, ship.obstacles, Vector3(x, ShipLayout.floor_y(p, x, z), z))
+	if signf(at.x) != side or absf(at.z) > half + 0.5:
+		return false
+	_cross["rail"] = at
+	_cross["dest"] = world.call("_land_spot", to_ship, -side, at.z)
+	_cross["best"] = INF
+	_cross["still"] = 0.0
+	route = _route_from_here(at)
+	_route_stuck = 0.0
 	return true
 
 

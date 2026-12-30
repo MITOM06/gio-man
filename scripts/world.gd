@@ -8727,12 +8727,12 @@ func _b2_long(ship_id: String) -> Dictionary:
 			tally["danh" if near else ("di" if was.distance_to(fg.position) > 0.35 else "cho")] += 1
 		quiet += int(tally.danh == fought)
 		still = still + 1 if tally.danh == fought else 0
-		if still == 6:      # sáu giây không ai đánh ai: ai đang ở đâu, chờ gì
-			print("BOARD2 dung t=", int(battle.t), " wave=", battle.wave, " quiet=", battle._quiet)
+		if still in [6, 14, 26, 40]:      # sáu giây không ai đánh ai: ai đang ở đâu, chờ gì
+			print("BOARD2 dung t=", int(battle.t), " dai=", still, " wave=", battle.wave, " quiet=", battle._quiet)
 			for f_v: Variant in combatants:
 				if is_instance_valid(f_v) and f_v is Fighter and (f_v as Fighter).alive and (f_v as Fighter).ship in [player_ship, e]:
 					var fd: Fighter = f_v
-					print("BOARD2 dung   ", fd.team, " tau=", "ta" if fd.ship == player_ship else "dich", " tai=", fd.position.snapped(Vector3.ONE * 0.1), " tt=", fd.state, " qua=", fd.crossing(), " tap=", fd.muster, " route=", fd.route.size(), " tram=", fd.station.get("kind", ""), " ho=", fd.space_key(), " viec=", fd.job, " toc=", snappedf(fd._pace, 0.1), " noprog=", snappedf(fd._chase_noprog, 0.1), " tries=", fd._chase_tries, " hold=", snappedf(fd._hold_t, 0.1), " dich=", (str((fd._target as Node3D).global_position.distance_to(fd.global_position)).left(4) + " " + str(fd._target.get("station").get("kind", "") if fd._target is Fighter else "")) if fd._target != null and is_instance_valid(fd._target) else "-")
+					print("BOARD2 dung   ", fd.team, " tau=", "ta" if fd.ship == player_ship else "dich", " tai=", fd.position.snapped(Vector3.ONE * 0.1), " tt=", fd.state, " qua=", fd.crossing(), " tap=", fd.muster, " route=", fd.route.size(), " tram=", fd.station.get("kind", ""), " ho=", fd.space_key(), " viec=", fd.job, " toc=", snappedf(fd._pace, 0.1), " xa_thu=", fd.shooter, " ket=", snappedf(float(fd._cross.get("still", -1.0)), 0.1), " hold=", snappedf(fd._hold_t, 0.1), " dich=", (str((fd._target as Node3D).global_position.distance_to(fd.global_position)).left(4) + " " + str(fd._target.get("station").get("kind", "") if fd._target is Fighter else "")) if fd._target != null and is_instance_valid(fd._target) else "-")
 		fought = tally.danh
 		alive_foe = battle.foes.filter(func(f: Variant) -> bool: return is_instance_valid(f) and (f as Fighter).alive).size()
 		if Game.crew.filter(func(_r: Variant) -> bool: return true).size() <= player_ship.crew.filter(func(c: Variant) -> bool: return is_instance_valid(c) and (c as Fighter).alive and str((c as Fighter).station.get("kind", "")) in ["top", "helm"]).size():
@@ -14196,6 +14196,9 @@ func _run_scenario() -> void:
 			await _wait(8.0)
 			print("FPSCENE town ", await _measure())
 			await _fps_manor(town)
+			if OS.get_environment("GM_PART") == "dinhthu":
+				get_tree().quit()
+				return
 			_enter_sail()
 			for e_v in enemies.duplicate():
 				(e_v as Node).queue_free()

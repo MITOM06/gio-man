@@ -6,6 +6,9 @@ extends RefCounted
 ## đợi dưới hầm (Fighter.stow), ai ngã thì người sau lên thay. Chỗ chia theo quân số, bên đông vẫn được đông hơn.
 ## Quân số, viện binh, điều kiện xin hàng vẫn tính trên cả người đang đợi.
 
+## Lặng bao lâu thì tung đợt kế / tràn sang nốt (AS4). Hết đợt rồi thì không còn gì để đợi: hai bên đứng nhìn nhau qua mạn là vô lý.
+const QUIET_WAVE := 4.0
+const QUIET_LAST := 1.5
 const WAVES := [3.0, 35.0, 70.0, 105.0]    # giây (tính từ lúc áp mạn) tung từng đợt, muộn nhất
 const EARLY_GAP := 10.0                    # đợt trước chết sạch / hết đụng nhau thì đợt sau lên sớm, cách ít nhất chừng này
 const TOUGH := 2.2                         # lính hai bên trong trận đổ bộ trâu hơn: hệ số máu
@@ -38,6 +41,7 @@ var _ours: Array = []
 var _last := 0.0
 var _think := 0.0
 var _quiet := 0.0
+var _at := {}                              # người đang có lệnh đi -> [chỗ, lúc]: để biết ai kẹt
 var _recruits := CrewPrep.new()      # viện binh dưới hầm, dựng dần từ lúc áp mạn
 var _used := 0
 var _todo: Array = []                # lệnh của đợt vừa tung, mỗi khung ra vài lệnh (ra hết một khung thì game khựng): [việc, ...]
@@ -304,12 +308,12 @@ func update(delta: float) -> void:
 	_panic(0.5)
 	_quiet = 0.0 if _contact() else _quiet + 0.5
 	if wave < WAVES.size():
-		if t >= float(WAVES[wave]) or (wave > 0 and t - _last >= EARLY_GAP and (_spent() or _quiet >= 6.0)):
+		if t >= float(WAVES[wave]) or (wave > 0 and t - _last >= EARLY_GAP and (_spent() or _quiet >= QUIET_WAVE)):
 			_quiet = 0.0
 			_release()
 		return
 	# Hết đợt mà hai bên mỗi đằng một tàu, không ai chạm ai: bên đông hơn tràn sang nốt.
-	if _quiet >= 6.0:
+	if _quiet >= QUIET_LAST:
 		_quiet = 0.0
 		var a := _alive_on(foes, foe)
 		var b := _alive_on(mine.crew, mine)
@@ -404,7 +408,9 @@ func _send(f_v: Variant, to_ship: Ship, to_side: float) -> void:
 	var from: Ship = f.ship
 	var rng := ShipLayout.deck_range(from.prof)
 	# Rải dọc khúc giữa hai thân đang kề nhau.
-	var z := clampf(f.position.z + randf_range(-3.0, 3.0), ShipLayout.z_of(from.prof, maxf(0.28, rng.x + 0.05)), ShipLayout.z_of(from.prof, minf(0.68, rng.y - 0.05)))
+	# Thuyền ngắn thì ra khúc lan can ngang chỗ đứng: rải rộng là cắt đường nhau trong lối hẹp (AS4).
+	var spread := clampf(from.half_len * 0.2 - 0.8, 0.5, 3.0)
+	var z := clampf(f.position.z + randf_range(-spread, spread), ShipLayout.z_of(from.prof, maxf(0.28, rng.x + 0.05)), ShipLayout.z_of(from.prof, minf(0.68, rng.y - 0.05)))
 	var half := minf(from.half_len, to_ship.half_len) * 0.55
 	z = clampf(z, -half, half)
 	# Boong bên kia cao hơn thì chỉ trèo được theo thang mạn: ra lan can ngang chỗ thang của tàu kia.
@@ -503,4 +509,14 @@ func _contact() -> bool:
 
 
 func _moving(f: Fighter) -> bool:
-	return f.crossing() or f.muster and not f.route.is_empty()
+	if not f.trav.is_empty():
+		return true
+	# Hết đợt thì chỉ người đang sang tàu mới đáng đợi; người đi về chỗ giữ tàu mình thì không (AS4: cả trận đứng nhìn nhau 48 giây).
+	if not (f.crossing() or wave < WAVES.size() and f.muster and not f.route.is_empty()):
+		return false
+	# Có lệnh đi mà ba giây không nhích được nửa mét là kẹt, không phải đang đi: đừng để cả trận đợi họ (AS4).
+	var was: Array = _at.get(f, [])
+	if was.is_empty() or (was[0] as Vector3).distance_to(f.position) > 0.5:
+		_at[f] = [f.position, t]
+		return true
+	return t - float(was[1]) < 3.0
