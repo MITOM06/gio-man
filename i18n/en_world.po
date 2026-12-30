@@ -2812,3 +2812,162 @@ msgstr "Footsteps at the door: the owner is back!"
 
 msgid "Địch đang áp sát, lo đánh đã."
 msgstr "An enemy is on top of you. Fight first."
+
+msgid "Đảo Vách Gió"
+msgstr "Windcliff Island"
+
+msgid "Cảng Vách Gió"
+msgstr "Windcliff Harbour"
+
+msgid "Xóm Thạch Thảo"
+msgstr "Heather Hamlet"
+
+msgid "Vòng Đá Đứng"
+msgstr "The Standing Stones"
+
+msgid "Tu Viện Đổ"
+msgstr "The Ruined Abbey"
+
+msgid "Mũi Hải Âu"
+msgstr "Gull Head"
+
+msgid "Đỉnh Lộng Gió"
+msgstr "Gale Tor"
+
+msgid "Trạm Cá Voi"
+msgstr "The Whaling Station"
+
+msgid "Hang Sương Muối"
+msgstr "Hoarfrost Cave"
+
+msgid "Đảo Vườn Nho"
+msgstr "Vineyard Island"
+
+msgid "Cảng Vườn Nho"
+msgstr "Vineyard Harbour"
+
+msgid "Nhà Truyền Giáo Chuông Vàng"
+msgstr "Golden Bell Mission"
+
+msgid "Trang Trại Nho Đồi Nắng"
+msgstr "Sunny Hill Vineyard"
+
+msgid "Cối Xay Đồi Gió"
+msgstr "Windy Hill Mill"
+
+msgid "Xóm Ô Liu"
+msgstr "Olive Hamlet"
+
+msgid "Đỉnh Nắng Gắt"
+msgstr "Scorched Peak"
+
+msgid "Đảo Vách Gió bốn bề là vách đá, chỉ có hai chỗ lên bờ được: bến cá phía đông nam và vụng trạm cá voi. Người ta bảo dưới vòng đá trên cao nguyên có người xưa nằm."
+msgstr "Windcliff Island is sheer rock all round, with only two places to land: the fishing harbour in the south-east and the whalers' cove. They say the old people lie buried under the stone circle on the moor."
+
+msgid "Rượu Đảo Vườn Nho chở đi khắp ba nước. Bọn buôn lậu lấy trộm từng thùng, giấu ở trại bên bờ bắc."
+msgstr "Wine from Vineyard Island is shipped to all three nations. Smugglers steal it a cask at a time and hide it in their camp on the north shore."
+
+msgid "Bà chăn cừu"
+msgstr "Shepherdess"
+
+msgid "Trên này gió thổi quanh năm. Cây nào mọc cao quá đầu người là gió bẻ."
+msgstr "The wind never stops up here. Any tree taller than a man gets snapped."
+
+msgid "Đi đêm thì theo lối mòn mà đi. Lạc ra mép vách là không có tiếng kêu đâu."
+msgstr "If you walk at night, stay on the trail. Stray over the cliff edge and nobody will even hear you shout."
+
+msgid "Thợ cắt than bùn"
+msgstr "Peat cutter"
+
+msgid "Than bùn cắt mùa hè, phơi tới thu mới đốt được. Khói nó ám cả vào áo."
+msgstr "You cut peat in summer and dry it till autumn before it will burn. The smoke gets into your clothes for good."
+
+msgid "Vòng Đá Đứng có từ đời nào không ai biết. Cừu cũng chẳng chịu vào giữa vòng."
+msgstr "Nobody knows how old the Standing Stones are. Even the sheep won't go inside the ring."
+
+msgid "Cô đan áo len"
+msgstr "Knitter"
+
+msgid "Mỗi nhà một kiểu vặn thừng. Người đi biển có mệnh hệ gì, nhìn áo là biết con nhà ai."
+msgstr "Every family has its own cable stitch. If the sea takes a man, his jersey tells you whose son he was."
+
+msgid "Ông trưởng trạm cá voi"
+msgstr "Whaling master"
+
+msgid "Mỡ cá voi nấu trong hai cái chảo kia. Đèn đường ở các cảng lớn đều thắp bằng dầu của trạm này."
+msgstr "We boil the blubber down in those two pots. The street lamps in every big port burn oil from this station."
+
+msgid "Hàng dầu nặng, đường mòn thì dốc. Tàu nhỏ vào vụng chở là tiện nhất."
+msgstr "Oil is heavy and the trail is steep. A small boat into the cove is the easiest way to move it."
+
+msgid "Thợ phóng lao"
+msgstr "Harpooner"
+
+msgid "Nó lặn thì đếm tới một nghìn. Nó nổi lên ngay dưới xuồng thì khỏi đếm."
+msgstr "When she dives, count to a thousand. If she comes up under the boat, you can stop counting."
+
+msgid "Cổng xương kia là hàm con cá lớn nhất tôi từng thấy."
+msgstr "That bone gate is the jaw of the biggest whale I ever saw."
+
+msgid "Chị nấu mỡ"
+msgstr "Blubber boiler"
+
+msgid "Mùi này ngửi ba ngày là quen. Người trên xóm thì mười năm vẫn chưa quen."
+msgstr "Three days and you stop noticing the smell. The folk up in the hamlet have had ten years and still notice."
+
+msgid "Cha xứ Chuông Vàng"
+msgstr "Golden Bell priest"
+
+msgid "Chuông này đúc bằng đồng nhặt từ một tàu đắm. Tiếng nó ấm hơn chuông nhà thờ lớn."
+msgstr "This bell was cast from bronze salvaged off a wreck. It rings warmer than any cathedral bell."
+
+msgid "Cửa nhà nguyện không khoá. Ai mệt thì vào ngồi, không phải đọc kinh."
+msgstr "The chapel door is never locked. Come in and sit if you're tired. No prayers required."
+
+msgid "Chị trồng cam"
+msgstr "Orange grower"
+
+msgid "Cam trong sân trồng cho thuỷ thủ. Đi biển lâu mà thiếu nó là rụng hết răng."
+msgstr "The oranges in the courtyard are for sailors. Go too long at sea without them and your teeth fall out."
+
+msgid "Bà chủ trang trại"
+msgstr "Vineyard owner"
+
+msgid "Nho đồi phía tây ngọt hơn vì nắng chiều. Rượu để hầm đủ ba năm mới được mở."
+msgstr "Grapes from the western slope are sweeter, thanks to the evening sun. The wine stays in the cellar three full years before we open it."
+
+msgid "Đồi này đất khô, rễ nho phải ăn sâu. Cây khổ thì rượu mới ngon."
+msgstr "The soil is dry here, so the roots have to go deep. A vine that struggles makes good wine."
+
+msgid "Người coi hầm rượu"
+msgstr "Cellar keeper"
+
+msgid "Vào hầm thì nhớ cúi đầu. Trong đó hè hay đông cũng mát như nhau."
+msgstr "Mind your head going into the cellar. It stays just as cool in summer as in winter."
+
+msgid "Tháng nào cũng thiếu vài thùng. Bọn ở trại bờ bắc lấy chứ ai."
+msgstr "We come up a few casks short every month. It's that lot in the camp on the north shore, who else."
+
+msgid "Anh tỉa nho"
+msgstr "Vine pruner"
+
+msgid "Tỉa tay phải, giữ tay trái, mắt nhìn chồi. Cứ thế từ sáng tới chiều."
+msgstr "Prune with the right hand, hold with the left, eyes on the buds. That's it, morning till evening."
+
+msgid "Ông ép dầu ô liu"
+msgstr "Olive presser"
+
+msgid "Cây ô liu sau nhà già hơn cả cái cảng. Năm nào cũng còn sai quả."
+msgstr "The olive tree behind my house is older than the harbour. It still bears heavily every year."
+
+msgid "Lên Đỉnh Nắng Gắt thì đi qua trang trại nho. Nhớ mang theo nước."
+msgstr "The way up Scorched Peak goes past the vineyard. Bring water."
+
+msgid "Bà nướng bánh"
+msgstr "Bread baker"
+
+msgid "Bột lấy ở Cối Xay Đồi Gió, dầu lấy trong xóm. Bánh nóng chấm dầu là đủ bữa."
+msgstr "Flour from Windy Hill Mill, oil from the hamlet. Hot bread dipped in oil is a meal."
+
+msgid "Dê nhà cháu hay chui vào ruộng nho. Bà chủ bên đó đuổi cả dê lẫn cháu."
+msgstr "My goats keep getting into the vines. The owner chases them out, and me with them."

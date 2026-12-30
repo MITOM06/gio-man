@@ -28,7 +28,7 @@ static func run(world: Node) -> void:
 		return
 	w._enter_deck(Vector3.ZERO, 0.0)
 	await w._wait(0.3)
-	ok(SmugglerCave.all.size() == 3, "có %d hang" % SmugglerCave.all.size())
+	ok(SmugglerCave.all.size() == SmugglerCave.CAVES.size(), "có %d hang" % SmugglerCave.all.size())
 	for c: SmugglerCave in SmugglerCave.all:
 		await _one(c)
 	(w.sea_floor as SeaFloor).force = false
