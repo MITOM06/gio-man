@@ -258,7 +258,20 @@ func _ready() -> void:
 		big.setup(d_big.duplicate(true))
 		islands.append(big)
 	t_big = Time.get_ticks_msec() - t_big
-	print("Dựng đảo: ", Time.get_ticks_msec() - t0, " ms (lục địa ", t_main, " ms, các điểm trên bờ ", t_sites, " ms, đảo lớn ", t_big, " ms)")  # no-tr
+	# AS2: đảo nhỏ lấp vùng biển trống (scripts/small_isles.gd), nối SAU đảo lớn: chỉ số đảo cũ trong save không đổi.
+	var t_small := Time.get_ticks_msec()
+	var first := islands.size()
+	GeoKit.defer_begin()
+	for d_small: Dictionary in SmallIsles.DEFS:
+		var sm := Island.new()
+		add_child(sm)
+		sm.setup(d_small.duplicate(true))
+		islands.append(sm)
+	GeoKit.join()
+	for sm2: Island in islands.slice(first):
+		sm2.apply_view_ranges()
+	t_small = Time.get_ticks_msec() - t_small
+	print("Dựng đảo: ", Time.get_ticks_msec() - t0, " ms (lục địa ", t_main, " ms, các điểm trên bờ ", t_sites, " ms, đảo lớn ", t_big, " ms, đảo nhỏ ", t_small, " ms)")  # no-tr
 	# Đám đông + lính tuần ở mọi thị trấn cảng (crowd.gd tự lo hoảng loạn / truy nã).
 	for isl_c: Island in islands:
 		if isl_c.deferred:

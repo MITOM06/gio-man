@@ -98,7 +98,7 @@ var holds: Array = []
 var biome := ""
 ## Chỗ dựng pháo đài (chỉ đảo kind = fort): {pos: Vector3 toàn cục, yaw, radius}; đảo khác để {}.
 var fort_site: Dictionary = {}
-var _flats: Array = []   # [Vector2 tâm cục bộ, bán kính, độ cao]: san phẳng nền
+var _flats: Array = []   # [Vector2 tâm cục bộ, bán kính, độ cao, (phần bán kính phẳng hẳn, mặc định 0.62)]: san phẳng nền
 var _camp_yards: Array = []   # [Vector2 tâm trại cục bộ, hướng cổng]: tô đất nện
 var _special := {}
 var _hgrid := PackedFloat32Array()   # độ cao các đỉnh lưới địa hình
@@ -210,9 +210,9 @@ func setup(d: Dictionary) -> void:
 	if d.has("layout"):
 		Towns.plan(self)
 	# Chọn vị trí trước khi dựng địa hình để tô màu đất và chừa chỗ không rải cây.
-	var want_tower := biome != "reef" and not _main
+	var want_tower := biome != "reef" and not _main and bool(def.get("tower", true))
 	var tower_spot := _pick_tower_spot() if want_tower else Vector2.ZERO
-	var camp_spots: Array = _pick_camp_spots(tower_spot) if biome in ["", "snow", "ice"] and not _main else []
+	var camp_spots: Array = _pick_camp_spots(tower_spot) if biome in ["", "snow", "ice"] and not _main and bool(def.get("camp", true)) else []
 	Frost.plan(self)     # tàu kẹt băng, đền tuyết (scripts/frost.gd): chừa chỗ, san nền trước khi dựng đất
 	NorthTribe.plan(self)     # trại du mục Sao Bắc (scripts/north_tribe.gd)
 	IsleSites.plan(self)      # làng, cối xay, nhà nguyện hoang, trại gỗ... (scripts/isle_sites.gd)
@@ -1398,7 +1398,7 @@ func _flush_multimeshes() -> void:
 				_add_multimesh(mesh, by_cell[rc2], Vector3((rc2.x + 0.5) * TREE_CELL, 0, (rc2.y + 0.5) * TREE_CELL), 0.0, radius + (500.0 if base.begins_with("rock_small") else 2600.0), true)
 			continue
 		for xf: Transform3D in xfs:
-			var sp := VegLod.pick(kind, position.x + xf.origin.x, position.z + xf.origin.z, xf.origin.y)
+			var sp := VegLod.pick(kind, position.x + xf.origin.x, position.z + xf.origin.z, xf.origin.y, bool(def.get("pine", false)))
 			if not _plants.has(sp):
 				_plants[sp] = []
 			VegLod.put_xf(_plants[sp], sp, xf)
@@ -2116,6 +2116,9 @@ func _scatter_props() -> void:
 		"ruins":
 			k_tree = 1.8
 			k_try = 1.35
+	# Đảo nhỏ AS2 tự định mật độ: vùng bắc không có cọ, đảo gió ít cây.
+	k_tree *= float(def.get("trees", 1.0))
+	k_palm *= float(def.get("palms", 1.0))
 	var cap_palm := int(radius * 0.85 * k_palm)     # đảo thuôn, đất rộng hơn đảo tròn cũ
 	var cap_tree := int(radius * 1.9 * k_tree)
 	var cap_rock := int(radius * 0.27)
@@ -3377,7 +3380,7 @@ func _apply_flats(x: float, z: float, h: float) -> float:
 		var d := Vector2(x, z).distance_to(f[0])
 		var R: float = f[1]
 		if d < R:
-			h = lerpf(h, float(f[2]), smoothstep(R, R * 0.62, d))
+			h = lerpf(h, float(f[2]), smoothstep(R, R * (float(f[3]) if f.size() > 3 else 0.62), d))
 	return h
 
 

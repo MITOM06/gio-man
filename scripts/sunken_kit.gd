@@ -15,7 +15,8 @@ const WOOD := Color(0.42, 0.33, 0.24)
 
 ## Bộ dựng của một chỗ lặn: gom hình theo vật liệu, thêm va chạm vào chính DiveSite (StaticBody3D).
 class B:
-	var s: DiveSite
+	var s: DiveSite                    # null = dựng trên cạn (scripts/small_isles.gd): va chạm đi qua sink
+	var sink := Callable()             # (Shape3D, Transform3D trong khung của xf)
 	var b := GeoKit.Batch.new()
 	var rng := RandomNumberGenerator.new()
 	var xf := Transform3D()            # khung của công trình trong toạ độ điểm lặn
@@ -25,7 +26,7 @@ class B:
 
 	func _init(site: DiveSite, yaw: float, y: float) -> void:
 		s = site
-		rng.seed = int(site.def.get("seed", 1)) * 7 + 3
+		rng.seed = int(site.def.get("seed", 1)) * 7 + 3 if site != null else 1
 		xf = Transform3D(Basis(Vector3.UP, yaw), Vector3(0, y, 0))
 
 	func grow(p: Vector3, m := 0.0) -> void:
@@ -38,6 +39,9 @@ class B:
 		return s._h(p.x, p.z) - xf.origin.y
 
 	func shape(sh: Shape3D, t: Transform3D) -> void:
+		if s == null:
+			sink.call(sh, xf * t)
+			return
 		var cs := CollisionShape3D.new()
 		cs.shape = sh
 		cs.transform = xf * t
