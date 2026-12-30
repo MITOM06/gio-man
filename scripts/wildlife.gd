@@ -72,6 +72,11 @@ func ground_ok(isl: Island, p: Vector3, kind: String) -> bool:
 		return false
 	if isl is BigIsle and (isl as BigIsle).settled(lx, lz):      # AF5: chợ, xóm, làng trên đảo lớn nằm xa thị trấn cảng
 		return false
+	# Xóm, sân nhà, chỗ làm trên đảo (isle_sites.gd): thú rừng không vào chỗ có người ở.
+	for sid: String in IsleSites.spots:
+		var sp: Dictionary = IsleSites.spots[sid]
+		if is_same(sp.get("isle"), isl) and not (sp.get("people", []) as Array).is_empty() and l2.distance_to(sp["c"]) < float(sp["r"]) + 10.0:
+			return false
 	for c: Dictionary in isl.camps:
 		var cp: Vector3 = c["pos"]
 		if Vector2(p.x - cp.x, p.z - cp.z).length() < float(c.get("radius", 13.0)) + 8.0:

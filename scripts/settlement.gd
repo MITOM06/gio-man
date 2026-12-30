@@ -44,7 +44,7 @@ static func steps(island: Island) -> Array:
 	var out: Array = [func() -> void: island.house_view = 700.0]   # nhà thêm (vòng ngoài, kho, nhà gác đèn) ẩn sớm hơn nhà phố chính
 	if island.has_port:
 		out.append_array([s._port_ring, s._port_shore, s._port_lights])
-	elif not island.biome in ["reef", "volcano", "fort", "home", "town", "snow", "ice"]:
+	elif not island.biome in ["reef", "volcano", "fort", "home", "town", "snow", "ice"] and not bool(island.def.get("quiet", false)):
 		out.append(s._wild)
 	out.append(func() -> void: island.settle_sites = s.sites)
 	return out

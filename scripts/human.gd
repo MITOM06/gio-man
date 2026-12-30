@@ -206,6 +206,11 @@ static func _nguoi(o: Dictionary, rng: RandomNumberGenerator) -> void:
 		o["skin"] = skin if chung == "trang" and skin < 3 else (1 if chung == "trang" else (2 if chung == "lai" else maxi(skin, 3)))
 		skin = o["skin"]
 	var m := ep if ep != "" and HumanBody.co_mat(ep) else HumanBody.chon_mat(str(lk["k"]), nu, chung, rng)
+	# Tên gọi đã nói tuổi ("Cô con gái", "Ông lão"): chọn lại tới khi khuôn mặt hợp tuổi.
+	for i in 16:
+		if ep != "" or HumanBody.tuoi(m) <= float(o.get("tuoi_max", 1.0)) and HumanBody.tuoi(m) >= float(o.get("tuoi_min", 0.0)):
+			break
+		m = HumanBody.chon_mat(str(lk["k"]), nu, chung, rng)
 	var tuoi := HumanBody.tuoi(m)
 	lk["mat"] = m
 	# --- Da ---

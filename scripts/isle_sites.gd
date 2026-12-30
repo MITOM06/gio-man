@@ -31,6 +31,13 @@ const SITES := {
 	"don_dien_tb": {"name": "Đồn điền Thạch Bàn", "isl": "thach_ban", "kind": "don_dien", "r": 30.0},
 	"don_dien_mt": {"name": "Đồn điền Mây Trắng", "isl": "may_trang", "kind": "don_dien", "r": 30.0},
 	"don_dien_sm": {"name": "Đồn điền Sương Mù", "isl": "suong_mu", "kind": "don_dien", "r": 30.0},
+	# AS2: mỗi đảo nhỏ một nơi riêng, dựng ở scripts/small_isles.gd. cape = trên gờ đất cao y mét sát biển, cổng quay vào đảo.
+	"tram_den": {"name": "Trạm đèn Đảo Đèn Khuya", "isl": "den_khuya", "kind": "small", "r": 19.0, "cape": 10.0},
+	"nha_cach_ly": {"name": "Nhà cách ly Cờ Vàng", "isl": "co_vang", "kind": "small", "r": 27.0},
+	"mo_da_phien": {"name": "Mỏ đá phiến", "isl": "da_phien", "kind": "small", "r": 26.0, "hill": 9.0},
+	"xom_vo_tau": {"name": "Xóm Vỏ Tàu", "isl": "mac_can", "kind": "small", "r": 24.0, "coast": true, "inward": true},
+	"thap_gay": {"name": "Tháp canh gãy", "isl": "thap_gay", "kind": "small", "r": 17.0, "cape": 14.0},
+	"xom_khoi_ca": {"name": "Xóm Hun Khói", "isl": "khoi_ca", "kind": "small", "r": 26.0, "coast": true},
 }
 
 ## Chỗ đã chọn: id -> {pos (toàn cục, mặt sân), yaw, isle, c, r, people, items}. Ghi lại mỗi lần đảo dựng.
@@ -58,7 +65,7 @@ static func plan(island: Island) -> void:
 		spots.erase(sid)
 		var f := {}
 		for relax: float in [1.0, 1.5, 2.2]:
-			f = _pick(island, float(s["r"]), bool(s.get("coast", false)), relax)
+			f = _pick_cape(island, float(s["r"]), float(s["cape"]), relax) if s.has("cape") else _pick(island, float(s["r"]), bool(s.get("coast", false)), relax)
 			if not f.is_empty():
 				break
 		if f.is_empty():
@@ -70,7 +77,15 @@ static func plan(island: Island) -> void:
 		var front := at.normalized() if at.length() > 1.0 else Vector2.RIGHT
 		if island.has_port:
 			front = (island.town_center - at).normalized()
+		elif s.has("cape") or bool(s.get("inward", false)):
+			front = -front
+		if s.has("cape"):          # dốc thoải từ trong đảo lên gờ đất, phía biển để dốc đứng
+			island._flats.append([at + front * r * 1.5, r * 2.1, lerpf(float(f["in"]), y, 0.5)])
 		island._flats.append([at, r * 1.02 / FLAT_K, y])
+		if s.has("hill"):          # sườn đồi sau lưng, dốc đứng ngay mép sân (mỏ đá khoét vào đây)
+			# Hai gò kề nhau cho đủ bề ngang; chân dốc nằm trong lòng vách bậc thang, không thì tầng trên treo lơ lửng phía sau.
+			for sx: float in [-11.0, 11.0]:
+				island._flats.append([at - front * 59.5 + front.orthogonal() * sx, 42.0, y + float(s["hill"]), 0.726])
 		island._blocked.append([at, r + 5.0])
 		# Lối mòn: đảo có cảng thì nối về phía phố, đảo hoang thì ra tới bìa rừng.
 		var end := at + front * (r + 24.0)
@@ -126,6 +141,35 @@ static func _pick(island: Island, r: float, coast: bool, relax: float) -> Dictio
 	return best
 
 
+## Gờ đất cao sát biển (hải đăng, tháp canh): đất phía trong đảo thoải, phía biển đổ dốc.
+static func _pick_cape(island: Island, r: float, y: float, relax: float) -> Dictionary:
+	var best := {}
+	var best_s := -1e9
+	for i in 48:
+		var dir := Vector2.from_angle(TAU * i / 48.0)
+		var sh := island._find_shore(dir, true)
+		var at := dir * (sh - r * 1.45)
+		if island._is_blocked(at, r + 3.0):
+			continue
+		var lo := 99.0
+		var hi := -99.0
+		var sum := 0.0
+		for j in 7:
+			var q := at - dir.rotated((j - 3) * 0.3) * r * 2.4
+			var h := island.height_local(q.x, q.y)
+			lo = minf(lo, h)
+			hi = maxf(hi, h)
+			sum += h / 7.0
+		if lo < 2.0 or hi - lo > 7.0 * relax:
+			continue
+		var prom := sh - (island._find_shore(dir.rotated(0.2), true) + island._find_shore(dir.rotated(-0.2), true)) * 0.5
+		var s := prom * 0.4 - (hi - lo) - absf(sum - y * 0.6)
+		if s > best_s:
+			best_s = s
+			best = {"c": at, "y": y, "in": sum}
+	return best
+
+
 # ================= Dựng =================
 
 static func build(island: Island) -> void:
@@ -174,8 +218,11 @@ func _go(island: Island, sid: String) -> void:
 			_salt()
 		"don_dien":
 			Plantation.raise(self)
+		"small":
+			SmallIsles.raise(self)
 	k.flush("Noi")
-	ib.flush(isl, "Noi_" + sid + "_lon", 620.0, true)
+	# Nét riêng của đảo nhỏ (tháp, vỏ tàu, cần cẩu) phải thấy được từ ngoài biển.
+	ib.flush(isl, "Noi_" + sid + "_lon", 1300.0 if str(SITES[sid]["kind"]) == "small" else 620.0, true)
 	sb.flush(isl, "Noi_" + sid + "_nho", 160.0, false)
 	sp["people"] = out["people"]
 	sp["items"] = out["items"]
