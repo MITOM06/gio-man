@@ -273,6 +273,7 @@ static func put_cores(isl: Island, homes: Array, mid: Vector3, far: float) -> vo
 	var by := {}
 	for h: Dictionary in homes:
 		h["core"] = []
+		HouseVeil.put(isl, h)
 		var xf := Transform3D(Basis(Vector3.UP, float(h["yaw"])), (h["at"] as Vector3) - mid)
 		for q: Array in loose(h["W"], h["D"], h["floors"], h["brick"], h["variant"], h["city"]):
 			if not by.has(q[0]):
@@ -299,6 +300,8 @@ static func put_cores(isl: Island, homes: Array, mid: Vector3, far: float) -> vo
 
 ## Hiện / ẩn phần rời của một căn (ẩn khi đã có cánh cửa thật và ruột nhà).
 static func show_core(h: Dictionary, on: bool, only_dark := false) -> void:
+	if not only_dark:
+		HouseVeil.turn(h, on)
 	for c: Array in h.get("core", []):
 		var mi: MultiMeshInstance3D = c[0]
 		if not is_instance_valid(mi) or only_dark and not (mi.multimesh.mesh is BoxMesh):

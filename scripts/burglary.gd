@@ -288,6 +288,7 @@ func _piece(J: Dictionary) -> bool:
 	if GeoKit._jobs.size() > 0 and int(J["i"]) < 400:
 		return false      # chờ mesh tính xong ở luồng phụ rồi mới mở vỏ, khỏi thấy nhà rỗng một nhịp
 	HouseShell.show_core(L["h"], false)
+	HouseVeil.rooms(L["h"], L["rooms"])
 	(L["isl"] as Island).home_solid(L["h"], false)
 	(L["root"] as Node3D).visible = true
 	live[L["id"]] = L

@@ -27,8 +27,10 @@ extends RefCounted
 ##   cap | chay <m/s> | trong <tầng> <t> <hướng độ> <ngẩng độ>   neo ở cảng | chạy ngoài khơi | đứng trong lòng tàu mà nhìn
 ##   quanso | demquan <giây>   số trạm mỗi loại tàu | từng giây mỗi bên có bao nhiêu người trên boong, dưới hầm, trên chòi
 ##                      (xen duoiham: ẩn người dưới hầm; xen quan<N>: mỗi bên chỉ còn N người trên boong)
+##   kiem <n>          n thứ nhiều tam giác nhất trong khung nhìn | o dinhthu, dinhthu_san; xen che | bong | ngoai<m> (AS3)
 ##   soi <n>            in độ sáng trung bình 4x4 ô của khung hình, n lần cách nhau 0,25 giây
 
+static var manor_at := Vector3.ZERO
 const BO := """
 o khoi
 gio 10
@@ -192,7 +194,9 @@ static func _do(a: PackedStringArray) -> void:
 			Settings.apply()
 			await _wait(0.6)
 		"tat":       # ngừng phần compute để đo giá: tat troi 1 | tat song 1 | tat bien 1 (ẩn mặt biển)
-			if a[1] == "troi":
+			if a[1] == "che":      # tat che 1: bỏ che khuất
+				w.get_viewport().use_occlusion_culling = a[2] != "1"
+			elif a[1] == "troi":
 				(w.get("atmos") as Atmos).frozen = a[2] == "1"
 			elif a[1] == "song":
 				(w.get("ocean") as Ocean).fft.frozen = a[2] == "1"
@@ -390,6 +394,11 @@ static func _do(a: PackedStringArray) -> void:
 					for q1: Node in w.find_children("*", cls1, true, false):
 						if (q1 as Node3D).is_visible_in_tree() and (a[1] == "den" or a[1].ends_with("hat") or (q1 as Node3D).global_position.distance_to(cam0) > 250.0):
 							set1.append(q1)
+			if a[1].begins_with("ngoai"):      # ngoai<m>: mọi thứ cách tâm dinh thự hơn m mét (trần của việc che khuất)
+				for q1: Node in w.find_children("*", "GeometryInstance3D", true, false):
+					var g1 := q1 as GeometryInstance3D
+					if g1.is_visible_in_tree() and (g1.global_transform * g1.get_aabb().get_center()).distance_to(manor_at) > float(a[1].substr(5)):
+						set1.append(g1)
 			if a[1].begins_with("an_"):      # an_<đuôi script>: ẩn mọi node hiện có script đó
 				for q1: Node in w.find_children("*", "Node3D", true, false):
 					if q1.get_script() != null and (q1.get_script() as Script).resource_path.ends_with("/" + a[1].substr(3) + ".gd") and (q1 as Node3D).visible:
@@ -438,6 +447,7 @@ static func _do(a: PackedStringArray) -> void:
 			var ds1: Array = []
 			for lan1 in int(a[2]):
 				var md: Array = []
+				var pr1: Array = []
 				for tat in 2:
 					for q1_v: Variant in set1:
 						if is_instance_valid(q1_v):
@@ -448,6 +458,8 @@ static func _do(a: PackedStringArray) -> void:
 							if a[1] != "duoiham":
 								(f1_v as Fighter).process_mode = Node.PROCESS_MODE_INHERIT if tat == 0 else Node.PROCESS_MODE_DISABLED
 					match a[1]:
+						"che":
+							w.get_viewport().use_occlusion_culling = tat != 0
 						"bong_mem":
 							(w.get("_sun") as DirectionalLight3D).light_angular_distance = 0.5 if tat == 0 else 0.0
 							w.get_tree().root.find_children("*", "DirectionalLight3D", true, false).map(func(l9: Node) -> void: (l9 as DirectionalLight3D).light_angular_distance = 0.5 if tat == 0 else 0.0)
@@ -476,7 +488,9 @@ static func _do(a: PackedStringArray) -> void:
 						l1 = n1
 					ms1.sort()
 					md.append(ms1[ms1.size() / 2])
+					pr1.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 				ds1.append(md[0] - md[1])
+				print("CANH xen   luot ", lan1, " truoc=%.1f sau=%.1f ms, tam giac %dk -> %dk" % [md[0], md[1], pr1[0] / 1000, pr1[1] / 1000])
 				for q1_v: Variant in set1:
 					if is_instance_valid(q1_v):
 						(q1_v as Node3D).visible = true
@@ -484,6 +498,7 @@ static func _do(a: PackedStringArray) -> void:
 					if is_instance_valid(f1_v):
 						(f1_v as Fighter).human.anim.active = true
 						(f1_v as Fighter).process_mode = Node.PROCESS_MODE_INHERIT
+			w.get_viewport().use_occlusion_culling = true
 			print("CANH xen %s so=%d bot duoc (ms) = %s" % [a[1], set1.size(), ds1.map(func(x: float) -> String: return "%.1f" % x)])
 		"quanso":    # mỗi loại tàu có bao nhiêu trạm trên boong, dưới hầm, trên chòi
 			for sp7: Dictionary in Game.SHIPS:
@@ -811,6 +826,54 @@ static func _do(a: PackedStringArray) -> void:
 					n += 1
 			print("CANH an ", a[1], " ", n, " vật")
 			await _wait(0.4)
+		"nha":       # trạng thái dinh thự đang đứng
+			var bq: Burglary = (w.get("halls") as Halls).homes
+			var chq: PlayerCharacter = w.get("character")
+			var cq := w.get_viewport().get_camera_3d()
+			print("CANH nha live=", bq.live.keys(), " jobs=", bq._jobs.keys(), " here=", bq.here.get("id", "-"), " cam=", cq.name, " muc=", chq.level, " mode=", w.get("mode"))
+			for idq: String in bq.live:
+				var Lq: Dictionary = bq.live[idq]
+				var rq: Node3D = Lq["root"]
+				print("CANH nha ", idq, " hien=", rq.is_visible_in_tree(), " nguoi=", (Lq["inv"] as Transform3D) * chq.global_position, " may=", (Lq["inv"] as Transform3D) * cq.global_position,
+					" nhin=", (Lq["inv"] as Transform3D).basis * -cq.global_transform.basis.z)
+				for nq: Node in rq.find_children("*", "GeometryInstance3D", true, false):
+					print("CANH nha   ", nq.get_parent().name, "/", nq.name, " hien=", (nq as Node3D).is_visible_in_tree(), " lop=", (nq as VisualInstance3D).layers)
+		"kiem":      # kiem <n>: n thứ nhiều tam giác nhất đang nằm trong khung nhìn (LOD gốc), gộp theo cha + tên
+			var cv := w.get_viewport().get_camera_3d()
+			var by := {}
+			var pl := cv.get_frustum()
+			for g: GeometryInstance3D in w.find_children("*", "GeometryInstance3D", true, false):
+				if not g.is_visible_in_tree() or g.layers == 0:
+					continue
+				var box := g.global_transform * g.get_aabb()
+				var dd := cv.global_position.distance_to(box.get_center())
+				if g.visibility_range_end > 0.0 and dd > g.visibility_range_end or dd < g.visibility_range_begin:
+					continue
+				var out := false
+				for q: Plane in pl:
+					if q.distance_to(box.get_support(-q.normal)) > 0.0:
+						out = true
+						break
+				if out:
+					continue
+				var me: Mesh = (g as MeshInstance3D).mesh if g is MeshInstance3D else null
+				var cnt := 1
+				if g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh != null:
+					var mm := (g as MultiMeshInstance3D).multimesh
+					me = mm.mesh
+					cnt = mm.instance_count if mm.visible_instance_count < 0 else mm.visible_instance_count
+				if me == null:
+					continue
+				var key := "%s/%s" % [g.get_parent().name.rstrip("0123456789@"), g.name.rstrip("0123456789@")]
+				var row: Array = by.get(key, [0, 0, 1e9])
+				var tri := 0
+				for si in me.get_surface_count():
+					tri += (me as ArrayMesh).surface_get_array_index_len(si) / 3 if me is ArrayMesh else 500
+				by[key] = [row[0] + tri * cnt, row[1] + 1, minf(row[2], dd)]
+			var ks := by.keys()
+			ks.sort_custom(func(k1: String, k2: String) -> bool: return by[k1][0] > by[k2][0])
+			for k3: String in ks.slice(0, int(a[1])):
+				print("CANH kiem %8dk tam giac %5d vat gan nhat %5.0f m  %s" % [by[k3][0] / 1000, by[k3][1], by[k3][2], k3])
 		"ngung":
 			var m := 0
 			for q: Node in w.find_children("*", "Node", true, false):
@@ -921,6 +984,30 @@ static func _go(s: String) -> void:
 			ch.place(tc + sd * 26.0 + Vector3(0, 0.4, 0), atan2(sd.x, sd.z))
 			cam.current = true
 			await _wait(3.0)
+		"dinhthu", "dinhthu_san":     # AS3: hai chỗ đứng của GM_SCENE=fps, nhìn bằng máy quay của người chơi
+			var isl3: Island = (w.get("islands") as Array)[0]
+			if int(w.get("mode")) == 0:
+				w.call("_do_land", {"type": "port", "island": isl3})
+				await _wait(4.0)
+			var h3: Dictionary = isl3.homes.filter(func(q3: Dictionary) -> bool: return HouseShell.manor(q3))[0]
+			var bg: Burglary = (w.get("halls") as Halls).homes
+			var x3 := bg.frame_of(isl3, h3)
+			ch.place(x3 * (Vector3(0, 0.05, 5.6) if s == "dinhthu" else Vector3(-9, 0.1, 14)), 0.0)
+			bg.build_now(isl3, h3)
+			var d3 := x3.basis * (Vector3(0, 0, -1) if s == "dinhthu" else Vector3(0.6, 0, -1))
+			ch.cam_yaw = atan2(-d3.x, -d3.z)
+			ch.cam_pitch = -0.12
+			manor_at = x3.origin
+			ch.max_hp = 1e6      # lính gác đánh mình giữa lúc đo
+			ch.hp = 1e6
+			await _wait(1.0)
+			for fv: Variant in w.get("combatants"):
+				if is_instance_valid(fv) and fv is Fighter and (fv as Fighter).team != "crew":
+					(fv as Fighter).process_mode = Node.PROCESS_MODE_DISABLED
+			cam.current = false
+			ch.camera.current = true
+			await _wait(2.0)
+			print("CANH ", s, " con song=", ch.alive, " mau=", ch.hp)
 		"bai", "bo", "dao", "xa":
 			var isl2: Island = (w.get("islands") as Array)[4]
 			if ch.level != "land":

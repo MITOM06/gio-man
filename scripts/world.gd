@@ -8716,21 +8716,46 @@ func _b2_long(ship_id: String) -> Dictionary:
 	var battle: BoardBattle = _boarding["battle"]
 	var total := battle.total
 	var mine0 := Game.crew.size()
-	test_speed = 4.0
+	test_speed = float(OS.get_environment("GM_TOC")) if OS.has_environment("GM_TOC") else 4.0
 	var who := "het gio"
 	var alive_foe := 0
+	var tally := {"danh": 0, "di": 0, "cho": 0}
+	var fought := 0
+	var quiet := 0
+	var still := 0
 	while battle.t < 600.0:
 		await _wait(1.0)
 		if _boarding.is_empty() or bool(_boarding.get("done", false)):
 			who = "dia thua"
 			break
+		for f_v: Variant in combatants:      # AS4: từng giây mỗi người đang đánh / đang đi / đứng chờ
+			if not is_instance_valid(f_v) or not f_v is Fighter or not (f_v as Fighter).alive or (f_v as Fighter).ship not in [player_ship, e] or str((f_v as Fighter).station.get("kind", "")) == "top":
+				continue
+			var fg: Fighter = f_v
+			var was: Vector3 = fg.get_meta("do_at", fg.position)
+			fg.set_meta("do_at", fg.position)
+			var near := false
+			for g_v: Variant in combatants:
+				if is_instance_valid(g_v) and g_v is Fighter and (g_v as Fighter).alive and (g_v as Fighter).team != fg.team and (g_v as Fighter).global_position.distance_to(fg.global_position) < 2.3:
+					near = true
+					break
+			tally["danh" if near else ("di" if was.distance_to(fg.position) > 0.35 else "cho")] += 1
+		quiet += int(tally.danh == fought)
+		still = still + 1 if tally.danh == fought else 0
+		if still == 6:      # sáu giây không ai đánh ai: ai đang ở đâu, chờ gì
+			print("BOARD2 dung t=", int(battle.t), " wave=", battle.wave, " quiet=", battle._quiet)
+			for f_v: Variant in combatants:
+				if is_instance_valid(f_v) and f_v is Fighter and (f_v as Fighter).alive and (f_v as Fighter).ship in [player_ship, e]:
+					var fd: Fighter = f_v
+					print("BOARD2 dung   ", fd.team, " tau=", "ta" if fd.ship == player_ship else "dich", " tai=", fd.position.snapped(Vector3.ONE * 0.1), " tt=", fd.state, " qua=", fd.crossing(), " tap=", fd.muster, " route=", fd.route.size(), " tram=", fd.station.get("kind", ""), " ho=", fd.space_key(), " viec=", fd.job, " toc=", snappedf(fd._pace, 0.1), " noprog=", snappedf(fd._chase_noprog, 0.1), " tries=", fd._chase_tries, " hold=", snappedf(fd._hold_t, 0.1), " dich=", (str((fd._target as Node3D).global_position.distance_to(fd.global_position)).left(4) + " " + str(fd._target.get("station").get("kind", "") if fd._target is Fighter else "")) if fd._target != null and is_instance_valid(fd._target) else "-")
+		fought = tally.danh
 		alive_foe = battle.foes.filter(func(f: Variant) -> bool: return is_instance_valid(f) and (f as Fighter).alive).size()
 		if Game.crew.filter(func(_r: Variant) -> bool: return true).size() <= player_ship.crew.filter(func(c: Variant) -> bool: return is_instance_valid(c) and (c as Fighter).alive and str((c as Fighter).station.get("kind", "")) in ["top", "helm"]).size():
 			who = "ta thua"
 			break
 		if int(battle.t) % 30 < 4:
 			print("  t=", int(battle.t), " wave=", battle.wave, " foes=", alive_foe, "+", battle.pending(), " crew=", Game.crew.size(), " morale=", int(e.morale))
-	var out := {"t": int(battle.t), "end": who, "enemy_total": total, "enemy_left": alive_foe + battle.pending(), "crew": "%d->%d" % [mine0, Game.crew.size()], "invaded": battle.invaded}
+	var out := {"t": int(battle.t), "end": who, "enemy_total": total, "enemy_left": alive_foe + battle.pending(), "crew": "%d->%d" % [mine0, Game.crew.size()], "invaded": battle.invaded, "tally": tally, "giay_khong_ai_danh": quiet}
 	test_speed = 1.0
 	print("BOARD2 long ", out)
 	return out
