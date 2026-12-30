@@ -52,7 +52,7 @@ static func _y0(s: IsleSites) -> float:
 
 
 static func _slate() -> Material:
-	return GeoKit.rock_mat("as2_slate", Color(0.50, 0.54, 0.60))
+	return GeoKit.rock_mat("as2_slate", Color(0.50, 0.50, 0.49))
 
 
 static func _tar() -> Material:
@@ -182,9 +182,9 @@ static func _spoil(s: IsleSites, x: float, z: float, r: float, h: float, m: Mate
 		var a := s.rng.randf() * TAU
 		var f := sqrt(s.rng.randf())
 		var q := Vector3(cos(a) * r * f, h * (1.0 - f * f) * 0.9, sin(a) * r * 0.82 * f)
-		var sc := s.rng.randf_range(0.22, 0.62)
+		var sc := s.rng.randf_range(0.2, 0.55)
 		var bs := Basis.from_euler(Vector3(s.rng.randf_range(-0.6, 0.6), s.rng.randf() * TAU, s.rng.randf_range(-0.6, 0.6)))
-		if i % 3 == 0:
+		if i % 6 != 0:
 			s.ib.box(m, Vector3(sc * 2.2, sc * 0.45, sc * 1.5), Transform3D(k.bs * bs, k.p(q.x, q.y + sc * 0.1, q.z)), 0.03)
 		else:
 			s.ib.mesh(GeoKit.rock_mesh(i), Transform3D(k.bs * bs * Basis.from_scale(Vector3(sc, sc * 0.7, sc)), k.p(q.x, q.y, q.z)), m)
@@ -227,16 +227,62 @@ static func _bell_frame(s: IsleSites, x: float, z: float, turn := 0.0) -> void:
 	EuroProps.gable(s.isl, s.ib, EuroProps.mat("wood_old"), k.p(0, 2.86, 0), k.yaw + PI * 0.5, 1.3, 2.5, 0.5, false, oak)
 
 
-## Luống rau, cây thuốc.
+## Một cây bắp cải / cây thuốc: lá cong xoè quanh lõi. Cao, rộng chừng 1 (co giãn lúc đặt).
+static func _leafy(kind: int) -> Array:
+	var key := "as2_la_%d" % kind
+	if TownProps._cache.has(key):
+		return TownProps._cache[key]
+	var g := TownProps.Geo.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7 + kind
+	for ring in 3:
+		var n: int = [7, 6, 4][ring]
+		for i in n:
+			var a := TAU * (i + 0.5 * ring) / n + rng.randf_range(-0.15, 0.15)
+			var out := Vector3(cos(a), 0, sin(a))
+			var side := Vector3(-sin(a), 0, cos(a))
+			var reach: float = [0.98, 0.70, 0.36][ring] * rng.randf_range(0.88, 1.08)
+			var lift: float = [0.34, 0.62, 0.80][ring] * rng.randf_range(0.9, 1.1)
+			var wide: float = [0.36, 0.33, 0.22][ring]
+			# Bốn nấc từ cuống ra chót lá: vươn lên rồi rủ mép xuống, gân giữa trũng.
+			var pts: Array = []
+			for k in 4:
+				var t := k / 3.0
+				var c := out * (0.08 + reach * t) + Vector3.UP * (0.05 + lift * sin(t * 2.1) * 0.95)
+				var hw: float = wide * [0.30, 0.95, 1.0, 0.35][k]
+				pts.append([c - side * hw + Vector3.UP * 0.09, c, c + side * hw + Vector3.UP * 0.09])
+			for k in 3:
+				for q in 2:
+					var p0: Vector3 = pts[k][q]
+					var p1: Vector3 = pts[k][q + 1]
+					var p2: Vector3 = pts[k + 1][q + 1]
+					var p3: Vector3 = pts[k + 1][q]
+					var nn := (p1 - p0).cross(p3 - p0).normalized()
+					if nn.y < 0.0:
+						nn = -nn
+					g.quad(p0, p1, p2, p3, nn, nn, nn, nn, Vector2(q, k) * 0.3, Vector2(q + 1, k) * 0.3, Vector2(q + 1, k + 1) * 0.3, Vector2(q, k + 1) * 0.3)
+	TownProps._cache[key] = g.arr()
+	return TownProps._cache[key]
+
+
+## Luống rau, cây thuốc: đất vun tối màu, thoai thoải hai mép, mỗi cây một bụm lá.
 static func _bed(s: IsleSites, x: float, z: float, turn: float, ln: float, leaf: Color) -> void:
 	s.isl.tag("luong_rau")
 	var k := _k(s, x, z, turn)
-	k.box(TownProps.mat("earth"), Vector3(ln, 0.3, 0.95), Vector3(0, 0.05, 0), 0.08)
-	k.col(Vector3(ln, 0.24, 0.95), Vector3(0, 0.1, 0))
-	var m := GeoKit.flat("as2_rau_%s" % leaf.to_html(false), leaf, 0.9)
-	for i in int(ln / 0.36):
-		var sc := s.rng.randf_range(0.11, 0.19)
-		s.sb.mesh(GeoKit.rock_mesh(i), Transform3D(k.bs * Basis(Vector3.UP, s.rng.randf() * TAU) * Basis.from_scale(Vector3(sc, sc * 0.9, sc)), k.p(-ln * 0.5 + 0.25 + i * 0.36, 0.24, s.rng.randf_range(-0.2, 0.2))), m)
+	var soil := GeoKit.mat("dirt", Color(0.50, 0.41, 0.33))
+	var g := TownProps.Geo.new()
+	g.prism([Vector2(-0.56, -0.12), Vector2(-0.40, 0.12), Vector2(-0.18, 0.19), Vector2(0.18, 0.19), Vector2(0.40, 0.12), Vector2(0.56, -0.12)],
+		Vector3(-ln * 0.5, 0, 0), Vector3(ln * 0.5, 0, 0))
+	k.put(soil, g)
+	k.col(Vector3(ln, 0.24, 0.95), Vector3(0, 0.05, 0))
+	var key := leaf.to_html(false)
+	var ms: Array = [GeoKit.flat("as2_rau_a_" + key, leaf, 0.72, 0.0, 0.0, true), GeoKit.flat("as2_rau_b_" + key, leaf.darkened(0.16), 0.78, 0.0, 0.0, true)]
+	for i in int(ln / 0.46):
+		if s.rng.randf() < 0.07:      # chỗ đã nhổ
+			continue
+		var sc := s.rng.randf_range(0.19, 0.29)
+		var xf := Transform3D(k.bs * Basis(Vector3.UP, s.rng.randf() * TAU) * Basis.from_scale(Vector3(sc, sc * s.rng.randf_range(0.75, 1.0), sc)), k.p(-ln * 0.5 + 0.28 + i * 0.46, 0.15, s.rng.randf_range(-0.08, 0.08)))
+		TownProps.put(s.sb, ms[i % 2], _leafy(i % 3), xf)
 
 
 ## Xuồng nằm trên bãi, hơi nghiêng.
@@ -450,7 +496,12 @@ static func _quarantine(s: IsleSites) -> void:
 	# Hố đốt đồ: khung giường, chăn cháy dở.
 	isl.tag("ho_dot")
 	var kb := _k(s, 6.0, 5.6)
-	kb.lathe(TownProps.mat("soot"), "as2_tro", [Vector2(2.1, 0.0), Vector2(1.6, 0.07), Vector2(0.7, 0.3), Vector2(0.0, 0.36)], 16, Vector3(0, 0.0, 0))
+	kb.lathe(GeoKit.mat("dirt", Color(0.40, 0.385, 0.37)), "as2_tro", [Vector2(2.1, 0.0), Vector2(1.6, 0.07), Vector2(0.7, 0.3), Vector2(0.0, 0.36)], 16, Vector3(0, 0.0, 0))
+	for i in 44:
+		var a := s.rng.randf() * TAU
+		var d := sqrt(s.rng.randf()) * 1.75
+		s.sb.box(TownProps.mat("soot"), Vector3(s.rng.randf_range(0.06, 0.14), 0.05, s.rng.randf_range(0.12, 0.4)),
+			Transform3D(Basis.from_euler(Vector3(s.rng.randf_range(-0.3, 0.3), s.rng.randf() * TAU, 0)), kb.p(cos(a) * d, 0.05 + 0.3 * maxf(0.0, 1.0 - d / 1.7), sin(a) * d)), 0.01)
 	for i in 7:
 		var a := s.rng.randf() * TAU
 		kb.beam(TownProps.mat("soot"), Vector3(cos(a) * 1.5, 0.1, sin(a) * 1.5), Vector3(-cos(a) * 0.4, s.rng.randf_range(0.4, 0.8), -sin(a) * 0.4), 0.09, 0.09)
@@ -465,7 +516,9 @@ static func _quarantine(s: IsleSites) -> void:
 				continue
 			isl.tag("mo")
 			var km := _k(s, 11.6 + i * 2.5, -1.4 + j * 3.7, s.rng.randf_range(-0.12, 0.12))
-			km.box(GeoKit.mat("dirt", Color(0.92, 0.90, 0.84)), Vector3(0.9, 0.34, 1.9), Vector3(0, 0.05, 0.2), 0.14)
+			var mound := TownProps.lathe("as2_nam_mo", [Vector2(1.0, -0.2), Vector2(0.88, 0.3), Vector2(0.62, 0.74), Vector2(0.3, 0.95), Vector2(0.0, 1.0)], 14)
+			var sink := s.rng.randf_range(0.7, 1.0)      # mộ lâu năm thì xẹp
+			TownProps.put(s.ib, GeoKit.mat("dirt", Color(0.80, 0.75, 0.66)), mound, Transform3D(km.bs * Basis.from_scale(Vector3(0.58, 0.36 * sink, 1.12)), km.p(0, 0, 0.2)))
 			var lean := Basis(Vector3.BACK, s.rng.randf_range(-0.14, 0.14)) * Basis(Vector3.RIGHT, s.rng.randf_range(-0.1, 0.1))
 			km.box(old, Vector3(0.11, 1.3, 0.09), Vector3(0, 0.55, -0.95), 0.01, lean)
 			km.box(old, Vector3(0.62, 0.11, 0.09), Vector3(0, 0.88, -0.93), 0.01, lean)
@@ -536,7 +589,7 @@ static func _yellow_flag() -> Material:
 static func _quarry(s: IsleSites) -> void:
 	var isl := s.isl
 	var sl := _slate()
-	var dk := GeoKit.rock_mat("as2_slate_d", Color(0.36, 0.39, 0.45))
+	var dk := GeoKit.rock_mat("as2_slate_d", Color(0.34, 0.345, 0.34))
 	var oak := EuroProps.mat("wood_dark")
 	var old := EuroProps.mat("wood_old")
 	var k := _k(s, 0, 0)
@@ -568,9 +621,9 @@ static func _quarry(s: IsleSites) -> void:
 	var st := s._p(-10.4, -13.2)
 	TownProps.steps(isl, s.ib, Vector3(st.x, _y0(s), st.y), s.yaw, 1.7, BH, sl)
 	# Đống đá thải hai bên, phiến vụn dưới chân vách.
-	_spoil(s, -20.5, -9.0, 5.4, 3.6, dk, 30)
-	_spoil(s, 20.5, -10.5, 5.8, 4.2, dk, 34)
-	_spoil(s, 21.0, 2.0, 3.6, 2.0, dk, 20)
+	_spoil(s, -20.5, -9.0, 5.4, 3.0, dk, 130)
+	_spoil(s, 20.5, -10.5, 5.8, 3.5, dk, 150)
+	_spoil(s, 21.0, 2.0, 3.6, 1.7, dk, 70)
 	for i in 46:
 		var q := Vector3(s.rng.randf_range(-15.0, 15.0), 0.03, s.rng.randf_range(-12.2, -10.6) if i % 2 == 0 else s.rng.randf_range(-12.4, 8.0))
 		var sc := s.rng.randf_range(0.12, 0.36)
@@ -914,11 +967,19 @@ static func _hulk(s: IsleSites) -> void:
 	isl.tag("tuong_mui")
 	var kf := _k(s, -4.6, 17.4, 0.3)
 	kf.cyl(oak, Vector3(0, -0.4, 0), Vector3(0, 1.5, 0), 0.24, 0.2, 9)
-	var paint := GeoKit.mat("wood_paint", Color(0.72, 0.60, 0.42))
-	kf.lathe(GeoKit.mat("wood_paint", Color(0.30, 0.40, 0.46)), "as2_tuong_ao", [Vector2(0.12, 1.3), Vector2(0.30, 1.45), Vector2(0.34, 1.9), Vector2(0.24, 2.3), Vector2(0.30, 2.6), Vector2(0.22, 2.82), Vector2(0.09, 2.9)], 12, Vector3.ZERO)
-	kf.lathe(paint, "as2_tuong_dau", [Vector2(0.08, 2.86), Vector2(0.10, 2.96), Vector2(0.16, 3.05), Vector2(0.17, 3.2), Vector2(0.1, 3.34), Vector2(0, 3.37)], 12, Vector3(0, 0, 0.04))
-	for sx: float in [-1.0, 1.0]:
-		kf.beam(paint, Vector3(sx * 0.28, 2.68, 0), Vector3(sx * 0.14, 2.3, 0.3), 0.1, 0.1, 0.02)
+	# Dáng người thật, phủ gỗ sơn bạc màu: một cô gái tạc từ thân cây, lưng còn dính khúc sống mũi.
+	var lady := Human.create("villager", 4127, 1)
+	lady.position = kf.p(0, 1.42, 0.05)
+	lady.rotation.y = kf.yaw
+	isl.add_child(lady)
+	lady.play(Human.A_IDLE, 0.0)
+	lady.anim.seek(0.4, true)
+	lady.anim.active = false
+	lady.process_mode = Node.PROCESS_MODE_DISABLED
+	for mi: Node in lady.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).material_override = GeoKit.mat("wood_paint", Color(0.62, 0.60, 0.52))
+		(mi as MeshInstance3D).visibility_range_end = 160.0
+	kf.beam(oak, Vector3(0, 1.4, -0.34), Vector3(0, 3.1, -0.62), 0.3, 0.34, 0.04)
 	kf.col_cyl(Vector3(0, -0.2, 0), 0.32, 3.2)
 	IsleSites._person(s.out, Vector2(1.8, -1.6), Vector2(0.1, 1.0), "sailor", "Ông thuyền trưởng mắc cạn", [
 		"Con Bà Đầm Biển Cả mắc cạn mười chín năm rồi. Lúc đầu chúng tôi định chờ thuỷ triều lên.",
@@ -972,8 +1033,11 @@ static func _broken_tower(s: IsleSites) -> void:
 	# Cao độ còn lại theo góc (0 = cửa, phía sân). Phía biển vỡ sâu, mép vỡ nham nhở.
 	var tops: Array = []
 	for i in N:
-		var a := absf(wrapf(TAU * (i + 0.5) / N, -PI, PI))
-		tops.append(lerpf(14.0, 1.4, smoothstep(1.15, 2.75, a)) + (s.rng.randf_range(-0.7, 0.9) if a > 1.0 else 0.0))
+		var sa := wrapf(TAU * (i + 0.5) / N, -PI, PI)
+		var a := absf(sa)
+		# Vết nứt chẻ cả nửa trái mặt trước: đứng trong sân cũng thấy tháp gãy, vành răng chỉ còn một góc.
+		var split := smoothstep(0.1, -0.95, sa) * 5.6 if sa < 0.1 else 0.0
+		tops.append(maxf(1.4, lerpf(14.0, 1.4, smoothstep(1.15, 2.75, a)) - split) + (s.rng.randf_range(-0.7, 0.9) if a > 1.0 or split > 0.3 else 0.0))
 	var ring := func(i: int, y: float) -> Transform3D:
 		var a := TAU * (i + 0.5) / N
 		var rr := R - 0.055 * y          # thân thuôn lên
@@ -1034,8 +1098,9 @@ static func _broken_tower(s: IsleSites) -> void:
 	# Mảng tường lớn sạt xuống sườn, nằm nghiêng, và vệt gạch đá đổ ra tới bãi.
 	isl.tag("mang_tuong")
 	var gp := s._p(-2.0, -21.0)
-	var gn := Vector3(isl.height_local(gp.x - 2.0, gp.y) - isl.height_local(gp.x + 2.0, gp.y), 4.0, isl.height_local(gp.x, gp.y - 2.0) - isl.height_local(gp.x, gp.y + 2.0)).normalized()
-	var lay := Transform3D(Basis(Quaternion(Vector3.UP, gn)) * k.bs * Basis(Vector3.UP, 0.5) * Basis(Vector3.RIGHT, -PI * 0.5 + 0.12), Vector3(gp.x, isl.height_local(gp.x, gp.y) + 0.35, gp.y))
+	var gy := func(x: float, z: float) -> float: return isl.ground_y(isl.position.x + x, isl.position.z + z)
+	var gn := Vector3(gy.call(gp.x - 2.5, gp.y) - gy.call(gp.x + 2.5, gp.y), 5.0, gy.call(gp.x, gp.y - 2.5) - gy.call(gp.x, gp.y + 2.5)).normalized()
+	var lay := Transform3D(Basis(Quaternion(Vector3.UP, gn)) * k.bs * Basis(Vector3.UP, 0.5) * Basis(Vector3.RIGHT, -PI * 0.5 + 0.12), Vector3(gp.x, float(gy.call(gp.x, gp.y)) + 0.2, gp.y))
 	for r in 4:
 		for i in 6:
 			if (r == 3 and i in [0, 5]) or (r == 0 and i == 5):
@@ -1043,16 +1108,18 @@ static func _broken_tower(s: IsleSites) -> void:
 			var a := (i - 2.5) * TAU / N
 			var c := Vector3(sin(a) * R, r * 1.25 - 1.9, cos(a) * R - R)
 			_rock_box(s, st, Vector3(1.38, 1.22, T), lay * Transform3D(Basis(Vector3.UP, a), c), true, 0.08)
-	var hold := func(p: Vector2) -> float: return isl.height_local(p.x, p.y)
+	# Mặt lưới đất thật (không phải hàm độ cao): sườn dốc chênh nhau cả mét, đá sẽ lơ lửng.
+	var hold := func(p: Vector2) -> float: return isl.ground_y(isl.position.x + p.x, isl.position.z + p.y)
 	for i in 74:
 		var a := deg_to_rad(s.rng.randf_range(-128.0, -52.0))
 		var d := 5.6 + 21.0 * s.rng.randf() * s.rng.randf_range(0.55, 1.0)
 		var q := s._p(cos(a) * d, -7.5 + sin(a) * d)
 		var h: float = hold.call(q)
-		if h < -1.2:
+		var sl := Vector3(hold.call(q - Vector2(1.0, 0)) - hold.call(q + Vector2(1.0, 0)), 2.0, hold.call(q - Vector2(0, 1.0)) - hold.call(q + Vector2(0, 1.0))).normalized()
+		if h < -1.2 or sl.y < 0.72:            # dốc quá thì đá đã lăn xuống dưới
 			continue
 		var sc := s.rng.randf_range(0.35, 1.05)
-		var xf := Transform3D(Basis.from_euler(Vector3(s.rng.randf_range(-0.6, 0.6), s.rng.randf() * TAU, s.rng.randf_range(-0.6, 0.6))), Vector3(q.x, h + sc * 0.12, q.y))
+		var xf := Transform3D(Basis(Quaternion(Vector3.UP, sl)) * Basis.from_euler(Vector3(s.rng.randf_range(-0.6, 0.6), s.rng.randf() * TAU, s.rng.randf_range(-0.6, 0.6))), Vector3(q.x, h + sc * 0.08, q.y))
 		if sc > 0.75:
 			isl.tag("da_do")
 			_rock_box(s, st, Vector3(sc * 1.25, sc * 0.8, sc), xf, true, 0.1)

@@ -46,6 +46,8 @@ static func run(w: Node) -> void:
 		var dev := 0.0
 		for j in 32:
 			var q := Vector2(sp.x, sp.z) + Vector2.from_angle(TAU * j / 32.0) * r * (0.95 if j % 2 == 0 else 0.5)
+			if IsleSites.SITES[id].has("hill") and (xf.affine_inverse() * Vector3(q.x, sp.y, q.y)).z < -17.0:
+				continue      # sau vách mỏ là sườn đồi
 			dev = maxf(dev, absf(isl.height_at(q.x, q.y) - sp.y))
 		bad += check.call(dev < 0.2, "%s: sân lệch %.2f m" % [id, dev])
 		# Đi bộ từ ngoài vào.

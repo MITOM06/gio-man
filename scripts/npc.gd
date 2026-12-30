@@ -46,13 +46,24 @@ func setup(outfit: String, display: String, r: String, l: Array) -> void:
 	if not Human.OUTFITS.has(o):
 		o = r if Human.OUTFITS.has(r) else "villager"
 	# Giới theo cách gọi trong tên: "Bà bán rau", "Cô hầu rượu" là nữ; còn lại nam.
+	var kid := display.begins_with("Cậu bé") or display.begins_with("Cô bé")  # no-tr
+	if kid:
+		o = "tre_em"
 	var fem := 0
 	for pre: String in ["Bà ", "Cô ", "Chị ", "Thím ", "Dì ", "Mợ ", "Mụ ", "Nàng "]:  # no-tr
 		if display.begins_with(pre):
 			fem = 1
 	if display.contains(" gái"):  # no-tr
 		fem = 1
-	human = Human.create(HumanOutfit.linh_o(self) if o == "guard" else o, hash(display + str(global_position if is_inside_tree() else position)) & 0xffff, fem)
+	# Tuổi cũng theo cách gọi: "Cô con gái" không thể tóc bạc, "Ông lão" không thể trẻ măng.
+	var who := {"ma": Human.OUTFITS.get(o, o)}
+	if ["Cô ", "Cậu ", "Chị ", "Anh "].any(func(pre: String) -> bool: return display.begins_with(pre)):  # no-tr
+		who["tuoi_max"] = 0.62
+	elif display.contains(" lão") or display.contains(" già") or display.begins_with("Cụ "):  # no-tr
+		who["tuoi_min"] = 0.8
+	human = Human.create(HumanOutfit.linh_o(self) if o == "guard" else who, hash(display + str(global_position if is_inside_tree() else position)) & 0xffff, fem)
+	if kid:
+		human.scale = Vector3.ONE * 0.68
 	add_child(human)
 	human.play(Human.A_IDLE, 0.0)
 	human.anim.seek(randf() * 2.0)
@@ -66,7 +77,7 @@ func setup(outfit: String, display: String, r: String, l: Array) -> void:
 	label.outline_size = 12
 	label.modulate = Color(1.0, 0.93, 0.7)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.position = Vector3(0, 2.1, 0)
+	label.position = Vector3(0, 1.5 if kid else 2.1, 0)
 	add_child(label)
 	_label = label
 	rotation.y = randf() * TAU

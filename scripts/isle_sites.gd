@@ -83,7 +83,9 @@ static func plan(island: Island) -> void:
 			island._flats.append([at + front * r * 1.5, r * 2.1, lerpf(float(f["in"]), y, 0.5)])
 		island._flats.append([at, r * 1.02 / FLAT_K, y])
 		if s.has("hill"):          # sườn đồi sau lưng, dốc đứng ngay mép sân (mỏ đá khoét vào đây)
-			island._flats.append([at - front * (r + 42.0), 42.0, y + float(s["hill"]), 0.86])
+			# Hai gò kề nhau cho đủ bề ngang; chân dốc nằm trong lòng vách bậc thang, không thì tầng trên treo lơ lửng phía sau.
+			for sx: float in [-11.0, 11.0]:
+				island._flats.append([at - front * 59.5 + front.orthogonal() * sx, 42.0, y + float(s["hill"]), 0.726])
 		island._blocked.append([at, r + 5.0])
 		# Lối mòn: đảo có cảng thì nối về phía phố, đảo hoang thì ra tới bìa rừng.
 		var end := at + front * (r + 24.0)
