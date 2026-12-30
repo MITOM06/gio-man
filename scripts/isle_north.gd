@@ -115,6 +115,11 @@ static func _menhir(v: int) -> Array:
 	top.y += 0.03
 	for i in SEG:
 		g.tri(top, rows[LEV][i], rows[LEV][(i + 1) % SEG], Vector3.UP, Vector3.UP, Vector3.UP)
+	var foot := Vector3.ZERO      # đáy: đá đổ nằm ngang thì thấy
+	for q3: Vector3 in rows[0]:
+		foot += q3 / SEG
+	for i in SEG:
+		g.tri(foot, rows[0][(i + 1) % SEG], rows[0][i], Vector3.DOWN, Vector3.DOWN, Vector3.DOWN)
 	var out := g.arr()
 	TownProps._cache[key] = out
 	return out
@@ -788,29 +793,50 @@ static func _cellar(k: OutpostKit, at: Vector2) -> void:
 		for y: float in [0.6, 1.8]:
 			k.bt.box(Settlement.m_iron(), Vector3(0.92, 0.07, 0.03), Transform3D(Basis(Vector3.UP, sx * 0.16), o + Vector3(sx * 1.62, y, 0.62)), 0.0)
 	k.bt.box(EuroProps.mat("sandstone"), Vector3(W + 1.9, 0.24, 0.8), Transform3D(Basis(), o + Vector3(0, top + 0.1, 0.18)), 0.04)
-	# Đất đắp hai bên và nóc phủ cỏ khô: lăng trụ hình thang, chừa mặt tiền.
+	# Đất đắp hai bên và nóc phủ cỏ khô: gò tròn, thoải dần, hai đầu xẹp xuống lộ tường đá.
 	var sod := GeoKit.mat("dirt", Color(0.52, 0.56, 0.30))
-	var pr := TownProps.Geo.new()
-	for sx: float in [-1.0, 1.0]:
-		var xi := sx * (W * 0.5 + 0.7)
-		var xo := sx * (W * 0.5 + 4.4)
-		var n1 := Vector3(sx * top, 3.7, 0).normalized()
-		pr.quad(o + Vector3(xi, top + 0.35, -0.1), o + Vector3(xo, -0.4, -0.1), o + Vector3(xo, -0.4, -L - 0.6), o + Vector3(xi, top + 0.35, -L - 0.6), n1, n1, n1, n1, Vector2(0, 0), Vector2(5, 0), Vector2(5, L), Vector2(0, L))
-		for e: Array in [[-0.1, 1.0], [-L - 0.6, -1.0]]:
-			var z: float = e[0]
-			var nz := Vector3(0, 0, float(e[1]))
-			pr.tri(o + Vector3(xi, top + 0.35, z), o + Vector3(xo, -0.4, z), o + Vector3(xi, -0.4, z), nz, nz, nz, Vector2(0, 4), Vector2(4, 0), Vector2(0, 0))
-		k.bt.box(st, Vector3(0.1, 0.1, 0.1), Transform3D(Basis(), o + Vector3(xi, 0.0, -L)), 0.0)
-	var up := Vector3.UP
 	var hw := W * 0.5 + 0.7
-	pr.quad(o + Vector3(-hw, top + 0.35, -0.1), o + Vector3(hw, top + 0.35, -0.1), o + Vector3(hw, top + 0.35, -L - 0.6), o + Vector3(-hw, top + 0.35, -L - 0.6), up, up, up, up, Vector2(0, 0), Vector2(6, 0), Vector2(6, L), Vector2(0, L))
+	var nz := FastNoiseLite.new()
+	nz.seed = 88
+	nz.frequency = 0.45
+	var soil := func(x: float, z: float) -> float:
+		var e := minf(-0.1 - z, z + L + 0.6)          # cách đầu gò gần hơn
+		var ax := absf(x)
+		if ax <= hw + 0.001:
+			return top + 0.03 + 0.38 * (1.0 - ax * ax / (hw * hw)) * smoothstep(0.0, 1.5, e)
+		var full := lerpf(-0.25, top + 0.03, smoothstep(0.0, 3.2, e))      # hai đầu chìm xuống đất, không để hở mép
+		var u := clampf((ax - hw) / (1.6 + 2.9 * sqrt(clampf(e / 3.0, 0.0, 1.0))), 0.0, 1.0)
+		return full * (1.0 - smoothstep(-0.12, 1.0, u)) / (1.0 - smoothstep(-0.12, 1.0, 0.0)) - 0.35 * u + nz.get_noise_2d(x * 2.0, z * 2.0) * 0.3 * sin(u * PI)
+	var pr := TownProps.Geo.new()
+	for e: Array in [[-hw - 4.5, -hw - 0.002, 10], [-hw, hw, 6], [hw + 0.002, hw + 4.5, 10]]:
+		var n: int = e[2]
+		const M := 18
+		var v := func(i: int, j: int) -> Vector3:
+			var x := lerpf(e[0], e[1], float(i) / n)
+			var z := lerpf(-0.1, -L - 0.6, float(j) / M)
+			return Vector3(x, soil.call(x, z), z)
+		var nr := func(i: int, j: int) -> Vector3:
+			var q: Vector3 = v.call(i, j)
+			var lo := clampf(q.x - 0.2, e[0], e[1])
+			var hi := clampf(q.x + 0.2, e[0], e[1])
+			var zl := clampf(q.z - 0.2, -L - 0.6, -0.1)
+			var zh := clampf(q.z + 0.2, -L - 0.6, -0.1)
+			return Vector3(-(float(soil.call(hi, q.z)) - float(soil.call(lo, q.z))) / (hi - lo), 1.0, -(float(soil.call(q.x, zh)) - float(soil.call(q.x, zl))) / (zh - zl)).normalized()
+		for i in n:
+			for j in M:
+				var a: Vector3 = v.call(i, j)
+				var b: Vector3 = v.call(i + 1, j)
+				var c: Vector3 = v.call(i + 1, j + 1)
+				var d: Vector3 = v.call(i, j + 1)
+				pr.quad(o + a, o + b, o + c, o + d, nr.call(i, j), nr.call(i + 1, j), nr.call(i + 1, j + 1), nr.call(i, j + 1),
+					Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z), Vector2(d.x, d.z))
 	TownProps.put(k.bt, sod, pr.arr(), Transform3D())
 	for sx: float in [-1.0, 1.0]:
-		k.col_box(o + Vector3(sx * (W * 0.5 + 1.7), top * 0.30, -L * 0.5 - 0.3), Vector3(2.2, top * 0.75, L + 0.6), 0.0)
-	for i in 40:
-		var x := k.rng.randf_range(-hw - 2.8, hw + 2.8)
-		var y := top + 0.35 - maxf(absf(x) - hw, 0.0) * (top + 0.75) / 3.7
-		var q := o + Vector3(x, y - 0.03, k.rng.randf_range(-L, -0.5))
+		k.col_box(o + Vector3(sx * (W * 0.5 + 1.7), top * 0.30, -L * 0.5 - 0.3), Vector3(2.2, top * 0.75, L - 1.0), 0.0)
+	for i in 90:
+		var x := k.rng.randf_range(-hw - 3.2, hw + 3.2)
+		var z := k.rng.randf_range(-L, -0.6)
+		var q := o + Vector3(x, float(soil.call(x, z)) - 0.03, z)
 		for j in 5:
 			var a := k.rng.randf() * TAU
 			k.sm.cyl(GeoKit.flat("in_sod", Color(0.42, 0.43, 0.19), 1.0, 0.0, 0.0, true), q, q + Vector3(cos(a) * 0.14, k.rng.randf_range(0.2, 0.4), sin(a) * 0.14), 0.014, 0.002, 4, false)

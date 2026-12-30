@@ -1143,7 +1143,7 @@ func _trail_end(id: String, toward := Vector2.INF) -> Vector2:
 	# Lối mòn dừng trước cửa hang / cổng pháo đài (phía đất liền) / vũng thác, không đâm vào lưng công trình.
 	match str(p["kind"]):
 		"cave":
-			return c + (p["dir"] as Vector2) * 15.0
+			return c + (toward - c).normalized() * CAVE_R if _behind_cave(p, toward) else c + (p["dir"] as Vector2) * 15.0
 		"fort":
 			return c - (p["dir"] as Vector2) * (FORT_R + 2.0)
 		"falls":
@@ -1160,6 +1160,11 @@ func _trail_end(id: String, toward := Vector2.INF) -> Vector2:
 			return c + ((toward - c).normalized() if toward != Vector2.INF else p["dir"]) * (float(p["r"]) + 3.0)
 		"whaling":
 			return c - (p["dir"] as Vector2) * 27.0
+		"light":
+			# Nhà gác đèn đứng ngay cuối lối: dừng trước sân.
+			return c + (toward - c).normalized() * 17.0 if theme == "vine" and toward != Vector2.INF else c
+		"view":
+			return c + (toward - c).normalized() * 3.5 if toward != Vector2.INF else c      # dừng trước cột cờ
 	return c
 
 
@@ -1187,11 +1192,13 @@ func manor_ground(c: Vector2, r: float, y: float) -> void:
 ## Đoạn lối vòng ngoài một công trình từ điểm lối mòn tới (`at`) về trước cổng.
 func _ring_way(id: String, at: Vector2) -> void:
 	var p := poi(id)
-	if p.is_empty() or not str(p["kind"]) in ["abbey", "mission", "mill"]:
+	var cave := not p.is_empty() and str(p["kind"]) == "cave"
+	if p.is_empty() or not (str(p["kind"]) in ["abbey", "mission", "mill"] or cave and _behind_cave(p, at)):
 		return
 	var c: Vector2 = p["pos"]
 	var gd: Vector2 = p["dir"]
-	var R := float(p["r"]) + 3.0
+	var R := CAVE_R if cave else float(p["r"]) + 3.0
+	var gate := c + gd * (15.0 if cave else R - 10.0)
 	var a0 := (at - c).angle()
 	var da := wrapf(gd.angle() - a0, -PI, PI)
 	var n := maxi(1, int(ceil(absf(da) / 0.4)))
@@ -1202,8 +1209,23 @@ func _ring_way(id: String, at: Vector2) -> void:
 			trails.append([prev, q, 1.7])
 			_gadd_seg(_groad, prev, q, 1.7)
 		prev = q
-	trails.append([prev, c + gd * (R - 10.0), 1.7])
-	_gadd_seg(_groad, prev, c + gd * (R - 10.0), 1.7)
+	trails.append([prev, gate, 1.7])
+	_gadd_seg(_groad, prev, gate, 1.7)
+
+
+## Nơi tới nằm phía lưng hang: đi thẳng từ cửa hang là xuyên qua gò đá, phải vòng bên hông.
+const CAVE_R := 18.0
+
+func _behind_cave(p: Dictionary, toward: Vector2) -> bool:
+	if toward == Vector2.INF:
+		return false
+	var c: Vector2 = p["pos"]
+	return Geometry2D.get_closest_point_to_segment(c, c + (p["dir"] as Vector2) * 15.0, toward).distance_to(c) < 13.5
+
+
+## Dãy nhà ven bến không đè lên lối ra hải đăng. Chỉ hai đảo AS1: phố các đảo cũ giữ nguyên như trong save.
+func lot_ok(at: Vector2, r: float) -> bool:
+	return not theme in ["moor", "vine"] or not trails.any(func(t: Array) -> bool: return _seg_dist(at, t[0], t[1]) < r + float(t[2]) + 0.6)
 
 
 func _plan_trails() -> void:

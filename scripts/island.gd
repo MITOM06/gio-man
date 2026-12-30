@@ -3694,9 +3694,16 @@ func _plan_city() -> void:
 	_roads.append([_cp(44.0, 0.0), _cp(236.0, 0.0), 5.0])
 
 
+## Chỗ này dựng nhà phố được không (đảo lớn mới: chừa lối mòn).
+func lot_ok(_at: Vector2, _r: float) -> bool:
+	return true
+
+
 ## Nhà trong thủ phủ: kiểm đất như _house, thêm va chạm, ghi lại để _flush_city gộp theo cụm.
 func _merge_house(lots: Array, l2: Vector2, yaw: float, W: int, D: int, floors: int, brick: bool, variant: int) -> bool:
 	tag("merge_house")
+	if not lot_ok(l2, maxf(W, D) * 0.5):
+		return false
 	var fz := Vector2(sin(yaw), cos(yaw))
 	var fx := Vector2(cos(yaw), -sin(yaw))
 	var lo := 999.0
