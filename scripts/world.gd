@@ -7463,7 +7463,7 @@ func _bigmap_test() -> void:
 		var want_chests := int(isl.def.get("chests", 0))
 		if want_chests > 0 and isl.chests.size() < want_chests:
 			bad.append("%s: thiếu rương %d/%d" % [id, isl.chests.size(), want_chests])  # no-tr
-		if isl.biome == "" and not isl.has_port and not main and isl.camps.is_empty():
+		if isl.biome == "" and not isl.has_port and not main and bool(isl.def.get("camp", true)) and isl.camps.is_empty():
 			bad.append("%s: không dựng được trại" % id)  # no-tr
 		if main:
 			continue

@@ -682,10 +682,10 @@ static func _winery(isle: BigIsle, p: Dictionary) -> Array:
 			if isle._house(P.call(-15.0, -7.0), yaw, 8, 10, 2, true, 71):
 				isle.houses_built += 1,
 		func() -> void:
-			if isle._house(P.call(-2.0, -20.0), atan2(s.x, s.y), 6, 8, 1, true, 72):
+			if isle._house(P.call(3.0, 20.5), atan2(-s.x, -s.y), 6, 8, 1, true, 72):      # đối diện hầm rượu, cửa quay vào sân
 				isle.houses_built += 1,
 		func() -> void:
-			_cellar(k, Vector2(17.0, -2.0)),
+			_cellar(k, Vector2(19.0, -2.0)),
 		func() -> void:
 			_press_shed(isle, b, sm, P.call(-14.5, 10.5), f, rng)
 			for i in 4:

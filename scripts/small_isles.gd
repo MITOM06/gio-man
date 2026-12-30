@@ -337,7 +337,7 @@ static func _lighthouse(s: IsleSites) -> void:
 		kc.cyl(Settlement.m_rope(), Vector3(0, 6.6, 0), Vector3(sx * 2.2, 0.05, -1.6), 0.018, 0.018, 4, false)
 	kc.lathe(EuroProps.mat("soot"), "as2_bong_hieu", [Vector2(0, 0), Vector2(0.3, 0.12), Vector2(0.42, 0.42), Vector2(0.3, 0.72), Vector2(0, 0.84)], 12, Vector3(-1.5, 6.2, 0))
 	kc.col_cyl(Vector3(0, -0.2, 0), 0.2, 5.0)
-	TownProps.woodpile(isl, s.ib, s._p(-15.4, 0.6), s.yaw, 3.6, 1.0, 5, s.rng)
+	TownProps.woodpile(isl, s.ib, s._p(-15.4, 2.1), s.yaw, 3.6, 1.0, 5, s.rng)
 	# Dây phơi, ghế ngó biển.
 	isl.tag("day_phoi")
 	var kw := _k(s, 0, 0)

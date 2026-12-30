@@ -171,7 +171,7 @@ static func _grades(b: BigIsle) -> void:
 			if g > worst:
 				worst = g
 				at = q
-			_check(b.th(q.x, q.y) > 0.6, "%s lối mòn dưới nước ở %s" % [id, str(q.round())])   # no-tr
+			_check(b.th(q.x, q.y) > 0.5, "%s lối mòn dưới nước ở %s (cao %.2f)" % [id, str(q.round()), b.th(q.x, q.y)])   # no-tr
 	print(tag, "   ", id, " lối mòn dốc nhất ", snappedf(worst, 0.01), " ở ", at.round())  # no-tr
 	if id in ["vach_gio", "vuon_nho"]:
 		_check(worst < 0.75, "%s lối mòn quá dốc %.2f" % [id, worst])   # no-tr

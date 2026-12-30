@@ -10,6 +10,7 @@ const BODY_R := 0.22          # nửa bề ngang thân người
 const TOL := 0.08             # lấn chừng này thì bỏ qua
 const JOINED := ["quay", "city_wall", "city_tower", "gatehouse", "low_wall", "old_wall", "wall",
 	"fort", "fort_tower", "gate", "gate_pier", "palisade"]   # tường, tháp pháo, cổng, trụ cổng, rào cọc của đồn ghép liền nhau
+const HOLLOW := {"vo_tau": ["do_trong_tau", "cot_buom_cut"]}      # vỏ tàu mắc cạn rỗng ruột: đồ trong khoang, cột buồm xuyên boong là đúng
 const SAME := 0.35            # hai người sống: tâm gần hơn là lấn vào nhau
 
 var world: Node
@@ -241,6 +242,8 @@ func _isles() -> void:
 						var na := ta.get_slice("#", 0)
 						var nb := tb.get_slice("#", 0)
 						if na in JOINED and nb in JOINED or na == "cargo" and nb == "quay" or nb == "cargo" and na == "quay":
+							continue
+						if nb in HOLLOW.get(na, []) or na in HOLLOW.get(nb, []):
 							continue
 						var dep := _ob_depth(a, b)
 						if dep > 0.25:

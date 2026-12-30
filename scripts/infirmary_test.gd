@@ -271,6 +271,12 @@ func _few() -> void:
 	await _wait(1.0)
 	s.break_gun(0, 0)
 	await _calm(s, 90.0)
+	if s.gun_broken[0][0]:
+		for i in 6:      # còn hỏng: ai đang đứng đâu, kẹt gì
+			for c: Fighter in s.crew:
+				if is_instance_valid(c) and c.alive:
+					print("  tàu %s %s ở %s tt=%s đường=%s bê=%s việc=%s ẩn=%s nâng=%s" % [s.prof.get("id", ""), c.station.get("kind", ""), c.position.snapped(Vector3.ONE * 0.01), c.state, c.route.slice(0, 3), c._fetch, c.dc != null, not c.human.visible, c.trav.size()])  # no-tr
+			await _wait(1.0)
 	_check(not s.gun_broken[0][0], "hai người vẫn sửa được: " + ShipDamage.gun_note(s))  # no-tr
 	Game.crew.resize(1)
 	world._spawn_player_crew(s)

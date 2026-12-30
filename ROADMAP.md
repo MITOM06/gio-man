@@ -177,7 +177,7 @@ O4 chia nhỏ (Claude tự chia 14/12; mỗi phần ảnh trước / sau `GM_SCE
 - [x] X7 Thể lực (chạy, chém tốn sức); ngày tháng năm giả định từ 1716
 - [x] X8 Đảo hình chữ nhật, bản đồ rộng thêm
 - [x] X9 Áp mạn: địch không mạnh theo tàu mình; nhỏ sang lớn thì trèo, lớn sang nhỏ thì đu / nhảy; lính hai bên qua lại; trận >= 3 phút; tàu địch cháy rồi mới nổ; vụ nổ lan sát thương
-- [ ] X10 LUẬT CỨNG, soát sau khi gộp hết: không người / vật / xác nào xuyên qua nhau (đang đứng, đang đi, đang nằm, chết nằm xuống); đồ vật đặt trên tàu / đảo cũng không được đặt xuyên vào nhau (nhà, cây, đá, thùng, pháo, xuồng, thang, cột). Còn: người đôi lúc lấn nhau / giẫm qua xác ở chỗ chật; cột, xà hai tàu áp mạn có thể cắt nhau
+- [x] X10 (soát lại 30/12 bằng `noclip`: đồ vật, dân trên 46 đảo 0 lỗi, sau khi dời hai chỗ đè nhau trên đảo mới. Hạn chế: trận áp mạn đông trên tàu lớn thỉnh thoảng người lấn nhau hoặc xác lấn đồ, `long_vuong` 19 lần trên 4986 mẫu, phần lớn dưới 13 cm, sâu nhất 37 cm) LUẬT CỨNG, soát sau khi gộp hết: không người / vật / xác nào xuyên qua nhau (đang đứng, đang đi, đang nằm, chết nằm xuống); đồ vật đặt trên tàu / đảo cũng không được đặt xuyên vào nhau (nhà, cây, đá, thùng, pháo, xuồng, thang, cột). Còn: người đôi lúc lấn nhau / giẫm qua xác ở chỗ chật; cột, xà hai tàu áp mạn có thể cắt nhau
 - [x] X11 Biển động: sóng đánh tàu lắc cả bốn chiều (chúi mũi, nghiêng mạn, nhấc hạ, giật ngang), tàu nhỏ lắc mạnh hơn tàu lớn
 - [x] X12 Bỏ hiệu ứng tiền bay khi chiếm tàu / nhặt vàng
 
@@ -339,7 +339,7 @@ Bối cảnh (luật chung cho mọi công trình về sau):
   16 nơi mới trên đảo (`scripts/isle_sites.gd`): 3 làng (18 nhà, cạy cửa vào được), 3 cối xay gió có cánh quay, 3 nhà nguyện hoang có nghĩa địa, 2 trại đốn gỗ, 2 vườn cam, 1 lò gốm, 2 ruộng muối. Thêm 3 nơi ven đường trên lục địa. Mỗi nơi có người nói chuyện, hai chỗ nhặt tiền, biển tên, tới rồi thì hiện trên hải đồ. Kịch bản `noidao`: đi bộ vào được, sân phẳng, không lấn nơi khác, người không đứng trong đồ. Thời gian nạp không đổi. Hạn chế: không vào trong cối xay được
 - [x] AM2 Nhà dân: cạy cửa vào trong cướp đồ
 - [x] AM3 Dưới biển thêm chi tiết
-- [ ] AM4 Mở rộng bản đồ (sau khi xong các phần trên)
+- [x] AM4 Mở rộng bản đồ (xong ở giai đoạn AS: tám đảo mới)
 
 ## Giai đoạn AN — còn thiếu so với game cướp biển thế giới mở (Khang giao 27/12: xem lại AC4)
 - [x] AN1 Lén lút giữa đám đông: đi lẫn vào nhóm người, nấp xe rơm, móc túi, nghe lén, bám theo
@@ -356,7 +356,7 @@ Bối cảnh (luật chung cho mọi công trình về sau):
   Thuỷ thủ hát (`scripts/crew_song.gd`): một người hát, cả nhóm hùa vào điệp khúc, lúc biển yên, ban ngày, tinh thần từ 50, từ 5 người; báo động là im. `hatthuyen`. Hạn chế: mới có một bài (chỉ tìm được một bản hát thật là CC0), người hát chưa nhép miệng, chưa ai nghe thử bằng tai
 
 ## Giai đoạn AP — mượt (Khang giao 27/12: tối ưu FPS, chống giật)
-- [ ] AP1 Che khuất, gộp khối xa, impostor, mức chi tiết theo khoảng cách
+- [x] AP1 Che khuất (phần cuối ở AS3), gộp khối xa, impostor, mức chi tiết theo khoảng cách
   0.57.0, Khang báo lag lúc bật hết cấu hình: mức Cao nhanh hơn chừng 20% (phố 60 lên 72 FPS, áp mạn 45 lên 55). MSAA 4x xuống 2x, bỏ mép bóng nắng loe, tắt bóng khe trong lúc áp mạn, vòng lặp người chỉ đi qua người trong tầm. Số đo và những thứ đã thử mà không ăn thua: `docs/perf-2026-12.md`. Hạn chế: chừng 6 giây đầu lúc quân tràn sang còn 50-55 FPS vì lính dò đường vòng quanh đồ (bảng nhớ của boong còn trống)
   0.58.0, Khang bảo giới hạn người lúc áp mạn: hai bên cộng lại tối đa 56 người trên boong (`BoardBattle.DECK_MAX`), mỗi bên 20 đến 36 chia theo quân số; tàu nhỏ không tới mức đó nên hiện đủ. Người còn lại đợi dưới hầm, ai ngã thì lên thay; xuống hầm vẫn thấy họ. Quân mình đánh mạnh thêm để bù phần đang đợi, trận vẫn dài như cũ. `boong`. Người đứng yên dưới hầm cũng thôi vẽ khi máy quay ở trên boong. Hạn chế: hết trận dựng lại cả 70 thuỷ thủ trong một khung (nằm ngay lúc chuyển cảnh)
 - [ ] AP2 Nạp shader trước, dựng rải khung, tàu nhiệm vụ / trùm không dựng một khung
@@ -398,7 +398,7 @@ Khang treo máy, bảo chia subagent, chạy tới 80% sức máy và không gi�
   - Không đổi vũ khí trên người nữa: phòng thuyền trưởng có kho vũ khí, đổi ở đó; ra ngoài mang gì dùng nấy
   - Đổ bộ: ra lệnh đi chung, đứng lại, chia ra, quay về tàu, tấn công mục tiêu chỉ định, bỏ chạy, đi rón rén, chia ra phục kích. (Phím Y đã có sáu lệnh mà Khang không biết: phải dễ thấy hơn)
   → 0.59.0: giá vũ khí ở phòng thuyền trưởng cả 19 tàu và ở căn cứ, phím 1 / 2 chỉ rút / cất; bánh xe 8 lệnh (Y). Kịch bản `kho`, `lenh`
-- [ ] AQ7 Rà các thao tác, hành động phi logic khác rồi sửa (sau AQ1–AQ6)
+- [x] AQ7 (làm ở 0.60.0: AR1 và lượt soát động tác) Rà các thao tác, hành động phi logic khác rồi sửa (sau AQ1–AQ6)
   - [x] Cửa kẹt khi đứng áp ngay giữa cửa rồi bấm F (nhà thờ, toà thị chính, nhà dân): cửa mở vào trong mà vẫn coi người đứng ngoài là vật cản. Giờ chỉ vướng khi cánh quay lại gần người. Kịch bản `halls` phần `bam`
   - [x] `tratron`, `noidao`, `dongtac rut_chem_trung` lúc đạt lúc hỏng là do bài thử (sao truy nã còn sót; thú rừng cắn dồn; địch đỡ đòn ngẫu nhiên), đã sửa bài thử
   - [ ] `quan khong_ai_lan_vao_nhau`, `noclip` trong trận: còn lúc đạt lúc hỏng. Đo hai lượt mỗi bản: giẫm qua xác 20-51 lần ở 0.58.0, 30-32 lần ở 0.59.0 (Long Vương), sâu chừng 10 cm
@@ -422,15 +422,20 @@ Mất điện 15:54 29/12 xoá các thư mục làm việc trong `/private/tmp`;
   - Số node khi chơi lâu không tăng dần: `playtest` 40 phút đi từ 41,8k tới 44,9k, cao nhất 46,8k, 0 lỗi
   - Hạn chế: sân và trong dinh thự 57–58 FPS, dưới mốc 60
   - 0.60.1: robot `playtest` không tới sát được ông cào muối là lỗi thật. Bờ đất ruộng muối dốc 60 độ mà người chỉ bước lên được tới 58 độ, nên bờ 30 cm chặn như tường. Hạ còn 55 độ: đi thẳng tới ông từ 24 hướng, trước 11 hướng bị chặn, giờ 3 (vướng đụn muối, xe cút kít)
-- [ ] AR6 Sau khi gộp AR1–AR5: AM4 mở rộng bản đồ → làm ở giai đoạn AS
+- [x] AR6 Sau khi gộp AR1–AR5: AM4 mở rộng bản đồ → làm ở giai đoạn AS
 
 ## Giai đoạn AS — làm nốt phần còn mở (Khang giao 30/12: "các phần còn lại làm cho xong luôn đi")
 Bản đồ: hải đồ đã rộng 39 x 27 km mà có vùng trống bán kính 4 đến 6 km, nên **lấp vùng trống, không nới khung** (lưới mây trong save giữ nguyên). Đảo mới nối vào CUỐI `world.islands`, sau bốn đảo lớn cũ: `last_port` trong save là số thứ tự. Không thêm nhiệm vụ mới, không nét châu Á.
 
-- [ ] AS1 Hai đảo lớn có cảng: đảo cao nguyên lộng gió ở tây bắc (-11300, -11300), đảo vườn nho ở bắc (9800, -11200)
-- [ ] AS2 Sáu đảo nhỏ ở vùng trống, mỗi đảo một nét riêng: (13200, -7000), (12600, 4300), (6200, -10700), (17200, 9700), (19700, -4700), (-7000, -9600)
-- [ ] AS3 Dinh thự lên 60 FPS: đứng trong nhà vẫn vẽ 5,7 triệu tam giác, cả phố sau tường (phần còn lại của AP1, AP2)
-- [ ] AS4 Áp mạn trên thuyền nhỏ nhất: người đứng chờ nhau trong lối hẹp; soát lại X10, AQ7
+- [x] AS1 Hai đảo lớn có cảng: Đảo Vách Gió ở tây bắc (-11300, -11300: vòng đá đứng, tu viện đổ, trạm cá voi, hang) và Đảo Vườn Nho ở bắc (9800, -11200: nhà truyền giáo, trang trại nho, cối xay). Robot đi bộ hết 161 đoạn lối mòn, tới 16/16 nơi, tàu rời bến được. Sửa trên đường đi: lối mòn xuyên gò hang, nhà bến đè lên lối ra hải đăng (`GM_SCENE=daolon GM_PART=duong:<đảo>`)
+- [x] AS2 Sáu đảo nhỏ ở vùng trống (`small_isles.gd`): Đèn Khuya (trạm đèn có nhà người gác), Cờ Vàng (nhà cách ly bỏ hoang), Đá Phiến (mỏ đá có cần cẩu gỗ), Mắc Cạn (xóm người sống trong vỏ tàu), Tháp Gãy (tháp canh gãy bên vách biển), Hòn Khói Cá (xóm hun khói cá) (`GM_SCENE=noidao`)
+- [x] AS3 Dinh thự trên 60 FPS (`house_veil.gd`: tường nhà che phố phía sau). Đo cùng lúc, 1920x1080, đồ hoạ Cao: trong nhà 70,8 → 75,8, ngoài sân 68,3 → 72,0 FPS. Con số 57–58 ghi trước đây chủ yếu do lúc đo máy đang bận, phần tăng thật chỉ chừng 5 FPS
+- [x] AS4 Áp mạn trên thuyền nhỏ nhất (`boarding2 GM_PART=long GM_SHIP=thuyen_chai GM_TOC=1`): hết đợt mà một người còn đi về chỗ là trận vẫn tính đang chạm nhau nên không ai tràn sang; ra lan can thì cắt đường nhau. Trước 8 trận: 133 giây, dài nhất 234, lặng tới 68. Sau 16 trận: 118 giây, dài nhất 167, lặng tới 16. Tàu lớn `hoang_long` 8 trận: 135 giây, dài nhất 175
+
+## Lỗi nhỏ còn lại sau 0.61.0 (bộ kịch bản bắt được, đều có từ trước)
+- [ ] Biển sâu sát lục địa: vài chỗ mặt va chạm của lục địa (-26 m) nằm trên đáy tính toán (-66 m), ví dụ (-4371, 1984). Chỉ gặp khi lặn sâu ở đó (`daybien`)
+- [ ] `tratron GM_PART=theo` ở Vọng Hải: robot bám đuôi hay bị phát hiện, 0.60.1 cũng vậy
+- [ ] `aq3`, `dongtac` (mục súng) đo theo giờ thật nên trượt khi máy bận; chạy `--fixed-fps 60` thì đạt
 
 ## Lỗi nhỏ còn lại sau 0.54.0
 - [x] Bám tường rồi treo cứng, giữ S không xuống được (robot gặp ở Vọng Hải). Tường nhà ngang tầm sàn gác bị tính là vách đất vì `terrain_height` trả về cả sàn trong nhà: quanh các vách thử, 128 trên 281 lần bám là kẹt. Giờ chỉ tính đất đá thật, chỗ ngực áp vào phải có chỗ bám, giữ S mà hết chỗ bám thì buông xuống đất. Kịch bản `leo`: 157 lần bám, 0 kẹt
