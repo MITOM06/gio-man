@@ -42,6 +42,7 @@ var ram_level := -1        # cấp mũi sắt: > 0 đâm đau hơn, mình đỡ 
 var _ram_cd := 0.0
 # AE5/AE6: tàu đang bị áp mạn hoặc đã chiếm (chờ nổ) thì không tự chìm vì cháy, thủng, va quệt, đạn lạc.
 # world.gd / doomed_fuse.gd đặt; thùng thuốc nổ người chơi gài (keg_hit) thì bỏ giữ.
+const HARBOR_DEPTH := 6.4       # đáy hộp va chạm không sâu quá chừng này (m)
 var keeps_afloat := false
 var keg_hit := false
 const CHASE_TIME := 2.6
@@ -187,9 +188,13 @@ func setup(s: Dictionary, fac: String, nat := "") -> void:
 	var box := BoxShape3D.new()
 	var fb: float = s["freeboard"]
 	var dr: float = s["draft"]
-	box.size = Vector3(half_beam * 1.75, fb + dr + 2.0, half_len * 1.8)
+	# Mọi cảng được đào vừa cho Long Vương: tàu mớn sâu hơn thì hộp đụng đáy cũng chỉ sâu bằng nó, không thì ra vào cảng là
+	# góc đuôi hộp cạ đáy rồi đứng im. Đường đi vẫn vẽ theo mớn thật.
+	var foot := -minf(dr + 0.4, HARBOR_DEPTH)
+	var top := fb + 1.6
+	box.size = Vector3(half_beam * 1.75, top - foot, half_len * 1.8)
 	cs.shape = box
-	cs.position.y = (fb - dr) * 0.5 + 0.6
+	cs.position.y = (top + foot) * 0.5
 	add_child(cs)
 	for sail: Dictionary in built["sails"]:
 		sail["f"] = 0.0

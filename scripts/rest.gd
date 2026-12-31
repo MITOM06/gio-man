@@ -502,6 +502,7 @@ func voyage(hours: float) -> Dictionary:
 				world._course_t = 1.0
 				if done > s.half_len + 6.0:
 					world._depart = null
+					world._warp = false
 	return out
 
 

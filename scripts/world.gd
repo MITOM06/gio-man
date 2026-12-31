@@ -3534,6 +3534,9 @@ var _stuck_t := 0.0
 var _stuck_n := 0
 var _depart: Variant = null       # điểm đi thẳng cho thoát cầu tàu trước khi bẻ lái
 var _depart_from := Vector3.ZERO  # chỗ tàu đậu lúc bắt đầu đi thẳng ra khỏi cầu tàu
+var _warp := false                # tàu lớn: đang được kéo ngang ra khỏi cầu, chưa giong buồm
+const WARP_LEN := 66.0            # tàu dài hơn chừng này thì kéo ngang ra
+const WARP_SPEED := 2.2
 var _goal_port := false
 
 
@@ -3544,6 +3547,7 @@ func clear_course() -> void:
 	_stuck_t = 0.0
 	_stuck_n = 0
 	_depart = null
+	_warp = false
 
 
 func _plan_course() -> Array:
@@ -3570,6 +3574,7 @@ func _plan_course() -> Array:
 	# Đang đậu sát đầu cầu tàu (cầu tàu không có trong lưới địa hình, quay ngay thì đuôi quệt vào):
 	# đi thẳng, hơi chếch ra biển, thoát cầu rồi mới bẻ lái.
 	_depart = null
+	_warp = false
 	for isl: Island in islands:
 		if not isl.has_port:
 			continue
@@ -3578,6 +3583,11 @@ func _plan_course() -> Array:
 		if rel.length() < 25.0:
 			var out := Vector3(isl.port_dir.x, 0.0, isl.port_dir.y)
 			_depart = from + s.forward() * (s.half_len + 45.0) + out * 18.0
+			# Tàu lớn đi thẳng cả trăm mét mới thoát cầu thì đâm vào bãi cạn hai bên: xuồng kéo ngang ra đủ một nửa thân
+			# tàu, xoay chỗ nào cũng không quệt cầu, rồi mới giong buồm.
+			_warp = s.half_len * 2.0 > WARP_LEN
+			if _warp:
+				_depart = from + out * (s.half_len + 10.0)
 			_depart_from = from
 			break
 	var start: Vector3 = from if _depart == null else _depart
@@ -3661,10 +3671,17 @@ func _follow_course(s: Ship, through_foes := false) -> void:
 			Game.say(tr("Người lái không tìm được đường, đã hạ buồm."))
 			return
 	var accept := maxf(60.0, s.half_len * 2.0)
-	while course_path.size() > 1 and Vector2((course_path[0] as Vector3).x - p.x, (course_path[0] as Vector3).z - p.z).length() < (25.0 if course_path[0] == _depart else accept):
+	while course_path.size() > 1 and Vector2((course_path[0] as Vector3).x - p.x, (course_path[0] as Vector3).z - p.z).length() < ((4.0 if _warp else 25.0) if course_path[0] == _depart else accept):
 		if course_path.pop_front() == _depart:
 			_depart = null
+			_warp = false
 	var d: Vector3 = (course_path[0] as Vector3) - p
+	if _warp:
+		s.anchored = false
+		s.rudder = 0.0
+		s.sail_target = 0
+		s.shove = Vector3(d.x, 0.0, d.z).normalized() * WARP_SPEED
+		return
 	var diff := wrapf(atan2(-d.x, -d.z) - s.rotation.y, -PI, PI)
 	# Mạn tàu đang áp sát đầu cầu tàu: bẻ lái ngay thì đuôi quét vào cầu, kẹt (R2, 15/12: Bão Táp rời Bình Minh
 	# đứng ì ~40 giây). Đi thẳng tới khi đuôi qua khỏi đầu cầu đã rồi mới nhắm điểm thoát.
@@ -8232,7 +8249,7 @@ func _test_snipers() -> void:
 func _test_ship() -> void:
 	var id := OS.get_environment("GM_SHIP")
 	if id != "":
-		Game.add_gold(99999)
+		Game.add_gold(999999)
 		shop_buy(id)
 
 
@@ -9323,6 +9340,8 @@ func _run_scenario() -> void:
 			await (load("res://tools/lenh_test.gd") as Script).call("run", self)
 		"dondich":
 			await load("res://tools/dondich_test.gd").run(self)
+		"rabenh":
+			await (load("res://tools/rabenh_test.gd") as Script).call("run", self)
 		"trau":
 			await (load("res://tools/trau_test.gd") as Script).call("run", self)
 		"at1":

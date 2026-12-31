@@ -44,7 +44,7 @@ const CONTRACT_M := 2000.0    # hợp đồng: quãng đi tới chỗ làm
 const CONTRACT_S := 150.0     # ... và thời gian làm (đánh trại, đào, leo tháp, đuổi tàu)
 ## Săn cá lớn: giây để hạ một con theo loài (GM_SCENE=sanca GM_PART=moi GM_KEM=1: người chơi ngắm lệch, tay chậm),
 ## cộng cảnh mở đầu, cá nổi, kéo lên tàu, chọn tiếp. Một chuyến đi hết các nấc của bãi (Hunt.ladder).
-const FISH_FIGHT := {"white": 73.0, "ray": 51.0, "orca": 82.0, "humpback": 89.0, "sperm": 106.0}
+const FISH_FIGHT := {"white": 80.0, "ray": 74.0, "orca": 101.0, "humpback": 98.0, "sperm": 140.0}      # đo lại 01/01/2027
 const FISH_EXTRA := 25.0
 const DIG_S := 240.0          # một bản đồ kho báu: rẽ qua đảo, lên bờ, tìm dấu, đào
 const BOTTLE_S := 150.0       # một chai thư (có tin đồn khoanh vùng)

@@ -14,16 +14,16 @@ signal missed(fish: BigFish)      # lao trượt
 ## girth: bán kính trúng lao (theo chiều dài); body: bán kính thân đặc (theo chiều dài); hz: nhịp đuôi nền; amp: biên độ đuôi;
 ## fin: đỉnh vây / lưng (theo chiều dài). hits: số cú lao mạnh để hạ; gap: giây giữa hai lần tấn công.
 const KINDS := {
-	"white": {"name": "Cá mập trắng lớn", "len": 6.2, "hp": 200.0, "speed": 5.6, "dash": 13.0, "depth": -0.75, "hits": 11, "gap": [7.5, 10.5],
+	"white": {"name": "Cá mập trắng lớn", "len": 6.2, "hp": 200.0, "speed": 5.6, "dash": 13.0, "depth": -0.75, "hits": 11, "gap": [9.5, 13.0],
 		"mesh": "shark", "girth": 0.14, "body": 0.10, "hz": 0.25, "amp": 0.070, "fin": 0.24,
 		"tint": Color(0.27, 0.32, 0.36), "belly": Color(0.90, 0.90, 0.87), "loot": {"rang": [2, 3], "da": [2, 4]}},
 	"ray": {"name": "Cá đuối khổng lồ", "len": 5.0, "hp": 150.0, "speed": 6.0, "dash": 12.0, "depth": -0.55, "hits": 10, "gap": [8.5, 12.0],
 		"mesh": "manta", "girth": 0.4, "body": 0.36, "hz": 0.2, "amp": 0.060, "fin": 0.10,
 		"tint": Color(0.045, 0.055, 0.07), "belly": Color(0.90, 0.90, 0.88), "loot": {"da": [3, 5], "dau": [1, 3]}},
-	"orca": {"name": "Cá voi sát thủ", "len": 7.0, "hp": 290.0, "speed": 6.2, "dash": 13.5, "depth": -0.95, "hits": 14, "gap": [7.0, 10.0],
+	"orca": {"name": "Cá voi sát thủ", "len": 7.0, "hp": 290.0, "speed": 6.2, "dash": 13.5, "depth": -0.95, "hits": 14, "gap": [9.0, 12.5],
 		"mesh": "orca", "girth": 0.14, "body": 0.11, "hz": 0.22, "amp": 0.058, "fin": 0.34,
 		"tint": Color(0.014, 0.016, 0.020), "belly": Color(0.93, 0.93, 0.91), "loot": {"dau": [3, 6], "da": [2, 3]}},
-	"sperm": {"name": "Cá nhà táng", "len": 15.0, "hp": 760.0, "speed": 4.6, "dash": 11.0, "depth": -1.2, "hits": 22, "gap": [9.0, 13.0], "ram": 2,
+	"sperm": {"name": "Cá nhà táng", "len": 15.0, "hp": 760.0, "speed": 4.6, "dash": 11.0, "depth": -1.2, "hits": 22, "gap": [11.0, 15.0], "ram": 2,
 		"mesh": "sperm", "girth": 0.12, "body": 0.105, "hz": 0.10, "amp": 0.052, "fin": 0.12, "whale": true,
 		"tint": Color(0.15, 0.135, 0.13), "belly": Color(0.75, 0.73, 0.70), "loot": {"dau": [6, 8], "da": [2, 3]}},
 	"humpback": {"name": "Cá voi lưng gù", "len": 13.5, "hp": 580.0, "speed": 4.3, "dash": 9.0, "depth": -1.1, "hits": 18, "gap": [8.0, 11.5],
@@ -571,7 +571,7 @@ func _process(delta: float) -> void:
 					_air_t = maxf(_air_t, 7.0)
 					# Lao hụt thì điên tiết, vòng lại ngay (con đã bị thương, hoặc cá nhà táng).
 					if kind == "sperm" or hp < max_hp * 0.55:
-						_atk_cd = minf(_atk_cd, 3.5)
+						_atk_cd = minf(_atk_cd, 5.0)
 					missed.emit(self)
 		"recoil":
 			# Húc xong thì khựng, chìm xuống rồi lượn ra.
