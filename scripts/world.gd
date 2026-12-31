@@ -3382,7 +3382,7 @@ func _mate_steer(s: Ship, foe: Ship) -> void:
 			want = (want + dir * 0.3).normalized()
 		sail = 1
 	var look := maxf(1.0, s.heft)
-	if terrain_height(p + fwd * 70.0 * look) > -4.5 or terrain_height(p + fwd * 140.0 * look) > -4.5:
+	if terrain_height(p + fwd * 70.0 * look) > shoal(s) or terrain_height(p + fwd * 140.0 * look) > shoal(s):
 		var l := terrain_height(p + fwd.rotated(Vector3.UP, 0.8) * 110.0)
 		var r := terrain_height(p + fwd.rotated(Vector3.UP, -0.8) * 110.0)
 		want = fwd.rotated(Vector3.UP, 0.8 if l < r else -0.8)
@@ -3390,6 +3390,11 @@ func _mate_steer(s: Ship, foe: Ship) -> void:
 	s.anchored = false
 	s.sail_target = sail
 	s.rudder = s.helm_for(fwd.signed_angle_to(want, Vector3.UP), 2.0)
+
+
+## Đáy cao hơn mức này thì tàu s phải bẻ lái (tàu lớn mớn nước sâu hơn).
+static func shoal(s: Ship) -> float:
+	return minf(-4.5, -(float(s.spec["draft"]) + 0.8))
 
 
 const SHUN_IN := 520.0           # né: địch vào gần chừng này là bẻ lái tránh...
@@ -3433,7 +3438,7 @@ func _mate_shun(s: Ship) -> bool:
 	# Đất chắn hướng tránh: xoay dần sang hai bên tới khi thấy nước sâu.
 	for turn: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3]:
 		var w := want.rotated(Vector3.UP, turn)
-		if terrain_height(p + w * 90.0 * look) < -4.5 and terrain_height(p + w * 180.0 * look) < -4.5:
+		if terrain_height(p + w * 90.0 * look) < shoal(s) and terrain_height(p + w * 180.0 * look) < shoal(s):
 			want = w
 			break
 	s.anchored = false
@@ -3509,7 +3514,7 @@ func _autopilot() -> void:
 		return
 	var p := s.global_position
 	var fwd := s.forward()
-	if terrain_height(p + fwd * 70.0) > -4.5 or terrain_height(p + fwd * 140.0) > -4.5:
+	if terrain_height(p + fwd * 70.0) > shoal(s) or terrain_height(p + fwd * 140.0) > shoal(s):
 		var l := terrain_height(p + fwd.rotated(Vector3.UP, 0.8) * 110.0)
 		var r := terrain_height(p + fwd.rotated(Vector3.UP, -0.8) * 110.0)
 		_auto_heading = s.rotation.y + (0.6 if l < r else -0.6)

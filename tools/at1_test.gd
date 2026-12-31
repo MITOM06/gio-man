@@ -42,6 +42,7 @@ static func run(w: Node) -> void:
 			"danh": await _shun(w, "danh")
 			"vukhi": await _arms(w)
 			"tauto": await _giants(w)
+			"taufps": await _giant_fps(w)
 			"bang": await _icebound(w)
 			"cangmoi": await _new_ports(w)
 			"tui": _pockets(w)
@@ -517,6 +518,26 @@ static func _giants(w: Node) -> void:
 	w.call("_enter_deck", ShipLayout.helm_pos(s.prof), 0.0)
 	await wait(w, 1.5)
 	await w.call("_shot", "boong")
+
+
+## AT4.5: khung hình khi cầm lái tàu lớn nhất so với Long Vương, cùng chỗ cùng góc nhìn (chạy -w, máy rảnh mới có nghĩa).
+static func _giant_fps(w: Node) -> void:
+	for id: String in ["long_vuong", "ngai_bien", "long_vuong", "ngai_bien"]:
+		var s: Ship = await (load("res://tools/alshot_test.gd") as Script)._begin(w, id, 10.0)
+		s.anchored = false
+		s.sail_level = 2
+		await wait(w, 6.0)
+		var n := 0
+		var worst := 0.0
+		var t0 := Time.get_ticks_usec()
+		var last := t0
+		while Time.get_ticks_usec() - t0 < 8000000:
+			await w.get_tree().process_frame
+			var now := Time.get_ticks_usec()
+			worst = maxf(worst, (now - last) / 1000.0)
+			last = now
+			n += 1
+		print("AT1   ", id, " ", snappedf(n * 1e6 / (last - t0), 0.1), " hình/giây, khung lâu nhất ", snappedf(worst, 0.1), " ms, lượt vẽ ", int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))   # no-tr
 
 
 ## AT3.6: chụp món mới đeo trên người (hông, lưng), cầm tay, hai đòn song kiếm.
