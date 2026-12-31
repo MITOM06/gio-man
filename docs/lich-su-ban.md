@@ -2,6 +2,13 @@
 
 Mới nhất ở trên cùng.
 
+- **0.62.0** — theo góp ý sau 0.61.0:
+  - **Trên biển:** gió giúp hay cản tàu, tàu to chịu gió nhiều hơn; tàu địch thứ hai không còn đứng nhìn lúc áp mạn; thuyền phó chọn được đánh hay né từ xa; hiện số thuỷ thủ; sửa tàu, vá buồm, sửa pháo báo rõ tốn bao nhiêu. Cá lớn khoẻ và đánh dồn hơn, tàu khác lánh ra khi mình đang săn. Cá nhà táng, cá voi lưng gù bơi lướt qua rồi mới quật đuôi, không lùi đuôi vào xuồng nữa. Tàu lớn rời cảng thì xuồng kéo ngang ra khỏi cầu trước rồi mới giong buồm.
+  - **Áp mạn:** cảnh ngắn lúc quăng móc và lúc bị móc; thắng xong có một phút sang lục đồ rồi tàu địch nổ.
+  - **Truy nã:** khó lên 5 sao hơn, tàu săn mình bớt dồn dập và có đường thoát, đắm tàu lúc 5 sao thì về 0.
+  - **Trên bờ:** đạn súng tay phải mua, mỗi cỡ súng ba loại; song kiếm, kiếm bản lớn, súng hai nòng, súng kỵ binh; lính gần đó ngăn khi phá cửa, cạy khoá; manh mối chỉ đúng nhà trên bản đồ; lính đuổi bước lên cầu cảng; vùng tuyết có gấu trắng, sói, tuần lộc thay cho lợn rừng.
+  - **Mới:** ba tàu lớn (Viễn Dương 69 m, Hải Đế 74 m, Ngai Biển 85 m), sáu cảng (một cảng tuyết), màn vào game và màn nạp có hải đồ chạy, tàu kẹt băng làm lại. Thoát game ở đâu thì vào lại ở cảng gần nhất.
+  - **Sửa:** người bị đổi màu áo khi đông người, buồm rách còn mảnh lơ lửng, máy quay giật dưới khoang hẹp, kẹt ở góc hẹp, mất nút rình hạ gục, thuỷ thủ không nằm võng, khe hở giữa phòng thuyền phó và phòng bệnh.
 - **0.61.0** — tám đảo mới lấp vùng biển trống: Đảo Vách Gió (vòng đá đứng, tu viện đổ, trạm cá voi) và Đảo Vườn Nho (nhà truyền giáo, trang trại nho, hầm rượu, cối xay) có cảng; sáu đảo nhỏ mỗi đảo một nét riêng. Vào dinh thự mượt hơn chừng 5 FPS. Áp mạn thuyền nhỏ không còn cảnh hai bên đứng nhìn nhau.
 - **0.60.1** — sửa lỗi bờ đất ruộng muối chặn người đi bộ như tường (Làng Ruộng Muối và ruộng muối trên hai đảo).
 - **0.60.0** — hoàn thiện cái đã có. Người trên tàu không đi xuyên nhau, không giẫm lên xác; xà buồm hai tàu áp mạn không cắt nhau. Hơn hai chục động tác của người chơi làm lại cho hợp lý (hạ gục lén, ném dao, thổi tiêu, băng bó, ống nhòm, bơi, chết lúc đang leo hay đang nhảy). Dinh thự ở Chu Sa và Vành Ngọc, máy quay trên lầu, nấp trên cát, dân và lính phản ứng với chuyện xảy ra quanh mình. Tàu máy biết nhìn đường, tự thoát cạn, không bắn qua đồng minh; cú đâm tính theo khối lượng, tốc độ và vỏ tàu; ba trùm báo trước cú nguy hiểm. Trận áp mạn đông người nhanh hơn.

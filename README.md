@@ -4,9 +4,9 @@
 
 Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Silicon). Dựng bằng **Godot 4.7** + GDScript, code 100% do AI viết.
 
-Một vùng biển 39 x 27 km với 46 đảo, 15 cảng và một dải lục địa. Lái tàu, đấu pháo, áp mạn, trèo nhà, lẻn vào dinh thự, lặn xác tàu, săn cá voi, buôn bán, gom một hạm đội.
+Một vùng biển 39 x 27 km với 52 đảo, 21 cảng và một dải lục địa. Lái tàu, đấu pháo, áp mạn, trèo nhà, lẻn vào dinh thự, lặn xác tàu, săn cá voi, buôn bán, gom một hạm đội.
 
-**Bản hiện tại: 0.61.0** (30/12/2026) · [Tải về](https://github.com/MITOM06/gio-man/releases) · [Điều khiển và chi tiết](docs/huong-dan.md) · [Lịch sử bản](docs/lich-su-ban.md) · [Việc sắp làm](ROADMAP.md)
+**Bản hiện tại: 0.62.0** (01/01/2027) · [Tải về](https://github.com/MITOM06/gio-man/releases) · [Điều khiển và chi tiết](docs/huong-dan.md) · [Lịch sử bản](docs/lich-su-ban.md) · [Việc sắp làm](ROADMAP.md)
 
 ## Hình trong game
 
@@ -19,11 +19,14 @@ Một vùng biển 39 x 27 km với 46 đảo, 15 cảng và một dải lục �
 | ![Dinh thự có tường rào và lính canh](docs/screenshots/09-dinh-thu.jpg)<br>Dinh thự có tường rào và lính canh | ![Lẻn vào bên trong](docs/screenshots/10-trong-dinh-thu.jpg)<br>Lẻn vào bên trong |
 | ![Quán rượu buổi tối](docs/screenshots/11-quan-ruou.jpg)<br>Quán rượu buổi tối | ![Hải đồ, mây tan dần theo chỗ đã tới](docs/screenshots/15-hai-do.jpg)<br>Hải đồ, mây tan dần theo chỗ đã tới |
 | ![Lặn xuống xác tàu đắm](docs/screenshots/13-xac-tau-dam.jpg)<br>Lặn xuống xác tàu đắm | ![Xuồng săn cá lớn](docs/screenshots/14-san-ca.jpg)<br>Xuồng săn cá lớn |
-| ![Đảo Vườn Nho (mới ở 0.61)](docs/screenshots/16-vuon-nho.jpg)<br>Đảo Vườn Nho (mới ở 0.61) | ![Vòng đá đứng trên Đảo Vách Gió (mới ở 0.61)](docs/screenshots/17-vong-da.jpg)<br>Vòng đá đứng trên Đảo Vách Gió (mới ở 0.61) |
-| ![Xóm người sống trong vỏ tàu mắc cạn (mới ở 0.61)](docs/screenshots/18-xom-vo-tau.jpg)<br>Xóm người sống trong vỏ tàu mắc cạn (mới ở 0.61) | ![Bờ một hòn đảo hoang](docs/screenshots/19-bo-dao.jpg)<br>Bờ một hòn đảo hoang |
+| ![Đảo Vườn Nho](docs/screenshots/16-vuon-nho.jpg)<br>Đảo Vườn Nho | ![Vòng đá đứng trên Đảo Vách Gió](docs/screenshots/17-vong-da.jpg)<br>Vòng đá đứng trên Đảo Vách Gió |
+| ![Xóm người sống trong vỏ tàu mắc cạn](docs/screenshots/18-xom-vo-tau.jpg)<br>Xóm người sống trong vỏ tàu mắc cạn | ![Bờ một hòn đảo hoang](docs/screenshots/19-bo-dao.jpg)<br>Bờ một hòn đảo hoang |
+| ![Ba tàu lớn mới ở 0.62](docs/screenshots/20-tau-lon.jpg)<br>Ba tàu lớn mới ở 0.62 | ![Tàu kẹt trong băng](docs/screenshots/21-tau-ket-bang.jpg)<br>Tàu kẹt trong băng |
+| ![Thị trấn cảng xứ tuyết](docs/screenshots/22-cang-tuyet.jpg)<br>Thị trấn cảng xứ tuyết | ![Màn nạp: tàu chạy trên hải đồ](docs/screenshots/23-man-nap.jpg)<br>Màn nạp: tàu chạy trên hải đồ |
 
 ## Mới gần đây
 
+- **0.62:** thêm ba tàu lớn (lớn nhất dài 85 m, 56 khẩu pháo), sáu cảng, song kiếm và súng mới, đạn súng tay nhiều loại. Có gió: xuôi gió chạy nhanh, ngược gió chạy chậm. Chiếm tàu xong có một phút sang lục đồ trước khi nó nổ. Màn vào game và màn nạp làm lại, tàu kẹt băng làm lại cho thật.
 - **0.61:** tám đảo mới. Đảo Vách Gió có vòng đá đứng, tu viện đổ và trạm cá voi; Đảo Vườn Nho có trang trại nho, hầm rượu và cối xay; thêm sáu đảo nhỏ, mỗi đảo một nét riêng. Vào dinh thự mượt hơn.
 - **0.60:** người trên tàu không còn đi xuyên nhau hay giẫm lên xác. Hơn hai chục động tác của nhân vật làm lại. Dân và lính phản ứng với chuyện xảy ra quanh mình.
 - **0.59:** dinh thự nhiều phòng có lính canh, trộm được đồ huyền thoại. Nhiều sao truy nã thì bị treo thưởng, ai cũng săn. Hải đồ có mây che, phải đi mới mở. Bánh xe ra lệnh cho lính đổ bộ. Âm thanh và nhạc mới.
@@ -34,7 +37,7 @@ Một vùng biển 39 x 27 km với 46 đảo, 15 cảng và một dải lục �
 ## Có gì trong game
 
 **Trên biển**
-- 19 loại tàu, từ thuyền một cột buồm tới chiến hạm ba tầng pháo: 14 loại mua được, 5 loại chỉ gặp trên biển.
+- 22 loại tàu, từ thuyền một cột buồm tới chiến hạm bốn tầng pháo: 17 loại mua được, 5 loại chỉ gặp trên biển.
 - Tàu có sức ì, đi bộ được qua mọi tầng và khoang. Thuỷ thủ là người thật trên tàu: kéo buồm, nạp pháo, dập lửa, vá thân, chết là mất.
 - Đấu pháo bằng nhiều loại đạn, ngắm bằng tay từng khẩu, rồi quăng móc áp mạn và đánh giáp lá cà trên boong.
 - Ba quốc gia và ba băng hải tặc tự đánh nhau, ba chiến hạm huyền thoại, giông bão, vòi rồng và sóng độc.
