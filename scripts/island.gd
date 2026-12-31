@@ -218,16 +218,23 @@ func setup(d: Dictionary) -> void:
 	IsleSites.plan(self)      # làng, cối xay, nhà nguyện hoang, trại gỗ... (scripts/isle_sites.gd)
 	Manor.plan(self)          # dinh thự nhà giàu ở rìa thị trấn (scripts/manor.gd)
 	# Điểm trên lục địa: mặt đất do mainland.gd dựng theo vùng, ở đây chỉ dựng nhà cửa.
+	LoadScreen.tick()
 	if not _main:
 		_build_terrain()
+		LoadScreen.tick()
 		_build_outline()
+		LoadScreen.ink(outline, biome in ["snow", "ice"])
 	if has_port:
 		_build_port()
+		LoadScreen.tick()
 		if bool(d.get("city", false)):
 			_build_city()
+			LoadScreen.tick()
 	_build_biome()
+	LoadScreen.tick()
 	if d.has("layout"):
 		Towns.build(self)
+		LoadScreen.tick()
 	Manor.build(self)
 	if want_tower:
 		_build_tower(tower_spot)
@@ -235,7 +242,9 @@ func setup(d: Dictionary) -> void:
 		_build_camp(camp_spots[i], i, camp_spots.size())
 	_place_chests()
 	# Công trình thêm chạy SAU trại / rương / tháp nên không làm xê dịch chúng.
+	LoadScreen.tick()
 	Settlement.build(self)
+	LoadScreen.tick()
 	Ruins.reserve(self)   # công trình cổ (scripts/ruins.gd): chừa chỗ trước khi rải cây
 	IsleSites.build(self)
 	if has_port and not _main:

@@ -213,7 +213,8 @@ func _ready() -> void:
 	foe_grapple = not _testing
 	if OS.get_environment("GM_I18N") != "" or OS.get_environment("GM_SCENE") == "i18n":
 		add_child((load("res://tools/i18n_dump.gd") as Script).new())   # soát chữ tiếng Việt còn sót (tools/i18n_dump.gd)
-	get_window().title = "Gió Mặn"  # no-tr
+	get_window().title = Game.TITLE
+	LoadScreen.at(0.0, 0.03, 500, tr("Trải hải đồ"))
 	_setup_input()
 	_setup_env()
 	FX.prewarm()
@@ -229,21 +230,26 @@ func _ready() -> void:
 	add_child(ocean)
 	var t0 := Time.get_ticks_msec()
 	GeoKit.defer_begin()   # AG2: tangent / gộp đỉnh của các cụm công trình tính ở luồng phụ trong lúc dựng tiếp
+	LoadScreen.at(0.03, 0.05, 460, tr("Dựng lục địa"))
 	mainland = Mainland.new()
 	add_child(mainland)
 	mainland.setup(self)
+	LoadScreen.ink(mainland.map_outline())
 	Island.mainland = mainland
 	# Các điểm trên bờ lục địa (thủ phủ, đồn, làng) nối vào CUỐI danh sách đảo: chỉ số đảo cũ không đổi.
 	var t_main := Time.get_ticks_msec() - t0
 	var t_sites := 0
-	for d: Dictionary in ISLANDS + mainland.site_defs + ISLANDS_FAR:
+	var all_defs: Array = ISLANDS + mainland.site_defs + ISLANDS_FAR
+	for d: Dictionary in all_defs:
 		var t1 := Time.get_ticks_msec()
+		LoadScreen.at(lerpf(0.05, 0.70, islands.size() / float(all_defs.size())), lerpf(0.05, 0.70, (islands.size() + 1.0) / all_defs.size()), 250, tr("Dựng %s") % tr(str(d["name"])))
 		var isl := Island.new()
 		add_child(isl)
 		isl.setup(d.duplicate(true))
 		islands.append(isl)
 		if bool(d.get("main", false)):
 			t_sites += Time.get_ticks_msec() - t1
+	LoadScreen.at(0.70, 0.71, 120, tr("Dựng nhà cửa"))
 	GeoKit.join()
 	for isl_v: Island in islands:
 		isl_v.apply_view_ranges()   # đọc AABB của mesh nên phải sau join()
@@ -257,12 +263,14 @@ func _ready() -> void:
 		add_child(big)
 		big.setup(d_big.duplicate(true))
 		islands.append(big)
+		LoadScreen.ink(big.outline)
 	t_big = Time.get_ticks_msec() - t_big
 	# AS2: đảo nhỏ lấp vùng biển trống (scripts/small_isles.gd), nối SAU đảo lớn: chỉ số đảo cũ trong save không đổi.
 	var t_small := Time.get_ticks_msec()
 	var first := islands.size()
 	GeoKit.defer_begin()
 	for d_small: Dictionary in SmallIsles.DEFS:
+		LoadScreen.at(lerpf(0.71, 0.77, (islands.size() - first) / 6.0), lerpf(0.71, 0.77, (islands.size() - first + 1) / 6.0), 200, tr("Dựng %s") % tr(str(d_small["name"])))
 		var sm := Island.new()
 		add_child(sm)
 		sm.setup(d_small.duplicate(true))
@@ -272,6 +280,7 @@ func _ready() -> void:
 		sm2.apply_view_ranges()
 	t_small = Time.get_ticks_msec() - t_small
 	print("Dựng đảo: ", Time.get_ticks_msec() - t0, " ms (lục địa ", t_main, " ms, các điểm trên bờ ", t_sites, " ms, đảo lớn ", t_big, " ms, đảo nhỏ ", t_small, " ms)")  # no-tr
+	LoadScreen.at(0.77, 0.78, 50, tr("Gọi dân ra phố"))
 	# Đám đông + lính tuần ở mọi thị trấn cảng (crowd.gd tự lo hoảng loạn / truy nã).
 	for isl_c: Island in islands:
 		if isl_c.deferred:
@@ -282,15 +291,21 @@ func _ready() -> void:
 			add_child(cr)
 			cr.setup(self, isl_c)
 			crowds.append(cr)
+			LoadScreen.tick()
 
+	LoadScreen.at(0.78, 0.90, 2400, tr("Thả cá, thả thú"))
 	_build_sea_life()
+	LoadScreen.tick()
 	_build_forts()
+	LoadScreen.tick()
 	_build_port_flags()
 	_build_batteries()
+	LoadScreen.tick()
 	if ResourceLoader.exists("res://scripts/hunt.gd"):
 		hunt = (load("res://scripts/hunt.gd") as Script).new()
 		add_child(hunt)
 		hunt.call("setup", self)
+	LoadScreen.tick()
 	wildlife = Wildlife.new()
 	add_child(wildlife)
 	wildlife.setup(self)
@@ -311,10 +326,12 @@ func _ready() -> void:
 	snow.name = "Snow"
 	snow.world = self
 	add_child(snow)
+	LoadScreen.tick()
 	var grass := GrassField.new()
 	add_child(grass)
 	grass.setup(self)
 
+	LoadScreen.at(0.90, 0.92, 290, tr("Gọi thuỷ thủ lên tàu"))
 	character = PlayerCharacter.new()
 	character.world = self
 	add_child(character)
@@ -365,6 +382,7 @@ func _ready() -> void:
 		bottles = (load("res://scripts/bottles.gd") as Script).new()
 		add_child(bottles)
 		bottles.call("setup", self)
+	LoadScreen.at(0.92, 0.94, 350, tr("Dựng đường sá, công trình cổ"))
 	ruins = Ruins.new()
 	add_child(ruins)
 	ruins.setup(self)
@@ -400,17 +418,22 @@ func _ready() -> void:
 	chart_keeper = ChartKeeper.new(self)
 	add_child(chart_keeper)
 
+	LoadScreen.at(0.94, 1.0, 1100, tr("Dựng tàu"))
 	Game.where = nearest_port
 	var start: Island = _port_island(Game.exit_port if Game.exit_port >= 0 else Game.last_port)
 	_spawn_player_ship(start.mooring)
+	LoadScreen.tick()
 	_land_island = start
 	_enter_sail()
+	LoadScreen.tick()
 	mainland.prepare(player_ship.global_position)
 	for i in MAX_ENEMIES - 2:
+		LoadScreen.tick()
 		_spawn_enemy(false)
 
 	_music("music_main")
 	Game.say(tr("Chào thuyền trưởng. Nhấn W để nhổ neo và kéo buồm."))
+	LoadScreen.finish()
 	if _testing:
 		_run_scenario.call_deferred()
 
@@ -503,8 +526,11 @@ func _build_sea_life() -> void:
 	sea_floor = SeaFloor.new()
 	add_child(sea_floor)
 	var caves := SmugglerCave.place_all(self)
+	LoadScreen.tick()
 	sea_floor.setup(self, DIVE_SITES + caves)
+	LoadScreen.tick()
 	SmugglerCave.build_all(self, caves)
+	LoadScreen.tick()
 	if ResourceLoader.exists("res://scripts/dive_site.gd"):
 		var site_script: Script = load("res://scripts/dive_site.gd")
 		for d: Dictionary in DIVE_SITES:
@@ -512,6 +538,7 @@ func _build_sea_life() -> void:
 			add_child(site)
 			site.call("setup", d.duplicate(true))
 			dive_sites.append(site)
+			LoadScreen.tick()
 			for sh: Node in site.get("sharks"):
 				combatants.append(sh)
 	if ResourceLoader.exists("res://scripts/sealife.gd"):
@@ -523,6 +550,7 @@ func _build_sea_life() -> void:
 					has = true
 		if has:
 			for isl: Island in islands:
+				LoadScreen.tick()
 				var schools: Variant = sl.shore_schools(isl, 2)
 				if schools is Array:
 					for sc: Node in schools:

@@ -5,6 +5,7 @@ signal gold_changed(value: int)
 signal toast(text: String)
 signal ship_changed
 
+const TITLE := "Gió Mặn"        # no-tr  tên game: màn vào, tên cửa sổ
 const SLOTS := 3
 var slot := 1                    # ô lưu đang dùng (1..3); ô 1 dùng file save.json cũ
 

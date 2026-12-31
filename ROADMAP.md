@@ -468,8 +468,8 @@ AT3 — tính năng
 - [x] AT3.6 Thêm vũ khí và súng, có kiếm dài đôi đeo hai bên hông hoặc sau lưng
 
 AT4 — hình ảnh, nội dung
-- [ ] AT4.1 Màn hình nạp có thanh chạy, có hiệu ứng
-- [ ] AT4.2 Giao diện vào game làm lại cho đẹp
+- [x] AT4.1 Màn hình nạp có thanh chạy, có hiệu ứng
+- [x] AT4.2 Giao diện vào game làm lại cho đẹp
 - [ ] AT4.3 Đổi tên game (Khang chọn tên)
 - [ ] AT4.4 Tàu kẹt băng làm lại cho thật
 - [ ] AT4.5 Thêm nhiều tàu lớn hơn tàu mình

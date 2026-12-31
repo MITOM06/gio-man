@@ -142,7 +142,7 @@ func set_boat_mask(v: Vector4, size := Vector2.ONE, second := Vector4.ZERO) -> v
 
 
 ## Dáng thân tàu ở mực nước cho shader biển (ship_form), đo một lần từ khuôn vỏ của từng tàu.
-static func form_of(s: Ship) -> Vector4:
+static func form_of(s: Node3D) -> Vector4:
 	if s.has_meta("water_form"):
 		return s.get_meta("water_form")
 	var p: Dictionary = s.prof

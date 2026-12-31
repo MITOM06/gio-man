@@ -1,11 +1,25 @@
 extends Node3D
-## Màn hình bắt đầu: biển, một con tàu bập bềnh, camera bay vòng; Tiếp tục / Chơi mới / Cài đặt / Thoát.
+## Màn hình bắt đầu: máy đặt sát mặt nước, con tàu trong hành trình đang chơi ngược nắng chạy tới; Tiếp tục / Các hành trình
+## / Cài đặt / Thoát.
 ## Chạy kịch bản thử (GM_SCENE) thì vào thẳng game.
 
-const MENU_HOUR := 17.72        # nắng xế, trời sắp hoàng hôn
+const MENU_HOUR := 17.93        # nắng xế, mặt trời thấp sau lưng tàu
+const FOV := 40.0
+const SPEED := 6.5              # tàu chạy thật (m/s), máy chạy theo
+
+
+## Con tàu ở màn vào: đủ những gì mặt biển cần để vẽ vệt nước (Ocean.follow).
+class MenuShip extends Node3D:
+	var visual: Node3D
+	var prof: Dictionary
+	var half_len := 10.0
+	var half_beam := 3.0
+	var speed := SPEED
+	var sinking := false
+	var top := 20.0             # đỉnh cột so với mặt nước
 
 var _cam: Camera3D
-var _ship: Node3D
+var _ship: MenuShip
 var _ocean: Ocean
 var _atmos: Atmos
 var _sun: DirectionalLight3D
@@ -14,13 +28,14 @@ var _main: VBoxContainer
 var _confirm: PanelContainer
 var _settings: SettingsPanel
 var _ui: Control
+var _head: Control            # tên game + menu
 
 
 func _ready() -> void:
 	if OS.get_environment("GM_SCENE") != "" and OS.get_environment("GM_MENU") == "":
 		get_tree().change_scene_to_file.call_deferred("res://main.tscn")
 		return
-	get_window().title = "Gió Mặn"   # no-tr  (tên game)
+	get_window().title = Game.TITLE
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_atmos = Atmos.new()
 	add_child(_atmos)
@@ -36,13 +51,11 @@ func _ready() -> void:
 	_atmos.pose(MENU_HOUR, 0.0, _sun)
 	_ocean = Ocean.new()
 	add_child(_ocean)
-	var spec: Dictionary = Game.spec("than_phong")
-	var b := ShipBuilder.build(spec, "player")
-	_ship = b["root"]
+	_ship = _make_ship(Game.current if not Game.slot_summary(Game.slot).is_empty() else "than_phong")
 	add_child(_ship)
 	_cam = Camera3D.new()
 	_cam.far = 40000.0
-	_cam.fov = 55.0
+	_cam.fov = FOV
 	add_child(_cam)
 	_cam.current = true
 	_build_ui()
@@ -54,21 +67,15 @@ func _ready() -> void:
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("GM_SHOT"))
 		print("SHOT menu")
 		if OS.get_environment("GM_MENU") == "loading":
-			_main.visible = false
-			_show_loading()
-			await get_tree().create_timer(0.5).timeout
-			await RenderingServer.frame_post_draw
-			get_viewport().get_texture().get_image().save_png(OS.get_environment("GM_SHOT").replace(".png", "_loading.png"))
+			_start()              # nạp thật, LoadScreen tự chụp vài mốc (GM_LOADING=1)
+			return
 		if OS.get_environment("GM_MENU") == "slots":
-			_main.visible = false
-			_refresh_slots()
-			_confirm.visible = true
+			_open(_confirm)
 			await get_tree().create_timer(0.5).timeout
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(OS.get_environment("GM_SHOT").replace(".png", "_slots.png"))
 		if OS.get_environment("GM_MENU") == "settings":
-			_main.visible = false
-			_settings.visible = true
+			_open(_settings)
 			await get_tree().create_timer(0.5).timeout
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(OS.get_environment("GM_SHOT").replace(".png", "_settings.png"))
@@ -82,114 +89,113 @@ func _build_ui() -> void:
 	_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(_ui)
 	UIStyle.install()
-	# Dải tối bên trái làm nền cho chữ.
-	var grad := Gradient.new()
-	grad.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
-	grad.colors = PackedColorArray([Color(0.02, 0.05, 0.07, 0.92), Color(0.02, 0.05, 0.07, 0.62), Color(0.02, 0.05, 0.07, 0.0)])
-	var gt := GradientTexture2D.new()
-	gt.gradient = grad
-	gt.width = 256
-	gt.height = 4
-	var shade := TextureRect.new()
-	shade.texture = gt
-	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	shade.anchor_bottom = 1.0
-	shade.anchor_right = 0.55
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ui.add_child(shade)
-	var title := UIStyle.title("GIÓ MẶN", 104, Color(0.94, 0.82, 0.56))   # no-tr  (tên game)
-	title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.55))
-	title.add_theme_constant_override("shadow_offset_y", 4)
-	title.position = Vector2(96, 96)
-	_ui.add_child(title)
-	var line := ColorRect.new()
-	line.color = UIStyle.BRASS
-	line.position = Vector2(100, 232)
-	line.size = Vector2(120, 2)
-	_ui.add_child(line)
-	var sub := UIStyle.label(tr("Biển rộng, gió mặn, và một con tàu của riêng bạn"), 22, UIStyle.BONE)
-	sub.position = Vector2(98, 246)
-	_ui.add_child(sub)
+	_head = Control.new()
+	_head.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_ui.add_child(_head)
+	var title := SaltTitle.make(Game.TITLE, 148)
+	title.position = Vector2(84, -430)
+	_head.add_child(title)
 	_main = VBoxContainer.new()
-	_main.add_theme_constant_override("separation", 6)
-	_main.position = Vector2(96, 340)
-	_main.custom_minimum_size = Vector2(420, 0)
-	_ui.add_child(_main)
-	var has_save := not Game.slot_summary(Game.slot).is_empty()
-	if has_save:
-		var cont := _item(tr("Tiếp tục hành trình %d") % Game.slot)
-		cont.pressed.connect(_start)
-		_main.add_child(cont)
-	var slots := _item(tr("Các hành trình (ô lưu)"))
-	slots.pressed.connect(func() -> void:
-		_main.visible = false
-		_refresh_slots()
-		_confirm.visible = true
-		UIStyle.pop.call_deferred(_confirm))
-	_main.add_child(slots)
+	_main.add_theme_constant_override("separation", 0)
+	_main.position = Vector2(66, -236)
+	_head.add_child(_main)
+	var info := Game.slot_summary(Game.slot)
+	var go := _item(tr("Ra khơi") if info.is_empty() else tr("Tiếp tục"), "" if info.is_empty() else tr("%s, ngày %d, %s vàng") % [str(info["ship"]), int(info["day"]), HUD.fmt(int(info["gold"]))])
+	go.pressed.connect(_start)
+	var slots := _item(tr("Các hành trình"))
+	slots.pressed.connect(func() -> void: _open(_confirm))
 	var st := _item(tr("Cài đặt"))
-	st.pressed.connect(func() -> void:
-		_main.visible = false
-		_settings.visible = true
-		UIStyle.pop.call_deferred(_settings))
-	_main.add_child(st)
+	st.pressed.connect(func() -> void: _open(_settings))
 	var q := _item(tr("Thoát"))
 	q.pressed.connect(func() -> void: get_tree().quit())
-	_main.add_child(q)
-	var ver := UIStyle.label(tr("Phiên bản %s") % str(ProjectSettings.get_setting("application/config/version", "")), 15, UIStyle.MUTED)
-	ver.anchor_top = 1.0
-	ver.anchor_bottom = 1.0
-	ver.offset_left = 98
-	ver.offset_top = -44
+	for b: Button in [go, slots, st, q]:
+		_main.add_child(b)
+	go.grab_focus.call_deferred()
+	var ver := UIStyle.label(tr("Phiên bản %s") % str(ProjectSettings.get_setting("application/config/version", "")), 15, Color(UIStyle.BONE, 0.6))
+	ver.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 30)
 	_ui.add_child(ver)
 
 	_confirm = PanelContainer.new()
 	_confirm.add_theme_stylebox_override("panel", SettingsPanel.style())
-	_confirm.position = Vector2(96, 310)
 	_slot_box = VBoxContainer.new()
 	_slot_box.add_theme_constant_override("separation", 10)
 	_confirm.add_child(_slot_box)
 	_confirm.visible = false
-	_ui.add_child(_confirm)
 
 	_settings = SettingsPanel.new()
 	_settings.visible = false
 	_settings.closed.connect(func() -> void:
-		_settings.visible = false
-		_main.visible = true)
-	# Bảng cài đặt cao gần hết màn hình: đặt giữa màn để không lòi xuống đáy.
+		_close())
+	# Hai bảng đặt giữa màn, tên game và menu ẩn đi trong lúc đó.
 	var holder := CenterContainer.new()
 	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(holder)
 	holder.add_child(_settings)
-	_settings.visibility_changed.connect(func() -> void:
-		for c: CanvasItem in [title, line, sub]:
-			c.visible = not _settings.visible)
+	holder.add_child(_confirm)
 
 
-## Mục menu chính: chữ lớn canh trái, vạch đồng hiện khi rê chuột.
-func _item(text: String) -> Button:
-	var b := UIStyle.button(text, 26)
+func _open(panel: Control) -> void:
+	_head.visible = false
+	if panel == _confirm:
+		_refresh_slots()
+	panel.visible = true
+	UIStyle.pop.call_deferred(panel)
+
+
+func _close() -> void:
+	_armed_delete = -1
+	_settings.visible = false
+	_confirm.visible = false
+	_head.visible = true
+	(_main.get_child(0) as Button).grab_focus()
+
+
+## Mục menu: chữ trên mặt nước, không khung; mục đang chọn có lá cờ đuôi nheo bay ở đầu dòng. note = chi tiết nhỏ bên phải.
+func _item(text: String, note := "") -> Button:
+	var b := Button.new()
+	b.text = text
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	for k: String in ["normal", "hover", "pressed", "focus"]:
-		var on := k == "hover" or k == "pressed"
-		var sb := UIStyle.box(Color(UIStyle.HOVER, 0.85) if on else Color(0, 0, 0, 0), UIStyle.BRASS, 0, 12.0, 3)
-		sb.border_width_left = 3 if on else 0
-		sb.content_margin_left = 20.0 if on else 16.0
-		b.add_theme_stylebox_override(k, sb)
+	b.add_theme_font_override("font", UIStyle.font("medium"))
+	b.add_theme_font_size_override("font_size", 27)
+	b.add_theme_constant_override("outline_size", 6)
+	b.add_theme_color_override("font_outline_color", Color(0.02, 0.05, 0.07, 0.45))
+	for k: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(k, UIStyle.BONE if k == "font_color" else Color(1.0, 0.98, 0.93))
+	for k2: String in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var sb := StyleBoxEmpty.new()
+		sb.content_margin_left = 32.0
+		sb.content_margin_right = 24.0
+		sb.content_margin_top = 5.0
+		sb.content_margin_bottom = 5.0
+		b.add_theme_stylebox_override(k2, sb)
+	b.mouse_entered.connect(func() -> void: b.grab_focus())
+	b.draw.connect(func() -> void:
+		var f := UIStyle.font("medium")
+		var h := b.size.y * 0.5
+		if note != "":
+			var x := 32.0 + f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x + 18.0
+			b.draw_string_outline(UIStyle.font("body"), Vector2(x, h + 8.0), note, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, 5, Color(0.02, 0.05, 0.07, 0.45))
+			b.draw_string(UIStyle.font("body"), Vector2(x, h + 8.0), note, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(UIStyle.BONE, 0.82))
+		if b.has_focus():
+			var up := PackedVector2Array()
+			var down := PackedVector2Array()
+			for i in 7:
+				var u := i / 6.0
+				var y := sin(_t * 7.0 - u * 4.2) * 2.6 * u
+				up.append(Vector2(2.0 + 22.0 * u, h - 7.0 * (1.0 - u * 0.45) + y))
+				down.insert(0, Vector2(2.0 + 22.0 * u - (6.0 if i == 6 else 0.0), h + 7.0 * (1.0 - u * 0.45) + y) if i < 6 else Vector2(17.0, h + y))
+			up.append_array(down)
+			b.draw_colored_polygon(up, UIStyle.RED)
+			b.draw_line(Vector2(1.0, h - 11.0), Vector2(1.0, h + 13.0), UIStyle.BONE, 2.0))
 	return b
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel") and _main != null and not _main.visible:
+	if event.is_action_pressed("ui_cancel") and _head != null and not _head.visible:
 		if _settings.visible:
 			Settings.save_settings()
-			_settings.closed.emit()
-		else:
-			_armed_delete = -1
-			_confirm.visible = false
-			_main.visible = true
+		_close()
 
 
 var _slot_box: VBoxContainer
@@ -254,40 +260,61 @@ func _start() -> void:
 		return
 	_loading = true
 	Sfx.play("ui")
-	_show_loading()
+	LoadScreen.start(get_tree())
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
+	get_viewport().disable_3d = true       # trong lúc dựng chỉ vẽ hải đồ
 	get_tree().change_scene_to_file("res://main.tscn")
 
 
-func _show_loading() -> void:
-	var cover := ColorRect.new()
-	cover.color = Color(0.03, 0.07, 0.11)
-	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
-	cover.mouse_filter = Control.MOUSE_FILTER_STOP
-	_ui.add_child(cover)
-	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 14)
-	cover.add_child(box)
-	for l: Label in [UIStyle.title("GIÓ MẶN", 46), SettingsPanel.label(tr("Đang dựng biển đảo…"), 22, UIStyle.BONE)]:   # no-tr
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		box.add_child(l)
+func _make_ship(id: String) -> MenuShip:
+	var s := MenuShip.new()
+	var spec := Game.spec(id)
+	s.prof = ShipBuilder.profile(spec)
+	s.half_len = float(spec["length"]) * 0.5
+	s.half_beam = float(spec["beam"]) * 0.5
+	var b := ShipBuilder.build(spec, "player")
+	s.visual = b["root"]
+	s.add_child(s.visual)
+	for sail: Dictionary in b["sails"]:
+		(sail["node"] as GeometryInstance3D).set_instance_shader_parameter("fill", 1.2)
+	s.top = _tip_y(s.visual, 0.0) + 1.0
+	return s
+
+
+## Đỉnh cao nhất của các lưới con (cột buồm).
+static func _tip_y(n: Node, y: float) -> float:
+	var top := 0.0
+	var at := y + ((n as Node3D).position.y if n is Node3D else 0.0)
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+		var box: AABB = Transform3D((n as Node3D).basis, Vector3.ZERO) * (n as MeshInstance3D).mesh.get_aabb()
+		top = at + box.end.y
+	for c in n.get_children():
+		top = maxf(top, _tip_y(c, at))
+	return top
 
 
 func _process(delta: float) -> void:
 	if _cam == null:
 		return
 	_t += delta
-	var a := _t * 0.06
-	var target := Vector3(0, 9, 0)
-	_cam.position = Vector3(sin(a) * 70.0, 14.0 + sin(_t * 0.2) * 3.0, cos(a) * 70.0)
-	_cam.look_at(target)
+	for b in _main.get_children():
+		if (b as Control).has_focus():
+			(b as Control).queue_redraw()
 	_atmos.pose(MENU_HOUR, delta, _sun)
-	_ocean.light(_atmos, _sun)
-	_ocean.follow(_cam.global_position, [])
-	var p := Vector3.ZERO
+	# Khung hình dựng theo mặt trời: nắng ở giữa màn hình, tàu ở 2/3 bên phải, mũi hướng chéo về phía máy và sang trái.
+	var sun := Vector3(_atmos.sun_dir.x, 0.0, _atmos.sun_dir.z).normalized()
+	var look := sun.rotated(Vector3.UP, deg_to_rad(-3.0 + sin(_t * 0.11) * 1.2))
+	var right := look.cross(Vector3.UP)
+	var ahead := (-look * 0.72 - right * 0.70).normalized()
+	var far := _ship.top / 0.37
+	_ship.position += ahead * SPEED * delta
+	var p := _ship.position
 	_ship.position.y = Waves.height(p.x, p.z) * 0.8
-	_ship.rotation.x = sin(_t * 0.7) * 0.03
-	_ship.rotation.z = sin(_t * 0.5) * 0.05
+	_ship.rotation = Vector3(sin(_t * 0.7) * 0.035, atan2(-ahead.x, -ahead.z), 0.05 + sin(_t * 0.5) * 0.035)
+	var eye := Vector3(p.x, 0.0, p.z) - look * far - right * far * 0.17
+	eye.y = maxf(Waves.height(eye.x, eye.z) + 1.7, 2.2 + sin(_t * 0.35) * 0.25)
+	_cam.position = eye
+	_cam.rotation = Vector3(deg_to_rad(5.2), atan2(-look.x, -look.z), sin(_t * 0.43) * 0.006)
+	_ocean.light(_atmos, _sun)
+	_ocean.follow(_cam.global_position, [_ship])

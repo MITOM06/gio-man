@@ -2079,3 +2079,66 @@ msgstr "Carbine"
 
 msgid "Hai tay, ngắn hơn súng trường: nạp nhanh hơn, tầm vừa"
 msgstr "Two-handed and shorter than the musket: faster to load, medium range"
+
+msgid "Ra khơi"
+msgstr "Set sail"
+
+msgid "%s, ngày %d, %s vàng"
+msgstr "%s, day %d, %s gold"
+
+msgid "Các hành trình"
+msgstr "Voyages"
+
+msgid "Trải hải đồ"
+msgstr "Unrolling the chart"
+
+msgid "Dựng lục địa"
+msgstr "Raising the mainland"
+
+msgid "Dựng %s"
+msgstr "Raising %s"
+
+msgid "Dựng nhà cửa"
+msgstr "Building the towns"
+
+msgid "Gọi dân ra phố"
+msgstr "Filling the streets"
+
+msgid "Thả cá, thả thú"
+msgstr "Stocking the sea and the woods"
+
+msgid "Gọi thuỷ thủ lên tàu"
+msgstr "Calling the crew aboard"
+
+msgid "Dựng đường sá, công trình cổ"
+msgstr "Laying roads and ruins"
+
+msgid "Dựng tàu"
+msgstr "Rigging your ship"
+
+msgid "Nhổ neo"
+msgstr "Weighing anchor"
+
+msgid "Xuôi gió tàu chạy nhanh hơn hẳn; tàu càng to càng ăn gió."
+msgstr "You sail much faster downwind, and bigger ships feel the wind more."
+
+msgid "Đạn dây xích xé buồm: tàu địch chậm lại thì đuổi hay chạy đều dễ."
+msgstr "Chain shot tears sails: a slowed enemy is easier to catch, or to escape."
+
+msgid "Bẻ khoá êm hơn phá cửa. Lính đứng gần thì cả hai đều bị ngăn."
+msgstr "Picking a lock is quieter than breaking a door. A guard nearby will stop either."
+
+msgid "Thắng áp mạn rồi còn một phút để sang lục đồ trước khi tàu địch nổ."
+msgstr "After winning a boarding fight you have one minute to loot before the enemy ship blows up."
+
+msgid "Giao lái cho thuyền phó thì dặn trước: đánh trên đường đi, hay né từ xa."
+msgstr "When the first mate takes the helm, tell them first: fight along the way, or keep clear."
+
+msgid "Đạn súng cầm tay mua ở cảng, tab Vũ khí. Mỗi súng có ba loại đạn."
+msgstr "Buy ammunition in port, on the Weapons tab. Each gun takes three kinds."
+
+msgid "Cá nhà táng lặn xuống là sắp húc: bẻ lái ngay, đừng đợi nó nổi lên."
+msgstr "A sperm whale that dives is about to ram: turn at once, don't wait for it to surface."
+
+msgid "Thoát game ở đâu cũng được: lần sau bạn vào lại ở cảng gần đó nhất."
+msgstr "Quit anywhere you like: next time you start from the nearest port."
