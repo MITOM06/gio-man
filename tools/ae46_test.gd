@@ -67,9 +67,12 @@ static func run(w: Node) -> void:
 			e.hazards.back().age = Ship.POWDER_FUSE - 0.3
 			await w._wait(2.0)
 			ok.call(is_instance_valid(e) and not e.sinking, "chay_khong_no_som")
-			# Ra khỏi tầm thì vẫn nổ như cũ.
+			# Ra khỏi tầm thì vẫn nổ, đúng lúc đồng hồ một phút sau đổ bộ hết (AT3).
 			s.global_position = e.global_position + Vector3(-300, 0, 0)
-			await w._wait(1.0)
+			await w._wait(0.5)
+			if is_instance_valid(e) and e.has_meta("doomed"):
+				(e.get_meta("doomed") as DoomedFuse).t = DoomedFuse.FUSE - 0.3
+			await w._wait(1.5)
 			ok.call(not is_instance_valid(e) or e.sinking, "ra_xa_van_no")
 
 	if part == "" or part.contains("hold"):

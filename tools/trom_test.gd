@@ -663,7 +663,7 @@ static func _thay(w: Node) -> void:
 		if p.kind == "guard":
 			gd = p
 	town.process_mode = Node.PROCESS_MODE_DISABLED
-	var gp := B._ep(L, e, 1.5, 6.5)
+	var gp := B._ep(L, e, 1.5, 8.5)      # ngoài tầm nghe tiếng cạy khoá (Burglary.STOP_R)
 	gp.y = w.terrain_height(gp)
 	gd.global_position = gp
 	var dir := ch.global_position - gp

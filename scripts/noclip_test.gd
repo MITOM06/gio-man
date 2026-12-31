@@ -265,9 +265,10 @@ func _isles() -> void:
 	for isl3: Island in world.get("islands"):
 		if not isl3.has_port:
 			continue
-		var gap := Vector2(isl3.mooring.origin.x - isl3.pier_end.x, isl3.mooring.origin.z - isl3.pier_end.z).length() - 2.0
 		for spec: Dictionary in Game.SHIPS:
 			var half := float(ShipBuilder.profile(spec).B) * 0.5 + 0.3
+			var at: Vector3 = (world.call("berth", isl3, float(spec["beam"]) * 0.5) as Transform3D).origin
+			var gap := Vector2(at.x - isl3.pier_end.x, at.z - isl3.pier_end.z).length() - 2.0
 			total_samples += 1
 			if half > gap:
 				_hit("tàu đậu lấn cầu tàu", half - gap, "%s %s" % [isl3.def.get("id", ""), spec.id])   # no-tr
@@ -425,6 +426,8 @@ func _sample(ships: Array, solid: Array) -> void:
 			# Người đang ngồi trên ghế / nằm võng thì không tính theo dáng đứng.
 			if str(f.spot.get("act", "")) in ["eat", "sit", "sleep"] and f.spot.has("seat") and f.position.distance_to(f.spot.seat) < 0.6:
 				continue
+			if f._nap >= 0.0 or not f._lay_to.is_empty():
+				continue       # đang leo lên / nằm / bước xuống võng (AT1.7)
 			live.append(f)
 		var ch: PlayerCharacter = world.get("character")
 		for f2: Fighter in live:

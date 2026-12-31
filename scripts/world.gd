@@ -422,6 +422,7 @@ func _ready() -> void:
 	Game.where = nearest_port
 	var start: Island = _port_island(Game.exit_port if Game.exit_port >= 0 else Game.last_port)
 	_spawn_player_ship(start.mooring)
+	player_ship.global_transform = mooring_for(start, player_ship)      # tàu lớn thì đậu xa cầu hơn
 	LoadScreen.tick()
 	_land_island = start
 	_enter_sail()
@@ -1329,7 +1330,7 @@ func _spawn_player_ship(xf: Transform3D) -> void:
 	s.work_rate = Crew.work_rate(Game.morale)
 	clear_course()
 	player_ship = s
-	cam_dist = clampf(float(spec["length"]) * 1.05, 22.0, 72.0)   # Khang 25/12: kiểu AC4, sát đuôi tàu
+	cam_dist = clampf(float(spec["length"]) * 1.05, 22.0, 90.0)   # Khang 25/12: kiểu AC4, sát đuôi tàu
 	_snap_cam_heading()
 	s.crew_managed = true
 	s.ammo_limited = true      # AB1: tàu mình bắn trừ đạn trong kho (scripts/ammo.gd)
@@ -4340,6 +4341,7 @@ func _respawn() -> void:
 		Game.morale = 50.0
 		var port: Island = _port_island(Game.last_port)
 		_spawn_player_ship(port.mooring)
+		player_ship.global_transform = mooring_for(port, player_ship)
 		_land_island = port
 		_shoo_enemies()
 		Game.say(tr("Bạn dạt về %s. Mất %s vàng để trục vớt và sửa tàu.") % [str(port.def["port"]), HUD.fmt(lost)])
@@ -4469,9 +4471,13 @@ func _enter_deck(at: Vector3, look_yaw := 0.0) -> void:
 
 ## Chỗ neo cạnh mũi cầu tàu cho đúng cỡ tàu: mạn tàu sát đầu cầu tàu, nhảy qua lại được.
 func mooring_for(isl: Island, s: Ship) -> Transform3D:
+	return berth(isl, s.half_beam)
+
+
+func berth(isl: Island, half_beam: float) -> Transform3D:
 	var out := Vector3(isl.port_dir.x, 0, isl.port_dir.y)
 	var tip := Vector3(isl.pier_end.x, 0.0, isl.pier_end.z) + out * 2.0
-	return Transform3D(isl.mooring.basis, tip + out * (s.half_beam + 0.55))
+	return Transform3D(isl.mooring.basis, tip + out * (half_beam + 0.55))
 
 
 ## Tàu mạn cao hơn mức này không nhảy xuống cầu tàu được (đau chân), phải thả thang.
@@ -7468,11 +7474,18 @@ func _test_whale() -> void:
 		wh.radius = 100.0
 		wh.state = "slap"
 		wh._state_t = 0.0
+		wh._dir = (boat.global_position - wh.global_position).slide(Vector3.UP).normalized()      # trong game cú quật bắt đầu khi đang lượn quanh xuồng, không phải quay lưng bỏ đi
 		var shot_up := false
+		var vet: Array = []      # [trạng thái, giây, cách xuồng, chóp đuôi cách xuồng] mỗi lần đổi
 		var t := 0.0
-		while t < 12.0 and hunt.boat_hp == Hunt.BOAT_HP:
+		while t < 30.0 and hunt.boat_hp == Hunt.BOAT_HP:
 			await _wait(0.1)
 			t += 0.1
+			if wh.state == "stalk":
+				wh._go("slap")      # quật trượt (xuồng còn trôi) thì vòng lại quật nữa
+			var now := "%s%s%s" % [wh.state, "+thang" if wh._pass else "", "+quat" if wh._lash >= 0.0 else ""]
+			if vet.is_empty() or str(vet.back()[0]) != now:
+				vet.append([now, snappedf(t, 0.1), snappedf(Vector2(wh.global_position.x - boat.global_position.x, wh.global_position.z - boat.global_position.z).length(), 0.1), snappedf(wh.tail_tip().distance_to(boat.global_position), 0.1)])
 			if not shot_up and wh._lift > 0.85:
 				shot_up = true
 				cam.current = true
@@ -7480,7 +7493,7 @@ func _test_whale() -> void:
 				cam.look_at(boat.global_position.lerp(wh.tail_tip(), 0.6) + Vector3(0, 1.0, 0))
 				await _wait(0.05)
 				await _shot(kind2 + "_slap")
-		print("WHALE slap ", kind2, " hit=", hunt.boat_hp == Hunt.BOAT_HP - 1, " attack=", wh.last_attack, " t=", snappedf(t, 0.1))
+		print("WHALE slap ", kind2, " hit=", hunt.boat_hp == Hunt.BOAT_HP - 1, " attack=", wh.last_attack, " t=", snappedf(t, 0.1), " vet=", vet)
 		ok = ok and hunt.boat_hp == Hunt.BOAT_HP - 1 and wh.last_attack == "slap"
 		# Lặn một lúc (còn thấy bóng) rồi trồi lên lại trong tầm.
 		wh._go("dive")

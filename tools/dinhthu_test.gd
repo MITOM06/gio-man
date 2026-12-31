@@ -370,7 +370,7 @@ func inside() -> void:
 		if Game.notoriety > 0.0:
 			break
 	await w._wait(0.3)
-	_ok(Game.notoriety >= Burglary.HEAT_MANOR and mw.guards_fighting.size() >= 1, "lính trong dinh thự bắt gặp: truy nã %.2f (nhà thường 1,0), %d lính xông vào" % [Game.notoriety, mw.guards_fighting.size()])
+	_ok(Game.notoriety > Bounty.climb(0.0, 1.0) + 0.3 and Game.notoriety >= Bounty.climb(0.0, Burglary.HEAT_MANOR) - 0.05 and mw.guards_fighting.size() >= 1, "lính trong dinh thự bắt gặp: truy nã %.2f (nhà thường 1,0), %d lính xông vào" % [Game.notoriety, mw.guards_fighting.size()])
 	# Đồ hiếm.
 	var sum := [[0, 0], [0, 0], [0, 0], [0, 0]]
 	var worth := [0.0, 0.0, 0.0, 0.0]

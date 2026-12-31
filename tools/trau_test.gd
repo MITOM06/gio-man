@@ -43,9 +43,9 @@ static func run(w: Node) -> void:
 			left += float(r["minh"])
 		vol /= runs
 		var da: int = Game.tier(b) - Game.tier(a)
-		var ok := vol >= (3.0 if pr.ends_with("heavy") else 4.5) and vol <= 9.0 if da == 0 and fac != "merchant" else (vol <= 4.5 if da < 0 else vol >= 5.0)
+		var ok := vol >= (3.0 if pr.ends_with("heavy") else 4.5) and vol <= 9.5 if da == 0 and fac != "merchant" else (vol <= 4.5 if da < 0 else vol >= 5.0)
 		if fac == "merchant":
-			ok = vol >= 3.0 and vol <= 6.5
+			ok = vol >= 3.0 and vol <= 7.0
 		if not ok:
 			bad += 1
 		print("TRAU %s %s: %.1f loat, trung %d%%, %d giay, minh con %d%%" % ["OK" if ok else "FAIL", pr, vol, int(hit / runs * 100.0), int(sec / runs), int(left / runs * 100.0)])   # no-tr

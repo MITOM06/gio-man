@@ -9,6 +9,7 @@ extends Node3D
 ##   lính tuần nghe súng thì chạy tới xem. Người chết được thay bằng người mới khi người chơi đã đi khỏi một lúc.
 ## Tự dựng đồ thị đường đi từ dữ liệu thị trấn của Island, bám mặt đất bằng Island.height_local.
 
+const SHOULDER := 0.25          # nửa bề ngang người đi dạo
 const NAMES := ["Dân cảng", "Bà bán cá", "Anh thợ rèn", "Cô thợ may", "Lão chài", "Gã phu bến", "Cậu học việc", "Bà hàng xóm"]
 const LINES := [
 	["Hôm nay biển êm, tàu buôn chắc về sớm."],
@@ -147,6 +148,12 @@ func _clear_line(a: Vector3, b: Vector3) -> bool:
 	return _space.intersect_ray(PhysicsRayQueryParameters3D.create(a + Vector3(0, 1.0, 0), b + Vector3(0, 1.0, 0), 1)).is_empty()
 
 
+## Đoạn đi dạo phải đủ rộng cho cả người: hai bên vai cũng lọt, không chỉ một tia ở giữa.
+func _clear_walk(a: Vector3, b: Vector3) -> bool:
+	var s := (b - a).cross(Vector3.UP).normalized() * SHOULDER
+	return _clear_line(a, b) and _clear_line(a + s, b + s) and _clear_line(a - s, b - s)
+
+
 # ---------- Dựng đồ thị đường đi + người ----------
 
 ## Hết phần giờ của khung này thì chờ khung sau (chỉ khi dựng dần). Trả false nếu đã rời cảnh: thôi dựng.
@@ -212,7 +219,7 @@ func _build() -> void:
 		if not await _breathe():
 			return
 		var g := _g(c)
-		if _free_spot(g):
+		if _free_spot(g) and isl.clear_at(c, SHOULDER):
 			var dup := false
 			for n: Vector3 in nodes:
 				if n.distance_to(g) < 1.5:
@@ -228,7 +235,7 @@ func _build() -> void:
 			return
 		for j in range(i + 1, nodes.size()):
 			var d: float = (nodes[i] as Vector3).distance_to(nodes[j])
-			if d < 10.5 and absf((nodes[i] as Vector3).y - (nodes[j] as Vector3).y) < 1.6 and _clear_line(nodes[i], nodes[j]):
+			if d < 10.5 and absf((nodes[i] as Vector3).y - (nodes[j] as Vector3).y) < 1.6 and _clear_walk(nodes[i], nodes[j]):
 				(links[i] as Array).append(j)
 				(links[j] as Array).append(i)
 	# Bỏ các nút lẻ loi.

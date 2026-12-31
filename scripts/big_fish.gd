@@ -23,7 +23,7 @@ const KINDS := {
 	"orca": {"name": "Cá voi sát thủ", "len": 7.0, "hp": 290.0, "speed": 6.2, "dash": 13.5, "depth": -0.95, "hits": 14, "gap": [7.0, 10.0],
 		"mesh": "orca", "girth": 0.14, "body": 0.11, "hz": 0.22, "amp": 0.058, "fin": 0.34,
 		"tint": Color(0.014, 0.016, 0.020), "belly": Color(0.93, 0.93, 0.91), "loot": {"dau": [3, 6], "da": [2, 3]}},
-	"sperm": {"name": "Cá nhà táng", "len": 15.0, "hp": 760.0, "speed": 4.6, "dash": 11.0, "depth": -1.2, "hits": 22, "gap": [7.0, 10.5], "ram": 2,
+	"sperm": {"name": "Cá nhà táng", "len": 15.0, "hp": 760.0, "speed": 4.6, "dash": 11.0, "depth": -1.2, "hits": 22, "gap": [9.0, 13.0], "ram": 2,
 		"mesh": "sperm", "girth": 0.12, "body": 0.105, "hz": 0.10, "amp": 0.052, "fin": 0.12, "whale": true,
 		"tint": Color(0.15, 0.135, 0.13), "belly": Color(0.75, 0.73, 0.70), "loot": {"dau": [6, 8], "da": [2, 3]}},
 	"humpback": {"name": "Cá voi lưng gù", "len": 13.5, "hp": 580.0, "speed": 4.3, "dash": 9.0, "depth": -1.1, "hits": 18, "gap": [8.0, 11.5],
@@ -120,6 +120,7 @@ var _shadow: SeaPatch
 var _pool: SeaPatch
 var _drip_t := 0.0
 var _stagger := 0
+var _pass := false               # state "slap": đã ngắm đúng, đang bơi thẳng qua cạnh xuồng
 var _lash := -1.0                # >= 0: đuôi đã giơ lên được bấy nhiêu giây (state "slap")
 
 
@@ -433,6 +434,7 @@ func _go(s: String) -> void:
 	state = s
 	_state_t = 0.0
 	_lash = -1.0
+	_pass = false
 
 
 ## Vệt máu trên mặt nước chỗ cá đang bơi.
@@ -605,14 +607,20 @@ func _process(delta: float) -> void:
 				var past := -_dir.dot(to_boat)      # xuồng đã tụt lại sau tâm thân bao nhiêu mét
 				if _lash < 0.0:
 					var n4 := to_boat.normalized()
-					if past < 0.0:
-						want = to_boat + Vector3(-n4.z, 0, n4.x) * _side * (2.2 + body_radius())
+					# Nhắm cạnh mạn xuồng; tới gần mà đã ngắm đúng thì bơi thẳng qua (cứ bẻ lái theo xuồng thì xoay vòng quanh nó mãi).
+					var lane := to_boat + Vector3(-n4.z, 0, n4.x) * _side * (2.2 + body_radius())
+					if dboat < length * 0.5 + 2.0 and _dir.dot(lane.normalized()) > 0.985:
+						_pass = true
+					elif past > length:
+						_pass = false
+					if not _pass and (past < 0.0 or dboat > length * 0.5 + 4.0):
+						want = lane
 					spd = dash * 0.8
-					turn_max = 1.5
+					turn_max = 0.0 if _pass else 1.5
 					if past > length * 0.06 and dboat < length * 0.5 + 4.0:
 						_lash = 0.0
 						warned.emit(self)
-					elif _state_t > 11.0 or past > length:
+					elif _state_t > 11.0:
 						_go("stalk")
 				else:
 					_lash += delta
