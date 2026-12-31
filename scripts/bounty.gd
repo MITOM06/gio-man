@@ -14,17 +14,20 @@ extends RefCounted
 const POST := 2                         # từ chừng này sao thì treo thưởng
 const PRICE := [[1.25, 1000.0], [2.25, 3000.0], [3.25, 6500.0], [4.0, 10000.0]]    # mức truy nã -> tiền thưởng
 const DECAY := 150.0                    # giây để tự bớt một sao
-const DECAY_POSTED := 400.0             # đã dán cáo thị treo thưởng thì quên chậm hơn
+const DECAY_POSTED := 240.0             # đã dán cáo thị treo thưởng thì quên chậm hơn
 const HOT_R := 700.0
 
 # ---- Trên biển ----
-const NAVY := [0, 1, 1, 2, 2]           # số tàu hoàng gia cùng săn, theo sao
-const MERC := [0, 0, 1, 1, 2]           # số tàu thợ săn tiền thưởng
-const NAVY_REST := 45.0
+const NAVY := [0, 1, 1, 1, 2]           # số tàu hoàng gia cùng săn, theo sao
+const MERC := [0, 0, 1, 1, 1]           # số tàu thợ săn tiền thưởng
+const NAVY_REST := 80.0
+const SHAKEN := 150.0                   # vừa cắt đuôi xong: chừng này giây không ai được phái tới nữa (AT2.3)
+## Tội càng nặng thì mỗi sao sau càng khó lên (AT2.2): phần cộng thêm khi đang ở mức 0–1, 1–2, 2–3, 3–4.
+const CLIMB := [1.0, 0.55, 0.4, 0.28]
 const MERC_REST := 110.0
 const SPOT := Vector2(1000.0, 1450.0)   # hiện ra cách mình chừng này
-const SIGHT := 900.0                    # còn thấy buồm
-const LOSE_T := 75.0                    # khuất chừng này giây thì mất dấu
+const SIGHT := 750.0                    # còn thấy buồm
+const LOSE_T := 45.0                    # khuất chừng này giây thì mất dấu
 const GANG_R := Vector2(650.0, 1700.0)
 
 # ---- Trên bờ ----
@@ -113,7 +116,7 @@ func nation_here() -> String:
 func add(amount: float, why: String, nat := "") -> void:
 	var n := nat if Nations.NATIONS.has(nat) else nation_here()
 	var before := Game.stars_of(Game.wanted_by(n))
-	Game.wanted[n] = clampf(Game.wanted_by(n) + amount, 0.0, 4.0)
+	Game.wanted[n] = climb(Game.wanted_by(n), amount)
 	var after := Game.stars_of(Game.wanted_by(n))
 	if after <= before:
 		return
@@ -124,6 +127,29 @@ func add(amount: float, why: String, nat := "") -> void:
 	else:
 		Game.say(world.tr("%s truy nã bạn, %d sao: %s. Tàu hoàng gia sẽ săn bạn.") % [Nations.name_of(n), after, why])
 	_navy_t = minf(_navy_t, 8.0)
+
+
+## Mức truy nã mới sau khi thêm một tội nặng `amount` vào mức `lv`.
+static func climb(lv: float, amount: float) -> float:
+	var left := amount
+	while left > 0.0001 and lv < 4.0:
+		var k: float = CLIMB[mini(int(lv), CLIMB.size() - 1)]
+		var step := minf(left * k, floorf(lv) + 1.0 - lv)
+		lv += step
+		left -= step / k
+	return clampf(lv, 0.0, 4.0)
+
+
+## Tàu mình đắm: ai cũng tưởng mình chết rồi (AT2.4). Đang bị truy nã mức cao nhất ở đâu thì xoá sạch mọi nơi.
+func drowned() -> bool:
+	var top := false
+	for n: String in Nations.NATIONS:
+		top = top or Game.stars_of(Game.wanted_by(n)) >= 4
+	if not top:
+		return false
+	for n: String in Nations.NATIONS:
+		Game.wanted[n] = 0.0
+	return true
 
 
 func tick(delta: float) -> void:
@@ -199,7 +225,7 @@ func _sea(delta: float) -> void:
 ## Cỡ tàu đi săn: theo số sao, nhưng không quá xa cỡ tàu mình đang lái.
 static func hunter_grade(st: int) -> int:
 	var mine := Game.tier(Game.current)
-	return clampi(clampi(int(Nations.HUNTER_TIER[clampi(st, 1, 4) - 1]), mine - 1, mine + (2 if st >= 4 else 1)), 0, Game.TOP_TIER)
+	return clampi(clampi(int(Nations.HUNTER_TIER[clampi(st, 1, 4) - 1]), mine - 1, mine + (1 if st >= 4 else 0)), 0, Game.TOP_TIER)
 
 
 ## Thả một tàu săn ngoài khơi, tránh phía máy quay đang nhìn. false = không có chỗ.
@@ -299,6 +325,9 @@ func _trail(dt: float) -> void:
 			stats["lost"] = int(stats["lost"]) + 1
 			if bool(h["near"]) and _hunters("navy") + _hunters("merc") + _hunters("gang") == 0:
 				Game.say(world.tr("Đã cắt đuôi tàu săn."))
+				_navy_t = maxf(_navy_t, SHAKEN)
+				_merc_t = maxf(_merc_t, SHAKEN)
+				_gang_t = maxf(_gang_t, SHAKEN)
 
 
 ## Hướng chạy của tàu đi săn (tới chỗ mình) hoặc tàu vừa được tha (rời xa mình). ZERO = cứ đi như thường.

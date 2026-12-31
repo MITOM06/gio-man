@@ -26,6 +26,9 @@ func _marks() -> Array:
 	if qs != null and qs.has_method("markers"):
 		for mk: Dictionary in qs.call("markers"):
 			out.append([bearing(focus, mk["pos"]), UIStyle.BRASS if bool(mk["story"]) else UIStyle.BONE, "diamond"])
+	for cl: Dictionary in Burglary.clues():
+		if (cl["pos"] as Vector3).distance_to(focus) < 400.0:
+			out.append([bearing(focus, cl["pos"]), UIStyle.GREEN, "diamond"])
 	var goal: Variant = world.get("course_goal")
 	if goal != null:
 		out.append([bearing(focus, goal), UIStyle.GREEN, "ring"])
@@ -73,6 +76,18 @@ func _draw() -> void:
 			draw_string(bold, Vector2(x - tw * 0.5, 19), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(UIStyle.BRASS if nd == 0 else UIStyle.BONE, a))
 		else:
 			draw_line(Vector2(x, 10), Vector2(x, 17), Color(UIStyle.MUTED, a * 0.8), 1.0)
+	# Gió thổi về hướng nào: mũi tên xanh nhạt trên dải (AT2.1).
+	if bool(world.call("player_at_sea")):
+		var w: Vector2 = Waves.wind_dir()
+		var off := wrapf(rad_to_deg(atan2(w.x, -w.y)) - heading, -180.0, 180.0)
+		var x := mid + clampf(off / SPAN * W, -mid + 40.0, mid - 40.0)
+		var col := Color(0.62, 0.82, 0.95)
+		if absf(off) <= SPAN * 0.5 - 6.0:
+			draw_line(Vector2(x, 41), Vector2(x, 31), col, 1.6, true)
+			draw_colored_polygon(PackedVector2Array([Vector2(x - 4.5, 33), Vector2(x + 4.5, 33), Vector2(x, 26)]), col)
+		else:
+			var s := signf(off)
+			draw_colored_polygon(PackedVector2Array([Vector2(x + 6 * s, 28.5), Vector2(x + 6 * s, 37.5), Vector2(x + 14 * s, 33)]), col)
 	for m: Array in _marks():
 		var off := wrapf(float(m[0]) - heading, -180.0, 180.0)
 		var x := mid + clampf(off / SPAN * W, -mid + 40.0, mid - 40.0)

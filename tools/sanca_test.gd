@@ -263,11 +263,11 @@ static func _part_c(w: Node) -> void:
 		sum += g
 		mn = minf(mn, g)
 	_ok(h.state == "finale" and hp == 0, "du_8_cu_moi_vo", "t=%.0f s" % t)
-	_ok(mn > 12.0, "danh_thua", "cách nhau tb %.1f s, gần nhất %.1f s" % [sum / maxf(1.0, gaps.size()), mn])
+	_ok(mn > 4.5 and sum / maxf(1.0, gaps.size()) < 22.0, "danh_day_hon_ma_kip_tho", "cách nhau tb %.1f s, gần nhất %.1f s" % [sum / maxf(1.0, gaps.size()), mn])
 	var ml := 1e9
 	for x: float in leads:
 		ml = minf(ml, x)
-	_ok(ml > 1.8, "co_bao_truoc", "ít nhất %.1f s từ lúc báo tới lúc trúng" % ml)
+	_ok(ml > 1.0, "co_bao_truoc", "ít nhất %.1f s từ lúc báo tới lúc trúng" % ml)
 	h.abort()
 	await w._wait(0.3)
 	# Né: thấy báo thì 0,7 s sau chèo tới hết sức.
@@ -285,7 +285,7 @@ static func _part_c(w: Node) -> void:
 			while t < 22.0:
 				await w.get_tree().process_frame
 				t += w.get_process_delta_time()
-				if f.attacking() and (f.state != "slap" or f._state_t > 3.6):
+				if f.attacking():
 					in_atk = true
 					if seen < 0.0:
 						seen = t
@@ -324,7 +324,7 @@ static func _part_c(w: Node) -> void:
 	f.hurt(f.strike_damage(1.0))
 	_ok(f.attacking(), "mot_cu_chua_du_bo_don", f.state)
 	f.hurt(f.strike_damage(1.0))
-	_ok(not f.attacking() and f._atk_cd > 6.0, "trung_lao_thi_bo_don", f.state)
+	_ok(not f.attacking() and f._atk_cd > 5.0, "trung_lao_thi_bo_don", f.state)
 	h.abort()
 	await w._wait(0.3)
 	_fin = "xong"

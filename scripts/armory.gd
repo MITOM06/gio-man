@@ -16,14 +16,33 @@ const REACH := 1.15      # đứng cách chỗ đứng trước giá chừng nà
 
 ## Chỗ treo: gốc món (x, y) và kiểu ("xuoi" chuôi trên mũi dưới, "nguoc" đầu trên cán dưới, "dung" súng dựng, "ngang" súng nằm).
 const SLOTS := {
-	"sung_truong": [-0.475, BASE_H + 0.362, "dung"],
-	"sung_loe": [-0.255, BASE_H + 0.362, "dung"],
-	"kiem_dai": [-0.065, 1.60, "xuoi"],
-	"kiem_cong": [0.13, 1.60, "xuoi"],
-	"riu": [0.335, 1.06, "nguoc"],
-	"dao": [0.53, 1.60, "xuoi"],
-	"sung_ngan": [0.35, 0.74, "ngang"],
+	"sung_truong": [-0.510, BASE_H + 0.362, "dung"],
+	"sung_ky_binh": [-0.350, BASE_H + 0.362, "dung"],
+	"sung_loe": [-0.190, BASE_H + 0.362, "dung"],
+	"dao": [-0.190, 1.66, "xuoi"],
+	"kiem_dai": [-0.045, 1.60, "xuoi"],
+	"kiem_doi": [0.075, 1.60, "xuoi"],
+	"kiem_cong": [0.195, 1.60, "xuoi"],
+	"kiem_ban": [0.338, 1.60, "xuoi"],
+	"riu": [0.521, 0.72, "nguoc"],
+	"sung_ngan": [0.030, 0.46, "ngang"],
+	"sung_hai_nong": [0.335, 0.46, "ngang"],
 }
+
+## Độ cao ngàm ôm nòng của súng dựng.
+const NECK := {"sung_truong": 1.48, "sung_ky_binh": 1.28, "sung_loe": 1.08}
+## Song kiếm treo thanh trước thanh sau, cách nhau chừng này.
+const TWIN := 0.10
+
+
+## Độ cao hai chốt đỡ của món treo.
+static func _pin_y(id: String) -> float:
+	var y := float(SLOTS[id][1])
+	match id:
+		"riu": return y + 0.335
+		"dao": return y - 0.050
+		"kiem_ban": return y - 0.104
+	return y - 0.062
 
 const OAK := Color(0.36, 0.23, 0.13)
 const OAK_D := Color(0.25, 0.155, 0.09)
@@ -88,35 +107,37 @@ static func frame(g: ShipBuilder.Geo, xf: Transform3D, stand := false) -> void:
 			var kn := Vector3(W * 0.243 * sx2 + kx, BASE_H * 0.5 + 0.02, D - 0.02)
 			rod.call(kn, kn + Vector3(0, 0, 0.016), 0.017, 0.014, brass)
 	# Súng dài: đế báng khoét bọc da ở chân, ngàm gỗ ôm nòng phía trên.
-	for id: String in ["sung_truong", "sung_loe"]:
+	for id: String in NECK:
 		var x2: float = SLOTS[id][0]
 		var by := BASE_H + 0.002
 		box.call(Vector3(x2 + 0.030, by + 0.010, HANG), Vector3(0.150, 0.020, 0.115), OAK_D)
 		for e: float in [-1.0, 1.0]:
 			box.call(Vector3(x2 + 0.030 + 0.080 * e, by + 0.026, HANG), Vector3(0.018, 0.052, 0.120), OAK)
 		box.call(Vector3(x2 + 0.030, by + 0.026, HANG + 0.062), Vector3(0.178, 0.052, 0.012), OAK)
-		var ny := 1.48 if id == "sung_truong" else 1.08
+		var ny: float = NECK[id]
 		var bx: float = x2 - float(Weapons.GUN_POINTS[id].bore)
-		box.call(Vector3(bx, ny, FACE + 0.014), Vector3(0.13, 0.07, 0.028), OAK)
+		box.call(Vector3(bx, ny, FACE + 0.014), Vector3(0.125, 0.07, 0.028), OAK)
 		for e2: float in [-1.0, 1.0]:
 			box.call(Vector3(bx + 0.045 * e2, ny, FACE + 0.062), Vector3(0.022, 0.05, 0.095), OAK.lightened(0.05))
 	# Gươm, dao: hai chốt sắt bọc da đỡ dưới chắn tay; rìu: đỡ dưới đầu rìu; súng ngắn: hai chốt nằm.
-	for id2: String in ["kiem_dai", "kiem_cong", "dao", "riu"]:
+	for id2: String in SLOTS:
+		if Weapons.GUNS.has(id2):
+			continue
 		var s: Array = SLOTS[id2]
-		var py := float(s[1]) - (0.062 if id2 != "dao" else 0.050)
-		if id2 == "riu":
-			py = float(s[1]) + 0.335
+		var py := _pin_y(id2)
+		var pl := 0.125 + (TWIN if Weapons.pair(id2) else 0.0)
 		for e3: float in [-1.0, 1.0]:
 			var a := Vector3(float(s[0]) + 0.034 * e3, py, FACE)
-			rod.call(a, a + Vector3(0, 0, 0.125), 0.0085, 0.0085, iron, 7)
-			rod.call(a + Vector3(0, 0, 0.125), a + Vector3(0, 0, 0.137), 0.013, 0.011, iron, 7)
+			rod.call(a, a + Vector3(0, 0, pl), 0.0085, 0.0085, iron, 7)
+			rod.call(a + Vector3(0, 0, pl), a + Vector3(0, 0, pl + 0.012), 0.013, 0.011, iron, 7)
 		box.call(Vector3(float(s[0]), py, FACE + 0.004), Vector3(0.115, 0.036, 0.008), iron)
-	var ps: Array = SLOTS["sung_ngan"]
-	for px: float in [0.075, 0.185]:
-		var pa := Vector3(float(ps[0]) + px, float(ps[1]) + 0.019, FACE)
-		rod.call(pa, pa + Vector3(0, 0, 0.115), 0.0085, 0.0085, iron, 7)
-		rod.call(pa + Vector3(0, 0, 0.115), pa + Vector3(0, 0, 0.127), 0.013, 0.011, iron, 7)
-		box.call(pa + Vector3(0, 0, 0.004), Vector3(0.036, 0.036, 0.008), iron)
+	for pid: String in ["sung_ngan", "sung_hai_nong"]:
+		var ps: Array = SLOTS[pid]
+		for px: float in [0.075, 0.185]:
+			var pa := Vector3(float(ps[0]) + px, float(ps[1]) + 0.019, FACE)
+			rod.call(pa, pa + Vector3(0, 0, 0.115), 0.0085, 0.0085, iron, 7)
+			rod.call(pa + Vector3(0, 0, 0.115), pa + Vector3(0, 0, 0.127), 0.013, 0.011, iron, 7)
+			box.call(pa + Vector3(0, 0, 0.004), Vector3(0.036, 0.036, 0.008), iron)
 	if stand:
 		box.call(Vector3(0, (H - 0.02) * 0.5, -0.012), Vector3(W - 0.08, H - 0.06, 0.024), OAK_D)
 		box.call(Vector3(0, H + 0.02, 0.05), Vector3(W + 0.26, 0.035, 0.62), OAK_D)      # mái ván che mưa
@@ -244,6 +265,11 @@ func refresh() -> void:
 			var n := Weapons.build_gun(id) if Weapons.GUNS.has(id) else Weapons.build_melee(id)
 			n.transform = pose(id)
 			n.visibility_range_end = 40.0
+			if Weapons.pair(id):
+				var n2 := Weapons.build_melee(id)
+				n2.position = Vector3(TWIN, 0, 0)
+				n2.visibility_range_end = 40.0
+				n.add_child(n2)
 			add_child(n)
 			_items[id] = n
 		elif not hung and _items.has(id):
@@ -253,7 +279,7 @@ func refresh() -> void:
 		if tagged and not _tags.has(id):
 			var t := _tag()
 			var s: Array = SLOTS[id]
-			var ty := {"xuoi": float(s[1]) - 0.062, "nguoc": float(s[1]) + 0.335, "ngang": float(s[1]) + 0.019, "dung": 1.48 if id == "sung_truong" else 1.08}[s[2]] as float
+			var ty := float(NECK[id]) if NECK.has(id) else (float(s[1]) + 0.019 if s[2] == "ngang" else _pin_y(id))
 			var tx := float(s[0]) + {"xuoi": 0.034, "nguoc": 0.034, "ngang": 0.075, "dung": -float(Weapons.GUN_POINTS.get(id, {}).get("bore", 0.0)) + 0.045}[s[2]] as float
 			t.position = Vector3(tx, ty, FACE + 0.118)
 			add_child(t)

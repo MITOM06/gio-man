@@ -338,14 +338,15 @@ func _on_warned(f: BigFish) -> void:
 	Sfx.play("fish_alert", f.global_position, 2.0)
 	if not _warned_once:
 		_warned_once = true
-		Game.say("Nó sắp đánh xuồng: chèo tránh ra, hoặc phóng trúng hai cú mạnh để nó bỏ cuộc.")
+		Game.say("Nó sắp đánh xuồng: chèo tránh ra, hoặc phóng trúng liền mấy cú mạnh để nó bỏ cuộc.")
 
 
 func _on_rammed(f: BigFish) -> void:
 	if not active or state != "hunting":
 		return
-	boat_hp -= 1
-	_rock = 0.8
+	var force := int(BigFish.KINDS[f.kind].get("ram", 1)) if f.last_attack == "ram" else 1
+	boat_hp = maxi(0, boat_hp - force)
+	_rock = 0.8 * force
 	var at := f.nose() if f.last_attack == "ram" else f.tail_tip()
 	var loc := boat.to_local(at)
 	var side := 1.0 if loc.x > 0.0 else -1.0
@@ -359,7 +360,8 @@ func _on_rammed(f: BigFish) -> void:
 	if boat_hp <= 0:
 		scenes.start_finale(f)
 		return
-	_break_plank(side, clampf(loc.z, -2.4, 2.6))
+	for i in force:
+		_break_plank(side, clampf(loc.z + i * 0.9, -2.4, 2.6))
 	if boat_hp <= 2:
 		Game.say(tr("Xuồng sắp vỡ, còn chịu được %d lần!") % boat_hp)
 

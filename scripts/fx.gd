@@ -471,7 +471,8 @@ static func _emit(parent: Node, pos: Vector3, mesh: Mesh, color: Color, ramp: Gr
 
 ## Gió đẩy khói (gia tốc ngang, m/s²), theo hướng gió của mưa trong weather.gd.
 static func wind_push() -> Vector3:
-	return Vector3(0.92, 0.0, 0.39) * (0.25 + 1.6 * Waves.wind)
+	var w: Vector2 = Waves.wind_dir()
+	return Vector3(w.x, 0.0, w.y) * (0.25 + 1.6 * Waves.wind)
 
 
 static func _cam_dist(n: Node, pos: Vector3) -> float:

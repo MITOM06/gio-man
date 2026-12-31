@@ -260,6 +260,8 @@ var gun_fix: Dictionary = {}     # việc sửa dở từng khẩu, khoá mạn:
 var chests_opened: Array = []
 var places: Array = []        # nơi bên đường đã ghé và đồ đã nhặt ở đó (scripts/waysides.gd)
 var last_port := 0
+var mate_order := "danh"          # AT3.3: thuyền phó cầm lái mà gặp địch: "danh" = đánh trên đường đi, "ne" = tránh từ xa
+var exit_port := -1              # cảng gần chỗ đang đứng nhất: thoát game rồi vào lại thì ra ở đây (AT2.10)
 var sunk_count := 0
 var wanted: Dictionary = {}      # AQ2: mức truy nã 0..4 ở từng nước (id trong Nations.NATIONS)
 var wanted_at := ""              # đang ở vùng của nước nào ("" = biển xa); scripts/bounty.gd cập nhật, không lưu
@@ -348,6 +350,8 @@ var estates: Dictionary = {}      # đồn điền: chìa, cửa kho, hàng đã
 var burglary: Dictionary = {}     # nhà đã trộm, cửa đã cạy / phá, bao đồ, que cạy (scripts/burglary.gd)
 var tavern: Dictionary = {}       # quán rượu: tiền xúc xắc trong ngày, trận đánh, tin nghe lỏm (scripts/tavern.gd)
 var charges := 1                  # thùng thuốc nổ gài tàu đang mang (scripts/powder_keg.gd, tối đa PowderKeg.MAX)
+var bullets: Dictionary = {}      # đạn súng tay: loại -> số viên (scripts/bullets.gd)
+var bullet_sel: Dictionary = {}   # súng -> loại đạn đang nạp
 var ammo: Dictionary = {}         # kho đạn của tàu: loại -> số viên (scripts/ammo.gd); rỗng = chưa cấp kho ban đầu
 
 
@@ -482,7 +486,12 @@ func repair_cost(max_hp: float) -> int:
 	return int(ceil((1.0 - hp_frac) * max_hp * 1.5))
 
 
+var where := Callable()          # world.nearest_port khi đang trong game
+
+
 func save_game() -> void:
+	if where.is_valid():
+		exit_port = int(where.call())
 	if OS.get_environment("GM_NOSAVE") != "":
 		return
 	var f := FileAccess.open(save_path(), FileAccess.WRITE)
@@ -494,14 +503,14 @@ func save_game() -> void:
 func save_data() -> Dictionary:
 	return {
 		"gold": gold, "owned": owned, "current": current, "hp_frac": hp_frac,
-		"chests": chests_opened, "last_port": last_port, "sunk": sunk_count, "notoriety": wanted_by(""), "wanted": wanted, "forts": forts, "res": res, "ship_upgrades": ship_upgrades, "gear": gear, "day_count": day_count, "hints": hints,
+		"chests": chests_opened, "last_port": last_port, "exit_port": exit_port, "mate_order": mate_order, "sunk": sunk_count, "notoriety": wanted_by(""), "wanted": wanted, "forts": forts, "res": res, "ship_upgrades": ship_upgrades, "gear": gear, "day_count": day_count, "hints": hints,
 		"discovered": discovered, "viewpoints": viewpoints, "sighted": sighted, "wrecks": wrecks, "day_time": day_time, "quests": quests, "weather": weather,
 		"crew": crew, "crew_seq": crew_seq, "prisoners": prisoners, "morale": morale, "crew_boost": crew_boost, "arms": arms_owned, "melee": melee, "gun": gun, "wear": wear, "mates": mates, "shards": shards, "mate": mate, "fleet": fleet, "legends": legends, "map_pieces": map_pieces, "charts": charts, "fog": fog.encode(), "maps_dug": maps_dug, "home": home,
 		"paint": paint, "paint_owned": paint_owned, "outfit": outfit, "outfits_owned": outfits_owned,
 		"bottles": bottles, "bottle_arcs": bottle_arcs, "bottle_hints": bottle_hints,
 		"charges": charges, "ruins": ruins, "frost": frost, "north": north, "town": town, "burglary": burglary, "estates": estates, "tavern": tavern, "kit": kit, "kit_tool": kit_tool,
 		"places": places, "sail_tear": sail_tear, "guns_broken": guns_broken, "gun_fix": gun_fix, "sleep_ready": sleep_ready,
-		"ammo": Ammo.stock(),
+		"ammo": Ammo.stock(), "bullets": Bullets.stock(), "bullet_sel": bullet_sel,
 	}
 
 
@@ -542,6 +551,8 @@ func apply_save(d: Dictionary) -> void:
 	chests_opened = d.get("chests", [])
 	places = d.get("places", [])
 	last_port = int(d.get("last_port", 0))
+	exit_port = int(d.get("exit_port", -1))
+	mate_order = "ne" if str(d.get("mate_order", "")) == "ne" else "danh"
 	sunk_count = int(d.get("sunk", 0))
 	notoriety = float(d.get("notoriety", 0.0))      # save cũ chỉ có một con số: nước nào cũng truy nã chừng đó
 	var wv: Variant = d.get("wanted", null)
@@ -677,4 +688,7 @@ func apply_save(d: Dictionary) -> void:
 	wear = ArmsRig.clean_wear(d.get("wear", null))
 	if not owned.has(current):
 		current = "thuyen_chai"
+	bullets = Bullets.clean(d.get("bullets", null))      # save cũ chưa có: Bullets.stock() cấp sẵn mỗi khẩu một ít
+	var bs: Variant = d.get("bullet_sel", {})
+	bullet_sel = bs if bs is Dictionary else {}
 	ammo = Ammo.clean(d.get("ammo", null))   # save cũ chưa có đạn: để rỗng, Ammo.stock() cấp kho theo tàu đang dùng

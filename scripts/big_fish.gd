@@ -14,19 +14,19 @@ signal missed(fish: BigFish)      # lao trượt
 ## girth: bán kính trúng lao (theo chiều dài); body: bán kính thân đặc (theo chiều dài); hz: nhịp đuôi nền; amp: biên độ đuôi;
 ## fin: đỉnh vây / lưng (theo chiều dài). hits: số cú lao mạnh để hạ; gap: giây giữa hai lần tấn công.
 const KINDS := {
-	"white": {"name": "Cá mập trắng lớn", "len": 6.2, "hp": 160.0, "speed": 4.2, "dash": 8.5, "depth": -0.75, "hits": 9, "gap": [15.0, 21.0],
+	"white": {"name": "Cá mập trắng lớn", "len": 6.2, "hp": 200.0, "speed": 5.6, "dash": 13.0, "depth": -0.75, "hits": 11, "gap": [7.5, 10.5],
 		"mesh": "shark", "girth": 0.14, "body": 0.10, "hz": 0.25, "amp": 0.070, "fin": 0.24,
 		"tint": Color(0.27, 0.32, 0.36), "belly": Color(0.90, 0.90, 0.87), "loot": {"rang": [2, 3], "da": [2, 4]}},
-	"ray": {"name": "Cá đuối khổng lồ", "len": 5.0, "hp": 120.0, "speed": 4.6, "dash": 8.0, "depth": -0.55, "hits": 8, "gap": [18.0, 25.0],
+	"ray": {"name": "Cá đuối khổng lồ", "len": 5.0, "hp": 150.0, "speed": 6.0, "dash": 12.0, "depth": -0.55, "hits": 10, "gap": [8.5, 12.0],
 		"mesh": "manta", "girth": 0.4, "body": 0.36, "hz": 0.2, "amp": 0.060, "fin": 0.10,
 		"tint": Color(0.045, 0.055, 0.07), "belly": Color(0.90, 0.90, 0.88), "loot": {"da": [3, 5], "dau": [1, 3]}},
-	"orca": {"name": "Cá voi sát thủ", "len": 7.0, "hp": 220.0, "speed": 4.4, "dash": 8.5, "depth": -0.95, "hits": 11, "gap": [14.0, 20.0],
+	"orca": {"name": "Cá voi sát thủ", "len": 7.0, "hp": 290.0, "speed": 6.2, "dash": 13.5, "depth": -0.95, "hits": 14, "gap": [7.0, 10.0],
 		"mesh": "orca", "girth": 0.14, "body": 0.11, "hz": 0.22, "amp": 0.058, "fin": 0.34,
 		"tint": Color(0.014, 0.016, 0.020), "belly": Color(0.93, 0.93, 0.91), "loot": {"dau": [3, 6], "da": [2, 3]}},
-	"sperm": {"name": "Cá nhà táng", "len": 15.0, "hp": 520.0, "speed": 3.2, "dash": 6.4, "depth": -1.2, "hits": 16, "gap": [15.0, 21.0],
+	"sperm": {"name": "Cá nhà táng", "len": 15.0, "hp": 760.0, "speed": 4.6, "dash": 11.0, "depth": -1.2, "hits": 22, "gap": [7.0, 10.5], "ram": 2,
 		"mesh": "sperm", "girth": 0.12, "body": 0.105, "hz": 0.10, "amp": 0.052, "fin": 0.12, "whale": true,
 		"tint": Color(0.15, 0.135, 0.13), "belly": Color(0.75, 0.73, 0.70), "loot": {"dau": [6, 8], "da": [2, 3]}},
-	"humpback": {"name": "Cá voi lưng gù", "len": 13.5, "hp": 440.0, "speed": 3.2, "dash": 6.0, "depth": -1.1, "hits": 14, "gap": [16.0, 22.0],
+	"humpback": {"name": "Cá voi lưng gù", "len": 13.5, "hp": 580.0, "speed": 4.3, "dash": 9.0, "depth": -1.1, "hits": 18, "gap": [8.0, 11.5],
 		"mesh": "humpback", "girth": 0.125, "body": 0.105, "hz": 0.11, "amp": 0.055, "fin": 0.13, "whale": true,
 		"tint": Color(0.035, 0.043, 0.055), "belly": Color(0.86, 0.87, 0.85), "loot": {"dau": [4, 6], "da": [3, 5]}},
 }
@@ -39,7 +39,8 @@ const TIER_GAP := 0.13            # mỗi bậc tấn công dày hơn
 const PEN := 0.40                 # lao ngập vào da chừng này mét
 const TIP := 1.22                 # mũi lao cách gốc node (Whaleboat.harpoon_mesh)
 const DIVE_Y := -4.6              # lặn sâu chừng này: ngoài tầm lao nhưng còn thấy bóng
-const WARN_T := 1.7               # báo trước khi lao
+const WARN_T := 1.2               # báo trước khi lao
+const LASH_T := 1.25              # đuôi giơ lên chừng này giây rồi quật xuống
 const STAGGER_N := 2             # số cú lao mạnh trúng trong một đợt tấn công thì cá bỏ đòn
 const SLAP_R := 5.2               # đuôi đập trúng khi xuồng còn trong chừng này mét (đuôi giơ cách xuồng 4,2 m)
 ## Xác nằm thế nào: roll góc lật cuối (rad), k / c lò xo và cản khi lật, high tâm thân cao so với mặt nước (phần của thân dày),
@@ -119,6 +120,7 @@ var _shadow: SeaPatch
 var _pool: SeaPatch
 var _drip_t := 0.0
 var _stagger := 0
+var _lash := -1.0                # >= 0: đuôi đã giơ lên được bấy nhiêu giây (state "slap")
 
 
 static func create(kind_name: String, home_pos: Vector3, zone_r: float, seed_v: int, tier_n := 0) -> BigFish:
@@ -142,7 +144,7 @@ static func create(kind_name: String, home_pos: Vector3, zone_r: float, seed_v: 
 	f.whale = bool(f._def.get("whale", false))
 	f._spout_t = rng.randf_range(2.0, 7.0)
 	f._air_t = rng.randf_range(11.0, 15.0)
-	f._atk_cd = f._next_gap() * 0.75
+	f._atk_cd = f._next_gap() * 0.6
 	f._mesh = MeshInstance3D.new()
 	var mk := str(f._def["mesh"])
 	f._mesh.mesh = SeaBeast.mesh(mk)
@@ -212,7 +214,8 @@ func body_radius() -> float:
 
 ## Chóp đuôi (toạ độ toàn cục).
 func tail_tip() -> Vector3:
-	return global_position - global_transform.basis.z.normalized() * length * 0.52
+	var b := global_transform.basis.orthonormalized()
+	return global_position + (b.x * _bend - b.z * 0.52) * length
 
 
 func nose() -> Vector3:
@@ -226,12 +229,12 @@ func reachable() -> bool:
 
 ## Đang chuẩn bị / đang tấn công.
 func attacking() -> bool:
-	return alive and state in ["warn", "charge", "slap"]
+	return alive and (state in ["warn", "charge"] or state == "slap" and _lash >= 0.0)
 
 
-## Bị thương nặng thì chậm lại: 1 = khoẻ .. 0,5 = sắp chết.
+## Bị thương nặng thì chậm lại: 1 = khoẻ .. 0,7 = sắp chết.
 func vigor() -> float:
-	return 1.0 - 0.5 * clampf((0.65 - hp / max_hp) / 0.65, 0.0, 1.0)
+	return 1.0 - 0.3 * clampf((0.65 - hp / max_hp) / 0.65, 0.0, 1.0)
 
 
 # ---------- Lao cắm trên thân ----------
@@ -418,9 +421,9 @@ func hurt(dmg: float) -> void:
 	if state in ["runup", "warn", "charge", "slap"]:
 		if state != "runup" and dmg >= max_hp / hits * 0.84:
 			_stagger += 1
-		if _stagger < STAGGER_N:
+		if _stagger < STAGGER_N + (1 if whale else 0):
 			return
-		_atk_cd = maxf(_next_gap() * 0.8, 9.0)
+		_atk_cd = maxf(_next_gap() * 0.8, 6.5)
 	_lift = maxf(_lift, 0.0) * 0.5
 	if state != "dive":
 		_go("flinch")
@@ -429,6 +432,7 @@ func hurt(dmg: float) -> void:
 func _go(s: String) -> void:
 	state = s
 	_state_t = 0.0
+	_lash = -1.0
 
 
 ## Vệt máu trên mặt nước chỗ cá đang bơi.
@@ -475,7 +479,6 @@ func _process(delta: float) -> void:
 	var dash := float(_def["dash"])
 	var base := float(_def["depth"])
 	var want := _dir
-	var drift := Vector3.ZERO     # xê dịch thân không theo hướng mũi (lùi đuôi về phía xuồng)
 	var lift_to := 0.0
 	var depth_to := base
 	var depth_rate := 0.9
@@ -501,15 +504,15 @@ func _process(delta: float) -> void:
 				# Lượn vòng quanh xuồng sát mặt nước, trong tầm phóng.
 				var n := to_boat.normalized()
 				want = Vector3(-n.z, 0, n.x) * _side + n * clampf((dboat - ring) / 5.0, -1.2, 1.6)
-				spd *= 0.72
+				spd *= 0.85
 				if dboat > ring + 9.0:
 					spd = dash * 0.85
 				_air_t -= delta
 				if _atk_cd <= 0.0 and dboat < ring + 9.0:
 					_atk_cd = _next_gap()
 					_stagger = 0
-					# Cá nhà táng khi thì húc khi thì quật đuôi; cá voi lưng gù chỉ quật đuôi.
-					_go("slap" if kind == "humpback" or (kind == "sperm" and randf() < 0.55) else "runup")
+					# Cá nhà táng lao đầu vào húc là chính, đôi khi lướt qua quật đuôi; cá voi lưng gù chỉ quật đuôi.
+					_go("slap" if kind == "humpback" or (kind == "sperm" and randf() < 0.3) else "runup")
 				elif _air_t <= 0.0 and _atk_cd > 4.0:
 					_dive_for = randf_range(2.8, 4.2) if not whale else randf_range(3.6, 5.0)
 					if randf() < 0.4:
@@ -564,6 +567,9 @@ func _process(delta: float) -> void:
 				elif (_dir.dot(to_boat) < 0.0 and dboat > length * 0.3) or _state_t > 8.0:
 					_go("stalk")
 					_air_t = maxf(_air_t, 7.0)
+					# Lao hụt thì điên tiết, vòng lại ngay (con đã bị thương, hoặc cá nhà táng).
+					if kind == "sperm" or hp < max_hp * 0.55:
+						_atk_cd = minf(_atk_cd, 3.5)
 					missed.emit(self)
 		"recoil":
 			# Húc xong thì khựng, chìm xuống rồi lượn ra.
@@ -592,30 +598,32 @@ func _process(delta: float) -> void:
 					_air_t = maxf(_air_t, 5.0)
 					_go("stalk" if dboat < 1e8 else "roam")
 		"slap":
-			# Quay lưng lại, lùi đuôi tới gần xuồng, giơ cao rồi đập xuống. Chèo ra xa kịp thì trượt.
+			# Bơi tới lướt sát mạn xuồng, thân vừa qua khỏi thì giơ đuôi rồi quật xuống. Cá không biết bơi lùi. Chèo ra xa kịp thì trượt.
 			if dboat > 1e8:
 				_go("roam")
 			else:
-				var n4 := to_boat.normalized()
-				want = -n4
-				turn_max = 1.6 if _state_t < 3.6 else 0.0
-				if _state_t < 3.6:
-					var d2 := boat.global_position - n4 * (length * 0.52 + 4.2) - p
-					d2.y = 0.0
-					drift = d2.limit_length(dash * delta)
-				spd = 0.0
-				if _state_t >= 3.6 and _state_t - delta < 3.6:
-					warned.emit(self)
-				if _state_t > 3.6 and _state_t < 5.8:
-					lift_to = 1.0
-				elif _state_t >= 5.8:
-					lift_to = -0.15
-					if _lift < 0.25:
+				var past := -_dir.dot(to_boat)      # xuồng đã tụt lại sau tâm thân bao nhiêu mét
+				if _lash < 0.0:
+					var n4 := to_boat.normalized()
+					if past < 0.0:
+						want = to_boat + Vector3(-n4.z, 0, n4.x) * _side * (2.2 + body_radius())
+					spd = dash * 0.8
+					turn_max = 1.5
+					if past > length * 0.06 and dboat < length * 0.5 + 4.0:
+						_lash = 0.0
+						warned.emit(self)
+					elif _state_t > 11.0 or past > length:
+						_go("stalk")
+				else:
+					_lash += delta
+					turn_max = 0.0
+					# Chậm lại sao cho lúc quật xuống thì chóp đuôi ngang xuồng.
+					spd = clampf((length * 0.50 - past) / maxf(LASH_T + 0.2 - _lash, 0.25), 0.4, dash * 0.6)
+					lift_to = 1.0 if _lash < LASH_T else -0.15
+					if _lash >= LASH_T and _lift < 0.25:
 						_air_t = maxf(_air_t, 6.0)
-						_go("flinch")
 						_slam()
-				if _state_t > 10.0:
-					_go("stalk")
+						_go("flinch")
 		"leave":
 			depth_to = -16.0
 			depth_rate = 0.5
@@ -639,7 +647,7 @@ func _process(delta: float) -> void:
 		turn = _dir.signed_angle_to(want.normalized(), Vector3.UP)
 		_dir = _dir.rotated(Vector3.UP, clampf(turn * 2.2, -turn_max, turn_max) * delta).normalized()
 	_spd = lerpf(_spd, spd, 1.0 - exp(-(6.0 if state == "recoil" else 2.6) * delta))
-	var np := p + _dir * _spd * delta + drift
+	var np := p + _dir * _spd * delta
 	# Không rời vùng săn quá xa.
 	if boat == null and state != "leave" and state != "guided" and Vector2(np.x - home.x, np.z - home.z).length() > radius * 1.6:
 		_dir = Vector3(home.x - p.x, 0, home.z - p.z).normalized()
@@ -756,7 +764,10 @@ func _animate(delta: float, spd: float, turn: float, lift_to: float) -> void:
 	var k := clampf(spd / float(_def["speed"]), 0.45, 1.6)
 	var a := float(_def["amp"]) * lerpf(0.7, 1.15, clampf(k - 0.45, 0.0, 1.0)) * (1.35 if state in ["flinch", "warn"] else 1.0)
 	_amp = lerpf(_amp, a, 1.0 - exp(-3.0 * delta))
-	_bend = lerpf(_bend, 0.0 if _vertical() else clampf(turn * 0.12, -0.14, 0.14), 1.0 - exp(-3.0 * delta))
+	var bend_to := 0.0 if _vertical() else clampf(turn * 0.12, -0.14, 0.14)
+	if _lash >= 0.0 and boat != null and is_instance_valid(boat):
+		bend_to = 0.13 * signf(global_transform.basis.x.dot(boat.global_position - global_position))      # quăng đuôi về phía xuồng
+	_bend = lerpf(_bend, bend_to, 1.0 - exp(-3.0 * delta))
 	_lift = move_toward(_lift, lift_to, delta * (1.1 if lift_to > 0.0 else 4.5))
 	_push_shape()
 

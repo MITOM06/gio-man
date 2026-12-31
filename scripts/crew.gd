@@ -672,6 +672,10 @@ static func activity_spots(s: Ship) -> Array:
 					add.call("carry", Vector3(x3, y, z3), rng.randf() * TAU, "PickUp_Table")
 	# Chỉ ngồi khi có ghế thật (ShipBuilder dựng ghế và ghi lại chỗ ngồi).
 	for seat: Dictionary in s.built.get("seats", []):
+		if seat.has("lie"):
+			if _standable(p, deck_ob, hold_ob, seat.near):
+				out.append({"act": "sleep", "pos": seat.near, "lie": seat.lie, "yaw": seat.yaw, "level": seat.level, "anim": Human.A_IDLE, "group": -1})
+			continue
 		if _standable(p, deck_ob, hold_ob, seat.near):
 			out.append({"act": seat.kind, "pos": seat.near, "seat": seat.seat, "yaw": seat.yaw, "level": seat.level,
 				"anim": "Sitting_Talking" if str(seat.kind) == "eat" else "Sitting_Idle", "group": -1})

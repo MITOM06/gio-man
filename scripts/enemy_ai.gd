@@ -65,6 +65,31 @@ func _on_errand() -> bool:
 	return true
 
 
+## AT2.6: người chơi đang ở dưới xuồng săn cá thì tàu nào còn ở ngoài tầm cũng tự lánh ra xa; đã ở sát rồi thì đánh như thường.
+const HUNT_NEAR := 230.0
+const HUNT_CLEAR := 950.0
+
+
+func _yield_to_hunt(p: Vector3) -> bool:
+	if not bool(world.call("hunting")):
+		_hunt_close = false
+		return false
+	var player: Ship = world.get("player_ship")
+	if not is_instance_valid(player) or grudge_t > 0.0 and is_instance_valid(grudge) and grudge != player:
+		return false
+	var to := player.global_position - p
+	to.y = 0.0
+	# Đã giáp trận thì đánh tới cùng, trừ khi tự nó ra xa gấp rưỡi tầm sát.
+	_hunt_close = to.length() < HUNT_NEAR * (1.5 if _hunt_close else 1.0) and ship.faction != "merchant" and _hates_player()
+	if _hunt_close or to.length() > HUNT_CLEAR:
+		return false
+	_go(_way_out(to.normalized()), 2)
+	return true
+
+
+var _hunt_close := false
+
+
 ## Tàu thù gần nhất mình muốn đánh (tàu buôn: kẻ đang đe doạ mình gần nhất).
 func _scan() -> void:
 	target = null
@@ -187,6 +212,8 @@ func _physics_process(delta: float) -> void:
 		to_p.y = 0.0
 		dist = to_p.length()
 
+	if _yield_to_hunt(p):
+		return
 	var merchant := ship.faction == "merchant"
 	var weak := ship.hp < ship.max_hp * 0.25 and not bool(ship.spec.get("fireship", false))
 	var fleeing := target_ok and ((not merchant and weak and dist < SEE_R) or (merchant and dist < SEE_R + 200.0))

@@ -13,16 +13,32 @@ const MELEE := {
 	"dao": {"name": "Dao găm", "desc": "Đâm rất nhanh, tầm ngắn, vết nông", "price": 0, "dmg": 22.0, "reach": 1.8, "rate": 1.7},
 	"riu": {"name": "Rìu đổ bộ", "desc": "Bổ chậm nhưng rất đau", "price": 600, "dmg": 64.0, "reach": 2.3, "rate": 0.72},
 	"kiem_dai": {"name": "Kiếm dài", "desc": "Tầm xa nhất, đâm nhanh hơn kiếm cong", "price": 900, "dmg": 34.0, "reach": 3.1, "rate": 1.2},
+	"kiem_ban": {"name": "Kiếm bản lớn", "desc": "Lưỡi to gấp đôi: chém chậm, trúng ai người đó lảo đảo", "price": 1900, "dmg": 62.0, "reach": 3.0, "rate": 0.82},
+	"kiem_doi": {"name": "Song kiếm", "desc": "Hai thanh kiếm dài, chém luân phiên hai tay, nhanh và dồn dập", "price": 2600, "dmg": 33.0, "reach": 3.0, "rate": 1.5},
 }
-const MELEE_ORDER := ["kiem_cong", "dao", "riu", "kiem_dai"]
+const MELEE_ORDER := ["kiem_cong", "dao", "riu", "kiem_dai", "kiem_ban", "kiem_doi"]
+
+## AT3.6: món mới dùng chung chỗ đeo, động tác và cỡ đạn với món gốc.
+const BASE := {"kiem_ban": "kiem_dai", "kiem_doi": "kiem_dai", "sung_hai_nong": "sung_ngan", "sung_ky_binh": "sung_truong"}
+
+
+static func base(id: String) -> String:
+	return str(BASE.get(id, id))
+
+
+## Vũ khí một cặp: mỗi tay một thanh, hai vỏ đối xứng trên người.
+static func pair(id: String) -> bool:
+	return id == "kiem_doi"
 
 ## range: tầm đạn (m). pellets, spread (rad): súng bắn chùm. two: cầm hai tay.
 const GUNS := {
 	"sung_ngan": {"name": "Súng ngắn", "desc": "Một tay, nạp vừa phải", "price": 0, "dmg": 70.0, "range": 140.0, "reload": 2.6, "pellets": 1, "spread": 0.0, "two": false, "fov": 48.0},
 	"sung_loe": {"name": "Súng loe", "desc": "Bắn chùm 8 viên: cực mạnh khi áp sát, vô dụng ở xa", "price": 1200, "dmg": 30.0, "range": 22.0, "reload": 4.0, "pellets": 8, "spread": 0.09, "two": true, "fov": 52.0},
 	"sung_truong": {"name": "Súng trường kíp", "desc": "Hai tay, bắn xa và rất đau, nạp lâu", "price": 1800, "dmg": 150.0, "range": 230.0, "reload": 5.0, "pellets": 1, "spread": 0.0, "two": true, "fov": 36.0},
+	"sung_hai_nong": {"name": "Súng hai nòng", "desc": "Một tay, bắn liền hai phát rồi mới phải nạp", "price": 1600, "dmg": 64.0, "range": 115.0, "reload": 3.8, "pellets": 1, "spread": 0.0, "two": false, "fov": 48.0},
+	"sung_ky_binh": {"name": "Súng kỵ binh", "desc": "Hai tay, ngắn hơn súng trường: nạp nhanh hơn, tầm vừa", "price": 1400, "dmg": 108.0, "range": 170.0, "reload": 3.6, "pellets": 1, "spread": 0.0, "two": true, "fov": 42.0},
 }
-const GUN_ORDER := ["sung_ngan", "sung_loe", "sung_truong"]
+const GUN_ORDER := ["sung_ngan", "sung_hai_nong", "sung_loe", "sung_ky_binh", "sung_truong"]
 
 
 static var _baked := {}        # id -> [ArrayMesh, meta]: dùng chung cho mọi người
@@ -109,6 +125,7 @@ const BLADE := {
 	"riu": {"mouth": 0.352, "tip": -0.105, "bow": 0.0, "out": -1.0, "hold": 0.412},
 	"riu_lung": {"mouth": 0.405, "tip": 0.560, "bow": 0.0, "out": 1.0, "hold": 0.0},      # đeo lưng: đầu rìu nằm trong túi da
 	"kiem_dai": {"mouth": 0.108, "tip": 1.015, "bow": 0.0, "out": 1.0, "hold": 0.0},
+	"kiem_ban": {"mouth": 0.112, "tip": 0.985, "bow": 0.0, "out": 1.0, "hold": 0.0},
 }
 
 ## Toạ độ các chỗ tay chạm trên súng. bore: trục nòng (y); rod: [y, z đầu trong, z đầu ngoài] của que thông;
@@ -120,17 +137,23 @@ const GUN_POINTS := {
 		"pan": Vector3(-0.028, 0.080, 0.036), "cock": Vector3(-0.027, 0.100, -0.014), "butt": Vector3(0, -0.030, -0.335)},
 	"sung_truong": {"muzzle": Vector3(0, 0.083, 1.020), "fore": Vector3(0, 0.028, 0.30), "bore": 0.083, "rod": [0.0410, 0.20, 0.985],
 		"pan": Vector3(-0.028, 0.080, 0.036), "cock": Vector3(-0.027, 0.100, -0.014), "butt": Vector3(0, -0.030, -0.335)},
+	"sung_hai_nong": {"muzzle": Vector3(0, 0.080, 0.248), "fore": Vector3.ZERO, "bore": 0.080, "rod": [0.0405, 0.030, 0.232],
+		"pan": Vector3(-0.026, 0.074, 0.034), "cock": Vector3(-0.025, 0.100, -0.014), "butt": Vector3(0, -0.064, -0.024)},
+	"sung_ky_binh": {"muzzle": Vector3(0, 0.083, 0.700), "fore": Vector3(0, 0.028, 0.27), "bore": 0.083, "rod": [0.0410, 0.15, 0.668],
+		"pan": Vector3(-0.028, 0.080, 0.036), "cock": Vector3(-0.027, 0.100, -0.014), "butt": Vector3(0, -0.030, -0.335)},
 }
 
 
 ## Khoá số đo theo món và chỗ đeo.
-static func blade_key(id: String, slot: String) -> String:
+static func blade_key(id: String, slot := "hong") -> String:
+	if id == "kiem_doi":
+		return "kiem_dai"
 	return "riu_lung" if id == "riu" and slot == "lung" else id
 
 
 ## Độ võng của lưỡi cong ở z.
 static func bow_at(id: String, z: float) -> float:
-	var b: Dictionary = BLADE[id]
+	var b: Dictionary = BLADE[blade_key(id)]
 	var k := (z - float(b.mouth)) / (float(b.tip) - float(b.mouth))
 	return float(b.bow) * k * absf(k)
 
@@ -208,7 +231,18 @@ static func _make_melee(id: String) -> ArmsMesh:
 			head.call([[-0.120, 0.486, 0.0040, 0.072, 0.002], [-0.136, 0.484, 0.0022, 0.078, 0.001], [-0.146, 0.483, 0.0005, 0.070, 0.0002]])
 			m.use(ArmsMesh.IRON)
 			head.call([[0.105, 0.470, 0.0015, 0.0020, 0.0005], [0.070, 0.484, 0.0055, 0.0095, 0.002], [0.028, 0.495, 0.0095, 0.0190, 0.003]])
-		"kiem_dai":
+		"kiem_ban":
+			# Kiếm bản lớn: chuôi dài, bát che nhỏ, hai càng ngang chúc về phía lưỡi, lưỡi rộng có rãnh.
+			_grip(m, -0.078, 0.064, 0.0130, 0.0160, ArmsMesh.HIDE, 13)
+			m.use(ArmsMesh.IRON)
+			m.lathe([[-0.114, 0.006], [-0.108, 0.0170], [-0.094, 0.0215], [-0.082, 0.0160], [-0.076, 0.011]])
+			m.sweep([Vector3(0, -0.108, 0.112), Vector3(0, -0.070, 0.090), Vector3(0, 0.0, 0.082), Vector3(0, 0.070, 0.090), Vector3(0, 0.108, 0.112)],
+				[ArmsMesh.oval(0.0075, 0.0075, 8), ArmsMesh.oval(0.0060, 0.0060, 8), ArmsMesh.oval(0.0110, 0.0100, 8), ArmsMesh.oval(0.0060, 0.0060, 8), ArmsMesh.oval(0.0075, 0.0075, 8)])
+			_bowl(m, 0.092, 0.040, 0.030, 1.0, 0.0)
+			m.use(ArmsMesh.STEEL)
+			m.sweep([Vector3(0, 0, 0.084), Vector3(0, 0, 0.14), Vector3(0, 0, 0.62), Vector3(0, 0, 0.87), Vector3(0, 0, 0.945), Vector3(0, 0, 0.985)],
+				[_diamond(0.0265, 0.0050), _diamond(0.0268, 0.0044), _diamond(0.0240, 0.0036), _diamond(0.0205, 0.0028), _diamond(0.0120, 0.0020), _diamond(0.0006, 0.0005)], false)
+		"kiem_dai", "kiem_doi":
 			_grip(m, -0.062, 0.062, 0.0115, 0.0140, ArmsMesh.DARK_HIDE, 11)
 			m.use(ArmsMesh.STEEL)
 			m.lathe([[-0.092, 0.005], [-0.088, 0.0125], [-0.076, 0.0165], [-0.066, 0.0125], [-0.060, 0.009]])
@@ -268,7 +302,7 @@ static func _make_sheath(id: String) -> ArmsMesh:
 					m.sweep([Vector3(0, -0.003, z + 0.022 * s), Vector3(0, -0.003, z + 0.0225 * s)], [r0], true, Vector3.RIGHT, true, true)
 		_:
 			var b: Dictionary = BLADE[id]
-			var wide: Array = {"kiem_cong": [0.0265, 0.0250, 0.0090], "dao": [0.0215, 0.0130, 0.0080], "kiem_dai": [0.0185, 0.0120, 0.0085]}[id]
+			var wide: Array = {"kiem_cong": [0.0265, 0.0250, 0.0090], "dao": [0.0215, 0.0130, 0.0080], "kiem_dai": [0.0185, 0.0120, 0.0085], "kiem_ban": [0.0325, 0.0230, 0.0095]}[id]
 			var z0 := float(b.mouth) - 0.002
 			var z1 := float(b.tip) + 0.016
 			var ps: Array = []
@@ -310,7 +344,8 @@ static func _make_gun(id: String) -> ArmsMesh:
 	var g: Dictionary = GUN_POINTS[id]
 	var bore: float = g.bore
 	var mz: float = (g.muzzle as Vector3).z
-	if id == "sung_ngan":
+	var small := base(id) == "sung_ngan"
+	if small:
 		# Báng cong ôm lòng bàn tay, bịt đồng; ốp gỗ ôm nòng.
 		m.use(ArmsMesh.WALNUT)
 		m.sweep([Vector3(0, 0.060, 0.030), Vector3(0, 0.030, 0.006), Vector3(0, 0.004, -0.004), Vector3(0, -0.026, -0.012), Vector3(0, -0.056, -0.021)],
@@ -321,10 +356,12 @@ static func _make_gun(id: String) -> ArmsMesh:
 		m.sweep([Vector3(0, -0.050, -0.019), Vector3(0, -0.062, -0.0225), Vector3(0, -0.072, -0.0255), Vector3(0, -0.077, -0.027)],
 			[ArmsMesh.oval(0.0178, 0.0212, 12), ArmsMesh.oval(0.0190, 0.0225, 12), ArmsMesh.oval(0.0145, 0.0170, 12), ArmsMesh.oval(0.004, 0.005, 12)])
 		m.use(ArmsMesh.IRON)
-		m.lathe([[-0.030, 0.0100], [-0.026, 0.0135], [0.070, 0.0125], [0.074, 0.0112], [0.216, 0.0100], [0.219, 0.0115], [mz, 0.0115]], Transform3D(Basis.IDENTITY, Vector3(0, bore, 0)), 12, 1.0, false)
+		for bx: float in ([-0.0108, 0.0108] if id == "sung_hai_nong" else [0.0]):      # súng hai nòng: hai nòng nằm cạnh nhau
+			m.lathe([[-0.030, 0.0100], [-0.026, 0.0135], [0.070, 0.0125], [0.074, 0.0112], [mz - 0.014, 0.0100], [mz - 0.011, 0.0112], [mz, 0.0112]], Transform3D(Basis.IDENTITY, Vector3(bx, bore, 0)), 12, 1.0, false)
 	else:
 		var loe := id == "sung_loe"
-		var end := 0.31 if loe else 0.86
+		var short := id == "sung_ky_binh"
+		var end := 0.31 if loe else (0.55 if short else 0.86)
 		m.use(ArmsMesh.WALNUT)
 		m.sweep([Vector3(0, -0.028, -0.322), Vector3(0, -0.020, -0.245), Vector3(0, -0.004, -0.165), Vector3(0, 0.012, -0.095), Vector3(0, 0.026, -0.045), Vector3(0, 0.046, 0.0),
 				Vector3(0, 0.054, 0.05), Vector3(0, 0.055, 0.16), Vector3(0, 0.058, end - 0.05), Vector3(0, 0.060, end)],
@@ -341,16 +378,17 @@ static func _make_gun(id: String) -> ArmsMesh:
 			m.sweep([Vector3(0, bore, 0.329), Vector3(0, bore, 0.331)], [ArmsMesh.oval(0.0141, 0.0141, 16)])
 		else:
 			m.use(ArmsMesh.IRON)
-			m.lathe([[-0.030, 0.0130], [-0.025, 0.0165], [0.130, 0.0150], [0.136, 0.0138], [0.700, 0.0116], [1.008, 0.0106], [1.010, 0.0114], [mz, 0.0114]], at, 12, 1.0, false)
-			m.box(Vector3(0.0035, 0.008, 0.012), Vector3(0, bore + 0.0145, 0.985), Vector3.ZERO, 0.001)     # đầu ruồi
+			m.lathe([[-0.030, 0.0130], [-0.025, 0.0165], [0.130, 0.0150], [0.136, 0.0138], [mz * 0.68, 0.0120 if short else 0.0116], [mz - 0.012, 0.0112 if short else 0.0106], [mz - 0.010, 0.0124 if short else 0.0114], [mz, 0.0124 if short else 0.0114]], at, 12, 1.0, false)
+			m.box(Vector3(0.0035, 0.008, 0.012), Vector3(0, bore + 0.0145, mz - 0.035), Vector3.ZERO, 0.001)     # đầu ruồi
 			m.use(ArmsMesh.BRASS)
-			for z: float in [0.34, 0.58, 0.82]:
+			for z: float in ([0.26, 0.50] if short else [0.34, 0.58, 0.82]):
 				m.sweep([Vector3(0, 0.067, z - 0.009), Vector3(0, 0.067, z + 0.009)], [ArmsMesh.oval(0.0185 - z * 0.004, 0.0300 - z * 0.005, 14)])
 	if id != "sung_loe":
 		m.use([Color(0.02, 0.02, 0.02), 0.95, 0.0, ArmsMesh.METAL])
-		m.sweep([Vector3(0, bore, mz - 0.002), Vector3(0, bore, mz + 0.0006)], [ArmsMesh.oval(0.0072, 0.0072, 12)])
+		for hx: float in ([-0.0108, 0.0108] if id == "sung_hai_nong" else [0.0]):
+			m.sweep([Vector3(hx, bore, mz - 0.002), Vector3(hx, bore, mz + 0.0006)], [ArmsMesh.oval(0.0072, 0.0072, 12)])
 	# Ổ khoá đá lửa ở má phải: bệ, chảo thuốc, nắp chảo, mỏ cò kẹp đá.
-	var k := 0.0165 if id == "sung_ngan" else 0.0190
+	var k := (0.0215 if id == "sung_hai_nong" else 0.0165) if small else 0.0190
 	m.use(ArmsMesh.IRON)
 	m.box(Vector3(0.0055, 0.026, 0.092), Vector3(-k - 0.0012, 0.056, 0.008), Vector3(-0.05, 0, 0), 0.0018)
 	m.box(Vector3(0.0105, 0.0060, 0.020), Vector3(-k - 0.0075, 0.0705, 0.035), Vector3.ZERO, 0.0018)
@@ -365,7 +403,7 @@ static func _make_gun(id: String) -> ArmsMesh:
 	m.box(Vector3(0.0080, 0.0040, 0.0120), Vector3(cx, 0.0925, 0.0245), Vector3.ZERO, 0.0008)
 	# Vòng cò, cò.
 	m.use(ArmsMesh.BRASS)
-	var dy := 0.0 if id == "sung_ngan" else -0.004
+	var dy := 0.0 if small else -0.004
 	m.sweep([Vector3(0, 0.038 + dy, 0.092), Vector3(0, 0.016 + dy, 0.080), Vector3(0, 0.004 + dy, 0.058), Vector3(0, 0.005 + dy, 0.034), Vector3(0, 0.016 + dy, 0.018)], [ArmsMesh.slab(0.0052, 0.0016, 0.0008)], false)
 	m.use(ArmsMesh.IRON)
 	m.sweep([Vector3(0, 0.038 + dy, 0.044), Vector3(0, 0.024 + dy, 0.045), Vector3(0, 0.013 + dy, 0.050)], [ArmsMesh.slab(0.0026, 0.0024, 0.0008)], false)
@@ -374,7 +412,7 @@ static func _make_gun(id: String) -> ArmsMesh:
 	m.use(ArmsMesh.ASH if id != "sung_truong" else ArmsMesh.IRON, ArmsMesh.ROD)
 	_rod(m, Vector3(0, rod[0], rod[1]), Vector3(0, rod[0], rod[2]))
 	m.use(ArmsMesh.BRASS)
-	for f: float in ([0.45, 0.80] if id == "sung_ngan" else ([0.35, 0.75] if id == "sung_loe" else [0.30, 0.60, 0.85])):
+	for f: float in ([0.45, 0.80] if small else ([0.35, 0.75] if id == "sung_loe" else [0.30, 0.60, 0.85])):
 		var zz := lerpf(rod[1], rod[2], f)
 		m.sweep([Vector3(0, float(rod[0]) + 0.002, zz - 0.007), Vector3(0, float(rod[0]) + 0.002, zz + 0.007)], [ArmsMesh.oval(0.0062, 0.0075, 10)])
 	return m

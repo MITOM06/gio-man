@@ -13,7 +13,9 @@ var state := ""          # "" | "surrender" | "menu" | tên lựa chọn đang d
 const ARM_DELAY := 0.9      # bảng chọn hiện được chừng này mới nhận bấm
 const SKIP_AFTER := 0.6      # cảnh chạy được chừng này mới bỏ qua được (khỏi lỡ tay lúc đang đánh)
 const BAR := 0.11            # bề cao mỗi dải đen (phần màn hình)
-const LENGTH := {"surrender": 5.0, "repair": 5.2, "loot": 5.2, "quiet": 5.2, "fleet": 5.8}
+const LENGTH := {"surrender": 5.0, "repair": 5.2, "loot": 5.2, "quiet": 5.2, "fleet": 5.8,
+	"hook": 4.6, "hooked": 4.4, "escape": 3.0}
+const SHORT := ["hook", "hooked", "escape"]      # AT3: cảnh ngắn chen giữa trận, xong thì chơi tiếp ngay
 
 var last_info: Dictionary = {}   # phần thưởng của lần chọn gần nhất (kịch bản thử đọc)
 var _busy := false           # từ lúc thắng trận tới hết cảnh lựa chọn
@@ -34,6 +36,8 @@ var _caption: Label
 var _hint: Label
 var _fade: ColorRect
 var _tick: Callable = Callable()
+var _done: Callable = Callable()      # việc phải làm khi cảnh ngắn hết hoặc bị bỏ qua
+var _shot := Vector2(0.0, -1.0)       # cú máy đang chạy: (lúc bắt đầu, dài bao lâu); dài < 0 = cả cảnh là một cú máy
 var _sfx_mode := Node.PROCESS_MODE_INHERIT
 
 
@@ -71,6 +75,12 @@ func _start() -> void:
 		return
 	_foe = e
 	_side = float(boarding["side"])
+	_open_scene()
+	_play("surrender")
+
+
+## Dừng trận, dựng máy quay và dải đen, tạm ẩn người thật.
+func _open_scene() -> void:
 	for a: StringName in InputMap.get_actions():
 		Input.action_release(a)
 	world.hud.close_modal()
@@ -85,7 +95,6 @@ func _start() -> void:
 	add_child(_cam)
 	_build_ui()
 	_hide_people()
-	_play("surrender")
 
 
 func _play(kind: String) -> void:
@@ -95,6 +104,7 @@ func _play(kind: String) -> void:
 	state = kind
 	_t = 0.0
 	_tick = Callable()
+	_shot = Vector2(0.0, -1.0)
 	_cam.current = true
 	world.hud.visible = false
 	_bars.visible = true
@@ -111,12 +121,46 @@ func _play(kind: String) -> void:
 			_scene_release()
 		"fleet":
 			_scene_fleet()
+		"hook":
+			_scene_hook(false)
+		"hooked":
+			_scene_hook(true)
+		"escape":
+			_scene_escape()
 	_place_camera(0.0)
+
+
+## Chen một cảnh ngắn (SHORT) vào giữa trận. false = không diễn được, chỗ gọi tự làm tiếp; diễn được thì done chạy lúc hết cảnh.
+func play_scene(kind: String, foe: Ship, side: float, done := Callable()) -> bool:
+	var mine: Ship = world.player_ship
+	if not enabled or _busy or get_tree().paused or bool(world.get("_dead")) or not is_instance_valid(foe) or foe.sinking \
+			or not is_instance_valid(mine) or mine.sinking:
+		return false
+	_busy = true
+	_ship = mine
+	_foe = foe
+	_side = side
+	_done = done
+	_open_scene()
+	_play(kind)
+	return true
+
+
+func _end_short() -> void:
+	state = ""
+	_busy = false
+	_close_scene()
+	var after := _done
+	_done = Callable()
+	if after.is_valid():
+		after.call()
 
 
 ## Hết cảnh (hoặc bị bỏ qua).
 func _finish() -> void:
-	if state == "surrender":
+	if state in SHORT:
+		_end_short()
+	elif state == "surrender":
 		_open_menu()
 	else:
 		_end()
@@ -310,7 +354,7 @@ func _text(size: int, color: Color) -> Label:
 ## Đồng vàng bay lên khi đốt / vét tàu.
 func _place_camera(t: float) -> void:
 	var dur: float = LENGTH.get(state, LENGTH["surrender"])
-	var k := 1.0 if state == "menu" else smoothstep(0.0, 1.0, t / dur)
+	var k := 1.0 if state == "menu" else smoothstep(0.0, 1.0, t / dur if _shot.y < 0.0 else (t - _shot.x) / _shot.y)
 	var pos := _cam_from.lerp(_cam_to, k)
 	if state == "menu":
 		pos += _ship.visual.global_transform.basis * Vector3(0, 0, sin(t * 0.25) * 0.8)
@@ -332,6 +376,14 @@ func _aim_camera(at: Vector3, off_a: Vector3, off_b: Vector3) -> void:
 	_cam_to = at + b * off_b.rotated(Vector3.UP, turn)
 
 
+## Đặt máy quay đúng chỗ, không tự xoay né cột (cận mặt: xoay đi là mất mặt người).
+func _fix_camera(at: Vector3, off_a: Vector3, off_b: Vector3) -> void:
+	var b := _ship.visual.global_transform.basis
+	_look = at
+	_cam_from = at + b * off_a
+	_cam_to = at + b * off_b
+
+
 ## Đường ngắm từ máy quay tới điểm nhìn không cắt cột buồm của hai tàu (và máy không chui vào cột).
 func _sight_clear(look: Vector3, cam: Vector3) -> bool:
 	var ships: Array = [_ship]
@@ -350,6 +402,10 @@ func _sight_clear(look: Vector3, cam: Vector3) -> bool:
 
 
 func _hide_people() -> void:
+	var steer: Variant = world.get("_helm_man")       # hình nhân đứng lái: để lại thì thành hai bản của mình
+	if is_instance_valid(steer) and (steer as Node3D).visible:
+		(steer as Node3D).visible = false
+		_hidden.append(steer)
 	var list: Array = (world.combatants as Array).duplicate()
 	list.append(world.character)
 	for c: Variant in list:
@@ -557,6 +613,168 @@ func _scene_surrender() -> void:
 				f.play("Fixing_Kneeling", 0.3, 0.12)
 				f.anim.seek(2.2)
 	_aim_camera(mid + Vector3(0, 0.85, 0), Vector3(-_side * 3.7, 2.7, -3.3), Vector3(-_side * 2.7, 1.9, -2.4))
+
+
+## AT3.2. Áp mạn: người đứng lan can quăng móc sang tàu kia (móc và dây là của chính trận này, scripts/grapple.gd), rồi:
+##  - mình quăng: mình rời bánh lái, rút kiếm, anh em vung kiếm hét theo;
+##  - bị quăng: quay sang thuyền trưởng địch đang quát tháo, mắt nheo lại.
+func _scene_hook(by_foe: bool) -> void:
+	const CUT := 2.0
+	var from := _foe if by_foe else _ship
+	var to := _ship if by_foe else _foe
+	_caption.text = tr("Địch quăng móc sang tàu mình!") if by_foe else tr("Quăng móc!")
+	var g := (world.get("_boarding") as Dictionary).get("grapple") as Grapple
+	var throwers: Array = []
+	var mid_a := Vector3.ZERO
+	var mid_b := Vector3.ZERO
+	if g != null:
+		g.process_mode = Node.PROCESS_MODE_ALWAYS
+		for i in g._hooks.size():
+			var hk: Dictionary = g._hooks[i]
+			var a: Vector3 = hk.a
+			mid_a += from.visual.to_global(a) / g._hooks.size()
+			mid_b += to.visual.to_global(hk.b) / g._hooks.size()
+			var at := _deck(from, a.x - signf(a.x) * 0.55, a.z)
+			var h := _actor(_foe_outfit(i) if by_foe else _crew_outfit(i), at, to.visual.to_global(hk.b))
+			throwers.append([h, float(hk.delay)])
+	else:
+		mid_a = from.global_position + Vector3.UP * 3.0
+		mid_b = to.global_position + Vector3.UP * 3.0
+	var rail := mid_b if by_foe else mid_a
+	_aim_camera(rail + Vector3(0, 0.6, 0) + (mid_a - rail).limit_length(4.0) + (mid_b - rail).limit_length(4.0),
+		Vector3(-_side * 8.0, 3.4, 5.5), Vector3(-_side * 7.0, 2.8, 3.5))
+	_shot = Vector2(0.0, CUT)
+	var cast := {}
+	_tick = func(t: float) -> void:
+		if g != null and is_instance_valid(g):
+			g.t = maxf(g.t, t)
+		for c: Array in throwers:
+			if t >= float(c[1]) and not cast.has(c[0]):
+				cast[c[0]] = true
+				(c[0] as Human).restart("u2/OverhandThrow", 0.1, 1.3)
+		if t >= CUT and not cast.has("cut"):
+			cast["cut"] = true
+			_shot = Vector2(CUT, LENGTH[state] - CUT)
+			if by_foe:
+				for c: Array in throwers:
+					(c[0] as Human).visible = false      # người quăng móc đứng ngay lan can, che mất mặt thuyền trưởng
+				_shot_captain(cast)
+			else:
+				_shot_draw(cast)
+		if cast.has("act"):
+			(cast["act"] as Callable).call(t - CUT)
+
+
+## Mình buông bánh lái, quay sang tàu địch, rút kiếm; anh em phía sau vung kiếm hét.
+func _shot_draw(cast: Dictionary) -> void:
+	_caption.text = tr("Anh em! Theo ta sang!")
+	var p: Dictionary = _ship.prof
+	var stand := ShipLayout.wheel_stand(p)
+	var at := _ship.visual.to_global(stand)
+	var fore := -signf(ShipLayout.helm_pos(p).z)
+	var me := _actor(Wardrobe.look(), at, at + _ship.visual.global_basis.z * fore)
+	me.set_arms(Game.melee, Game.gun)
+	me.play(Human.A_DRIVE, 0.0)
+	var mates: Array = []
+	for i in 5:
+		var q := _deck(_ship, stand.x - _side * (1.2 + 0.5 * (i % 2)), stand.z + fore * (float(i) - 1.6) * 1.05)
+		if q.distance_to(at) < 0.9 or mates.any(func(m: Human) -> bool: return m.global_position.distance_to(q) < 0.8):
+			continue
+		mates.append(_actor(_crew_outfit(i), q, q + _ship.right() * _side, "sword"))
+	# Bước khỏi bánh lái về phía tàu địch rồi mới rút kiếm: máy quay đứng trước mặt, không bị bánh lái che.
+	var out := _deck(_ship, stand.x + _side * 1.15, stand.z - fore * 0.35)
+	_fix_camera(out + Vector3(0, 1.3, 0), Vector3(_side * 3.3, 0.35, fore * 0.9), Vector3(_side * 2.5, 0.12, fore * 0.55))
+	cast["act"] = func(t: float) -> void:
+		me.global_position = at.lerp(out, smoothstep(0.3, 0.95, t))
+		if t > 0.35:
+			var want := atan2(_ship.right().x * _side, _ship.right().z * _side)
+			me.global_rotation = Vector3(0, lerp_angle(me.global_rotation.y, want, 0.12), 0)
+			if not cast.has("draw"):
+				cast["draw"] = true
+				me.play(Human.A_SWORD_IDLE, 0.3)
+				me.set_weapon("sword")
+				Sfx.play("sword_draw", me.global_position)
+		if t > 1.15 and not cast.has("yell"):
+			cast["yell"] = true
+			me.restart(Human.A_SWORD_A, 0.15)
+			me.set_talking(true)
+			Sfx.play("cheer")
+			for i in mates.size():
+				(mates[i] as Human).restart([Human.A_SWORD_A, Human.A_SWORD_B][i % 2], 0.15, 0.85 + 0.08 * i)
+				(mates[i] as Human).set_talking(true)
+
+
+## Cận mặt thuyền trưởng địch.
+func _shot_captain(cast: Dictionary) -> void:
+	_caption.text = tr("“Kéo nó lại đây! Không để thằng nào sống!”")
+	var p: Dictionary = _foe.prof
+	var face := signf(_foe.to_local(_ship.global_position).x)
+	var z := ShipLayout.z_of(p, 0.5)
+	var at := _deck(_foe, face * (ShipLayout.deck_half_width(p, z) - 0.9), z)
+	var cap := _actor(Crew.captain_outfit(_foe.faction, int(_foe.get_instance_id() % 97), _foe.nation), at, at - _ship.right() * _side, "sword")
+	var mates: Array = []
+	for i in 3:
+		var q := _deck(_foe, face * (ShipLayout.deck_half_width(p, z) - 2.4), z + (i - 1) * 1.5)
+		if q.distance_to(at) > 1.2:
+			mates.append(_actor(_foe_outfit(i), q, q - _ship.right() * _side, "sword"))
+	cap.play("Idle_Talking", 0.0, 1.25)
+	cap.set_talking(true)
+	cap.glare(0.42)
+	_fix_camera(at + Vector3(0, 1.56, 0), Vector3(-_side * 2.0, -0.1, 0.45), Vector3(-_side * 1.15, -0.06, 0.2))
+	Sfx.play("alert", at)
+	cast["act"] = func(t: float) -> void:
+		if t > 0.8 and not cast.has("yell"):
+			cast["yell"] = true
+			for m: Human in mates:
+				m.restart(Human.A_SWORD_A, 0.2, 0.9)
+
+
+## AT3.1. Hết một phút mà còn trên tàu địch: chạy ra mạn, phóng về tàu mình, sau lưng kho thuốc súng bắt đầu nổ.
+func _scene_escape() -> void:
+	_caption.text = tr("Kho thuốc súng bén lửa! Nhảy!")
+	var fp: Dictionary = _foe.prof
+	var mp: Dictionary = _ship.prof
+	var z := _ship.visual.to_local(_foe.visual.global_position).z * 0.5
+	var fl := _foe.visual.to_local(_ship.visual.to_global(Vector3(0, 0, z)))
+	var face := signf(fl.x)
+	var fz := clampf(fl.z, ShipLayout.z_of(fp, 0.35), ShipLayout.z_of(fp, 0.65)) if ShipLayout.z_of(fp, 0.35) < ShipLayout.z_of(fp, 0.65) else clampf(fl.z, ShipLayout.z_of(fp, 0.65), ShipLayout.z_of(fp, 0.35))
+	var fhw := ShipLayout.deck_half_width(fp, fz)
+	var run := _deck(_foe, face * maxf(fhw - 3.6, 0.2), fz)
+	var tt := ShipLayout.t_of(fp, fz)
+	var rail := _foe.visual.to_global(Vector3(face * (fhw + 0.1), ShipBuilder.deck_y(fp, tt) + float(fp.bul), fz))
+	var mz := _ship.visual.to_local(rail).z
+	var land := _deck(_ship, _side * (ShipLayout.deck_half_width(mp, mz) - 1.1), mz)
+	var me := _actor(Wardrobe.look(), run, rail)
+	me.set_arms(Game.melee, Game.gun)
+	var st := {}
+	_aim_camera((rail + land) * 0.5 + Vector3(0, 1.0, 0), Vector3(-_side * 5.5, 2.4, 6.5), Vector3(-_side * 4.6, 1.8, 5.2))
+	_tick = func(t: float) -> void:
+		if t < 0.75:
+			me.global_position = run.lerp(Vector3(rail.x, run.y, rail.z), t / 0.75 * 0.86)
+			_turn(me, rail - run)
+			me.play(Human.A_SPRINT, 0.1)
+		elif t < 1.0:
+			var a := run.lerp(Vector3(rail.x, run.y, rail.z), 0.86)
+			me.global_position = a.lerp(rail, smoothstep(0.75, 1.0, t))
+			me.play(Human.A_NINJA_JUMP, 0.1)
+		elif t < 1.95:
+			var k := (t - 1.0) / 0.95
+			var at := rail.lerp(land, k)
+			at.y += sin(k * PI) * 1.5
+			me.global_position = at
+			_turn(me, land - rail)
+			me.play(Human.A_NINJA_AIR, 0.15)
+		else:
+			me.global_position = land
+			if not st.has("land"):
+				st["land"] = true
+				me.restart(Human.A_NINJA_LAND, 0.08)
+				Sfx.play("jump_land", land)
+		if t > 1.25 and not st.has("boom"):
+			st["boom"] = true
+			var c := _foe.visual.to_global(Vector3(0, ShipBuilder.deck_y(fp, 0.5) + 0.4, ShipLayout.z_of(fp, 0.5)))
+			FX.explosion(_stage, c, 1.2)
+			Sfx.play("cannon_big", c, 5.0)
 
 
 ## Hàng (hoặc gỗ vá tàu) đã sang tàu mình: anh em khiêng từ đống đổ bộ ra chỗ xếp, ngay trên boong tàu mình.

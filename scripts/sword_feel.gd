@@ -3,7 +3,7 @@ extends RefCounted
 ## Sức nặng của đòn kiếm, cộng lên animation: lấy đà (ngả sau, vặn người), dồn hông và chân trước lúc lưỡi tới, đầu dõi
 ## theo đối thủ, lưỡi chạm thì khựng, đỡ đòn thì dội. Chỉ làm cho người sát camera (HumanAct.sway_on); không đụng sát thương.
 
-const TWIST := {"u2/Sword_Regular_A": 1.0, "u2/Sword_Regular_B": -1.0, "u2/Sword_Regular_C": 0.25, "Sword_Attack": 0.6}
+const TWIST := {"u2/Sword_Regular_A": 1.0, "u2/Sword_Regular_B": -1.0, "u2/Sword_Regular_A_Trai": -1.0, "u2/Sword_Regular_B_Trai": 1.0, "u2/Sword_Regular_C": 0.25, "Sword_Attack": 0.6}
 const HITCH := 0.075       # lưỡi mắc vào mục tiêu chừng này giây
 
 

@@ -436,36 +436,36 @@ Bản đồ: hải đồ đã rộng 39 x 27 km mà có vùng trống bán kính
 Thứ tự: lỗi (AT1) → luật chơi (AT2) → tính năng (AT3) → hình ảnh, nội dung (AT4). Mỗi nhóm xong thì ra một bản.
 
 AT1 — lỗi
-- [ ] AT1.1 Người đổi màu áo sau trận áp mạn, cả nhân vật chính (nghi do tràn `instance uniform`, xem mục lỗi 30/12 bên dưới; đo lại màu trước / sau trận)
-- [ ] AT1.2 Áp mạn khi có hai tàu địch: tàu thứ hai đông thuỷ thủ đứng ở pháo mà không bắn cho tới khi áp mạn xong
-- [ ] AT1.3 Mất tính năng đi rình, phục kích địch: tìm vì sao, trả lại
-- [ ] AT1.4 Dưới khoang, chỗ hẹp: tàu chạy là người chơi bị giật theo
-- [ ] AT1.5 Lính đuổi tới cầu cảng thì đi xuyên qua cầu, không bước lên cầu
-- [ ] AT1.6 Người chơi còn bị kẹt, lọt vào một số góc
-- [ ] AT1.7 Võng: thuỷ thủ không nằm được, chỉ thấy ngồi ghế
-- [ ] AT1.8 Phòng thuyền phó và phòng bệnh: vách chung hở khe, bỏ vách chung
-- [ ] AT1.9 Buồm rách sai: rách thì sợi vải rủ tủa xuống; không để mảnh vải lơ lửng khi xung quanh đã rách hết
-- [ ] AT1.10 Heo rừng ở bắc cực: thú đúng vùng, thêm loài khác
+- [x] AT1.1 Người đổi màu áo sau trận áp mạn, cả nhân vật chính (nghi do tràn `instance uniform`, xem mục lỗi 30/12 bên dưới; đo lại màu trước / sau trận)
+- [x] AT1.2 Áp mạn khi có hai tàu địch: tàu thứ hai đông thuỷ thủ đứng ở pháo mà không bắn cho tới khi áp mạn xong
+- [x] AT1.3 Mất tính năng đi rình, phục kích địch: tìm vì sao, trả lại
+- [x] AT1.4 Dưới khoang, chỗ hẹp: tàu chạy là người chơi bị giật theo
+- [x] AT1.5 Lính đuổi tới cầu cảng thì đi xuyên qua cầu, không bước lên cầu
+- [x] AT1.6 Người chơi còn bị kẹt, lọt vào một số góc
+- [x] AT1.7 Võng: thuỷ thủ không nằm được, chỉ thấy ngồi ghế
+- [x] AT1.8 Phòng thuyền phó và phòng bệnh: vách chung hở khe, bỏ vách chung
+- [x] AT1.9 Buồm rách sai: rách thì sợi vải rủ tủa xuống; không để mảnh vải lơ lửng khi xung quanh đã rách hết
+- [x] AT1.10 Heo rừng ở bắc cực: thú đúng vùng, thêm loài khác
 
 AT2 — luật chơi
-- [ ] AT2.1 Gió: xuôi gió nhanh, ngược gió chậm, tàu càng to càng chịu gió
-- [ ] AT2.2 Lên 5 sao quá dễ: chỉnh lại
-- [ ] AT2.3 5 sao: tàu săn mình hạ một bậc, bớt dồn dập, có đường thoát
-- [ ] AT2.4 Tàu mình đắm lúc 5 sao thì về 0 sao
-- [ ] AT2.5 Săn cá: cá mạnh và đánh nhanh hơn, nhất là cá nhà táng; bỏ kiểu lùi lại lấy đuôi đập
-- [ ] AT2.6 Đang săn cá thì tàu khác chủ động lánh ra; ở quá gần thì vẫn đánh
-- [ ] AT2.7 Sửa tàu, vá buồm, sửa pháo đều trừ tài nguyên
-- [ ] AT2.8 Đạn súng cầm tay cũng tốn, phải mua; mỗi súng 2–3 loại đạn
-- [ ] AT2.9 Phá cửa / bẻ khoá: lính đứng gần thì ngăn lại, lên sao; đập cửa ồn kéo lính tới, bẻ khoá thì ít hơn
-- [ ] AT2.10 Thoát game ở đâu thì vào lại ở cảng gần nhất
+- [x] AT2.1 Gió: xuôi gió nhanh, ngược gió chậm, tàu càng to càng chịu gió
+- [x] AT2.2 Lên 5 sao quá dễ: chỉnh lại
+- [x] AT2.3 5 sao: tàu săn mình hạ một bậc, bớt dồn dập, có đường thoát
+- [x] AT2.4 Tàu mình đắm lúc 5 sao thì về 0 sao
+- [x] AT2.5 Săn cá: cá mạnh và đánh nhanh hơn, nhất là cá nhà táng; bỏ kiểu lùi lại lấy đuôi đập
+- [x] AT2.6 Đang săn cá thì tàu khác chủ động lánh ra; ở quá gần thì vẫn đánh
+- [x] AT2.7 Sửa tàu, vá buồm, sửa pháo đều trừ tài nguyên
+- [x] AT2.8 Đạn súng cầm tay cũng tốn, phải mua; mỗi súng 2–3 loại đạn
+- [x] AT2.9 Phá cửa / bẻ khoá: lính đứng gần thì ngăn lại, lên sao; đập cửa ồn kéo lính tới, bẻ khoá thì ít hơn
+- [x] AT2.10 Thoát game ở đâu thì vào lại ở cảng gần nhất
 
 AT3 — tính năng
-- [ ] AT3.1 Thắng áp mạn: tàu địch nổ sau 1 phút, tính từ lúc thắng dù có sang hay không; trong lúc đó leo sang lục đồ được; hết giờ thì cảnh phóng về tàu mình, tàu địch nổ, tàu mình mất máu
-- [ ] AT3.2 Cảnh ngắn lúc áp mạn: bắn móc, rời tay lái rút kiếm, anh em hét; bị áp mạn thì cảnh bị móc và mặt thuyền trưởng địch giận dữ
-- [ ] AT3.3 Thuyền phó cầm lái: chọn né tàu địch từ xa hoặc đánh trên đường đi
-- [ ] AT3.4 Hiện số lính trên tàu, bị đánh nhiều thì vơi dần
-- [ ] AT3.5 Manh mối về nhà không khoá cửa: chỉ rõ trên bản đồ / màn hình
-- [ ] AT3.6 Thêm vũ khí và súng, có kiếm dài đôi đeo hai bên hông hoặc sau lưng
+- [x] AT3.1 Thắng áp mạn: tàu địch nổ sau 1 phút, tính từ lúc thắng dù có sang hay không; trong lúc đó leo sang lục đồ được; hết giờ thì cảnh phóng về tàu mình, tàu địch nổ, tàu mình mất máu
+- [x] AT3.2 Cảnh ngắn lúc áp mạn: bắn móc, rời tay lái rút kiếm, anh em hét; bị áp mạn thì cảnh bị móc và mặt thuyền trưởng địch giận dữ
+- [x] AT3.3 Thuyền phó cầm lái: chọn né tàu địch từ xa hoặc đánh trên đường đi
+- [x] AT3.4 Hiện số lính trên tàu, bị đánh nhiều thì vơi dần
+- [x] AT3.5 Manh mối về nhà không khoá cửa: chỉ rõ trên bản đồ / màn hình
+- [x] AT3.6 Thêm vũ khí và súng, có kiếm dài đôi đeo hai bên hông hoặc sau lưng
 
 AT4 — hình ảnh, nội dung
 - [ ] AT4.1 Màn hình nạp có thanh chạy, có hiệu ứng

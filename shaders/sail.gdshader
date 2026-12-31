@@ -28,6 +28,33 @@ float tear_hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
+float tear_noise(float x) {
+	float i = floor(x);
+	float f = fract(x);
+	return mix(tear_hash(vec2(i, 9.0)), tear_hash(vec2(i + 1.0, 9.0)), f * f * (3.0 - 2.0 * f));
+}
+
+// Khổ vải ở chỗ u còn dài từ xà tới đâu (0..1 theo UV.y). Hai mép buồm có dây viền nên giữ được.
+float torn_keep(float u, float mx, vec2 t) {
+	float n = tear_noise(u * 3.4 + t.y) * 0.72 + tear_noise(u * 8.0 + t.y * 1.7) * 0.28;
+	float deep = smoothstep(0.98 - 0.72 * t.x, 1.30 - 0.72 * t.x, n) * smoothstep(0.03, 0.11, u) * smoothstep(0.03, 0.11, 1.0 - u);
+	if (deep <= 0.0) {
+		return 1.0;
+	}
+	float bolt = mx / 0.60;
+	float strip = tear_hash(vec2(floor(bolt), t.y + 1.0)) - 0.5;
+	float jag = tear_noise(mx * 9.0 + t.y) * 0.05 + tear_noise(mx * 31.0) * 0.02 + abs(fract(bolt) - 0.5) * 0.10;
+	return clamp(1.0 - deep * (0.30 + 0.62 * t.x) + (strip * 0.30 - jag) * min(deep * 2.0, 1.0), 0.08, 1.0);
+}
+
+// Có sợi vải rủ ở đây không: mx = mét theo bề ngang, down = cách mép rách bao nhiêu mét, len = sợi dài nhất.
+bool strand(float mx, float down, float len, float far_k) {
+	mx += sin(TIME * 2.3 + floor(mx * 3.0) * 1.7) * down * down * 0.12;
+	float k = mx / 0.034;
+	float h = tear_hash(vec2(floor(k), 3.0));
+	return far_k < 0.95 && h > 0.30 + 0.5 * far_k && down < len * h * h && abs(fract(k) - 0.5) < 0.15 + 0.35 * far_k;
+}
+
 void vertex() {
 	float sy = length(MODEL_MATRIX[1].xyz);
 	float open = smoothstep(0.3, 0.9, sy);
@@ -35,9 +62,12 @@ void vertex() {
 	float w = sin(TIME * 2.6 + UV.x * 5.0 + UV.y * 3.5 + seed) * 0.6
 		+ sin(TIME * 0.8 + seed * 0.5) * 1.2;
 	float up = 1.0 - furl * CUSTOM1.w;
-	VERTEX += NORMAL * w * flutter * COLOR.r * open * up;
+	// Vải rách mất sức căng: phần dưới bay phần phật, túi gió xẹp.
+	float rag = tear.x * UV.y;
+	VERTEX += NORMAL * w * flutter * COLOR.r * open * up * (1.0 + 2.2 * rag);
+	VERTEX += NORMAL * sin(TIME * 5.2 + UV.x * 23.0 + UV.y * 4.0 + seed) * 0.16 * rag * COLOR.r * open * up;
 	// Gió giật: túi buồm thở ra thở vào.
-	VERTEX += CUSTOM0.xyz * (fill - 1.0 + 0.07 * sin(TIME * 0.9 + seed) + 0.03 * sin(TIME * 2.3 + seed * 3.0)) * open * up;
+	VERTEX += CUSTOM0.xyz * (fill * (1.0 - 0.45 * rag) - 1.0 + 0.07 * sin(TIME * 0.9 + seed) + 0.03 * sin(TIME * 2.3 + seed * 3.0)) * open * up;
 	// Khi cuộn buồm (node bị ép dẹt theo Y): uốn thành bó tròn treo dưới xà thay vì một tấm phẳng.
 	float roll = 1.0 - smoothstep(0.08, 0.5, sy);
 	float sz = max(length(MODEL_MATRIX[2].xyz), 0.05);
@@ -66,32 +96,42 @@ void fragment() {
 		float aa = fwidth(UV.x * stripes);
 		base = mix(tint, tint2, smoothstep(0.5 - aa, 0.5 + aa, f));
 	}
-	// Lỗ thủng: chia tấm buồm thành ô 4×5, rách càng nặng càng nhiều ô có lỗ và lỗ càng to; mép lỗ sờn, xém đen.
+	// Buồm rách (AT1.9). Vải chỉ còn chỗ nào nối liền lên xà: mỗi khổ vải còn từ xà xuống tới `keep`, dưới đó là toạc mất,
+	// mép toạc rủ sợi. Lỗ đạn nằm gọn trong ô của nó, không chạm nhau, nên không bao giờ cắt rời một mảnh vải lơ lửng.
 	float burnt = 0.0;
-	if (tear.x > 0.001) {
+	if (tear.x > 0.001 && FURL < 0.6) {
+		float my = fw.y / max(fwidth(UV.y), 1e-6);      // mét trên một đơn vị UV.y
+		float far_k = clamp(px / 0.02, 0.0, 1.0);        // nhìn xa: sợi nhỏ hơn điểm ảnh thì thôi vẽ
+		float keep = torn_keep(UV.x, UV2.x, tear);
+		float below = (UV.y - keep) * my;
+		if (below > 0.0 && keep < 0.999) {
+			if (!strand(UV2.x, below, 0.75, far_k)) {
+				discard;
+			}
+			burnt = 0.35;
+		} else if (keep < 0.999) {
+			burnt = max(burnt, (1.0 - smoothstep(0.0, 0.14, -below)) * 0.55);
+		}
 		vec2 gcell = UV * vec2(4.0, 5.0);
-		vec2 cell0 = floor(gcell);
-		// Xét cả ô bên cạnh: lỗ to / vết toạc dài được phép tràn sang ô khác.
-		for (int j = -1; j <= 1; j++) {
-			for (int i = -1; i <= 1; i++) {
-				vec2 cell = cell0 + vec2(float(i), float(j));
-				float h = tear_hash(cell + tear.y);
-				if (h >= tear.x * 0.55) {
-					continue;
-				}
-				vec2 c = cell + vec2(0.2 + 0.6 * tear_hash(cell + tear.y + 3.1), 0.2 + 0.6 * tear_hash(cell + tear.y + 7.7));
-				float r = (0.06 + 0.2 * tear_hash(cell + tear.y + 11.3)) * (0.7 + 0.5 * tear.x);
-				vec2 d = gcell - c;
-				// Một số lỗ là vết toạc dọc thớ vải (dài, hẹp), hơi xiên.
-				float rip = step(0.62, tear_hash(cell + tear.y + 5.9));
-				float sk = (tear_hash(cell + tear.y + 2.3) - 0.5) * 0.8;
-				d = vec2(d.x + d.y * sk * rip, d.y * mix(1.0, 0.32, rip));
-				float a = atan(d.y, d.x);
-				float rr = r * (1.0 + 0.16 * sin(a * 3.0 + h * 40.0) + 0.09 * sin(a * 7.0 + h * 90.0) + 0.05 * sin(a * 17.0 + h * 13.0));
-				float dist = length(d);
-				if (dist < rr) {
+		vec2 cell = floor(gcell);
+		float h = tear_hash(cell + tear.y);
+		if (below <= 0.0 && h < tear.x * 0.62) {
+			vec2 c = vec2(0.34 + 0.32 * tear_hash(cell + tear.y + 3.1), 0.34 + 0.32 * tear_hash(cell + tear.y + 7.7));
+			float r = (0.07 + 0.17 * tear_hash(cell + tear.y + 11.3)) * (0.7 + 0.5 * tear.x);
+			vec2 d = gcell - cell - c;
+			float rip = step(0.55, tear_hash(cell + tear.y + 5.9));      // vết toạc dọc thớ vải
+			d *= vec2(mix(1.0, 2.6, rip), mix(1.0, 0.85, rip));
+			float a = atan(d.y, d.x);
+			float rr = r * (1.0 + 0.16 * sin(a * 3.0 + h * 40.0) + 0.09 * sin(a * 7.0 + h * 90.0) + 0.05 * sin(a * 17.0 + h * 13.0));
+			float dist = length(d);
+			if (dist < rr) {
+				// Sợi đứt rủ từ mép trên của lỗ.
+				float down = (d.y + sqrt(max(rr * rr - d.x * d.x, 0.0))) / 5.0 * my;
+				if (!strand(UV2.x, down, 0.5, far_k)) {
 					discard;
 				}
+				burnt = 0.35;
+			} else {
 				burnt = max(burnt, 1.0 - smoothstep(rr, rr + 0.07, dist));
 			}
 		}

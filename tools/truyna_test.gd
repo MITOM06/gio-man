@@ -55,6 +55,9 @@ static func _levels(w: Node) -> void:
 	Game.notoriety = 0.0
 	Game.wanted_at = ""
 	w.call("_add_notoriety", 1.5, "thu", "xich_thach")
+	ok(absf(Game.wanted_by("xich_thach") - Bounty.climb(0.0, 1.5)) < 0.001 and Game.wanted_by("xich_thach") < 1.5, "sao_cao_len_cham", Game.wanted)
+	Game.notoriety = 0.0
+	Game.wanted["xich_thach"] = 1.5
 	ok(Game.wanted_by("xich_thach") == 1.5 and Game.wanted_by("dong_lam") == 0.0 and Game.wanted_by("bach_hai") == 0.0, "toi_o_nuoc_nao_nuoc_do_tinh", Game.wanted)
 	ok(Game.notoriety == 1.5 and Game.wanted_stars() == 2, "bien_xa_lay_muc_cao_nhat", Game.notoriety)
 	Game.wanted_at = "dong_lam"

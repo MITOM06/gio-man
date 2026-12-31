@@ -2230,6 +2230,9 @@ static func _lamp(holder: Node3D, at: Vector3, reach: float, energy: float) -> v
 # Khoang dưới
 # =====================================================================
 
+const HAMMOCK_SAG := 0.16       # võng thuỷ thủ mắc căng: người nằm gần như thẳng
+
+
 static func _hammock(g: Geo, a: Vector3, b: Vector3, width: float, sag: float, col: Color) -> void:
 	var n := 7
 	var prev: Array = []
@@ -2425,10 +2428,13 @@ static func _room_ngu(cx: Dictionary, i: int, r: Dictionary) -> void:
 				# Võng dài 2 m: không mắc vắt ngang trên giường bệnh.
 				if not _free_spot(p, i, x, z + 1.0, 0.5) or Infirmary.covers(p, i, x, z + 0.4, 0.4) or Infirmary.covers(p, i, x, z + 1.6, 0.4):
 					continue
-				_hammock(g, Vector3(x, lo + 1.15, z), Vector3(x, lo + 1.15, z + 2.0), 0.75, 0.36, C_CLOTH)
+				_hammock(g, Vector3(x, lo + 1.15, z), Vector3(x, lo + 1.15, z + 2.0), 0.80, HAMMOCK_SAG, C_CLOTH)
 				for zz: float in [z, z + 2.0]:
 					g.cyl(Vector3(x, lo + 1.15, zz), Vector3(x, hi - 0.15, zz), 0.012, 0.012, C_ROPE, 3)
 				_obst(cx, i, x, z + 1.0, 0.4)
+				# AT1.7: chỗ nằm thật trên võng; bước lên từ phía lối giữa.
+				cx.out.seats.append({"kind": "sleep", "level": i, "yaw": 0.0, "seat": Vector3(x, lo, z + 1.0),
+					"near": Vector3(x - sx * 0.80, lo, z + 1.0), "lie": Vector3(x, lo + 1.15 - HAMMOCK_SAG + 0.05, z + 1.0 + Infirmary.ORIGIN)})
 		# Ghế dài ngồi nghỉ cạnh lối giữa (chỗ nào đủ rộng, không chắn thang / cửa / cột).
 		for sx2: float in [1.0, -1.0]:
 			var bx := 1.35 * sx2

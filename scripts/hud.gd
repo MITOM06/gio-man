@@ -447,7 +447,7 @@ const HELP_ROWS := {
 		"Rê chuột: nhìn quanh, ngắm vào giữa màn hình  ·  giữ chuột phải: nhìn gần",
 		"Giữ chuột trái: gồng lao, thả: phóng (thả sớm vẫn bay tới, đâm nông hơn)",
 		"W A S D: chèo, không bấm thì anh em tự giữ cự ly  ·  F: về tàu",
-		"Cá quay mặt lại quẫy nước là sắp đánh: chèo tránh, hoặc phóng trúng hai cú mạnh để nó bỏ cuộc",
+		"Cá quay mặt lại quẫy nước là sắp đánh: chèo tránh, hoặc phóng trúng liền mấy cú mạnh để nó bỏ cuộc",
 		"Xuồng vỡ thì bơi về thang mạn tàu, giữ Shift kẻo cá đuổi kịp",
 	],
 }
@@ -1005,7 +1005,11 @@ func update_sea(ship: Ship, at_sea: bool) -> void:
 			lines.append([tr("Đang vướng đạn xích"), UIStyle.RED])
 		if all and Game.mate != "" and Mates.owned(Game.mate):
 			lines.append([tr("Phó: %s  ·  cấp %d  ·  %s  [P]") % [tr(str(Mates.info(Game.mate).name)), Mates.level(Game.mate), "★".repeat(Mates.star(Game.mate))], UIStyle.MUTED])
-		if all or Game.morale < 25.0:
+		if not (all or Game.morale < 25.0):
+			# AT3.4: luôn thấy còn bao nhiêu người, vơi quá nửa thì đỏ.
+			var few := Game.crew.size() < ship.crew_max * 0.5
+			lines.append([tr("Thuỷ thủ: %d / %d") % [Game.crew.size(), ship.crew_max], UIStyle.RED if few else UIStyle.MUTED])
+		else:
 			lines.append([tr("Thuỷ thủ: %d / %d  ·  Nhuệ khí: %d (%s)") % [Game.crew.size(), ship.crew_max, int(round(Game.morale)), tr(Crew.morale_word(Game.morale))], UIStyle.RED if Game.morale < 25.0 else UIStyle.MUTED])
 		var fires := ship.hazards.filter(func(h: Dictionary) -> bool: return h.type == "fire").size()
 		if not ship.hazards.is_empty():
@@ -1021,6 +1025,12 @@ func update_sea(ship: Ship, at_sea: bool) -> void:
 			guns = []
 		if not (ship.anchored or (ship.crew_managed and ship.sail_target != ship.sail_level)):
 			state = ""
+	# AT2.1: đang chạy buồm thì báo gió giúp hay cản.
+	if ship.sail_level > 0 and not ship.anchored:
+		var wa := ship.wind_along()
+		var pct := int(round((ship.wind_factor() - 1.0) * 100.0))
+		lines.append([(tr("Xuôi gió  %+d%%") if wa > 0.35 else tr("Ngược gió  %+d%%") if wa < -0.35 else tr("Gió ngang  %+d%%")) % pct,
+			UIStyle.GREEN if wa > 0.35 else UIStyle.RED if wa < -0.35 else UIStyle.MUTED])
 	_status.call("put", "sea", {
 		"name": tr(str(ship.spec["name"])), "hp_text": "%d / %d" % [int(round(ship.hp)), int(round(ship.max_hp))],
 		"hp": snappedf(ship.hp / ship.max_hp, 0.002), "sail_label": tr("Buồm"), "sail": ship.sail_level,
@@ -1091,6 +1101,8 @@ func update_foot(ch: PlayerCharacter, on_foot: bool) -> void:
 		lines.append(_ammo_line(own as Ship, false, "round" if stern else ""))
 	if ch.hp < ch.max_hp - 0.5 and not swimming:
 		lines.append([tr("[4] Băng %d  ·  Thuốc %d") % [Gadgets.count("bang"), Gadgets.count("thuoc")], UIStyle.RED if ch.hp < ch.max_hp * 0.4 else UIStyle.MUTED])
+	if (ch.aiming or ch.reload_t > 0.0) and gun.x < 0 and not stern:
+		lines.append([tr("[X] Đổi loại đạn"), UIStyle.MUTED])
 	if weapons and Game.charges > 0:
 		lines.append([tr("Thuốc nổ gài tàu [G]: %d") % Game.charges, UIStyle.MUTED])
 	var usable := Gadgets.usable()
@@ -1101,9 +1113,9 @@ func update_foot(ch: PlayerCharacter, on_foot: bool) -> void:
 		lines.append([st, UIStyle.RED if poisoned or (swimming and ch.breath <= 0.25) else UIStyle.BRASS])
 	_status.call("put", "foot", {
 		"title": tr("Thuyền trưởng") if all else "", "weapons": weapons, "stamina": snappedf(ch.stamina, 0.02), "winded": ch.winded, "hp_text": "%d / %d" % [int(round(ch.hp)), int(round(ch.max_hp))], "hp": snappedf(ch.hp / ch.max_hp, 0.002),
-		"melee": tr(str(Weapons.MELEE[Game.melee].name)), "gun": tr(str(Weapons.GUNS[Game.gun].name)),
+		"melee": tr(str(Weapons.MELEE[Game.melee].name)), "gun": "%s · %s %d" % [tr(str(Weapons.GUNS[Game.gun].name)), tr(str(Bullets.INFO[Bullets.pick(Game.gun)].name)).to_lower(), Bullets.left(Game.gun)],
 		"reload": snappedf(clampf(1.0 - ch.reload_t / maxf(ch.reload_full, 0.01), 0.0, 1.0), 0.02),
-		"ready_text": tr("sẵn sàng"), "load_text": tr("đang nạp"), "lines": lines,
+		"ready_text": tr("sẵn sàng") if Bullets.left(Game.gun) > 0 else tr("hết đạn"), "load_text": tr("đang nạp"), "lines": lines,
 		"breath": snappedf(ch.breath, 0.01) if swimming else -1.0, "breath_label": tr("Hơi thở")})
 
 
@@ -1583,6 +1595,15 @@ func _draw_overlay() -> void:
 		if placed and not _under_hud(sp + Vector2(0, ly)):
 			_overlay.draw_string_outline(font, sp + Vector2(-240, ly), en_name, HORIZONTAL_ALIGNMENT_CENTER, 480, 15, 4, Color(0, 0, 0, 0.9))
 			_overlay.draw_string(font, sp + Vector2(-240, ly), en_name, HORIZONTAL_ALIGNMENT_CENTER, 480, 15, col.lightened(0.4))
+	# AT3.5: nhà có manh mối: nhãn ngay chỗ cửa, thấy cả khi còn khuất sau nhà khác.
+	if bool(world.call("on_shore")):
+		for cl: Dictionary in Burglary.clues():
+			var cp: Vector3 = (cl["pos"] as Vector3) + Vector3(0, 2.5, 0)
+			var cd := cp.distance_to(cam.global_position)
+			if cd < 220.0 and cd > 3.0 and not cam.is_position_behind(cp):
+				var cs := _to_canvas(cam.unproject_position(cp))
+				if not _under_hud(cs):
+					_tag(cs, "%s · %d m" % [str(cl["text"]), int(cd)], 15, UIStyle.GREEN.lightened(0.35))
 	for c: Variant in world.get("combatants"):
 		if is_instance_valid(c) and c is Animal:
 			# Thú bị thương: tên + thanh máu trên đầu (scripts/animal.gd).

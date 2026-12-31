@@ -259,6 +259,11 @@ static func lane_clear(w: Node, s: Ship, foe: Ship, aim: Vector3) -> bool:
 			continue
 		var f := Vector2(o.forward().x, o.forward().z)
 		var wide := o.half_len * absf(f.cross(u)) + o.half_beam * absf(f.dot(u))
+		if o.boarded and foe.boarded and foe.faction == "player":
+			# Tàu bạn đang dính vào mạn tàu mình nhắm: chỉ nhịn bắn khi nó thật sự nằm chắn phía trước.
+			if along < far - foe.half_beam and absf(r.cross(u)) < wide + 3.0:
+				return false
+			continue
 		if absf(r.cross(u)) < wide + 6.0 + along * 0.06 + s.half_len * 0.5:
 			return false
 	return true

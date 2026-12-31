@@ -175,7 +175,7 @@ func _fill_wear() -> void:
 	for c in _wear.get_children():
 		_wear.remove_child(c)
 		c.queue_free()
-	var kind := "kiem" if pick in ["kiem_dai", "riu"] else ("sung" if pick == "sung_ngan" else "")
+	var kind := "kiem" if Weapons.base(pick) in ["kiem_dai", "riu"] else ("sung" if Weapons.base(pick) == "sung_ngan" else "")
 	if kind == "" or not ArmsRig.WEAR.has(kind):
 		_wear_note.text = {"kiem_cong": tr("Đeo ở hông."), "dao": tr("Giắt ở thắt lưng.")}.get(pick, tr("Đeo chéo sau lưng."))
 		return

@@ -54,12 +54,15 @@ static func clean_wear(v: Variant) -> Dictionary:
 const SPAN := {
 	"kiem_cong": [[Vector3(0, 0, 0.09), Vector3(0, 0.03, 0.62), 0.012], [Vector3(0, -0.055, 0.06), Vector3(0, 0.040, 0.06), 0.020]],
 	"kiem_dai": [[Vector3(0, 0, 0.11), Vector3(0, 0, 0.70), 0.012], [Vector3(0, -0.055, 0.075), Vector3(0, 0.055, 0.075), 0.020]],
+	"kiem_ban": [[Vector3(0, 0, 0.11), Vector3(0, 0, 0.70), 0.013], [Vector3(0, -0.070, 0.090), Vector3(0, 0.070, 0.090), 0.022]],
 	"dao": [[Vector3(0, 0, -0.06), Vector3(0, 0, 0.32), 0.013]],
 	"riu": [[Vector3(0, 0, -0.10), Vector3(0, 0, 0.36), 0.022], [Vector3(0, -0.13, 0.485), Vector3(0, 0.09, 0.485), 0.018]],
 	"riu_lung": [[Vector3(0, 0, 0.0), Vector3(0, 0, 0.54), 0.018], [Vector3(0, -0.13, 0.485), Vector3(0, 0.09, 0.485), 0.024]],
 	"sung_ngan": [[Vector3(0, 0.055, -0.04), Vector3(0, 0.058, 0.235), 0.024], [Vector3(0, -0.065, -0.02), Vector3(0, 0.05, 0.0), 0.016]],
 	"sung_loe": [[Vector3(0, -0.02, -0.32), Vector3(0, 0.06, 0.50), 0.030]],
 	"sung_truong": [[Vector3(0, -0.02, -0.32), Vector3(0, 0.06, 0.62), 0.024]],
+	"sung_hai_nong": [[Vector3(0, 0.055, -0.04), Vector3(0, 0.058, 0.250), 0.028], [Vector3(0, -0.065, -0.02), Vector3(0, 0.05, 0.0), 0.016]],
+	"sung_ky_binh": [[Vector3(0, -0.02, -0.32), Vector3(0, 0.06, 0.60), 0.025]],
 }
 
 ## Chỗ kiếm nằm trong bàn tay phải (toạ độ tư thế T của bộ xương UAL1 gốc) và bản soi gương cho tay trái.
@@ -73,6 +76,7 @@ static var _grips_ready := false
 var human: Human
 var sk: Skeleton3D
 var melee: MeshInstance3D
+var melee2: MeshInstance3D     # thanh thứ hai của song kiếm: ở tay trái mỗi khi thanh chính ở tay phải
 var gun: MeshInstance3D
 var gear: MeshInstance3D
 var slot := "hong"             # "hong" | "lung": chỗ đeo kiếm dài / rìu
@@ -82,6 +86,8 @@ var melee_at := ""             # "" = đang cất, "R" / "L" = tay nào đang c�
 var gun_at := ""
 var slide := 0.0               # rìu: tay nắm sát đầu lúc rút, rồi trượt về đuôi cán
 var b_melee := -1
+var b_melee2 := -1
+var rest_melee2 := Transform3D.IDENTITY
 var b_gun := -1
 var rest_melee := Transform3D.IDENTITY      # chỗ cất, toạ độ model lúc đứng nghỉ
 var rest_gun := Transform3D.IDENTITY
@@ -138,7 +144,7 @@ func _bone(name: String, parent: String, rest: Transform3D) -> int:
 
 ## Bộ đồ đeo của người mang kiếm melee_id ở chỗ sl, súng gid ("" = không mang) ở chỗ gs.
 static func spec_of(melee_id: String, sl: String, gid: String, gs: String) -> Dictionary:
-	if not (CARRY[melee_id] as Dictionary).has(sl):
+	if not (CARRY[Weapons.base(melee_id)] as Dictionary).has(sl):
 		sl = "hong"
 	if gid == "":
 		gs = ""
@@ -158,7 +164,12 @@ func refresh() -> void:
 	if old.get("melee", "") != human.melee_id or melee == null:
 		if melee != null:
 			melee.queue_free()
+		if melee2 != null:
+			melee2.queue_free()
+			melee2 = null
 		melee = Weapons.build_melee(human.melee_id)
+		if Weapons.pair(human.melee_id):
+			melee2 = Weapons.build_melee(human.melee_id)
 		melee_at = _place_melee(melee_at)
 	if gun == null or gun.get_meta("id", "") != human.gun_id:
 		if gun != null:
@@ -169,6 +180,10 @@ func refresh() -> void:
 	var g := WornGear.build(human.body.mesh, human.body.skin, sk, want)
 	rest_melee = g.melee
 	b_melee = _bone(WornGear.B_MELEE, g.melee_bone, rest_melee)
+	b_melee2 = -1
+	if g.has("melee2"):
+		rest_melee2 = g.melee2
+		b_melee2 = _bone(WornGear.B_MELEE2, g.melee_bone, rest_melee2)
 	if g.has("gun"):
 		rest_gun = g.gun
 		b_gun = _bone(WornGear.B_GUN, g.gun_bone, rest_gun)
@@ -191,13 +206,19 @@ const SEAT_DIR := Vector3(0.20, -0.06, -0.97)      # hướng vỏ lúc ngồi
 ## Xoay chỗ cất của vỏ bên hông quanh miệng vỏ (đổi tư thế nghỉ của xương AK-melee nên không tốn gì mỗi khung).
 func seat(k: float) -> void:
 	seated = k
-	if b_melee < 0 or str(_spec.get("slot", "")) != "hong" or not str(_spec.get("melee", "")) in ["kiem_cong", "kiem_dai"]:
+	if b_melee < 0 or str(_spec.get("slot", "")) != "hong" or not Weapons.base(str(_spec.get("melee", ""))) in ["kiem_cong", "kiem_dai"]:
 		return
-	var turn := Basis(Quaternion.IDENTITY.slerp(Quaternion(rest_melee.basis.z.normalized(), SEAT_DIR.normalized()), k))
-	var mouth := rest_melee * Vector3(0, 0, 0.09)
-	var r := Transform3D(turn * rest_melee.basis, mouth - turn * rest_melee.basis * Vector3(0, 0, 0.09))
-	sk.set_bone_rest(b_melee, sk.get_bone_global_rest(sk.get_bone_parent(b_melee)).affine_inverse() * r)
-	sk.reset_bone_pose(b_melee)
+	_seat_one(b_melee, rest_melee, SEAT_DIR, k)
+	if b_melee2 >= 0:
+		_seat_one(b_melee2, rest_melee2, SEAT_DIR * Vector3(-1, 1, 1), k)
+
+
+func _seat_one(bone: int, rest: Transform3D, dir: Vector3, k: float) -> void:
+	var turn := Basis(Quaternion.IDENTITY.slerp(Quaternion(rest.basis.z.normalized(), dir.normalized()), k))
+	var mouth := rest * Vector3(0, 0, 0.09)
+	var r := Transform3D(turn * rest.basis, mouth - turn * rest.basis * Vector3(0, 0, 0.09))
+	sk.set_bone_rest(bone, sk.get_bone_global_rest(sk.get_bone_parent(bone)).affine_inverse() * r)
+	sk.reset_bone_pose(bone)
 
 
 ## Tầm nhìn thấy đồ đeo (m); Settings chỉnh theo mức đồ hoạ.
@@ -241,6 +262,8 @@ func _place(node: Node3D, at: String, xf_r: Transform3D, xf_l: Transform3D) -> v
 func _place_melee(at: String) -> String:
 	var s := Transform3D(Basis.IDENTITY, Vector3(0, 0, -slide))
 	_place(melee, at, _grip_r * s, _grip_l * s)
+	if melee2 != null:
+		_place(melee2, "L" if at == "R" else "", _grip_r, _grip_l)
 	return at
 
 

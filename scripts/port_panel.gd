@@ -165,6 +165,31 @@ func _buy_ammo(kind: String, n: int) -> void:
 	refresh()
 
 
+## Đạn cho các khẩu súng tay mình có (AT2.8).
+func _bullet_rows() -> void:
+	for kind: String in Bullets.ORDER:
+		var info: Dictionary = Bullets.INFO[kind]
+		if not Bullets.usable(kind):
+			continue
+		var price := int(info.price)
+		var room := int(info.cap) - Bullets.count(kind)
+		var btns: Array = []
+		for n: int in [int(info.lot), room]:
+			var k := Bullets.can_buy(kind, n)
+			var show := k if k > 0 else clampi(room, 1, int(info.lot))
+			var b := SettingsPanel.button((tr("Mua %d · %d") % [show, show * price]) if btns.is_empty() else tr("Mua đầy · %d") % (k * price), 16)
+			b.disabled = k < 1
+			b.set_meta("why", tr("Túi đạn đã đầy") if room < 1 else _short(price))
+			b.pressed.connect(func() -> void:
+				if Bullets.buy(kind, k) > 0:
+					Sfx.play("coin")
+					Game.save_game()
+				refresh())
+			btns.append(b)
+		_row(tr("%s  (%s)  ·  có %d/%d") % [tr(str(info.name)), tr(str(Weapons.GUNS[str(info.gun)].name)).to_lower(), Bullets.count(kind), int(info.cap)],
+			tr("%s  ·  %d vàng một viên") % [tr(str(info.desc)), price], btns)
+
+
 func refresh() -> void:
 	# Mở từ buồng giam giữa biển: không có chợ, xưởng hay người để thuê.
 	var in_port := ashore
@@ -360,6 +385,7 @@ func refresh() -> void:
 			_row(tr("Thùng thuốc nổ gài tàu  ·  có %d/%d") % [kg, PowderKeg.MAX],
 				tr("Đứng trên tàu địch bấm G: châm ngòi %d giây rồi nổ dây chuyền trên boong. Gài trong kho thuốc súng của nó (F) thì cả tàu nổ tung.\nChiếm được tàu địch cũng lấy thêm một thùng.") % int(PowderKeg.FUSE), [kb1, kb2])
 			_gadget_rows()
+			_bullet_rows()
 			for id: String in Weapons.MELEE_ORDER + Weapons.GUN_ORDER:
 				var info := Weapons.info(id)
 				var is_gun := Weapons.GUNS.has(id)

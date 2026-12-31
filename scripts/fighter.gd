@@ -216,10 +216,47 @@ func _release_spot() -> void:
 		return
 	if spot.has("seat") and position.distance_to(spot.seat) < position.distance_to(spot.pos) + 0.1:
 		_stand_to = spot.pos
+	if _nap >= 0.0:
+		# Đang nằm võng: ngồi dậy, bước xuống cạnh võng rồi mới đi đâu thì đi.
+		_nap = -1.0
+		_stand_to = spot.pos
+		human.wear_gear(true)
+		if alive:
+			_lay_to = {"pos": spot.pos, "yaw": rotation.y}
+			_lay_from = position
+			_lay_yaw = rotation.y
+			_lay_k = 0.0
+			_stagger = maxf(_stagger, GETUP_T)
+			human.restart("u2/LayToIdle", 0.2)
 	var claims: Dictionary = ship.get_meta("spot_claims", {})
 	if claims.get(int(spot.idx)) == self:
 		claims.erase(int(spot.idx))
 	spot = {}
+
+
+var _nap := -1.0             # >= 0: đang ngả người / đã nằm trên võng
+var _nap_from := Vector3.ZERO
+var _nap_yaw := 0.0
+
+
+func _nap_step(delta: float) -> void:
+	if _nap < 0.0:
+		_nap = 0.0
+		_nap_from = position
+		_nap_yaw = rotation.y
+		_spot_t = randf_range(70.0, 160.0)
+		human.set_weapon("none", true)
+		human.wear_gear(false)
+		human.lie_down(BED_LIE_T)
+	if _nap < BED_LIE_T:
+		_nap = minf(BED_LIE_T, _nap + delta)
+		var k := smoothstep(0.0, 1.0, _nap / BED_LIE_T)
+		position = _nap_from.lerp(spot.lie, k) + Vector3(0, sin(PI * k) * 0.12, 0)
+		rotation.y = lerp_angle(_nap_yaw, float(spot.yaw), k)
+		return
+	_spot_t -= delta
+	if _spot_t <= 0.0:
+		_release_spot()
 
 
 ## Chọn việc mới: chỗ còn trống, ưu tiên tầng đang đứng (pháo thủ thích boong, người dự bị thích dưới boong).
@@ -240,6 +277,8 @@ func _pick_spot() -> void:
 		if str(sp.act) == "dance" and not night:
 			continue
 		var score := randf() * 3.0 - absf(float(int(sp.level) - here)) * 1.2
+		if str(sp.act) == "sleep":
+			score += 4.0 if night else -0.6      # đêm thì gần hết anh em rảnh tay xuống ngủ
 		if str(station.kind) == "gun" and int(sp.level) == 0:
 			score += 1.5
 		if str(station.kind) == "reserve" and int(sp.level) > 0:
@@ -261,6 +300,9 @@ func _do_life(delta: float) -> void:
 		_pick_spot()
 		if spot.is_empty():
 			human.play(Human.A_IDLE)
+		return
+	if spot.has("lie"):
+		_nap_step(delta)
 		return
 	_turn(float(spot.yaw), -5.0, delta)
 	if spot.has("seat") and position.distance_to(spot.seat) > 0.03:
@@ -794,7 +836,7 @@ func head_global() -> Vector3:
 func _ground(p: Vector3) -> float:
 	if ship != null:
 		return ShipLayout.floor_y(ship.prof, p.x, p.z)
-	return float(world.call("terrain_height", p))
+	return float(world.call("walk_height", p, p.y))
 
 
 const APART := 0.42      # hai người cùng tàu không đứng gần hơn chừng này
@@ -1684,7 +1726,7 @@ func _sense_player(pl: Node) -> float:
 	if seen and ship != null:
 		seen = open_line(ship.prof, position, pl.call("space_pos"))      # không nhìn xuyên sàn, xuyên vách khoang
 	elif seen:
-		seen = bool(world.call("line_clear", global_position + EYE, (pl as Node3D).global_position + Vector3(0, 1.2, 0)))
+		seen = bool(world.call("line_clear", global_position + EYE, (pl as Node3D).global_position + Vector3(0, 0.75 if bool(pl.get("crouching")) else 1.2, 0)))      # cúi sau rào, thùng thì khuất
 	if seen:
 		return lerpf(2.4, 0.4, dist / rng)
 	if (bool(pl.get("light")) or calm_t > 0.0) and dist < 3.0:

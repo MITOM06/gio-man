@@ -421,6 +421,16 @@ func height_at(gx: float, gz: float) -> float:
 	return height_local(x, z)
 
 
+## Chỗ này có mặt cầu tàu không (toàn cục).
+func on_pier(gx: float, gz: float) -> bool:
+	if not has_port:
+		return false
+	var out := port_dir.normalized()
+	var l := Vector2(gx - position.x, gz - position.z)
+	var a := l.dot(out)
+	return a > shore_r - 16.0 and a < shore_r + 42.0 and absf(l.dot(Vector2(-out.y, out.x))) < 2.5
+
+
 func _find_shore(dir: Vector2, raw: bool) -> float:
 	var e := extent(dir)
 	var r := e * 1.3

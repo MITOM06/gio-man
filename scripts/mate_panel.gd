@@ -111,6 +111,16 @@ func refresh() -> void:
 	match _tab:
 		"mine":
 			_body.add_child(SettingsPanel.label(tr("Thuyền phó cầm lái khi bạn rời bánh lái, hô khẩu lệnh và cộng sức cho tàu. Mỗi lúc mang một người."), 15))
+			var order := HBoxContainer.new()
+			order.add_theme_constant_override("separation", 10)
+			order.add_child(SettingsPanel.label(tr("Gặp tàu địch trên đường:"), 16))
+			for o: Array in [["danh", "Đánh rồi đi tiếp"], ["ne", "Né từ xa"]]:
+				var key: String = o[0]
+				var ob := _act(tr(str(o[1])), Game.mate_order != key, func() -> void: Game.mate_order = key)
+				if Game.mate_order == key:
+					ob.text = "✓ " + ob.text
+				order.add_child(ob)
+			_body.add_child(order)
 			for id: String in Mates.LIST:
 				if not Mates.owned(id):
 					continue

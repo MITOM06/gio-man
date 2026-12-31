@@ -10,10 +10,14 @@ extends Node3D
 ##   Dê núi 45 máu, ở sườn cao / dốc, rơi 2–3 thịt, 1–2 da thú.  Khỉ 25 máu, trong rừng, vô hại, không có gì để lấy.
 ##   Rắn độc 20 máu, nằm trong cỏ, lại gần 2,4 m thì cắn 6 + nọc 2,5 máu/giây trong 10 giây (nọc không giết, còn 1 máu).
 ##   Cá sấu 200 máu, ở bờ nước vài đảo, đớp 26, rơi 2–3 da cá sấu, 3–5 thịt.
+##   Tuần lộc 80 máu, chạy như nai. Sói 55 máu, đi đàn 2–3, thấy người trong 19 m là lao tới cắn 11. Gấu trắng 260 máu, tát 30.
+##   Cáo 22 máu, thỏ 12 máu, nhát; ở vùng tuyết thì lông trắng.
 ##   Ăn 1 thịt: +30 máu (chờ 4 giây). Nấu ở bếp: 1 thịt cho mỗi 5 thuỷ thủ (ít nhất 2), +20 nhuệ khí.
 
 const CAP := 12                  # số thú sống tối đa quanh người chơi
-const KIND_CAP := {"ran": 3, "sau": 1, "khi": 5}
+const KIND_CAP := {"ran": 3, "sau": 1, "khi": 5, "soi": 3, "gau": 1, "tho": 4, "cao": 2}
+const Snow := preload("res://scripts/snowfall.gd")
+const NORTH_Z := -6500.0         # từ đây lên phía bắc trời lạnh: không khỉ, rắn, cá sấu
 const SPAWN_MIN := 38.0
 const SPAWN_MAX := 78.0
 const DESPAWN := 135.0
@@ -258,34 +262,70 @@ func _try_spawn(ch: PlayerCharacter) -> void:
 
 ## Chọn loài theo địa hình: bờ nước (cá sấu), cỏ (rắn), sườn cao / dốc (dê), rừng (khỉ, lợn), đồng trống (nai, lợn).
 func _pick_kind(isl: Island, p: Vector3) -> String:
+	if frozen(isl, p):
+		return _pick_cold(isl, p)
+	var north := p.z < NORTH_Z
 	var h := isl.ground_y(p.x, p.z)
 	var slope := maxf(absf(isl.ground_y(p.x + 2.0, p.z) - h), absf(isl.ground_y(p.x, p.z + 2.0) - h)) / 2.0
 	var wood := isl.wood_at(p.x, p.z)
 	if h < 2.4:
-		if CROC_ISLANDS.has(str(isl.def.get("id", ""))) and _count("sau") < int(KIND_CAP["sau"]) and h > -0.3:
+		if not north and CROC_ISLANDS.has(str(isl.def.get("id", ""))) and _count("sau") < int(KIND_CAP["sau"]) and h > -0.3:
 			return "sau"
 		return "lon" if _rng.randf() < 0.3 else ""
-	if _count("ran") < int(KIND_CAP["ran"]) and _rng.randf() < 0.3 and not isl.grass_at(p.x, p.z).is_empty():
+	if not north and _count("ran") < int(KIND_CAP["ran"]) and _rng.randf() < 0.3 and not isl.grass_at(p.x, p.z).is_empty():
 		return "ran"
 	if h > 18.0 or slope > 0.4:
 		return "de"
 	if wood > 0.12 and h > 4.6:
-		if _count("khi") < int(KIND_CAP["khi"]) and _rng.randf() < 0.55:
+		if not north and _count("khi") < int(KIND_CAP["khi"]) and _rng.randf() < 0.55:
 			return "khi"
 		return "lon"
-	return "nai" if _rng.randf() < 0.55 else "lon"
+	var k := _rng.randf()
+	if k < 0.40:
+		return "nai"
+	if k < 0.62:
+		return "lon"
+	return _capped("tho" if k < 0.86 else "cao")
+
+
+## Chỗ quanh năm tuyết phủ (Băng Hải và các đảo tuyết, băng).
+static func frozen(isl: Island, p: Vector3) -> bool:
+	return isl.biome in ["snow", "ice"] or Snow.cold(p)
+
+
+func _capped(kind: String) -> String:
+	return kind if _count(kind) < int(KIND_CAP.get(kind, 99)) else ""
+
+
+## Vùng tuyết: gấu trắng gần bờ, sói trong rừng, tuần lộc, thỏ và cáo trắng ngoài đồng tuyết.
+func _pick_cold(isl: Island, p: Vector3) -> String:
+	var h := isl.ground_y(p.x, p.z)
+	var k := _rng.randf()
+	if h < 3.5:
+		return _capped("gau") if k < 0.35 else ""
+	if isl.wood_at(p.x, p.z) > 0.12 and k < 0.35:
+		return _capped("soi")
+	if k < 0.50:
+		return "tuan"
+	if k < 0.74:
+		return _capped("tho")
+	if k < 0.90:
+		return _capped("cao")
+	return _capped("soi")
 
 
 ## Thả một đàn quanh p. Trả về danh sách con vừa sinh.
 func spawn_herd(isl: Island, kind: String, p: Vector3, n := -1) -> Array:
 	if n < 0:
 		match kind:
-			"nai", "khi":
+			"nai", "khi", "tuan":
 				n = _rng.randi_range(2, 4)
 			"de":
 				n = _rng.randi_range(2, 3)
 			"lon":
 				n = _rng.randi_range(1, 3)
+			"soi", "tho":
+				n = _rng.randi_range(2, 3)
 			_:
 				n = 1
 		n = mini(n, maxi(1, CAP - _count()))
@@ -307,6 +347,8 @@ func spawn_herd(isl: Island, kind: String, p: Vector3, n := -1) -> Array:
 			variant = _rng.randi() % 3
 		elif kind == "ran":
 			variant = _rng.randi() % 2
+		elif kind in ["cao", "tho"]:
+			variant = 1 if frozen(isl, p) else 0      # lông mùa đông
 		var an := Animal.create(kind, _rng.randi(), variant)
 		an.world = world
 		an.island = isl

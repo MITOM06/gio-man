@@ -24,6 +24,16 @@ const KINDS := {
 		"half": 0.8, "r": 0.12, "h": 0.05, "gait": 5.0, "loot": {"da_ran": [1, 2]}, "shadow": false},
 	"sau": {"name": "Cá sấu", "hp": 200.0, "walk": 0.8, "run": 6.0, "sense": 8.5, "temper": "ambush", "dmg": 26.0, "reach": 2.2, "cd": 2.2,
 		"half": 1.6, "r": 0.4, "h": 0.3, "gait": 3.0, "loot": {"da_sau": [2, 3], "thit": [3, 5]}, "shadow": true},
+	"tuan": {"name": "Tuần lộc", "hp": 80.0, "walk": 1.2, "run": 8.4, "sense": 20.0, "temper": "shy",
+		"half": 0.62, "r": 0.34, "h": 1.0, "gait": 1.9, "loot": {"thit": [4, 6], "da_thu": [3, 5]}, "shadow": true},
+	"soi": {"name": "Sói", "hp": 55.0, "walk": 1.4, "run": 7.0, "sense": 19.0, "temper": "hunter", "dmg": 11.0, "reach": 1.5, "cd": 1.5,
+		"half": 0.5, "r": 0.26, "h": 0.6, "gait": 2.8, "loot": {"thit": [1, 2], "da_thu": [2, 3]}, "shadow": true},
+	"gau": {"name": "Gấu trắng", "hp": 260.0, "walk": 1.1, "run": 6.2, "sense": 16.0, "temper": "hunter", "dmg": 30.0, "reach": 2.2, "cd": 2.0,
+		"half": 1.0, "r": 0.5, "h": 0.95, "gait": 1.8, "loot": {"thit": [6, 9], "da_thu": [5, 7]}, "shadow": true},
+	"cao": {"name": "Cáo", "hp": 22.0, "walk": 1.2, "run": 7.2, "sense": 16.0, "temper": "shy",
+		"half": 0.34, "r": 0.18, "h": 0.36, "gait": 3.8, "loot": {"da_thu": [1, 2]}, "shadow": false},
+	"tho": {"name": "Thỏ", "hp": 12.0, "walk": 0.9, "run": 7.6, "sense": 13.0, "temper": "shy",
+		"half": 0.2, "r": 0.13, "h": 0.18, "gait": 5.0, "loot": {"thit": [1, 1]}, "shadow": false},
 }
 
 ## Hình chiếu thân xuống đất để không đi xuyên vật thể: các vòng [độ lệch dọc thân (mét, + là phía đầu), bán kính].
@@ -35,6 +45,11 @@ const BODY := {
 	"khi": [[-0.5, 0.12], [-0.15, 0.16], [0.2, 0.16], [0.36, 0.12]],
 	"ran": [[0.85, 0.07], [0.45, 0.12], [0.0, 0.18], [-0.45, 0.2], [-0.8, 0.18]],
 	"sau": [[1.8, 0.14], [1.35, 0.2], [0.85, 0.32], [0.55, 0.6], [0.0, 0.42], [-0.5, 0.62], [-1.0, 0.28], [-1.5, 0.3], [-2.0, 0.32]],
+	"tuan": [[-0.45, 0.28], [0.1, 0.29], [0.6, 0.18], [0.95, 0.22]],
+	"soi": [[-0.4, 0.17], [0.0, 0.19], [0.4, 0.17], [0.75, 0.10]],
+	"gau": [[-0.6, 0.48], [0.1, 0.48], [0.7, 0.42], [1.35, 0.22]],
+	"cao": [[-0.4, 0.12], [-0.05, 0.13], [0.3, 0.12]],
+	"tho": [[-0.1, 0.11], [0.1, 0.10]],
 }
 
 static var _meshes := {}
@@ -94,7 +109,7 @@ static func create(kind_name: String, seed_v: int, variant := 0) -> Animal:
 	a._mesh.mesh = mesh_for(kind_name, variant)
 	a._mat = ShaderMaterial.new()
 	a._mat.shader = _shader
-	a._mat.set_shader_parameter("bob", {"lon": 0.035, "nai": 0.05, "de": 0.04, "khi": 0.05, "ran": 0.0, "sau": 0.01}[kind_name])
+	a._mat.set_shader_parameter("bob", {"lon": 0.035, "nai": 0.05, "de": 0.04, "khi": 0.05, "ran": 0.0, "sau": 0.01, "tuan": 0.05, "soi": 0.04, "gau": 0.05, "cao": 0.03, "tho": 0.07}[kind_name])
 	a._mesh.material_override = a._mat
 	a._mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	a.add_child(a._mesh)
@@ -163,9 +178,9 @@ func hurt(dmg: float, attacker: Node, _kind: String) -> void:
 	var from := global_position - Vector3(0, 0, 1)
 	if attacker is Node3D:
 		from = (attacker as Node3D).global_position
-	if temper == "angry" or temper == "ambush":
+	if temper in ["angry", "ambush", "hunter"]:
 		# Lợn rừng / cá sấu bị đau thì quay lại húc, trừ khi sắp chết.
-		if hp < max_hp * 0.28 and temper == "angry":
+		if hp < max_hp * 0.28 and temper != "ambush" and kind != "gau":
 			flee_from(from, 8.0)
 		else:
 			anger = 14.0
@@ -181,7 +196,7 @@ func _die() -> void:
 	_speed = 0.0
 	_mat.set_shader_parameter("stride", 0.0)
 	_mat.set_shader_parameter("slither", 0.0)
-	Sfx.play("body_fall", global_position, -2.0 if kind in ["lon", "sau", "nai"] else -8.0)
+	Sfx.play("body_fall", global_position, -2.0 if kind in ["lon", "sau", "nai", "tuan", "gau", "soi"] else -8.0)
 	if kind in ["lon", "de"]:
 		Sfx.play("pig" if kind == "lon" else "goat", global_position, -3.0, 0.9)
 	# Ngã nghiêng thì thân choán rộng thêm: đẩy xác ra khỏi gốc cây / vách gần đó.
@@ -250,6 +265,11 @@ func tick(delta: float, ch: PlayerCharacter) -> void:
 				if p_ok and temper == "angry" and dp < float(_def["sense"]) * 0.45 * vis:
 					# Lợn rừng bị dồn sát: húc luôn.
 					anger = 8.0
+					_set_state("charge")
+					return
+				if p_ok and temper == "hunter" and dp < float(_def["sense"]) * vis and reach_ok:
+					# Sói, gấu: thấy người là lao tới, cả đàn cùng lên.
+					anger = 12.0
 					_set_state("charge")
 					return
 				if p_ok and temper == "ambush" and dp < float(_def["sense"]) * maxf(vis, 0.6):
@@ -476,7 +496,7 @@ func _animate(delta: float) -> void:
 	_mat.set_shader_parameter("stride", stride)
 	_mat.set_shader_parameter("wag", _wag)
 	var gz := 0.0
-	if state == "idle" and kind in ["nai", "de", "lon"]:
+	if state == "idle" and kind in ["nai", "de", "lon", "tuan", "tho"]:
 		gz = 1.0 if fmod(_state_t, 6.0) < 4.0 else 0.0
 		if kind == "nai":
 			gz *= 1.8
@@ -529,6 +549,19 @@ static func mesh_for(kind_name: String, variant := 0) -> ArrayMesh:
 				_snake(st, variant)
 			"sau":
 				_croc(st)
+			"tuan":
+				AnimalMore.reindeer(st)
+			"soi":
+				AnimalMore.canine(st, 1.12, Color(0.52, 0.51, 0.49), Color(0.80, 0.78, 0.74), Color(0.20, 0.19, 0.18), 1.0)
+			"gau":
+				AnimalMore.bear(st)
+			"cao":
+				if variant == 1:
+					AnimalMore.canine(st, 0.62, Color(0.87, 0.87, 0.85), Color(0.93, 0.93, 0.91), Color(0.62, 0.61, 0.60), 1.5)
+				else:
+					AnimalMore.canine(st, 0.62, Color(0.60, 0.31, 0.14), Color(0.86, 0.80, 0.72), Color(0.13, 0.10, 0.09), 1.5)
+			"tho":
+				AnimalMore.hare(st, variant == 1)
 		_meshes[key] = st.commit()
 	return _meshes[key]
 

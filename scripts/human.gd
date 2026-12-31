@@ -43,7 +43,8 @@ const A_PUSH := "Push"
 ## Tốc độ mặt đất (m/s) mà bàn chân mỗi animation đi / chạy thật sự bước (đo bằng vận tốc bàn chân lúc chạm đất).
 const STRIDE := {A_WALK: 1.12, A_JOG: 5.6, A_SPRINT: 7.0, A_CROUCH_WALK: 0.74, "u2/Walk_Carry": 0.67}
 ## Đòn chém / ném: thời điểm (giây trong animation) lưỡi kiếm vung tới / tay buông.
-const STRIKE := {A_SWORD_ATTACK: 0.39, "u2/Sword_Regular_A": 0.24, "u2/Sword_Regular_B": 0.27, "u2/Sword_Regular_C": 0.66, "u2/OverhandThrow": 0.37}
+const STRIKE := {A_SWORD_ATTACK: 0.39, "u2/Sword_Regular_A": 0.24, "u2/Sword_Regular_B": 0.27, "u2/Sword_Regular_C": 0.66, "u2/OverhandThrow": 0.37,
+	"u2/Sword_Regular_A_Trai": 0.24, "u2/Sword_Regular_B_Trai": 0.27}
 const UAL2_PATH := "res://assets/ual2/UAL2_Standard.glb"
 const A_MANTLE := "u2/ClimbUp_1m"      # đu người qua mép cao ~1 m (tại chỗ, 0,67 s)
 const A_NINJA_JUMP := "u2/NinjaJump_Start"
@@ -469,6 +470,12 @@ func set_eyes_closed(on: bool) -> void:
 		_toc.set_instance_shader_parameter("nham_mat", 1.0 if on else 0.0)
 
 
+## Nheo mắt giận dữ (k: 0 = thường, 1 = nhắm hẳn).
+func glare(k: float) -> void:
+	_mat_mu.set_instance_shader_parameter("nham_mat", k)
+	_toc.set_instance_shader_parameter("nham_mat", k)
+
+
 # ---------- Bàn tay ----------
 # Animation gốc để bàn tay nắm cứng: bỏ hẳn rãnh ngón tay (nhẹ 30 rãnh mỗi người), ngón đặt theo độ nắm: đứng không thì
 # khum tự nhiên, cầm kiếm / súng thì nắm, đấm thì siết.
@@ -637,7 +644,7 @@ func _dat_tay() -> void:
 		r = 1.0
 		if weapon == "pistol" and bool(Weapons.GUNS[gun_id].two):
 			l = 0.62
-	if rig != null and rig.melee_at == "L":
+	if rig != null and (rig.melee_at == "L" or rig.melee2 != null and rig.melee_at == "R"):
 		l = 1.0      # tay phải cầm súng, kiếm chuyển sang tay trái
 	if r != _tay_r:
 		_tay_r = r
@@ -934,7 +941,7 @@ func drop_weapon(loose := false) -> void:
 		return
 	var gun_out := rig.gun_at != ""
 	var near := HumanAct.near(self)
-	for m: MeshInstance3D in [rig.gun if gun_out else null, rig.melee if rig.melee_at != "" else null]:
+	for m: MeshInstance3D in [rig.gun if gun_out else null, rig.melee if rig.melee_at != "" else null, rig.melee2 if rig.melee_at == "R" else null]:
 		if m == null or not near or get_parent() == null:
 			continue
 		var fall := MeshInstance3D.new()
@@ -1149,8 +1156,30 @@ static func _ual2_library() -> AnimationLibrary:
 			_bo_ngon(dst)
 			lib.add_animation(nm, dst)
 	inst.free()
+	for n: String in ["Sword_Regular_A", "Sword_Regular_B"]:
+		if lib.has_animation(n):
+			lib.add_animation(n + "_Trai", _mirror(lib.get_animation(n)))
 	_ual2_lib = lib
 	return lib
+
+
+## Soi gương một động tác qua mặt phẳng giữa người (đòn tay phải thành đòn tay trái). Bộ xương đối xứng: đổi .L với .R,
+## góc xoay (x, y, z, w) thành (x, -y, -z, w), vị trí đổi dấu x.
+static func _mirror(src: Animation) -> Animation:
+	var dst := src.duplicate(true) as Animation
+	for i in dst.get_track_count():
+		var path := str(dst.track_get_path(i))
+		if path.ends_with(".L"):
+			dst.track_set_path(i, NodePath(path.trim_suffix(".L") + ".R"))
+		elif path.ends_with(".R"):
+			dst.track_set_path(i, NodePath(path.trim_suffix(".R") + ".L"))
+		for k in dst.track_get_key_count(i):
+			var v: Variant = dst.track_get_key_value(i, k)
+			if v is Quaternion:
+				dst.track_set_key_value(i, k, Quaternion(v.x, -v.y, -v.z, v.w))
+			elif v is Vector3:
+				dst.track_set_key_value(i, k, Vector3(-v.x, v.y, v.z))
+	return dst
 
 
 ## Dáng leo. mode: "" (tắt) | "wall" (bám tường leo) | "hang" (treo mép) | "mantle" (đu người qua mép).

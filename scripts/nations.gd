@@ -76,7 +76,7 @@ const TIER_BANDS := [
 	[5500.0, [0, 8, 15, 24, 22, 18, 11, 2]],
 	[1.0e9, [0, 0, 0, 10, 18, 20, 24, 18, 10]],
 ]
-const HUNTER_TIER := [1, 3, 4, 6]      # tàu săn người bị truy nã: cỡ tối thiểu theo số sao
+const HUNTER_TIER := [1, 2, 3, 5]      # tàu săn người bị truy nã: cỡ tối thiểu theo số sao
 const NEAR_NAVY_MAX := 3               # hải quân quanh cảng nhà to nhất cỡ này
 
 

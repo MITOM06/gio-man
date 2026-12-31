@@ -39,7 +39,7 @@ func _height(c: Vector2i) -> float:
 	if _h.has(c):
 		return _h[c]
 	var q := _at(c)
-	var h := float(_land.world.call("terrain_height", q))
+	var h := float(_land.world.call("walk_height", q))
 	if h < -0.4 or Vector2(_land.unblock(q).x - q.x, _land.unblock(q).z - q.z).length() > 0.01:
 		h = -INF
 	_h[c] = h

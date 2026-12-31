@@ -7,6 +7,7 @@ extends RefCounted
 ## Kiếm và súng đang cất buộc vào hai xương phụ AK-melee, AK-gun (scripts/arms_rig.gd thêm vào bộ xương).
 
 const B_MELEE := "AK-melee"
+const B_MELEE2 := "AK-melee2"      # thanh thứ hai của song kiếm
 const B_GUN := "AK-gun"
 const ARM_BONES := ["upper_arm", "forearm", "hand", "f_index", "f_middle", "f_ring", "f_pinky", "thumb"]
 
@@ -351,6 +352,8 @@ static func _shapes(spec: Dictionary) -> Dictionary:
 
 static func _finish(key: Array, made: Dictionary) -> Dictionary:
 	var out := {"melee": made.melee, "melee_bone": made.melee_bone, "mesh": (made.arms as ArmsMesh).commit()}
+	if made.has("melee2"):
+		out["melee2"] = made.melee2
 	if made.has("gun"):
 		out["gun"] = made.gun
 		out["gun_bone"] = made.gun_bone
@@ -378,17 +381,29 @@ static func _compose(bd: Dictionary, spec: Dictionary, shapes: Dictionary, out: 
 	var fr := surface(bd, by, PI * 0.5)
 	if not fr.is_empty():
 		_buckle(m, fr[0] + (fr[1] as Vector3) * 0.0085, fr[1], 0.052, 0.050, _top4(fr[2]))
-	var px := surface(bd, by - 0.012, PI * 0.80)
+	var twin := Weapons.pair(spec.melee)
+	var px := surface(bd, by - 0.012, PI * (1.42 if twin and spec.slot == "hong" else 0.80))      # hông phải có vỏ kiếm thì túi đạn dời ra sau
 	if not px.is_empty():
 		_pouch(m, px[0] + (px[1] as Vector3) * 0.024, px[1], _top4(px[2]))
 	# --- Kiếm ---
-	var mc: Dictionary = ArmsRig.CARRY[spec.melee][spec.slot]
+	var mc: Dictionary = ArmsRig.CARRY[Weapons.base(spec.melee)][spec.slot]
 	var bk := Weapons.blade_key(spec.melee, spec.slot)
 	var mx := _place(bd, mc, bk)
 	out["melee"] = mx
 	out["melee_bone"] = mc.bone
 	m.add(shapes.sheath, mx, nb)
 	m.add(shapes.melee, mx, nb, 1)
+	if twin:
+		# Soi gương qua mặt phẳng giữa người: hông phải, hoặc chéo sau lưng thành chữ X (thanh thứ hai nằm ngoài).
+		var flip := Vector3(-1, 1, 1)
+		var mc2 := {"bone": mc.bone, "at": (mc.at as Vector3) * flip, "dir": (mc.dir as Vector3) * flip, "up": (mc.up as Vector3) * flip,
+			"push": (mc.push as Vector3) * flip, "gap": float(mc.gap) + (0.034 if spec.slot == "lung" else 0.0)}
+		var mx2 := _place(bd, mc2, bk)
+		out["melee2"] = mx2
+		m.add(shapes.sheath, mx2, nb + 2)
+		m.add(shapes.melee, mx2, nb + 2, 1)
+		if spec.slot != "lung":
+			_hanger(m, bd, mx2, spec.melee, by, nb + 2, hips)
 	var strap_done := false
 	if spec.slot == "lung":
 		m.use(ArmsMesh.HIDE)
@@ -398,7 +413,9 @@ static func _compose(bd: Dictionary, spec: Dictionary, shapes: Dictionary, out: 
 		_hanger(m, bd, mx, spec.melee, by, nb, hips)
 	# --- Súng ---
 	if str(spec.gun) != "":
-		var gc: Dictionary = ArmsRig.GUN_CARRY[spec.gun_slot]
+		var gc: Dictionary = (ArmsRig.GUN_CARRY[spec.gun_slot] as Dictionary).duplicate()
+		if twin and str(spec.gun_slot) == "lung2":
+			gc["gap"] = float(gc.gap) + 0.036
 		var gx := _place(bd, gc, spec.gun)
 		out["gun"] = gx
 		out["gun_bone"] = gc.bone
@@ -432,7 +449,8 @@ static func _compose(bd: Dictionary, spec: Dictionary, shapes: Dictionary, out: 
 		if not remap.has(bi):
 			remap[bi] = binds.size()
 			if bi >= nb:
-				binds.append([B_MELEE if bi == nb else B_GUN, ((out["melee"] if bi == nb else out["gun"]) as Transform3D).affine_inverse()])
+				var extra: Array = [[B_MELEE, "melee"], [B_GUN, "gun"], [B_MELEE2, "melee2"]][bi - nb]
+				binds.append([extra[0], (out[extra[1]] as Transform3D).affine_inverse()])
 			else:
 				binds.append([names[bi], bd.poses[bi]])
 		m.bones[i] = remap[bi]
@@ -501,7 +519,7 @@ static func _pouch(m: ArmsMesh, at: Vector3, out: Vector3, rig: Array) -> void:
 static func _hanger(m: ArmsMesh, bd: Dictionary, mx: Transform3D, id: String, by: float, b_sheath: int, _hips: int) -> void:
 	if id == "dao" or id == "riu":
 		return
-	var b: Dictionary = Weapons.BLADE[id]
+	var b: Dictionary = Weapons.BLADE[Weapons.blade_key(id)]
 	var mouth := mx * Vector3(0, 0, float(b.mouth) + 0.028)
 	var mid := mx * Vector3(0, Weapons.bow_at(id, 0.36), 0.36)
 	m.use(ArmsMesh.HIDE)

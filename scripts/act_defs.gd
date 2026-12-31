@@ -56,8 +56,8 @@ static func _wait_l(t: float) -> Array:
 
 static func _pull_cfg(h: Human) -> Dictionary:
 	if _slot(h) == "lung":
-		return {"dir": Vector3(-0.25, 0.92, 0.30), "max": 0.52 if h.melee_id == "kiem_dai" else 1.0}
-	match h.melee_id:
+		return {"dir": Vector3(-0.25, 0.92, 0.30), "max": 0.52 if Weapons.base(h.melee_id) == "kiem_dai" else 1.0}
+	match Weapons.base(h.melee_id):
 		"riu": return {"dir": Vector3(-0.42, 0.86, 0.30), "max": 1.0}
 		"dao": return {"dir": Vector3(-0.80, 0.20, 0.56), "max": 1.0}
 		"kiem_dai": return {"dir": Vector3(-0.66, 0.60, 0.46), "max": 0.90}
@@ -68,7 +68,7 @@ static func _pull_cfg(h: Human) -> Dictionary:
 static func _hold_sheath(h: Human, t0: float, t1: float, t2: float) -> Array:
 	if _slot(h) != "hong" or h.melee_id in ["dao", "riu"]:
 		return []
-	var z: float = float(Weapons.BLADE[h.melee_id].mouth) + 0.075
+	var z: float = float(Weapons.BLADE[Weapons.blade_key(h.melee_id)].mouth) + 0.075
 	return [a(0.0), k(t0, "m", Vector3(-0.011, 0.0, z), Vector3(0, -1, 0), Vector3(1, 0, 0), 0.75, true), k(t1, "m", Vector3(-0.011, 0.0, z), Vector3(0, -1, 0), Vector3(1, 0, 0), 0.75, true), a(t2)]
 
 
@@ -249,8 +249,8 @@ static func load_gun(h: Human, dur: float, low := false) -> Dictionary:
 	var rig := h.arms()
 	var act := h.acts()
 	var muz: Vector3 = g.muzzle
-	var small := h.gun_id == "sung_ngan"
-	var long_ := h.gun_id == "sung_truong"
+	var small := Weapons.base(h.gun_id) == "sung_ngan"
+	var long_ := Weapons.base(h.gun_id) == "sung_truong"
 	var rod_len: float = float(g.rod[2]) - float(g.rod[1])
 	var d := {"name": "reload", "kind": "reload", "dur": 1.0, "in": 0.03, "out": 0.12, "low": low}
 	# Hai thế cầm: `lv` mồi thuốc (súng ngang tầm bụng, ổ khoá ngửa ra trước mặt) rồi `up` nhồi (nòng dựng lên, súng dài thì

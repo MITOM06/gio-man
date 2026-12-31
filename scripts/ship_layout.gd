@@ -623,6 +623,8 @@ static func _plan(p: Dictionary) -> Dictionary:
 		for rm: Dictionary in room_list:
 			if int(rm.level) == 1 and str(rm.kind) == "cabin":
 				bay = {"level": 1, "z0": float(rm.z0) + BAY_HALL, "z1": float(rm.z1)}
+				# AT1.8: hai phòng đã có vách và cửa riêng, vách khoang có khe ngay phía trước là thừa: bỏ.
+				wall_list = wall_list.filter(func(w: Dictionary) -> bool: return int(w.level) != 1 or absf(float(w.z) - float(rm.z0)) > 0.01)
 	var out := {"stairs": stair_list, "ranges": ranges, "rooms": room_list, "walls": wall_list, "cabin": cab, "doors": door_list,
 		"bay": bay}
 	_cache[key] = out

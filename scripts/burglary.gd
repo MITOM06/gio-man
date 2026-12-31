@@ -89,7 +89,11 @@ static func book() -> Dictionary:
 
 static func clean_save(v: Variant) -> Dictionary:
 	var d: Dictionary = v if v is Dictionary else {}
-	var out := {"rob": {}, "open": {}, "broken": {}, "sack": [], "picks": 3}
+	var out := {"rob": {}, "open": {}, "broken": {}, "sack": [], "picks": 3, "clues": []}
+	if d.get("clues") is Array:
+		for c: Variant in d["clues"]:
+			if c is Dictionary and c.has_all(["id", "x", "y", "z", "day"]):
+				(out["clues"] as Array).append(c)
 	if d.get("picks") is float or d.get("picks") is int:
 		out["picks"] = clampi(int(d["picks"]), 0, PICK_MAX)
 	for k: String in ["open", "broken"]:
@@ -1465,6 +1469,45 @@ func _begin(L: Dictionary, kind: String, dur: float, anim: String, at: Vector3, 
 		_ch.human.restart(anim, 0.15)
 
 
+## AT2.9: đang phá / cạy / nậy cửa mà lính đứng gần đó thì nó nghe thấy, tới ngăn: việc bị cắt ngang, lên truy nã. Phá cửa ồn
+## nên lính ở xa hơn cũng biết; cạy khoá êm, phải sát bên mới nghe. Trả true nếu vừa bị ngăn.
+const STOP_R := {"pha": 16.0, "cay": 6.0, "nay": 7.0}
+var _stop_t := 0.0
+
+
+func _guard_stop(a: Dictionary, delta: float) -> bool:
+	var r := float(STOP_R.get(str(a["kind"]), 0.0))
+	if r <= 0.0 or _ch.hidden:
+		return false
+	var p := _ch.global_position
+	for cr_v: Variant in world.get("crowds"):
+		var cr := cr_v as Crowd
+		if not cr.visible or not cr.ready_done:
+			continue
+		for c_v: Variant in cr.people:
+			if not is_instance_valid(c_v) or not _is_guard(c_v):
+				continue
+			var c := c_v as Crowd.Citizen
+			if c == unaware or c.dead or not c.visible or c is HallCrowd.Clerk and ((c as HallCrowd.Clerk).ko_t > 0.0 or (c as HallCrowd.Clerk).state in ["ngu", "day"]):
+				continue
+			if c.global_position.distance_to(p) > r or absf(c.global_position.y - p.y) > 2.5 \
+					or not bool(world.call("line_clear", c.global_position + Vector3(0, 1.55, 0), p + Vector3(0, 1.2, 0))):
+				continue
+			if _stop_t <= 0.0:
+				_face(c, p)               # quay lại nhìn trước khi quát
+			_stop_t += delta
+			if _stop_t < 0.7:
+				return false
+			_stop_t = 0.0
+			_stop_act()
+			Game.say(tr("“Dừng tay! Tránh xa cái cửa đó ra!”"))
+			log_.append(["ngan", a["kind"]])
+			caught(c, cr)
+			return true
+	_stop_t = 0.0
+	return false
+
+
 func _stop_act() -> void:
 	var a := _act
 	_act = {}
@@ -1492,6 +1535,8 @@ func _step_act(delta: float) -> void:
 	var t := float(a["t"])
 	if a["kind"] == "treo":
 		_step_climb(a, t)
+		return
+	if _guard_stop(a, delta):
 		return
 	var to := (a["at"] as Vector3) - _ch.global_position
 	if _ch.deed.on:
@@ -1655,7 +1700,10 @@ func _pick_at(L: Dictionary, at: Vector3, lv: int, stand: Vector3, done: Callabl
 	lock.pick_broken.connect(func() -> void:
 		book()["picks"] = maxi(0, int(book()["picks"]) - 1)
 		log_.append(["gay"])
-		noise(_ch.global_position, 3.0, 0.25))
+		noise(_ch.global_position, 3.0, 0.25)
+		for cr: Variant in world.get("crowds"):
+			if not cr is HallCrowd and (cr as Crowd).visible and (cr as Crowd).ready_done:
+				(cr as Crowd).call_guards(_ch.global_position, 10.0))      # que gãy kêu khẽ: chỉ lính sát đó nghe
 	lock.done.connect(func(ok: bool) -> void:
 		if not ok:
 			Game.say(tr("Que cạy cuối cùng đã gãy."))
@@ -1693,13 +1741,13 @@ func bash(L: Dictionary, e: Dictionary) -> void:
 		book()["broken"][_key(L, e["k"])] = int(Game.day_count)
 		Sfx.play("wood_break", at, 2.0)
 		FX.impact(world, at, (L["xf"] as Transform3D).basis * (e["seg"] as Transform3D).basis * Vector3(0, 0, 1))
-		noise(at, 24.0, 2.0), {"slide": _ep(L, e, 0.0, 0.60), "tick": func(a: Dictionary, t: float, _d: float) -> void:
+		noise(at, 34.0, 2.0), {"slide": _ep(L, e, 0.0, 0.60), "tick": func(a: Dictionary, t: float, _d: float) -> void:
 			_crime = 1.5
 			if t > 0.5 and not a.has("bum"):
 				a["bum"] = true
 				Sfx.play("wood_break" if _axe() else "door_ram", at, 0.0, 0.85)
 				FX.kick(-0.02, 0.01)
-				noise(at, 18.0, 1.2)})
+				noise(at, 26.0, 1.2)})
 
 
 func pry(L: Dictionary, e: Dictionary) -> void:
@@ -1852,6 +1900,29 @@ func _take(L: Dictionary, q: Dictionary) -> bool:
 	return true
 
 
+## AT3.5: manh mối chỉ nhà nào thì đánh dấu đúng cái cửa đó: bản đồ tròn, la bàn, hải đồ và nhãn nổi ngay chỗ cửa.
+func _add_clue(isl: Island, h: Dictionary, k: String, key: bool) -> void:
+	var at := frame_of(isl, h).origin
+	for q: Array in HouseShell.plan(h["W"], h["D"], h["floors"], h["brick"], h["variant"], h["city"]):
+		if str(q[5]) == k:
+			at = frame_of(isl, h) * (HouseShell.seg_xf(h["W"], h["D"], q).origin - Vector3(0, HouseShell.FLOOR_Y, 0))
+	var list: Array = book()["clues"]
+	for c: Dictionary in list.duplicate():
+		if str(c["id"]) == str(h["id"]):
+			list.erase(c)
+	list.append({"id": str(h["id"]), "x": at.x, "y": at.y, "z": at.z, "day": int(Game.day_count) + 1, "key": key})
+
+
+## Các manh mối còn dùng được: [{pos, text, id}]. Quá ngày hoặc đã vào nhà đó thì bỏ.
+static func clues() -> Array:
+	var list: Array = book()["clues"]
+	for c: Dictionary in list.duplicate():
+		if int(Game.day_count) > int(c["day"]) or book()["rob"].has(c["id"]):
+			list.erase(c)
+	return list.map(func(c: Dictionary) -> Dictionary: return {"id": c["id"], "pos": Vector3(float(c["x"]), float(c["y"]), float(c["z"])),
+		"text": Loc.t("Cửa mở được bằng chìa") if bool(c.get("key", false)) else Loc.t("Cửa không khoá")})
+
+
 ## Thư hoặc chìa khoá chỉ sang một căn khác: căn đó không khoá trong hai ngày.
 func _tip(L: Dictionary, key: bool) -> Array:
 	var isl: Island = L["isl"]
@@ -1872,6 +1943,7 @@ func _tip(L: Dictionary, key: bool) -> Array:
 		if not key and q[5] in ["sau", "so"]:
 			k = q[5]
 	book()["open"][str(best["id"]) + ":" + k] = int(Game.day_count) + 1
+	_add_clue(isl, best, k, key)
 	var to := (best["at"] as Vector3) - (L["h"]["at"] as Vector3)
 	var dir := ["Bắc", "Đông Bắc", "Đông", "Đông Nam", "Nam", "Tây Nam", "Tây", "Tây Bắc"][posmod(int(roundf(atan2(to.x, -to.z) / (PI / 4.0))), 8)] as String
 	var n := int(roundf(to.length() / 0.75))

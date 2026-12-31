@@ -310,6 +310,31 @@ func max_speed() -> float:
 	return float(spec["speed"])
 
 
+## Gió với hướng mũi tàu: 1 = xuôi gió, 0 = gió ngang, -1 = ngược gió.
+func wind_along() -> float:
+	var f := forward()
+	return Vector2(f.x, f.z).normalized().dot(Waves.wind_dir())
+
+
+## AT2.1: xuôi gió chạy nhanh, ngược gió chạy chậm; tàu càng to (nhiều buồm, nặng) càng chịu gió. Buồm dọc đi ngược gió
+## đỡ hơn buồm vuông. Trời lặng ít khác, gió to khác nhiều.
+func wind_factor() -> float:
+	var a := wind_along()
+	var k := remap(heft, 0.7, 2.5, 0.20, 0.46) * (0.7 + 0.5 * clampf(Waves.wind, 0.0, 1.0))
+	if a >= 0.0:
+		return 1.0 + a * k * 0.65
+	return 1.0 + a * k * (1.0 if _square() else 0.6)
+
+
+var _rig := -1
+
+
+func _square() -> bool:
+	if _rig < 0:
+		_rig = 1 if (built["sails"] as Array).any(func(s: Dictionary) -> bool: return s["kind"] == "square") else 0
+	return _rig == 1
+
+
 func _physics_process(delta: float) -> void:
 	_update_guns(delta)
 	if not sinking:
@@ -334,6 +359,7 @@ func _physics_process(delta: float) -> void:
 		_sink_clear(delta)
 		return
 	var target: float = 0.0 if (anchored or boarded) else max_speed() * float(SAIL_FACTORS[sail_level]) * pace
+	target *= wind_factor()
 	# Tàu hỏng nặng thì chậm lại.
 	target *= lerpf(0.6, 1.0, clampf(hp / max_hp * 2.0, 0.0, 1.0))
 	# Buồm rách: hứng gió kém.

@@ -619,6 +619,10 @@ func _draw_marks() -> void:
 		ci.draw_circle(g, 9.0, Color(ChartIcons.PAPER, 0.9), true, -1.0, true)
 		ci.draw_arc(g, 9.0, 0, TAU, 24, ChartIcons.RED, 2.2, true)
 		ci.draw_circle(g, 3.0, ChartIcons.RED, true, -1.0, true)
+	for cl: Dictionary in Burglary.clues():
+		var h0 := to_px(Vector2((cl["pos"] as Vector3).x, (cl["pos"] as Vector3).z))
+		ci.draw_circle(h0, 7.0, Color(ChartIcons.PAPER, 0.9), true, -1.0, true)
+		ci.draw_colored_polygon(PackedVector2Array([h0 + Vector2(-5, 0), h0 + Vector2(0, -5), h0 + Vector2(5, 0), h0 + Vector2(3, 4), h0 + Vector2(-3, 4)]), Color(0.15, 0.42, 0.18))
 	for i in range(shown.size() - 1, -1, -1):
 		var it: Dictionary = shown[i]["it"]
 		var p: Vector2 = shown[i]["p"]

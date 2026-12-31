@@ -77,7 +77,7 @@ func one_ship(id: String) -> void:
 	await stand(s)
 	var arm: Armory = s.armory
 	ok(arm != null and arm.mine, id + " co_kho")
-	ok(arm.hanging().size() == 5 and not arm.hanging().has("kiem_cong") and not arm.hanging().has("sung_ngan"), "%s gia_treo_dung_mon %s" % [id, arm.hanging()])
+	ok(arm.hanging().size() == Weapons.MELEE_ORDER.size() + Weapons.GUN_ORDER.size() - 2 and not arm.hanging().has("kiem_cong") and not arm.hanging().has("sung_ngan"), "%s gia_treo_dung_mon %s" % [id, arm.hanging()])
 	ok(str(w._foot_opt.get("text", "")) == Loc.t("[F] Mở kho vũ khí"), "%s goi_y_F '%s'" % [id, w._foot_opt.get("text", "")])
 	await w._shot(id + "_sau_lung")
 	if OS.get_environment("GM_SHOT") != "":
@@ -105,7 +105,7 @@ func one_ship(id: String) -> void:
 	Game.melee = "dao"
 	Game.gun = "sung_loe"
 	Game.apply_save(d)
-	ok(Game.melee == "riu" and Game.gun == "sung_truong" and Game.arms_owned.size() == 7, id + " luu_nap")
+	ok(Game.melee == "riu" and Game.gun == "sung_truong" and Game.arms_owned.size() == Weapons.MELEE_ORDER.size() + Weapons.GUN_ORDER.size(), id + " luu_nap")
 	await w._shot(id + "_doi_xong")
 
 

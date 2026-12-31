@@ -283,6 +283,28 @@ static func _pay(go: int, sat: int, vai: int) -> bool:
 	return true
 
 
+## AT2.7: việc sửa ăn vào kho thì phải thấy. Miếng đầu báo lấy gì, xong việc báo tốn tổng bao nhiêu.
+static func _bill(job: Dictionary, what: String, go: int, sat: int, vai: int) -> void:
+	var b: Array = job.get("bill", [0, 0, 0])
+	var first := not job.has("bill")
+	job["bill"] = [int(b[0]) + go, int(b[1]) + sat, int(b[2]) + vai]
+	if first:
+		Game.say(Loc.t("%s: lấy %s trong kho (còn %s).") % [Loc.t(what), _mats([go, sat, vai]), _mats([int(Game.res["go"]) if go > 0 else 0, int(Game.res["sat"]) if sat > 0 else 0, int(Game.res["vai"]) if vai > 0 else 0], true)])
+
+
+static func _total(job: Dictionary) -> String:
+	return " " + Loc.t("Tốn %s.") % _mats(job["bill"]) if job.has("bill") else ""
+
+
+static func _mats(n: Array, zero := false) -> String:
+	var out: Array = []
+	var ids := ["go", "sat", "vai"]
+	for i in 3:
+		if int(n[i]) > 0:
+			out.append("%d %s" % [int(n[i]), Economy.res_name(ids[i]).to_lower()])
+	return ", ".join(out) if not out.is_empty() else ("0" if zero else "")
+
+
 static func _open(s: Ship, kind: String, job: Dictionary) -> void:
 	if (job.spots as Array).is_empty():
 		return
@@ -479,6 +501,7 @@ static func _work_hull(s: Ship, delta: float) -> void:
 				_warn(s, "hull", "Hết gỗ / sắt trong kho: thuỷ thủ không vá được thân tàu.")
 				return
 			s._hull_left = PATCH_WORK
+			_bill(job, "Vá thân tàu", PATCH_GO, PATCH_SAT, 0)
 			s.patches_used += 1
 		var use := minf(w, s._hull_left)
 		s._hull_left -= use
@@ -486,7 +509,7 @@ static func _work_hull(s: Ship, delta: float) -> void:
 		s.hp = minf(cap, s.hp + s.max_hp * HULL_PATCH * use / PATCH_WORK)
 	if s.hp >= cap - 0.001:
 		end_job(s, "hull")
-		Game.say("Thuỷ thủ đã vá thân tàu tạm được 40%. Vào xưởng ở cảng để sửa hết.")
+		Game.say(Loc.t("Thuỷ thủ đã vá thân tàu tạm được 40%. Vào xưởng ở cảng để sửa hết.") + _total(job))
 
 
 static func _work_sail(s: Ship, delta: float) -> void:
@@ -504,13 +527,14 @@ static func _work_sail(s: Ship, delta: float) -> void:
 				_warn(s, "sail", "Hết vải trong kho: không vá được buồm.")
 				return
 			s._sail_left = SAIL_WORK
+			_bill(job, "Vá buồm", 0, 0, SAIL_VAI * masts)
 		var use := minf(w, s._sail_left)
 		s._sail_left -= use
 		w -= use
 		set_tear(s, s.sail_tear - SAIL_STEP * use / SAIL_WORK)
 	if s.sail_tear <= 0.0:
 		end_job(s, "sail")
-		Game.say("Buồm đã vá lành.")
+		Game.say(Loc.t("Buồm đã vá lành.") + _total(job))
 
 
 static func _work_gun(s: Ship, delta: float) -> void:
@@ -529,6 +553,7 @@ static func _work_gun(s: Ship, delta: float) -> void:
 			_warn(s, "gun", "Hết sắt trong kho: thuỷ thủ không sửa được pháo hỏng.")
 			return
 		fx.paid = true
+		_bill(job, "Sửa pháo", 0, GUN_SAT, 0)
 	fx.prog = float(fx.prog) + w
 	if float(fx.prog) >= GUN_WORK:
 		s.gun_fix.erase(key)

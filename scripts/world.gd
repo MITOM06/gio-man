@@ -400,7 +400,8 @@ func _ready() -> void:
 	chart_keeper = ChartKeeper.new(self)
 	add_child(chart_keeper)
 
-	var start: Island = _port_island(Game.last_port)
+	Game.where = nearest_port
+	var start: Island = _port_island(Game.exit_port if Game.exit_port >= 0 else Game.last_port)
 	_spawn_player_ship(start.mooring)
 	_land_island = start
 	_enter_sail()
@@ -602,7 +603,7 @@ func nearby_ships(pos: Vector3, r: float) -> Array:
 ## Đang áp mạn: con tàu nằm sát mạn `side` của tàu s (để đu dây sang), hoặc null.
 func boarding_partner(s: Ship, side: float) -> Variant:
 	if _boarding.is_empty():
-		return null
+		return _prize_partner(s, side)
 	var e: Ship = _boarding["enemy"]
 	var bside: float = _boarding["side"]
 	# Đang kéo móc mà còn xa hay còn lệch hàng thì chưa đu dây sang được.
@@ -613,6 +614,33 @@ func boarding_partner(s: Ship, side: float) -> Variant:
 	if s == e and side == -bside:
 		return player_ship
 	return null
+
+
+## AT3.1: hết trận rồi, tàu vừa chiếm còn cháy sát mạn: vẫn leo qua leo lại được cho tới khi nó nổ.
+func _prize_partner(s: Ship, side: float) -> Variant:
+	var d := doomed_near()
+	if d == null or (s != player_ship and s != d.ship):
+		return null
+	var to := (d.ship if s == player_ship else player_ship).global_position - s.global_position
+	if signf(to.dot(s.right())) != side:
+		return null
+	return d.ship if s == player_ship else player_ship
+
+
+## Tàu vừa chiếm đang cháy nằm sát mạn tàu mình (null nếu không có).
+func doomed_near() -> DoomedFuse:
+	for e_v: Variant in enemies:
+		if is_instance_valid(e_v) and (e_v as Ship).has_meta("doomed"):
+			var d := (e_v as Ship).get_meta("doomed") as DoomedFuse
+			if d != null and d.beside(player_ship):
+				return d
+	return null
+
+
+## Vừa phóng từ tàu cháy về: đứng trên boong tàu mình, sát mạn phía side.
+func land_on_own_deck(side: float) -> void:
+	var g := ShipLayout.gangway(player_ship.prof, side)
+	_enter_deck(g - Vector3(side * 0.8, 0, 0), side * PI * 0.5)
 
 
 ## Nhân vật vừa lên một con tàu (đáp xuống boong / bám mạn).
@@ -698,6 +726,18 @@ func terrain_height(p: Vector3) -> float:
 	return h if h > -9.5 or sea_floor == null else sea_floor.at(p.x, p.z)
 
 
+## Mặt đứng được của người đi bộ có độ cao chân `from`: đất, hoặc mặt cầu tàu nếu chân đang ngang tầm cầu (đứng dưới bãi
+## cạnh cầu thì không nhảy vọt lên). Tàu thuyền không dùng hàm này: với tàu, cầu tàu không phải là cạn.
+func walk_height(p: Vector3, from := INF) -> float:
+	var h := terrain_height(p)
+	if h >= Island.PIER_Y or from < Island.PIER_Y - 0.6:
+		return h
+	for isl: Island in islands:
+		if isl.has_port and absf(isl.position.x - p.x) < isl.bound + 90.0 and absf(isl.position.z - p.z) < isl.bound + 90.0 and isl.on_pier(p.x, p.z):
+			return Island.PIER_Y
+	return h
+
+
 ## Như trên nhưng không tính đáy biển khơi (trả -30): đủ và rẻ cho việc lái tàu tránh cạn.
 ## bare: chỉ đất đá, bỏ sàn nhà / gác trong công trình (dò vách leo được: sàn gác sau tường không phải vách đất).
 func land_height(p: Vector3, bare := false) -> float:
@@ -728,6 +768,10 @@ func is_open_sea(p: Vector3, margin: float) -> bool:
 
 
 ## Đang trên xuồng săn.
+func on_shore() -> bool:
+	return mode == Mode.FOOT and character.active and character.ship == null and character.level != "dive"
+
+
 func hunting() -> bool:
 	return hunt != null and bool(hunt.get("active"))
 
@@ -2925,6 +2969,15 @@ func _update_kegs() -> void:
 			continue
 		left = minf(left, k.time_left())
 		aboard = aboard or (is_instance_valid(k.ship) and character.ship == k.ship)
+	if left == INF and not _dead and _boarding.is_empty():
+		for e_v: Variant in enemies:
+			if is_instance_valid(e_v) and (e_v as Ship).has_meta("doomed") and not (e_v as Ship).sinking:
+				var df := (e_v as Ship).get_meta("doomed") as DoomedFuse
+				if df != null and (character.ship == e_v or (e_v as Ship).global_position.distance_to(player_ship.global_position) < 260.0):
+					var sec := int(ceilf(df.time_left()))
+					hud.set_fuse(tr("Tàu địch nổ sau %d:%02d") % [sec / 60, sec % 60])
+					_eject_from_sinking()
+					return
 	if left == INF or _dead:
 		hud.set_fuse("")
 	elif aboard:
@@ -3311,6 +3364,56 @@ func _mate_steer(s: Ship, foe: Ship) -> void:
 	s.rudder = s.helm_for(fwd.signed_angle_to(want, Vector3.UP), 2.0)
 
 
+const SHUN_IN := 520.0           # né: địch vào gần chừng này là bẻ lái tránh...
+const SHUN_OUT := 700.0          # ... ra xa hơn chừng này mới thôi
+const SHUN_PLAN := 470.0         # vẽ hải trình vòng qua tàu địch cách ít nhất chừng này
+var _shunning := false
+var _resume := {}                # hải trình đang đi dở lúc rẽ vào đánh: đánh xong đi tiếp
+
+
+## AT3.3, lệnh "né từ xa": tránh mọi tàu địch ở gần, vẫn cố đi về phía điểm đến. Trả false nếu không có gì phải né.
+func _mate_shun(s: Ship) -> bool:
+	var p := s.global_position
+	var push := Vector3.ZERO
+	var near := INF
+	for e_v: Variant in enemies:
+		if not is_instance_valid(e_v) or not _is_foe(e_v):
+			continue
+		var away := p - (e_v as Ship).global_position
+		away.y = 0.0
+		var d := maxf(away.length(), 1.0)
+		if d < SHUN_OUT:
+			near = minf(near, d)
+			push += away / d * (1.0 - d / (SHUN_OUT + 60.0))
+	if near > (SHUN_OUT if _shunning else SHUN_IN) or push.length() < 0.01:
+		if _shunning:
+			_shunning = false
+			_auto_heading = s.rotation.y
+			_course_t = 0.0           # vẽ lại đường từ chỗ mới
+		return false
+	if not _shunning:
+		_shunning = true
+		Game.say(tr("Thuyền phó bẻ lái né tàu địch."))
+	var want := push.normalized()
+	if course_goal != null:
+		var to := (course_goal as Vector3) - p
+		to.y = 0.0
+		if near > 260.0 and to.length() > 1.0:
+			want = (want + to.normalized() * 0.55).normalized()
+	var fwd := s.forward()
+	var look := maxf(1.0, s.heft)
+	# Đất chắn hướng tránh: xoay dần sang hai bên tới khi thấy nước sâu.
+	for turn: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3]:
+		var w := want.rotated(Vector3.UP, turn)
+		if terrain_height(p + w * 90.0 * look) < -4.5 and terrain_height(p + w * 180.0 * look) < -4.5:
+			want = w
+			break
+	s.anchored = false
+	s.sail_target = 2
+	s.rudder = s.helm_for(fwd.signed_angle_to(want, Vector3.UP), 2.0)
+	return true
+
+
 var ship_guard: ShipGuard        # AE8: lo con tàu khi thuyền trưởng đi vắng
 
 
@@ -3329,12 +3432,23 @@ func _autopilot() -> void:
 		foe = _mate_pick_foe(dt)
 		_mate_fire(s, foe, dt)
 		_mate_stern(s)
+		if Game.mate_order == "ne":
+			foe = null
+			_mate_foe = null
 	if foe == null and _mate_foe != null:
 		# Hết địch: giữ hướng đang chạy, không quay về hướng cũ.
 		_auto_heading = s.rotation.y
 		s.sail_target = mini(s.sail_target, 1)
 		if character.ship == s:
-			Game.say(tr("Hết địch trong tầm, người lái giữ hướng."))
+			if _resume.is_empty():
+				Game.say(tr("Hết địch trong tầm, người lái giữ hướng."))
+			else:
+				course_goal = _resume["goal"]
+				course_name = str(_resume["name"])
+				_goal_port = bool(_resume["port"])
+				_course_t = 0.0
+				Game.say(tr("Hết địch trong tầm, tàu đi tiếp tới %s.") % course_name)
+		_resume = {}
 		_mate_foe = null
 	if course_goal != null and character.ship != s:
 		clear_course()
@@ -3354,13 +3468,16 @@ func _autopilot() -> void:
 		return
 	if foe != null:
 		if _mate_foe == null:
+			_resume = {} if course_goal == null else {"goal": course_goal, "name": course_name, "port": _goal_port}
 			clear_course()
 			Game.say(tr("Thuyền phó cầm lái, đưa tàu vào đánh!") if mate_ready() else tr("Người lái đưa tàu vào đánh!"))
 		_mate_foe = foe
 		_mate_steer(s, foe)
 		return
+	if Game.mate_order == "ne" and character.ship == s and _mate_shun(s):
+		return
 	if course_goal != null:
-		_follow_course(s)
+		_follow_course(s, Game.mate_order == "ne")
 		return
 	var p := s.global_position
 	var fwd := s.forward()
@@ -3408,6 +3525,11 @@ func _plan_course() -> Array:
 	for fo: Node3D in forts:
 		if is_instance_valid(fo) and bool(fo.call("is_hostile")):
 			avoid.append({"pos": fo.global_position, "r": Fort.GUN_RANGE + 40.0})
+	if Game.mate_order == "ne":
+		for e_v: Variant in enemies:
+			if is_instance_valid(e_v) and _is_foe(e_v) and (e_v as Ship).global_position.distance_to(player_ship.global_position) > SHUN_PLAN + 30.0 \
+					and (e_v as Ship).global_position.distance_to(course_goal) > SHUN_PLAN + 30.0:
+				avoid.append({"pos": (e_v as Ship).global_position, "r": SHUN_PLAN})
 	_course_t = 6.0
 	var s := player_ship
 	var from := s.global_position
@@ -3945,7 +4067,11 @@ func _on_enemy_damaged(ship: Ship, _amount: float) -> void:
 	if ship.has_meta("spared"):
 		ship.remove_meta("spared")      # đã tha mà lại bắn: nó thôi tin, đánh lại như thường
 	if ship.faction == "merchant":
-		_add_notoriety(0.06, tr("bắn tàu buôn"), ship.nation)
+		# AT2.2: bắn một tàu thì cả trận chỉ tính tới 0,3, không phải mỗi viên đạn một tội.
+		var shot := float(ship.get_meta("shot_heat", 0.0))
+		if shot < 0.3:
+			ship.set_meta("shot_heat", shot + 0.03)
+			_add_notoriety(0.03, tr("bắn tàu buôn"), ship.nation)
 		if convoy.ships.has(ship):
 			for mate: Variant in convoy.ships:      # cả đoàn cùng hoảng, không chỉ chiếc trúng đạn
 				if is_instance_valid(mate) and (mate as Ship).faction == "merchant":
@@ -4184,6 +4310,8 @@ func _respawn() -> void:
 		_land_island = port
 		_shoo_enemies()
 		Game.say(tr("Bạn dạt về %s. Mất %s vàng để trục vớt và sửa tàu.") % [str(port.def["port"]), HUD.fmt(lost)])
+		if bounty.drowned():
+			Game.say(tr("Ai cũng tin bạn đã chết theo tàu. Lệnh truy nã được gỡ hết."))
 		_port_relief()
 	else:
 		Game.say(tr("Thuỷ thủ kéo bạn về tàu. Mất %s vàng.") % HUD.fmt(lost))
@@ -4538,6 +4666,7 @@ func _start_boarding(e: Ship, haul := false, by_foe := false) -> void:
 	_music("music_combat")
 	if haul:
 		_start_haul(e, side, by_foe)
+		cutscene.play_scene("hooked" if by_foe else "hook", e, side)
 		return
 	var g := ShipLayout.gangway(s.prof, side)
 	_enter_deck(g - Vector3(side * 0.8, 0, 0), -side * PI * 0.5)
@@ -4707,6 +4836,9 @@ func _check_boarding() -> void:
 	var shot := Ammo.loot(int(e.spec["guns"]))
 	if shot != "":
 		Game.say(tr("Thu đạn từ kho tàu địch: %s.") % shot)
+	var small := Bullets.loot((_boarding.get("foes", []) as Array).size())
+	if small != "":
+		Game.say(tr("Nhặt đạn súng tay: %s.") % small)
 	_plunder = {"reward": reward, "faction": e.faction, "nation": e.nation, "tier": int(e.get_meta("tier", 0))}
 	cutscene.after_surrender()
 
@@ -5372,6 +5504,32 @@ func _find_stealth_target() -> Fighter:
 	return best
 
 
+## Đổi loại đạn cho khẩu súng tay: viên đang nằm trong nòng phải lấy ra, nạp lại từ đầu.
+func _next_bullet() -> void:
+	var k := Bullets.next(Game.gun)
+	if k == "":
+		Game.say(tr("Không còn loại đạn nào khác cho %s.") % tr(str(Weapons.GUNS[Game.gun].name)).to_lower())
+		return
+	character.gun_changed()
+	character.reload_full = float(Weapons.GUNS[Game.gun].reload) * Economy.reload_mult()
+	character.reload_t = character.reload_full
+	Game.say(tr("Nạp %s (còn %d viên).") % [tr(str(Bullets.INFO[k].name)).to_lower(), Bullets.count(k)])
+
+
+## Quanh đây có địch chưa hay biết gì, và chưa ai đang đánh mình: lúc rình được (AT1.3).
+func _unaware_near(r: float) -> bool:
+	var seen := false
+	for c_v: Variant in foes_of(character):
+		var f := c_v as Fighter if is_instance_valid(c_v) else null
+		if f == null or not f.alive or f.position.distance_to(character.space_pos()) > r:
+			continue
+		if f.state == "combat":
+			return false
+		if f.state in ["idle", "patrol", "suspicious"] and f.meter < 0.9:
+			seen = true
+	return seen
+
+
 func _add_opt(best: Array, d: float, radius: float, opt: Dictionary) -> void:
 	if d < radius and d < float(best[0]):
 		best[0] = d
@@ -5588,6 +5746,10 @@ func _update_foot() -> void:
 					var tp: Vector3 = ct.pos
 					if absf(lp.y - tp.y) < 0.8 and (ShipLayout.in_cabin(pr, lp) if bool(ct.cabin) else ch.level == "hold"):
 						_add_opt(best, Vector2(lp.x - tp.x, lp.z - tp.z).length() - float(ct.r), 0.85, {"type": "chart", "text": tr("[F] Xem hải đồ")})
+	if ch.ship != null and ch.ship != player_ship:
+		var pz := PrizeSearch.option(ch)
+		if not pz.is_empty():
+			_add_opt(best, float(pz["d"]), 1.0, pz)
 	_foot_opt = best[1]
 	# AH6: rời bánh lái, đứng đâu trên boong cũng bấm F đổ bộ / xuống xuồng săn được, miễn không sát việc nào khác.
 	if _foot_opt.is_empty() and ch.level == "deck" and ch.ship == player_ship and not ShipLayout.in_cabin(player_ship.prof, ch.local):
@@ -5636,6 +5798,8 @@ func _update_foot() -> void:
 		var note := _ship_note(ch)
 		if note != "":
 			lines.append(note)
+		if not ch.crouching and _unaware_near(16.0):
+			lines.append(tr("[C] Cúi rình tới gần  ·  tới sau lưng bấm F: hạ gục"))
 		hud.set_prompt("\n".join(lines))
 
 
@@ -5741,6 +5905,29 @@ func _interact() -> void:
 		character.deed.start(str(g["k"]), g, _interact_do.bind(opt))      # kết quả tính lúc tay chạm vật
 
 
+## Cúi lục đồ trên tàu vừa chiếm: mất PrizeSearch.DUR giây, bị đánh hay tàu nổ giữa chừng thì thôi.
+func _search_prize(o: Dictionary) -> void:
+	var ch := character
+	var s := ch.ship
+	var to: Vector3 = (o["spot"] as Vector3) - ch.local
+	if Vector2(to.x, to.z).length() > 0.05:
+		ch.yaw = atan2(to.x, to.z)
+	ch.armed = false
+	ch.work_anim = Human.A_INTERACT
+	ch.human.restart(Human.A_INTERACT, 0.15)
+	Sfx.play("drawer", ch.global_position, -4.0)
+	var hp0 := ch.hp
+	await get_tree().create_timer(PrizeSearch.DUR, false).timeout
+	if ch.work_anim == Human.A_INTERACT:
+		ch.work_anim = ""
+	if not is_instance_valid(s) or s.sinking or ch.ship != s or not ch.alive or ch.hp < hp0 - 0.5:
+		return
+	var text := PrizeSearch.take(s, str(o["key"]), str(o["kind"]))
+	if text != "":
+		Sfx.play("coins_big", ch.global_position, -4.0)
+		Game.say(text)
+
+
 func _interact_do(opt: Dictionary) -> void:
 	_foot_opt = opt
 	var ch := character
@@ -5749,6 +5936,8 @@ func _interact_do(opt: Dictionary) -> void:
 			if _foot_opt.has("any"):
 				_land_opt = _compute_land_option()      # trên boong không ai tính lại chỗ thả neo
 			landing.open_menu()
+		"prize":
+			_search_prize(_foot_opt)
 		"hunt":
 			var hz2: Dictionary = hunt.call("can_start")
 			if not hz2.is_empty():
@@ -6365,6 +6554,19 @@ func quit_to_menu() -> void:
 	get_tree().change_scene_to_file("res://menu.tscn")
 
 
+## Cảng gần người chơi nhất (theo bến đậu). Ghi vào save mỗi lần lưu.
+func nearest_port() -> int:
+	var best := -1
+	var bd := INF
+	var p := focus_position()
+	for i in islands.size():
+		var isl: Island = islands[i]
+		if isl.has_port and p.distance_to(isl.mooring.origin) < bd:
+			bd = p.distance_to(isl.mooring.origin)
+			best = i
+	return best
+
+
 func quit_game() -> void:
 	if is_instance_valid(player_ship):
 		Game.hp_frac = clampf(player_ship.hp / player_ship.max_hp, 0.05, 1.0)
@@ -6453,6 +6655,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_plant_by_hand()
 	elif hud.modal == "" and not _dead and mode == Mode.FOOT and gun_at.x >= 0 and event.is_action_pressed("ammo"):
 		cycle_ammo()      # đang đứng pháo: X đổi loại đạn như lúc cầm lái (không ăn thịt giữa lúc nhồi đạn)
+	elif hud.modal == "" and not _dead and mode == Mode.FOOT and event.is_action_pressed("ammo") and (character.aiming or character.human.weapon == "pistol"):
+		_next_bullet()    # đang cầm súng tay: X đổi loại đạn
 	elif hud.modal == "" and not _dead and mode == Mode.FOOT and event.is_action_pressed("eat") and wildlife != null:
 		use_meat()
 	elif hud.modal == "" and not _dead and mode == Mode.SAIL:
@@ -8844,23 +9048,21 @@ func _test_boarding2() -> void:
 		var near0 := near_s.hp
 		var far0 := far_s.hp
 		var mine0 := player_ship.hp
-		# Đứng sát bên: lâu mấy cũng không nổ.
-		await _wait(40.0)
-		ok.call(is_instance_valid(e) and not e.sinking and e.has_meta("doomed") and e.boarded, "dung_gan_lau_khong_no")
+		# AT3.1: chưa hết một phút thì đứng sát bên cũng không nổ; hết giờ là nổ, tàu mình ở sát mất máu mà không chìm.
+		var fuse := e.get_meta("doomed") as DoomedFuse
+		await _wait(8.0)
+		ok.call(is_instance_valid(e) and not e.sinking and e.boarded, "chua_het_gio_chua_no")
 		ok.call(player_ship.hp == mine0, "chua_no_thi_chua_mat_mau")
+		ok.call(boarding_partner(player_ship, 1.0 if (e.global_position - player_ship.global_position).dot(player_ship.right()) > 0.0 else -1.0) == e, "con_leo_sang_duoc")
 		if OS.get_environment("GM_SHOT") != "":
 			var cam := _b2_cam(e, 34.0, 14.0)
 			cam.look_at_from_position(e.global_position + Vector3(-36, 16, 30), e.global_position + Vector3.UP * 6.0, Vector3.UP)
 			await _wait(0.3)
 			await _shot("chay")
-		# Lùi dần ra: còn trong tầm thì chưa nổ, qua khỏi tầm thì nổ.
 		var r := Blast.radius(e, DoomedFuse.BLAST_POWER)
-		player_ship.global_position.x = e.global_position.x - (r - 3.0 + player_ship.half_beam)
-		await _wait(1.0)
-		ok.call(is_instance_valid(e) and not e.sinking, "con_trong_tam_chua_no")
-		player_ship.global_position.x = e.global_position.x - (r + 2.0 + player_ship.half_beam)
+		fuse.t = DoomedFuse.FUSE - 1.0
 		var waited := 0.0
-		while is_instance_valid(e) and not e.sinking and waited < 3.0:
+		while is_instance_valid(e) and not e.sinking and waited < 5.0:
 			await _wait(0.1)
 			waited += 0.1
 		if OS.get_environment("GM_SHOT") != "":
@@ -8868,8 +9070,8 @@ func _test_boarding2() -> void:
 			await _shot("no")
 		await _wait(0.5)
 		print("BOARD2 blast r=", snappedf(r, 0.1), " after=", snappedf(waited, 0.1), "s mine ", int(mine0), "->", int(player_ship.hp), " near ", int(near0), "->", int(near_s.hp), " far ", int(far0), "->", int(far_s.hp))
-		ok.call(waited < 1.0, "ra_xa_thi_no")
-		ok.call(player_ship.hp == mine0, "tau_minh_o_xa_khong_sao")
+		ok.call(waited > 0.5 and waited < 2.0, "het_gio_thi_no")
+		ok.call(player_ship.hp < mine0 and player_ship.hp >= mine0 - player_ship.max_hp * DoomedFuse.MINE_CAP - 1.0 and not player_ship.sinking, "tau_minh_mat_mau_khong_chim")
 		ok.call(near_s.hp < near0 and far_s.hp == far0, "gan_mat_mau_xa_khong_sao")
 		# Vẫn có thể nhặt lẻ vài chục vàng từ lính chết vì sóng nổ; phần thưởng đánh chìm thì hàng trăm trở lên.
 		ok.call(Game.gold - g0 < 100 and Game.sunk_count == sunk0, "no_khong_tinh_thuong_lan_hai")
@@ -9077,6 +9279,8 @@ func _run_scenario() -> void:
 			await load("res://tools/dondich_test.gd").run(self)
 		"trau":
 			await (load("res://tools/trau_test.gd") as Script).call("run", self)
+		"at1":
+			await (load("res://tools/at1_test.gd") as Script).call("run", self)
 		"truyna":
 			await (load("res://tools/truyna_test.gd") as Script).call("run", self)
 		"dongtac":

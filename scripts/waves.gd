@@ -46,6 +46,11 @@ func main_dir() -> Vector2:
 	return Vector2(_dx[0], _dz[0])
 
 
+## Hướng gió đang thổi TỚI (xz). Đổi chậm quanh hướng sóng, lệch nhiều nhất chừng 50 độ (AT2.1).
+func wind_dir() -> Vector2:
+	return main_dir().rotated(sin(time * 0.0071) * 0.62 + sin(time * 0.0029 + 1.3) * 0.26)
+
+
 func height(x: float, z: float) -> float:
 	var h := 0.0
 	for i in _a.size():

@@ -1848,3 +1848,234 @@ msgstr "The crew are back aboard."
 
 msgid "Trên người chỉ có một món cận chiến và một khẩu súng. Muốn đổi thì tới kho vũ khí trong phòng thuyền trưởng."
 msgstr "You carry only one blade and one gun. To change them, go to the weapon rack in the captain's cabin."
+
+msgid "Tuần lộc"
+msgstr "Reindeer"
+
+msgid "Sói"
+msgstr "Wolf"
+
+msgid "Gấu trắng"
+msgstr "Polar bear"
+
+msgid "Cáo"
+msgstr "Fox"
+
+msgid "Thỏ"
+msgstr "Hare"
+
+msgid "Thuỷ thủ: %d / %d"
+msgstr "Crew: %d / %d"
+
+msgid "Xuôi gió  %+d%%"
+msgstr "Wind astern  %+d%%"
+
+msgid "Ngược gió  %+d%%"
+msgstr "Headwind  %+d%%"
+
+msgid "Gió ngang  %+d%%"
+msgstr "Crosswind  %+d%%"
+
+msgid "Ai cũng tin bạn đã chết theo tàu. Lệnh truy nã được gỡ hết."
+msgstr "Everyone believes you went down with your ship. All warrants are lifted."
+
+msgid "[C] Cúi rình tới gần  ·  tới sau lưng bấm F: hạ gục"
+msgstr "[C] Crouch and sneak up  ·  from behind press F: take down"
+
+msgid "Đạn chì"
+msgstr "Lead ball"
+
+msgid "Viên chì tròn, rẻ, dùng việc gì cũng được."
+msgstr "A plain lead ball: cheap and good for anything."
+
+msgid "Đạn đôi"
+msgstr "Double ball"
+
+msgid "Hai viên nhỏ một phát: gần thì đau hơn, xa thì toè."
+msgstr "Two small balls a shot: hits harder up close, scatters at range."
+
+msgid "Đạn thép"
+msgstr "Steel ball"
+
+msgid "Lõi thép, đau và bay xa. Đắt."
+msgstr "Steel core: hits hard, flies far. Expensive."
+
+msgid "Đạn chùm"
+msgstr "Buckshot"
+
+msgid "Tám viên bi chì toả đều."
+msgstr "Eight lead pellets in an even spread."
+
+msgid "Mảnh sắt vụn"
+msgstr "Scrap iron"
+
+msgid "Đinh, mảnh sắt nhồi đầy nòng: quét rộng cả đám ở sát bên."
+msgstr "Nails and scrap rammed to the muzzle: sweeps a whole crowd at arm's length."
+
+msgid "Đạn đặc"
+msgstr "Slug"
+
+msgid "Một viên to bằng quả trứng: biến súng loe thành súng bắn tầm trung."
+msgstr "One ball the size of an egg: turns the blunderbuss into a mid-range gun."
+
+msgid "Đạn chì dài"
+msgstr "Rifle ball"
+
+msgid "Đạn chuẩn của súng trường."
+msgstr "The musket's standard round."
+
+msgid "Đạn kèm bi"
+msgstr "Buck and ball"
+
+msgid "Một viên lớn kèm ba viên bi: dễ trúng ở gần, ra xa thì yếu."
+msgstr "One big ball and three pellets: easy hits up close, weak at range."
+
+msgid "Đạn thép dài"
+msgstr "Steel rifle ball"
+
+msgid "Lõi thép cho phát bắn tỉa từ rất xa."
+msgstr "Steel core for sniping from very far off."
+
+msgid "Hết đạn loại này: chuyển sang %s (còn %d viên)."
+msgstr "Out of these rounds: switching to %s (%d left)."
+
+msgid "Hết sạch đạn cho %s. Ghé cảng, tab Vũ khí mua thêm."
+msgstr "No rounds left for the %s. Buy more in port, Weapons tab."
+
+msgid "[X] Đổi loại đạn"
+msgstr "[X] Change rounds"
+
+msgid "hết đạn"
+msgstr "no rounds"
+
+msgid "Túi đạn đã đầy"
+msgstr "Pouch is full"
+
+msgid "%s  (%s)  ·  có %d/%d"
+msgstr "%s  (%s)  ·  %d/%d"
+
+msgid "%s  ·  %d vàng một viên"
+msgstr "%s  ·  %d gold a round"
+
+msgid "%s: lấy %s trong kho (còn %s)."
+msgstr "%s: took %s from the hold (%s left)."
+
+msgid "Tốn %s."
+msgstr "Used %s."
+
+msgid "Vá thân tàu"
+msgstr "Patching the hull"
+
+msgid "Vá buồm"
+msgstr "Mending the sails"
+
+msgid "Sửa pháo"
+msgstr "Repairing a gun"
+
+msgid "Nhặt đạn súng tay: %s."
+msgstr "Picked up rounds: %s."
+
+msgid "Không còn loại đạn nào khác cho %s."
+msgstr "No other rounds for the %s."
+
+msgid "“Dừng tay! Tránh xa cái cửa đó ra!”"
+msgstr "“Stop that! Get away from that door!”"
+
+msgid "Địch quăng móc sang tàu mình!"
+msgstr "The enemy is grappling us!"
+
+msgid "Quăng móc!"
+msgstr "Hooks away!"
+
+msgid "“Kéo nó lại đây! Không để thằng nào sống!”"
+msgstr "“Haul them in! Leave none alive!”"
+
+msgid "Kho thuốc súng bén lửa! Nhảy!"
+msgstr "The magazine's alight! Jump!"
+
+msgid "Tàu địch đang cháy xuống kho thuốc súng: một phút nữa nổ. Kịp thì leo sang lục đồ, không thì cho tàu ra xa."
+msgstr "The enemy ship is burning down to her magazine: one minute until she blows. Cross over and search her if you dare, or stand well clear."
+
+msgid "Lửa tới cửa kho thuốc súng rồi! Về tàu mau!"
+msgstr "The fire's at the magazine door! Back to the ship, quick!"
+
+msgid "Lục khoang thuyền trưởng"
+msgstr "Search the captain's cabin"
+
+msgid "Lục kho hàng"
+msgstr "Search the cargo hold"
+
+msgid "Lục kho thuốc súng"
+msgstr "Search the powder magazine"
+
+msgid "Lục bếp"
+msgstr "Search the galley"
+
+msgid "Lục rương thuỷ thủ"
+msgstr "Search the sailors' chests"
+
+msgid "Lục hòm đạn sàn pháo"
+msgstr "Search the gun deck lockers"
+
+msgid "Lục phòng giam"
+msgstr "Search the brig"
+
+msgid "Lục đồ trên boong"
+msgstr "Search the deck"
+
+msgid "%d vàng"
+msgstr "%d gold"
+
+msgid "Lục được %s."
+msgstr "Found %s."
+
+msgid "Chẳng còn gì đáng lấy ở đây."
+msgstr "Nothing worth taking here."
+
+msgid "Tàu địch nổ sau %d:%02d"
+msgstr "Enemy ship blows in %d:%02d"
+
+msgid "Thuyền phó bẻ lái né tàu địch."
+msgstr "The first mate turns to steer clear of the enemy."
+
+msgid "Hết địch trong tầm, tàu đi tiếp tới %s."
+msgstr "No enemies in range: resuming course to %s."
+
+msgid "Gặp tàu địch trên đường:"
+msgstr "Enemy ships on the way:"
+
+msgid "Đánh rồi đi tiếp"
+msgstr "Fight, then carry on"
+
+msgid "Né từ xa"
+msgstr "Steer clear"
+
+msgid "Cửa mở được bằng chìa"
+msgstr "Door your key opens"
+
+msgid "Cửa không khoá"
+msgstr "Unlocked door"
+
+msgid "Kiếm bản lớn"
+msgstr "Broadsword"
+
+msgid "Lưỡi to gấp đôi: chém chậm, trúng ai người đó lảo đảo"
+msgstr "Twice the blade: slow, but it staggers whoever it hits"
+
+msgid "Song kiếm"
+msgstr "Twin swords"
+
+msgid "Hai thanh kiếm dài, chém luân phiên hai tay, nhanh và dồn dập"
+msgstr "A pair of long swords, striking left and right in quick turn"
+
+msgid "Súng hai nòng"
+msgstr "Double-barrelled pistol"
+
+msgid "Một tay, bắn liền hai phát rồi mới phải nạp"
+msgstr "One-handed: two shots before you must reload"
+
+msgid "Súng kỵ binh"
+msgstr "Carbine"
+
+msgid "Hai tay, ngắn hơn súng trường: nạp nhanh hơn, tầm vừa"
+msgstr "Two-handed and shorter than the musket: faster to load, medium range"

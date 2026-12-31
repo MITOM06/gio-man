@@ -128,6 +128,17 @@ func _draw_top() -> void:
 				ci.draw_circle(c + pv, 4.5, Color(1.0, 0.85, 0.2))
 				ci.draw_arc(c + pv, 4.5, 0, TAU, 12, Color(0.2, 0.1, 0.0), 1.2)
 
+	# Nhà có manh mối: hình mái nhà xanh; ra ngoài tầm nhìn thì ghim ở vành.
+	for cl: Dictionary in Burglary.clues():
+		var hv0 := (Vector2((cl["pos"] as Vector3).x, (cl["pos"] as Vector3).z) - origin) / scale_m
+		if hv0.length() * scale_m > 400.0:
+			continue
+		var hv1 := c + hv0.limit_length(rad - 9.0)
+		var roof := PackedVector2Array([hv1 + Vector2(-6, 0), hv1 + Vector2(0, -6.5), hv1 + Vector2(6, 0), hv1 + Vector2(4, 0), hv1 + Vector2(4, 5.5), hv1 + Vector2(-4, 5.5), hv1 + Vector2(-4, 0)])
+		ci.draw_colored_polygon(roof, UIStyle.GREEN)
+		roof.append(roof[0])
+		ci.draw_polyline(roof, Color(0.05, 0.12, 0.05), 1.4, true)
+
 	for site: Node3D in world.get("dive_sites"):
 		var sd: Dictionary = site.get("def")
 		if not Game.wrecks.has(str(sd["id"])):

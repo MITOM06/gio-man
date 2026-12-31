@@ -32,6 +32,8 @@ static func splash(world: Node, src: Ship, at: Vector3, power: float) -> void:
 		var dmg_s := minf(base * k, o.max_hp * SHIP_CAP)
 		if o == player and src.has_meta("spare_player"):
 			dmg_s = minf(dmg_s, maxf(o.hp - o.max_hp * 0.05, 0.0))
+		if o == player and src.has_meta("mine_cap"):
+			dmg_s = minf(dmg_s, float(src.get_meta("mine_cap")))      # nổ hẹn giờ: đau nhưng không chìm (DoomedFuse)
 		o.weather_damage(dmg_s, o.global_position + side.limit_length(o.half_beam) + Vector3.UP * 2.0)
 		o.kick(signf(local.x) * -0.09 * k * power, 0.03 * k)
 		if o == player and hp0 - o.hp > 1.0:
@@ -53,6 +55,8 @@ static func splash(world: Node, src: Ship, at: Vector3, power: float) -> void:
 		var k3 := 1.0 - ch.global_position.distance_to(at) / (r + 8.0)
 		if k3 > 0.05:
 			var dmg := PLAYER_DMG * power * k3 * (0.35 if bool(ch.get("underwater")) else 1.0)
+			if src.has_meta("mine_cap") and ch.get("ship") == player:
+				dmg = minf(dmg, 18.0)      # đã về được tàu mình: be tàu che bớt
 			ch.call("blast_hit", at, dmg, minf(1.0, k3 * power))
 			var hud: Node = world.get("hud")
 			if hud != null and hud.has_method("blast_flash"):

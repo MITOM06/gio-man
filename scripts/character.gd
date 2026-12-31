@@ -11,6 +11,7 @@ extends CharacterBody3D
 
 ## Ba nhát nối nhau; nhát thứ ba địch không đỡ được.
 const COMBO: Array[String] = ["u2/Sword_Regular_A", "u2/Sword_Regular_B", "u2/Sword_Regular_C"]
+const COMBO_2: Array[String] = ["u2/Sword_Regular_A", "u2/Sword_Regular_A_Trai", "u2/Sword_Regular_B", "u2/Sword_Regular_B_Trai"]      # song kiếm: phải, trái luân phiên
 const SPRINT_TIME := 12.0      # chạy nước rút liền được chừng này giây
 const SWING_COST := 0.10
 const ROLL_COST := 0.15
@@ -873,7 +874,7 @@ func attack() -> void:
 	_atk_t = 0.0
 	_atk_hit = false
 	_slash_q = false
-	_combo = (_combo + 1) % COMBO.size() if _combo_t > 0.0 else 0
+	_combo = (_combo + 1) % _moves().size() if _combo_t > 0.0 else 0
 	_combo_t = 1.15
 	spend(SWING_COST)
 	# Kiếm còn trong vỏ: tay kéo kiếm ra ngay trong đà vung (lưỡi ra khỏi vỏ trước lúc chạm). Đang cầm súng: cất súng đã.
@@ -890,14 +891,14 @@ func attack() -> void:
 
 
 func _swing_anim() -> void:
-	var swing := COMBO[_combo]
+	var swing := _moves()[mini(_combo, _moves().size() - 1)]
 	human.restart(swing, 0.08, float(Human.STRIKE[swing]) / SWING_HIT * float(_blade().rate))
 
 
 ## Đà, trọng tâm, mắt nhìn đối thủ lúc cầm kiếm (SwordFeel).
 func _sword_feel(delta: float) -> void:
 	if _atk_t >= 0.0 and not _atk_hold and alive:
-		SwordFeel.strike(human, _atk_t / SWING_HIT, COMBO[_combo], 0.0 if _moving else 1.0)
+		SwordFeel.strike(human, _atk_t / SWING_HIT, _moves()[mini(_combo, _moves().size() - 1)], 0.0 if _moving else 1.0)
 	elif blocking and alive and human.armed_now() == "sword":
 		SwordFeel.brace(human, 0.0 if _moving else 1.0)
 	else:
@@ -921,8 +922,18 @@ func shoot() -> void:
 	if human.armed_now() != "pistol":
 		human.set_weapon("pistol", true)       # gọi thẳng từ mã (kịch bản): khỏi đợi động tác lấy súng
 	_shot_q = false
+	if not Bullets.spend(Game.gun):
+		_act_t = 0.3
+		Sfx.play("load_cock", global_position, -4.0)
+		var other := Bullets.next(Game.gun)
+		if other != "":
+			Game.say(tr("Hết đạn loại này: chuyển sang %s (còn %d viên).") % [tr(str(Bullets.INFO[other].name)).to_lower(), Bullets.count(other)])
+		else:
+			Game.say(tr("Hết sạch đạn cho %s. Ghé cảng, tab Vũ khí mua thêm.") % tr(str(_gun().name)).to_lower())
+		return
 	var gun := _gun()
-	if Game.gun == "sung_ngan" and Economy.level("gear", "sung") >= 1 and _barrel == 0:
+	var load := Bullets.stats(Game.gun, gun)
+	if (Game.gun == "sung_hai_nong" or Game.gun == "sung_ngan" and Economy.level("gear", "sung") >= 1) and _barrel == 0:
 		_barrel = 1
 		reload_full = 0.35
 	else:
@@ -940,13 +951,13 @@ func shoot() -> void:
 	FX.pistol_smoke(world, human.muzzle_position(), dir)
 	FX.kick(0.03 if bool(gun.two) else 0.022, randf_range(-0.008, 0.008))
 	Sfx.play("musket" if bool(gun.two) else "pistol", global_position, 1.0)
-	for i in int(gun.pellets):
+	for i in int(load.pellets):
 		var d := dir
-		var spread: float = gun.spread
+		var spread: float = load.spread
 		if spread > 0.0:
 			d = d.rotated(camera.global_transform.basis.x, randf_range(-spread, spread)).rotated(Vector3.UP, randf_range(-spread, spread))
 		# Camera đứng sau lưng vài mét nên cộng thêm vào tầm.
-		var end: Vector3 = world.call("player_shot", camera.global_position, d.normalized(), float(gun.dmg) * Wardrobe.mult("sung"), float(gun.range) + 2.0)
+		var end: Vector3 = world.call("player_shot", camera.global_position, d.normalized(), float(load.dmg) * Wardrobe.mult("sung"), float(load.range) + 2.0)
 		FX.tracer(world, human.muzzle_position(), end)
 
 
@@ -1029,6 +1040,10 @@ func _do_load(delta: float, moving: bool) -> void:
 		act.seek(1.0)
 		act.paused = false
 		loading = false
+
+
+func _moves() -> Array[String]:
+	return COMBO_2 if Weapons.pair(Game.melee) else COMBO
 
 
 func _blade() -> Dictionary:
@@ -1359,7 +1374,7 @@ func _physics_process(delta: float) -> void:
 					continue
 				to.y = 0.0
 				if to.length() < float(_blade().reach) and (to.length() < 0.8 or facing_dir().dot(to.normalized()) > 0.25):
-					if c is Fighter and (c as Fighter).try_parry(self, _combo == COMBO.size() - 1):
+					if c is Fighter and (c as Fighter).try_parry(self, _combo == _moves().size() - 1):
 						parried = true
 						continue
 					c.call("hurt", float(_blade().dmg) * Economy.melee_mult() * (0.7 if winded else 1.0), self, "sword")
@@ -1434,6 +1449,7 @@ func _physics_process(delta: float) -> void:
 		_do_sprit(delta, move, blocked)
 	else:
 		_move_ship(delta, move, spd, blocked)
+	_wriggle(delta, move)
 
 	# Hướng mặt.
 	if aiming:
@@ -2332,6 +2348,72 @@ func slide_to(at: Vector3) -> void:
 	position = at
 
 
+## Lọt vào góc hẹp không ra được (AT1.6). Giữ lại vết các chỗ vừa đi qua; bấm đi từ ba hướng trở lên mà hơn một giây vẫn chỉ
+## quanh quẩn một chỗ thì bước lui theo vết ra chỗ thoáng gần nhất. Đứng đẩy vào một bức tường thì chỉ một hướng: không tính.
+const PEN_R := 0.3
+const PEN_T := 1.1
+var _trail: Array = []           # [[tàu hoặc null, tầng, vị trí]] mới nhất ở cuối
+var _pen_at := Vector3.ZERO
+var _pen_t := 0.0
+var _pen_dirs := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0])
+
+
+func _wriggle(delta: float, move: Vector3) -> void:
+	if level not in ["land", "deck", "hold"]:
+		_trail.clear()
+		return
+	var here := local if ship != null else global_position
+	var lv := ShipLayout.deck_of(ship.prof, local) if ship != null else 0
+	if not _trail.is_empty() and _trail.back()[0] != ship:
+		_trail.clear()
+	if _trail.is_empty() or (_on_floor and here.distance_to(_trail.back()[2]) > 0.7):
+		_trail.append([ship, lv, here])
+		if _trail.size() > 12:
+			_trail.pop_front()
+	if here.distance_to(_pen_at) > PEN_R or not _on_floor:
+		_pen_at = here
+		_pen_t = 0.0
+		_pen_dirs.fill(0.0)
+		return
+	if move.length() < 0.3 or rolling or _atk_t >= 0.0 or _act_t > 0.0:
+		return
+	_pen_t += delta
+	_pen_dirs[posmod(roundi(atan2(move.x, move.z) / (PI * 0.25)), 8)] += delta
+	if _pen_t < PEN_T:
+		return
+	var ways := 0
+	for t: float in _pen_dirs:
+		ways += 1 if t > 0.12 else 0
+	if ways < 3:
+		return
+	for i in range(_trail.size() - 1, -1, -1):
+		var at: Vector3 = _trail[i][2]
+		if int(_trail[i][1]) == lv and here.distance_to(at) > 0.6 and here.distance_to(at) < 6.0 and _roomy(at):
+			_trail.resize(i + 1)
+			_pen_t = 0.0
+			_pen_dirs.fill(0.0)
+			if ship != null:
+				slide_to(at)
+			else:
+				_ease_human(clampf(here.distance_to(at) / 3.0, 0.15, 0.6))
+				global_position = at + Vector3(0, 0.05, 0)
+				velocity = Vector3.ZERO
+			return
+
+
+## Chỗ đứng tại at có đi được ít nhất hai hướng không.
+func _roomy(at: Vector3) -> bool:
+	var open := 0
+	for k in 8:
+		var d := Vector2.from_angle(TAU * k / 8.0) * 0.3
+		if ship != null:
+			var q := ShipLayout.walk(ship.prof, ship.obstacles, ship.built.get("obstacles_hold", []), at, d, true)
+			open += 1 if Vector2(q.x - at.x, q.z - at.z).length() > 0.2 else 0
+		else:
+			open += 0 if test_move(Transform3D(global_basis, at + Vector3(0, 0.12, 0)), Vector3(d.x, 0, d.y)) else 1
+	return open >= 2
+
+
 ## Đang tự tay nạp khẩu pháo có lỗ mồi ở vent; on = false: thôi.
 func prime_gun(vent: Transform3D, on: bool) -> void:
 	if human.act == null and not on:
@@ -2978,7 +3060,7 @@ func _update_anim() -> void:
 				_play_legs(Human.A_WALK)
 			else:
 				human.play(Human.A_SWORD_IDLE, 0.12)
-			var swing := COMBO[_combo]
+			var swing := _moves()[mini(_combo, _moves().size() - 1)]
 			human.set_upper(swing, 1.0, 0.0, _atk_t * float(Human.STRIKE[swing]) / SWING_HIT)
 		return
 	# Phát bắn: thân trên giật súng, chân vẫn theo di chuyển.
@@ -3254,6 +3336,14 @@ func _indoor_len(height: float, side: float, want: float) -> float:
 		got = d
 		prev = q
 		d += 0.15
+	# Dò mịn trong nấc cuối: trả đúng nấc 15 cm thì tàu lắc nhẹ là chiều dài nhảy qua lại một nấc.
+	var bad := minf(got + 0.15, want)
+	for i in 4:
+		var m := (got + bad) * 0.5
+		if ShipLayout.cam_ok(ship.prof, local, prev, from + basis.z * m):
+			got = m
+		else:
+			bad = m
 	return got
 
 
@@ -3324,10 +3414,31 @@ func _apply_cam(delta: float) -> void:
 	_guard_cam(want_len, k, delta)
 	# Camera sát sau gáy quá thì giấu người cho khỏi che kín màn hình.
 	var at_gun: Variant = world.get("swivel_at")          # đứng súng quay: góc nhìn thứ nhất
-	human.visible = (HouseCam.fade(human, arm.spring_length, delta) if _house > 0.0 else arm.spring_length > 0.85 and HouseCam.fade(human, 9.0, delta)) and (at_gun == null or int(at_gun) < 0) \
+	human.visible = (HouseCam.fade(human, arm.spring_length, delta) if _house > 0.0 else arm.spring_length > (0.75 if human.visible else 0.95) and HouseCam.fade(human, 9.0, delta)) and (at_gun == null or int(at_gun) < 0) \
 		and world.get("gun_aim_view") != true and world.get("stern_at") != true
 	FX.apply_shake(camera, true)
 	_level_cam()
+
+
+var _ship_wide := 0.0       # đã thoáng liên tục bao lâu (giây)
+
+
+## Tay máy trên tàu. Đo chỗ dừng ở đúng chiều dài muốn có (đo theo chiều dài đang có thì mỗi khung giãn ra một chút, chạm vách,
+## bị kéo về: rung không dứt). Vướng thì thu vào ngay, lệch vài cm vì tàu lắc thì đứng yên, thoáng một nhịp rồi mới giãn êm.
+func _ship_cam(head: Vector3, back: Vector3, want_len: float, delta: float) -> float:
+	var was := arm.spring_length
+	var goal := minf(want_len, CamGuard.clear_len(self, head, head + back * maxf(want_len, 0.0)))
+	if goal < was:
+		_ship_wide = 0.0
+		if was - goal < 0.05:
+			return was      # CamGuard chừa sẵn 20 cm quanh máy quay
+		return maxf(goal, minf(lerpf(was, goal, 1.0 - exp(-16.0 * delta)), goal + 0.10))
+	if goal - was < 0.05 and want_len - was > 0.05:
+		return was
+	_ship_wide += delta
+	if _ship_wide < 0.25 and goal < want_len - 0.05:
+		return was
+	return minf(goal, was + minf((goal - was) * (1.0 - exp(-6.0 * delta)), 4.0 * delta))
 
 
 ## Đặt camera: từ ngực (chắc chắn ở ngoài vật) ra đầu, rồi ra sau lưng; gặp vật thì dừng trước nó.
@@ -3348,15 +3459,17 @@ func _guard_cam(want_len: float, k: float, delta: float) -> void:
 		head = chest.move_toward(head, free)
 	var back := arm.global_basis.z.normalized()
 	var len := lerpf(arm.spring_length, want_len, k)
-	if _house > 0.0:
+	if ship != null:
+		len = _ship_cam(head, back, want_len, delta)
+	elif _house > 0.0:
 		len = HouseCam.step(self, head, arm.global_basis, arm.spring_length, want_len, delta)
 	else:
 		# Trên bờ, vừa bị mái hiên / tường chặn: giữ một nhịp rồi giãn chậm, không giãn ra cắt vào liên tục.
-		_cut_t = maxf(_cut_t - delta, 0.0) if ship == null else 0.0
+		_cut_t = maxf(_cut_t - delta, 0.0)
 		if _cut_t > 0.0:
 			len = minf(len, arm.spring_length + (0.0 if _cut_t > 0.9 else delta * 1.2))
 		var clear := CamGuard.clear_len(self, head, head + back * maxf(len, 0.0))
-		if clear < len - 0.02 and ship == null:
+		if clear < len - 0.02:
 			_cut_t = 1.2
 		len = minf(len, clear)
 	arm.spring_length = maxf(len, 0.0)
