@@ -10,7 +10,7 @@ const ADMIT := 0.6            # lúc yên: dưới mức này thì đi nằm
 const ADMIT_ALARM := 0.35     # đang báo động: chỉ người bị nặng mới rời vị trí
 const HEAL := 0.01            # hồi mỗi giây khi nằm giường (phần máu tối đa)
 const REST_HEAL := 0.001      # hồi mỗi giây khi không nằm, lúc không báo động
-const BEDS := [2, 2, 4, 6, 8]     # số giường tối đa theo số tầng dưới boong
+const BEDS := [2, 2, 4, 6, 8, 8]     # số giường tối đa theo số tầng dưới boong
 const BED_Y := 0.44           # mặt nệm cao hơn sàn
 const HALF_W := 0.4
 const HALF_L := 1.0
@@ -25,7 +25,7 @@ const MAT_Y := 0.09           # mặt chiếu cao hơn sàn (tàu nhỏ)
 
 static func build(cx: Dictionary) -> void:
 	var p: Dictionary = cx.p
-	var cap: int = BEDS[clampi(int(p.n), 0, 4)]
+	var cap: int = BEDS[clampi(int(p.n), 0, BEDS.size() - 1)]
 	var cots: Array = []
 	p["cots"] = cots
 	if not ShipLayout.sick_bay(p).is_empty():

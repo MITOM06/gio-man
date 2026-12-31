@@ -1,6 +1,6 @@
 class_name SmallIsles
 extends RefCounted
-## AS2 (30/12): sáu đảo nhỏ lấp vùng biển trống, mỗi đảo một nét riêng nhớ được: trạm đèn có nhà người gác, nhà cách ly
+## AS2 (30/12): đảo nhỏ lấp vùng biển trống, mỗi đảo một nét riêng nhớ được: trạm đèn có nhà người gác, nhà cách ly
 ## bỏ hoang, mỏ đá phiến có cần cẩu gỗ, xóm người sống trong vỏ tàu mắc cạn, tháp canh gãy bên vách biển, xóm hun khói cá.
 ## world.gd nối DEFS vào CUỐI world.islands (sau đảo lớn): save lưu last_port là số thứ tự. Thêm đảo mới thì thêm cuối DEFS.
 ## Chỗ đặt, người, đồ nhặt, biển tên đi chung đường với IsleSites (loại "small") và Waysides.
@@ -20,6 +20,25 @@ const DEFS := [
 		"tower": false, "quiet": true, "trees": 0.6, "palms": 0.3, "chests": 2, "chest_mult": 2.0},
 	{"id": "khoi_ca", "name": "Hòn Khói Cá", "x": -7000.0, "z": -9600.0, "r": 190.0, "h": 40.0, "seed": 743, "aspect": 1.5,  # no-tr
 		"camp": false, "quiet": true, "trees": 0.5, "palms": 0.0, "pine": true, "chests": 1, "chest_mult": 1.5},
+	# AT4.6 (31/12): sáu cảng ở những vùng biển mà trước đó cảng gần nhất cách 5 - 10 km.
+	{"id": "sao_mai", "name": "Đảo Sao Mai", "x": 19800.0, "z": -11900.0, "r": 300.0, "h": 52.0, "seed": 751, "aspect": 1.3,  # no-tr
+		"port": "Cảng Sao Mai", "port_angle": 150.0, "trees": 0.8, "palms": 0.2, "chests": 1, "chest_mult": 1.9,  # no-tr
+		"rumor": "Từ Sao Mai đi về tây là Đảo Hắc Thạch. Tàu buôn ở đây thà vòng thêm nửa ngày còn hơn đi ngang tầm súng của pháo đài đó."},
+	{"id": "canh_buom", "name": "Đảo Cánh Buồm", "x": 20300.0, "z": 2400.0, "r": 280.0, "h": 38.0, "seed": 757, "aspect": 1.5,  # no-tr
+		"port": "Cảng Cánh Buồm", "port_angle": 185.0, "trees": 0.7, "palms": 1.1, "chests": 1, "chest_mult": 1.8,  # no-tr
+		"rumor": "Đảo Đại Ngàn nằm phía tây nam. Rừng ở đó có đền cổ, và có cả người canh đền cầm dao."},
+	{"id": "gio_tuyet", "name": "Đảo Gió Tuyết", "x": -5200.0, "z": -12300.0, "r": 290.0, "h": 48.0, "seed": 761, "kind": "snow",  # no-tr
+		"port": "Cảng Gió Tuyết", "port_angle": 75.0, "chests": 1, "chest_mult": 1.7,  # no-tr
+		"rumor": "Đi về đông gặp mặt biển đóng băng. Ba con tàu kẹt ở đó đã nhiều mùa, đồ trong khoang chưa ai lấy hết."},
+	{"id": "nang_vang", "name": "Đảo Nắng Vàng", "x": 10750.0, "z": 4050.0, "r": 270.0, "h": 34.0, "seed": 769, "aspect": 1.2,  # no-tr
+		"port": "Cảng Nắng Vàng", "port_angle": -95.0, "trees": 0.8, "palms": 1.5, "chests": 1, "chest_mult": 1.6,  # no-tr
+		"rumor": "Phía đông có đám người sống trong vỏ tàu mắc cạn. Trông vậy thôi, họ đổi hàng sòng phẳng lắm."},
+	{"id": "da_trang", "name": "Đảo Đá Trắng", "x": 3750.0, "z": -9000.0, "r": 280.0, "h": 60.0, "seed": 773, "aspect": 1.4,  # no-tr
+		"port": "Bến Đá Trắng", "port_angle": 110.0, "trees": 0.7, "palms": 0.0, "pine": true, "chests": 1, "chest_mult": 1.6,  # no-tr
+		"rumor": "Rạn Vỏ Ốc ở ngay phía tây bến. Lạ nước thì đợi trời sáng hãy ra khơi."},
+	{"id": "chan_may", "name": "Đảo Chân Mây", "x": 18750.0, "z": 11500.0, "r": 280.0, "h": 46.0, "seed": 787, "aspect": 1.3,  # no-tr
+		"port": "Cảng Chân Mây", "port_angle": -150.0, "trees": 0.9, "palms": 1.0, "chests": 1, "chest_mult": 1.9,  # no-tr
+		"rumor": "Đảo Cờ Vàng phía tây bắc từng là nơi cách ly người bệnh. Họ bỏ đi vội, đồ đạc còn để lại."},
 ]
 
 

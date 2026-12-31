@@ -26,6 +26,7 @@ uniform float moss = 0.35;             // rêu ở chân tường, chỗ ẩm
 uniform float roof = 0.0;              // 1 = mái: sẫm nhạt từng viên, địa y, vệt nước theo dốc
 uniform float use_pal = 0.0;           // 1 = màu lấy từ bảng `pal` theo hàng (UV2.y) và số riêng của nhà
 uniform vec3 pal[48] : source_color;   // 6 hàng x 8 màu
+uniform vec3 snow_at = vec3(-5200.0, -12300.0, 430.0);      // cảng tuyết (small_isles.gd gio_tuyet): x, z, bán kính
 #ifdef PLASTER
 uniform sampler2D crack_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D crack_n : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -258,6 +259,14 @@ void fragment() {
 	}
 	if (COLOR.b < 0.99) {
 		col *= 1.0 - 0.45 * COLOR.b;
+	}
+
+	// Tuyết trên mái, bậu cửa, đồ vật ở cảng tuyết: dày ở phần nằm, gió thổi trơ từng vạt.
+	if (N.y > 0.25 && distance(wpos.xz, snow_at.xy) < snow_at.z) {
+		float lie = smoothstep(0.30, 0.62, N.y + (big - 0.5) * 0.9 + (mid - 0.5) * 0.5 + (c.a - 0.5) * 0.12);
+		col = mix(col, vec3(0.72, 0.77, 0.84) * (0.92 + 0.14 * fine), lie);
+		g *= 1.0 - 0.75 * lie;
+		rough = mix(rough, 0.8, lie);
 	}
 
 	g -= N * dot(g, N);

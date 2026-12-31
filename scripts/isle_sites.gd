@@ -31,6 +31,12 @@ const SITES := {
 	"don_dien_tb": {"name": "Đồn điền Thạch Bàn", "isl": "thach_ban", "kind": "don_dien", "r": 30.0},
 	"don_dien_mt": {"name": "Đồn điền Mây Trắng", "isl": "may_trang", "kind": "don_dien", "r": 30.0},
 	"don_dien_sm": {"name": "Đồn điền Sương Mù", "isl": "suong_mu", "kind": "don_dien", "r": 30.0},
+	# AT4.6: cảng mới, mỗi đảo một nghề
+	"nha_nguyen_sm": {"name": "Nhà nguyện Sao Mai", "isl": "sao_mai", "kind": "nha_nguyen", "r": 16.0},
+	"coi_xay_cb": {"name": "Cối xay Cánh Buồm", "isl": "canh_buom", "kind": "coi_xay", "r": 17.0},
+	"vuon_cam_nv": {"name": "Vườn cam Nắng Vàng", "isl": "nang_vang", "kind": "vuon_cam", "r": 17.0},
+	"trai_go_dt": {"name": "Trại gỗ Đá Trắng", "isl": "da_trang", "kind": "trai_go", "r": 17.0},
+	"lo_gom_cm": {"name": "Lò gốm Chân Mây", "isl": "chan_may", "kind": "lo_gom", "r": 17.0},
 	# AS2: mỗi đảo nhỏ một nơi riêng, dựng ở scripts/small_isles.gd. cape = trên gờ đất cao y mét sát biển, cổng quay vào đảo.
 	"tram_den": {"name": "Trạm đèn Đảo Đèn Khuya", "isl": "den_khuya", "kind": "small", "r": 19.0, "cape": 10.0},
 	"nha_cach_ly": {"name": "Nhà cách ly Cờ Vàng", "isl": "co_vang", "kind": "small", "r": 27.0},

@@ -580,11 +580,11 @@ func draw_map(ci: CanvasItem, c: Vector2, origin: Vector2, scale_m: float, rad: 
 # ================= Dựng hình =================
 
 static func _m_snow() -> Material:
-	return GeoKit.flat("frost_snow", Color(0.86, 0.89, 0.95), 0.95)
+	return FrostKit.snow()
 
 
 static func _m_ice() -> Material:
-	return GeoKit.flat("frost_ice", Color(0.55, 0.76, 0.90), 0.12)
+	return FrostKit.ice()
 
 
 static func _m_sail() -> Material:
@@ -596,7 +596,7 @@ static func _m_sack() -> Material:
 
 
 static func _m_print() -> Material:
-	return GeoKit.flat("frost_print", Color(0.34, 0.42, 0.55), 1.0)
+	return GeoKit.flat("frost_print", Color(0.60, 0.67, 0.78), 1.0)
 
 
 ## AG2: tàu kẹt băng dựng một lèo mất 120-390 ms (khựng thấy rõ lúc đi tàu tới cách 650 m). Người chơi còn cách
@@ -742,7 +742,8 @@ func _trail(a: Vector3, b: Vector3) -> void:
 	for i in n:
 		var p := a + d * (float(i) / maxf(1.0, n)) + side * (0.16 if i % 2 == 0 else -0.16) + side * sin(i * 0.35) * 0.3
 		p.y = _gy(p.x, p.z) + 0.012
-		_sm.box(_m_print(), Vector3(0.14, 0.012, 0.3), Transform3D(Basis(Vector3.UP, yaw), p), 0.0)
+		_sm.cyl(_m_print(), p, p + Vector3(0, 0.004, 0), 0.075, 0.07, 7)
+		_sm.cyl(_m_print(), p + Vector3(sin(yaw), 0, cos(yaw)) * 0.13, p + Vector3(sin(yaw), 0, cos(yaw)) * 0.13 + Vector3(0, 0.004, 0), 0.085, 0.08, 7)
 
 
 ## Lều cháy bỏ lại: hố lửa nguội, cọc gãy, xe trượt.
@@ -798,21 +799,11 @@ static func _inside(list: Array, side: float, z: float) -> bool:
 
 
 static func _m_hull(alt := false) -> Material:
-	return GeoKit.mat("wood_old", Color(0.54, 0.39, 0.28) if alt else Color(0.42, 0.30, 0.22))
-
-
-## Ván phủ sương giá (sát mặt băng).
-static func _m_rime() -> Material:
-	return GeoKit.mat("wood_old", Color(0.80, 0.86, 0.98))
-
-
-## Ván bám sương: ngả xám nhạt, không thành vạch sơn.
-static func _m_frosted() -> Material:
-	return GeoKit.mat("wood_old", Color(0.47, 0.40, 0.37))
+	return FrostKit.hull2() if alt else FrostKit.hull()
 
 
 static func _m_floe() -> Material:
-	return GeoKit.flat("frost_floe", Color(0.66, 0.81, 0.93), 0.3)
+	return FrostKit.floe()
 
 
 static func _m_red() -> Material:
@@ -820,12 +811,12 @@ static func _m_red() -> Material:
 
 
 func _icicle(p: Vector3, len: float, r := 0.06) -> void:
-	_sm.cyl(_m_ice(), p, p - Vector3(0, len, 0), r, 0.0, 5, false)
+	FrostKit.icicle(_sm, p + Vector3(0, 0.02, 0), len, r * 0.62)
 
 
 ## Đống tuyết dồn rộng wid x dep, cao chừng hgt (m). solid: đủ cao thì chặn người.
 func _heap(pos: Vector3, wid: float, hgt: float, dep: float, solid := false, v := 0) -> void:
-	_b.mesh(GeoKit.rock_mesh(v % 6), Transform3D(Basis.from_scale(Vector3(wid * 0.46, hgt * 1.3, dep * 0.46)), pos), _m_snow())
+	FrostKit.mound(_b, pos, wid, hgt, dep, v)
 	if solid:
 		_cyl_col(pos - Vector3(0, 0.1, 0), minf(wid, dep) * 0.42, hgt + 0.1)
 
@@ -836,6 +827,9 @@ func _heap(pos: Vector3, wid: float, hgt: float, dep: float, solid := false, v :
 func _hull(length: float, w: float, h: float, breach: Array, gaps: Array, hatch := Vector2.ZERO, sheer := 1.0, run := 4.6, roofed := -1e9) -> void:
 	var dark := Settlement.m_dark()
 	var plank := Settlement.m_wood()
+	var planks := FrostKit.deck()
+	_dim = [length, w, h]
+	await _skin(length, w, h, breach, gaps, hatch, sheer, roofed)
 	var cuts: Array = []
 	var z := -length * 0.5
 	while z < length * 0.5 - 1.2:
@@ -866,7 +860,6 @@ func _hull(length: float, w: float, h: float, breach: Array, gaps: Array, hatch 
 			var bot := h - 0.35 if _inside(breach, s, zm) else -0.5
 			var t0 := h if gap else h + 1.0 + _sheer(z0, length, sheer)
 			var t1 := h if gap else h + 1.0 + _sheer(z1, length, sheer)
-			var low := minf(t0, t1)
 			# [đáy, đỉnh, thu vào]
 			for band: Array in [[-0.5, h * 0.45, 0.24], [h * 0.45, h + 0.05, 0.0], [h + 0.05, (t0 + t1) * 0.5, 0.10]]:
 				var lo := maxf(float(band[0]), bot)
@@ -878,49 +871,16 @@ func _hull(length: float, w: float, h: float, breach: Array, gaps: Array, hatch 
 				bs.size = Vector3(0.36, hi - lo, len)
 				var up := Vector3(0, (hi + lo) * 0.5, 0)
 				_col(bs, GeoKit.beam_xf(a + off + up, b + off + up))
-				var top := hi if float(band[0]) < h else low - 0.2
-				var y := lo
-				var k := 0
-				while y < top - 0.02:
-					var sh := minf(0.45, top - y)
-					var yy := Vector3(0, y + sh * 0.5, 0)
-					var mm := _m_rime() if y < 0.3 else (_m_frosted() if y < h * 0.45 and (k + i * 2) % 3 != 0 else _m_hull((k + i) % 3 == 0))
-					_b.box(mm, Vector3(0.38 + (0.03 if k % 2 == 0 else 0.0), sh, len), GeoKit.beam_xf(a + off + yy, b + off + yy), 0.0)
-					y += sh
-					k += 1
-			# đai gỗ sẫm chạy dọc thân, tuyết đọng trên gờ
-			for wy: float in [h * 0.45, h - 0.05]:
-				if wy < bot:
-					continue
-				var v := Vector3(s * 0.05, wy, 0)
-				_b.beam(dark, a + v, b + v, 0.44, 0.2, 0.0)
-				_sm.beam(_m_snow(), a + v + Vector3(s * 0.07, 0.12, 0), b + v + Vector3(s * 0.07, 0.12, 0), 0.34, 0.05, 0.0)
-			if not gap:
-				var in2 := Vector3(-s * 0.10, 0, 0)
-				_b.beam(_m_hull(true), a + in2 + Vector3(0, t0 - 0.2, 0), b + in2 + Vector3(0, t1 - 0.2, 0), 0.38, 0.4, 0.0)
-				_b.beam(dark, a + in2 + Vector3(0, t0 + 0.05, 0), b + in2 + Vector3(0, t1 + 0.05, 0), 0.52, 0.12, 0.0)
-				_sm.beam(_m_snow(), a + in2 + Vector3(0, t0 + 0.15, 0), b + in2 + Vector3(0, t1 + 0.15, 0), 0.44, 0.12, 0.04)
-			var out := Vector3(s * 0.24, 0, 0)
-			for j in 5:
-				var f := 0.1 + j * 0.2
-				_icicle(a.lerp(b, f) + out + Vector3(0, (h - 0.14) if j % 2 == 0 else lerpf(t0, t1, f) - 0.02, 0), 0.18 + float((i + j * 3) % 5) * 0.13)
 		# Sàn boong (chừa miệng hầm)
 		var wd := (w0 + w1) * 0.5
 		var in_hatch := hatch != Vector2.ZERO and zm > hatch.x and zm < hatch.y
 		if in_hatch:
 			for s2: float in [-1.0, 1.0]:
-				_box(plank, Vector3(wd - 1.15, 0.3, z1 - z0), Vector3(s2 * (1.15 + (wd - 1.15) * 0.5), h - 0.15, zm), 0.0, true, 0.02)
+				_box(planks, Vector3(wd - 1.15, 0.3, z1 - z0), Vector3(s2 * (1.15 + (wd - 1.15) * 0.5), h - 0.15, zm), 0.0, true, 0.0)
 		else:
-			_box(plank, Vector3(wd * 2.0, 0.3, z1 - z0), Vector3(0, h - 0.15, zm), 0.0, true, 0.02)
+			_box(planks, Vector3(wd * 2.0, 0.3, z1 - z0), Vector3(0, h - 0.15, zm), 0.0, true, 0.0)
 		if not breach.is_empty() or hatch != Vector2.ZERO:
 			_b.box(GeoKit.mat("wood_old", Color(0.36, 0.28, 0.22)), Vector3(wd * 2.0 - 0.5, 0.02, z1 - z0), Transform3D(Basis(), Vector3(0, 0.008, zm)), 0.0)
-		var px := -wd + 0.6
-		while px < wd - 0.3:
-			if not (in_hatch and absf(px) < 1.2):
-				_sm.box(_m_ink(), Vector3(0.03, 0.006, z1 - z0), Transform3D(Basis(), Vector3(px, h + 0.004, zm)), 0.0)
-			px += 0.6
-		if i % 2 == 0 and zm > roofed:
-			_sm.box(_m_snow(), Vector3(1.0 + float(i % 3) * 0.3, 0.03, z1 - z0 - 0.3), Transform3D(Basis(), Vector3((wd - 1.0) * (1.0 if i % 4 == 0 else -1.0), h + 0.016, zm)), 0.0)
 		# Sườn gỗ trong khoang và xà boong trên đầu
 		if i % 2 == 0 and absf(zm) < length * 0.46:
 			for s4: float in [-1.0, 1.0]:
@@ -934,7 +894,7 @@ func _hull(length: float, w: float, h: float, breach: Array, gaps: Array, hatch 
 		var ew := _hw(ez, length, w)
 		var th := h + 1.0 + _sheer(ez, length, sheer)
 		_box(_m_hull(), Vector3(ew * 2.0 + 0.36, th + 0.5, 0.36), Vector3(0, (th - 0.5) * 0.5, ez), 0.0, true, 0.05)
-		if not (e < 0.0 and roofed > ez):      # đuôi có lầu lái: gờ tuyết sẽ thò vào trong khoang
+		if e < 0.0 and roofed <= ez:      # đuôi có lầu lái: gờ tuyết sẽ thò vào trong khoang
 			_b.box(_m_snow(), Vector3(ew * 2.0 + 0.3, 0.12, 0.42), Transform3D(Basis(), Vector3(0, th + 0.06, ez + signf(e) * 0.06)), 0.05)
 	_bow(length, h, sheer)
 	# Bánh lái
@@ -961,6 +921,106 @@ func _hull(length: float, w: float, h: float, breach: Array, gaps: Array, hatch 
 	_cover(Vector3(0, (h - 0.12) * 0.5, 0), Vector3(w, (h - 0.12) * 0.5, length * 0.5))
 
 
+## Phần nhìn thấy của vỏ (va chạm vẫn là các khối trong _hull): vỏ cong liền, đai gỗ, tay vịn, gờ tuyết, băng nhũ.
+var _dim: Array = [1.0, 1.0, 1.0]
+
+func _skin(length: float, w: float, h: float, breach: Array, gaps: Array, hatch: Vector2, sheer: float, roofed: float) -> void:
+	var end := length * 0.5
+	var th := h + 1.0 + sheer
+	var rail_y := func(z: float) -> float: return h + 1.0 + _sheer(z, length, sheer)
+	for s: float in [-1.0, 1.0]:
+		# cắt vỏ ở chỗ hở be gió và chỗ toác
+		var cuts: Array = [-end, end]
+		for g: Array in breach + gaps:
+			if float(g[0]) == s:
+				cuts.append(float(g[1]))
+				cuts.append(float(g[2]))
+		cuts.sort()
+		for i in cuts.size() - 1:
+			var z0: float = cuts[i]
+			var z1: float = cuts[i + 1]
+			if z1 - z0 < 0.05:
+				continue
+			await _pause()
+			var zm := (z0 + z1) * 0.5
+			var gap := _inside(gaps, s, zm)
+			var torn := _inside(breach, s, zm)
+			var bot := h - 0.35 if torn else -0.5
+			var top: Callable = (func(_z: float) -> float: return h) if gap else rail_y
+			FrostKit.skin(_b, s, z0, z1, length, w, h, bot, top, false)
+			FrostKit.skin(_b, s, z0, z1, length, w, h, bot, top, true)
+			var last := z1 > end - 0.01
+			if not torn:
+				FrostKit.rail(_b, FrostKit.wale(), s, z0, z1, length, w, h, 0.17, func(_z: float) -> float: return h * 0.45, FrostKit.rect(0.20, 0.24), true, last, th)
+				FrostKit.rail(_sm, _m_snow(), s, z0, z1, length, w, h, 0.20, func(_z: float) -> float: return h * 0.45 + 0.12, FrostKit.snow_cap(0.15, 0.07, 1.0 + s), false, last, th)
+			FrostKit.rail(_b, FrostKit.wale(), s, z0, z1, length, w, h, 0.14, func(_z: float) -> float: return h - 0.05, FrostKit.rect(0.30, 0.24), true, last, th)
+			FrostKit.rail(_sm, _m_snow(), s, z0, z1, length, w, h, 0.22, func(_z: float) -> float: return h + 0.07, FrostKit.snow_cap(0.15, 0.09, 3.0 + s), false, last, th)
+			if not gap:
+				FrostKit.rail(_b, FrostKit.wale(), s, z0, z1, length, w, h, -0.10, func(z: float) -> float: return float(rail_y.call(z)) + 0.05, FrostKit.rect(0.54, 0.12), true, last, th)
+				if zm > roofed or z1 > roofed:
+					FrostKit.rail(_sm, _m_snow(), s, maxf(z0, roofed), z1, length, w, h, -0.10, func(z: float) -> float: return float(rail_y.call(z)) + 0.11, FrostKit.snow_cap(0.50, 0.17, 5.0 + s), false, last, th)
+			else:
+				for ez: float in [z0, z1]:      # trụ chặn hai đầu chỗ hở
+					_b.box(FrostKit.wale(), Vector3(0.50, 1.12, 0.14), Transform3D(Basis(), Vector3(s * (_hw(ez, length, w) - 0.10), h + 0.52, ez)), 0.02)
+			# băng nhũ mọc cụm dưới đai và dưới tay vịn
+			var z := z0
+			while z < z1 - 0.1:
+				var z2 := minf(z + 3.0, z1)
+				for row: Array in [[0.24, 0.0, 0.85, 2.0], [0.15, 1.0, 0.55, 7.0]]:
+					if gap and float(row[1]) > 0.5:
+						continue
+					var ya := h - 0.17 if float(row[1]) < 0.5 else float(rail_y.call(z)) - 0.01
+					var yb := h - 0.17 if float(row[1]) < 0.5 else float(rail_y.call(z2)) - 0.01
+					FrostKit.fringe(_sm, Vector3(s * (_hw(z, length, w) + float(row[0])), ya, z), Vector3(s * (_hw(z2, length, w) + float(row[0])), yb, z2), float(row[2]), z + float(row[3]) + s)
+				z = z2
+			if torn:
+				_torn_edge(length, w, h, s, z0, z1)
+		await _pause()
+		FrostKit.cheek(_b, s, length, w, h, th)
+		var cb := BoxShape3D.new()
+		var ca := Vector3(s * (_hw(end, length, w) - 0.12), 0, end)
+		var cc := Vector3(s * 0.02, 0, end + 0.95)
+		cb.size = Vector3(0.3, th + 0.4, ca.distance_to(cc))
+		_col(cb, GeoKit.beam_xf(ca + Vector3(0, th * 0.5 - 0.2, 0), cc + Vector3(0, th * 0.5 - 0.2, 0)))
+		# tuyết ùn trên boong dọc be gió
+		var keep: Array = []
+		for g2: Array in gaps:
+			keep.append(g2)
+		FrostKit.drift(_b, s, maxf(roofed + 1.0, -end + 0.4), end - 0.6, length, w, h, true, 1.5, 0.55, keep, 4.0 + s * 2.0)
+	# nắp tam giác giữa vách mũi và sống mũi
+	var cap := PackedVector3Array()
+	var uv := PackedVector2Array()
+	for i in 6:
+		var q := FrostKit.cheek_at(i / 5.0, th, length, w, h, th)
+		for e: float in [-1.0, 1.0]:
+			cap.append(Vector3(e * q.x, th + 0.04, q.y))
+			uv.append(Vector2.ZERO)
+	FrostKit.grid(_b, _m_snow(), cap, uv, uv, 6, 2)
+
+
+## Mép lỗ toác: ván gãy thò ra dài ngắn, sườn gỗ trơ.
+func _torn_edge(length: float, w: float, h: float, s: float, z0: float, z1: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 91
+	for e: Array in [[z0, 1.0], [z1, -1.0]]:
+		var ez := float(e[0])
+		var dir := float(e[1])
+		var y := 0.02
+		while y < h - 0.4:
+			var out := rng.randf_range(0.06, 0.38)
+			var x := FrostKit.side_x(ez, y + 0.13, length, w, h)
+			var bs := Basis(Vector3.UP, rng.randf_range(-0.14, 0.14)) * Basis(Vector3.RIGHT, rng.randf_range(-0.10, 0.10))
+			_b.box(_m_hull(rng.randf() < 0.5), Vector3(0.07, 0.25, out + 0.3), Transform3D(bs, Vector3(s * (x - 0.03), y + 0.13, ez + dir * (out * 0.5 - 0.15))), 0.0)
+			y += 0.27
+		var bx := BoxShape3D.new()
+		bx.size = Vector3(0.45, h, 0.34)
+		_col(bx, Transform3D(Basis(), Vector3(s * (_hw(ez, length, w) - 0.05), h * 0.5, ez + dir * 0.17)))
+		_b.box(FrostKit.wale(), Vector3(0.34, h, 0.24), Transform3D(Basis(Vector3.RIGHT, 0.05 * dir), Vector3(s * (_hw(ez, length, w) - 0.18), h * 0.5 - 0.1, ez)), 0.03)
+	for k in 6:
+		var pz := rng.randf_range(z0 + 0.4, z1 - 0.4)
+		_b.box(_m_hull(k % 2 == 0), Vector3(0.24, 0.05, rng.randf_range(0.7, 1.7)), Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.08, 0.08)), Vector3(s * (_hw(pz, length, w) + rng.randf_range(0.6, 2.6)), 0.05, pz)), 0.0)
+
+
 ## Sống mũi cong vươn lên và xà mũi.
 func _bow(length: float, h: float, sheer: float) -> void:
 	var dark := Settlement.m_dark()
@@ -971,10 +1031,6 @@ func _bow(length: float, h: float, sheer: float) -> void:
 		var a: Vector3 = pts[i]
 		var b: Vector3 = pts[i + 1]
 		_box_xf(dark, Vector3(0.34, 0.5, a.distance_to(b) + 0.15), GeoKit.beam_xf(a, b), true, 0.08)
-	# nẹp mũi hai bên nối vào sống mũi
-	for s: float in [-1.0, 1.0]:
-		for y: float in [h * 0.45, h - 0.05, th - 0.1]:
-			_b.beam(dark, Vector3(s * 0.7, y, z - 0.1), Vector3(s * 0.1, y + 0.15, z + 1.0 + (y / th) * 0.5), 0.14, 0.18)
 	var bsp := Vector3(0, th + 0.1, z - 1.0)
 	var tip := Vector3(0, th + length * 0.11, z + length * 0.19)
 	_b.cyl(dark, bsp, tip, 0.3, 0.12, 8)
@@ -1063,31 +1119,11 @@ func _yard(y: float, z: float, wid: float, kind: int) -> void:
 	else:
 		_b.cyl(dark, l, r, 0.2, 0.2, 8)
 	_sm.beam(_m_snow(), l + Vector3(0, 0.2, 0), r + Vector3(0, 0.2, 0), 0.24, 0.12)
+	var sd := int(absf(y) * 7.0 + absf(z) * 3.0)
 	if kind == 1:
-		for s: float in [-1.0, 1.0]:
-			_b.beam(_m_sail(), Vector3(s * 0.45, y - 0.5, z + 0.03), Vector3(s * (hw - 0.15), y - 0.5 + (0.25 if s > 0.0 else 0.0), z + 0.03), 0.05, 0.75)
-	var n := int(l.distance_to(r) / 0.75)
-	for i in n:
-		var f := (i + 0.5) / n
-		var c := l.lerp(r, f)
-		if absf(c.x) < 0.45:
-			continue
-		if kind == 1:
-			# buồm rách: dải vải cứng đơ dài ngắn không đều, mép đóng băng
-			if (i * 5) % 7 == 2:
-				continue
-			var dl := 0.5 + float((i * 7) % 5) * wid * 0.07
-			var sway := float((i * 3) % 4 - 1) * 0.07
-			_b.box(_m_sail(), Vector3(0.7, dl, 0.05), Transform3D(Basis(Vector3.BACK, sway), c + Vector3(dl * sway * 0.5, -0.16 - dl * 0.5, 0.04)), 0.0)
-			_sm.box(_m_snow(), Vector3(0.6, 0.07, 0.09), Transform3D(Basis(Vector3.BACK, sway), c + Vector3(dl * sway, -0.16 - dl, 0.04)), 0.02)
-			_icicle(c + Vector3(dl * sway, -0.19 - dl, 0.04), 0.2 + float(i % 3) * 0.22, 0.05)
-		else:
-			# buồm cuốn bó vào xà, phủ tuyết
-			var rr := 0.26 + float((i * 5) % 3) * 0.05
-			_b.cyl(_m_sail(), c + Vector3(-0.42, -0.25, 0.02), c + Vector3(0.42, -0.25, 0.02), rr, rr * 0.86, 7)
-			_sm.cyl(Settlement.m_rope(), c + Vector3(0.36, -0.25, 0.02), c + Vector3(0.44, -0.25, 0.02), rr * 1.08, rr * 1.08, 7, false)
-			if i % 2 == 0:
-				_icicle(c + Vector3(0.1, -0.25 - rr * 0.8, 0.02), 0.3 + float(i % 4) * 0.2, 0.05)
+		FrostKit.torn_sail(_b, _sm, l, r, wid * 0.44, sd)
+	else:
+		FrostKit.furled(_b, _sm, Settlement.m_rope(), l, r, sd)
 
 
 ## Thang dây dựng đứng tại (x, z) từ y0 lên y1, mặt thang vuông góc trục `across`. Trả bản ghi thang cho người leo (LadderLine).
@@ -1147,7 +1183,7 @@ static func _shard(v: int) -> Array:
 
 
 ## Một mảng băng: cỡ size (rộng theo X, dày theo Y, dài theo Z), đặt theo basis rot; chặn người đúng theo hình.
-func _floe(pos: Vector3, size: Vector3, rot: Basis, v: int, snow := true) -> void:
+func _floe(pos: Vector3, size: Vector3, rot: Basis, v: int) -> void:
 	var sh := _shard(v % 8)
 	var half := Vector3(size.x * 0.5, size.y, size.z * 0.5)
 	var bs := rot * Basis.from_scale(half)
@@ -1158,8 +1194,6 @@ func _floe(pos: Vector3, size: Vector3, rot: Basis, v: int, snow := true) -> voi
 		pts.append(rot * (p * half))
 	cv.points = pts
 	_col(cv, Transform3D(Basis(), pos))
-	if snow:
-		_sm.mesh(sh[0], Transform3D(rot * Basis.from_scale(Vector3(half.x * 0.8, 0.09, half.z * 0.8)), pos + rot.y * (half.y * 0.5 + 0.06)), _m_snow())
 
 
 ## Băng ép quanh thân: mảng vỡ chồng chéo tựa vào vỏ tàu, gờ dồn cao bên bị ép, tuyết thổi ùn chân mạn.
@@ -1203,16 +1237,27 @@ func _ice_pack(length: float, w: float, skips: Array, seed_v: int, heavy := -1.0
 				if rng.randf() < (0.55 if s == heavy else 0.15):
 					var r3 := Basis(Vector3.UP, rng.randf_range(-0.5, 0.5)) * Basis(Vector3.BACK, s * rng.randf_range(1.0, 1.35))
 					var ht := rng.randf_range(1.2, 2.3) * wave * tall
-					_floe(Vector3(s * (edge + rng.randf_range(0.35, 0.8)), ht * 0.3, z + rng.randf_range(-0.5, 0.5)), Vector3(ht, rng.randf_range(0.28, 0.45), rng.randf_range(0.9, 1.7)), r3, i + 5, false)
+					_floe(Vector3(s * (edge + rng.randf_range(0.35, 0.8)), ht * 0.3, z + rng.randf_range(-0.5, 0.5)), Vector3(ht, rng.randf_range(0.28, 0.45), rng.randf_range(0.9, 1.7)), r3, i + 5)
 				# mảnh vụn văng xa
 				if rng.randf() < 0.35:
 					var r4 := Basis(Vector3.UP, rng.randf_range(-PI, PI)) * Basis(Vector3.BACK, rng.randf_range(-0.35, 0.35))
-					_floe(Vector3(s * (edge + rng.randf_range(2.6, 4.2)), 0.02, z + rng.randf_range(-0.8, 0.8)), Vector3(rng.randf_range(0.6, 1.2), 0.2, rng.randf_range(0.6, 1.2)), r4, i + 1, false)
-				# tuyết ùn chân mạn
-				if i % 2 == 0:
-					_heap(Vector3(s * (edge + 0.15), 0.0, z + 0.5), rng.randf_range(1.6, 2.4), rng.randf_range(0.25, 0.4), rng.randf_range(2.4, 3.6), false, i)
+					_floe(Vector3(s * (edge + rng.randf_range(2.6, 4.2)), 0.02, z + rng.randf_range(-0.8, 0.8)), Vector3(rng.randf_range(0.6, 1.2), 0.2, rng.randf_range(0.6, 1.2)), r4, i + 1)
+				# đá băng vụn rải chân mạn, không cản đường
+				for _q in 5:
+					var g := rng.randf_range(0.10, 0.34)
+					var gx := edge + 0.4 + absf(rng.randfn(0.0, 1.5))
+					var gz := z + rng.randf_range(-0.9, 0.9)
+					_sm.mesh(_shard(rng.randi() % 8)[0], Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.7, 0.7), rng.randf() * TAU, rng.randf_range(-0.7, 0.7))) * Basis.from_scale(Vector3(g, g * 1.1, g * 0.9)), Vector3(s * gx, _gy(s * gx, gz) + g * 0.2, gz)), _m_floe())
 			z += rng.randf_range(1.3, 1.8)
 			i += 1
+		await _pause()
+		FrostKit.drift(_b, s, -length * 0.5 - 0.2, length * 0.5 - 0.2, length, w, _dim[2], false, 2.7 if s == heavy else 2.1, 0.62 if s == heavy else 0.45, skips, float(seed_v) + s)
+	# mặt băng nứt toả ra từ chỗ tàu kẹt
+	for k in 13:
+		var cz := rng.randf_range(-0.48, 0.52) * length
+		var cs := -1.0 if k % 2 == 0 else 1.0
+		var hz := clampf(cz, -length * 0.5, length * 0.5)
+		FrostKit.crack(_b, Vector3(cs * (_hw(hz, length, w) + 0.6), 0, cz), cs * rng.randf_range(0.9, 2.2), rng.randf_range(5.0, 15.0), seed_v * 100 + k, _gy)
 
 
 ## Khẩu pháo trên boong, nòng chĩa ra mạn s.
@@ -1260,12 +1305,7 @@ func _gunports(length: float, w: float, zs: Array, y: float) -> void:
 
 ## Buồm rách phủ tuyết vắt qua mạn, thõng xuống nhưng còn cao hơn đầu người.
 func _draped_sail(x: float, z: float, top: float, s: float) -> void:
-	for i in 6:
-		var dz := -1.5 + i * 0.6
-		var dl := 1.0 + float((i * 7) % 4) * 0.35
-		_b.box(_m_sail(), Vector3(0.06, dl, 0.62), Transform3D(Basis(Vector3.BACK, s * 0.12), Vector3(x + s * 0.2, top - dl * 0.5, z + dz)), 0.0)
-		_icicle(Vector3(x + s * (0.2 + dl * 0.06), top - dl, z + dz), 0.25 + float(i % 3) * 0.15, 0.05)
-	_sm.beam(_m_snow(), Vector3(x + s * 0.12, top + 0.04, z - 1.8), Vector3(x + s * 0.12, top + 0.04, z + 1.8), 0.34, 0.16)
+	FrostKit.draped(_b, s, z, 4.2, 1.9, _dim[0], _dim[1], _dim[2], top)
 
 
 # ---------- Tàu Bạch Nhạn (48 m, ba cột): thang dây, lầu lái, xuống hầm lấy chìa, mở khoang thuyền trưởng ----------
@@ -1605,7 +1645,7 @@ func _b_ship_b() -> void:
 		_sm.cyl(Settlement.m_dark(), Vector3(cos(j * 1.3) * 0.18, H + 1.3, 1.6 + sin(j * 1.3) * 0.18), Vector3(cos(j * 1.3) * 0.3, H + 1.9 + j * 0.1, 1.6 + sin(j * 1.3) * 0.3), 0.09, 0.0, 4, false)
 	for k0 in 2:
 		var y0 := 1.0 + k0 * 0.2
-		_b.box(_m_sail(), Vector3(2.4, 0.05, 1.8), Transform3D(Basis(Vector3.UP, 0.6 + k0 * 1.2), Vector3(9.0 + k0 * 2.4, 0.12 * y0, 4.0 + k0 * 2.2)), 0.0)
+		FrostKit.crumple(_b, Transform3D(Basis(Vector3.UP, 0.6 + k0 * 1.2), Vector3(9.0 + k0 * 2.4, 0.03 * y0, 4.0 + k0 * 2.2)), 3.4, 2.6, k0 + 1)
 	await _pause()
 	# Ván gãy quanh chỗ toác
 	for i in 5:
@@ -1680,6 +1720,7 @@ func _b_ship_c() -> void:
 		_heap(Vector3(W + 1.2, 0.0, -4.0 + sz * 1.3), 1.6, 1.15, 1.7, true, 4 + int(sz))
 	var py := H + 7.0
 	_mast(4.0, H, 22.0, [[10.2, 12.0, 0], [17.0, 8.0, 1]], _hw(4.0, L, W), 0.3, 1.0)
+	await _pause()
 	_mast(-6.0, H, 17.0, [[7.5, 10.0, 1], [12.6, 7.0, 2]], W, 0.3, -1.0)
 	await _pause()
 	await _pause()

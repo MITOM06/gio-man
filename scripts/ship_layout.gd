@@ -574,7 +574,7 @@ static func _plan(p: Dictionary) -> Dictionary:
 		[["ngu", "kho", "cabin"]],
 		[["ngu", "bep", "cabin"], ["thuoc_sung", "kho", "giam"]],
 		[["phao", "", "cabin"], ["ngu", "bep", "giam"], ["thuoc_sung", "kho", ""]],
-		[["phao", "", "cabin"], ["phao", "", "bep"], ["ngu", "", "giam"], ["thuoc_sung", "kho", ""]],
+		[["phao", "", "cabin"], ["phao", "", "bep"], ["ngu", "", "giam"], ["thuoc_sung", "kho", ""]],		[["phao", "", "cabin"], ["phao", "", "bep"], ["phao", "", ""], ["ngu", "", "giam"], ["thuoc_sung", "kho", ""]],      # AT4.5: Ngai Biển
 	]
 	if L < MID_L:
 		table[0] = [["kho", "", "cabin"]]     # tàu nhỏ không có phòng ngủ lính: khoang trước thành kho

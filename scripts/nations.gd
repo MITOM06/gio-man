@@ -18,7 +18,8 @@ const GANGS := ["dau_lau", "ran_luc", "ca_nham"]
 ## Cảng (id đảo) thuộc nước nào.
 const PORT_NATION := {"binh_minh": "bach_hai", "san_ho": "dong_lam", "ca_voi": "xich_thach", "gio_bac": "xich_thach", "hoang_hon": "dong_lam",
 	"lam_hai": "dong_lam", "kim_sa": "dong_lam", "vong_hai": "dong_lam", "thach_ban": "xich_thach", "ganh_hen": "bach_hai", "ngoc_bich": "dong_lam",
-	"chu_sa": "xich_thach", "vanh_ngoc": "bach_hai", "vach_gio": "dong_lam", "vuon_nho": "xich_thach"}
+	"chu_sa": "xich_thach", "vanh_ngoc": "bach_hai", "vach_gio": "dong_lam", "vuon_nho": "xich_thach",
+	"sao_mai": "xich_thach", "canh_buom": "dong_lam", "gio_tuyet": "bach_hai", "nang_vang": "dong_lam", "da_trang": "xich_thach", "chan_may": "bach_hai"}
 const AT_WAR := [["dong_lam", "xich_thach"]]
 const ZONE_R := 1800.0       # vùng biển quanh cảng tính là của nước đó
 
@@ -108,14 +109,14 @@ static func tier_at(pos: Vector3, home: Vector3, fac: String) -> int:
 ## tam giác, Cá Nhám vớ được gì đi nấy, kể cả tàu hoả công.
 const FLEETS := {
 	"navy": {
-		"dong_lam": {1: ["cat_song"], 2: ["cat_song", "hai_yen"], 3: ["dieu_hau", "song_bac"], 7: ["thanh_tri", "hoang_long"], 8: ["thanh_tri"]},
-		"xich_thach": {3: ["song_bac", "sam_dem"], 8: ["long_vuong", "thanh_tri"]},
-		"bach_hai": {1: ["cat_song", "en_bien"], 3: ["dieu_hau", "sam_dem"], 7: ["thanh_tri", "than_phong"], 8: ["thanh_tri", "long_vuong"]},
+		"dong_lam": {1: ["cat_song"], 2: ["cat_song", "hai_yen"], 3: ["dieu_hau", "song_bac"], 7: ["thanh_tri", "hoang_long"], 8: ["thanh_tri", "thanh_tri", "hai_de"]},
+		"xich_thach": {3: ["song_bac", "sam_dem"], 8: ["long_vuong", "thanh_tri", "ngai_bien"]},
+		"bach_hai": {1: ["cat_song", "en_bien"], 3: ["dieu_hau", "sam_dem"], 7: ["thanh_tri", "than_phong"], 8: ["thanh_tri", "long_vuong", "hai_de"]},
 	},
 	"merchant": {
-		"dong_lam": {3: ["kinh_ngu", "song_bac"], 4: ["hai_thuong", "manh_ho"], 5: ["hai_thuong"], 6: ["dong_an"], 7: ["dong_an"], 8: ["dong_an"]},
-		"xich_thach": {4: ["hai_thuong", "manh_ho"], 6: ["dong_an", "than_phong"], 7: ["kho_vang"], 8: ["kho_vang"]},
-		"bach_hai": {2: ["hai_yen", "kinh_ngu"], 3: ["kinh_ngu"], 4: ["hai_thuong"], 5: ["hai_thuong"], 6: ["dong_an"], 7: ["dong_an", "hoang_long"], 8: ["dong_an"]},
+		"dong_lam": {3: ["kinh_ngu", "song_bac"], 4: ["hai_thuong", "manh_ho"], 5: ["hai_thuong"], 6: ["dong_an"], 7: ["dong_an"], 8: ["dong_an", "vien_duong"]},
+		"xich_thach": {4: ["hai_thuong", "manh_ho"], 6: ["dong_an", "than_phong"], 7: ["kho_vang"], 8: ["kho_vang", "vien_duong"]},
+		"bach_hai": {2: ["hai_yen", "kinh_ngu"], 3: ["kinh_ngu"], 4: ["hai_thuong"], 5: ["hai_thuong"], 6: ["dong_an"], 7: ["dong_an", "hoang_long"], 8: ["dong_an", "vien_duong"]},
 	},
 	"pirate": {
 		"dau_lau": {2: ["hai_yen", "duoc_troi"], 5: ["bao_tap", "manh_ho"], 7: ["hoang_long", "kho_vang"]},

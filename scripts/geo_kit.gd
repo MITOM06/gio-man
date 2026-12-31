@@ -191,7 +191,7 @@ static func _surface_arrays(arr: Array, tangents := true) -> Array:
 ## Vật liệu nhà phố (shaders/town_*) tự tính tiếp tuyến trong shader: mesh của nó khỏi mang tangent (dựng nhanh gần gấp đôi).
 static func needs_tangent(m: Material) -> bool:
 	var sm := m as ShaderMaterial
-	return sm == null or sm.shader == null or not sm.shader.resource_path.begins_with("res://shaders/town_")
+	return sm == null or sm.shader == null or not (sm.shader.resource_path.begins_with("res://shaders/town_") or sm.shader.resource_path.begins_with("res://shaders/frost_"))
 
 
 ## AG2: từ đây tới defer_end(), Batch.flush() trả về node ngay còn mesh được tính ở luồng phụ (tính tangent

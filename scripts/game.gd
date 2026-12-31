@@ -225,6 +225,31 @@ const SHIPS := [
 		"hull": Color(0.10, 0.10, 0.11), "stripe": Color(0.84, 0.72, 0.42), "sail": Color(0.95, 0.94, 0.89),
 		"desc": "Hai dải pháo sơn vàng chạy suốt mạn. Xương sống của hạm đội hoàng gia.",
 	},
+	# ---- AT4.5: lớn hơn Long Vương.
+	{
+		"id": "vien_duong", "name": "Viễn Dương", "cls": "Tàu buôn vũ trang khổng lồ · 4 cột buồm", "price": 75000, "grade": 8, "sea_only": true,
+		"length": 69.0, "beam": 17.6, "draft": 6.6, "freeboard": 8.4, "decks": 4, "masts": 4, "guns": 13,
+		"hp": 1450.0, "speed": 12.0, "turn": 13.0, "reload": 5.8, "dmg": 13.0, "rig": "ship", "loot": 1.7, "escorts": 1, "gallery": 2,
+		"form": {"bluff": 0.44, "fore": 0.29, "sf": 0.16, "sa": 0.24, "sw": 0.72, "tum": 0.12, "qs": 0.71, "qh": 2.3, "fh": 1.1, "sprit": 1.0},
+		"hull": Color(0.32, 0.21, 0.12), "stripe": Color(0.72, 0.66, 0.50), "sail": Color(0.93, 0.90, 0.80),
+		"desc": "Bốn cột buồm, bốn tầng hầm hàng. Một chuyến của nó bằng cả năm buôn bán của một cảng nhỏ.",
+	},
+	{
+		"id": "hai_de", "name": "Hải Đế", "cls": "Chiến hạm hạng nhất · ba tầng pháo", "price": 150000, "grade": 8,
+		"length": 74.0, "beam": 18.6, "draft": 6.8, "freeboard": 9.6, "decks": 4, "masts": 3, "guns": 22,
+		"hp": 1950.0, "speed": 12.0, "turn": 12.5, "reload": 5.5, "dmg": 14.0, "rig": "line", "gallery": 3,
+		"form": {"bluff": 0.50, "fore": 0.32, "sf": 0.13, "sa": 0.20, "sw": 0.73, "tum": 0.13, "qh": 2.2, "fh": 1.0, "sprit": 1.05},
+		"hull": Color(0.11, 0.10, 0.09), "stripe": Color(0.82, 0.60, 0.22), "sail": Color(0.96, 0.94, 0.88),
+		"desc": "Bốn mươi bốn khẩu pháo. Mỗi nước chỉ đóng nổi vài chiếc, và chiếc nào cũng mang cờ đô đốc.",
+	},
+	{
+		"id": "ngai_bien", "name": "Ngai Biển", "cls": "Chiến hạm bốn tầng pháo · 4 cột buồm", "price": 260000, "grade": 8,
+		"length": 85.0, "beam": 21.0, "draft": 7.6, "freeboard": 11.6, "decks": 5, "masts": 4, "guns": 28,
+		"hp": 2600.0, "speed": 11.0, "turn": 11.0, "reload": 5.8, "dmg": 14.5, "rig": "line", "gallery": 3,
+		"form": {"bluff": 0.48, "fore": 0.31, "sf": 0.12, "sa": 0.20, "sw": 0.73, "tum": 0.14, "qh": 2.4, "fh": 1.1, "beak": 1.2, "sprit": 1.0},
+		"hull": Color(0.26, 0.09, 0.07), "stripe": Color(0.90, 0.78, 0.44), "sail": Color(0.97, 0.95, 0.90),
+		"desc": "Năm mươi sáu khẩu pháo trên bốn tầng. Không có con tàu nào lớn hơn trên vùng biển này.",
+	},
 ]
 
 ## Cỡ lớn nhất (Long Vương). Mọi phép tính theo cỡ kẹp ở đây, không theo Game.SHIPS.size().

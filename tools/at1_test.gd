@@ -41,6 +41,9 @@ static func run(w: Node) -> void:
 			"ne": await _shun(w, "ne")
 			"danh": await _shun(w, "danh")
 			"vukhi": await _arms(w)
+			"tauto": await _giants(w)
+			"bang": await _icebound(w)
+			"cangmoi": await _new_ports(w)
 			"tui": _pockets(w)
 			"ket": await _penned(w)
 			"mau": await _colours(w)
@@ -402,6 +405,118 @@ static func _repairs(w: Node, parts: Array) -> void:
 			"phao": ok(not s.gun_broken[0][0] and used[1] == ShipDamage.GUN_SAT, "sua_phao_tru_sat", used)
 			"het_do": ok(is_equal_approx(s.hp, hp0), "het_do_thi_khong_va", s.hp / s.max_hp)
 	Engine.time_scale = 1.0
+
+
+## AT4.6: sáu cảng mới — tàu lớn nhất vẫn đậu lọt, có phố có người, đi nhanh tới được; GM_SHOT thì chụp từ trên cao và trong phố.
+static func _new_ports(w: Node) -> void:
+	var s: Ship = await (load("res://tools/alshot_test.gd") as Script)._begin(w, "ngai_bien", 10.0)
+	(w.get("hud") as CanvasLayer).visible = false
+	var shots := OS.get_environment("GM_SHOT") != ""
+	var draft := float(s.prof["D"])
+	for isl: Island in w.get("islands"):
+		if not isl.has_port or isl.deferred:
+			continue
+		var id := str(isl.def["id"])
+		var xf: Transform3D = w.call("mooring_for", isl, s)
+		var top := -99.0
+		for i in 13:
+			for e: float in [-1.0, 0.0, 1.0]:
+				top = maxf(top, float(w.call("terrain_height", xf * Vector3(e * s.half_beam * 0.8, 0, (i / 12.0 - 0.5) * float(s.spec["length"]) * 0.94))))
+		ok(top < -draft - 0.2, "neo_" + id, "đáy cao nhất %.1f, mớn nước %.1f" % [top, draft])   # no-tr
+	var cam := Camera3D.new()
+	w.add_child(cam)
+	cam.far = 9000.0
+	cam.fov = 55.0
+	for isl: Island in w.get("islands"):
+		var id := str(isl.def["id"])
+		if not id in ["sao_mai", "canh_buom", "gio_tuyet", "nang_vang", "da_trang", "chan_may"]:
+			continue
+		await w.call("fast_travel_to", isl)
+		await wait(w, 2.0)
+		var walkers := 0
+		for cr: Node in w.get("crowds"):
+			if cr.get("isl") == isl:
+				walkers = (cr.get("people") as Array).size()
+		ok(isl.npcs.size() >= 3 and isl.houses_built >= 12, "pho_" + id, "nhà %d, người bán %d, dân %d, điểm đi %d" % [isl.houses_built, isl.npcs.size(), walkers, isl.walk_pts.size()])   # no-tr
+		ok(Nations.PORT_NATION.has(id), "nuoc_" + id)
+		if not shots:
+			continue
+		var d := Vector3(isl.port_dir.x, 0, isl.port_dir.y)
+		var tc := isl.position + Vector3(isl.town_center.x, 0, isl.town_center.y)
+		var side := Vector3(-d.z, 0, d.x)
+		var gy := float(w.call("terrain_height", tc))
+		for v: Array in [[tc + d * 190.0 + side * 70.0 + Vector3(0, 60, 0), tc + Vector3(0, 6, 0)], [tc + d * 34.0 + side * 7.0 + Vector3(0, gy + 2.2, 0), tc - d * 20.0 + Vector3(0, gy + 3.0, 0)]]:
+			cam.look_at_from_position(v[0], v[1], Vector3.UP)
+			cam.current = true
+			await wait(w, 1.2)
+			cam.current = true
+			await w.call("_shot", id + ("_xa" if (v[0] as Vector3).y > 40.0 else "_pho"))
+
+
+## AT4.4: ảnh ba con tàu kẹt băng, mỗi con hai góc xa và một góc sát mạn.
+static func _icebound(w: Node) -> void:
+	(w.get("hud") as CanvasLayer).visible = false
+	w.get("weather").call("set_state", "clear", true)
+	w.get("daynight").call("set_hour", 10.0)
+	var fr: Node = w.get("frost")
+	var cam := Camera3D.new()
+	w.add_child(cam)
+	cam.far = 9000.0
+	cam.fov = 50.0
+	for id: String in ["tau_bach_nhan", "tau_gau_bien", "tau_kim_quy"]:
+		var pl: Dictionary = Frost.places[id]
+		var at: Vector3 = pl["pos"]
+		w.get("character").call("place", at + Vector3(22, 3, 22), 0.0)
+		(w.get("character") as Node).call("set_active", true)
+		w.set("mode", 1)
+		await wait(w, 6.0)
+		cam.current = true
+		var yaw := float(pl["yaw"])
+		var k := 0
+		for v: Array in [[0.75, 46.0, 13.0, 6.0], [-2.2, 44.0, 9.0, 6.0], [1.35, 17.0, 2.2, 3.5]]:
+			var d := Vector3(sin(yaw + float(v[0])), 0, cos(yaw + float(v[0])))
+			cam.look_at_from_position(at + d * float(v[1]) + Vector3(0, v[2], 0), at + Vector3(0, v[3], 0), Vector3.UP)
+			cam.current = true
+			await wait(w, 0.6)
+			cam.current = true
+			await w.call("_shot", "%s_%d" % [id, k])
+			k += 1
+		var fh: float = {"tau_bach_nhan": 4.4, "tau_gau_bien": 3.1, "tau_kim_quy": 1.9}[id]
+		var bs := Basis(Vector3.UP, yaw)
+		for v2: Array in [[Vector3(1.6, fh + 1.75, 9.0), Vector3(-1.0, fh + 0.9, -8.0)], [Vector3(1.2, 1.7, 7.5), Vector3(-1.5, 1.2, -6.0)]]:
+			cam.look_at_from_position(at + bs * (v2[0] as Vector3), at + bs * (v2[1] as Vector3), Vector3.UP)
+			cam.fov = 68.0
+			cam.current = true
+			await wait(w, 0.6)
+			cam.current = true
+			await w.call("_shot", "%s_%d" % [id, k])
+			k += 1
+		cam.fov = 50.0
+	ok(fr != null, "bang")
+
+
+## AT4.5: ba tàu lớn mới đứng cạnh Long Vương; in số pháo, thuỷ thủ, giá vẽ.
+static func _giants(w: Node) -> void:
+	var A: Script = load("res://tools/alshot_test.gd")
+	var s: Ship = await A._begin(w, "ngai_bien", 9.5)
+	(w.get("hud") as CanvasLayer).visible = false
+	s.anchored = false
+	s.sail_level = 2
+	s.speed = s.max_speed() * 0.9
+	A._put(w, "long_vuong", "pirate", "dau_lau", Vector3(-70, 0, -10), 0.0, 1)
+	A._put(w, "hai_de", "navy", "dong_lam", Vector3(75, 0, -20), 0.0, 1)
+	A._put(w, "vien_duong", "merchant", "xich_thach", Vector3(150, 0, -40), 0.0, 1)
+	print("AT1   phao ", s.gun_loaded[0].size(), " + ", s.gun_loaded[1].size(), ", thuy thu ", s.crew.size(), "/", s.crew_max)   # no-tr
+	ok(s.gun_loaded[0].size() == int(s.spec["guns"]), "du_phao")
+	for v: Array in [["ngang", 1.35, 0.10, 120.0], ["cheo", -0.6, 0.18, 110.0], ["sat", 2.3, 0.10, 62.0]]:
+		w.set("cam_yaw", v[1])
+		w.set("cam_pitch", v[2])
+		w.set("cam_dist", v[3])
+		await wait(w, 2.5)
+		await A._snap(w, v[0])
+	w.call("_enter_deck", ShipLayout.helm_pos(s.prof), 0.0)
+	await wait(w, 1.5)
+	await w.call("_shot", "boong")
 
 
 ## AT3.6: chụp món mới đeo trên người (hông, lưng), cầm tay, hai đòn song kiếm.

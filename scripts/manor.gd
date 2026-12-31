@@ -19,7 +19,8 @@ const BACK_Z := -8.6          # cổng phụ ở tường +X, ngang cửa sau
 const WALL_H := 2.1
 const SMALL := ["binh_minh", "san_ho", "ca_voi", "gio_bac", "hoang_hon", "thach_ban", "ganh_hen", "ngoc_bich", "lam_hai", "kim_sa", "vong_hai",
 	"chu_sa", "vanh_ngoc",       # hai đảo lớn (big_isle.gd): thêm ở AR3
-	"vach_gio", "vuon_nho"]       # AS1
+	"vach_gio", "vuon_nho",       # AS1
+	"sao_mai", "canh_buom", "nang_vang", "da_trang", "chan_may"]       # AT4.6
 
 
 static func wants(isl: Island) -> bool:

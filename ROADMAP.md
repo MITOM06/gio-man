@@ -471,9 +471,9 @@ AT4 — hình ảnh, nội dung
 - [x] AT4.1 Màn hình nạp có thanh chạy, có hiệu ứng
 - [x] AT4.2 Giao diện vào game làm lại cho đẹp
 - [ ] AT4.3 Đổi tên game (Khang chọn tên)
-- [ ] AT4.4 Tàu kẹt băng làm lại cho thật
-- [ ] AT4.5 Thêm nhiều tàu lớn hơn tàu mình
-- [ ] AT4.6 Thêm cảng
+- [x] AT4.4 Tàu kẹt băng làm lại cho thật: vỏ ván cong liền, buồm vải rách, băng dồn, tuyết trên boong (`frost_kit.gd`)
+- [x] AT4.5 Ba tàu lớn mới: Viễn Dương 69 m, Hải Đế 74 m, Ngai Biển 85 m (5 tầng, 28 pháo mỗi mạn)
+- [x] AT4.6 Sáu cảng mới: Sao Mai, Cánh Buồm, Gió Tuyết (cảng tuyết), Nắng Vàng, Đá Trắng, Chân Mây
 
 ## Lỗi nhỏ còn lại sau 0.61.0 (bộ kịch bản bắt được, đều có từ trước)
 - [x] Log phiên chơi 30/12 dài 22 MB, hơn 100.000 lỗi `Too many instances using shader instance variables`: Godot mặc định chỉ có 4.096 suất `instance uniform`, mỗi người ăn 4 suất (có vũ khí chừng 7), đứng yên ở cảng đã hết 3.750. Nâng `buffer_size` lên 262144 (16.384 suất, thêm 3 MB). Thêm ba tàu hải quân có thuỷ thủ cạnh mình: trước 556 lỗi, sau 0. Chưa có trong bản đã cài; chưa biết trước đó hỏng gì trên hình

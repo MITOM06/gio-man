@@ -270,7 +270,7 @@ func _ready() -> void:
 	var first := islands.size()
 	GeoKit.defer_begin()
 	for d_small: Dictionary in SmallIsles.DEFS:
-		LoadScreen.at(lerpf(0.71, 0.77, (islands.size() - first) / 6.0), lerpf(0.71, 0.77, (islands.size() - first + 1) / 6.0), 200, tr("Dựng %s") % tr(str(d_small["name"])))
+		LoadScreen.at(lerpf(0.71, 0.77, (islands.size() - first) / float(SmallIsles.DEFS.size())), lerpf(0.71, 0.77, (islands.size() - first + 1) / float(SmallIsles.DEFS.size())), 200, tr("Dựng %s") % tr(str(d_small["name"])))
 		var sm := Island.new()
 		add_child(sm)
 		sm.setup(d_small.duplicate(true))

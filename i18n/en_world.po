@@ -3214,3 +3214,72 @@ msgstr "[F] Search the firewood cart"
 
 msgid "Dưới bó củi bách xù có tấm da vẽ đường vào một bãi vắng, gói kèm ít bạc: +%s vàng."
 msgstr "Under the juniper is a scrap of hide showing the way into a lonely beach, wrapped up with a little silver: +%s gold."
+
+msgid "Đảo Sao Mai"
+msgstr "Sao Mai Island"
+
+msgid "Cảng Sao Mai"
+msgstr "Sao Mai Harbor"
+
+msgid "Đảo Cánh Buồm"
+msgstr "Cánh Buồm Island"
+
+msgid "Cảng Cánh Buồm"
+msgstr "Cánh Buồm Harbor"
+
+msgid "Đảo Gió Tuyết"
+msgstr "Gió Tuyết Island"
+
+msgid "Cảng Gió Tuyết"
+msgstr "Gió Tuyết Harbor"
+
+msgid "Đảo Nắng Vàng"
+msgstr "Nắng Vàng Island"
+
+msgid "Cảng Nắng Vàng"
+msgstr "Nắng Vàng Harbor"
+
+msgid "Đảo Đá Trắng"
+msgstr "Đá Trắng Island"
+
+msgid "Bến Đá Trắng"
+msgstr "Đá Trắng Landing"
+
+msgid "Đảo Chân Mây"
+msgstr "Chân Mây Island"
+
+msgid "Cảng Chân Mây"
+msgstr "Chân Mây Harbor"
+
+msgid "Nhà nguyện Sao Mai"
+msgstr "Sao Mai Chapel"
+
+msgid "Cối xay Cánh Buồm"
+msgstr "Cánh Buồm Windmill"
+
+msgid "Vườn cam Nắng Vàng"
+msgstr "Nắng Vàng Orange Grove"
+
+msgid "Trại gỗ Đá Trắng"
+msgstr "Đá Trắng Logging Camp"
+
+msgid "Lò gốm Chân Mây"
+msgstr "Chân Mây Pottery"
+
+msgid "Từ Sao Mai đi về tây là Đảo Hắc Thạch. Tàu buôn ở đây thà vòng thêm nửa ngày còn hơn đi ngang tầm súng của pháo đài đó."
+msgstr "West of Sao Mai lies Hắc Thạch Island. Merchants here would rather sail half a day around than pass under the guns of that fort."
+
+msgid "Đảo Đại Ngàn nằm phía tây nam. Rừng ở đó có đền cổ, và có cả người canh đền cầm dao."
+msgstr "Đại Ngàn Island lies to the southwest. There is an old temple in its forest, and men with knives guarding it."
+
+msgid "Đi về đông gặp mặt biển đóng băng. Ba con tàu kẹt ở đó đã nhiều mùa, đồ trong khoang chưa ai lấy hết."
+msgstr "Sail east and you reach the frozen sea. Three ships have been stuck there for many seasons, and nobody has emptied their holds yet."
+
+msgid "Phía đông có đám người sống trong vỏ tàu mắc cạn. Trông vậy thôi, họ đổi hàng sòng phẳng lắm."
+msgstr "East of here, people live inside grounded hulls. Don't let the look fool you: they trade fair."
+
+msgid "Rạn Vỏ Ốc ở ngay phía tây bến. Lạ nước thì đợi trời sáng hãy ra khơi."
+msgstr "Vỏ Ốc Reef is just west of the landing. If you don't know these waters, wait for daylight before you sail."
+
+msgid "Đảo Cờ Vàng phía tây bắc từng là nơi cách ly người bệnh. Họ bỏ đi vội, đồ đạc còn để lại."
+msgstr "Cờ Vàng Island, to the northwest, was once a quarantine station. They left in a hurry and left their things behind."

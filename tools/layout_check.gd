@@ -1,6 +1,6 @@
 extends Node
 ## Kiểm bố trí tàu: loang khắp tàu bằng đúng hàm đi bộ của nhân vật (ShipLayout.walk).
-## Chạy: godot --headless --path . res://tools/layout_check.tscn
+## Chạy: godot --headless --path . res://tools/layout_check.tscn  (GM_SHIPS=id,... : chỉ mấy tàu đó)
 
 const STEP := 0.25
 const EXPECT_DECKS := {
@@ -8,6 +8,7 @@ const EXPECT_DECKS := {
 	"bao_tap": 2, "than_phong": 3, "hoang_long": 3, "long_vuong": 4,
 	"cat_song": 1, "sam_dem": 2, "dieu_hau": 2, "hai_thuong": 2, "mui_lao": 2,
 	"kinh_ngu": 2, "duoc_troi": 1, "dong_an": 3, "kho_vang": 3, "thanh_tri": 4,
+	"vien_duong": 4, "hai_de": 4, "ngai_bien": 5,
 }
 
 
@@ -17,7 +18,10 @@ const FACTIONS := ["player", "pirate@dau_lau", "pirate@ran_luc", "pirate@ca_nham
 func _ready() -> void:
 	var fails: Array = []
 	var sizes := {}
+	var only := OS.get_environment("GM_SHIPS").split(",", false)
 	for spec: Dictionary in Game.SHIPS:
+		if not only.is_empty() and not str(spec["id"]) in only:
+			continue
 		# Mỗi phe bày boong một kiểu (scripts/deck_clutter.gd): kiểu nào cũng phải đi lại được khắp tàu.
 		for fac: String in FACTIONS:
 			var err := _check(spec, fac)

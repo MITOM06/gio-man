@@ -18,6 +18,7 @@ extends Node3D
 
 const SW := Vector2(-0.70710678, 0.70710678)      # hướng vào đất liền
 const ALONG := Vector2(0.70710678, 0.70710678)    # dọc bờ (+ = về đông nam)
+const DOCK_DEPTH := -9.3
 const COAST_U := 4950.0          # khoảng cách trung bình từ gốc tới bờ, theo hướng SW
 const COAST_MIN := 4300.0        # bờ không bao giờ gần gốc hơn mức này (lối tắt cho biển sâu)
 const DEEP := -30.0
@@ -246,7 +247,7 @@ func setup(w: Node) -> void:
 func register_sites(list: Array) -> void:
 	for isl: Island in list:
 		var o := Vector2(isl.position.x, isl.position.z)
-		var f := {"o": o, "r": isl.radius, "port": isl.has_port, "tc": o + isl.town_center, "flats": [], "roads": [], "earth": [], "isl": isl}
+		var f := {"o": o, "r": isl.radius, "port": isl.has_port, "tc": o + isl.town_center, "flats": [], "roads": [], "earth": [], "isl": isl, "dock": Vector2(isl.mooring.origin.x, isl.mooring.origin.z)}
 		for fl: Array in isl.get("_flats"):
 			(f["flats"] as Array).append([o + (fl[0] as Vector2), float(fl[1]), float(fl[2])])
 		for rd: Array in isl.get("_roads"):
@@ -501,8 +502,16 @@ func height(x: float, z: float) -> float:
 			var R: float = fl[1]
 			if d2 < R:
 				h = lerpf(h, float(fl[2]), smoothstep(R, R * 0.62, d2))
+		if f["port"] and h < -2.5:
+			# Nạo vét trước cầu tàu: tàu lớn nhất (mớn 7,6 m) vẫn đậu được.
+			h = dredge(h, p.distance_to(f["dock"]))
 		break
 	return h
+
+
+## Đáy biển chỗ cách cầu tàu d mét sau khi nạo vét (island.gd cũng dùng cho thị trấn trên bờ lục địa).
+static func dredge(h: float, d: float) -> float:
+	return minf(h, lerpf(h, DOCK_DEPTH, smoothstep(100.0, 62.0, d) * smoothstep(-2.5, -5.5, h)))
 
 
 ## Độ cao đúng trên lưới đã dựng (nếu ô đó đang có), không thì theo công thức.

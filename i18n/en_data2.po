@@ -920,3 +920,30 @@ msgstr "Two yellow-painted gun bands run the length of her sides. The backbone o
 
 msgid "Xưởng không đóng loại tàu này."
 msgstr "The shipyard doesn't build this type."
+
+msgid "Viễn Dương"
+msgstr "Far Horizon"
+
+msgid "Tàu buôn vũ trang khổng lồ · 4 cột buồm"
+msgstr "Giant armed merchantman · 4 masts"
+
+msgid "Bốn cột buồm, bốn tầng hầm hàng. Một chuyến của nó bằng cả năm buôn bán của một cảng nhỏ."
+msgstr "Four masts and four cargo decks. One voyage is worth a small port's whole year of trade."
+
+msgid "Hải Đế"
+msgstr "Sea Emperor"
+
+msgid "Chiến hạm hạng nhất · ba tầng pháo"
+msgstr "First-rate · three gun decks"
+
+msgid "Bốn mươi bốn khẩu pháo. Mỗi nước chỉ đóng nổi vài chiếc, và chiếc nào cũng mang cờ đô đốc."
+msgstr "Forty-four guns. A nation can afford only a few, and every one of them flies an admiral's flag."
+
+msgid "Ngai Biển"
+msgstr "Throne of the Sea"
+
+msgid "Chiến hạm bốn tầng pháo · 4 cột buồm"
+msgstr "Four-decker · 4 masts"
+
+msgid "Năm mươi sáu khẩu pháo trên bốn tầng. Không có con tàu nào lớn hơn trên vùng biển này."
+msgstr "Fifty-six guns on four decks. Nothing larger sails these waters."

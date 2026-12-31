@@ -416,6 +416,8 @@ func height_local(x: float, z: float) -> float:
 			var out_d := Vector2(maxf(b - quay_half, 0.0), maxf(maxf(-36.0 - a, a - 22.0), 0.0)).length()
 			if out_d < 24.0 and h > 0.6:
 				h = lerpf(h, TOWN_H, smoothstep(24.0, 0.0, out_d) * smoothstep(0.6, 2.0, h))
+		if _main and h < -2.5 and pier_end != Vector3.ZERO:
+			h = Mainland.dredge(h, Vector2(position.x + x - mooring.origin.x, position.z + z - mooring.origin.z).length())
 	if not _flats.is_empty():
 		h = _apply_flats(x, z, h)
 	return h
@@ -1758,6 +1760,14 @@ static var _ladder_meshes := {}
 
 
 ## Đảo tuyết: rừng thông và đá phủ tuyết. Mặt băng phẳng để trống.
+## Cây xứ lạnh (thông, có cây phủ tuyết) cỡ s tại at (toạ độ đảo).
+func _cold_tree(at: Vector3, yaw: float, s: float) -> void:
+	var sp := VegLod.pick(VegLod.TREE, position.x + at.x, position.z + at.z, at.y + 0.15, true)
+	if not _plants.has(sp):
+		_plants[sp] = []
+	VegLod.put_xf(_plants[sp], sp, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s * 3.6), at), 1.0, 0.0)
+
+
 func _scatter_snow() -> void:
 	var n_pine := 0
 	var stones: Array[Transform3D] = []
@@ -1776,10 +1786,7 @@ func _scatter_snow() -> void:
 		if n_pine < int(radius * 1.5) and _forest.get_noise_2d(x, z) > -0.15 and clear_at(p2, 0.6):
 			tag("cay")
 			n_pine += 1
-			var sp := VegLod.pick(VegLod.TREE, position.x + x, position.z + z, h, true)
-			if not _plants.has(sp):
-				_plants[sp] = []
-			VegLod.put_xf(_plants[sp], sp, Transform3D(basis.scaled(Vector3.ONE * 3.6), Vector3(x, h - 0.15, z)), 1.0, 0.0)
+			_cold_tree(Vector3(x, h - 0.15, z), basis.get_euler().y, s)
 			_collide_cyl(Vector3(x, h - 0.2, z), 0.3, 3.0)
 		elif stones.size() < int(radius * 0.2) and _rng.randf() < 0.08 and clear_at(p2, 1.0):
 			tag("da")
@@ -2573,7 +2580,10 @@ func _street_lots(lots: Array, rng: RandomNumberGenerator) -> void:
 					if rng.randf() < 0.6:
 						_add_prop(["barrel", "crate", "crate-bottles"][rng.randi() % 3], _lp(hp), rng.randf() * TAU, 0.9, 0.6, 1.2)
 					else:
-						_mm_add(NATURE + "tree_oak.glb", _lp(hp, -0.1), rng.randf() * TAU, rng.randf_range(4.0, 5.5))
+						if biome == "snow":
+							_cold_tree(_lp(hp, -0.1), rng.randf() * TAU, rng.randf_range(0.8, 1.2))
+						else:
+							_mm_add(NATURE + "tree_oak.glb", _lp(hp, -0.1), rng.randf() * TAU, rng.randf_range(4.0, 5.5))
 						tag("cay")
 						_collide_cyl(_lp(hp), 0.4, 3.0)
 					built_spots.append([hp, 2.0])

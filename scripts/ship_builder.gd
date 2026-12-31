@@ -1740,6 +1740,7 @@ const BOAT_SPOTS := {
 	"mui_lao": [Vector2(0.0, 4.1)], "kinh_ngu": [Vector2(-1.75, -4.6)], "duoc_troi": [Vector2(-0.95, -1.95)],
 	"dong_an": [Vector2(-1.45, 4.5), Vector2(1.45, 4.5)], "kho_vang": [Vector2(-0.15, -7.25), Vector2(-2.5, -7.25)],
 	"thanh_tri": [Vector2(-1.7, 5.5), Vector2(1.7, 5.5)],
+	"vien_duong": [Vector2(-1.7, 6.0), Vector2(1.7, 6.0)], "hai_de": [Vector2(-1.7, 7.0), Vector2(1.7, 7.0)], "ngai_bien": [Vector2(-1.7, 6.0), Vector2(1.7, 6.0)],
 }
 
 
@@ -1978,6 +1979,36 @@ static func _port(cx: Dictionary, hx: float, y: float, z: float, sx: float, uppe
 		(cx.rope as Ropes).seg(hinge + dx * (h * 0.9) + dyv * 0.03 + Vector3(0, 0, bz), Vector3((half_breadth(cx.p, ShipLayout.t_of(cx.p, z), y + 0.95) + 0.03) * sx, y + 0.95, z + bz * 0.6), 0.010, C_HEMP)
 
 
+const GIANT_L := 70.0
+
+
+## Cửa pháo đóng xen giữa các khẩu thật, cho hàng cửa chạy từ mũi tới đuôi.
+static func _shut_ports(cx: Dictionary, y: float, real: Array) -> void:
+	var p: Dictionary = cx.p
+	var g: Geo = cx.det
+	var col: Dictionary = cx.col
+	var gap := (float(real[1]) - float(real[0])) / 2.0 if real.size() > 1 else 3.2
+	while gap > 3.6:
+		gap *= 0.5
+	var z0 := float(real[0])
+	var k := -int((z0 - ShipLayout.z_of(p, 0.09)) / gap)
+	while z0 + gap * k < ShipLayout.z_of(p, 0.90):
+		var z := z0 + gap * k
+		k += 1
+		if real.any(func(o: float) -> bool: return absf(o - z) < 1.2):
+			continue
+		var t := ShipLayout.t_of(p, z)
+		var hx := half_breadth(p, t, y)
+		var lean := atan2(half_breadth(p, t, y + 0.35) - half_breadth(p, t, y - 0.35), 0.7)
+		var turn := atan2(half_breadth(p, ShipLayout.t_of(p, z + 0.4), y) - half_breadth(p, ShipLayout.t_of(p, z - 0.4), y), 0.8)
+		for sx: float in [-1.0, 1.0]:
+			var bs := Basis(Vector3.UP, turn * sx) * Basis(Vector3(0, 0, 1), -lean * sx)
+			g.box(Vector3((hx + 0.02) * sx, y, z), Vector3(0.10, 0.76, 0.80), col.wale, bs)
+			g.box(Vector3((hx + 0.05) * sx, y, z), Vector3(0.10, 0.62, 0.66), col.hull, bs)
+			for bz: float in [-0.18, 0.18]:
+				g.box(Vector3((hx + 0.105) * sx, y + 0.12, z) + bs * Vector3(0, 0, bz), Vector3(0.016, 0.36, 0.05), C_IRON, bs)
+
+
 static func _build_guns(cx: Dictionary) -> void:
 	var p: Dictionary = cx.p
 	var col: Dictionary = cx.col
@@ -1985,7 +2016,8 @@ static func _build_guns(cx: Dictionary) -> void:
 	var out: Dictionary = cx.out
 	var L: float = p.L
 	var n: int = spec["guns"]
-	var upper: int = n if n <= 8 else int(ceil(n * 0.5))
+	var giant: bool = L >= GIANT_L      # hạm lớn: phần nhiều pháo nằm ở các tầng dưới, hàng cửa pháo chạy suốt mạn
+	var upper: int = n if n <= 8 else int(ceil(n * (0.32 if giant else 0.5)))
 	var lower: int = n - upper
 	var t0 := 0.27
 	var t1: float = minf(p.qs - 0.05, p.qs - (ShipLayout.stair_len(p) + 0.6) / L)
@@ -2044,12 +2076,14 @@ static func _build_guns(cx: Dictionary) -> void:
 		var count := ceili(left / float(levels.size() - li))
 		left -= count
 		var floor_y: float = ShipLayout.level_y(p, gl)
-		var z0 := ShipLayout.z_of(p, 0.26)
+		var z0 := ShipLayout.z_of(p, 0.17 if giant else 0.26)
 		var z1 := ShipLayout.z_of(p, 0.80)
 		for r: Dictionary in ShipLayout.rooms(p):
 			if int(r.level) == gl and str(r.kind) == "phao":
 				z0 = maxf(z0, float(r.z0) + 1.2)
 				z1 = minf(z1, float(r.z1) - 1.2)
+		if giant:
+			_shut_ports(cx, floor_y + 0.55, range(count).map(func(i: int) -> float: return lerpf(z0, z1, (i + 0.5) / float(count))))
 		for i in count:
 			var z: float = lerpf(z0, z1, (i + 0.5) / float(count))
 			var t: float = ShipLayout.t_of(p, z)
