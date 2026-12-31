@@ -432,7 +432,51 @@ Bản đồ: hải đồ đã rộng 39 x 27 km mà có vùng trống bán kính
 - [x] AS3 Dinh thự trên 60 FPS (`house_veil.gd`: tường nhà che phố phía sau). Đo cùng lúc, 1920x1080, đồ hoạ Cao: trong nhà 70,8 → 75,8, ngoài sân 68,3 → 72,0 FPS; bản 0.61.0 đã gộp: 73,7 và 76,7. Con số 57–58 ghi trước đây chủ yếu do lúc đo máy đang bận, phần tăng thật chỉ chừng 5 FPS
 - [x] AS4 Áp mạn trên thuyền nhỏ nhất (`boarding2 GM_PART=long GM_SHIP=thuyen_chai GM_TOC=1`): hết đợt mà một người còn đi về chỗ là trận vẫn tính đang chạm nhau nên không ai tràn sang; ra lan can thì cắt đường nhau. Trước 8 trận: 133 giây, dài nhất 234, lặng tới 68. Sau 16 trận: 118 giây, dài nhất 167, lặng tới 16. Tàu lớn `hoang_long` 8 trận: 135 giây, dài nhất 175
 
+## Giai đoạn AT — Khang chơi thử 0.61.0 (31/12), làm trước mọi mục khác
+Thứ tự: lỗi (AT1) → luật chơi (AT2) → tính năng (AT3) → hình ảnh, nội dung (AT4). Mỗi nhóm xong thì ra một bản.
+
+AT1 — lỗi
+- [ ] AT1.1 Người đổi màu áo sau trận áp mạn, cả nhân vật chính (nghi do tràn `instance uniform`, xem mục lỗi 30/12 bên dưới; đo lại màu trước / sau trận)
+- [ ] AT1.2 Áp mạn khi có hai tàu địch: tàu thứ hai đông thuỷ thủ đứng ở pháo mà không bắn cho tới khi áp mạn xong
+- [ ] AT1.3 Mất tính năng đi rình, phục kích địch: tìm vì sao, trả lại
+- [ ] AT1.4 Dưới khoang, chỗ hẹp: tàu chạy là người chơi bị giật theo
+- [ ] AT1.5 Lính đuổi tới cầu cảng thì đi xuyên qua cầu, không bước lên cầu
+- [ ] AT1.6 Người chơi còn bị kẹt, lọt vào một số góc
+- [ ] AT1.7 Võng: thuỷ thủ không nằm được, chỉ thấy ngồi ghế
+- [ ] AT1.8 Phòng thuyền phó và phòng bệnh: vách chung hở khe, bỏ vách chung
+- [ ] AT1.9 Buồm rách sai: rách thì sợi vải rủ tủa xuống; không để mảnh vải lơ lửng khi xung quanh đã rách hết
+- [ ] AT1.10 Heo rừng ở bắc cực: thú đúng vùng, thêm loài khác
+
+AT2 — luật chơi
+- [ ] AT2.1 Gió: xuôi gió nhanh, ngược gió chậm, tàu càng to càng chịu gió
+- [ ] AT2.2 Lên 5 sao quá dễ: chỉnh lại
+- [ ] AT2.3 5 sao: tàu săn mình hạ một bậc, bớt dồn dập, có đường thoát
+- [ ] AT2.4 Tàu mình đắm lúc 5 sao thì về 0 sao
+- [ ] AT2.5 Săn cá: cá mạnh và đánh nhanh hơn, nhất là cá nhà táng; bỏ kiểu lùi lại lấy đuôi đập
+- [ ] AT2.6 Đang săn cá thì tàu khác chủ động lánh ra; ở quá gần thì vẫn đánh
+- [ ] AT2.7 Sửa tàu, vá buồm, sửa pháo đều trừ tài nguyên
+- [ ] AT2.8 Đạn súng cầm tay cũng tốn, phải mua; mỗi súng 2–3 loại đạn
+- [ ] AT2.9 Phá cửa / bẻ khoá: lính đứng gần thì ngăn lại, lên sao; đập cửa ồn kéo lính tới, bẻ khoá thì ít hơn
+- [ ] AT2.10 Thoát game ở đâu thì vào lại ở cảng gần nhất
+
+AT3 — tính năng
+- [ ] AT3.1 Thắng áp mạn: tàu địch nổ sau 1 phút, tính từ lúc thắng dù có sang hay không; trong lúc đó leo sang lục đồ được; hết giờ thì cảnh phóng về tàu mình, tàu địch nổ, tàu mình mất máu
+- [ ] AT3.2 Cảnh ngắn lúc áp mạn: bắn móc, rời tay lái rút kiếm, anh em hét; bị áp mạn thì cảnh bị móc và mặt thuyền trưởng địch giận dữ
+- [ ] AT3.3 Thuyền phó cầm lái: chọn né tàu địch từ xa hoặc đánh trên đường đi
+- [ ] AT3.4 Hiện số lính trên tàu, bị đánh nhiều thì vơi dần
+- [ ] AT3.5 Manh mối về nhà không khoá cửa: chỉ rõ trên bản đồ / màn hình
+- [ ] AT3.6 Thêm vũ khí và súng, có kiếm dài đôi đeo hai bên hông hoặc sau lưng
+
+AT4 — hình ảnh, nội dung
+- [ ] AT4.1 Màn hình nạp có thanh chạy, có hiệu ứng
+- [ ] AT4.2 Giao diện vào game làm lại cho đẹp
+- [ ] AT4.3 Đổi tên game (Khang chọn tên)
+- [ ] AT4.4 Tàu kẹt băng làm lại cho thật
+- [ ] AT4.5 Thêm nhiều tàu lớn hơn tàu mình
+- [ ] AT4.6 Thêm cảng
+
 ## Lỗi nhỏ còn lại sau 0.61.0 (bộ kịch bản bắt được, đều có từ trước)
+- [x] Log phiên chơi 30/12 dài 22 MB, hơn 100.000 lỗi `Too many instances using shader instance variables`: Godot mặc định chỉ có 4.096 suất `instance uniform`, mỗi người ăn 4 suất (có vũ khí chừng 7), đứng yên ở cảng đã hết 3.750. Nâng `buffer_size` lên 262144 (16.384 suất, thêm 3 MB). Thêm ba tàu hải quân có thuỷ thủ cạnh mình: trước 556 lỗi, sau 0. Chưa có trong bản đã cài; chưa biết trước đó hỏng gì trên hình
 - [ ] Biển sâu sát lục địa: vài chỗ mặt va chạm của lục địa (-26 m) nằm trên đáy tính toán (-66 m), ví dụ (-4371, 1984). Chỉ gặp khi lặn sâu ở đó (`daybien`)
 - [ ] `tratron GM_PART=theo` ở Vọng Hải: robot bám đuôi hay bị phát hiện, 0.60.1 cũng vậy
 - [ ] `tautour`: lúc cả tàu đổi trạm, đôi khi một người kẹt trong lối hẹp (0.60.1 cũng vậy, tàu nào kẹt thì tuỳ lượt). Có thể cùng gốc với `chua`: tàu còn hai người, 2 trên 9 lượt người mang sắt không tới được khẩu pháo
