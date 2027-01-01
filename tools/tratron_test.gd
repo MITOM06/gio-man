@@ -444,6 +444,29 @@ static func _ear(w: Node) -> void:
 	_ok(g2.is_empty() or int(g2["tb"]) != int(g["tb"]), "nghe: cùng nhóm chỉ nghe một lần mỗi ngày")
 
 
+## Lùi khỏi from theo hướng dir tối đa far mét, gặp tường nhà thì dừng trước tường: robot lùi xuyên vào nhà dân là bị hô trộm.
+static func _open_back(isl: Island, from: Vector3, dir: Vector3, far: float) -> Vector3:
+	var out := from
+	var d := 1.0
+	while d <= far:
+		var q := from + dir * d
+		if not isl.clear_at(Vector2(q.x - isl.position.x, q.z - isl.position.z), 0.4):
+			break
+		out = q
+		d += 0.5
+	return out
+
+
+## Chỗ đứng nghe cách hai người tối đa 6 m, chếch bên cạnh, không lọt vào nhà và không bị tường che tiếng.
+static func _ear_spot(w: Node, isl: Island, mid: Vector3, dir: Vector3) -> Vector3:
+	for r: float in [6.0, 5.0, 4.0, 3.2]:
+		for a: float in [0.0, 0.35, -0.35, 0.7, -0.7]:
+			var q := mid + dir.rotated(Vector3.UP, a) * r
+			if isl.clear_at(Vector2(q.x - isl.position.x, q.z - isl.position.z), 0.4) and not w._solid_between(mid + Vector3.UP * 1.5, q + Vector3.UP * 1.2):
+				return q
+	return mid + dir * 6.0
+
+
 static func _tail(w: Node) -> void:
 	var ch: PlayerCharacter = w.character
 	var tj: TailJob = w.tail
@@ -459,6 +482,7 @@ static func _tail(w: Node) -> void:
 		tj._cool = 0
 		var t := 0.0
 		while t < 12.0 and not tj.running():
+			tj._cool = 0       # đếm theo giờ thật, còn bài thử chạy tua nhanh: dò hụt một lần là không kịp thử lại
 			await w._wait(0.25)
 			t += 0.25
 		_ok(tj.running(), "theo %s: người đưa tin ra phố sau %.1f s" % [id, t])
@@ -482,6 +506,7 @@ static func _tail(w: Node) -> void:
 		tj._cool = 0
 		t = 0.0
 		while t < 15.0 and not tj.running():
+			tj._cool = 0
 			await w._wait(0.25)
 			t += 0.25
 		if not tj.running():
@@ -493,7 +518,7 @@ static func _tail(w: Node) -> void:
 		var trail: Array = []
 		var nd: Vector3 = cr.nodes[int(tj.run["path"][0])]
 		for k in 24:
-			trail.append(c.global_position + (c.global_position - nd).normalized() * (12.0 - k * 0.5))
+			trail.append(_open_back(cr.isl, c.global_position, (c.global_position - nd).normalized(), 12.0 - k * 0.5))
 		var looks := 0
 		var last := ""
 		var i2 := 0
@@ -512,7 +537,7 @@ static func _tail(w: Node) -> void:
 			var back := 9.0 if st != "ngo" else 21.0
 			var at: Vector3 = trail[maxi(0, trail.size() - int(back / 0.5))]
 			if st == "ngo":
-				at = c.global_position - Vector3(sin(float(tj.run["yaw"])), 0, cos(float(tj.run["yaw"]))) * back
+				at = _open_back(cr.isl, c.global_position, -Vector3(sin(float(tj.run["yaw"])), 0, cos(float(tj.run["yaw"]))), back)
 			if st == "gap":
 				# Đứng chếch bên cạnh hai người, không đứng sau lưng người này để khỏi lọt vào mắt người kia.
 				var mt := tj.run["mate"] as Crowd.Citizen
@@ -525,7 +550,7 @@ static func _tail(w: Node) -> void:
 				if deaf > 25:
 					side = -side
 					deaf = 0
-				at = mid + Vector3(ax.z, 0, -ax.x).normalized() * 6.0 * side
+				at = _ear_spot(w, cr.isl, mid, Vector3(ax.z, 0, -ax.x).normalized() * side)
 			ch.global_position = Vector3(at.x, cr.ground_y(at.x, at.z) + 0.05, at.z)
 			ch.velocity = Vector3.ZERO
 			ch.crouching = true

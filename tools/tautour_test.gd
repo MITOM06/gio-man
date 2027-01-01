@@ -72,6 +72,8 @@ static func _crew(w: Node, id: String) -> void:
 			await w._wait(0.5)
 			t += 0.5
 			moving = people.filter(func(c: Variant) -> bool: return is_instance_valid(c) and not (c as Fighter).at_station())
+		for c: Fighter in moving:
+			_around(s, c)
 		_ok(moving.is_empty() and Fighter.route_snaps == 0, id + ":doi_tram", "%.1f giây, kẹt %d, bị nhấc %d / %d người, nhường lối %d %s" % [t, moving.size(), Fighter.route_snaps, people.size(), Fighter.way_asks,  # no-tr
 			moving.map(func(c: Fighter) -> String: return "%s->%s" % [c.position.snappedf(0.01), (c.station.pos as Vector3).snappedf(0.01)])])
 
@@ -85,3 +87,16 @@ static func _rooms(w: Node, id: String) -> void:
 	_ok(str(ch.level) == "deck", id + ":len_boong")
 	w._enter_sail()
 	await w._wait(0.3)
+
+
+## Ai kẹt thì in lộ trình và những người (đứng / nằm) quanh đó.
+static func _around(s: Ship, c: Fighter) -> void:
+	print("TAUTOUR  kẹt ", c.position.snappedf(0.01), " lộ trình ", c.route.slice(0, 4), " bước qua ", c.over_t, " đích ", c.station.pos)  # no-tr
+	for o_v: Variant in s.crew + s.get_tree().get_nodes_in_group("fighters"):
+		if is_instance_valid(o_v) and o_v != c and (o_v as Node3D).get("ship") == s and (o_v as Node3D).position.distance_to(c.position) < 1.6:
+			var o := o_v as Fighter
+			print("TAUTOUR   cạnh ", o.position.snappedf(0.01), " sống ", o.alive, " trạm ", o.station.get("kind", ""), " tại trạm ", o.at_station(), " lộ trình ", o.route.size())  # no-tr
+	for b: Variant in Bodies.now._still.get(s.get_instance_id(), {}).values():
+		for e: Variant in b:
+			if (e.pos as Vector3).distance_to(c.position) < 1.0:
+				print("TAUTOUR   nằm ", (e.pos as Vector3).snappedf(0.01), " cứng ", e.core, " ", (e.node as Node).get_class())  # no-tr

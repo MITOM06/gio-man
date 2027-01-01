@@ -9355,6 +9355,8 @@ func _run_scenario() -> void:
 			await load("res://tools/dondich_test.gd").run(self)
 		"rabenh":
 			await (load("res://tools/rabenh_test.gd") as Script).call("run", self)
+		"quanh":
+			await (load("res://tools/quanh_test.gd") as Script).call("run", self)
 		"mauao":
 			await (load("res://tools/mauao_test.gd") as Script).call("run", self)
 		"trau":

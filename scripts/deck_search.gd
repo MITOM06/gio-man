@@ -41,6 +41,7 @@ var _cost: Array = [0.0]
 var _seen := {}
 var _cells: Array = []
 var _hops: Dictionary
+var _woods: Array = []           # bốn góc gờ của từng miệng hầm
 var _dead := {}                  # ô nằm đè lên người đang nằm: đi qua thì tính đắt thêm, còn lối khác thì vòng qua
 var _open: Array = [0]           # sắp theo điểm, rẻ nhất nằm cuối (_keys giữ -điểm để bsearch)
 var _keys: Array = [0.0]
@@ -63,6 +64,7 @@ func _init(s: Ship, from: Vector3, to: Vector3, below_ok: bool, fine := false) -
 	_cells = [c0]
 	_seen[c0] = 0
 	_hops = _memo_of(s)
+	_woods = (s.built.get("hatch_ends", []) as Array) + (s.built.get("hatch_back", []) as Array)
 	_mark_lying(s)
 	_start_d = Vector2(to.x - from.x, to.z - from.z).length()
 	_best_d = _start_d
@@ -163,7 +165,7 @@ func _edge(cur: int, at: Vector3, cell: Vector2i, want: Vector2) -> Vector3:
 		if known != null:
 			return known
 	var q := _hop(at, want)
-	if Vector2(q.x, q.z).distance_to(want) > _grid * 0.4:
+	if Vector2(q.x, q.z).distance_to(want) > _grid * 0.4 or _cuts_wood(at, q):
 		q = Vector3.INF
 	else:
 		var spot := Vector4i(cell.x, cell.y, _band(q.y), -1)
@@ -180,6 +182,21 @@ func _edge(cur: int, at: Vector3, cell: Vector2i, want: Vector2) -> Vector3:
 			var c2: Vector2i = _cells[cur]
 			_hops[Vector4i(cell.x, cell.y, _band(q.y), (c2.x - cell.x + 1) * 3 + c2.y - cell.y + 1)] = at
 	return q
+
+
+## Bước at -> q có lọt vào góc gờ miệng hầm không. Bodies.limit cấm hẳn bước vào đó, nên vạch lối qua đó thì hai người gặp
+## nhau ở miệng hầm là đứng mãi (thuyền đầu game, 2027). Lỡ đang đứng trong đó thì được bước ra.
+func _cuts_wood(at: Vector3, q: Vector3) -> bool:
+	var a := Vector2(at.x, at.z)
+	var b := Vector2(q.x, q.z)
+	for e: Vector3 in _woods:
+		if absf(e.y - q.y) > Bodies.DY:
+			continue
+		var o := Vector2(e.x, e.z)
+		if Geometry2D.get_closest_point_to_segment(o, a, b).distance_to(o) < Bodies.CORE_WOOD - 0.005 \
+				and not (a.distance_to(o) < Bodies.CORE_WOOD and b.distance_to(o) > a.distance_to(o)):
+			return true
+	return false
 
 
 ## Tầng cao (nấc 25 cm) kèm kiểu dò, để ô trên boong lái không lẫn với ô trong cabin ngay bên dưới.

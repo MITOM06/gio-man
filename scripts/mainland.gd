@@ -34,6 +34,7 @@ const HYST := 120.0
 const MAX_RUNNING := 8
 const TREE_MID := 700.0
 const TREE_FAR := 4500.0
+const SUNK := -130.0             # mặt va chạm chỗ không vẽ lưới
 const DEEP_CUT := -12.0          # ô lưới sâu hơn mức này ở cả bốn góc thì bỏ, không vẽ
 
 ## Vịnh / mũi đất trên bờ: [vị trí dọc bờ v, độ lõm vào (+) / lồi ra (-), bề rộng].
@@ -1251,9 +1252,10 @@ func _apply(job: Dictionary) -> void:
 			hm.map_width = n + 1
 			hm.map_depth = n + 1
 			var hs: PackedFloat32Array = (out["heights"] as PackedFloat32Array).duplicate()
-			# Ô không vẽ (sâu quá DEEP_CUT) thì cũng không va chạm: đáy ở đó do SeaFloor lo, có chỗ sâu hơn 40 m.
+			# Ô không vẽ (sâu quá DEEP_CUT) thì dìm xuống dưới mọi đáy biển: đáy ở đó do SeaFloor lo, có chỗ sâu hơn 40 m.
+			# (Đừng đặt NAN để khoét lỗ: bộ vật lý Godot không hiểu, pháp tuyến mặt đất cả ô thành NAN.)
 			for i in hs.size():
-				hs[i] = hs[i] / step if _shown(out["heights"], n, i) else NAN
+				hs[i] = hs[i] / step if _shown(out["heights"], n, i) else SUNK / step
 			hm.map_data = hs
 			var cs := CollisionShape3D.new()
 			cs.shape = hm

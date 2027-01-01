@@ -477,11 +477,13 @@ AT4 — hình ảnh, nội dung
 
 ## Lỗi nhỏ còn lại sau 0.61.0 (bộ kịch bản bắt được, đều có từ trước)
 - [x] Log phiên chơi 30/12 dài 22 MB, hơn 100.000 lỗi `Too many instances using shader instance variables`: Godot mặc định chỉ có 4.096 suất `instance uniform`, mỗi người ăn 4 suất (có vũ khí chừng 7), đứng yên ở cảng đã hết 3.750. Nâng `buffer_size` lên 262144 (16.384 suất, thêm 3 MB). Thêm ba tàu hải quân có thuỷ thủ cạnh mình: trước 556 lỗi, sau 0. Chưa có trong bản đã cài; chưa biết trước đó hỏng gì trên hình
-- [ ] Biển sâu sát lục địa: vài chỗ mặt va chạm của lục địa (-26 m) nằm trên đáy tính toán (-66 m), ví dụ (-4371, 1984). Chỉ gặp khi lặn sâu ở đó (`daybien`)
-- [ ] `tratron GM_PART=theo` ở Vọng Hải: robot bám đuôi hay bị phát hiện, 0.60.1 cũng vậy
-- [ ] `tautour`: lúc cả tàu đổi trạm, đôi khi một người kẹt trong lối hẹp (0.60.1 cũng vậy, tàu nào kẹt thì tuỳ lượt). Có thể cùng gốc với `chua`: tàu còn hai người, 2 trên 9 lượt người mang sắt không tới được khẩu pháo
-- [ ] `loimoi`: hai người dân đứng sát nhau thì chữ [F] hay chỉ sang người kia (6 trên 305 người; 0.60.1 là 9)
+- [x] (0.62.1: ô không vẽ thì mặt va chạm dìm xuống -130 m, đáy do SeaFloor lo) Biển sâu sát lục địa: vài chỗ mặt va chạm của lục địa (-26 m) nằm trên đáy tính toán (-66 m), ví dụ (-4371, 1984). Chỉ gặp khi lặn sâu ở đó (`daybien`)
+- [x] `tratron GM_PART=theo` ở Vọng Hải: lỗi của robot chứ không phải của nhiệm vụ (nó lùi xuyên vào nhà dân nên bị hô trộm, rồi đứng sau tường nên không nghe được). Sửa robot: 2 trên 2 lượt đạt
+- [x] (0.62.1: dò đường vạch lối xuyên góc gờ miệng hầm, chỗ `Bodies.limit` cấm bước vào; giờ dùng chung một luật. `thuyen_chai` trước 4 trên 6 lượt chạy có người kẹt, giờ 0 trên 10; 8 tàu nhỏ khác 48 trên 48) `tautour`: lúc cả tàu đổi trạm, đôi khi một người kẹt trong lối hẹp (0.60.1 cũng vậy, tàu nào kẹt thì tuỳ lượt). Có thể cùng gốc với `chua`: tàu còn hai người, 2 trên 9 lượt người mang sắt không tới được khẩu pháo
+- [x] (0.62.1: tính cả hướng nhìn; 442 người, 0 nhầm) `loimoi`: hai người dân đứng sát nhau thì chữ [F] hay chỉ sang người kia (6 trên 305 người; 0.60.1 là 9)
 - [ ] `aq3`, `dongtac` (mục súng) đo theo giờ thật nên trượt khi máy bận; chạy `--fixed-fps 60` thì đạt
+
+- [x] Áo tự đổi màu sau trận đổ bộ (Khang báo 31/12), cả người chơi: bảng màu áo chỉ có 1.024 hàng, vừa vào game đã dùng 928, đầy thì đè lên hàng đầu tiên, tức đúng người chơi và thuỷ thủ. Giờ hàng nào còn người mang thì không ai đè, hết chỗ thì nới bảng. Kịch bản `mauao`: trước 928 trên 928 người bị đổi màu, giờ 0
 
 ## Lỗi nhỏ còn lại sau 0.54.0
 - [x] Bám tường rồi treo cứng, giữ S không xuống được (robot gặp ở Vọng Hải). Tường nhà ngang tầm sàn gác bị tính là vách đất vì `terrain_height` trả về cả sàn trong nhà: quanh các vách thử, 128 trên 281 lần bám là kẹt. Giờ chỉ tính đất đá thật, chỗ ngực áp vào phải có chỗ bám, giữ S mà hết chỗ bám thì buông xuống đất. Kịch bản `leo`: 157 lần bám, 0 kẹt
