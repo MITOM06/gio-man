@@ -4,12 +4,12 @@ extends RefCounted
 ## (xem tools/nguoi/ và licenses/nguoi-SOURCES.md), bộ xương theo từng dáng người, bảng màu dùng chung cho mọi vật liệu.
 ##
 ## Mỗi người: 1 lưới thân có xương (gần) + 1 lưới thân vài trăm đỉnh (xa) + 1 lưới đầu (mặt + mũ) + 1 lưới tóc (tóc + râu + lông mi).
-## Lưới và vật liệu dùng chung; khác biệt từng người nằm ở một hàng 32 điểm ảnh trong bảng màu (ảnh 32 × HANG_MAX).
+## Lưới và vật liệu dùng chung; khác biệt từng người nằm ở một hàng 32 điểm ảnh trong bảng màu (ảnh 32 × số hàng, thiếu thì nới).
 ##
 ## Bộ xương "nghỉ lai": giữ nguyên hướng xương của UAL (animation chạy đúng), chỉ dời vị trí khớp theo từng dáng người.
 
 const DIR := "res://assets/nguoi/"
-const HANG_MAX := 1024
+const HANG_DAU := 2048        # số hàng lúc đầu: vào game đã có chừng 930 người
 const COT := 32
 
 static var _ual_global: Array = []     # rest toàn cục của bộ xương UAL1 gốc (chưa dời khớp)
@@ -24,6 +24,9 @@ static var _bang_anh: Image
 static var _bang: ImageTexture
 static var _hang := {}                 # khoá hàng → số hàng
 static var _hang_ke := 0
+static var _khoa := {}                 # số hàng → khoá hàng
+static var _chu := {}                  # số hàng → {id của thứ đang mang hàng đó: true}
+static var _trong: Array[int] = []     # hàng đã hết chủ, dùng lại được
 static var _bang_ban := false
 
 
@@ -291,7 +294,7 @@ static func mu_roi(mu: String, look: Dictionary) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _dau[kd]
 	mi.material_override = vat_lieu("dau")
-	mi.set_instance_shader_parameter("hang", float(hang(look)))
+	mi.set_instance_shader_parameter("hang", float(hang(look, mi)))
 	mi.basis = _t12(bang()["dang"]["m_thuong"]["H"][(bang()["xuong"] as Array).find("DEF-head")]).basis
 	return mi
 
@@ -328,13 +331,15 @@ static func vat_lieu(ten: String) -> ShaderMaterial:
 
 static func _anh_bang() -> ImageTexture:
 	if _bang == null:
-		_bang_anh = Image.create_empty(COT, HANG_MAX, false, Image.FORMAT_RGBA8)
+		_bang_anh = Image.create_empty(COT, HANG_DAU, false, Image.FORMAT_RGBA8)
 		_bang = ImageTexture.create_from_image(_bang_anh)
 	return _bang
 
 
-## Hàng trong bảng màu cho bộ {mau, vai, so}; giống hệt thì dùng chung một hàng.
-static func hang(look: Dictionary) -> int:
+## Hàng trong bảng màu cho bộ {mau, vai, so}; giống hệt thì dùng chung một hàng. chu: người (hay chiếc mũ rời) mang hàng này:
+## còn chủ thì hàng không bị ai đè. Trước 0.63 đầy 1.024 hàng là quay vòng đè từ hàng đầu, tức đúng người chơi và thuỷ thủ
+## dựng lúc vào game: đánh xong một trận là áo họ đổi màu. Kịch bản `mauao`.
+static func hang(look: Dictionary, chu: Object) -> int:
 	_anh_bang()
 	var mau: Array = look["mau"]
 	var vai: Array = look["vai"]
@@ -353,16 +358,15 @@ static func hang(look: Dictionary) -> int:
 		b[64 + i * 4 + 2] = q.b8
 		b[64 + i * 4 + 3] = q.a8
 	var k := b.hex_encode()
-	if _hang.has(k):
-		return _hang[k]
-	var r := _hang_ke % HANG_MAX      # đầy thì quay vòng: đè lên hàng cũ nhất (người đó đã đi khuất từ lâu)
-	_hang_ke += 1
-	if _hang_ke > HANG_MAX:
-		for cu: String in _hang:
-			if _hang[cu] == r:
-				_hang.erase(cu)
-				break
+	var r := int(_hang.get(k, -1))
+	if r >= 0:
+		_giu(r, chu)
+		return r
+	r = _hang_moi()
 	_hang[k] = r
+	_khoa[r] = k
+	_chu[r] = {}
+	_giu(r, chu)
 	_bang_anh.blit_rect(Image.create_from_data(COT, 1, false, Image.FORMAT_RGBA8, b), Rect2i(0, 0, COT, 1), Vector2i(0, r))
 	if not _bang_ban:
 		_bang_ban = true
@@ -370,6 +374,38 @@ static func hang(look: Dictionary) -> int:
 	return r
 
 
+## chu thôi hàng cũ (thay đồ), nhận hàng r.
+static func _giu(r: int, chu: Object) -> void:
+	var id := chu.get_instance_id()
+	var cu := int(chu.get_meta("hang", -1))
+	if cu != r and _chu.has(cu):
+		(_chu[cu] as Dictionary).erase(id)
+	chu.set_meta("hang", r)
+	_chu[r][id] = true
+
+
+## Một hàng chưa ai dùng. Hết chỗ thì gom hàng của những người đã mất; gom được ít quá thì nới bảng gấp đôi.
+static func _hang_moi() -> int:
+	var cao := _bang_anh.get_height()
+	if _trong.is_empty() and _hang_ke >= cao:
+		for r: int in _chu.keys():
+			if (_chu[r] as Dictionary).keys().any(func(id: int) -> bool: return is_instance_id_valid(id)):
+				continue
+			_hang.erase(_khoa[r])
+			_khoa.erase(r)
+			_chu.erase(r)
+			_trong.append(r)
+		if _trong.size() < cao / 4:
+			_bang_anh.crop(COT, cao * 2)
+	if not _trong.is_empty():
+		return _trong.pop_back()
+	_hang_ke += 1
+	return _hang_ke - 1
+
+
 static func _gui_bang() -> void:
 	_bang_ban = false
-	_bang.update(_bang_anh)
+	if _bang.get_height() != _bang_anh.get_height():
+		_bang.set_image(_bang_anh)
+	else:
+		_bang.update(_bang_anh)

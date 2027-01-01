@@ -450,6 +450,20 @@ func _calm_at(x: float, z: float) -> float:
 	return k
 
 
+## Đỉnh thứ i của lưới (n + 1) × (n + 1) có chạm ô nào được vẽ không (ô vẽ khi có một góc từ DEEP_CUT trở lên).
+static func _shown(hs: PackedFloat32Array, n: int, i: int) -> bool:
+	if hs[i] >= DEEP_CUT:
+		return true
+	var x := i % (n + 1)
+	@warning_ignore("integer_division")
+	var z := i / (n + 1)
+	for dz in range(maxi(z - 1, 0), mini(z + 1, n) + 1):
+		for dx in range(maxi(x - 1, 0), mini(x + 1, n) + 1):
+			if hs[dz * (n + 1) + dx] >= DEEP_CUT:
+				return true
+	return false
+
+
 ## Độ cao lục địa gốc (chưa san nền chỗ thị trấn). An toàn khi gọi từ luồng phụ.
 func base_height(x: float, z: float) -> float:
 	var u := inward(x, z)
@@ -1230,15 +1244,16 @@ func _apply(job: Dictionary) -> void:
 			# Mặt đất không đổ bóng (đồi thoải, bóng cây / nhà vẫn rơi lên đất): đỡ cả trăm nghìn tam giác ở lượt bóng.
 			mi2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root2.add_child(mi2)
-		if out.has("heights") and float(out["maxh"]) > -9.0:
+		if out.has("heights") and float(out["maxh"]) >= DEEP_CUT:
 			var n: int = out["n"]
 			var step: float = out["step"]
 			var hm := HeightMapShape3D.new()
 			hm.map_width = n + 1
 			hm.map_depth = n + 1
 			var hs: PackedFloat32Array = (out["heights"] as PackedFloat32Array).duplicate()
+			# Ô không vẽ (sâu quá DEEP_CUT) thì cũng không va chạm: đáy ở đó do SeaFloor lo, có chỗ sâu hơn 40 m.
 			for i in hs.size():
-				hs[i] /= step
+				hs[i] = hs[i] / step if _shown(out["heights"], n, i) else NAN
 			hm.map_data = hs
 			var cs := CollisionShape3D.new()
 			cs.shape = hm

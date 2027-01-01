@@ -371,7 +371,7 @@ func _mac() -> void:
 	_mat_mu.material_override = HumanBody.vat_lieu("dau")
 	_toc.mesh = dau[1]
 	_toc.material_override = HumanBody.vat_lieu("toc")
-	var h := float(HumanBody.hang(lk))
+	var h := float(HumanBody.hang(lk, self))
 	for mi: MeshInstance3D in [body, _xa, _mat_mu, _toc]:
 		mi.set_instance_shader_parameter("hang", h)
 

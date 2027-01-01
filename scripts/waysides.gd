@@ -549,7 +549,8 @@ func foot_options(p: Vector3) -> Array:
 		for n: Node3D in L["people"]:
 			if not bool(n.call("civ_up")):
 				continue      # đang gục / đã chết: không nói chuyện được
-			out.append([p.distance_to(n.global_position), 3.0, {"type": "npc", "npc": n, "text": tr("[F] Nói chuyện với %s") % tr(str(n.get("display_name")))}])
+			var fc: float = world.call("face_cost", n.global_position)
+			out.append([p.distance_to(n.global_position) + fc, 3.0 + fc, {"type": "npc", "npc": n, "text": tr("[F] Nói chuyện với %s") % tr(str(n.get("display_name")))}])
 		for it: Dictionary in L["items"]:
 			out.append([p.distance_to(xf * (it.at as Vector3)), 2.2, {"type": "wayside", "item": it, "text": tr(str(it.text))}])
 		for cl: Dictionary in L["climbs"]:

@@ -686,10 +686,11 @@ func foot_options(p: Vector3) -> Array:
 			if not bool(n.call("civ_up")):
 				continue      # đang gục / đã chết: không nói chuyện được
 			var txt := tr("[F] Nói chuyện với %s") % tr(str(n.get("display_name")))
+			var fc: float = world.call("face_cost", n.global_position)
 			if n.has_meta("inland_rumor"):
-				out.append([p.distance_to(n.global_position), 3.0, {"type": "act", "text": txt, "call": _talk.bind(n)}])
+				out.append([p.distance_to(n.global_position) + fc, 3.0 + fc, {"type": "act", "text": txt, "call": _talk.bind(n)}])
 			else:
-				out.append([p.distance_to(n.global_position), 3.0, {"type": "npc", "npc": n, "text": txt}])
+				out.append([p.distance_to(n.global_position) + fc, 3.0 + fc, {"type": "npc", "npc": n, "text": txt}])
 		for it: Dictionary in L["items"]:
 			out.append([p.distance_to(xf * (it.at as Vector3)), 2.2, {"type": "act", "text": tr(str(it.text)), "call": take.bind(it), "do": "nhat", "pt": HandDeed._of(it, world.get("character")), "prop": "tui_tien"}])
 		for a: Dictionary in L["acts"]:

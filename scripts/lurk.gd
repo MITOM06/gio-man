@@ -955,7 +955,9 @@ func foot_options(p: Vector3) -> Array:
 			out.append([float(m["d"]) - 0.9, 1.3, {"type": "act", "text": tr("[F] Móc túi"), "call": pick.bind(m)}])
 	var g2 := _group_near()
 	if not g2.is_empty():
-		out.append([float(g2["d"]) * 0.5, 2.0, {"type": "act", "text": tr("[F] Nghe lỏm"), "call": listen.bind(g2)}])
+		# Người có tên đứng sát nhóm: quay mặt vào ai thì mời việc của người đó.
+		var gc: float = world.call("face_cost", g2["ctr"])
+		out.append([float(g2["d"]) + 0.2 + gc, 4.2 + gc, {"type": "act", "text": tr("[F] Nghe lỏm"), "call": listen.bind(g2)}])
 	return out
 
 

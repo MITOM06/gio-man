@@ -50,6 +50,13 @@ static func run(w: Node) -> void:
 	w.get_tree().quit()
 
 
+## Người q đứng chắn phía trước, gần hơn người p: lời mời chỉ vào q là đúng.
+static func _between(ch: PlayerCharacter, q: Node3D, p: Node3D) -> bool:
+	var a := q.global_position - ch.global_position
+	var b := p.global_position - ch.global_position
+	return a.length() < b.length() and Vector2(a.x, a.z).normalized().dot(Vector2(b.x, b.z).normalized()) > 0.7
+
+
 static func _ask(w: Node, isl: Island, p: Node3D, where: String) -> int:
 	var ch: PlayerCharacter = w.character
 	var seen := 0
@@ -63,10 +70,15 @@ static func _ask(w: Node, isl: Island, p: Node3D, where: String) -> int:
 		if not isl.clear_at(Vector2(at.x - isl.position.x, at.z - isl.position.z), 0.35):
 			continue
 		ch.hp = ch.max_hp
-		ch.place(at + Vector3(0, 0.15, 0), atan2(p.global_position.x - at.x, p.global_position.z - at.z))
+		ch.place(at + Vector3(0, 0.15, 0), atan2(at.x - p.global_position.x, at.z - p.global_position.z))      # place() nhận hướng máy quay: nhìn về phía -Z
 		await w._wait(0.25)
-		tried += 1
+		if not is_instance_valid(p):
+			return 0
 		var o: Dictionary = w._foot_opt
+		var q: Variant = o.get("npc")
+		if q != null and q != p and _between(ch, q, p):
+			continue
+		tried += 1
 		if str(o.get("type", "")) == "npc" and o.get("npc") == p:
 			seen += 1
 		else:

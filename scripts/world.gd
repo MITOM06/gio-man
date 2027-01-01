@@ -5592,6 +5592,18 @@ func _add_opt(best: Array, d: float, radius: float, opt: Dictionary) -> void:
 		best[1] = opt
 
 
+## Hai người đứng sát nhau: lời mời nói chuyện chỉ vào người mình đang quay mặt tới, không phải ai gần hơn vài phân.
+## Cộng vào khoảng cách lúc so, không làm hẹp tầm.
+func face_cost(at: Vector3) -> float:
+	var d := Vector2(at.x - character.global_position.x, at.z - character.global_position.z)
+	if d.length() < 0.05:
+		return 0.0
+	# Đứng yên mà lia máy quay sang người khác cũng là muốn nói với người đó: lấy cả hướng thân lẫn hướng nhìn.
+	var f := character.facing_dir()
+	var c := character.cam_yaw
+	return 0.9 * (1.0 - (Vector2(f.x, f.z) + Vector2(-sin(c), -cos(c))).normalized().dot(d.normalized()))
+
+
 func _update_foot() -> void:
 	_foot_opt = {}
 	_stealth_target = null
@@ -5642,7 +5654,8 @@ func _update_foot() -> void:
 			for n: Node3D in _land_island.npcs:
 				if halls.inn.keeps(n):
 					continue       # chủ quán đứng trong quán: scripts/tavern.gd lo
-				_add_opt(best, p.distance_to(n.global_position), 3.2, {"type": "npc", "npc": n, "text": tr("[F] Nói chuyện với %s") % tr(str(n.get("display_name")))})
+				var fc := face_cost(n.global_position)
+				_add_opt(best, p.distance_to(n.global_position) + fc, 3.2 + fc, {"type": "npc", "npc": n, "text": tr("[F] Nói chuyện với %s") % tr(str(n.get("display_name")))})
 			for c: Dictionary in _land_island.chests:
 				var cn: Node3D = c["node"]
 				if is_instance_valid(cn):
@@ -9342,6 +9355,8 @@ func _run_scenario() -> void:
 			await load("res://tools/dondich_test.gd").run(self)
 		"rabenh":
 			await (load("res://tools/rabenh_test.gd") as Script).call("run", self)
+		"mauao":
+			await (load("res://tools/mauao_test.gd") as Script).call("run", self)
 		"trau":
 			await (load("res://tools/trau_test.gd") as Script).call("run", self)
 		"at1":
