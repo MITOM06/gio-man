@@ -2,6 +2,11 @@
 
 Mới nhất ở trên cùng.
 
+- **0.62.1** — sửa lỗi:
+  - Áo tự đổi màu sau trận đổ bộ, cả nhân vật chính: 0.62.0 chưa sửa trúng, giờ mới đúng gốc (bảng màu áo đầy thì đè lên người có mặt từ đầu game).
+  - Trên thuyền đầu game, hai thuỷ thủ gặp nhau ở miệng hầm thì đứng kẹt mãi: giờ đi vòng đúng lối.
+  - Hai người đứng sát nhau thì [F] chỉ đúng người mình đang nhìn; "Nghe lỏm" không che mất người đứng trước mặt.
+  - Lặn sát bờ lục địa không còn đụng mặt đáy vô hình.
 - **0.62.0** — theo góp ý sau 0.61.0:
   - **Trên biển:** gió giúp hay cản tàu, tàu to chịu gió nhiều hơn; tàu địch thứ hai không còn đứng nhìn lúc áp mạn; thuyền phó chọn được đánh hay né từ xa; hiện số thuỷ thủ; sửa tàu, vá buồm, sửa pháo báo rõ tốn bao nhiêu. Cá lớn khoẻ và đánh dồn hơn, tàu khác lánh ra khi mình đang săn. Cá nhà táng, cá voi lưng gù bơi lướt qua rồi mới quật đuôi, không lùi đuôi vào xuồng nữa. Tàu lớn rời cảng thì xuồng kéo ngang ra khỏi cầu trước rồi mới giong buồm.
   - **Áp mạn:** cảnh ngắn lúc quăng móc và lúc bị móc; thắng xong có một phút sang lục đồ rồi tàu địch nổ.

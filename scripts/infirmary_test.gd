@@ -266,12 +266,15 @@ func _few() -> void:
 	# 7. Thuỷ thủ ít (chỉ người lái và một pháo thủ).
 	var s: Ship = await _fresh_ship()
 	_reset_guns(s)
+	# Phần trước để người chơi đứng ngay khe hẹp giữa cột buồm và miệng hầm: không ai mang sắt qua được.
+	world._enter_deck(ShipLayout.helm_pos(s.prof) + Vector3(0.9, 0, 0.3), 0.0)
 	Game.crew.resize(2)
 	world._spawn_player_crew(s)
 	await _wait(1.0)
 	s.break_gun(0, 0)
 	await _calm(s, 90.0)
 	if s.gun_broken[0][0]:
+		print("  người chơi ở ", world.character.local.snappedf(0.01), " ", world.character.level, " tàu mình ", world.character.ship == s)  # no-tr
 		for i in 6:      # còn hỏng: ai đang đứng đâu, kẹt gì
 			for c: Fighter in s.crew:
 				if is_instance_valid(c) and c.alive:

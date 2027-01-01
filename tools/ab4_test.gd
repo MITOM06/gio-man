@@ -104,6 +104,7 @@ static func run(w: Node) -> void:
 	ok.call(is_instance_valid(t2) and t2.visible and t2.global_position.distance_to(corpse_at) < 0.05, "xac_nam_lai")
 
 	# ---------- 3. Bắn chỉ thiên: dân hoảng loạn, không lên sao, lát sau yên lại ----------
+	Civilians.lying.clear()      # xác của phần trước: ai đi ngang thấy thì chạy tiếp (đúng), nhưng phần này chỉ đo tiếng súng
 	_calm(cr)
 	Game.notoriety = 0.0
 	ch.place(tc + Vector3(0, 0.3, 0), 0.0)
@@ -369,7 +370,8 @@ static func _put(w: Node, cr: Crowd, isl: Island, target: Node3D, dist: float, a
 		var a := TAU * i / 16.0
 		var p := tp + Vector3(cos(a), 0, sin(a)) * dist
 		p.y = cr.ground_y(p.x, p.z)
-		if not cr._free_spot(p) or not cr._clear_line(p, tp) or absf(p.y - tp.y) > 0.6 or not isl.clear_at(Vector2(p.x - isl.position.x, p.z - isl.position.z), 0.4):
+		if not cr._free_spot(p) or not cr._clear_line(p, tp) or absf(p.y - tp.y) > 0.6 or not isl.clear_at(Vector2(p.x - isl.position.x, p.z - isl.position.z), 0.4) \
+				or w._solid_between(p + Vector3(0, 1.5, 0), tp + Vector3(0, 1.05, 0)):      # cột, quầy chắn đường đạn
 			continue
 		if fallback == Vector3.INF:
 			fallback = p

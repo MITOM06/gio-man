@@ -6,7 +6,7 @@ Game cướp biển thế giới mở, 3D, chạy native trên macOS (Apple Sili
 
 Một vùng biển 39 x 27 km với 52 đảo, 21 cảng và một dải lục địa. Lái tàu, đấu pháo, áp mạn, trèo nhà, lẻn vào dinh thự, lặn xác tàu, săn cá voi, buôn bán, gom một hạm đội.
 
-**Bản hiện tại: 0.62.0** (01/01/2027) · [Tải về](https://github.com/MITOM06/gio-man/releases) · [Điều khiển và chi tiết](docs/huong-dan.md) · [Lịch sử bản](docs/lich-su-ban.md) · [Việc sắp làm](ROADMAP.md)
+**Bản hiện tại: 0.62.1** (01/01/2027) · [Tải về](https://github.com/MITOM06/gio-man/releases) · [Điều khiển và chi tiết](docs/huong-dan.md) · [Lịch sử bản](docs/lich-su-ban.md) · [Việc sắp làm](ROADMAP.md)
 
 ## Hình trong game
 
@@ -26,7 +26,7 @@ Một vùng biển 39 x 27 km với 52 đảo, 21 cảng và một dải lục �
 
 ## Mới gần đây
 
-- **0.62:** thêm ba tàu lớn (lớn nhất dài 85 m, 56 khẩu pháo), sáu cảng, song kiếm và súng mới, đạn súng tay nhiều loại. Có gió: xuôi gió chạy nhanh, ngược gió chạy chậm. Chiếm tàu xong có một phút sang lục đồ trước khi nó nổ. Màn vào game và màn nạp làm lại, tàu kẹt băng làm lại cho thật.
+- **0.62:** thêm ba tàu lớn (lớn nhất dài 85 m, 56 khẩu pháo), sáu cảng, song kiếm và súng mới, đạn súng tay nhiều loại. Có gió: xuôi gió chạy nhanh, ngược gió chạy chậm. Chiếm tàu xong có một phút sang lục đồ trước khi nó nổ. Màn vào game và màn nạp làm lại, tàu kẹt băng làm lại cho thật. 0.62.1 sửa dứt điểm lỗi áo tự đổi màu sau trận đánh.
 - **0.61:** tám đảo mới. Đảo Vách Gió có vòng đá đứng, tu viện đổ và trạm cá voi; Đảo Vườn Nho có trang trại nho, hầm rượu và cối xay; thêm sáu đảo nhỏ, mỗi đảo một nét riêng. Vào dinh thự mượt hơn.
 - **0.60:** người trên tàu không còn đi xuyên nhau hay giẫm lên xác. Hơn hai chục động tác của nhân vật làm lại. Dân và lính phản ứng với chuyện xảy ra quanh mình.
 - **0.59:** dinh thự nhiều phòng có lính canh, trộm được đồ huyền thoại. Nhiều sao truy nã thì bị treo thưởng, ai cũng săn. Hải đồ có mây che, phải đi mới mở. Bánh xe ra lệnh cho lính đổ bộ. Âm thanh và nhạc mới.
